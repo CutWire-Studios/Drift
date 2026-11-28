@@ -456,6 +456,8 @@ QJsonObject clipToJson(const Clip &clip)
         json.insert(QStringLiteral("procedural"), clip.procedural.toJson());
     if (!clip.textScript.isEmpty())
         json.insert(QStringLiteral("textScript"), clip.textScript);
+    if (!clip.preservePitch)
+        json.insert(QStringLiteral("preservePitch"), false);
     if (!clip.sequenceId.isEmpty())
         json.insert(QStringLiteral("sequenceId"), clip.sequenceId);
     if (clip.sourceFrame != QRectF(0, 0, 1, 1))
@@ -608,6 +610,7 @@ Clip clipFromJsonV2(const QJsonObject &object, int version, int canvasW = 1920, 
     clip.emoji = object.value(QStringLiteral("emoji")).toString();
     clip.blendMode = blendModeFromString(object.value(QStringLiteral("blendMode")).toString());
     clip.speed = object.value(QStringLiteral("speed")).toDouble(1.0);
+    clip.preservePitch = object.value(QStringLiteral("preservePitch")).toBool(true);
     clip.speedCurve = SpeedCurve::fromJson(object.value(QStringLiteral("speedCurve")).toArray());
     clip.reverse = object.value(QStringLiteral("reverse")).toBool(false);
     clip.loop = object.value(QStringLiteral("loop")).toBool(false);

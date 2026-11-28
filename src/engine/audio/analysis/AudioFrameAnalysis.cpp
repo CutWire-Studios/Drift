@@ -254,7 +254,7 @@ quint64 audioSourceFingerprint(const drift::Project &project, const QString &tra
         for (const drift::Clip &clip : track.clips) {
             hash = qHashMulti(hash, clip.id, clip.path, clip.sequenceId, int(clip.type), clip.timelineStart,
                               clip.timelineDuration, clip.srcIn, clip.srcOut, clip.speed, int(clip.reverse),
-                              clip.audioStreamIndex, int(clip.suppressEmbeddedAudio), clip.pan,
+                              clip.preservePitch, clip.audioStreamIndex, int(clip.suppressEmbeddedAudio), clip.pan,
                               clip.fadeInUs, clip.fadeOutUs, clip.audioFadeInUs, clip.audioFadeOutUs,
                               int(clip.fadeInCurve), int(clip.fadeOutCurve), int(clip.enabled));
             const auto &volumeKeys = clip.volume.keyframes();

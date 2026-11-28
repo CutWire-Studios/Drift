@@ -1533,6 +1533,7 @@ public:
     Q_INVOKABLE QStringList importFontFile(const QUrl &fileUrl);
     Q_INVOKABLE bool removeUserFont(const QString &family);
     Q_INVOKABLE void setClipBlendMode(int trackIndex, int clipIndex, const QString &mode);
+    Q_INVOKABLE void setClipPreservePitch(int trackIndex, int clipIndex, bool preservePitch);
     Q_INVOKABLE bool setClipSpeed(int trackIndex, int clipIndex, double speed);
     Q_INVOKABLE void setClipReverse(int trackIndex, int clipIndex, bool reverse);
     // Repeats the clip's In/Out range for as long as the clip runs (video and audio clips, not on a

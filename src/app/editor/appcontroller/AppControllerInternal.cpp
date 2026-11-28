@@ -1850,6 +1850,7 @@ drift::Clip makeAudioCompanionFromVideo(const drift::Clip &videoClip, const QStr
     audio.srcIn = videoClip.srcIn;
     audio.srcOut = videoClip.srcOut;
     audio.speed = videoClip.speed;
+    audio.preservePitch = videoClip.preservePitch;
     // Mirror the whole retiming, not just the scalar: a curve supersedes `speed` outright, so a
     // companion without it plays the ramped source at a constant rate and drifts against the
     // picture until the next edit runs it through syncLinkedTiming.

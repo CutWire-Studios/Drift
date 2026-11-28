@@ -16552,6 +16552,32 @@ void EngineTest::retimedAudioPreservesPitch()
     if (path.isEmpty())
         QSKIP("ffmpeg not available to generate a test clip");
 
+    for (double speed : {0.5, 1.0, 2.0, 4.0}) {
+        drift::Project project = makeRetimedToneProject(path, speed, false);
+        drift::Clip &clip = project.tracks()[0].clips[0];
+        QVERIFY(!drift::clipJson(clip).contains(QStringLiteral("preservePitch")));
+        const drift::Project legacy = drift::Project::fromJson(project.toJson()).value();
+        QVERIFY(legacy.tracks().at(0).clips.at(0).preservePitch);
+
+        const auto duration = clip.timelineDuration;
+        clip.preservePitch = false;
+        QCOMPARE(drift::clipJson(clip).value(QStringLiteral("preservePitch")), QJsonValue(false));
+        const drift::Project loaded = drift::Project::fromJson(project.toJson()).value();
+        QVERIFY(!loaded.tracks().at(0).clips.at(0).preservePitch);
+        QCOMPARE(loaded.tracks().at(0).clips.at(0).timelineDuration, duration);
+
+        AudioMixer mixer;
+        mixer.setProject(&project);
+        QVector<float> collected;
+        mixBlockRms(mixer, 16, 1024, &collected);
+        const double expectedHz = 440.0 * speed;
+        const double otherHz = speed == 1.0 ? 880.0 : 440.0;
+        QVERIFY(goertzelMagnitude(collected, expectedHz) > 10.0 * goertzelMagnitude(collected, otherHz));
+        QVector<float> tail(1024 * 2);
+        mixer.mix(duration, 1024, kToneRate, tail.data());
+        QCOMPARE(blockRms(tail, 1024), 0.0);
+    }
+
     for (double speed : {0.5, 2.0}) {
         drift::Project project = makeRetimedToneProject(path, speed, false);
         AudioMixer mixer;
@@ -17018,8 +17044,33 @@ void EngineTest::clipAudioRetimerStreamsSyntheticSource()
                                 .arg(expected)));
     }
 
-    // A ramp changes tempo every block; the total source consumed must still match its integral.
+    // Keep one retimer and a continuous timeline so the mode alone invalidates its FIFO.
     {
+        drift::ClipAudioRetimer retimer;
+        drift::ClipAudioBlock block;
+        block.sampleRate = kToneRate;
+        block.tempo = 2.0;
+        for (bool preservePitch : {true, false, true}) {
+            block.preservePitch = preservePitch;
+            for (int b = 0; b < 12; ++b) {
+                block.sourceStartUs = 2 * block.timelineStartUs;
+                bool readFromStart = false;
+                retimer.process(block, [&](drift::TimeUs startUs, int frames, float *dst) {
+                    readFromStart |= startUs == block.sourceStartUs;
+                    return tonePull(startUs, frames, dst);
+                }, kFrames, out.data());
+                if (b == 0)
+                    QVERIFY(readFromStart);
+                block.timelineStartUs += kFrames * drift::kUsPerSecond / kToneRate;
+            }
+            const double expectedHz = preservePitch ? 440.0 : 880.0;
+            const double otherHz = preservePitch ? 880.0 : 440.0;
+            QVERIFY(goertzelMagnitude(out, expectedHz) > 10.0 * goertzelMagnitude(out, otherHz));
+        }
+    }
+
+    // A ramp changes speed every block; source consumption must match its integral.
+    for (bool preservePitch : {true, false}) {
         drift::ClipAudioRetimer retimer;
         pulled = 0;
         double integral = 0.0;
@@ -17028,6 +17079,7 @@ void EngineTest::clipAudioRetimerStreamsSyntheticSource()
             integral += tempo * kFrames;
             drift::ClipAudioBlock block;
             block.identity = 2;
+            block.preservePitch = preservePitch;
             block.sampleRate = kToneRate;
             block.timelineStartUs =
                 static_cast<drift::TimeUs>(b) * kFrames * drift::kUsPerSecond / kToneRate;

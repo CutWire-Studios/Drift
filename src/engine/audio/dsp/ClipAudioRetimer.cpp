@@ -51,7 +51,8 @@ struct ClipAudioRetimer::Impl
 
     quint64 identity = 0;
     int sampleRate = 0;
-    double tempo = -1.0;
+    double speed = -1.0;
+    bool preservePitch = true;
     bool reverse = false;
     int reservoir = 0;
     bool flushed = false;
@@ -68,7 +69,7 @@ struct ClipAudioRetimer::Impl
 
     void prepare(int rate);
     void restart(drift::TimeUs sourceStartUs);
-    void applyTempo(double value);
+    void applySpeed(double value, bool preservePitch);
     bool refillStaging(const SourcePull &pull);
     void pushStaging();
     void drainIntoFifo();
@@ -79,14 +80,12 @@ void ClipAudioRetimer::Impl::prepare(int rate)
     sampleRate = rate;
     stretcher->setSampleRate(static_cast<uint>(rate));
     stretcher->setChannels(kChannels);
-    // Only tempo ever moves. Rate would resample and take the pitch with it, which is the whole
-    // thing this exists to avoid.
     stretcher->setRate(1.0);
     stretcher->setPitch(1.0);
     // Quickseek trades correlation accuracy for speed and is audible on voice. Sequence and seek
     // window stay on auto: they are tempo-dependent, and a speed ramp changes tempo every block.
     stretcher->setSetting(SETTING_USE_QUICKSEEK, 0);
-    tempo = -1.0;
+    speed = -1.0;
     // Whatever is buffered belongs to the old rate, and so does the position it was read from.
     lastTimelineEndUs = -1;
 }
@@ -102,17 +101,23 @@ void ClipAudioRetimer::Impl::restart(drift::TimeUs sourceStartUs)
     srcCursorUs = qMax<drift::TimeUs>(0, sourceStartUs);
 }
 
-void ClipAudioRetimer::Impl::applyTempo(double value)
+void ClipAudioRetimer::Impl::applySpeed(double value, bool keepPitch)
 {
     // clip.speed comes back from project JSON without the range the setters enforce, so a zero or a
     // negative can reach here — inside SoundTouch that is a divide by zero.
     const double clamped = qBound(drift::kMinCurveSpeed, value, drift::kMaxCurveSpeed);
-    if (std::abs(clamped - tempo) < 1e-9)
+    if (keepPitch == preservePitch && std::abs(clamped - speed) < 1e-9)
         return;
 
-    tempo = clamped;
-    stretcher->setTempo(clamped);
-    // Both of these move with tempo, so they are only meaningful once it is set.
+    speed = clamped;
+    preservePitch = keepPitch;
+    if (keepPitch) {
+        stretcher->setRate(1.0);
+        stretcher->setTempo(speed);
+    } else {
+        stretcher->setTempo(1.0);
+        stretcher->setRate(speed);
+    }
     reservoir = std::max(64, stretcher->getSetting(SETTING_NOMINAL_OUTPUT_SEQUENCE));
 }
 
@@ -216,13 +221,14 @@ void ClipAudioRetimer::process(const ClipAudioBlock &block, const SourcePull &pu
 
     const bool continuous = m_impl->lastTimelineEndUs >= 0 && block.identity == m_impl->identity
                             && block.reverse == m_impl->reverse
+                            && block.preservePitch == m_impl->preservePitch
                             && qAbs(block.timelineStartUs - m_impl->lastTimelineEndUs) <= 2'000;
     if (!continuous) {
         m_impl->identity = block.identity;
         m_impl->reverse = block.reverse;
         m_impl->restart(block.sourceStartUs);
     }
-    m_impl->applyTempo(block.tempo);
+    m_impl->applySpeed(block.tempo, block.preservePitch);
 
     // The stretcher emits in batches, so opening the stream one batch ahead is what keeps a short
     // batch from punching a hole later. Once it is running, one block's worth is enough. Nothing is
