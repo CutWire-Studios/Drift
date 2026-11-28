@@ -162,6 +162,17 @@ Item {
             }
         }
 
+        ThemedSwitch {
+            visible: root.clipKind === "audio"
+                     || (root.clipKind === "video" && !!root.clipData.hasEmbeddedAudio)
+            text: qsTr("Preserve pitch")
+            Binding on checked {
+                value: !root.hasSelection || root.clipData.preservePitch !== false
+            }
+            onToggled: EditorState.setClipPreservePitch(
+                           EditorState.selectedTrack, EditorState.selectedClip, checked)
+        }
+
         Text {
             visible: !Theme.touchInput
             text: (speedColumn.hasSpeedCurve
