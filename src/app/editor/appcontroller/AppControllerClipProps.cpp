@@ -129,6 +129,8 @@ QList<drift::SubtitleCue> subtitleCuesFromMap(const QVariantList &list)
         cue.text = map.value(QStringLiteral("text")).toString();
         cue.source = map.value(QStringLiteral("source")).toString();
         cue.words = drift::cueWordsFromVariants(map.value(QStringLiteral("words")).toList());
+        cue.styleId = map.value(QStringLiteral("styleId")).toString();
+        cue.styleOverride = QJsonObject::fromVariantMap(map.value(QStringLiteral("styleOverride")).toMap());
         drift::clampCueWords(cue);
         drift::syncCueWords(cue);
         cues.append(cue);
@@ -1231,6 +1233,13 @@ void AppController::applyTextStylePatch(drift::TextStyle &s, const QVariantMap &
     applyWordAccentPatch(&s.accent, m.value(QStringLiteral("accent")).toMap());
     if (m.contains(QStringLiteral("accent")))
         drift::syncAccentRole(s);
+    if (m.contains(QStringLiteral("caption"))) {
+        QJsonObject caption = drift::captionLayoutToJson(s.caption);
+        const QJsonObject patch = QJsonObject::fromVariantMap(m.value(QStringLiteral("caption")).toMap());
+        for (auto it = patch.constBegin(); it != patch.constEnd(); ++it)
+            caption.insert(it.key(), it.value());
+        s.caption = drift::captionLayoutFromJson(caption);
+    }
     if (m.contains(QStringLiteral("roles")))
         s.roles = drift::wordRolesFromJson(QJsonArray::fromVariantList(m.value(QStringLiteral("roles")).toList()));
 
@@ -1374,6 +1383,8 @@ QVariantList AppController::textPresets() const
 {
     QVariantList out;
     for (const drift::TextPreset &preset : drift::textPresets()) {
+        if (preset.category == QLatin1String("caption"))
+            continue;
         out.append(QVariantMap{
             {QStringLiteral("id"), preset.id},
             {QStringLiteral("label"), preset.label},

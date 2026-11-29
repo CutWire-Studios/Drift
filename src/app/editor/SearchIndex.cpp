@@ -47,6 +47,7 @@ const AddonPlace kAddonPlaces[] = {
     {"audio-effects", "panel:assets.sounds"},
     {"effect-templates", "panel:assets.templates"},
     {"looks", "panel:looks"},
+    {"text-styles", "panel:assets.captions"},
     {"stickers", "panel:assets.stickers"},
     {"fonts", "panel:properties.text#text-font"},
     {"whisper-model", "panel:assets.subtitles"},

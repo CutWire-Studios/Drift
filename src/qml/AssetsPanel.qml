@@ -818,7 +818,7 @@ PanelFrame {
 
     function assetVisible(kind) {
         const tabId = tabsModel.get(activeTab).tabId
-        if (tabId === "text" || tabId === "subtitles" || tabId === "speech" || tabId === "stickers" || tabId === "shapes"
+        if (tabId === "text" || tabId === "subtitles" || tabId === "captions" || tabId === "speech" || tabId === "stickers" || tabId === "shapes"
                 || tabId === "generators"
                 || tabId === "effects" || tabId === "templates" || tabId === "adjustment"
                 || tabId === "sounds" || tabId === "transitions" || tabId === "masks"
@@ -834,6 +834,7 @@ PanelFrame {
         "media": qsTr("Media"),
         "text": qsTr("Text"),
         "subtitles": qsTr("Subtitles"),
+        "captions": qsTr("Captions"),
         "speech": qsTr("Speech"),
         "stickers": qsTr("Stickers"),
         "shapes": qsTr("Shapes"),
@@ -850,6 +851,7 @@ PanelFrame {
         "media": qsTr("Your imported video, audio and images. Drag them onto the timeline."),
         "text": qsTr("Titles and captions with ready-made styles."),
         "subtitles": qsTr("Generate captions from speech, or import a subtitle file."),
+        "captions": qsTr("Animated caption styles for the selected subtitle clip."),
         "speech": qsTr("Turn text into a voiceover, or clone a voice."),
         "stickers": qsTr("Emoji and stickers to place over your video."),
         "shapes": qsTr("Shapes and arrows for callouts and backgrounds."),
@@ -870,6 +872,7 @@ PanelFrame {
         ListElement { tabId: "media"; icon: 0; separatorAfter: true }
         ListElement { tabId: "text"; icon: 1; separatorAfter: false }
         ListElement { tabId: "subtitles"; icon: 2; separatorAfter: false }
+        ListElement { tabId: "captions"; icon: 15; separatorAfter: false }
         ListElement { tabId: "speech"; icon: 13; separatorAfter: false }
         ListElement { tabId: "stickers"; icon: 3; separatorAfter: false }
         ListElement { tabId: "shapes"; icon: 4; separatorAfter: false }
@@ -896,7 +899,8 @@ PanelFrame {
         Theme.icons.mask,
         Theme.icons.store,
         Theme.icons.micVocal,
-        Theme.icons.asterism
+        Theme.icons.asterism,
+        Theme.icons.sparkles
     ]
     property int activeTab: locked ? tabIndexOf(lockedTab) : tabIndexOf(LayoutMemory.layoutString("assets/tab", "media"))
     readonly property string currentTabId: tabsModel.get(activeTab).tabId
@@ -1162,6 +1166,18 @@ PanelFrame {
                     SubtitlesTab {
                         onAdded: root.addCompleted()
                     }
+                }
+            }
+
+            Loader {
+                active: root.currentTabId === "captions"
+                visible: active
+                width: parent.width
+                height: parent.height - assetsHeader.height
+                clip: true
+                opacity: root.tabOpacity
+                sourceComponent: Component {
+                    CaptionStyleGallery { }
                 }
             }
 

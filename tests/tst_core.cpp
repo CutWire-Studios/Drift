@@ -21,6 +21,7 @@
 #include "core/project/media/ImageSequence.h"
 #include "core/animation/Keyframe.h"
 #include "core/project/Project.h"
+#include "core/text/CaptionPages.h"
 #include "core/project/clip/Stabilize.h"
 #include "core/shapes/ShapePath.h"
 #include "core/interchange/KdenliveReader.h"
@@ -129,6 +130,8 @@ private slots:
     void subtitleCueSerialization();
     void subtitleCueLookup();
     void subtitleCueWordsRoundTripAndLegacy();
+    void captionChunkingModes();
+    void captionCueStyleRoundTrip();
     void subtitleCueWordsFromTranscript();
     void subtitleCueWordsActiveIndex();
     void subtitleCueWordsRediffKeepsTimes();
@@ -153,6 +156,7 @@ private slots:
     void blendModeRoundTripsEveryMode();
     void legacyBoldMigratesToFontWeight();
     void textPresetsAreWellFormed();
+    void textStyleCatalogLoadsEveryFile();
     void userTextPresetsRoundTrip();
     void effectStackJsonRoundTrip();
     void effectStackRejectsForeignPayloads();
@@ -1465,7 +1469,7 @@ void CoreTest::subtitleCueSerialization()
 
 void CoreTest::subtitleCueWordsRoundTripAndLegacy()
 {
-    QCOMPARE(drift::Project::kCurrentVersion, 37);
+    QCOMPARE(drift::Project::kCurrentVersion, 38);
     drift::Project project;
     project.tracks().clear();
     project.tracks().append(drift::Track{.type = drift::TrackType::Subtitle});
@@ -1486,7 +1490,7 @@ void CoreTest::subtitleCueWordsRoundTripAndLegacy()
     project.tracks()[0].clips.append(clip);
 
     QJsonObject json = project.toJson();
-    QCOMPARE(json.value(QStringLiteral("version")).toInt(), 37);
+    QCOMPARE(json.value(QStringLiteral("version")).toInt(), 38);
     QString error;
     drift::Project loaded = drift::Project::fromJson(json, &error);
     QVERIFY2(error.isEmpty(), qPrintable(error));
@@ -1513,6 +1517,126 @@ void CoreTest::subtitleCueWordsRoundTripAndLegacy()
     QVERIFY2(error.isEmpty(), qPrintable(error));
     QVERIFY(loaded.tracks()[0].clips[0].subtitleCues[0].words.isEmpty());
     QCOMPARE(loaded.tracks()[0].clips[0].subtitleCues[0].text, QStringLiteral("Hello world"));
+}
+
+namespace {
+
+// "one two ... " eight words, 0.5 s each from 0, in a single cue.
+QList<drift::SubtitleCue> captionTestCues(const QString &text = QStringLiteral("One two, three four five six seven eight."))
+{
+    drift::SubtitleCue cue{0, drift::secondsToUs(4.0), text};
+    int i = 0;
+    for (const QString &token : text.split(QLatin1Char(' '))) {
+        cue.words.append({drift::secondsToUs(0.5 * i), drift::secondsToUs(0.5 * i + 0.4), token});
+        ++i;
+    }
+    return {cue};
+}
+
+} // namespace
+
+void CoreTest::captionChunkingModes()
+{
+    const QList<drift::SubtitleCue> cues = captionTestCues();
+    drift::CaptionLayout layout;
+
+    QCOMPARE(drift::captionPagesFor(cues, layout).size(), 1);
+
+    layout.chunking = drift::CaptionChunking::Page;
+    layout.wordsPerLine = 2;
+    layout.linesPerPage = 2;
+    layout.maxChars = 40;
+    QList<drift::CaptionPage> pages = drift::captionPagesFor(cues, layout);
+    QCOMPARE(pages.size(), 2);
+    QCOMPARE(pages.at(0).cue.text, QStringLiteral("One two,\nthree four"));
+    QCOMPARE(pages.at(0).cue.words.size(), 4);
+    QCOMPARE(pages.at(1).cue.text, QStringLiteral("five six\nseven eight."));
+    QCOMPARE(pages.at(1).cue.startUs, drift::secondsToUs(2.0));
+    QVERIFY(pages.at(0).cue.endUs >= drift::secondsToUs(1.9));
+
+    layout.hidePunctuation = true;
+    pages = drift::captionPagesFor(cues, layout);
+    QCOMPARE(pages.at(0).cue.text, QStringLiteral("One two\nthree four"));
+    QCOMPARE(pages.at(1).cue.text, QStringLiteral("five six\nseven eight"));
+    layout.hidePunctuation = false;
+
+    layout.chunking = drift::CaptionChunking::KaraokeLine;
+    pages = drift::captionPagesFor(cues, layout);
+    QCOMPARE(pages.size(), 4);
+    QCOMPARE(pages.at(1).cue.text, QStringLiteral("three four"));
+
+    layout.chunking = drift::CaptionChunking::SingleWord;
+    pages = drift::captionPagesFor(cues, layout);
+    QCOMPARE(pages.size(), 8);
+    QCOMPARE(pages.at(2).cue.text, QStringLiteral("three"));
+    QCOMPARE(pages.at(2).cue.startUs, drift::secondsToUs(1.0));
+
+    layout.chunking = drift::CaptionChunking::Accumulate;
+    pages = drift::captionPagesFor(cues, layout);
+    QCOMPARE(pages.size(), 8);
+    QCOMPARE(pages.at(0).cue.text, QStringLiteral("One"));
+    QCOMPARE(pages.at(2).cue.text, QStringLiteral("One two,\nthree"));
+    QCOMPARE(pages.at(2).cue.words.size(), 3);
+    QCOMPARE(pages.at(2).windowStartUs, 0);
+    QCOMPARE(pages.at(3).windowEndUs, pages.at(0).windowEndUs);
+    QCOMPARE(drift::activeWordIndexAt(pages.at(2).cue, drift::secondsToUs(1.1)), 2);
+    QVERIFY(drift::captionPageAt(pages, drift::secondsToUs(0.7)) == &pages.at(1));
+
+    drift::TextStyle clipStyle;
+    clipStyle.caption = layout;
+    QCOMPARE(drift::captionPagesForClip(clipStyle, cues)->size(), 8);
+    QVERIFY(!drift::captionIsPlain(clipStyle, cues));
+    QVERIFY(drift::captionIsPlain(drift::TextStyle{}, cues));
+}
+
+void CoreTest::captionCueStyleRoundTrip()
+{
+    drift::TextStyle style;
+    style.caption.chunking = drift::CaptionChunking::Accumulate;
+    style.caption.wordsPerLine = 3;
+    style.caption.positionY = 0.7;
+    style.caption.caseOverride = drift::TextCase::Upper;
+    style.caption.emoji = drift::CaptionEmoji::Above;
+    style.caption.autoEmphasis = true;
+    const drift::TextStyle back = drift::textStyleFromJson(drift::textStyleToJson(style));
+    QCOMPARE(back.caption, style.caption);
+    QVERIFY(!drift::textStyleToJson(drift::TextStyle{}).contains(QStringLiteral("caption")));
+
+    drift::Project project;
+    project.tracks().clear();
+    project.tracks().append(drift::Track{.type = drift::TrackType::Subtitle});
+    drift::Clip clip;
+    clip.id = QStringLiteral("c");
+    clip.type = drift::ClipType::Subtitle;
+    clip.timelineDuration = drift::secondsToUs(10.0);
+    drift::SubtitleCue styled{0, drift::secondsToUs(2.0), QStringLiteral("hello there")};
+    styled.styleId = QStringLiteral("hormozi");
+    styled.styleOverride = QJsonObject{{QStringLiteral("pixelSize"), 120}};
+    drift::SubtitleCue plain{drift::secondsToUs(3.0), drift::secondsToUs(4.0), QStringLiteral("plain")};
+    clip.subtitleCues = {styled, plain};
+    project.tracks()[0].clips.append(clip);
+
+    QString error;
+    const drift::Project loaded = drift::Project::fromJson(project.toJson(), &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto &cues = loaded.tracks()[0].clips[0].subtitleCues;
+    QCOMPARE(cues[0].styleId, QStringLiteral("hormozi"));
+    QCOMPARE(cues[0].styleOverride.value(QStringLiteral("pixelSize")).toInt(), 120);
+    QVERIFY(cues[1].styleId.isEmpty() && cues[1].styleOverride.isEmpty());
+
+    const drift::TextStyle clipStyle;
+    const drift::TextStyle shown = drift::captionCueStyle(clipStyle, cues[0]);
+    QCOMPARE(shown.pixelSize, 120);
+    QCOMPARE(shown.fontFamily, drift::textPresetForId(QStringLiteral("hormozi"))->style.fontFamily);
+    QCOMPARE(shown.textCase, drift::TextCase::Upper);
+    QCOMPARE(drift::captionCueStyle(clipStyle, cues[1]).pixelSize, clipStyle.pixelSize);
+    QVERIFY(!drift::captionIsPlain(clipStyle, cues));
+
+    const auto pages = drift::captionPagesForClip(clipStyle, cues);
+    QVERIFY(pages->size() >= 2);
+    QCOMPARE(pages->first().cue.styleId, QStringLiteral("hormozi"));
+    QVERIFY(pages->last().cue.styleId.isEmpty());
+    QCOMPARE(pages->last().cue.text, QStringLiteral("plain"));
 }
 
 void CoreTest::subtitleCueWordsActiveIndex()
@@ -2302,9 +2426,30 @@ void CoreTest::legacyBoldMigratesToFontWeight()
     }
 }
 
+void CoreTest::textStyleCatalogLoadsEveryFile()
+{
+    const QStringList files = QDir(QStringLiteral(":/text-styles")).entryList({QStringLiteral("*.json")});
+    QVERIFY(files.size() >= 35);
+    const QList<drift::TextPreset> presets = drift::textPresets();
+    QCOMPARE(presets.size(), files.size());
+    for (const char *id : {"plain", "title", "hormozi", "karaoke-pop", "word-background", "editorial"})
+        QVERIFY2(drift::textPresetForId(QLatin1String(id)).has_value(), id);
+    for (const drift::TextPreset &preset : presets) {
+        QVERIFY(files.contains(preset.id + QStringLiteral(".json")));
+        const std::optional<drift::TextPreset> again = drift::textPresetFromJson(drift::textPresetToJson(preset));
+        QVERIFY(again.has_value());
+        QCOMPARE(drift::textStyleToJson(again->style), drift::textStyleToJson(preset.style));
+        QVERIFY(preset.category == "text" || preset.category == "caption" || preset.category == "both");
+    }
+    for (int i = 1; i < presets.size(); ++i)
+        QVERIFY(presets.at(i - 1).order <= presets.at(i).order);
+    QVERIFY(drift::textPresetIsCaption(*drift::textPresetForId(QStringLiteral("hormozi"))));
+    QVERIFY(!drift::textPresetIsCaption(*drift::textPresetForId(QStringLiteral("neon"))));
+}
+
 void CoreTest::textPresetsAreWellFormed()
 {
-    const QList<drift::TextPreset> &presets = drift::textPresets();
+    const QList<drift::TextPreset> presets = drift::textPresets();
     QVERIFY(!presets.isEmpty());
 
     QSet<QString> ids;
@@ -2508,7 +2653,7 @@ void CoreTest::sourceLabAnnotationsRoundTrip()
 
     const QJsonObject json = project.toJson();
     QCOMPARE(json.value(QStringLiteral("version")).toInt(), drift::Project::kCurrentVersion);
-    QCOMPARE(drift::Project::kCurrentVersion, 37);
+    QCOMPARE(drift::Project::kCurrentVersion, 38);
 
     QString error;
     const drift::Project loaded = drift::Project::fromJson(json, &error);

@@ -408,6 +408,7 @@ qt_add_executable(tst_mcp
     ../src/app/editor/sessions/MaskSelection.cpp
     ../src/app/editor/sessions/MaskingController.cpp
     ../src/app/editor/sessions/SubtitleController.cpp
+    ../src/app/editor/sessions/CaptionStyleController.cpp
     ../src/app/editor/sessions/TeleprompterController.cpp
     ../src/app/editor/sessions/SubtitleCueModel.cpp
     ../src/app/editor/sessions/SubtitleCueFilterModel.cpp

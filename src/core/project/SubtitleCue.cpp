@@ -368,8 +368,23 @@ void sortSubtitleCues(QList<SubtitleCue> &cues)
     });
 }
 
+QList<CueWord> cueWordsOrEstimated(const SubtitleCue &cue)
+{
+    if (!cue.words.isEmpty())
+        return cue.words;
+    QList<CueWord> words;
+    for (const TimedWord &tw : wordsFromCue(cue)) {
+        CueWord w;
+        w.startUs = tw.startUs - cue.startUs;
+        w.endUs = tw.endUs - cue.startUs;
+        w.text = tw.word.trimmed();
+        words.append(w);
+    }
+    return words;
+}
+
 QList<SubtitleCue> packSubtitleCues(const QList<SubtitleCue> &cues, int maxLineWidth,
-                                    int maxLineCount, int maxWordsPerCue)
+                                    int maxLineCount, int maxWordsPerCue, TimeUs longPauseUs)
 {
     if (cues.isEmpty())
         return {};
@@ -381,8 +396,6 @@ QList<SubtitleCue> packSubtitleCues(const QList<SubtitleCue> &cues, int maxLineW
     const QList<TimedWord> words = flattenWords(cues);
     if (words.isEmpty())
         return {};
-
-    constexpr TimeUs kLongPauseUs = 3 * kUsPerSecond;
 
     QList<SubtitleCue> packed;
     QList<TimedWord> subtitle;
@@ -420,7 +433,7 @@ QList<SubtitleCue> packSubtitleCues(const QList<SubtitleCue> &cues, int maxLineW
     };
 
     for (TimedWord timing : words) {
-        const bool longPause = timing.startUs - lastStart > kLongPauseUs;
+        const bool longPause = timing.startUs - lastStart > longPauseUs;
         const bool hasRoom = lineLen + timing.word.size() <= maxLineWidth;
         const bool wordCapHit = maxWordsPerCue > 0 && wordCount >= maxWordsPerCue;
 

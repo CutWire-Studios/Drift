@@ -105,6 +105,8 @@ Item {
                         editLabel: qsTr("Transition"), showRangeBar: false, needsClip: false },
         "subtitles": { url: "pages/AndroidSubtitlesPage.qml", title: qsTr("Subtitles"),
                        editLabel: qsTr("Subtitles"), showRangeBar: false, needsClip: true },
+        "captions": { url: "pages/AndroidCaptionsPage.qml", title: qsTr("Captions"),
+                      editLabel: qsTr("Captions"), showRangeBar: false, needsClip: true },
         "details": { url: "pages/AndroidDetailsPage.qml", title: qsTr("Details"),
                      editLabel: qsTr("Details"), showRangeBar: false, needsClip: true },
         "mask": { url: "pages/AndroidMaskPage.qml", title: qsTr("Mask"),

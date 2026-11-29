@@ -579,6 +579,8 @@ QVariantMap textStyleToMap(const drift::TextStyle &s, drift::TimeUs timelineStar
 
     if (!s.roles.isEmpty())
         map.insert(QStringLiteral("roles"), drift::wordRolesToJson(s.roles).toVariantList());
+    if (!s.caption.isDefault())
+        map.insert(QStringLiteral("caption"), drift::captionLayoutToJson(s.caption).toVariantMap());
 
     // Only scrolling styles carry the keys, which keeps agent-facing clip rows small.
     if (s.scroll != drift::TextScroll::None) {

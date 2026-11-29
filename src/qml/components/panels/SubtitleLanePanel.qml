@@ -47,7 +47,7 @@ PanelFrame {
     readonly property int activeCue: EditorState.subtitles.activeCue
 
     function copyCues(list) {
-        return list.map(c => ({ "start": c.start, "end": c.end, "text": c.text, "source": c.source, "words": c.words }))
+        return list.map(c => ({ "start": c.start, "end": c.end, "text": c.text, "source": c.source, "words": c.words, "styleId": c.styleId, "styleOverride": c.styleOverride }))
     }
 
     function isSelected(index) {

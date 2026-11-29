@@ -323,6 +323,10 @@ QJsonArray subtitleCuesToJson(const QList<SubtitleCue> &cues)
             object.insert(QStringLiteral("source"), cue.source);
         if (!cue.words.isEmpty())
             object.insert(QStringLiteral("words"), cueWordsToJson(cue.words));
+        if (!cue.styleId.isEmpty())
+            object.insert(QStringLiteral("styleId"), cue.styleId);
+        if (!cue.styleOverride.isEmpty())
+            object.insert(QStringLiteral("styleOverride"), cue.styleOverride);
         array.append(object);
     }
     return array;
@@ -339,6 +343,8 @@ QList<SubtitleCue> subtitleCuesFromJson(const QJsonArray &array)
         cue.text = object.value(QStringLiteral("text")).toString();
         cue.source = object.value(QStringLiteral("source")).toString();
         cue.words = cueWordsFromJson(object.value(QStringLiteral("words")).toArray());
+        cue.styleId = object.value(QStringLiteral("styleId")).toString();
+        cue.styleOverride = object.value(QStringLiteral("styleOverride")).toObject();
         cues.append(cue);
     }
     sortSubtitleCues(cues);
@@ -1821,6 +1827,9 @@ Project Project::fromJson(const QJsonObject &object, QString *errorOut)
     // Version 23 added the teleprompter script. Nothing to migrate; the bump is a gate so an older
     // build does not silently drop the script on save.
     // Version 22 moved the 3D world to After Effects' convention (migrateWorldTo22 above).
+    // Version 38 added TextStyle::caption (the caption layout block) and SubtitleCue::styleId /
+    // styleOverride. Absent keys are the defaults, so older projects render as before; nothing to
+    // migrate. The bump is a gate: an older build would drop the layout and the per-cue styles on save.
     // Version 37 added TextStyle::roles (the word role palette) and Clip::textWordRoles. Absent roles
     // derive from the accent rule, so older projects render as before; nothing to migrate. The bump
     // is a gate: an older build would drop the palette and the per-word roles on save.

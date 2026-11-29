@@ -35,6 +35,8 @@ QVariantList cuesToVariants(const QList<drift::SubtitleCue> &cues)
             {QStringLiteral("text"), cue.text},
             {QStringLiteral("source"), cue.source},
             {QStringLiteral("words"), drift::cueWordsToVariants(cue.words)},
+            {QStringLiteral("styleId"), cue.styleId},
+            {QStringLiteral("styleOverride"), cue.styleOverride.toVariantMap()},
         });
     }
     return out;
@@ -334,6 +336,8 @@ bool SubtitleController::applyText(int track, int clip, const QString &text, con
         cue.source.clear();
         if (i < c->subtitleCues.size() && std::abs(c->subtitleCues.at(i).startUs - cue.startUs) <= frameUs) {
             cue.source = c->subtitleCues.at(i).source;
+            cue.styleId = c->subtitleCues.at(i).styleId;
+            cue.styleOverride = c->subtitleCues.at(i).styleOverride;
             if (cue.words.isEmpty())
                 cue.words = c->subtitleCues.at(i).words;
         }

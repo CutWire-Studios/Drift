@@ -1,0 +1,213 @@
+{
+    "category": "both",
+    "id": "one-word-color",
+    "label": "One word colour",
+    "order": 120,
+    "sampleText": "Make every word count",
+    "style": {
+        "accent": {
+            "color": "#ffff3b30",
+            "colorEnabled": true,
+            "highlight": {
+                "color": "#ffe62828",
+                "enabled": false,
+                "padding": 6,
+                "radius": 4
+            },
+            "n": 3,
+            "outlineColor": "#ff000000",
+            "outlineEnabled": false,
+            "outlineWidth": 0,
+            "phase": 0,
+            "rule": "everyNth",
+            "sizeScale": 1
+        },
+        "align": "center",
+        "animation": {
+            "in": {
+                "params": {
+                    "duration": {
+                        "type": "scalar",
+                        "value": 0.35
+                    },
+                    "ease": {
+                        "type": "text",
+                        "value": "easeOut"
+                    }
+                },
+                "preset": "fade-up-char"
+            },
+            "out": {
+                "params": {
+                    "duration": {
+                        "type": "scalar",
+                        "value": 0.2
+                    },
+                    "ease": {
+                        "type": "text",
+                        "value": "easeIn"
+                    }
+                },
+                "preset": "fade"
+            }
+        },
+        "boxColor": "#80000000",
+        "boxEnabled": false,
+        "boxPadding": 8,
+        "boxRadius": 0,
+        "fontFamily": "Montserrat",
+        "fontWeight": 800,
+        "italic": false,
+        "layers": [
+            {
+                "blend": "normal",
+                "blur": 8,
+                "enabled": true,
+                "id": "shadow",
+                "kind": "shadow",
+                "offsetX": 0,
+                "offsetY": 4,
+                "opacity": 0.6,
+                "paint": {
+                    "color": "#ff000000",
+                    "kind": "solid"
+                },
+                "scope": "all",
+                "spread": 0,
+                "width": 2
+            },
+            {
+                "blend": "normal",
+                "blur": 0,
+                "dash": "solid",
+                "dashOffset": 0,
+                "enabled": true,
+                "id": "stroke",
+                "join": "round",
+                "kind": "stroke",
+                "offsetX": 0,
+                "offsetY": 0,
+                "opacity": 1,
+                "paint": {
+                    "color": "#ff000000",
+                    "kind": "solid"
+                },
+                "scope": "all",
+                "spread": 0,
+                "strokeAlign": "outside",
+                "width": 3
+            },
+            {
+                "blend": "normal",
+                "blur": 0,
+                "enabled": true,
+                "id": "fill",
+                "kind": "fill",
+                "offsetX": 0,
+                "offsetY": 0,
+                "opacity": 1,
+                "paint": {
+                    "color": "#ffffffff",
+                    "kind": "solid"
+                },
+                "scope": "all",
+                "spread": 0,
+                "width": 2
+            }
+        ],
+        "letterSpacing": 0,
+        "lineHeight": 1.2,
+        "packId": "",
+        "pathBend": 0,
+        "pixelSize": 84,
+        "roles": [
+            {
+                "color": "#ffffd640",
+                "colorEnabled": false,
+                "highlight": {
+                    "color": "#ffe62828",
+                    "enabled": false,
+                    "padding": 6,
+                    "radius": 4
+                },
+                "scale": 1,
+                "strokeColor": "#ff000000",
+                "strokeEnabled": false,
+                "strokeWidth": 0
+            },
+            {
+                "color": "#ffffd640",
+                "colorEnabled": false,
+                "highlight": {
+                    "color": "#ffe62828",
+                    "enabled": false,
+                    "padding": 6,
+                    "radius": 4
+                },
+                "scale": 1,
+                "strokeColor": "#ff000000",
+                "strokeEnabled": false,
+                "strokeWidth": 0
+            },
+            {
+                "color": "#ffff3b30",
+                "colorEnabled": true,
+                "highlight": {
+                    "color": "#ffe62828",
+                    "enabled": false,
+                    "padding": 6,
+                    "radius": 4
+                },
+                "scale": 1,
+                "strokeColor": "#ff000000",
+                "strokeEnabled": false,
+                "strokeWidth": 0
+            },
+            {
+                "color": "#ffffd640",
+                "colorEnabled": false,
+                "highlight": {
+                    "color": "#ffe62828",
+                    "enabled": false,
+                    "padding": 6,
+                    "radius": 4
+                },
+                "scale": 1,
+                "strokeColor": "#ff000000",
+                "strokeEnabled": false,
+                "strokeWidth": 0
+            },
+            {
+                "color": "#ffffd640",
+                "colorEnabled": false,
+                "highlight": {
+                    "color": "#ffe62828",
+                    "enabled": false,
+                    "padding": 6,
+                    "radius": 4
+                },
+                "scale": 1,
+                "strokeColor": "#ff000000",
+                "strokeEnabled": false,
+                "strokeWidth": 0
+            }
+        ],
+        "strikethroughEnabled": false,
+        "textCase": "none",
+        "underlineColor": "#ffe62828",
+        "underlineEnabled": false,
+        "underlineOffset": 4,
+        "underlineWidth": 6,
+        "valign": "center",
+        "wordHighlight": {
+            "color": "#ffe62828",
+            "enabled": false,
+            "padding": 6,
+            "radius": 4
+        },
+        "wordWrap": true
+    },
+    "tags": [
+        "word-pop"
+    ]
+}

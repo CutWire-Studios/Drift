@@ -1,0 +1,161 @@
+{
+    "category": "text",
+    "id": "chrome",
+    "label": "Chrome",
+    "order": 220,
+    "sampleText": "CHROME",
+    "style": {
+        "accent": {
+            "color": "#ffffd640",
+            "colorEnabled": false,
+            "highlight": {
+                "color": "#ffe62828",
+                "enabled": false,
+                "padding": 6,
+                "radius": 4
+            },
+            "n": 2,
+            "outlineColor": "#ff000000",
+            "outlineEnabled": false,
+            "outlineWidth": 0,
+            "phase": 0,
+            "rule": "none",
+            "sizeScale": 1
+        },
+        "align": "center",
+        "animation": {
+            "in": {
+                "params": {
+                    "duration": {
+                        "type": "scalar",
+                        "value": 0.5
+                    },
+                    "ease": {
+                        "type": "text",
+                        "value": "easeOut"
+                    }
+                },
+                "preset": "zoom-out"
+            },
+            "out": {
+                "params": {
+                    "duration": {
+                        "type": "scalar",
+                        "value": 0.4
+                    },
+                    "ease": {
+                        "type": "text",
+                        "value": "easeIn"
+                    }
+                },
+                "preset": "fade-scale"
+            }
+        },
+        "boxColor": "#80000000",
+        "boxEnabled": false,
+        "boxPadding": 8,
+        "boxRadius": 0,
+        "fontFamily": "Rubik One",
+        "fontWeight": 400,
+        "italic": false,
+        "layers": [
+            {
+                "blend": "normal",
+                "blur": 8,
+                "enabled": true,
+                "id": "shadow",
+                "kind": "shadow",
+                "offsetX": 0,
+                "offsetY": 5,
+                "opacity": 0.5,
+                "paint": {
+                    "color": "#ff000000",
+                    "kind": "solid"
+                },
+                "scope": "all",
+                "spread": 0,
+                "width": 2
+            },
+            {
+                "blend": "normal",
+                "blur": 0,
+                "dash": "solid",
+                "dashOffset": 0,
+                "enabled": true,
+                "id": "stroke",
+                "join": "round",
+                "kind": "stroke",
+                "offsetX": 0,
+                "offsetY": 0,
+                "opacity": 1,
+                "paint": {
+                    "color": "#ff2a2a2a",
+                    "kind": "solid"
+                },
+                "scope": "all",
+                "spread": 0,
+                "strokeAlign": "outside",
+                "width": 1
+            },
+            {
+                "blend": "normal",
+                "blur": 0,
+                "enabled": true,
+                "id": "fill",
+                "kind": "fill",
+                "offsetX": 0,
+                "offsetY": 0,
+                "opacity": 1,
+                "paint": {
+                    "color": "#ffffffff",
+                    "effect": {
+                        "id": "chrome",
+                        "params": {
+                            "bands": {
+                                "type": "scalar",
+                                "value": 2
+                            },
+                            "colorA": {
+                                "type": "color",
+                                "value": "#fff0f5ff"
+                            },
+                            "colorB": {
+                                "type": "color",
+                                "value": "#ff283246"
+                            },
+                            "speed": {
+                                "type": "scalar",
+                                "value": 0.2
+                            }
+                        }
+                    },
+                    "kind": "effect"
+                },
+                "scope": "all",
+                "spread": 0,
+                "width": 2
+            }
+        ],
+        "letterSpacing": 0,
+        "lineHeight": 1.2,
+        "packId": "",
+        "pathBend": 0,
+        "pixelSize": 96,
+        "strikethroughEnabled": false,
+        "textCase": "none",
+        "underlineColor": "#ffe62828",
+        "underlineEnabled": false,
+        "underlineOffset": 4,
+        "underlineWidth": 6,
+        "valign": "center",
+        "wordHighlight": {
+            "color": "#ffe62828",
+            "enabled": false,
+            "padding": 6,
+            "radius": 4
+        },
+        "wordWrap": true
+    },
+    "tags": [
+    ]
+}

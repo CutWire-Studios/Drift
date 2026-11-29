@@ -626,6 +626,8 @@ add_library(driftcore STATIC
     src/core/text/animation/TextAnimator.cpp
     src/core/text/TextStyle.h
     src/core/text/TextStyle.cpp
+    src/core/text/CaptionPages.h
+    src/core/text/CaptionPages.cpp
     src/core/text/TextPresetStore.h
     src/core/text/TextPresetStore.cpp
     src/core/effects/EffectStackStore.h
@@ -701,6 +703,13 @@ qt_add_resources(driftcore "drift_text_animations"
     PREFIX "/text-animations"
     BASE "${CMAKE_SOURCE_DIR}/presets/text-animations"
     FILES ${DRIFT_TEXT_ANIMATION_FILES}
+)
+
+file(GLOB DRIFT_TEXT_STYLE_FILES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/presets/text-styles/*.json")
+qt_add_resources(driftcore "drift_text_styles"
+    PREFIX "/text-styles"
+    BASE "${CMAKE_SOURCE_DIR}/presets/text-styles"
+    FILES ${DRIFT_TEXT_STYLE_FILES}
 )
 
 file(GLOB DRIFT_TITLE_TEMPLATE_FILES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/presets/title-templates/*.json")
@@ -1635,6 +1644,8 @@ target_sources(driftapp PRIVATE
     src/app/editor/sessions/MaskingController.cpp
     src/app/editor/sessions/SubtitleController.h
     src/app/editor/sessions/SubtitleController.cpp
+    src/app/editor/sessions/CaptionStyleController.h
+    src/app/editor/sessions/CaptionStyleController.cpp
     src/app/editor/sessions/TeleprompterController.h
     src/app/editor/sessions/TeleprompterController.cpp
     src/app/editor/sessions/SubtitleCueModel.h
@@ -2414,6 +2425,9 @@ qt_add_qml_module(drift
         src/qml/components/transitions/TransitionPickerPopup.qml
         src/qml/components/assets/TextStyleUserCard.qml
         src/qml/components/assets/TextStylePackCard.qml
+        src/qml/components/assets/CaptionStyleCell.qml
+        src/qml/components/assets/CaptionStyleGallery.qml
+        src/qml/components/assets/CaptionCustomizePanel.qml
         src/qml/components/assets/StockAudioRow.qml
         src/qml/components/assets/StickerPresetCard.qml
         src/qml/components/assets/ShapePresetCard.qml
@@ -2943,6 +2957,7 @@ qt_add_qml_module(drift
         src/qml/components/android/pages/AndroidBlendingPage.qml
         src/qml/components/android/pages/AndroidDetailsPage.qml
         src/qml/components/android/pages/AndroidSubtitlesPage.qml
+        src/qml/components/android/pages/AndroidCaptionsPage.qml
         src/qml/components/android/pages/AndroidShapeStylePage.qml
         src/qml/components/android/pages/AndroidStabilizePage.qml
         src/qml/components/android/pages/AndroidMotionPage.qml

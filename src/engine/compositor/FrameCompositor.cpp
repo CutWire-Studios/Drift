@@ -36,6 +36,7 @@
 #include "core/project/media/MediaAsset.h"
 #include "core/shapes/ShapePath.h"
 #include "core/project/SubtitleCue.h"
+#include "core/text/CaptionPages.h"
 #include "core/base/Time.h"
 #include "core/edit/TimelineOps.h"
 #include "core/project/Transition.h"
@@ -1368,9 +1369,9 @@ int karaokeWordIndex(const drift::Clip &clip, drift::TimeUs timelineUs)
                                     clip.timelineStart + clip.timelineDuration, timelineUs);
 }
 
-int karaokeWordIndex(const drift::Clip &clip, const drift::SubtitleCue &cue, drift::TimeUs localUs)
+int karaokeWordIndex(const drift::TextStyle &style, const drift::SubtitleCue &cue, drift::TimeUs localUs)
 {
-    if (clip.textStyle.accent.rule != drift::WordAccentRule::Karaoke)
+    if (style.accent.rule != drift::WordAccentRule::Karaoke)
         return -1;
     return drift::activeWordIndexAt(cue, localUs);
 }
@@ -1677,17 +1678,41 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
         applyTextBlockMotion(layer, block, &destRect, &opacity, &rotation);
     } else if (clip.type == drift::ClipType::Subtitle) {
         const drift::TimeUs localUs = timelineUs - clip.timelineStart;
-        const drift::SubtitleCue *cue = activeSubtitleCueAt(clip.subtitleCues, localUs);
+        const drift::SubtitleCue *cue = nullptr;
+        drift::TextStyle cueStyle = textClip->textStyle;
+        QRectF cueRect = layoutRect;
+        drift::TimeUs windowStartUs = 0;
+        drift::TimeUs windowEndUs = 0;
+        std::shared_ptr<const QList<drift::CaptionPage>> pages;
+        if (drift::captionIsPlain(textClip->textStyle, clip.subtitleCues)) {
+            cue = activeSubtitleCueAt(clip.subtitleCues, localUs);
+            if (cue) {
+                windowStartUs = cue->startUs;
+                windowEndUs = cue->endUs;
+            }
+        } else {
+            pages = drift::captionPagesForClip(textClip->textStyle, clip.subtitleCues);
+            if (const drift::CaptionPage *page = drift::captionPageAt(*pages, localUs)) {
+                cue = &page->cue;
+                windowStartUs = page->windowStartUs;
+                windowEndUs = page->windowEndUs;
+                cueStyle = drift::captionCueStyle(textClip->textStyle, page->cue);
+                if (cueStyle.caption.positionY >= 0.0) {
+                    cueStyle.valign = drift::TextVAlign::Middle;
+                    cueRect.moveCenter(QPointF(cueRect.center().x(), cueStyle.caption.positionY * projectHeight * renderScale));
+                }
+            }
+        }
         if (!cue || cue->text.trimmed().isEmpty())
             return layer;
 
         // Each cue animates in and out on its own window, so cues play one after another.
         drift::textanim::BlockProps block;
         const QRectF rasterRect =
-            fillTextLayer(layer, textClip->textStyle, cue->text, layoutRect, contentRenderScale,
-                          karaokeWordIndex(clip, *cue, localUs), drift::text::wordMarksFromCue(cue->words),
-                          clip.timelineStart + cue->startUs,
-                          cue->endUs - cue->startUs, timelineUs, projectFps, &block);
+            fillTextLayer(layer, cueStyle, cue->text, cueRect, contentRenderScale,
+                          karaokeWordIndex(cueStyle, *cue, localUs), drift::text::wordMarksFromCue(cue->words),
+                          clip.timelineStart + windowStartUs,
+                          windowEndUs - windowStartUs, timelineUs, projectFps, &block);
         if (!layer.hasPixels())
             return layer;
         layer.effects = resolvedClipEffects(clip, clipTimeUs);

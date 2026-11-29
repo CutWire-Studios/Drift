@@ -6,7 +6,22 @@
 #include "core/text/TextPresetStore.h"
 
 #include <QCoreApplication>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <QJsonArray>
+#include <QJsonDocument>
+#include <QMutex>
+#include <QMutexLocker>
+#include <QStandardPaths>
+
+#include <algorithm>
+
+// Static-library resources are only pulled into the link when something references them.
+static void initTextStyleResources()
+{
+    Q_INIT_RESOURCE(drift_text_styles);
+}
 
 namespace drift {
 
@@ -335,594 +350,16 @@ void setSolidFill(TextStyle &style, const QColor &color)
     fill->paint.color = color;
 }
 
-// ---------------------------------------------------------------------------------------------
-// Built-in packs
-
-namespace {
-
-// The legacy decorations as layers, in the order they were painted: shadow, glow, outline, fill.
-TextShadingLayer legacyShadow(bool enabled = true, const QColor &color = QColor(0, 0, 0), double offsetX = 0.0,
-                              double offsetY = 4.0, double blur = 8.0, double opacity = 0.6)
+QList<TextPreset> textPresets()
 {
-    TextShadingLayer layer = shadowLayer(color, offsetX, offsetY, blur, opacity);
-    layer.enabled = enabled;
-    return layer;
-}
-
-TextShadingLayer legacyGlow(bool enabled = true, const QColor &color = QColor(255, 255, 255), double radius = 18.0,
-                            double opacity = 0.8)
-{
-    TextShadingLayer layer = glowLayer(color, radius, opacity);
-    layer.enabled = enabled;
-    return layer;
-}
-
-TextShadingLayer legacyStroke(double width, const QColor &color = QColor(Qt::black), bool enabled = true)
-{
-    TextShadingLayer layer = strokeLayer(width, color);
-    layer.enabled = enabled;
-    return layer;
-}
-
-TextShadingLayer gradientFillLayer(const char *gradientPresetId, double angle,
-                                   TextGradientSpace space = TextGradientSpace::Block, double offsetSpeed = 0.0,
-                                   bool repeat = false, const QString &id = QStringLiteral("fill"))
-{
-    TextShadingLayer layer = solidFillLayer(Qt::white, id);
-    layer.paint.kind = TextPaintKind::Gradient;
-    for (const TextGradientPreset &preset : textGradientPresets())
-        if (preset.id == QLatin1String(gradientPresetId))
-            layer.paint.gradient = preset.gradient;
-    layer.paint.gradient.angle = angle;
-    layer.paint.gradient.space = space;
-    layer.paint.gradient.offsetSpeed = offsetSpeed;
-    layer.paint.gradient.repeat = repeat;
-    return layer;
-}
-
-TextShadingLayer effectLayer(const char *effectId, const QMap<QString, VectorSlotValue> &params,
-                             const QColor &tint = Qt::white, BlendMode blend = BlendMode::Normal,
-                             const QString &id = QStringLiteral("fill"))
-{
-    TextShadingLayer layer = solidFillLayer(tint, id);
-    layer.paint.kind = TextPaintKind::Effect;
-    layer.paint.effect.id = QLatin1String(effectId);
-    layer.paint.effect.params = params;
-    layer.blend = blend;
-    return layer;
-}
-
-TextShadingLayer extrudeLayer(const QColor &color, double depth, double angle = 45.0, int steps = 8,
-                              double darken = 0.5)
-{
-    TextShadingLayer layer = solidFillLayer(color, QStringLiteral("extrude"));
-    layer.kind = TextLayerKind::Extrude;
-    layer.width = depth;
-    layer.extrudeSteps = steps;
-    layer.extrudeAngle = angle;
-    layer.extrudeDarken = darken;
-    return layer;
-}
-
-VectorSlotValue num(double v) { return VectorSlotValue::fromScalar(v); }
-VectorSlotValue txt(const char *v) { return VectorSlotValue::fromText(QLatin1String(v)); }
-VectorSlotValue col(const QColor &c) { return VectorSlotValue::fromColor(c); }
-
-TextAnimationSlot presetSlot(const char *presetId, double durationS, const char *ease,
-                             const QMap<QString, VectorSlotValue> &extra = {})
-{
-    TextAnimationSlot slot;
-    slot.presetId = QLatin1String(presetId);
-    slot.params = extra;
-    slot.params.insert(QStringLiteral("duration"), num(durationS));
-    slot.params.insert(QStringLiteral("ease"), txt(ease));
-    return slot;
-}
-
-// Loop presets carry their own speed / amount params and no duration or ease.
-TextAnimationSlot loopSlot(const char *presetId, const QMap<QString, VectorSlotValue> &params = {})
-{
-    TextAnimationSlot slot;
-    slot.presetId = QLatin1String(presetId);
-    slot.params = params;
-    return slot;
-}
-
-QList<TextPreset> buildPresets()
-{
-    QList<TextPreset> presets;
-    const auto add = [&](const char *id, const char *label, const TextStyle &style, const char *sample) {
-        TextStyle pack = style;
-        pack.roles = {};
-        if (pack.accent.rule != WordAccentRule::None) {
-            pack.roles.append(WordRoleStyle{});
-            syncAccentRole(pack);
-        }
-        presets.append({QLatin1String(id), QCoreApplication::translate("TextStyle", label), pack,
-                        QCoreApplication::translate("TextStyle", sample)});
-    };
-    const auto byWord = [] { return QMap<QString, VectorSlotValue>{{QStringLiteral("unit"), txt("word")}}; };
-    const auto byChar = [] { return QMap<QString, VectorSlotValue>{{QStringLiteral("unit"), txt("character")}}; };
-
-    {
-        TextStyle s;
-        s.fontWeight = 400;
-        add("plain", "Plain", s, "Just text");
-    }
-    {
-        TextStyle s;
-        s.fontWeight = 800;
-        add("bold", "Bold", s, "Just text");
-    }
-    {
-        TextStyle s;
-        s.fontFamily = QStringLiteral("Montserrat");
-        s.pixelSize = 96;
-        s.fontWeight = 800;
-        s.layers = {legacyShadow(true, QColor(0, 0, 0), 0.0, 6.0, 16.0, 0.45), legacyStroke(2.0),
-                    gradientFillLayer("mono", 90.0)};
-        s.animation.in = presetSlot("rise", 0.5, "easeOut", byWord());
-        s.animation.out = presetSlot("fade-scale", 0.4, "easeIn");
-        add("title", "Title", s, "Main Title");
-    }
-    {
-        TextStyle s;
-        s.fontFamily = QStringLiteral("Inter");
-        s.pixelSize = 40;
-        s.fontWeight = 500;
-        s.valign = TextVAlign::Bottom;
-        s.boxEnabled = true;
-        s.boxColor = QColor(0, 0, 0, 140);
-        s.boxPadding = 10.0;
-        s.boxRadius = 6.0;
-        s.animation.in = presetSlot("fade", 0.3, "easeOut");
-        s.animation.out = presetSlot("fade", 0.25, "easeIn");
-        add("subtitle", "Subtitle", s, "A supporting line");
-    }
-    {
-        TextStyle s;
-        s.fontFamily = QStringLiteral("Poppins");
-        s.pixelSize = 48;
-        s.fontWeight = 700;
-        s.align = TextAlign::Left;
-        s.valign = TextVAlign::Bottom;
-        s.boxEnabled = true;
-        s.boxColor = QColor(0, 0, 0, 160);
-        s.boxPadding = 12.0;
-        s.animation.in = presetSlot("slide-right", 0.5, "easeOut");
-        s.animation.out = presetSlot("slide-left", 0.4, "easeInOut");
-        add("lower-third", "Lower third", s, "Alex Rivera · Host");
-    }
-    {
-        TextStyle s;
-        s.fontFamily = QStringLiteral("Oswald");
-        s.pixelSize = 44;
-        s.fontWeight = 600;
-        s.valign = TextVAlign::Bottom;
-        s.layers = {legacyShadow(), legacyStroke(3.0), solidFillLayer(Qt::white)};
-        s.animation.in = presetSlot("pop", 0.25, "back", {{QStringLiteral("unit"), txt("word")}, {QStringLiteral("stagger"), num(0.03)}});
-        s.animation.out = presetSlot("fade", 0.15, "easeIn");
-        add("caption", "Caption", s, "Watch until the end");
-    }
-    {
-        TextStyle s;
-        s.fontFamily = QStringLiteral("Playfair Display");
-        s.pixelSize = 64;
-        s.fontWeight = 500;
-        s.italic = true;
-        s.lineHeight = 1.4;
-        s.layers = {legacyGlow(true, QColor(255, 255, 255), 14.0, 0.35), gradientFillLayer("mono", 90.0)};
-        s.animation.in = presetSlot("blur-in-words", 0.7, "easeOut");
-        s.animation.out = presetSlot("fade-shift", 0.5, "easeIn");
-        add("quote", "Quote", s, "Words worth keeping");
-    }
-    {
-        TextStyle s;
-        s.fontFamily = QStringLiteral("Anton");
-        s.pixelSize = 120;
-        s.fontWeight = 400;
-        s.letterSpacing = 2.0;
-        s.layers = {legacyShadow(true, QColor(0, 0, 0), 0.0, 8.0, 14.0), extrudeLayer(QColor(30, 30, 30), 10.0),
-                    legacyStroke(4.0), gradientFillLayer("fire", 90.0)};
-        s.animation.in = presetSlot("stamp", 0.35, "easeIn");
-        s.animation.out = presetSlot("fade-scale", 0.4, "easeIn");
-        add("impact", "Impact", s, "STOP SCROLLING");
-    }
-    {
-        TextStyle s;
-        s.fontFamily = QStringLiteral("Fredoka");
-        s.pixelSize = 80;
-        s.fontWeight = 600;
-        TextShadingLayer outer = strokeLayer(9.0, Qt::black, QStringLiteral("outline"));
-        s.layers = {outer, strokeLayer(5.0, Qt::white), gradientFillLayer("candy", 0.0, TextGradientSpace::Word)};
-        s.animation.in = presetSlot("bounce", 0.6, "bounce", byChar());
-        s.animation.out = presetSlot("shrink", 0.3, "easeIn");
-        s.animation.loop = loopSlot("wave", {{QStringLiteral("amount"), num(0.04)}});
-        add("pop", "Pop", s, "Big news!");
-    }
-    {
-        TextStyle s;
-        s.fontFamily = QStringLiteral("Bebas Neue");
-        s.pixelSize = 110;
-        s.fontWeight = 400;
-        s.letterSpacing = 4.0;
-        const QColor cyan(0, 220, 255);
-        TextShadingLayer fill = effectLayer("neon-pulse", {{QStringLiteral("speed"), num(1.2)}, {QStringLiteral("intensity"), num(0.35)},
-                                                           {QStringLiteral("flicker"), num(0.25)}, {QStringLiteral("colorA"), col(cyan)}},
-                                            QColor(235, 255, 255));
-        s.layers = {glowLayer(cyan, 40.0, 0.5, QStringLiteral("glowouter")), glowLayer(cyan, 14.0, 0.9),
-                    strokeLayer(2.0, cyan), fill};
-        s.animation.in = presetSlot("flicker-in", 0.9, "linear");
-        s.animation.out = presetSlot("fade", 0.3, "easeIn");
-        add("neon", "Neon", s, "NEON NIGHTS");
-    }
-    {
-        TextStyle s;
-        s.fontFamily = QStringLiteral("Pacifico");
-        s.pixelSize = 72;
-        s.fontWeight = 400;
-        s.lineHeight = 1.35;
-        s.layers = {legacyShadow(true, QColor(0, 0, 0), 0.0, 4.0, 6.0), solidFillLayer(Qt::white)};
-        s.animation.in = presetSlot("typewriter", 0.4, "linear", {{QStringLiteral("stagger"), num(0.07)}});
-        s.animation.out = presetSlot("fade", 0.4, "easeIn");
-        add("handwritten", "Handwritten", s, "With love");
-    }
-
-    // Short-form caption packs. Unlike the presets above these carry a per-word accent rule, so the
-    // pack itself decides which words are recoloured, highlighted or scaled up.
-    {
-        TextStyle s;
-        s.fontFamily = QStringLiteral("Anton");
-        s.pixelSize = 96;
-        s.fontWeight = 400;
-        s.layers = {legacyShadow(true, QColor(0, 0, 0), 0.0, 6.0, 10.0), legacyStroke(5.0), solidFillLayer(Qt::white)};
-        s.accent.rule = WordAccentRule::FirstWord;
-        s.accent.colorEnabled = true;
-        s.accent.color = QColor(255, 45, 45);
-        s.animation.in = presetSlot("pop", 0.3, "back", byWord());
-        s.animation.out = presetSlot("fade", 0.15, "easeIn");
-        add("hormozi", "Hormozi", s, "Stop wasting time");
-    }
-    {
-        TextStyle s;
-        s.fontFamily = QStringLiteral("Montserrat");
-        s.pixelSize = 84;
-        s.fontWeight = 800;
-        s.layers = {legacyShadow(), legacyStroke(3.0), solidFillLayer(Qt::white)};
-        s.accent.rule = WordAccentRule::EveryNth;
-        s.accent.n = 3;
-        s.accent.colorEnabled = true;
-        s.accent.color = QColor(255, 59, 48);
-        s.animation.in = presetSlot("fade-up-char", 0.35, "easeOut");
-        s.animation.out = presetSlot("fade", 0.2, "easeIn");
-        add("one-word-color", "One word colour", s, "Make every word count");
-    }
-    {
-        TextStyle s;
-        s.fontFamily = QStringLiteral("Inter");
-        s.pixelSize = 80;
-        s.fontWeight = 800;
-        s.layers = {legacyStroke(2.0), solidFillLayer(Qt::white)};
-        s.accent.rule = WordAccentRule::EveryOther;
-        s.accent.highlight.enabled = true;
-        s.accent.highlight.color = QColor(230, 40, 40);
-        s.accent.highlight.padding = 8.0;
-        s.accent.highlight.radius = 6.0;
-        s.animation.in = presetSlot("slide-up", 0.4, "easeOut", byWord());
-        s.animation.out = presetSlot("fade", 0.2, "easeIn");
-        add("word-background", "Word background", s, "Highlight what matters most");
-    }
-    {
-        TextStyle s;
-        s.fontFamily = QStringLiteral("Montserrat");
-        s.pixelSize = 76;
-        s.fontWeight = 800;
-        s.layers = {solidFillLayer(QColor(20, 20, 20))};
-        s.boxEnabled = true;
-        s.boxColor = QColor(255, 196, 0);
-        s.boxPadding = 14.0;
-        s.boxRadius = 10.0;
-        s.animation.in = presetSlot("wipe", 0.4, "easeOut");
-        s.animation.out = presetSlot("wipe", 0.3, "easeIn");
-        add("sentence-background", "Sentence background", s, "Read this carefully");
-    }
-    {
-        TextStyle s;
-        s.fontFamily = QStringLiteral("League Spartan");
-        s.pixelSize = 88;
-        s.fontWeight = 900;
-        s.layers = {legacyShadow(), legacyStroke(4.0), solidFillLayer(Qt::white)};
-        s.accent.rule = WordAccentRule::Karaoke;
-        s.accent.colorEnabled = true;
-        s.accent.color = QColor(255, 212, 0);
-        s.accent.sizeScale = 1.12;
-        s.animation.in = presetSlot("fade", 0.2, "easeOut");
-        s.animation.out = presetSlot("fade", 0.2, "easeIn");
-        s.animation.loop = loopSlot("karaoke-pop");
-        add("karaoke-pop", "Karaoke pop", s, "Sing along with me");
-    }
-    {
-        TextStyle s;
-        s.fontFamily = QStringLiteral("Inter");
-        s.pixelSize = 78;
-        s.fontWeight = 800;
-        s.layers = {legacyStroke(2.0), solidFillLayer(Qt::white)};
-        s.accent.rule = WordAccentRule::Karaoke;
-        s.accent.highlight.enabled = true;
-        s.accent.highlight.color = QColor(34, 197, 94);
-        s.accent.highlight.padding = 8.0;
-        s.accent.highlight.radius = 8.0;
-        s.animation.in = presetSlot("fade", 0.2, "easeOut");
-        s.animation.out = presetSlot("fade", 0.2, "easeIn");
-        s.animation.loop = loopSlot("karaoke-bounce");
-        add("karaoke-highlight", "Karaoke highlight", s, "Follow the bouncing words");
-    }
-    {
-        TextStyle s;
-        s.fontFamily = QStringLiteral("Montserrat");
-        s.pixelSize = 76;
-        s.fontWeight = 800;
-        s.italic = true;
-        s.layers = {legacyGlow(true, QColor(255, 255, 255), 20.0, 0.9),
-                    gradientFillLayer("holo", 20.0, TextGradientSpace::Glyph, 0.15, true)};
-        s.animation.in = presetSlot("blur-in", 0.6, "easeOut");
-        s.animation.out = presetSlot("fade-scale", 0.5, "easeIn");
-        s.animation.loop = loopSlot("breathe");
-        add("mirage", "Mirage", s, "Soft and dreamy");
-    }
-    {
-        TextStyle s;
-        s.fontFamily = QStringLiteral("Archivo Black");
-        s.pixelSize = 80;
-        s.fontWeight = 400;
-        s.layers = {legacyStroke(2.0), solidFillLayer(Qt::white)};
-        s.underlineEnabled = true;
-        s.underlineColor = QColor(230, 40, 40);
-        s.underlineWidth = 8.0;
-        s.underlineOffset = 8.0;
-        s.animation.in = presetSlot("slide-right", 0.4, "easeOut");
-        s.animation.out = presetSlot("slide-left", 0.35, "easeIn");
-        add("underline", "Underline", s, "Underline this line");
-    }
-    {
-        TextStyle s;
-        s.fontFamily = QStringLiteral("Archivo Black");
-        s.pixelSize = 78;
-        s.fontWeight = 400;
-        s.align = TextAlign::Left;
-        s.wordHighlight.enabled = true;
-        s.wordHighlight.color = QColor(0, 0, 0, 235);
-        s.wordHighlight.padding = 8.0;
-        s.wordHighlight.radius = 2.0;
-        s.accent.rule = WordAccentRule::FirstWord;
-        s.accent.sizeScale = 1.35;
-        s.animation.in = presetSlot("drop", 0.5, "bounce");
-        s.animation.out = presetSlot("fall", 0.5, "easeIn");
-        add("bulky", "Bulky", s, "Big first word");
-    }
-    {
-        TextStyle s;
-        s.fontFamily = QStringLiteral("Montserrat");
-        s.pixelSize = 82;
-        s.fontWeight = 900;
-        // Hollow by default; the accent words are the solid ones.
-        s.layers = {legacyStroke(3.0, QColor(255, 255, 255)), solidFillLayer(QColor(255, 255, 255, 0))};
-        s.accent.rule = WordAccentRule::EveryOther;
-        s.accent.colorEnabled = true;
-        s.accent.color = QColor(255, 255, 255);
-        s.animation.in = presetSlot("converge", 0.6, "easeOut");
-        s.animation.out = presetSlot("fade-scale", 0.4, "easeIn");
-        add("word-outline", "Word outline", s, "Outline every other word");
-    }
-
-    // Showpiece packs: gradients, shader effects, extrusions and arcs on top of the layer stack.
-    {
-        TextStyle s;
-        s.fontFamily = QStringLiteral("Cinzel");
-        s.pixelSize = 84;
-        s.fontWeight = 700;
-        s.letterSpacing = 6.0;
-        TextShadingLayer sheen = effectLayer("shine", {{QStringLiteral("speed"), num(0.4)}, {QStringLiteral("width"), num(0.2)},
-                                                       {QStringLiteral("angle"), num(20.0)}, {QStringLiteral("intensity"), num(0.9)}},
-                                             QColor(0, 0, 0, 0), BlendMode::Screen, QStringLiteral("shine"));
-        s.layers = {legacyShadow(true, QColor(0, 0, 0), 0.0, 6.0, 14.0, 0.5), strokeLayer(1.0, QColor(120, 90, 20)),
-                    gradientFillLayer("gold", 90.0), sheen};
-        s.animation.in = presetSlot("fade", 0.6, "easeOut");
-        s.animation.out = presetSlot("fade", 0.5, "easeIn");
-        add("gold-luxe", "Gold", s, "GOLD STANDARD");
-    }
-    {
-        TextStyle s;
-        s.fontFamily = QStringLiteral("Rubik One");
-        s.pixelSize = 96;
-        s.fontWeight = 400;
-        s.layers = {legacyShadow(true, QColor(0, 0, 0), 0.0, 5.0, 8.0, 0.5), strokeLayer(1.0, QColor(42, 42, 42)),
-                    effectLayer("chrome", {{QStringLiteral("speed"), num(0.2)}, {QStringLiteral("bands"), num(2.0)},
-                                           {QStringLiteral("colorA"), col(QColor(240, 245, 255))},
-                                           {QStringLiteral("colorB"), col(QColor(40, 50, 70))}})};
-        s.animation.in = presetSlot("zoom-out", 0.5, "easeOut");
-        s.animation.out = presetSlot("fade-scale", 0.4, "easeIn");
-        add("chrome", "Chrome", s, "CHROME");
-    }
-    {
-        TextStyle s;
-        s.fontFamily = QStringLiteral("Rubik One");
-        s.pixelSize = 100;
-        s.fontWeight = 400;
-        s.layers = {extrudeLayer(QColor(60, 30, 90), 16.0), legacyStroke(3.0), gradientFillLayer("sunset", 90.0)};
-        s.animation.in = presetSlot("drop", 0.5, "bounce", byWord());
-        s.animation.out = presetSlot("fall", 0.5, "easeIn");
-        add("retro-3d", "Retro 3D", s, "TOTALLY RAD");
-    }
-    {
-        TextStyle s;
-        s.fontFamily = QStringLiteral("DM Sans");
-        s.pixelSize = 88;
-        s.fontWeight = 800;
-        TextShadingLayer a = solidFillLayer(QColor(255, 0, 255), QStringLiteral("glitcha"));
-        a.offsetX = -4.0;
-        a.blend = BlendMode::Screen;
-        a.opacity = 0.8;
-        TextShadingLayer b = solidFillLayer(QColor(0, 255, 255), QStringLiteral("glitchb"));
-        b.offsetX = 4.0;
-        b.blend = BlendMode::Screen;
-        b.opacity = 0.8;
-        s.layers = {a, b, effectLayer("glitch", {{QStringLiteral("speed"), num(6.0)}, {QStringLiteral("amount"), num(10.0)},
-                                                 {QStringLiteral("block"), num(8.0)}})};
-        s.animation.in = presetSlot("glitch-in", 0.3, "linear");
-        s.animation.out = presetSlot("glitch-in", 0.3, "linear");
-        s.animation.loop = loopSlot("jitter", {{QStringLiteral("amount"), num(0.8)}, {QStringLiteral("angle"), num(0.0)}});
-        add("glitch", "Glitch", s, "SIGNAL LOST");
-    }
-    {
-        TextStyle s;
-        s.fontFamily = QStringLiteral("Fredoka");
-        s.pixelSize = 92;
-        s.fontWeight = 700;
-        s.layers = {extrudeLayer(Qt::black, 8.0), strokeLayer(10.0, Qt::white, QStringLiteral("outline")),
-                    strokeLayer(6.0, Qt::black), solidFillLayer(QColor(255, 214, 64))};
-        s.animation.in = presetSlot("stamp", 0.35, "easeIn");
-        s.animation.out = presetSlot("pop", 0.3, "easeIn");
-        s.animation.loop = loopSlot("sway");
-        add("comic", "Comic", s, "KAPOW!");
-    }
-    {
-        TextStyle s;
-        s.fontFamily = QStringLiteral("Anton");
-        s.pixelSize = 110;
-        s.fontWeight = 400;
-        s.letterSpacing = 2.0;
-        s.layers = {glowLayer(QColor(255, 120, 0), 22.0, 0.8), gradientFillLayer("fire", 90.0)};
-        s.animation.in = presetSlot("rise", 0.5, "easeOut", {{QStringLiteral("unit"), txt("character")}, {QStringLiteral("order"), txt("random")}});
-        s.animation.out = presetSlot("fade-scale", 0.4, "easeIn");
-        s.animation.loop = loopSlot("flicker", {{QStringLiteral("intensity"), num(0.15)}});
-        add("fire", "Fire", s, "ON FIRE");
-    }
-    {
-        TextStyle s;
-        s.fontFamily = QStringLiteral("Bebas Neue");
-        s.pixelSize = 110;
-        s.fontWeight = 400;
-        s.letterSpacing = 4.0;
-        s.layers = {glowLayer(Qt::white, 18.0, 0.7), strokeLayer(2.0, QColor(140, 210, 255)), gradientFillLayer("ice", 90.0)};
-        s.animation.in = presetSlot("converge", 0.7, "easeOut");
-        s.animation.out = presetSlot("fade-scale", 0.5, "easeIn");
-        add("ice", "Ice", s, "FROZEN");
-    }
-    {
-        TextStyle s;
-        s.fontFamily = QStringLiteral("Fredoka");
-        s.pixelSize = 84;
-        s.fontWeight = 600;
-        s.layers = {strokeLayer(6.0, QColor(255, 110, 199)), gradientFillLayer("candy", 0.0, TextGradientSpace::Word)};
-        s.animation.in = presetSlot("bounce", 0.6, "bounce", byChar());
-        s.animation.out = presetSlot("shrink", 0.3, "easeIn");
-        s.animation.loop = loopSlot("wave", {{QStringLiteral("amount"), num(0.05)}});
-        add("candy", "Candy", s, "Sweet treats");
-    }
-    {
-        TextStyle s;
-        s.fontFamily = QStringLiteral("Plus Jakarta Sans");
-        s.pixelSize = 80;
-        s.fontWeight = 800;
-        s.pathBend = 30.0;
-        s.layers = {legacyShadow(true, QColor(0, 0, 0), 0.0, 4.0, 0.0, 0.35), strokeLayer(14.0, Qt::white, QStringLiteral("outline")),
-                    strokeLayer(4.0, QColor(255, 59, 48)), solidFillLayer(Qt::white)};
-        s.animation.in = presetSlot("spin-in", 0.5, "back");
-        s.animation.out = presetSlot("shrink", 0.3, "easeIn");
-        add("sticker", "Sticker", s, "Sticker!");
-    }
-    {
-        TextStyle s;
-        s.fontFamily = QStringLiteral("Poppins");
-        s.pixelSize = 92;
-        s.fontWeight = 900;
-        s.layers = {legacyStroke(3.0), gradientFillLayer("rainbow", 0.0, TextGradientSpace::Glyph, 0.25, true)};
-        s.animation.in = presetSlot("rain", 0.5, "easeOut");
-        s.animation.out = presetSlot("fade-scale", 0.4, "easeIn");
-        s.animation.loop = loopSlot("wave");
-        add("rainbow", "Rainbow wave", s, "Taste the rainbow");
-    }
-    {
-        TextStyle s;
-        s.fontFamily = QStringLiteral("Cormorant Garamond");
-        s.pixelSize = 72;
-        s.fontWeight = 500;
-        s.letterSpacing = 14.0;
-        s.layers = {legacyGlow(true, QColor(255, 255, 255), 12.0, 0.25), gradientFillLayer("mono", 90.0)};
-        s.animation.in = presetSlot("snap-together", 1.0, "easeOut");
-        s.animation.out = presetSlot("fade-scale", 0.8, "easeIn");
-        s.animation.loop = loopSlot("tracking-drift");
-        add("cinematic", "Cinematic", s, "THE BEGINNING");
-    }
-    {
-        TextStyle s;
-        s.fontFamily = QStringLiteral("Outfit");
-        s.pixelSize = 88;
-        s.fontWeight = 800;
-        TextShadingLayer shimmer = effectLayer("shimmer", {{QStringLiteral("speed"), num(0.3)}, {QStringLiteral("scale"), num(3.0)},
-                                                           {QStringLiteral("intensity"), num(0.6)}},
-                                               Qt::white, BlendMode::Screen, QStringLiteral("shimmer"));
-        shimmer.opacity = 0.7;
-        s.layers = {glowLayer(Qt::white, 10.0, 0.4), gradientFillLayer("holo", 20.0, TextGradientSpace::Glyph, 0.1, true), shimmer};
-        s.animation.in = presetSlot("flip", 0.45, "back");
-        s.animation.out = presetSlot("flip", 0.35, "easeIn");
-        s.animation.loop = loopSlot("float");
-        add("holo-shimmer", "Shimmer", s, "Shimmer");
-    }
-    {
-        TextStyle s;
-        s.fontFamily = QStringLiteral("Ubuntu");
-        s.pixelSize = 84;
-        s.fontWeight = 700;
-        TextShadingLayer stroke = strokeLayer(3.0, Qt::white);
-        stroke.sketchLength = 6.0;
-        stroke.sketchDeviation = 2.0;
-        stroke.dash = StrokeDash::Dash;
-        TextShadingLayer fill = solidFillLayer(Qt::white);
-        fill.enabled = false;
-        s.layers = {stroke, fill};
-        s.animation.in = presetSlot("typewriter", 0.4, "linear", {{QStringLiteral("stagger"), num(0.06)}});
-        s.animation.out = presetSlot("fade", 0.3, "easeIn");
-        s.animation.loop = loopSlot("jitter", {{QStringLiteral("amount"), num(0.5)}, {QStringLiteral("angle"), num(0.5)}, {QStringLiteral("speed"), num(6.0)}});
-        add("sketch", "Sketch", s, "Rough draft");
-    }
-    {
-        TextStyle s;
-        s.fontFamily = QStringLiteral("Bodoni Moda");
-        s.pixelSize = 80;
-        s.fontWeight = 600;
-        s.italic = true;
-        s.lineHeight = 1.3;
-        s.underlineEnabled = true;
-        s.underlineColor = QColor(255, 255, 255, 180);
-        s.underlineWidth = 2.0;
-        s.underlineOffset = 10.0;
-        s.animation.in = presetSlot("rise-by-word", 0.5, "easeOut");
-        s.animation.out = presetSlot("remove-by-word", 0.4, "easeIn");
-        add("editorial", "Editorial", s, "The quiet issue");
-    }
-
-    return presets;
-}
-
-} // namespace
-
-const QList<TextPreset> &textPresets()
-{
-    static const QList<TextPreset> presets = buildPresets();
-    return presets;
+    return TextStyleCatalog::instance().presets();
 }
 
 std::optional<TextPreset> textPresetForId(const QString &id)
 {
     if (isUserTextPresetId(id))
         return TextPresetStore::instance().presetForId(id);
-    for (const TextPreset &preset : textPresets()) {
-        if (preset.id == id)
-            return preset;
-    }
-    return std::nullopt;
+    return TextStyleCatalog::instance().presetForId(id);
 }
 
 std::optional<TextStyle> textStyleForPresetId(const QString &id)
@@ -1229,6 +666,8 @@ QJsonObject textStyleToJson(const TextStyle &s)
     };
     if (!s.roles.isEmpty())
         json.insert(QStringLiteral("roles"), wordRolesToJson(s.roles));
+    if (!s.caption.isDefault())
+        json.insert(QStringLiteral("caption"), captionLayoutToJson(s.caption));
     // Only scrolling styles carry the keys: projects without a scroll stay byte-identical.
     if (s.scroll != TextScroll::None) {
         json.insert(QStringLiteral("scroll"), textScrollToString(s.scroll));
@@ -1345,6 +784,7 @@ TextStyle textStyleFromJson(const QJsonObject &o)
     s.strikethroughEnabled = o.value(QStringLiteral("strikethroughEnabled")).toBool(s.strikethroughEnabled);
     s.accent =wordAccentFromJson(o.value(QStringLiteral("accent")).toObject());
     s.roles = wordRolesFromJson(o.value(QStringLiteral("roles")).toArray());
+    s.caption = captionLayoutFromJson(o.value(QStringLiteral("caption")).toObject());
 
     if (o.contains(QStringLiteral("layers"))) {
         s.layers.clear();
@@ -1375,6 +815,231 @@ TextStyle textStyleFromJson(const QJsonObject &o)
             s.keyframes.insert(canonical, keyframesFromJson(it.value().toObject()));
     }
     return s;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Caption layout and the pack catalog
+
+QString captionChunkingToString(CaptionChunking chunking)
+{
+    switch (chunking) {
+    case CaptionChunking::Page:
+        return QStringLiteral("page");
+    case CaptionChunking::Accumulate:
+        return QStringLiteral("accumulate");
+    case CaptionChunking::SingleWord:
+        return QStringLiteral("singleWord");
+    case CaptionChunking::KaraokeLine:
+        return QStringLiteral("karaokeLine");
+    case CaptionChunking::Cues:
+        break;
+    }
+    return QStringLiteral("cues");
+}
+
+CaptionChunking captionChunkingFromString(const QString &chunking)
+{
+    if (chunking == QLatin1String("page"))
+        return CaptionChunking::Page;
+    if (chunking == QLatin1String("accumulate"))
+        return CaptionChunking::Accumulate;
+    if (chunking == QLatin1String("singleWord"))
+        return CaptionChunking::SingleWord;
+    if (chunking == QLatin1String("karaokeLine"))
+        return CaptionChunking::KaraokeLine;
+    return CaptionChunking::Cues;
+}
+
+QString captionEmojiToString(CaptionEmoji emoji)
+{
+    switch (emoji) {
+    case CaptionEmoji::Above:
+        return QStringLiteral("above");
+    case CaptionEmoji::Inline:
+        return QStringLiteral("inline");
+    case CaptionEmoji::Off:
+        break;
+    }
+    return QStringLiteral("off");
+}
+
+CaptionEmoji captionEmojiFromString(const QString &emoji)
+{
+    if (emoji == QLatin1String("above"))
+        return CaptionEmoji::Above;
+    if (emoji == QLatin1String("inline"))
+        return CaptionEmoji::Inline;
+    return CaptionEmoji::Off;
+}
+
+QJsonObject captionLayoutToJson(const CaptionLayout &l)
+{
+    return QJsonObject{
+        {QStringLiteral("chunking"), captionChunkingToString(l.chunking)},
+        {QStringLiteral("wordsPerLine"), l.wordsPerLine},
+        {QStringLiteral("linesPerPage"), l.linesPerPage},
+        {QStringLiteral("maxChars"), l.maxChars},
+        {QStringLiteral("pauseBreakMs"), l.pauseBreakMs},
+        {QStringLiteral("positionY"), l.positionY},
+        {QStringLiteral("caseOverride"), textCaseToString(l.caseOverride)},
+        {QStringLiteral("hidePunctuation"), l.hidePunctuation},
+        {QStringLiteral("emoji"), captionEmojiToString(l.emoji)},
+        {QStringLiteral("autoEmphasis"), l.autoEmphasis},
+    };
+}
+
+CaptionLayout captionLayoutFromJson(const QJsonObject &o)
+{
+    CaptionLayout l;
+    l.chunking = captionChunkingFromString(o.value(QStringLiteral("chunking")).toString());
+    l.wordsPerLine = qBound(0, o.value(QStringLiteral("wordsPerLine")).toInt(l.wordsPerLine), 32);
+    l.linesPerPage = qBound(1, o.value(QStringLiteral("linesPerPage")).toInt(l.linesPerPage), 8);
+    l.maxChars = qBound(1, o.value(QStringLiteral("maxChars")).toInt(l.maxChars), 200);
+    l.pauseBreakMs = qBound(0, o.value(QStringLiteral("pauseBreakMs")).toInt(l.pauseBreakMs), 60000);
+    l.positionY = o.value(QStringLiteral("positionY")).toDouble(l.positionY);
+    l.caseOverride = textCaseFromString(o.value(QStringLiteral("caseOverride")).toString());
+    l.hidePunctuation = o.value(QStringLiteral("hidePunctuation")).toBool(l.hidePunctuation);
+    l.emoji = captionEmojiFromString(o.value(QStringLiteral("emoji")).toString());
+    l.autoEmphasis = o.value(QStringLiteral("autoEmphasis")).toBool(l.autoEmphasis);
+    return l;
+}
+
+bool textPresetIsCaption(const TextPreset &preset)
+{
+    return preset.category == QLatin1String("caption") || preset.category == QLatin1String("both");
+}
+
+QJsonObject textPresetToJson(const TextPreset &p)
+{
+    return QJsonObject{
+        {QStringLiteral("id"), p.id},
+        {QStringLiteral("label"), p.label},
+        {QStringLiteral("sampleText"), p.sampleText},
+        {QStringLiteral("category"), p.category},
+        {QStringLiteral("order"), p.order},
+        {QStringLiteral("tags"), QJsonArray::fromStringList(p.tags)},
+        {QStringLiteral("style"), textStyleToJson(p.style)},
+    };
+}
+
+std::optional<TextPreset> textPresetFromJson(const QJsonObject &o)
+{
+    TextPreset p;
+    p.id = o.value(QStringLiteral("id")).toString();
+    if (p.id.isEmpty() || !o.value(QStringLiteral("style")).isObject())
+        return std::nullopt;
+    p.label = o.value(QStringLiteral("label")).toString(p.id);
+    p.sampleText = o.value(QStringLiteral("sampleText")).toString();
+    p.category = o.value(QStringLiteral("category")).toString(p.category);
+    p.order = o.value(QStringLiteral("order")).toInt();
+    for (const QJsonValue &tag : o.value(QStringLiteral("tags")).toArray())
+        p.tags.append(tag.toString());
+    p.style = textStyleFromJson(o.value(QStringLiteral("style")).toObject());
+    return p;
+}
+
+namespace {
+QRecursiveMutex g_styleCatalogMutex;
+}
+
+TextStyleCatalog &TextStyleCatalog::instance()
+{
+    static TextStyleCatalog catalog;
+    return catalog;
+}
+
+QString TextStyleCatalog::userDir()
+{
+    const QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    return base.isEmpty() ? QString() : QDir(base).filePath(QStringLiteral("text-styles"));
+}
+
+void TextStyleCatalog::loadDir(const QString &dir, bool builtIn, bool fromAddon) const
+{
+    const QDir d(dir);
+    for (const QFileInfo &info : d.entryInfoList({QStringLiteral("*.json")}, QDir::Files, QDir::Name)) {
+        QFile file(info.absoluteFilePath());
+        if (!file.open(QIODevice::ReadOnly))
+            continue;
+        std::optional<TextPreset> preset = textPresetFromJson(QJsonDocument::fromJson(file.readAll()).object());
+        if (!preset) {
+            qWarning("text style %s: not a style pack", qPrintable(info.fileName()));
+            continue;
+        }
+        preset->builtIn = builtIn;
+        preset->fromAddon = fromAddon;
+        preset->label = QCoreApplication::translate("TextStyle", preset->label.toUtf8().constData());
+        preset->sampleText = QCoreApplication::translate("TextStyle", preset->sampleText.toUtf8().constData());
+        bool replaced = false;
+        for (TextPreset &existing : m_presets) {
+            if (existing.id == preset->id) {
+                existing = *preset;
+                replaced = true;
+            }
+        }
+        if (!replaced)
+            m_presets.append(*preset);
+    }
+}
+
+void TextStyleCatalog::ensureLoaded() const
+{
+    if (m_loaded)
+        return;
+    m_loaded = true;
+    m_presets.clear();
+    initTextStyleResources();
+    loadDir(QStringLiteral(":/text-styles"), true, false);
+    for (const QString &dir : qEnvironmentVariable("DRIFT_TEXT_STYLES").split(QLatin1Char(':'), Qt::SkipEmptyParts))
+        loadDir(dir, true, false);
+    if (m_addonRoots) {
+        for (const QString &dir : m_addonRoots())
+            loadDir(dir, true, true);
+    }
+    if (!userDir().isEmpty())
+        loadDir(userDir(), false, false);
+    std::stable_sort(m_presets.begin(), m_presets.end(),
+                     [](const TextPreset &a, const TextPreset &b) { return a.order < b.order; });
+}
+
+void TextStyleCatalog::setAddonRootsProvider(QStringList (*provider)())
+{
+    QMutexLocker lock(&g_styleCatalogMutex);
+    m_addonRoots = provider;
+    m_loaded = false;
+    ++m_generation;
+}
+
+void TextStyleCatalog::reload()
+{
+    QMutexLocker lock(&g_styleCatalogMutex);
+    m_loaded = false;
+    ++m_generation;
+    ensureLoaded();
+}
+
+int TextStyleCatalog::generation() const
+{
+    QMutexLocker lock(&g_styleCatalogMutex);
+    return m_generation;
+}
+
+QList<TextPreset> TextStyleCatalog::presets() const
+{
+    QMutexLocker lock(&g_styleCatalogMutex);
+    ensureLoaded();
+    return m_presets;
+}
+
+std::optional<TextPreset> TextStyleCatalog::presetForId(const QString &id) const
+{
+    QMutexLocker lock(&g_styleCatalogMutex);
+    ensureLoaded();
+    for (const TextPreset &preset : m_presets) {
+        if (preset.id == id)
+            return preset;
+    }
+    return std::nullopt;
 }
 
 } // namespace drift

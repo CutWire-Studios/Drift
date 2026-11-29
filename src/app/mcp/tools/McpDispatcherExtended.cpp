@@ -10,6 +10,7 @@
 #include "app/jobs/vision/FaceTrackingController.h"
 #include "app/jobs/vision/StabilizeController.h"
 #include "app/editor/sessions/CurveEditorController.h"
+#include "app/editor/sessions/CaptionStyleController.h"
 #include "app/editor/sessions/TeleprompterController.h"
 #include "app/editor/sessions/MaskingController.h"
 #include "app/jobs/vision/SegmentationController.h"
@@ -4183,6 +4184,34 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
             return unknownTextPresetId(m_controller, preset);
         m_controller->applyTextPreset(ref.track, ref.clip, preset);
         return ok(clipFeedback(ref, {{QStringLiteral("preset"), preset}}));
+    }
+
+    if (tool == QLatin1String("list_caption_styles")) {
+        const QVariantList styles = m_controller->captions()->styles(
+            argString(args, QStringLiteral("chip")).isEmpty() ? QStringLiteral("all") : argString(args, QStringLiteral("chip")),
+            argString(args, QStringLiteral("q")));
+        return ok({{QStringLiteral("styles"), QJsonArray::fromVariantList(styles)}, {QStringLiteral("n"), styles.size()}});
+    }
+
+    if (tool == QLatin1String("apply_caption_style")) {
+        const ClipRef ref = resolveClip(args);
+        if (!ref.valid())
+            return clipRefError(args);
+        if (const QJsonObject wrong = requireKind(ref, {QStringLiteral("subtitle")}, "apply_caption_style"); !wrong.isEmpty())
+            return wrong;
+        const QString style = argString(args, QStringLiteral("style"));
+        if (!style.isEmpty() && !drift::textPresetForId(style))
+            return unknownTextPresetId(m_controller, style);
+        if (args.contains(QStringLiteral("cues"))) {
+            const int changed = m_controller->captions()->applyToCues(
+                ref.track, ref.clip, args.value(QStringLiteral("cues")).toArray().toVariantList(), style);
+            if (changed == 0)
+                return err("bad_args", QStringLiteral("no cue index in range"));
+            return ok(clipFeedback(ref, {{QStringLiteral("style"), style}, {QStringLiteral("cues"), changed}}));
+        }
+        if (!m_controller->captions()->applyStyle(ref.track, ref.clip, style))
+            return err("bad_args", QStringLiteral("Could not apply the caption style"));
+        return ok(clipFeedback(ref, {{QStringLiteral("style"), style}}));
     }
 
     if (tool == QLatin1String("list_user_text_presets"))

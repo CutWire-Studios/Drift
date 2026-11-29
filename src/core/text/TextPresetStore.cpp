@@ -33,6 +33,7 @@ QJsonObject presetToJson(const TextPreset &preset)
 TextPreset presetFromJson(const QJsonObject &o, bool keepId)
 {
     TextPreset preset;
+    preset.builtIn = false;
     if (keepId)
         preset.id = o.value(QStringLiteral("id")).toString();
     preset.label = o.value(QStringLiteral("label")).toString();
@@ -149,6 +150,7 @@ QString TextPresetStore::add(const QString &label, const TextStyle &style,
     ensureLoaded();
 
     TextPreset preset;
+    preset.builtIn = false;
     preset.id = mintId();
     preset.label = trimmed;
     preset.style = style;

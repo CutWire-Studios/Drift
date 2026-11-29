@@ -65,7 +65,7 @@ Item {
     function cloneCues() {
         const next = []
         for (let i = 0; i < cues.length; i++)
-            next.push({ start: cues[i].start, end: cues[i].end, text: cues[i].text, source: cues[i].source, words: cues[i].words })
+            next.push({ start: cues[i].start, end: cues[i].end, text: cues[i].text, source: cues[i].source, words: cues[i].words, styleId: cues[i].styleId, styleOverride: cues[i].styleOverride })
         return next
     }
 
@@ -149,7 +149,7 @@ Item {
         const tailWords = wordSplit
             ? words.slice(headWords).map(w => Object.assign({}, w, { start: w.start - (mid - cur.start), end: w.end - (mid - cur.start) }))
             : []
-        list.splice(index + 1, 0, { start: mid, end: cueEnd, text: tail, source: cur.source, words: tailWords })
+        list.splice(index + 1, 0, { start: mid, end: cueEnd, text: tail, source: cur.source, words: tailWords, styleId: cur.styleId, styleOverride: cur.styleOverride })
         replaceCues(list)
         EditorState.selectedSubtitleCue = index + 1
     }

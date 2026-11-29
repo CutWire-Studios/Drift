@@ -1,0 +1,188 @@
+{
+    "category": "text",
+    "id": "impact",
+    "label": "Impact",
+    "order": 70,
+    "sampleText": "STOP SCROLLING",
+    "style": {
+        "accent": {
+            "color": "#ffffd640",
+            "colorEnabled": false,
+            "highlight": {
+                "color": "#ffe62828",
+                "enabled": false,
+                "padding": 6,
+                "radius": 4
+            },
+            "n": 2,
+            "outlineColor": "#ff000000",
+            "outlineEnabled": false,
+            "outlineWidth": 0,
+            "phase": 0,
+            "rule": "none",
+            "sizeScale": 1
+        },
+        "align": "center",
+        "animation": {
+            "in": {
+                "params": {
+                    "duration": {
+                        "type": "scalar",
+                        "value": 0.35
+                    },
+                    "ease": {
+                        "type": "text",
+                        "value": "easeIn"
+                    }
+                },
+                "preset": "stamp"
+            },
+            "out": {
+                "params": {
+                    "duration": {
+                        "type": "scalar",
+                        "value": 0.4
+                    },
+                    "ease": {
+                        "type": "text",
+                        "value": "easeIn"
+                    }
+                },
+                "preset": "fade-scale"
+            }
+        },
+        "boxColor": "#80000000",
+        "boxEnabled": false,
+        "boxPadding": 8,
+        "boxRadius": 0,
+        "fontFamily": "Anton",
+        "fontWeight": 400,
+        "italic": false,
+        "layers": [
+            {
+                "blend": "normal",
+                "blur": 14,
+                "enabled": true,
+                "id": "shadow",
+                "kind": "shadow",
+                "offsetX": 0,
+                "offsetY": 8,
+                "opacity": 0.6,
+                "paint": {
+                    "color": "#ff000000",
+                    "kind": "solid"
+                },
+                "scope": "all",
+                "spread": 0,
+                "width": 2
+            },
+            {
+                "blend": "normal",
+                "blur": 0,
+                "enabled": true,
+                "extrudeAngle": 45,
+                "extrudeDarken": 0.5,
+                "extrudeSteps": 8,
+                "id": "extrude",
+                "kind": "extrude",
+                "offsetX": 0,
+                "offsetY": 0,
+                "opacity": 1,
+                "paint": {
+                    "color": "#ff1e1e1e",
+                    "kind": "solid"
+                },
+                "scope": "all",
+                "spread": 0,
+                "width": 10
+            },
+            {
+                "blend": "normal",
+                "blur": 0,
+                "dash": "solid",
+                "dashOffset": 0,
+                "enabled": true,
+                "id": "stroke",
+                "join": "round",
+                "kind": "stroke",
+                "offsetX": 0,
+                "offsetY": 0,
+                "opacity": 1,
+                "paint": {
+                    "color": "#ff000000",
+                    "kind": "solid"
+                },
+                "scope": "all",
+                "spread": 0,
+                "strokeAlign": "outside",
+                "width": 4
+            },
+            {
+                "blend": "normal",
+                "blur": 0,
+                "enabled": true,
+                "id": "fill",
+                "kind": "fill",
+                "offsetX": 0,
+                "offsetY": 0,
+                "opacity": 1,
+                "paint": {
+                    "color": "#ffffffff",
+                    "gradient": {
+                        "angle": 90,
+                        "center": [
+                            0.5,
+                            0.5
+                        ],
+                        "kind": "linear",
+                        "offset": 0,
+                        "offsetSpeed": 0,
+                        "oklab": false,
+                        "repeat": false,
+                        "scale": 1,
+                        "space": "block",
+                        "stops": [
+                            {
+                                "color": "#ffffe678",
+                                "pos": 0
+                            },
+                            {
+                                "color": "#ffff5014",
+                                "pos": 0.5
+                            },
+                            {
+                                "color": "#ff780a00",
+                                "pos": 1
+                            }
+                        ]
+                    },
+                    "kind": "gradient"
+                },
+                "scope": "all",
+                "spread": 0,
+                "width": 2
+            }
+        ],
+        "letterSpacing": 2,
+        "lineHeight": 1.2,
+        "packId": "",
+        "pathBend": 0,
+        "pixelSize": 120,
+        "strikethroughEnabled": false,
+        "textCase": "none",
+        "underlineColor": "#ffe62828",
+        "underlineEnabled": false,
+        "underlineOffset": 4,
+        "underlineWidth": 6,
+        "valign": "center",
+        "wordHighlight": {
+            "color": "#ffe62828",
+            "enabled": false,
+            "padding": 6,
+            "radius": 4
+        },
+        "wordWrap": true
+    },
+    "tags": [
+    ]
+}

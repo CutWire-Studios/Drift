@@ -1329,10 +1329,11 @@ ApplicationWindow {
         }
 
         function onSubtitleGenerationFinished(ok, message) {
-            if (ok)
+            if (ok) {
+                showAssetsTab("captions")
                 Toasts.post("success", message.length > 0 ? message : qsTr("Captions created."), undefined,
                             qsTr("Review captions"), function () { ShellBridge.goDeeper({ panel: "subtitles" }) })
-            else
+            } else
                 Toasts.error(message.length > 0
                              ? qsTr("Couldn’t create captions: %1").arg(message)
                              : qsTr("Couldn’t create captions."))

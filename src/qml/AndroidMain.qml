@@ -1144,9 +1144,10 @@ ApplicationWindow {
                 Toasts.success(qsTr("Export finished."))
         }
         function onSubtitleGenerationFinished(ok, message) {
-            if (ok)
+            if (ok) {
                 Toasts.success(message.length > 0 ? message : qsTr("Captions created."))
-            else
+                ShellBridge.main.editorPage.openTool("captions")
+            } else
                 Toasts.error(message.length > 0
                              ? qsTr("Couldn’t create captions: %1").arg(message)
                              : qsTr("Couldn’t create captions."))

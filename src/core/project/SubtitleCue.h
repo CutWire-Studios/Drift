@@ -2,6 +2,7 @@
 
 #include "core/base/Time.h"
 
+#include <QJsonObject>
 #include <QList>
 #include <QString>
 #include <QVariantList>
@@ -44,6 +45,12 @@ struct SubtitleCue
     // Per-word timing, one entry per whitespace-separated token of `text`. Empty for cues with no
     // word timing (hand-written, SRT, or saved before format 36).
     QList<CueWord> words;
+    // Caption style pack this cue switches to ("" = the clip's own style) and a partial TextStyle
+    // JSON laid over it.
+    QString styleId;
+    QJsonObject styleOverride;
+
+    bool sameStyleAs(const SubtitleCue &o) const { return styleId == o.styleId && styleOverride == o.styleOverride; }
 };
 
 // The QML/MCP form of cue words: maps with start/end in seconds relative to the cue, text, and
@@ -94,6 +101,9 @@ void refreshSubtitleClipName(QString &name, const QList<SubtitleCue> &cues);
 // yields short cues whose boundaries are interpolated rather than measured, drifting slightly
 // from the speech in between Whisper's own segment boundaries.
 QList<SubtitleCue> packSubtitleCues(const QList<SubtitleCue> &cues, int maxLineWidth = 42,
-                                    int maxLineCount = 1, int maxWordsPerCue = 0);
+                                    int maxLineCount = 1, int maxWordsPerCue = 0,
+                                    TimeUs longPauseUs = 3 * kUsPerSecond);
+// The cue's measured words, or when it has none, words timed in proportion to their length.
+QList<CueWord> cueWordsOrEstimated(const SubtitleCue &cue);
 
 } // namespace drift

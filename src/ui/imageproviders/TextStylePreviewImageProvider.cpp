@@ -1,6 +1,7 @@
 #include "ui/imageproviders/TextStylePreviewImageProvider.h"
 
 #include "core/project/clip/Clip.h"
+#include "core/text/CaptionPages.h"
 #include "core/text/animation/TextAnimationPreset.h"
 #include "core/text/TextLook.h"
 #include "core/text/TextStyle.h"
@@ -115,7 +116,11 @@ TextStylePreviewImageProvider::TextStylePreviewImageProvider()
 QImage TextStylePreviewImageProvider::requestImage(const QString &id, QSize *size,
                                                    const QSize &requestedSize)
 {
-    const std::optional<drift::TextPreset> preset = drift::textPresetForId(id);
+    // "<presetId>?t=<ms>&word=<n>": a gallery cell on hover asks for the pack at a moment of its
+    // animation, with the n-th word of the sample spoken.
+    const int queryAt = id.indexOf(QLatin1Char('?'));
+    const QUrlQuery query(queryAt >= 0 ? id.mid(queryAt + 1) : QString());
+    const std::optional<drift::TextPreset> preset = drift::textPresetForId(id.left(queryAt >= 0 ? queryAt : id.size()));
     if (!preset) {
         if (size)
             *size = QSize();
@@ -127,12 +132,20 @@ QImage TextStylePreviewImageProvider::requestImage(const QString &id, QSize *siz
 
     drift::Clip clip;
     clip.type = drift::ClipType::Text;
-    clip.textStyle = preset->style;
+    clip.textStyle = drift::captionCueStyle(preset->style, drift::SubtitleCue{});
+    const bool timed = query.hasQueryItem(QStringLiteral("t"));
+    drift::TimeUs timeUs = -1;
+    if (timed) {
+        clip.timelineDuration = 3 * drift::kUsPerSecond;
+        timeUs = static_cast<drift::TimeUs>(query.queryItemValue(QStringLiteral("t")).toInt()) * 1000;
+    }
 
     const QString sample = preset->sampleText.isEmpty() ? kFallbackSample : preset->sampleText;
     // A karaoke pack accents nothing at all without a playhead, so the card borrows the second word.
-    const int activeWord = preset->style.accent.rule == drift::WordAccentRule::Karaoke ? 1 : -1;
-    const QImage card = renderTextCard(clip, sample, QSize(width, height), width / kReferenceWidth, -1, activeWord);
+    int activeWord = preset->style.accent.rule == drift::WordAccentRule::Karaoke ? 1 : -1;
+    if (query.hasQueryItem(QStringLiteral("word")))
+        activeWord = query.queryItemValue(QStringLiteral("word")).toInt();
+    const QImage card = renderTextCard(clip, sample, QSize(width, height), width / kReferenceWidth, timeUs, activeWord);
     if (size)
         *size = card.size();
     return card;

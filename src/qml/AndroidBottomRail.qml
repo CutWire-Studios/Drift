@@ -101,6 +101,7 @@ Item {
                     transform, animation, effects, mask, blending, details]
         case "subtitle":
             return [tool("subtitles", qsTr("Subtitles"), Theme.icons.captions),
+                    tool("captions", qsTr("Captions"), Theme.icons.sparkles),
                     tool("textStyle", qsTr("Text style"), Theme.icons.brush), transform, blending, details]
         case "shape":
             return [tool("shapeStyle", qsTr("Shape style"), Theme.icons.shapes), transform, animation,

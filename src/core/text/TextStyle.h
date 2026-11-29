@@ -106,6 +106,36 @@ struct WordRoleStyle
     bool operator==(const WordRoleStyle &o) const;
 };
 
+// How a subtitle clip pages its words. Cues leaves the cues as transcribed; the rest re-page the
+// cues' words at render time. Only subtitle clips read it.
+enum class CaptionChunking { Cues, Page, Accumulate, SingleWord, KaraokeLine };
+enum class CaptionEmoji { Off, Above, Inline };
+
+QString captionChunkingToString(CaptionChunking chunking);
+CaptionChunking captionChunkingFromString(const QString &chunking);
+QString captionEmojiToString(CaptionEmoji emoji);
+CaptionEmoji captionEmojiFromString(const QString &emoji);
+
+struct CaptionLayout
+{
+    CaptionChunking chunking = CaptionChunking::Cues;
+    int wordsPerLine = 0; // 0 = wrap by maxChars only
+    int linesPerPage = 2;
+    int maxChars = 42;    // per line
+    int pauseBreakMs = 3000;
+    double positionY = -1.0; // centre of the text as a fraction of canvas height; <0 keeps the clip's placement
+    TextCase caseOverride = TextCase::None;
+    bool hidePunctuation = false;
+    CaptionEmoji emoji = CaptionEmoji::Off; // stored for the emoji pass
+    bool autoEmphasis = false;              // stored for the emphasis pass
+
+    bool isDefault() const { return *this == CaptionLayout{}; }
+    bool operator==(const CaptionLayout &) const = default;
+};
+
+QJsonObject captionLayoutToJson(const CaptionLayout &layout);
+CaptionLayout captionLayoutFromJson(const QJsonObject &o);
+
 struct TextStyle
 {
     QString packId; // last applied style pack; cleared once the style is hand-edited
@@ -156,6 +186,7 @@ struct TextStyle
     // The role palette, indexed by role. Empty (or shorter than the role) derives the role from
     // `accent`: the rule's role takes its look, every other role is plain.
     QList<WordRoleStyle> roles;
+    CaptionLayout caption;
 
     // In / Out / Loop motion (presets or inline animators) evaluated per fragment.
     TextAnimationSet animation;
@@ -226,11 +257,51 @@ struct TextPreset
     // Short phrase shown on picker thumbnails — chosen to demo the pack's look
     // (accents, wrap, weight) rather than a meaningless filler line.
     QString sampleText;
+    // "text" packs show in the Text tab, "caption" packs in the Captions gallery, "both" in either.
+    QString category = QStringLiteral("text");
+    int order = 0;
+    QStringList tags; // gallery chips: trending, word-pop, karaoke, box, minimal, emoji, cinematic
+    bool builtIn = true;
+    bool fromAddon = false;
 };
+
+bool textPresetIsCaption(const TextPreset &preset);
+
+// The pack catalog behind textPresets(): JSON files (presets/text-styles/ as Qt resources, then
+// $DRIFT_TEXT_STYLES, the addon roots, the user dir); later roots override ids.
+class TextStyleCatalog
+{
+public:
+    static TextStyleCatalog &instance();
+
+    QList<TextPreset> presets() const;
+    std::optional<TextPreset> presetForId(const QString &id) const;
+    // Bumped by every reload so caches built from pack data can drop themselves.
+    int generation() const;
+
+    void reload();
+    // Where installed addons keep style packs; the app wires it to the addon registry because the
+    // core library does not know about addons.
+    void setAddonRootsProvider(QStringList (*provider)());
+    static QString userDir();
+
+private:
+    TextStyleCatalog() = default;
+    void ensureLoaded() const;
+    void loadDir(const QString &dir, bool builtIn, bool fromAddon) const;
+
+    mutable QList<TextPreset> m_presets;
+    mutable bool m_loaded = false;
+    QStringList (*m_addonRoots)() = nullptr;
+    mutable int m_generation = 0;
+};
+
+QJsonObject textPresetToJson(const TextPreset &preset);
+std::optional<TextPreset> textPresetFromJson(const QJsonObject &o);
 
 // Built-in style packs only. User-saved presets live in TextPresetStore; textPresetForId()
 // resolves both, which is what keeps the preview provider and applyTextPreset kind-agnostic.
-const QList<TextPreset> &textPresets();
+QList<TextPreset> textPresets();
 // By value: a user preset lives in a mutable library that the GUI thread edits while the
 // preview provider resolves ids on the image-loading thread.
 std::optional<TextPreset> textPresetForId(const QString &id);

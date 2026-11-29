@@ -48,6 +48,7 @@ class CurveEditorController;
 class KeyframeController;
 class MaskingController;
 class SubtitleController;
+class CaptionStyleController;
 class TeleprompterController;
 class ColorController;
 class BlendPreviewController;
@@ -111,6 +112,7 @@ class AppController : public QObject
     friend class MaskingController;
     friend class MaskEditSession;
     friend class SubtitleController;
+    friend class CaptionStyleController;
     friend class TeleprompterController;
     friend class RestoreController;
     friend class FaceTrackingController;
@@ -133,6 +135,7 @@ class AppController : public QObject
     Q_MOC_INCLUDE("app/editor/sessions/KeyframeController.h")
     Q_MOC_INCLUDE("app/editor/sessions/MaskingController.h")
     Q_MOC_INCLUDE("app/editor/sessions/SubtitleController.h")
+    Q_MOC_INCLUDE("app/editor/sessions/CaptionStyleController.h")
     Q_MOC_INCLUDE("app/editor/sessions/TeleprompterController.h")
     Q_MOC_INCLUDE("app/color/ColorController.h")
     Q_MOC_INCLUDE("app/editor/BlendPreviewController.h")
@@ -201,6 +204,8 @@ class AppController : public QObject
     // "Use as mask" on bin assets and timeline clips. QML: EditorState.masking.
     Q_PROPERTY(MaskingController *masking READ masking CONSTANT)
     Q_PROPERTY(SubtitleController *subtitles READ subtitles CONSTANT)
+    // The caption style gallery. QML: EditorState.captions.
+    Q_PROPERTY(CaptionStyleController *captions READ captions CONSTANT)
     Q_PROPERTY(TeleprompterController *teleprompter READ teleprompter CONSTANT)
     // Video restore and enhance (decompression, upscaling). QML: EditorState.restore.
     Q_PROPERTY(RestoreController *restore READ restore CONSTANT)
@@ -432,6 +437,7 @@ public:
     KeyframeController *keyframes() const { return m_keyframes; }
     MaskingController *masking() const { return m_masking; }
     SubtitleController *subtitles() const { return m_subtitles; }
+    CaptionStyleController *captions() const { return m_captions; }
     TeleprompterController *teleprompter() const { return m_teleprompter; }
     RestoreController *restore() const { return m_restore; }
     FaceTrackingController *faces() const { return m_faces; }
@@ -2825,6 +2831,7 @@ protected:
     KeyframeController *m_keyframes = nullptr;
     MaskingController *m_masking = nullptr;
     SubtitleController *m_subtitles = nullptr;
+    CaptionStyleController *m_captions = nullptr;
     TeleprompterController *m_teleprompter = nullptr;
     RestoreController *m_restore = nullptr;
     FaceTrackingController *m_faces = nullptr;

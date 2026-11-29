@@ -1880,6 +1880,22 @@
           objectSchema(mergeProps({{QStringLiteral("preset"), stringProp(QStringLiteral("Preset id from list_text_presets"))}},
                                   clipRefProps()),
                        {QStringLiteral("preset")}) },
+        { "list_caption_styles", "subtitles", "Caption style gallery",
+          "Returns {styles:[{id, label, sampleText, tags, builtIn, fromAddon}], n}. chip is one of all, "
+          "trending, word-pop, karaoke, box, minimal, emoji, cinematic, mine, addons (default all); q "
+          "matches label and tags. Pass an id to apply_caption_style.",
+          objectSchema({{QStringLiteral("chip"), stringProp(QStringLiteral("Gallery chip; default all"))},
+                        {QStringLiteral("q"), stringProp(QStringLiteral("Case-insensitive substring over label and tags"))}}),
+          true, false, true },
+        { "apply_caption_style", "subtitles", "Style captions per clip or cue",
+          "Apply a caption style id from list_caption_styles to a subtitle clip: its look, word paging "
+          "(page, accumulate, single word, karaoke line), case, position. With cues (0-based indices) "
+          "only those cues switch style and override the clip's; an empty style clears them. An empty "
+          "style without cues is No style, the plain subtitle look.",
+          objectSchema(mergeProps({{QStringLiteral("style"), stringProp(QStringLiteral("Style id from list_caption_styles; empty = none"))},
+                                   {QStringLiteral("cues"), arrayProp(integerProp(QStringLiteral("Cue index")),
+                                                                      QStringLiteral("Cue indices to restyle; omit for the whole clip"))}},
+                                  clipRefProps())) },
         { "list_user_text_presets", "text", "User-saved text styles",
           "Returns {presets:[{id, label}]}. Apply with apply_user_text_preset.",
           objectSchema({}), true, false, true },

@@ -146,6 +146,7 @@ PanelFrame {
         { id: "procedural", label: qsTr("Procedural"), icon: Theme.icons.box, group: 0, body: qsTr("Adjust the generated visual."), needs: ["procedural"] },
         { id: "generator", label: qsTr("Generator"), icon: Theme.icons.asterism, group: 0, body: qsTr("Adjust the generated picture."), needs: ["generator"] },
         { id: "subtitles", label: qsTr("Subtitles"), icon: Theme.icons.captions, group: 0, body: qsTr("Edit caption lines and their timing."), needs: ["subtitle"] },
+        { id: "captions", label: qsTr("Captions"), icon: Theme.icons.sparkles, group: 0, body: qsTr("Pick an animated caption style."), needs: ["subtitle"] },
         { id: "transform", label: qsTr("Transform"), icon: Theme.icons.maximize, group: 1, body: qsTr("Move, scale, rotate and crop the clip on the canvas."),
           needs: ["transformable"], opens: "adj:transform" },
         { id: "camera", label: qsTr("Camera"), icon: Theme.icons.video, group: 1, body: qsTr("Pan, zoom and move the viewpoint."),
@@ -466,7 +467,7 @@ PanelFrame {
             anchors.left: railDivider.right
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            visible: root.currentTabId !== "subtitles"
+            visible: root.currentTabId !== "subtitles" && root.currentTabId !== "captions"
             contentWidth: width
             // Include topPadding so the last controls stay reachable (SettingsTab pattern).
             contentHeight: tabColumn.height + Theme.spacing3xl
@@ -679,6 +680,16 @@ PanelFrame {
                     }
                 }
             }
+        }
+
+        Loader {
+            anchors.top: suggestionStrip.bottom
+            anchors.left: railDivider.right
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            active: root.currentTabId === "captions"
+            visible: active
+            sourceComponent: Component { CaptionStyleGallery { } }
         }
 
         // Full-height editor with its own internal cue list scrolling, so it

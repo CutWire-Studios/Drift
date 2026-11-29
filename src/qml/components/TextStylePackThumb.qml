@@ -6,6 +6,9 @@ Item {
     id: root
 
     property string presetId: ""
+    // "?t=<ms>&word=<n>" asks for a frame of the pack's animation.
+    property string query: ""
+    property string emptyLabel: qsTr("Custom")
     property bool selected: false
     property bool hovered: false
 
@@ -32,7 +35,7 @@ Item {
             visible: root.presetId.length > 0
             asynchronous: true
             fillMode: Image.Pad
-            source: root.presetId.length > 0 ? ("image://textstyle/" + root.presetId) : ""
+            source: root.presetId.length > 0 ? ("image://textstyle/" + root.presetId + root.query) : ""
             sourceSize.width: Math.max(1, Math.round(width))
             sourceSize.height: Math.max(1, Math.round(height))
         }
@@ -40,7 +43,7 @@ Item {
         Text {
             anchors.centerIn: parent
             visible: root.presetId.length === 0
-            text: qsTr("Custom")
+            text: root.emptyLabel
             color: Theme.c.textStylePackThumb.foregroundMuted
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeXs
