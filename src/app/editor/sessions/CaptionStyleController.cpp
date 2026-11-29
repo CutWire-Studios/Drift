@@ -1,6 +1,7 @@
 #include "app/editor/sessions/CaptionStyleController.h"
 
 #include "app/editor/AppController.h"
+#include "core/text/CaptionEmphasis.h"
 #include "core/text/TextPresetStore.h"
 
 #include <algorithm>
@@ -193,6 +194,18 @@ int CaptionStyleController::applyToCues(int track, int clip, const QVariantList 
     }
     if (changed > 0)
         m_app->commitSubtitleCues(track, clip, list, tr("Set caption style"));
+    return changed;
+}
+
+int CaptionStyleController::runEmphasis(int track, int clip, int fromCue, int toCue, bool emoji)
+{
+    const drift::Clip *c = subtitleClip(track, clip);
+    if (!c)
+        return 0;
+    QList<drift::SubtitleCue> list = c->subtitleCues;
+    const int changed = drift::applyCaptionEmphasis(list, c->textStyle, fromCue, toCue, emoji);
+    if (changed > 0)
+        m_app->commitSubtitleCues(track, clip, list, tr("Emphasise captions"));
     return changed;
 }
 

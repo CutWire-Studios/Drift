@@ -34,6 +34,10 @@ public:
     // Per-cue style: `cues` are cue indices; an empty styleId clears the cues' own style.
     Q_INVOKABLE int applyToCues(int track, int clip, const QVariantList &cues, const QString &styleId);
 
+    // Auto emphasis (and, with emoji, one emoji per page) over cues fromCue..toCue (-1 = all), in
+    // one undo step. Words a person or an agent set are locked and stay. Returns the words changed.
+    Q_INVOKABLE int runEmphasis(int track, int clip, int fromCue = -1, int toCue = -1, bool emoji = false);
+
     Q_INVOKABLE QVariantMap customization(int track, int clip) const;
     Q_INVOKABLE void setCustomization(int track, int clip, const QVariantMap &patch);
     Q_INVOKABLE QString saveCustomization(int track, int clip, const QString &label);

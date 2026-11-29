@@ -287,6 +287,8 @@ QList<SubtitleCue> cuesFromTranscript(const Transcript &transcript, TimeUs inUs,
         CueWord word;
         word.endUs = cue.endUs - cue.startUs;
         word.text = text;
+        if (!std::isnan(w.confidence))
+            word.confidence = w.confidence;
         cue.words.append(word);
         perWord.append(cue);
     }

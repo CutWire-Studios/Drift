@@ -21,6 +21,7 @@
 #include "core/project/media/ImageSequence.h"
 #include "core/animation/Keyframe.h"
 #include "core/project/Project.h"
+#include "core/text/CaptionEmphasis.h"
 #include "core/text/CaptionPages.h"
 #include "core/project/clip/Stabilize.h"
 #include "core/shapes/ShapePath.h"
@@ -132,6 +133,8 @@ private slots:
     void subtitleCueWordsRoundTripAndLegacy();
     void captionChunkingModes();
     void captionCueStyleRoundTrip();
+    void captionEmphasisScoresFixedSentences();
+    void captionEmojiOnePerPageAndLocks();
     void subtitleCueWordsFromTranscript();
     void subtitleCueWordsActiveIndex();
     void subtitleCueWordsRediffKeepsTimes();
@@ -1469,7 +1472,7 @@ void CoreTest::subtitleCueSerialization()
 
 void CoreTest::subtitleCueWordsRoundTripAndLegacy()
 {
-    QCOMPARE(drift::Project::kCurrentVersion, 38);
+    QCOMPARE(drift::Project::kCurrentVersion, 39);
     drift::Project project;
     project.tracks().clear();
     project.tracks().append(drift::Track{.type = drift::TrackType::Subtitle});
@@ -1490,7 +1493,7 @@ void CoreTest::subtitleCueWordsRoundTripAndLegacy()
     project.tracks()[0].clips.append(clip);
 
     QJsonObject json = project.toJson();
-    QCOMPARE(json.value(QStringLiteral("version")).toInt(), 38);
+    QCOMPARE(json.value(QStringLiteral("version")).toInt(), 39);
     QString error;
     drift::Project loaded = drift::Project::fromJson(json, &error);
     QVERIFY2(error.isEmpty(), qPrintable(error));
@@ -1637,6 +1640,97 @@ void CoreTest::captionCueStyleRoundTrip()
     QCOMPARE(pages->first().cue.styleId, QStringLiteral("hormozi"));
     QVERIFY(pages->last().cue.styleId.isEmpty());
     QCOMPARE(pages->last().cue.text, QStringLiteral("plain"));
+}
+
+namespace {
+QList<drift::CueWord> wordsOf(const QString &text)
+{
+    QList<drift::CueWord> out;
+    drift::TimeUs t = 0;
+    for (const QString &token : text.split(QLatin1Char(' '))) {
+        out.append({t, t + 500000, token});
+        t += 500000;
+    }
+    return out;
+}
+} // namespace
+
+void CoreTest::captionEmphasisScoresFixedSentences()
+{
+    QCOMPARE(drift::captionEmphasisRoles(wordsOf(QStringLiteral("We sold 500 units in Paris last summer"))),
+             (QList<int>{-1, -1, 3, -1, -1, 4, -1, -1}));
+    QList<drift::CueWord> words = wordsOf(QStringLiteral("This is an incredible opportunity"));
+    QCOMPARE(drift::captionEmphasisRoles(words), (QList<int>{-1, -1, -1, 2, 2}));
+    words[3].confidence = 0.2f;
+    QCOMPARE(drift::captionEmphasisRoles(words), (QList<int>{-1, -1, -1, -1, 2}));
+    QCOMPARE(drift::captionEmphasisRoles(wordsOf(QStringLiteral("Today Paris"))), (QList<int>{-1, 4}));
+    QCOMPARE(drift::captionEmphasisRoles(wordsOf(QStringLiteral("it is a"))), (QList<int>{-1, -1, -1}));
+}
+
+void CoreTest::captionEmojiOnePerPageAndLocks()
+{
+    drift::TextStyle style;
+    style.caption.chunking = drift::CaptionChunking::Page;
+    style.caption.wordsPerLine = 2;
+    style.caption.linesPerPage = 1;
+    style.caption.maxChars = 100;
+    style.caption.emoji = drift::CaptionEmoji::Inline;
+    drift::SubtitleCue cue{0, drift::secondsToUs(2.0), QStringLiteral("money cash today fire")};
+    cue.words = wordsOf(cue.text);
+    QList<drift::SubtitleCue> cues{cue};
+
+    QVERIFY(drift::applyCaptionEmphasis(cues, style, -1, -1, true) > 0);
+    const QString money = drift::captionEmojiForWord(QStringLiteral("money"));
+    const QString fire = drift::captionEmojiForWord(QStringLiteral("fire"));
+    QVERIFY(!money.isEmpty() && !fire.isEmpty());
+    QCOMPARE(cues[0].words[0].emoji, money);
+    QVERIFY(cues[0].words[1].emoji.isEmpty());
+    QVERIFY(cues[0].words[2].emoji.isEmpty());
+    QCOMPARE(cues[0].words[3].emoji, fire);
+
+    QList<drift::CaptionPage> pages = drift::captionPagesFor(cues, style.caption);
+    QCOMPARE(pages.size(), 2);
+    QCOMPARE(pages[0].cue.words.size(), 3);
+    QCOMPARE(pages[0].cue.text, QStringLiteral("money %1 cash").arg(money));
+    style.caption.emoji = drift::CaptionEmoji::Above;
+    pages = drift::captionPagesFor(cues, style.caption);
+    QCOMPARE(pages[1].cue.text, QStringLiteral("%1\ntoday fire").arg(fire));
+    style.caption.emoji = drift::CaptionEmoji::Off;
+    QCOMPARE(drift::captionPagesFor(cues, style.caption)[0].cue.words.size(), 2);
+
+    cues[0].words[0].emoji = QStringLiteral("X");
+    cues[0].words[0].locked = true;
+    cues[0].words[2].role = 3;
+    cues[0].words[2].locked = true;
+    drift::applyCaptionEmphasis(cues, style, -1, -1, true);
+    QCOMPARE(cues[0].words[0].emoji, QStringLiteral("X"));
+    QCOMPARE(cues[0].words[2].role, 3);
+    QCOMPARE(cues[0].words[3].emoji, fire);
+
+    cues[0].words[3].role = 2;
+    QList<drift::CueWord> edited = cues[0].words;
+    edited[1].role = 4;
+    drift::lockEditedCueWords(cues[0].words, edited);
+    QVERIFY(edited[1].locked);
+    QVERIFY(!edited[3].locked);
+
+    drift::Project project;
+    project.tracks().clear();
+    project.tracks().append(drift::Track{.type = drift::TrackType::Subtitle});
+    drift::Clip clip;
+    clip.type = drift::ClipType::Subtitle;
+    clip.timelineDuration = drift::secondsToUs(10.0);
+    cues[0].words[2].confidence = 0.75f;
+    clip.subtitleCues = cues;
+    project.tracks()[0].clips.append(clip);
+    QString error;
+    const drift::Project loaded = drift::Project::fromJson(project.toJson(), &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const QList<drift::CueWord> &back = loaded.tracks()[0].clips[0].subtitleCues[0].words;
+    QVERIFY(back[0].locked && back[2].locked && !back[1].locked);
+    QCOMPARE(back[2].confidence, 0.75f);
+    QCOMPARE(back[0].confidence, -1.f);
+    QCOMPARE(back, cues[0].words);
 }
 
 void CoreTest::subtitleCueWordsActiveIndex()
@@ -2653,7 +2747,7 @@ void CoreTest::sourceLabAnnotationsRoundTrip()
 
     const QJsonObject json = project.toJson();
     QCOMPARE(json.value(QStringLiteral("version")).toInt(), drift::Project::kCurrentVersion);
-    QCOMPARE(drift::Project::kCurrentVersion, 38);
+    QCOMPARE(drift::Project::kCurrentVersion, 39);
 
     QString error;
     const drift::Project loaded = drift::Project::fromJson(json, &error);

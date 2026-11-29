@@ -276,6 +276,10 @@ QJsonArray cueWordsToJson(const QList<CueWord> &words)
             object.insert(QStringLiteral("emoji"), word.emoji);
         if (word.hidden)
             object.insert(QStringLiteral("hidden"), true);
+        if (word.locked)
+            object.insert(QStringLiteral("locked"), true);
+        if (word.confidence >= 0.f)
+            object.insert(QStringLiteral("confidence"), std::round(word.confidence * 1000.0) / 1000.0);
         if (word.style && !word.style->isDefault()) {
             object.insert(QStringLiteral("style"),
                           QJsonObject{{QStringLiteral("color"), word.style->color},
@@ -298,6 +302,8 @@ QList<CueWord> cueWordsFromJson(const QJsonArray &array)
         word.role = object.value(QStringLiteral("role")).toInt(-1);
         word.emoji = object.value(QStringLiteral("emoji")).toString();
         word.hidden = object.value(QStringLiteral("hidden")).toBool();
+        word.locked = object.value(QStringLiteral("locked")).toBool();
+        word.confidence = static_cast<float>(object.value(QStringLiteral("confidence")).toDouble(-1.0));
         if (object.contains(QStringLiteral("style"))) {
             const QJsonObject style = object.value(QStringLiteral("style")).toObject();
             WordStyleOverride ov;
@@ -1827,6 +1833,9 @@ Project Project::fromJson(const QJsonObject &object, QString *errorOut)
     // Version 23 added the teleprompter script. Nothing to migrate; the bump is a gate so an older
     // build does not silently drop the script on save.
     // Version 22 moved the 3D world to After Effects' convention (migrateWorldTo22 above).
+    // Version 39 added CueWord::locked (a role or emoji a person chose, which auto emphasis keeps) and
+    // CueWord::confidence. Nothing to migrate; the bump is a gate, as for versions 6 and 9: an older
+    // build would drop the lock on load and re-run emphasis over the user's choice after a save.
     // Version 38 added TextStyle::caption (the caption layout block) and SubtitleCue::styleId /
     // styleOverride. Absent keys are the defaults, so older projects render as before; nothing to
     // migrate. The bump is a gate: an older build would drop the layout and the per-cue styles on save.

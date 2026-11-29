@@ -584,7 +584,7 @@ void TestProjectFolder::generatedByRoundTripsThroughTheProject()
     QCOMPARE(loaded.tracks().first().generatedBy, QStringLiteral("scripts/a.lua"));
     QCOMPARE(loaded.tracks().first().clips.first().generatedBy, QStringLiteral("scripts/a.lua"));
     QCOMPARE(loaded.assets().begin()->generatedBy, QStringLiteral("scripts/a.lua"));
-    QCOMPARE(project.toJson().value(QStringLiteral("version")).toInt(), 38);
+    QCOMPARE(project.toJson().value(QStringLiteral("version")).toInt(), 39);
     // And through the folder files.
     const FileMap files = splitProject(project.toJson(true));
     QCOMPARE(joinProject(files).doc, project.toJson(true));

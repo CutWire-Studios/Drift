@@ -1023,7 +1023,18 @@ int AppController::inlineLineEdge(int pos, bool toEnd) const
 
 void AppController::setSubtitleCues(int trackIndex, int clipIndex, const QVariantList &cues)
 {
-    commitSubtitleCues(trackIndex, clipIndex, subtitleCuesFromMap(cues), tr("Subtitles updated"));
+    QList<drift::SubtitleCue> next = subtitleCuesFromMap(cues);
+    if (isValidClipIndex(trackIndex, clipIndex)) {
+        for (drift::SubtitleCue &cue : next) {
+            for (const drift::SubtitleCue &old : m_project.tracks().at(trackIndex).clips.at(clipIndex).subtitleCues) {
+                if (old.startUs == cue.startUs && old.endUs == cue.endUs) {
+                    drift::lockEditedCueWords(old.words, cue.words);
+                    break;
+                }
+            }
+        }
+    }
+    commitSubtitleCues(trackIndex, clipIndex, std::move(next), tr("Subtitles updated"));
 }
 
 void AppController::commitSubtitleCues(int trackIndex, int clipIndex, QList<drift::SubtitleCue> cues,
@@ -1110,8 +1121,11 @@ void AppController::upsertSubtitleCueAtPlayhead(int trackIndex, int clipIndex, c
     if (existingIndex >= 0) {
         drift::SubtitleCue &cue = clip.subtitleCues[existingIndex];
         cue.text = trimmed;
-        if (!words.isEmpty())
+        if (!words.isEmpty()) {
+            const QList<drift::CueWord> old = cue.words;
             cue.words = drift::cueWordsFromVariants(words);
+            drift::lockEditedCueWords(old, cue.words);
+        }
         drift::clampCueWords(cue);
         drift::syncCueWords(cue);
     } else {
@@ -1129,6 +1143,7 @@ void AppController::upsertSubtitleCueAtPlayhead(int trackIndex, int clipIndex, c
             cue.endUs = qMin(clip.timelineDuration, cue.startUs + 1);
         cue.text = trimmed;
         cue.words = drift::cueWordsFromVariants(words);
+        drift::lockEditedCueWords({}, cue.words);
         drift::clampCueWords(cue);
         drift::syncCueWords(cue);
         clip.subtitleCues.append(cue);

@@ -2909,11 +2909,16 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         QVariantList words;
         for (const QJsonValue &entry : args.value(QStringLiteral("words")).toArray()) {
             const QJsonObject word = entry.toObject();
-            words.append(QVariantMap{
+            QVariantMap map{
                 {QStringLiteral("start"), jsonNumber(word.value(QStringLiteral("start")), 0)},
                 {QStringLiteral("end"), jsonNumber(word.value(QStringLiteral("end")), 0)},
                 {QStringLiteral("text"), word.value(QStringLiteral("text")).toString()},
-            });
+            };
+            if (word.contains(QStringLiteral("role")))
+                map.insert(QStringLiteral("role"), word.value(QStringLiteral("role")).toInt(-1));
+            if (word.contains(QStringLiteral("emoji")))
+                map.insert(QStringLiteral("emoji"), word.value(QStringLiteral("emoji")).toString());
+            words.append(map);
         }
         m_controller->upsertSubtitleCueAtPlayhead(ref.track, ref.clip, text, words);
         return ok(clipFeedback(ref));
@@ -4191,6 +4196,19 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
             argString(args, QStringLiteral("chip")).isEmpty() ? QStringLiteral("all") : argString(args, QStringLiteral("chip")),
             argString(args, QStringLiteral("q")));
         return ok({{QStringLiteral("styles"), QJsonArray::fromVariantList(styles)}, {QStringLiteral("n"), styles.size()}});
+    }
+
+    if (tool == QLatin1String("run_caption_emphasis")) {
+        const ClipRef ref = resolveClip(args);
+        if (!ref.valid())
+            return clipRefError(args);
+        if (const QJsonObject wrong = requireKind(ref, {QStringLiteral("subtitle")}, "run_caption_emphasis"); !wrong.isEmpty())
+            return wrong;
+        const int from = args.value(QStringLiteral("from")).toInt(-1);
+        const int to = args.value(QStringLiteral("to")).toInt(-1);
+        const int changed = m_controller->captions()->runEmphasis(ref.track, ref.clip, from, to,
+                                                                  jsonBool(args.value(QStringLiteral("emoji"))));
+        return ok(clipFeedback(ref, {{QStringLiteral("changed"), changed}}));
     }
 
     if (tool == QLatin1String("apply_caption_style")) {

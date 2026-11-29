@@ -748,11 +748,13 @@ public:
                                               int maxWordsPerCue = 0);
     // Captions every selected video/audio clip into one subtitle clip (falls back to the focused
     // clip). Returns false when the selection cannot be transcribed, e.g. clips overlap in time.
+    // emphasis / emoji run the caption auto emphasis over the new cues.
     Q_INVOKABLE bool generateSubtitlesForSelection(const QString &language = QString(),
-                                                   int maxWordsPerCue = 0);
+                                                   int maxWordsPerCue = 0, bool emphasis = false,
+                                                   bool emoji = false);
     // Same, for the given (track, clip) pairs instead of the selection.
     bool generateSubtitlesForClips(const QList<QPair<int, int>> &pairs, const QString &language = QString(),
-                                   int maxWordsPerCue = 0);
+                                   int maxWordsPerCue = 0, bool emphasis = false, bool emoji = false);
     // Captions every video/audio clip on the track within [startSec, endSec) into one subtitle clip.
     bool generateSubtitlesForRange(int trackIndex, double startSec, double endSec,
                                    const QString &language = QString(), int maxWordsPerCue = 0);
@@ -2401,6 +2403,8 @@ protected:
                             const QString &undoText);
     bool generateSubtitlesForSources(QList<SubtitleSource> sources, const QString &language,
                                      int maxWordsPerCue);
+    bool m_generateEmphasis = false;
+    bool m_generateEmoji = false;
     void finalizeGeneratedSubtitles(drift::TimeUs timelineStart, drift::TimeUs timelineDuration,
                                     const QList<drift::SubtitleCue> &cues);
     // Defaulted severity so the existing call sites, which report ordinary status,

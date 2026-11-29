@@ -349,19 +349,21 @@ void AppController::generateSubtitlesForClip(int trackIndex, int clipIndex, cons
         setLastMessage(tr("Select a video or audio clip to create captions"), QStringLiteral("warning"));
         return;
     }
+    m_generateEmphasis = m_generateEmoji = false;
     generateSubtitlesForSources({subtitleSourceFromClip(clip)}, language, maxWordsPerCue);
 }
 
-bool AppController::generateSubtitlesForSelection(const QString &language, int maxWordsPerCue)
+bool AppController::generateSubtitlesForSelection(const QString &language, int maxWordsPerCue, bool emphasis,
+                                                  bool emoji)
 {
     QList<QPair<int, int>> pairs = m_selection;
     if (pairs.isEmpty() && m_selectedTrack >= 0 && m_selectedClip >= 0)
         pairs.append(qMakePair(m_selectedTrack, m_selectedClip));
-    return generateSubtitlesForClips(pairs, language, maxWordsPerCue);
+    return generateSubtitlesForClips(pairs, language, maxWordsPerCue, emphasis, emoji);
 }
 
 bool AppController::generateSubtitlesForClips(const QList<QPair<int, int>> &pairs, const QString &language,
-                                              int maxWordsPerCue)
+                                              int maxWordsPerCue, bool emphasis, bool emoji)
 {
     // Selecting a clip pulls in its linked A/V partner, which carries the same speech over the
     // same span. Keep one per link, the audio side when there is one, since that is what plays.
@@ -390,6 +392,8 @@ bool AppController::generateSubtitlesForClips(const QList<QPair<int, int>> &pair
     QList<SubtitleSource> sources;
     for (const drift::Clip &clip : clips)
         sources.append(subtitleSourceFromClip(clip));
+    m_generateEmphasis = emphasis;
+    m_generateEmoji = emoji;
     return generateSubtitlesForSources(sources, language, maxWordsPerCue);
 }
 
@@ -426,6 +430,7 @@ bool AppController::generateSubtitlesForRange(int trackIndex, double startSec, d
         setLastMessage(tr("No video or audio clips in that range"), QStringLiteral("warning"));
         return false;
     }
+    m_generateEmphasis = m_generateEmoji = false;
     return generateSubtitlesForSources(sources, language, maxWordsPerCue);
 }
 

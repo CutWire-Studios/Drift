@@ -1,4 +1,5 @@
 #include "app/editor/appcontroller/AppControllerInternal.h"
+#include "core/text/CaptionEmphasis.h"
 #include "engine/packages/effects/EffectCatalog.h"
 #include "app/editor/sessions/MaskingController.h"
 #include "app/mcp/McpController.h"
@@ -66,6 +67,13 @@ void AppController::finalizeGeneratedSubtitles(drift::TimeUs timelineStart,
         clip.textStyle = *preset;
     applyDefaultVisualLayout(clip, m_project.width(), m_project.height());
     clip.subtitleCues = cues;
+    if (m_generateEmphasis || m_generateEmoji) {
+        drift::applyCaptionEmphasis(clip.subtitleCues, clip.textStyle, -1, -1, m_generateEmoji, m_generateEmphasis);
+        clip.textStyle.caption.autoEmphasis = m_generateEmphasis;
+        if (m_generateEmoji && clip.textStyle.caption.emoji == drift::CaptionEmoji::Off)
+            clip.textStyle.caption.emoji = drift::CaptionEmoji::Above;
+        m_generateEmphasis = m_generateEmoji = false;
+    }
     clip.name = drift::subtitleClipName(cues);
 
     track.clips.append(clip);

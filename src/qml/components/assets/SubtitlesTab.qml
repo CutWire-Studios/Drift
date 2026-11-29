@@ -125,6 +125,22 @@ Item {
                 font.pixelSize: Theme.fontSizeXs
             }
 
+            ThemedCheckBox {
+                id: emphasisBox
+                visible: root.whisperReady
+                width: subtitleColumn.contentWidth
+                enabled: root.captionTargetReady && !EditorState.subtitleGenerating
+                text: qsTr("Highlight key words")
+            }
+
+            ThemedCheckBox {
+                id: emojiBox
+                visible: root.whisperReady
+                width: subtitleColumn.contentWidth
+                enabled: root.captionTargetReady && !EditorState.subtitleGenerating
+                text: qsTr("Add emoji")
+            }
+
             ThemedButton {
                 visible: root.whisperReady && !EditorState.subtitleGenerating
                 width: subtitleColumn.contentWidth
@@ -140,7 +156,7 @@ Item {
                     const lang = captionLanguageBox.currentValue !== undefined
                                  ? captionLanguageBox.currentValue
                                  : ""
-                    EditorState.generateSubtitlesForSelection(lang, captionWordsBox.currentValue)
+                    EditorState.generateSubtitlesForSelection(lang, captionWordsBox.currentValue, emphasisBox.checked, emojiBox.checked)
                 }
             }
 

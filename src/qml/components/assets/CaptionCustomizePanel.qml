@@ -34,6 +34,10 @@ Item {
         root.revision++
     }
 
+    function rerunEmphasis() {
+        EditorState.captions.runEmphasis(root.trackIndex, root.clipIndex, -1, -1, root.values.emoji !== "off")
+    }
+
     function animationIndex(id) {
         for (let i = 0; i < root.animationPresets.length; ++i) {
             if (root.animationPresets[i].id === id)
@@ -275,7 +279,20 @@ Item {
                 SwitchRow {
                     label: qsTr("Automatic emphasis")
                     checked: !!root.values.autoEmphasis
-                    onToggled: on => root.set("autoEmphasis", on)
+                    onToggled: on => {
+                        root.set("autoEmphasis", on)
+                        if (on)
+                            root.rerunEmphasis()
+                    }
+                }
+                ThemedButton {
+                    width: parent.width
+                    text: qsTr("Re-run emphasis")
+                    variant: "secondary"
+                    onClicked: {
+                        root.rerunEmphasis()
+                        Toasts.success(qsTr("Emphasis updated. Words you set by hand were kept."))
+                    }
                 }
             }
 

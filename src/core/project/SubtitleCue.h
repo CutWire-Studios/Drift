@@ -30,6 +30,10 @@ struct CueWord
     QString emoji;
     bool hidden = false;
     std::optional<WordStyleOverride> style;
+    // Set when a person or an agent chose this word's role or emoji; auto emphasis leaves it alone.
+    bool locked = false;
+    // The recogniser's confidence 0..1, or -1 when unknown.
+    float confidence = -1.f;
 
     bool operator==(const CueWord &) const = default;
 };
@@ -57,6 +61,9 @@ struct SubtitleCue
 // role/emoji/hidden/style only when set.
 QVariantList cueWordsToVariants(const QList<CueWord> &words);
 QList<CueWord> cueWordsFromVariants(const QVariantList &list);
+// Marks locked every word of `after` whose role or emoji differs from the same-index word of
+// `before` (all of them count as new when the two lists are not the same words).
+void lockEditedCueWords(const QList<CueWord> &before, QList<CueWord> &after);
 // The words joined with single spaces, i.e. the cue text they spell.
 QString cueWordsText(const QList<CueWord> &words);
 // Make cue.words match cue.text after the text was edited: words whose token is unchanged keep their

@@ -181,6 +181,10 @@ QVariantList cueWordsToVariants(const QList<CueWord> &words)
             map.insert(QStringLiteral("emoji"), w.emoji);
         if (w.hidden)
             map.insert(QStringLiteral("hidden"), true);
+        if (w.locked)
+            map.insert(QStringLiteral("locked"), true);
+        if (w.confidence >= 0.f)
+            map.insert(QStringLiteral("confidence"), w.confidence);
         if (w.style && !w.style->isDefault()) {
             map.insert(QStringLiteral("style"), QVariantMap{{QStringLiteral("color"), w.style->color},
                                                             {QStringLiteral("scale"), w.style->scale}});
@@ -203,6 +207,8 @@ QList<CueWord> cueWordsFromVariants(const QVariantList &list)
         w.role = map.value(QStringLiteral("role"), -1).toInt();
         w.emoji = map.value(QStringLiteral("emoji")).toString();
         w.hidden = map.value(QStringLiteral("hidden")).toBool();
+        w.locked = map.value(QStringLiteral("locked")).toBool();
+        w.confidence = map.value(QStringLiteral("confidence"), -1.0).toFloat();
         if (map.contains(QStringLiteral("style"))) {
             const QVariantMap style = map.value(QStringLiteral("style")).toMap();
             WordStyleOverride ov;
@@ -213,6 +219,20 @@ QList<CueWord> cueWordsFromVariants(const QVariantList &list)
         words.append(w);
     }
     return words;
+}
+
+void lockEditedCueWords(const QList<CueWord> &before, QList<CueWord> &after)
+{
+    bool same = before.size() == after.size();
+    for (int i = 0; same && i < after.size(); ++i)
+        same = before.at(i).text == after.at(i).text;
+    for (int i = 0; i < after.size(); ++i) {
+        CueWord &w = after[i];
+        const bool changed = same ? w.role != before.at(i).role || w.emoji != before.at(i).emoji
+                                  : w.role >= 0 || !w.emoji.isEmpty();
+        if (changed)
+            w.locked = true;
+    }
 }
 
 QString cueWordsText(const QList<CueWord> &words)

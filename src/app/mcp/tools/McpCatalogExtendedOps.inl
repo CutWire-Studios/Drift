@@ -1043,7 +1043,9 @@
                                    {QStringLiteral("words"),
                                     arrayProp(objectSchema({{QStringLiteral("start"), numberProp(QStringLiteral("Seconds from cue start"))},
                                                             {QStringLiteral("end"), numberProp(QStringLiteral("Seconds from cue start"))},
-                                                            {QStringLiteral("text"), stringProp(QStringLiteral("One word of text"))}}),
+                                                            {QStringLiteral("text"), stringProp(QStringLiteral("One word of text"))},
+                                                            {QStringLiteral("role"), integerProp(QStringLiteral("Word role 0-4 (2-4 emphasis); locks the word"), 0, 4)},
+                                                            {QStringLiteral("emoji"), stringProp(QStringLiteral("Emoji shown with the word; locks it"))}}),
                                               QStringLiteral("Per-word timing; omit to keep or interpolate"))}},
                                   clipRefProps()),
                        {QStringLiteral("text")}) },
@@ -1887,6 +1889,14 @@
           objectSchema({{QStringLiteral("chip"), stringProp(QStringLiteral("Gallery chip; default all"))},
                         {QStringLiteral("q"), stringProp(QStringLiteral("Case-insensitive substring over label and tags"))}}),
           true, false, true },
+        { "run_caption_emphasis", "subtitles", "Auto emphasis and emoji",
+          "Score the words of a subtitle clip and give the key ones an emphasis role (2-4; keywords, "
+          "numbers, names). from/to are 0-based cue indices (default all). emoji also places at most "
+          "one emoji per caption page. Words set by hand or by upsert_subtitle_cue are locked and kept.",
+          objectSchema(mergeProps({{QStringLiteral("from"), integerProp(QStringLiteral("First cue index"))},
+                                   {QStringLiteral("to"), integerProp(QStringLiteral("Last cue index"))},
+                                   {QStringLiteral("emoji"), boolProp(QStringLiteral("Also place emoji"))}},
+                                  clipRefProps())) },
         { "apply_caption_style", "subtitles", "Style captions per clip or cue",
           "Apply a caption style id from list_caption_styles to a subtitle clip: its look, word paging "
           "(page, accumulate, single word, karaoke line), case, position. With cues (0-based indices) "

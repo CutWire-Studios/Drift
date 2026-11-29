@@ -628,6 +628,8 @@ add_library(driftcore STATIC
     src/core/text/TextStyle.cpp
     src/core/text/CaptionPages.h
     src/core/text/CaptionPages.cpp
+    src/core/text/CaptionEmphasis.h
+    src/core/text/CaptionEmphasis.cpp
     src/core/text/TextPresetStore.h
     src/core/text/TextPresetStore.cpp
     src/core/effects/EffectStackStore.h
@@ -710,6 +712,13 @@ qt_add_resources(driftcore "drift_text_styles"
     PREFIX "/text-styles"
     BASE "${CMAKE_SOURCE_DIR}/presets/text-styles"
     FILES ${DRIFT_TEXT_STYLE_FILES}
+)
+
+file(GLOB DRIFT_CAPTION_EMOJI_FILES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/presets/caption-emoji/*.json")
+qt_add_resources(driftcore "drift_caption_emoji"
+    PREFIX "/caption-emoji"
+    BASE "${CMAKE_SOURCE_DIR}/presets/caption-emoji"
+    FILES ${DRIFT_CAPTION_EMOJI_FILES}
 )
 
 file(GLOB DRIFT_TITLE_TEMPLATE_FILES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/presets/title-templates/*.json")

@@ -3,6 +3,7 @@
 #include <QJsonDocument>
 #include <QMutex>
 #include <QMutexLocker>
+#include <QRegularExpression>
 
 #include <algorithm>
 
@@ -47,6 +48,40 @@ SubtitleCue withWords(SubtitleCue cue, bool hidePunctuation)
     return cue;
 }
 
+// The page's first word carrying an emoji gets it drawn as a word of its own, so the style's word
+// animation pops it: above the text on its own line, or right after the word.
+void addPageEmoji(CaptionPage &page, CaptionEmoji mode)
+{
+    if (mode == CaptionEmoji::Off)
+        return;
+    SubtitleCue &cue = page.cue;
+    int at = 0;
+    while (at < cue.words.size() && cue.words.at(at).emoji.isEmpty())
+        ++at;
+    if (at == cue.words.size())
+        return;
+    CueWord glyph;
+    glyph.text = cue.words.at(at).emoji;
+    glyph.role = 0;
+    if (mode == CaptionEmoji::Above) {
+        glyph.endUs = std::max<TimeUs>(1, cue.words.first().startUs);
+        cue.words.prepend(glyph);
+        cue.text = glyph.text + QLatin1Char('\n') + cue.text;
+        return;
+    }
+    glyph.startUs = cue.words.at(at).endUs;
+    glyph.endUs = glyph.startUs + 1;
+    cue.words.insert(at + 1, glyph);
+    int token = 0;
+    for (QRegularExpressionMatchIterator it = QRegularExpression(QStringLiteral("\\S+")).globalMatch(cue.text); it.hasNext();) {
+        const QRegularExpressionMatch match = it.next();
+        if (token++ == at) {
+            cue.text.insert(match.capturedEnd(), QLatin1Char(' ') + glyph.text);
+            return;
+        }
+    }
+}
+
 } // namespace
 
 QList<CaptionPage> captionPagesFor(const QList<SubtitleCue> &cues, const CaptionLayout &layout)
@@ -58,6 +93,8 @@ QList<CaptionPage> captionPagesFor(const QList<SubtitleCue> &cues, const Caption
             if (!shown.text.trimmed().isEmpty())
                 pages.append({shown, cue.startUs, cue.endUs});
         }
+        for (CaptionPage &page : pages)
+            addPageEmoji(page, layout.emoji);
         return pages;
     }
 
@@ -102,6 +139,8 @@ QList<CaptionPage> captionPagesFor(const QList<SubtitleCue> &cues, const Caption
         }
     }
 
+    for (CaptionPage &page : pages)
+        addPageEmoji(page, layout.emoji);
     return pages;
 }
 
@@ -156,6 +195,9 @@ quint64 hashCues(const TextStyle &clipStyle, const QList<SubtitleCue> &cues)
             mix(static_cast<quint64>(w.startUs));
             mix(static_cast<quint64>(w.endUs));
             mix(qHash(w.text));
+            mix(static_cast<quint64>(w.role + 1));
+            mix(qHash(w.emoji));
+            mix(w.hidden);
         }
     }
     return h;
