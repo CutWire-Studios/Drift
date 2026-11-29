@@ -198,6 +198,10 @@ quint64 hashCues(const TextStyle &clipStyle, const QList<SubtitleCue> &cues)
             mix(static_cast<quint64>(w.role + 1));
             mix(qHash(w.emoji));
             mix(w.hidden);
+            if (w.style) {
+                mix(qHash(w.style->color));
+                mix(qHash(w.style->scale));
+            }
         }
     }
     return h;

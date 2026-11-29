@@ -389,16 +389,51 @@ QVariantList segmentationPointsFromJson(const QJsonArray &points)
     return out;
 }
 
-QVariantList subtitleCuesFromJson(const QJsonArray &cues)
+QVariantList subtitleWordsFromJson(const QJsonArray &entries)
+{
+    QVariantList words;
+    for (const QJsonValue &entry : entries) {
+        const QJsonObject word = entry.toObject();
+        QVariantMap map = word.toVariantMap();
+        map.insert(QStringLiteral("start"), jsonNumber(word.value(QStringLiteral("start")), 0));
+        map.insert(QStringLiteral("end"), jsonNumber(word.value(QStringLiteral("end")), 0));
+        map.insert(QStringLiteral("text"), word.value(QStringLiteral("text")).toString());
+        if (word.contains(QStringLiteral("role")))
+            map.insert(QStringLiteral("role"), word.value(QStringLiteral("role")).toInt(-1));
+        words.append(map);
+    }
+    return words;
+}
+
+QVariantList subtitleCuesFromJson(const QJsonArray &cues, const QList<drift::SubtitleCue> &existing)
 {
     QVariantList out;
+    int index = 0;
     for (const QJsonValue &entry : cues) {
         const QJsonObject cue = entry.toObject();
-        out.append(QVariantMap{
+        QVariantMap map{
             {QStringLiteral("start"), jsonNumber(cue.value(QStringLiteral("start")), 0)},
             {QStringLiteral("end"), jsonNumber(cue.value(QStringLiteral("end")), 0)},
             {QStringLiteral("text"), cue.value(QStringLiteral("text")).toString()},
-        });
+        };
+        const drift::SubtitleCue *old = index < existing.size() ? &existing.at(index) : nullptr;
+        ++index;
+        if (cue.contains(QStringLiteral("words"))) {
+            map.insert(QStringLiteral("words"), subtitleWordsFromJson(cue.value(QStringLiteral("words")).toArray()));
+        } else if (old) {
+            map.insert(QStringLiteral("words"), drift::cueWordsToVariants(old->words));
+        }
+        if (cue.contains(QStringLiteral("styleId")))
+            map.insert(QStringLiteral("styleId"), cue.value(QStringLiteral("styleId")).toString());
+        else if (old)
+            map.insert(QStringLiteral("styleId"), old->styleId);
+        if (cue.contains(QStringLiteral("styleOverride")))
+            map.insert(QStringLiteral("styleOverride"), cue.value(QStringLiteral("styleOverride")).toObject().toVariantMap());
+        else if (old)
+            map.insert(QStringLiteral("styleOverride"), old->styleOverride.toVariantMap());
+        if (old)
+            map.insert(QStringLiteral("source"), old->source);
+        out.append(map);
     }
     return out;
 }
@@ -2895,7 +2930,9 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         const QJsonArray cueArray = args.value(QStringLiteral("cues")).toArray();
         if (cueArray.isEmpty())
             return err("bad_args", QStringLiteral("cues required"));
-        m_controller->setSubtitleCues(ref.track, ref.clip, subtitleCuesFromJson(cueArray));
+        m_controller->setSubtitleCues(
+            ref.track, ref.clip,
+            subtitleCuesFromJson(cueArray, m_controller->project()->tracks().at(ref.track).clips.at(ref.clip).subtitleCues));
         return ok(clipFeedback(ref, {{QStringLiteral("n"), cueArray.size()}}));
     }
 
@@ -2906,20 +2943,7 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         const QString text = args.value(QStringLiteral("text")).toString();
         if (text.trimmed().isEmpty())
             return err("bad_args", QStringLiteral("text required"));
-        QVariantList words;
-        for (const QJsonValue &entry : args.value(QStringLiteral("words")).toArray()) {
-            const QJsonObject word = entry.toObject();
-            QVariantMap map{
-                {QStringLiteral("start"), jsonNumber(word.value(QStringLiteral("start")), 0)},
-                {QStringLiteral("end"), jsonNumber(word.value(QStringLiteral("end")), 0)},
-                {QStringLiteral("text"), word.value(QStringLiteral("text")).toString()},
-            };
-            if (word.contains(QStringLiteral("role")))
-                map.insert(QStringLiteral("role"), word.value(QStringLiteral("role")).toInt(-1));
-            if (word.contains(QStringLiteral("emoji")))
-                map.insert(QStringLiteral("emoji"), word.value(QStringLiteral("emoji")).toString());
-            words.append(map);
-        }
+        const QVariantList words = subtitleWordsFromJson(args.value(QStringLiteral("words")).toArray());
         m_controller->upsertSubtitleCueAtPlayhead(ref.track, ref.clip, text, words);
         return ok(clipFeedback(ref));
     }

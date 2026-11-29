@@ -133,6 +133,7 @@ private slots:
     void subtitleCueWordsRoundTripAndLegacy();
     void captionChunkingModes();
     void captionCueStyleRoundTrip();
+    void captionPageCacheSeesWordStyleOverrides();
     void captionEmphasisScoresFixedSentences();
     void captionEmojiOnePerPageAndLocks();
     void subtitleCueWordsFromTranscript();
@@ -1654,6 +1655,23 @@ QList<drift::CueWord> wordsOf(const QString &text)
     return out;
 }
 } // namespace
+
+void CoreTest::captionPageCacheSeesWordStyleOverrides()
+{
+    drift::TextStyle clipStyle;
+    clipStyle.caption.chunking = drift::CaptionChunking::Accumulate;
+    clipStyle.caption.wordsPerLine = 2;
+    drift::SubtitleCue cue{0, drift::secondsToUs(2.0), QStringLiteral("alpha beta gamma")};
+    cue.words = wordsOf(QStringLiteral("alpha beta gamma"));
+    cue.words[0].style = drift::WordStyleOverride{QStringLiteral("#ff0000"), 1.0};
+    const auto red = drift::captionPagesForClip(clipStyle, {cue});
+    QCOMPARE(red->first().cue.words.at(0).style->color, QStringLiteral("#ff0000"));
+    cue.words[0].style = drift::WordStyleOverride{QStringLiteral("#00ff00"), 1.0};
+    const auto green = drift::captionPagesForClip(clipStyle, {cue});
+    QCOMPARE(green->first().cue.words.at(0).style->color, QStringLiteral("#00ff00"));
+    cue.words[0].style = drift::WordStyleOverride{QStringLiteral("#00ff00"), 2.0};
+    QCOMPARE(drift::captionPagesForClip(clipStyle, {cue})->first().cue.words.at(0).style->scale, 2.0);
+}
 
 void CoreTest::captionEmphasisScoresFixedSentences()
 {

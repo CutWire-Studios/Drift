@@ -122,6 +122,7 @@ private slots:
     void proxySuggestionFollowsThePreference();
     void captureFilesStayOutOfTheProject();
     void subtitleClipKeepsItsChosenName();
+    void setSubtitleCuesKeepsPerWordData();
     void splittingANamedSubtitleClipNumbersThePieces();
     void insertClipRipplesTheTrack();
     void deleteClipsClosesTheSpace();
@@ -1187,6 +1188,59 @@ void McpTest::subtitleClipKeepsItsChosenName()
     cues.removeLast();
     state.setSubtitleCues(0, 0, cues);
     QCOMPARE(state.project()->tracks().at(0).clips.at(0).name, QStringLiteral("Subtitles (002)"));
+}
+
+// set_subtitle_cues used to rebuild cues from start/end/text, dropping words, roles, emoji and style.
+void McpTest::setSubtitleCuesKeepsPerWordData()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    state.project()->tracks().clear();
+    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Subtitle});
+    drift::Clip clip;
+    clip.id = QStringLiteral("subs");
+    clip.type = drift::ClipType::Subtitle;
+    clip.timelineDuration = drift::secondsToUs(4.0);
+    clip.srcOut = clip.timelineDuration;
+    state.project()->tracks()[0].clips.append(clip);
+    drift::mcp::McpDispatcher dispatcher(&state);
+
+    const auto word = [](double start, double end, const char *text) {
+        return QJsonObject{{QStringLiteral("start"), start}, {QStringLiteral("end"), end},
+                           {QStringLiteral("text"), QString::fromLatin1(text)}};
+    };
+    QJsonObject loud = word(0.0, 0.5, "big");
+    loud.insert(QStringLiteral("role"), 3);
+    loud.insert(QStringLiteral("emoji"), QStringLiteral("x"));
+    const QJsonObject cue{{QStringLiteral("start"), 0.0}, {QStringLiteral("end"), 1.0},
+                          {QStringLiteral("text"), QStringLiteral("big news")},
+                          {QStringLiteral("words"), QJsonArray{loud, word(0.5, 1.0, "news")}},
+                          {QStringLiteral("styleId"), QStringLiteral("hormozi")}};
+    const QJsonObject first = dispatcher.applyOne(QStringLiteral("set_subtitle_cues"),
+                                                  {{QStringLiteral("clip"), QStringLiteral("subs")},
+                                                   {QStringLiteral("cues"), QJsonArray{cue}}});
+    QVERIFY2(first.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(first).toJson()));
+    const auto cuesNow = [&]() { return state.project()->tracks().at(0).clips.at(0).subtitleCues; };
+    QCOMPARE(cuesNow().size(), 1);
+    QCOMPARE(cuesNow().at(0).words.size(), 2);
+    QCOMPARE(cuesNow().at(0).words.at(0).role, 3);
+    QCOMPARE(cuesNow().at(0).words.at(0).emoji, QStringLiteral("x"));
+    QCOMPARE(cuesNow().at(0).styleId, QStringLiteral("hormozi"));
+
+    const QJsonObject textOnly{{QStringLiteral("start"), 0.0}, {QStringLiteral("end"), 1.0},
+                               {QStringLiteral("text"), QStringLiteral("big breaking news")}};
+    QVERIFY(dispatcher.applyOne(QStringLiteral("set_subtitle_cues"),
+                                {{QStringLiteral("clip"), QStringLiteral("subs")},
+                                 {QStringLiteral("cues"), QJsonArray{textOnly}}})
+                .value(QStringLiteral("ok")).toBool());
+    const drift::SubtitleCue edited = cuesNow().at(0);
+    QCOMPARE(edited.words.size(), 3);
+    QCOMPARE(edited.words.at(0).text, QStringLiteral("big"));
+    QCOMPARE(edited.words.at(0).endUs, drift::secondsToUs(0.5));
+    QCOMPARE(edited.words.at(0).role, 3);
+    QCOMPARE(edited.words.at(2).text, QStringLiteral("news"));
+    QCOMPARE(edited.words.at(2).endUs, drift::secondsToUs(1.0));
+    QCOMPARE(edited.styleId, QStringLiteral("hormozi"));
 }
 
 // A subtitle clip with a chosen name is split like any other clip: the new piece gets the next

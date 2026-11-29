@@ -62,7 +62,7 @@ Item {
     function refreshDisplay() {
         const s = []
         for (let i = 0; i < cues.length; i++)
-            s.push({ start: cues[i].start, end: cues[i].end, text: cues[i].text, source: cues[i].source, words: cues[i].words, styleId: cues[i].styleId, styleOverride: cues[i].styleOverride })
+            s.push(Object.assign({}, cues[i]))
         displayCues = s
     }
     onCuesChanged: if (!anyDragging) refreshDisplay()
@@ -109,9 +109,9 @@ Item {
         const list = []
         for (let i = 0; i < b.length; i++) {
             if (i === index)
-                list.push({ start: newStart, end: newEnd, text: b[i].text, source: b[i].source, words: b[i].words, styleId: b[i].styleId, styleOverride: b[i].styleOverride })
+                list.push(Object.assign({}, b[i], { start: newStart, end: newEnd }))
             else
-                list.push({ start: b[i].start, end: b[i].end, text: b[i].text, source: b[i].source, words: b[i].words, styleId: b[i].styleId, styleOverride: b[i].styleOverride })
+                list.push(Object.assign({}, b[i]))
         }
         EditorState.previewSetSubtitleCues(EditorState.selectedTrack, EditorState.selectedClip, list)
     }

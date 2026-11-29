@@ -1027,12 +1027,22 @@
           "REPLACE every cue on a subtitle clip. This is not a merge — cues you leave out are deleted, "
           "so read the current list from inspect({clips:true,cues:true}) or "
           "inspect({clips:true,detail:true}).subtitleCues first when editing. Times "
-          "are timeline seconds.",
+          "are seconds relative to the clip's start (clip-local). A cue without words keeps the "
+          "words, styleId and styleOverride of the existing cue at the same index, re-synced to the new text.",
           objectSchema(mergeProps(
               {{QStringLiteral("cues"),
                 arrayProp(objectSchema({{QStringLiteral("start"), numberProp(QStringLiteral("Start seconds"))},
                                         {QStringLiteral("end"), numberProp(QStringLiteral("End seconds"))},
-                                        {QStringLiteral("text"), stringProp(QStringLiteral("Caption"))}}),
+                                        {QStringLiteral("text"), stringProp(QStringLiteral("Caption"))},
+                                        {QStringLiteral("words"),
+                                         arrayProp(objectSchema({{QStringLiteral("start"), numberProp(QStringLiteral("Seconds from cue start"))},
+                                                                 {QStringLiteral("end"), numberProp(QStringLiteral("Seconds from cue start"))},
+                                                                 {QStringLiteral("text"), stringProp(QStringLiteral("One word of text"))},
+                                                                 {QStringLiteral("role"), integerProp(QStringLiteral("Word role 0-4"), 0, 4)},
+                                                                 {QStringLiteral("emoji"), stringProp(QStringLiteral("Emoji shown with the word"))}}),
+                                                   QStringLiteral("Optional per-word timing"))},
+                                        {QStringLiteral("styleId"), stringProp(QStringLiteral("Optional caption style pack for this cue"))},
+                                        {QStringLiteral("styleOverride"), objectSchema({})}}),
                            QStringLiteral("Full cue list; replaces the existing one"))}},
               clipRefProps()),
                        {QStringLiteral("cues")}) },
