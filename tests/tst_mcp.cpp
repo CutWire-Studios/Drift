@@ -13474,7 +13474,7 @@ void McpTest::textOpsRejectWrongClipKindAndUnknownPreset()
     const QJsonObject presets = dispatcher.applyOne(QStringLiteral("list_text_presets"), {{QStringLiteral("q"), QStringLiteral("hormozi")}});
     QCOMPARE(presets.value(QStringLiteral("n")).toInt(), 1);
     const QJsonObject pack = presets.value(QStringLiteral("presets")).toArray().at(0).toObject();
-    QCOMPARE(pack.value(QStringLiteral("accent")).toString(), QStringLiteral("firstWord"));
+    QCOMPARE(pack.value(QStringLiteral("accent")).toString(), QStringLiteral("karaoke"));
     QVERIFY(!pack.value(QStringLiteral("font")).toString().isEmpty());
     QVERIFY(!pack.value(QStringLiteral("anim")).toObject().value(QStringLiteral("in")).toString().isEmpty());
 }

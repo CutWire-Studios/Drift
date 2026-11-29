@@ -13355,13 +13355,15 @@ void EngineTest::legacyAccentMigratesToRoles()
     }();
     QVERIFY(hormozi.has_value());
     QCOMPARE(hormozi->style.roles.size(), drift::kWordRoleCount);
-    QCOMPARE(hormozi->style.roles.at(drift::kRoleEmphasis1).color, hormozi->style.accent.color);
+    QCOMPARE(hormozi->style.roles.at(drift::kRoleActive).color, hormozi->style.accent.color);
 
 #ifdef DRIFT_WITH_SKIA
     SKIP_WITHOUT_FONTS();
     // The picked words are flagged the way the rule picked them, with or without the explicit palette.
     drift::TextStyle style = hormozi->style;
     style.fontFamily = QStringLiteral("Inter");
+    style.accent.rule = drift::WordAccentRule::FirstWord;
+    style.roles[drift::kRoleEmphasis1].color = style.accent.color;
     const QString text = QStringLiteral("Stop wasting precious time");
     const auto flags = [&](const drift::TextStyle &s) {
         QList<int> out;
@@ -13370,6 +13372,7 @@ void EngineTest::legacyAccentMigratesToRoles()
         return out;
     };
     const QList<int> withPalette = flags(style);
+    const auto palette = style.roles;
     style.roles.clear();
     QCOMPARE(flags(style), withPalette);
     QCOMPARE(withPalette.first(), drift::kRoleEmphasis1);
@@ -13378,8 +13381,8 @@ void EngineTest::legacyAccentMigratesToRoles()
     // And they paint the same pixels.
     const QRectF rect(0, 0, 900, 200);
     drift::Clip clip = makeTextClip(text, rect);
-    clip.textStyle = hormozi->style;
-    clip.textStyle.fontFamily = QStringLiteral("Inter");
+    clip.textStyle = style;
+    clip.textStyle.roles = palette;
     const QImage explicitRoles = rasterizeText(clip, rect, 1.0).image;
     clip.textStyle.roles.clear();
     QVERIFY(rasterizeText(clip, rect, 1.0).image == explicitRoles);
