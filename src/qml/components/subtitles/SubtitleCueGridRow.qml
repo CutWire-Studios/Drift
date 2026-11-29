@@ -21,6 +21,9 @@ Item {
     readonly property bool editingEnd: panel.editIndex === cueIndex && panel.editColumn === "end"
 
     property real textEditorHeight: 0
+    z: actions.visible ? 2 : 0
+
+    HoverHandler { id: rowHover }
 
     onEditingTextChanged: {
         if (!editingText)
@@ -240,5 +243,27 @@ Item {
         height: Theme.c.subtitleCueGrid.borderWidth
         color: Theme.c.subtitleCueGrid.border
         opacity: 0.4
+    }
+
+    Row {
+        id: actions
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: parent.height - height / 2
+        spacing: Theme.spacingXs
+        visible: (rowHover.hovered || actionsHover.hovered) && !row.editingText && !row.editingStart && !row.editingEnd
+
+        HoverHandler { id: actionsHover }
+
+        ThemedChip {
+            text: qsTr("Add line")
+            variant: "secondary"
+            onClicked: EditorState.subtitles.addCueAfter(row.panel.track, row.panel.clipIndex, row.cueIndex)
+        }
+        ThemedChip {
+            text: qsTr("Merge")
+            variant: "secondary"
+            visible: row.cueIndex + 1 < EditorState.subtitles.count
+            onClicked: EditorState.subtitles.mergeCueWithNext(row.panel.track, row.panel.clipIndex, row.cueIndex)
+        }
     }
 }

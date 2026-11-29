@@ -11,6 +11,7 @@
 #include "app/jobs/vision/StabilizeController.h"
 #include "app/editor/sessions/CurveEditorController.h"
 #include "app/editor/sessions/CaptionStyleController.h"
+#include "app/editor/sessions/SubtitleController.h"
 #include "app/editor/sessions/TeleprompterController.h"
 #include "app/editor/sessions/MaskingController.h"
 #include "app/jobs/vision/SegmentationController.h"
@@ -2945,6 +2946,32 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
             return err("bad_args", QStringLiteral("text required"));
         const QVariantList words = subtitleWordsFromJson(args.value(QStringLiteral("words")).toArray());
         m_controller->upsertSubtitleCueAtPlayhead(ref.track, ref.clip, text, words);
+        return ok(clipFeedback(ref));
+    }
+
+    if (tool == QLatin1String("set_subtitle_word") || tool == QLatin1String("split_subtitle_cue")
+        || tool == QLatin1String("merge_subtitle_cues")) {
+        const ClipRef ref = resolveClip(args);
+        if (!ref.valid())
+            return clipRefError(args);
+        if (!args.contains(QStringLiteral("cue")))
+            return err("bad_args", QStringLiteral("cue required"));
+        const int cue = jsonInt(args.value(QStringLiteral("cue")));
+        const int word = jsonInt(args.value(QStringLiteral("word")));
+        SubtitleController *subtitles = m_controller->subtitles();
+        bool done = false;
+        if (tool == QLatin1String("merge_subtitle_cues")) {
+            done = subtitles->mergeCueWithNext(ref.track, ref.clip, cue);
+        } else if (tool == QLatin1String("split_subtitle_cue")) {
+            done = subtitles->splitCueAtWord(ref.track, ref.clip, cue, word);
+        } else {
+            QVariantMap patch = args.toVariantMap();
+            for (const char *key : {"clip", "track", "index", "cue", "word"})
+                patch.remove(QLatin1String(key));
+            done = subtitles->setWord(ref.track, ref.clip, cue, word, patch);
+        }
+        if (!done)
+            return err("bad_args", QStringLiteral("Cue or word out of range, or the values are not usable"));
         return ok(clipFeedback(ref));
     }
 

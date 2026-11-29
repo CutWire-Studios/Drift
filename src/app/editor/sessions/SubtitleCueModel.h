@@ -17,6 +17,7 @@ public:
         EndRole,
         TextRole,
         SourceRole,
+        WordsRole,
     };
 
     explicit SubtitleCueModel(QObject *parent = nullptr);

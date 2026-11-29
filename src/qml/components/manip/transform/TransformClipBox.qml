@@ -663,6 +663,10 @@ Item {
             Haptics.select()
             if (tapCount === 2 && handle.isText && !handle.manip.mode3d)
                 handle.manip.textEditRequested(handle.box.track, handle.box.clip)
+            else if (tapCount === 2 && handle.box.kind === "subtitle" && !handle.manip.mode3d) {
+                const p = handle.scenePoint(eventPoint.scenePosition)
+                handle.manip.subtitleWordRequested(handle.box.track, handle.box.clip, p.x / handle.sx, p.y / handle.sy)
+            }
         }
     }
 

@@ -371,6 +371,7 @@ private slots:
     void mergeTwoMediaClipsUnchanged();
     void exportSubtitleFileTimelineTimes();
     void subtitleApplyTextIsOneUndoStep();
+    void subtitleWordEditsAreUndoableAndLock();
     void subtitleApplyTextKeepsSourceWhenStartMatches();
     void subtitleApplyTextExtendsClipDuration();
     void subtitleToolsScopePreviewAndUndo();
@@ -7743,6 +7744,88 @@ void EditorStateTest::subtitleApplyTextIsOneUndoStep()
     const QString text = subs->cuesText(0, 0, QStringLiteral("srt"), false);
     QVERIFY(subs->applyText(0, 0, text, QStringLiteral("srt"), false));
     QCOMPARE(state.project()->tracks()[0].clips[0].subtitleCues.size(), 3);
+}
+
+void EditorStateTest::subtitleWordEditsAreUndoableAndLock()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    fillCues(*state.project(), 2);
+    SubtitleController *subs = state.subtitles();
+    auto &cues = state.project()->tracks()[0].clips[0].subtitleCues;
+    cues[0].text = QStringLiteral("alpha beta gamma delta");
+    cues[0].endUs = drift::secondsToUs(4.0);
+    const auto words = [&]() { return state.project()->tracks()[0].clips[0].subtitleCues.at(0).words; };
+    const auto cueText = [&](int i) { return state.project()->tracks()[0].clips[0].subtitleCues.at(i).text; };
+    const auto cueCount = [&]() { return state.project()->tracks()[0].clips[0].subtitleCues.size(); };
+
+    QVERIFY(subs->setWord(0, 0, 0, 1, {{QStringLiteral("role"), 2}}));
+    QCOMPARE(words().size(), 4);
+    QCOMPARE(words().at(1).role, 2);
+    QVERIFY(words().at(1).locked);
+    QVERIFY(!words().at(0).locked);
+    state.undo();
+    QVERIFY(words().isEmpty());
+
+    QVERIFY(subs->setWord(0, 0, 0, 1, {{QStringLiteral("start"), 0.0}, {QStringLiteral("end"), 99.0}}));
+    QCOMPARE(words().at(1).startUs, words().at(0).endUs);
+    QCOMPARE(words().at(1).endUs, words().at(2).startUs);
+    QVERIFY(words().at(1).locked);
+
+    QVERIFY(subs->setWord(0, 0, 0, 2, {{QStringLiteral("hidden"), true}, {QStringLiteral("emoji"), QStringLiteral("X")},
+                                       {QStringLiteral("style"), QVariantMap{{QStringLiteral("color"), QStringLiteral("#ff0000")},
+                                                                             {QStringLiteral("bold"), true}}}}));
+    QVERIFY(words().at(2).hidden);
+    QCOMPARE(words().at(2).emoji, QStringLiteral("X"));
+    QVERIFY(words().at(2).style && words().at(2).style->bold && !words().at(2).style->italic);
+    QVERIFY(subs->setWord(0, 0, 0, 2, {{QStringLiteral("style"), QVariantMap{}}}));
+    QVERIFY(!words().at(2).style);
+    QVERIFY(subs->setWord(0, 0, 0, 3, {{QStringLiteral("text"), QStringLiteral("omega")}}));
+    QCOMPARE(cueText(0), QStringLiteral("alpha beta gamma omega"));
+    QVERIFY(!subs->setWord(0, 0, 0, 9, {{QStringLiteral("role"), 1}}));
+
+    QVERIFY(subs->toggleLineBreak(0, 0, 0, 2));
+    QCOMPARE(cueText(0), QStringLiteral("alpha beta\ngamma omega"));
+    QCOMPARE(words().size(), 4);
+    QVERIFY(subs->toggleLineBreak(0, 0, 0, 2));
+    QCOMPARE(cueText(0), QStringLiteral("alpha beta gamma omega"));
+
+    QVERIFY(subs->removeWord(0, 0, 0, 1));
+    QCOMPARE(cueText(0), QStringLiteral("alpha gamma omega"));
+    QCOMPARE(words().size(), 3);
+    state.undo();
+    QCOMPARE(cueText(0), QStringLiteral("alpha beta gamma omega"));
+
+    QVERIFY(subs->splitCueAtWord(0, 0, 0, 2));
+    QCOMPARE(cueCount(), 3);
+    QCOMPARE(cueText(0), QStringLiteral("alpha beta"));
+    QCOMPARE(cueText(1), QStringLiteral("gamma omega"));
+    QCOMPARE(state.project()->tracks()[0].clips[0].subtitleCues.at(0).endUs,
+             state.project()->tracks()[0].clips[0].subtitleCues.at(1).startUs);
+    QCOMPARE(state.project()->tracks()[0].clips[0].subtitleCues.at(1).words.size(), 2);
+    QCOMPARE(state.project()->tracks()[0].clips[0].subtitleCues.at(1).words.at(0).startUs, drift::TimeUs(0));
+    QVERIFY(!subs->splitCueAtWord(0, 0, 0, 0));
+
+    QVERIFY(subs->mergeCueWithNext(0, 0, 0));
+    QCOMPARE(cueCount(), 3 - 1);
+    QCOMPARE(cueText(0), QStringLiteral("alpha beta gamma omega"));
+    QCOMPARE(words().size(), 4);
+    QCOMPARE(words().at(2).text, QStringLiteral("gamma"));
+    QVERIFY(words().at(2).startUs >= words().at(1).endUs);
+    QVERIFY(!subs->mergeCueWithNext(0, 0, 1));
+    state.undo();
+    QCOMPARE(cueCount(), 3);
+
+    state.undo();
+    QCOMPARE(cueCount(), 2);
+    QCOMPARE(cueText(0), QStringLiteral("alpha beta gamma omega"));
+
+    QCOMPARE(subs->addCueAfter(0, 0, 0), 1);
+    QCOMPARE(cueCount(), 3);
+    QCOMPARE(cueText(1), QString());
+    QCOMPARE(state.project()->tracks()[0].clips[0].subtitleCues.at(1).startUs, drift::secondsToUs(2.0));
+    state.undo();
+    QCOMPARE(cueCount(), 2);
 }
 
 void EditorStateTest::subtitleApplyTextExtendsClipDuration()

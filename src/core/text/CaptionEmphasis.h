@@ -5,6 +5,7 @@
 
 #include <QList>
 #include <QString>
+#include <QStringList>
 
 namespace drift {
 
@@ -14,6 +15,8 @@ QList<int> captionEmphasisRoles(const QList<CueWord> &words);
 
 // The emoji for a word ("money" -> money bag), or an empty string. Bundled English map.
 QString captionEmojiForWord(const QString &word);
+// The distinct emoji of the bundled map, for pickers.
+QStringList captionEmojiChoices();
 
 // Auto-sets roles 2-4 on the unlocked words of cues [firstCue, lastCue] (-1 = all) and, when
 // `emoji` is set, at most one emoji per caption page of `clipStyle`'s layout; without it the

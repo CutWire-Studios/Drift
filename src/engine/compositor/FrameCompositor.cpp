@@ -37,6 +37,7 @@
 #include "core/shapes/ShapePath.h"
 #include "core/project/SubtitleCue.h"
 #include "core/text/CaptionPages.h"
+#include <QRegularExpression>
 #include "core/base/Time.h"
 #include "core/edit/TimelineOps.h"
 #include "core/project/Transition.h"
@@ -2522,6 +2523,93 @@ FrameCompositor::TextEditGeometry FrameCompositor::textEditGeometry(const drift:
                             drift::text::wordMarksFromRoles(clip.textWordRoles));
 #else
     Q_UNUSED(renderedText);
+#endif
+    return out;
+}
+
+FrameCompositor::SubtitleWordHit FrameCompositor::subtitleWordAt(const drift::Clip &clip, drift::TimeUs timelineUs,
+                                                                 int projectWidth, int projectHeight,
+                                                                 double renderScale, const QPointF &canvasPoint)
+{
+    SubtitleWordHit out;
+#ifdef DRIFT_WITH_SKIA
+    const drift::ClipPlacement placement = placementForClip(clip, timelineUs, projectWidth, projectHeight, renderScale);
+    QRectF cueRect = placement.rect;
+    if (clip.type != drift::ClipType::Subtitle || cueRect.width() <= 0.5 || cueRect.height() <= 0.5)
+        return out;
+    const drift::TimeUs localUs = timelineUs - clip.timelineStart;
+    const drift::TextStyle clipStyle = clip.textStyle.isAnimated() ? clip.textStyle.resolvedAt(localUs) : clip.textStyle;
+    drift::TextStyle cueStyle = clipStyle;
+    const drift::SubtitleCue *cue = nullptr;
+    const drift::CaptionPage *page = nullptr;
+    std::shared_ptr<const QList<drift::CaptionPage>> pages;
+    if (drift::captionIsPlain(clipStyle, clip.subtitleCues)) {
+        cue = drift::activeSubtitleCueAt(clip.subtitleCues, localUs);
+    } else {
+        pages = drift::captionPagesForClip(clipStyle, clip.subtitleCues);
+        page = drift::captionPageAt(*pages, localUs);
+        if (!page)
+            return out;
+        cue = &page->cue;
+        cueStyle = drift::captionCueStyle(clipStyle, page->cue);
+        if (cueStyle.caption.positionY >= 0.0) {
+            cueStyle.valign = drift::TextVAlign::Middle;
+            cueRect.moveCenter(QPointF(cueRect.center().x(), cueStyle.caption.positionY * projectHeight * renderScale));
+        }
+    }
+    if (!cue || cue->text.trimmed().isEmpty())
+        return out;
+
+    const std::shared_ptr<const drift::text::FragmentSet> set =
+        textFragments(cueStyle, cue->text, cueRect, renderScale * contentScaleForClip(clip, timelineUs),
+                      drift::text::wordMarksFromCue(cue->words));
+    if (!set)
+        return out;
+    const QPointF centre = cueRect.center();
+    QTransform toCanvas;
+    toCanvas.scale(1.0 / renderScale, 1.0 / renderScale);
+    toCanvas.translate(centre.x(), centre.y());
+    toCanvas.rotate(placement.rotation);
+    toCanvas.translate(-centre.x(), -centre.y());
+    toCanvas.translate(cueRect.x(), cueRect.y());
+    bool invertible = false;
+    const QTransform toLocal = toCanvas.inverted(&invertible);
+    if (!invertible)
+        return out;
+    const int pos = drift::text::hitTest(*set, toLocal.map(canvasPoint));
+
+    int shown = -1;
+    static const QRegularExpression token(QStringLiteral(R"(\S+)"));
+    auto it = token.globalMatch(cue->text);
+    for (int n = 0; it.hasNext(); ++n) {
+        if (it.next().capturedStart() > pos)
+            break;
+        shown = n;
+    }
+    if (shown < 0)
+        return out;
+    if (!page) {
+        out.cue = int(cue - clip.subtitleCues.constData());
+        out.word = shown;
+        return out;
+    }
+    if (shown >= page->cue.words.size())
+        return out;
+    const drift::CueWord &hit = page->cue.words.at(shown);
+    const drift::TimeUs hitStart = page->cue.startUs + hit.startUs;
+    for (int c = 0; c < clip.subtitleCues.size(); ++c) {
+        const QList<drift::CueWord> words = drift::cueWordsOrEstimated(clip.subtitleCues.at(c));
+        for (int w = 0; w < words.size(); ++w) {
+            if (clip.subtitleCues.at(c).startUs + words.at(w).startUs == hitStart && words.at(w).text == hit.text) {
+                out.cue = c;
+                out.word = w;
+                return out;
+            }
+        }
+    }
+#else
+    Q_UNUSED(clip); Q_UNUSED(timelineUs); Q_UNUSED(projectWidth); Q_UNUSED(projectHeight);
+    Q_UNUSED(renderScale); Q_UNUSED(canvasPoint);
 #endif
     return out;
 }

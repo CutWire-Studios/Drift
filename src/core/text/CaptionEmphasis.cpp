@@ -114,6 +114,16 @@ QList<int> captionEmphasisRoles(const QList<CueWord> &words)
     return roles;
 }
 
+QStringList captionEmojiChoices()
+{
+    QStringList out;
+    for (const QString &value : emojiMap()) {
+        if (!out.contains(value))
+            out.append(value);
+    }
+    return out;
+}
+
 QString captionEmojiForWord(const QString &word)
 {
     QString token = normalized(word);

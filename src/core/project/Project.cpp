@@ -281,9 +281,13 @@ QJsonArray cueWordsToJson(const QList<CueWord> &words)
         if (word.confidence >= 0.f)
             object.insert(QStringLiteral("confidence"), std::round(word.confidence * 1000.0) / 1000.0);
         if (word.style && !word.style->isDefault()) {
-            object.insert(QStringLiteral("style"),
-                          QJsonObject{{QStringLiteral("color"), word.style->color},
-                                      {QStringLiteral("scale"), word.style->scale}});
+            QJsonObject style{{QStringLiteral("color"), word.style->color},
+                              {QStringLiteral("scale"), word.style->scale}};
+            if (word.style->bold)
+                style.insert(QStringLiteral("bold"), true);
+            if (word.style->italic)
+                style.insert(QStringLiteral("italic"), true);
+            object.insert(QStringLiteral("style"), style);
         }
         array.append(object);
     }
@@ -309,6 +313,8 @@ QList<CueWord> cueWordsFromJson(const QJsonArray &array)
             WordStyleOverride ov;
             ov.color = style.value(QStringLiteral("color")).toString();
             ov.scale = style.value(QStringLiteral("scale")).toDouble(1.0);
+            ov.bold = style.value(QStringLiteral("bold")).toBool();
+            ov.italic = style.value(QStringLiteral("italic")).toBool();
             word.style = ov;
         }
         words.append(word);

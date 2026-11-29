@@ -6,6 +6,8 @@
 #include "core/interchange/subtitles/SrtIO.h"
 #include "core/interchange/subtitles/VttIO.h"
 #include "core/project/SubtitleTiming.h"
+#include "core/text/CaptionEmphasis.h"
+#include "engine/compositor/FrameCompositor.h"
 
 #include <QSet>
 
@@ -372,6 +374,126 @@ QString SubtitleController::detectFormat(const QString &text) const
         ++i;
     return QStringView(text).mid(i).startsWith(QLatin1String("WEBVTT")) ? QStringLiteral("vtt")
                                                                          : QStringLiteral("srt");
+}
+
+bool SubtitleController::editCue(int track, int clip, int cue, const QString &undoText,
+                                 const std::function<bool(QList<drift::SubtitleCue> &)> &fn)
+{
+    const drift::Clip *c = subtitleClip(track, clip);
+    if (!c || cue < 0 || cue >= c->subtitleCues.size())
+        return false;
+    QList<drift::SubtitleCue> list = c->subtitleCues;
+    if (!fn(list))
+        return false;
+    m_app->commitSubtitleCues(track, clip, list, undoText);
+    return true;
+}
+
+QVariantMap SubtitleController::wordAt(int track, int clip, int cue, int word) const
+{
+    const drift::Clip *c = subtitleClip(track, clip);
+    if (!c || cue < 0 || cue >= c->subtitleCues.size())
+        return {};
+    const QVariantList words = drift::cueWordsToVariants(drift::cueWordsOrEstimated(c->subtitleCues.at(cue)));
+    return word >= 0 && word < words.size() ? words.at(word).toMap() : QVariantMap{};
+}
+
+QVariantMap SubtitleController::wordAtCanvasPoint(int track, int clip, double x, double y) const
+{
+    const drift::Clip *c = subtitleClip(track, clip);
+    if (!c)
+        return {};
+    const FrameCompositor::SubtitleWordHit hit = FrameCompositor::subtitleWordAt(
+        *c, m_app->m_playheadUs, m_app->m_project.width(), m_app->m_project.height(),
+        m_app->m_playback.previewRenderScale(), QPointF(x, y));
+    return {{QStringLiteral("cue"), hit.cue}, {QStringLiteral("word"), hit.word}};
+}
+
+QStringList SubtitleController::emojiChoices() const
+{
+    return drift::captionEmojiChoices();
+}
+
+int SubtitleController::playheadWord(int track, int clip, int cue) const
+{
+    const drift::Clip *c = subtitleClip(track, clip);
+    if (!c || cue < 0 || cue >= c->subtitleCues.size())
+        return -1;
+    return drift::activeWordIndexAt(c->subtitleCues.at(cue), m_app->m_playheadUs - c->timelineStart);
+}
+
+bool SubtitleController::setWord(int track, int clip, int cue, int word, const QVariantMap &patch)
+{
+    return editCue(track, clip, cue, tr("Edit caption word"), [&](auto &cues) {
+        return drift::setCueWordFields(cues[cue], word, patch);
+    });
+}
+
+bool SubtitleController::toggleLineBreak(int track, int clip, int cue, int word)
+{
+    return editCue(track, clip, cue, tr("Toggle caption line break"), [&](auto &cues) {
+        return drift::toggleCueLineBreakBefore(cues[cue], word);
+    });
+}
+
+bool SubtitleController::splitCueAtWord(int track, int clip, int cue, int word)
+{
+    return editCue(track, clip, cue, tr("Split subtitle"), [&](auto &cues) {
+        drift::SubtitleCue tail;
+        if (!drift::splitCueAtWord(cues[cue], word, tail))
+            return false;
+        cues.insert(cue + 1, tail);
+        return true;
+    });
+}
+
+bool SubtitleController::mergeCueWithNext(int track, int clip, int cue)
+{
+    return editCue(track, clip, cue, tr("Merge subtitles"), [&](auto &cues) {
+        if (cue + 1 >= cues.size())
+            return false;
+        if (!drift::mergeCueWithNext(cues[cue], cues.at(cue + 1)))
+            return false;
+        cues.removeAt(cue + 1);
+        return true;
+    });
+}
+
+bool SubtitleController::removeWord(int track, int clip, int cue, int word)
+{
+    return editCue(track, clip, cue, tr("Remove caption word"), [&](auto &cues) {
+        return drift::removeCueWord(cues[cue], word);
+    });
+}
+
+// Takes the gap after the cue; when the cues are back to back, the second half of the cue instead,
+// so only the cue it is added to is ever re-timed.
+int SubtitleController::addCueAfter(int track, int clip, int cue)
+{
+    const drift::Clip *c = subtitleClip(track, clip);
+    const drift::TimeUs clipDuration = c ? c->timelineDuration : 0;
+    const bool done = editCue(track, clip, cue, tr("Add subtitle"), [&](auto &cues) {
+        constexpr drift::TimeUs kDefault = 3 * drift::kUsPerSecond;
+        constexpr drift::TimeUs kMin = 200000;
+        drift::SubtitleCue &cur = cues[cue];
+        const bool hasNext = cue + 1 < cues.size();
+        drift::SubtitleCue added;
+        added.startUs = cur.endUs;
+        added.endUs = hasNext ? std::min(cues.at(cue + 1).startUs, cur.endUs + kDefault) : cur.endUs + kDefault;
+        if (!hasNext && clipDuration > 0)
+            added.endUs = std::min(added.endUs, clipDuration);
+        if (added.endUs - added.startUs < kMin) {
+            added.startUs = (cur.startUs + cur.endUs) / 2;
+            added.endUs = cur.endUs;
+            cur.endUs = added.startUs;
+            drift::clampCueWords(cur);
+        }
+        cues.insert(cue + 1, added);
+        return true;
+    });
+    if (done)
+        m_app->setSelectedSubtitleCue(cue + 1);
+    return done ? cue + 1 : -1;
 }
 
 bool SubtitleController::importFile(int track, int clip, const QUrl &url)

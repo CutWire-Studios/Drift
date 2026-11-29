@@ -4,7 +4,7 @@ namespace {
 
 bool sameCue(const drift::SubtitleCue &a, const drift::SubtitleCue &b)
 {
-    return a.startUs == b.startUs && a.endUs == b.endUs && a.text == b.text && a.source == b.source;
+    return a.startUs == b.startUs && a.endUs == b.endUs && a.text == b.text && a.source == b.source && a.words == b.words;
 }
 
 } // namespace
@@ -33,6 +33,8 @@ QVariant SubtitleCueModel::data(const QModelIndex &index, int role) const
         return cue.text;
     case SourceRole:
         return cue.source;
+    case WordsRole:
+        return drift::cueWordsToVariants(cue.words);
     default:
         return {};
     }
@@ -45,6 +47,7 @@ QHash<int, QByteArray> SubtitleCueModel::roleNames() const
         {EndRole, "end"},
         {TextRole, "text"},
         {SourceRole, "source"},
+        {WordsRole, "words"},
     };
 }
 

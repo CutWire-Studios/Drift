@@ -5,6 +5,18 @@ import Drift
 PanelFrame {
     id: root
 
+    function openSubtitleWord(track, clip, x, y) {
+        const hit = EditorState.subtitles.wordAtCanvasPoint(track, clip, x, y)
+        if (hit.cue < 0 || hit.word < 0)
+            return
+        EditorState.selectedSubtitleCue = hit.cue
+        subtitleWordPopover.openFor(track, clip, hit.cue, hit.word)
+    }
+
+    SubtitleWordPopover {
+        id: subtitleWordPopover
+    }
+
     // The crop overlay's gesture hint, dismissed once per session rather than per crop.
     property bool cropHintDismissed: false
 
@@ -201,6 +213,7 @@ PanelFrame {
         TransformManip {
             canvas: panelViewport.canvas
             onTextEditRequested: (track, clip) => panelViewport.textEditor.start(track, clip, false)
+            onSubtitleWordRequested: (track, clip, x, y) => root.openSubtitleWord(track, clip, x, y)
         }
     }
 

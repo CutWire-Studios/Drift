@@ -35,6 +35,8 @@ ManipOverlay {
 
     // A text clip was double-clicked or double-tapped: the panel opens its inline editor.
     signal textEditRequested(int track, int clip)
+    // A caption was double-clicked or double-tapped at this canvas point (project px).
+    signal subtitleWordRequested(int track, int clip, real x, real y)
 
     // In 3D mode the scene camera, as a gizmo box at its eye (see previewCameraBox).
     property var cameraBox: null

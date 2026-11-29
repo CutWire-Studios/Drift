@@ -139,6 +139,16 @@ public:
                                              drift::TimeUs timelineUs, int projectWidth, int projectHeight,
                                              double renderScale);
 
+    // The cue and the word (as indices into the clip's own cues and their words) under a canvas point
+    // (project px) of the caption on screen at timelineUs, or -1/-1.
+    struct SubtitleWordHit
+    {
+        int cue = -1;
+        int word = -1;
+    };
+    static SubtitleWordHit subtitleWordAt(const drift::Clip &clip, drift::TimeUs timelineUs, int projectWidth,
+                                          int projectHeight, double renderScale, const QPointF &canvasPoint);
+
     void setProject(const drift::Project *project) { m_project = project; }
     // Where baked frames come from (see RenderOptions::useBakes). `owner` keeps this compositor's
     // decoders apart from other compositors sharing the pool: the preview and an export run each

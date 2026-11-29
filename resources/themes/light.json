@@ -2752,6 +2752,26 @@
       "foregroundMuted": "$semantic.mutedForeground",
       "radius": "$metrics.radius.md"
     },
+    "subtitleWordChip": {
+      "backgroundHover": "$semantic.panel.accent",
+      "backgroundSelected": "$semantic.panel.accent",
+      "border": "$semantic.panel.border",
+      "borderSelected": "$semantic.primary",
+      "borderWidth": "$metrics.borderWidth",
+      "dot": "$semantic.primary",
+      "foreground": "$semantic.foreground",
+      "foregroundHidden": "$semantic.mutedForeground",
+      "radius": "$metrics.radius.sm"
+    },
+    "subtitleWordPopover": {
+      "background": "$semantic.surface.panel",
+      "border": "$semantic.panel.border",
+      "borderWidth": "$metrics.borderWidth",
+      "emojiHover": "$semantic.panel.accent",
+      "foreground": "$semantic.foreground",
+      "foregroundMuted": "$semantic.mutedForeground",
+      "radius": "$metrics.radius.md"
+    },
     "subtitleCueEmptyState": {
       "foregroundMuted": "$semantic.mutedForeground",
       "icon": "$semantic.mutedForeground"

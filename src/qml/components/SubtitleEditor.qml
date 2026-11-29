@@ -154,6 +154,14 @@ Item {
         EditorState.selectedSubtitleCue = index + 1
     }
 
+    function openWordPopover(cue, word) {
+        wordPopover.openFor(root.trackIndex, root.clipIndex, cue, word)
+    }
+
+    SubtitleWordPopover {
+        id: wordPopover
+    }
+
     function selectCue(index) {
         EditorState.selectedSubtitleCue = index
         EditorState.seekToSubtitleCue(root.trackIndex, root.clipIndex, index)

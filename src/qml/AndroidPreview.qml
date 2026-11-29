@@ -302,6 +302,18 @@ Item {
         }
     }
 
+    function openSubtitleWord(track, clip, x, y) {
+        const hit = EditorState.subtitles.wordAtCanvasPoint(track, clip, x, y)
+        if (hit.cue < 0 || hit.word < 0)
+            return
+        EditorState.selectedSubtitleCue = hit.cue
+        subtitleWordPopover.openFor(track, clip, hit.cue, hit.word)
+    }
+
+    SubtitleWordPopover {
+        id: subtitleWordPopover
+    }
+
     Component {
         id: transformTool
         TransformManip {
@@ -310,6 +322,7 @@ Item {
             showTouchBar: root.toolBarsShown
             viewport: root.view3d ? 1 : 0
             onTextEditRequested: (track, clip) => root.textEditor.start(track, clip, false)
+            onSubtitleWordRequested: (track, clip, x, y) => root.openSubtitleWord(track, clip, x, y)
         }
     }
 

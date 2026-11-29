@@ -5,6 +5,7 @@
 #include <QList>
 #include <QObject>
 #include <QString>
+#include <QStringList>
 #include <QUrl>
 #include <QVariantList>
 #include <QVariantMap>
@@ -61,6 +62,17 @@ public:
                                bool timelineTimes);
     Q_INVOKABLE QString detectFormat(const QString &text) const;
 
+    Q_INVOKABLE QVariantMap wordAt(int track, int clip, int cue, int word) const;
+    Q_INVOKABLE QVariantMap wordAtCanvasPoint(int track, int clip, double x, double y) const;
+    Q_INVOKABLE QStringList emojiChoices() const;
+    Q_INVOKABLE int playheadWord(int track, int clip, int cue) const;
+    Q_INVOKABLE bool setWord(int track, int clip, int cue, int word, const QVariantMap &patch);
+    Q_INVOKABLE bool toggleLineBreak(int track, int clip, int cue, int word);
+    Q_INVOKABLE bool splitCueAtWord(int track, int clip, int cue, int word);
+    Q_INVOKABLE bool mergeCueWithNext(int track, int clip, int cue);
+    Q_INVOKABLE bool removeWord(int track, int clip, int cue, int word);
+    Q_INVOKABLE int addCueAfter(int track, int clip, int cue);
+
     Q_INVOKABLE bool importFile(int track, int clip, const QUrl &url);
     Q_INVOKABLE bool exportFile(int track, int clip, const QUrl &url, bool timelineTimes);
 
@@ -97,6 +109,8 @@ private:
     const drift::Clip *subtitleClip(int track, int clip) const;
     int runTool(int track, int clip, int scope, const QString &undoText, bool commit,
                 const ToolFn &fn);
+    bool editCue(int track, int clip, int cue, const QString &undoText,
+                 const std::function<bool(QList<drift::SubtitleCue> &)> &fn);
     void setSelection(QList<int> indices, int anchor);
     void syncCurrentCue();
     const drift::Clip *selectedSubtitleClip() const;

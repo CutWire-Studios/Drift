@@ -72,7 +72,7 @@ quint64 layoutKey(const QString &text, const drift::TextStyle &s, double wrapWid
     }
     quint64 markHash = 0;
     for (const WordMark &m : marks)
-        markHash = qHashMulti(markHash, m.role, m.color.rgba(), m.scale);
+        markHash = qHashMulti(markHash, m.role, m.color.rgba(), m.scale, m.bold, m.italic);
     return qHashMulti(0, text, roles, markHash, s.fontFamily, s.pixelSize, s.fontWeight, s.italic, static_cast<int>(s.align),
                       static_cast<int>(s.valign), s.wraps(), s.lineHeight, s.letterSpacing,
                       static_cast<int>(s.textCase),
@@ -149,8 +149,10 @@ QList<WordMark> wordMarksFromCue(const QList<drift::CueWord> &words)
         if (w.style) {
             m.color = QColor(w.style->color);
             m.scale = w.style->scale > 0.0 ? w.style->scale : 1.0;
+            m.bold = w.style->bold;
+            m.italic = w.style->italic;
         }
-        any = any || m.role >= 0 || m.color.isValid() || !qFuzzyCompare(m.scale, 1.0);
+        any = any || m.role >= 0 || m.color.isValid() || !qFuzzyCompare(m.scale, 1.0) || m.bold || m.italic;
         marks.append(m);
     }
     return any ? marks : QList<WordMark>{};
@@ -375,6 +377,12 @@ TextLayoutResult layoutStyledText(const QString &text, const drift::TextStyle &s
         const int role = wordRole.at(i);
         const double markScale = i < marks.size() && marks.at(i).scale > 0.0 ? marks.at(i).scale : 1.0;
         drift::WordRoleStyle rs = role == drift::kRoleActive ? drift::WordRoleStyle{} : drift::textRoleStyle(style, role);
+        const bool markBold = i < marks.size() && marks.at(i).bold;
+        const bool markItalic = i < marks.size() && marks.at(i).italic;
+        if (markBold)
+            rs.weight = 700;
+        if (markItalic)
+            rs.italic = 1;
         if (!rs.changesLayout() && qFuzzyCompare(markScale, 1.0))
             continue;
         const double factor = (rs.scale > 0.0 ? rs.scale : 1.0) * markScale;

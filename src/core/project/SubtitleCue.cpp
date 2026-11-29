@@ -186,8 +186,13 @@ QVariantList cueWordsToVariants(const QList<CueWord> &words)
         if (w.confidence >= 0.f)
             map.insert(QStringLiteral("confidence"), w.confidence);
         if (w.style && !w.style->isDefault()) {
-            map.insert(QStringLiteral("style"), QVariantMap{{QStringLiteral("color"), w.style->color},
-                                                            {QStringLiteral("scale"), w.style->scale}});
+            QVariantMap style{{QStringLiteral("color"), w.style->color},
+                              {QStringLiteral("scale"), w.style->scale}};
+            if (w.style->bold)
+                style.insert(QStringLiteral("bold"), true);
+            if (w.style->italic)
+                style.insert(QStringLiteral("italic"), true);
+            map.insert(QStringLiteral("style"), style);
         }
         out.append(map);
     }
@@ -214,6 +219,8 @@ QList<CueWord> cueWordsFromVariants(const QVariantList &list)
             WordStyleOverride ov;
             ov.color = style.value(QStringLiteral("color")).toString();
             ov.scale = style.value(QStringLiteral("scale"), 1.0).toDouble();
+            ov.bold = style.value(QStringLiteral("bold")).toBool();
+            ov.italic = style.value(QStringLiteral("italic")).toBool();
             w.style = ov;
         }
         words.append(w);
@@ -340,6 +347,168 @@ void syncCueWords(SubtitleCue &cue)
     if (pending > 0)
         fillGap(n - pending, n, duration);
     cue.words = out;
+}
+
+namespace {
+
+struct TokenRange { int start; int length; };
+
+QList<TokenRange> tokenRanges(const QString &text)
+{
+    static const QRegularExpression re(QStringLiteral(R"(\S+)"));
+    QList<TokenRange> out;
+    auto it = re.globalMatch(text);
+    while (it.hasNext()) {
+        const QRegularExpressionMatch m = it.next();
+        out.append({int(m.capturedStart()), int(m.capturedLength())});
+    }
+    return out;
+}
+
+// Gives the cue measured words when it has none, and checks they line up with the text.
+bool prepareWords(SubtitleCue &cue, int wordIndex)
+{
+    if (cue.words.isEmpty())
+        cue.words = cueWordsOrEstimated(cue);
+    return wordIndex >= 0 && wordIndex < cue.words.size() && tokenRanges(cue.text).size() == cue.words.size();
+}
+
+} // namespace
+
+bool setCueWordFields(SubtitleCue &cue, int wordIndex, const QVariantMap &patch)
+{
+    SubtitleCue work = cue;
+    if (!prepareWords(work, wordIndex))
+        return false;
+    CueWord &w = work.words[wordIndex];
+    const auto has = [&](const char *key) { return patch.contains(QLatin1String(key)); };
+    if (has("text")) {
+        const QString text = patch.value(QStringLiteral("text")).toString().trimmed();
+        if (text.isEmpty() || text.contains(QRegularExpression(QStringLiteral(R"(\s)"))))
+            return false;
+        const TokenRange r = tokenRanges(work.text).at(wordIndex);
+        work.text.replace(r.start, r.length, text);
+        w.text = text;
+    }
+    if (has("start") || has("end")) {
+        const TimeUs duration = std::max<TimeUs>(0, work.endUs - work.startUs);
+        const TimeUs lo = wordIndex > 0 ? work.words.at(wordIndex - 1).endUs : 0;
+        const TimeUs hi = wordIndex + 1 < work.words.size() ? work.words.at(wordIndex + 1).startUs : duration;
+        const TimeUs end = has("end") ? std::clamp(secondsToUs(patch.value(QStringLiteral("end")).toDouble()), lo, std::max(lo, hi))
+                                      : w.endUs;
+        TimeUs start = has("start") ? std::clamp(secondsToUs(patch.value(QStringLiteral("start")).toDouble()), lo, std::max(lo, hi))
+                                    : w.startUs;
+        w.startUs = std::min(start, end);
+        w.endUs = end;
+    }
+    if (has("role"))
+        w.role = std::clamp(patch.value(QStringLiteral("role")).toInt(), -1, 4);
+    if (has("emoji"))
+        w.emoji = patch.value(QStringLiteral("emoji")).toString();
+    if (has("hidden"))
+        w.hidden = patch.value(QStringLiteral("hidden")).toBool();
+    if (has("style")) {
+        const QVariantMap style = patch.value(QStringLiteral("style")).toMap();
+        WordStyleOverride ov;
+        ov.color = style.value(QStringLiteral("color")).toString();
+        ov.scale = style.value(QStringLiteral("scale"), 1.0).toDouble();
+        ov.bold = style.value(QStringLiteral("bold")).toBool();
+        ov.italic = style.value(QStringLiteral("italic")).toBool();
+        if (ov.isDefault())
+            w.style.reset();
+        else
+            w.style = ov;
+    }
+    w.locked = has("locked") ? patch.value(QStringLiteral("locked")).toBool() : true;
+    cue = work;
+    return true;
+}
+
+bool toggleCueLineBreakBefore(SubtitleCue &cue, int wordIndex)
+{
+    SubtitleCue work = cue;
+    if (!prepareWords(work, wordIndex) || wordIndex == 0)
+        return false;
+    const QList<TokenRange> ranges = tokenRanges(work.text);
+    const TokenRange prev = ranges.at(wordIndex - 1);
+    const int gapStart = prev.start + prev.length;
+    const int gapLength = ranges.at(wordIndex).start - gapStart;
+    const bool broken = work.text.mid(gapStart, gapLength).contains(QLatin1Char('\n'));
+    work.text.replace(gapStart, gapLength, broken ? QStringLiteral(" ") : QStringLiteral("\n"));
+    cue = work;
+    return true;
+}
+
+bool splitCueAtWord(SubtitleCue &cue, int wordIndex, SubtitleCue &tail)
+{
+    SubtitleCue work = cue;
+    if (!prepareWords(work, wordIndex) || wordIndex == 0)
+        return false;
+    const QList<TokenRange> ranges = tokenRanges(work.text);
+    const TimeUs duration = work.endUs - work.startUs;
+    const TimeUs cut = std::clamp<TimeUs>(work.words.at(wordIndex).startUs, 1, std::max<TimeUs>(1, duration - 1));
+    tail = work;
+    tail.startUs = work.startUs + cut;
+    tail.text = work.text.mid(ranges.at(wordIndex).start);
+    tail.words = work.words.mid(wordIndex);
+    for (CueWord &w : tail.words) {
+        w.startUs = std::max<TimeUs>(0, w.startUs - cut);
+        w.endUs = std::max<TimeUs>(w.startUs, w.endUs - cut);
+    }
+    work.endUs = tail.startUs;
+    work.text = work.text.left(ranges.at(wordIndex - 1).start + ranges.at(wordIndex - 1).length);
+    work.words = work.words.mid(0, wordIndex);
+    clampCueWords(work);
+    clampCueWords(tail);
+    cue = work;
+    return true;
+}
+
+bool mergeCueWithNext(SubtitleCue &cue, const SubtitleCue &next)
+{
+    SubtitleCue work = cue;
+    if (!work.text.trimmed().isEmpty() && !next.text.trimmed().isEmpty() && (!work.words.isEmpty() || !next.words.isEmpty())) {
+        work.words = cueWordsOrEstimated(work);
+        const TimeUs offset = next.startUs - work.startUs;
+        for (CueWord w : cueWordsOrEstimated(next)) {
+            w.startUs += offset;
+            w.endUs += offset;
+            work.words.append(w);
+        }
+    } else if (next.text.trimmed().isEmpty() == false && work.text.trimmed().isEmpty()) {
+        work.words = next.words;
+        const TimeUs offset = next.startUs - work.startUs;
+        for (CueWord &w : work.words) {
+            w.startUs += offset;
+            w.endUs += offset;
+        }
+    }
+    const QString a = work.text.trimmed();
+    const QString b = next.text.trimmed();
+    work.text = a.isEmpty() ? b : (b.isEmpty() ? a : a + QLatin1Char(' ') + b);
+    work.endUs = std::max(work.endUs, next.endUs);
+    clampCueWords(work);
+    cue = work;
+    return true;
+}
+
+bool removeCueWord(SubtitleCue &cue, int wordIndex)
+{
+    SubtitleCue work = cue;
+    if (!prepareWords(work, wordIndex))
+        return false;
+    const QList<TokenRange> ranges = tokenRanges(work.text);
+    const TokenRange r = ranges.at(wordIndex);
+    int from = r.start;
+    int to = r.start + r.length;
+    if (wordIndex > 0)
+        from = ranges.at(wordIndex - 1).start + ranges.at(wordIndex - 1).length;
+    else if (wordIndex + 1 < ranges.size())
+        to = ranges.at(wordIndex + 1).start;
+    work.text.remove(from, to - from);
+    work.words.removeAt(wordIndex);
+    cue = work;
+    return true;
 }
 
 int activeWordIndexAt(const QString &text, TimeUs startUs, TimeUs endUs, TimeUs localUs)

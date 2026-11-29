@@ -2523,6 +2523,7 @@ qt_add_qml_module(drift
         src/qml/components/subtitles/SubtitleLaneView.qml
         src/qml/components/subtitles/SubtitleLaneInteraction.qml
         src/qml/components/subtitles/SubtitleCueGridToolbar.qml
+        src/qml/components/subtitles/SubtitleWordPopover.qml
         src/qml/components/subtitles/SubtitleCueGridHeader.qml
         src/qml/components/subtitles/SubtitleCueGridRow.qml
         src/qml/components/subtitles/SubtitleTime.js

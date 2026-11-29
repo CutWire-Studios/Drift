@@ -123,6 +123,7 @@ private slots:
     void captureFilesStayOutOfTheProject();
     void subtitleClipKeepsItsChosenName();
     void setSubtitleCuesKeepsPerWordData();
+    void subtitleWordTools();
     void splittingANamedSubtitleClipNumbersThePieces();
     void insertClipRipplesTheTrack();
     void deleteClipsClosesTheSpace();
@@ -1241,6 +1242,43 @@ void McpTest::setSubtitleCuesKeepsPerWordData()
     QCOMPARE(edited.words.at(2).text, QStringLiteral("news"));
     QCOMPARE(edited.words.at(2).endUs, drift::secondsToUs(1.0));
     QCOMPARE(edited.styleId, QStringLiteral("hormozi"));
+}
+
+void McpTest::subtitleWordTools()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    state.project()->tracks().clear();
+    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Subtitle});
+    drift::Clip clip;
+    clip.id = QStringLiteral("subs");
+    clip.type = drift::ClipType::Subtitle;
+    clip.timelineDuration = drift::secondsToUs(4.0);
+    clip.srcOut = clip.timelineDuration;
+    clip.subtitleCues = {drift::SubtitleCue{0, drift::secondsToUs(2.0), QStringLiteral("big breaking news")}};
+    state.project()->tracks()[0].clips.append(clip);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const auto cues = [&]() { return state.project()->tracks().at(0).clips.at(0).subtitleCues; };
+    const auto run = [&](const char *tool, QJsonObject args) {
+        args.insert(QStringLiteral("clip"), QStringLiteral("subs"));
+        return dispatcher.applyOne(QString::fromLatin1(tool), args).value(QStringLiteral("ok")).toBool();
+    };
+
+    QVERIFY(run("set_subtitle_word", {{QStringLiteral("cue"), 0}, {QStringLiteral("word"), 1},
+                                      {QStringLiteral("role"), 3}, {QStringLiteral("emoji"), QStringLiteral("X")}}));
+    QCOMPARE(cues().at(0).words.size(), 3);
+    QCOMPARE(cues().at(0).words.at(1).role, 3);
+    QVERIFY(cues().at(0).words.at(1).locked);
+    QVERIFY(!run("set_subtitle_word", {{QStringLiteral("cue"), 0}, {QStringLiteral("word"), 7}, {QStringLiteral("role"), 3}}));
+
+    QVERIFY(run("split_subtitle_cue", {{QStringLiteral("cue"), 0}, {QStringLiteral("word"), 1}}));
+    QCOMPARE(cues().size(), 2);
+    QCOMPARE(cues().at(1).text, QStringLiteral("breaking news"));
+    QCOMPARE(cues().at(1).words.at(0).role, 3);
+    QVERIFY(run("merge_subtitle_cues", {{QStringLiteral("cue"), 0}}));
+    QCOMPARE(cues().size(), 1);
+    QCOMPARE(cues().at(0).text, QStringLiteral("big breaking news"));
+    QVERIFY(!run("merge_subtitle_cues", {{QStringLiteral("cue"), 0}}));
 }
 
 // A subtitle clip with a chosen name is split like any other clip: the new piece gets the next

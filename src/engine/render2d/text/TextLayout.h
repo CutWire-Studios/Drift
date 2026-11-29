@@ -58,6 +58,8 @@ struct WordMark
     int role = -1;
     QColor color;
     double scale = 1.0;
+    bool bold = false;
+    bool italic = false;
     bool operator==(const WordMark &) const = default;
 };
 

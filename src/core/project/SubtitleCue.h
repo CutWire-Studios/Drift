@@ -6,18 +6,21 @@
 #include <QList>
 #include <QString>
 #include <QVariantList>
+#include <QVariantMap>
 
 #include <optional>
 
 namespace drift {
 
-// Per-word look overrides; stored and serialized but not rendered yet.
+// Per-word look overrides, laid over the word's role.
 struct WordStyleOverride
 {
     QString color; // empty = inherit
     double scale = 1.0;
+    bool bold = false;
+    bool italic = false;
 
-    bool isDefault() const { return color.isEmpty() && scale == 1.0; }
+    bool isDefault() const { return color.isEmpty() && scale == 1.0 && !bold && !italic; }
     bool operator==(const WordStyleOverride &) const = default;
 };
 
@@ -78,6 +81,20 @@ void clampCueWords(SubtitleCue &cue);
 void retimeCueWords(SubtitleCue &cue, TimeUs oldStartUs, TimeUs oldEndUs);
 
 const SubtitleCue *activeSubtitleCueAt(const QList<SubtitleCue> &cues, TimeUs localUs);
+
+// Word-level edit operations. Each first gives a cue without measured words estimated ones, and
+// returns false (leaving the cue as it was) when the word index or the values are unusable.
+// patch keys: start/end (seconds relative to the cue; clamped between the neighbouring words),
+// text (one token), role (-1..4), emoji, hidden, style (map color/scale/bold/italic; empty clears),
+// locked. The word is locked unless the patch says otherwise.
+bool setCueWordFields(SubtitleCue &cue, int wordIndex, const QVariantMap &patch);
+// Toggle a line break in the cue text before the word.
+bool toggleCueLineBreakBefore(SubtitleCue &cue, int wordIndex);
+// Cut the cue before word `wordIndex` (>= 1); the tail starts at that word's time.
+bool splitCueAtWord(SubtitleCue &cue, int wordIndex, SubtitleCue &tail);
+// Append `next` to `cue`; the merged cue ends where `next` ends.
+bool mergeCueWithNext(SubtitleCue &cue, const SubtitleCue &next);
+bool removeCueWord(SubtitleCue &cue, int wordIndex);
 
 // Index of the word being spoken at localUs inside a [startUs, endUs) window, or -1 when the
 // window is empty or has not started. Drives the Karaoke accent rule. The timings are the same

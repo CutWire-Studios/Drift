@@ -201,6 +201,8 @@ quint64 hashCues(const TextStyle &clipStyle, const QList<SubtitleCue> &cues)
             if (w.style) {
                 mix(qHash(w.style->color));
                 mix(qHash(w.style->scale));
+                mix(w.style->bold);
+                mix(w.style->italic);
             }
         }
     }
