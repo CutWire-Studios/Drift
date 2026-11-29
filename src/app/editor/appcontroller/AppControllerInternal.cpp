@@ -534,6 +534,14 @@ QVariantMap wordAccentToMap(const drift::WordAccent &a)
     };
 }
 
+QVariantMap wordRolesToMap(const QMap<int, int> &roles)
+{
+    QVariantMap map;
+    for (auto it = roles.constBegin(); it != roles.constEnd(); ++it)
+        map.insert(QString::number(it.key()), it.value());
+    return map;
+}
+
 QVariantMap textStyleToMap(const drift::TextStyle &s, drift::TimeUs timelineStart)
 {
     QVariantList layers;
@@ -568,6 +576,9 @@ QVariantMap textStyleToMap(const drift::TextStyle &s, drift::TimeUs timelineStar
         {QStringLiteral("accent"), wordAccentToMap(s.accent)},
         {QStringLiteral("animation"), textAnimationSetToMap(s.animation)},
     };
+
+    if (!s.roles.isEmpty())
+        map.insert(QStringLiteral("roles"), drift::wordRolesToJson(s.roles).toVariantList());
 
     // Only scrolling styles carry the keys, which keeps agent-facing clip rows small.
     if (s.scroll != drift::TextScroll::None) {

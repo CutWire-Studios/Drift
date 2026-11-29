@@ -124,6 +124,8 @@ QString textLayerScopeToString(TextLayerScope scope)
         return QStringLiteral("base");
     case TextLayerScope::Accent:
         return QStringLiteral("accent");
+    case TextLayerScope::Role:
+        return QStringLiteral("role");
     }
     return QStringLiteral("all");
 }
@@ -134,6 +136,8 @@ TextLayerScope textLayerScopeFromString(const QString &scope)
         return TextLayerScope::Base;
     if (scope == QStringLiteral("accent"))
         return TextLayerScope::Accent;
+    if (scope == QStringLiteral("role"))
+        return TextLayerScope::Role;
     return TextLayerScope::All;
 }
 
@@ -418,7 +422,7 @@ quint64 textLayersHash(const QList<TextShadingLayer> &layers)
                        l.offsetX, l.offsetY, l.blur, l.width, l.spread, static_cast<int>(l.strokeAlign),
                        static_cast<int>(l.dash), static_cast<int>(l.join), static_cast<int>(l.cap), l.miterLimit, l.dashOffset, l.knockout, l.trimStart, l.trimEnd, l.sketchLength,
                        l.sketchDeviation, l.sketchSeed, l.extrudeSteps, l.extrudeAngle, l.extrudeDarken,
-                       static_cast<int>(l.scope));
+                       static_cast<int>(l.scope), l.scopeRole);
     }
     return h;
 }
@@ -561,6 +565,8 @@ QJsonObject textShadingLayerToJson(const TextShadingLayer &l)
         {QStringLiteral("spread"), l.spread},
         {QStringLiteral("scope"), textLayerScopeToString(l.scope)},
     };
+    if (l.scope == TextLayerScope::Role)
+        o.insert(QStringLiteral("scopeRole"), l.scopeRole);
     if (l.kind == TextLayerKind::Stroke) {
         o.insert(QStringLiteral("strokeAlign"), strokeAlignToString(l.strokeAlign));
         o.insert(QStringLiteral("dash"), strokeDashToString(l.dash));
@@ -623,6 +629,7 @@ TextShadingLayer textShadingLayerFromJson(const QJsonObject &o)
     l.extrudeAngle = o.value(QStringLiteral("extrudeAngle")).toDouble(45.0);
     l.extrudeDarken = o.value(QStringLiteral("extrudeDarken")).toDouble(0.5);
     l.scope = textLayerScopeFromString(o.value(QStringLiteral("scope")).toString());
+    l.scopeRole = qBound(0, o.value(QStringLiteral("scopeRole")).toInt(0), 4);
     return l;
 }
 

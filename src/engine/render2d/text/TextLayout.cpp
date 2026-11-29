@@ -46,27 +46,38 @@ quint64 styleHash(const drift::TextStyle &s)
     // Deliberately excludes the animation and the time: motion is applied per fragment at draw
     // time, so the laid-out pieces serve every frame.
     const drift::WordAccent &a = s.accent;
-    return qHashMulti(0, s.fontFamily, s.pixelSize, s.fontWeight, s.italic, drift::textLayersHash(s.layers),
+    quint64 roles = 0;
+    for (int r = 0; r < drift::kWordRoleCount; ++r) {
+        const drift::WordRoleStyle rs = drift::textRoleStyle(s, r);
+        roles = qHashMulti(roles, rs.colorEnabled, rs.color.rgba(), rs.scale, rs.weight, rs.italic, rs.fontFamily,
+                           rs.strokeEnabled, rs.strokeColor.rgba(), rs.strokeWidth, highlightHash(rs.highlight));
+    }
+    return qHashMulti(0, s.fontFamily, s.pixelSize, s.fontWeight, s.italic, drift::textLayersHash(s.layers), roles,
                       s.pathBend, static_cast<int>(s.align), static_cast<int>(s.valign), s.wraps(),
                       s.lineHeight, s.letterSpacing, static_cast<int>(s.textCase), s.boxEnabled,
                       s.boxColor.rgba(), s.boxPadding, s.boxRadius, highlightHash(s.wordHighlight), s.underlineEnabled,
                       s.underlineColor.rgba(), s.underlineWidth, s.underlineOffset, s.strikethroughEnabled,
-                      qHashMulti(0, static_cast<int>(a.rule), a.n, a.phase, a.colorEnabled,
-                                 a.color.rgba(), a.sizeScale, a.outlineEnabled, a.outlineWidth,
-                                 a.outlineColor.rgba(), highlightHash(a.highlight)));
+                      qHashMulti(0, static_cast<int>(a.rule), a.n, a.phase));
 }
 
 // Only what moves glyphs: the look (colours, strokes) is painted, not laid out.
 quint64 layoutKey(const QString &text, const drift::TextStyle &s, double wrapWidth, double blockHeight,
-                  double renderScale, int activeWordIndex, WordSplit split)
+                  double renderScale, WordSplit split, const QList<WordMark> &marks)
 {
     const drift::WordAccent &a = s.accent;
-    return qHashMulti(0, text, s.fontFamily, s.pixelSize, s.fontWeight, s.italic, static_cast<int>(s.align),
+    quint64 roles = 0;
+    for (int r = 0; r < drift::kWordRoleCount; ++r) {
+        const drift::WordRoleStyle rs = drift::textRoleStyle(s, r);
+        roles = qHashMulti(roles, rs.scale, rs.weight, rs.italic, rs.fontFamily);
+    }
+    quint64 markHash = 0;
+    for (const WordMark &m : marks)
+        markHash = qHashMulti(markHash, m.role, m.color.rgba(), m.scale);
+    return qHashMulti(0, text, roles, markHash, s.fontFamily, s.pixelSize, s.fontWeight, s.italic, static_cast<int>(s.align),
                       static_cast<int>(s.valign), s.wraps(), s.lineHeight, s.letterSpacing,
                       static_cast<int>(s.textCase),
-                      static_cast<int>(a.rule), a.n, a.phase, a.sizeScale, qRound(wrapWidth * 4.0),
-                      qRound(blockHeight * 4.0), qRound(renderScale * 1000.0), activeWordIndex,
-                      static_cast<int>(split));
+                      static_cast<int>(a.rule), a.n, a.phase, qRound(wrapWidth * 4.0),
+                      qRound(blockHeight * 4.0), qRound(renderScale * 1000.0), static_cast<int>(split));
 }
 
 // The grapheme cluster boundaries inside [from, to), ends included. Qt's are extended clusters,
@@ -100,10 +111,9 @@ QList<WordRange> wordRanges(const QString &source)
     return ranges;
 }
 
-// Whether a pack's rule picks out this word. Positional rules are pure functions of the index, so
-// the raster stays valid for the whole cue; Karaoke is the one rule that moves with the playhead.
-static bool accentedWord(const drift::WordAccent &accent, int index, int count, int longestIndex,
-                  int activeWordIndex)
+// Whether a pack's positional rule picks out this word. They are pure functions of the index, so the
+// layout stays valid for the whole cue. Karaoke follows the playhead and is applied at paint time.
+static bool accentedWord(const drift::WordAccent &accent, int index, int count, int longestIndex)
 {
     switch (accent.rule) {
     case drift::WordAccentRule::None:
@@ -124,9 +134,39 @@ static bool accentedWord(const drift::WordAccent &accent, int index, int count, 
         return (h & 0xffffu) < 0x5555u;
     }
     case drift::WordAccentRule::Karaoke:
-        return index == activeWordIndex;
+        return false;
     }
     return false;
+}
+
+QList<WordMark> wordMarksFromCue(const QList<drift::CueWord> &words)
+{
+    QList<WordMark> marks;
+    bool any = false;
+    for (const drift::CueWord &w : words) {
+        WordMark m;
+        m.role = w.role;
+        if (w.style) {
+            m.color = QColor(w.style->color);
+            m.scale = w.style->scale > 0.0 ? w.style->scale : 1.0;
+        }
+        any = any || m.role >= 0 || m.color.isValid() || !qFuzzyCompare(m.scale, 1.0);
+        marks.append(m);
+    }
+    return any ? marks : QList<WordMark>{};
+}
+
+QList<WordMark> wordMarksFromRoles(const QMap<int, int> &roles)
+{
+    QList<WordMark> marks;
+    for (auto it = roles.constBegin(); it != roles.constEnd(); ++it) {
+        if (it.key() < 0 || it.key() > 4096)
+            continue;
+        while (marks.size() <= it.key())
+            marks.append(WordMark{});
+        marks[it.key()].role = qBound(0, it.value(), drift::kWordRoleCount - 1);
+    }
+    return marks;
 }
 
 #ifdef DRIFT_WITH_SKIA
@@ -292,7 +332,8 @@ QRectF toQRect(const SkRect &r)
 } // namespace
 
 TextLayoutResult layoutStyledText(const QString &text, const drift::TextStyle &style, double renderScale,
-                                  double wrapWidth, double blockHeight, int activeWordIndex, WordSplit split)
+                                  double wrapWidth, double blockHeight, WordSplit split,
+                                  const QList<WordMark> &marks)
 {
     const QString source = drift::applyTextCase(text, style.textCase);
 
@@ -306,10 +347,19 @@ TextLayoutResult layoutStyledText(const QString &text, const drift::TextStyle &s
             longestIndex = i;
     }
 
-    QList<bool> accentFlags;
-    accentFlags.reserve(ranges.size());
-    for (int i = 0; i < ranges.size(); ++i)
-        accentFlags.append(accentedWord(style.accent, i, ranges.size(), longestIndex, activeWordIndex));
+    // Each word's role, and the size / face variant it is shaped in. Active never reflows: its look
+    // is painted over the layout, so it is laid out as Base.
+    const int ruleRole = drift::wordAccentRuleRole(style.accent.rule);
+    QList<int> wordRole;
+    wordRole.reserve(ranges.size());
+    for (int i = 0; i < ranges.size(); ++i) {
+        int role = 0;
+        if (i < marks.size() && marks.at(i).role >= 0)
+            role = qMin(marks.at(i).role, drift::kWordRoleCount - 1);
+        else if (ruleRole > 0 && accentedWord(style.accent, i, ranges.size(), longestIndex))
+            role = ruleRole;
+        wordRole.append(role);
+    }
 
     // Catalog lookups take the catalog's lock, so they happen before the layout lock is held:
     // the catalog registers fonts under it in the opposite order.
@@ -318,12 +368,43 @@ TextLayoutResult layoutStyledText(const QString &text, const drift::TextStyle &s
 
     const double letterSpacing = qFuzzyIsNull(style.letterSpacing) ? 0.0 : style.letterSpacing * renderScale;
     const double basePx = qMax(0.5, style.pixelSize * renderScale);
-    double accentPx = basePx;
-    const double accentScale = style.accent.sizeScale;
-    if (style.accent.rule != drift::WordAccentRule::None && accentScale > 0.0 && !qFuzzyCompare(accentScale, 1.0))
-        accentPx = qMax(0.5, style.pixelSize * accentScale * renderScale);
-    const bool anyAccent = std::find(accentFlags.cbegin(), accentFlags.cend(), true) != accentFlags.cend();
-    const bool mixedSizes = accentPx != basePx && anyAccent;
+    struct Variant { double px; ResolvedFont font; double scale; };
+    QList<Variant> variants{{basePx, resolved, 1.0}};
+    QList<int> variantOfWord(ranges.size(), 0);
+    for (int i = 0; i < ranges.size(); ++i) {
+        const int role = wordRole.at(i);
+        const double markScale = i < marks.size() && marks.at(i).scale > 0.0 ? marks.at(i).scale : 1.0;
+        drift::WordRoleStyle rs = role == drift::kRoleActive ? drift::WordRoleStyle{} : drift::textRoleStyle(style, role);
+        if (!rs.changesLayout() && qFuzzyCompare(markScale, 1.0))
+            continue;
+        const double factor = (rs.scale > 0.0 ? rs.scale : 1.0) * markScale;
+        const double px = qMax(0.5, style.pixelSize * factor * renderScale);
+        ResolvedFont font = resolved;
+        if (rs.weight > 0 || rs.italic >= 0 || !rs.fontFamily.isEmpty()) {
+            drift::TextStyle faced = style;
+            if (!rs.fontFamily.isEmpty())
+                faced.fontFamily = rs.fontFamily;
+            if (rs.weight > 0)
+                faced.fontWeight = rs.weight;
+            if (rs.italic >= 0)
+                faced.italic = rs.italic == 1;
+            font = resolveFont(faced);
+        }
+        int found = -1;
+        for (int v = 0; v < variants.size(); ++v) {
+            if (variants.at(v).px == px && variants.at(v).font.family == font.family
+                && variants.at(v).font.weight == font.weight && variants.at(v).font.italic == font.italic)
+                found = v;
+        }
+        if (found < 0) {
+            variants.append({px, font, factor});
+            found = variants.size() - 1;
+        }
+        variantOfWord[i] = found;
+    }
+    bool mixedSizes = false;
+    for (int i = 0; i < ranges.size(); ++i)
+        mixedSizes = mixedSizes || variants.at(variantOfWord.at(i)).px != basePx;
 
     std::lock_guard<std::recursive_mutex> lock(drift::skia::textLayoutMutex());
 
@@ -356,22 +437,20 @@ TextLayoutResult layoutStyledText(const QString &text, const drift::TextStyle &s
             }
         }
     }
-    QList<bool> accentAt(source.size() + 1, false);
+    QList<int> variantAt(source.size() + 1, 0);
     for (int wi = 0; wi < ranges.size(); ++wi) {
-        if (accentFlags.at(wi)) {
-            for (int p = ranges.at(wi).start; p < ranges.at(wi).start + ranges.at(wi).length; ++p)
-                accentAt[p] = true;
-        }
+        for (int p = ranges.at(wi).start; p < ranges.at(wi).start + ranges.at(wi).length; ++p)
+            variantAt[p] = variantOfWord.at(wi);
     }
 
-    const auto styleFor = [&](bool accent, bool emoji) {
-        const double px = accent ? accentPx : basePx;
-        return emoji ? makeTextStyle(emojiFamily, 400, false, px, letterSpacing)
-                     : makeTextStyle(resolved.family, resolved.weight, resolved.italic, px, letterSpacing);
+    const auto styleFor = [&](int variant, bool emoji) {
+        const Variant &v = variants.at(variant);
+        return emoji ? makeTextStyle(emojiFamily, 400, false, v.px, letterSpacing)
+                     : makeTextStyle(v.font.family, v.font.weight, v.font.italic, v.px, letterSpacing);
     };
 
     skt::ParagraphStyle paragraphStyle;
-    paragraphStyle.setTextStyle(styleFor(false, false));
+    paragraphStyle.setTextStyle(styleFor(0, false));
     // Alignment is applied by hand below, so it stays correct with NoWrap, where the natural text
     // can be wider than the box.
     paragraphStyle.setTextAlign(skt::TextAlign::kLeft);
@@ -381,12 +460,12 @@ TextLayoutResult layoutStyledText(const QString &text, const drift::TextStyle &s
     static const sk_sp<SkUnicode> unicode = SkUnicodes::ICU::Make();
     std::unique_ptr<skt::ParagraphBuilder> builder = skt::ParagraphBuilder::make(paragraphStyle, collection, unicode);
     for (int start = 0; start < source.size();) {
-        const bool accent = accentAt.at(start);
+        const int variant = variantAt.at(start);
         const bool emoji = emojiAt.at(start);
         int end = start + 1;
-        while (end < source.size() && accentAt.at(end) == accent && emojiAt.at(end) == emoji)
+        while (end < source.size() && variantAt.at(end) == variant && emojiAt.at(end) == emoji)
             ++end;
-        builder->pushStyle(styleFor(accent, emoji));
+        builder->pushStyle(styleFor(variant, emoji));
         builder->addText(utf8.text.data() + utf8.u8At.at(start), size_t(utf8.u8At.at(end) - utf8.u8At.at(start)));
         builder->pop();
         start = end;
@@ -471,8 +550,10 @@ TextLayoutResult layoutStyledText(const QString &text, const drift::TextStyle &s
         font.getMetrics(&m);
         return Metrics{-double(m.fAscent), double(m.fDescent), double(m.fLeading)};
     };
-    const Metrics baseMetrics = metricsFor(basePx);
-    const Metrics accentMetrics = metricsFor(accentPx);
+    QList<Metrics> variantMetrics;
+    for (const Variant &v : variants)
+        variantMetrics.append(metricsFor(v.px));
+    const Metrics baseMetrics = variantMetrics.first();
 
     QList<double> steps;
     steps.reserve(lineCount);
@@ -530,7 +611,7 @@ TextLayoutResult layoutStyledText(const QString &text, const drift::TextStyle &s
             if (we <= ws)
                 continue;
 
-            const Metrics &wordMetrics = accentFlags.at(wi) ? accentMetrics : baseMetrics;
+            const Metrics &wordMetrics = variantMetrics.at(variantOfWord.at(wi));
 
             auto appendRun = [&](int from, int to) {
                 QString slice = source.mid(from, to - from);
@@ -619,7 +700,11 @@ TextLayoutResult layoutStyledText(const QString &text, const drift::TextStyle &s
                 word.baselineY = baseline;
                 word.index = wi;
                 word.line = i;
-                word.accent = accentFlags.at(wi);
+                word.role = wordRole.at(wi);
+                word.accent = word.role > 0;
+                word.scale = variants.at(variantOfWord.at(wi)).scale;
+                if (wi < marks.size())
+                    word.markColor = marks.at(wi).color;
                 word.charIndex = graphemeAt.at(from);
                 word.nonSpaceIndex = words.size();
                 word.textStart = from;
@@ -936,8 +1021,8 @@ QString firstFontFamily(const ParagraphLayout &)
     return {};
 }
 
-TextLayoutResult layoutStyledText(const QString &, const drift::TextStyle &, double, double, double, int,
-                                  WordSplit)
+TextLayoutResult layoutStyledText(const QString &, const drift::TextStyle &, double, double, double,
+                                  WordSplit, const QList<WordMark> &)
 {
     return {};
 }
@@ -993,13 +1078,21 @@ double highlightBleed(const drift::TextHighlight &highlight)
 
 double bleedFor(const drift::TextStyle &style)
 {
-    const drift::WordAccent &accent = style.accent;
-    const bool accented = accent.rule != drift::WordAccentRule::None;
+    // Roles do not compound either: the widest stroke, pill and scale of any of them sets the margin.
+    double roleStroke = 0.0;
+    double roleHighlight = 0.0;
+    double roleScale = 1.0;
+    for (int r = 1; r < drift::kWordRoleCount; ++r) {
+        const drift::WordRoleStyle rs = drift::textRoleStyle(style, r);
+        if (rs.strokeEnabled)
+            roleStroke = qMax(roleStroke, rs.strokeWidth);
+        roleHighlight = qMax(roleHighlight, highlightBleed(rs.highlight));
+        roleScale = qMax(roleScale, rs.scale);
+    }
 
     // Layers do not compound: the widest one sets the margin, plus the stroke every one of them
     // may be drawn over.
-    const double stroke = qMax(drift::textStrokeWidth(style, false),
-                               accented ? drift::textStrokeWidth(style, true) : 0.0);
+    const double stroke = qMax(drift::textStrokeWidth(style, false), roleStroke);
     // Shadow and glow silhouettes take the first stroke's corners.
     const drift::TextShadingLayer *firstStroke =
         drift::firstTextLayerOfKind(style.layers, drift::TextLayerKind::Stroke, true);
@@ -1025,23 +1118,27 @@ double bleedFor(const drift::TextStyle &style)
     double bleed = qMax(widest, stroke);
     if (style.boxEnabled)
         bleed += style.boxPadding + style.boxRadius;
-    bleed += qMax(highlightBleed(style.wordHighlight),
-                  accented ? highlightBleed(accent.highlight) : 0.0);
+    bleed += qMax(highlightBleed(style.wordHighlight), roleHighlight);
     if (style.underlineEnabled)
         bleed += style.underlineOffset + style.underlineWidth;
-    // A scaled accent word overshoots the block's line box on both sides.
-    if (accented && accent.sizeScale > 1.0)
-        bleed += style.pixelSize * (accent.sizeScale - 1.0);
+    // A scaled word overshoots the block's line box on both sides.
+    if (roleScale > 1.0)
+        bleed += style.pixelSize * (roleScale - 1.0);
     // A bent baseline lifts (or drops) the middle of the line by the arc's rise.
     bleed += textBendRise(style);
     return bleed;
 }
 
-const drift::TextHighlight *highlightFor(const drift::TextStyle &style, bool accent)
+std::optional<drift::TextHighlight> highlightFor(const drift::TextStyle &style, int role)
 {
-    if (accent && style.accent.highlight.enabled)
-        return &style.accent.highlight;
-    return style.wordHighlight.enabled ? &style.wordHighlight : nullptr;
+    if (role > 0) {
+        const drift::WordRoleStyle rs = drift::textRoleStyle(style, role);
+        if (rs.highlight.enabled)
+            return rs.highlight;
+    }
+    if (style.wordHighlight.enabled)
+        return style.wordHighlight;
+    return std::nullopt;
 }
 
 // Fill every word's outline shape into a scratch image and blur it once. One pass serves the whole
@@ -1055,9 +1152,10 @@ QRectF paintedBounds(const QList<StyledWord> &words, const drift::TextStyle &sty
     for (const StyledWord &word : words) {
         // A colour glyph has no path, so its cell is what the box background and the per-span ink test
         // have to size to — otherwise an emoji-only span is treated as empty and dropped.
-        const double grow = drift::textStrokeWidth(style, word.accent) * renderScale;
+        const drift::WordRoleStyle rs = drift::textRoleStyle(style, word.role);
+        const double grow = (word.role > 0 && rs.strokeEnabled ? rs.strokeWidth : drift::textStrokeWidth(style, false)) * renderScale;
         QRectF piece = word.colour ? word.cellRect : word.inkRect.adjusted(-grow, -grow, grow, grow);
-        if (const drift::TextHighlight *highlight = highlightFor(style, word.accent)) {
+        if (const std::optional<drift::TextHighlight> highlight = highlightFor(style, word.role)) {
             const double pad = highlight->padding * renderScale;
             piece = piece.united(word.cellRect.adjusted(-pad, -pad, pad, pad));
         }
@@ -1073,23 +1171,27 @@ namespace {
 
 QMutex g_layoutMutex;
 QCache<quint64, std::shared_ptr<const FragmentSet>> g_layoutCache(64);
+LayoutCacheStats g_layoutStats;
 
 } // namespace
 
 std::shared_ptr<const FragmentSet> fragmentsFor(const QString &text, const drift::TextStyle &style, double wrapWidth,
-                                                double blockHeight, double renderScale, int activeWordIndex,
-                                                WordSplit split)
+                                                double blockHeight, double renderScale, WordSplit split,
+                                                const QList<WordMark> &marks)
 {
-    const quint64 key = layoutKey(text, style, wrapWidth, blockHeight, renderScale, activeWordIndex, split);
+    const quint64 key = layoutKey(text, style, wrapWidth, blockHeight, renderScale, split, marks);
     {
         QMutexLocker lock(&g_layoutMutex);
-        if (const auto *hit = g_layoutCache.object(key))
+        if (const auto *hit = g_layoutCache.object(key)) {
+            ++g_layoutStats.hits;
             return *hit;
+        }
+        ++g_layoutStats.misses;
     }
     auto set = std::make_shared<FragmentSet>();
     set->key = key;
     set->split = split;
-    TextLayoutResult laid = layoutStyledText(text, style, renderScale, wrapWidth, blockHeight, activeWordIndex, split);
+    TextLayoutResult laid = layoutStyledText(text, style, renderScale, wrapWidth, blockHeight, split, marks);
     set->frags = std::move(laid.words);
     set->paragraph = std::move(laid.paragraph);
     set->infos.reserve(set->frags.size());
@@ -1125,6 +1227,18 @@ void clearLayoutCache()
 {
     QMutexLocker lock(&g_layoutMutex);
     g_layoutCache.clear();
+}
+
+LayoutCacheStats layoutCacheStats()
+{
+    QMutexLocker lock(&g_layoutMutex);
+    return g_layoutStats;
+}
+
+void resetLayoutCacheStats()
+{
+    QMutexLocker lock(&g_layoutMutex);
+    g_layoutStats = {};
 }
 
 WordSplit splitFor(const drift::textanim::ResolvedSlots &resolved, const drift::TextStyle &style)

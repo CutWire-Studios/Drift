@@ -6,6 +6,7 @@
 #include "core/base/Time.h"
 
 #include <QColor>
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QList>
 #include <QMap>
@@ -79,6 +80,32 @@ struct WordAccent
     TextHighlight highlight;
 };
 
+// Word roles: 0 Base, 1 Active (the word being spoken), 2-4 Emphasis 1-3. A word's role picks the
+// entry of TextStyle::roles that restyles it. Active never changes layout: its colour, stroke, pill
+// and scale are painted per fragment from the cached layout, the scale as a transform about the word.
+constexpr int kRoleBase = 0;
+constexpr int kRoleActive = 1;
+constexpr int kRoleEmphasis1 = 2;
+constexpr int kWordRoleCount = 5;
+
+struct WordRoleStyle
+{
+    bool colorEnabled = false;
+    QColor color = QColor(255, 214, 64);
+    double scale = 1.0;       // relative to pixelSize
+    int weight = 0;           // 0 = the block's
+    int italic = -1;          // -1 = the block's, 0 / 1 force
+    QString fontFamily;       // empty = the block's
+    bool strokeEnabled = false;
+    QColor strokeColor = Qt::black;
+    double strokeWidth = 0.0;
+    TextHighlight highlight;
+    QString emphasisAnimation; // text animation preset id, fired at the word's start (stored only)
+
+    bool changesLayout() const { return !qFuzzyCompare(scale, 1.0) || weight > 0 || italic >= 0 || !fontFamily.isEmpty(); }
+    bool operator==(const WordRoleStyle &o) const;
+};
+
 struct TextStyle
 {
     QString packId; // last applied style pack; cleared once the style is hand-edited
@@ -126,6 +153,9 @@ struct TextStyle
     bool strikethroughEnabled = false;
 
     WordAccent accent;
+    // The role palette, indexed by role. Empty (or shorter than the role) derives the role from
+    // `accent`: the rule's role takes its look, every other role is plain.
+    QList<WordRoleStyle> roles;
 
     // In / Out / Loop motion (presets or inline animators) evaluated per fragment.
     TextAnimationSet animation;
@@ -157,6 +187,16 @@ struct TextStyle
 // so scrubbing lands on the same pixels as playing. Zero for a style that does not scroll.
 QPointF textScrollOffset(const TextStyle &style, const QRectF &rest, const QSizeF &canvas,
                          TimeUs clipTimeUs, TimeUs clipDurationUs);
+
+// The role an accent rule picks: Karaoke follows the speech (Active), the positional rules pick
+// Emphasis 1. -1 for None.
+int wordAccentRuleRole(WordAccentRule rule);
+// The accent's look as a role style.
+WordRoleStyle roleStyleFromAccent(const WordAccent &accent);
+// The look of `role`: the palette entry when there is one, else derived from the accent.
+WordRoleStyle textRoleStyle(const TextStyle &style, int role);
+// After the accent changed on a style with an explicit palette: refresh the entry the rule picks.
+void syncAccentRole(TextStyle &style);
 
 // Convenience accessors the layout and painters use so nobody spells out layer lookups.
 QColor textFillColor(const TextStyle &style, bool accent);
@@ -202,6 +242,8 @@ QJsonObject textHighlightToJson(const TextHighlight &h);
 TextHighlight textHighlightFromJson(const QJsonObject &o, const TextHighlight &fallback);
 QJsonObject wordAccentToJson(const WordAccent &a);
 WordAccent wordAccentFromJson(const QJsonObject &o);
+QJsonArray wordRolesToJson(const QList<WordRoleStyle> &roles);
+QList<WordRoleStyle> wordRolesFromJson(const QJsonArray &array);
 QJsonObject textStyleToJson(const TextStyle &s);
 // Reads both the v7 layered form and the flat v6 form (migrated into layers and preset slots).
 TextStyle textStyleFromJson(const QJsonObject &o);

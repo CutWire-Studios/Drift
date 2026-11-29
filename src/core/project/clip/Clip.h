@@ -19,9 +19,11 @@
 #include "core/project/sources/VectorSource.h"
 
 #include <QList>
+#include <QMap>
 #include <QPointF>
 #include <QRectF>
 #include <QSizeF>
+#include <QMap>
 #include <QString>
 
 namespace drift {
@@ -101,6 +103,9 @@ struct Clip
     // A generated clip is locked in the editor and replaced when its script runs again.
     QString generatedBy;
     QString textContent;
+    // Text clips: the role (TextStyle::roles) of individual words, keyed by reading-order word index.
+    // A word without an entry follows the style's accent rule.
+    QMap<int, int> textWordRoles;
     // Text clips: a Lua script that returns the text for each frame. Empty = textContent is shown as is.
     QString textScript;
     TextStyle textStyle; // meaningful when type == Text or Subtitle

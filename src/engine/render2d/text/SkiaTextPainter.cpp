@@ -57,6 +57,8 @@ struct Piece
     int line = 0;
     int wordIndex = 0;
     bool accent = false;
+    int role = 0;
+    QColor markColor;
     sk_sp<SkTextBlob> emoji; // colour-glyph cluster (no outline), drawn as glyphs in block coordinates
 };
 
@@ -87,6 +89,8 @@ std::shared_ptr<const BlockGeometry> geometryFor(const text::FragmentSet &set)
         piece.line = word.line;
         piece.wordIndex = word.index;
         piece.accent = word.accent;
+        piece.role = word.role;
+        piece.markColor = word.markColor;
         if (word.geometry) {
             const text::PieceGeometry &geometry = *word.geometry;
             if (word.colour) {
@@ -182,8 +186,11 @@ bool timeDrivenPaint(const TextStyle &style)
 double widestStroke(const TextStyle &style)
 {
     double w = textStrokeWidth(style, false);
-    if (style.accent.rule != WordAccentRule::None)
-        w = qMax(w, textStrokeWidth(style, true));
+    for (int r = 1; r < kWordRoleCount; ++r) {
+        const WordRoleStyle rs = textRoleStyle(style, r);
+        if (rs.strokeEnabled)
+            w = qMax(w, rs.strokeWidth);
+    }
     return w;
 }
 
@@ -227,9 +234,11 @@ public:
           m_set(request.set), m_geometry(std::move(geometry)), m_frame(request.frame), m_bend(bend),
           m_bleed(bleedPx), m_timeSec(request.timeSec), m_frameRate(request.frameRate),
           m_grouping(request.anchorGrouping),
-          m_alignment(request.anchorAlignment)
+          m_alignment(request.anchorAlignment), m_activeWord(request.activeWordIndex)
     {
         m_style.keyframes.clear();
+        for (int r = 0; r < kWordRoleCount; ++r)
+            m_roles.append(textRoleStyle(m_style, r));
         prepare();
     }
 
@@ -256,7 +265,7 @@ public:
                 if (!visible(i))
                     continue;
                 const Piece &piece = m_pieces.at(i);
-                const TextHighlight *highlight = text::highlightFor(m_style, piece.accent);
+                const std::optional<TextHighlight> highlight = text::highlightFor(m_style, piece.role);
                 if (!highlight)
                     continue;
                 const double pad = highlight->padding * m_scale;
@@ -345,6 +354,21 @@ private:
     {
         m_pieces = m_geometry->pieces;
         m_matrices.reserve(m_pieces.size());
+        // The word being spoken takes the Active role on top of the cached layout: no reflow, so its
+        // scale is a transform about the word's centre.
+        const bool followsSpeech = m_style.accent.rule == WordAccentRule::Karaoke && m_activeWord >= 0;
+        QRectF activeBox;
+        if (followsSpeech) {
+            for (const Piece &piece : m_pieces)
+                if (piece.wordIndex == m_activeWord)
+                    activeBox = activeBox.isNull() ? piece.cellRect : activeBox.united(piece.cellRect);
+        }
+        for (Piece &piece : m_pieces) {
+            if (followsSpeech && piece.wordIndex == m_activeWord && piece.role == kRoleBase) {
+                piece.role = kRoleActive;
+                piece.accent = true;
+            }
+        }
         for (int i = 0; i < m_pieces.size(); ++i) {
             const Piece &piece = m_pieces.at(i);
             const textanim::FragmentProps &p = props(i);
@@ -356,6 +380,14 @@ private:
             anim.preConcat(SkMatrix::Scale(float(p.scaleX), float(p.scaleY)));
             anim.preConcat(SkMatrix::Translate(float(-anchor.x()), float(-anchor.y())));
             m.preConcat(anim);
+            const double activeScale = m_roles.at(kRoleActive).scale;
+            if (followsSpeech && piece.role == kRoleActive && piece.wordIndex == m_activeWord && activeScale > 0.0
+                && !qFuzzyCompare(activeScale, 1.0)) {
+                const QPointF c = activeBox.center();
+                m.preConcat(SkMatrix::Translate(float(c.x()), float(c.y())));
+                m.preConcat(SkMatrix::Scale(float(activeScale), float(activeScale)));
+                m.preConcat(SkMatrix::Translate(float(-c.x()), float(-c.y())));
+            }
             m_matrices.append(m);
         }
         m_strokeWidthPx = widestStroke(m_style) * m_scale;
@@ -381,6 +413,8 @@ private:
             return !piece.accent;
         case TextLayerScope::Accent:
             return piece.accent;
+        case TextLayerScope::Role:
+            return piece.role == layer.scopeRole;
         }
         return true;
     }
@@ -439,14 +473,16 @@ private:
         if (layer.kind == TextLayerKind::Fill) {
             if (p.fillColor)
                 override = *p.fillColor;
-            else if (piece.accent && m_style.accent.colorEnabled && isPrimaryFill(layer))
-                override = m_style.accent.color;
+            else if (isPrimaryFill(layer) && piece.markColor.isValid())
+                override = piece.markColor;
+            else if (piece.accent && m_roles.at(piece.role).colorEnabled && isPrimaryFill(layer))
+                override = m_roles.at(piece.role).color;
             alpha *= p.fillOpacity;
         } else if (layer.kind == TextLayerKind::Stroke) {
             if (p.strokeColor)
                 override = *p.strokeColor;
-            else if (piece.accent && m_style.accent.outlineEnabled)
-                override = m_style.accent.outlineColor;
+            else if (piece.accent && m_roles.at(piece.role).strokeEnabled)
+                override = m_roles.at(piece.role).strokeColor;
             alpha *= p.strokeOpacity;
         }
         if (override) {
@@ -524,7 +560,7 @@ private:
             }
             break;
         case TextLayerKind::Stroke: {
-            double width = (piece.accent && m_style.accent.outlineEnabled ? m_style.accent.outlineWidth : layer.width)
+            double width = (piece.accent && m_roles.at(piece.role).strokeEnabled ? m_roles.at(piece.role).strokeWidth : layer.width)
                            + p.strokeWidthDelta / m_scale;
             width = qMax(0.0, width) * m_scale;
             if (width <= 0.0)
@@ -711,6 +747,8 @@ private:
     double m_frameRate;
     TextAnchorGrouping m_grouping;
     QPointF m_alignment;
+    int m_activeWord = -1;
+    QList<WordRoleStyle> m_roles;
     QList<Piece> m_pieces;
     QList<SkMatrix> m_matrices;
     double m_strokeWidthPx = 0.0;
@@ -827,16 +865,18 @@ TextPainterResult makeTextPainter(const TextPaintRequest &request)
     // The static bleed plus how far the animators can throw a fragment: the image size must not
     // depend on time, or the hold-phase cache key would.
     double maxCell = 0.0;
+    double maxWordScale = 1.0;
     int lines = 1;
     for (const text::StyledWord &w : request.set->frags) {
         maxCell = qMax(maxCell, qMax(w.cellRect.width(), w.cellRect.height()));
         lines = qMax(lines, w.line + 1);
+        maxWordScale = qMax(maxWordScale, w.scale);
     }
     const textanim::Bounds &env = request.envelope;
     const double rotationPad = env.maxRotationDeg > 0.0 ? maxCell * 0.5 : 0.0;
     const double envelope = qMax(env.maxDx, env.maxDy) + env.maxBlurPx * 2.0 + (env.maxScale - 1.0) * maxCell * 0.5
                             + rotationPad + env.maxTrackingPx * lines * 0.5;
-    const double bleed = std::ceil(text::bleedFor(style) * scale + envelope) + 2.0;
+    const double bleed = std::ceil((text::bleedFor(style) + style.pixelSize * (maxWordScale - 1.0)) * scale + envelope) + 2.0;
     const int imageW = qMax(1, qRound(request.layoutRect.width() + bleed * 2.0));
     const int imageH = qMax(1, qRound(request.layoutRect.height() + bleed * 2.0));
 
@@ -848,8 +888,9 @@ TextPainterResult makeTextPainter(const TextPaintRequest &request)
     const Bend bend = bendFor(request.set->frags, style, scale);
 
     const bool cacheable = request.frame.isStatic && !style.isAnimated() && !timeDrivenPaint(style);
+    const int activeWord = style.accent.rule == WordAccentRule::Karaoke ? request.activeWordIndex : -1;
     const quint64 key = cacheable ? qHashMulti(request.set->key, text::styleHash(style), imageW, imageH,
-                                               qRound(scale * 1000.0), request.frame.poseHash)
+                                               qRound(scale * 1000.0), request.frame.poseHash, activeWord)
                                   : 0;
     result.painter = std::make_shared<AnimatedTextPainter>(QSize(imageW, imageH), key, request, std::move(geometry),
                                                            bend, bleed);
@@ -867,7 +908,9 @@ TextPainterResult makeTextPainter(const Clip &clip, const QString &text, const Q
     request.style = clip.textStyle.isAnimated() ? clip.textStyle.resolvedAt(t) : clip.textStyle;
     const ResolvedTextAnimation anim = resolveTextAnimation(request.style.animation);
     request.set = text::fragmentsFor(text, request.style, layoutRect.width(), layoutRect.height(), renderScale,
-                                     activeWordIndex, text::splitFor(anim.resolved, request.style));
+                                     text::splitFor(anim.resolved, request.style),
+                                     text::wordMarksFromRoles(clip.textWordRoles));
+    request.activeWordIndex = activeWordIndex;
     if (!request.set || request.set->frags.isEmpty())
         return {};
     const textanim::EvalContext ctx =

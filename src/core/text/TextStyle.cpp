@@ -243,6 +243,63 @@ void TextStyle::setPrimaryColor(const QColor &color)
         fill->paint.color = color;
 }
 
+bool WordRoleStyle::operator==(const WordRoleStyle &o) const
+{
+    const auto same = [](const TextHighlight &a, const TextHighlight &b) {
+        return a.enabled == b.enabled && a.color == b.color && qFuzzyCompare(a.padding + 1.0, b.padding + 1.0)
+               && qFuzzyCompare(a.radius + 1.0, b.radius + 1.0);
+    };
+    return colorEnabled == o.colorEnabled && color == o.color && qFuzzyCompare(scale, o.scale)
+           && weight == o.weight && italic == o.italic && fontFamily == o.fontFamily
+           && strokeEnabled == o.strokeEnabled && strokeColor == o.strokeColor
+           && qFuzzyCompare(strokeWidth + 1.0, o.strokeWidth + 1.0) && same(highlight, o.highlight)
+           && emphasisAnimation == o.emphasisAnimation;
+}
+
+int wordAccentRuleRole(WordAccentRule rule)
+{
+    switch (rule) {
+    case WordAccentRule::None:
+        return -1;
+    case WordAccentRule::Karaoke:
+        return kRoleActive;
+    default:
+        return kRoleEmphasis1;
+    }
+}
+
+WordRoleStyle roleStyleFromAccent(const WordAccent &accent)
+{
+    WordRoleStyle r;
+    r.colorEnabled = accent.colorEnabled;
+    r.color = accent.color;
+    r.scale = accent.sizeScale > 0.0 ? accent.sizeScale : 1.0;
+    r.strokeEnabled = accent.outlineEnabled;
+    r.strokeColor = accent.outlineColor;
+    r.strokeWidth = accent.outlineWidth;
+    r.highlight = accent.highlight;
+    return r;
+}
+
+WordRoleStyle textRoleStyle(const TextStyle &style, int role)
+{
+    if (role >= 0 && role < style.roles.size())
+        return style.roles.at(role);
+    if (role >= 0 && role == wordAccentRuleRole(style.accent.rule))
+        return roleStyleFromAccent(style.accent);
+    return {};
+}
+
+void syncAccentRole(TextStyle &style)
+{
+    const int role = wordAccentRuleRole(style.accent.rule);
+    if (style.roles.isEmpty() || role < 0)
+        return;
+    while (style.roles.size() < kWordRoleCount)
+        style.roles.append(WordRoleStyle{});
+    style.roles[role] = roleStyleFromAccent(style.accent);
+}
+
 QColor textFillColor(const TextStyle &style, bool accent)
 {
     if (accent && style.accent.colorEnabled)
@@ -375,7 +432,13 @@ QList<TextPreset> buildPresets()
 {
     QList<TextPreset> presets;
     const auto add = [&](const char *id, const char *label, const TextStyle &style, const char *sample) {
-        presets.append({QLatin1String(id), QCoreApplication::translate("TextStyle", label), style,
+        TextStyle pack = style;
+        pack.roles = {};
+        if (pack.accent.rule != WordAccentRule::None) {
+            pack.roles.append(WordRoleStyle{});
+            syncAccentRole(pack);
+        }
+        presets.append({QLatin1String(id), QCoreApplication::translate("TextStyle", label), pack,
                         QCoreApplication::translate("TextStyle", sample)});
     };
     const auto byWord = [] { return QMap<QString, VectorSlotValue>{{QStringLiteral("unit"), txt("word")}}; };
@@ -929,6 +992,54 @@ WordAccent wordAccentFromJson(const QJsonObject &o)
     return a;
 }
 
+QJsonArray wordRolesToJson(const QList<WordRoleStyle> &roles)
+{
+    QJsonArray array;
+    for (const WordRoleStyle &r : roles) {
+        QJsonObject o{
+            {QStringLiteral("colorEnabled"), r.colorEnabled},
+            {QStringLiteral("color"), r.color.name(QColor::HexArgb)},
+            {QStringLiteral("scale"), r.scale},
+            {QStringLiteral("strokeEnabled"), r.strokeEnabled},
+            {QStringLiteral("strokeColor"), r.strokeColor.name(QColor::HexArgb)},
+            {QStringLiteral("strokeWidth"), r.strokeWidth},
+            {QStringLiteral("highlight"), textHighlightToJson(r.highlight)},
+        };
+        if (r.weight > 0)
+            o.insert(QStringLiteral("weight"), r.weight);
+        if (r.italic >= 0)
+            o.insert(QStringLiteral("italic"), r.italic == 1);
+        if (!r.fontFamily.isEmpty())
+            o.insert(QStringLiteral("fontFamily"), r.fontFamily);
+        if (!r.emphasisAnimation.isEmpty())
+            o.insert(QStringLiteral("emphasisAnimation"), r.emphasisAnimation);
+        array.append(o);
+    }
+    return array;
+}
+
+QList<WordRoleStyle> wordRolesFromJson(const QJsonArray &array)
+{
+    QList<WordRoleStyle> roles;
+    for (const QJsonValue &v : array) {
+        const QJsonObject o = v.toObject();
+        WordRoleStyle r;
+        r.colorEnabled = o.value(QStringLiteral("colorEnabled")).toBool(r.colorEnabled);
+        r.color = QColor(o.value(QStringLiteral("color")).toString(r.color.name(QColor::HexArgb)));
+        r.scale = o.value(QStringLiteral("scale")).toDouble(r.scale);
+        r.weight = o.value(QStringLiteral("weight")).toInt(0);
+        r.italic = o.contains(QStringLiteral("italic")) ? (o.value(QStringLiteral("italic")).toBool() ? 1 : 0) : -1;
+        r.fontFamily = o.value(QStringLiteral("fontFamily")).toString();
+        r.strokeEnabled = o.value(QStringLiteral("strokeEnabled")).toBool(r.strokeEnabled);
+        r.strokeColor = QColor(o.value(QStringLiteral("strokeColor")).toString(r.strokeColor.name(QColor::HexArgb)));
+        r.strokeWidth = o.value(QStringLiteral("strokeWidth")).toDouble(r.strokeWidth);
+        r.highlight = textHighlightFromJson(o.value(QStringLiteral("highlight")).toObject(), r.highlight);
+        r.emphasisAnimation = o.value(QStringLiteral("emphasisAnimation")).toString();
+        roles.append(r);
+    }
+    return roles;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Keyframe keys
 
@@ -1116,6 +1227,8 @@ QJsonObject textStyleToJson(const TextStyle &s)
         {QStringLiteral("accent"), wordAccentToJson(s.accent)},
         {QStringLiteral("animation"), textAnimationSetToJson(s.animation)},
     };
+    if (!s.roles.isEmpty())
+        json.insert(QStringLiteral("roles"), wordRolesToJson(s.roles));
     // Only scrolling styles carry the keys: projects without a scroll stay byte-identical.
     if (s.scroll != TextScroll::None) {
         json.insert(QStringLiteral("scroll"), textScrollToString(s.scroll));
@@ -1231,6 +1344,7 @@ TextStyle textStyleFromJson(const QJsonObject &o)
     s.underlineOffset = o.value(QStringLiteral("underlineOffset")).toDouble(s.underlineOffset);
     s.strikethroughEnabled = o.value(QStringLiteral("strikethroughEnabled")).toBool(s.strikethroughEnabled);
     s.accent =wordAccentFromJson(o.value(QStringLiteral("accent")).toObject());
+    s.roles = wordRolesFromJson(o.value(QStringLiteral("roles")).toArray());
 
     if (o.contains(QStringLiteral("layers"))) {
         s.layers.clear();

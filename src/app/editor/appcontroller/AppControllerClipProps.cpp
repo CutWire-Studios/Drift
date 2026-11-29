@@ -625,6 +625,36 @@ void AppController::setClipDuration(int trackIndex, int clipIndex, double durati
     finishEdit(tr("Duration updated"));
 }
 
+// roles: {"<word index>": role}; a role below 0 clears the word back to the style's accent rule.
+void AppController::setClipWordRoles(int trackIndex, int clipIndex, const QVariantMap &roles)
+{
+    if (trackIndex < 0 || trackIndex >= m_project.tracks().size())
+        return;
+
+    drift::Track &track = m_project.tracks()[trackIndex];
+    if (clipIndex < 0 || clipIndex >= track.clips.size())
+        return;
+
+    drift::Clip &clip = track.clips[clipIndex];
+    if (clip.type != drift::ClipType::Text)
+        return;
+    QMap<int, int> next = clip.textWordRoles;
+    for (auto it = roles.constBegin(); it != roles.constEnd(); ++it) {
+        const int role = it.value().toInt();
+        if (role < 0)
+            next.remove(it.key().toInt());
+        else
+            next.insert(it.key().toInt(), qMin(role, drift::kWordRoleCount - 1));
+    }
+    if (next == clip.textWordRoles)
+        return;
+
+    const drift::Project before = m_project;
+    clip.textWordRoles = next;
+    pushProjectEdit(before, tr("Word styles updated"));
+    finishEdit(tr("Word styles updated"));
+}
+
 void AppController::setClipTextContent(int trackIndex, int clipIndex, const QString &text)
 {
     if (trackIndex < 0 || trackIndex >= m_project.tracks().size())
@@ -1199,6 +1229,10 @@ void AppController::applyTextStylePatch(drift::TextStyle &s, const QVariantMap &
         s.strikethroughEnabled = m.value(QStringLiteral("strikethroughEnabled")).toBool();
     applyTextHighlightPatch(&s.wordHighlight, m.value(QStringLiteral("wordHighlight")).toMap());
     applyWordAccentPatch(&s.accent, m.value(QStringLiteral("accent")).toMap());
+    if (m.contains(QStringLiteral("accent")))
+        drift::syncAccentRole(s);
+    if (m.contains(QStringLiteral("roles")))
+        s.roles = drift::wordRolesFromJson(QJsonArray::fromVariantList(m.value(QStringLiteral("roles")).toList()));
 
     // The look: canonical layers first, then the flat v6 keys onto their well-known layers.
     bool lookEdited = applyLayerStackPatch(s.layers, m, drift::solidFillLayer(Qt::white));

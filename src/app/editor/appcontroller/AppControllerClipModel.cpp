@@ -1140,6 +1140,8 @@ QVariantMap AppController::clipToMap(const drift::Clip &clip, const drift::Clip 
     }
     if (clip.type == drift::ClipType::Text && !clip.textScript.isEmpty())
         map.insert(QStringLiteral("textScript"), clip.textScript);
+    if (!clip.textWordRoles.isEmpty())
+        map.insert(QStringLiteral("textWordRoles"), wordRolesToMap(clip.textWordRoles));
     return map;
 }
 

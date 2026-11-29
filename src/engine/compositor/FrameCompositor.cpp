@@ -1490,11 +1490,11 @@ void fillGpuLayerMasks(const drift::Project &project, GpuLayer &layer, const dri
 #ifdef DRIFT_WITH_SKIA
 std::shared_ptr<const drift::text::FragmentSet> textFragments(const drift::TextStyle &style, const QString &text,
                                                               const QRectF &layoutRect, double renderScale,
-                                                              int activeWordIndex)
+                                                              const QList<drift::text::WordMark> &marks)
 {
     const drift::ResolvedTextAnimation anim = drift::resolveTextAnimation(style.animation);
     return drift::text::fragmentsFor(text, style, layoutRect.width(), layoutRect.height(), renderScale,
-                                     activeWordIndex, drift::text::splitFor(anim.resolved, style));
+                                     drift::text::splitFor(anim.resolved, style), marks);
 }
 #endif
 
@@ -1504,7 +1504,7 @@ std::shared_ptr<const drift::text::FragmentSet> textFragments(const drift::TextS
 // when there is nothing to draw. `windowStart/Duration` is the clip, or the cue for subtitles.
 QRectF fillTextLayer(GpuLayer &layer, const drift::TextStyle &style, const QString &text,
                      const QRectF &layoutRect, double renderScale, int activeWordIndex,
-                     drift::TimeUs windowStartUs, drift::TimeUs windowDurationUs, drift::TimeUs timelineUs,
+                     const QList<drift::text::WordMark> &marks, drift::TimeUs windowStartUs, drift::TimeUs windowDurationUs, drift::TimeUs timelineUs,
                      int projectFps, drift::textanim::BlockProps *block, bool atRest = false)
 {
     *block = drift::textanim::BlockProps{};
@@ -1512,7 +1512,8 @@ QRectF fillTextLayer(GpuLayer &layer, const drift::TextStyle &style, const QStri
     const drift::ResolvedTextAnimation anim = drift::resolveTextAnimation(style.animation);
     drift::skia::TextPaintRequest request;
     request.style = style;
-    request.set = textFragments(style, text, layoutRect, renderScale, activeWordIndex);
+    request.set = textFragments(style, text, layoutRect, renderScale, marks);
+    request.activeWordIndex = activeWordIndex;
     if (!request.set || request.set->frags.isEmpty())
         return {};
     // The inline editor shows the text as it will rest: the default frame is the identity, with
@@ -1536,7 +1537,7 @@ QRectF fillTextLayer(GpuLayer &layer, const drift::TextStyle &style, const QStri
     return painted.rect;
 #else
     Q_UNUSED(layer); Q_UNUSED(style); Q_UNUSED(text); Q_UNUSED(layoutRect); Q_UNUSED(renderScale);
-    Q_UNUSED(activeWordIndex); Q_UNUSED(windowStartUs); Q_UNUSED(windowDurationUs); Q_UNUSED(timelineUs);
+    Q_UNUSED(activeWordIndex); Q_UNUSED(marks); Q_UNUSED(windowStartUs); Q_UNUSED(windowDurationUs); Q_UNUSED(timelineUs);
     static bool warned = false;
     if (!warned) {
         warned = true;
@@ -1656,7 +1657,8 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
                                        : (editingText || !clip.textContent.isEmpty() ? clip.textContent : clip.name);
         QRectF rasterRect =
             fillTextLayer(layer, textClip->textStyle, shown, layoutRect,
-                          contentRenderScale, karaokeWordIndex(clip, timelineUs), clip.timelineStart,
+                          contentRenderScale, karaokeWordIndex(clip, timelineUs),
+                          drift::text::wordMarksFromRoles(clip.textWordRoles), clip.timelineStart,
                           clip.timelineDuration, timelineUs, projectFps, &block, editingText);
         if (editingText && !layer.hasPixels()) {
             // Empty or blank text paints nothing, but the layer must exist for the caret's.
@@ -1683,7 +1685,8 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
         drift::textanim::BlockProps block;
         const QRectF rasterRect =
             fillTextLayer(layer, textClip->textStyle, cue->text, layoutRect, contentRenderScale,
-                          karaokeWordIndex(clip, *cue, localUs), clip.timelineStart + cue->startUs,
+                          karaokeWordIndex(clip, *cue, localUs), drift::text::wordMarksFromCue(cue->words),
+                          clip.timelineStart + cue->startUs,
                           cue->endUs - cue->startUs, timelineUs, projectFps, &block);
         if (!layer.hasPixels())
             return layer;
@@ -2490,7 +2493,8 @@ FrameCompositor::TextEditGeometry FrameCompositor::textEditGeometry(const drift:
     const drift::TextStyle style = clip.textStyle.isAnimated()
                                        ? clip.textStyle.resolvedAt(timelineUs - clip.timelineStart)
                                        : clip.textStyle;
-    out.set = textFragments(style, renderedText, out.layoutRect, out.contentScale, karaokeWordIndex(clip, timelineUs));
+    out.set = textFragments(style, renderedText, out.layoutRect, out.contentScale,
+                            drift::text::wordMarksFromRoles(clip.textWordRoles));
 #else
     Q_UNUSED(renderedText);
 #endif

@@ -473,6 +473,10 @@ private slots:
     void wordAccentRecoloursChosenWords();
     void karaokeAccentFollowsThePlayhead();
     void accentSizeScaleWidensTheBlock();
+    void wordRolesRoundTrip();
+    void legacyAccentMigratesToRoles();
+    void activeWordChangeDoesNotRelayout();
+    void roleScopeLimitsALayerToItsWords();
     void everyStylePackRenders();
     void heavyWeightsRenderSolidGlyphs();
     void textClipCarriesGpuEffects();
@@ -13270,6 +13274,178 @@ void EngineTest::accentSizeScaleWidensTheBlock()
     // The scaled word takes more room on the line and stands taller than the rest.
     QVERIFY(scaled.width() > plain.width());
     QVERIFY(scaled.height() > plain.height());
+}
+
+void EngineTest::wordRolesRoundTrip()
+{
+    drift::TextStyle style;
+    drift::WordRoleStyle active;
+    active.colorEnabled = true;
+    active.color = QColor(1, 2, 3);
+    active.scale = 1.25;
+    active.weight = 900;
+    active.italic = 1;
+    active.fontFamily = QStringLiteral("Anton");
+    active.strokeEnabled = true;
+    active.strokeColor = QColor(9, 8, 7);
+    active.strokeWidth = 4.0;
+    active.highlight.enabled = true;
+    active.highlight.color = QColor(10, 20, 30);
+    active.emphasisAnimation = QStringLiteral("pop");
+    style.roles = {drift::WordRoleStyle{}, active};
+    drift::TextShadingLayer layer = drift::solidFillLayer(Qt::red, QStringLiteral("only3"));
+    layer.scope = drift::TextLayerScope::Role;
+    layer.scopeRole = 3;
+    style.layers.append(layer);
+
+    const drift::TextStyle loaded = drift::textStyleFromJson(drift::textStyleToJson(style));
+    QCOMPARE(loaded.roles.size(), 2);
+    QVERIFY(loaded.roles.at(1) == active);
+    QCOMPARE(loaded.layers.last().scope, drift::TextLayerScope::Role);
+    QCOMPARE(loaded.layers.last().scopeRole, 3);
+
+    // A style without a palette writes none, so old files stay byte-identical.
+    QVERIFY(!drift::textStyleToJson(drift::TextStyle{}).contains(QStringLiteral("roles")));
+
+    const QJsonObject clip{
+        {QStringLiteral("id"), QStringLiteral("c1")},
+        {QStringLiteral("type"), QStringLiteral("text")},
+        {QStringLiteral("textContent"), QStringLiteral("a b c")},
+        {QStringLiteral("timelineStart"), 0},
+        {QStringLiteral("timelineDuration"), 1000000},
+        {QStringLiteral("textWordRoles"), QJsonObject{{QStringLiteral("1"), 3}, {QStringLiteral("2"), 2}}},
+    };
+    const QJsonObject project{
+        {QStringLiteral("version"), drift::Project::kCurrentVersion},
+        {QStringLiteral("width"), 1920},
+        {QStringLiteral("height"), 1080},
+        {QStringLiteral("fps"), 30},
+        {QStringLiteral("tracks"), QJsonArray{QJsonObject{{QStringLiteral("type"), QStringLiteral("text")},
+                                                           {QStringLiteral("clips"), QJsonArray{clip}}}}},
+    };
+    const drift::Project first = drift::Project::fromJson(project);
+    const QMap<int, int> expected{{1, 3}, {2, 2}};
+    QCOMPARE(first.tracks().at(0).clips.at(0).textWordRoles, expected);
+    const drift::Project second = drift::Project::fromJson(first.toJson());
+    QCOMPARE(second.tracks().at(0).clips.at(0).textWordRoles, expected);
+}
+
+void EngineTest::legacyAccentMigratesToRoles()
+{
+    // A pack's accent look is the palette entry of the role its rule picks.
+    drift::TextStyle legacy;
+    legacy.accent.rule = drift::WordAccentRule::FirstWord;
+    legacy.accent.colorEnabled = true;
+    legacy.accent.color = QColor(255, 0, 0);
+    legacy.accent.sizeScale = 1.4;
+    const drift::WordRoleStyle derived = drift::textRoleStyle(legacy, drift::kRoleEmphasis1);
+    QVERIFY(derived.colorEnabled);
+    QCOMPARE(derived.color, QColor(255, 0, 0));
+    QCOMPARE(derived.scale, 1.4);
+    QVERIFY(!drift::textRoleStyle(legacy, drift::kRoleActive).colorEnabled);
+
+    legacy.accent.rule = drift::WordAccentRule::Karaoke;
+    QCOMPARE(drift::textRoleStyle(legacy, drift::kRoleActive).color, QColor(255, 0, 0));
+
+    const std::optional<drift::TextPreset> hormozi = [] {
+        for (const drift::TextPreset &p : drift::textPresets())
+            if (p.id == QLatin1String("hormozi"))
+                return std::optional<drift::TextPreset>(p);
+        return std::optional<drift::TextPreset>();
+    }();
+    QVERIFY(hormozi.has_value());
+    QCOMPARE(hormozi->style.roles.size(), drift::kWordRoleCount);
+    QCOMPARE(hormozi->style.roles.at(drift::kRoleEmphasis1).color, hormozi->style.accent.color);
+
+#ifdef DRIFT_WITH_SKIA
+    SKIP_WITHOUT_FONTS();
+    // The picked words are flagged the way the rule picked them, with or without the explicit palette.
+    drift::TextStyle style = hormozi->style;
+    style.fontFamily = QStringLiteral("Inter");
+    const QString text = QStringLiteral("Stop wasting precious time");
+    const auto flags = [&](const drift::TextStyle &s) {
+        QList<int> out;
+        for (const drift::text::StyledWord &w : drift::text::layoutStyledText(text, s, 1.0, 900.0, 200.0, drift::text::WordSplit::Whole).words)
+            out.append(w.role);
+        return out;
+    };
+    const QList<int> withPalette = flags(style);
+    style.roles.clear();
+    QCOMPARE(flags(style), withPalette);
+    QCOMPARE(withPalette.first(), drift::kRoleEmphasis1);
+    QCOMPARE(withPalette.last(), 0);
+
+    // And they paint the same pixels.
+    const QRectF rect(0, 0, 900, 200);
+    drift::Clip clip = makeTextClip(text, rect);
+    clip.textStyle = hormozi->style;
+    clip.textStyle.fontFamily = QStringLiteral("Inter");
+    const QImage explicitRoles = rasterizeText(clip, rect, 1.0).image;
+    clip.textStyle.roles.clear();
+    QVERIFY(rasterizeText(clip, rect, 1.0).image == explicitRoles);
+#endif
+}
+
+void EngineTest::activeWordChangeDoesNotRelayout()
+{
+#ifdef DRIFT_WITH_SKIA
+    SKIP_WITHOUT_FONTS();
+    const QRectF rect(0, 0, 700, 200);
+    const QString text = QStringLiteral("Number of thumbnails that");
+    drift::Clip clip = makeTextClip(text, rect);
+    clip.textStyle.fontFamily = QStringLiteral("Inter");
+    clip.textStyle.fontWeight = 800;
+    clip.textStyle.pixelSize = 48;
+    clip.textStyle.accent.rule = drift::WordAccentRule::Karaoke;
+    clip.textStyle.accent.colorEnabled = true;
+    clip.textStyle.accent.color = QColor(255, 0, 0);
+    clip.textStyle.accent.sizeScale = 1.3;
+    clip.textStyle.accent.highlight.enabled = true;
+
+    drift::text::clearLayoutCache();
+    drift::text::resetLayoutCacheStats();
+    QImage previous;
+    for (int word = 0; word < 4; ++word) {
+        const QImage image = rasterizeText(clip, rect, 1.0, word).image;
+        QVERIFY(redPixels(image) > 0);
+        QVERIFY(image != previous);
+        previous = image;
+    }
+    const drift::text::LayoutCacheStats stats = drift::text::layoutCacheStats();
+    QCOMPARE(stats.misses, quint64(1));
+    QCOMPARE(stats.hits, quint64(3));
+#endif
+}
+
+void EngineTest::roleScopeLimitsALayerToItsWords()
+{
+#ifdef DRIFT_WITH_SKIA
+    SKIP_WITHOUT_FONTS();
+    const QRectF rect(0, 0, 700, 200);
+    const QString text = QStringLiteral("Number of thumbnails that");
+    drift::Clip clip = makeTextClip(text, rect);
+    clip.textStyle.fontFamily = QStringLiteral("Inter");
+    clip.textStyle.fontWeight = 800;
+    clip.textStyle.pixelSize = 48;
+    clip.textStyle.layers = {drift::solidFillLayer(Qt::white)};
+    drift::TextShadingLayer red = drift::solidFillLayer(QColor(255, 0, 0), QStringLiteral("red"));
+    red.scope = drift::TextLayerScope::Role;
+    red.scopeRole = 3;
+    clip.textStyle.layers.append(red);
+
+    // No word holds role 3, so the layer paints nothing.
+    QCOMPARE(redPixels(rasterizeText(clip, rect, 1.0).image), 0);
+
+    clip.textWordRoles.insert(1, 3);
+    const QImage one = rasterizeText(clip, rect, 1.0).image;
+    const int redOne = redPixels(one);
+    QVERIFY(redOne > 0);
+    QVERIFY(redOne < litPixels(one) / 2);
+
+    // A different role leaves it alone.
+    clip.textWordRoles.insert(1, 2);
+    QCOMPARE(redPixels(rasterizeText(clip, rect, 1.0).image), 0);
+#endif
 }
 
 void EngineTest::everyStylePackRenders()

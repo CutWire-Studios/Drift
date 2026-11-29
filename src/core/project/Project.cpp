@@ -472,6 +472,12 @@ QJsonObject clipToJson(const Clip &clip)
         json.insert(QStringLiteral("anchorZ"), keyframesToJson(clip.anchorZ));
     if (!clip.label.isEmpty())
         json.insert(QStringLiteral("label"), clip.label);
+    if (!clip.textWordRoles.isEmpty()) {
+        QJsonObject roles;
+        for (auto it = clip.textWordRoles.constBegin(); it != clip.textWordRoles.constEnd(); ++it)
+            roles.insert(QString::number(it.key()), it.value());
+        json.insert(QStringLiteral("textWordRoles"), roles);
+    }
     if (!clip.generatedBy.isEmpty())
         json.insert(QStringLiteral("generatedBy"), clip.generatedBy);
     return json;
@@ -560,6 +566,11 @@ Clip clipFromJsonV2(const QJsonObject &object, int version, int canvasW = 1920, 
     clip.textContent = object.value(QStringLiteral("textContent")).toString();
     clip.textScript = object.value(QStringLiteral("textScript")).toString();
     clip.textStyle = textStyleFromJson(object.value(QStringLiteral("textStyle")).toObject());
+    {
+        const QJsonObject roles = object.value(QStringLiteral("textWordRoles")).toObject();
+        for (auto it = roles.constBegin(); it != roles.constEnd(); ++it)
+            clip.textWordRoles.insert(it.key().toInt(), it.value().toInt());
+    }
     clip.subtitleCues = subtitleCuesFromJson(object.value(QStringLiteral("subtitleCues")).toArray());
     clip.shapeStyle = shapeStyleFromJson(object.value(QStringLiteral("shapeStyle")).toObject());
     clip.vector = VectorSource::fromJson(object.value(QStringLiteral("vector")).toObject());
@@ -1810,6 +1821,9 @@ Project Project::fromJson(const QJsonObject &object, QString *errorOut)
     // Version 23 added the teleprompter script. Nothing to migrate; the bump is a gate so an older
     // build does not silently drop the script on save.
     // Version 22 moved the 3D world to After Effects' convention (migrateWorldTo22 above).
+    // Version 37 added TextStyle::roles (the word role palette) and Clip::textWordRoles. Absent roles
+    // derive from the accent rule, so older projects render as before; nothing to migrate. The bump
+    // is a gate: an older build would drop the palette and the per-word roles on save.
     // Version 36 added SubtitleCue::words, the per-word timing of a cue. A cue without a words array
     // is a legacy one and keeps interpolating word times from its text; nothing to migrate. The bump
     // is a gate, as for versions 6 and 9: an older build would drop the words on load and save the

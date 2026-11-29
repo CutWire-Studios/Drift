@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/project/SubtitleCue.h"
 #include "core/text/animation/TextAnimator.h"
 #include "core/text/TextStyle.h"
 
@@ -8,8 +9,11 @@
 #include <QRectF>
 #include <QString>
 
+#include <QMap>
+
 #include <limits>
 #include <memory>
+#include <optional>
 #include <utility>
 
 // The layout half of text rendering: word/grapheme splitting, SkParagraph line breaking and
@@ -32,7 +36,10 @@ struct StyledWord
     double baselineY = 0.0;
     int index = 0;        // reading-order word index; shared by every character of a word
     int line = 0;
-    bool accent = false;
+    bool accent = false;  // any role but Base
+    int role = 0;         // the layout's role for the word: Base, an explicit mark, or the accent rule's
+    QColor markColor;     // a per-word colour override; invalid = none
+    double scale = 1.0;   // the word's size relative to the block's, as laid out
     int charIndex = 0;    // grapheme ordinal in the source text, spaces included
     int nonSpaceIndex = 0;// ordinal among the drawn pieces
     int textStart = 0;    // [textStart, textStart + textLength) in the source string
@@ -44,13 +51,27 @@ struct StyledWord
 
 enum class WordSplit { Whole, Characters };
 
+// A per-word restyle on top of the style's accent rule: an explicit role (-1 = follow the rule), a
+// colour and a size factor. Indexed by reading-order word index; it is part of the layout key.
+struct WordMark
+{
+    int role = -1;
+    QColor color;
+    double scale = 1.0;
+    bool operator==(const WordMark &) const = default;
+};
+
+QList<WordMark> wordMarksFromCue(const QList<drift::CueWord> &words);
+QList<WordMark> wordMarksFromRoles(const QMap<int, int> &roles);
+
 struct WordRange { int start; int length; };
 
 // Everything about a style that changes pixels; excludes the animation and the time.
 quint64 styleHash(const TextStyle &s);
 // Everything that determines the laid-out pieces.
+// The word being spoken is not part of it: Active-role paint is applied per fragment at draw time.
 quint64 layoutKey(const QString &text, const TextStyle &s, double wrapWidth, double blockHeight,
-                  double renderScale, int activeWordIndex, WordSplit split);
+                  double renderScale, WordSplit split, const QList<WordMark> &marks = {});
 
 // The grapheme cluster boundaries inside [from, to), ends included.
 QList<int> graphemeBoundaries(const QString &source, int from, int to);
@@ -96,8 +117,8 @@ struct TextLayoutResult
 
 // Lay the text out and split it into per-word (or per-character) pieces.
 TextLayoutResult layoutStyledText(const QString &text, const TextStyle &style, double renderScale,
-                                  double wrapWidth, double blockHeight, int activeWordIndex,
-                                  WordSplit split);
+                                  double wrapWidth, double blockHeight, WordSplit split,
+                                  const QList<WordMark> &marks = {});
 
 // One layout run, shared by every consumer that needs the same text at the same size: the
 // pieces plus the per-fragment metadata the animator engine works from.
@@ -114,9 +135,13 @@ struct FragmentSet
 // Cached (mutex-guarded LRU) so the preview workers, the export thread and the thumbnail
 // provider never repeat a paragraph layout for the same request.
 std::shared_ptr<const FragmentSet> fragmentsFor(const QString &text, const TextStyle &style, double wrapWidth,
-                                                double blockHeight, double renderScale, int activeWordIndex,
-                                                WordSplit split);
+                                                double blockHeight, double renderScale, WordSplit split,
+                                                const QList<WordMark> &marks = {});
 void clearLayoutCache();
+// Lookups of fragmentsFor since the last reset: a hit reused a cached layout, a miss laid out.
+struct LayoutCacheStats { quint64 hits = 0; quint64 misses = 0; };
+LayoutCacheStats layoutCacheStats();
+void resetLayoutCacheStats();
 
 // The split the animators need: characters when any selector works per character (or the line
 // is bent, which places glyphs one at a time), else whole words.
@@ -155,7 +180,8 @@ double bleedFor(const TextStyle &style);
 // How far (project px) pathBend lifts the middle of the line: |bend|/100 × 2 em.
 double textBendRise(const TextStyle &style);
 
-const TextHighlight *highlightFor(const TextStyle &style, bool accent);
+// The pill behind a word of `role`: the role's own, else the every-word one.
+std::optional<TextHighlight> highlightFor(const TextStyle &style, int role);
 
 // Everything the block paints over: stroked glyphs plus any highlight pills.
 QRectF paintedBounds(const QList<StyledWord> &words, const TextStyle &style, double renderScale);

@@ -30,7 +30,8 @@ enum class TextGradientKind { Linear, Radial, Sweep };
 // behaviour); Line / Word / Glyph re-map per piece; AccentRun = the contiguous run of accented
 // words the piece belongs to (a gradient on the highlighted words only).
 enum class TextGradientSpace { Block, Line, Word, Glyph, AccentRun };
-enum class TextLayerScope { All, Base, Accent };
+// Role paints only the words of TextShadingLayer::scopeRole (0 Base, 1 Active, 2-4 Emphasis 1-3).
+enum class TextLayerScope { All, Base, Accent, Role };
 // Where a stroke sits relative to the outline: centred on it, grown outward only, or kept inside.
 enum class StrokeAlign { Center, Outside, Inside };
 enum class StrokeDash { Solid, Dash, Dot, DashDot };
@@ -135,6 +136,7 @@ struct TextShadingLayer
     double extrudeAngle = 45.0;
     double extrudeDarken = 0.5;
     TextLayerScope scope = TextLayerScope::All;
+    int scopeRole = 0; // the role a Role scope selects
 };
 
 TextShadingLayer solidFillLayer(const QColor &color, const QString &id = QStringLiteral("fill"));

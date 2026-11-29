@@ -1232,6 +1232,7 @@ public:
     Q_INVOKABLE void setClipStart(int trackIndex, int clipIndex, double start);
     Q_INVOKABLE void setClipDuration(int trackIndex, int clipIndex, double duration);
     Q_INVOKABLE void setClipTextContent(int trackIndex, int clipIndex, const QString &text);
+    Q_INVOKABLE void setClipWordRoles(int trackIndex, int clipIndex, const QVariantMap &roles);
     // Display label on the timeline / inspector. Does not rename the source file.
     Q_INVOKABLE void setClipName(int trackIndex, int clipIndex, const QString &name);
     // A stable tag on the clip (empty clears it); splits and duplicates number their copies.

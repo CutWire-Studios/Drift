@@ -1059,7 +1059,12 @@ void SkiaTest::textPainterCacheKeys()
     QCOMPARE(a.painter->cacheKey(), b.painter->cacheKey());
     QVERIFY(skia::makeTextPainter(clip, QStringLiteral("cache you"), layout, 1.0).painter->cacheKey() != a.painter->cacheKey());
     QVERIFY(skia::makeTextPainter(clip, QStringLiteral("cache me"), layout, 0.5).painter->cacheKey() != a.painter->cacheKey());
-    QVERIFY(skia::makeTextPainter(clip, QStringLiteral("cache me"), layout, 1.0, 0).painter->cacheKey() != a.painter->cacheKey());
+    // Only a style that follows the speech paints differently per spoken word.
+    QCOMPARE(skia::makeTextPainter(clip, QStringLiteral("cache me"), layout, 1.0, 0).painter->cacheKey(), a.painter->cacheKey());
+    Clip karaoke = clip;
+    karaoke.textStyle.accent.rule = WordAccentRule::Karaoke;
+    QVERIFY(skia::makeTextPainter(karaoke, QStringLiteral("cache me"), layout, 1.0, 0).painter->cacheKey()
+            != skia::makeTextPainter(karaoke, QStringLiteral("cache me"), layout, 1.0, 1).painter->cacheKey());
     Clip other = clip;
     setSolidFill(other.textStyle, Qt::red);
     QVERIFY(skia::makeTextPainter(other, QStringLiteral("cache me"), layout, 1.0).painter->cacheKey() != a.painter->cacheKey());
@@ -1305,7 +1310,7 @@ void SkiaTest::systemEmojiFallbackDraws()
                 ++coloured;
         }
     const text::TextLayoutResult laid =
-        text::layoutStyledText(text, style, 1.0, 200.0, 120.0, -1, text::WordSplit::Whole);
+        text::layoutStyledText(text, style, 1.0, 200.0, 120.0, text::WordSplit::Whole);
     if (text::unresolvedGlyphs(*laid.paragraph) > 0)
         QSKIP("No system emoji font");
     QVERIFY2(coloured > 300, qPrintable(QStringLiteral("%1 coloured px, %2 pieces, colour %3")
@@ -1639,7 +1644,7 @@ void SkiaTest::arabicTextShapesRightToLeft()
             style.pixelSize = 40;
             style.wordWrap = wrap;
             const QList<text::StyledWord> words =
-                text::layoutStyledText(verse, style, 1.0, width, 200.0, -1, text::WordSplit::Whole).words;
+                text::layoutStyledText(verse, style, 1.0, width, 200.0, text::WordSplit::Whole).words;
             QCOMPARE(words.size(), 4);
             for (int i = 0; i < words.size(); ++i) {
                 const text::StyledWord &w = words.at(i);
@@ -1654,7 +1659,7 @@ void SkiaTest::arabicTextShapesRightToLeft()
 
             // Pieces cut per character keep the joined forms the whole line was shaped with.
             const QList<text::StyledWord> chars =
-                text::layoutStyledText(verse, style, 1.0, width, 200.0, -1, text::WordSplit::Characters).words;
+                text::layoutStyledText(verse, style, 1.0, width, 200.0, text::WordSplit::Characters).words;
             QVERIFY(chars.size() > words.size());
             const auto drawnElements = [](const text::StyledWord &w) {
                 int n = 0;
@@ -1722,8 +1727,8 @@ void SkiaTest::layoutIsDeterministic()
     style.accent.rule = WordAccentRule::EveryOther;
     style.accent.sizeScale = 1.4;
     for (const text::WordSplit split : {text::WordSplit::Whole, text::WordSplit::Characters}) {
-        const text::TextLayoutResult a = text::layoutStyledText(text, style, 1.0, 300.0, 200.0, -1, split);
-        const text::TextLayoutResult b = text::layoutStyledText(text, style, 1.0, 300.0, 200.0, -1, split);
+        const text::TextLayoutResult a = text::layoutStyledText(text, style, 1.0, 300.0, 200.0, split);
+        const text::TextLayoutResult b = text::layoutStyledText(text, style, 1.0, 300.0, 200.0, split);
         QVERIFY(!a.words.isEmpty());
         QCOMPARE(a.words.size(), b.words.size());
         for (int i = 0; i < a.words.size(); ++i) {
@@ -1753,7 +1758,7 @@ void SkiaTest::textRangesRoundTripUtf16()
     const QString text = QString::fromUtf8("a\U0001F600b مرحبا éx ශ්‍රී \U0001F1F1\U0001F1F0 c");
     const TextStyle style = layoutTestStyle();
     for (const text::WordSplit split : {text::WordSplit::Whole, text::WordSplit::Characters}) {
-        const text::TextLayoutResult laid = text::layoutStyledText(text, style, 1.0, 2000.0, 200.0, -1, split);
+        const text::TextLayoutResult laid = text::layoutStyledText(text, style, 1.0, 2000.0, 200.0, split);
         QVERIFY(!laid.words.isEmpty());
         const QList<int> &stops = laid.paragraph->caretStops;
         QVERIFY(stops.contains(0) && stops.contains(text.size()));
@@ -1784,7 +1789,7 @@ void SkiaTest::complexScriptsShapeWithoutMissingGlyphs()
         QSKIP("no Sinhala/Devanagari font installed");
     for (const QString &sample : complexScriptSamples()) {
         const text::TextLayoutResult laid =
-            text::layoutStyledText(sample, layoutTestStyle(), 1.0, 600.0, 120.0, -1, text::WordSplit::Whole);
+            text::layoutStyledText(sample, layoutTestStyle(), 1.0, 600.0, 120.0, text::WordSplit::Whole);
         QVERIFY2(!laid.words.isEmpty(), qPrintable(sample));
         QCOMPARE(text::unresolvedGlyphs(*laid.paragraph), 0);
         qInfo("Sinhala/Devanagari sample %s shaped with: %s", qPrintable(sample),
@@ -1817,7 +1822,7 @@ void SkiaTest::userFontImportResolvesAndRemoves()
     style.fontFamily = QStringLiteral("Anton");
     auto resolved = [&] {
         const text::TextLayoutResult laid =
-            text::layoutStyledText(QStringLiteral("Hello"), style, 1.0, 600.0, 120.0, -1, text::WordSplit::Whole);
+            text::layoutStyledText(QStringLiteral("Hello"), style, 1.0, 600.0, 120.0, text::WordSplit::Whole);
         return laid.paragraph ? text::firstFontFamily(*laid.paragraph) : QString();
     };
     if (resolved() == QLatin1String("Anton"))
@@ -1862,7 +1867,7 @@ void SkiaTest::characterPiecesNeverSplitShapingClusters()
         QSKIP("no Sinhala/Devanagari font installed");
     for (const QString &sample : complexScriptSamples()) {
         const text::TextLayoutResult laid =
-            text::layoutStyledText(sample, layoutTestStyle(), 1.0, 600.0, 120.0, -1, text::WordSplit::Characters);
+            text::layoutStyledText(sample, layoutTestStyle(), 1.0, 600.0, 120.0, text::WordSplit::Characters);
         QCOMPARE(laid.words.size(), 1);
         QCOMPARE(laid.words.first().textStart, 0);
         QCOMPARE(laid.words.first().textLength, int(sample.size()));
@@ -1871,7 +1876,7 @@ void SkiaTest::characterPiecesNeverSplitShapingClusters()
     // Separate words stay separate pieces.
     const QString two = complexScriptSamples().at(0) + QLatin1Char(' ') + complexScriptSamples().at(2);
     const text::TextLayoutResult laid =
-        text::layoutStyledText(two, layoutTestStyle(), 1.0, 600.0, 120.0, -1, text::WordSplit::Characters);
+        text::layoutStyledText(two, layoutTestStyle(), 1.0, 600.0, 120.0, text::WordSplit::Characters);
     QCOMPARE(laid.words.size(), 2);
 }
 
@@ -1914,7 +1919,7 @@ std::shared_ptr<const text::FragmentSet> editSet(const QString &string, bool wra
     style.valign = TextVAlign::Top;
     if (!family.isEmpty())
         style.fontFamily = family;
-    return text::fragmentsFor(string, style, width, height, 1.0, -1, text::WordSplit::Whole);
+    return text::fragmentsFor(string, style, width, height, 1.0, text::WordSplit::Whole);
 }
 
 } // namespace

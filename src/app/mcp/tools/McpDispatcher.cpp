@@ -2499,6 +2499,8 @@ QJsonObject McpDispatcher::opSetText(const QJsonObject &args)
         return wrong;
     if (args.contains(QStringLiteral("text")))
         m_controller->setClipTextContent(ref.track, ref.clip, args.value(QStringLiteral("text")).toString());
+    if (args.contains(QStringLiteral("wordRoles")))
+        m_controller->setClipWordRoles(ref.track, ref.clip, args.value(QStringLiteral("wordRoles")).toObject().toVariantMap());
     if (args.contains(QStringLiteral("style")))
         m_controller->setTextStyle(ref.track, ref.clip, args.value(QStringLiteral("style")).toObject().toVariantMap());
     const ClipRef after = resolveClip(QJsonObject{{QStringLiteral("clip"), ref.id}});

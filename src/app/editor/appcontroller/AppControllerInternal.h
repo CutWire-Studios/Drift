@@ -131,6 +131,7 @@ QVariantMap wordAccentToMap(const drift::WordAccent &a);
 
 // `timelineStart` places the keyframe times on the timeline for the inspector rows and the
 // keyframe graph, which read them the same way they read a mask's.
+QVariantMap wordRolesToMap(const QMap<int, int> &roles);
 QVariantMap textStyleToMap(const drift::TextStyle &s, drift::TimeUs timelineStart);
 
 QVariant vectorSlotValueToVariant(const drift::VectorSlotValue &v);

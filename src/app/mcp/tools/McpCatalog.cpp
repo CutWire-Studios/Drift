@@ -312,7 +312,8 @@ QJsonObject textLayerSchema(const QString &description)
         {QStringLiteral("extrudeAngle"), numberProp(QStringLiteral("Extrude direction in degrees"))},
         {QStringLiteral("extrudeDarken"), numberProp(QStringLiteral("How much the far end darkens 0..1"), 0.0, 1.0)},
         {QStringLiteral("scope"), enumProp(QStringLiteral("Which words the layer paints (text only)"),
-                                           {QStringLiteral("all"), QStringLiteral("base"), QStringLiteral("accent")})},
+                                           {QStringLiteral("all"), QStringLiteral("base"), QStringLiteral("accent"), QStringLiteral("role")})},
+        {QStringLiteral("scopeRole"), integerProp(QStringLiteral("Word role a role scope paints: 0 base, 1 active, 2-4 emphasis"), 0, 4)},
     });
     s.insert(QStringLiteral("description"), description);
     return s;
@@ -446,6 +447,19 @@ QJsonObject textStyleSchema()
                        {QStringLiteral("outlineWidth"), numberProp(QStringLiteral("Accent outline width in px"))},
                        {QStringLiteral("outlineColor"), stringProp(QStringLiteral("Accent outline colour"))},
                        {QStringLiteral("highlight"), textHighlightSchema(QStringLiteral("Pill behind accented words"))}})},
+        {QStringLiteral("roles"),
+         arrayProp(objectSchema({{QStringLiteral("colorEnabled"), boolProp(QStringLiteral("Recolour the role's words"))},
+                                 {QStringLiteral("color"), stringProp(QStringLiteral("Role colour"))},
+                                 {QStringLiteral("scale"), numberProp(QStringLiteral("Size relative to pixelSize"), 0.25, 4.0)},
+                                 {QStringLiteral("weight"), integerProp(QStringLiteral("Font weight 100..900; omit to inherit"), 100, 900)},
+                                 {QStringLiteral("italic"), boolProp(QStringLiteral("Force italic on or off; omit to inherit"))},
+                                 {QStringLiteral("fontFamily"), stringProp(QStringLiteral("Font family; omit to inherit"))},
+                                 {QStringLiteral("strokeEnabled"), boolProp(QStringLiteral("Outline the role's words"))},
+                                 {QStringLiteral("strokeColor"), stringProp(QStringLiteral("Outline colour"))},
+                                 {QStringLiteral("strokeWidth"), numberProp(QStringLiteral("Outline width in px"))},
+                                 {QStringLiteral("highlight"), textHighlightSchema(QStringLiteral("Pill behind the role's words"))},
+                                 {QStringLiteral("emphasisAnimation"), stringProp(QStringLiteral("Text animation preset id fired at the word's start"))}}),
+                   QStringLiteral("Word role palette indexed by role: 0 base, 1 active (follows the speech; never reflows the text), 2-4 emphasis 1-3. Replaces the whole list; absent roles derive from accent."))},
         {QStringLiteral("animation"),
          objectSchema({{QStringLiteral("in"), textAnimationSlotSchema(QStringLiteral("Entrance"))},
                        {QStringLiteral("out"), textAnimationSlotSchema(QStringLiteral("Exit"))},
@@ -1170,8 +1184,11 @@ const QList<Op> &ops()
                        {QStringLiteral("template")}) },
         { "set_text", "text", "Change caption copy or style",
           "Set text content and/or a partial style patch. Only supplied style keys change; omitted "
-          "ones keep their current value.",
+          "ones keep their current value. wordRoles gives single words of a text clip a role from the "
+          "style's palette (style.roles: 0 base, 1 active, 2-4 emphasis), so one title can mix looks.",
           objectSchema(mergeProps({{QStringLiteral("text"), stringProp(QStringLiteral("New content"))},
+                                   {QStringLiteral("wordRoles"), QJsonObject{{QStringLiteral("type"), QStringLiteral("object")},
+                                                                             {QStringLiteral("description"), QStringLiteral("{word index: role}; role -1 returns the word to the accent rule (text clips)")}}},
                                    {QStringLiteral("style"), textStyleSchema()}},
                                   clipRefProps())) },
 

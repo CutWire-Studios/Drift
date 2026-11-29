@@ -39,6 +39,9 @@ struct TextPaintRequest
     textanim::Bounds envelope;
     TextAnchorGrouping anchorGrouping = TextAnchorGrouping::Character;
     QPointF anchorAlignment;
+    // The word being spoken, for a Karaoke style; -1 for none. Painted over the layout, which does
+    // not depend on it.
+    int activeWordIndex = -1;
 };
 
 TextPainterResult makeTextPainter(const TextPaintRequest &request);
