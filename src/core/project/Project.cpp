@@ -261,6 +261,55 @@ Background backgroundFromJson(const QJsonObject &o)
     return bg;
 }
 
+QJsonArray cueWordsToJson(const QList<CueWord> &words)
+{
+    QJsonArray array;
+    for (const CueWord &word : words) {
+        QJsonObject object{
+            {QStringLiteral("startUs"), static_cast<double>(word.startUs)},
+            {QStringLiteral("endUs"), static_cast<double>(word.endUs)},
+            {QStringLiteral("text"), word.text},
+        };
+        if (word.role >= 0)
+            object.insert(QStringLiteral("role"), word.role);
+        if (!word.emoji.isEmpty())
+            object.insert(QStringLiteral("emoji"), word.emoji);
+        if (word.hidden)
+            object.insert(QStringLiteral("hidden"), true);
+        if (word.style && !word.style->isDefault()) {
+            object.insert(QStringLiteral("style"),
+                          QJsonObject{{QStringLiteral("color"), word.style->color},
+                                      {QStringLiteral("scale"), word.style->scale}});
+        }
+        array.append(object);
+    }
+    return array;
+}
+
+QList<CueWord> cueWordsFromJson(const QJsonArray &array)
+{
+    QList<CueWord> words;
+    for (const QJsonValue &value : array) {
+        const QJsonObject object = value.toObject();
+        CueWord word;
+        word.startUs = static_cast<TimeUs>(object.value(QStringLiteral("startUs")).toDouble());
+        word.endUs = static_cast<TimeUs>(object.value(QStringLiteral("endUs")).toDouble());
+        word.text = object.value(QStringLiteral("text")).toString();
+        word.role = object.value(QStringLiteral("role")).toInt(-1);
+        word.emoji = object.value(QStringLiteral("emoji")).toString();
+        word.hidden = object.value(QStringLiteral("hidden")).toBool();
+        if (object.contains(QStringLiteral("style"))) {
+            const QJsonObject style = object.value(QStringLiteral("style")).toObject();
+            WordStyleOverride ov;
+            ov.color = style.value(QStringLiteral("color")).toString();
+            ov.scale = style.value(QStringLiteral("scale")).toDouble(1.0);
+            word.style = ov;
+        }
+        words.append(word);
+    }
+    return words;
+}
+
 QJsonArray subtitleCuesToJson(const QList<SubtitleCue> &cues)
 {
     QJsonArray array;
@@ -272,6 +321,8 @@ QJsonArray subtitleCuesToJson(const QList<SubtitleCue> &cues)
         };
         if (!cue.source.isEmpty())
             object.insert(QStringLiteral("source"), cue.source);
+        if (!cue.words.isEmpty())
+            object.insert(QStringLiteral("words"), cueWordsToJson(cue.words));
         array.append(object);
     }
     return array;
@@ -287,6 +338,7 @@ QList<SubtitleCue> subtitleCuesFromJson(const QJsonArray &array)
         cue.endUs = static_cast<TimeUs>(object.value(QStringLiteral("endUs")).toDouble());
         cue.text = object.value(QStringLiteral("text")).toString();
         cue.source = object.value(QStringLiteral("source")).toString();
+        cue.words = cueWordsFromJson(object.value(QStringLiteral("words")).toArray());
         cues.append(cue);
     }
     sortSubtitleCues(cues);
@@ -1758,6 +1810,10 @@ Project Project::fromJson(const QJsonObject &object, QString *errorOut)
     // Version 23 added the teleprompter script. Nothing to migrate; the bump is a gate so an older
     // build does not silently drop the script on save.
     // Version 22 moved the 3D world to After Effects' convention (migrateWorldTo22 above).
+    // Version 36 added SubtitleCue::words, the per-word timing of a cue. A cue without a words array
+    // is a legacy one and keeps interpolating word times from its text; nothing to migrate. The bump
+    // is a gate, as for versions 6 and 9: an older build would drop the words on load and save the
+    // cue back without them.
     // Version 35 added generatedBy on clips, tracks and assets: the project-folder script that made the
     // item, which the editor locks and the script replaces. Nothing to migrate; the bump is a gate, as
     // for versions 6 and 9. An older build would drop the key on load and save the item back as plain,

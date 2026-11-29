@@ -34,6 +34,7 @@ QVariantList cuesToVariants(const QList<drift::SubtitleCue> &cues)
             {QStringLiteral("end"), drift::usToSeconds(cue.endUs)},
             {QStringLiteral("text"), cue.text},
             {QStringLiteral("source"), cue.source},
+            {QStringLiteral("words"), drift::cueWordsToVariants(cue.words)},
         });
     }
     return out;
@@ -331,8 +332,13 @@ bool SubtitleController::applyText(int track, int clip, const QString &text, con
         cue.startUs = std::max<drift::TimeUs>(cue.startUs, 0);
         const int i = cues.size();
         cue.source.clear();
-        if (i < c->subtitleCues.size() && std::abs(c->subtitleCues.at(i).startUs - cue.startUs) <= frameUs)
+        if (i < c->subtitleCues.size() && std::abs(c->subtitleCues.at(i).startUs - cue.startUs) <= frameUs) {
             cue.source = c->subtitleCues.at(i).source;
+            if (cue.words.isEmpty())
+                cue.words = c->subtitleCues.at(i).words;
+        }
+        drift::clampCueWords(cue);
+        drift::syncCueWords(cue);
         cues.append(cue);
     }
     drift::sortSubtitleCues(cues);

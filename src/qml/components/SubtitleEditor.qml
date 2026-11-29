@@ -65,7 +65,7 @@ Item {
     function cloneCues() {
         const next = []
         for (let i = 0; i < cues.length; i++)
-            next.push({ start: cues[i].start, end: cues[i].end, text: cues[i].text, source: cues[i].source })
+            next.push({ start: cues[i].start, end: cues[i].end, text: cues[i].text, source: cues[i].source, words: cues[i].words })
         return next
     }
 
@@ -136,12 +136,20 @@ Item {
         // too short to divide that way is simply halved.
         const minHalf = Math.min(span / 2, 0.1)
         const ratio = full.length > 0 ? at / full.length : 0.5
+        const words = cur.words || []
+        const headWords = head.split(/\s+/).filter(w => w.length > 0).length
+        const wordSplit = headWords > 0 && headWords < words.length
         const mid = Math.min(cueEnd - minHalf,
-                             Math.max(cur.start + minHalf, cur.start + span * ratio))
+                             Math.max(cur.start + minHalf,
+                                      wordSplit ? cur.start + words[headWords].start : cur.start + span * ratio))
 
         cur.text = head
         cur.end = mid
-        list.splice(index + 1, 0, { start: mid, end: cueEnd, text: tail, source: cur.source })
+        cur.words = wordSplit ? words.slice(0, headWords) : []
+        const tailWords = wordSplit
+            ? words.slice(headWords).map(w => Object.assign({}, w, { start: w.start - (mid - cur.start), end: w.end - (mid - cur.start) }))
+            : []
+        list.splice(index + 1, 0, { start: mid, end: cueEnd, text: tail, source: cur.source, words: tailWords })
         replaceCues(list)
         EditorState.selectedSubtitleCue = index + 1
     }

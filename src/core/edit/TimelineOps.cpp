@@ -1994,14 +1994,36 @@ bool splitClipAtOffsetMin(Clip &head, Clip &tail, TimeUs offset, TimeUs minEdgeU
             if (cue.startUs < offset) {
                 SubtitleCue left = cue;
                 left.endUs = qMin(cue.endUs, offset);
-                if (left.endUs > left.startUs)
+                if (!cue.words.isEmpty()) {
+                    left.words.clear();
+                    for (const CueWord &w : cue.words) {
+                        if (cue.startUs + w.startUs < offset)
+                            left.words.append(w);
+                    }
+                    clampCueWords(left);
+                    left.text = cueWordsText(left.words);
+                }
+                if (left.endUs > left.startUs && (cue.words.isEmpty() || !left.words.isEmpty()))
                     headCues.append(left);
             }
             if (cue.endUs > offset) {
                 SubtitleCue right = cue;
                 right.startUs = qMax<TimeUs>(cue.startUs - offset, 0);
                 right.endUs = cue.endUs - offset;
-                if (right.endUs > right.startUs)
+                if (!cue.words.isEmpty()) {
+                    const TimeUs shift = (cue.startUs - offset) - right.startUs;
+                    right.words.clear();
+                    for (CueWord w : cue.words) {
+                        if (cue.startUs + w.endUs > offset) {
+                            w.startUs += shift;
+                            w.endUs += shift;
+                            right.words.append(w);
+                        }
+                    }
+                    clampCueWords(right);
+                    right.text = cueWordsText(right.words);
+                }
+                if (right.endUs > right.startUs && (cue.words.isEmpty() || !right.words.isEmpty()))
                     tailCues.append(right);
             }
         }
@@ -2166,8 +2188,11 @@ Clip mergeSubtitleClips(QList<Clip> clips)
     for (const Clip &clip : clips) {
         const TimeUs offset = clip.timelineStart - out.timelineStart;
         for (SubtitleCue cue : clip.subtitleCues) {
+            const TimeUs oldStart = cue.startUs;
+            const TimeUs oldEnd = cue.endUs;
             cue.startUs = qBound(TimeUs{0}, cue.startUs + offset, out.timelineDuration);
             cue.endUs = qBound(TimeUs{0}, cue.endUs + offset, out.timelineDuration);
+            retimeCueWords(cue, oldStart + offset, oldEnd + offset);
             cues.append(cue);
         }
     }
@@ -2271,8 +2296,14 @@ void retimeLinkedSubtitles(const Project &before, Project &project, const QHash<
                 // Reverse swaps which end comes first.
                 const TimeUs s = a.value_or(cue.startUs);
                 const TimeUs e = b.value_or(cue.endUs);
+                const TimeUs oldStart = cue.startUs;
+                const TimeUs oldEnd = cue.endUs;
                 cue.startUs = qMin(s, e);
                 cue.endUs = qMax(s, e);
+                if (s > e)
+                    cue.words.clear();
+                else
+                    retimeCueWords(cue, oldStart, oldEnd);
             }
             if (!touched)
                 continue;

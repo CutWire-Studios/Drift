@@ -7,6 +7,7 @@
 #include <QRegularExpression>
 #include <QStringList>
 
+#include <algorithm>
 #include <utility>
 
 namespace drift {
@@ -65,6 +66,67 @@ QString normalizeNewlines(QString text)
     return text;
 }
 
+// "Hello <00:00.500>world" carries word start times. They become CueWords and the tags leave the
+// text, which would otherwise show them literally.
+void applyInlineTimestamps(SubtitleCue *cue)
+{
+    static const QRegularExpression tagRe(QStringLiteral(R"(<((?:\d+:)?\d{2}:\d{2}\.\d{1,3})>)"));
+    static const QRegularExpression markupRe(QStringLiteral(R"(</?c(?:\.[^>\s]*)?>)"));
+    if (!tagRe.match(cue->text).hasMatch())
+        return;
+
+    struct Segment
+    {
+        TimeUs startUs;
+        QString text;
+    };
+    QList<Segment> segments{{cue->startUs, {}}};
+    qsizetype last = 0;
+    auto it = tagRe.globalMatch(cue->text);
+    while (it.hasNext()) {
+        const auto match = it.next();
+        TimeUs us = 0;
+        if (!parseVttTimestamp(match.capturedView(1), &us))
+            continue;
+        segments.last().text = cue->text.mid(last, match.capturedStart() - last);
+        segments.append(Segment{us, {}});
+        last = match.capturedEnd();
+    }
+    segments.last().text = cue->text.mid(last);
+
+    static const QRegularExpression tokenRe(QStringLiteral(R"(\S+)"));
+    QList<CueWord> words;
+    QString text;
+    for (int i = 0; i < segments.size(); ++i) {
+        const QString segText = QString(segments.at(i).text).remove(markupRe);
+        text += segText;
+        const TimeUs segStart = std::clamp(segments.at(i).startUs, cue->startUs, cue->endUs);
+        const TimeUs segEnd = i + 1 < segments.size()
+                                  ? std::clamp(segments.at(i + 1).startUs, segStart, cue->endUs)
+                                  : cue->endUs;
+        QStringList tokens;
+        auto tokenIt = tokenRe.globalMatch(segText);
+        while (tokenIt.hasNext())
+            tokens.append(tokenIt.next().captured());
+        int total = 0;
+        for (const QString &t : tokens)
+            total += t.size();
+        int done = 0;
+        TimeUs cursor = segStart;
+        for (const QString &t : tokens) {
+            done += t.size();
+            CueWord word;
+            word.text = t;
+            word.startUs = cursor - cue->startUs;
+            cursor = segStart + (segEnd - segStart) * done / total;
+            word.endUs = cursor - cue->startUs;
+            words.append(word);
+        }
+    }
+    cue->text = text;
+    cue->words = words;
+}
+
 void appendVttCue(const QStringList &lines, int firstLine, SubtitleParseResult *result)
 {
     const int timingLine = lines.first().contains(QLatin1String("-->")) ? 0 : 1;
@@ -101,6 +163,7 @@ void appendVttCue(const QStringList &lines, int firstLine, SubtitleParseResult *
     cue.startUs = startUs;
     cue.endUs = endUs;
     cue.text = body.join(QLatin1Char('\n'));
+    applyInlineTimestamps(&cue);
     result->cues.append(cue);
 }
 

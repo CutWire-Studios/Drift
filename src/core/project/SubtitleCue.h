@@ -4,8 +4,34 @@
 
 #include <QList>
 #include <QString>
+#include <QVariantList>
+
+#include <optional>
 
 namespace drift {
+
+// Per-word look overrides; stored and serialized but not rendered yet.
+struct WordStyleOverride
+{
+    QString color; // empty = inherit
+    double scale = 1.0;
+
+    bool isDefault() const { return color.isEmpty() && scale == 1.0; }
+    bool operator==(const WordStyleOverride &) const = default;
+};
+
+struct CueWord
+{
+    TimeUs startUs = 0; // relative to the owning cue's startUs
+    TimeUs endUs = 0;
+    QString text; // one whitespace-free token, without the separating space
+    int role = -1; // -1 inherits the style's own rule
+    QString emoji;
+    bool hidden = false;
+    std::optional<WordStyleOverride> style;
+
+    bool operator==(const CueWord &) const = default;
+};
 
 struct SubtitleCue
 {
@@ -15,7 +41,27 @@ struct SubtitleCue
     // subtitleSourceKey() of the media this cue was transcribed from; empty for hand-written cues.
     // Lets the cue follow its words when that clip is retimed (retimeLinkedSubtitles).
     QString source;
+    // Per-word timing, one entry per whitespace-separated token of `text`. Empty for cues with no
+    // word timing (hand-written, SRT, or saved before format 36).
+    QList<CueWord> words;
 };
+
+// The QML/MCP form of cue words: maps with start/end in seconds relative to the cue, text, and
+// role/emoji/hidden/style only when set.
+QVariantList cueWordsToVariants(const QList<CueWord> &words);
+QList<CueWord> cueWordsFromVariants(const QVariantList &list);
+// The words joined with single spaces, i.e. the cue text they spell.
+QString cueWordsText(const QList<CueWord> &words);
+// Make cue.words match cue.text after the text was edited: words whose token is unchanged keep their
+// time and metadata, new tokens get time interpolated across the gap between their neighbours.
+// A cue without words is left alone.
+void syncCueWords(SubtitleCue &cue);
+// Clamp a cue's words into [0, endUs - startUs]; run after a cue's edges moved.
+void clampCueWords(SubtitleCue &cue);
+// Adapt cue.words after the cue went from [oldStartUs, oldEndUs) to its current edges: moving both
+// edges together keeps the words, a trim of one edge keeps them on their absolute time, and both
+// edges moving by different amounts scales them.
+void retimeCueWords(SubtitleCue &cue, TimeUs oldStartUs, TimeUs oldEndUs);
 
 const SubtitleCue *activeSubtitleCueAt(const QList<SubtitleCue> &cues, TimeUs localUs);
 
@@ -24,6 +70,8 @@ const SubtitleCue *activeSubtitleCueAt(const QList<SubtitleCue> &cues, TimeUs lo
 // proportional ones packSubtitleCues uses — true word timestamps aren't available from our ONNX
 // Whisper export — so this is exact at cue boundaries and interpolated in between.
 int activeWordIndexAt(const QString &text, TimeUs startUs, TimeUs endUs, TimeUs localUs);
+// Same, using the cue's measured word times when it has them (localUs in the cue's own time base).
+int activeWordIndexAt(const SubtitleCue &cue, TimeUs localUs);
 int subtitleCueIndexAt(const QList<SubtitleCue> &cues, TimeUs localUs);
 void sortSubtitleCues(QList<SubtitleCue> &cues);
 

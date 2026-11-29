@@ -2905,7 +2905,16 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         const QString text = args.value(QStringLiteral("text")).toString();
         if (text.trimmed().isEmpty())
             return err("bad_args", QStringLiteral("text required"));
-        m_controller->upsertSubtitleCueAtPlayhead(ref.track, ref.clip, text);
+        QVariantList words;
+        for (const QJsonValue &entry : args.value(QStringLiteral("words")).toArray()) {
+            const QJsonObject word = entry.toObject();
+            words.append(QVariantMap{
+                {QStringLiteral("start"), jsonNumber(word.value(QStringLiteral("start")), 0)},
+                {QStringLiteral("end"), jsonNumber(word.value(QStringLiteral("end")), 0)},
+                {QStringLiteral("text"), word.value(QStringLiteral("text")).toString()},
+            });
+        }
+        m_controller->upsertSubtitleCueAtPlayhead(ref.track, ref.clip, text, words);
         return ok(clipFeedback(ref));
     }
 

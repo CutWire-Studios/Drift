@@ -19,6 +19,7 @@ int finishEdit(const QList<SubtitleCue> &before, QList<SubtitleCue> &cues)
 {
     int changed = 0;
     for (int i = 0; i < cues.size(); ++i) {
+        retimeCueWords(cues[i], before.at(i).startUs, before.at(i).endUs);
         if (cues.at(i).startUs != before.at(i).startUs || cues.at(i).endUs != before.at(i).endUs)
             ++changed;
     }

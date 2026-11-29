@@ -128,6 +128,12 @@ private slots:
     void trackAllowsClipTypes();
     void subtitleCueSerialization();
     void subtitleCueLookup();
+    void subtitleCueWordsRoundTripAndLegacy();
+    void subtitleCueWordsFromTranscript();
+    void subtitleCueWordsActiveIndex();
+    void subtitleCueWordsRediffKeepsTimes();
+    void subtitleCueWordsFollowEdits();
+    void subtitleCueWordsFromVttTimestamps();
     void subtitleCuePacking();
     void subtitleShiftEdges();
     void subtitleLinearResyncAndScale();
@@ -1457,6 +1463,180 @@ void CoreTest::subtitleCueSerialization()
     QCOMPARE(loadedClip.subtitleCues[1].source, QStringLiteral("asset-1"));
 }
 
+void CoreTest::subtitleCueWordsRoundTripAndLegacy()
+{
+    QCOMPARE(drift::Project::kCurrentVersion, 36);
+    drift::Project project;
+    project.tracks().clear();
+    project.tracks().append(drift::Track{.type = drift::TrackType::Subtitle});
+    drift::Clip clip;
+    clip.id = QStringLiteral("clip-subtitle");
+    clip.type = drift::ClipType::Subtitle;
+    clip.timelineDuration = drift::secondsToUs(10.0);
+    drift::SubtitleCue withWords{drift::secondsToUs(1.0), drift::secondsToUs(3.0), QStringLiteral("Hello world")};
+    drift::CueWord a{0, drift::secondsToUs(0.5), QStringLiteral("Hello")};
+    a.role = 2;
+    a.emoji = QStringLiteral("x");
+    drift::CueWord b{drift::secondsToUs(0.7), drift::secondsToUs(2.0), QStringLiteral("world")};
+    b.hidden = true;
+    b.style = drift::WordStyleOverride{QStringLiteral("#ff0000"), 1.5};
+    withWords.words = {a, b};
+    clip.subtitleCues = {withWords,
+                         {drift::secondsToUs(4.0), drift::secondsToUs(5.0), QStringLiteral("Plain")}};
+    project.tracks()[0].clips.append(clip);
+
+    QJsonObject json = project.toJson();
+    QCOMPARE(json.value(QStringLiteral("version")).toInt(), 36);
+    QString error;
+    drift::Project loaded = drift::Project::fromJson(json, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto &cues = loaded.tracks()[0].clips[0].subtitleCues;
+    QCOMPARE(cues[0].words, withWords.words);
+    QVERIFY(cues[1].words.isEmpty());
+
+    QJsonArray cueArray = json.value(QStringLiteral("tracks")).toArray().at(0).toObject()
+                              .value(QStringLiteral("clips")).toArray().at(0).toObject()
+                              .value(QStringLiteral("subtitleCues")).toArray();
+    QVERIFY(!cueArray.at(1).toObject().contains(QStringLiteral("words")));
+
+    QJsonObject legacyCue = cueArray.at(0).toObject();
+    legacyCue.remove(QStringLiteral("words"));
+    cueArray[0] = legacyCue;
+    QJsonObject clipJson = json.value(QStringLiteral("tracks")).toArray().at(0).toObject()
+                               .value(QStringLiteral("clips")).toArray().at(0).toObject();
+    clipJson.insert(QStringLiteral("subtitleCues"), cueArray);
+    QJsonObject trackJson = json.value(QStringLiteral("tracks")).toArray().at(0).toObject();
+    trackJson.insert(QStringLiteral("clips"), QJsonArray{clipJson});
+    json.insert(QStringLiteral("tracks"), QJsonArray{trackJson});
+    json.insert(QStringLiteral("version"), 35);
+    loaded = drift::Project::fromJson(json, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QVERIFY(loaded.tracks()[0].clips[0].subtitleCues[0].words.isEmpty());
+    QCOMPARE(loaded.tracks()[0].clips[0].subtitleCues[0].text, QStringLiteral("Hello world"));
+}
+
+void CoreTest::subtitleCueWordsActiveIndex()
+{
+    drift::SubtitleCue cue{drift::secondsToUs(2.0), drift::secondsToUs(6.0), QStringLiteral("one two three")};
+    cue.words = {{0, drift::secondsToUs(1.0), QStringLiteral("one")},
+                 {drift::secondsToUs(1.5), drift::secondsToUs(2.0), QStringLiteral("two")},
+                 {drift::secondsToUs(3.0), drift::secondsToUs(4.0), QStringLiteral("three")}};
+    QCOMPARE(drift::activeWordIndexAt(cue, drift::secondsToUs(1.0)), -1);
+    QCOMPARE(drift::activeWordIndexAt(cue, drift::secondsToUs(2.5)), 0);
+    QCOMPARE(drift::activeWordIndexAt(cue, drift::secondsToUs(3.2)), 0);
+    QCOMPARE(drift::activeWordIndexAt(cue, drift::secondsToUs(3.6)), 1);
+    QCOMPARE(drift::activeWordIndexAt(cue, drift::secondsToUs(5.5)), 2);
+
+    drift::SubtitleCue legacy{cue.startUs, cue.endUs, cue.text};
+    QCOMPARE(drift::activeWordIndexAt(legacy, drift::secondsToUs(2.0)),
+             drift::activeWordIndexAt(cue.text, cue.startUs, cue.endUs, drift::secondsToUs(2.0)));
+    QCOMPARE(drift::activeWordIndexAt(legacy, drift::secondsToUs(5.9)), 2);
+}
+
+void CoreTest::subtitleCueWordsRediffKeepsTimes()
+{
+    drift::SubtitleCue cue{0, drift::secondsToUs(4.0), QStringLiteral("the quick fox")};
+    cue.words = {{0, drift::secondsToUs(1.0), QStringLiteral("the")},
+                 {drift::secondsToUs(1.0), drift::secondsToUs(3.0), QStringLiteral("quick")},
+                 {drift::secondsToUs(3.0), drift::secondsToUs(4.0), QStringLiteral("fox")}};
+    cue.words[1].role = 3;
+
+    cue.text = QStringLiteral("the quick brown fox");
+    drift::syncCueWords(cue);
+    QCOMPARE(cue.words.size(), 4);
+    QCOMPARE(cue.words[0], (drift::CueWord{0, drift::secondsToUs(1.0), QStringLiteral("the")}));
+    QCOMPARE(cue.words[1].role, 3);
+    QCOMPARE(cue.words[1].endUs, drift::secondsToUs(3.0));
+    QCOMPARE(cue.words[2].text, QStringLiteral("brown"));
+    QCOMPARE(cue.words[2].startUs, drift::secondsToUs(3.0));
+    QCOMPARE(cue.words[2].endUs, drift::secondsToUs(3.0));
+    QCOMPARE(cue.words[3].startUs, drift::secondsToUs(3.0));
+    QCOMPARE(cue.words[3].endUs, drift::secondsToUs(4.0));
+
+    cue.text = QStringLiteral("a quick fox jumps");
+    drift::syncCueWords(cue);
+    QCOMPARE(cue.words.size(), 4);
+    QCOMPARE(cue.words[0].text, QStringLiteral("a"));
+    QCOMPARE(cue.words[0].startUs, 0);
+    QCOMPARE(cue.words[1].text, QStringLiteral("quick"));
+    QCOMPARE(cue.words[1].startUs, drift::secondsToUs(1.0));
+    QCOMPARE(cue.words[3].text, QStringLiteral("jumps"));
+    QCOMPARE(cue.words[3].endUs, drift::secondsToUs(4.0));
+    QVERIFY(cue.words[0].endUs <= cue.words[1].startUs);
+    QVERIFY(cue.words[3].startUs >= cue.words[2].endUs);
+
+    drift::SubtitleCue legacy{0, drift::secondsToUs(1.0), QStringLiteral("x")};
+    drift::syncCueWords(legacy);
+    QVERIFY(legacy.words.isEmpty());
+}
+
+void CoreTest::subtitleCueWordsFollowEdits()
+{
+    drift::SubtitleCue cue{drift::secondsToUs(10.0), drift::secondsToUs(14.0), QStringLiteral("a b")};
+    cue.words = {{0, drift::secondsToUs(2.0), QStringLiteral("a")},
+                 {drift::secondsToUs(2.0), drift::secondsToUs(4.0), QStringLiteral("b")}};
+
+    QList<drift::SubtitleCue> cues{cue};
+    drift::shiftCues(cues, {0}, drift::secondsToUs(1.0), drift::SubtitleEdges::Both);
+    QCOMPARE(cues[0].words, cue.words);
+
+    cues = {cue};
+    drift::shiftCues(cues, {0}, drift::secondsToUs(1.0), drift::SubtitleEdges::Start);
+    QCOMPARE(cues[0].startUs, drift::secondsToUs(11.0));
+    QCOMPARE(cues[0].words[1].startUs, drift::secondsToUs(1.0));
+    QCOMPARE(cues[0].words[0].endUs, drift::secondsToUs(1.0));
+
+    cues = {cue};
+    drift::scaleCues(cues, {0}, 2.0, 0);
+    QCOMPARE(cues[0].words[0].endUs, drift::secondsToUs(4.0));
+    QCOMPARE(cues[0].words[1].endUs, drift::secondsToUs(8.0));
+
+    drift::Clip head;
+    head.id = QStringLiteral("c");
+    head.type = drift::ClipType::Subtitle;
+    head.timelineStart = 0;
+    head.timelineDuration = drift::secondsToUs(20.0);
+    head.srcOut = head.timelineDuration;
+    head.subtitleCues = {cue};
+    drift::Clip tail;
+    QVERIFY(drift::splitClipAtOffset(head, tail, drift::secondsToUs(12.0)));
+    QCOMPARE(head.subtitleCues.size(), 1);
+    QCOMPARE(head.subtitleCues[0].text, QStringLiteral("a"));
+    QCOMPARE(head.subtitleCues[0].words.size(), 1);
+    QCOMPARE(head.subtitleCues[0].words[0].endUs, drift::secondsToUs(2.0));
+    QCOMPARE(tail.subtitleCues.size(), 1);
+    QCOMPARE(tail.subtitleCues[0].text, QStringLiteral("b"));
+    QCOMPARE(tail.subtitleCues[0].startUs, 0);
+    QCOMPARE(tail.subtitleCues[0].words[0].startUs, 0);
+    QCOMPARE(tail.subtitleCues[0].words[0].endUs, drift::secondsToUs(2.0));
+
+    drift::Clip other = tail;
+    other.timelineStart = drift::secondsToUs(30.0);
+    const drift::Clip merged = drift::mergeSubtitleClips({tail, other});
+    QCOMPARE(merged.subtitleCues.size(), 2);
+    QCOMPARE(merged.subtitleCues[1].startUs, other.timelineStart - tail.timelineStart);
+    QCOMPARE(merged.subtitleCues[1].words[0].endUs, drift::secondsToUs(2.0));
+}
+
+void CoreTest::subtitleCueWordsFromVttTimestamps()
+{
+    const QString vtt = QStringLiteral(
+        "WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nHello <00:00:01.500>big <00:00:02.250>world\n\n"
+        "00:00:04.000 --> 00:00:05.000\nPlain\n");
+    QList<drift::SubtitleCue> cues;
+    QString error;
+    QVERIFY(drift::parseVtt(vtt, &cues, &error));
+    QCOMPARE(cues[0].text, QStringLiteral("Hello big world"));
+    QCOMPARE(cues[0].words.size(), 3);
+    QCOMPARE(cues[0].words[0].startUs, 0);
+    QCOMPARE(cues[0].words[0].endUs, drift::secondsToUs(0.5));
+    QCOMPARE(cues[0].words[1].startUs, drift::secondsToUs(0.5));
+    QCOMPARE(cues[0].words[2].startUs, drift::secondsToUs(1.25));
+    QCOMPARE(cues[0].words[2].endUs, drift::secondsToUs(2.0));
+    QVERIFY(cues[1].words.isEmpty());
+    QVERIFY(!drift::writeVtt(cues).contains(QLatin1Char('<')));
+}
+
 void CoreTest::subtitleCueLookup()
 {
     QList<drift::SubtitleCue> cues;
@@ -2328,7 +2508,7 @@ void CoreTest::sourceLabAnnotationsRoundTrip()
 
     const QJsonObject json = project.toJson();
     QCOMPARE(json.value(QStringLiteral("version")).toInt(), drift::Project::kCurrentVersion);
-    QCOMPARE(drift::Project::kCurrentVersion, 35);
+    QCOMPARE(drift::Project::kCurrentVersion, 36);
 
     QString error;
     const drift::Project loaded = drift::Project::fromJson(json, &error);
@@ -8058,6 +8238,30 @@ void CoreTest::transcriptCuesUseMeasuredTimings()
     QCOMPARE(cues[0].endUs, drift::secondsToUs(0.8));
     QCOMPARE(cues[4].text, QStringLiteral("speaker,"));
     QCOMPARE(cues[4].startUs, drift::secondsToUs(3.3));
+}
+
+void CoreTest::subtitleCueWordsFromTranscript()
+{
+    const auto t = sampleTranscript();
+    const auto single = drift::cuesFromTranscript(*t, 0, drift::secondsToUs(10), 42, 1, 1);
+    QCOMPARE(single[0].words.size(), 1);
+    QCOMPARE(single[0].words[0].startUs, 0);
+    QCOMPARE(single[0].words[0].endUs, single[0].endUs - single[0].startUs);
+
+    const auto packed = drift::cuesFromTranscript(*t, 0, drift::secondsToUs(10), 42, 1, 0);
+    QVERIFY(!packed.isEmpty());
+    for (const drift::SubtitleCue &cue : packed) {
+        QCOMPARE(cue.words.size(), cue.text.split(QLatin1Char(' '), Qt::SkipEmptyParts).size());
+        QCOMPARE(drift::cueWordsText(cue.words), cue.text);
+        QCOMPARE(cue.words.first().startUs, 0);
+        QCOMPARE(cue.words.last().endUs, cue.endUs - cue.startUs);
+        for (int i = 1; i < cue.words.size(); ++i)
+            QVERIFY(cue.words[i].startUs >= cue.words[i - 1].endUs);
+    }
+    const drift::SubtitleCue &first = packed.first();
+    QCOMPARE(first.startUs, drift::secondsToUs(0.5));
+    QCOMPARE(first.words[0].text, QStringLiteral("Hello"));
+    QCOMPARE(first.words[0].endUs, drift::secondsToUs(0.3));
 }
 
 void CoreTest::transcriptSavedWithAssetNotHashed()

@@ -457,6 +457,14 @@ std::optional<QList<drift::SubtitleCue>> AppController::cuesFromStoredTranscript
             m.endUs = offset + qBound<drift::TimeUs>(0, drift::secondsToUs(tlEnd), source.timelineDuration);
             m.text = cue.text;
             m.source = source.assetId.isEmpty() ? source.path : source.assetId;
+            if (!source.reverse) {
+                for (drift::CueWord w : cue.words) {
+                    w.startUs = std::llround(w.startUs / speed);
+                    w.endUs = std::llround(w.endUs / speed);
+                    m.words.append(w);
+                }
+                drift::clampCueWords(m);
+            }
             if (m.endUs > m.startUs)
                 mapped.append(m);
         }

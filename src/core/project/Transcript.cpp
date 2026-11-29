@@ -284,6 +284,10 @@ QList<SubtitleCue> cuesFromTranscript(const Transcript &transcript, TimeUs inUs,
         if (cue.endUs <= cue.startUs)
             continue;
         cue.text = perWord.isEmpty() ? text : QLatin1Char(' ') + text;
+        CueWord word;
+        word.endUs = cue.endUs - cue.startUs;
+        word.text = text;
+        cue.words.append(word);
         perWord.append(cue);
     }
     return packSubtitleCues(perWord, maxLineWidth, maxLineCount, maxWordsPerCue);

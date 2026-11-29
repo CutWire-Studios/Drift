@@ -3,8 +3,11 @@
 #include <QCoreApplication>
 #include <QRegularExpression>
 
+#include <QStringList>
+
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 namespace drift {
 
@@ -60,6 +63,7 @@ struct TimedWord
     TimeUs startUs = 0;
     TimeUs endUs = 0;
     QString word; // may include a leading space (Whisper-style)
+    std::optional<CueWord> source; // set when the timing is measured, so packing can carry it over
 };
 
 // Split "Hello world. How are you?" into ["Hello", " world.", " How", " are", " you?"] so
@@ -121,12 +125,202 @@ QList<TimedWord> flattenWords(const QList<SubtitleCue> &cues)
         const QString trimmed = cue.text.trimmed();
         if (trimmed.isEmpty() || cue.endUs <= cue.startUs)
             continue;
-        all += wordsFromCue(cue);
+        if (cue.words.isEmpty()) {
+            all += wordsFromCue(cue);
+            continue;
+        }
+        for (const CueWord &w : cue.words) {
+            TimedWord tw;
+            tw.startUs = cue.startUs + w.startUs;
+            tw.endUs = cue.startUs + std::max(w.endUs, w.startUs);
+            tw.word = (all.isEmpty() ? QString() : QStringLiteral(" ")) + w.text;
+            tw.source = w;
+            all.append(tw);
+        }
     }
     return all;
 }
 
+QStringList trimmedTokens(const QString &text)
+{
+    QStringList tokens = tokenizeWords(text);
+    for (QString &t : tokens)
+        t = t.trimmed();
+    return tokens;
+}
+
 } // namespace
+
+int activeWordIndexAt(const SubtitleCue &cue, TimeUs localUs)
+{
+    if (cue.words.isEmpty())
+        return activeWordIndexAt(cue.text, cue.startUs, cue.endUs, localUs);
+    if (cue.endUs <= cue.startUs || localUs < cue.startUs)
+        return -1;
+    int active = 0;
+    for (int i = 0; i < cue.words.size(); ++i) {
+        if (cue.startUs + cue.words.at(i).startUs <= localUs)
+            active = i;
+    }
+    return active;
+}
+
+QVariantList cueWordsToVariants(const QList<CueWord> &words)
+{
+    QVariantList out;
+    out.reserve(words.size());
+    for (const CueWord &w : words) {
+        QVariantMap map{
+            {QStringLiteral("start"), usToSeconds(w.startUs)},
+            {QStringLiteral("end"), usToSeconds(w.endUs)},
+            {QStringLiteral("text"), w.text},
+        };
+        if (w.role >= 0)
+            map.insert(QStringLiteral("role"), w.role);
+        if (!w.emoji.isEmpty())
+            map.insert(QStringLiteral("emoji"), w.emoji);
+        if (w.hidden)
+            map.insert(QStringLiteral("hidden"), true);
+        if (w.style && !w.style->isDefault()) {
+            map.insert(QStringLiteral("style"), QVariantMap{{QStringLiteral("color"), w.style->color},
+                                                            {QStringLiteral("scale"), w.style->scale}});
+        }
+        out.append(map);
+    }
+    return out;
+}
+
+QList<CueWord> cueWordsFromVariants(const QVariantList &list)
+{
+    QList<CueWord> words;
+    words.reserve(list.size());
+    for (const QVariant &value : list) {
+        const QVariantMap map = value.toMap();
+        CueWord w;
+        w.startUs = secondsToUs(map.value(QStringLiteral("start")).toDouble());
+        w.endUs = secondsToUs(map.value(QStringLiteral("end")).toDouble());
+        w.text = map.value(QStringLiteral("text")).toString();
+        w.role = map.value(QStringLiteral("role"), -1).toInt();
+        w.emoji = map.value(QStringLiteral("emoji")).toString();
+        w.hidden = map.value(QStringLiteral("hidden")).toBool();
+        if (map.contains(QStringLiteral("style"))) {
+            const QVariantMap style = map.value(QStringLiteral("style")).toMap();
+            WordStyleOverride ov;
+            ov.color = style.value(QStringLiteral("color")).toString();
+            ov.scale = style.value(QStringLiteral("scale"), 1.0).toDouble();
+            w.style = ov;
+        }
+        words.append(w);
+    }
+    return words;
+}
+
+QString cueWordsText(const QList<CueWord> &words)
+{
+    QStringList parts;
+    for (const CueWord &w : words)
+        parts.append(w.text);
+    return parts.join(QLatin1Char(' '));
+}
+
+void clampCueWords(SubtitleCue &cue)
+{
+    const TimeUs duration = std::max<TimeUs>(0, cue.endUs - cue.startUs);
+    for (CueWord &w : cue.words) {
+        w.startUs = std::clamp<TimeUs>(w.startUs, 0, duration);
+        w.endUs = std::clamp<TimeUs>(w.endUs, w.startUs, duration);
+    }
+}
+
+void retimeCueWords(SubtitleCue &cue, TimeUs oldStartUs, TimeUs oldEndUs)
+{
+    if (cue.words.isEmpty())
+        return;
+    const TimeUs startDelta = cue.startUs - oldStartUs;
+    const TimeUs endDelta = cue.endUs - oldEndUs;
+    if (startDelta == endDelta)
+        return;
+    if (startDelta != 0 && endDelta != 0) {
+        const double factor = static_cast<double>(cue.endUs - cue.startUs)
+                              / static_cast<double>(std::max<TimeUs>(1, oldEndUs - oldStartUs));
+        for (CueWord &w : cue.words) {
+            w.startUs = std::llround(w.startUs * factor);
+            w.endUs = std::llround(w.endUs * factor);
+        }
+    } else if (startDelta != 0) {
+        for (CueWord &w : cue.words) {
+            w.startUs -= startDelta;
+            w.endUs -= startDelta;
+        }
+    }
+    clampCueWords(cue);
+}
+
+void syncCueWords(SubtitleCue &cue)
+{
+    if (cue.words.isEmpty())
+        return;
+    const QStringList tokens = trimmedTokens(cue.text);
+    const int n = tokens.size();
+    const int m = cue.words.size();
+    bool same = n == m;
+    for (int i = 0; same && i < n; ++i)
+        same = cue.words.at(i).text == tokens.at(i);
+    if (same)
+        return;
+
+    // Longest common subsequence of old words and new tokens: matched words keep their time.
+    QList<QList<int>> lcs(m + 1, QList<int>(n + 1, 0));
+    for (int i = m - 1; i >= 0; --i) {
+        for (int j = n - 1; j >= 0; --j) {
+            lcs[i][j] = cue.words.at(i).text == tokens.at(j) ? lcs[i + 1][j + 1] + 1
+                                                             : std::max(lcs[i + 1][j], lcs[i][j + 1]);
+        }
+    }
+    const TimeUs duration = std::max<TimeUs>(0, cue.endUs - cue.startUs);
+    QList<CueWord> out;
+    out.reserve(n);
+    int i = 0;
+    int j = 0;
+    TimeUs gapStart = 0;
+    const auto fillGap = [&](int from, int to, TimeUs gapEnd) {
+        gapEnd = std::max(gapEnd, gapStart);
+        int total = 0;
+        for (int k = from; k < to; ++k)
+            total += std::max<qsizetype>(1, tokens.at(k).size());
+        TimeUs cursor = gapStart;
+        int done = 0;
+        for (int k = from; k < to; ++k) {
+            done += std::max<qsizetype>(1, tokens.at(k).size());
+            CueWord w;
+            w.text = tokens.at(k);
+            w.startUs = cursor;
+            w.endUs = gapStart + (gapEnd - gapStart) * done / total;
+            cursor = w.endUs;
+            out.append(w);
+        }
+    };
+    int pending = 0;
+    while (j < n) {
+        if (i < m && cue.words.at(i).text == tokens.at(j) && lcs[i][j] == lcs[i + 1][j + 1] + 1) {
+            if (pending > 0)
+                fillGap(j - pending, j, cue.words.at(i).startUs);
+            pending = 0;
+            out.append(cue.words.at(i));
+            gapStart = cue.words.at(i).endUs;
+            ++i;
+            ++j;
+        } else if (i < m && lcs[i + 1][j] >= lcs[i][j + 1]) {
+            ++i;
+        } else {
+            ++pending;
+            ++j;
+        }
+    }
+    if (pending > 0)
+        fillGap(n - pending, n, duration);
+    cue.words = out;
+}
 
 int activeWordIndexAt(const QString &text, TimeUs startUs, TimeUs endUs, TimeUs localUs)
 {
@@ -207,6 +401,16 @@ QList<SubtitleCue> packSubtitleCues(const QList<SubtitleCue> &cues, int maxLineW
         for (const TimedWord &w : subtitle)
             text += w.word;
         cue.text = text.trimmed().replace(QLatin1Char('\n'), QLatin1Char(' '));
+        const bool measured = std::all_of(subtitle.begin(), subtitle.end(),
+                                          [](const TimedWord &w) { return w.source.has_value(); });
+        if (measured) {
+            for (const TimedWord &w : subtitle) {
+                CueWord word = *w.source;
+                word.startUs = w.startUs - cue.startUs;
+                word.endUs = w.endUs - cue.startUs;
+                cue.words.append(word);
+            }
+        }
         if (!cue.text.isEmpty() && cue.endUs > cue.startUs)
             packed.append(cue);
         subtitle.clear();

@@ -131,7 +131,7 @@ Item {
         const list = root.cuesOf()
         const next = []
         for (let i = 0; i < list.length; i++)
-            next.push({ start: list[i].start, end: list[i].end, text: list[i].text })
+            next.push({ start: list[i].start, end: list[i].end, text: list[i].text, words: list[i].words })
         if (root.cueIndex < 0 || root.cueIndex >= next.length)
             return
         Object.assign(next[root.cueIndex], patch)

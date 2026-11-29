@@ -128,6 +128,9 @@ QList<drift::SubtitleCue> subtitleCuesFromMap(const QVariantList &list)
         cue.endUs = drift::secondsToUs(map.value(QStringLiteral("end")).toDouble());
         cue.text = map.value(QStringLiteral("text")).toString();
         cue.source = map.value(QStringLiteral("source")).toString();
+        cue.words = drift::cueWordsFromVariants(map.value(QStringLiteral("words")).toList());
+        drift::clampCueWords(cue);
+        drift::syncCueWords(cue);
         cues.append(cue);
     }
     drift::sortSubtitleCues(cues);
@@ -1049,7 +1052,8 @@ double AppController::subtitleLocalPlayheadSeconds(int trackIndex, int clipIndex
     return drift::usToSeconds(m_playheadUs - clip.timelineStart);
 }
 
-void AppController::upsertSubtitleCueAtPlayhead(int trackIndex, int clipIndex, const QString &text)
+void AppController::upsertSubtitleCueAtPlayhead(int trackIndex, int clipIndex, const QString &text,
+                                                const QVariantList &words)
 {
     if (trackIndex < 0 || trackIndex >= m_project.tracks().size())
         return;
@@ -1072,7 +1076,12 @@ void AppController::upsertSubtitleCueAtPlayhead(int trackIndex, int clipIndex, c
 
     const drift::Project before = m_project;
     if (existingIndex >= 0) {
-        clip.subtitleCues[existingIndex].text = trimmed;
+        drift::SubtitleCue &cue = clip.subtitleCues[existingIndex];
+        cue.text = trimmed;
+        if (!words.isEmpty())
+            cue.words = drift::cueWordsFromVariants(words);
+        drift::clampCueWords(cue);
+        drift::syncCueWords(cue);
     } else {
         drift::SubtitleCue cue;
         cue.startUs = localUs;
@@ -1087,6 +1096,9 @@ void AppController::upsertSubtitleCueAtPlayhead(int trackIndex, int clipIndex, c
         if (cue.endUs <= cue.startUs)
             cue.endUs = qMin(clip.timelineDuration, cue.startUs + 1);
         cue.text = trimmed;
+        cue.words = drift::cueWordsFromVariants(words);
+        drift::clampCueWords(cue);
+        drift::syncCueWords(cue);
         clip.subtitleCues.append(cue);
         drift::sortSubtitleCues(clip.subtitleCues);
     }

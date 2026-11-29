@@ -190,6 +190,7 @@ QVariantList subtitleCuesToMap(const QList<drift::SubtitleCue> &cues)
             {QStringLiteral("end"), drift::usToSeconds(cue.endUs)},
             {QStringLiteral("text"), cue.text},
             {QStringLiteral("source"), cue.source},
+            {QStringLiteral("words"), drift::cueWordsToVariants(cue.words)},
         });
     }
     return out;
