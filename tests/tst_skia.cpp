@@ -312,6 +312,7 @@ private slots:
     void openPathStrokesCentredWithCaps();
     void compositorDrawsShapeThroughSkia();
     void textPainterCacheKeys();
+    void captionWordClockEffects();
     void neonFlickerIsAnimated();
     void keyframedTextGrowsOverTime();
     void userFontImportResolvesAndRemoves();
@@ -1074,6 +1075,71 @@ void SkiaTest::textPainterCacheKeys()
     fill->paint.kind = TextPaintKind::Gradient;
     fill->paint.gradient.offsetSpeed = 0.5;
     QCOMPARE(skia::makeTextPainter(flowing, QStringLiteral("cache me"), layout, 1.0).painter->cacheKey(), quint64(0));
+}
+
+// The pill glide, the emoji pop and the sweeping underline run on a word's own clock, and a role's
+// emphasis animation plays from the word's start; none of it may leave a settled frame time-dependent.
+void SkiaTest::captionWordClockEffects()
+{
+    reloadFontCatalog({QString::fromUtf8(DRIFT_TEST_FONTS_DIR)});
+    SKIP_WITHOUT_FONTS();
+
+    TextHighlight pill;
+    pill.tweenMs = 200;
+    pill.ease.kind = TextEaseKind::Linear;
+    QCOMPARE(text::pillTweenProgress(pill, 0), 0.0);
+    QVERIFY(qAbs(text::pillTweenProgress(pill, 100'000) - 0.5) < 1e-9);
+    QCOMPARE(text::pillTweenProgress(pill, 200'000), 1.0);
+    pill.tweenMs = 0;
+    QCOMPARE(text::pillTweenProgress(pill, 0), 1.0);
+    const QRectF from(0, 0, 100, 40), to(200, 20, 50, 40);
+    QCOMPARE(text::lerpPillRect(from, to, 0.0), from);
+    QCOMPARE(text::lerpPillRect(from, to, 1.0), to);
+    QCOMPARE(text::lerpPillRect(from, to, 0.5), QRectF(100, 10, 75, 40));
+    QCOMPARE(text::lerpPillRect(QRectF(), to, 0.5), to);
+
+    QCOMPARE(text::emojiPopScale(-1), 0.0);
+    QCOMPARE(text::emojiPopScale(0), 0.0);
+    QVERIFY(text::emojiPopScale(100'000) > 0.0);
+    QCOMPARE(text::emojiPopScale(text::kEmojiPopUs), 1.0);
+    QCOMPARE(text::wordSweepProgress(0, 100, 300), 0.0);
+    QCOMPARE(text::wordSweepProgress(200, 100, 300), 0.5);
+    QCOMPARE(text::wordSweepProgress(400, 100, 300), 1.0);
+
+    TextStyle style;
+    style.pixelSize = 48;
+    style.wordWrap = false;
+    style.animation = TextAnimationSet{};
+    style.accent.rule = WordAccentRule::Karaoke;
+    WordRoleStyle active;
+    active.emphasisAnimation = QStringLiteral("pop");
+    style.roles = {WordRoleStyle{}, active};
+    const auto set = text::fragmentsFor(QStringLiteral("one two three"), style, 600, 200, 1.0, text::WordSplit::Whole);
+    QVERIFY(set && !set->frags.isEmpty());
+    const ResolvedTextAnimation anim = resolveTextAnimation(style.animation);
+
+    textanim::WordTiming timing;
+    timing.startUs = {0, 500'000, 1'000'000};
+    timing.endUs = {500'000, 1'000'000, 1'500'000};
+    const auto frameAt = [&](TimeUs t, int word) {
+        const textanim::EvalContext ctx =
+            text::evalContextFor(style, QRectF(0, 0, 600, 200), 1.0, 0, 1'500'000, t, word, timing);
+        textanim::Bounds envelope;
+        return text::evaluateTextFrame(style, anim.set, anim.resolved, *set, ctx, word, &envelope);
+    };
+    QVERIFY(frameAt(100'000, -1).isStatic);
+    // The Active word's emphasis plays from its start, on that word only.
+    const textanim::Frame mid = frameAt(600'000, 1);
+    QVERIFY(!mid.isStatic);
+    for (int i = 0; i < set->frags.size(); ++i) {
+        const bool spoken = set->frags.at(i).index == 1;
+        QCOMPARE(mid.props.at(i).wordAnchor, spoken);
+        if (!spoken)
+            QCOMPARE(mid.props.at(i).scaleX, 1.0);
+    }
+    QVERIFY(!qFuzzyCompare(mid.props.at(1).scaleX, 1.0));
+    // Settled, the frame is static again and the raster cacheable.
+    QVERIFY(frameAt(900'000, 1).isStatic);
 }
 
 // A keyframed pixelSize is baked per frame: the painter stops caching and the rendered block is

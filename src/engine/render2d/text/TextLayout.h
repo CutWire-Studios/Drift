@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/project/SubtitleCue.h"
+#include "core/text/animation/TextAnimationPreset.h"
 #include "core/text/animation/TextAnimator.h"
 #include "core/text/TextStyle.h"
 
@@ -149,9 +150,44 @@ void resetLayoutCacheStats();
 // is bent, which places glyphs one at a time), else whole words.
 WordSplit splitFor(const textanim::ResolvedSlots &resolved, const TextStyle &style);
 // The evaluation context for one text window (a clip, or a subtitle cue) at `timelineUs`.
+// `activeWordIndex` is the word being spoken whatever the accent rule; `timing` its per-word times
+// (timeline time), empty when unknown.
 textanim::EvalContext evalContextFor(const TextStyle &style, const QRectF &layoutRect, double renderScale,
                                      TimeUs windowStartUs, TimeUs windowDurationUs, TimeUs timelineUs,
-                                     int activeWordIndex);
+                                     int activeWordIndex, const textanim::WordTiming &timing = {});
+
+// Whether the style does anything that reads the words' times: a Karaoke accent, a role that fires an
+// emphasis animation, or an animator with a Karaoke selector.
+bool styleFollowsWordTiming(const TextStyle &style, const textanim::ResolvedSlots &resolved);
+
+// The animation `role` fires on each of its words (WordRoleStyle::emphasisAnimation), resolved: an
+// In-capable preset plays once from the word's start, a Loop-only one runs while the word lasts.
+struct RoleEmphasis
+{
+    int role = 0;
+    TextAnimationSet set;
+    textanim::ResolvedSlots resolved;
+};
+QList<RoleEmphasis> roleEmphasisFor(const TextStyle &style);
+
+// The animator engine's frame for a laid-out block, with the roles' emphasis animations fired on
+// top and `envelope` widened to hold them. `paintActiveWord` is the word the painter gives the
+// Active role (-1 unless the accent rule is Karaoke). The frame stays static outside any firing window.
+textanim::Frame evaluateTextFrame(const TextStyle &style, const TextAnimationSet &set,
+                                  const textanim::ResolvedSlots &resolved, const FragmentSet &fragments,
+                                  const textanim::EvalContext &ctx, int paintActiveWord,
+                                  textanim::Bounds *envelope);
+
+// Active-role pill glide: the progress 0..1 (eased) of a tween that began `sinceSwitchUs` ago, and the
+// pill's rect part-way from the previous word's cell to the new one.
+double pillTweenProgress(const TextHighlight &highlight, TimeUs sinceSwitchUs);
+QRectF lerpPillRect(const QRectF &from, const QRectF &to, double progress);
+// An emoji's pop-in scale `sinceStartUs` after its word starts: 0 before, a back-eased 0 -> 1 over
+// kEmojiPopUs, 1 after.
+constexpr TimeUs kEmojiPopUs = 200000;
+double emojiPopScale(TimeUs sinceStartUs);
+// How far a sweeping underline has grown (0..1) over the word's [start, end) at `timelineUs`.
+double wordSweepProgress(TimeUs timelineUs, TimeUs startUs, TimeUs endUs);
 
 // Inline-editor geometry. Offsets are UTF-16 into the text the set was laid out from; rectangles
 // are block-local, the space StyledWord::cellRect is in (0,0 = layout rect top-left, render px),

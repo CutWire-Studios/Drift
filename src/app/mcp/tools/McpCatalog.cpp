@@ -179,7 +179,9 @@ QJsonObject textHighlightSchema(const QString &description)
     QJsonObject s = objectSchema({{QStringLiteral("enabled"), boolProp(QStringLiteral("On/off"))},
                                   {QStringLiteral("color"), stringProp(QStringLiteral("Pill colour"))},
                                   {QStringLiteral("padding"), numberProp(QStringLiteral("Padding in px at pixelSize"))},
-                                  {QStringLiteral("radius"), numberProp(QStringLiteral("Corner radius in px"))}});
+                                  {QStringLiteral("radius"), numberProp(QStringLiteral("Corner radius in px"))},
+                                  {QStringLiteral("tweenMs"), integerProp(QStringLiteral("Active role only: glide the pill from the previous spoken word to the next over this many ms; 0 snaps"), 0, 2000)},
+                                  {QStringLiteral("ease"), stringProp(QStringLiteral("Tween easing: linear, easeIn, easeOut, easeInOut, back, bounce, smooth"))}});
     s.insert(QStringLiteral("description"), description);
     return s;
 }
@@ -458,7 +460,13 @@ QJsonObject textStyleSchema()
                                  {QStringLiteral("strokeColor"), stringProp(QStringLiteral("Outline colour"))},
                                  {QStringLiteral("strokeWidth"), numberProp(QStringLiteral("Outline width in px"))},
                                  {QStringLiteral("highlight"), textHighlightSchema(QStringLiteral("Pill behind the role's words"))},
-                                 {QStringLiteral("emphasisAnimation"), stringProp(QStringLiteral("Text animation preset id fired at the word's start"))}}),
+                                 {QStringLiteral("underline"),
+                                  objectSchema({{QStringLiteral("enabled"), boolProp(QStringLiteral("Underline the role's words"))},
+                                                {QStringLiteral("color"), stringProp(QStringLiteral("Underline colour"))},
+                                                {QStringLiteral("width"), numberProp(QStringLiteral("Thickness in px at pixelSize"))},
+                                                {QStringLiteral("offset"), numberProp(QStringLiteral("Distance below the baseline in px at pixelSize"))},
+                                                {QStringLiteral("sweep"), boolProp(QStringLiteral("Grow left to right across the word over its duration"))}})},
+                                 {QStringLiteral("emphasisAnimation"), stringProp(QStringLiteral("Text animation preset id played on each word of the role from the word's start time (In presets once; Loop presets while the word lasts)"))}}),
                    QStringLiteral("Word role palette indexed by role: 0 base, 1 active (follows the speech; never reflows the text), 2-4 emphasis 1-3. Replaces the whole list; absent roles derive from accent."))},
         {QStringLiteral("animation"),
          objectSchema({{QStringLiteral("in"), textAnimationSlotSchema(QStringLiteral("Entrance"))},

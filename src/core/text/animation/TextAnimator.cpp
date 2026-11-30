@@ -383,7 +383,7 @@ double selectorCoverage(const TextRangeSelector &sel, const FragmentInfo &frag, 
     case TextSelectorDriver::Wiggle:
         return wiggleCoverage(sel, d.index, st.elapsedSec);
     case TextSelectorDriver::Karaoke:
-        return frag.wordIndex == ctx.activeWordIndex ? 1.0 : 0.0;
+        return karaokeCoverage(sel, frag.wordIndex, ctx);
     }
     return 0.0;
 }
@@ -695,6 +695,57 @@ double staggerCoverage(const TextRangeSelector &sel, double slot, TimeUs elapsed
     return 1.0 - sel.ease.value(settled);
 }
 
+double karaokeCoverage(const TextRangeSelector &sel, int wordIndex, const EvalContext &ctx)
+{
+    const int active = ctx.activeWordIndex;
+    const bool enveloped = sel.attackUs > 0 || sel.releaseUs > 0 || sel.accumulate;
+    if (!enveloped || ctx.activeWordStartUs < 0) {
+        if (sel.accumulate)
+            return active >= 0 && wordIndex <= active ? 1.0 : 0.0;
+        return wordIndex == active ? 1.0 : 0.0;
+    }
+    const TimeUs t = ctx.timelineUs;
+    const auto attack = [&](TimeUs sinceUs) {
+        return sel.attackUs > 0
+                   ? sel.ease.value(clamp01(static_cast<double>(std::max<TimeUs>(0, sinceUs)) / static_cast<double>(sel.attackUs)))
+                   : 1.0;
+    };
+    if (sel.accumulate) {
+        if (active < 0 || wordIndex < 0 || wordIndex > active)
+            return 0.0;
+        if (wordIndex >= ctx.words.startUs.size())
+            return 1.0;
+        return attack(t - ctx.words.startUs.at(wordIndex));
+    }
+    if (wordIndex == active) {
+        const TimeUs u = std::max<TimeUs>(0, t - ctx.activeWordStartUs);
+        if (!sel.pulse || u < sel.attackUs || sel.releaseUs <= 0)
+            return attack(u);
+        const double r = static_cast<double>(u - sel.attackUs) / static_cast<double>(sel.releaseUs);
+        return r >= 1.0 ? 0.0 : sel.ease.value(1.0 - r);
+    }
+    if (!sel.pulse && sel.releaseUs > 0 && wordIndex == ctx.previousWordIndex && ctx.wordSwitchUs >= 0) {
+        const double r = static_cast<double>(std::max<TimeUs>(0, t - ctx.wordSwitchUs)) / static_cast<double>(sel.releaseUs);
+        return r >= 1.0 ? 0.0 : sel.ease.value(1.0 - r);
+    }
+    return 0.0;
+}
+
+void resolveActiveWord(EvalContext &ctx)
+{
+    ctx.activeWordStartUs = ctx.activeWordEndUs = ctx.wordSwitchUs = -1;
+    ctx.previousWordIndex = -1;
+    const int w = ctx.activeWordIndex;
+    if (w < 0 || w >= ctx.words.startUs.size())
+        return;
+    ctx.activeWordStartUs = ctx.words.startUs.at(w);
+    ctx.activeWordEndUs = w < ctx.words.endUs.size() ? ctx.words.endUs.at(w) : ctx.activeWordStartUs;
+    if (w > 0) {
+        ctx.previousWordIndex = w - 1;
+        ctx.wordSwitchUs = ctx.activeWordStartUs;
+    }
+}
+
 Frame evaluateTextAnimation(const TextAnimationSet &set, const ResolvedSlots &resolved,
                             const QList<FragmentInfo> &fragments, const Domains &domains,
                             const EvalContext &ctx)
@@ -766,6 +817,100 @@ Frame evaluateTextAnimation(const TextAnimationSet &set, const ResolvedSlots &re
     frame.isStatic = identity && !timeDriven && !set.caret.enabled;
     frame.poseHash = frame.isStatic ? 0 : poseHashOf(frame);
     return frame;
+}
+
+void applyWordAnimation(Frame &frame, const TextAnimationSet &set, const ResolvedSlots &resolved,
+                        const QList<FragmentInfo> &fragments, int wordIndex, TimeUs wordStartUs,
+                        TimeUs wordEndUs, const EvalContext &ctx)
+{
+    if (ctx.timelineUs < wordStartUs || frame.props.size() != fragments.size())
+        return;
+    QList<int> idx;
+    for (int i = 0; i < fragments.size(); ++i)
+        if (fragments[i].wordIndex == wordIndex)
+            idx.append(i);
+    if (idx.isEmpty())
+        return;
+
+    ResolvedSlots local;
+    local.in = resolved.in;
+    if (ctx.timelineUs < wordEndUs)
+        local.loop = resolved.loop;
+    if (local.in.isEmpty() && local.loop.isEmpty())
+        return;
+    // A whole-block animator acts on the word it was fired for.
+    for (QList<TextAnimator> *list : {&local.in, &local.loop}) {
+        for (TextAnimator &a : *list) {
+            if (a.selectors.isEmpty()) {
+                TextRangeSelector everything;
+                everything.driver = TextSelectorDriver::Curves;
+                everything.domain = TextSelectorDomain::Words;
+                a.selectors.append(everything);
+            }
+            for (TextRangeSelector &sel : a.selectors)
+                if (sel.domain == TextSelectorDomain::All)
+                    sel.domain = TextSelectorDomain::Words;
+        }
+    }
+    TextAnimationSet localSet = set;
+    localSet.out = TextAnimationSlot{};
+    localSet.caret = TextCaret{};
+
+    const FragmentInfo &first = fragments[idx.first()];
+    const FragmentInfo &last = fragments[idx.last()];
+    QList<FragmentInfo> sub;
+    for (int k = 0; k < idx.size(); ++k) {
+        FragmentInfo f = fragments[idx[k]];
+        f.charIndex -= first.charIndex;
+        f.nonSpaceIndex = k;
+        f.wordIndex = 0;
+        f.lineIndex -= first.lineIndex;
+        sub.append(f);
+    }
+    Domains d;
+    d.chars = last.charIndex - first.charIndex + 1;
+    d.nonSpaceChars = idx.size();
+    d.words = 1;
+    d.lines = last.lineIndex - first.lineIndex + 1;
+
+    EvalContext subCtx = ctx;
+    subCtx.windowStartUs = wordStartUs;
+    subCtx.windowDurationUs = std::max<TimeUs>(1, wordEndUs - wordStartUs);
+    subCtx.activeWordIndex = ctx.activeWordIndex == wordIndex ? 0 : -1;
+    subCtx.words = {};
+    resolveActiveWord(subCtx);
+
+    const Frame result = evaluateTextAnimation(localSet, local, sub, d, subCtx);
+    if (result.isStatic)
+        return;
+    for (int k = 0; k < idx.size(); ++k) {
+        FragmentProps &m = frame.props[idx[k]];
+        const FragmentProps &s = result.props[k];
+        m.dx += s.dx;
+        m.dy += s.dy;
+        m.scaleX *= s.scaleX;
+        m.scaleY *= s.scaleY;
+        m.rotation += s.rotation;
+        m.skew += s.skew;
+        m.opacity = clamp01(m.opacity * s.opacity);
+        m.fillOpacity *= s.fillOpacity;
+        m.strokeOpacity *= s.strokeOpacity;
+        m.blurPx += s.blurPx;
+        m.strokeWidthDelta += s.strokeWidthDelta;
+        if (s.fillColor)
+            m.fillColor = s.fillColor;
+        if (s.strokeColor)
+            m.strokeColor = s.strokeColor;
+        if (s.wipeProgress >= 0.0) {
+            m.wipeProgress = m.wipeProgress < 0.0 ? s.wipeProgress : std::min(m.wipeProgress, s.wipeProgress);
+            m.wipeAngle = s.wipeAngle;
+            m.wipeSoftness = s.wipeSoftness;
+        }
+        m.hidden = m.opacity <= 0.001;
+        m.wordAnchor = true;
+    }
+    frame.isStatic = false;
+    frame.poseHash = poseHashOf(frame);
 }
 
 Bounds animationBounds(const ResolvedSlots &resolved, const EvalContext &ctx)
@@ -988,6 +1133,16 @@ QJsonObject textRangeSelectorToJson(const TextRangeSelector &s)
         putDouble(o, QStringLiteral("maxAmount"), s.maxAmount, def.maxAmount);
         break;
     case TextSelectorDriver::Karaoke:
+        if (s.attackUs > 0)
+            o.insert(QStringLiteral("attackUs"), static_cast<qint64>(s.attackUs));
+        if (s.releaseUs > 0)
+            o.insert(QStringLiteral("releaseUs"), static_cast<qint64>(s.releaseUs));
+        if (s.pulse)
+            o.insert(QStringLiteral("pulse"), true);
+        if (s.accumulate)
+            o.insert(QStringLiteral("accumulate"), true);
+        if ((s.attackUs > 0 || s.releaseUs > 0) && s.ease.kind != def.ease.kind)
+            o.insert(QStringLiteral("ease"), textEaseSpecToJson(s.ease));
         break;
     }
     if (s.seed != 0)
@@ -1022,6 +1177,10 @@ TextRangeSelector textRangeSelectorFromJson(const QJsonObject &o)
     s.temporalPhaseDeg = o.value(QStringLiteral("temporalPhaseDeg")).toDouble(s.temporalPhaseDeg);
     s.minAmount = o.value(QStringLiteral("minAmount")).toDouble(s.minAmount);
     s.maxAmount = o.value(QStringLiteral("maxAmount")).toDouble(s.maxAmount);
+    s.attackUs = o.value(QStringLiteral("attackUs")).toInteger(0);
+    s.releaseUs = o.value(QStringLiteral("releaseUs")).toInteger(0);
+    s.pulse = jsonBool(o.value(QStringLiteral("pulse")), false);
+    s.accumulate = jsonBool(o.value(QStringLiteral("accumulate")), false);
     s.seed = static_cast<quint32>(o.value(QStringLiteral("seed")).toInteger(0));
     return s;
 }

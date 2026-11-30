@@ -258,17 +258,27 @@ void TextStyle::setPrimaryColor(const QColor &color)
         fill->paint.color = color;
 }
 
+bool TextHighlight::operator==(const TextHighlight &o) const
+{
+    return enabled == o.enabled && color == o.color && qFuzzyCompare(padding + 1.0, o.padding + 1.0)
+           && qFuzzyCompare(radius + 1.0, o.radius + 1.0) && tweenMs == o.tweenMs && ease.kind == o.ease.kind
+           && ease.c1 == o.ease.c1 && ease.c2 == o.ease.c2;
+}
+
+bool TextWordUnderline::operator==(const TextWordUnderline &o) const
+{
+    return enabled == o.enabled && color == o.color && qFuzzyCompare(width + 1.0, o.width + 1.0)
+           && qFuzzyCompare(offset + 1.0, o.offset + 1.0) && sweep == o.sweep;
+}
+
 bool WordRoleStyle::operator==(const WordRoleStyle &o) const
 {
-    const auto same = [](const TextHighlight &a, const TextHighlight &b) {
-        return a.enabled == b.enabled && a.color == b.color && qFuzzyCompare(a.padding + 1.0, b.padding + 1.0)
-               && qFuzzyCompare(a.radius + 1.0, b.radius + 1.0);
-    };
+    const auto same = [](const TextHighlight &a, const TextHighlight &b) { return a == b; };
     return colorEnabled == o.colorEnabled && color == o.color && qFuzzyCompare(scale, o.scale)
            && weight == o.weight && italic == o.italic && fontFamily == o.fontFamily
            && strokeEnabled == o.strokeEnabled && strokeColor == o.strokeColor
            && qFuzzyCompare(strokeWidth + 1.0, o.strokeWidth + 1.0) && same(highlight, o.highlight)
-           && emphasisAnimation == o.emphasisAnimation;
+           && underline == o.underline && emphasisAnimation == o.emphasisAnimation;
 }
 
 int wordAccentRuleRole(WordAccentRule rule)
@@ -375,12 +385,17 @@ std::optional<TextStyle> textStyleForPresetId(const QString &id)
 
 QJsonObject textHighlightToJson(const TextHighlight &h)
 {
-    return QJsonObject{
+    QJsonObject o{
         {QStringLiteral("enabled"), h.enabled},
         {QStringLiteral("color"), h.color.name(QColor::HexArgb)},
         {QStringLiteral("padding"), h.padding},
         {QStringLiteral("radius"), h.radius},
     };
+    if (h.tweenMs > 0) {
+        o.insert(QStringLiteral("tweenMs"), h.tweenMs);
+        o.insert(QStringLiteral("ease"), textEaseSpecToJson(h.ease));
+    }
+    return o;
 }
 
 TextHighlight textHighlightFromJson(const QJsonObject &o, const TextHighlight &fallback)
@@ -392,6 +407,9 @@ TextHighlight textHighlightFromJson(const QJsonObject &o, const TextHighlight &f
     h.color = QColor(o.value(QStringLiteral("color")).toString(h.color.name(QColor::HexArgb)));
     h.padding = o.value(QStringLiteral("padding")).toDouble(h.padding);
     h.radius = o.value(QStringLiteral("radius")).toDouble(h.radius);
+    h.tweenMs = qMax(0, o.value(QStringLiteral("tweenMs")).toInt(h.tweenMs));
+    if (o.contains(QStringLiteral("ease")))
+        h.ease = textEaseSpecFromJson(o.value(QStringLiteral("ease")));
     return h;
 }
 
@@ -448,6 +466,13 @@ QJsonArray wordRolesToJson(const QList<WordRoleStyle> &roles)
             o.insert(QStringLiteral("italic"), r.italic == 1);
         if (!r.fontFamily.isEmpty())
             o.insert(QStringLiteral("fontFamily"), r.fontFamily);
+        if (r.underline.enabled)
+            o.insert(QStringLiteral("underline"),
+                     QJsonObject{{QStringLiteral("enabled"), true},
+                                 {QStringLiteral("color"), r.underline.color.name(QColor::HexArgb)},
+                                 {QStringLiteral("width"), r.underline.width},
+                                 {QStringLiteral("offset"), r.underline.offset},
+                                 {QStringLiteral("sweep"), r.underline.sweep}});
         if (!r.emphasisAnimation.isEmpty())
             o.insert(QStringLiteral("emphasisAnimation"), r.emphasisAnimation);
         array.append(o);
@@ -471,6 +496,14 @@ QList<WordRoleStyle> wordRolesFromJson(const QJsonArray &array)
         r.strokeColor = QColor(o.value(QStringLiteral("strokeColor")).toString(r.strokeColor.name(QColor::HexArgb)));
         r.strokeWidth = o.value(QStringLiteral("strokeWidth")).toDouble(r.strokeWidth);
         r.highlight = textHighlightFromJson(o.value(QStringLiteral("highlight")).toObject(), r.highlight);
+        const QJsonObject underline = o.value(QStringLiteral("underline")).toObject();
+        if (!underline.isEmpty()) {
+            r.underline.enabled = underline.value(QStringLiteral("enabled")).toBool(true);
+            r.underline.color = QColor(underline.value(QStringLiteral("color")).toString(r.underline.color.name(QColor::HexArgb)));
+            r.underline.width = underline.value(QStringLiteral("width")).toDouble(r.underline.width);
+            r.underline.offset = underline.value(QStringLiteral("offset")).toDouble(r.underline.offset);
+            r.underline.sweep = underline.value(QStringLiteral("sweep")).toBool(false);
+        }
         r.emphasisAnimation = o.value(QStringLiteral("emphasisAnimation")).toString();
         roles.append(r);
     }

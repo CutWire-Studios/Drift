@@ -104,7 +104,16 @@ struct TextRangeSelector
     double minAmount = -100.0;
     double maxAmount = 100.0;
 
-    // Karaoke: coverage 1 on the word being spoken (EvalContext::activeWordIndex).
+    // Karaoke: coverage 1 on the word being spoken (EvalContext::activeWordIndex). With no envelope
+    // fields that is binary. `attackUs` ramps coverage 0 -> 1 with `ease` over the time since the word
+    // became active; `releaseUs` ramps it back 1 -> 0 (the ease run backwards), starting when the
+    // word stops being active, or right after the attack when `pulse` is set (a 1 -> peak -> 1 pop).
+    // `accumulate` keeps every word that has started at coverage 1, each ramping from its own start.
+    // Without word times in the context all of it degrades to the binary form.
+    TimeUs attackUs = 0;
+    TimeUs releaseUs = 0;
+    bool pulse = false;
+    bool accumulate = false;
 
     quint32 seed = 0; // Random order / Noise; 0 = the stable legacy hash
 };
@@ -300,6 +309,7 @@ struct FragmentProps
     double wipeAngle = -90.0;
     double wipeSoftness = 0.3;
     bool hidden = false;
+    bool wordAnchor = false;    // scale / rotate about the whole word, whatever the anchor grouping
 };
 
 // Whole-layer motion (animators whose selectors are all domain All). Rides on the GPU layer.
@@ -336,6 +346,15 @@ struct Frame
     quint64 poseHash = 0;  // quantised props, for cache keys of held poses
 };
 
+// Per-word [start, end) in timeline time, indexed by reading-order word index. Empty when the
+// words have no known timing.
+struct WordTiming
+{
+    QList<TimeUs> startUs;
+    QList<TimeUs> endUs;
+    bool isEmpty() const { return startUs.isEmpty(); }
+};
+
 struct EvalContext
 {
     TimeUs windowStartUs = 0;    // clip start, or the cue start for subtitles
@@ -347,6 +366,13 @@ struct EvalContext
     double renderScale = 1.0;
     double alignFactor = 0.5;    // 0 left, 0.5 centre, 1 right
     int activeWordIndex = -1;    // karaoke
+    WordTiming words;
+    // The active word's span, and the word that was active before it with the moment it stopped
+    // being (all timeline time; -1 = unknown). resolveActiveWord fills them from `words`.
+    TimeUs activeWordStartUs = -1;
+    TimeUs activeWordEndUs = -1;
+    int previousWordIndex = -1;
+    TimeUs wordSwitchUs = -1;
     QColor baseFillColor = Qt::white;
     QColor baseStrokeColor = Qt::black;
 };
@@ -360,9 +386,23 @@ struct ResolvedSlots
     QList<TextAnimator> loop;
 };
 
+// Derives the active word's span and the previous word from ctx.words and ctx.activeWordIndex.
+void resolveActiveWord(EvalContext &ctx);
+
 Frame evaluateTextAnimation(const TextAnimationSet &set, const ResolvedSlots &resolved,
                             const QList<FragmentInfo> &fragments, const Domains &domains,
                             const EvalContext &ctx);
+
+// Fires an animation on one word: the slots' animators are evaluated over just that word's
+// fragments, with progress counted from the word's start (a Loop slot runs only while the word lasts),
+// and composed onto `frame`. Block-domain animators act on the word. Nothing happens before the
+// word starts; once the animation has settled the frame is as it was, so a held pose stays cacheable.
+void applyWordAnimation(Frame &frame, const TextAnimationSet &set, const ResolvedSlots &resolved,
+                        const QList<FragmentInfo> &fragments, int wordIndex, TimeUs wordStartUs,
+                        TimeUs wordEndUs, const EvalContext &ctx);
+
+// The coverage a Karaoke selector gives word `wordIndex` at ctx.timelineUs.
+double karaokeCoverage(const TextRangeSelector &selector, int wordIndex, const EvalContext &ctx);
 
 // Building blocks, exposed for tests.
 // Coverage of one domain index for a Curves selector at `progress` (0..1). Skottie's shape maths.

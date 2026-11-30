@@ -498,12 +498,17 @@ int naturalLayerIndex(const QList<drift::TextShadingLayer> &layers, drift::TextL
 
 QVariantMap textHighlightToMap(const drift::TextHighlight &h)
 {
-    return {
+    QVariantMap map{
         {QStringLiteral("enabled"), h.enabled},
         {QStringLiteral("color"), h.color.name(QColor::HexArgb)},
         {QStringLiteral("padding"), h.padding},
         {QStringLiteral("radius"), h.radius},
     };
+    if (h.tweenMs > 0) {
+        map.insert(QStringLiteral("tweenMs"), h.tweenMs);
+        map.insert(QStringLiteral("ease"), drift::textEaseSpecToJson(h.ease).toVariant());
+    }
+    return map;
 }
 
 void applyTextHighlightPatch(drift::TextHighlight *highlight, const QVariantMap &m)
@@ -516,6 +521,10 @@ void applyTextHighlightPatch(drift::TextHighlight *highlight, const QVariantMap 
         highlight->padding = qMax(0.0, m.value(QStringLiteral("padding")).toDouble());
     if (m.contains(QStringLiteral("radius")))
         highlight->radius = qMax(0.0, m.value(QStringLiteral("radius")).toDouble());
+    if (m.contains(QStringLiteral("tweenMs")))
+        highlight->tweenMs = qBound(0, m.value(QStringLiteral("tweenMs")).toInt(), 2000);
+    if (m.contains(QStringLiteral("ease")))
+        highlight->ease = drift::textEaseSpecFromJson(QJsonValue::fromVariant(m.value(QStringLiteral("ease"))));
 }
 
 QVariantMap wordAccentToMap(const drift::WordAccent &a)

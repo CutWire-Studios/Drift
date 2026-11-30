@@ -13292,6 +13292,9 @@ void EngineTest::wordRolesRoundTrip()
     active.highlight.enabled = true;
     active.highlight.color = QColor(10, 20, 30);
     active.emphasisAnimation = QStringLiteral("pop");
+    active.highlight.tweenMs = 150;
+    active.underline.enabled = true;
+    active.underline.sweep = true;
     style.roles = {drift::WordRoleStyle{}, active};
     drift::TextShadingLayer layer = drift::solidFillLayer(Qt::red, QStringLiteral("only3"));
     layer.scope = drift::TextLayerScope::Role;

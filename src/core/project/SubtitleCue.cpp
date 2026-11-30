@@ -165,6 +165,28 @@ int activeWordIndexAt(const SubtitleCue &cue, TimeUs localUs)
     return active;
 }
 
+QList<std::pair<TimeUs, TimeUs>> cueWordTimes(const SubtitleCue &cue)
+{
+    QList<std::pair<TimeUs, TimeUs>> times;
+    if (cue.words.isEmpty()) {
+        for (const TimedWord &w : wordsFromCue(cue))
+            times.append({w.startUs, w.endUs});
+        return times;
+    }
+    for (const CueWord &w : cue.words)
+        times.append({cue.startUs + w.startUs, cue.startUs + std::max(w.endUs, w.startUs)});
+    return times;
+}
+
+QList<std::pair<TimeUs, TimeUs>> cueWordTimes(const QString &text, TimeUs startUs, TimeUs endUs)
+{
+    SubtitleCue cue;
+    cue.startUs = startUs;
+    cue.endUs = endUs;
+    cue.text = text;
+    return cueWordTimes(cue);
+}
+
 QVariantList cueWordsToVariants(const QList<CueWord> &words)
 {
     QVariantList out;

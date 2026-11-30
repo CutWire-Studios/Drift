@@ -13,6 +13,7 @@ Column {
     property alias accentEveryNField: accentSection.accentEveryNField
     property alias accentSizeScaleField: accentSection.accentSizeScaleField
     property alias accentOutlineWidthField: accentSection.accentOutlineWidthField
+    property alias accentPillGlideField: accentSection.accentPillGlideField
     width: parent ? parent.width : implicitWidth
     spacing: Theme.spacingMd
     visible: inspector.showStyle && inspector.hasTextStyle

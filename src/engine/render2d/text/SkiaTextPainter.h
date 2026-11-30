@@ -42,6 +42,10 @@ struct TextPaintRequest
     // The word being spoken, for a Karaoke style; -1 for none. Painted over the layout, which does
     // not depend on it.
     int activeWordIndex = -1;
+    // Per-word times (timeline time) and the playhead, for the effects tied to a word's own clock:
+    // the Active pill's glide, sweeping underlines and the emoji pop. Without them those rest.
+    textanim::WordTiming timing;
+    TimeUs timelineUs = -1;
 };
 
 TextPainterResult makeTextPainter(const TextPaintRequest &request);

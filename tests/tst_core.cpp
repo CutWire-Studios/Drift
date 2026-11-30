@@ -170,6 +170,9 @@ private slots:
     void staggerMatchesMovingRamp();
     void animatorCompositionOrder();
     void trackingLineAdjust();
+    void karaokeEnvelopeCoverage();
+    void wordAnimationFiresInsideItsWindow();
+    void captionHighlightAndUnderlineRoundTrip();
     void caretTiming();
     void animationBoundsCoverTheEnvelope();
     void textStyleMigratesFromV6();
@@ -1473,7 +1476,7 @@ void CoreTest::subtitleCueSerialization()
 
 void CoreTest::subtitleCueWordsRoundTripAndLegacy()
 {
-    QCOMPARE(drift::Project::kCurrentVersion, 39);
+    QCOMPARE(drift::Project::kCurrentVersion, 40);
     drift::Project project;
     project.tracks().clear();
     project.tracks().append(drift::Track{.type = drift::TrackType::Subtitle});
@@ -1494,7 +1497,7 @@ void CoreTest::subtitleCueWordsRoundTripAndLegacy()
     project.tracks()[0].clips.append(clip);
 
     QJsonObject json = project.toJson();
-    QCOMPARE(json.value(QStringLiteral("version")).toInt(), 39);
+    QCOMPARE(json.value(QStringLiteral("version")).toInt(), 40);
     QString error;
     drift::Project loaded = drift::Project::fromJson(json, &error);
     QVERIFY2(error.isEmpty(), qPrintable(error));
@@ -2765,7 +2768,7 @@ void CoreTest::sourceLabAnnotationsRoundTrip()
 
     const QJsonObject json = project.toJson();
     QCOMPARE(json.value(QStringLiteral("version")).toInt(), drift::Project::kCurrentVersion);
-    QCOMPARE(drift::Project::kCurrentVersion, 39);
+    QCOMPARE(drift::Project::kCurrentVersion, 40);
 
     QString error;
     const drift::Project loaded = drift::Project::fromJson(json, &error);
@@ -7812,6 +7815,153 @@ void CoreTest::animatorCompositionOrder()
     frame = evaluateTextAnimation(TextAnimationSet{}, loopOnly, charFragments(3), charDomains(3), ctx);
     QCOMPARE(frame.props[0].scaleX, 1.0);
     QVERIFY(qFuzzyCompare(frame.props[1].scaleX, 1.2));
+}
+
+void CoreTest::karaokeEnvelopeCoverage()
+{
+    TextRangeSelector spoken;
+    spoken.driver = TextSelectorDriver::Karaoke;
+    spoken.domain = TextSelectorDomain::Words;
+    spoken.ease.kind = TextEaseKind::Linear;
+
+    EvalContext ctx = contextAt(0);
+    ctx.words.startUs = {0, 500'000, 1'000'000};
+    ctx.words.endUs = {500'000, 1'000'000, 1'500'000};
+    ctx.activeWordIndex = 1;
+    ctx.timelineUs = 560'000;
+    resolveActiveWord(ctx);
+    QCOMPARE(ctx.activeWordStartUs, TimeUs(500'000));
+    QCOMPARE(ctx.previousWordIndex, 0);
+    QCOMPARE(ctx.wordSwitchUs, TimeUs(500'000));
+
+    // No envelope fields: binary, exactly as before.
+    QCOMPARE(karaokeCoverage(spoken, 1, ctx), 1.0);
+    QCOMPARE(karaokeCoverage(spoken, 0, ctx), 0.0);
+
+    // A pulse: up over the attack, back down over the release, then gone.
+    spoken.attackUs = 120'000;
+    spoken.releaseUs = 120'000;
+    spoken.pulse = true;
+    const auto at = [&](TimeUs sinceStart, int word) {
+        ctx.timelineUs = 500'000 + sinceStart;
+        return karaokeCoverage(spoken, word, ctx);
+    };
+    QVERIFY(qAbs(at(0, 1)) < 1e-9);
+    QVERIFY(qAbs(at(60'000, 1) - 0.5) < 1e-9);
+    QVERIFY(qAbs(at(120'000, 1) - 1.0) < 1e-9);
+    QVERIFY(qAbs(at(180'000, 1) - 0.5) < 1e-9);
+    QVERIFY(qAbs(at(240'000, 1)) < 1e-9);
+    QCOMPARE(at(60'000, 0), 0.0);
+
+    // Without a pulse the word holds at 1 and the previous one fades out from the switch.
+    spoken.pulse = false;
+    QVERIFY(qAbs(at(60'000, 1) - 0.5) < 1e-9);
+    QVERIFY(qAbs(at(400'000, 1) - 1.0) < 1e-9);
+    QVERIFY(qAbs(at(60'000, 0) - 0.5) < 1e-9);
+    QVERIFY(qAbs(at(120'000, 0)) < 1e-9);
+
+    // Accumulate: every started word stays lit, each ramping from its own start.
+    TextRangeSelector blur = spoken;
+    blur.releaseUs = 0;
+    blur.attackUs = 100'000;
+    blur.accumulate = true;
+    ctx.timelineUs = 550'000;
+    QCOMPARE(karaokeCoverage(blur, 0, ctx), 1.0);
+    QVERIFY(qAbs(karaokeCoverage(blur, 1, ctx) - 0.5) < 1e-9);
+    QCOMPARE(karaokeCoverage(blur, 2, ctx), 0.0);
+
+    // Without word times it degrades to the binary form.
+    EvalContext bare = contextAt(0);
+    bare.activeWordIndex = 1;
+    QCOMPARE(karaokeCoverage(spoken, 1, bare), 1.0);
+    QCOMPARE(karaokeCoverage(spoken, 0, bare), 0.0);
+    QCOMPARE(karaokeCoverage(blur, 0, bare), 1.0);
+
+    const TextRangeSelector loaded = textRangeSelectorFromJson(textRangeSelectorToJson(blur));
+    QCOMPARE(loaded.attackUs, blur.attackUs);
+    QCOMPARE(loaded.accumulate, true);
+    QCOMPARE(loaded.pulse, false);
+    spoken.pulse = true;
+    const TextRangeSelector pulsed = textRangeSelectorFromJson(textRangeSelectorToJson(spoken));
+    QCOMPARE(pulsed.releaseUs, spoken.releaseUs);
+    QCOMPARE(pulsed.pulse, true);
+    QCOMPARE(pulsed.ease.kind, TextEaseKind::Linear);
+    // The plain selector writes none of it.
+    TextRangeSelector plain;
+    plain.driver = TextSelectorDriver::Karaoke;
+    QVERIFY(!textRangeSelectorToJson(plain).contains(QStringLiteral("attackUs")));
+    TextAnimationSet a, b;
+    a.loop.animators = {TextAnimator{.selectors = {spoken}}};
+    b.loop.animators = {TextAnimator{.selectors = {plain}}};
+    QVERIFY(textAnimationSetHash(a) != textAnimationSetHash(b));
+}
+
+void CoreTest::wordAnimationFiresInsideItsWindow()
+{
+    TextRangeSelector reveal;
+    reveal.driver = TextSelectorDriver::Stagger;
+    reveal.domain = TextSelectorDomain::Words;
+    reveal.staggerUs = 0;
+    reveal.durationUs = 200'000;
+    reveal.ease.kind = TextEaseKind::Linear;
+    TextAnimator animator;
+    animator.selectors = {reveal};
+    animator.props.scaleX = 200.0;
+    animator.props.scaleY = 200.0;
+    ResolvedSlots resolved;
+    resolved.in = {animator};
+    TextAnimationSet set;
+
+    const auto fire = [&](TimeUs t) {
+        Frame frame;
+        frame.props.resize(3);
+        EvalContext ctx = contextAt(t, 2'000'000);
+        applyWordAnimation(frame, set, resolved, charFragments(3), 1, 500'000, 1'000'000, ctx);
+        return frame;
+    };
+    // Before the word starts nothing happens, and the frame stays static.
+    Frame frame = fire(400'000);
+    QVERIFY(frame.isStatic);
+    QCOMPARE(frame.props[1].scaleX, 1.0);
+    // 100 ms into a 200 ms linear reveal: halfway from 2x back to rest, on that word alone.
+    frame = fire(600'000);
+    QVERIFY(!frame.isStatic);
+    QVERIFY(qAbs(frame.props[1].scaleX - 1.5) < 1e-6);
+    QVERIFY(frame.props[1].wordAnchor);
+    QCOMPARE(frame.props[0].scaleX, 1.0);
+    QCOMPARE(frame.props[2].scaleX, 1.0);
+    // Once settled the raster is time-independent again.
+    frame = fire(800'000);
+    QVERIFY(frame.isStatic);
+    QCOMPARE(frame.props[1].scaleX, 1.0);
+}
+
+void CoreTest::captionHighlightAndUnderlineRoundTrip()
+{
+    TextStyle style;
+    WordRoleStyle active;
+    active.highlight.enabled = true;
+    active.highlight.tweenMs = 180;
+    active.highlight.ease.kind = TextEaseKind::Back;
+    active.underline.enabled = true;
+    active.underline.sweep = true;
+    active.underline.width = 5.0;
+    active.underline.offset = 7.0;
+    active.underline.color = QColor(1, 2, 3);
+    style.roles = {WordRoleStyle{}, active};
+    const TextStyle loaded = textStyleFromJson(textStyleToJson(style));
+    QCOMPARE(loaded.roles.size(), 2);
+    QVERIFY(loaded.roles.at(1) == active);
+    QCOMPARE(loaded.roles.at(1).highlight.tweenMs, 180);
+    QCOMPARE(loaded.roles.at(1).highlight.ease.kind, TextEaseKind::Back);
+    QVERIFY(loaded.roles.at(1).underline.sweep);
+
+    // A snapping pill and no underline write nothing extra.
+    WordRoleStyle plain;
+    plain.highlight.enabled = true;
+    const QJsonObject json = wordRolesToJson({plain}).at(0).toObject();
+    QVERIFY(!json.value(QStringLiteral("highlight")).toObject().contains(QStringLiteral("tweenMs")));
+    QVERIFY(!json.contains(QStringLiteral("underline")));
 }
 
 void CoreTest::trackingLineAdjust()

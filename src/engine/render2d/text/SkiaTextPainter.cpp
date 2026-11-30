@@ -225,16 +225,71 @@ QColor withAlpha(const QColor &c, double factor)
     return out;
 }
 
+// The state of the effects that run on a word's own clock at this instant, worked out once so the
+// painter and its cache key agree. Everything here rests at 1 / absent outside its window.
+struct WordFx
+{
+    QHash<int, double> emojiScale; // word index -> pop scale, only while != 1
+    QHash<int, double> sweep;      // word index -> underline growth 0..1, for sweeping role underlines
+    int tweenFrom = -1;            // the Active pill glides from this word's cell ...
+    double tweenProgress = 1.0;    // ... this far (eased) to the active word's
+    quint64 hash = 0;
+};
+
+WordFx wordFxFor(const TextPaintRequest &request)
+{
+    WordFx fx;
+    const textanim::WordTiming &timing = request.timing;
+    if (request.timelineUs < 0 || timing.isEmpty() || !request.set)
+        return fx;
+    const TextStyle &style = request.style;
+    const TimeUs t = request.timelineUs;
+    const int active = style.accent.rule == WordAccentRule::Karaoke ? request.activeWordIndex : -1;
+    const auto timed = [&](int word) { return word >= 0 && word < timing.startUs.size() && word < timing.endUs.size(); };
+    for (const text::StyledWord &w : request.set->frags) {
+        if (!timed(w.index))
+            continue;
+        if (w.colour && !fx.emojiScale.contains(w.index)) {
+            const double scale = text::emojiPopScale(t - timing.startUs.at(w.index));
+            if (!qFuzzyCompare(scale, 1.0))
+                fx.emojiScale.insert(w.index, scale);
+        }
+        const int role = w.index == active && w.role == kRoleBase ? kRoleActive : w.role;
+        if (role > 0) {
+            const WordRoleStyle rs = textRoleStyle(style, role);
+            if (rs.underline.enabled && rs.underline.sweep && !fx.sweep.contains(w.index))
+                fx.sweep.insert(w.index, text::wordSweepProgress(t, timing.startUs.at(w.index), timing.endUs.at(w.index)));
+        }
+    }
+    if (active > 0 && timed(active)) {
+        if (const std::optional<TextHighlight> pill = text::highlightFor(style, kRoleActive)) {
+            const double progress = text::pillTweenProgress(*pill, t - timing.startUs.at(active));
+            if (pill->tweenMs > 0 && t - timing.startUs.at(active) < qint64(pill->tweenMs) * 1000) {
+                fx.tweenFrom = active - 1;
+                fx.tweenProgress = progress;
+            }
+        }
+    }
+    const auto q = [](double v) { return qint64(std::llround(v * 1000.0)); };
+    quint64 h = qHashMulti(0, fx.tweenFrom, q(fx.tweenProgress));
+    for (auto it = fx.emojiScale.constBegin(); it != fx.emojiScale.constEnd(); ++it)
+        h += qHashMulti(1, it.key(), q(it.value()));
+    for (auto it = fx.sweep.constBegin(); it != fx.sweep.constEnd(); ++it)
+        h += qHashMulti(2, it.key(), q(it.value()));
+    fx.hash = h;
+    return fx;
+}
+
 class AnimatedTextPainter final : public VectorPainter
 {
 public:
     AnimatedTextPainter(QSize size, quint64 key, const TextPaintRequest &request,
-                        std::shared_ptr<const BlockGeometry> geometry, const Bend &bend, double bleedPx)
+                        std::shared_ptr<const BlockGeometry> geometry, const Bend &bend, double bleedPx, WordFx fx)
         : m_size(size), m_key(key == 0 ? 0 : (key | 1)), m_style(request.style), m_scale(request.renderScale),
           m_set(request.set), m_geometry(std::move(geometry)), m_frame(request.frame), m_bend(bend),
           m_bleed(bleedPx), m_timeSec(request.timeSec), m_frameRate(request.frameRate),
           m_grouping(request.anchorGrouping),
-          m_alignment(request.anchorAlignment), m_activeWord(request.activeWordIndex)
+          m_alignment(request.anchorAlignment), m_activeWord(request.activeWordIndex), m_fx(std::move(fx))
     {
         m_style.keyframes.clear();
         for (int r = 0; r < kWordRoleCount; ++r)
@@ -261,6 +316,7 @@ public:
 
         // Pills follow the straight cell geometry, which a bent line no longer has.
         if (!m_bend.active) {
+            bool tweened = false;
             for (int i = 0; i < m_pieces.size(); ++i) {
                 if (!visible(i))
                     continue;
@@ -271,9 +327,16 @@ public:
                 const double pad = highlight->padding * m_scale;
                 const float r = float(highlight->radius * m_scale);
                 fill.setColor(toSkColor(withAlpha(highlight->color, props(i).opacity)));
+                QRectF rect = piece.cellRect;
+                if (m_fx.tweenFrom >= 0 && piece.role == kRoleActive && piece.wordIndex == m_activeWord) {
+                    if (tweened)
+                        continue;
+                    tweened = true;
+                    rect = text::lerpPillRect(wordCell(m_fx.tweenFrom), wordCell(piece.wordIndex), m_fx.tweenProgress);
+                }
                 canvas.save();
                 canvas.concat(m_matrices.at(i));
-                canvas.drawRoundRect(toSkRect(piece.cellRect.adjusted(-pad, -pad, pad, pad)), r, r, fill);
+                canvas.drawRoundRect(toSkRect(rect.adjusted(-pad, -pad, pad, pad)), r, r, fill);
                 canvas.restore();
             }
         }
@@ -299,6 +362,7 @@ public:
         }
 
         drawUnderline(canvas);
+        drawRoleUnderlines(canvas);
         drawStrikethrough(canvas);
         drawCaret(canvas);
 
@@ -321,7 +385,22 @@ private:
     bool visible(int i) const
     {
         const textanim::FragmentProps &p = props(i);
+        if (!p.hidden && p.opacity > 0.001 && !m_fx.emojiScale.isEmpty()) {
+            const auto it = m_fx.emojiScale.constFind(m_pieces.at(i).wordIndex);
+            if (it != m_fx.emojiScale.constEnd() && *it <= 0.001 && m_pieces.at(i).emoji)
+                return false;
+        }
         return !p.hidden && p.opacity > 0.001;
+    }
+
+    // The union of a word's cells, the rect the Active pill glides between.
+    QRectF wordCell(int word) const
+    {
+        QRectF box;
+        for (const Piece &piece : m_pieces)
+            if (piece.wordIndex == word)
+                box = box.isNull() ? piece.cellRect : box.united(piece.cellRect);
+        return box;
     }
 
     // The point a fragment scales and rotates about, per the anchor grouping.
@@ -329,7 +408,9 @@ private:
     {
         const Piece &piece = m_pieces.at(i);
         QRectF box = piece.cellRect;
-        switch (m_grouping) {
+        const TextAnchorGrouping grouping =
+            m_grouping == TextAnchorGrouping::Character && props(i).wordAnchor ? TextAnchorGrouping::Word : m_grouping;
+        switch (grouping) {
         case TextAnchorGrouping::Character:
             break;
         case TextAnchorGrouping::Word:
@@ -387,6 +468,15 @@ private:
                 m.preConcat(SkMatrix::Translate(float(c.x()), float(c.y())));
                 m.preConcat(SkMatrix::Scale(float(activeScale), float(activeScale)));
                 m.preConcat(SkMatrix::Translate(float(-c.x()), float(-c.y())));
+            }
+            if (piece.emoji) {
+                const auto pop = m_fx.emojiScale.constFind(piece.wordIndex);
+                if (pop != m_fx.emojiScale.constEnd() && *pop > 0.001) {
+                    const QPointF c = piece.cellRect.center();
+                    m.preConcat(SkMatrix::Translate(float(c.x()), float(c.y())));
+                    m.preConcat(SkMatrix::Scale(float(*pop), float(*pop)));
+                    m.preConcat(SkMatrix::Translate(float(-c.x()), float(-c.y())));
+                }
             }
             m_matrices.append(m);
         }
@@ -673,6 +763,41 @@ private:
             canvas.drawRoundRect(toSkRect(rule), r, r, fill);
     }
 
+    // A role's own rule under each of its words; with sweep it grows across the word as it is spoken.
+    void drawRoleUnderlines(SkCanvas &canvas) const
+    {
+        if (m_bend.active)
+            return;
+        SkPaint fill;
+        fill.setAntiAlias(true);
+        for (int i = 0; i < m_pieces.size(); ++i) {
+            const Piece &piece = m_pieces.at(i);
+            if (piece.role <= 0 || !visible(i))
+                continue;
+            const TextWordUnderline &u = m_roles.at(piece.role).underline;
+            if (!u.enabled || u.width <= 0.0)
+                continue;
+            double right = piece.cellRect.right();
+            if (u.sweep) {
+                const auto it = m_fx.sweep.constFind(piece.wordIndex);
+                if (it == m_fx.sweep.constEnd())
+                    continue;
+                const QRectF word = wordCell(piece.wordIndex);
+                right = qMin(right, word.left() + word.width() * *it);
+            }
+            if (right <= piece.cellRect.left())
+                continue;
+            const double thickness = u.width * m_scale;
+            const QRectF rule(piece.cellRect.left(), piece.baselineY + u.offset * m_scale, right - piece.cellRect.left(),
+                              thickness);
+            fill.setColor(toSkColor(withAlpha(u.color, props(i).opacity)));
+            canvas.save();
+            canvas.concat(m_matrices.at(i));
+            canvas.drawRoundRect(toSkRect(rule), float(thickness * 0.5), float(thickness * 0.5), fill);
+            canvas.restore();
+        }
+    }
+
     // Through the middle of the x-height, in the fill colour; a bent block has no straight line to
     // rule, so it is skipped the same way the underline is.
     void drawStrikethrough(SkCanvas &canvas) const
@@ -748,6 +873,7 @@ private:
     TextAnchorGrouping m_grouping;
     QPointF m_alignment;
     int m_activeWord = -1;
+    WordFx m_fx;
     QList<WordRoleStyle> m_roles;
     QList<Piece> m_pieces;
     QList<SkMatrix> m_matrices;
@@ -867,7 +993,9 @@ TextPainterResult makeTextPainter(const TextPaintRequest &request)
     double maxCell = 0.0;
     double maxWordScale = 1.0;
     int lines = 1;
+    bool anyEmoji = false;
     for (const text::StyledWord &w : request.set->frags) {
+        anyEmoji = anyEmoji || w.colour;
         maxCell = qMax(maxCell, qMax(w.cellRect.width(), w.cellRect.height()));
         lines = qMax(lines, w.line + 1);
         maxWordScale = qMax(maxWordScale, w.scale);
@@ -875,7 +1003,7 @@ TextPainterResult makeTextPainter(const TextPaintRequest &request)
     const textanim::Bounds &env = request.envelope;
     const double rotationPad = env.maxRotationDeg > 0.0 ? maxCell * 0.5 : 0.0;
     const double envelope = qMax(env.maxDx, env.maxDy) + env.maxBlurPx * 2.0 + (env.maxScale - 1.0) * maxCell * 0.5
-                            + rotationPad + env.maxTrackingPx * lines * 0.5;
+                            + rotationPad + env.maxTrackingPx * lines * 0.5 + (anyEmoji ? maxCell * 0.1 : 0.0);
     const double bleed = std::ceil((text::bleedFor(style) + style.pixelSize * (maxWordScale - 1.0)) * scale + envelope) + 2.0;
     const int imageW = qMax(1, qRound(request.layoutRect.width() + bleed * 2.0));
     const int imageH = qMax(1, qRound(request.layoutRect.height() + bleed * 2.0));
@@ -887,13 +1015,14 @@ TextPainterResult makeTextPainter(const TextPaintRequest &request)
     std::shared_ptr<const BlockGeometry> geometry = geometryFor(*request.set);
     const Bend bend = bendFor(request.set->frags, style, scale);
 
+    const WordFx fx = wordFxFor(request);
     const bool cacheable = request.frame.isStatic && !style.isAnimated() && !timeDrivenPaint(style);
     const int activeWord = style.accent.rule == WordAccentRule::Karaoke ? request.activeWordIndex : -1;
     const quint64 key = cacheable ? qHashMulti(request.set->key, text::styleHash(style), imageW, imageH,
-                                               qRound(scale * 1000.0), request.frame.poseHash, activeWord)
+                                               qRound(scale * 1000.0), request.frame.poseHash, activeWord, fx.hash)
                                   : 0;
     result.painter = std::make_shared<AnimatedTextPainter>(QSize(imageW, imageH), key, request, std::move(geometry),
-                                                           bend, bleed);
+                                                           bend, bleed, fx);
     return result;
 }
 
@@ -913,10 +1042,24 @@ TextPainterResult makeTextPainter(const Clip &clip, const QString &text, const Q
     request.activeWordIndex = activeWordIndex;
     if (!request.set || request.set->frags.isEmpty())
         return {};
+    // A card has no cue behind it: the words share the window evenly, shifted so the shown active word
+    // is half way through its own time.
+    textanim::WordTiming timing;
+    const QList<std::pair<TimeUs, TimeUs>> times = cueWordTimes(text, 0, window);
+    TimeUs shift = 0;
+    if (activeWordIndex >= 0 && activeWordIndex < times.size())
+        shift = t - (times.at(activeWordIndex).first + times.at(activeWordIndex).second) / 2;
+    for (const auto &span : times) {
+        timing.startUs.append(span.first + shift);
+        timing.endUs.append(span.second + shift);
+    }
     const textanim::EvalContext ctx =
-        text::evalContextFor(request.style, layoutRect, renderScale, 0, window, t, activeWordIndex);
-    request.frame = textanim::evaluateTextAnimation(anim.set, anim.resolved, request.set->infos, request.set->domains, ctx);
-    request.envelope = textanim::animationBounds(anim.resolved, ctx);
+        text::evalContextFor(request.style, layoutRect, renderScale, 0, window, t, activeWordIndex, timing);
+    request.frame = text::evaluateTextFrame(request.style, anim.set, anim.resolved, *request.set, ctx,
+                                            request.style.accent.rule == WordAccentRule::Karaoke ? activeWordIndex : -1,
+                                            &request.envelope);
+    request.timing = timing;
+    request.timelineUs = t;
     request.layoutRect = layoutRect;
     request.renderScale = renderScale;
     request.timeSec = usToSeconds(t);

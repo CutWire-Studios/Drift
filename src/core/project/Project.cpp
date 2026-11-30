@@ -1839,6 +1839,10 @@ Project Project::fromJson(const QJsonObject &object, QString *errorOut)
     // Version 23 added the teleprompter script. Nothing to migrate; the bump is a gate so an older
     // build does not silently drop the script on save.
     // Version 22 moved the 3D world to After Effects' convention (migrateWorldTo22 above).
+    // Version 40 added TextHighlight::tweenMs / ease (the Active pill's glide), WordRoleStyle::underline
+    // (a per-role, optionally sweeping word underline), Karaoke selector envelopes and a role's now-played
+    // emphasisAnimation. Absent keys are the defaults, so older projects render as before; nothing to
+    // migrate. The bump is a gate: an older build would drop the new keys on save.
     // Version 39 added CueWord::locked (a role or emoji a person chose, which auto emphasis keeps) and
     // CueWord::confidence. Nothing to migrate; the bump is a gate, as for versions 6 and 9: an older
     // build would drop the lock on load and re-run emphasis over the user's choice after a save.

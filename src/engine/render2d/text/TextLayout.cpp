@@ -37,7 +37,8 @@ namespace drift::text {
 
 static quint64 highlightHash(const drift::TextHighlight &h)
 {
-    return qHashMulti(0, h.enabled, h.color.rgba(), h.padding, h.radius);
+    return qHashMulti(0, h.enabled, h.color.rgba(), h.padding, h.radius, h.tweenMs, static_cast<int>(h.ease.kind),
+                      h.ease.c1.x(), h.ease.c1.y(), h.ease.c2.x(), h.ease.c2.y());
 }
 
 // Everything about a style that changes pixels.
@@ -50,7 +51,9 @@ quint64 styleHash(const drift::TextStyle &s)
     for (int r = 0; r < drift::kWordRoleCount; ++r) {
         const drift::WordRoleStyle rs = drift::textRoleStyle(s, r);
         roles = qHashMulti(roles, rs.colorEnabled, rs.color.rgba(), rs.scale, rs.weight, rs.italic, rs.fontFamily,
-                           rs.strokeEnabled, rs.strokeColor.rgba(), rs.strokeWidth, highlightHash(rs.highlight));
+                           rs.strokeEnabled, rs.strokeColor.rgba(), rs.strokeWidth, highlightHash(rs.highlight),
+                           rs.underline.enabled, rs.underline.color.rgba(), rs.underline.width, rs.underline.offset,
+                           rs.underline.sweep);
     }
     return qHashMulti(0, s.fontFamily, s.pixelSize, s.fontWeight, s.italic, drift::textLayersHash(s.layers), roles,
                       s.pathBend, static_cast<int>(s.align), static_cast<int>(s.valign), s.wraps(),
@@ -1090,8 +1093,11 @@ double bleedFor(const drift::TextStyle &style)
     double roleStroke = 0.0;
     double roleHighlight = 0.0;
     double roleScale = 1.0;
+    double roleUnderline = 0.0;
     for (int r = 1; r < drift::kWordRoleCount; ++r) {
         const drift::WordRoleStyle rs = drift::textRoleStyle(style, r);
+        if (rs.underline.enabled)
+            roleUnderline = qMax(roleUnderline, qMax(0.0, rs.underline.offset) + rs.underline.width);
         if (rs.strokeEnabled)
             roleStroke = qMax(roleStroke, rs.strokeWidth);
         roleHighlight = qMax(roleHighlight, highlightBleed(rs.highlight));
@@ -1129,6 +1135,7 @@ double bleedFor(const drift::TextStyle &style)
     bleed += qMax(highlightBleed(style.wordHighlight), roleHighlight);
     if (style.underlineEnabled)
         bleed += style.underlineOffset + style.underlineWidth;
+    bleed += roleUnderline;
     // A scaled word overshoots the block's line box on both sides.
     if (roleScale > 1.0)
         bleed += style.pixelSize * (roleScale - 1.0);
@@ -1265,15 +1272,18 @@ WordSplit splitFor(const drift::textanim::ResolvedSlots &resolved, const drift::
         }
         return false;
     };
-    return perCharacter(resolved.in) || perCharacter(resolved.out) || perCharacter(resolved.loop)
-               ? WordSplit::Characters
-               : WordSplit::Whole;
+    if (perCharacter(resolved.in) || perCharacter(resolved.out) || perCharacter(resolved.loop))
+        return WordSplit::Characters;
+    for (const RoleEmphasis &e : roleEmphasisFor(style))
+        if (perCharacter(e.resolved.in) || perCharacter(e.resolved.loop))
+            return WordSplit::Characters;
+    return WordSplit::Whole;
 }
 
 drift::textanim::EvalContext evalContextFor(const drift::TextStyle &style, const QRectF &layoutRect,
                                             double renderScale, drift::TimeUs windowStartUs,
                                             drift::TimeUs windowDurationUs, drift::TimeUs timelineUs,
-                                            int activeWordIndex)
+                                            int activeWordIndex, const drift::textanim::WordTiming &timing)
 {
     drift::textanim::EvalContext ctx;
     ctx.windowStartUs = windowStartUs;
@@ -1285,9 +1295,130 @@ drift::textanim::EvalContext evalContextFor(const drift::TextStyle &style, const
     ctx.renderScale = renderScale;
     ctx.alignFactor = style.align == drift::TextAlign::Left ? 0.0 : (style.align == drift::TextAlign::Right ? 1.0 : 0.5);
     ctx.activeWordIndex = activeWordIndex;
+    ctx.words = timing;
+    drift::textanim::resolveActiveWord(ctx);
     ctx.baseFillColor = drift::textFillColor(style, false);
     ctx.baseStrokeColor = drift::textStrokeColor(style, false);
     return ctx;
+}
+
+bool styleFollowsWordTiming(const drift::TextStyle &style, const drift::textanim::ResolvedSlots &resolved)
+{
+    if (style.accent.rule == drift::WordAccentRule::Karaoke)
+        return true;
+    for (const drift::WordRoleStyle &rs : style.roles)
+        if (!rs.emphasisAnimation.isEmpty())
+            return true;
+    for (const QList<drift::TextAnimator> *list : {&resolved.in, &resolved.out, &resolved.loop})
+        for (const drift::TextAnimator &a : *list)
+            for (const drift::TextRangeSelector &sel : a.selectors)
+                if (sel.driver == drift::TextSelectorDriver::Karaoke)
+                    return true;
+    return false;
+}
+
+QList<RoleEmphasis> roleEmphasisFor(const drift::TextStyle &style)
+{
+    QList<RoleEmphasis> out;
+    for (int r = 1; r < qMin<int>(style.roles.size(), drift::kWordRoleCount); ++r) {
+        const QString id = style.roles.at(r).emphasisAnimation;
+        if (id.isEmpty())
+            continue;
+        const std::optional<drift::TextAnimationPreset> preset =
+            drift::TextAnimationPresetCatalog::instance().presetForId(id);
+        if (!preset)
+            continue;
+        RoleEmphasis e;
+        e.role = r;
+        drift::TextAnimationSlot slot;
+        slot.presetId = id;
+        if (preset->supportsSlot(drift::TextAnimSlotKind::In) || !preset->supportsSlot(drift::TextAnimSlotKind::Loop))
+            e.set.in = slot;
+        else
+            e.set.loop = slot;
+        const drift::ResolvedTextAnimation full = drift::resolveTextAnimation(e.set);
+        e.set = full.set;
+        e.resolved = full.resolved;
+        out.append(e);
+    }
+    return out;
+}
+
+drift::textanim::Frame evaluateTextFrame(const drift::TextStyle &style, const drift::TextAnimationSet &set,
+                                         const drift::textanim::ResolvedSlots &resolved, const FragmentSet &fragments,
+                                         const drift::textanim::EvalContext &ctx, int paintActiveWord,
+                                         drift::textanim::Bounds *envelope)
+{
+    drift::textanim::Frame frame =
+        drift::textanim::evaluateTextAnimation(set, resolved, fragments.infos, fragments.domains, ctx);
+    drift::textanim::Bounds bounds = drift::textanim::animationBounds(resolved, ctx);
+    const QList<RoleEmphasis> emphases = roleEmphasisFor(style);
+    if (!emphases.isEmpty()) {
+        for (const RoleEmphasis &e : emphases) {
+            const drift::textanim::Bounds b = drift::textanim::animationBounds(e.resolved, ctx);
+            bounds.maxDx = qMax(bounds.maxDx, b.maxDx);
+            bounds.maxDy = qMax(bounds.maxDy, b.maxDy);
+            bounds.maxBlurPx = qMax(bounds.maxBlurPx, b.maxBlurPx);
+            bounds.maxScale = qMax(bounds.maxScale, b.maxScale);
+            bounds.maxRotationDeg = qMax(bounds.maxRotationDeg, b.maxRotationDeg);
+            bounds.maxTrackingPx = qMax(bounds.maxTrackingPx, b.maxTrackingPx);
+        }
+        QList<int> done;
+        for (int i = 0; i < fragments.frags.size(); ++i) {
+            const int word = fragments.frags.at(i).index;
+            if (done.contains(word) || word < 0 || word >= ctx.words.startUs.size() || word >= ctx.words.endUs.size())
+                continue;
+            done.append(word);
+            int role = fragments.frags.at(i).role;
+            if (role == drift::kRoleBase && word == paintActiveWord)
+                role = drift::kRoleActive;
+            for (const RoleEmphasis &e : emphases) {
+                if (e.role == role)
+                    drift::textanim::applyWordAnimation(frame, e.set, e.resolved, fragments.infos, word,
+                                                        ctx.words.startUs.at(word), ctx.words.endUs.at(word), ctx);
+            }
+        }
+    }
+    if (envelope)
+        *envelope = bounds;
+    return frame;
+}
+
+double pillTweenProgress(const drift::TextHighlight &highlight, drift::TimeUs sinceSwitchUs)
+{
+    if (highlight.tweenMs <= 0 || sinceSwitchUs < 0)
+        return 1.0;
+    const double x = double(sinceSwitchUs) / (double(highlight.tweenMs) * 1000.0);
+    return x >= 1.0 ? 1.0 : highlight.ease.value(x);
+}
+
+QRectF lerpPillRect(const QRectF &from, const QRectF &to, double progress)
+{
+    if (from.isNull())
+        return to;
+    const auto mix = [progress](double a, double b) { return a + (b - a) * progress; };
+    return QRectF(mix(from.x(), to.x()), mix(from.y(), to.y()), mix(from.width(), to.width()),
+                  mix(from.height(), to.height()));
+}
+
+double emojiPopScale(drift::TimeUs sinceStartUs)
+{
+    if (sinceStartUs < 0)
+        return 0.0;
+    if (sinceStartUs >= kEmojiPopUs)
+        return 1.0;
+    drift::TextEaseSpec back;
+    back.kind = drift::TextEaseKind::Back;
+    return back.value(double(sinceStartUs) / double(kEmojiPopUs));
+}
+
+double wordSweepProgress(drift::TimeUs timelineUs, drift::TimeUs startUs, drift::TimeUs endUs)
+{
+    if (timelineUs <= startUs)
+        return 0.0;
+    if (endUs <= startUs || timelineUs >= endUs)
+        return 1.0;
+    return double(timelineUs - startUs) / double(endUs - startUs);
 }
 
 } // namespace drift::text

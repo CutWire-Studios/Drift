@@ -59,6 +59,23 @@ struct TextHighlight
     QColor color = QColor(230, 40, 40);
     double padding = 6.0; // px at pixelSize
     double radius = 4.0;
+    // Active role only: when the spoken word changes the pill glides from the previous word's cell
+    // to the new one over tweenMs (0 snaps), shaped by `ease`.
+    int tweenMs = 0;
+    TextEaseSpec ease;
+    bool operator==(const TextHighlight &o) const;
+};
+
+// A rule under a word of a role, painted per word at draw time and so never a layout change. With
+// `sweep` it grows left to right across the word over the word's own duration.
+struct TextWordUnderline
+{
+    bool enabled = false;
+    QColor color = Qt::white;
+    double width = 3.0;  // px at pixelSize
+    double offset = 4.0; // px below the baseline
+    bool sweep = false;
+    bool operator==(const TextWordUnderline &o) const;
 };
 
 // The per-word override a style pack applies to the words its rule picks out. Everything left
@@ -100,7 +117,8 @@ struct WordRoleStyle
     QColor strokeColor = Qt::black;
     double strokeWidth = 0.0;
     TextHighlight highlight;
-    QString emphasisAnimation; // text animation preset id, fired at the word's start (stored only)
+    TextWordUnderline underline;
+    QString emphasisAnimation; // text animation preset id, fired from the word's start time
 
     bool changesLayout() const { return !qFuzzyCompare(scale, 1.0) || weight > 0 || italic >= 0 || !fontFamily.isEmpty(); }
     bool operator==(const WordRoleStyle &o) const;

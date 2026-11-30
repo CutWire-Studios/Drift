@@ -9,6 +9,7 @@
 #include <QVariantMap>
 
 #include <optional>
+#include <utility>
 
 namespace drift {
 
@@ -103,6 +104,11 @@ bool removeCueWord(SubtitleCue &cue, int wordIndex);
 int activeWordIndexAt(const QString &text, TimeUs startUs, TimeUs endUs, TimeUs localUs);
 // Same, using the cue's measured word times when it has them (localUs in the cue's own time base).
 int activeWordIndexAt(const SubtitleCue &cue, TimeUs localUs);
+// Per-word [start, end) in the same time base as the cue's own startUs (the parent clip's), one entry
+// per whitespace token: the measured times when the cue has them, else the proportional ones
+// activeWordIndexAt falls back on.
+QList<std::pair<TimeUs, TimeUs>> cueWordTimes(const SubtitleCue &cue);
+QList<std::pair<TimeUs, TimeUs>> cueWordTimes(const QString &text, TimeUs startUs, TimeUs endUs);
 int subtitleCueIndexAt(const QList<SubtitleCue> &cues, TimeUs localUs);
 void sortSubtitleCues(QList<SubtitleCue> &cues);
 

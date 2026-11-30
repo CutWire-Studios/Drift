@@ -386,6 +386,8 @@ Item {
             stylePage.accentSizeScaleField.value = s.accent.sizeScale
         if (stylePage.accentOutlineWidthField && !stylePage.accentOutlineWidthField.activeFocus)
             stylePage.accentOutlineWidthField.value = s.accent.outlineWidth
+        if (stylePage.accentPillGlideField && !stylePage.accentPillGlideField.activeFocus)
+            stylePage.accentPillGlideField.value = s.accent.highlight.tweenMs
     }
 
     Connections {
