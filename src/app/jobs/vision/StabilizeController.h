@@ -17,6 +17,7 @@ class AppController;
 class StabilizeController : public QObject
 {
     Q_OBJECT
+    Q_PROPERTY(bool available READ available CONSTANT)
 
 public:
     explicit StabilizeController(AppController *app, QObject *parent = nullptr);
@@ -29,6 +30,8 @@ public:
     Q_INVOKABLE void setMode(int trackIndex, int clipIndex, const QString &mode);
     // Whether a motion analysis for this clip's source range is already cached. Scans nothing.
     Q_INVOKABLE bool hasAnalysis(int trackIndex, int clipIndex) const;
+    // Whether this build's FFmpeg has vid.stab's two filters (absent from some Flatpak runtimes).
+    static bool available();
 
     // The two vid.stab passes' filter chains and the cached motion-analysis file for a source
     // range, shared with the clip stabilizer so a range analysed by one is not scanned again by

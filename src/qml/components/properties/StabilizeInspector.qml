@@ -14,6 +14,7 @@ Item {
     readonly property bool stabilizing: !!(clipData && clipData.stabilizing)
     readonly property bool stabilized: !!(clipData && clipData.stabilized)
     readonly property bool stale: !!(clipData && clipData.stabilizeStale)
+    readonly property bool available: EditorState.stabilize.available
     readonly property string stabilizeMode: (clipData && clipData.stabilizeMode)
                                             ? clipData.stabilizeMode : "bake"
     readonly property bool keyframeMode: root.stabilizeMode === "keyframes"
@@ -74,6 +75,29 @@ Item {
             }
         }
 
+        Row {
+            width: parent.width
+            spacing: Theme.spacingSm
+            visible: !root.available
+
+            IconGlyph {
+                glyph: Theme.icons.warning
+                iconSize: Theme.iconSizeMd
+                iconColor: Theme.c.stabilizeInspector.iconWarning
+                anchors.verticalCenter: parent.verticalCenter
+            }
+
+            Text {
+                width: parent.width - Theme.iconSizeMd - parent.spacing
+                wrapMode: Text.WordWrap
+                text: qsTr("Stabilization isn't available in this build of Drift (its FFmpeg has no vid.stab).")
+                color: Theme.c.stabilizeInspector.warning
+                font.family: Theme.fontFamily
+                font.pixelSize: root.hintSize
+                anchors.verticalCenter: parent.verticalCenter
+            }
+        }
+
         Flow {
             width: parent.width
             spacing: Theme.spacingSm
@@ -90,7 +114,7 @@ Item {
             ThemedComboBox {
                 width: root.phone ? parent.width - modeInfo.width - parent.spacing : parent.width
                 model: root.modeLabels
-                enabled: !root.stabilizing
+                enabled: !root.stabilizing && root.available
                 currentIndex: Math.max(0, root.modeIds.indexOf(root.stabilizeMode))
                 tooltip: qsTr("Render a stabilized copy, or animate the clip with sparse transform keys")
                 onActivated: (index) => {
@@ -133,7 +157,7 @@ Item {
                 from: 2
                 to: 60
                 stepSize: 1
-                enabled: !root.stabilizing
+                enabled: !root.stabilizing && root.available
                 valueFormatter: function (v) { return String(Math.round(v)) }
                 value: (root.clipData && root.clipData.stabilizeSmoothing !== undefined)
                        ? root.clipData.stabilizeSmoothing : 15
@@ -153,7 +177,7 @@ Item {
                 from: 2
                 to: 60
                 stepSize: 1
-                enabled: !root.stabilizing
+                enabled: !root.stabilizing && root.available
                 valueFormatter: function (v) { return String(Math.round(v)) }
                 Binding on value {
                     when: !stabilizeSmoothingSlider.pressed
@@ -193,7 +217,7 @@ Item {
                 id: stabilizeTripodSwitch
                 text: qsTr("Tripod mode")
                 checked: root.clipData ? !!root.clipData.stabilizeTripod : false
-                enabled: !root.stabilizing
+                enabled: !root.stabilizing && root.available
                 onToggled: EditorState.stabilize.setTripod(
                                EditorState.selectedTrack, EditorState.selectedClip, checked)
             }
@@ -242,6 +266,7 @@ Item {
             ThemedButton {
                 width: root.phone && !root.appliedAsKeyframes ? parent.width : implicitWidth
                 text: root.actionLabel
+                enabled: root.available
                 variant: (root.stabilized && !root.stale) ? "secondary" : "primary"
                 onClicked: EditorState.stabilize.run(
                                EditorState.selectedTrack, EditorState.selectedClip)
