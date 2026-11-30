@@ -572,7 +572,7 @@ ApplicationWindow {
         }
         const modals = [shellSwitchDialogLoader.item, aboutDialogLoader.item, debugInfoDialogLoader.item, projectPropertiesDialog,
                         recoveryDialog, unsavedDialog,
-                        missingAddonsDialogLoader.item, updateDialogLoader.item,
+                        missingAddonsDialogLoader.item, missingFontsDialogLoader.item, updateDialogLoader.item,
                         reverseProgressDialogLoader.item, subtitleProgressDialogLoader.item]
         for (var i = 0; i < modals.length; ++i) {
             if (modals[i] && modals[i].visible) {
@@ -792,6 +792,7 @@ ApplicationWindow {
         window.openExtrasTarget("").importUserPackage(url)
     }
     LazyLoader { id: missingAddonsDialogLoader; sourceComponent: Component { MissingAddonsDialog { } } }
+    LazyLoader { id: missingFontsDialogLoader; sourceComponent: Component { MissingFontsDialog { } } }
     LazyLoader { id: accelerationFailedDialogLoader; sourceComponent: Component { AccelerationFailedDialog { } } }
     LazyLoader { id: updateDialogLoader; sourceComponent: Component { UpdateDialog { } } }
     // Kept after its first close: it holds the last benchmark result.
@@ -1184,6 +1185,15 @@ ApplicationWindow {
         }
         function onMissingAddons(addons) {
             missingAddonsDialogLoader.ensure().openFor(addons)
+        }
+        function onMissingFonts(fonts) {
+            const names = fonts.map(function (f) { return f.family })
+            Toasts.post("warning",
+                        names.length === 1
+                            ? qsTr("This project uses a font that isn't installed: %1").arg(names[0])
+                            : qsTr("This project uses %n font(s) that aren't installed", "", names.length),
+                        undefined, qsTr("Details"),
+                        function () { missingFontsDialogLoader.ensure().openFor(fonts) })
         }
         // Saving a project whose media is embedded runs on a worker, so saveProject() returns
         // before the result exists and the action queued behind the unsaved-changes dialog

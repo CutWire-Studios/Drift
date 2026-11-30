@@ -7,12 +7,15 @@
 #include <QSet>
 #include <QString>
 
+#include <cstdlib>
+#include <memory>
 #include <vector>
 
 #include "include/core/SkData.h"
 #include "include/core/SkFontArguments.h"
 #include "include/core/SkFontParameters.h"
 #include "include/core/SkFontMgr.h"
+#include "include/core/SkStream.h"
 #include "modules/skparagraph/include/TypefaceFontProvider.h"
 
 namespace drift::skia {
@@ -189,6 +192,9 @@ std::optional<WeightAxis> weightAxis(const QString &name)
 std::optional<WeightInstance> weightInstance(const QString &name, int weight)
 {
     std::lock_guard lock(textLayoutMutex());
+    // Built here rather than on first layout: creating it applies the provider, which drops every
+    // instance made before it existed.
+    textFontCollection();
     const BaseInfo base = baseFor(name);
     if (!base.axis)
         return std::nullopt;
@@ -222,6 +228,78 @@ sk_sp<SkTypeface> registeredTypeface(const QString &alias)
         }
     }
     return nullptr;
+}
+
+namespace {
+
+std::optional<FontFileData> readFontFile(const sk_sp<SkTypeface> &typeface)
+{
+    if (!typeface)
+        return std::nullopt;
+    int ttcIndex = 0;
+    std::unique_ptr<SkStreamAsset> stream = typeface->openStream(&ttcIndex);
+    if (!stream || stream->getLength() == 0)
+        return std::nullopt;
+    FontFileData data;
+    data.bytes.resize(qsizetype(stream->getLength()));
+    if (stream->read(data.bytes.data(), size_t(data.bytes.size())) != size_t(data.bytes.size()))
+        return std::nullopt;
+    data.ttcIndex = ttcIndex;
+    const QByteArray magic = data.bytes.left(4);
+    data.suffix = magic == "OTTO" ? QStringLiteral("otf") : magic == "ttcf" ? QStringLiteral("ttc") : QStringLiteral("ttf");
+    uint8_t fsType[2] = {0, 0};
+    if (typeface->getTableData(SkSetFourByteTag('O', 'S', '/', '2'), 8, 2, fsType) == 2)
+        data.restricted = ((fsType[0] << 8) | fsType[1]) & 0x0002;
+    return data;
+}
+
+} // namespace
+
+std::optional<FontFileData> fontFileData(const QString &family, int weight, bool italic, bool user)
+{
+    std::lock_guard lock(textLayoutMutex());
+    if (user) {
+        sk_sp<SkTypeface> best;
+        int bestScore = 0;
+        for (const Entry &entry : g_entries[int(FontGroup::User)]) {
+            if (entry.alias.compare(family, Qt::CaseInsensitive) != 0)
+                continue;
+            const SkFontStyle style = entry.typeface->fontStyle();
+            const int score = (axisOf(entry.typeface) ? 0 : std::abs(style.weight() - weight))
+                              + ((style.slant() != SkFontStyle::kUpright_Slant) == italic ? 0 : 1000);
+            if (!best || score < bestScore) {
+                best = entry.typeface;
+                bestScore = score;
+            }
+        }
+        return readFontFile(best);
+    }
+    const SkFontStyle style(weight, SkFontStyle::kNormal_Width,
+                            italic ? SkFontStyle::kItalic_Slant : SkFontStyle::kUpright_Slant);
+    sk_sp<SkTypeface> typeface = systemFontMgr()->matchFamilyStyle(family.toUtf8().constData(), style);
+    if (!typeface)
+        return std::nullopt;
+    SkString name;
+    typeface->getFamilyName(&name);
+    if (QString::fromUtf8(name.c_str()).compare(family, Qt::CaseInsensitive) != 0)
+        return std::nullopt;
+    return readFontFile(typeface);
+}
+
+bool systemFamilyAvailable(const QString &family)
+{
+    for (const QString &name : systemFontFamilies()) {
+        if (name.compare(family, Qt::CaseInsensitive) == 0)
+            return true;
+    }
+    const sk_sp<SkFontStyleSet> set = systemFontMgr()->matchFamily(family.toUtf8().constData());
+    if (!set || set->count() == 0)
+        return false;
+    const sk_sp<SkTypeface> typeface = set->createTypeface(0);
+    SkString name;
+    if (typeface)
+        typeface->getFamilyName(&name);
+    return QString::fromUtf8(name.c_str()).compare(family, Qt::CaseInsensitive) == 0;
 }
 
 sk_sp<::skia::textlayout::FontCollection> textFontCollection()

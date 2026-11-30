@@ -26,6 +26,10 @@
 #include "engine/encode/MediaEditor.h"
 #include "engine/compositor/FrameCompositor.h"
 #include "engine/packages/transitions/TransitionCatalog.h"
+#include "engine/render2d/text/TextLayout.h"
+#ifdef DRIFT_WITH_SKIA
+#include "engine/render2d/text/SkiaTextPainter.h"
+#endif
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -522,6 +526,9 @@ ProjectFileController::SaveCapture ProjectFileController::captureSave(bool embed
     request.modifiedAt = m_app->m_project.modifiedAt();
     request.addons = drift::bundle::collectAddons(m_app->m_project);
     request.media = drift::bundle::collectMedia(m_app->m_project, embedSource);
+    // Fonts travel with a project that carries its media; a plain reference save leaves them out.
+    if (embedSource || !m_embeddedSources.isEmpty())
+        request.media += drift::bundle::collectFonts(m_app->m_project, &capture.fontsNotEmbedded);
 
     // The live project keeps changing under the user's hands, so the worker gets a copy that
     // shares nothing with it. History states never change after they are pushed, so sharing
@@ -847,6 +854,7 @@ void ProjectFileController::runBundleSave(const QUrl &url, const std::optional<P
                 else
                     m_app->setLastMessage(adopt ? tr("Saved a copy") : tr("Project saved"),
                                           QStringLiteral("success"));
+                warnFontsNotEmbedded(capture->fontsNotEmbedded);
                 emit projectSaved(true);
                 startNextQueuedSave();
             },
@@ -955,6 +963,7 @@ struct ProjectFileController::LoadResult
     // Bundle loads only.
     drift::bundle::BundleInfo bundle;
     QHash<QString, QString> remap;
+    QString extractDir;
 };
 
 bool ProjectFileController::beginProjectLoad()
@@ -1088,6 +1097,7 @@ void ProjectFileController::packageProject(const QUrl &url)
                     emit projectMetadataChanged();
                 }
                 m_app->setLastMessage(tr("Shareable copy ready"), QStringLiteral("success"));
+                warnFontsNotEmbedded(capture->fontsNotEmbedded);
                 emit packageFinished(true, QStringLiteral("Shareable copy ready"));
             },
             Qt::QueuedConnection);
@@ -1307,6 +1317,7 @@ void ProjectFileController::loadProject(const QUrl &url)
                 deliver();
                 return;
             }
+            result->extractDir = destDir;
         }
 
         result->parsed = AppController::parseProjectJson(info->document, &result->error);
@@ -1363,6 +1374,7 @@ void ProjectFileController::finishLoad(int generation, const QUrl &url,
         m_app->setProjectLayoutChosen(true);
         const QString message = tr("Recovered unsaved work");
         m_app->setLastMessage(message, QStringLiteral("success"));
+        reportMissingFonts({});
         finishProjectLoad(true, message);
         return;
     }
@@ -1490,6 +1502,7 @@ void ProjectFileController::finishLoad(int generation, const QUrl &url,
             message += QLatin1Char(' ') + tr("%n media file(s) could not be found.", nullptr, missing);
         m_app->setLastMessage(message, missing > 0 || result->skipped > 0 ? QStringLiteral("warning")
                                                                            : QStringLiteral("success"));
+        reportMissingFonts({});
         finishProjectLoad(true, message);
         return;
     }
@@ -1511,6 +1524,7 @@ void ProjectFileController::finishLoad(int generation, const QUrl &url,
                         : tr("Project JSON loaded"),
             relinked);
         m_app->setLastMessage(message, missing > 0 ? QStringLiteral("warning") : QStringLiteral("success"));
+        reportMissingFonts({});
         finishProjectLoad(true, message);
         return;
     }
@@ -1518,6 +1532,14 @@ void ProjectFileController::finishLoad(int generation, const QUrl &url,
     const drift::bundle::BundleInfo &bundle = result->bundle;
     const QHash<QString, QString> &remap = result->remap;
     m_pendingPathRemap = remap;
+    m_lastImportedFonts = drift::bundle::importBundledFonts(bundle.media, result->extractDir);
+    if (!m_lastImportedFonts.isEmpty()) {
+        drift::text::clearLayoutCache();
+#ifdef DRIFT_WITH_SKIA
+        drift::skia::clearTextGeometryCache();
+#endif
+        emit m_app->userFontsChanged();
+    }
     // A project saved without a title would open as "Untitled Project", which reads as if the
     // file had opened empty. The file name is what the user knows it by.
     const QString storedName = result->parsed->project.name().trimmed();
@@ -1544,13 +1566,38 @@ void ProjectFileController::finishLoad(int generation, const QUrl &url,
     deleteRecoveryFile();
     m_app->setProjectLayoutChosen(true);
     const int missing = m_app->m_assetLibrary->missingCount();
-    const QString message = withRelinkNote(
+    QString message = withRelinkNote(
         missing > 0 ? tr("Project loaded, but %n media file(s) could not be found", nullptr, missing)
                     : tr("Project loaded"),
         relinked);
+    if (!m_lastImportedFonts.isEmpty())
+        message += QLatin1Char(' ') + tr("Added fonts from the project: %1.").arg(m_lastImportedFonts.join(QStringLiteral(", ")));
     m_app->setLastMessage(message, missing > 0 ? QStringLiteral("warning") : QStringLiteral("success"));
     reportMissingAddons(bundle.addons);
+    reportMissingFonts(bundle.addons);
     finishProjectLoad(true, message);
+}
+
+void ProjectFileController::reportMissingFonts(const QList<drift::bundle::AddonRef> &bundleAddons)
+{
+    m_lastMissingFonts.clear();
+    for (const drift::bundle::MissingFont &font : drift::bundle::collectMissingFonts(m_app->m_project, bundleAddons)) {
+        m_lastMissingFonts.append(QVariantMap{
+            {QStringLiteral("family"), font.family},
+            {QStringLiteral("clips"), font.clips},
+        });
+    }
+    if (!m_lastMissingFonts.isEmpty())
+        emit missingFonts(m_lastMissingFonts);
+}
+
+void ProjectFileController::warnFontsNotEmbedded(const QStringList &families)
+{
+    if (families.isEmpty())
+        return;
+    m_app->setLastMessage(tr("Not embedded: %1. The font's licence forbids it, so it has to be installed where the project is opened.")
+                              .arg(families.join(QStringLiteral(", "))),
+                          QStringLiteral("warning"));
 }
 
 void ProjectFileController::reportMissingAddons(const QList<drift::bundle::AddonRef> &addons)

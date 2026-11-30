@@ -313,7 +313,7 @@ ApplicationWindow {
         }
         const modals = [shellSwitchDialogLoader.item, aboutDialogLoader.item, helpDialogLoader.item, debugInfoDialogLoader.item,
                         settingsDialogLoader.item, imageViewerDialogLoader.item, pasteAttributesDialogLoader.item, updateDialogLoader.item,
-                        missingAddonsDialogLoader.item,
+                        missingAddonsDialogLoader.item, missingFontsDialogLoader.item,
                         projectSetupDialogLoader.item, layoutChooserDialogLoader.item,
                         languageChooserDialogLoader.item, recoveryDialogLoader.item,
                         reverseProgressDialogLoader.item, subtitleProgressDialogLoader.item]
@@ -539,6 +539,13 @@ ApplicationWindow {
         id: missingAddonsDialogLoader
         sourceComponent: Component {
             MissingAddonsDialog { }
+        }
+    }
+
+    LazyLoader {
+        id: missingFontsDialogLoader
+        sourceComponent: Component {
+            MissingFontsDialog { }
         }
     }
 
@@ -1405,6 +1412,16 @@ ApplicationWindow {
 
         function onMissingAddons(addons) {
             missingAddonsDialogLoader.ensure().openFor(addons)
+        }
+
+        function onMissingFonts(fonts) {
+            const names = fonts.map(function (f) { return f.family })
+            Toasts.post("warning",
+                        names.length === 1
+                            ? qsTr("This project uses a font that isn't installed: %1").arg(names[0])
+                            : qsTr("This project uses %n font(s) that aren't installed", "", names.length),
+                        undefined, qsTr("Details"),
+                        function () { missingFontsDialogLoader.ensure().openFor(fonts) })
         }
 
         function onPackageFinished(ok, message) {

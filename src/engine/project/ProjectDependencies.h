@@ -30,6 +30,39 @@ QList<MediaEntry> collectMedia(const Project &project, bool embedSource);
 // dependency — the model that produced them is not needed again.
 QList<AddonRef> collectAddons(const Project &project);
 
+// One face of one family some text style in the project asks for: the block's font, each word
+// role's, and the bold/italic a per-word override forces, across title clips, subtitle clips and
+// every cue's own style pack. `clips` names the clips that use the family, for messages.
+struct FontUsage
+{
+    QString family;
+    int weight = 400;
+    bool italic = false;
+    QStringList clips;
+};
+QList<FontUsage> collectFontUsage(const Project &project);
+
+// The font files a bundle has to carry: every face of a user-imported or system family the project
+// uses, as Font entries holding the file bytes. Catalog and addon fonts are not included — they
+// come back through AddonRef. A font whose licence forbids embedding is skipped and its family
+// listed in `notEmbedded`, as is any family whose file the platform will not hand over.
+QList<MediaEntry> collectFonts(const Project &project, QStringList *notEmbedded);
+
+struct MissingFont
+{
+    QString family;
+    QStringList clips;
+};
+// Families the project uses that no catalog, user or system font provides. `bundleAddons` are the
+// addons a bundle named: when one that provides fonts is not installed, it is what supplies the
+// families this machine lacks (the bundle does not say which), so none are reported twice.
+QList<MissingFont> collectMissingFonts(const Project &project, const QList<AddonRef> &bundleAddons = {});
+
+// Installs the Font entries of an opened bundle (extracted under extractDir) as user fonts, unless
+// this machine already has that face with identical bytes or a catalog font of that family.
+// Returns the families that were imported. GUI thread: registers with QFontDatabase.
+QStringList importBundledFonts(const QList<MediaEntry> &media, const QString &extractDir);
+
 // Gathers the files behind `media` (as collectMedia returns them) under destDir, each in the
 // subfolder `subfolders` names for its originalPath ("Other" when absent), and fills pathRemap
 // with originalPath -> new path for the caller to relink. A Lottie/SVG document that loads files

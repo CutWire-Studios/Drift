@@ -49,7 +49,9 @@
           "if the current project matters (inspect.dirty tells you). Media whose file was rewritten "
           "in place since the project was saved is re-probed before this returns: those asset ids "
           "are in reprobed (new duration, clips clamped if it got shorter), and any that could not "
-          "be re-read in stale.",
+          "be re-read in stale. Fonts the project embedded and this machine lacked are installed as user "
+          "fonts (importedFonts); families still unavailable are in missingFonts as {family, clips} "
+          "and render with a fallback face.",
           objectSchema({{QStringLiteral("path"), stringProp(QStringLiteral("Absolute .drift or .json path"))}},
                        {QStringLiteral("path")}),
           false, true },
@@ -70,7 +72,8 @@
           objectSchema({}),
           false, true },
         { "package_project", "project", "Save bundled copy",
-          "Write a copy of the project with all media embedded. Async: returns {started:true, path} "
+          "Write a copy of the project with all media and the user/system fonts it uses embedded (fonts whose "
+          "licence forbids embedding are skipped and reported in the GUI). Async: returns {started:true, path} "
           "immediately — poll inspect({detail:true}).jobs.package.{active,progress} until active is false.",
           objectSchema({{QStringLiteral("path"), stringProp(QStringLiteral("Absolute output .drift path"))}},
                        {QStringLiteral("path")}) },

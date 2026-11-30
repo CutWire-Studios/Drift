@@ -251,7 +251,18 @@ Item {
                     onFamilyPicked: family => root.set("fontFamily", family)
                 }
                 NumberRow { label: qsTr("Size"); from: 8; to: 800; unit: "px"; value: root.values.pixelSize || 64; onPicked: v => root.set("pixelSize", v) }
-                NumberRow { label: qsTr("Weight"); from: 100; to: 900; step: 100; value: root.values.fontWeight || 700; onPicked: v => root.set("fontWeight", v) }
+                NumberRow {
+                    readonly property var axis: {
+                        const info = EditorState.fontVariableWeight(root.values.fontFamily || "")
+                        return info && info.min !== undefined ? info : null
+                    }
+                    label: qsTr("Weight")
+                    from: axis ? axis.min : 100
+                    to: axis ? axis.max : 900
+                    step: axis ? 1 : 100
+                    value: root.values.fontWeight || 700
+                    onPicked: v => root.set("fontWeight", v)
+                }
             }
 
             CollapsibleSection {

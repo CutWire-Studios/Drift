@@ -6,6 +6,7 @@
 #include "modules/skparagraph/include/FontCollection.h"
 #include "modules/skparagraph/include/Paragraph.h"
 
+#include <QByteArray>
 #include <QString>
 #include <QStringList>
 
@@ -52,6 +53,20 @@ struct WeightInstance
     int weight = 0;
 };
 std::optional<WeightInstance> weightInstance(const QString &name, int weight);
+
+// The bytes of the font file behind one face, for embedding in a project. `user` picks among the
+// registered user fonts, otherwise the platform manager is asked. Variable fonts yield the whole
+// file. Null when the family is not there under that name.
+struct FontFileData
+{
+    QByteArray bytes;
+    QString suffix; // ttf | otf | ttc
+    int ttcIndex = 0;
+    bool restricted = false; // OS/2 fsType Restricted License embedding bit
+};
+std::optional<FontFileData> fontFileData(const QString &family, int weight, bool italic, bool user);
+// Whether the platform manager has a family of exactly this name (case-insensitive).
+bool systemFamilyAvailable(const QString &family);
 
 // The shared collection. FontCollection and the paragraphs built on it are not thread-safe:
 // hold textLayoutMutex() around building, laying out, visiting and querying any paragraph.

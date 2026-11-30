@@ -11,6 +11,7 @@
 #include "engine/packages/transitions/TransitionCatalog.h"
 #include "core/project/media/ImageSequence.h"
 #include "core/project/Project.h"
+#include "core/text/CaptionPages.h"
 
 #include <algorithm>
 
@@ -350,6 +351,153 @@ QList<AddonRef> collectAddons(const Project &project)
     }
 
     return addons;
+}
+
+QList<FontUsage> collectFontUsage(const Project &project)
+{
+    QList<FontUsage> usages;
+    QHash<QString, int> index;
+
+    QList<Track> allTracks;
+    project.forEachTrackList([&](const QList<Track> &tracks) { allTracks.append(tracks); });
+    for (const Track &track : allTracks) {
+        for (const Clip &clip : track.clips) {
+            if (clip.type != ClipType::Text && clip.type != ClipType::Subtitle)
+                continue;
+            QString label = clip.label.isEmpty() ? clip.name : clip.label;
+            if (label.isEmpty())
+                label = clip.type == ClipType::Subtitle ? QCoreApplication::translate("ProjectDependencies", "Captions") : clip.textContent.simplified().left(32);
+            if (label.isEmpty())
+                label = clip.id;
+
+            const auto add = [&](const QString &family, int weight, bool italic) {
+                if (family.trimmed().isEmpty())
+                    return;
+                weight = qBound(1, weight, 1000);
+                const QString key = family.toLower() + QLatin1Char('|') + QString::number(weight)
+                                    + (italic ? QLatin1String("|i") : QLatin1String());
+                auto it = index.find(key);
+                if (it == index.end()) {
+                    it = index.insert(key, int(usages.size()));
+                    usages.append({family, weight, italic, {}});
+                }
+                QStringList &clips = usages[it.value()].clips;
+                if (!clips.contains(label))
+                    clips.append(label);
+            };
+            const auto addStyle = [&](const TextStyle &style, const QList<CueWord> &words) {
+                add(style.fontFamily, style.fontWeight, style.italic);
+                for (int role = 0; role < kWordRoleCount; ++role) {
+                    const WordRoleStyle rs = textRoleStyle(style, role);
+                    if (rs.fontFamily.isEmpty() && rs.weight <= 0 && rs.italic < 0)
+                        continue;
+                    add(rs.fontFamily.isEmpty() ? style.fontFamily : rs.fontFamily,
+                        rs.weight > 0 ? rs.weight : style.fontWeight,
+                        rs.italic >= 0 ? rs.italic == 1 : style.italic);
+                }
+                for (const CueWord &word : words) {
+                    if (!word.style || (!word.style->bold && !word.style->italic))
+                        continue;
+                    const WordRoleStyle rs = textRoleStyle(style, qMax(word.role, 0));
+                    const int weight = word.style->bold ? 700 : rs.weight > 0 ? rs.weight : style.fontWeight;
+                    const bool italic = word.style->italic || (rs.italic >= 0 ? rs.italic == 1 : style.italic);
+                    add(rs.fontFamily.isEmpty() ? style.fontFamily : rs.fontFamily, weight, italic);
+                }
+            };
+
+            addStyle(clip.textStyle, {});
+            if (clip.type == ClipType::Subtitle) {
+                for (const SubtitleCue &cue : clip.subtitleCues)
+                    addStyle(captionCueStyle(clip.textStyle, cue), cue.words);
+            }
+        }
+    }
+    return usages;
+}
+
+QList<MediaEntry> collectFonts(const Project &project, QStringList *notEmbedded)
+{
+    QList<MediaEntry> media;
+    for (const FontUsage &usage : collectFontUsage(project)) {
+        const FontOrigin origin = fontOrigin(usage.family);
+        if (origin != FontOrigin::User && origin != FontOrigin::System)
+            continue;
+        const std::optional<EmbeddableFont> font = embeddableFontFile(usage.family, usage.weight, usage.italic);
+        if (!font || font->restricted) {
+            if (notEmbedded && !notEmbedded->contains(usage.family))
+                notEmbedded->append(usage.family);
+            continue;
+        }
+        MediaEntry entry;
+        entry.originalPath = QStringLiteral("font:%1|%2|%3").arg(usage.family).arg(usage.weight).arg(usage.italic);
+        entry.fileName = QStringLiteral("font.") + font->suffix;
+        entry.role = MediaRole::Font;
+        entry.embedded = true;
+        entry.family = usage.family;
+        entry.weight = usage.weight;
+        entry.italic = usage.italic;
+        entry.fontSource = origin == FontOrigin::User ? QStringLiteral("user") : QStringLiteral("system");
+        entry.ttcIndex = font->ttcIndex;
+        entry.data = font->bytes;
+        media.append(entry);
+    }
+    return media;
+}
+
+QList<MissingFont> collectMissingFonts(const Project &project, const QList<AddonRef> &bundleAddons)
+{
+    for (const AddonRef &addon : bundleAddons) {
+        if (addon.kinds.contains(QStringLiteral("fonts")) && !addon::installedAddon(addon.id))
+            return {};
+    }
+    QList<MissingFont> missing;
+    for (const FontUsage &usage : collectFontUsage(project)) {
+        if (fontOrigin(usage.family) != FontOrigin::Missing)
+            continue;
+        const auto it = std::find_if(missing.begin(), missing.end(), [&](const MissingFont &m) {
+            return m.family.compare(usage.family, Qt::CaseInsensitive) == 0;
+        });
+        if (it == missing.end()) {
+            missing.append({usage.family, usage.clips});
+            continue;
+        }
+        for (const QString &clip : usage.clips) {
+            if (!it->clips.contains(clip))
+                it->clips.append(clip);
+        }
+    }
+    return missing;
+}
+
+QStringList importBundledFonts(const QList<MediaEntry> &media, const QString &extractDir)
+{
+    QStringList imported;
+    QSet<QString> done;
+    for (const MediaEntry &entry : media) {
+        if (entry.role != MediaRole::Font || !entry.embedded || entry.family.isEmpty())
+            continue;
+        if (fontFamilyForName(entry.family))
+            continue;
+        const QString path = QDir(extractDir).filePath(entry.fileName);
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly))
+            continue;
+        const QByteArray bytes = file.readAll();
+        file.close();
+        if (const auto have = embeddableFontFile(entry.family, entry.weight, entry.italic)) {
+            if (QCryptographicHash::hash(have->bytes, QCryptographicHash::Sha256)
+                == QCryptographicHash::hash(bytes, QCryptographicHash::Sha256))
+                continue;
+        }
+        if (done.contains(entry.fileName))
+            continue;
+        done.insert(entry.fileName);
+        for (const QString &family : importUserFontFile(path)) {
+            if (!imported.contains(family))
+                imported.append(family);
+        }
+    }
+    return imported;
 }
 
 bool collectToFolder(const QList<MediaEntry> &media, const QHash<QString, QString> &subfolders,

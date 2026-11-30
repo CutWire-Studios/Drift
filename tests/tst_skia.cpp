@@ -18,6 +18,7 @@
 #include "engine/render3d/splats/SplatAsset.h"
 #include "engine/packages/assets/EmojiCatalog.h"
 #include "engine/packages/assets/FontCatalog.h"
+#include "engine/project/ProjectDependencies.h"
 #include "engine/render2d/skia/SkiaRuntime.h"
 #include "engine/render2d/skia/SkiaShading.h"
 #include "engine/render2d/shapes/SkiaShapePainter.h"
@@ -318,6 +319,9 @@ private slots:
     void userFontImportResolvesAndRemoves();
     void systemFontFamiliesAreListed();
     void variableFontWeightAxis();
+    void fontsRoundTripThroughABundle();
+    void restrictedFontsAreNotEmbedded();
+    void missingFontsCoverRolesCuesAndAddons();
     void gradientFillSweepsTheBlock();
     void pathBendArchesTheLine();
     void emojiOutlineDrawsARing();
@@ -1996,6 +2000,199 @@ void SkiaTest::variableFontWeightAxis()
 
     QVERIFY(removeUserFont(family));
     QVERIFY(!fontWeightRange(family).variable);
+    QStandardPaths::setTestModeEnabled(false);
+}
+
+namespace {
+
+QString isolatedUserFont(const QString &sourcePath, QTemporaryDir &staging, const QString &name, QString *family)
+{
+    QStandardPaths::setTestModeEnabled(true);
+    reloadFontCatalog({staging.filePath(QStringLiteral("empty"))});
+    reloadUserFonts();
+    for (const QString &existing : userFontFamilies())
+        removeUserFont(existing);
+    const QString copy = staging.filePath(name);
+    if (!QFile::copy(sourcePath, copy))
+        return {};
+    QString error;
+    const QStringList families = importUserFontFile(copy, &error);
+    if (families.isEmpty())
+        return {};
+    *family = families.first();
+    return copy;
+}
+
+Project textProject(const QString &family, int weight)
+{
+    Project project;
+    project.tracks().clear();
+    project.tracks().append(Track{.type = TrackType::Text});
+    Clip clip;
+    clip.id = QStringLiteral("title");
+    clip.name = QStringLiteral("Title");
+    clip.type = ClipType::Text;
+    clip.timelineDuration = secondsToUs(1.0);
+    clip.textStyle.fontFamily = family;
+    clip.textStyle.fontWeight = weight;
+    project.tracks()[0].clips.append(clip);
+    return project;
+}
+
+} // namespace
+
+void SkiaTest::fontsRoundTripThroughABundle()
+{
+    const QString source = QString::fromUtf8(DRIFT_TEST_DATA_DIR) + QStringLiteral("/fonts/RobotoSlab-VariableFont_wght.ttf");
+    QTemporaryDir staging;
+    QVERIFY(staging.isValid());
+    QString family;
+    QVERIFY(!isolatedUserFont(source, staging, QStringLiteral("slab.ttf"), &family).isEmpty());
+
+    Project project = textProject(family, 650);
+    Clip heavy = project.tracks()[0].clips.first();
+    heavy.id = QStringLiteral("heavy");
+    heavy.name = QStringLiteral("Heavy");
+    heavy.textStyle.fontWeight = 900;
+    project.tracks()[0].clips.append(heavy);
+
+    QStringList skipped;
+    const QList<drift::bundle::MediaEntry> fonts = drift::bundle::collectFonts(project, &skipped);
+    QVERIFY(skipped.isEmpty());
+    QCOMPARE(fonts.size(), 2);
+    QCOMPARE(fonts.first().family, family);
+    QCOMPARE(fonts.first().fontSource, QStringLiteral("user"));
+    QCOMPARE(fonts.first().data, fonts.last().data);
+
+    drift::bundle::WriteRequest request;
+    request.document = QJsonObject{{QStringLiteral("version"), 3}};
+    request.media = fonts;
+    const QString bundlePath = staging.filePath(QStringLiteral("fonts.drift"));
+    QString error;
+    QVERIFY2(drift::bundle::write(bundlePath, request, {}, &error), qPrintable(error));
+
+    const auto info = drift::bundle::readManifest(bundlePath, &error);
+    QVERIFY2(info.has_value(), qPrintable(error));
+    QCOMPARE(info->media.size(), 2);
+    QCOMPARE(info->media.first().role, drift::bundle::MediaRole::Font);
+    QCOMPARE(info->media.first().family, family);
+    QCOMPARE(info->media.first().weight, 650);
+    QVERIFY(info->media.first().fileName.startsWith(QStringLiteral("fonts/")));
+    QVERIFY(info->media.first().fileName.endsWith(QStringLiteral(".ttf")));
+    QCOMPARE(info->media.first().fileName, info->media.last().fileName); // one variable file
+
+    const QString extractDir = staging.filePath(QStringLiteral("out"));
+    QHash<QString, QString> remap;
+    QVERIFY2(drift::bundle::extract(bundlePath, extractDir, {}, &remap, &error), qPrintable(error));
+    QVERIFY(remap.isEmpty());
+    QVERIFY(QFileInfo(extractDir + QLatin1Char('/') + info->media.first().fileName).isFile());
+
+    // Identical face already here: nothing to import.
+    QVERIFY(drift::bundle::importBundledFonts(info->media, extractDir).isEmpty());
+
+    QVERIFY(removeUserFont(family));
+    QCOMPARE(fontOrigin(family), FontOrigin::Missing);
+    QCOMPARE(drift::bundle::collectMissingFonts(project).size(), 1);
+
+    const QStringList imported = drift::bundle::importBundledFonts(info->media, extractDir);
+    QCOMPARE(imported, QStringList{family});
+    QCOMPARE(fontOrigin(family), FontOrigin::User);
+    QVERIFY(drift::bundle::collectMissingFonts(project).isEmpty());
+    QVERIFY(fontWeightRange(family).variable);
+
+    text::clearLayoutCache();
+    const text::TextLayoutResult laid = text::layoutStyledText(
+        QStringLiteral("Hello"), project.tracks()[0].clips.first().textStyle, 1.0, 2000.0, 120.0, text::WordSplit::Whole);
+    QVERIFY(laid.paragraph);
+    QCOMPARE(text::firstFontFamily(*laid.paragraph), family);
+
+    removeUserFont(family);
+    QStandardPaths::setTestModeEnabled(false);
+}
+
+void SkiaTest::restrictedFontsAreNotEmbedded()
+{
+    QFile source(QString::fromUtf8(DRIFT_TEST_DATA_DIR) + QStringLiteral("/fonts/RobotoSlab-VariableFont_wght.ttf"));
+    QVERIFY(source.open(QIODevice::ReadOnly));
+    QByteArray bytes = source.readAll();
+
+    const auto u16 = [&](int at) { return (quint8(bytes[at]) << 8) | quint8(bytes[at + 1]); };
+    const auto u32 = [&](int at) { return (quint32(u16(at)) << 16) | quint32(u16(at + 2)); };
+    int fsTypeAt = -1;
+    for (int i = 0, n = u16(4); i < n; ++i) {
+        const int record = 12 + i * 16;
+        if (bytes.mid(record, 4) == "OS/2")
+            fsTypeAt = int(u32(record + 8)) + 8;
+    }
+    QVERIFY(fsTypeAt > 0);
+    bytes[fsTypeAt] = 0;
+    bytes[fsTypeAt + 1] = 0x02;
+
+    QTemporaryDir staging;
+    QVERIFY(staging.isValid());
+    const QString patched = staging.filePath(QStringLiteral("restricted-source.ttf"));
+    QFile out(patched);
+    QVERIFY(out.open(QIODevice::WriteOnly));
+    out.write(bytes);
+    out.close();
+
+    QString family;
+    QVERIFY(!isolatedUserFont(patched, staging, QStringLiteral("restricted.ttf"), &family).isEmpty());
+
+    QStringList skipped;
+    const QList<drift::bundle::MediaEntry> fonts =
+        drift::bundle::collectFonts(textProject(family, 400), &skipped);
+    QVERIFY(fonts.isEmpty());
+    QCOMPARE(skipped, QStringList{family});
+
+    removeUserFont(family);
+    QStandardPaths::setTestModeEnabled(false);
+}
+
+void SkiaTest::missingFontsCoverRolesCuesAndAddons()
+{
+    const QString source = QString::fromUtf8(DRIFT_TEST_DATA_DIR) + QStringLiteral("/fonts/RobotoSlab-VariableFont_wght.ttf");
+    QTemporaryDir staging;
+    QVERIFY(staging.isValid());
+    QString family;
+    QVERIFY(!isolatedUserFont(source, staging, QStringLiteral("slab.ttf"), &family).isEmpty());
+
+    Project project = textProject(QStringLiteral("Missing Block Font"), 400);
+    Clip &title = project.tracks()[0].clips.first();
+    title.textStyle.roles.resize(kWordRoleCount);
+    title.textStyle.roles[kRoleActive].fontFamily = QStringLiteral("Missing Role Font");
+    title.textStyle.roles[kRoleEmphasis1].fontFamily = family;
+
+    Clip captions;
+    captions.id = QStringLiteral("captions");
+    captions.type = ClipType::Subtitle;
+    captions.textStyle.fontFamily = family;
+    SubtitleCue cue;
+    cue.endUs = secondsToUs(1.0);
+    cue.text = QStringLiteral("hi");
+    cue.styleOverride = QJsonObject{{QStringLiteral("fontFamily"), QStringLiteral("Missing Cue Font")}};
+    captions.subtitleCues = {cue};
+    project.tracks().append(Track{.type = TrackType::Subtitle});
+    project.tracks()[1].clips.append(captions);
+
+    const QList<drift::bundle::MissingFont> missing = drift::bundle::collectMissingFonts(project);
+    QStringList names;
+    for (const drift::bundle::MissingFont &font : missing)
+        names.append(font.family);
+    names.sort();
+    QCOMPARE(names, (QStringList{QStringLiteral("Missing Block Font"), QStringLiteral("Missing Cue Font"),
+                                 QStringLiteral("Missing Role Font")}));
+    for (const drift::bundle::MissingFont &font : missing) {
+        if (font.family == QLatin1String("Missing Cue Font"))
+            QCOMPARE(font.clips, QStringList{QStringLiteral("Captions")});
+    }
+
+    drift::bundle::AddonRef addon;
+    addon.id = QStringLiteral("not-installed-fonts");
+    addon.kinds = {QStringLiteral("fonts")};
+    QVERIFY(drift::bundle::collectMissingFonts(project, {addon}).isEmpty());
+
+    removeUserFont(family);
     QStandardPaths::setTestModeEnabled(false);
 }
 

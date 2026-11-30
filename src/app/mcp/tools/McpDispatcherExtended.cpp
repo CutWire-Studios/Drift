@@ -1434,6 +1434,12 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
             waitImport(refreshing);
         QJsonObject result = ok({{QStringLiteral("path"), path}});
         addRefreshOutcome(result, refreshing);
+        if (!projectFile->lastImportedFonts().isEmpty())
+            result.insert(QStringLiteral("importedFonts"),
+                          QJsonArray::fromStringList(projectFile->lastImportedFonts()));
+        if (!projectFile->lastMissingFonts().isEmpty())
+            result.insert(QStringLiteral("missingFonts"),
+                          QJsonArray::fromVariantList(projectFile->lastMissingFonts()));
         return result;
     }
 

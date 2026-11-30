@@ -368,8 +368,10 @@ TextLayoutResult layoutStyledText(const QString &text, const drift::TextStyle &s
 
     // Catalog lookups take the catalog's lock, so they happen before the layout lock is held:
     // the catalog registers fonts under it in the opposite order.
-    const ResolvedFont resolved = resolveFont(style);
+    // The emoji font registers lazily, and any registration rebuilds the provider and drops the
+    // weight instances, so it has to exist before resolveFont makes this layout's.
     const QString emojiFamily = emojiFontFamily();
+    const ResolvedFont resolved = resolveFont(style);
 
     const double letterSpacing = qFuzzyIsNull(style.letterSpacing) ? 0.0 : style.letterSpacing * renderScale;
     const double basePx = qMax(0.5, style.pixelSize * renderScale);

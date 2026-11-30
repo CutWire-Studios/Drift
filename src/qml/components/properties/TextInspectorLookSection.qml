@@ -30,7 +30,9 @@ CollapsibleSection {
         lookId: inspector.textStyle.lookId || ""
         sampleText: inspector.lookSampleText
         fontFamily: inspector.textStyle.fontFamily || ""
-        fontWeight: Math.round(Number(inspector.textStyle.fontWeight) || 400)
+        // Thumbnails render once per distinct weight; a variable weight dragged through every
+        // integer would re-render the whole grid.
+        fontWeight: Math.round((Number(inspector.textStyle.fontWeight) || 400) / 25) * 25
         italic: inspector.textStyle.italic === true
         onLookPicked: id => EditorState.applyTextLook(EditorState.selectedTrack,
                                                       EditorState.selectedClip, id)

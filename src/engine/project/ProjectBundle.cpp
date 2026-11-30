@@ -9,6 +9,7 @@
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <QSet>
 
@@ -133,6 +134,7 @@ struct BlobRecord
     QString fileName;   // write side only
     QByteArray packed;  // write side only: compressed entries, held so they compress once
     QByteArray digest;  // write side only: set alongside `packed`, over the uncompressed bytes
+    QByteArray inlineData; // write side only: bytes with no file behind them (embedded fonts), stored raw
     quint64 offset = 0; // relative to the blob region
     quint64 storedSize = 0;
     quint64 size = 0;
@@ -296,6 +298,11 @@ bool readAll(const QString &path, QFile *file, BundleInfo *info, QList<BlobRecor
             object.value(QStringLiteral("storage")).toString() == QLatin1String("embedded");
         entry.resourceOf = object.value(QStringLiteral("resourceOf")).toString();
         entry.blob = object.value(QStringLiteral("blob")).toInt(-1);
+        entry.family = object.value(QStringLiteral("family")).toString();
+        entry.weight = object.value(QStringLiteral("weight")).toInt(400);
+        entry.italic = object.value(QStringLiteral("italic")).toBool();
+        entry.fontSource = object.value(QStringLiteral("fontSource")).toString();
+        entry.ttcIndex = object.value(QStringLiteral("ttcIndex")).toInt();
         if (entry.embedded) {
             if (entry.blob < 0 || entry.blob >= blobs->size())
                 return fail(error, QCoreApplication::translate("ProjectBundle", "project media entry names no blob"));
@@ -340,6 +347,8 @@ QString mediaRoleToString(MediaRole role)
         return QStringLiteral("depth");
     case MediaRole::Stabilized:
         return QStringLiteral("stabilized");
+    case MediaRole::Font:
+        return QStringLiteral("font");
     case MediaRole::Source:
         break;
     }
@@ -358,6 +367,8 @@ MediaRole mediaRoleFromString(const QString &role)
         return MediaRole::Depth;
     if (role == QLatin1String("stabilized"))
         return MediaRole::Stabilized;
+    if (role == QLatin1String("font"))
+        return MediaRole::Font;
     return MediaRole::Source;
 }
 
@@ -397,8 +408,9 @@ bool write(const QString &path, const WriteRequest &request, const ProgressFn &p
     // the save: the bytes are lost either way, and blocking the save loses the edit too.
     QSet<QString> embeddedDocuments;
     for (MediaEntry &entry : media) {
-        if (entry.embedded && !(QFileInfo(backingFile(entry.originalPath)).isFile()
-                                && QFileInfo(backingFile(entry.originalPath)).isReadable()))
+        if (entry.embedded && entry.data.isEmpty()
+            && !(QFileInfo(backingFile(entry.originalPath)).isFile()
+                 && QFileInfo(backingFile(entry.originalPath)).isReadable()))
             entry.embedded = false;
         if (entry.embedded && entry.resourceOf.isEmpty())
             embeddedDocuments.insert(entry.originalPath);
@@ -423,6 +435,42 @@ bool write(const QString &path, const WriteRequest &request, const ProgressFn &p
     for (MediaEntry &entry : media) {
         if (!entry.embedded)
             continue;
+
+        if (!entry.data.isEmpty()) {
+            const QByteArray digest = QCryptographicHash::hash(entry.data, QCryptographicHash::Sha256);
+            const QString key = QStringLiteral("data:") + QString::fromLatin1(digest.toHex());
+            const auto shared = blobByPath.constFind(key);
+            if (shared != blobByPath.constEnd()) {
+                entry.blob = shared.value();
+                entry.fileName = blobs.at(entry.blob).fileName;
+                continue;
+            }
+            QString stem = entry.family;
+            stem.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9._-]+")), QStringLiteral("_"));
+            if (stem.isEmpty())
+                stem = QStringLiteral("font");
+            const QString suffix = QFileInfo(entry.fileName).suffix();
+            const QString name = QStringLiteral("fonts/")
+                                 + uniqueName(QFileInfo(QStringLiteral("%1-%2%3.%4")
+                                                            .arg(stem).arg(entry.weight)
+                                                            .arg(entry.italic ? QStringLiteral("-italic") : QString(),
+                                                                 suffix.isEmpty() ? QStringLiteral("ttf") : suffix)),
+                                              usedNames);
+            usedNames.insert(QFileInfo(name).fileName());
+            BlobRecord blob;
+            blob.inlineData = entry.data;
+            blob.size = quint64(entry.data.size());
+            blob.storedSize = blob.size;
+            blob.offset = offset;
+            blob.fileName = name;
+            entry.blob = blobs.size();
+            entry.fileName = name;
+            blobByPath.insert(key, entry.blob);
+            blobs.append(blob);
+            offset += blob.storedSize;
+            totalRaw += blob.size;
+            continue;
+        }
 
         const QFileInfo info(backingFile(entry.originalPath));
         QString layoutName; // fixed by the document's layout rather than picked freely
@@ -509,6 +557,13 @@ bool write(const QString &path, const WriteRequest &request, const ProgressFn &p
             object.insert(QStringLiteral("fileName"), entry.fileName);
             object.insert(QStringLiteral("blob"), entry.blob);
         }
+        if (entry.role == MediaRole::Font) {
+            object.insert(QStringLiteral("family"), entry.family);
+            object.insert(QStringLiteral("weight"), entry.weight);
+            object.insert(QStringLiteral("italic"), entry.italic);
+            object.insert(QStringLiteral("fontSource"), entry.fontSource);
+            object.insert(QStringLiteral("ttcIndex"), entry.ttcIndex);
+        }
         mediaArray.append(object);
     }
 
@@ -576,6 +631,16 @@ bool write(const QString &path, const WriteRequest &request, const ProgressFn &p
             if (out.write(blob.packed) != blob.packed.size())
                 return fail(error, QCoreApplication::translate("ProjectBundle", "cannot write project data"));
             hashes.append(blob.digest);
+            done += qint64(blob.size);
+            if (progress && !progress(done, qint64(totalRaw)))
+                return fail(error, QCoreApplication::translate("ProjectBundle", "Cancelled"));
+            continue;
+        }
+
+        if (!blob.inlineData.isEmpty()) {
+            if (out.write(blob.inlineData) != blob.inlineData.size())
+                return fail(error, QCoreApplication::translate("ProjectBundle", "cannot write project data"));
+            hashes.append(QCryptographicHash::hash(blob.inlineData, QCryptographicHash::Sha256));
             done += qint64(blob.size);
             if (progress && !progress(done, qint64(totalRaw)))
                 return fail(error, QCoreApplication::translate("ProjectBundle", "Cancelled"));
@@ -672,7 +737,7 @@ bool extract(const QString &path, const QString &destDir, const ProgressFn &prog
             }
             continue;
         }
-        if (pathRemap && entry.resourceOf.isEmpty())
+        if (pathRemap && entry.resourceOf.isEmpty() && entry.role != MediaRole::Font)
             pathRemap->insert(entry.originalPath, target);
         if (extracted.contains(entry.fileName))
             continue;

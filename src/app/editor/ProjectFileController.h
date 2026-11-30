@@ -91,6 +91,10 @@ public:
     bool collectingMedia() const { return m_collectingMedia; }
     double collectMediaProgress() const { return m_collectMediaProgress; }
     bool projectLoadPending() const { return m_projectLoadPending; }
+    // What the last project open reported about fonts: families imported from the bundle, and
+    // families still unavailable ({family, clips}).
+    QStringList lastImportedFonts() const { return m_lastImportedFonts; }
+    QVariantList lastMissingFonts() const { return m_lastMissingFonts; }
     double projectLoadProgress() const { return m_projectLoadProgress; }
     bool hasUnsavedChanges() const { return m_dirty; }
     // The project as it was when it last became clean (saved, loaded or new): what
@@ -236,6 +240,9 @@ signals:
     // Addons the freshly opened project needs but that are not installed. Each entry is
     // id / name / version / kinds, for MissingAddonsDialog.
     void missingAddons(const QVariantList &addons);
+    // family / clips (names of the clips that use it), for MissingFontsDialog. Not blocking: the
+    // project renders with a fallback face meanwhile.
+    void missingFonts(const QVariantList &fonts);
     // Terminal result of loadProject()/loadProjectJson()/restoreAutosave(): exactly one per call that
     // reaches a load generation still current when it finishes. A bundle with embedded
     // media raises the "Unpacking project media…" lastMessage first and this only once
@@ -288,6 +295,7 @@ private:
         quint64 dirtyRevision = 0;
         QString projectId;
         QSet<QString> embeddedSources;
+        QStringList fontsNotEmbedded;
     };
     // Shared by saveProject and packageProject. `embedSource` forces every source asset into the
     // bundle; otherwise each keeps whatever mode it had, tracked in m_embeddedSources. GUI thread
@@ -313,6 +321,8 @@ private:
     void adoptProjectIdentity(const std::optional<ProjectIdentity> &adopt);
     void rememberEmbeddedSources(const QList<drift::bundle::MediaEntry> &media);
     void reportMissingAddons(const QList<drift::bundle::AddonRef> &addons);
+    void reportMissingFonts(const QList<drift::bundle::AddonRef> &bundleAddons);
+    void warnFontsNotEmbedded(const QStringList &families);
     void addRecentProject(const QString &path);
     void queueSaveThumbnail(const QString &location);
     // Off the GUI thread unless `synchronous` (quitting), which waits out any write in flight.
@@ -334,6 +344,8 @@ private:
     bool m_collectingMedia = false;
     double m_collectMediaProgress = 0.0;
     QAtomicInt m_collectMediaCancel = 0;
+    QStringList m_lastImportedFonts;
+    QVariantList m_lastMissingFonts;
     int m_loadGeneration = 0; // bumped per loadProject; stale extracts are dropped
     bool m_projectLoadPending = false;
     double m_projectLoadProgress = 0.0;

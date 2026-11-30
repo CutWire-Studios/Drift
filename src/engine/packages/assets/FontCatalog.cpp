@@ -379,6 +379,36 @@ const FontFace *faceForStyle(const FontFamilyEntry &entry, const drift::TextStyl
 
 } // namespace
 
+FontOrigin fontOrigin(const QString &family)
+{
+    if (fontFamilyForName(family))
+        return FontOrigin::Catalog;
+    if (userFontFamilies().contains(family, Qt::CaseInsensitive))
+        return FontOrigin::User;
+#ifdef DRIFT_WITH_SKIA
+    if (drift::skia::systemFamilyAvailable(family))
+        return FontOrigin::System;
+#else
+    if (QFontDatabase::families().contains(family, Qt::CaseInsensitive))
+        return FontOrigin::System;
+#endif
+    return FontOrigin::Missing;
+}
+
+std::optional<EmbeddableFont> embeddableFontFile(const QString &family, int weight, bool italic)
+{
+#ifdef DRIFT_WITH_SKIA
+    const FontOrigin origin = fontOrigin(family);
+    if (origin != FontOrigin::User && origin != FontOrigin::System)
+        return std::nullopt;
+    if (const auto data = drift::skia::fontFileData(family, weight, italic, origin == FontOrigin::User))
+        return EmbeddableFont{data->bytes, data->suffix, data->ttcIndex, data->restricted};
+#else
+    Q_UNUSED(family) Q_UNUSED(weight) Q_UNUSED(italic)
+#endif
+    return std::nullopt;
+}
+
 FontWeightRange fontWeightRange(const QString &family)
 {
 #ifdef DRIFT_WITH_SKIA
