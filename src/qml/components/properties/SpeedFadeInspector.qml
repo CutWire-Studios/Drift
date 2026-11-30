@@ -162,15 +162,36 @@ Item {
             }
         }
 
-        Text {
-            visible: !Theme.touchInput
-            text: (speedColumn.hasSpeedCurve
-                   ? qsTr("Speed ramp")
-                   : (root.clipData.speed || 1).toFixed(2) + "×")
-                    + (root.clipData.reverse ? qsTr(" (reversed)") : "")
-            color: Theme.c.speedFadeInspector.foregroundMuted
-            font.family: Theme.monoFontFamily
-            font.pixelSize: Theme.fontSizeSm
+        Row {
+            width: parent.width
+            spacing: 8
+
+            ThemedNumberField {
+                id: speedField
+                width: 96
+                decimals: 2
+                from: 0.25
+                to: 100
+                step: 0.1
+                unit: "x"
+                enabled: !speedColumn.hasSpeedCurve && !EditorState.playing
+                Binding on value {
+                    when: !speedField.activeFocus
+                    value: root.clipData.speed || 1
+                }
+                onEdited: v => EditorState.setClipSpeed(
+                              EditorState.selectedTrack, EditorState.selectedClip, v)
+            }
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: !Theme.touchInput
+                text: (speedColumn.hasSpeedCurve ? qsTr("Speed ramp") : "")
+                      + (root.clipData.reverse ? qsTr(" (reversed)") : "")
+                color: Theme.c.speedFadeInspector.foregroundMuted
+                font.family: Theme.monoFontFamily
+                font.pixelSize: Theme.fontSizeSm
+            }
         }
 
         SearchAnchor {
