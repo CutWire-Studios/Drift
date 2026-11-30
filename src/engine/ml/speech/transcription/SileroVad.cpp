@@ -88,8 +88,10 @@ SileroVad::~SileroVad() = default;
 
 SileroVad &SileroVad::instance()
 {
-    static SileroVad inst;
-    return inst;
+    // Deliberately leaked, for the same reason as Sam2Segmenter: freeing the sessions during exit
+    // runs after the CUDA driver's teardown and aborts the process.
+    static SileroVad *inst = new SileroVad;
+    return *inst;
 }
 
 bool SileroVad::modelPresent()

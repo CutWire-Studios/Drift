@@ -348,8 +348,10 @@ SpeakerDiarizer::~SpeakerDiarizer() = default;
 
 SpeakerDiarizer &SpeakerDiarizer::instance()
 {
-    static SpeakerDiarizer inst;
-    return inst;
+    // Deliberately leaked, for the same reason as Sam2Segmenter: freeing the sessions during exit
+    // runs after the CUDA driver's teardown and aborts the process.
+    static SpeakerDiarizer *inst = new SpeakerDiarizer;
+    return *inst;
 }
 
 bool SpeakerDiarizer::modelPresent()

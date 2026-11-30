@@ -246,8 +246,10 @@ DeepFilterDenoiser::~DeepFilterDenoiser() = default;
 
 DeepFilterDenoiser &DeepFilterDenoiser::instance()
 {
-    static DeepFilterDenoiser inst;
-    return inst;
+    // Deliberately leaked, for the same reason as Sam2Segmenter: freeing the sessions during exit
+    // runs after the CUDA driver's teardown and aborts the process.
+    static DeepFilterDenoiser *inst = new DeepFilterDenoiser;
+    return *inst;
 }
 
 bool DeepFilterDenoiser::modelPresent()
