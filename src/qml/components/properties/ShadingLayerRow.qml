@@ -34,6 +34,7 @@ Column {
     readonly property var blendModes: BlendModes.ids
     readonly property var blendLabels: BlendModes.labels
     readonly property var blendSections: BlendModes.sections
+    readonly property bool longShadow: kind === "extrude" && layerData.extrudeMode === "long"
     readonly property var strokeAligns: ["center", "outside", "inside"]
     readonly property var strokeAlignLabels: [qsTr("Centre"), qsTr("Outside"), qsTr("Inside")]
     readonly property var dashes: ["solid", "dash", "dot", "dashdot"]
@@ -442,6 +443,25 @@ Column {
             }
         }
 
+        Column {
+            width: parent.width - parent.leftPadding - parent.rightPadding
+            spacing: 4
+            visible: row.kind === "extrude" && row.keyPrefix === "text"
+            Text {
+                text: qsTr("Mode")
+                color: Theme.c.shadingLayerRow.foregroundMuted
+                font.pixelSize: Theme.touchInput && Theme.compact ? Theme.fontSizeSm : Theme.fontSizeXs
+                font.family: Theme.fontFamily
+            }
+            ThemedComboBox {
+                width: parent.width
+                model: [qsTr("Stacked"), qsTr("Long shadow")]
+                tooltip: qsTr("Stack darkening copies, or sweep one long shadow that can fade out")
+                currentIndex: row.longShadow ? 1 : 0
+                onActivated: row.setLayer({ "extrudeMode": currentIndex === 1 ? "long" : "extrude" })
+            }
+        }
+
         Grid {
             width: parent.width - parent.leftPadding - parent.rightPadding
             columns: Theme.touchInput && Theme.compact ? 1 : 2
@@ -450,11 +470,11 @@ Column {
 
             PropertyKeyframeRow {
                 width: Theme.touchInput && Theme.compact ? parent.width : (parent.width - parent.spacing) / 2
-                propDef: row.prop("width", qsTr("Depth"), 1)
+                propDef: row.prop("width", row.longShadow ? qsTr("Length") : qsTr("Depth"), 1)
                 keyframeList: row.keyframes("width")
                 useSlider: true
                 sliderFrom: 0
-                sliderTo: 100
+                sliderTo: row.longShadow ? 400 : 100
                 unit: "px"
             }
 
@@ -487,7 +507,7 @@ Column {
         Column {
             width: parent.width - parent.leftPadding - parent.rightPadding
             spacing: 4
-            visible: row.kind === "extrude"
+            visible: row.kind === "extrude" && !row.longShadow
             Text {
                 text: qsTr("Darken")
                 HoverHandler { id: darkenHover }
@@ -521,6 +541,64 @@ Column {
                 onPressedChanged: {
                     if (pressed)
                         EditorState.beginPreviewDrag(qsTr("Adjust extrude"))
+                    else
+                        EditorState.commitPreviewDrag()
+                }
+            }
+        }
+
+        Column {
+            width: parent.width - parent.leftPadding - parent.rightPadding
+            spacing: 4
+            visible: row.longShadow
+            Text {
+                text: qsTr("Tail colour")
+                color: Theme.c.shadingLayerRow.foregroundMuted
+                font.pixelSize: Theme.touchInput && Theme.compact ? Theme.fontSizeSm : Theme.fontSizeXs
+                font.family: Theme.fontFamily
+            }
+            ColorSwatchField {
+                hex: row.layerData.extrudeColorEnd || row.paint.color || "#ff000000"
+                tooltip: qsTr("The colour the shadow ramps to at its tail; lower its alpha to fade out")
+                livePreview: true
+                onPreviewed: value => EditorState.previewSetStyleLayer(EditorState.selectedTrack, EditorState.selectedClip,
+                                                                       row.layerId, { "extrudeColorEnd": value })
+                onEdited: value => row.setLayer({ "extrudeColorEnd": value })
+            }
+        }
+
+        Column {
+            width: parent.width - parent.leftPadding - parent.rightPadding
+            spacing: 4
+            visible: row.longShadow
+            Text {
+                text: qsTr("Fade")
+                color: Theme.c.shadingLayerRow.foregroundMuted
+                font.pixelSize: Theme.touchInput && Theme.compact ? Theme.fontSizeSm : Theme.fontSizeXs
+                font.family: Theme.fontFamily
+            }
+            ThemedSlider {
+                id: fadeSlider
+                lockWhilePlaying: true
+                width: parent.width
+                label: qsTr("Fade")
+                from: 0
+                to: 1
+                stepSize: 0.01
+                Binding on value {
+                    when: !fadeSlider.pressed
+                    value: Number(row.layerData.extrudeFade) || 0
+                }
+                onMoved: {
+                    if (pressed)
+                        EditorState.previewSetStyleLayer(EditorState.selectedTrack, EditorState.selectedClip,
+                                                        row.layerId, { "extrudeFade": value })
+                    else
+                        row.setLayer({ "extrudeFade": value })
+                }
+                onPressedChanged: {
+                    if (pressed)
+                        EditorState.beginPreviewDrag(qsTr("Adjust long shadow"))
                     else
                         EditorState.commitPreviewDrag()
                 }

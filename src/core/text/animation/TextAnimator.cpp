@@ -451,6 +451,8 @@ void applyFragmentProps(const TextAnimatorProps &p, double a, double progress, F
         out.fillOpacity = lerp(out.fillOpacity, p.fillOpacity.at(progress) / 100.0, ap);
     if (p.hasStrokeOpacity)
         out.strokeOpacity = lerp(out.strokeOpacity, p.strokeOpacity.at(progress) / 100.0, ap);
+    if (p.hasGlow)
+        out.glow = std::max(0.0, lerp(out.glow, p.glow.at(progress) / 100.0, ap));
     if (p.hasFillColor && p.fillColor.isValid())
         out.fillColor = lerpColor(out.fillColor.value_or(ctx.baseFillColor), p.fillColor, ap);
     if (p.hasStrokeColor && p.strokeColor.isValid())
@@ -543,7 +545,7 @@ bool isIdentity(const FragmentProps &p)
     return qFuzzyIsNull(p.dx) && qFuzzyIsNull(p.dy) && qFuzzyCompare(p.scaleX, 1.0)
         && qFuzzyCompare(p.scaleY, 1.0) && qFuzzyIsNull(p.rotation) && qFuzzyIsNull(p.skew)
         && qFuzzyCompare(p.opacity, 1.0) && qFuzzyCompare(p.fillOpacity, 1.0)
-        && qFuzzyCompare(p.strokeOpacity, 1.0) && qFuzzyIsNull(p.blurPx)
+        && qFuzzyCompare(p.strokeOpacity, 1.0) && qFuzzyCompare(p.glow, 1.0) && qFuzzyIsNull(p.blurPx)
         && qFuzzyIsNull(p.strokeWidthDelta) && !p.fillColor && !p.strokeColor && p.wipeProgress < 0.0 && p.scrambleCp == 0;
 }
 
@@ -566,7 +568,7 @@ quint64 poseHashOf(const Frame &frame)
                            q(frame.block.wipeProgress), q(frame.block.sliceProgress), q(frame.block.echoAmount));
     for (const FragmentProps &p : frame.props) {
         h = qHashMulti(h, q(p.dx), q(p.dy), q(p.scaleX), q(p.scaleY), q(p.rotation), q(p.skew),
-                       q(p.opacity), q(p.fillOpacity), q(p.strokeOpacity), q(p.blurPx),
+                       q(p.opacity), q(p.fillOpacity), q(p.strokeOpacity), q(p.glow), q(p.blurPx),
                        q(p.strokeWidthDelta), q(p.wipeProgress), quint32(p.scrambleCp),
                        p.fillColor ? p.fillColor->rgba() : 0u, p.strokeColor ? p.strokeColor->rgba() : 0u);
     }
@@ -923,6 +925,7 @@ void applyWordAnimation(Frame &frame, const TextAnimationSet &set, const Resolve
         m.opacity = clamp01(m.opacity * s.opacity);
         m.fillOpacity *= s.fillOpacity;
         m.strokeOpacity *= s.strokeOpacity;
+        m.glow *= s.glow;
         m.blurPx += s.blurPx;
         m.strokeWidthDelta += s.strokeWidthDelta;
         if (s.fillColor)
@@ -1243,6 +1246,8 @@ QJsonObject textAnimatorToJson(const TextAnimator &a)
         props.insert(QStringLiteral("fillOpacity"), textAnimParamToJson(p.fillOpacity));
     if (p.hasStrokeOpacity)
         props.insert(QStringLiteral("strokeOpacity"), textAnimParamToJson(p.strokeOpacity));
+    if (p.hasGlow)
+        props.insert(QStringLiteral("glow"), textAnimParamToJson(p.glow));
     if (p.hasFillColor)
         props.insert(QStringLiteral("fillColor"), p.fillColor.name(QColor::HexArgb));
     if (p.hasStrokeColor)
@@ -1320,6 +1325,8 @@ TextAnimator textAnimatorFromJson(const QJsonObject &o)
     p.fillOpacity = textAnimParamFromJson(props.value(QStringLiteral("fillOpacity")), 100.0);
     p.hasStrokeOpacity = props.contains(QStringLiteral("strokeOpacity"));
     p.strokeOpacity = textAnimParamFromJson(props.value(QStringLiteral("strokeOpacity")), 100.0);
+    p.hasGlow = props.contains(QStringLiteral("glow"));
+    p.glow = textAnimParamFromJson(props.value(QStringLiteral("glow")), 100.0);
     p.hasFillColor = props.contains(QStringLiteral("fillColor"));
     p.fillColor = QColor(props.value(QStringLiteral("fillColor")).toString());
     p.hasStrokeColor = props.contains(QStringLiteral("strokeColor"));

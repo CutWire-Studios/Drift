@@ -5,15 +5,21 @@
 
 #include <QtMath>
 
+#include <algorithm>
+#include <limits>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "include/core/SkCanvas.h"
 #include "include/core/SkColorFilter.h"
 #include "include/core/SkImageFilter.h"
+#include "include/core/SkPathBuilder.h"
 #include "include/core/SkString.h"
 #include "include/core/SkShader.h"
 #include "include/effects/SkDashPathEffect.h"
+#include "include/effects/SkGradient.h"
+#include "include/pathops/SkPathOps.h"
 #include "include/effects/SkDiscretePathEffect.h"
 #include "include/effects/SkImageFilters.h"
 #include "include/effects/SkRuntimeEffect.h"
@@ -296,6 +302,105 @@ void endShadingLayer(SkCanvas &canvas, const ShadingLayerGroup &group)
 {
     if (group.pushed)
         canvas.restore();
+}
+
+SkPath sweptPath(const SkPath &path, double angleDeg, double lengthPx)
+{
+    const double rad = qDegreesToRadians(angleDeg);
+    const SkVector d = SkVector::Make(float(std::cos(rad) * lengthPx), float(std::sin(rad) * lengthPx));
+    SkPathBuilder quads(SkPathFillType::kWinding);
+    const auto edge = [&](SkPoint a, SkPoint b) {
+        const float cross = (b.fX - a.fX) * d.fY - (b.fY - a.fY) * d.fX;
+        if (cross == 0.0f)
+            return;
+        quads.moveTo(a);
+        if (cross > 0.0f) {
+            quads.lineTo(b);
+            quads.lineTo(b + d);
+            quads.lineTo(a + d);
+        } else {
+            quads.lineTo(a + d);
+            quads.lineTo(b + d);
+            quads.lineTo(b);
+        }
+        quads.close();
+    };
+    constexpr int kSegments = 8;
+    SkPath::Iter iter(path, true);
+    SkPoint pts[4];
+    for (SkPath::Verb verb = iter.next(pts); verb != SkPath::kDone_Verb; verb = iter.next(pts)) {
+        switch (verb) {
+        case SkPath::kLine_Verb:
+            edge(pts[0], pts[1]);
+            break;
+        case SkPath::kQuad_Verb: {
+            SkPoint prev = pts[0];
+            for (int k = 1; k <= kSegments; ++k) {
+                const float t = float(k) / kSegments, u = 1.0f - t;
+                const SkPoint p = pts[0] * (u * u) + pts[1] * (2.0f * u * t) + pts[2] * (t * t);
+                edge(prev, p);
+                prev = p;
+            }
+            break;
+        }
+        case SkPath::kConic_Verb: {
+            SkPoint quadPts[1 + 2 * 4];
+            const int count = SkPath::ConvertConicToQuads(pts[0], pts[1], pts[2], iter.conicWeight(), quadPts, 2);
+            for (int q = 0; q < count; ++q) {
+                SkPoint prev = quadPts[2 * q];
+                for (int k = 1; k <= kSegments / 2; ++k) {
+                    const float t = float(k) / (kSegments / 2), u = 1.0f - t;
+                    const SkPoint p = quadPts[2 * q] * (u * u) + quadPts[2 * q + 1] * (2.0f * u * t)
+                                      + quadPts[2 * q + 2] * (t * t);
+                    edge(prev, p);
+                    prev = p;
+                }
+            }
+            break;
+        }
+        case SkPath::kCubic_Verb: {
+            SkPoint prev = pts[0];
+            for (int k = 1; k <= kSegments; ++k) {
+                const float t = float(k) / kSegments, u = 1.0f - t;
+                const SkPoint p = pts[0] * (u * u * u) + pts[1] * (3.0f * u * u * t) + pts[2] * (3.0f * u * t * t)
+                                  + pts[3] * (t * t * t);
+                edge(prev, p);
+                prev = p;
+            }
+            break;
+        }
+        default:
+            break;
+        }
+    }
+    const std::optional<SkPath> merged = Op(path, quads.detach(), kUnion_SkPathOp);
+    return merged ? *merged : path;
+}
+
+void applyLongShadowPaint(SkPaint &paint, const TextShadingLayer &layer, const SkRect &bounds, double lengthPx,
+                          double alpha)
+{
+    const double rad = qDegreesToRadians(layer.extrudeAngle);
+    const SkVector dir = SkVector::Make(float(std::cos(rad)), float(std::sin(rad)));
+    float lo = std::numeric_limits<float>::max(), hi = std::numeric_limits<float>::lowest();
+    const SkPoint corners[4] = {{bounds.left(), bounds.top()}, {bounds.right(), bounds.top()},
+                                {bounds.left(), bounds.bottom()}, {bounds.right(), bounds.bottom()}};
+    for (const SkPoint &c : corners) {
+        const float t = c.fX * dir.fX + c.fY * dir.fY;
+        lo = std::min(lo, t);
+        hi = std::max(hi, t);
+    }
+    const float start = (lo + hi) * 0.5f;
+    const float end = std::max(start + 1.0f, hi + float(lengthPx));
+    const SkPoint pts[2] = {dir * start, dir * end};
+    const QColor head = layer.paint.color;
+    const QColor tail = layer.extrudeColorEnd.isValid() ? layer.extrudeColorEnd : head;
+    const SkColor4f colors[2] = {
+        SkColor4f{head.redF(), head.greenF(), head.blueF(), float(head.alphaF() * alpha)},
+        SkColor4f{tail.redF(), tail.greenF(), tail.blueF(), float(tail.alphaF() * alpha * (1.0 - layer.extrudeFade))}};
+    const float pos[2] = {0.0f, 1.0f};
+    const SkGradient::Colors stops{SkSpan<const SkColor4f>(colors, 2), SkSpan<const float>(pos, 2), SkTileMode::kClamp};
+    paint.setShader(SkShaders::LinearGradient(pts, SkGradient{stops, SkGradient::Interpolation{}}));
 }
 
 } // namespace drift::skia

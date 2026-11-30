@@ -8,6 +8,7 @@
 #include "include/core/SkBlendMode.h"
 #include "include/core/SkBlender.h"
 #include "include/core/SkPaint.h"
+#include "include/core/SkPath.h"
 #include "include/core/SkPathEffect.h"
 #include "include/core/SkRefCnt.h"
 
@@ -36,6 +37,14 @@ void applyStrokeJoin(SkPaint &paint, StrokeJoin join, double miterLimit);
 void applyStrokeCap(SkPaint &paint, StrokeCap cap);
 // The sketch jitter on a fill outline; null when off.
 sk_sp<SkPathEffect> fillPathEffectFor(const TextShadingLayer &layer, double scale);
+
+// The union of `path` and itself translated by `lengthPx` along `angleDeg`: the solid a long shadow
+// fills. Built from the glyph's flattened edges, so costly enough to cache by the caller.
+SkPath sweptPath(const SkPath &path, double angleDeg, double lengthPx);
+// A long shadow's gradient on `paint`: the layer colour at the middle of `bounds` along the angle,
+// fading to extrudeColorEnd (its alpha lowered by extrudeFade) at the tail `lengthPx` beyond the far edge.
+void applyLongShadowPaint(SkPaint &paint, const TextShadingLayer &layer, const SkRect &bounds, double lengthPx,
+                          double alpha);
 
 // Wraps the layer's draws in a saveLayer when its opacity, blend, knockout, spread or blur asks
 // for one. Blur is left out for strokes and extrudes, which draw sharp. Every begin is matched by

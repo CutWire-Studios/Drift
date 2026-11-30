@@ -1,0 +1,124 @@
+{
+    "category": "text",
+    "id": "long-shadow",
+    "label": "Long shadow",
+    "order": 232,
+    "sampleText": "LONG SHADOW",
+    "style": {
+        "accent": {
+            "color": "#ffffd640",
+            "colorEnabled": false,
+            "highlight": {
+                "color": "#ffe62828",
+                "enabled": false,
+                "padding": 6,
+                "radius": 4
+            },
+            "n": 2,
+            "outlineColor": "#ff000000",
+            "outlineEnabled": false,
+            "outlineWidth": 0,
+            "phase": 0,
+            "rule": "none",
+            "sizeScale": 1
+        },
+        "align": "center",
+        "animation": {
+            "in": {
+                "params": {
+                    "duration": {
+                        "type": "scalar",
+                        "value": 0.4
+                    },
+                    "ease": {
+                        "type": "text",
+                        "value": "easeOut"
+                    }
+                },
+                "preset": "fade"
+            },
+            "out": {
+                "params": {
+                    "duration": {
+                        "type": "scalar",
+                        "value": 0.3
+                    },
+                    "ease": {
+                        "type": "text",
+                        "value": "easeIn"
+                    }
+                },
+                "preset": "fade"
+            }
+        },
+        "boxColor": "#80000000",
+        "boxEnabled": false,
+        "boxPadding": 8,
+        "boxRadius": 0,
+        "fontFamily": "Poppins",
+        "fontWeight": 800,
+        "italic": false,
+        "layers": [
+            {
+                "blend": "normal",
+                "blur": 0,
+                "enabled": true,
+                "extrudeAngle": 45,
+                "extrudeColorEnd": "#003a1c6e",
+                "extrudeDarken": 0.5,
+                "extrudeFade": 0.0,
+                "extrudeMode": "long",
+                "extrudeSteps": 8,
+                "id": "longshadow",
+                "kind": "extrude",
+                "offsetX": 0,
+                "offsetY": 0,
+                "opacity": 1,
+                "paint": {
+                    "color": "#ff3a1c6e",
+                    "kind": "solid"
+                },
+                "scope": "all",
+                "spread": 0,
+                "width": 220
+            },
+            {
+                "blend": "normal",
+                "blur": 0,
+                "enabled": true,
+                "id": "fill",
+                "kind": "fill",
+                "offsetX": 0,
+                "offsetY": 0,
+                "opacity": 1,
+                "paint": {
+                    "color": "#ffffffff",
+                    "kind": "solid"
+                },
+                "scope": "all",
+                "spread": 0,
+                "width": 2
+            }
+        ],
+        "letterSpacing": 0,
+        "lineHeight": 1.2,
+        "packId": "",
+        "pathBend": 0,
+        "pixelSize": 100,
+        "strikethroughEnabled": false,
+        "textCase": "none",
+        "underlineColor": "#ffe62828",
+        "underlineEnabled": false,
+        "underlineOffset": 4,
+        "underlineWidth": 6,
+        "valign": "center",
+        "wordHighlight": {
+            "color": "#ffe62828",
+            "enabled": false,
+            "padding": 6,
+            "radius": 4
+        },
+        "wordWrap": true
+    },
+    "tags": []
+}

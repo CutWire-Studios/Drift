@@ -487,6 +487,7 @@ quint64 textLayersHash(const QList<TextShadingLayer> &layers)
                        l.offsetX, l.offsetY, l.blur, l.width, l.spread, static_cast<int>(l.strokeAlign),
                        static_cast<int>(l.dash), static_cast<int>(l.join), static_cast<int>(l.cap), l.miterLimit, l.dashOffset, l.knockout, l.trimStart, l.trimEnd, l.sketchLength,
                        l.sketchDeviation, l.sketchSeed, l.extrudeSteps, l.extrudeAngle, l.extrudeDarken,
+                       l.extrudeLong, l.extrudeFade, l.extrudeColorEnd.isValid() ? l.extrudeColorEnd.rgba() : 0u,
                        static_cast<int>(l.scope), l.scopeRole);
     }
     return h;
@@ -669,6 +670,13 @@ QJsonObject textShadingLayerToJson(const TextShadingLayer &l)
         o.insert(QStringLiteral("extrudeSteps"), l.extrudeSteps);
         o.insert(QStringLiteral("extrudeAngle"), l.extrudeAngle);
         o.insert(QStringLiteral("extrudeDarken"), l.extrudeDarken);
+        if (l.extrudeLong) {
+            o.insert(QStringLiteral("extrudeMode"), QStringLiteral("long"));
+            if (l.extrudeFade != 0.0)
+                o.insert(QStringLiteral("extrudeFade"), l.extrudeFade);
+            if (l.extrudeColorEnd.isValid())
+                o.insert(QStringLiteral("extrudeColorEnd"), l.extrudeColorEnd.name(QColor::HexArgb));
+        }
     }
     return o;
 }
@@ -705,6 +713,10 @@ TextShadingLayer textShadingLayerFromJson(const QJsonObject &o)
     l.extrudeSteps = o.value(QStringLiteral("extrudeSteps")).toInt(8);
     l.extrudeAngle = o.value(QStringLiteral("extrudeAngle")).toDouble(45.0);
     l.extrudeDarken = o.value(QStringLiteral("extrudeDarken")).toDouble(0.5);
+    l.extrudeLong = o.value(QStringLiteral("extrudeMode")).toString() == QLatin1String("long");
+    l.extrudeFade = qBound(0.0, o.value(QStringLiteral("extrudeFade")).toDouble(0.0), 1.0);
+    if (o.contains(QStringLiteral("extrudeColorEnd")))
+        l.extrudeColorEnd = QColor(o.value(QStringLiteral("extrudeColorEnd")).toString());
     l.scope = textLayerScopeFromString(o.value(QStringLiteral("scope")).toString());
     l.scopeRole = qBound(0, o.value(QStringLiteral("scopeRole")).toInt(0), 4);
     return l;

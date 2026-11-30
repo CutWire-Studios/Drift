@@ -28,12 +28,13 @@
         "x": 0,
         "y": 0,
         "blur": 0.6,
-        "opacity": 0.9
+        "opacity": 0.9,
+        "glow": true
       },
       "start": 0.1,
       "in": {
-        "preset": "flicker-in",
-        "duration": 0.9,
+        "preset": "neon-flicker-in",
+        "duration": 1.2,
         "unit": "block",
         "ease": "easeOut"
       },
@@ -44,9 +45,9 @@
         "ease": "easeIn"
       },
       "loop": {
-        "preset": "flicker",
-        "intensity": 0.4,
-        "speed": 10
+        "preset": "neon-flicker",
+        "depth": 0.6,
+        "speed": 8
       }
     },
     {

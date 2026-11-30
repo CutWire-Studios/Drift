@@ -315,6 +315,8 @@ private slots:
     void textPainterCacheKeys();
     void captionWordClockEffects();
     void neonFlickerIsAnimated();
+    void longShadowSweepsAndFades();
+    void glowAnimatorScalesGlowLayers();
     void keyframedTextGrowsOverTime();
     void userFontImportResolvesAndRemoves();
     void systemFontFamiliesAreListed();
@@ -2583,6 +2585,72 @@ void SkiaTest::neonFlickerIsAnimated()
     QVERIFY(skia::textEffectIsAnimated(neon));
     neon.params.insert(QStringLiteral("flicker"), VectorSlotValue::fromScalar(0.0));
     QVERIFY(!skia::textEffectIsAnimated(neon));
+}
+
+// A long shadow reaches `length` px along its angle, nothing appears on the other side, and the fade
+// leaves the tail more transparent than the root.
+void SkiaTest::longShadowSweepsAndFades()
+{
+    reloadFontCatalog({QString::fromUtf8(DRIFT_TEST_FONTS_DIR)});
+    SKIP_WITHOUT_FONTS();
+    const auto render = [](double length, double fade) {
+        TextStyle style;
+        style.fontFamily = QStringLiteral("Inter");
+        style.fontWeight = 800;
+        style.pixelSize = 100;
+        TextShadingLayer shadow = solidFillLayer(QColor(255, 0, 0), QStringLiteral("long"));
+        shadow.kind = TextLayerKind::Extrude;
+        shadow.extrudeLong = true;
+        shadow.extrudeAngle = 0.0;
+        shadow.width = length;
+        shadow.extrudeFade = fade;
+        style.layers = {shadow};
+        QRectF rect;
+        const QImage image = skiaTextAt(textClip(style, QStringLiteral("I")), QStringLiteral("I"), QRectF(0, 0, 600, 200),
+                                        1.0, 0, &rect);
+        return std::pair(image, rect.topLeft());
+    };
+    const auto [shortShadow, shortOrigin] = render(10.0, 0.0);
+    const auto [longShadow, longOrigin] = render(120.0, 0.0);
+    const Ink s = inkOf(shortShadow);
+    const Ink l = inkOf(longShadow);
+    QVERIFY(s.count > 0);
+    const double shortRight = s.bbox.right() + shortOrigin.x(), longRight = l.bbox.right() + longOrigin.x();
+    QVERIFY2(longRight >= shortRight + 100, qPrintable(QStringLiteral("%1 vs %2").arg(longRight).arg(shortRight)));
+    QVERIFY(qAbs(l.bbox.left() + longOrigin.x() - (s.bbox.left() + shortOrigin.x())) <= 1.5);
+    const QColor tailColor = longShadow.pixelColor(l.bbox.right() - 6, l.bbox.center().y());
+    QVERIFY(tailColor.red() > 200 && tailColor.green() < 20 && tailColor.blue() < 20);
+
+    const QImage faded = render(120.0, 1.0).first;
+    const int y = l.bbox.center().y();
+    const int tailX = l.bbox.right() - 6;
+    QVERIFY(qAlpha(longShadow.pixel(tailX, y)) > 200);
+    QVERIFY(qAlpha(faded.pixel(tailX, y)) < 80);
+    QVERIFY(qAlpha(faded.pixel(l.bbox.left() + 5, y)) > 120);
+}
+
+// The glow animator prop scales Glow layers.
+void SkiaTest::glowAnimatorScalesGlowLayers()
+{
+    reloadFontCatalog({QString::fromUtf8(DRIFT_TEST_FONTS_DIR)});
+    SKIP_WITHOUT_FONTS();
+    TextStyle style;
+    style.fontFamily = QStringLiteral("Inter");
+    style.pixelSize = 80;
+    style.layers = {glowLayer(QColor(0, 200, 255), 20.0, 1.0), solidFillLayer(Qt::white)};
+    TextAnimator off;
+    off.props.glow = 0.0;
+    off.props.hasGlow = true;
+    TextStyle dimmed = style;
+    dimmed.animation.in.animators = {off};
+    dimmed.animation.in.durationUs = 1000000;
+
+    const QRectF layout(0, 0, 600, 200);
+    const QString text = QStringLiteral("GLOW");
+    const Ink lit = inkOf(skiaTextAt(animatedClip(style, text), text, layout, 1.0, 500000));
+    const Ink out = inkOf(skiaTextAt(animatedClip(dimmed, text), text, layout, 1.0, 500000));
+    QVERIFY2(lit.count > out.count + 500, qPrintable(QStringLiteral("%1 vs %2").arg(lit.count).arg(out.count)));
+
 }
 
 // Every SkSL effect compiles, and a shine layer renders as ink over its base.

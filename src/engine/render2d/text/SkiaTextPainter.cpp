@@ -70,6 +70,8 @@ struct BlockGeometry
 
 QMutex g_geometryMutex;
 QCache<quint64, std::shared_ptr<const BlockGeometry>> g_geometryCache(48);
+QMutex g_sweepMutex;
+QCache<quint64, SkPath> g_sweepCache(4096);
 
 // Glyph paths and colour-glyph blobs for a fragment set, built once per layout.
 std::shared_ptr<const BlockGeometry> geometryFor(const text::FragmentSet &set)
@@ -755,7 +757,8 @@ private:
         case TextLayerKind::Shadow:
         case TextLayerKind::Glow: {
             // Shadows and glows are silhouettes: the glyph grown by the stroke, in the layer's colour.
-            paint.setColor(toSkColor(withAlpha(layer.paint.color, alpha)));
+            const double glowAlpha = layer.kind == TextLayerKind::Glow ? qMin(1.0, alpha * p.glow) : alpha;
+            paint.setColor(toSkColor(withAlpha(layer.paint.color, glowAlpha)));
             applyFragmentWipe(paint, i);
             if (piece.emoji) {
                 SkPaint silhouette;
@@ -764,7 +767,7 @@ private:
                                           : nullptr;
                 silhouette.setImageFilter(SkImageFilters::ColorFilter(
                     SkColorFilters::Blend(toSkColor(layer.paint.color), SkBlendMode::kSrcIn), std::move(dilate)));
-                silhouette.setAlphaf(float(alpha));
+                silhouette.setAlphaf(float(glowAlpha));
                 drawEmoji(canvas, piece, &silhouette);
                 break;
             }
@@ -780,6 +783,15 @@ private:
         case TextLayerKind::Extrude: {
             if (piece.emoji)
                 break;
+            if (layer.extrudeLong) {
+                const double length = layer.width * m_scale;
+                if (length < 0.5)
+                    break;
+                applyLongShadowPaint(paint, layer, piece.glyphs.getBounds(), length, alpha);
+                applyFragmentWipe(paint, i);
+                canvas.drawPath(sweptGlyphs(i, layer.extrudeAngle, length), paint);
+                break;
+            }
             const int steps = qMax(1, layer.extrudeSteps);
             const double rad = qDegreesToRadians(layer.extrudeAngle);
             const double depth = layer.width * m_scale;
@@ -796,6 +808,24 @@ private:
         }
         }
         canvas.restore();
+    }
+
+    // The swept solid of piece `i`, kept per layout so only the first frame pays for the path union.
+    SkPath sweptGlyphs(int i, double angleDeg, double length) const
+    {
+        const SkPath &glyphs = m_pieces.at(i).glyphs;
+        if (props(i).scrambleCp != 0)
+            return sweptPath(glyphs, angleDeg, length);
+        const quint64 key = qHashMulti(m_set->key, i, qRound64(angleDeg * 100.0), qRound64(length * 100.0));
+        {
+            QMutexLocker lock(&g_sweepMutex);
+            if (const SkPath *hit = g_sweepCache.object(key))
+                return *hit;
+        }
+        SkPath swept = sweptPath(glyphs, angleDeg, length);
+        QMutexLocker lock(&g_sweepMutex);
+        g_sweepCache.insert(key, new SkPath(swept), qMax(1, swept.countPoints() / 64));
+        return swept;
     }
 
     void drawEmoji(SkCanvas &canvas, const Piece &piece, const SkPaint *paint) const

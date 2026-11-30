@@ -101,7 +101,7 @@ void GeneratorsTest::kindsAndPresetsAreConsistent()
 
 void GeneratorsTest::projectRoundTrip()
 {
-    QCOMPARE(Project::kCurrentVersion, 41);
+    QCOMPARE(Project::kCurrentVersion, 42);
     Project project;
     project.tracks().clear();
     Track track;
@@ -129,7 +129,7 @@ void GeneratorsTest::projectRoundTrip()
     project.tracks().append(textTrack);
 
     const QJsonObject json = project.toJson();
-    QCOMPARE(json.value(QStringLiteral("version")).toInt(), 41);
+    QCOMPARE(json.value(QStringLiteral("version")).toInt(), 42);
     QString error;
     const Project loaded = Project::fromJson(json, &error);
     QVERIFY2(error.isEmpty(), qPrintable(error));

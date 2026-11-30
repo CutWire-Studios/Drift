@@ -28,14 +28,17 @@
                 "params": {
                     "duration": {
                         "type": "scalar",
-                        "value": 0.9
+                        "value": 1.2
                     },
                     "ease": {
                         "type": "text",
                         "value": "linear"
                     }
                 },
-                "preset": "flicker-in"
+                "preset": "neon-flicker-in"
+            },
+            "loop": {
+                "preset": "neon-flicker"
             },
             "out": {
                 "params": {

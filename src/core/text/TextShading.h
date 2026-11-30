@@ -137,7 +137,7 @@ struct TextShadingLayer
     double offsetX = 0.0; // project px at pixelSize
     double offsetY = 0.0;
     double blur = 0.0;    // shadow blur / glow radius / soft fill, px
-    double width = 2.0;   // stroke width | extrude depth, px
+    double width = 2.0;   // stroke width | extrude depth | long-shadow length, px
     double spread = 0.0;  // shadow / glow dilation, px
     StrokeAlign strokeAlign = StrokeAlign::Outside; // the legacy outline grew outward only
     StrokeDash dash = StrokeDash::Solid;
@@ -155,6 +155,12 @@ struct TextShadingLayer
     int extrudeSteps = 8;
     double extrudeAngle = 45.0;
     double extrudeDarken = 0.5;
+    // Long shadow: instead of stacked copies, the glyph swept `width` px along extrudeAngle and filled
+    // with one gradient from the layer colour to extrudeColorEnd (invalid = the layer colour), its
+    // alpha falling by extrudeFade (0..1) toward the tail.
+    bool extrudeLong = false;
+    double extrudeFade = 0.0;
+    QColor extrudeColorEnd;
     TextLayerScope scope = TextLayerScope::All;
     int scopeRole = 0; // the role a Role scope selects
 };

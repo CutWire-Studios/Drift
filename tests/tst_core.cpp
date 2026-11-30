@@ -160,6 +160,7 @@ private slots:
     void blendModeRoundTripsEveryMode();
     void legacyBoldMigratesToFontWeight();
     void textPresetsAreWellFormed();
+    void longShadowAndGlowPropRoundTrip();
     void textStyleCatalogLoadsEveryFile();
     void userTextPresetsRoundTrip();
     void effectStackJsonRoundTrip();
@@ -1481,7 +1482,7 @@ void CoreTest::subtitleCueSerialization()
 
 void CoreTest::subtitleCueWordsRoundTripAndLegacy()
 {
-    QCOMPARE(drift::Project::kCurrentVersion, 41);
+    QCOMPARE(drift::Project::kCurrentVersion, 42);
     drift::Project project;
     project.tracks().clear();
     project.tracks().append(drift::Track{.type = drift::TrackType::Subtitle});
@@ -1502,7 +1503,7 @@ void CoreTest::subtitleCueWordsRoundTripAndLegacy()
     project.tracks()[0].clips.append(clip);
 
     QJsonObject json = project.toJson();
-    QCOMPARE(json.value(QStringLiteral("version")).toInt(), 41);
+    QCOMPARE(json.value(QStringLiteral("version")).toInt(), 42);
     QString error;
     drift::Project loaded = drift::Project::fromJson(json, &error);
     QVERIFY2(error.isEmpty(), qPrintable(error));
@@ -2567,6 +2568,49 @@ void CoreTest::textStyleCatalogLoadsEveryFile()
     QVERIFY(!drift::textPresetIsCaption(*drift::textPresetForId(QStringLiteral("neon"))));
 }
 
+void CoreTest::longShadowAndGlowPropRoundTrip()
+{
+    drift::TextShadingLayer layer = drift::solidFillLayer(QColor(10, 20, 30), QStringLiteral("shadow"));
+    layer.kind = drift::TextLayerKind::Extrude;
+    const QJsonObject plain = drift::textShadingLayerToJson(layer);
+    QVERIFY(!plain.contains(QStringLiteral("extrudeMode")));
+    QVERIFY(!plain.contains(QStringLiteral("extrudeFade")));
+    QVERIFY(!plain.contains(QStringLiteral("extrudeColorEnd")));
+
+    QList<drift::TextShadingLayer> stacked{layer};
+    layer.extrudeLong = true;
+    layer.extrudeFade = 0.6;
+    layer.extrudeColorEnd = QColor(255, 0, 0, 0);
+    layer.width = 180.0;
+    const QJsonObject json = drift::textShadingLayerToJson(layer);
+    QCOMPARE(json.value(QStringLiteral("extrudeMode")).toString(), QStringLiteral("long"));
+    const drift::TextShadingLayer back = drift::textShadingLayerFromJson(json);
+    QVERIFY(back.extrudeLong);
+    QCOMPARE(back.extrudeFade, 0.6);
+    QCOMPARE(back.extrudeColorEnd, QColor(255, 0, 0, 0));
+    QCOMPARE(drift::textShadingLayerToJson(back), json);
+    const quint64 longHash = drift::textLayersHash({layer});
+    QVERIFY(longHash != drift::textLayersHash(stacked));
+    layer.extrudeFade = 0.3;
+    QVERIFY(longHash != drift::textLayersHash({layer}));
+    layer.extrudeFade = 0.6;
+    layer.extrudeColorEnd = QColor(0, 255, 0, 0);
+    QVERIFY(longHash != drift::textLayersHash({layer}));
+
+    drift::TextAnimationSet set;
+    drift::TextAnimator flick;
+    flick.props.glow = 40.0;
+    flick.props.hasGlow = true;
+    set.loop.animators = {flick};
+    const quint64 before = drift::textAnimationSetHash(set);
+    const drift::TextAnimationSet round = drift::textAnimationSetFromJson(drift::textAnimationSetToJson(set));
+    QVERIFY(round.loop.animators.at(0).props.hasGlow);
+    QCOMPARE(round.loop.animators.at(0).props.glow.value, 40.0);
+    QCOMPARE(drift::textAnimationSetHash(round), before);
+    set.loop.animators[0].props.glow = 80.0;
+    QVERIFY(drift::textAnimationSetHash(set) != before);
+}
+
 void CoreTest::textPresetsAreWellFormed()
 {
     const QList<drift::TextPreset> presets = drift::textPresets();
@@ -2774,7 +2818,7 @@ void CoreTest::sourceLabAnnotationsRoundTrip()
 
     const QJsonObject json = project.toJson();
     QCOMPARE(json.value(QStringLiteral("version")).toInt(), drift::Project::kCurrentVersion);
-    QCOMPARE(drift::Project::kCurrentVersion, 41);
+    QCOMPARE(drift::Project::kCurrentVersion, 42);
 
     QString error;
     const drift::Project loaded = drift::Project::fromJson(json, &error);
@@ -8561,7 +8605,7 @@ void CoreTest::textAnimationPresetsAreWellFormed()
     for (const char *id : {"fade", "slide-up", "slide-down", "slide-left", "slide-right", "pop", "blur-in", "typewriter",
                            "rise", "bounce", "wave", "glitch-in", "flip", "squash", "flicker-in", "sway", "skew-slide",
                            "pop-overshoot", "supersize", "blur-in-accumulate", "rise-by-line", "tracking-tighten", "shake",
-                           "slice-wipe", "decoder", "echo", "rainbow-echo"})
+                           "slice-wipe", "decoder", "echo", "rainbow-echo", "neon-flicker", "neon-flicker-in"})
         QVERIFY2(ids.contains(QLatin1String(id)), id);
 
     // Out mirrors the displacement so an exit leaves the way its entrance arrived.

@@ -181,6 +181,8 @@ struct TextAnimatorProps
     bool hasFillOpacity = false;
     TextAnimParam strokeOpacity{100.0};
     bool hasStrokeOpacity = false;
+    TextAnimParam glow{100.0}; // percent: scales the opacity of Glow layers
+    bool hasGlow = false;
     QColor fillColor;
     bool hasFillColor = false;
     QColor strokeColor;
@@ -333,6 +335,7 @@ struct FragmentProps
     double opacity = 1.0;
     double fillOpacity = 1.0;
     double strokeOpacity = 1.0;
+    double glow = 1.0;
     double blurPx = 0.0;
     double tracking = 0.0; // the raw per-fragment tracking that produced part of dx
     double lineSpacing = 0.0;

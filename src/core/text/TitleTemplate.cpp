@@ -103,6 +103,10 @@ TextStyle textStyleOf(const QJsonObject &e, double refH)
                                   shadow.value(QStringLiteral("y")).toDouble(0.08) * s.pixelSize,
                                   shadow.value(QStringLiteral("blur")).toDouble(0.15) * s.pixelSize,
                                   shadow.value(QStringLiteral("opacity")).toDouble(0.5)));
+        if (shadow.value(QStringLiteral("glow")).toBool(false)) {
+            layers.last().kind = TextLayerKind::Glow;
+            layers.last().id = QStringLiteral("glow");
+        }
     }
     const QJsonObject stroke = e.value(QStringLiteral("stroke")).toObject();
     if (!stroke.isEmpty()) {
@@ -487,13 +491,19 @@ std::optional<TitleTemplate> titleTemplateFromClips(const QList<Clip> &clips, in
                 e.insert(QStringLiteral("wrap"), false);
             e.insert(QStringLiteral("color"), colorName(s.primaryColor()));
 
-            if (const TextShadingLayer *shadow = firstTextLayerOfKind(s.layers, TextLayerKind::Shadow)) {
-                e.insert(QStringLiteral("shadow"),
-                         QJsonObject{{QStringLiteral("color"), colorName(shadow->paint.color)},
-                                     {QStringLiteral("x"), fraction(shadow->offsetX / px)},
-                                     {QStringLiteral("y"), fraction(shadow->offsetY / px)},
-                                     {QStringLiteral("blur"), fraction(shadow->blur / px)},
-                                     {QStringLiteral("opacity"), fraction(shadow->opacity)}});
+            const TextShadingLayer *shadow = firstTextLayerOfKind(s.layers, TextLayerKind::Shadow);
+            const bool glow = !shadow;
+            if (glow)
+                shadow = firstTextLayerOfKind(s.layers, TextLayerKind::Glow);
+            if (shadow) {
+                QJsonObject shadowJson{{QStringLiteral("color"), colorName(shadow->paint.color)},
+                                       {QStringLiteral("x"), fraction(shadow->offsetX / px)},
+                                       {QStringLiteral("y"), fraction(shadow->offsetY / px)},
+                                       {QStringLiteral("blur"), fraction(shadow->blur / px)},
+                                       {QStringLiteral("opacity"), fraction(shadow->opacity)}};
+                if (glow)
+                    shadowJson.insert(QStringLiteral("glow"), true);
+                e.insert(QStringLiteral("shadow"), shadowJson);
             }
             if (const TextShadingLayer *stroke = firstTextLayerOfKind(s.layers, TextLayerKind::Stroke)) {
                 e.insert(QStringLiteral("stroke"),

@@ -1,0 +1,147 @@
+{
+  "format": 1,
+  "id": "neon-flicker-in",
+  "label": "Neon ignition",
+  "category": "light",
+  "sampleText": "OPEN",
+  "slots": [
+    "in"
+  ],
+  "order": 456,
+  "defaults": {
+    "unit": "block",
+    "duration": 1.2,
+    "ease": "linear"
+  },
+  "flags": {
+    "unitLocked": true,
+    "orderLocked": true,
+    "easeLocked": true
+  },
+  "animators": [
+    {
+      "selectors": [],
+      "props": {
+        "opacity": {
+          "value": 100,
+          "curve": {
+            "keyframes": [
+              {
+                "timeUs": 0,
+                "value": 0,
+                "hold": true
+              },
+              {
+                "timeUs": 83333,
+                "value": 70,
+                "hold": true
+              },
+              {
+                "timeUs": 133333,
+                "value": 0,
+                "hold": true
+              },
+              {
+                "timeUs": 250000,
+                "value": 80,
+                "hold": true
+              },
+              {
+                "timeUs": 300000,
+                "value": 20,
+                "hold": true
+              },
+              {
+                "timeUs": 400000,
+                "value": 90,
+                "hold": true
+              },
+              {
+                "timeUs": 450000,
+                "value": 30,
+                "hold": true
+              },
+              {
+                "timeUs": 583333,
+                "value": 100,
+                "hold": true
+              },
+              {
+                "timeUs": 1000000,
+                "value": 100,
+                "hold": true
+              }
+            ]
+          }
+        },
+        "glow": {
+          "value": 100,
+          "curve": {
+            "keyframes": [
+              {
+                "timeUs": 0,
+                "value": 0,
+                "hold": true
+              },
+              {
+                "timeUs": 83333,
+                "value": 40,
+                "hold": true
+              },
+              {
+                "timeUs": 133333,
+                "value": 0,
+                "hold": true
+              },
+              {
+                "timeUs": 250000,
+                "value": 60,
+                "hold": true
+              },
+              {
+                "timeUs": 300000,
+                "value": 0,
+                "hold": true
+              },
+              {
+                "timeUs": 400000,
+                "value": 70,
+                "hold": true
+              },
+              {
+                "timeUs": 450000,
+                "value": 10,
+                "hold": true
+              },
+              {
+                "timeUs": 583333,
+                "value": 45,
+                "hold": true
+              },
+              {
+                "timeUs": 650000,
+                "value": 100,
+                "hold": true
+              },
+              {
+                "timeUs": 700000,
+                "value": 70,
+                "hold": true
+              },
+              {
+                "timeUs": 766667,
+                "value": 100,
+                "hold": true
+              },
+              {
+                "timeUs": 1000000,
+                "value": 100,
+                "hold": true
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
