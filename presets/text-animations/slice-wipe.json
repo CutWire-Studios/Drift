@@ -1,0 +1,15 @@
+{
+  "format": 1, "id": "slice-wipe", "label": "Slice", "category": "kinetic", "sampleText": "Cinematic",
+  "slots": ["in", "out"], "order": 175,
+  "defaults": { "unit": "block", "duration": 0.7, "ease": "easeOut" },
+  "flags": { "unitLocked": true, "orderLocked": true, "mirrorForOut": false },
+  "params": [
+    { "id": "count", "type": "scalar", "label": "Bands", "unit": "", "min": 2, "max": 12, "step": 1, "default": 5 },
+    { "id": "angle", "type": "scalar", "label": "Angle", "unit": "°", "min": -90, "max": 90, "step": 5, "default": 0 },
+    { "id": "offset", "type": "scalar", "label": "Travel", "unit": "px", "min": 20, "max": 600, "step": 10, "default": 160 }
+  ],
+  "animators": [ {
+    "selectors": [ "stagger" ],
+    "props": { "slice": { "enabled": true, "count": "{count}", "angleDeg": "{angle}", "offsetPx": "{offset}" } }
+  } ]
+}

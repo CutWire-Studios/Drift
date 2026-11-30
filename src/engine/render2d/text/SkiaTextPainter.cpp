@@ -59,6 +59,7 @@ struct Piece
     bool accent = false;
     int role = 0;
     QColor markColor;
+    SkFont font;             // the outline's font, to draw a substitute glyph in
     sk_sp<SkTextBlob> emoji; // colour-glyph cluster (no outline), drawn as glyphs in block coordinates
 };
 
@@ -97,6 +98,7 @@ std::shared_ptr<const BlockGeometry> geometryFor(const text::FragmentSet &set)
                 piece.emoji = SkTextBlob::MakeFromPosGlyphs(geometry.glyphs, geometry.positions, geometry.font);
             } else {
                 piece.glyphs = geometry.path;
+                piece.font = geometry.font;
             }
         }
         geometry->pieces.append(piece);
@@ -303,6 +305,51 @@ public:
     void paint(SkCanvas &canvas) const override
     {
         canvas.translate(float(m_bleed), float(m_bleed));
+        const textanim::BlockProps &block = m_frame.block;
+        if (block.sliceProgress >= 0.0 && !m_set->ink.isEmpty()) {
+            const int count = block.sliceCount;
+            const QPointF c = m_set->ink.center();
+            const double rad = qDegreesToRadians(block.sliceAngle);
+            const double extent = std::abs(m_set->ink.width() * std::sin(rad)) + std::abs(m_set->ink.height() * std::cos(rad));
+            constexpr double kStagger = 0.6;
+            constexpr float kFar = 1e5f;
+            for (int k = 0; k < count; ++k) {
+                const double t = count > 1 ? double(k) / (count - 1) : 0.0;
+                const double pk = qBound(0.0, block.sliceProgress * (1.0 + kStagger) - kStagger * t, 1.0);
+                if (pk <= 0.0)
+                    continue;
+                const float top = k == 0 ? -kFar : float(-extent / 2.0 + extent * k / count);
+                const float bottom = k == count - 1 ? kFar : float(-extent / 2.0 + extent * (k + 1) / count);
+                canvas.save();
+                canvas.translate(float(c.x()), float(c.y()));
+                canvas.rotate(float(block.sliceAngle));
+                canvas.clipRect(SkRect::MakeLTRB(-kFar, top, kFar, bottom));
+                canvas.translate(float((k % 2 ? 1.0 : -1.0) * block.sliceOffsetPx * (1.0 - pk)), 0.0f);
+                canvas.rotate(float(-block.sliceAngle));
+                canvas.translate(float(-c.x()), float(-c.y()));
+                SkPaint alpha;
+                alpha.setAlphaf(float(pk));
+                canvas.saveLayer(nullptr, &alpha);
+                paintContent(canvas);
+                canvas.restore();
+                canvas.restore();
+            }
+        } else {
+            paintContent(canvas);
+        }
+
+        if (m_frame.block.wipeProgress >= 0.0) {
+            SkPaint mask;
+            mask.setBlendMode(SkBlendMode::kDstIn);
+            mask.setShader(wipeShader(m_set->ink, m_frame.block.wipeAngle, m_frame.block.wipeProgress,
+                                      m_frame.block.wipeSoftness));
+            canvas.drawPaint(mask);
+        }
+    }
+
+private:
+    void paintContent(SkCanvas &canvas) const
+    {
         SkPaint fill;
         fill.setAntiAlias(true);
 
@@ -341,6 +388,8 @@ public:
             }
         }
 
+        drawEcho(canvas);
+
         // Fully opaque fragments are drawn layer by layer, so every stroke sits under every fill.
         // A fragment mid-fade is drawn on its own translucent layer instead, so the stroke and
         // fill fade as one and the stroke never shows through the glyph.
@@ -365,17 +414,8 @@ public:
         drawRoleUnderlines(canvas);
         drawStrikethrough(canvas);
         drawCaret(canvas);
-
-        if (m_frame.block.wipeProgress >= 0.0) {
-            SkPaint mask;
-            mask.setBlendMode(SkBlendMode::kDstIn);
-            mask.setShader(wipeShader(m_set->ink, m_frame.block.wipeAngle, m_frame.block.wipeProgress,
-                                      m_frame.block.wipeSoftness));
-            canvas.drawPaint(mask);
-        }
     }
 
-private:
     const textanim::FragmentProps &props(int i) const
     {
         static const textanim::FragmentProps kIdentity;
@@ -451,6 +491,8 @@ private:
             }
         }
         for (int i = 0; i < m_pieces.size(); ++i) {
+            if (const char32_t cp = props(i).scrambleCp; cp != 0 && !m_pieces.at(i).emoji)
+                substituteGlyph(m_pieces[i], cp);
             const Piece &piece = m_pieces.at(i);
             const textanim::FragmentProps &p = props(i);
             const QPointF anchor = anchorFor(i);
@@ -486,6 +528,19 @@ private:
             m_strokeJoin = stroke->join;
             m_strokeMiter = stroke->miterLimit;
         }
+    }
+
+    // The glyph alone, shaped from the piece's own font and centred in its cell on the baseline.
+    static void substituteGlyph(Piece &piece, char32_t cp)
+    {
+        const SkGlyphID glyph = piece.font.unicharToGlyph(SkUnichar(cp));
+        if (glyph == 0)
+            return;
+        const std::optional<SkPath> outline = piece.font.getPath(glyph);
+        if (!outline)
+            return;
+        const float x = float(piece.cellRect.center().x()) - piece.font.getWidth(glyph) * 0.5f;
+        piece.glyphs = outline->makeTransform(SkMatrix::Translate(x, float(piece.baselineY)));
     }
 
     // The front-most enabled fill: the one the legacy accent colour overrides.
@@ -735,6 +790,48 @@ private:
     void drawEmoji(SkCanvas &canvas, const Piece &piece, const SkPaint *paint) const
     {
         canvas.drawTextBlob(piece.emoji, 0, 0, paint ? *paint : SkPaint());
+    }
+
+    // Stroked copies of the block that grow and fade outward; time alone drives the drift.
+    void drawEcho(SkCanvas &canvas) const
+    {
+        const textanim::BlockProps &block = m_frame.block;
+        if (block.echoAmount <= 0.0 || m_set->ink.isEmpty())
+            return;
+        const TextAnimEcho &echo = block.echo;
+        const int count = qMax(1, echo.count);
+        const double phase = echo.speedHz > 0.0 ? std::fmod(m_timeSec * echo.speedHz, 1.0) : 0.0;
+        const QPointF c = m_set->ink.center();
+        SkPaint stroke;
+        stroke.setAntiAlias(true);
+        stroke.setStyle(SkPaint::kStroke_Style);
+        stroke.setStrokeWidth(float(qMax(0.5, echo.width * m_scale)));
+        stroke.setStrokeJoin(SkPaint::kRound_Join);
+        for (int k = count - 1; k >= 0; --k) {
+            const double f = k + phase;
+            const double alpha = block.echoAmount * qBound(0.0, f * 2.0, 1.0) * (1.0 - f / count);
+            if (alpha <= 0.0)
+                continue;
+            QColor color = echo.color;
+            if (echo.rainbow)
+                color = QColor::fromHsvF(std::fmod(f / count * 0.85, 1.0), 0.85, 1.0);
+            stroke.setColor(toSkColor(withAlpha(color, alpha)));
+            canvas.save();
+            canvas.translate(float(echo.offsetX * f * m_scale), float(echo.offsetY * f * m_scale));
+            canvas.translate(float(c.x()), float(c.y()));
+            const float grow = float(1.0 + echo.scaleStep / 100.0 * f);
+            canvas.scale(grow, grow);
+            canvas.translate(float(-c.x()), float(-c.y()));
+            for (int i = 0; i < m_pieces.size(); ++i) {
+                if (!visible(i) || m_pieces.at(i).emoji)
+                    continue;
+                canvas.save();
+                canvas.concat(m_matrices.at(i));
+                canvas.drawPath(m_pieces.at(i).glyphs, stroke);
+                canvas.restore();
+            }
+            canvas.restore();
+        }
     }
 
     void drawUnderline(SkCanvas &canvas) const
@@ -1003,7 +1100,9 @@ TextPainterResult makeTextPainter(const TextPaintRequest &request)
     const textanim::Bounds &env = request.envelope;
     const double rotationPad = env.maxRotationDeg > 0.0 ? maxCell * 0.5 : 0.0;
     const double envelope = qMax(env.maxDx, env.maxDy) + env.maxBlurPx * 2.0 + (env.maxScale - 1.0) * maxCell * 0.5
-                            + rotationPad + env.maxTrackingPx * lines * 0.5 + (anyEmoji ? maxCell * 0.1 : 0.0);
+                            + rotationPad + env.maxTrackingPx * lines * 0.5 + (anyEmoji ? maxCell * 0.1 : 0.0)
+                            + env.maxGrow * qMax(request.layoutRect.width(), request.layoutRect.height()) * 0.5
+                            + env.maxExtraPx;
     const double bleed = std::ceil((text::bleedFor(style) + style.pixelSize * (maxWordScale - 1.0)) * scale + envelope) + 2.0;
     const int imageW = qMax(1, qRound(request.layoutRect.width() + bleed * 2.0));
     const int imageH = qMax(1, qRound(request.layoutRect.height() + bleed * 2.0));

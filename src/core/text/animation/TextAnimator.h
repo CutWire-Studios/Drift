@@ -134,6 +134,37 @@ struct TextAnimWipe
     double softness = 0.3;   // edge width as a fraction of the masked box
 };
 
+// Whole-block reveal as `count` bands (rotated by angleDeg) sliding in from alternating sides.
+struct TextAnimSlice
+{
+    bool enabled = false;
+    int count = 5;
+    double angleDeg = 0.0;
+    double offsetPx = 120.0; // project px each band travels
+};
+
+// Characters with coverage > 0 show random glyphs from `charset` that change at `rateHz`.
+struct TextAnimScramble
+{
+    bool enabled = false;
+    QString charset; // empty = the built-in set
+    double rateHz = 20.0;
+};
+
+// Stroked copies of the whole block behind it, drifting outward; coverage scales their opacity.
+struct TextAnimEcho
+{
+    bool enabled = false;
+    int count = 4;
+    double scaleStep = 6.0; // percent per copy
+    double offsetX = 0.0;   // project px per copy
+    double offsetY = 0.0;
+    double width = 3.0;     // stroke, project px
+    bool rainbow = false;
+    double speedHz = 0.5;   // cycles per second of the outward drift; 0 = still
+    QColor color{255, 255, 255};
+};
+
 // The deltas an animator applies at coverage 1. Mirrors skottie's AnimatedProps plus skew and a
 // soft-mask wipe. Position/tracking are additive, scale multiplicative, opacity and colours lerp.
 struct TextAnimatorProps
@@ -161,6 +192,9 @@ struct TextAnimatorProps
     TextAnimParam lineSpacing{0.0}; // project px
     TextAnimParam strokeWidth{0.0}; // project px, additive
     TextAnimWipe wipe;
+    TextAnimSlice slice;       // block animators only
+    TextAnimScramble scramble; // per-fragment animators only
+    TextAnimEcho echo;         // block animators only
 };
 
 struct TextAnimator
@@ -308,6 +342,7 @@ struct FragmentProps
     double wipeProgress = -1.0; // revealed fraction 0..1; -1 = no wipe
     double wipeAngle = -90.0;
     double wipeSoftness = 0.3;
+    char32_t scrambleCp = 0;    // a glyph to draw in place of the real one; 0 = the real one
     bool hidden = false;
     bool wordAnchor = false;    // scale / rotate about the whole word, whatever the anchor grouping
 };
@@ -324,6 +359,12 @@ struct BlockProps
     double wipeProgress = -1.0;
     double wipeAngle = -90.0;
     double wipeSoftness = 0.3;
+    double sliceProgress = -1.0; // 0..1 while the bands are still sliding; -1 = none
+    int sliceCount = 5;
+    double sliceAngle = 0.0;
+    double sliceOffsetPx = 0.0;  // render px
+    double echoAmount = -1.0;    // 0..1 opacity scale; <= 0 = no echo
+    TextAnimEcho echo;
 };
 
 struct CaretState
@@ -401,6 +442,9 @@ void applyWordAnimation(Frame &frame, const TextAnimationSet &set, const Resolve
                         const QList<FragmentInfo> &fragments, int wordIndex, TimeUs wordStartUs,
                         TimeUs wordEndUs, const EvalContext &ctx);
 
+// The glyph a scrambled fragment shows: deterministic in (seed, time quantised to rateHz).
+char32_t scrambleGlyph(const TextAnimScramble &scramble, int seed, TimeUs timelineUs);
+
 // The coverage a Karaoke selector gives word `wordIndex` at ctx.timelineUs.
 double karaokeCoverage(const TextRangeSelector &selector, int wordIndex, const EvalContext &ctx);
 
@@ -427,6 +471,8 @@ struct Bounds
     double maxScale = 1.0;
     double maxRotationDeg = 0.0;
     double maxTrackingPx = 0.0;
+    double maxGrow = 0.0;    // fraction of the block's larger side the echo copies reach
+    double maxExtraPx = 0.0; // render px: slice travel, echo offset and stroke
 };
 Bounds animationBounds(const ResolvedSlots &resolved, const EvalContext &ctx);
 

@@ -422,7 +422,7 @@ QColor lerpColor(const QColor &a, const QColor &b, double t)
 
 // The props that stay per fragment even for a whole-block animator.
 void applyFragmentProps(const TextAnimatorProps &p, double a, double progress, FragmentProps &out,
-                        const EvalContext &ctx, bool includeMotion)
+                        const EvalContext &ctx, bool includeMotion, int seed)
 {
     const double ap = std::max(a, 0.0);
     if (includeMotion) {
@@ -440,6 +440,8 @@ void applyFragmentProps(const TextAnimatorProps &p, double a, double progress, F
             out.wipeAngle = p.wipe.angleDeg;
             out.wipeSoftness = p.wipe.softness;
         }
+        if (p.scramble.enabled && a > 0.0)
+            out.scrambleCp = scrambleGlyph(p.scramble, seed, ctx.timelineUs);
     }
     out.skew += p.skew.at(progress) * a;
     out.tracking += resolveLength(p.tracking.at(progress), p.trackingUnit, true, 0.0, ctx) * a;
@@ -471,6 +473,19 @@ void applyBlockProps(const TextAnimatorProps &p, double a, double progress, Bloc
         out.wipeProgress = out.wipeProgress < 0.0 ? revealed : std::min(out.wipeProgress, revealed);
         out.wipeAngle = p.wipe.angleDeg;
         out.wipeSoftness = p.wipe.softness;
+    }
+    if (p.slice.enabled) {
+        const double revealed = 1.0 - clamp01(a);
+        if (revealed < 1.0) {
+            out.sliceProgress = out.sliceProgress < 0.0 ? revealed : std::min(out.sliceProgress, revealed);
+            out.sliceCount = std::max(1, p.slice.count);
+            out.sliceAngle = p.slice.angleDeg;
+            out.sliceOffsetPx = p.slice.offsetPx * ctx.renderScale;
+        }
+    }
+    if (p.echo.enabled) {
+        out.echoAmount = std::max(out.echoAmount, clamp01(a));
+        out.echo = p.echo;
     }
 }
 
@@ -529,14 +544,14 @@ bool isIdentity(const FragmentProps &p)
         && qFuzzyCompare(p.scaleY, 1.0) && qFuzzyIsNull(p.rotation) && qFuzzyIsNull(p.skew)
         && qFuzzyCompare(p.opacity, 1.0) && qFuzzyCompare(p.fillOpacity, 1.0)
         && qFuzzyCompare(p.strokeOpacity, 1.0) && qFuzzyIsNull(p.blurPx)
-        && qFuzzyIsNull(p.strokeWidthDelta) && !p.fillColor && !p.strokeColor && p.wipeProgress < 0.0;
+        && qFuzzyIsNull(p.strokeWidthDelta) && !p.fillColor && !p.strokeColor && p.wipeProgress < 0.0 && p.scrambleCp == 0;
 }
 
 bool isIdentity(const BlockProps &b)
 {
     return qFuzzyIsNull(b.dx) && qFuzzyIsNull(b.dy) && qFuzzyCompare(b.scale, 1.0)
         && qFuzzyIsNull(b.rotation) && qFuzzyCompare(b.opacity, 1.0) && qFuzzyIsNull(b.blurPx)
-        && b.wipeProgress < 0.0;
+        && b.wipeProgress < 0.0 && b.sliceProgress < 0.0 && b.echoAmount <= 0.0;
 }
 
 qint64 q(double v)
@@ -548,11 +563,11 @@ quint64 poseHashOf(const Frame &frame)
 {
     quint64 h = qHashMulti(0, q(frame.block.dx), q(frame.block.dy), q(frame.block.scale),
                            q(frame.block.rotation), q(frame.block.opacity), q(frame.block.blurPx),
-                           q(frame.block.wipeProgress));
+                           q(frame.block.wipeProgress), q(frame.block.sliceProgress), q(frame.block.echoAmount));
     for (const FragmentProps &p : frame.props) {
         h = qHashMulti(h, q(p.dx), q(p.dy), q(p.scaleX), q(p.scaleY), q(p.rotation), q(p.skew),
                        q(p.opacity), q(p.fillOpacity), q(p.strokeOpacity), q(p.blurPx),
-                       q(p.strokeWidthDelta), q(p.wipeProgress),
+                       q(p.strokeWidthDelta), q(p.wipeProgress), quint32(p.scrambleCp),
                        p.fillColor ? p.fillColor->rgba() : 0u, p.strokeColor ? p.strokeColor->rgba() : 0u);
     }
     return h;
@@ -695,6 +710,16 @@ double staggerCoverage(const TextRangeSelector &sel, double slot, TimeUs elapsed
     return 1.0 - sel.ease.value(settled);
 }
 
+char32_t scrambleGlyph(const TextAnimScramble &scramble, int seed, TimeUs timelineUs)
+{
+    static const QString kDefault = QStringLiteral("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#$%&@");
+    const QList<uint> set = (scramble.charset.isEmpty() ? kDefault : scramble.charset).toUcs4();
+    const double rate = std::max(0.1, scramble.rateHz);
+    const qint64 tick = static_cast<qint64>(std::floor(static_cast<double>(timelineUs) / 1e6 * rate));
+    const double h = hash01(static_cast<quint32>(seed) + 1u, static_cast<quint32>(tick));
+    return static_cast<char32_t>(set.at(std::min<int>(set.size() - 1, static_cast<int>(h * set.size()))));
+}
+
 double karaokeCoverage(const TextRangeSelector &sel, int wordIndex, const EvalContext &ctx)
 {
     const int active = ctx.activeWordIndex;
@@ -783,8 +808,10 @@ Frame evaluateTextAnimation(const TextAnimationSet &set, const ResolvedSlots &re
                 for (const TextRangeSelector &sel : animator.selectors)
                     a = combineCoverage(sel.mode, a, selectorCoverage(sel, probe, domains, st, ctx));
                 applyBlockProps(animator.props, a, st.progress, frame.block, ctx);
+                if (animator.props.echo.enabled && a > 0.0)
+                    timeDriven = true;
                 for (FragmentProps &p : frame.props)
-                    applyFragmentProps(animator.props, a, st.progress, p, ctx, false);
+                    applyFragmentProps(animator.props, a, st.progress, p, ctx, false, 0);
                 continue;
             }
             for (int i = 0; i < n; ++i) {
@@ -794,7 +821,8 @@ Frame evaluateTextAnimation(const TextAnimationSet &set, const ResolvedSlots &re
                 coverage[i] = a;
             }
             for (int i = 0; i < n; ++i)
-                applyFragmentProps(animator.props, coverage[i], st.progress, frame.props[i], ctx, true);
+                applyFragmentProps(animator.props, coverage[i], st.progress, frame.props[i], ctx, true,
+                                   fragments[i].charIndex);
         }
     };
     runSlot(resolved.in, inTime);
@@ -931,6 +959,13 @@ Bounds animationBounds(const ResolvedSlots &resolved, const EvalContext &ctx)
                 b.maxScale *= scale * kOvershoot;
             b.maxRotationDeg += p.rotation.maxAbs();
             b.maxTrackingPx += std::abs(resolveLength(p.tracking.maxAbs(), p.trackingUnit, true, 0.0, ctx));
+            if (p.slice.enabled)
+                b.maxExtraPx += p.slice.offsetPx * ctx.renderScale;
+            if (p.echo.enabled) {
+                b.maxGrow += p.echo.count * p.echo.scaleStep / 100.0;
+                b.maxExtraPx += (p.echo.count * (std::abs(p.echo.offsetX) + std::abs(p.echo.offsetY)) + p.echo.width)
+                                * ctx.renderScale;
+            }
         }
     };
     visit(resolved.in);
@@ -1222,6 +1257,25 @@ QJsonObject textAnimatorToJson(const TextAnimator &a)
         props.insert(QStringLiteral("wipe"), QJsonObject{{QStringLiteral("enabled"), true},
                                                          {QStringLiteral("angleDeg"), p.wipe.angleDeg},
                                                          {QStringLiteral("softness"), p.wipe.softness}});
+    if (p.slice.enabled)
+        props.insert(QStringLiteral("slice"), QJsonObject{{QStringLiteral("enabled"), true},
+                                                          {QStringLiteral("count"), p.slice.count},
+                                                          {QStringLiteral("angleDeg"), p.slice.angleDeg},
+                                                          {QStringLiteral("offsetPx"), p.slice.offsetPx}});
+    if (p.scramble.enabled)
+        props.insert(QStringLiteral("scramble"), QJsonObject{{QStringLiteral("enabled"), true},
+                                                             {QStringLiteral("charset"), p.scramble.charset},
+                                                             {QStringLiteral("rateHz"), p.scramble.rateHz}});
+    if (p.echo.enabled)
+        props.insert(QStringLiteral("echo"), QJsonObject{{QStringLiteral("enabled"), true},
+                                                         {QStringLiteral("count"), p.echo.count},
+                                                         {QStringLiteral("scaleStep"), p.echo.scaleStep},
+                                                         {QStringLiteral("offsetX"), p.echo.offsetX},
+                                                         {QStringLiteral("offsetY"), p.echo.offsetY},
+                                                         {QStringLiteral("width"), p.echo.width},
+                                                         {QStringLiteral("rainbow"), p.echo.rainbow},
+                                                         {QStringLiteral("speedHz"), p.echo.speedHz},
+                                                         {QStringLiteral("color"), p.echo.color.name(QColor::HexArgb)}});
     QJsonArray selectors;
     for (const TextRangeSelector &s : a.selectors)
         selectors.append(textRangeSelectorToJson(s));
@@ -1280,6 +1334,32 @@ TextAnimator textAnimatorFromJson(const QJsonObject &o)
         p.wipe.enabled = jsonBool(wipe.value(QStringLiteral("enabled")), true);
         p.wipe.angleDeg = wipe.value(QStringLiteral("angleDeg")).toDouble(p.wipe.angleDeg);
         p.wipe.softness = wipe.value(QStringLiteral("softness")).toDouble(p.wipe.softness);
+    }
+    const QJsonObject slice = props.value(QStringLiteral("slice")).toObject();
+    if (!slice.isEmpty()) {
+        p.slice.enabled = jsonBool(slice.value(QStringLiteral("enabled")), true);
+        p.slice.count = slice.value(QStringLiteral("count")).toInt(p.slice.count);
+        p.slice.angleDeg = slice.value(QStringLiteral("angleDeg")).toDouble(p.slice.angleDeg);
+        p.slice.offsetPx = slice.value(QStringLiteral("offsetPx")).toDouble(p.slice.offsetPx);
+    }
+    const QJsonObject scramble = props.value(QStringLiteral("scramble")).toObject();
+    if (!scramble.isEmpty()) {
+        p.scramble.enabled = jsonBool(scramble.value(QStringLiteral("enabled")), true);
+        p.scramble.charset = scramble.value(QStringLiteral("charset")).toString();
+        p.scramble.rateHz = scramble.value(QStringLiteral("rateHz")).toDouble(p.scramble.rateHz);
+    }
+    const QJsonObject echo = props.value(QStringLiteral("echo")).toObject();
+    if (!echo.isEmpty()) {
+        p.echo.enabled = jsonBool(echo.value(QStringLiteral("enabled")), true);
+        p.echo.count = echo.value(QStringLiteral("count")).toInt(p.echo.count);
+        p.echo.scaleStep = echo.value(QStringLiteral("scaleStep")).toDouble(p.echo.scaleStep);
+        p.echo.offsetX = echo.value(QStringLiteral("offsetX")).toDouble(p.echo.offsetX);
+        p.echo.offsetY = echo.value(QStringLiteral("offsetY")).toDouble(p.echo.offsetY);
+        p.echo.width = echo.value(QStringLiteral("width")).toDouble(p.echo.width);
+        p.echo.rainbow = jsonBool(echo.value(QStringLiteral("rainbow")), false);
+        p.echo.speedHz = echo.value(QStringLiteral("speedHz")).toDouble(p.echo.speedHz);
+        if (echo.contains(QStringLiteral("color")))
+            p.echo.color = QColor(echo.value(QStringLiteral("color")).toString());
     }
     return a;
 }

@@ -173,6 +173,8 @@ private slots:
     void karaokeEnvelopeCoverage();
     void wordAnimationFiresInsideItsWindow();
     void captionHighlightAndUnderlineRoundTrip();
+    void scrambleSliceEchoAnimators();
+    void captionLibraryPresetsBehave();
     void caretTiming();
     void animationBoundsCoverTheEnvelope();
     void textStyleMigratesFromV6();
@@ -2588,7 +2590,8 @@ void CoreTest::textPresetsAreWellFormed()
         QVERIFY(accent.sizeScale > 0.0);
         if (accent.rule != drift::WordAccentRule::None) {
             QVERIFY(accent.colorEnabled || accent.outlineEnabled || accent.highlight.enabled
-                    || !qFuzzyCompare(accent.sizeScale, 1.0));
+                    || !qFuzzyCompare(accent.sizeScale, 1.0)
+                    || drift::textRoleStyle(preset.style, drift::kRoleActive).underline.enabled);
         }
         if (accent.colorEnabled)
             QVERIFY(accent.color.isValid());
@@ -7964,6 +7967,184 @@ void CoreTest::captionHighlightAndUnderlineRoundTrip()
     QVERIFY(!json.contains(QStringLiteral("underline")));
 }
 
+void CoreTest::scrambleSliceEchoAnimators()
+{
+    TextAnimator a;
+    a.props.slice = {true, 7, 12.0, 90.0};
+    a.props.scramble = {true, QStringLiteral("01"), 30.0};
+    a.props.echo.enabled = true;
+    a.props.echo.count = 6;
+    a.props.echo.rainbow = true;
+    a.props.echo.offsetX = 2.5;
+    const TextAnimator back = textAnimatorFromJson(textAnimatorToJson(a));
+    QCOMPARE(back.props.slice.count, 7);
+    QCOMPARE(back.props.slice.angleDeg, 12.0);
+    QCOMPARE(back.props.slice.offsetPx, 90.0);
+    QCOMPARE(back.props.scramble.charset, QStringLiteral("01"));
+    QCOMPARE(back.props.scramble.rateHz, 30.0);
+    QCOMPARE(back.props.echo.count, 6);
+    QVERIFY(back.props.echo.rainbow);
+    QCOMPARE(back.props.echo.offsetX, 2.5);
+    QCOMPARE(textAnimatorToJson(back), textAnimatorToJson(a));
+
+    const TextAnimator plain;
+    QVERIFY(!textAnimatorToJson(plain).value(QStringLiteral("props")).toObject().contains(QStringLiteral("scramble")));
+    const auto hashWith = [](const TextAnimator &an) {
+        TextAnimationSet set;
+        set.loop.animators = {an};
+        return textAnimationSetHash(set);
+    };
+    TextAnimator changed = a;
+    QCOMPARE(hashWith(changed), hashWith(a));
+    changed.props.slice.count = 8;
+    QVERIFY(hashWith(changed) != hashWith(a));
+    changed = a;
+    changed.props.scramble.charset = QStringLiteral("AB");
+    QVERIFY(hashWith(changed) != hashWith(a));
+    changed = a;
+    changed.props.echo.rainbow = false;
+    QVERIFY(hashWith(changed) != hashWith(a));
+
+    // Scramble: deterministic per (seed, tick), drawn from the charset, settled once coverage is 0.
+    TextRangeSelector reveal;
+    reveal.driver = TextSelectorDriver::Stagger;
+    reveal.domain = TextSelectorDomain::Chars;
+    reveal.staggerUs = 100'000;
+    reveal.durationUs = 100'000;
+    reveal.ease.kind = TextEaseKind::Linear;
+    TextAnimator scrambler;
+    scrambler.selectors = {reveal};
+    scrambler.props.scramble = {true, QStringLiteral("XYZ"), 10.0};
+    ResolvedSlots resolved;
+    resolved.in = {scrambler};
+    const TextAnimationSet set;
+    const auto evalAt = [&](TimeUs t) {
+        return evaluateTextAnimation(set, resolved, charFragments(3), charDomains(3), contextAt(t));
+    };
+    const Frame first = evalAt(20'000);
+    const Frame again = evalAt(20'000);
+    QVERIFY(!first.isStatic);
+    for (int i = 0; i < 3; ++i) {
+        QVERIFY(first.props[i].scrambleCp != 0);
+        QVERIFY(QStringLiteral("XYZ").contains(QChar(first.props[i].scrambleCp)));
+        QCOMPARE(first.props[i].scrambleCp, again.props[i].scrambleCp);
+    }
+    QCOMPARE(scrambleGlyph(scrambler.props.scramble, 4, 250'000), scrambleGlyph(scrambler.props.scramble, 4, 299'000));
+    // Character 0 settles first; the last one is still scrambling then.
+    const Frame mid = evalAt(150'000);
+    QCOMPARE(mid.props[0].scrambleCp, char32_t(0));
+    QVERIFY(mid.props[2].scrambleCp != 0);
+    const Frame done = evalAt(600'000);
+    QVERIFY(done.isStatic);
+    for (const FragmentProps &p : done.props)
+        QCOMPARE(p.scrambleCp, char32_t(0));
+
+    // Slice: a block reveal that reports progress while sliding and nothing once settled.
+    TextAnimator slicer;
+    slicer.selectors = {reveal};
+    slicer.selectors[0].domain = TextSelectorDomain::All;
+    slicer.selectors[0].staggerUs = 0;
+    slicer.selectors[0].durationUs = 400'000;
+    slicer.props.slice.enabled = true;
+    slicer.props.slice.offsetPx = 100.0;
+    resolved.in = {slicer};
+    Frame frame = evalAt(100'000);
+    QVERIFY(!frame.isStatic);
+    QVERIFY(qAbs(frame.block.sliceProgress - 0.25) < 1e-9);
+    QCOMPARE(frame.block.sliceOffsetPx, 100.0);
+    frame = evalAt(500'000);
+    QVERIFY(frame.isStatic);
+    QVERIFY(frame.block.sliceProgress < 0.0);
+    const Bounds bounds = animationBounds(resolved, contextAt(0));
+    QCOMPARE(bounds.maxExtraPx, 100.0);
+
+    // Echo: a loop with no selectors is on at full strength and never static.
+    TextAnimator echo;
+    echo.props.echo.enabled = true;
+    resolved.in.clear();
+    resolved.loop = {echo};
+    TextAnimationSet looping;
+    looping.loop.animators = {echo};
+    frame = evaluateTextAnimation(looping, resolved, charFragments(3), charDomains(3), contextAt(300'000));
+    QVERIFY(!frame.isStatic);
+    QCOMPARE(frame.block.echoAmount, 1.0);
+    QVERIFY(animationBounds(resolved, contextAt(0)).maxGrow > 0.0);
+}
+
+void CoreTest::captionLibraryPresetsBehave()
+{
+    const auto resolveLoop = [](const char *id) {
+        return resolvePresetSlot(*TextAnimationPresetCatalog::instance().presetForId(QLatin1String(id)), {},
+                                 TextAnimSlotKind::Loop);
+    };
+    EvalContext ctx = contextAt(0, 3'000'000);
+    ctx.words.startUs = {0, 500'000, 1'000'000};
+    ctx.words.endUs = {500'000, 1'000'000, 1'500'000};
+    const auto frameAt = [&](const char *id, TimeUs t, int active) {
+        const ResolvedPresetSlot slot = resolveLoop(id);
+        ResolvedSlots resolved;
+        resolved.loop = slot.animators;
+        TextAnimationSet set;
+        set.loop.animators = slot.animators;
+        EvalContext c = ctx;
+        c.timelineUs = t;
+        c.activeWordIndex = active;
+        resolveActiveWord(c);
+        return evaluateTextAnimation(set, resolved, charFragments(3), charDomains(3), c);
+    };
+
+    // pop-overshoot: the active word peaks at 115 % after the attack and is back at 100 % after the release.
+    QVERIFY(frameAt("pop-overshoot", 530'000, 1).props[1].scaleX > 1.0);
+    QVERIFY(qAbs(frameAt("pop-overshoot", 560'000, 1).props[1].scaleX - 1.15) < 1e-6);
+    QVERIFY(qAbs(frameAt("pop-overshoot", 700'000, 1).props[1].scaleX - 1.0) < 1e-6);
+    QCOMPARE(frameAt("pop-overshoot", 560'000, 1).props[0].scaleX, 1.0);
+
+    // supersize holds the word at 140 % once the attack is over.
+    QVERIFY(qAbs(frameAt("supersize", 800'000, 1).props[1].scaleX - 1.4) < 1e-6);
+
+    // blur-in-accumulate: not-yet-spoken words are hidden, spoken ones are clear and sharp.
+    const Frame blur = frameAt("blur-in-accumulate", 1'100'000, 1);
+    QVERIFY(blur.props[0].opacity > 0.999);
+    QVERIFY(blur.props[1].opacity > 0.999);
+    QCOMPARE(blur.props[2].opacity, 0.0);
+    QCOMPARE(blur.props[0].blurPx, 0.0);
+    const Frame mid = frameAt("blur-in-accumulate", 560'000, 1);
+    QVERIFY(mid.props[1].opacity > 0.0 && mid.props[1].opacity < 1.0);
+    QVERIFY(mid.props[1].blurPx > 0.0);
+
+    // shake moves only the active word.
+    const Frame shake = frameAt("shake", 777'000, 1);
+    QCOMPARE(shake.props[0].dx, 0.0);
+    QCOMPARE(shake.props[2].dx, 0.0);
+    QVERIFY(frameAt("shake", 777'000, 1).props[1].dx == shake.props[1].dx);
+
+    // tracking-tighten starts wide and ends at rest, with the caret.
+    const ResolvedPresetSlot tighten = resolvePresetSlot(
+        *TextAnimationPresetCatalog::instance().presetForId(QStringLiteral("tracking-tighten")), {}, TextAnimSlotKind::In);
+    QCOMPARE(tighten.animators.size(), 2);
+    QVERIFY(tighten.caret && tighten.caret->enabled);
+    QCOMPARE(tighten.animators[1].props.trackingUnit, TextLengthUnit::Em);
+    QVERIFY(tighten.animators[1].props.tracking.value > 0.0);
+
+    // slice / decoder / echo presets resolve to the new props.
+    const auto firstProps = [](const char *id, TextAnimSlotKind kind) {
+        return resolvePresetSlot(*TextAnimationPresetCatalog::instance().presetForId(QLatin1String(id)), {}, kind)
+            .animators.first().props;
+    };
+    QCOMPARE(firstProps("slice-wipe", TextAnimSlotKind::In).slice.count, 5);
+    QVERIFY(firstProps("decoder", TextAnimSlotKind::In).scramble.enabled);
+    QVERIFY(!firstProps("echo", TextAnimSlotKind::Loop).echo.rainbow);
+    QVERIFY(firstProps("rainbow-echo", TextAnimSlotKind::Loop).echo.rainbow);
+
+    // popline: the Active role carries a sweeping underline and the pop.
+    const std::optional<TextPreset> popline = textPresetForId(QStringLiteral("popline"));
+    QVERIFY(popline.has_value());
+    const WordRoleStyle active = textRoleStyle(popline->style, kRoleActive);
+    QVERIFY(active.underline.enabled && active.underline.sweep);
+    QCOMPARE(active.emphasisAnimation, QStringLiteral("pop-overshoot"));
+    QVERIFY(TextAnimationPresetCatalog::instance().presetForId(active.emphasisAnimation).has_value());
+}
+
 void CoreTest::trackingLineAdjust()
 {
     TextAnimator track;
@@ -8281,7 +8462,9 @@ void CoreTest::textAnimationPresetsAreWellFormed()
         }
     }
     for (const char *id : {"fade", "slide-up", "slide-down", "slide-left", "slide-right", "pop", "blur-in", "typewriter",
-                           "rise", "bounce", "wave", "glitch-in", "flip", "squash", "flicker-in", "sway", "skew-slide"})
+                           "rise", "bounce", "wave", "glitch-in", "flip", "squash", "flicker-in", "sway", "skew-slide",
+                           "pop-overshoot", "supersize", "blur-in-accumulate", "rise-by-line", "tracking-tighten", "shake",
+                           "slice-wipe", "decoder", "echo", "rainbow-echo"})
         QVERIFY2(ids.contains(QLatin1String(id)), id);
 
     // Out mirrors the displacement so an exit leaves the way its entrance arrived.
