@@ -3,6 +3,8 @@
 #include <QAudioDevice>
 #include <QAudioFormat>
 #include <QAudioSource>
+
+#include <functional>
 #include <QIODevice>
 #include <QMediaDevices>
 #include <QObject>
@@ -47,6 +49,11 @@ public:
     Q_INVOKABLE QVariantList livePeakColumns(double first, double count, int columns) const;
     QVariantList availableDevices() const;
     QString currentDeviceName() const;
+
+    // Granted: returns true. Undetermined: asks the user, then runs onGranted or onDenied and returns false.
+    // Denied: runs onDenied and returns false.
+    static bool ensureMicrophonePermission(QObject *context, std::function<void()> onGranted,
+                                           std::function<void()> onDenied);
 
     Q_INVOKABLE void selectDevice(const QString &id);
     Q_INVOKABLE bool startRecording(int trackIndex, const QString &outputPath, QString *errorOut = nullptr);

@@ -304,6 +304,12 @@ void VoiceLibrary::startRecording()
         emit error(tr("A recording is already in progress"));
         return;
     }
+    if (!drift::AudioRecorder::ensureMicrophonePermission(
+            this, [this] { startRecording(); },
+            [this] {
+                emit error(tr("Microphone access is denied. Allow it in system settings to record audio."));
+            }))
+        return;
     const QString deviceName = m_app->m_audioRecorder.currentDeviceName();
     for (const QVariant &d : m_app->m_audioRecorder.availableDevices()) {
         const QVariantMap device = d.toMap();
