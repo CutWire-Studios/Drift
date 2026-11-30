@@ -161,8 +161,6 @@
 #include <QDir>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QJniEnvironment>
-#include <QJniObject>
 #include <QStandardPaths>
 #endif
 
@@ -1138,14 +1136,6 @@ int main(int argc, char *argv[])
     // Resolved, not the raw preference: "auto" has to mean the same thing here as in Settings,
     // which counts tablets and DeX as desktop.
     const QString resolvedShell = PreferencesController::resolveInterfaceShell(shellPreference);
-#ifdef Q_OS_ANDROID
-    if (resolvedShell == QLatin1String("desktop")) {
-        QJniObject::callStaticMethod<void>("org/cutwire/drift/DesktopMode", "lockLandscape",
-                                           "(Landroid/content/Context;)V",
-                                           QNativeInterface::QAndroidApplication::context().object());
-        QJniEnvironment().checkAndClearExceptions();
-    }
-#endif
 #ifdef DRIFT_QML_PREVIEWS
     if (!previewNames.isEmpty()) {
         // No start screen to hand the queued startup project to, so load it directly.
