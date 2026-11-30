@@ -1,0 +1,105 @@
+{
+  "format": 1,
+  "id": "title-stacked-bold",
+  "label": "Title: stacked bold",
+  "category": "title",
+  "order": 160,
+  "duration": 6,
+  "elements": [
+    {
+      "type": "text",
+      "key": "title",
+      "label": "Title",
+      "text": "MAKE\nIT\nHAPPEN",
+      "box": [
+        0.08,
+        0.2,
+        0.84,
+        0.6
+      ],
+      "font": "Anton",
+      "weight": 400,
+      "size": 0.13,
+      "color": "#FFFFFF",
+      "align": "left",
+      "valign": "middle",
+      "lineHeight": 0.95,
+      "letterSpacing": 0.01,
+      "shadow": {
+        "color": "#000000",
+        "y": 0.06,
+        "blur": 0.2,
+        "opacity": 0.45
+      },
+      "start": 0.1,
+      "in": {
+        "preset": "rise-by-line",
+        "duration": 0.5,
+        "unit": "block",
+        "ease": "easeOut"
+      },
+      "out": {
+        "preset": "fade",
+        "duration": 0.4,
+        "unit": "block",
+        "ease": "easeIn"
+      }
+    },
+    {
+      "type": "shape",
+      "name": "Accent",
+      "shape": "rectangle",
+      "box": [
+        0.08,
+        0.86,
+        0.12,
+        0.008
+      ],
+      "fill": "#FF5A36",
+      "start": 0.9,
+      "in": {
+        "anim": "slideRight",
+        "duration": 0.5,
+        "ease": "easeOut"
+      },
+      "out": {
+        "anim": "slideLeft",
+        "duration": 0.4,
+        "ease": "easeIn"
+      }
+    },
+    {
+      "type": "text",
+      "key": "subtitle",
+      "label": "Subtitle",
+      "text": "Season 2 / Episode 1",
+      "box": [
+        0.08,
+        0.88,
+        0.6,
+        0.05
+      ],
+      "font": "Inter",
+      "weight": 600,
+      "size": 0.026,
+      "color": "#E5E7EB",
+      "align": "left",
+      "valign": "middle",
+      "case": "upper",
+      "letterSpacing": 0.2,
+      "start": 1.1,
+      "in": {
+        "preset": "fade",
+        "duration": 0.4,
+        "unit": "block",
+        "ease": "easeOut"
+      },
+      "out": {
+        "preset": "fade",
+        "duration": 0.35,
+        "unit": "block",
+        "ease": "easeIn"
+      }
+    }
+  ]
+}

@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "id": "callout-arrow-label",
+  "label": "Callout: arrow label",
+  "category": "callout",
+  "order": 97,
+  "duration": 5,
+  "elements": [
+    {
+      "type": "shape",
+      "name": "Label pill",
+      "shape": "pill",
+      "box": [
+        0.1,
+        0.4,
+        0.28,
+        0.1
+      ],
+      "fill": "#FACC15",
+      "in": {
+        "anim": "pop",
+        "duration": 0.4,
+        "ease": "easeOut"
+      },
+      "out": {
+        "anim": "zoomOut",
+        "duration": 0.3,
+        "ease": "easeIn"
+      }
+    },
+    {
+      "type": "text",
+      "key": "label",
+      "label": "Label",
+      "text": "Key feature",
+      "box": [
+        0.11,
+        0.4,
+        0.26,
+        0.1
+      ],
+      "font": "Montserrat",
+      "weight": 800,
+      "size": 0.034,
+      "color": "#0B0F19",
+      "align": "center",
+      "valign": "middle",
+      "case": "upper",
+      "letterSpacing": 0.04,
+      "start": 0.1,
+      "in": {
+        "preset": "fade",
+        "duration": 0.3,
+        "unit": "block",
+        "ease": "easeOut"
+      },
+      "out": {
+        "preset": "fade",
+        "duration": 0.25,
+        "unit": "block",
+        "ease": "easeIn"
+      }
+    },
+    {
+      "type": "shape",
+      "name": "Arrow",
+      "shape": "arrow",
+      "box": [
+        0.4,
+        0.43,
+        0.14,
+        0.04
+      ],
+      "fill": "#FACC15",
+      "start": 0.35,
+      "in": {
+        "anim": "slideRight",
+        "duration": 0.45,
+        "ease": "easeOut"
+      },
+      "out": {
+        "anim": "slideLeft",
+        "duration": 0.35,
+        "ease": "easeIn"
+      }
+    },
+    {
+      "type": "shape",
+      "name": "Tip",
+      "shape": "ellipse",
+      "box": [
+        0.55,
+        0.43,
+        0.02,
+        0.035
+      ],
+      "fill": "#FACC15",
+      "start": 0.6,
+      "in": {
+        "anim": "zoomIn",
+        "duration": 0.3,
+        "ease": "easeOut"
+      },
+      "out": {
+        "anim": "zoomOut",
+        "duration": 0.25,
+        "ease": "easeIn"
+      }
+    }
+  ]
+}

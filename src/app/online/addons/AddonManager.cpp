@@ -3,6 +3,7 @@
 #include "app/online/addons/AddonEndpoint.h"
 #include "core/base/VersionCompare.h"
 #include "core/text/TextStyle.h"
+#include "core/text/TitleTemplate.h"
 #include "engine/addons/AddonPackage.h"
 #include "engine/addons/AddonRegistry.h"
 #include "engine/platform/AndroidUri.h"
@@ -128,6 +129,8 @@ AddonManager::AddonManager(QObject *parent)
     sweepDownloadCache();
     drift::TextStyleCatalog::instance().setAddonRootsProvider(
         [] { return drift::addon::addonRootsForKind(QStringLiteral("text-styles")); });
+    drift::TitleTemplateCatalog::instance().setAddonRootsProvider(
+        [] { return drift::addon::addonRootsForKind(QStringLiteral("title-templates")); });
 
     connect(this, &AddonManager::catalogChanged, this, &AddonManager::queueChanged);
     loadCatalog();
@@ -1362,6 +1365,8 @@ void AddonManager::reloadForKinds(const QStringList &kinds)
             drift::reloadLookCatalog();
         else if (kind == QLatin1String("text-styles"))
             drift::TextStyleCatalog::instance().reload();
+        else if (kind == QLatin1String("title-templates"))
+            drift::TitleTemplateCatalog::instance().reload();
         else if (kind == QLatin1String(drift::ort::kRuntimeKind)
                  || kind == QLatin1String(drift::ort::kPluginEpKind)) {
             // Nothing to reload. But a runtime that has already been loaded stays loaded for the

@@ -277,6 +277,12 @@ ThemedContextMenu {
         onTriggered: owner.panel.requestRenameClip(owner.trackIndex, owner.clipIndex)
     }
     ThemedMenuItem {
+        text: qsTr("Save as title template…")
+        icon.name: Theme.icons.bookmark
+        visible: kind === "text" || kind === "shape"
+        onTriggered: owner.panel.requestSaveTitleTemplate(owner.trackIndex, owner.clipIndex)
+    }
+    ThemedMenuItem {
         text: qsTr("Replace with…")
         icon.name: Theme.icons.repeat
         visible: clipContextMenu.canReplaceMedia

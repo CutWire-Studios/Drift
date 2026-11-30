@@ -1341,6 +1341,13 @@ public:
     QVariantMap insertTitleTemplate(const QString &templateId, double atSeconds, const QVariantMap &texts);
     // GUI: insert at the playhead, select the first text clip and open it for typing.
     Q_INVOKABLE void addTitleTemplate(const QString &templateId);
+    // The reverse: the text and shape clips among clipIds (empty: the selection) become a template
+    // file in the user folder. Returns {id, label, elements} or {error, message}.
+    QVariantMap saveClipsAsTitleTemplate(const QStringList &clipIds, const QString &label, const QString &category);
+    Q_INVOKABLE QVariantMap saveSelectionAsTitleTemplate(const QString &label);
+    // Selected text and shape clips, i.e. whether "Save as template" has anything to save.
+    Q_INVOKABLE int titleTemplateSelectionCount() const;
+    Q_INVOKABLE bool deleteUserTitleTemplate(const QString &templateId);
     Q_INVOKABLE QString saveTextStyleAsPreset(int trackIndex, int clipIndex, const QString &label);
     Q_INVOKABLE bool renameUserTextPreset(const QString &presetId, const QString &label);
     Q_INVOKABLE bool deleteUserTextPreset(const QString &presetId);
@@ -2255,6 +2262,7 @@ signals:
     void shortcutsChanged();
     void assetFavoritesChanged();
     void userTextPresetsChanged();
+    void titleTemplatesChanged();
     void userFontsChanged();
     void userEffectPresetsChanged();
     void facePropsChanged();

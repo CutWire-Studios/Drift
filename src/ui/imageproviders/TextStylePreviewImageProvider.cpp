@@ -1,20 +1,29 @@
 #include "ui/imageproviders/TextStylePreviewImageProvider.h"
 
+#include "core/animation/ClipAnimation.h"
 #include "core/project/clip/Clip.h"
 #include "core/text/CaptionPages.h"
 #include "core/text/animation/TextAnimationPreset.h"
 #include "core/text/TextLook.h"
 #include "core/text/TextStyle.h"
+#include "core/text/TitleTemplate.h"
 #ifdef DRIFT_WITH_SKIA
+#include "engine/render2d/shapes/SkiaShapePainter.h"
 #include "engine/render2d/skia/SkiaRuntime.h"
 #include "engine/render2d/text/SkiaTextPainter.h"
 #endif
 
 #include <QCache>
+#include <QCoreApplication>
+#include <QCryptographicHash>
+#include <QDir>
+#include <QFileInfo>
 #include <QMutex>
 #include <QMutexLocker>
 #include <QtMath>
 #include <QPainter>
+#include <QSaveFile>
+#include <QStandardPaths>
 #include <QUrl>
 #include <QUrlQuery>
 
@@ -69,12 +78,12 @@ drift::Clip tileClip(const QString &fontFamily, int weight, bool italic, drift::
 } // namespace
 
 QImage renderTextCard(const drift::Clip &clip, const QString &text, const QSize &size, double renderScale,
-                      drift::TimeUs clipTimeUs, int activeWordIndex)
+                      drift::TimeUs clipTimeUs, int activeWordIndex, int margin)
 {
-    QImage card(size, QImage::Format_ARGB32_Premultiplied);
+    QImage card(size + QSize(2 * margin, 2 * margin), QImage::Format_ARGB32_Premultiplied);
     card.fill(Qt::transparent);
 #ifdef DRIFT_WITH_SKIA
-    const QRectF layoutRect(0, 0, size.width(), size.height());
+    const QRectF layoutRect(margin, margin, size.width(), size.height());
     // Same painter the compositor draws, rasterised on the CPU: no GL on the image provider.
     const drift::skia::TextPainterResult painted =
         drift::skia::makeTextPainter(clip, text, layoutRect, renderScale, activeWordIndex, clipTimeUs);
@@ -310,6 +319,138 @@ QImage TextLookPreviewImageProvider::requestImage(const QString &id, QSize *size
     drift::applyTextLook(clip.textStyle, lookId, {});
     const QImage card = renderTextCard(clip, text, QSize(width, height), height / kTileReferenceHeight);
     storeCard(key, card);
+    if (size)
+        *size = card.size();
+    return card;
+}
+
+// ---------------------------------------------------------------------------------------------
+
+namespace {
+
+QMutex g_templateMutex;
+QCache<QString, QImage> g_templateCache(160);
+
+QString templateDiskPath(const QString &key)
+{
+    const QString base = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+    if (base.isEmpty())
+        return {};
+    const QByteArray digest =
+        QCryptographicHash::hash((key + QCoreApplication::applicationVersion()).toUtf8(), QCryptographicHash::Sha1).toHex();
+    return QDir(base).filePath(QStringLiteral("title-template-thumbs/") + QString::fromLatin1(digest) + QStringLiteral(".png"));
+}
+
+QImage renderTitleTemplate(const drift::TitleTemplate &tpl, int width, int height, drift::TimeUs timeUs)
+{
+    constexpr int kCanvasW = 1920;
+    constexpr int kCanvasH = 1080;
+    const double scale = double(width) / kCanvasW;
+    QImage out(width, height, QImage::Format_ARGB32_Premultiplied);
+    out.fill(Qt::transparent);
+    QPainter p(&out);
+    p.setRenderHint(QPainter::SmoothPixmapTransform);
+
+    const int margin = qRound(width * 0.15);
+    for (const drift::Clip &clip : drift::instantiateTitleTemplate(tpl, kCanvasW, kCanvasH, 0)) {
+        if (timeUs < clip.timelineStart || timeUs >= clip.timelineEnd())
+            continue;
+        const drift::TimeUs local = timeUs - clip.timelineStart;
+        const QRectF box((clip.positionX.evaluateAt(0) - clip.frameW / 2.0) * scale,
+                         (clip.positionY.evaluateAt(0) - clip.frameH / 2.0) * scale, clip.frameW * scale,
+                         clip.frameH * scale);
+        const double clipOpacity = clip.opacity.evaluateAt(0);
+
+        if (clip.type == drift::ClipType::Text) {
+            const QImage card = renderTextCard(clip, clip.textContent,
+                                               QSize(qMax(1, qRound(box.width())), qMax(1, qRound(box.height()))), scale,
+                                               local, -1, margin);
+            p.setOpacity(clipOpacity);
+            p.drawImage(box.topLeft() - QPointF(margin, margin), card);
+            continue;
+        }
+#ifdef DRIFT_WITH_SKIA
+        drift::skia::ShapePaintRequest request;
+        request.style = clip.shapeStyle;
+        request.layoutRect = box;
+        request.renderScale = scale;
+        request.timeSec = drift::usToSeconds(local);
+        const drift::skia::ShapePainterResult painted = drift::skia::makeShapePainter(request);
+        const QImage raster = drift::skia::SkiaRuntime::rasterize(*painted.painter);
+        const drift::ClipAnimSample body = drift::evaluateClipAnimation(
+            clip.timelineStart, clip.timelineDuration, clip.animIn, clip.animOut, timeUs, box.width(), box.height());
+        double fade = 1.0;
+        if (clip.fadeInUs > 0 && local < clip.fadeInUs)
+            fade = double(local) / clip.fadeInUs;
+        const drift::TimeUs untilEnd = clip.timelineDuration - local;
+        if (clip.fadeOutUs > 0 && untilEnd < clip.fadeOutUs)
+            fade = qMin(fade, double(untilEnd) / clip.fadeOutUs);
+        p.save();
+        p.setOpacity(clipOpacity * fade);
+        p.translate(box.center() + QPointF(body.dx, body.dy));
+        p.rotate(body.rotationDeg);
+        p.scale(body.scale, body.scale);
+        p.translate(-box.center());
+        p.drawImage(painted.rect.topLeft(), raster);
+        p.restore();
+#endif
+    }
+    return out;
+}
+
+} // namespace
+
+TitleTemplatePreviewImageProvider::TitleTemplatePreviewImageProvider()
+    : QQuickImageProvider(QQuickImageProvider::Image)
+{
+}
+
+QImage TitleTemplatePreviewImageProvider::requestImage(const QString &id, QSize *size, const QSize &requestedSize)
+{
+    Q_UNUSED(requestedSize);
+    const int queryAt = id.indexOf(QLatin1Char('?'));
+    const QUrlQuery query(queryAt >= 0 ? id.mid(queryAt + 1) : QString());
+    const std::optional<drift::TitleTemplate> tpl =
+        drift::TitleTemplateCatalog::instance().templateForId(id.left(queryAt >= 0 ? queryAt : id.size()));
+    if (!tpl) {
+        if (size)
+            *size = QSize();
+        return {};
+    }
+
+    const int width = qBound(64, query.hasQueryItem(QStringLiteral("w")) ? query.queryItemValue(QStringLiteral("w")).toInt() : 320, 1024);
+    const int height = width * 9 / 16;
+    // Quantised so a scrub of nearby instants shares cards.
+    const int defaultMs = int(tpl->durationSec * 500.0);
+    const int ms = qMax(0, (query.hasQueryItem(QStringLiteral("t")) ? query.queryItemValue(QStringLiteral("t")).toInt() : defaultMs) / 50 * 50);
+
+    const QString key = QStringLiteral("%1|%2|%3x%4|%5").arg(tpl->id, tpl->contentHash()).arg(width).arg(height).arg(ms);
+    {
+        QMutexLocker lock(&g_templateMutex);
+        if (const QImage *hit = g_templateCache.object(key)) {
+            if (size)
+                *size = hit->size();
+            return *hit;
+        }
+    }
+
+    const QString diskPath = templateDiskPath(key);
+    QImage card;
+    if (!diskPath.isEmpty() && card.load(diskPath))
+        card = card.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    else {
+        card = renderTitleTemplate(*tpl, width, height, drift::secondsToUs(ms / 1000.0));
+        if (!diskPath.isEmpty()) {
+            QDir().mkpath(QFileInfo(diskPath).absolutePath());
+            QSaveFile file(diskPath);
+            if (file.open(QIODevice::WriteOnly) && card.save(&file, "PNG"))
+                file.commit();
+        }
+    }
+    {
+        QMutexLocker lock(&g_templateMutex);
+        g_templateCache.insert(key, new QImage(card));
+    }
     if (size)
         *size = card.size();
     return card;

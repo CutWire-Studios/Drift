@@ -1,0 +1,81 @@
+{
+  "format": 1,
+  "id": "title-typewriter",
+  "label": "Title: tracking tighten",
+  "category": "title",
+  "order": 130,
+  "duration": 6,
+  "elements": [
+    {
+      "type": "text",
+      "key": "title",
+      "label": "Title",
+      "text": "Build something real",
+      "box": [
+        0.06,
+        0.36,
+        0.88,
+        0.16
+      ],
+      "font": "Plus Jakarta Sans",
+      "weight": 800,
+      "size": 0.09,
+      "color": "#FFFFFF",
+      "align": "left",
+      "valign": "middle",
+      "shadow": {
+        "color": "#000000",
+        "y": 0.06,
+        "blur": 0.2,
+        "opacity": 0.45
+      },
+      "start": 0.1,
+      "in": {
+        "preset": "tracking-tighten",
+        "duration": 1.2,
+        "unit": "character",
+        "ease": "easeOut",
+        "stagger": 0.05,
+        "settle": 1.0,
+        "tracking": 0.25
+      },
+      "out": {
+        "preset": "fade",
+        "duration": 0.35,
+        "unit": "block",
+        "ease": "easeIn"
+      }
+    },
+    {
+      "type": "text",
+      "key": "subtitle",
+      "label": "Subtitle",
+      "text": "New season, same energy",
+      "box": [
+        0.06,
+        0.55,
+        0.8,
+        0.05
+      ],
+      "font": "Inter",
+      "weight": 500,
+      "size": 0.03,
+      "color": "#FACC15",
+      "align": "left",
+      "valign": "middle",
+      "start": 1.8,
+      "in": {
+        "preset": "fade",
+        "duration": 0.5,
+        "unit": "block",
+        "ease": "easeOut"
+      },
+      "out": {
+        "preset": "fade",
+        "duration": 0.4,
+        "unit": "block",
+        "ease": "easeIn"
+      }
+    }
+  ]
+}

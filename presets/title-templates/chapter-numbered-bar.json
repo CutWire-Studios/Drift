@@ -1,0 +1,127 @@
+{
+  "format": 1,
+  "id": "chapter-numbered-bar",
+  "label": "Chapter: numbered bar",
+  "category": "chapter",
+  "order": 210,
+  "duration": 4,
+  "elements": [
+    {
+      "type": "shape",
+      "name": "Band",
+      "shape": "rectangle",
+      "box": [
+        0.0,
+        0.36,
+        0.34,
+        0.28
+      ],
+      "fill": "#FF5A36",
+      "in": {
+        "anim": "slideRight",
+        "duration": 0.5,
+        "ease": "easeOut"
+      },
+      "out": {
+        "anim": "slideLeft",
+        "duration": 0.4,
+        "ease": "easeIn"
+      }
+    },
+    {
+      "type": "text",
+      "key": "number",
+      "label": "Number",
+      "text": "02",
+      "box": [
+        0.03,
+        0.36,
+        0.3,
+        0.28
+      ],
+      "font": "Anton",
+      "weight": 400,
+      "size": 0.2,
+      "color": "#FFFFFF",
+      "align": "center",
+      "valign": "middle",
+      "start": 0.3,
+      "in": {
+        "preset": "fade",
+        "duration": 0.4,
+        "unit": "block",
+        "ease": "easeOut"
+      },
+      "out": {
+        "preset": "fade",
+        "duration": 0.3,
+        "unit": "block",
+        "ease": "easeIn"
+      }
+    },
+    {
+      "type": "text",
+      "key": "label",
+      "label": "Label",
+      "text": "Part two",
+      "box": [
+        0.4,
+        0.36,
+        0.5,
+        0.05
+      ],
+      "font": "Inter",
+      "weight": 600,
+      "size": 0.026,
+      "color": "#FFFFFF",
+      "align": "left",
+      "valign": "middle",
+      "case": "upper",
+      "letterSpacing": 0.25,
+      "start": 0.3,
+      "in": {
+        "preset": "slide-right",
+        "duration": 0.45,
+        "unit": "block",
+        "ease": "easeOut"
+      },
+      "out": {
+        "preset": "fade",
+        "duration": 0.35,
+        "unit": "block",
+        "ease": "easeIn"
+      }
+    },
+    {
+      "type": "text",
+      "key": "title",
+      "label": "Title",
+      "text": "The turning point",
+      "box": [
+        0.4,
+        0.41,
+        0.55,
+        0.12
+      ],
+      "font": "Montserrat",
+      "weight": 800,
+      "size": 0.07,
+      "color": "#FFFFFF",
+      "align": "left",
+      "valign": "top",
+      "start": 0.4,
+      "in": {
+        "preset": "slide-right",
+        "duration": 0.5,
+        "unit": "block",
+        "ease": "easeOut"
+      },
+      "out": {
+        "preset": "fade",
+        "duration": 0.35,
+        "unit": "block",
+        "ease": "easeIn"
+      }
+    }
+  ]
+}

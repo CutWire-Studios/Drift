@@ -141,6 +141,8 @@ class PreferencesController : public QObject
                    WRITE setTransitionDurationSeconds NOTIFY transitionDurationSecondsChanged)
     // Most recently applied transition kinds, newest first, at most 8. QSettings("timeline/recentTransitions").
     Q_PROPERTY(QStringList recentTransitions READ recentTransitions NOTIFY recentTransitionsChanged)
+    // Most recently inserted title template ids, newest first, at most 8. QSettings("text/recentTitleTemplates").
+    Q_PROPERTY(QStringList recentTitleTemplates READ recentTitleTemplates NOTIFY recentTitleTemplatesChanged)
     // Size of the cache folder, minus the subfolders a live disk cache owns. refreshCacheSize and
     // clearCache run off the GUI thread; cacheBusy is true while either is in flight.
     Q_PROPERTY(qint64 cacheSizeBytes READ cacheSizeBytes NOTIFY cacheSizeChanged)
@@ -310,6 +312,8 @@ public:
     double transitionDurationSeconds() const { return m_transitionDurationSeconds; }
     QStringList recentTransitions() const { return m_recentTransitions; }
     void pushRecentTransition(const QString &kind);
+    QStringList recentTitleTemplates() const { return m_recentTitleTemplates; }
+    void pushRecentTitleTemplate(const QString &id);
     // Recent queries of one asset search bar, newest first. Stored as a JSON string under
     // "assetSearchHistory/<key>/json", the layout QtCore's QML Settings used before.
     Q_INVOKABLE QStringList assetSearchHistory(const QString &key) const;
@@ -440,6 +444,7 @@ signals:
     void stillDurationSecondsChanged();
     void transitionDurationSecondsChanged();
     void recentTransitionsChanged();
+    void recentTitleTemplatesChanged();
     void cacheSizeChanged();
     void cacheLocationChanged();
     void uiLanguageChanged();
@@ -503,6 +508,7 @@ private:
     double m_stillDurationSeconds = 5.0;
     double m_transitionDurationSeconds = 1.0;
     QStringList m_recentTransitions;
+    QStringList m_recentTitleTemplates;
     qint64 m_cacheSizeBytes = 0;
     bool m_cacheBusy = false;
 

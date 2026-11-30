@@ -1,0 +1,119 @@
+{
+  "format": 1,
+  "id": "title-serif-accent",
+  "label": "Title: serif accent word",
+  "category": "title",
+  "order": 125,
+  "duration": 6,
+  "elements": [
+    {
+      "type": "text",
+      "key": "lead",
+      "label": "Lead",
+      "text": "Stories that",
+      "box": [
+        0.08,
+        0.3,
+        0.84,
+        0.1
+      ],
+      "font": "Montserrat",
+      "weight": 700,
+      "size": 0.06,
+      "color": "#FFFFFF",
+      "align": "center",
+      "valign": "bottom",
+      "shadow": {
+        "color": "#000000",
+        "y": 0.06,
+        "blur": 0.2,
+        "opacity": 0.45
+      },
+      "start": 0.1,
+      "in": {
+        "preset": "fade",
+        "duration": 0.5,
+        "unit": "word",
+        "ease": "easeOut",
+        "stagger": 0.1
+      },
+      "out": {
+        "preset": "fade",
+        "duration": 0.4,
+        "unit": "block",
+        "ease": "easeIn"
+      }
+    },
+    {
+      "type": "text",
+      "key": "accent",
+      "label": "Accent",
+      "text": "matter",
+      "box": [
+        0.08,
+        0.4,
+        0.84,
+        0.2
+      ],
+      "font": "Playfair Display",
+      "weight": 500,
+      "size": 0.16,
+      "color": "#FACC15",
+      "align": "center",
+      "valign": "middle",
+      "italic": true,
+      "shadow": {
+        "color": "#000000",
+        "y": 0.06,
+        "blur": 0.2,
+        "opacity": 0.45
+      },
+      "start": 0.7,
+      "in": {
+        "preset": "blur-in",
+        "duration": 0.9,
+        "unit": "block",
+        "ease": "easeOut"
+      },
+      "out": {
+        "preset": "fade",
+        "duration": 0.5,
+        "unit": "block",
+        "ease": "easeIn"
+      }
+    },
+    {
+      "type": "text",
+      "key": "subtitle",
+      "label": "Subtitle",
+      "text": "A documentary in three parts",
+      "box": [
+        0.15,
+        0.64,
+        0.7,
+        0.05
+      ],
+      "font": "Inter",
+      "weight": 500,
+      "size": 0.026,
+      "color": "#E5E7EB",
+      "align": "center",
+      "valign": "middle",
+      "case": "upper",
+      "letterSpacing": 0.3,
+      "start": 1.3,
+      "in": {
+        "preset": "fade",
+        "duration": 0.5,
+        "unit": "block",
+        "ease": "easeOut"
+      },
+      "out": {
+        "preset": "fade",
+        "duration": 0.4,
+        "unit": "block",
+        "ease": "easeIn"
+      }
+    }
+  ]
+}

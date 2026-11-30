@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "title-decoder",
+  "label": "Title: decoder",
+  "category": "title",
+  "order": 155,
+  "duration": 6,
+  "elements": [
+    {
+      "type": "text",
+      "key": "title",
+      "label": "Title",
+      "text": "CLASSIFIED",
+      "box": [
+        0.05,
+        0.34,
+        0.9,
+        0.18
+      ],
+      "font": "Outfit",
+      "weight": 700,
+      "size": 0.1,
+      "color": "#22D3EE",
+      "align": "center",
+      "valign": "middle",
+      "letterSpacing": 0.1,
+      "shadow": {
+        "color": "#000000",
+        "y": 0.06,
+        "blur": 0.2,
+        "opacity": 0.45
+      },
+      "start": 0.1,
+      "in": {
+        "preset": "decoder",
+        "duration": 1.2,
+        "unit": "character",
+        "ease": "easeOut",
+        "stagger": 0.06,
+        "rate": 24
+      },
+      "out": {
+        "preset": "fade",
+        "duration": 0.4,
+        "unit": "block",
+        "ease": "easeIn"
+      }
+    },
+    {
+      "type": "shape",
+      "name": "Rule",
+      "shape": "rectangle",
+      "box": [
+        0.36,
+        0.55,
+        0.28,
+        0.003
+      ],
+      "fill": "#22D3EE",
+      "start": 0.9,
+      "in": {
+        "anim": "zoomIn",
+        "duration": 0.5,
+        "ease": "easeOut"
+      },
+      "out": {
+        "anim": "zoomOut",
+        "duration": 0.3,
+        "ease": "easeIn"
+      }
+    },
+    {
+      "type": "text",
+      "key": "subtitle",
+      "label": "Subtitle",
+      "text": "Agent file 0427 / eyes only",
+      "box": [
+        0.2,
+        0.6,
+        0.6,
+        0.05
+      ],
+      "font": "Inter",
+      "weight": 500,
+      "size": 0.026,
+      "color": "#94A3B8",
+      "align": "center",
+      "valign": "middle",
+      "case": "upper",
+      "letterSpacing": 0.18,
+      "start": 1.4,
+      "in": {
+        "preset": "fade",
+        "duration": 0.5,
+        "unit": "block",
+        "ease": "easeOut"
+      },
+      "out": {
+        "preset": "fade",
+        "duration": 0.4,
+        "unit": "block",
+        "ease": "easeIn"
+      }
+    }
+  ]
+}

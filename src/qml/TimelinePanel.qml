@@ -1117,6 +1117,12 @@ PanelFrame {
         effectPresetNameDialog.openWith(qsTr("Save effect preset"), name)
     }
 
+    function requestSaveTitleTemplate(trackIndex, clipIndex) {
+        if (!EditorState.selectionContains(trackIndex, clipIndex))
+            EditorState.selectClip(trackIndex, clipIndex)
+        titleTemplateNameDialog.openWith(qsTr("Save as title template"), "")
+    }
+
     function requestConvertTextToSubtitle() {
         convertToSubtitleDialog.open()
     }
@@ -2577,6 +2583,12 @@ PanelFrame {
             root.renameClipTrack = -1
             root.renameClipIndex = -1
         }
+    }
+
+    NameDialog {
+        id: titleTemplateNameDialog
+        placeholder: qsTr("My lower third")
+        onSubmitted: function(name) { EditorState.saveSelectionAsTitleTemplate(name) }
     }
 
     NameDialog {

@@ -5,6 +5,7 @@
 #include "core/text/TextStyle.h"
 
 #include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -165,6 +166,13 @@ QList<TitleTemplateField> TitleTemplate::fields() const
     return out;
 }
 
+QString TitleTemplate::contentHash() const
+{
+    QCryptographicHash hash(QCryptographicHash::Sha1);
+    hash.addData(QJsonDocument(toJson()).toJson(QJsonDocument::Compact));
+    return QString::fromLatin1(hash.result().toHex().left(10));
+}
+
 QJsonObject TitleTemplate::toJson() const
 {
     return QJsonObject{{QStringLiteral("format"), 1},
@@ -227,6 +235,7 @@ void TitleTemplateCatalog::loadDir(const QString &dir, bool builtIn) const
             continue;
         }
         tpl->builtIn = builtIn;
+        tpl->path = builtIn ? QString() : info.absoluteFilePath();
         bool replaced = false;
         for (TitleTemplate &existing : m_templates) {
             if (existing.id == tpl->id) {
@@ -249,10 +258,21 @@ void TitleTemplateCatalog::ensureLoaded() const
     loadDir(QStringLiteral(":/title-templates"), true);
     for (const QString &dir : qEnvironmentVariable("DRIFT_TITLE_TEMPLATES").split(QLatin1Char(':'), Qt::SkipEmptyParts))
         loadDir(dir, true);
+    if (m_addonRoots) {
+        for (const QString &dir : m_addonRoots())
+            loadDir(dir, true);
+    }
     if (!userDir().isEmpty())
         loadDir(userDir(), false);
     std::stable_sort(m_templates.begin(), m_templates.end(),
                      [](const TitleTemplate &a, const TitleTemplate &b) { return a.order < b.order; });
+}
+
+void TitleTemplateCatalog::setAddonRootsProvider(QStringList (*provider)())
+{
+    QMutexLocker lock(&g_catalogMutex);
+    m_addonRoots = provider;
+    m_loaded = false;
 }
 
 void TitleTemplateCatalog::reload()
@@ -335,6 +355,202 @@ QList<Clip> instantiateTitleTemplate(const TitleTemplate &tpl, int canvasW, int 
         clips.append(clip);
     }
     return clips;
+}
+
+namespace {
+
+double fraction(double v)
+{
+    return qRound64(v * 100000.0) / 100000.0;
+}
+
+QString colorName(const QColor &c)
+{
+    return c.name(c.alpha() == 255 ? QColor::HexRgb : QColor::HexArgb).toUpper();
+}
+
+QJsonObject slotJson(const TextAnimationSlot &slot)
+{
+    QJsonObject o{{QStringLiteral("preset"), slot.presetId}};
+    for (auto it = slot.params.constBegin(); it != slot.params.constEnd(); ++it) {
+        if (it.value().type == VectorSlotValue::Type::Text)
+            o.insert(it.key(), it.value().text);
+        else if (it.value().type == VectorSlotValue::Type::Scalar)
+            o.insert(it.key(), it.value().scalar);
+    }
+    return o;
+}
+
+QJsonObject clipAnimationJson(const ClipAnimation &anim)
+{
+    const QString ease = anim.curve == FadeCurve::Linear ? QStringLiteral("linear")
+                         : anim.curve == FadeCurve::Smooth ? QStringLiteral("easeInOut")
+                                                           : QStringLiteral("easeOut");
+    return QJsonObject{{QStringLiteral("anim"), anim.kindId},
+                       {QStringLiteral("duration"), usToSeconds(anim.durationUs)},
+                       {QStringLiteral("ease"), ease}};
+}
+
+QString slugOf(const QString &text)
+{
+    QString out;
+    for (const QChar c : text.toLower()) {
+        if (c.isLetterOrNumber() && c.unicode() < 128)
+            out += c;
+        else if (!out.isEmpty() && !out.endsWith(QLatin1Char('-')))
+            out += QLatin1Char('-');
+    }
+    while (out.endsWith(QLatin1Char('-')))
+        out.chop(1);
+    return out;
+}
+
+} // namespace
+
+std::optional<TitleTemplate> titleTemplateFromClips(const QList<Clip> &clips, int canvasW, int canvasH,
+                                                    const QString &id, const QString &label,
+                                                    const QString &category)
+{
+    canvasW = qMax(1, canvasW);
+    canvasH = qMax(1, canvasH);
+    const double refH = qMin<double>(canvasH, canvasW * 9.0 / 16.0);
+
+    QList<const Clip *> usable;
+    for (const Clip &c : clips) {
+        if (c.type == ClipType::Text || c.type == ClipType::Shape)
+            usable.append(&c);
+    }
+    if (usable.isEmpty())
+        return std::nullopt;
+
+    TimeUs first = usable.first()->timelineStart;
+    TimeUs last = usable.first()->timelineEnd();
+    for (const Clip *c : usable) {
+        first = qMin(first, c->timelineStart);
+        last = qMax(last, c->timelineEnd());
+    }
+
+    QJsonArray elements;
+    QSet<QString> keys;
+    for (const Clip *c : usable) {
+        const double w = c->frameW > 0 ? c->frameW : canvasW;
+        const double h = c->frameH > 0 ? c->frameH : canvasH;
+        const double cx = c->positionX.evaluateAt(0);
+        const double cy = c->positionY.evaluateAt(0);
+        const TimeUs delay = c->timelineStart - first;
+        const TimeUs trim = qMax<TimeUs>(0, last - c->timelineEnd());
+
+        QJsonObject e;
+        e.insert(QStringLiteral("box"), QJsonArray{fraction((cx - w / 2.0) / canvasW), fraction((cy - h / 2.0) / canvasH),
+                                                  fraction(w / canvasW), fraction(h / canvasH)});
+        if (delay > 0)
+            e.insert(QStringLiteral("start"), fraction(usToSeconds(delay)));
+        if (trim > 0)
+            e.insert(QStringLiteral("end"), fraction(usToSeconds(trim)));
+        const double opacity = c->opacity.evaluateAt(0);
+        if (qAbs(opacity - 1.0) > 0.001)
+            e.insert(QStringLiteral("opacity"), fraction(opacity));
+
+        if (c->type == ClipType::Text) {
+            const TextStyle &s = c->textStyle;
+            const double px = qMax(1, s.pixelSize);
+            e.insert(QStringLiteral("type"), QStringLiteral("text"));
+
+            QString base = slugOf(c->name.isEmpty() ? c->textContent.left(24) : c->name);
+            if (base.isEmpty())
+                base = QStringLiteral("text");
+            QString key = base;
+            for (int n = 2; keys.contains(key); ++n)
+                key = base + QLatin1Char('-') + QString::number(n);
+            keys.insert(key);
+            e.insert(QStringLiteral("key"), key);
+            e.insert(QStringLiteral("label"), c->name.isEmpty() ? c->textContent.left(24) : c->name);
+            e.insert(QStringLiteral("text"), c->textContent);
+            if (!c->name.isEmpty() && c->name != c->textContent.left(32))
+                e.insert(QStringLiteral("name"), c->name);
+
+            e.insert(QStringLiteral("font"), s.fontFamily);
+            e.insert(QStringLiteral("weight"), s.fontWeight);
+            if (s.italic)
+                e.insert(QStringLiteral("italic"), true);
+            e.insert(QStringLiteral("size"), fraction(s.pixelSize / refH));
+            e.insert(QStringLiteral("align"), textAlignToString(s.align));
+            e.insert(QStringLiteral("valign"), textVAlignToString(s.valign));
+            if (s.textCase != TextCase::None)
+                e.insert(QStringLiteral("case"), textCaseToString(s.textCase));
+            if (s.letterSpacing != 0.0)
+                e.insert(QStringLiteral("letterSpacing"), fraction(s.letterSpacing / px));
+            e.insert(QStringLiteral("lineHeight"), s.lineHeight);
+            if (!s.wordWrap)
+                e.insert(QStringLiteral("wrap"), false);
+            e.insert(QStringLiteral("color"), colorName(s.primaryColor()));
+
+            if (const TextShadingLayer *shadow = firstTextLayerOfKind(s.layers, TextLayerKind::Shadow)) {
+                e.insert(QStringLiteral("shadow"),
+                         QJsonObject{{QStringLiteral("color"), colorName(shadow->paint.color)},
+                                     {QStringLiteral("x"), fraction(shadow->offsetX / px)},
+                                     {QStringLiteral("y"), fraction(shadow->offsetY / px)},
+                                     {QStringLiteral("blur"), fraction(shadow->blur / px)},
+                                     {QStringLiteral("opacity"), fraction(shadow->opacity)}});
+            }
+            if (const TextShadingLayer *stroke = firstTextLayerOfKind(s.layers, TextLayerKind::Stroke)) {
+                e.insert(QStringLiteral("stroke"),
+                         QJsonObject{{QStringLiteral("width"), fraction(stroke->width / px)},
+                                     {QStringLiteral("color"), colorName(stroke->paint.color)}});
+            }
+            if (s.boxEnabled) {
+                e.insert(QStringLiteral("background"),
+                         QJsonObject{{QStringLiteral("color"), colorName(s.boxColor)},
+                                     {QStringLiteral("padding"), fraction(s.boxPadding / px)},
+                                     {QStringLiteral("radius"), fraction(s.boxRadius / px)}});
+            }
+            if (!s.animation.in.presetId.isEmpty())
+                e.insert(QStringLiteral("in"), slotJson(s.animation.in));
+            if (!s.animation.out.presetId.isEmpty())
+                e.insert(QStringLiteral("out"), slotJson(s.animation.out));
+            if (!s.animation.loop.presetId.isEmpty())
+                e.insert(QStringLiteral("loop"), slotJson(s.animation.loop));
+            if (s.scroll != TextScroll::None) {
+                e.insert(QStringLiteral("scroll"), textScrollToString(s.scroll));
+                e.insert(QStringLiteral("scrollEnter"), s.scrollEnterOffscreen);
+                e.insert(QStringLiteral("scrollExit"), s.scrollExitOffscreen);
+            }
+        } else {
+            const ShapeStyle &s = c->shapeStyle;
+            const double minSide = qMax(1.0, qMin(w, h));
+            e.insert(QStringLiteral("type"), QStringLiteral("shape"));
+            e.insert(QStringLiteral("shape"), shapeKindToString(s.kind));
+            if (!c->name.isEmpty())
+                e.insert(QStringLiteral("name"), c->name);
+            e.insert(QStringLiteral("fill"), colorName(s.primaryColor()));
+            if (const TextShadingLayer *stroke = firstTextLayerOfKind(s.layers, TextLayerKind::Stroke)) {
+                e.insert(QStringLiteral("stroke"),
+                         QJsonObject{{QStringLiteral("width"), fraction(stroke->width / minSide)},
+                                     {QStringLiteral("color"), colorName(stroke->paint.color)}});
+            }
+            if (s.cornerRadius > 0.0)
+                e.insert(QStringLiteral("radius"), fraction(s.cornerRadius / minSide));
+            if (!c->animIn.isNone())
+                e.insert(QStringLiteral("in"), clipAnimationJson(c->animIn));
+            if (!c->animOut.isNone())
+                e.insert(QStringLiteral("out"), clipAnimationJson(c->animOut));
+            if (c->fadeInUs > 0)
+                e.insert(QStringLiteral("fadeIn"), fraction(usToSeconds(c->fadeInUs)));
+            if (c->fadeOutUs > 0)
+                e.insert(QStringLiteral("fadeOut"), fraction(usToSeconds(c->fadeOutUs)));
+        }
+        elements.append(e);
+    }
+
+    TitleTemplate t;
+    t.id = id;
+    t.label = label;
+    t.category = category;
+    t.order = 1000;
+    t.durationSec = qBound(0.5, usToSeconds(last - first), 600.0);
+    t.elements = elements;
+    t.builtIn = false;
+    return t;
 }
 
 } // namespace drift

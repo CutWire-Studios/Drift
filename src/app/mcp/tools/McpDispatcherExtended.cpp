@@ -2296,6 +2296,17 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
                    {QStringLiteral("text_clip"), result.value(QStringLiteral("text_clip")).toString()}});
     }
 
+    if (tool == QLatin1String("save_title_template")) {
+        QStringList ids;
+        for (const QJsonValue &v : args.value(QStringLiteral("clips")).toArray())
+            ids.append(v.toString());
+        const QVariantMap result = m_controller->saveClipsAsTitleTemplate(
+            ids, argString(args, QStringLiteral("name")), argString(args, QStringLiteral("category")));
+        if (result.contains(QStringLiteral("error")))
+            return opFailure(result);
+        return ok(QJsonObject::fromVariantMap(result));
+    }
+
     if (tool == QLatin1String("list_text_looks")) {
         return ok({{QStringLiteral("looks"), QJsonArray::fromVariantList(m_controller->textLooks())}});
     }

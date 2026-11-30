@@ -1,0 +1,166 @@
+{
+  "format": 1,
+  "id": "lt-gradient-bar",
+  "label": "Lower third: colour bar",
+  "category": "lower-third",
+  "order": 80,
+  "duration": 6,
+  "elements": [
+    {
+      "type": "shape",
+      "name": "Band",
+      "shape": "rectangle",
+      "box": [
+        0.05,
+        0.82,
+        0.6,
+        0.12
+      ],
+      "fill": "#0B0F19",
+      "in": {
+        "anim": "slideRight",
+        "duration": 0.5,
+        "ease": "easeOut"
+      },
+      "out": {
+        "anim": "slideLeft",
+        "duration": 0.4,
+        "ease": "easeIn"
+      }
+    },
+    {
+      "type": "shape",
+      "name": "Stripe one",
+      "shape": "rectangle",
+      "box": [
+        0.05,
+        0.82,
+        0.2,
+        0.008
+      ],
+      "fill": "#FF5A36",
+      "start": 0.1,
+      "in": {
+        "anim": "slideRight",
+        "duration": 0.5,
+        "ease": "easeOut"
+      },
+      "out": {
+        "anim": "slideLeft",
+        "duration": 0.4,
+        "ease": "easeIn"
+      }
+    },
+    {
+      "type": "shape",
+      "name": "Stripe two",
+      "shape": "rectangle",
+      "box": [
+        0.25,
+        0.82,
+        0.2,
+        0.008
+      ],
+      "fill": "#F472B6",
+      "start": 0.15,
+      "in": {
+        "anim": "slideRight",
+        "duration": 0.5,
+        "ease": "easeOut"
+      },
+      "out": {
+        "anim": "slideLeft",
+        "duration": 0.4,
+        "ease": "easeIn"
+      }
+    },
+    {
+      "type": "shape",
+      "name": "Stripe three",
+      "shape": "rectangle",
+      "box": [
+        0.45,
+        0.82,
+        0.2,
+        0.008
+      ],
+      "fill": "#8B5CF6",
+      "start": 0.2,
+      "in": {
+        "anim": "slideRight",
+        "duration": 0.5,
+        "ease": "easeOut"
+      },
+      "out": {
+        "anim": "slideLeft",
+        "duration": 0.4,
+        "ease": "easeIn"
+      }
+    },
+    {
+      "type": "text",
+      "key": "name",
+      "label": "Name",
+      "text": "Jordan Reyes",
+      "box": [
+        0.08,
+        0.845,
+        0.55,
+        0.05
+      ],
+      "font": "Outfit",
+      "weight": 700,
+      "size": 0.045,
+      "color": "#FFFFFF",
+      "align": "left",
+      "valign": "middle",
+      "start": 0.2,
+      "in": {
+        "preset": "fade-up-char",
+        "duration": 0.5,
+        "unit": "character",
+        "ease": "easeOut",
+        "stagger": 0.02
+      },
+      "out": {
+        "preset": "fade",
+        "duration": 0.35,
+        "unit": "block",
+        "ease": "easeIn"
+      }
+    },
+    {
+      "type": "text",
+      "key": "role",
+      "label": "Role",
+      "text": "Senior Correspondent",
+      "box": [
+        0.08,
+        0.895,
+        0.55,
+        0.035
+      ],
+      "font": "Outfit",
+      "weight": 400,
+      "size": 0.022,
+      "color": "#CBD5E1",
+      "align": "left",
+      "valign": "middle",
+      "case": "upper",
+      "letterSpacing": 0.12,
+      "start": 0.4,
+      "in": {
+        "preset": "fade",
+        "duration": 0.5,
+        "unit": "block",
+        "ease": "easeOut"
+      },
+      "out": {
+        "preset": "fade",
+        "duration": 0.35,
+        "unit": "block",
+        "ease": "easeIn"
+      }
+    }
+  ]
+}

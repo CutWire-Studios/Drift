@@ -351,6 +351,7 @@ PreferencesController::PreferencesController(QObject *parent)
     m_transitionDurationSeconds = qBound(0.1,
         settings.value(QStringLiteral("timeline/transitionDurationSeconds"), 1.0).toDouble(), 5.0);
     m_recentTransitions = settings.value(QStringLiteral("timeline/recentTransitions")).toStringList();
+    m_recentTitleTemplates = settings.value(QStringLiteral("text/recentTitleTemplates")).toStringList();
     applyNetworkProxy(m_networkProxyMode, m_networkProxyHost, m_networkProxyPort, m_networkProxyUser,
                       m_networkProxyPassword);
     m_uiLanguage = storedUiLanguage();
@@ -1003,6 +1004,18 @@ void PreferencesController::pushRecentTransition(const QString &kind)
         m_recentTransitions.removeLast();
     QSettings().setValue(QStringLiteral("timeline/recentTransitions"), m_recentTransitions);
     emit recentTransitionsChanged();
+}
+
+void PreferencesController::pushRecentTitleTemplate(const QString &id)
+{
+    if (id.isEmpty() || (!m_recentTitleTemplates.isEmpty() && m_recentTitleTemplates.first() == id))
+        return;
+    m_recentTitleTemplates.removeAll(id);
+    m_recentTitleTemplates.prepend(id);
+    while (m_recentTitleTemplates.size() > 8)
+        m_recentTitleTemplates.removeLast();
+    QSettings().setValue(QStringLiteral("text/recentTitleTemplates"), m_recentTitleTemplates);
+    emit recentTitleTemplatesChanged();
 }
 
 QStringList PreferencesController::assetSearchHistory(const QString &key) const

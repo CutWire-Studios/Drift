@@ -1,0 +1,86 @@
+{
+  "format": 1,
+  "id": "title-neon-flicker",
+  "label": "Title: neon flicker",
+  "category": "title",
+  "order": 145,
+  "duration": 6,
+  "elements": [
+    {
+      "type": "text",
+      "key": "title",
+      "label": "Title",
+      "text": "OPEN LATE",
+      "box": [
+        0.05,
+        0.34,
+        0.9,
+        0.28
+      ],
+      "font": "Bebas Neue",
+      "weight": 400,
+      "size": 0.2,
+      "color": "#F472B6",
+      "align": "center",
+      "valign": "middle",
+      "shadow": {
+        "color": "#F472B6",
+        "x": 0,
+        "y": 0,
+        "blur": 0.6,
+        "opacity": 0.9
+      },
+      "start": 0.1,
+      "in": {
+        "preset": "flicker-in",
+        "duration": 0.9,
+        "unit": "block",
+        "ease": "easeOut"
+      },
+      "out": {
+        "preset": "fade",
+        "duration": 0.4,
+        "unit": "block",
+        "ease": "easeIn"
+      },
+      "loop": {
+        "preset": "flicker",
+        "intensity": 0.4,
+        "speed": 10
+      }
+    },
+    {
+      "type": "text",
+      "key": "subtitle",
+      "label": "Subtitle",
+      "text": "Live from the basement",
+      "box": [
+        0.2,
+        0.66,
+        0.6,
+        0.05
+      ],
+      "font": "Inter",
+      "weight": 600,
+      "size": 0.028,
+      "color": "#22D3EE",
+      "align": "center",
+      "valign": "middle",
+      "case": "upper",
+      "letterSpacing": 0.2,
+      "start": 1.2,
+      "in": {
+        "preset": "fade",
+        "duration": 0.4,
+        "unit": "block",
+        "ease": "easeOut"
+      },
+      "out": {
+        "preset": "fade",
+        "duration": 0.4,
+        "unit": "block",
+        "ease": "easeIn"
+      }
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "format": 1,
+  "id": "title-rainbow-echo",
+  "label": "Title: rainbow echo",
+  "category": "title",
+  "order": 135,
+  "duration": 6,
+  "elements": [
+    {
+      "type": "text",
+      "key": "title",
+      "label": "Title",
+      "text": "LEVEL UP",
+      "box": [
+        0.05,
+        0.28,
+        0.9,
+        0.3
+      ],
+      "font": "Bebas Neue",
+      "weight": 400,
+      "size": 0.2,
+      "color": "#FFFFFF",
+      "align": "center",
+      "valign": "middle",
+      "shadow": {
+        "color": "#000000",
+        "y": 0.06,
+        "blur": 0.2,
+        "opacity": 0.45
+      },
+      "in": {
+        "preset": "blur-in",
+        "duration": 0.8,
+        "unit": "block",
+        "ease": "easeOut"
+      },
+      "out": {
+        "preset": "fade",
+        "duration": 0.4,
+        "unit": "block",
+        "ease": "easeIn"
+      },
+      "loop": {
+        "preset": "rainbow-echo",
+        "count": 4,
+        "scale": 6,
+        "speed": 0.5,
+        "width": 3
+      }
+    },
+    {
+      "type": "text",
+      "key": "subtitle",
+      "label": "Subtitle",
+      "text": "Every single day",
+      "box": [
+        0.2,
+        0.62,
+        0.6,
+        0.05
+      ],
+      "font": "Poppins",
+      "weight": 600,
+      "size": 0.03,
+      "color": "#E5E7EB",
+      "align": "center",
+      "valign": "middle",
+      "case": "upper",
+      "letterSpacing": 0.2,
+      "start": 0.8,
+      "in": {
+        "preset": "fade",
+        "duration": 0.5,
+        "unit": "block",
+        "ease": "easeOut"
+      },
+      "out": {
+        "preset": "fade",
+        "duration": 0.4,
+        "unit": "block",
+        "ease": "easeIn"
+      }
+    }
+  ]
+}

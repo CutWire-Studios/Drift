@@ -94,6 +94,12 @@ Item {
         effectPresetNameDialog.openWith(qsTr("Save effect preset"), name)
     }
 
+    function requestSaveTitleTemplate(trackIndex, clipIndex) {
+        if (!EditorState.selectionContains(trackIndex, clipIndex))
+            EditorState.selectClip(trackIndex, clipIndex)
+        titleTemplateNameDialog.openWith(qsTr("Save as title template"), "")
+    }
+
     // === Voiceover control bar (top-right of mobile timeline) ===
     VoiceoverControlBar {
         id: voiceoverBar
@@ -229,6 +235,12 @@ Item {
             bookmarkRenameDialog.bookmarkIndex = -1
         }
         onRejected: bookmarkRenameDialog.bookmarkIndex = -1
+    }
+
+    NameDialog {
+        id: titleTemplateNameDialog
+        placeholder: qsTr("My lower third")
+        onSubmitted: function(name) { EditorState.saveSelectionAsTitleTemplate(name) }
     }
 
     NameDialog {

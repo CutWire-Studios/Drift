@@ -1190,6 +1190,16 @@ const QList<Op> &ops()
                         {QStringLiteral("texts"), QJsonObject{{QStringLiteral("type"), QStringLiteral("object")},
                                                               {QStringLiteral("description"), QStringLiteral("Replacement copy {field key: text}; unnamed fields keep the placeholder")}}}},
                        {QStringLiteral("template")}) },
+        { "save_title_template", "text", "Save clips as a title template",
+          "Turn the given clips (default: the selection) into a template in the user folder, the reverse "
+          "of insert_title_template: boxes, sizes, fonts, colours, timing relative to the earliest clip, "
+          "and preset in/out/loop animations. Gradients, keyframes, rotation and inline animators are "
+          "not kept. Each text clip becomes a field keyed by its name. Returns {id, label, elements}; "
+          "the template appears in list_title_templates.",
+          objectSchema({{QStringLiteral("name"), stringProp(QStringLiteral("Template name"))},
+                        {QStringLiteral("clips"), arrayProp(stringProp(QStringLiteral("Clip id")), QStringLiteral("Clip ids; default: the selection"))},
+                        {QStringLiteral("category"), stringProp(QStringLiteral("lower-third, title, chapter, call-to-action, quote, credits, callout or end-card (default: title)"))}},
+                       {QStringLiteral("name")}) },
         { "set_text", "text", "Change caption copy or style",
           "Set text content and/or a partial style patch. Only supplied style keys change; omitted "
           "ones keep their current value. wordRoles gives single words of a text clip a role from the "
@@ -1850,7 +1860,7 @@ QStringList undoExemptOps()
         QStringLiteral("set_beat_layers"),     QStringLiteral("detect_beats"),
         QStringLiteral("list_speed_curve"),    QStringLiteral("list_fade_curve"),
         QStringLiteral("install_addon"),       QStringLiteral("cancel_addon_install"),
-        QStringLiteral("install_addons"),
+        QStringLiteral("install_addons"),     QStringLiteral("save_title_template"),
         QStringLiteral("create_effect"),       QStringLiteral("update_effect"),
         QStringLiteral("delete_effect"),       QStringLiteral("export_effect"),
         QStringLiteral("create_procedural"),   QStringLiteral("update_procedural"),
