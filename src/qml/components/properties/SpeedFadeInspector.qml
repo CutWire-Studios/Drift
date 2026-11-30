@@ -132,6 +132,13 @@ Item {
             value: Math.log(root.clipData.speed || 1.0)
             valueText: speedColumn.hasSpeedCurve ? qsTr("Ramp") : ""
             valueFormatter: function (v) { return Math.exp(v).toFixed(2) + "×" }
+            valueEditable: !speedColumn.hasSpeedCurve
+            editValue: root.clipData.speed || 1
+            editFrom: 0.25
+            editTo: 100
+            editUnit: "x"
+            onValueEdited: (v) => EditorState.setClipSpeed(
+                               EditorState.selectedTrack, EditorState.selectedClip, v)
             onMoved: (v) => EditorState.previewSetClipSpeed(
                          EditorState.selectedTrack, EditorState.selectedClip, Math.exp(v))
             onDragBegan: EditorState.beginPreviewDrag(qsTr("Speed changed"))
@@ -163,6 +170,7 @@ Item {
         }
 
         Row {
+            visible: !Theme.touchInput
             width: parent.width
             spacing: 8
 
