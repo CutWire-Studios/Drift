@@ -55,39 +55,39 @@
     <name>AccentSwatches</name>
     <message>
         <source>Amber</source>
-        <translation type="unfinished"></translation>
+        <translation>Ambra</translation>
     </message>
     <message>
         <source>Orange</source>
-        <translation type="unfinished">Arancione</translation>
+        <translation>Arancione</translation>
     </message>
     <message>
         <source>Red</source>
-        <translation type="unfinished">Rosso</translation>
+        <translation>Rosso</translation>
     </message>
     <message>
         <source>Pink</source>
-        <translation type="unfinished"></translation>
+        <translation>Rosa</translation>
     </message>
     <message>
         <source>Purple</source>
-        <translation type="unfinished">Viola</translation>
+        <translation>Viola</translation>
     </message>
     <message>
         <source>Blue</source>
-        <translation type="unfinished">Blu</translation>
+        <translation>Blu</translation>
     </message>
     <message>
         <source>Teal</source>
-        <translation type="unfinished"></translation>
+        <translation>Verde acqua</translation>
     </message>
     <message>
         <source>Green</source>
-        <translation type="unfinished">Verde</translation>
+        <translation>Verde</translation>
     </message>
     <message>
         <source>Theme default</source>
-        <translation type="unfinished"></translation>
+        <translation>Predefinito del tema</translation>
     </message>
 </context>
 <context>
@@ -514,7 +514,7 @@
     </message>
     <message>
         <source>Curve</source>
-        <translation type="unfinished">Curva</translation>
+        <translation>Curva</translation>
     </message>
     <message>
         <source>Animation</source>
@@ -794,7 +794,7 @@
     <name>AndroidCropOverlay</name>
     <message>
         <source>Crop canvas</source>
-        <translation type="unfinished">Ritaglia area di disegno</translation>
+        <translation>Ritaglia area di disegno</translation>
     </message>
     <message>
         <source>Reset</source>
@@ -821,7 +821,7 @@
     </message>
     <message>
         <source>Straighten</source>
-        <translation type="unfinished">Raddrizza</translation>
+        <translation>Raddrizza</translation>
     </message>
     <message>
         <source>Rotate</source>
@@ -998,15 +998,15 @@
     </message>
     <message>
         <source>Clips you add appear here as layers.</source>
-        <translation type="unfinished"></translation>
+        <translation>Le clip che aggiungi appaiono qui come livelli.</translation>
     </message>
     <message>
         <source>Create a new folder here</source>
-        <translation type="unfinished">Crea una nuova cartella qui</translation>
+        <translation>Crea una nuova cartella qui</translation>
     </message>
     <message>
         <source>Create an empty timeline and open it</source>
-        <translation type="unfinished">Crea una timeline vuota e aprila</translation>
+        <translation>Crea una timeline vuota e aprila</translation>
     </message>
 </context>
 <context>
@@ -1136,7 +1136,7 @@
     <name>AndroidInfoButton</name>
     <message>
         <source>Information</source>
-        <translation type="unfinished"></translation>
+        <translation>Informazioni</translation>
     </message>
 </context>
 <context>
@@ -1347,35 +1347,35 @@
     <name>AndroidMaskPage</name>
     <message>
         <source>Rectangle</source>
-        <translation type="unfinished">Rettangolo</translation>
+        <translation>Rettangolo</translation>
     </message>
     <message>
         <source>Ellipse</source>
-        <translation type="unfinished">Ellisse</translation>
+        <translation>Ellisse</translation>
     </message>
     <message>
         <source>Polygon</source>
-        <translation type="unfinished">Poligono</translation>
+        <translation>Poligono</translation>
     </message>
     <message>
         <source>Brush</source>
-        <translation type="unfinished">Pennello</translation>
+        <translation>Pennello</translation>
     </message>
     <message>
         <source>AI select</source>
-        <translation type="unfinished"></translation>
+        <translation>Selezione IA</translation>
     </message>
     <message>
         <source>Track</source>
-        <translation type="unfinished">Traccia</translation>
+        <translation>Traccia</translation>
     </message>
     <message>
         <source>Edit</source>
-        <translation type="unfinished">Modifica</translation>
+        <translation>Modifica</translation>
     </message>
     <message>
         <source>Needs AI Engine</source>
-        <translation type="unfinished"></translation>
+        <translation>Richiede il motore di IA</translation>
     </message>
 </context>
 <context>
@@ -1847,22 +1847,22 @@
     </message>
     <message>
         <source>Close gap on all tracks</source>
-        <translation type="unfinished"></translation>
+        <translation>Chiudi spazio su tutte le tracce</translation>
     </message>
     <message>
         <source>Close the gap after the clip on every free track</source>
-        <translation type="unfinished"></translation>
+        <translation>Chiudi lo spazio dopo la clip su ogni traccia libera</translation>
     </message>
 </context>
 <context>
     <name>AndroidMotionPage</name>
     <message>
         <source>Not an animation</source>
-        <translation type="unfinished"></translation>
+        <translation>Non è un&apos;animazione</translation>
     </message>
     <message>
         <source>Motion settings apply to Lottie and SVG clips.</source>
-        <translation type="unfinished"></translation>
+        <translation>Le impostazioni di movimento si applicano alle clip Lottie e SVG.</translation>
     </message>
 </context>
 <context>
@@ -1899,15 +1899,15 @@
     <name>AndroidPreview</name>
     <message>
         <source>No media yet</source>
-        <translation type="unfinished">Nessun elemento multimediale finora</translation>
+        <translation>Nessun elemento multimediale finora</translation>
     </message>
     <message>
         <source>Add a video, photo or audio file to start.</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiungi un file video, foto o audio per iniziare.</translation>
     </message>
     <message>
         <source>Add media</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiungi media</translation>
     </message>
     <message>
         <source>Seek</source>
@@ -1942,11 +1942,11 @@
     </message>
     <message>
         <source>Hardware</source>
-        <translation type="unfinished"></translation>
+        <translation>Hardware</translation>
     </message>
     <message>
         <source>3D view</source>
-        <translation type="unfinished"></translation>
+        <translation>Vista 3D</translation>
     </message>
     <message>
         <source>Guides</source>
@@ -2052,7 +2052,7 @@
     </message>
     <message>
         <source>Trim the frame to a smaller area</source>
-        <translation type="unfinished"></translation>
+        <translation>Ritaglia il fotogramma in un&apos;area più piccola</translation>
     </message>
     <message>
         <source>Project properties</source>
@@ -2072,11 +2072,11 @@
     </message>
     <message>
         <source>Notifications</source>
-        <translation type="unfinished">Notifiche</translation>
+        <translation>Notifiche</translation>
     </message>
     <message>
         <source>Recent messages and finished jobs</source>
-        <translation type="unfinished"></translation>
+        <translation>Messaggi recenti e lavori completati</translation>
     </message>
     <message>
         <source>Extras</source>
@@ -2185,87 +2185,87 @@
     <name>AndroidRemotePage</name>
     <message>
         <source>Remote</source>
-        <translation type="unfinished"></translation>
+        <translation>Telecomando</translation>
     </message>
     <message>
         <source>Reconnect to your desktop, or pair again with a new code.</source>
-        <translation type="unfinished"></translation>
+        <translation>Riconnettiti al desktop oppure associa di nuovo con un nuovo codice.</translation>
     </message>
     <message>
         <source>On your desktop open Settings, Control surfaces, then Pair phone. Type the code shown there, in the form 192.168.1.20:47890/ABCD2345.</source>
-        <translation type="unfinished"></translation>
+        <translation>Sul desktop apri Impostazioni, Superfici di controllo, quindi Associa telefono. Inserisci il codice mostrato lì, nel formato 192.168.1.20:47890/ABCD2345.</translation>
     </message>
     <message>
         <source>Pairing code</source>
-        <translation type="unfinished"></translation>
+        <translation>Codice di associazione</translation>
     </message>
     <message>
         <source>Connecting…</source>
-        <translation type="unfinished"></translation>
+        <translation>Connessione in corso…</translation>
     </message>
     <message>
         <source>Connect</source>
-        <translation type="unfinished"></translation>
+        <translation>Connetti</translation>
     </message>
     <message>
         <source>That is not a pairing code.</source>
-        <translation type="unfinished"></translation>
+        <translation>Questo non è un codice di associazione.</translation>
     </message>
     <message>
         <source>Reconnect</source>
-        <translation type="unfinished"></translation>
+        <translation>Riconnetti</translation>
     </message>
     <message>
         <source>Forget desktop</source>
-        <translation type="unfinished"></translation>
+        <translation>Dimentica desktop</translation>
     </message>
     <message>
         <source>Connected to %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Connesso a %1</translation>
     </message>
     <message>
         <source>Disconnect</source>
-        <translation type="unfinished"></translation>
+        <translation>Disconnetti</translation>
     </message>
     <message>
         <source>Back</source>
-        <translation type="unfinished">Indietro</translation>
+        <translation>Indietro</translation>
     </message>
     <message>
         <source>Pause</source>
-        <translation type="unfinished">Pausa</translation>
+        <translation>Pausa</translation>
     </message>
     <message>
         <source>Play</source>
-        <translation type="unfinished">Riproduci</translation>
+        <translation>Riproduci</translation>
     </message>
     <message>
         <source>Stop</source>
-        <translation type="unfinished">Interrompi</translation>
+        <translation>Interrompi</translation>
     </message>
     <message>
         <source>Next</source>
-        <translation type="unfinished">Avanti</translation>
+        <translation>Avanti</translation>
     </message>
     <message>
         <source>Shadows</source>
-        <translation type="unfinished">Ombre</translation>
+        <translation>Ombre</translation>
     </message>
     <message>
         <source>Midtones</source>
-        <translation type="unfinished">Mezzitoni</translation>
+        <translation>Mezzitoni</translation>
     </message>
     <message>
         <source>Highlights</source>
-        <translation type="unfinished">Alte luci</translation>
+        <translation>Alte luci</translation>
     </message>
     <message>
         <source>Look pad: drag to turn the 3D view</source>
-        <translation type="unfinished"></translation>
+        <translation>Pad di visuale: trascina per ruotare la vista 3D</translation>
     </message>
     <message>
         <source>Steer with the gyroscope</source>
-        <translation type="unfinished"></translation>
+        <translation>Controlla con il giroscopio</translation>
     </message>
 </context>
 <context>
@@ -2306,7 +2306,7 @@
     <name>AndroidSliderRow</name>
     <message>
         <source>Reset</source>
-        <translation type="unfinished">Reimposta</translation>
+        <translation>Reimposta</translation>
     </message>
 </context>
 <context>
@@ -2374,27 +2374,27 @@
     <name>AndroidTextTabs</name>
     <message>
         <source>Font</source>
-        <translation type="unfinished">Carattere</translation>
+        <translation>Carattere</translation>
     </message>
     <message>
         <source>Style</source>
-        <translation type="unfinished">Stile</translation>
+        <translation>Stile</translation>
     </message>
     <message>
         <source>Effects</source>
-        <translation type="unfinished">Effetti</translation>
+        <translation>Effetti</translation>
     </message>
     <message>
         <source>Animation</source>
-        <translation type="unfinished">Animazione</translation>
+        <translation>Animazione</translation>
     </message>
     <message>
         <source>Layout</source>
-        <translation type="unfinished">Layout</translation>
+        <translation>Layout</translation>
     </message>
     <message>
         <source>Tap to type text</source>
-        <translation type="unfinished"></translation>
+        <translation>Tocca per digitare il testo</translation>
     </message>
 </context>
 <context>
@@ -2473,7 +2473,7 @@
     </message>
     <message>
         <source>Media file not found. Use Replace media… on this item to point it at the file again.</source>
-        <translation type="unfinished">File multimediale non trovato. Usa Sostituisci file multimediale… su questo elemento per ricollegarlo al file.</translation>
+        <translation>File multimediale non trovato. Usa Sostituisci file multimediale… su questo elemento per ricollegarlo al file.</translation>
     </message>
     <message>
         <source>Transform layer: moves, scales and turns every track its bracket covers</source>
@@ -2505,7 +2505,7 @@
     </message>
     <message>
         <source>Close gap on all tracks</source>
-        <translation type="unfinished"></translation>
+        <translation>Chiudi spazio su tutte le tracce</translation>
     </message>
 </context>
 <context>
@@ -2560,7 +2560,7 @@
     </message>
     <message>
         <source>Trim start</source>
-        <translation type="unfinished"></translation>
+        <translation>Ritaglia inizio</translation>
     </message>
     <message>
         <source>Out</source>
@@ -2568,15 +2568,15 @@
     </message>
     <message>
         <source>Trim end</source>
-        <translation type="unfinished"></translation>
+        <translation>Ritaglia fine</translation>
     </message>
     <message>
         <source>%1 one frame earlier</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 un fotogramma prima</translation>
     </message>
     <message>
         <source>%1 one frame later</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 un fotogramma dopo</translation>
     </message>
 </context>
 <context>
@@ -2670,11 +2670,11 @@
     </message>
     <message>
         <source>Edit this animation in Forge</source>
-        <translation type="unfinished"></translation>
+        <translation>Modifica questa animazione in Forge</translation>
     </message>
     <message>
         <source>Create a new animation in Forge</source>
-        <translation type="unfinished"></translation>
+        <translation>Crea una nuova animazione in Forge</translation>
     </message>
     <message>
         <source>Fade and motion combine — fade also ramps the volume.</source>
@@ -2817,7 +2817,7 @@
     </message>
     <message>
         <source>Split every track at current time</source>
-        <translation type="unfinished"></translation>
+        <translation>Dividi ogni traccia al tempo corrente</translation>
     </message>
     <message>
         <source>Add transition at playhead</source>
@@ -2873,7 +2873,7 @@
     </message>
     <message>
         <source>Add speed point at playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiungi punto di velocità alla testina di riproduzione</translation>
     </message>
     <message>
         <source>Add/remove bookmark at current time</source>
@@ -2893,7 +2893,7 @@
     </message>
     <message>
         <source>Render queue…</source>
-        <translation type="unfinished"></translation>
+        <translation>Coda di rendering…</translation>
     </message>
     <message>
         <source>Mark work area out</source>
@@ -2917,135 +2917,135 @@
     </message>
     <message>
         <source>Rename bookmark at playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>Rinomina segnalibro alla testina di riproduzione</translation>
     </message>
     <message>
         <source>Delete bookmark at playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>Elimina segnalibro alla testina di riproduzione</translation>
     </message>
     <message>
         <source>Delete all bookmarks</source>
-        <translation type="unfinished"></translation>
+        <translation>Elimina tutti i segnalibri</translation>
     </message>
     <message>
         <source>Move selection left one second</source>
-        <translation type="unfinished"></translation>
+        <translation>Sposta la selezione a sinistra di un secondo</translation>
     </message>
     <message>
         <source>Move selection right one second</source>
-        <translation type="unfinished"></translation>
+        <translation>Sposta la selezione a destra di un secondo</translation>
     </message>
     <message>
         <source>Trim start tool</source>
-        <translation type="unfinished"></translation>
+        <translation>Strumento ritaglio iniziale</translation>
     </message>
     <message>
         <source>Trim end tool</source>
-        <translation type="unfinished"></translation>
+        <translation>Strumento ritaglio finale</translation>
     </message>
     <message>
         <source>Freeze frame at playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>Fermo immagine alla testina di riproduzione</translation>
     </message>
     <message>
         <source>Split selected clip on beats</source>
-        <translation type="unfinished"></translation>
+        <translation>Dividi la clip selezionata sulle battute</translation>
     </message>
     <message>
         <source>Swap with previous clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Scambia con la clip precedente</translation>
     </message>
     <message>
         <source>Swap with next clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Scambia con la clip successiva</translation>
     </message>
     <message>
         <source>Add text at playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiungi testo alla testina di riproduzione</translation>
     </message>
     <message>
         <source>Replace clip with…</source>
-        <translation type="unfinished"></translation>
+        <translation>Sostituisci clip con…</translation>
     </message>
     <message>
         <source>Move adjustment to its own track</source>
-        <translation type="unfinished"></translation>
+        <translation>Sposta la regolazione sulla propria traccia</translation>
     </message>
     <message>
         <source>Make composite from selection</source>
-        <translation type="unfinished"></translation>
+        <translation>Crea composizione dalla selezione</translation>
     </message>
     <message>
         <source>Open composite</source>
-        <translation type="unfinished">Apri composizione</translation>
+        <translation>Apri composizione</translation>
     </message>
     <message>
         <source>Flatten composite</source>
-        <translation type="unfinished">Appiattisci composizione</translation>
+        <translation>Appiattisci composizione</translation>
     </message>
     <message>
         <source>Clip speed</source>
-        <translation type="unfinished"></translation>
+        <translation>Velocità clip</translation>
     </message>
     <message>
         <source>Reverse clip</source>
-        <translation type="unfinished">Inverti clip</translation>
+        <translation>Inverti clip</translation>
     </message>
     <message>
         <source>Crop…</source>
-        <translation type="unfinished">Ritaglia…</translation>
+        <translation>Ritaglia…</translation>
     </message>
     <message>
         <source>Color grade</source>
-        <translation type="unfinished">Correzione colore</translation>
+        <translation>Correzione colore</translation>
     </message>
     <message>
         <source>Edit keyframes</source>
-        <translation type="unfinished"></translation>
+        <translation>Modifica fotogrammi chiave</translation>
     </message>
     <message>
         <source>Mask &amp; track</source>
-        <translation type="unfinished"></translation>
+        <translation>Maschera e traccia</translation>
     </message>
     <message>
         <source>Clip properties</source>
-        <translation type="unfinished"></translation>
+        <translation>Proprietà della clip</translation>
     </message>
     <message>
         <source>Auto duck</source>
-        <translation type="unfinished"></translation>
+        <translation>Attenuazione automatica</translation>
     </message>
     <message>
         <source>Sync by audio</source>
-        <translation type="unfinished">Sincronizza tramite audio</translation>
+        <translation>Sincronizza tramite audio</translation>
     </message>
     <message>
         <source>Mute/unmute selected clip&apos;s track</source>
-        <translation type="unfinished"></translation>
+        <translation>Disattiva/attiva audio della traccia della clip selezionata</translation>
     </message>
     <message>
         <source>Solo/unsolo selected clip&apos;s track</source>
-        <translation type="unfinished"></translation>
+        <translation>Attiva/disattiva Solo per la traccia della clip selezionata</translation>
     </message>
     <message>
         <source>Add video track</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiungi traccia video</translation>
     </message>
     <message>
         <source>Add audio track</source>
-        <translation type="unfinished">Aggiungi traccia audio</translation>
+        <translation>Aggiungi traccia audio</translation>
     </message>
     <message>
         <source>Make selected track taller</source>
-        <translation type="unfinished"></translation>
+        <translation>Rendi più alta la traccia selezionata</translation>
     </message>
     <message>
         <source>Make selected track shorter</source>
-        <translation type="unfinished"></translation>
+        <translation>Rendi più bassa la traccia selezionata</translation>
     </message>
     <message>
         <source>Start/stop voiceover recording</source>
-        <translation type="unfinished"></translation>
+        <translation>Avvia/arresta registrazione voce fuori campo</translation>
     </message>
     <message>
         <source>Select tool</source>
@@ -3053,367 +3053,367 @@
     </message>
     <message>
         <source>Zoom timeline to fit project</source>
-        <translation type="unfinished"></translation>
+        <translation>Adatta zoom della timeline al progetto</translation>
     </message>
     <message>
         <source>Toggle snapping</source>
-        <translation type="unfinished"></translation>
+        <translation>Attiva/disattiva allineamento magnetico</translation>
     </message>
     <message>
         <source>Toggle ripple editing</source>
-        <translation type="unfinished"></translation>
+        <translation>Attiva/disattiva modifica con scorrimento</translation>
     </message>
     <message>
         <source>Toggle clip overlap</source>
-        <translation type="unfinished"></translation>
+        <translation>Attiva/disattiva sovrapposizione clip</translation>
     </message>
     <message>
         <source>Toggle auto-select under playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>Attiva/disattiva selezione automatica sotto la testina di riproduzione</translation>
     </message>
     <message>
         <source>Toggle audio mixer strip</source>
-        <translation type="unfinished">Mostra/Nascondi striscia del mixer audio</translation>
+        <translation>Mostra/Nascondi striscia del mixer audio</translation>
     </message>
     <message>
         <source>Toggle keyframe strip</source>
-        <translation type="unfinished">Alterna striscia dei fotogrammi chiave</translation>
+        <translation>Alterna striscia dei fotogrammi chiave</translation>
     </message>
     <message>
         <source>Toggle timeline overview</source>
-        <translation type="unfinished"></translation>
+        <translation>Mostra/nascondi panoramica timeline</translation>
     </message>
     <message>
         <source>Toggle preview fullscreen</source>
-        <translation type="unfinished"></translation>
+        <translation>Attiva/disattiva anteprima a schermo intero</translation>
     </message>
     <message>
         <source>Add or remove keyframe at playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiungi o rimuovi fotogramma chiave alla testina di riproduzione</translation>
     </message>
     <message>
         <source>Fit view to the selected keys, or all</source>
-        <translation type="unfinished"></translation>
+        <translation>Adatta vista ai fotogrammi chiave selezionati o a tutti</translation>
     </message>
     <message>
         <source>Fit view to the whole clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Adatta vista all&apos;intera clip</translation>
     </message>
     <message>
         <source>Go to previous keyframe</source>
-        <translation type="unfinished"></translation>
+        <translation>Vai al fotogramma chiave precedente</translation>
     </message>
     <message>
         <source>Go to next keyframe</source>
-        <translation type="unfinished"></translation>
+        <translation>Vai al fotogramma chiave successivo</translation>
     </message>
     <message>
         <source>Nudge selected keys one frame earlier</source>
-        <translation type="unfinished"></translation>
+        <translation>Sposta fotogrammi chiave selezionati un fotogramma prima</translation>
     </message>
     <message>
         <source>Nudge selected keys one frame later</source>
-        <translation type="unfinished"></translation>
+        <translation>Sposta fotogrammi chiave selezionati un fotogramma dopo</translation>
     </message>
     <message>
         <source>Nudge selected keys ten frames earlier</source>
-        <translation type="unfinished"></translation>
+        <translation>Sposta fotogrammi chiave selezionati dieci fotogrammi prima</translation>
     </message>
     <message>
         <source>Nudge selected keys ten frames later</source>
-        <translation type="unfinished"></translation>
+        <translation>Sposta fotogrammi chiave selezionati dieci fotogrammi dopo</translation>
     </message>
     <message>
         <source>Nudge selected keys up in the curves</source>
-        <translation type="unfinished"></translation>
+        <translation>Sposta fotogrammi chiave selezionati verso l&apos;alto nelle curve</translation>
     </message>
     <message>
         <source>Nudge selected keys down in the curves</source>
-        <translation type="unfinished"></translation>
+        <translation>Sposta fotogrammi chiave selezionati verso il basso nelle curve</translation>
     </message>
     <message>
         <source>Nudge selected keys ten steps up in the curves</source>
-        <translation type="unfinished"></translation>
+        <translation>Sposta fotogrammi chiave selezionati dieci passi verso l&apos;alto nelle curve</translation>
     </message>
     <message>
         <source>Nudge selected keys ten steps down in the curves</source>
-        <translation type="unfinished"></translation>
+        <translation>Sposta fotogrammi chiave selezionati dieci passi verso il basso nelle curve</translation>
     </message>
     <message>
         <source>Rectangle mask tool</source>
-        <translation type="unfinished"></translation>
+        <translation>Strumento maschera rettangolare</translation>
     </message>
     <message>
         <source>Ellipse mask tool</source>
-        <translation type="unfinished"></translation>
+        <translation>Strumento maschera ellittica</translation>
     </message>
     <message>
         <source>Brush mask tool</source>
-        <translation type="unfinished"></translation>
+        <translation>Strumento maschera pennello</translation>
     </message>
     <message>
         <source>Lasso mask tool</source>
-        <translation type="unfinished"></translation>
+        <translation>Strumento maschera lazo</translation>
     </message>
     <message>
         <source>Intelligent scissors mask tool</source>
-        <translation type="unfinished"></translation>
+        <translation>Strumento maschera forbici intelligenti</translation>
     </message>
     <message>
         <source>Magic wand mask tool</source>
-        <translation type="unfinished"></translation>
+        <translation>Strumento maschera bacchetta magica</translation>
     </message>
     <message>
         <source>Decrease brush hardness</source>
-        <translation type="unfinished"></translation>
+        <translation>Diminuisci durezza pennello</translation>
     </message>
     <message>
         <source>Increase brush hardness</source>
-        <translation type="unfinished"></translation>
+        <translation>Aumenta durezza pennello</translation>
     </message>
     <message>
         <source>Brush: switch between paint and erase</source>
-        <translation type="unfinished"></translation>
+        <translation>Pennello: alterna tra dipingi e cancella</translation>
     </message>
     <message>
         <source>Pen tool: add points to a path</source>
-        <translation type="unfinished"></translation>
+        <translation>Strumento penna: aggiungi punti a un tracciato</translation>
     </message>
     <message>
         <source>Convert point between corner and smooth</source>
-        <translation type="unfinished"></translation>
+        <translation>Converti punto tra angolo e morbido</translation>
     </message>
     <message>
         <source>Delete point without keeping the curve</source>
-        <translation type="unfinished"></translation>
+        <translation>Elimina punto senza mantenere la curva</translation>
     </message>
     <message>
         <source>Nudge selected cues earlier</source>
-        <translation type="unfinished"></translation>
+        <translation>Anticipa le didascalie selezionate</translation>
     </message>
     <message>
         <source>Nudge selected cues later</source>
-        <translation type="unfinished"></translation>
+        <translation>Posticipa le didascalie selezionate</translation>
     </message>
     <message>
         <source>Nudge selected cues 0.1 s earlier</source>
-        <translation type="unfinished"></translation>
+        <translation>Anticipa le didascalie selezionate di 0,1 s</translation>
     </message>
     <message>
         <source>Nudge selected cues 0.1 s later</source>
-        <translation type="unfinished"></translation>
+        <translation>Posticipa le didascalie selezionate di 0,1 s</translation>
     </message>
     <message>
         <source>Find in cues</source>
-        <translation type="unfinished"></translation>
+        <translation>Trova nelle didascalie</translation>
     </message>
     <message>
         <source>Stop shuttle</source>
-        <translation type="unfinished"></translation>
+        <translation>Arresta navetta</translation>
     </message>
     <message>
         <source>Toggle before/after compare</source>
-        <translation type="unfinished"></translation>
+        <translation>Attiva/disattiva confronto prima/dopo</translation>
     </message>
     <message>
         <source>Favorite the selected ranges</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiungi ai preferiti gli intervalli selezionati</translation>
     </message>
     <message>
         <source>Reject the selected ranges</source>
-        <translation type="unfinished"></translation>
+        <translation>Scarta gli intervalli selezionati</translation>
     </message>
     <message>
         <source>Remove the selected ranges</source>
-        <translation type="unfinished"></translation>
+        <translation>Rimuovi gli intervalli selezionati</translation>
     </message>
     <message>
         <source>Bypass color grade</source>
-        <translation type="unfinished"></translation>
+        <translation>Escludi correzione colore</translation>
     </message>
     <message>
         <source>Gizmo: move</source>
-        <translation type="unfinished"></translation>
+        <translation>Gizmo: sposta</translation>
     </message>
     <message>
         <source>Gizmo: rotate</source>
-        <translation type="unfinished"></translation>
+        <translation>Gizmo: ruota</translation>
     </message>
     <message>
         <source>Gizmo: scale</source>
-        <translation type="unfinished"></translation>
+        <translation>Gizmo: scala</translation>
     </message>
     <message>
         <source>Gizmo: cycle world/local/view axes</source>
-        <translation type="unfinished"></translation>
+        <translation>Gizmo: scorri assi mondo/locale/vista</translation>
     </message>
     <message>
         <source>Frame the selection</source>
-        <translation type="unfinished">Inquadra la selezione</translation>
+        <translation>Inquadra la selezione</translation>
     </message>
     <message>
         <source>Frame everything</source>
-        <translation type="unfinished">Inquadra tutto</translation>
+        <translation>Inquadra tutto</translation>
     </message>
     <message>
         <source>Reset the view</source>
-        <translation type="unfinished">Reimposta la vista</translation>
+        <translation>Reimposta la vista</translation>
     </message>
     <message>
         <source>Fly mode</source>
-        <translation type="unfinished"></translation>
+        <translation>Modalità volo</translation>
     </message>
     <message>
         <source>Toggle orthographic projection</source>
-        <translation type="unfinished"></translation>
+        <translation>Attiva/disattiva proiezione ortografica</translation>
     </message>
     <message>
         <source>Record camera or motion on play</source>
-        <translation type="unfinished"></translation>
+        <translation>Registra videocamera o movimento durante la riproduzione</translation>
     </message>
     <message>
         <source>Look through the scene camera</source>
-        <translation type="unfinished">Guarda attraverso la telecamera della scena</translation>
+        <translation>Guarda attraverso la telecamera della scena</translation>
     </message>
     <message>
         <source>Front view</source>
-        <translation type="unfinished"></translation>
+        <translation>Vista frontale</translation>
     </message>
     <message>
         <source>Back view</source>
-        <translation type="unfinished"></translation>
+        <translation>Vista posteriore</translation>
     </message>
     <message>
         <source>Right view</source>
-        <translation type="unfinished"></translation>
+        <translation>Vista destra</translation>
     </message>
     <message>
         <source>Left view</source>
-        <translation type="unfinished"></translation>
+        <translation>Vista sinistra</translation>
     </message>
     <message>
         <source>Top view</source>
-        <translation type="unfinished"></translation>
+        <translation>Vista dall&apos;alto</translation>
     </message>
     <message>
         <source>Bottom view</source>
-        <translation type="unfinished"></translation>
+        <translation>Vista dal basso</translation>
     </message>
     <message>
         <source>Orbit up</source>
-        <translation type="unfinished"></translation>
+        <translation>Orbita verso l&apos;alto</translation>
     </message>
     <message>
         <source>Orbit down</source>
-        <translation type="unfinished"></translation>
+        <translation>Orbita verso il basso</translation>
     </message>
     <message>
         <source>Fly forward</source>
-        <translation type="unfinished"></translation>
+        <translation>Vola in avanti</translation>
     </message>
     <message>
         <source>Fly backward</source>
-        <translation type="unfinished"></translation>
+        <translation>Vola indietro</translation>
     </message>
     <message>
         <source>Fly left</source>
-        <translation type="unfinished"></translation>
+        <translation>Vola a sinistra</translation>
     </message>
     <message>
         <source>Fly right</source>
-        <translation type="unfinished"></translation>
+        <translation>Vola a destra</translation>
     </message>
     <message>
         <source>Fly down</source>
-        <translation type="unfinished"></translation>
+        <translation>Vola in basso</translation>
     </message>
     <message>
         <source>Fly up</source>
-        <translation type="unfinished"></translation>
+        <translation>Vola in alto</translation>
     </message>
     <message>
         <source>Land (finish flying)</source>
-        <translation type="unfinished"></translation>
+        <translation>Atterra (termina volo)</translation>
     </message>
     <message>
         <source>Redo (alternate)</source>
-        <translation type="unfinished"></translation>
+        <translation>Ripeti (alternativo)</translation>
     </message>
     <message>
         <source>Select all nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>Seleziona tutti i nodi</translation>
     </message>
     <message>
         <source>Copy nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>Copia nodi</translation>
     </message>
     <message>
         <source>Paste nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>Incolla nodi</translation>
     </message>
     <message>
         <source>Duplicate nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>Duplica nodi</translation>
     </message>
     <message>
         <source>Cancel the pending connection</source>
-        <translation type="unfinished"></translation>
+        <translation>Annulla la connessione in sospeso</translation>
     </message>
     <message>
         <source>Fit all nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>Adatta tutti i nodi</translation>
     </message>
     <message>
         <source>Zoom in (alternate)</source>
-        <translation type="unfinished"></translation>
+        <translation>Ingrandisci (alternativo)</translation>
     </message>
     <message>
         <source>Hold to pan, tap for quick add</source>
-        <translation type="unfinished"></translation>
+        <translation>Tieni premuto per spostare la vista, tocca per aggiunta rapida</translation>
     </message>
     <message>
         <source>Switch to angle 1</source>
-        <translation type="unfinished"></translation>
+        <translation>Passa all&apos;angolo 1</translation>
     </message>
     <message>
         <source>Switch to angle 2</source>
-        <translation type="unfinished"></translation>
+        <translation>Passa all&apos;angolo 2</translation>
     </message>
     <message>
         <source>Switch to angle 3</source>
-        <translation type="unfinished"></translation>
+        <translation>Passa all&apos;angolo 3</translation>
     </message>
     <message>
         <source>Switch to angle 4</source>
-        <translation type="unfinished"></translation>
+        <translation>Passa all&apos;angolo 4</translation>
     </message>
     <message>
         <source>Switch to angle 5</source>
-        <translation type="unfinished"></translation>
+        <translation>Passa all&apos;angolo 5</translation>
     </message>
     <message>
         <source>Switch to angle 6</source>
-        <translation type="unfinished"></translation>
+        <translation>Passa all&apos;angolo 6</translation>
     </message>
     <message>
         <source>Switch to angle 7</source>
-        <translation type="unfinished"></translation>
+        <translation>Passa all&apos;angolo 7</translation>
     </message>
     <message>
         <source>Switch to angle 8</source>
-        <translation type="unfinished"></translation>
+        <translation>Passa all&apos;angolo 8</translation>
     </message>
     <message>
         <source>Switch to angle 9</source>
-        <translation type="unfinished"></translation>
+        <translation>Passa all&apos;angolo 9</translation>
     </message>
     <message>
         <source>Set in point</source>
-        <translation type="unfinished"></translation>
+        <translation>Imposta punto di inizio</translation>
     </message>
     <message>
         <source>Set out point</source>
-        <translation type="unfinished"></translation>
+        <translation>Imposta punto di fine</translation>
     </message>
     <message>
         <source>Search…</source>
@@ -3421,75 +3421,75 @@
     </message>
     <message>
         <source>Import media to timeline…</source>
-        <translation type="unfinished"></translation>
+        <translation>Importa media nella timeline…</translation>
     </message>
     <message>
         <source>Export…</source>
-        <translation type="unfinished">Esporta…</translation>
+        <translation>Esporta…</translation>
     </message>
     <message>
         <source>Open settings</source>
-        <translation type="unfinished"></translation>
+        <translation>Apri impostazioni</translation>
     </message>
     <message>
         <source>Open keyboard shortcuts</source>
-        <translation type="unfinished"></translation>
+        <translation>Apri scorciatoie da tastiera</translation>
     </message>
     <message>
         <source>Ask (editing command)…</source>
-        <translation type="unfinished"></translation>
+        <translation>Chiedi (comando di modifica)…</translation>
     </message>
     <message>
         <source>Deselect all</source>
-        <translation type="unfinished"></translation>
+        <translation>Deseleziona tutto</translation>
     </message>
     <message>
         <source>Select clip at playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>Seleziona clip alla testina di riproduzione</translation>
     </message>
     <message>
         <source>Select next clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Seleziona clip successiva</translation>
     </message>
     <message>
         <source>Select previous clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Seleziona clip precedente</translation>
     </message>
     <message>
         <source>Ripple delete selection</source>
-        <translation type="unfinished"></translation>
+        <translation>Elimina selezione con scorrimento</translation>
     </message>
     <message>
         <source>Remove all effects from clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Rimuovi tutti gli effetti dalla clip</translation>
     </message>
     <message>
         <source>Rename clip…</source>
-        <translation type="unfinished"></translation>
+        <translation>Rinomina clip…</translation>
     </message>
     <message>
         <source>Stop and reset speed</source>
-        <translation type="unfinished"></translation>
+        <translation>Arresta e ripristina velocità</translation>
     </message>
     <message>
         <source>Step back five frames</source>
-        <translation type="unfinished"></translation>
+        <translation>Indietro di cinque fotogrammi</translation>
     </message>
     <message>
         <source>Step forward five frames</source>
-        <translation type="unfinished"></translation>
+        <translation>Avanti di cinque fotogrammi</translation>
     </message>
     <message>
         <source>Mark work area to selected clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Imposta area di lavoro sulla clip selezionata</translation>
     </message>
     <message>
         <source>Lock selected clip&apos;s track</source>
-        <translation type="unfinished"></translation>
+        <translation>Blocca la traccia della clip selezionata</translation>
     </message>
     <message>
         <source>Cut tool</source>
-        <translation type="unfinished"></translation>
+        <translation>Strumento taglio</translation>
     </message>
     <message>
         <source>Restore Workspace Windows</source>
@@ -3613,66 +3613,66 @@
     </message>
     <message>
         <source>Detect beats first</source>
-        <translation type="unfinished"></translation>
+        <translation>Rileva prima le battute</translation>
     </message>
     <message>
         <source>Split on beats</source>
-        <translation type="unfinished"></translation>
+        <translation>Dividi sulle battute</translation>
     </message>
     <message>
         <source>No beats fall inside the clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Nessuna battuta cade all&apos;interno della clip</translation>
     </message>
     <message numerus="yes">
         <source>Split on %n beat(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Dividi su %n battuta</numerusform>
+            <numerusform>Dividi su %n battute</numerusform>
         </translation>
     </message>
     <message>
         <source>No cuts were made</source>
-        <translation type="unfinished"></translation>
+        <translation>Nessun taglio effettuato</translation>
     </message>
     <message numerus="yes">
         <source>Snapped %n clip(s) to the beat</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Agganciata %n clip alla battuta</numerusform>
+            <numerusform>Agganciate %n clip alla battuta</numerusform>
         </translation>
     </message>
     <message>
         <source>No clips were close enough to a beat</source>
-        <translation type="unfinished"></translation>
+        <translation>Nessuna clip era abbastanza vicina a una battuta</translation>
     </message>
     <message>
         <source>Beat</source>
-        <translation type="unfinished"></translation>
+        <translation>Battuta</translation>
     </message>
     <message numerus="yes">
         <source>Added %n marker(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Aggiunto %n marcatore</numerusform>
+            <numerusform>Aggiunti %n marcatori</numerusform>
         </translation>
     </message>
     <message>
         <source>No new markers to add</source>
-        <translation type="unfinished"></translation>
+        <translation>Nessun nuovo marcatore da aggiungere</translation>
     </message>
     <message>
         <source>No gaps to close</source>
-        <translation type="unfinished"></translation>
+        <translation>Nessuno spazio da chiudere</translation>
     </message>
     <message>
         <source>Gaps are blocked by linked clips</source>
-        <translation type="unfinished"></translation>
+        <translation>Gli spazi sono bloccati da clip collegate</translation>
     </message>
     <message numerus="yes">
         <source>Closed %n gap(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Chiuso %n spazio</numerusform>
+            <numerusform>Chiusi %n spazi</numerusform>
         </translation>
     </message>
     <message>
@@ -3685,11 +3685,11 @@
     </message>
     <message>
         <source>Edit text script</source>
-        <translation type="unfinished"></translation>
+        <translation>Modifica script di testo</translation>
     </message>
     <message>
         <source>Text script updated</source>
-        <translation type="unfinished"></translation>
+        <translation>Script di testo aggiornato</translation>
     </message>
     <message>
         <source>Subtitle clip added</source>
@@ -3958,7 +3958,7 @@
     </message>
     <message>
         <source>A locked track would be changed or deleted. Unlock it first</source>
-        <translation type="unfinished"></translation>
+        <translation>Una traccia bloccata verrebbe modificata o eliminata. Sbloccala prima</translation>
     </message>
     <message>
         <source>Media rotated</source>
@@ -3974,7 +3974,7 @@
     </message>
     <message>
         <source>Split selection, or every track, at current time</source>
-        <translation type="unfinished"></translation>
+        <translation>Dividi la selezione, o ogni traccia, al tempo corrente</translation>
     </message>
     <message>
         <source>Go to previous cut point</source>
@@ -4046,7 +4046,7 @@
     </message>
     <message>
         <source>Tracker tool</source>
-        <translation type="unfinished"></translation>
+        <translation>Strumento tracciatore</translation>
     </message>
     <message>
         <source>Track forward</source>
@@ -4154,7 +4154,7 @@
     </message>
     <message>
         <source>Slip clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Slitta clip</translation>
     </message>
     <message>
         <source>Clips swapped</source>
@@ -4194,7 +4194,7 @@
     </message>
     <message>
         <source>Speed point added</source>
-        <translation type="unfinished"></translation>
+        <translation>Punto di velocità aggiunto</translation>
     </message>
     <message>
         <source>Transition curve</source>
@@ -4206,18 +4206,18 @@
     </message>
     <message numerus="yes">
         <source>Imported “%1” (%n sticker(s))</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Importato “%1” (%n adesivo)</numerusform>
+            <numerusform>Importato “%1” (%n adesivi)</numerusform>
         </translation>
     </message>
     <message>
         <source>Sticker pack removed</source>
-        <translation type="unfinished"></translation>
+        <translation>Pacchetto di adesivi rimosso</translation>
     </message>
     <message>
         <source>My shapes</source>
-        <translation type="unfinished"></translation>
+        <translation>Le mie forme</translation>
     </message>
     <message>
         <source>Shape added</source>
@@ -4301,75 +4301,75 @@
     </message>
     <message>
         <source>Dolly in</source>
-        <translation type="unfinished"></translation>
+        <translation>Dolly in avanti</translation>
     </message>
     <message>
         <source>Dolly out</source>
-        <translation type="unfinished"></translation>
+        <translation>Dolly indietro</translation>
     </message>
     <message>
         <source>Push in (zoom)</source>
-        <translation type="unfinished"></translation>
+        <translation>Avvicinamento (zoom in)</translation>
     </message>
     <message>
         <source>Pull out (zoom)</source>
-        <translation type="unfinished"></translation>
+        <translation>Allontanamento (zoom out)</translation>
     </message>
     <message>
         <source>Pan left</source>
-        <translation type="unfinished"></translation>
+        <translation>Panoramica a sinistra</translation>
     </message>
     <message>
         <source>Pan right</source>
-        <translation type="unfinished"></translation>
+        <translation>Panoramica a destra</translation>
     </message>
     <message>
         <source>Tilt up</source>
-        <translation type="unfinished"></translation>
+        <translation>Inclinazione verso l&apos;alto</translation>
     </message>
     <message>
         <source>Tilt down</source>
-        <translation type="unfinished"></translation>
+        <translation>Inclinazione verso il basso</translation>
     </message>
     <message>
         <source>Truck left</source>
-        <translation type="unfinished"></translation>
+        <translation>Carrellata a sinistra</translation>
     </message>
     <message>
         <source>Truck right</source>
-        <translation type="unfinished"></translation>
+        <translation>Carrellata a destra</translation>
     </message>
     <message>
         <source>Crane up</source>
-        <translation type="unfinished"></translation>
+        <translation>Gru verso l&apos;alto</translation>
     </message>
     <message>
         <source>Crane down</source>
-        <translation type="unfinished"></translation>
+        <translation>Gru verso il basso</translation>
     </message>
     <message>
         <source>Orbit left</source>
-        <translation type="unfinished"></translation>
+        <translation>Orbita a sinistra</translation>
     </message>
     <message>
         <source>Orbit right</source>
-        <translation type="unfinished"></translation>
+        <translation>Orbita a destra</translation>
     </message>
     <message>
         <source>Camera move</source>
-        <translation type="unfinished"></translation>
+        <translation>Movimento videocamera</translation>
     </message>
     <message>
         <source>That move changes nothing</source>
-        <translation type="unfinished"></translation>
+        <translation>Quel movimento non cambia nulla</translation>
     </message>
     <message>
         <source>Select a camera clip first</source>
-        <translation type="unfinished"></translation>
+        <translation>Seleziona prima una clip videocamera</translation>
     </message>
     <message>
         <source>The camera clip does not cover that span</source>
-        <translation type="unfinished"></translation>
+        <translation>La clip videocamera non copre quell&apos;intervallo</translation>
     </message>
     <message>
         <source>Edit clip</source>
@@ -4409,7 +4409,7 @@
     </message>
     <message>
         <source>Move anchor</source>
-        <translation type="unfinished"></translation>
+        <translation>Sposta ancoraggio</translation>
     </message>
     <message>
         <source>Turn on Auto keyframes to edit this</source>
@@ -4953,35 +4953,35 @@
     </message>
     <message>
         <source>unknown generator &quot;%1&quot;</source>
-        <translation type="unfinished"></translation>
+        <translation>generatore sconosciuto "%1"</translation>
     </message>
     <message>
         <source>Generator added</source>
-        <translation type="unfinished"></translation>
+        <translation>Generatore aggiunto</translation>
     </message>
     <message>
         <source>Backgrounds</source>
-        <translation type="unfinished"></translation>
+        <translation>Sfondi</translation>
     </message>
     <message>
         <source>Test patterns</source>
-        <translation type="unfinished"></translation>
+        <translation>Motivi di test</translation>
     </message>
     <message>
         <source>Leaders</source>
-        <translation type="unfinished"></translation>
+        <translation>Code di testa</translation>
     </message>
     <message>
         <source>Particles</source>
-        <translation type="unfinished"></translation>
+        <translation>Particelle</translation>
     </message>
     <message>
         <source>Edit generator</source>
-        <translation type="unfinished"></translation>
+        <translation>Modifica generatore</translation>
     </message>
     <message>
         <source>Generator updated</source>
-        <translation type="unfinished"></translation>
+        <translation>Generatore aggiornato</translation>
     </message>
     <message>
         <source>Edit curve</source>
@@ -5109,11 +5109,11 @@
     </message>
     <message>
         <source>Record camera</source>
-        <translation type="unfinished"></translation>
+        <translation>Registra videocamera</translation>
     </message>
     <message>
         <source>Record motion</source>
-        <translation type="unfinished"></translation>
+        <translation>Registra movimento</translation>
     </message>
     <message>
         <source>Audio effects go on the timeline.</source>
@@ -5359,11 +5359,11 @@
     </message>
     <message>
         <source>Reframed, but the crop enlarges the source %1x</source>
-        <translation type="unfinished"></translation>
+        <translation>Reinquadrata, ma il ritaglio ingrandisce l&apos;originale %1x</translation>
     </message>
     <message>
         <source>Reframed the clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Clip reinquadrata</translation>
     </message>
     <message>
         <source>Reset camera</source>
@@ -5788,11 +5788,11 @@
     </message>
     <message>
         <source>Colour bookmark</source>
-        <translation type="unfinished"></translation>
+        <translation>Colore segnalibro</translation>
     </message>
     <message>
         <source>Bookmark colour changed</source>
-        <translation type="unfinished"></translation>
+        <translation>Colore del segnalibro modificato</translation>
     </message>
     <message>
         <source>No video at the current time</source>
@@ -5823,99 +5823,99 @@
     </message>
     <message>
         <source>Not a valid key combination</source>
-        <translation type="unfinished"></translation>
+        <translation>Combinazione di tasti non valida</translation>
     </message>
     <message>
         <source>Mark work area to clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Imposta area di lavoro sulla clip</translation>
     </message>
     <message>
         <source>Work area set to clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Area di lavoro impostata sulla clip</translation>
     </message>
     <message>
         <source>Clear work area in</source>
-        <translation type="unfinished"></translation>
+        <translation>Cancella inizio area di lavoro</translation>
     </message>
     <message>
         <source>Work area in cleared</source>
-        <translation type="unfinished"></translation>
+        <translation>Inizio area di lavoro cancellato</translation>
     </message>
     <message>
         <source>Clear work area out</source>
-        <translation type="unfinished"></translation>
+        <translation>Cancella fine area di lavoro</translation>
     </message>
     <message>
         <source>Work area out cleared</source>
-        <translation type="unfinished"></translation>
+        <translation>Fine area di lavoro cancellata</translation>
     </message>
     <message>
         <source>Remove all bookmarks</source>
-        <translation type="unfinished"></translation>
+        <translation>Rimuovi tutti i segnalibri</translation>
     </message>
     <message>
         <source>Bookmarks removed</source>
-        <translation type="unfinished"></translation>
+        <translation>Segnalibri rimossi</translation>
     </message>
     <message>
         <source>Unknown clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Clip sconosciuta</translation>
     </message>
     <message>
         <source>Beats come from an audio or video clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Le battute provengono da una clip audio o video</translation>
     </message>
     <message>
         <source>The clip is too short to find a tempo</source>
-        <translation type="unfinished"></translation>
+        <translation>La clip è troppo corta per trovare un tempo</translation>
     </message>
     <message>
         <source>No steady beat found in that clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Nessuna battuta costante trovata in quella clip</translation>
     </message>
     <message>
         <source>Add beat markers</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiungi marcatori di battuta</translation>
     </message>
     <message>
         <source>Select the video or image clips to cut together</source>
-        <translation type="unfinished"></translation>
+        <translation>Seleziona le clip video o immagine da tagliare insieme</translation>
     </message>
     <message>
         <source>The music clip is gone</source>
-        <translation type="unfinished"></translation>
+        <translation>La clip musicale non c&apos;è più</translation>
     </message>
     <message>
         <source>No beat to cut on between the start point and the end of the music</source>
-        <translation type="unfinished"></translation>
+        <translation>Nessuna battuta su cui tagliare tra il punto iniziale e la fine della musica</translation>
     </message>
     <message>
         <source>Auto-cut to beat</source>
-        <translation type="unfinished"></translation>
+        <translation>Taglio automatico a battuta</translation>
     </message>
     <message>
         <source>Could not add a track</source>
-        <translation type="unfinished"></translation>
+        <translation>Impossibile aggiungere una traccia</translation>
     </message>
     <message numerus="yes">
         <source>Added %n beat marker(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Aggiunto %n marcatore di battuta</numerusform>
+            <numerusform>Aggiunti %n marcatori di battuta</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>Cut %n clip(s) to the beat; %1 did not fit the music</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Tagliata %n clip sulla battuta; %1 non rientrava nella musica</numerusform>
+            <numerusform>Tagliate %n clip sulla battuta; %1 non rientravano nella musica</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>Cut %n clip(s) to the beat</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Tagliata %n clip sulla battuta</numerusform>
+            <numerusform>Tagliate %n clip sulla battuta</numerusform>
         </translation>
     </message>
     <message>
@@ -6154,192 +6154,192 @@
     </message>
     <message>
         <source>%1 is an adjustment track; its clips follow the clips they apply to</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 è una traccia di regolazione; le sue clip seguono le clip a cui si applicano</translation>
     </message>
     <message>
         <source>No gap at %1 s</source>
-        <translation type="unfinished"></translation>
+        <translation>Nessuno spazio a %1 s</translation>
     </message>
     <message>
         <source>a clip</source>
-        <translation type="unfinished"></translation>
+        <translation>una clip</translation>
     </message>
     <message>
         <source>Track %1 is locked</source>
-        <translation type="unfinished"></translation>
+        <translation>La traccia %1 è bloccata</translation>
     </message>
     <message>
         <source>%1 is locked</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 è bloccato</translation>
     </message>
     <message>
         <source>Clip %1 sits in the gap on track %2</source>
-        <translation type="unfinished"></translation>
+        <translation>La clip %1 occupa lo spazio sulla traccia %2</translation>
     </message>
     <message>
         <source>%1 sits in the gap on %2</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 occupa lo spazio su %2</translation>
     </message>
     <message>
         <source>Closing would push clip %1 onto another</source>
-        <translation type="unfinished"></translation>
+        <translation>Chiudendo, la clip %1 verrebbe spinta sopra un&apos;altra</translation>
     </message>
     <message>
         <source>Closing would push %1 onto another clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Chiudendo, %1 verrebbe spinto sopra un&apos;altra clip</translation>
     </message>
     <message>
         <source>Close gap on all tracks</source>
-        <translation type="unfinished"></translation>
+        <translation>Chiudi spazio su tutte le tracce</translation>
     </message>
     <message>
         <source>Camera</source>
-        <translation type="unfinished">Telecamera</translation>
+        <translation>Telecamera</translation>
     </message>
     <message>
         <source>Audio FX</source>
-        <translation type="unfinished">Effetti audio</translation>
+        <translation>Effetti audio</translation>
     </message>
     <message>
         <source>Mask</source>
-        <translation type="unfinished">Maschera</translation>
+        <translation>Maschera</translation>
     </message>
     <message>
         <source>Effects</source>
-        <translation type="unfinished">Effetti</translation>
+        <translation>Effetti</translation>
     </message>
     <message>
         <source>Transform %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Trasformazione %1</translation>
     </message>
     <message>
         <source>Video %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Video %1</translation>
     </message>
     <message>
         <source>Audio %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Audio %1</translation>
     </message>
     <message>
         <source>Text %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Testo %1</translation>
     </message>
     <message>
         <source>Subtitle %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Sottotitolo %1</translation>
     </message>
     <message>
         <source>Graphic %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Grafica %1</translation>
     </message>
     <message>
         <source>Adjustment %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Regolazione %1</translation>
     </message>
     <message numerus="yes">
         <source>Gap closed on %n track(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Spazio chiuso su %n traccia</numerusform>
+            <numerusform>Spazio chiuso su %n tracce</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>Gap closed on %n track(s). Not moved: %1</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Spazio chiuso su %n traccia. Non spostate: %1</numerusform>
+            <numerusform>Spazio chiuso su %n tracce. Non spostate: %1</numerusform>
         </translation>
     </message>
     <message>
         <source>Edit shape path</source>
-        <translation type="unfinished"></translation>
+        <translation>Modifica tracciato della forma</translation>
     </message>
     <message>
         <source>Shape path changed</source>
-        <translation type="unfinished"></translation>
+        <translation>Tracciato della forma modificato</translation>
     </message>
     <message>
         <source>Animate shape path</source>
-        <translation type="unfinished"></translation>
+        <translation>Anima tracciato della forma</translation>
     </message>
     <message>
         <source>Stop animating shape path</source>
-        <translation type="unfinished"></translation>
+        <translation>Interrompi animazione tracciato della forma</translation>
     </message>
     <message>
         <source>Shape path animated</source>
-        <translation type="unfinished"></translation>
+        <translation>Tracciato della forma animato</translation>
     </message>
     <message>
         <source>Shape path static</source>
-        <translation type="unfinished"></translation>
+        <translation>Tracciato della forma statico</translation>
     </message>
     <message>
         <source>Delete shape key</source>
-        <translation type="unfinished">Elimina chiave di forma</translation>
+        <translation>Elimina chiave di forma</translation>
     </message>
     <message>
         <source>Shape path key removed</source>
-        <translation type="unfinished"></translation>
+        <translation>Fotogramma chiave del tracciato della forma rimosso</translation>
     </message>
     <message>
         <source>This shape has no outline to edit</source>
-        <translation type="unfinished"></translation>
+        <translation>Questa forma non ha alcun contorno da modificare</translation>
     </message>
     <message>
         <source>Make shape editable</source>
-        <translation type="unfinished"></translation>
+        <translation>Rendi modificabile la forma</translation>
     </message>
     <message>
         <source>Shape is now editable</source>
-        <translation type="unfinished"></translation>
+        <translation>La forma è ora modificabile</translation>
     </message>
     <message>
         <source>Path</source>
-        <translation type="unfinished"></translation>
+        <translation>Tracciato</translation>
     </message>
     <message>
         <source>This shape has no outline to save</source>
-        <translation type="unfinished"></translation>
+        <translation>Questa forma non ha alcun contorno da salvare</translation>
     </message>
     <message>
         <source>Could not save the shape</source>
-        <translation type="unfinished"></translation>
+        <translation>Impossibile salvare la forma</translation>
     </message>
     <message>
         <source>Saved to My shapes</source>
-        <translation type="unfinished"></translation>
+        <translation>Salvato in Le mie forme</translation>
     </message>
     <message>
         <source>Could not import the SVG: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Impossibile importare l&apos;SVG: %1</translation>
     </message>
     <message>
         <source>Added to My shapes</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiunto a Le mie forme</translation>
     </message>
     <message>
         <source>Unknown title template</source>
-        <translation type="unfinished"></translation>
+        <translation>Modello di titolo sconosciuto</translation>
     </message>
     <message>
         <source>Insert %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Inserisci %1</translation>
     </message>
 </context>
 <context>
     <name>AppSettingsMenu</name>
     <message>
         <source>Help</source>
-        <translation type="unfinished">Aiuto</translation>
+        <translation>Aiuto</translation>
     </message>
     <message>
         <source>Keyboard shortcuts</source>
-        <translation type="unfinished">Scorciatoie da tastiera</translation>
+        <translation>Scorciatoie da tastiera</translation>
     </message>
     <message>
         <source>Check for updates…</source>
-        <translation type="unfinished"></translation>
+        <translation>Controlla aggiornamenti…</translation>
     </message>
     <message>
         <source>Save diagnostics…</source>
@@ -6347,11 +6347,11 @@
     </message>
     <message>
         <source>Debug info…</source>
-        <translation type="unfinished">Informazioni di debug…</translation>
+        <translation>Informazioni di debug…</translation>
     </message>
     <message>
         <source>About Drift</source>
-        <translation type="unfinished">Informazioni su Drift</translation>
+        <translation>Informazioni su Drift</translation>
     </message>
 </context>
 <context>
@@ -6418,11 +6418,11 @@
     </message>
     <message>
         <source>Search</source>
-        <translation type="unfinished">Cerca</translation>
+        <translation>Cerca</translation>
     </message>
     <message>
         <source>Close search</source>
-        <translation type="unfinished"></translation>
+        <translation>Chiudi ricerca</translation>
     </message>
 </context>
 <context>
@@ -6593,11 +6593,11 @@
     </message>
     <message>
         <source>Couldn’t save to the proxy folder</source>
-        <translation type="unfinished"></translation>
+        <translation>Impossibile salvare nella cartella dei proxy</translation>
     </message>
     <message>
         <source>Drift can’t write to the proxy folder below. It may be unplugged or read-only. New proxies and reversed clips go to Drift’s cache until it’s back.</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift non riesce a scrivere nella cartella dei proxy qui sotto. Potrebbe essere scollegata o di sola lettura. I nuovi proxy e le clip invertite andranno nella cache di Drift finché non sarà di nuovo disponibile.</translation>
     </message>
     <message>
         <source>OK</source>
@@ -6642,11 +6642,11 @@
     </message>
     <message>
         <source>Choose what to share in the dialog your desktop shows.</source>
-        <translation type="unfinished"></translation>
+        <translation>Scegli cosa condividere nella finestra mostrata dal desktop.</translation>
     </message>
     <message>
         <source>%1:%2</source>
-        <translation type="unfinished"></translation>
+        <translation>%1:%2</translation>
     </message>
     <message>
         <source>Collect Media to Folder</source>
@@ -6674,7 +6674,7 @@
     </message>
     <message>
         <source>Generators</source>
-        <translation type="unfinished"></translation>
+        <translation>Generatori</translation>
     </message>
     <message>
         <source>Scenes</source>
@@ -6702,67 +6702,67 @@
     </message>
     <message>
         <source>Your imported video, audio and images. Drag them onto the timeline.</source>
-        <translation type="unfinished"></translation>
+        <translation>I tuoi video, audio e immagini importati. Trascinali sulla timeline.</translation>
     </message>
     <message>
         <source>Titles and captions with ready-made styles.</source>
-        <translation type="unfinished"></translation>
+        <translation>Titoli e didascalie con stili pronti all&apos;uso.</translation>
     </message>
     <message>
         <source>Generate captions from speech, or import a subtitle file.</source>
-        <translation type="unfinished"></translation>
+        <translation>Genera sottotitoli dal parlato o importa un file di sottotitoli.</translation>
     </message>
     <message>
         <source>Turn text into a voiceover, or clone a voice.</source>
-        <translation type="unfinished"></translation>
+        <translation>Trasforma il testo in voce fuori campo o clona una voce.</translation>
     </message>
     <message>
         <source>Emoji and stickers to place over your video.</source>
-        <translation type="unfinished"></translation>
+        <translation>Emoji e adesivi da posizionare sopra il video.</translation>
     </message>
     <message>
         <source>Shapes and arrows for callouts and backgrounds.</source>
-        <translation type="unfinished"></translation>
+        <translation>Forme e frecce per didascalie e sfondi.</translation>
     </message>
     <message>
         <source>Solid colours, gradients, noise, test patterns, countdowns and particle effects.</source>
-        <translation type="unfinished"></translation>
+        <translation>Tinte unite, sfumature, rumore, motivi di test, conti alla rovescia ed effetti particellari.</translation>
     </message>
     <message>
         <source>Find the cuts in a long clip so you can jump to each scene.</source>
-        <translation type="unfinished"></translation>
+        <translation>Trova i tagli in una clip lunga per poter saltare a ciascuna scena.</translation>
     </message>
     <message>
         <source>Show only part of a clip, or cut a subject out of its background.</source>
-        <translation type="unfinished"></translation>
+        <translation>Mostra solo una parte di una clip o ritaglia un soggetto dal suo sfondo.</translation>
     </message>
     <message>
         <source>Looks, glitches, blurs and more. Click one to apply it.</source>
-        <translation type="unfinished"></translation>
+        <translation>Stili visivi, glitch, sfocature e altro. Fai clic su uno per applicarlo.</translation>
     </message>
     <message>
         <source>Ready-made effect combinations you can apply in one click.</source>
-        <translation type="unfinished"></translation>
+        <translation>Combinazioni di effetti pronte all&apos;uso applicabili con un clic.</translation>
     </message>
     <message>
         <source>Fades, wipes and zooms between two clips.</source>
-        <translation type="unfinished"></translation>
+        <translation>Dissolvenze, tendine e zoom tra due clip.</translation>
     </message>
     <message>
         <source>Audio effects like echo, EQ and noise gate.</source>
-        <translation type="unfinished"></translation>
+        <translation>Effetti audio come eco, equalizzatore e noise gate.</translation>
     </message>
     <message>
         <source>%1 — %2</source>
-        <translation type="unfinished">%1 — %2</translation>
+        <translation>%1 — %2</translation>
     </message>
     <message>
         <source>Stop</source>
-        <translation type="unfinished">Interrompi</translation>
+        <translation>Interrompi</translation>
     </message>
     <message>
         <source>Discard</source>
-        <translation type="unfinished">Scarta</translation>
+        <translation>Scarta</translation>
     </message>
     <message>
         <source>New folder</source>
@@ -6845,15 +6845,15 @@
     </message>
     <message>
         <source>Record Screen…</source>
-        <translation type="unfinished"></translation>
+        <translation>Registra schermo…</translation>
     </message>
     <message>
         <source>Record Screen with Computer Sound…</source>
-        <translation type="unfinished"></translation>
+        <translation>Registra schermo con audio del computer…</translation>
     </message>
     <message>
         <source>Record Camera…</source>
-        <translation type="unfinished"></translation>
+        <translation>Registra videocamera…</translation>
     </message>
     <message>
         <source>Browse Marketplace…</source>
@@ -6930,42 +6930,42 @@
     </message>
     <message>
         <source>No audio on the other tracks under this clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Nessun audio sulle altre tracce sotto questa clip</translation>
     </message>
     <message>
         <source>Voice detection needs the Voice activity (silero.vad) addon. Install it from the addon store, or use level detection.</source>
-        <translation type="unfinished"></translation>
+        <translation>Il rilevamento vocale richiede il componente aggiuntivo Voice activity (silero.vad). Installalo dallo store dei componenti aggiuntivi oppure usa il rilevamento del livello.</translation>
     </message>
     <message>
         <source>Voice detection could not run: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Impossibile eseguire il rilevamento vocale: %1</translation>
     </message>
     <message>
         <source>Finding speech…</source>
-        <translation type="unfinished"></translation>
+        <translation>Ricerca del parlato in corso…</translation>
     </message>
     <message>
         <source>Auto duck cancelled</source>
-        <translation type="unfinished"></translation>
+        <translation>Attenuazione automatica annullata</translation>
     </message>
     <message>
         <source>Cancelled</source>
-        <translation type="unfinished">Annullato</translation>
+        <translation>Annullato</translation>
     </message>
     <message>
         <source>Auto duck</source>
-        <translation type="unfinished"></translation>
+        <translation>Attenuazione automatica</translation>
     </message>
     <message numerus="yes">
         <source>Ducked music under %n passage(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Musica attenuata sotto %n passaggio</numerusform>
+            <numerusform>Musica attenuata sotto %n passaggi</numerusform>
         </translation>
     </message>
     <message>
         <source>No speech found</source>
-        <translation type="unfinished"></translation>
+        <translation>Nessun parlato trovato</translation>
     </message>
     <message>
         <source>Select exactly two clips with audio to sync</source>
@@ -7048,7 +7048,7 @@
     </message>
     <message>
         <source>Create a new audio effect in Audio Forge</source>
-        <translation type="unfinished"></translation>
+        <translation>Crea un nuovo effetto audio in Audio Forge</translation>
     </message>
     <message>
         <source>My Audio Effects</source>
@@ -7086,31 +7086,31 @@
     <name>AudioEffectHeader</name>
     <message>
         <source>Disable effect</source>
-        <translation type="unfinished">Disabilita effetto</translation>
+        <translation>Disabilita effetto</translation>
     </message>
     <message>
         <source>Enable effect</source>
-        <translation type="unfinished">Abilita effetto</translation>
+        <translation>Abilita effetto</translation>
     </message>
     <message>
         <source>Move up</source>
-        <translation type="unfinished">Sposta in alto</translation>
+        <translation>Sposta in alto</translation>
     </message>
     <message>
         <source>Move down</source>
-        <translation type="unfinished">Sposta in basso</translation>
+        <translation>Sposta in basso</translation>
     </message>
     <message>
         <source>Copy effect</source>
-        <translation type="unfinished"></translation>
+        <translation>Copia effetto</translation>
     </message>
     <message>
         <source>Edit in Forge</source>
-        <translation type="unfinished"></translation>
+        <translation>Modifica in Forge</translation>
     </message>
     <message>
         <source>Remove effect</source>
-        <translation type="unfinished">Rimuovi effetto</translation>
+        <translation>Rimuovi effetto</translation>
     </message>
     <message>
         <source>%1 (not installed)</source>
@@ -7142,7 +7142,7 @@
     </message>
     <message>
         <source>More</source>
-        <translation type="unfinished">Altro</translation>
+        <translation>Altro</translation>
     </message>
 </context>
 <context>
@@ -7169,7 +7169,7 @@
     </message>
     <message>
         <source>Edit in Forge</source>
-        <translation type="unfinished"></translation>
+        <translation>Modifica in Forge</translation>
     </message>
 </context>
 <context>
@@ -7196,7 +7196,7 @@
     </message>
     <message>
         <source>Tap Browse audio effects and pick a preset.</source>
-        <translation type="unfinished"></translation>
+        <translation>Tocca Sfoglia effetti audio e scegli un preset.</translation>
     </message>
     <message>
         <source>Drag a preset from Audio FX onto this clip, or click a preset card.</source>
@@ -7208,7 +7208,7 @@
     </message>
     <message>
         <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation type="unfinished"></translation>
+        <translation>Spostati a un istante, imposta un valore, poi tocca il rombo per aggiungere un fotogramma chiave. Con Fotogrammi chiave automatici attivo, anche trascinare un cursore li crea.</translation>
     </message>
     <message>
         <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
@@ -7220,7 +7220,7 @@
     </message>
     <message>
         <source>Tap a diamond to keyframe a value, or let Auto add one as you drag.</source>
-        <translation type="unfinished"></translation>
+        <translation>Tocca un rombo per impostare un fotogramma chiave o lascia che Automatico ne aggiunga uno mentre trascini.</translation>
     </message>
     <message>
         <source>Audio effect settings</source>
@@ -7231,421 +7231,421 @@
     <name>AudioForgeAuditionBar</name>
     <message>
         <source>Valid</source>
-        <translation type="unfinished"></translation>
+        <translation>Valido</translation>
     </message>
     <message numerus="yes">
         <source>%n problem(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n problema</numerusform>
+            <numerusform>%n problemi</numerusform>
         </translation>
     </message>
     <message>
         <source>Use selection</source>
-        <translation type="unfinished"></translation>
+        <translation>Usa selezione</translation>
     </message>
     <message>
         <source>Stop</source>
-        <translation type="unfinished">Interrompi</translation>
+        <translation>Interrompi</translation>
     </message>
     <message>
         <source>Loop play</source>
-        <translation type="unfinished"></translation>
+        <translation>Riproduzione in loop</translation>
     </message>
     <message>
         <source>Follow selection</source>
-        <translation type="unfinished"></translation>
+        <translation>Segui selezione</translation>
     </message>
     <message>
         <source>Pick an audio or video clip on the timeline to hear the pedalboard on it. Loop play repeats its first four seconds.</source>
-        <translation type="unfinished"></translation>
+        <translation>Scegli una clip audio o video sulla timeline per ascoltarvi la pedaliera. La riproduzione in loop ripete i primi quattro secondi.</translation>
     </message>
 </context>
 <context>
     <name>AudioForgeController</name>
     <message>
         <source>Move nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>Sposta nodi</translation>
     </message>
     <message>
         <source>Connect</source>
-        <translation type="unfinished"></translation>
+        <translation>Connetti</translation>
     </message>
     <message>
         <source>Audio wiring follows pedal order. Drag a pedal to a new place or delete it.</source>
-        <translation type="unfinished"></translation>
+        <translation>Il cablaggio audio segue l&apos;ordine dei pedali. Trascina un pedale in una nuova posizione o eliminalo.</translation>
     </message>
     <message>
         <source>Disconnect</source>
-        <translation type="unfinished"></translation>
+        <translation>Disconnetti</translation>
     </message>
     <message>
         <source>Delete nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>Elimina nodi</translation>
     </message>
     <message>
         <source>Duplicate nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>Duplica nodi</translation>
     </message>
     <message>
         <source>Paste nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>Incolla nodi</translation>
     </message>
     <message>
         <source>Add node</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiungi nodo</translation>
     </message>
     <message>
         <source>Edit value</source>
-        <translation type="unfinished">Modifica valore</translation>
+        <translation>Modifica valore</translation>
     </message>
     <message>
         <source>Switch on</source>
-        <translation type="unfinished"></translation>
+        <translation>Accendi</translation>
     </message>
     <message>
         <source>Bypass</source>
-        <translation type="unfinished"></translation>
+        <translation>Escludi</translation>
     </message>
     <message>
         <source>Unexpose %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Nascondi %1</translation>
     </message>
     <message>
         <source>Expose %1 as slider</source>
-        <translation type="unfinished"></translation>
+        <translation>Esponi %1 come cursore</translation>
     </message>
     <message>
         <source>Add lane</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiungi corsia</translation>
     </message>
     <message>
         <source>Remove last lane</source>
-        <translation type="unfinished"></translation>
+        <translation>Rimuovi ultima corsia</translation>
     </message>
     <message>
         <source>Remove modulation</source>
-        <translation type="unfinished"></translation>
+        <translation>Rimuovi modulazione</translation>
     </message>
     <message>
         <source>Lane %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Corsia %1</translation>
     </message>
     <message>
         <source>Expose as slider</source>
-        <translation type="unfinished"></translation>
+        <translation>Esponi come cursore</translation>
     </message>
     <message>
         <source>Unexpose slider</source>
-        <translation type="unfinished"></translation>
+        <translation>Nascondi cursore</translation>
     </message>
     <message>
         <source>Remove lane</source>
-        <translation type="unfinished"></translation>
+        <translation>Rimuovi corsia</translation>
     </message>
     <message>
         <source>Edit lane</source>
-        <translation type="unfinished"></translation>
+        <translation>Modifica corsia</translation>
     </message>
     <message>
         <source>Edit steps</source>
-        <translation type="unfinished"></translation>
+        <translation>Modifica passaggi</translation>
     </message>
     <message>
         <source>Edit depth</source>
-        <translation type="unfinished"></translation>
+        <translation>Modifica profondità</translation>
     </message>
     <message>
         <source>Cannot open %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Impossibile aprire %1</translation>
     </message>
     <message>
         <source>That recording is larger than 16 MB.</source>
-        <translation type="unfinished"></translation>
+        <translation>Quella registrazione supera i 16 MB.</translation>
     </message>
     <message>
         <source>Impulse responses must be WAV files.</source>
-        <translation type="unfinished"></translation>
+        <translation>Le risposte all&apos;impulso devono essere file WAV.</translation>
     </message>
     <message>
         <source>Select a convolution reverb first.</source>
-        <translation type="unfinished"></translation>
+        <translation>Seleziona prima un riverbero a convoluzione.</translation>
     </message>
     <message>
         <source>Import impulse response</source>
-        <translation type="unfinished"></translation>
+        <translation>Importa risposta all&apos;impulso</translation>
     </message>
     <message>
         <source>Edit slider</source>
-        <translation type="unfinished"></translation>
+        <translation>Modifica cursore</translation>
     </message>
     <message>
         <source>Reorder sliders</source>
-        <translation type="unfinished"></translation>
+        <translation>Riordina cursori</translation>
     </message>
     <message>
         <source>Remove slider</source>
-        <translation type="unfinished"></translation>
+        <translation>Rimuovi cursore</translation>
     </message>
     <message>
         <source>Save preset</source>
-        <translation type="unfinished"></translation>
+        <translation>Salva preset</translation>
     </message>
     <message>
         <source>Delete preset</source>
-        <translation type="unfinished"></translation>
+        <translation>Elimina preset</translation>
     </message>
     <message>
         <source>Use lowercase letters, digits, underscores and dots, starting with a letter or digit.</source>
-        <translation type="unfinished"></translation>
+        <translation>Usa lettere minuscole, cifre, trattini bassi e punti, iniziando con una lettera o una cifra.</translation>
     </message>
     <message>
         <source>Unknown field.</source>
-        <translation type="unfinished"></translation>
+        <translation>Campo sconosciuto.</translation>
     </message>
     <message>
         <source>Edit details</source>
-        <translation type="unfinished"></translation>
+        <translation>Modifica dettagli</translation>
     </message>
     <message>
         <source>This package was not made in Forge.</source>
-        <translation type="unfinished"></translation>
+        <translation>Questo pacchetto non è stato creato in Forge.</translation>
     </message>
     <message>
         <source>Name the package</source>
-        <translation type="unfinished"></translation>
+        <translation>Dai un nome al pacchetto</translation>
     </message>
     <message>
         <source>%1 is already installed.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 è già installato.</translation>
     </message>
     <message>
         <source>%1 already exists and is not a package folder.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 esiste già e non è una cartella di pacchetto.</translation>
     </message>
     <message>
         <source>That project is not an audio effect.</source>
-        <translation type="unfinished"></translation>
+        <translation>Quel progetto non è un effetto audio.</translation>
     </message>
     <message>
         <source>Clip: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Clip: %1</translation>
     </message>
     <message>
         <source>Select an audio clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Seleziona una clip audio</translation>
     </message>
     <message>
         <source>Select an audio clip first.</source>
-        <translation type="unfinished"></translation>
+        <translation>Seleziona prima una clip audio.</translation>
     </message>
 </context>
 <context>
     <name>AudioForgeGraphPanel</name>
     <message>
         <source>Audio Forge graph</source>
-        <translation type="unfinished"></translation>
+        <translation>Grafico Audio Forge</translation>
     </message>
     <message>
         <source>New audio effect</source>
-        <translation type="unfinished"></translation>
+        <translation>Nuovo effetto audio</translation>
     </message>
     <message>
         <source>Open a saved audio effect</source>
-        <translation type="unfinished"></translation>
+        <translation>Apri un effetto audio salvato</translation>
     </message>
     <message>
         <source>Undo</source>
-        <translation type="unfinished">Annulla</translation>
+        <translation>Annulla</translation>
     </message>
     <message>
         <source>Redo</source>
-        <translation type="unfinished">Ripeti</translation>
+        <translation>Ripeti</translation>
     </message>
     <message>
         <source>Install</source>
-        <translation type="unfinished">Installa</translation>
+        <translation>Installa</translation>
     </message>
     <message>
         <source>Install it into the audio effects browser</source>
-        <translation type="unfinished"></translation>
+        <translation>Installalo nel browser degli effetti audio</translation>
     </message>
     <message>
         <source>Export</source>
-        <translation type="unfinished">Esporta</translation>
+        <translation>Esporta</translation>
     </message>
     <message>
         <source>Installed “%1”</source>
-        <translation type="unfinished">“%1” installato</translation>
+        <translation>“%1” installato</translation>
     </message>
     <message>
         <source>Replace existing?</source>
-        <translation type="unfinished"></translation>
+        <translation>Sostituire quello esistente?</translation>
     </message>
     <message>
         <source>Replace</source>
-        <translation type="unfinished">Sostituisci</translation>
+        <translation>Sostituisci</translation>
     </message>
     <message>
         <source>“%1” is already installed. Replace it with this version?</source>
-        <translation type="unfinished"></translation>
+        <translation>“%1” è già installato. Sostituirlo con questa versione?</translation>
     </message>
     <message>
         <source>Export .driftfx…</source>
-        <translation type="unfinished"></translation>
+        <translation>Esporta .driftfx…</translation>
     </message>
     <message>
         <source>Export .driftfx</source>
-        <translation type="unfinished"></translation>
+        <translation>Esporta .driftfx</translation>
     </message>
     <message>
         <source>Drift package (*.driftfx)</source>
-        <translation type="unfinished"></translation>
+        <translation>Pacchetto Drift (*.driftfx)</translation>
     </message>
     <message>
         <source>Exported to %1</source>
-        <translation type="unfinished">Esportato in %1</translation>
+        <translation>Esportato in %1</translation>
     </message>
     <message>
         <source>Export folder…</source>
-        <translation type="unfinished"></translation>
+        <translation>Esporta cartella…</translation>
     </message>
     <message>
         <source>Export folder</source>
-        <translation type="unfinished"></translation>
+        <translation>Esporta cartella</translation>
     </message>
     <message>
         <source>No saved projects yet</source>
-        <translation type="unfinished"></translation>
+        <translation>Ancora nessun progetto salvato</translation>
     </message>
 </context>
 <context>
     <name>AudioForgeInspectorPanel</name>
     <message>
         <source>Audio Forge inspector</source>
-        <translation type="unfinished"></translation>
+        <translation>Ispettore Audio Forge</translation>
     </message>
     <message>
         <source>Node</source>
-        <translation type="unfinished"></translation>
+        <translation>Nodo</translation>
     </message>
     <message>
         <source>Sliders</source>
-        <translation type="unfinished"></translation>
+        <translation>Cursori</translation>
     </message>
     <message>
         <source>Details</source>
-        <translation type="unfinished">Dettagli</translation>
+        <translation>Dettagli</translation>
     </message>
 </context>
 <context>
     <name>AudioForgeNodeTab</name>
     <message>
         <source>Select a single node in the graph to edit its settings.</source>
-        <translation type="unfinished"></translation>
+        <translation>Seleziona un singolo nodo nel grafico per modificarne le impostazioni.</translation>
     </message>
     <message>
         <source>Delete</source>
-        <translation type="unfinished">Elimina</translation>
+        <translation>Elimina</translation>
     </message>
     <message>
         <source>The clip&apos;s sound enters the board here.</source>
-        <translation type="unfinished"></translation>
+        <translation>L&apos;audio della clip entra nella pedaliera qui.</translation>
     </message>
     <message>
         <source>Whatever reaches this node is what you hear.</source>
-        <translation type="unfinished"></translation>
+        <translation>Ciò che raggiunge questo nodo è quello che senti.</translation>
     </message>
     <message>
         <source>Mixes the lanes of its split back into one sound. It follows the split.</source>
-        <translation type="unfinished"></translation>
+        <translation>Mescola nuovamente le corsie della sua divisione in un unico suono. Segue la divisione.</translation>
     </message>
     <message>
         <source>Bypass</source>
-        <translation type="unfinished"></translation>
+        <translation>Escludi</translation>
     </message>
     <message>
         <source>Slider: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Cursore: %1</translation>
     </message>
     <message>
         <source>Expose</source>
-        <translation type="unfinished"></translation>
+        <translation>Esponi</translation>
     </message>
     <message>
         <source>Unexpose</source>
-        <translation type="unfinished"></translation>
+        <translation>Nascondi</translation>
     </message>
     <message>
         <source>Modulated</source>
-        <translation type="unfinished"></translation>
+        <translation>Modulato</translation>
     </message>
     <message>
         <source>Import recording…</source>
-        <translation type="unfinished"></translation>
+        <translation>Importa registrazione…</translation>
     </message>
     <message>
         <source>Import impulse response</source>
-        <translation type="unfinished"></translation>
+        <translation>Importa risposta all&apos;impulso</translation>
     </message>
     <message>
         <source>WAV audio (*.wav)</source>
-        <translation type="unfinished"></translation>
+        <translation>Audio WAV (*.wav)</translation>
     </message>
     <message>
         <source>A short WAV recording of a room, spring or plate. Its length sets the reverb tail.</source>
-        <translation type="unfinished"></translation>
+        <translation>Una breve registrazione WAV di una stanza, molla o piastra. La sua durata determina la coda del riverbero.</translation>
     </message>
     <message>
         <source>Lane levels</source>
-        <translation type="unfinished"></translation>
+        <translation>Livelli corsia</translation>
     </message>
     <message>
         <source>Add lane</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiungi corsia</translation>
     </message>
     <message>
         <source>Remove last lane</source>
-        <translation type="unfinished"></translation>
+        <translation>Rimuovi ultima corsia</translation>
     </message>
     <message>
         <source>Steps</source>
-        <translation type="unfinished"></translation>
+        <translation>Passaggi</translation>
     </message>
     <message>
         <source>Fewer steps</source>
-        <translation type="unfinished"></translation>
+        <translation>Meno passaggi</translation>
     </message>
     <message>
         <source>More steps</source>
-        <translation type="unfinished"></translation>
+        <translation>Più passaggi</translation>
     </message>
     <message>
         <source>Moves</source>
-        <translation type="unfinished">Spostamenti</translation>
+        <translation>Spostamenti</translation>
     </message>
     <message>
         <source>Moved by</source>
-        <translation type="unfinished"></translation>
+        <translation>Spostato da</translation>
     </message>
     <message>
         <source>Remove</source>
-        <translation type="unfinished">Rimuovi</translation>
+        <translation>Rimuovi</translation>
     </message>
     <message>
         <source>Depth</source>
-        <translation type="unfinished">Profondità</translation>
+        <translation>Profondità</translation>
     </message>
 </context>
 <context>
     <name>AudioForgePalettePanel</name>
     <message>
         <source>Audio Forge pedals</source>
-        <translation type="unfinished"></translation>
+        <translation>Pedali Audio Forge</translation>
     </message>
     <message>
         <source>Search pedals</source>
-        <translation type="unfinished"></translation>
+        <translation>Cerca pedali</translation>
     </message>
 </context>
 <context>
@@ -7668,7 +7668,7 @@
     </message>
     <message>
         <source>Mixer ↗</source>
-        <translation type="unfinished"></translation>
+        <translation>Mixer ↗</translation>
     </message>
     <message>
         <source>Pan</source>
@@ -7712,11 +7712,11 @@
     </message>
     <message>
         <source>Remove noise</source>
-        <translation type="unfinished">Rimuovi rumore</translation>
+        <translation>Rimuovi rumore</translation>
     </message>
     <message>
         <source>Cleans hiss, hum and background noise from speech.</source>
-        <translation type="unfinished"></translation>
+        <translation>Rimuove fruscii, ronzii e rumore di fondo dal parlato.</translation>
     </message>
     <message>
         <source>Download noise removal (about 9 MB)</source>
@@ -7728,11 +7728,11 @@
     </message>
     <message>
         <source>Needs noise model</source>
-        <translation type="unfinished"></translation>
+        <translation>Richiede modello di rumore</translation>
     </message>
     <message>
         <source>Needs AI Engine</source>
-        <translation type="unfinished"></translation>
+        <translation>Richiede il motore di IA</translation>
     </message>
     <message>
         <source>Auto subtitles</source>
@@ -7783,19 +7783,19 @@
     </message>
     <message>
         <source>%1 dB</source>
-        <translation type="unfinished">%1 dB</translation>
+        <translation>%1 dB</translation>
     </message>
     <message>
         <source>%1%</source>
-        <translation type="unfinished">%1%</translation>
+        <translation>%1%</translation>
     </message>
     <message>
         <source>%1 ms</source>
-        <translation type="unfinished">%1 ms</translation>
+        <translation>%1 ms</translation>
     </message>
     <message>
         <source>Ducked</source>
-        <translation type="unfinished"></translation>
+        <translation>Attenuata</translation>
     </message>
     <message>
         <source>Audio Mixer</source>
@@ -7803,103 +7803,103 @@
     </message>
     <message>
         <source>Ducking</source>
-        <translation type="unfinished"></translation>
+        <translation>Attenuazione automatica</translation>
     </message>
     <message>
         <source>Lower the selected music clip while other tracks are speaking</source>
-        <translation type="unfinished"></translation>
+        <translation>Abbassa la clip musicale selezionata mentre le altre tracce parlano</translation>
     </message>
     <message>
         <source>Duck against</source>
-        <translation type="unfinished"></translation>
+        <translation>Attenua rispetto a</translation>
     </message>
     <message>
         <source>All other tracks</source>
-        <translation type="unfinished"></translation>
+        <translation>Tutte le altre tracce</translation>
     </message>
     <message>
         <source>The tracks whose audio lowers the music</source>
-        <translation type="unfinished"></translation>
+        <translation>Le tracce il cui audio abbassa la musica</translation>
     </message>
     <message>
         <source>Detect</source>
-        <translation type="unfinished"></translation>
+        <translation>Rileva</translation>
     </message>
     <message>
         <source>Auto</source>
-        <translation type="unfinished">Automatico</translation>
+        <translation>Automatico</translation>
     </message>
     <message>
         <source>Level</source>
-        <translation type="unfinished"></translation>
+        <translation>Livello</translation>
     </message>
     <message>
         <source>Voice</source>
-        <translation type="unfinished">Voce</translation>
+        <translation>Voce</translation>
     </message>
     <message>
         <source>Auto uses voice detection when installed, otherwise loudness. Voice ignores music and noise.</source>
-        <translation type="unfinished"></translation>
+        <translation>Automatico usa il rilevamento vocale quando installato, altrimenti l&apos;intensità sonora. Voce ignora musica e rumore.</translation>
     </message>
     <message>
         <source>Auto uses loudness only. Install the Voice activity (silero.vad) addon to enable Voice detection.</source>
-        <translation type="unfinished"></translation>
+        <translation>Automatico usa solo l&apos;intensità sonora. Installa il componente aggiuntivo Voice activity (silero.vad) per abilitare il rilevamento Vocale.</translation>
     </message>
     <message>
         <source>Preset</source>
-        <translation type="unfinished">Predefinito</translation>
+        <translation>Predefinito</translation>
     </message>
     <message>
         <source>Gentle</source>
-        <translation type="unfinished"></translation>
+        <translation>Leggera</translation>
     </message>
     <message>
         <source>Standard</source>
-        <translation type="unfinished">Standard</translation>
+        <translation>Standard</translation>
     </message>
     <message>
         <source>Voiceover</source>
-        <translation type="unfinished">Voce fuori campo</translation>
+        <translation>Voce fuori campo</translation>
     </message>
     <message>
         <source>Silence</source>
-        <translation type="unfinished"></translation>
+        <translation>Silenzia</translation>
     </message>
     <message>
         <source>Custom</source>
-        <translation type="unfinished">Personalizzato</translation>
+        <translation>Personalizzato</translation>
     </message>
     <message>
         <source>Reduce by</source>
-        <translation type="unfinished"></translation>
+        <translation>Riduci di</translation>
     </message>
     <message>
         <source>Sensitivity</source>
-        <translation type="unfinished">Sensibilità</translation>
+        <translation>Sensibilità</translation>
     </message>
     <message>
         <source>Fade down</source>
-        <translation type="unfinished"></translation>
+        <translation>Dissolvenza in uscita</translation>
     </message>
     <message>
         <source>Fade up</source>
-        <translation type="unfinished"></translation>
+        <translation>Dissolvenza in entrata</translation>
     </message>
     <message>
         <source>Duck music</source>
-        <translation type="unfinished"></translation>
+        <translation>Attenua musica</translation>
     </message>
     <message>
         <source>Lower the selected clip under the other tracks&apos; audio</source>
-        <translation type="unfinished"></translation>
+        <translation>Abbassa la clip selezionata sotto l&apos;audio delle altre tracce</translation>
     </message>
     <message>
         <source>Select a music clip with other audio overlapping it</source>
-        <translation type="unfinished"></translation>
+        <translation>Seleziona una clip musicale con altro audio sovrapposto</translation>
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">Annulla</translation>
+        <translation>Annulla</translation>
     </message>
     <message>
         <source>Measuring… %1%</source>
@@ -7966,7 +7966,7 @@
     </message>
     <message>
         <source>Open in Audio workspace</source>
-        <translation type="unfinished"></translation>
+        <translation>Apri nell&apos;area di lavoro Audio</translation>
     </message>
     <message>
         <source>Resume recording</source>
@@ -8172,7 +8172,7 @@
     </message>
     <message>
         <source>Bands</source>
-        <translation type="unfinished"></translation>
+        <translation>Bande</translation>
     </message>
     <message>
         <source>Add speech &amp; music</source>
@@ -8235,15 +8235,15 @@
     <name>BakeController</name>
     <message>
         <source>Pre-rendered sections are of the main timeline. Switch to it to pre-render.</source>
-        <translation type="unfinished"></translation>
+        <translation>Le sezioni pre-renderizzate appartengono alla timeline principale. Passa a essa per eseguire il pre-rendering.</translation>
     </message>
     <message>
         <source>Set a work area to pre-render</source>
-        <translation type="unfinished"></translation>
+        <translation>Imposta un&apos;area di lavoro da pre-renderizzare</translation>
     </message>
     <message>
         <source>Could not open the pre-render cache</source>
-        <translation type="unfinished"></translation>
+        <translation>Impossibile aprire la cache di pre-rendering</translation>
     </message>
     <message>
         <source>Baking…</source>
@@ -8251,19 +8251,19 @@
     </message>
     <message>
         <source>Pre-render cancelled</source>
-        <translation type="unfinished"></translation>
+        <translation>Pre-rendering annullato</translation>
     </message>
     <message>
         <source>Pre-render failed</source>
-        <translation type="unfinished"></translation>
+        <translation>Pre-rendering non riuscito</translation>
     </message>
     <message>
         <source>Pre-render complete</source>
-        <translation type="unfinished"></translation>
+        <translation>Pre-rendering completato</translation>
     </message>
     <message>
         <source>Set work area to pre-render</source>
-        <translation type="unfinished"></translation>
+        <translation>Imposta area di lavoro per il pre-rendering</translation>
     </message>
     <message>
         <source>Work area set</source>
@@ -8274,7 +8274,7 @@
     <name>BakesDialog</name>
     <message>
         <source>Pre-rendered sections</source>
-        <translation type="unfinished"></translation>
+        <translation>Sezioni pre-renderizzate</translation>
     </message>
     <message>
         <source>Close</source>
@@ -8302,58 +8302,58 @@
     </message>
     <message>
         <source>Pre-rendering %1%</source>
-        <translation type="unfinished"></translation>
+        <translation>Pre-rendering %1%</translation>
     </message>
     <message>
         <source>Delete all pre-rendered sections?</source>
-        <translation type="unfinished"></translation>
+        <translation>Eliminare tutte le sezioni pre-renderizzate?</translation>
     </message>
     <message>
         <source>Re-render at current quality</source>
-        <translation type="unfinished"></translation>
+        <translation>Esegui di nuovo il rendering alla qualità corrente</translation>
     </message>
     <message>
         <source>Set work area to pre-render</source>
-        <translation type="unfinished"></translation>
+        <translation>Imposta area di lavoro per il pre-rendering</translation>
     </message>
     <message>
         <source>Quality for new pre-rendered sections</source>
-        <translation type="unfinished"></translation>
+        <translation>Qualità per le nuove sezioni pre-renderizzate</translation>
     </message>
     <message>
         <source>Pre-render work area</source>
-        <translation type="unfinished"></translation>
+        <translation>Pre-renderizza area di lavoro</translation>
     </message>
     <message>
         <source>Pre-rendered sections are of the main timeline. Switch to it to pre-render.</source>
-        <translation type="unfinished"></translation>
+        <translation>Le sezioni pre-renderizzate appartengono alla timeline principale. Passa a essa per eseguire il pre-rendering.</translation>
     </message>
     <message>
         <source>Pre-render a finished part of your timeline to play and export it smoothly. Set a work area with %1 and %2, then press Pre-render.</source>
-        <translation type="unfinished"></translation>
+        <translation>Pre-renderizza una parte finita della timeline per riprodurla ed esportarla fluidamente. Imposta un&apos;area di lavoro con %1 e %2, quindi premi Pre-renderizza.</translation>
     </message>
     <message>
         <source>Re-render</source>
-        <translation type="unfinished"></translation>
+        <translation>Esegui di nuovo il rendering</translation>
     </message>
     <message>
         <source>Delete pre-rendered section</source>
-        <translation type="unfinished"></translation>
+        <translation>Elimina sezione pre-renderizzata</translation>
     </message>
     <message numerus="yes">
         <source>%n pre-rendered section(s) · %1</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n sezione pre-renderizzata · %1</numerusform>
+            <numerusform>%n sezioni pre-renderizzate · %1</numerusform>
         </translation>
     </message>
     <message>
         <source>Re-render all stale</source>
-        <translation type="unfinished"></translation>
+        <translation>Esegui di nuovo il rendering di tutte le obsolete</translation>
     </message>
     <message>
         <source>Delete all pre-rendered sections</source>
-        <translation type="unfinished"></translation>
+        <translation>Elimina tutte le sezioni pre-renderizzate</translation>
     </message>
     <message>
         <source>Stale</source>
@@ -8424,45 +8424,45 @@
     <name>BeatCutDialog</name>
     <message>
         <source>Auto-cut to beat</source>
-        <translation type="unfinished"></translation>
+        <translation>Taglio automatico a battuta</translation>
     </message>
     <message>
         <source>Cut</source>
-        <translation type="unfinished">Taglia</translation>
+        <translation>Taglia</translation>
     </message>
     <message numerus="yes">
         <source>%n selected clip(s) will be placed on a new track, one per cut.</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n clip selezionata verrà posizionata su una nuova traccia, una per taglio.</numerusform>
+            <numerusform>%n clip selezionate verranno posizionate su una nuova traccia, una per taglio.</numerusform>
         </translation>
     </message>
     <message>
         <source>Cut every</source>
-        <translation type="unfinished"></translation>
+        <translation>Taglia ogni</translation>
     </message>
     <message numerus="yes">
         <source>%n beat(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n battuta</numerusform>
+            <numerusform>%n battute</numerusform>
         </translation>
     </message>
     <message>
         <source>Start at the playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>Inizia alla testina di riproduzione</translation>
     </message>
     <message>
         <source>Otherwise the first clip starts where the music starts</source>
-        <translation type="unfinished"></translation>
+        <translation>Altrimenti la prima clip inizia dove inizia la musica</translation>
     </message>
     <message>
         <source>Cut on bar lines only</source>
-        <translation type="unfinished"></translation>
+        <translation>Taglia solo sulle stanghette di battuta</translation>
     </message>
     <message>
         <source>Start on the first downbeat and keep every cut on the music&apos;s strong beats</source>
-        <translation type="unfinished"></translation>
+        <translation>Inizia sul primo battere e mantieni ogni taglio sui tempi forti della musica</translation>
     </message>
 </context>
 <context>
@@ -8610,23 +8610,23 @@
     <name>BrushSideSliders</name>
     <message>
         <source>Size</source>
-        <translation type="unfinished">Dimensione</translation>
+        <translation>Dimensione</translation>
     </message>
     <message>
         <source>Opacity</source>
-        <translation type="unfinished">Opacità</translation>
+        <translation>Opacità</translation>
     </message>
     <message>
         <source>Brush size</source>
-        <translation type="unfinished">Dimensione pennello</translation>
+        <translation>Dimensione pennello</translation>
     </message>
     <message>
         <source>Brush opacity</source>
-        <translation type="unfinished">Opacità pennello</translation>
+        <translation>Opacità pennello</translation>
     </message>
     <message>
         <source>%1 %</source>
-        <translation type="unfinished">%1 %</translation>
+        <translation>%1 %</translation>
     </message>
 </context>
 <context>
@@ -8748,11 +8748,11 @@
     </message>
     <message>
         <source>Add camera move</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiungi movimento videocamera</translation>
     </message>
     <message>
         <source>Keys a named move (dolly, pan, crane, orbit…) over the work area, else this clip, from the camera&apos;s current framing.</source>
-        <translation type="unfinished"></translation>
+        <translation>Imposta fotogrammi chiave per un movimento predefinito (dolly, panoramica, gru, orbita…) sull&apos;area di lavoro, altrimenti su questa clip, a partire dall&apos;inquadratura corrente della videocamera.</translation>
     </message>
     <message>
         <source>Reset camera</source>
@@ -8771,105 +8771,105 @@
     <name>CaptureController</name>
     <message>
         <source>The folder for recordings isn&apos;t available, so this one goes to your Movies folder.</source>
-        <translation type="unfinished"></translation>
+        <translation>La cartella per le registrazioni non è disponibile, quindi questa viene salvata nella cartella Filmati.</translation>
     </message>
     <message>
         <source>Save the project to keep recordings beside it. This one goes to your Movies folder.</source>
-        <translation type="unfinished"></translation>
+        <translation>Salva il progetto per conservare le registrazioni accanto a esso. Questa viene salvata nella cartella Filmati.</translation>
     </message>
     <message>
         <source>The computer&apos;s sound could not be recorded, so this recording has no audio.</source>
-        <translation type="unfinished"></translation>
+        <translation>Impossibile registrare l&apos;audio del computer, quindi questa registrazione non ha audio.</translation>
     </message>
     <message>
         <source>The recording did not produce a file.</source>
-        <translation type="unfinished"></translation>
+        <translation>La registrazione non ha prodotto alcun file.</translation>
     </message>
     <message>
         <source>Recording saved and added to the bin</source>
-        <translation type="unfinished"></translation>
+        <translation>Registrazione salvata e aggiunta al raccoglitore</translation>
     </message>
     <message>
         <source>A recording is already running.</source>
-        <translation type="unfinished"></translation>
+        <translation>Una registrazione è già in corso.</translation>
     </message>
     <message>
         <source>Drift cannot record the screen on this system. On Linux this needs xdg-desktop-portal and PipeWire.</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift non può registrare lo schermo su questo sistema. Su Linux sono necessari xdg-desktop-portal e PipeWire.</translation>
     </message>
     <message>
         <source>Screen</source>
-        <translation type="unfinished">Scolora</translation>
+        <translation>Scolora</translation>
     </message>
     <message>
         <source>There is nowhere to save the recording.</source>
-        <translation type="unfinished"></translation>
+        <translation>Non c&apos;è nessun percorso in cui salvare la registrazione.</translation>
     </message>
     <message>
         <source>This clip has no recorded mouse activity to zoom to. Only screen recordings Drift made carry it.</source>
-        <translation type="unfinished"></translation>
+        <translation>Questa clip non contiene attività del mouse registrata su cui fare zoom. Solo le registrazioni dello schermo effettuate da Drift la includono.</translation>
     </message>
     <message>
         <source>This clip&apos;s recorded mouse activity is empty.</source>
-        <translation type="unfinished"></translation>
+        <translation>L&apos;attività del mouse registrata in questa clip è vuota.</translation>
     </message>
     <message>
         <source>Nothing to zoom to in this part of the recording.</source>
-        <translation type="unfinished"></translation>
+        <translation>Nulla su cui fare zoom in questa parte della registrazione.</translation>
     </message>
     <message>
         <source>Zoom to clicks</source>
-        <translation type="unfinished"></translation>
+        <translation>Zoom sui clic</translation>
     </message>
     <message numerus="yes">
         <source>Added %n zoom keyframe(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Aggiunto %n fotogramma chiave di zoom</numerusform>
+            <numerusform>Aggiunti %n fotogrammi chiave di zoom</numerusform>
         </translation>
     </message>
     <message>
         <source>The clip&apos;s own position and scale keyframes were replaced. Undo brings them back.</source>
-        <translation type="unfinished"></translation>
+        <translation>I fotogrammi chiave di posizione e scala della clip sono stati sostituiti. Annulla li ripristina.</translation>
     </message>
     <message>
         <source>That microphone could not be opened, so this recording has no sound.</source>
-        <translation type="unfinished"></translation>
+        <translation>Impossibile aprire quel microfono, quindi questa registrazione non ha audio.</translation>
     </message>
     <message>
         <source>Recording</source>
-        <translation type="unfinished">Registrazione in corso</translation>
+        <translation>Registrazione in corso</translation>
     </message>
     <message>
         <source>Waiting for you to choose what to share…</source>
-        <translation type="unfinished"></translation>
+        <translation>In attesa che tu scelga cosa condividere…</translation>
     </message>
     <message>
         <source>Starting…</source>
-        <translation type="unfinished">Avvio in corso…</translation>
+        <translation>Avvio in corso…</translation>
     </message>
     <message>
         <source>No camera is connected.</source>
-        <translation type="unfinished"></translation>
+        <translation>Nessuna videocamera collegata.</translation>
     </message>
     <message>
         <source>Camera</source>
-        <translation type="unfinished">Telecamera</translation>
+        <translation>Telecamera</translation>
     </message>
 </context>
 <context>
     <name>CaptureRequest</name>
     <message>
         <source>There is nowhere to save this recording.</source>
-        <translation type="unfinished"></translation>
+        <translation>Non c&apos;è nessun percorso in cui salvare questa registrazione.</translation>
     </message>
     <message>
         <source>Pick a window to record.</source>
-        <translation type="unfinished"></translation>
+        <translation>Scegli una finestra da registrare.</translation>
     </message>
     <message>
         <source>Drag out the area to record first.</source>
-        <translation type="unfinished"></translation>
+        <translation>Trascina prima per selezionare l&apos;area da registrare.</translation>
     </message>
 </context>
 <context>
@@ -8930,38 +8930,38 @@
     <name>ClipCropOverlay</name>
     <message>
         <source>Crop clip</source>
-        <translation type="unfinished">Ritaglia clip</translation>
+        <translation>Ritaglia clip</translation>
     </message>
     <message>
         <source>Reset</source>
-        <translation type="unfinished">Reimposta</translation>
+        <translation>Reimposta</translation>
     </message>
     <message>
         <source>Show the whole source again</source>
-        <translation type="unfinished"></translation>
+        <translation>Mostra di nuovo l&apos;intera sorgente</translation>
     </message>
     <message>
         <source>Done</source>
-        <translation type="unfinished">Fatto</translation>
+        <translation>Fatto</translation>
     </message>
     <message>
         <source>Leave the crop tool (Enter)</source>
-        <translation type="unfinished"></translation>
+        <translation>Esci dallo strumento ritaglio (Invio)</translation>
     </message>
 </context>
 <context>
     <name>ClipSuggestions</name>
     <message>
         <source>Generate captions</source>
-        <translation type="unfinished"></translation>
+        <translation>Genera sottotitoli</translation>
     </message>
     <message>
         <source>Auto reframe…</source>
-        <translation type="unfinished"></translation>
+        <translation>Reinquadratura automatica…</translation>
     </message>
     <message>
         <source>Stabilize this shaky clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Stabilizza questa clip mossa</translation>
     </message>
 </context>
 <context>
@@ -9213,47 +9213,47 @@
     </message>
     <message>
         <source>Hue Centre</source>
-        <translation type="unfinished"></translation>
+        <translation>Centro tonalità</translation>
     </message>
     <message>
         <source>Hue Width</source>
-        <translation type="unfinished"></translation>
+        <translation>Ampiezza tonalità</translation>
     </message>
     <message>
         <source>Hue Softness</source>
-        <translation type="unfinished"></translation>
+        <translation>Morbidezza tonalità</translation>
     </message>
     <message>
         <source>Saturation Low</source>
-        <translation type="unfinished"></translation>
+        <translation>Saturazione minima</translation>
     </message>
     <message>
         <source>Saturation High</source>
-        <translation type="unfinished"></translation>
+        <translation>Saturazione massima</translation>
     </message>
     <message>
         <source>Saturation Softness</source>
-        <translation type="unfinished"></translation>
+        <translation>Morbidezza saturazione</translation>
     </message>
     <message>
         <source>Luminance Low</source>
-        <translation type="unfinished"></translation>
+        <translation>Luminanza minima</translation>
     </message>
     <message>
         <source>Luminance High</source>
-        <translation type="unfinished"></translation>
+        <translation>Luminanza massima</translation>
     </message>
     <message>
         <source>Luminance Softness</source>
-        <translation type="unfinished"></translation>
+        <translation>Morbidezza luminanza</translation>
     </message>
     <message>
         <source>Invert</source>
-        <translation type="unfinished">Inverti</translation>
+        <translation>Inverti</translation>
     </message>
     <message>
         <source>Show matte</source>
-        <translation type="unfinished"></translation>
+        <translation>Mostra maschera</translation>
     </message>
     <message>
         <source>Film Grain</source>
@@ -9381,7 +9381,7 @@
     </message>
     <message>
         <source>None. Choose one in the Looks panel.</source>
-        <translation type="unfinished"></translation>
+        <translation>Nessuno. Scegline uno nel pannello Stili visivi.</translation>
     </message>
     <message>
         <source>Color wheels</source>
@@ -9405,11 +9405,11 @@
     </message>
     <message>
         <source>Qualifier</source>
-        <translation type="unfinished"></translation>
+        <translation>Qualificatore</translation>
     </message>
     <message>
         <source>Limit the grade to a range of colours</source>
-        <translation type="unfinished"></translation>
+        <translation>Limita la correzione colore a un intervallo di colori</translation>
     </message>
     <message>
         <source>Remove</source>
@@ -9504,35 +9504,35 @@
     <name>CommandBarController</name>
     <message>
         <source>The command model took too long to answer.</source>
-        <translation type="unfinished"></translation>
+        <translation>Il modello di comando ha impiegato troppo tempo a rispondere.</translation>
     </message>
     <message>
         <source>The Command Bar Model add-on is not installed.</source>
-        <translation type="unfinished"></translation>
+        <translation>Il componente aggiuntivo Command Bar Model non è installato.</translation>
     </message>
     <message>
         <source>The command model failed: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Il modello di comando non è riuscito: %1</translation>
     </message>
     <message>
         <source>No matching command for “%1”</source>
-        <translation type="unfinished"></translation>
+        <translation>Nessun comando corrispondente per “%1”</translation>
     </message>
     <message>
         <source>Couldn&apos;t run “%1”: %2</source>
-        <translation type="unfinished"></translation>
+        <translation>Impossibile eseguire “%1”: %2</translation>
     </message>
     <message>
         <source>%1 can&apos;t be undone, so it was not run.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 non può essere annullato, quindi non è stato eseguito.</translation>
     </message>
     <message>
         <source>Done: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Fatto: %1</translation>
     </message>
     <message>
         <source>Couldn&apos;t run: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Impossibile eseguire: %1</translation>
     </message>
 </context>
 <context>
@@ -9566,7 +9566,7 @@
     <name>ControllerTestView</name>
     <message>
         <source>No buttons held</source>
-        <translation type="unfinished"></translation>
+        <translation>Nessun pulsante premuto</translation>
     </message>
 </context>
 <context>
@@ -9619,22 +9619,22 @@
     <name>CropFrame</name>
     <message>
         <source>Crop</source>
-        <translation type="unfinished">Ritaglio quadro</translation>
+        <translation>Ritaglio quadro</translation>
     </message>
     <message>
         <source>Nudge crop</source>
-        <translation type="unfinished"></translation>
+        <translation>Sposta ritaglio di precisione</translation>
     </message>
     <message>
         <source>Thirds</source>
-        <translation type="unfinished"></translation>
+        <translation>Terzi</translation>
     </message>
 </context>
 <context>
     <name>CropOverlay</name>
     <message>
         <source>Crop canvas</source>
-        <translation type="unfinished">Ritaglia area di disegno</translation>
+        <translation>Ritaglia area di disegno</translation>
     </message>
     <message>
         <source>Fit view</source>
@@ -9676,15 +9676,15 @@
     <name>CropPresets</name>
     <message>
         <source>Free</source>
-        <translation type="unfinished">Libero</translation>
+        <translation>Libero</translation>
     </message>
     <message>
         <source>Original</source>
-        <translation type="unfinished">Originale</translation>
+        <translation>Originale</translation>
     </message>
     <message>
         <source>Thirds</source>
-        <translation type="unfinished"></translation>
+        <translation>Terzi</translation>
     </message>
 </context>
 <context>
@@ -9731,11 +9731,11 @@
     </message>
     <message>
         <source>Tap to add a point. Drag to move it. Hold a point for more, or drag it off the plot to remove.</source>
-        <translation type="unfinished"></translation>
+        <translation>Tocca per aggiungere un punto. Trascina per spostarlo. Tieni premuto un punto per altre opzioni o trascinalo fuori dal grafico per rimuoverlo.</translation>
     </message>
     <message>
         <source>Click to add a point. Drag to move it. Double-click, Delete or drag it off to remove. Esc cancels a drag.</source>
-        <translation type="unfinished"></translation>
+        <translation>Fai clic per aggiungere un punto. Trascina per spostarlo. Fai doppio clic, premi Canc o trascinalo fuori per rimuoverlo. Esc annulla il trascinamento.</translation>
     </message>
 </context>
 <context>
@@ -9780,34 +9780,34 @@
     <name>CurveGraphPointBar</name>
     <message>
         <source>Delete</source>
-        <translation type="unfinished">Elimina</translation>
+        <translation>Elimina</translation>
     </message>
     <message>
         <source>Smooth</source>
-        <translation type="unfinished"></translation>
+        <translation>Morbido</translation>
     </message>
     <message>
         <source>Corner</source>
-        <translation type="unfinished"></translation>
+        <translation>Angolo</translation>
     </message>
     <message>
         <source>Reset</source>
-        <translation type="unfinished">Reimposta</translation>
+        <translation>Reimposta</translation>
     </message>
     <message>
         <source>Done</source>
-        <translation type="unfinished">Fatto</translation>
+        <translation>Fatto</translation>
     </message>
 </context>
 <context>
     <name>CurveGraphView</name>
     <message>
         <source>Edit curve</source>
-        <translation type="unfinished">Modifica curva</translation>
+        <translation>Modifica curva</translation>
     </message>
     <message>
         <source>Reset view</source>
-        <translation type="unfinished"></translation>
+        <translation>Ripristina vista</translation>
     </message>
 </context>
 <context>
@@ -10086,7 +10086,7 @@
     <name>DenoisePanel</name>
     <message>
         <source>Remove noise</source>
-        <translation type="unfinished">Rimuovi rumore</translation>
+        <translation>Rimuovi rumore</translation>
     </message>
     <message>
         <source>Noise Removal</source>
@@ -10549,7 +10549,7 @@
     </message>
     <message>
         <source>Edit curve in graph ↗</source>
-        <translation type="unfinished"></translation>
+        <translation>Modifica curva nel grafico ↗</translation>
     </message>
     <message>
         <source>Rename…</source>
@@ -10739,31 +10739,31 @@
     </message>
     <message>
         <source>Open Project Folder</source>
-        <translation type="unfinished"></translation>
+        <translation>Apri cartella del progetto</translation>
     </message>
     <message>
         <source>Choose where to create the project folder</source>
-        <translation type="unfinished"></translation>
+        <translation>Scegli dove creare la cartella del progetto</translation>
     </message>
     <message>
         <source>Export .drift Bundle</source>
-        <translation type="unfinished"></translation>
+        <translation>Esporta pacchetto .drift</translation>
     </message>
     <message>
         <source>Save with media</source>
-        <translation type="unfinished"></translation>
+        <translation>Salva con i media</translation>
     </message>
     <message>
         <source>Project not saved</source>
-        <translation type="unfinished"></translation>
+        <translation>Progetto non salvato</translation>
     </message>
     <message>
         <source>The project couldn&apos;t be saved, and your changes are not on disk yet: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Impossibile salvare il progetto e le modifiche non sono ancora su disco: %1</translation>
     </message>
     <message>
         <source>The project couldn&apos;t be saved, and your changes are not on disk yet.</source>
-        <translation type="unfinished"></translation>
+        <translation>Impossibile salvare il progetto e le modifiche non sono ancora su disco.</translation>
     </message>
     <message>
         <source>Untitled Project</source>
@@ -10805,7 +10805,7 @@
     </message>
     <message>
         <source>Effects, transitions, sound effects and stock media to add to projects</source>
-        <translation type="unfinished"></translation>
+        <translation>Effetti, transizioni, effetti sonori e media stock da aggiungere ai progetti</translation>
     </message>
     <message>
         <source>Marketplace</source>
@@ -10846,22 +10846,22 @@
     </message>
     <message>
         <source>Optional AI engines, models and add-ons that unlock more features</source>
-        <translation type="unfinished"></translation>
+        <translation>Motori di IA, modelli e componenti aggiuntivi opzionali che sbloccano altre funzionalità</translation>
     </message>
 </context>
 <context>
     <name>EditorHeaderHelpButton</name>
     <message>
         <source>Help</source>
-        <translation type="unfinished">Aiuto</translation>
+        <translation>Aiuto</translation>
     </message>
     <message>
         <source>Help and support</source>
-        <translation type="unfinished"></translation>
+        <translation>Guida e supporto</translation>
     </message>
     <message>
         <source>Guides, keyboard shortcuts, updates and diagnostics</source>
-        <translation type="unfinished"></translation>
+        <translation>Guide, scorciatoie da tastiera, aggiornamenti e diagnostica</translation>
     </message>
 </context>
 <context>
@@ -10902,7 +10902,7 @@
     <name>EditorHeaderSearchField</name>
     <message>
         <source>Describe an edit, e.g. “fade in over half a second”</source>
-        <translation type="unfinished"></translation>
+        <translation>Descrivi una modifica, ad es. “dissolvenza in entrata di mezzo secondo”</translation>
     </message>
     <message>
         <source>Search  %1</source>
@@ -10914,15 +10914,15 @@
     </message>
     <message>
         <source>Ask</source>
-        <translation type="unfinished">Chiedi</translation>
+        <translation>Chiedi</translation>
     </message>
     <message>
         <source>Describe an edit in plain words and Drift does it, e.g. “fade in over half a second”.</source>
-        <translation type="unfinished"></translation>
+        <translation>Descrivi una modifica a parole tue e Drift la esegue, ad es. “dissolvenza in entrata di mezzo secondo”.</translation>
     </message>
     <message>
         <source>Thinking…</source>
-        <translation type="unfinished"></translation>
+        <translation>Elaborazione…</translation>
     </message>
 </context>
 <context>
@@ -10933,7 +10933,7 @@
     </message>
     <message>
         <source>Preferences, appearance, shortcuts and workspaces</source>
-        <translation type="unfinished"></translation>
+        <translation>Preferenze, aspetto, scorciatoie e aree di lavoro</translation>
     </message>
 </context>
 <context>
@@ -10944,105 +10944,105 @@
     </message>
     <message>
         <source>Video size, crop, multicam and pre-rendered sections</source>
-        <translation type="unfinished"></translation>
+        <translation>Dimensioni video, ritaglio, multicam e sezioni pre-renderizzate</translation>
     </message>
 </context>
 <context>
     <name>EditorHeaderWorkspaceButton</name>
     <message>
         <source>Workspace: %1</source>
-        <translation type="unfinished">Area di lavoro: %1</translation>
+        <translation>Area di lavoro: %1</translation>
     </message>
     <message>
         <source>Switch workspace</source>
-        <translation type="unfinished">Cambia area di lavoro</translation>
+        <translation>Cambia area di lavoro</translation>
     </message>
     <message>
         <source>Each workspace arranges the panels for one kind of task</source>
-        <translation type="unfinished"></translation>
+        <translation>Ogni area di lavoro organizza i pannelli per un determinato tipo di attività</translation>
     </message>
     <message>
         <source>Everyday</source>
-        <translation type="unfinished"></translation>
+        <translation>Quotidiana</translation>
     </message>
     <message>
         <source>Studio</source>
-        <translation type="unfinished"></translation>
+        <translation>Studio</translation>
     </message>
     <message>
         <source>Customize layouts in Settings…</source>
-        <translation type="unfinished">Personalizza layout nelle Impostazioni…</translation>
+        <translation>Personalizza layout nelle Impostazioni…</translation>
     </message>
 </context>
 <context>
     <name>EditorSurfaceTargets</name>
     <message>
         <source>Exposure</source>
-        <translation type="unfinished">Esposizione</translation>
+        <translation>Esposizione</translation>
     </message>
     <message>
         <source>Contrast</source>
-        <translation type="unfinished">Contrasto</translation>
+        <translation>Contrasto</translation>
     </message>
     <message>
         <source>Highlights</source>
-        <translation type="unfinished">Alte luci</translation>
+        <translation>Alte luci</translation>
     </message>
     <message>
         <source>Shadows</source>
-        <translation type="unfinished">Ombre</translation>
+        <translation>Ombre</translation>
     </message>
     <message>
         <source>Whites</source>
-        <translation type="unfinished">Bianchi</translation>
+        <translation>Bianchi</translation>
     </message>
     <message>
         <source>Blacks</source>
-        <translation type="unfinished">Neri</translation>
+        <translation>Neri</translation>
     </message>
     <message>
         <source>Temperature</source>
-        <translation type="unfinished">Temperatura</translation>
+        <translation>Temperatura</translation>
     </message>
     <message>
         <source>Tint</source>
-        <translation type="unfinished">Tinta</translation>
+        <translation>Tinta</translation>
     </message>
     <message>
         <source>Saturation</source>
-        <translation type="unfinished">Saturazione</translation>
+        <translation>Saturazione</translation>
     </message>
     <message>
         <source>Vibrance</source>
-        <translation type="unfinished">Vividezza</translation>
+        <translation>Vividezza</translation>
     </message>
     <message>
         <source>Shadows wheel</source>
-        <translation type="unfinished"></translation>
+        <translation>Ruota delle ombre</translation>
     </message>
     <message>
         <source>Midtones wheel</source>
-        <translation type="unfinished"></translation>
+        <translation>Ruota dei mezzitoni</translation>
     </message>
     <message>
         <source>Highlights wheel</source>
-        <translation type="unfinished"></translation>
+        <translation>Ruota delle alte luci</translation>
     </message>
     <message>
         <source>Clip volume</source>
-        <translation type="unfinished"></translation>
+        <translation>Volume clip</translation>
     </message>
     <message>
         <source>Clip opacity</source>
-        <translation type="unfinished"></translation>
+        <translation>Opacità clip</translation>
     </message>
     <message>
         <source>Clip scale</source>
-        <translation type="unfinished"></translation>
+        <translation>Scala clip</translation>
     </message>
     <message>
         <source>Clip rotation</source>
-        <translation type="unfinished"></translation>
+        <translation>Rotazione clip</translation>
     </message>
 </context>
 <context>
@@ -11065,15 +11065,15 @@
     </message>
     <message>
         <source>More</source>
-        <translation type="unfinished">Altro</translation>
+        <translation>Altro</translation>
     </message>
     <message>
         <source>Add adjustment layer</source>
-        <translation type="unfinished">Aggiungi livello di regolazione</translation>
+        <translation>Aggiungi livello di regolazione</translation>
     </message>
     <message>
         <source>Import effect…</source>
-        <translation type="unfinished"></translation>
+        <translation>Importa effetto…</translation>
     </message>
     <message>
         <source>Adjustment layer</source>
@@ -11097,7 +11097,7 @@
     </message>
     <message>
         <source>Create a new effect in Forge</source>
-        <translation type="unfinished"></translation>
+        <translation>Crea un nuovo effetto in Forge</translation>
     </message>
     <message>
         <source>Delete effect</source>
@@ -11167,15 +11167,15 @@
     </message>
     <message>
         <source>Fix</source>
-        <translation type="unfinished"></translation>
+        <translation>Correggi</translation>
     </message>
     <message>
         <source>Privacy</source>
-        <translation type="unfinished">Privacy</translation>
+        <translation>Privacy</translation>
     </message>
     <message>
         <source>Background</source>
-        <translation type="unfinished">Sfondo</translation>
+        <translation>Sfondo</translation>
     </message>
     <message>
         <source>Other</source>
@@ -11186,11 +11186,11 @@
     <name>EffectPresetCard</name>
     <message>
         <source>Click to apply to the selection, or drag onto a clip</source>
-        <translation type="unfinished">Fai clic per applicare alla selezione, o trascina su una clip</translation>
+        <translation>Fai clic per applicare alla selezione, o trascina su una clip</translation>
     </message>
     <message>
         <source>Click to add as an adjustment layer, or drag onto a clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Fai clic per aggiungere come livello di regolazione oppure trascina su una clip</translation>
     </message>
     <message>
         <source>Apply to selected clip</source>
@@ -11206,7 +11206,7 @@
     </message>
     <message>
         <source>Edit in Forge</source>
-        <translation type="unfinished"></translation>
+        <translation>Modifica in Forge</translation>
     </message>
     <message>
         <source>Delete from My Effects</source>
@@ -11396,7 +11396,7 @@
     <name>EffectsAutoKeyHint</name>
     <message>
         <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation type="unfinished"></translation>
+        <translation>Spostati a un istante, imposta un valore, poi tocca il rombo per aggiungere un fotogramma chiave. Con Fotogrammi chiave automatici attivo, anche trascinare un cursore li crea.</translation>
     </message>
     <message>
         <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
@@ -11408,7 +11408,7 @@
     </message>
     <message>
         <source>Tap a diamond to keyframe a value, or let Auto add one as you drag.</source>
-        <translation type="unfinished"></translation>
+        <translation>Tocca un rombo per impostare un fotogramma chiave o lascia che Automatico ne aggiunga uno mentre trascini.</translation>
     </message>
 </context>
 <context>
@@ -11517,23 +11517,23 @@
     </message>
     <message>
         <source>Move up</source>
-        <translation type="unfinished">Sposta in alto</translation>
+        <translation>Sposta in alto</translation>
     </message>
     <message>
         <source>Move down</source>
-        <translation type="unfinished">Sposta in basso</translation>
+        <translation>Sposta in basso</translation>
     </message>
     <message>
         <source>Copy effect</source>
-        <translation type="unfinished"></translation>
+        <translation>Copia effetto</translation>
     </message>
     <message>
         <source>Open in Color</source>
-        <translation type="unfinished"></translation>
+        <translation>Apri in Colore</translation>
     </message>
     <message>
         <source>Edit in Forge</source>
-        <translation type="unfinished"></translation>
+        <translation>Modifica in Forge</translation>
     </message>
     <message>
         <source>%1 (not installed)</source>
@@ -11549,7 +11549,7 @@
     </message>
     <message>
         <source>More</source>
-        <translation type="unfinished">Altro</translation>
+        <translation>Altro</translation>
     </message>
     <message>
         <source>Disable effect</source>
@@ -11660,7 +11660,7 @@
     </message>
     <message>
         <source>Tap Browse effects and pick a preset.</source>
-        <translation type="unfinished"></translation>
+        <translation>Tocca Sfoglia effetti e scegli un preset.</translation>
     </message>
     <message>
         <source>Drag a preset from the Effects library onto this clip, or click a preset card.</source>
@@ -11676,15 +11676,15 @@
     </message>
     <message>
         <source>Blurring something that moves?</source>
-        <translation type="unfinished"></translation>
+        <translation>Stai sfocando qualcosa che si muove?</translation>
     </message>
     <message>
         <source>Track it in Mask &amp; track</source>
-        <translation type="unfinished"></translation>
+        <translation>Traccialo in Maschera e traccia</translation>
     </message>
     <message>
         <source>This clip already has a frame for every project frame, so Motion Smoothing adds nothing here. It helps footage with a lower frame rate than the project, or slowed down.</source>
-        <translation type="unfinished"></translation>
+        <translation>Questa clip ha già un fotogramma per ogni fotogramma del progetto, quindi Fluidificazione del movimento non aggiunge nulla qui. È utile per riprese con frequenza di fotogrammi inferiore al progetto o rallentate.</translation>
     </message>
 </context>
 <context>
@@ -11722,15 +11722,15 @@
     </message>
     <message>
         <source>Remove background</source>
-        <translation type="unfinished"></translation>
+        <translation>Rimuovi sfondo</translation>
     </message>
     <message>
         <source>Blur faces</source>
-        <translation type="unfinished"></translation>
+        <translation>Sfoca volti</translation>
     </message>
     <message>
         <source>Find and blur faces</source>
-        <translation type="unfinished"></translation>
+        <translation>Trova e sfoca i volti</translation>
     </message>
 </context>
 <context>
@@ -11764,7 +11764,7 @@
     </message>
     <message>
         <source>Remove all</source>
-        <translation type="unfinished"></translation>
+        <translation>Rimuovi tutto</translation>
     </message>
 </context>
 <context>
@@ -11853,42 +11853,42 @@
     </message>
     <message>
         <source>Sent to the render farm</source>
-        <translation type="unfinished"></translation>
+        <translation>Inviato alla render farm</translation>
     </message>
     <message>
         <source>Added to the render queue</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiunto alla coda di rendering</translation>
     </message>
     <message>
         <source>Added to the render queue. Press Start there to render it.</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiunto alla coda di rendering. Premi Avvia lì per eseguire il rendering.</translation>
     </message>
     <message>
         <source>Add to queue</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiungi alla coda</translation>
     </message>
     <message>
         <source>Send to farm</source>
-        <translation type="unfinished"></translation>
+        <translation>Invia alla farm</translation>
     </message>
     <message>
         <source>Some pre-rendered sections are out of date</source>
-        <translation type="unfinished"></translation>
+        <translation>Alcune sezioni pre-renderizzate non sono aggiornate</translation>
     </message>
     <message numerus="yes">
         <source>%n pre-rendered section(s) no longer match your edits. Exporting them as is uses the old pictures.</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n sezione pre-renderizzata non corrisponde più alle tue modifiche. Esportandola così com&apos;è verranno usate le immagini vecchie.</numerusform>
+            <numerusform>%n sezioni pre-renderizzate non corrispondono più alle tue modifiche. Esportandole così come sono verranno usate le immagini vecchie.</numerusform>
         </translation>
     </message>
     <message>
         <source>Re-render first</source>
-        <translation type="unfinished"></translation>
+        <translation>Esegui prima un nuovo rendering</translation>
     </message>
     <message>
         <source>Use pre-rendered sections</source>
-        <translation type="unfinished"></translation>
+        <translation>Usa sezioni pre-renderizzate</translation>
     </message>
     <message>
         <source>Re-baking. Export again when it finishes.</source>
@@ -12004,27 +12004,27 @@
     <name>ExportDialogSizeEstimate</name>
     <message>
         <source>%1 KB</source>
-        <translation type="unfinished">%1 KB</translation>
+        <translation>%1 KB</translation>
     </message>
     <message>
         <source>%1 MB</source>
-        <translation type="unfinished">%1 MB</translation>
+        <translation>%1 MB</translation>
     </message>
     <message>
         <source>%1 GB</source>
-        <translation type="unfinished">%1 GB</translation>
+        <translation>%1 GB</translation>
     </message>
     <message>
         <source>Estimated size</source>
-        <translation type="unfinished"></translation>
+        <translation>Dimensione stimata</translation>
     </message>
     <message>
         <source>≈ %1</source>
-        <translation type="unfinished"></translation>
+        <translation>≈ %1</translation>
     </message>
     <message>
         <source>Estimate — varies with content</source>
-        <translation type="unfinished"></translation>
+        <translation>Stima — varia in base al contenuto</translation>
     </message>
 </context>
 <context>
@@ -12035,35 +12035,35 @@
     </message>
     <message>
         <source>Format</source>
-        <translation type="unfinished"></translation>
+        <translation>Formato</translation>
     </message>
     <message>
         <source>%1×%2. Vertical for TikTok, Reels and Shorts, wide for YouTube.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1×%2. Verticale per TikTok, Reels e Shorts, orizzontale per YouTube.</translation>
     </message>
     <message>
         <source>%1×%2</source>
-        <translation type="unfinished">%1×%2</translation>
+        <translation>%1×%2</translation>
     </message>
     <message>
         <source>Choose layout…</source>
-        <translation type="unfinished">Scegli layout…</translation>
+        <translation>Scegli layout…</translation>
     </message>
     <message>
         <source>Pick a platform template (YouTube, Instagram, TikTok, …) and quality</source>
-        <translation type="unfinished">Scegli un modello di piattaforma (YouTube, Instagram, TikTok, …) e la qualità</translation>
+        <translation>Scegli un modello di piattaforma (YouTube, Instagram, TikTok, …) e la qualità</translation>
     </message>
     <message>
         <source>Auto reframe…</source>
-        <translation type="unfinished"></translation>
+        <translation>Reinquadratura automatica…</translation>
     </message>
     <message>
         <source>Crop the selected clip to follow its subject in a new shape</source>
-        <translation type="unfinished"></translation>
+        <translation>Ritaglia la clip selezionata per seguire il soggetto in un nuovo formato</translation>
     </message>
     <message>
         <source>Select a video clip on the timeline first</source>
-        <translation type="unfinished"></translation>
+        <translation>Seleziona prima una clip video sulla timeline</translation>
     </message>
     <message>
         <source>Downscale</source>
@@ -12083,7 +12083,7 @@
     </message>
     <message>
         <source>Above the project rate, extra frames come from the source footage, which keeps slowed clips smooth.</source>
-        <translation type="unfinished"></translation>
+        <translation>Al di sopra della frequenza del progetto, i fotogrammi extra provengono dal filmato sorgente, mantenendo fluide le clip rallentate.</translation>
     </message>
     <message>
         <source>Exporting above the project rate pulls extra frames from the source footage where it has them — this is what makes slowed clips look smooth. Where it doesn&apos;t, frames repeat.</source>
@@ -12111,7 +12111,7 @@
     </message>
     <message>
         <source>Quality</source>
-        <translation type="unfinished">Qualità</translation>
+        <translation>Qualità</translation>
     </message>
     <message>
         <source>Bitrate</source>
@@ -12795,29 +12795,29 @@
     </message>
     <message>
         <source>Scan this clip for faces first</source>
-        <translation type="unfinished"></translation>
+        <translation>Esegui prima la scansione dei volti su questa clip</translation>
     </message>
     <message>
         <source>This clip&apos;s face track could not be read — re-detect faces</source>
-        <translation type="unfinished"></translation>
+        <translation>Impossibile leggere la traccia dei volti di questa clip — rileva di nuovo i volti</translation>
     </message>
     <message>
         <source>Face %1</source>
-        <translation type="unfinished">Volto %1</translation>
+        <translation>Volto %1</translation>
     </message>
     <message>
         <source>Face</source>
-        <translation type="unfinished"></translation>
+        <translation>Volto</translation>
     </message>
     <message>
         <source>Mask faces</source>
-        <translation type="unfinished"></translation>
+        <translation>Maschera volti</translation>
     </message>
     <message numerus="yes">
         <source>Masked %n face(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Mascherato %n volto</numerusform>
+            <numerusform>Mascherati %n volti</numerusform>
         </translation>
     </message>
     <message>
@@ -12905,15 +12905,15 @@
     </message>
     <message>
         <source>Drag the two handles to shape the cubic. The ends stay pinned, and handles are held inside the box so the curve cannot fold back on itself. Shift keeps a handle flat, Ctrl suspends snapping, Esc cancels a drag.</source>
-        <translation type="unfinished"></translation>
+        <translation>Trascina le due maniglie per modellare la curva cubica. Le estremità restano fissate e le maniglie sono contenute nel riquadro affinché la curva non si ripieghi su se stessa. Maiusc mantiene piatta una maniglia, Ctrl sospende l&apos;aggancio, Esc annulla il trascinamento.</translation>
     </message>
     <message>
         <source>Click the curve to add a point and drag the points to shape the ramp (ends stay pinned). Delete or double-click removes, drag an empty spot to select several, Esc cancels a drag.</source>
-        <translation type="unfinished"></translation>
+        <translation>Fai clic sulla curva per aggiungere un punto e trascina i punti per modellare la rampa (le estremità restano fissate). Canc o doppio clic rimuove, trascina su un punto vuoto per selezionarne diversi, Esc annulla il trascinamento.</translation>
     </message>
     <message>
         <source>Edit curve</source>
-        <translation type="unfinished">Modifica curva</translation>
+        <translation>Modifica curva</translation>
     </message>
     <message>
         <source>Apply</source>
@@ -13022,494 +13022,494 @@
     <name>ForgeCodeTab</name>
     <message>
         <source>Copy</source>
-        <translation type="unfinished">Copia</translation>
+        <translation>Copia</translation>
     </message>
     <message>
         <source>Nothing compiled yet.</source>
-        <translation type="unfinished"></translation>
+        <translation>Nulla ancora compilato.</translation>
     </message>
 </context>
 <context>
     <name>ForgeController</name>
     <message>
         <source>Move nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>Sposta nodi</translation>
     </message>
     <message>
         <source>Connect</source>
-        <translation type="unfinished"></translation>
+        <translation>Connetti</translation>
     </message>
     <message>
         <source>Disconnect</source>
-        <translation type="unfinished"></translation>
+        <translation>Disconnetti</translation>
     </message>
     <message>
         <source>Delete nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>Elimina nodi</translation>
     </message>
     <message>
         <source>Duplicate nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>Duplica nodi</translation>
     </message>
     <message>
         <source>Paste nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>Incolla nodi</translation>
     </message>
     <message>
         <source>Add node</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiungi nodo</translation>
     </message>
     <message>
         <source>Edit value</source>
-        <translation type="unfinished">Modifica valore</translation>
+        <translation>Modifica valore</translation>
     </message>
     <message>
         <source>Unexpose %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Nascondi %1</translation>
     </message>
     <message>
         <source>Expose %1 as slider</source>
-        <translation type="unfinished"></translation>
+        <translation>Esponi %1 come cursore</translation>
     </message>
     <message>
         <source>Disconnect all</source>
-        <translation type="unfinished"></translation>
+        <translation>Disconnetti tutto</translation>
     </message>
     <message>
         <source>Preview %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Anteprima %1</translation>
     </message>
     <message>
         <source>Preview this node</source>
-        <translation type="unfinished"></translation>
+        <translation>Anteprima di questo nodo</translation>
     </message>
     <message>
         <source>Preview output</source>
-        <translation type="unfinished"></translation>
+        <translation>Anteprima uscita</translation>
     </message>
     <message>
         <source>Edit option</source>
-        <translation type="unfinished"></translation>
+        <translation>Modifica opzione</translation>
     </message>
     <message>
         <source>Expose as slider</source>
-        <translation type="unfinished"></translation>
+        <translation>Esponi come cursore</translation>
     </message>
     <message>
         <source>Unexpose slider</source>
-        <translation type="unfinished"></translation>
+        <translation>Nascondi cursore</translation>
     </message>
     <message>
         <source>Edit slider</source>
-        <translation type="unfinished"></translation>
+        <translation>Modifica cursore</translation>
     </message>
     <message>
         <source>Reorder sliders</source>
-        <translation type="unfinished"></translation>
+        <translation>Riordina cursori</translation>
     </message>
     <message>
         <source>Remove slider</source>
-        <translation type="unfinished"></translation>
+        <translation>Rimuovi cursore</translation>
     </message>
     <message>
         <source>Save preset</source>
-        <translation type="unfinished"></translation>
+        <translation>Salva preset</translation>
     </message>
     <message>
         <source>Delete preset</source>
-        <translation type="unfinished"></translation>
+        <translation>Elimina preset</translation>
     </message>
     <message>
         <source>Use lowercase letters, digits, underscores and dots, starting with a letter or digit.</source>
-        <translation type="unfinished"></translation>
+        <translation>Usa lettere minuscole, cifre, trattini bassi e punti, iniziando con una lettera o una cifra.</translation>
     </message>
     <message>
         <source>Unknown field.</source>
-        <translation type="unfinished"></translation>
+        <translation>Campo sconosciuto.</translation>
     </message>
     <message>
         <source>Edit details</source>
-        <translation type="unfinished"></translation>
+        <translation>Modifica dettagli</translation>
     </message>
     <message>
         <source>This package was not made in Forge.</source>
-        <translation type="unfinished"></translation>
+        <translation>Questo pacchetto non è stato creato in Forge.</translation>
     </message>
     <message>
         <source>Name the package</source>
-        <translation type="unfinished"></translation>
+        <translation>Dai un nome al pacchetto</translation>
     </message>
     <message>
         <source>%1 is already installed.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 è già installato.</translation>
     </message>
     <message>
         <source>%1 already exists and is not a package folder.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 esiste già e non è una cartella di pacchetto.</translation>
     </message>
     <message>
         <source>Cannot open %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Impossibile aprire %1</translation>
     </message>
     <message>
         <source>Audio effects are not supported yet.</source>
-        <translation type="unfinished"></translation>
+        <translation>Gli effetti audio non sono ancora supportati.</translation>
     </message>
     <message>
         <source>Built-in sample</source>
-        <translation type="unfinished"></translation>
+        <translation>Campione integrato</translation>
     </message>
     <message>
         <source>Cut: %1 to %2</source>
-        <translation type="unfinished"></translation>
+        <translation>Taglio: da %1 a %2</translation>
     </message>
     <message>
         <source>Clip: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Clip: %1</translation>
     </message>
 </context>
 <context>
     <name>ForgeDetailsTab</name>
     <message>
         <source>Name</source>
-        <translation type="unfinished">Nome</translation>
+        <translation>Nome</translation>
     </message>
     <message>
         <source>Identifier</source>
-        <translation type="unfinished"></translation>
+        <translation>Identificatore</translation>
     </message>
     <message>
         <source>Category</source>
-        <translation type="unfinished"></translation>
+        <translation>Categoria</translation>
     </message>
     <message>
         <source>Description</source>
-        <translation type="unfinished">Descrizione</translation>
+        <translation>Descrizione</translation>
     </message>
     <message>
         <source>Author</source>
-        <translation type="unfinished">Autore</translation>
+        <translation>Autore</translation>
     </message>
     <message>
         <source>Version</source>
-        <translation type="unfinished"></translation>
+        <translation>Versione</translation>
     </message>
     <message>
         <source>Plays as</source>
-        <translation type="unfinished"></translation>
+        <translation>Riprodotto come</translation>
     </message>
     <message>
         <source>In</source>
-        <translation type="unfinished">In entrata</translation>
+        <translation>In entrata</translation>
     </message>
     <message>
         <source>Out</source>
-        <translation type="unfinished">In uscita</translation>
+        <translation>In uscita</translation>
     </message>
     <message>
         <source>Default duration</source>
-        <translation type="unfinished"></translation>
+        <translation>Durata predefinita</translation>
     </message>
     <message>
         <source>ms</source>
-        <translation type="unfinished">ms</translation>
+        <translation>ms</translation>
     </message>
 </context>
 <context>
     <name>ForgeGraphPanel</name>
     <message>
         <source>Forge node graph</source>
-        <translation type="unfinished"></translation>
+        <translation>Grafico dei nodi Forge</translation>
     </message>
     <message>
         <source>Effect</source>
-        <translation type="unfinished">Effetto</translation>
+        <translation>Effetto</translation>
     </message>
     <message>
         <source>Transition</source>
-        <translation type="unfinished">Transizione</translation>
+        <translation>Transizione</translation>
     </message>
     <message>
         <source>Animation</source>
-        <translation type="unfinished">Animazione</translation>
+        <translation>Animazione</translation>
     </message>
     <message>
         <source>New %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Nuovo %1</translation>
     </message>
     <message>
         <source>Open a saved Forge project</source>
-        <translation type="unfinished"></translation>
+        <translation>Apri un progetto Forge salvato</translation>
     </message>
     <message>
         <source>Undo</source>
-        <translation type="unfinished">Annulla</translation>
+        <translation>Annulla</translation>
     </message>
     <message>
         <source>Redo</source>
-        <translation type="unfinished">Ripeti</translation>
+        <translation>Ripeti</translation>
     </message>
     <message>
         <source>Install</source>
-        <translation type="unfinished">Installa</translation>
+        <translation>Installa</translation>
     </message>
     <message>
         <source>Install it into the effect, transition or animation browsers</source>
-        <translation type="unfinished"></translation>
+        <translation>Installalo nei browser degli effetti, delle transizioni o delle animazioni</translation>
     </message>
     <message>
         <source>Export</source>
-        <translation type="unfinished">Esporta</translation>
+        <translation>Esporta</translation>
     </message>
     <message>
         <source>Installed “%1”</source>
-        <translation type="unfinished">“%1” installato</translation>
+        <translation>“%1” installato</translation>
     </message>
     <message>
         <source>Replace existing?</source>
-        <translation type="unfinished"></translation>
+        <translation>Sostituire quello esistente?</translation>
     </message>
     <message>
         <source>Replace</source>
-        <translation type="unfinished">Sostituisci</translation>
+        <translation>Sostituisci</translation>
     </message>
     <message>
         <source>“%1” is already installed. Replace it with this version?</source>
-        <translation type="unfinished"></translation>
+        <translation>“%1” è già installato. Sostituirlo con questa versione?</translation>
     </message>
     <message>
         <source>Export .driftfx…</source>
-        <translation type="unfinished"></translation>
+        <translation>Esporta .driftfx…</translation>
     </message>
     <message>
         <source>Export .driftfx</source>
-        <translation type="unfinished"></translation>
+        <translation>Esporta .driftfx</translation>
     </message>
     <message>
         <source>Drift package (*.driftfx)</source>
-        <translation type="unfinished"></translation>
+        <translation>Pacchetto Drift (*.driftfx)</translation>
     </message>
     <message>
         <source>Exported to %1</source>
-        <translation type="unfinished">Esportato in %1</translation>
+        <translation>Esportato in %1</translation>
     </message>
     <message>
         <source>Export folder…</source>
-        <translation type="unfinished"></translation>
+        <translation>Esporta cartella…</translation>
     </message>
     <message>
         <source>Export folder</source>
-        <translation type="unfinished"></translation>
+        <translation>Esporta cartella</translation>
     </message>
     <message>
         <source>No saved projects yet</source>
-        <translation type="unfinished"></translation>
+        <translation>Ancora nessun progetto salvato</translation>
     </message>
 </context>
 <context>
     <name>ForgeInspectorPanel</name>
     <message>
         <source>Forge inspector</source>
-        <translation type="unfinished"></translation>
+        <translation>Ispettore Forge</translation>
     </message>
     <message>
         <source>Node</source>
-        <translation type="unfinished"></translation>
+        <translation>Nodo</translation>
     </message>
     <message>
         <source>Sliders</source>
-        <translation type="unfinished"></translation>
+        <translation>Cursori</translation>
     </message>
     <message>
         <source>Details</source>
-        <translation type="unfinished">Dettagli</translation>
+        <translation>Dettagli</translation>
     </message>
     <message>
         <source>Code</source>
-        <translation type="unfinished"></translation>
+        <translation>Codice</translation>
     </message>
 </context>
 <context>
     <name>ForgeNodeTab</name>
     <message>
         <source>Slider: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Cursore: %1</translation>
     </message>
     <message>
         <source>Select a single node in the graph to edit its settings.</source>
-        <translation type="unfinished"></translation>
+        <translation>Seleziona un singolo nodo nel grafico per modificarne le impostazioni.</translation>
     </message>
     <message>
         <source>Connected</source>
-        <translation type="unfinished"></translation>
+        <translation>Connesso</translation>
     </message>
     <message>
         <source>Expose</source>
-        <translation type="unfinished"></translation>
+        <translation>Esponi</translation>
     </message>
     <message>
         <source>Unexpose</source>
-        <translation type="unfinished"></translation>
+        <translation>Nascondi</translation>
     </message>
     <message>
         <source>Comma-separated choices</source>
-        <translation type="unfinished"></translation>
+        <translation>Scelte separate da virgole</translation>
     </message>
     <message>
         <source>Not exposed</source>
-        <translation type="unfinished"></translation>
+        <translation>Non esposto</translation>
     </message>
 </context>
 <context>
     <name>ForgePalettePanel</name>
     <message>
         <source>Forge node palette</source>
-        <translation type="unfinished"></translation>
+        <translation>Tavolozza nodi Forge</translation>
     </message>
     <message>
         <source>Search nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>Cerca nodi</translation>
     </message>
 </context>
 <context>
     <name>ForgePreviewBar</name>
     <message>
         <source>Plays across the cut; Loop repeats the transition window.</source>
-        <translation type="unfinished"></translation>
+        <translation>Riproduce attraverso il taglio; Loop ripete la finestra di transizione.</translation>
     </message>
     <message>
         <source>Loop repeats the in or out window of the clip.</source>
-        <translation type="unfinished"></translation>
+        <translation>Loop ripete la finestra di entrata o uscita della clip.</translation>
     </message>
     <message>
         <source>Shown on the target clip with the current slider values.</source>
-        <translation type="unfinished"></translation>
+        <translation>Mostrato sulla clip di destinazione con i valori attuali dei cursori.</translation>
     </message>
     <message>
         <source>Previewing a single node</source>
-        <translation type="unfinished"></translation>
+        <translation>Anteprima di un singolo nodo</translation>
     </message>
     <message>
         <source>Compiles</source>
-        <translation type="unfinished"></translation>
+        <translation>Compila</translation>
     </message>
     <message numerus="yes">
         <source>%n error(s)</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>%n errore</numerusform>
             <numerusform>%n errori</numerusform>
         </translation>
     </message>
     <message>
         <source>Use selection</source>
-        <translation type="unfinished"></translation>
+        <translation>Usa selezione</translation>
     </message>
     <message>
         <source>Stop</source>
-        <translation type="unfinished">Interrompi</translation>
+        <translation>Interrompi</translation>
     </message>
     <message>
         <source>Loop play</source>
-        <translation type="unfinished"></translation>
+        <translation>Riproduzione in loop</translation>
     </message>
     <message>
         <source>Preview output</source>
-        <translation type="unfinished"></translation>
+        <translation>Anteprima uscita</translation>
     </message>
     <message>
         <source>Follow selection</source>
-        <translation type="unfinished"></translation>
+        <translation>Segui selezione</translation>
     </message>
     <message>
         <source>In</source>
-        <translation type="unfinished">In entrata</translation>
+        <translation>In entrata</translation>
     </message>
     <message>
         <source>Out</source>
-        <translation type="unfinished">In uscita</translation>
+        <translation>In uscita</translation>
     </message>
     <message>
         <source>ms</source>
-        <translation type="unfinished">ms</translation>
+        <translation>ms</translation>
     </message>
 </context>
 <context>
     <name>ForgeSlidersTab</name>
     <message>
         <source>Reset values</source>
-        <translation type="unfinished"></translation>
+        <translation>Ripristina valori</translation>
     </message>
     <message>
         <source>Preset name</source>
-        <translation type="unfinished"></translation>
+        <translation>Nome del preset</translation>
     </message>
     <message>
         <source>Save preset</source>
-        <translation type="unfinished"></translation>
+        <translation>Salva preset</translation>
     </message>
     <message>
         <source>Delete preset</source>
-        <translation type="unfinished"></translation>
+        <translation>Elimina preset</translation>
     </message>
     <message>
         <source>No sliders yet. Right-click a node and choose Expose as slider, or use Expose in the Node tab.</source>
-        <translation type="unfinished"></translation>
+        <translation>Ancora nessun cursore. Fai clic destro su un nodo e scegli Esponi come cursore, oppure usa Esponi nella scheda Nodo.</translation>
     </message>
     <message>
         <source>Label</source>
-        <translation type="unfinished">Etichetta</translation>
+        <translation>Etichetta</translation>
     </message>
     <message>
         <source>Move up</source>
-        <translation type="unfinished">Sposta in alto</translation>
+        <translation>Sposta in alto</translation>
     </message>
     <message>
         <source>Move down</source>
-        <translation type="unfinished">Sposta in basso</translation>
+        <translation>Sposta in basso</translation>
     </message>
     <message>
         <source>Remove slider</source>
-        <translation type="unfinished"></translation>
+        <translation>Rimuovi cursore</translation>
     </message>
     <message>
         <source>identifier</source>
-        <translation type="unfinished"></translation>
+        <translation>identificatore</translation>
     </message>
     <message>
         <source>Min</source>
-        <translation type="unfinished"></translation>
+        <translation>Min</translation>
     </message>
     <message>
         <source>Max</source>
-        <translation type="unfinished"></translation>
+        <translation>Max</translation>
     </message>
     <message>
         <source>Default</source>
-        <translation type="unfinished">Predefinito</translation>
+        <translation>Predefinito</translation>
     </message>
     <message>
         <source>On by default</source>
-        <translation type="unfinished"></translation>
+        <translation>Attivo per impostazione predefinita</translation>
     </message>
     <message>
         <source>Default color</source>
-        <translation type="unfinished"></translation>
+        <translation>Colore predefinito</translation>
     </message>
     <message>
         <source>Comma-separated options</source>
-        <translation type="unfinished"></translation>
+        <translation>Opzioni separate da virgole</translation>
     </message>
     <message>
         <source>Group</source>
-        <translation type="unfinished"></translation>
+        <translation>Gruppo</translation>
     </message>
     <message>
         <source>Preview</source>
-        <translation type="unfinished">Anteprima</translation>
+        <translation>Anteprima</translation>
     </message>
     <message>
         <source>Nothing uses this slider.</source>
-        <translation type="unfinished"></translation>
+        <translation>Nulla utilizza questo cursore.</translation>
     </message>
 </context>
 <context>
@@ -13584,7 +13584,7 @@
     </message>
     <message>
         <source>Crop on canvas</source>
-        <translation type="unfinished"></translation>
+        <translation>Ritaglia su tela</translation>
     </message>
     <message>
         <source>Starts at</source>
@@ -13679,53 +13679,53 @@
     <name>GeneratorCard</name>
     <message>
         <source>Couldn’t add the generator.</source>
-        <translation type="unfinished"></translation>
+        <translation>Impossibile aggiungere il generatore.</translation>
     </message>
     <message>
         <source>%1 — click to add at the playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 — fai clic per aggiungere alla testina di riproduzione</translation>
     </message>
     <message>
         <source>Add at playhead</source>
-        <translation type="unfinished">Aggiungi alla testina di riproduzione</translation>
+        <translation>Aggiungi alla testina di riproduzione</translation>
     </message>
 </context>
 <context>
     <name>GeneratorInspector</name>
     <message>
         <source>Generator</source>
-        <translation type="unfinished"></translation>
+        <translation>Generatore</translation>
     </message>
     <message>
         <source>Seed</source>
-        <translation type="unfinished">Seme</translation>
+        <translation>Seme</translation>
     </message>
     <message>
         <source>Generator seed</source>
-        <translation type="unfinished"></translation>
+        <translation>Seme del generatore</translation>
     </message>
     <message>
         <source>Parameters</source>
-        <translation type="unfinished">Parametri</translation>
+        <translation>Parametri</translation>
     </message>
     <message>
         <source>Generator parameters</source>
-        <translation type="unfinished"></translation>
+        <translation>Parametri del generatore</translation>
     </message>
     <message>
         <source>Emoji or path to an image</source>
-        <translation type="unfinished"></translation>
+        <translation>Emoji o percorso di un&apos;immagine</translation>
     </message>
 </context>
 <context>
     <name>GeneratorsTab</name>
     <message>
         <source>Search generators</source>
-        <translation type="unfinished"></translation>
+        <translation>Cerca generatori</translation>
     </message>
     <message>
         <source>No generators match “%1”.</source>
-        <translation type="unfinished"></translation>
+        <translation>Nessun generatore corrisponde a “%1”.</translation>
     </message>
 </context>
 <context>
@@ -13788,11 +13788,11 @@
     </message>
     <message>
         <source>Ask</source>
-        <translation type="unfinished">Chiedi</translation>
+        <translation>Chiedi</translation>
     </message>
     <message>
         <source>Suggestion</source>
-        <translation type="unfinished"></translation>
+        <translation>Suggerimento</translation>
     </message>
     <message>
         <source>No matches</source>
@@ -13800,35 +13800,35 @@
     </message>
     <message>
         <source>No matches for “%1”</source>
-        <translation type="unfinished"></translation>
+        <translation>Nessuna corrispondenza per “%1”</translation>
     </message>
     <message>
         <source>Popular searches</source>
-        <translation type="unfinished"></translation>
+        <translation>Ricerche popolari</translation>
     </message>
     <message>
         <source>Captions</source>
-        <translation type="unfinished"></translation>
+        <translation>Sottotitoli</translation>
     </message>
     <message>
         <source>Remove background</source>
-        <translation type="unfinished"></translation>
+        <translation>Rimuovi sfondo</translation>
     </message>
     <message>
         <source>Speed</source>
-        <translation type="unfinished">Velocità</translation>
+        <translation>Velocità</translation>
     </message>
     <message>
         <source>Crop</source>
-        <translation type="unfinished">Ritaglio quadro</translation>
+        <translation>Ritaglio quadro</translation>
     </message>
     <message>
         <source>Stabilize</source>
-        <translation type="unfinished">Stabilizza</translation>
+        <translation>Stabilizza</translation>
     </message>
     <message>
         <source>Export</source>
-        <translation type="unfinished">Esporta</translation>
+        <translation>Esporta</translation>
     </message>
 </context>
 <context>
@@ -13975,7 +13975,7 @@
     </message>
     <message>
         <source>Move guide</source>
-        <translation type="unfinished"></translation>
+        <translation>Sposta guida</translation>
     </message>
 </context>
 <context>
@@ -14197,16 +14197,16 @@
     </message>
     <message numerus="yes">
         <source>%n step(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n passaggio</numerusform>
+            <numerusform>%n passaggi</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%n state(s) in memory</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n stato in memoria</numerusform>
+            <numerusform>%n stati in memoria</numerusform>
         </translation>
     </message>
     <message>
@@ -14215,95 +14215,95 @@
     </message>
     <message>
         <source>Clear history…</source>
-        <translation type="unfinished"></translation>
+        <translation>Cancella cronologia…</translation>
     </message>
     <message>
         <source>Clear history</source>
-        <translation type="unfinished"></translation>
+        <translation>Cancella cronologia</translation>
     </message>
     <message>
         <source>Clear</source>
-        <translation type="unfinished">Cancella</translation>
+        <translation>Cancella</translation>
     </message>
     <message>
         <source>Frees undo memory. Undone steps (redo) are dropped too, and cleared steps can&apos;t be restored.</source>
-        <translation type="unfinished"></translation>
+        <translation>Libera la memoria degli annullamenti. Anche i passaggi annullati (Ripeti) vengono eliminati e i passaggi cancellati non possono essere ripristinati.</translation>
     </message>
     <message>
         <source>Keep last steps</source>
-        <translation type="unfinished"></translation>
+        <translation>Mantieni ultimi passaggi</translation>
     </message>
     <message>
         <source>Snapshots</source>
-        <translation type="unfinished"></translation>
+        <translation>Istantanee</translation>
     </message>
     <message>
         <source>Named copies of the project at this step, kept outside the undo stack</source>
-        <translation type="unfinished"></translation>
+        <translation>Copie con nome del progetto a questo passaggio, conservate fuori dallo stack degli annullamenti</translation>
     </message>
     <message>
         <source>Save snapshot…</source>
-        <translation type="unfinished"></translation>
+        <translation>Salva istantanea…</translation>
     </message>
     <message>
         <source>Save snapshot</source>
-        <translation type="unfinished"></translation>
+        <translation>Salva istantanea</translation>
     </message>
     <message>
         <source>This project…</source>
-        <translation type="unfinished"></translation>
+        <translation>Questo progetto…</translation>
     </message>
     <message>
         <source>Undo history settings for this project</source>
-        <translation type="unfinished"></translation>
+        <translation>Impostazioni cronologia annullamenti per questo progetto</translation>
     </message>
     <message>
         <source>No snapshots yet.</source>
-        <translation type="unfinished"></translation>
+        <translation>Ancora nessuna istantanea.</translation>
     </message>
     <message>
         <source>Restore</source>
-        <translation type="unfinished">Ripristina</translation>
+        <translation>Ripristina</translation>
     </message>
     <message>
         <source>Before colour pass</source>
-        <translation type="unfinished"></translation>
+        <translation>Prima della correzione colore</translation>
     </message>
     <message>
         <source>Restore snapshot</source>
-        <translation type="unfinished"></translation>
+        <translation>Ripristina istantanea</translation>
     </message>
     <message>
         <source>Replaces the project with this snapshot. A snapshot that is no longer in the undo history starts a new history, so steps after it can&apos;t be restored.</source>
-        <translation type="unfinished"></translation>
+        <translation>Sostituisce il progetto con questa istantanea. Un&apos;istantanea che non è più nella cronologia annullamenti avvia una nuova cronologia, quindi i passaggi successivi non possono essere ripristinati.</translation>
     </message>
     <message>
         <source>History settings for this project</source>
-        <translation type="unfinished"></translation>
+        <translation>Impostazioni cronologia per questo progetto</translation>
     </message>
     <message>
         <source>Apply</source>
-        <translation type="unfinished">Applica</translation>
+        <translation>Applica</translation>
     </message>
     <message>
         <source>This project overrides the app&apos;s undo history settings.</source>
-        <translation type="unfinished"></translation>
+        <translation>Questo progetto sostituisce le impostazioni della cronologia annullamenti dell&apos;app.</translation>
     </message>
     <message>
         <source>Following the app&apos;s undo history settings (Settings, General).</source>
-        <translation type="unfinished"></translation>
+        <translation>Segue le impostazioni della cronologia annullamenti dell&apos;app (Impostazioni, Generale).</translation>
     </message>
     <message>
         <source>Undo steps kept (-1 unlimited, 0 off)</source>
-        <translation type="unfinished"></translation>
+        <translation>Passaggi di annullamento conservati (-1 illimitati, 0 disattivati)</translation>
     </message>
     <message>
         <source>Save history with the project</source>
-        <translation type="unfinished"></translation>
+        <translation>Salva la cronologia con il progetto</translation>
     </message>
     <message>
         <source>Use app settings</source>
-        <translation type="unfinished"></translation>
+        <translation>Usa impostazioni dell&apos;app</translation>
     </message>
     <message>
         <source>Nothing to undo yet. Your edits will be listed here.</source>
@@ -14424,453 +14424,453 @@
     <name>InlineTip</name>
     <message>
         <source>Hide this tip</source>
-        <translation type="unfinished"></translation>
+        <translation>Nascondi questo suggerimento</translation>
     </message>
 </context>
 <context>
     <name>Interchange</name>
     <message>
         <source>Sony/MAGIX VEGAS Pro</source>
-        <translation type="unfinished"></translation>
+        <translation>Sony/MAGIX VEGAS Pro</translation>
     </message>
     <message>
         <source>Effects other than Levels, Color Corrector and Sharpen are dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>Gli effetti diversi da Livelli, Correttore colore e Nitidezza vengono ignorati.</translation>
     </message>
     <message>
         <source>Envelopes and keyframes are not read.</source>
-        <translation type="unfinished"></translation>
+        <translation>Inviluppi e fotogrammi chiave non vengono letti.</translation>
     </message>
     <message>
         <source>Nested projects that cannot be opened are left out.</source>
-        <translation type="unfinished"></translation>
+        <translation>I progetti nidificati che non possono essere aperti vengono omessi.</translation>
     </message>
     <message>
         <source>Adobe Premiere Pro</source>
-        <translation type="unfinished"></translation>
+        <translation>Adobe Premiere Pro</translation>
     </message>
     <message>
         <source>Transitions are dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>Le transizioni vengono ignorate.</translation>
     </message>
     <message>
         <source>Effects and keyframes are dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>Effetti e fotogrammi chiave vengono ignorati.</translation>
     </message>
     <message>
         <source>Audio levels and opacity are not read.</source>
-        <translation type="unfinished"></translation>
+        <translation>Livelli audio e opacità non vengono letti.</translation>
     </message>
     <message>
         <source>Only the first sequence is imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>Viene importata solo la prima sequenza.</translation>
     </message>
     <message>
         <source>DaVinci Resolve / FCPXML</source>
-        <translation type="unfinished"></translation>
+        <translation>DaVinci Resolve / FCPXML</translation>
     </message>
     <message>
         <source>The timeline is flattened to one video track and one audio track.</source>
-        <translation type="unfinished"></translation>
+        <translation>La timeline viene appiattita su una traccia video e una traccia audio.</translation>
     </message>
     <message>
         <source>Effects, transitions, keyframes, retiming and audio levels are dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>Effetti, transizioni, fotogrammi chiave, variazioni di velocità e livelli audio vengono ignorati.</translation>
     </message>
     <message>
         <source>Markers and compound or multicam clips are dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>Marcatori e clip composte o multicam vengono ignorati.</translation>
     </message>
     <message>
         <source>A .drp project is always opened at 1080p 24 fps.</source>
-        <translation type="unfinished"></translation>
+        <translation>Un progetto .drp viene sempre aperto a 1080p 24 fps.</translation>
     </message>
     <message>
         <source>When the chosen timeline is not found, the default timeline is used.</source>
-        <translation type="unfinished"></translation>
+        <translation>Quando la timeline scelta non viene trovata, viene usata la timeline predefinita.</translation>
     </message>
     <message>
         <source>Kdenlive / Shotcut (MLT)</source>
-        <translation type="unfinished"></translation>
+        <translation>Kdenlive / Shotcut (MLT)</translation>
     </message>
     <message>
         <source>Guides and markers are not read.</source>
-        <translation type="unfinished"></translation>
+        <translation>Guide e marcatori non vengono letti.</translation>
     </message>
     <message>
         <source>Only the last sequence is imported; earlier ones are ignored.</source>
-        <translation type="unfinished"></translation>
+        <translation>Viene importata solo l&apos;ultima sequenza; quelle precedenti vengono ignorate.</translation>
     </message>
     <message>
         <source>Filters and transitions are dropped, including their keyframes.</source>
-        <translation type="unfinished"></translation>
+        <translation>Filtri e transizioni vengono ignorati, inclusi i relativi fotogrammi chiave.</translation>
     </message>
     <message>
         <source>Colour, noise and count generators are left as gaps.</source>
-        <translation type="unfinished"></translation>
+        <translation>I generatori di colore, rumore e conteggio vengono lasciati come spazi vuoti.</translation>
     </message>
     <message>
         <source>Volume and pan are not read.</source>
-        <translation type="unfinished"></translation>
+        <translation>Volume e bilanciamento non vengono letti.</translation>
     </message>
     <message>
         <source>Motion Graphics Template</source>
-        <translation type="unfinished"></translation>
+        <translation>Modello di grafica animata</translation>
     </message>
     <message>
         <source>Imported as a single clip inserted into the current project.</source>
-        <translation type="unfinished"></translation>
+        <translation>Importato come singola clip inserita nel progetto corrente.</translation>
     </message>
     <message>
         <source>Only the properties the template exposes are carried over.</source>
-        <translation type="unfinished"></translation>
+        <translation>Vengono trasferite solo le proprietà esposte dal modello.</translation>
     </message>
     <message>
         <source>CMX 3600 EDL</source>
-        <translation type="unfinished"></translation>
+        <translation>CMX 3600 EDL</translation>
     </message>
     <message>
         <source>Speed changes (M2) and retiming are dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>Variazioni di velocità (M2) e retiming vengono ignorati.</translation>
     </message>
     <message>
         <source>Clips and tracks are not written; only markers are exported.</source>
-        <translation type="unfinished"></translation>
+        <translation>Clip e tracce non vengono scritte; vengono esportati solo i marcatori.</translation>
     </message>
     <message>
         <source>Adjustment tracks are not written.</source>
-        <translation type="unfinished"></translation>
+        <translation>Le tracce di regolazione non vengono scritte.</translation>
     </message>
     <message>
         <source>Hidden tracks are not written.</source>
-        <translation type="unfinished"></translation>
+        <translation>Le tracce nascoste non vengono scritte.</translation>
     </message>
     <message>
         <source>Disabled clips are not written.</source>
-        <translation type="unfinished"></translation>
+        <translation>Le clip disabilitate non vengono scritte.</translation>
     </message>
     <message>
         <source>Text clips are not written with their text.</source>
-        <translation type="unfinished"></translation>
+        <translation>Le clip di testo non vengono scritte con il loro testo.</translation>
     </message>
     <message>
         <source>Nested sequence clips are not written.</source>
-        <translation type="unfinished"></translation>
+        <translation>Le clip di sequenza nidificata non vengono scritte.</translation>
     </message>
     <message>
         <source>Effects are not written.</source>
-        <translation type="unfinished"></translation>
+        <translation>Gli effetti non vengono scritti.</translation>
     </message>
     <message>
         <source>Speed changes are not written; the clip plays at normal speed.</source>
-        <translation type="unfinished"></translation>
+        <translation>Le variazioni di velocità non vengono scritte; la clip viene riprodotta a velocità normale.</translation>
     </message>
     <message>
         <source>Keyframes are not written.</source>
-        <translation type="unfinished"></translation>
+        <translation>I fotogrammi chiave non vengono scritti.</translation>
     </message>
     <message>
         <source>Transitions are not written.</source>
-        <translation type="unfinished"></translation>
+        <translation>Le transizioni non vengono scritte.</translation>
     </message>
     <message>
         <source>Only the open timeline is written; other sequences are left out.</source>
-        <translation type="unfinished"></translation>
+        <translation>Viene scritta solo la timeline aperta; le altre sequenze vengono omesse.</translation>
     </message>
     <message>
         <source>OpenTimelineIO</source>
-        <translation type="unfinished"></translation>
+        <translation>OpenTimelineIO</translation>
     </message>
     <message>
         <source>Marker colours are dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>I colori dei marcatori vengono ignorati.</translation>
     </message>
     <message>
         <source>Effects other than a constant speed change are dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>Gli effetti diversi da una variazione di velocità costante vengono ignorati.</translation>
     </message>
     <message>
         <source>Nested stacks and generator references are left as gaps.</source>
-        <translation type="unfinished"></translation>
+        <translation>Gli stack nidificati e i riferimenti ai generatori vengono lasciati come spazi vuoti.</translation>
     </message>
     <message>
         <source>Only the first stack is read.</source>
-        <translation type="unfinished"></translation>
+        <translation>Viene letto solo il primo stack.</translation>
     </message>
     <message>
         <source>Resolution and frame rate are guessed when the file does not say.</source>
-        <translation type="unfinished"></translation>
+        <translation>Risoluzione e frequenza dei fotogrammi vengono stimate quando il file non le indica.</translation>
     </message>
     <message>
         <source>Effects, transitions and keyframes are not written.</source>
-        <translation type="unfinished"></translation>
+        <translation>Effetti, transizioni e fotogrammi chiave non vengono scritti.</translation>
     </message>
     <message>
         <source>Speed changes and text clips are not written.</source>
-        <translation type="unfinished"></translation>
+        <translation>Le variazioni di velocità e le clip di testo non vengono scritte.</translation>
     </message>
     <message>
         <source>Nested sequences and other sequences are not written.</source>
-        <translation type="unfinished"></translation>
+        <translation>Le sequenze nidificate e le altre sequenze non vengono scritte.</translation>
     </message>
     <message>
         <source>Final Cut Pro XML</source>
-        <translation type="unfinished"></translation>
+        <translation>Final Cut Pro XML</translation>
     </message>
     <message>
         <source>Disabled clips are dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>Le clip disabilitate vengono ignorate.</translation>
     </message>
     <message>
         <source>VEGAS markers (TSV)</source>
-        <translation type="unfinished"></translation>
+        <translation>Marcatori VEGAS (TSV)</translation>
     </message>
     <message>
         <source>Only markers and regions are written; clips are not exported.</source>
-        <translation type="unfinished"></translation>
+        <translation>Vengono scritti solo marcatori e regioni; le clip non vengono esportate.</translation>
     </message>
     <message>
         <source>This VEGAS plugin is not supported and was dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>Questo plugin VEGAS non è supportato ed è stato ignorato.</translation>
     </message>
     <message>
         <source>A nested VEGAS project could not be imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>Impossibile importare un progetto VEGAS nidificato.</translation>
     </message>
 </context>
 <context>
     <name>InterchangeController</name>
     <message>
         <source>That file location isn’t valid</source>
-        <translation type="unfinished"></translation>
+        <translation>Questa posizione del file non è valida</translation>
     </message>
     <message>
         <source>Drift doesn’t recognise this file as an importable format.</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift non riconosce questo file come formato importabile.</translation>
     </message>
     <message>
         <source>Failed to read the Motion Graphics Template</source>
-        <translation type="unfinished"></translation>
+        <translation>Impossibile leggere il modello di grafica animata</translation>
     </message>
     <message>
         <source>Failed to read this file</source>
-        <translation type="unfinished"></translation>
+        <translation>Impossibile leggere questo file</translation>
     </message>
     <message>
         <source>Failed to unpack Motion Graphics Template</source>
-        <translation type="unfinished">Impossibile estrarre il modello di grafica animata</translation>
+        <translation>Impossibile estrarre il modello di grafica animata</translation>
     </message>
     <message>
         <source>Failed to apply template to project</source>
-        <translation type="unfinished">Impossibile applicare il modello al progetto</translation>
+        <translation>Impossibile applicare il modello al progetto</translation>
     </message>
     <message>
         <source>Import template: %1</source>
-        <translation type="unfinished">Importa modello: %1</translation>
+        <translation>Importa modello: %1</translation>
     </message>
     <message>
         <source>Template imported: %1</source>
-        <translation type="unfinished">Modello importato: %1</translation>
+        <translation>Modello importato: %1</translation>
     </message>
     <message>
         <source>That export location isn’t valid</source>
-        <translation type="unfinished"></translation>
+        <translation>Questa posizione di esportazione non è valida</translation>
     </message>
     <message>
         <source>Export failed</source>
-        <translation type="unfinished">Esportazione non riuscita</translation>
+        <translation>Esportazione non riuscita</translation>
     </message>
     <message>
         <source>Exported %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Esportato %1</translation>
     </message>
 </context>
 <context>
     <name>InterchangeGapList</name>
     <message>
         <source>Known limitations</source>
-        <translation type="unfinished"></translation>
+        <translation>Limitazioni note</translation>
     </message>
 </context>
 <context>
     <name>InterchangeReportView</name>
     <message>
         <source>Nothing is lost.</source>
-        <translation type="unfinished"></translation>
+        <translation>Nulla è andato perso.</translation>
     </message>
     <message>
         <source>Error</source>
-        <translation type="unfinished"></translation>
+        <translation>Errore</translation>
     </message>
     <message>
         <source>Dropped</source>
-        <translation type="unfinished"></translation>
+        <translation>Ignorato</translation>
     </message>
     <message>
         <source>Degraded</source>
-        <translation type="unfinished"></translation>
+        <translation>Degradato</translation>
     </message>
     <message>
         <source>Info</source>
-        <translation type="unfinished"></translation>
+        <translation>Info</translation>
     </message>
     <message>
         <source>Transitions</source>
-        <translation type="unfinished">Transizioni</translation>
+        <translation>Transizioni</translation>
     </message>
     <message>
         <source>Effects</source>
-        <translation type="unfinished">Effetti</translation>
+        <translation>Effetti</translation>
     </message>
     <message>
         <source>Speed changes</source>
-        <translation type="unfinished"></translation>
+        <translation>Variazioni di velocità</translation>
     </message>
     <message>
         <source>Keyframes</source>
-        <translation type="unfinished">Fotogrammi chiave</translation>
+        <translation>Fotogrammi chiave</translation>
     </message>
     <message>
         <source>Text</source>
-        <translation type="unfinished">Testo</translation>
+        <translation>Testo</translation>
     </message>
     <message>
         <source>Nested sequences</source>
-        <translation type="unfinished"></translation>
+        <translation>Sequenze nidificate</translation>
     </message>
     <message>
         <source>Sequences</source>
-        <translation type="unfinished"></translation>
+        <translation>Sequenze</translation>
     </message>
     <message>
         <source>Markers</source>
-        <translation type="unfinished">Marcatori</translation>
+        <translation>Marcatori</translation>
     </message>
     <message>
         <source>Audio</source>
-        <translation type="unfinished">Audio</translation>
+        <translation>Audio</translation>
     </message>
     <message>
         <source>Generators</source>
-        <translation type="unfinished"></translation>
+        <translation>Generatori</translation>
     </message>
     <message>
         <source>Media</source>
-        <translation type="unfinished">Elementi multimediali</translation>
+        <translation>Elementi multimediali</translation>
     </message>
     <message>
         <source>Format</source>
-        <translation type="unfinished"></translation>
+        <translation>Formato</translation>
     </message>
     <message>
         <source>Tracks</source>
-        <translation type="unfinished"></translation>
+        <translation>Tracce</translation>
     </message>
     <message>
         <source>Disabled clips</source>
-        <translation type="unfinished"></translation>
+        <translation>Clip disabilitate</translation>
     </message>
     <message>
         <source>Clips</source>
-        <translation type="unfinished"></translation>
+        <translation>Clip</translation>
     </message>
     <message>
         <source>Assets</source>
-        <translation type="unfinished">Risorse</translation>
+        <translation>Risorse</translation>
     </message>
     <message>
         <source>Missing assets</source>
-        <translation type="unfinished"></translation>
+        <translation>Risorse mancanti</translation>
     </message>
 </context>
 <context>
     <name>InterchangeStabilityChip</name>
     <message>
         <source>Stable</source>
-        <translation type="unfinished"></translation>
+        <translation>Stabile</translation>
     </message>
     <message>
         <source>Beta</source>
-        <translation type="unfinished"></translation>
+        <translation>Beta</translation>
     </message>
     <message>
         <source>Experimental</source>
-        <translation type="unfinished"></translation>
+        <translation>Sperimentale</translation>
     </message>
 </context>
 <context>
     <name>InterchangeWindow</name>
     <message>
         <source>Import / Export</source>
-        <translation type="unfinished"></translation>
+        <translation>Importa / Esporta</translation>
     </message>
     <message>
         <source>%1 (%2)</source>
-        <translation type="unfinished">%1 (%2)</translation>
+        <translation>%1 (%2)</translation>
     </message>
     <message>
         <source>All supported (%1)</source>
-        <translation type="unfinished"></translation>
+        <translation>Tutti i supportati (%1)</translation>
     </message>
     <message>
         <source>Choose a file to import</source>
-        <translation type="unfinished"></translation>
+        <translation>Scegli un file da importare</translation>
     </message>
     <message>
         <source>Export %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Esporta %1</translation>
     </message>
     <message>
         <source>Import a project from another editor</source>
-        <translation type="unfinished"></translation>
+        <translation>Importa un progetto da un altro editor</translation>
     </message>
     <message>
         <source>Export the timeline for another editor</source>
-        <translation type="unfinished"></translation>
+        <translation>Esporta la timeline per un altro editor</translation>
     </message>
     <message>
         <source>Import</source>
-        <translation type="unfinished">Importa</translation>
+        <translation>Importa</translation>
     </message>
     <message>
         <source>Export</source>
-        <translation type="unfinished">Esporta</translation>
+        <translation>Esporta</translation>
     </message>
     <message>
         <source>Choose file…</source>
-        <translation type="unfinished"></translation>
+        <translation>Scegli file…</translation>
     </message>
     <message>
         <source>Choose another file…</source>
-        <translation type="unfinished"></translation>
+        <translation>Scegli un altro file…</translation>
     </message>
     <message>
         <source>Nothing is lost in this import.</source>
-        <translation type="unfinished"></translation>
+        <translation>Nulla è andato perso in questa importazione.</translation>
     </message>
     <message>
         <source>Imported. The report stays here for reference.</source>
-        <translation type="unfinished"></translation>
+        <translation>Importato. Il rapporto resta qui come riferimento.</translation>
     </message>
     <message>
         <source>Adds to the current project</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiunge al progetto corrente</translation>
     </message>
     <message>
         <source>Opens as a new untitled project</source>
-        <translation type="unfinished"></translation>
+        <translation>Apre come nuovo progetto senza titolo</translation>
     </message>
     <message>
         <source>Insert at playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>Inserisci alla testina di riproduzione</translation>
     </message>
     <message>
         <source>Nothing is lost in this export.</source>
-        <translation type="unfinished"></translation>
+        <translation>Nulla è andato perso in questa esportazione.</translation>
     </message>
     <message>
         <source>Export…</source>
-        <translation type="unfinished">Esporta…</translation>
+        <translation>Esporta…</translation>
     </message>
 </context>
 <context>
@@ -15198,11 +15198,11 @@
     </message>
     <message>
         <source>Auto-smooth keyframes</source>
-        <translation type="unfinished"></translation>
+        <translation>Smussa automaticamente fotogrammi chiave</translation>
     </message>
     <message>
         <source>No keyframes on this clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Nessun fotogramma chiave su questa clip</translation>
     </message>
     <message>
         <source>%1 (keyframes off)</source>
@@ -15222,11 +15222,11 @@
     </message>
     <message>
         <source>Interpolation</source>
-        <translation type="unfinished"></translation>
+        <translation>Interpolazione</translation>
     </message>
     <message>
         <source>Smooth</source>
-        <translation type="unfinished"></translation>
+        <translation>Morbido</translation>
     </message>
     <message>
         <source>Straight</source>
@@ -15234,7 +15234,7 @@
     </message>
     <message>
         <source>Hold</source>
-        <translation type="unfinished">Fermo</translation>
+        <translation>Fermo</translation>
     </message>
     <message>
         <source>Easing…</source>
@@ -15289,15 +15289,15 @@
     </message>
     <message>
         <source>Add timeline markers at the detected beats</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiungi marcatori della timeline alle battute rilevate</translation>
     </message>
     <message>
         <source>Auto-smooth the focused curve</source>
-        <translation type="unfinished"></translation>
+        <translation>Smussa automaticamente la curva attiva</translation>
     </message>
     <message>
         <source>Auto-smooth every shown curve</source>
-        <translation type="unfinished"></translation>
+        <translation>Smussa automaticamente ogni curva mostrata</translation>
     </message>
     <message>
         <source>More keyframe tools</source>
@@ -15334,26 +15334,26 @@
     <name>KeyframeInteraction</name>
     <message numerus="yes">
         <source>%n key(s)</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>%n fotogramma chiave</numerusform>
             <numerusform>%n fotogrammi chiave</numerusform>
         </translation>
     </message>
     <message>
         <source>Move keyframes</source>
-        <translation type="unfinished">Sposta fotogrammi chiave</translation>
+        <translation>Sposta fotogrammi chiave</translation>
     </message>
     <message>
         <source>Edit keyframe curve</source>
-        <translation type="unfinished">Modifica curva fotogramma chiave</translation>
+        <translation>Modifica curva fotogramma chiave</translation>
     </message>
     <message>
         <source>Stretch keyframes</source>
-        <translation type="unfinished">Estendi fotogrammi chiave</translation>
+        <translation>Estendi fotogrammi chiave</translation>
     </message>
     <message>
         <source>Nudge keyframes</source>
-        <translation type="unfinished">Sposta fotogrammi chiave</translation>
+        <translation>Sposta fotogrammi chiave</translation>
     </message>
 </context>
 <context>
@@ -15364,15 +15364,15 @@
     </message>
     <message>
         <source>Interpolation</source>
-        <translation type="unfinished"></translation>
+        <translation>Interpolazione</translation>
     </message>
     <message>
         <source>Smooth</source>
-        <translation type="unfinished"></translation>
+        <translation>Morbido</translation>
     </message>
     <message>
         <source>Hold</source>
-        <translation type="unfinished">Fermo</translation>
+        <translation>Fermo</translation>
     </message>
     <message>
         <source>Easing…</source>
@@ -15407,7 +15407,7 @@
     </message>
     <message>
         <source>Auto-smooth keyframes</source>
-        <translation type="unfinished"></translation>
+        <translation>Smussa automaticamente fotogrammi chiave</translation>
     </message>
     <message>
         <source>Scale</source>
@@ -15454,7 +15454,7 @@
     </message>
     <message>
         <source>Auto-smooth the selected keyframes, or every key of the selected properties</source>
-        <translation type="unfinished"></translation>
+        <translation>Smussa automaticamente i fotogrammi chiave selezionati o tutti quelli delle proprietà selezionate</translation>
     </message>
     <message>
         <source>Lanes</source>
@@ -15551,107 +15551,107 @@
     <name>Keymap</name>
     <message>
         <source>File &amp; app</source>
-        <translation type="unfinished"></translation>
+        <translation>File e app</translation>
     </message>
     <message>
         <source>Edit</source>
-        <translation type="unfinished">Modifica</translation>
+        <translation>Modifica</translation>
     </message>
     <message>
         <source>Playback</source>
-        <translation type="unfinished">Riproduzione</translation>
+        <translation>Riproduzione</translation>
     </message>
     <message>
         <source>Navigation</source>
-        <translation type="unfinished">Navigazione</translation>
+        <translation>Navigazione</translation>
     </message>
     <message>
         <source>Marking &amp; work area</source>
-        <translation type="unfinished"></translation>
+        <translation>Marcatori e area di lavoro</translation>
     </message>
     <message>
         <source>Markers</source>
-        <translation type="unfinished">Marcatori</translation>
+        <translation>Marcatori</translation>
     </message>
     <message>
         <source>Timeline editing</source>
-        <translation type="unfinished"></translation>
+        <translation>Modifica timeline</translation>
     </message>
     <message>
         <source>Clips</source>
-        <translation type="unfinished"></translation>
+        <translation>Clip</translation>
     </message>
     <message>
         <source>Tracks &amp; audio</source>
-        <translation type="unfinished"></translation>
+        <translation>Tracce e audio</translation>
     </message>
     <message>
         <source>Tools</source>
-        <translation type="unfinished"></translation>
+        <translation>Strumenti</translation>
     </message>
     <message>
         <source>Preview &amp; view</source>
-        <translation type="unfinished"></translation>
+        <translation>Anteprima e vista</translation>
     </message>
     <message>
         <source>Workspaces</source>
-        <translation type="unfinished">Aree di lavoro</translation>
+        <translation>Aree di lavoro</translation>
     </message>
     <message>
         <source>Keyframes panel</source>
-        <translation type="unfinished"></translation>
+        <translation>Pannello fotogrammi chiave</translation>
     </message>
     <message>
         <source>Masking</source>
-        <translation type="unfinished">Mascheratura</translation>
+        <translation>Mascheratura</translation>
     </message>
     <message>
         <source>Path editing</source>
-        <translation type="unfinished"></translation>
+        <translation>Modifica tracciato</translation>
     </message>
     <message>
         <source>Tracking</source>
-        <translation type="unfinished">Tracciamento</translation>
+        <translation>Tracciamento</translation>
     </message>
     <message>
         <source>Subtitles</source>
-        <translation type="unfinished">Sottotitoli</translation>
+        <translation>Sottotitoli</translation>
     </message>
     <message>
         <source>Source Lab viewer</source>
-        <translation type="unfinished"></translation>
+        <translation>Visualizzatore Source Lab</translation>
     </message>
     <message>
         <source>Source Lab ranges</source>
-        <translation type="unfinished"></translation>
+        <translation>Intervalli Source Lab</translation>
     </message>
     <message>
         <source>Color panel</source>
-        <translation type="unfinished"></translation>
+        <translation>Pannello Colore</translation>
     </message>
     <message>
         <source>3D viewport</source>
-        <translation type="unfinished"></translation>
+        <translation>Vista 3D</translation>
     </message>
     <message>
         <source>3D fly mode</source>
-        <translation type="unfinished"></translation>
+        <translation>Modalità volo 3D</translation>
     </message>
     <message>
         <source>Node editor</source>
-        <translation type="unfinished"></translation>
+        <translation>Editor nodi</translation>
     </message>
     <message>
         <source>Multicam window</source>
-        <translation type="unfinished">Finestra Multicam</translation>
+        <translation>Finestra Multicam</translation>
     </message>
     <message>
         <source>Media preview</source>
-        <translation type="unfinished"></translation>
+        <translation>Anteprima media</translation>
     </message>
     <message>
         <source>Drift</source>
-        <translation type="unfinished">Drift</translation>
+        <translation>Drift</translation>
     </message>
 </context>
 <context>
@@ -15705,7 +15705,7 @@
     </message>
     <message>
         <source>Pick a category, then a template and quality. You can change this anytime from Video → Size, aspect &amp; frame rate….</source>
-        <translation type="unfinished"></translation>
+        <translation>Scegli una categoria, poi un modello e una qualità. Puoi cambiare queste impostazioni in qualsiasi momento da Video → Dimensioni, proporzioni e frequenza fotogrammi….</translation>
     </message>
     <message>
         <source>Favorites</source>
@@ -15879,7 +15879,7 @@
     </message>
     <message>
         <source>Looks</source>
-        <translation type="unfinished"></translation>
+        <translation>Stili visivi</translation>
     </message>
     <message>
         <source>LUT Intensity</source>
@@ -15961,7 +15961,7 @@
     </message>
     <message>
         <source>Review captions</source>
-        <translation type="unfinished"></translation>
+        <translation>Rivedi sottotitoli</translation>
     </message>
     <message>
         <source>Couldn&apos;t create the shareable copy: %1</source>
@@ -16028,7 +16028,7 @@
     </message>
     <message>
         <source>Save with &amp;Media…</source>
-        <translation type="unfinished"></translation>
+        <translation>Salva con &amp;media…</translation>
     </message>
     <message>
         <source>&amp;Close Project</source>
@@ -16204,7 +16204,7 @@
     </message>
     <message>
         <source>Drift Help</source>
-        <translation type="unfinished"></translation>
+        <translation>Guida di Drift</translation>
     </message>
     <message>
         <source>Keyboard Shortcuts</source>
@@ -16768,19 +16768,19 @@
     <name>MaskAiOverlay</name>
     <message>
         <source>Tap the object to select it. Switch to Exclude to mark what to leave out.</source>
-        <translation type="unfinished"></translation>
+        <translation>Tocca l&apos;oggetto per selezionarlo. Passa a Escludi per contrassegnare ciò che vuoi lasciare fuori.</translation>
     </message>
     <message>
         <source>Click the object to select it. Right-click, Alt-click or X to exclude.</source>
-        <translation type="unfinished"></translation>
+        <translation>Fai clic sull&apos;oggetto per selezionarlo. Fai clic destro, Alt+clic o premi X per escludere.</translation>
     </message>
     <message>
         <source>Add points to refine, then press “Cut out through whole clip” in the Masking panel</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiungi punti per rifinire, poi premi “Ritaglia su tutta la clip” nel pannello Mascheratura</translation>
     </message>
     <message>
         <source>People are found automatically. Press “Cut out people” in the Masking panel</source>
-        <translation type="unfinished"></translation>
+        <translation>Le persone vengono trovate automaticamente. Premi “Ritaglia persone” nel pannello Mascheratura</translation>
     </message>
     <message>
         <source>Tracking object… %1%</source>
@@ -16811,47 +16811,47 @@
     </message>
     <message>
         <source>Drag to draw an outline, release to fill it. Right-drag or Alt to subtract.</source>
-        <translation type="unfinished"></translation>
+        <translation>Trascina per disegnare un contorno, rilascia per riempirlo. Trascina con il tasto destro o usa Alt per sottrarre.</translation>
     </message>
     <message>
         <source>Click along an edge to place points. Right-click or Alt to subtract.</source>
-        <translation type="unfinished"></translation>
+        <translation>Fai clic lungo un bordo per posizionare i punti. Fai clic destro o usa Alt per sottrarre.</translation>
     </message>
     <message>
         <source>%1 points. Click the first point or Enter to close, Backspace to undo, Esc to cancel.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 punti. Fai clic sul primo punto o premi Invio per chiudere, Backspace per annullare, Esc per uscire.</translation>
     </message>
     <message>
         <source>Click to select a region of similar colour. Shift adds, Alt or right-click subtracts.</source>
-        <translation type="unfinished"></translation>
+        <translation>Fai clic per selezionare una regione di colore simile. Maiusc aggiunge, Alt o clic destro sottrae.</translation>
     </message>
     <message>
         <source>Paint with one finger, or switch to Navigate to pan. Two fingers always zoom and pan.</source>
-        <translation type="unfinished"></translation>
+        <translation>Dipingi con un dito oppure passa a Naviga per spostare la vista. Due dita eseguono sempre zoom e panoramica.</translation>
     </message>
     <message>
         <source>Paint to add. Right-drag, Alt or %1 to subtract. [ ] sizes, Shift+[ ] sets hardness. Shift-drag or Alt+right-drag resizes.</source>
-        <translation type="unfinished"></translation>
+        <translation>Dipingi per aggiungere. Trascina con il tasto destro, usa Alt o %1 per sottrarre. [ ] cambia dimensione, Maiusc+[ ] regola la durezza. Maiusc+trascinamento o Alt+trascinamento destro ridimensiona.</translation>
     </message>
     <message>
         <source>Size %1 %   Hardness %2 %</source>
-        <translation type="unfinished"></translation>
+        <translation>Dimensione %1 %   Durezza %2 %</translation>
     </message>
     <message>
         <source>Paint</source>
-        <translation type="unfinished">Pittura</translation>
+        <translation>Pittura</translation>
     </message>
     <message>
         <source>One finger paints. Two fingers always zoom and pan</source>
-        <translation type="unfinished"></translation>
+        <translation>Un dito dipinge. Due dita eseguono sempre zoom e panoramica</translation>
     </message>
     <message>
         <source>Navigate</source>
-        <translation type="unfinished"></translation>
+        <translation>Naviga</translation>
     </message>
     <message>
         <source>One finger pans the preview. A stylus still paints</source>
-        <translation type="unfinished"></translation>
+        <translation>Un dito sposta l&apos;anteprima. Lo stilo continua a dipingere</translation>
     </message>
     <message>
         <source>Select a video or image clip to paint a mask</source>
@@ -16874,7 +16874,7 @@
     </message>
     <message>
         <source>Drag on the picture to draw</source>
-        <translation type="unfinished"></translation>
+        <translation>Trascina sull&apos;immagine per disegnare</translation>
     </message>
     <message>
         <source>Drag to draw · Shift for square/circle · Alt from centre</source>
@@ -16892,19 +16892,19 @@
     <name>MaskModeChips</name>
     <message>
         <source>Include</source>
-        <translation type="unfinished"></translation>
+        <translation>Includi</translation>
     </message>
     <message>
         <source>Add to the mask</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiungi alla maschera</translation>
     </message>
     <message>
         <source>Exclude</source>
-        <translation type="unfinished"></translation>
+        <translation>Escludi</translation>
     </message>
     <message>
         <source>Take away from the mask. Alt or right-drag does this for one stroke</source>
-        <translation type="unfinished"></translation>
+        <translation>Rimuovi dalla maschera. Alt o il trascinamento con il tasto destro lo fa per un tratto</translation>
     </message>
 </context>
 <context>
@@ -16948,22 +16948,22 @@
     <name>MaskOverlayResizeGrip</name>
     <message>
         <source>Edit %1</source>
-        <translation type="unfinished">Modifica %1</translation>
+        <translation>Modifica %1</translation>
     </message>
     <message>
         <source>Mask</source>
-        <translation type="unfinished">Maschera</translation>
+        <translation>Maschera</translation>
     </message>
 </context>
 <context>
     <name>MaskOverlayRotateHandle</name>
     <message>
         <source>Edit %1</source>
-        <translation type="unfinished">Modifica %1</translation>
+        <translation>Modifica %1</translation>
     </message>
     <message>
         <source>Mask</source>
-        <translation type="unfinished">Maschera</translation>
+        <translation>Maschera</translation>
     </message>
 </context>
 <context>
@@ -17000,15 +17000,15 @@
     <name>MaskingController</name>
     <message>
         <source>Hard</source>
-        <translation type="unfinished"></translation>
+        <translation>Netto</translation>
     </message>
     <message>
         <source>Soft</source>
-        <translation type="unfinished"></translation>
+        <translation>Morbido</translation>
     </message>
     <message>
         <source>Detail</source>
-        <translation type="unfinished"></translation>
+        <translation>Dettaglio</translation>
     </message>
     <message>
         <source>Use as mask</source>
@@ -17104,23 +17104,23 @@
     </message>
     <message>
         <source>Lasso selection</source>
-        <translation type="unfinished"></translation>
+        <translation>Selezione lazo</translation>
     </message>
     <message>
         <source>Scissors selection</source>
-        <translation type="unfinished"></translation>
+        <translation>Selezione forbici</translation>
     </message>
     <message>
         <source>This clip has no picture to follow edges on</source>
-        <translation type="unfinished"></translation>
+        <translation>Questa clip non ha alcuna immagine su cui seguire i bordi</translation>
     </message>
     <message>
         <source>This clip has no picture to select from</source>
-        <translation type="unfinished"></translation>
+        <translation>Questa clip non ha alcuna immagine da cui selezionare</translation>
     </message>
     <message>
         <source>Magic wand</source>
-        <translation type="unfinished"></translation>
+        <translation>Bacchetta magica</translation>
     </message>
     <message>
         <source>Could not save the brush mask. The next stroke will try again</source>
@@ -17156,11 +17156,11 @@
     </message>
     <message>
         <source>Reset mask</source>
-        <translation type="unfinished"></translation>
+        <translation>Ripristina maschera</translation>
     </message>
     <message>
         <source>Mask reset</source>
-        <translation type="unfinished"></translation>
+        <translation>Maschera ripristinata</translation>
     </message>
     <message>
         <source>Draw polygon mask</source>
@@ -17287,15 +17287,15 @@
     </message>
     <message>
         <source>Lasso</source>
-        <translation type="unfinished"></translation>
+        <translation>Lazo</translation>
     </message>
     <message>
         <source>Scissors</source>
-        <translation type="unfinished"></translation>
+        <translation>Forbici</translation>
     </message>
     <message>
         <source>Magic wand</source>
-        <translation type="unfinished"></translation>
+        <translation>Bacchetta magica</translation>
     </message>
     <message>
         <source>AI object</source>
@@ -17311,39 +17311,39 @@
     </message>
     <message>
         <source>Click to select the region of similar colour. It is added to the same still mask the Brush paints.</source>
-        <translation type="unfinished"></translation>
+        <translation>Fai clic per selezionare l&apos;area di colore simile. Viene aggiunta alla stessa maschera fissa su cui dipinge il Pennello.</translation>
     </message>
     <message>
         <source>Drag around an area to fill it into the same still mask the Brush paints.</source>
-        <translation type="unfinished"></translation>
+        <translation>Trascina attorno a un&apos;area per riempirla nella stessa maschera fissa su cui dipinge il Pennello.</translation>
     </message>
     <message>
         <source>Click along an object&apos;s edge; the outline snaps to it. Close the outline to fill it into the same still mask the Brush paints.</source>
-        <translation type="unfinished"></translation>
+        <translation>Fai clic lungo il bordo di un oggetto; il contorno vi si aggancia. Chiudi il contorno per riempirlo nella stessa maschera fissa su cui dipinge il Pennello.</translation>
     </message>
     <message>
         <source>Tolerance</source>
-        <translation type="unfinished"></translation>
+        <translation>Tolleranza</translation>
     </message>
     <message>
         <source>Wand tolerance</source>
-        <translation type="unfinished"></translation>
+        <translation>Tolleranza bacchetta</translation>
     </message>
     <message>
         <source>Contiguous</source>
-        <translation type="unfinished"></translation>
+        <translation>Contiguo</translation>
     </message>
     <message>
         <source>Click adds to the mask. Shift also adds</source>
-        <translation type="unfinished"></translation>
+        <translation>Il clic aggiunge alla maschera. Anche Maiusc aggiunge</translation>
     </message>
     <message>
         <source>Click removes from the mask. Alt or right-click also subtracts</source>
-        <translation type="unfinished"></translation>
+        <translation>Il clic rimuove dalla maschera. Anche Alt o clic destro sottrae</translation>
     </message>
     <message>
         <source>%1 brush: %2 % size, %3 % hardness</source>
-        <translation type="unfinished"></translation>
+        <translation>Pennello %1: dimensione %2 %, durezza %3 %</translation>
     </message>
     <message>
         <source>Size</source>
@@ -17371,11 +17371,11 @@
     </message>
     <message>
         <source>Smoothing</source>
-        <translation type="unfinished">Attenuazione</translation>
+        <translation>Attenuazione</translation>
     </message>
     <message>
         <source>Brush smoothing</source>
-        <translation type="unfinished"></translation>
+        <translation>Stabilizzazione pennello</translation>
     </message>
     <message>
         <source>Paint</source>
@@ -17395,7 +17395,7 @@
     </message>
     <message>
         <source>Fill closed loops</source>
-        <translation type="unfinished"></translation>
+        <translation>Riempi contorni chiusi</translation>
     </message>
     <message>
         <source>Pressure changes size</source>
@@ -17501,7 +17501,7 @@
     </message>
     <message>
         <source>Needs AI Engine</source>
-        <translation type="unfinished"></translation>
+        <translation>Richiede il motore di IA</translation>
     </message>
     <message>
         <source>Invert</source>
@@ -17625,47 +17625,47 @@
     </message>
     <message>
         <source>Remove background</source>
-        <translation type="unfinished"></translation>
+        <translation>Rimuovi sfondo</translation>
     </message>
     <message>
         <source>Move and reshape masks you have already drawn.</source>
-        <translation type="unfinished"></translation>
+        <translation>Sposta e rimodella le maschere già disegnate.</translation>
     </message>
     <message>
         <source>Draw a rectangular mask to keep or hide a box-shaped area.</source>
-        <translation type="unfinished"></translation>
+        <translation>Disegna una maschera rettangolare per mantenere o nascondere un&apos;area squadrata.</translation>
     </message>
     <message>
         <source>Draw an oval mask, such as a spotlight or a vignette.</source>
-        <translation type="unfinished"></translation>
+        <translation>Disegna una maschera ovale, come un faretto o una vignetta.</translation>
     </message>
     <message>
         <source>Click out a shape point by point for precise edges.</source>
-        <translation type="unfinished"></translation>
+        <translation>Traccia una forma punto per punto per bordi precisi.</translation>
     </message>
     <message>
         <source>Paint the mask by hand and fix the edges.</source>
-        <translation type="unfinished"></translation>
+        <translation>Dipingi la maschera a mano e rifinisci i bordi.</translation>
     </message>
     <message>
         <source>Draw around an object freehand to select it.</source>
-        <translation type="unfinished"></translation>
+        <translation>Disegna a mano libera attorno a un oggetto per selezionarlo.</translation>
     </message>
     <message>
         <source>Click along an edge and it snaps to the outline.</source>
-        <translation type="unfinished"></translation>
+        <translation>Fai clic lungo un bordo e si aggancerà al contorno.</translation>
     </message>
     <message>
         <source>Click a colour to select all similar pixels next to it.</source>
-        <translation type="unfinished"></translation>
+        <translation>Fai clic su un colore per selezionare tutti i pixel simili adiacenti.</translation>
     </message>
     <message>
         <source>Click what you want and AI finds its outline. Use it to remove a background.</source>
-        <translation type="unfinished"></translation>
+        <translation>Fai clic su ciò che vuoi e l&apos;IA ne trova il contorno. Usalo per rimuovere uno sfondo.</translation>
     </message>
     <message>
         <source>Pin a point to something moving so a mask or object can follow it.</source>
-        <translation type="unfinished"></translation>
+        <translation>Fissa un punto a un elemento in movimento affinché una maschera o un oggetto possa seguirlo.</translation>
     </message>
     <message>
         <source>Subtract</source>
@@ -17823,7 +17823,7 @@
     </message>
     <message>
         <source>Draw &amp; track ↗</source>
-        <translation type="unfinished"></translation>
+        <translation>Disegna e traccia ↗</translation>
     </message>
     <message>
         <source>Rectangle</source>
@@ -17867,11 +17867,11 @@
     </message>
     <message>
         <source>Reset mask</source>
-        <translation type="unfinished"></translation>
+        <translation>Ripristina maschera</translation>
     </message>
     <message>
         <source>Restore the default mask settings without deleting the mask</source>
-        <translation type="unfinished"></translation>
+        <translation>Ripristina le impostazioni predefinite della maschera senza eliminarla</translation>
     </message>
     <message>
         <source>Remove cutout layer</source>
@@ -17966,7 +17966,7 @@
     </message>
     <message>
         <source>Remove background…</source>
-        <translation type="unfinished"></translation>
+        <translation>Rimuovi sfondo…</translation>
     </message>
     <message>
         <source>Trace the subject and pin the result as a mask layer</source>
@@ -17974,7 +17974,7 @@
     </message>
     <message>
         <source>Select a video or image clip first</source>
-        <translation type="unfinished"></translation>
+        <translation>Seleziona prima una clip video o immagine</translation>
     </message>
     <message>
         <source>Download people cutout (about 20 MB)</source>
@@ -18163,7 +18163,7 @@
     </message>
     <message>
         <source>Preview and trim…</source>
-        <translation type="unfinished"></translation>
+        <translation>Anteprima e taglio…</translation>
     </message>
     <message>
         <source>Rename…</source>
@@ -18175,29 +18175,29 @@
     </message>
     <message>
         <source>Reload from disk</source>
-        <translation type="unfinished"></translation>
+        <translation>Ricarica dal disco</translation>
     </message>
     <message>
         <source>Couldn’t reload this media. It may not be a file on disk, or is already being read.</source>
-        <translation type="unfinished"></translation>
+        <translation>Impossibile ricaricare questo elemento multimediale. Potrebbe non essere un file su disco o essere già in lettura.</translation>
     </message>
     <message>
         <source>Prepare in Source Lab…</source>
-        <translation type="unfinished"></translation>
+        <translation>Prepara in Source Lab…</translation>
     </message>
     <message>
         <source>Save a copy…</source>
-        <translation type="unfinished"></translation>
+        <translation>Salva una copia…</translation>
     </message>
     <message>
         <source>Playback</source>
-        <translation type="unfinished">Riproduzione</translation>
+        <translation>Riproduzione</translation>
     </message>
     <message numerus="yes">
         <source>Convert %n clips to Apple ProRes 422…</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Converti %n clip in Apple ProRes 422…</numerusform>
+            <numerusform>Converti %n clip in Apple ProRes 422…</numerusform>
         </translation>
     </message>
     <message>
@@ -18255,7 +18255,7 @@
     </message>
     <message>
         <source>Convert to Apple ProRes 422…</source>
-        <translation type="unfinished"></translation>
+        <translation>Converti in Apple ProRes 422…</translation>
     </message>
     <message>
         <source>Convert to edit-friendly format</source>
@@ -18346,19 +18346,19 @@
     </message>
     <message>
         <source>Search by sound, e.g. heavy rain</source>
-        <translation type="unfinished"></translation>
+        <translation>Cerca per suono, ad es. pioggia forte</translation>
     </message>
     <message>
         <source>Search by sound</source>
-        <translation type="unfinished"></translation>
+        <translation>Cerca per suono</translation>
     </message>
     <message>
         <source>Search by sound needs the audio tagging add-on. Click to get it.</source>
-        <translation type="unfinished"></translation>
+        <translation>La ricerca per suono richiede il componente aggiuntivo di etichettatura audio. Fai clic per ottenerlo.</translation>
     </message>
     <message>
         <source>Clear search</source>
-        <translation type="unfinished">Cancella ricerca</translation>
+        <translation>Cancella ricerca</translation>
     </message>
     <message>
         <source>Expand all</source>
@@ -18402,19 +18402,19 @@
     </message>
     <message>
         <source>Listening to the bin…</source>
-        <translation type="unfinished"></translation>
+        <translation>Ascolto del raccoglitore in corso…</translation>
     </message>
     <message>
         <source>Type a sound, like heavy rain or applause, and press Enter.</source>
-        <translation type="unfinished"></translation>
+        <translation>Digita un suono, come pioggia forte o applausi, e premi Invio.</translation>
     </message>
     <message>
         <source>Not a sound Drift knows. Closest: %1</source>
-        <translation type="unfinished">Non è un suono riconosciuto da Drift. Più simile: %1</translation>
+        <translation>Non è un suono riconosciuto da Drift. Più simile: %1</translation>
     </message>
     <message>
         <source>Nothing in the bin sounds like that.</source>
-        <translation type="unfinished"></translation>
+        <translation>Nulla nel raccoglitore suona in quel modo.</translation>
     </message>
     <message>
         <source>Drag media here, or import more.</source>
@@ -18425,15 +18425,15 @@
     <name>MediaAssetsViewToolbar</name>
     <message>
         <source>Switch to list view</source>
-        <translation type="unfinished"></translation>
+        <translation>Passa alla vista elenco</translation>
     </message>
     <message>
         <source>Switch to tree view</source>
-        <translation type="unfinished"></translation>
+        <translation>Passa alla vista ad albero</translation>
     </message>
     <message>
         <source>Switch to grid view</source>
-        <translation type="unfinished"></translation>
+        <translation>Passa alla vista griglia</translation>
     </message>
     <message>
         <source>Grid view</source>
@@ -18547,30 +18547,30 @@
     </message>
     <message>
         <source>Another conversion or media edit is currently running</source>
-        <translation type="unfinished"></translation>
+        <translation>Un&apos;altra conversione o modifica multimediale è attualmente in corso</translation>
     </message>
     <message>
         <source>Could not create the folder %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Impossibile creare la cartella %1</translation>
     </message>
     <message>
         <source>Those clips are already Apple ProRes</source>
-        <translation type="unfinished"></translation>
+        <translation>Queste clip sono già in Apple ProRes</translation>
     </message>
     <message>
         <source>No valid video files to transcode</source>
-        <translation type="unfinished"></translation>
+        <translation>Nessun file video valido da transcodificare</translation>
     </message>
     <message numerus="yes">
         <source>Transcoded %n clip(s) to Apple ProRes 422 and relinked</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Transcodificata %n clip in Apple ProRes 422 e ricollegata</numerusform>
+            <numerusform>Transcodificate %n clip in Apple ProRes 422 e ricollegate</numerusform>
         </translation>
     </message>
     <message>
         <source>ProRes transcoding failed</source>
-        <translation type="unfinished"></translation>
+        <translation>Transcodifica ProRes non riuscita</translation>
     </message>
     <message>
         <source>The project was closed before the replace landed</source>
@@ -18625,25 +18625,25 @@
     </message>
     <message>
         <source>Transcoding to Apple ProRes 422 (%1/%2)…</source>
-        <translation type="unfinished"></translation>
+        <translation>Transcodifica in Apple ProRes 422 (%1/%2)…</translation>
     </message>
     <message numerus="yes">
         <source>ProRes transcoding cancelled after %n clip(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Transcodifica ProRes annullata dopo %n clip</numerusform>
+            <numerusform>Transcodifica ProRes annullata dopo %n clip</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>Transcoded %n clip(s) to Apple ProRes 422, %1 failed</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Transcodificata %n clip in Apple ProRes 422, %1 non riuscita</numerusform>
+            <numerusform>Transcodificate %n clip in Apple ProRes 422, %1 non riuscite</numerusform>
         </translation>
     </message>
     <message>
         <source>ProRes transcoding failed: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Transcodifica ProRes non riuscita: %1</translation>
     </message>
     <message>
         <source>Could not refresh “%1”: %2</source>
@@ -18784,11 +18784,11 @@
     </message>
     <message>
         <source>Auto-fit</source>
-        <translation type="unfinished"></translation>
+        <translation>Adattamento automatico</translation>
     </message>
     <message>
         <source>The crop box shrinks to stay inside the straightened picture</source>
-        <translation type="unfinished"></translation>
+        <translation>Il riquadro di ritaglio si restringe per restare dentro l&apos;immagine raddrizzata</translation>
     </message>
     <message>
         <source>Pause</source>
@@ -18938,87 +18938,87 @@
     <name>MidiProtocol</name>
     <message>
         <source>Mackie Control</source>
-        <translation type="unfinished"></translation>
+        <translation>Mackie Control</translation>
     </message>
     <message>
         <source>HUI</source>
-        <translation type="unfinished"></translation>
+        <translation>HUI</translation>
     </message>
     <message>
         <source>Generic MIDI</source>
-        <translation type="unfinished"></translation>
+        <translation>MIDI generico</translation>
     </message>
     <message>
         <source>Bank left</source>
-        <translation type="unfinished"></translation>
+        <translation>Banco precedente</translation>
     </message>
     <message>
         <source>Bank right</source>
-        <translation type="unfinished"></translation>
+        <translation>Banco successivo</translation>
     </message>
     <message>
         <source>Rewind</source>
-        <translation type="unfinished"></translation>
+        <translation>Riavvolgi</translation>
     </message>
     <message>
         <source>Fast forward</source>
-        <translation type="unfinished"></translation>
+        <translation>Avanti veloce</translation>
     </message>
     <message>
         <source>Stop</source>
-        <translation type="unfinished">Interrompi</translation>
+        <translation>Interrompi</translation>
     </message>
     <message>
         <source>Play</source>
-        <translation type="unfinished">Riproduci</translation>
+        <translation>Riproduci</translation>
     </message>
     <message>
         <source>Record</source>
-        <translation type="unfinished"></translation>
+        <translation>Registra</translation>
     </message>
     <message>
         <source>Cursor up</source>
-        <translation type="unfinished"></translation>
+        <translation>Cursore su</translation>
     </message>
     <message>
         <source>Cursor down</source>
-        <translation type="unfinished"></translation>
+        <translation>Cursore giù</translation>
     </message>
     <message>
         <source>Cursor left</source>
-        <translation type="unfinished"></translation>
+        <translation>Cursore sinistra</translation>
     </message>
     <message>
         <source>Cursor right</source>
-        <translation type="unfinished"></translation>
+        <translation>Cursore destra</translation>
     </message>
     <message>
         <source>Zoom</source>
-        <translation type="unfinished">Zoom</translation>
+        <translation>Zoom</translation>
     </message>
     <message>
         <source>Scrub</source>
-        <translation type="unfinished"></translation>
+        <translation>Scrub</translation>
     </message>
     <message>
         <source>Rec %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Reg %1</translation>
     </message>
     <message>
         <source>Solo %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Solo %1</translation>
     </message>
     <message>
         <source>Mute %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Muto %1</translation>
     </message>
     <message>
         <source>Select %1</source>
-        <translation type="unfinished">Seleziona %1</translation>
+        <translation>Seleziona %1</translation>
     </message>
     <message>
         <source>V-pot press %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Pressione V-pot %1</translation>
     </message>
 </context>
 <context>
@@ -19106,7 +19106,7 @@
     </message>
     <message>
         <source>%1 volume</source>
-        <translation type="unfinished">Volume %1</translation>
+        <translation>Volume %1</translation>
     </message>
 </context>
 <context>
@@ -19509,73 +19509,73 @@
     <name>NodeGraphEditor</name>
     <message>
         <source>Zoom out</source>
-        <translation type="unfinished">Riduci</translation>
+        <translation>Riduci</translation>
     </message>
     <message>
         <source>Zoom in</source>
-        <translation type="unfinished">Ingrandisci</translation>
+        <translation>Ingrandisci</translation>
     </message>
     <message>
         <source>Fit all</source>
-        <translation type="unfinished"></translation>
+        <translation>Adatta tutto</translation>
     </message>
     <message>
         <source>Minimap</source>
-        <translation type="unfinished"></translation>
+        <translation>Minimappa</translation>
     </message>
     <message>
         <source>Add node…</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiungi nodo…</translation>
     </message>
     <message>
         <source>Paste</source>
-        <translation type="unfinished">Incolla</translation>
+        <translation>Incolla</translation>
     </message>
     <message>
         <source>Disconnect</source>
-        <translation type="unfinished"></translation>
+        <translation>Disconnetti</translation>
     </message>
     <message>
         <source>Select all</source>
-        <translation type="unfinished">Seleziona tutto</translation>
+        <translation>Seleziona tutto</translation>
     </message>
     <message>
         <source>Undo</source>
-        <translation type="unfinished">Annulla</translation>
+        <translation>Annulla</translation>
     </message>
     <message>
         <source>Redo</source>
-        <translation type="unfinished">Ripeti</translation>
+        <translation>Ripeti</translation>
     </message>
     <message>
         <source>Open inspector</source>
-        <translation type="unfinished"></translation>
+        <translation>Apri ispettore</translation>
     </message>
     <message>
         <source>Copy</source>
-        <translation type="unfinished">Copia</translation>
+        <translation>Copia</translation>
     </message>
     <message>
         <source>Duplicate</source>
-        <translation type="unfinished">Duplica</translation>
+        <translation>Duplica</translation>
     </message>
     <message>
         <source>Delete</source>
-        <translation type="unfinished">Elimina</translation>
+        <translation>Elimina</translation>
     </message>
 </context>
 <context>
     <name>NodeInputControl</name>
     <message>
         <source>Randomize</source>
-        <translation type="unfinished"></translation>
+        <translation>Casuale</translation>
     </message>
 </context>
 <context>
     <name>NodeMinimap</name>
     <message>
         <source>Empty</source>
-        <translation type="unfinished"></translation>
+        <translation>Vuoto</translation>
     </message>
 </context>
 <context>
@@ -19586,11 +19586,11 @@
     </message>
     <message>
         <source>Copied</source>
-        <translation type="unfinished">Copiato</translation>
+        <translation>Copiato</translation>
     </message>
     <message>
         <source>Copy message</source>
-        <translation type="unfinished"></translation>
+        <translation>Copia messaggio</translation>
     </message>
 </context>
 <context>
@@ -19609,11 +19609,11 @@
     </message>
     <message>
         <source>No notifications yet</source>
-        <translation type="unfinished"></translation>
+        <translation>Ancora nessuna notifica</translation>
     </message>
     <message>
         <source>Messages about exports, downloads and errors show up here.</source>
-        <translation type="unfinished"></translation>
+        <translation>I messaggi su esportazioni, download ed errori compaiono qui.</translation>
     </message>
 </context>
 <context>
@@ -19876,151 +19876,151 @@
     <name>PathActionChips</name>
     <message>
         <source>Pen</source>
-        <translation type="unfinished"></translation>
+        <translation>Penna</translation>
     </message>
     <message>
         <source>Open path</source>
-        <translation type="unfinished"></translation>
+        <translation>Apri tracciato</translation>
     </message>
     <message>
         <source>Close path</source>
-        <translation type="unfinished"></translation>
+        <translation>Chiudi tracciato</translation>
     </message>
     <message>
         <source>Done</source>
-        <translation type="unfinished">Fatto</translation>
+        <translation>Fatto</translation>
     </message>
 </context>
 <context>
     <name>PathEditSession</name>
     <message>
         <source>Close path</source>
-        <translation type="unfinished"></translation>
+        <translation>Chiudi tracciato</translation>
     </message>
     <message>
         <source>Move point</source>
-        <translation type="unfinished"></translation>
+        <translation>Sposta punto</translation>
     </message>
     <message>
         <source>Edit handle</source>
-        <translation type="unfinished"></translation>
+        <translation>Modifica maniglia</translation>
     </message>
     <message>
         <source>Bend segment</source>
-        <translation type="unfinished"></translation>
+        <translation>Curva segmento</translation>
     </message>
     <message>
         <source>Move path</source>
-        <translation type="unfinished"></translation>
+        <translation>Sposta tracciato</translation>
     </message>
     <message>
         <source>Add point</source>
-        <translation type="unfinished">Aggiungi punto</translation>
+        <translation>Aggiungi punto</translation>
     </message>
     <message>
         <source>Convert point</source>
-        <translation type="unfinished"></translation>
+        <translation>Converti punto</translation>
     </message>
     <message>
         <source>Delete point</source>
-        <translation type="unfinished">Elimina punto</translation>
+        <translation>Elimina punto</translation>
     </message>
     <message>
         <source>Change point type</source>
-        <translation type="unfinished"></translation>
+        <translation>Cambia tipo di punto</translation>
     </message>
     <message>
         <source>Change path</source>
-        <translation type="unfinished"></translation>
+        <translation>Cambia tracciato</translation>
     </message>
     <message>
         <source>Remove point</source>
-        <translation type="unfinished"></translation>
+        <translation>Rimuovi punto</translation>
     </message>
 </context>
 <context>
     <name>PathEditor</name>
     <message>
         <source>Nudge points</source>
-        <translation type="unfinished"></translation>
+        <translation>Sposta punti di precisione</translation>
     </message>
     <message>
         <source>Tap for a corner point, drag for a smooth one. Tap the first point to close.</source>
-        <translation type="unfinished"></translation>
+        <translation>Tocca per un punto ad angolo, trascina per uno morbido. Tocca il primo punto per chiudere.</translation>
     </message>
     <message>
         <source>Click for a corner point, drag for a smooth one. Shift snaps to 45 degrees. Click the first point to close, Enter to finish, Esc to cancel.</source>
-        <translation type="unfinished"></translation>
+        <translation>Fai clic per un punto ad angolo, trascina per uno morbido. Maiusc aggancia a 45 gradi. Fai clic sul primo punto per chiudere, Invio per terminare, Esc per annullare.</translation>
     </message>
     <message>
         <source>Click or drag to extend the path. Enter or Esc ends it, Backspace removes the last point.</source>
-        <translation type="unfinished"></translation>
+        <translation>Fai clic o trascina per estendere il tracciato. Invio o Esc lo termina, Backspace rimuove l&apos;ultimo punto.</translation>
     </message>
     <message>
         <source>Drag points and handles. Tap an edge to add a point, hold a point for more.</source>
-        <translation type="unfinished"></translation>
+        <translation>Trascina punti e maniglie. Tocca un bordo per aggiungere un punto, tieni premuto un punto per altre opzioni.</translation>
     </message>
     <message>
         <source>Drag points and handles. Click an edge to add a point, Alt-click a point to switch corner and smooth, Alt-drag a handle to break it, Delete heals.</source>
-        <translation type="unfinished"></translation>
+        <translation>Trascina punti e maniglie. Fai clic su un bordo per aggiungere un punto, Alt+clic su un punto per alternare angolo e morbido, Alt+trascinamento su una maniglia per spezzarla, Canc ripara.</translation>
     </message>
     <message>
         <source>This path is keyframed: edits are stored as a key at the playhead.</source>
-        <translation type="unfinished"></translation>
+        <translation>Questo tracciato ha fotogrammi chiave: le modifiche vengono salvate come fotogramma chiave alla testina di riproduzione.</translation>
     </message>
     <message>
         <source>Move the playhead over the selected clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Sposta la testina di riproduzione sopra la clip selezionata</translation>
     </message>
 </context>
 <context>
     <name>PathPointBar</name>
     <message>
         <source>Delete</source>
-        <translation type="unfinished">Elimina</translation>
+        <translation>Elimina</translation>
     </message>
     <message>
         <source>Smooth</source>
-        <translation type="unfinished"></translation>
+        <translation>Morbido</translation>
     </message>
     <message>
         <source>Corner</source>
-        <translation type="unfinished"></translation>
+        <translation>Angolo</translation>
     </message>
     <message>
         <source>Break handles</source>
-        <translation type="unfinished"></translation>
+        <translation>Spezza maniglie</translation>
     </message>
     <message>
         <source>Heal</source>
-        <translation type="unfinished"></translation>
+        <translation>Ripara</translation>
     </message>
 </context>
 <context>
     <name>PathPointModeRow</name>
     <message>
         <source>Point type</source>
-        <translation type="unfinished"></translation>
+        <translation>Tipo di punto</translation>
     </message>
     <message>
         <source>Corner</source>
-        <translation type="unfinished"></translation>
+        <translation>Angolo</translation>
     </message>
     <message>
         <source>Mirrored</source>
-        <translation type="unfinished"></translation>
+        <translation>Speculare</translation>
     </message>
     <message>
         <source>Aligned</source>
-        <translation type="unfinished"></translation>
+        <translation>Allineato</translation>
     </message>
     <message>
         <source>Free</source>
-        <translation type="unfinished">Libero</translation>
+        <translation>Libero</translation>
     </message>
     <message>
         <source>Smooth</source>
-        <translation type="unfinished"></translation>
+        <translation>Morbido</translation>
     </message>
 </context>
 <context>
@@ -20221,38 +20221,38 @@
     <name>PortalScreenCapture</name>
     <message>
         <source>The desktop refused to share the screen.</source>
-        <translation type="unfinished"></translation>
+        <translation>Il desktop ha rifiutato di condividere lo schermo.</translation>
     </message>
     <message>
         <source>The desktop shared nothing to record.</source>
-        <translation type="unfinished"></translation>
+        <translation>Il desktop non ha condiviso nulla da registrare.</translation>
     </message>
     <message>
         <source>The desktop would not open the screen-sharing stream.</source>
-        <translation type="unfinished"></translation>
+        <translation>Il desktop non ha aperto il flusso di condivisione schermo.</translation>
     </message>
 </context>
 <context>
     <name>PreferencesController</name>
     <message>
         <source>Choosing a folder isn’t supported on this device.</source>
-        <translation type="unfinished"></translation>
+        <translation>La scelta di una cartella non è supportata su questo dispositivo.</translation>
     </message>
     <message>
         <source>Choose a folder by its full path.</source>
-        <translation type="unfinished"></translation>
+        <translation>Scegli una cartella tramite il suo percorso completo.</translation>
     </message>
     <message>
         <source>That folder doesn’t exist.</source>
-        <translation type="unfinished"></translation>
+        <translation>Quella cartella non esiste.</translation>
     </message>
     <message>
         <source>That is Drift’s own cache. Choose another folder, or pick “In Drift’s cache”.</source>
-        <translation type="unfinished"></translation>
+        <translation>Quella è la cache interna di Drift. Scegli un&apos;altra cartella oppure seleziona “Nella cache di Drift”.</translation>
     </message>
     <message>
         <source>Drift can’t write to that folder.</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift non può scrivere in quella cartella.</translation>
     </message>
     <message>
         <source>Faster preview takes effect after you restart Drift.</source>
@@ -20291,7 +20291,7 @@
     <name>Preview3DMode</name>
     <message>
         <source>Mouse looks · W/A/S/D move · Q/E down/up · Shift faster · Wheel speed (%1×) · Esc or click to finish</source>
-        <translation type="unfinished"></translation>
+        <translation>Mouse guarda · W/A/S/D sposta · Q/E giù/su · Maiusc più veloce · Rotellina velocità (%1×) · Esc o clic per terminare</translation>
     </message>
     <message>
         <source>W/A/S/D move · Q/E down/up · Shift faster · Wheel speed (%1×) · Esc or click to finish</source>
@@ -20419,11 +20419,11 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>PreviewOsdGuidesButton</name>
     <message>
         <source>Guides</source>
-        <translation type="unfinished">Guide</translation>
+        <translation>Guide</translation>
     </message>
     <message>
         <source>Overlay safe areas and grids so titles and subjects stay framed.</source>
-        <translation type="unfinished"></translation>
+        <translation>Sovrapponi aree sicure e griglie affinché titoli e soggetti restino nell&apos;inquadratura.</translation>
     </message>
 </context>
 <context>
@@ -20463,11 +20463,11 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>PreviewStatusLayer</name>
     <message>
         <source>Stale pre-render</source>
-        <translation type="unfinished"></translation>
+        <translation>Pre-rendering obsoleto</translation>
     </message>
     <message>
         <source>Pre-rendered</source>
-        <translation type="unfinished"></translation>
+        <translation>Pre-renderizzato</translation>
     </message>
     <message>
         <source>Nothing to preview yet</source>
@@ -20827,7 +20827,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Edit package ↗</source>
-        <translation type="unfinished"></translation>
+        <translation>Modifica pacchetto ↗</translation>
     </message>
     <message>
         <source>Package</source>
@@ -21075,9 +21075,9 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message numerus="yes">
         <source>Relinked %n clip(s) to ProRes transcodes</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Ricollegata %n clip alle transcodifiche ProRes</numerusform>
+            <numerusform>Ricollegate %n clip alle transcodifiche ProRes</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -21093,23 +21093,23 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>This project uses %1 effects, transitions or animations that aren’t installed (%2%3) — they won’t show. Open Extras to install them.</source>
-        <translation type="unfinished"></translation>
+        <translation>Questo progetto utilizza %1 effetti, transizioni o animazioni non installati (%2%3) — non verranno mostrati. Apri Extra per installarli.</translation>
     </message>
     <message>
         <source>Not enough memory to save the project</source>
-        <translation type="unfinished"></translation>
+        <translation>Memoria insufficiente per salvare il progetto</translation>
     </message>
     <message>
         <source>Couldn’t save the project: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Impossibile salvare il progetto: %1</translation>
     </message>
     <message>
         <source>Couldn’t save the project</source>
-        <translation type="unfinished"></translation>
+        <translation>Impossibile salvare il progetto</translation>
     </message>
     <message>
         <source>Project saved without its undo history: the history was too large to save</source>
-        <translation type="unfinished"></translation>
+        <translation>Progetto salvato senza la cronologia annullamenti: la cronologia era troppo grande per essere salvata</translation>
     </message>
     <message>
         <source>Couldn’t write %1</source>
@@ -21183,52 +21183,52 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>%1 files open from File › Import/Export…</source>
-        <translation type="unfinished"></translation>
+        <translation>I file %1 si aprono da File › Importa/Esporta…</translation>
     </message>
     <message numerus="yes">
         <source>Imported %1 — %n item(s) left out. See Import/Export for details.</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Importato %1 — %n elemento escluso. Vedi Importa/Esporta per i dettagli.</numerusform>
+            <numerusform>Importato %1 — %n elementi esclusi. Vedi Importa/Esporta per i dettagli.</numerusform>
         </translation>
     </message>
     <message>
         <source>Imported %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Importato %1</translation>
     </message>
     <message numerus="yes">
         <source>%n media file(s) could not be found.</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Impossibile trovare %n file multimediale.</numerusform>
+            <numerusform>Impossibile trovare %n file multimediali.</numerusform>
         </translation>
     </message>
     <message>
         <source>%1 isn’t a project folder (there is no project.json in it)</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 non è una cartella di progetto (non contiene project.json)</translation>
     </message>
     <message numerus="yes">
         <source>Project folder loaded, but %n media file(s) could not be found</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Cartella del progetto caricata, ma impossibile trovare %n file multimediale</numerusform>
+            <numerusform>Cartella del progetto caricata, ma impossibile trovare %n file multimediali</numerusform>
         </translation>
     </message>
     <message>
         <source>Project folder loaded</source>
-        <translation type="unfinished"></translation>
+        <translation>Cartella del progetto caricata</translation>
     </message>
     <message>
         <source>Detach generated items</source>
-        <translation type="unfinished"></translation>
+        <translation>Scollega elementi generati</translation>
     </message>
     <message>
         <source>Detach clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Scollega clip</translation>
     </message>
     <message>
         <source>Exported %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Esportato %1</translation>
     </message>
     <message>
         <source>No recovery file found</source>
@@ -21247,203 +21247,203 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>ProjectFolderBanner</name>
     <message>
         <source>Project folder — %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Cartella del progetto — %1</translation>
     </message>
     <message>
         <source>Dismiss</source>
-        <translation type="unfinished">Ignora</translation>
+        <translation>Ignora</translation>
     </message>
 </context>
 <context>
     <name>ProjectFolderController</name>
     <message>
         <source>%1 was changed on disk while you edited it; the version on disk was kept and yours is in .drift/conflicts</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 è stato modificato su disco mentre lo stavi modificando; la versione su disco è stata mantenuta e la tua si trova in .drift/conflicts</translation>
     </message>
     <message numerus="yes">
         <source> and %n more</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform> e %n altro</numerusform>
+            <numerusform> e %n altri</numerusform>
         </translation>
     </message>
     <message>
         <source>The project folder has no project.json (moved or deleted?)</source>
-        <translation type="unfinished"></translation>
+        <translation>La cartella del progetto non contiene project.json (spostato o eliminato?)</translation>
     </message>
     <message>
         <source>External edit: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Modifica esterna: %1</translation>
     </message>
     <message>
         <source>Template render finished</source>
-        <translation type="unfinished"></translation>
+        <translation>Rendering del modello completato</translation>
     </message>
     <message>
         <source>Template render failed</source>
-        <translation type="unfinished"></translation>
+        <translation>Rendering del modello non riuscito</translation>
     </message>
     <message>
         <source>Could not start the renderer</source>
-        <translation type="unfinished"></translation>
+        <translation>Impossibile avviare il renderer</translation>
     </message>
     <message>
         <source>Rendering a template needs a desktop build</source>
-        <translation type="unfinished"></translation>
+        <translation>Il rendering di un modello richiede una build desktop</translation>
     </message>
     <message>
         <source>%1 already exists and isn’t empty</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 esiste già e non è vuota</translation>
     </message>
     <message>
         <source>Saved as project folder %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Salvato come cartella di progetto %1</translation>
     </message>
 </context>
 <context>
     <name>ProjectHealthDialog</name>
     <message>
         <source>Missing media</source>
-        <translation type="unfinished"></translation>
+        <translation>File multimediale mancante</translation>
     </message>
     <message>
         <source>Missing asset</source>
-        <translation type="unfinished"></translation>
+        <translation>Risorsa mancante</translation>
     </message>
     <message>
         <source>Asset mismatch</source>
-        <translation type="unfinished"></translation>
+        <translation>Mancata corrispondenza risorsa</translation>
     </message>
     <message>
         <source>Past end of media</source>
-        <translation type="unfinished"></translation>
+        <translation>Oltre la fine del file multimediale</translation>
     </message>
     <message>
         <source>Orphaned effect</source>
-        <translation type="unfinished"></translation>
+        <translation>Effetto orfano</translation>
     </message>
     <message>
         <source>Broken link</source>
-        <translation type="unfinished"></translation>
+        <translation>Collegamento interrotto</translation>
     </message>
     <message>
         <source>Dangling transition</source>
-        <translation type="unfinished"></translation>
+        <translation>Transizione scollegata</translation>
     </message>
     <message>
         <source>Empty lane</source>
-        <translation type="unfinished"></translation>
+        <translation>Corsia vuota</translation>
     </message>
     <message>
         <source>Overlap</source>
-        <translation type="unfinished">Sovrapposizione</translation>
+        <translation>Sovrapposizione</translation>
     </message>
     <message>
         <source>Unused asset</source>
-        <translation type="unfinished"></translation>
+        <translation>Risorsa inutilizzata</translation>
     </message>
     <message>
         <source>Project health</source>
-        <translation type="unfinished"></translation>
+        <translation>Integrità del progetto</translation>
     </message>
     <message>
         <source>Close</source>
-        <translation type="unfinished">Chiudi</translation>
+        <translation>Chiudi</translation>
     </message>
     <message numerus="yes">
         <source>Relinked %n file(s), %1 still missing</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Ricollegato %n file, %1 ancora mancante</numerusform>
+            <numerusform>Ricollegati %n file, %1 ancora mancanti</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>Relinked %n file(s)</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>%n file ricollegato</numerusform>
             <numerusform>%n file ricollegati</numerusform>
         </translation>
     </message>
     <message>
         <source>Search folder for missing media</source>
-        <translation type="unfinished"></translation>
+        <translation>Cerca file multimediali mancanti nella cartella</translation>
     </message>
     <message>
         <source>Remove unused assets</source>
-        <translation type="unfinished"></translation>
+        <translation>Rimuovi risorse inutilizzate</translation>
     </message>
     <message>
         <source>Remove</source>
-        <translation type="unfinished">Rimuovi</translation>
+        <translation>Rimuovi</translation>
     </message>
     <message numerus="yes">
         <source>Removed %n asset(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Rimossa %n risorsa</numerusform>
+            <numerusform>Rimosse %n risorse</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>These %n asset(s) are not used by any clip. Removing them can be undone.</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Questa %n risorsa non è utilizzata da alcuna clip. La rimozione può essere annullata.</numerusform>
+            <numerusform>Queste %n risorse non sono utilizzate da alcuna clip. La rimozione può essere annullata.</numerusform>
         </translation>
     </message>
     <message>
         <source>Relink folder</source>
-        <translation type="unfinished"></translation>
+        <translation>Ricollega cartella</translation>
     </message>
     <message>
         <source>Relink</source>
-        <translation type="unfinished">Ricollega</translation>
+        <translation>Ricollega</translation>
     </message>
     <message>
         <source>Missing files under the old folder are pointed at the same place under the new one.</source>
-        <translation type="unfinished"></translation>
+        <translation>I file mancanti nella vecchia cartella vengono indirizzati nella stessa posizione della nuova.</translation>
     </message>
     <message>
         <source>Old folder</source>
-        <translation type="unfinished"></translation>
+        <translation>Vecchia cartella</translation>
     </message>
     <message>
         <source>D:/footage</source>
-        <translation type="unfinished"></translation>
+        <translation>D:/riprese</translation>
     </message>
     <message>
         <source>New folder</source>
-        <translation type="unfinished">Nuova cartella</translation>
+        <translation>Nuova cartella</translation>
     </message>
     <message>
         <source>Browse…</source>
-        <translation type="unfinished"></translation>
+        <translation>Sfoglia…</translation>
     </message>
     <message>
         <source>No problems found.</source>
-        <translation type="unfinished"></translation>
+        <translation>Nessun problema trovato.</translation>
     </message>
     <message numerus="yes">
         <source>%n finding(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n risultato</numerusform>
+            <numerusform>%n risultati</numerusform>
         </translation>
     </message>
     <message>
         <source>(first %1 listed)</source>
-        <translation type="unfinished"></translation>
+        <translation>(primi %1 elencati)</translation>
     </message>
     <message>
         <source>Remove unused assets…</source>
-        <translation type="unfinished"></translation>
+        <translation>Rimuovi risorse inutilizzate…</translation>
     </message>
     <message>
         <source>Relink folder…</source>
-        <translation type="unfinished"></translation>
+        <translation>Ricollega cartella…</translation>
     </message>
     <message>
         <source>Search folder for missing media…</source>
-        <translation type="unfinished"></translation>
+        <translation>Cerca file multimediali mancanti nella cartella…</translation>
     </message>
 </context>
 <context>
@@ -21567,47 +21567,47 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Select a clip to…</source>
-        <translation type="unfinished"></translation>
+        <translation>Seleziona una clip per…</translation>
     </message>
     <message>
         <source>Captions</source>
-        <translation type="unfinished"></translation>
+        <translation>Sottotitoli</translation>
     </message>
     <message>
         <source>Open the subtitle cues to generate or edit captions</source>
-        <translation type="unfinished"></translation>
+        <translation>Apri le didascalie dei sottotitoli per generare o modificare i sottotitoli</translation>
     </message>
     <message>
         <source>Speed</source>
-        <translation type="unfinished">Velocità</translation>
+        <translation>Velocità</translation>
     </message>
     <message>
         <source>Select the clip at the playhead and open its Speed tab</source>
-        <translation type="unfinished"></translation>
+        <translation>Seleziona la clip alla testina di riproduzione e apri la scheda Velocità</translation>
     </message>
     <message>
         <source>Look</source>
-        <translation type="unfinished"></translation>
+        <translation>Stile visivo</translation>
     </message>
     <message>
         <source>Select the clip at the playhead and open its Effects tab</source>
-        <translation type="unfinished"></translation>
+        <translation>Seleziona la clip alla testina di riproduzione e apri la scheda Effetti</translation>
     </message>
     <message>
         <source>Text</source>
-        <translation type="unfinished">Testo</translation>
+        <translation>Testo</translation>
     </message>
     <message>
         <source>Select the clip at the playhead and open its Text tab</source>
-        <translation type="unfinished"></translation>
+        <translation>Seleziona la clip alla testina di riproduzione e apri la scheda Testo</translation>
     </message>
     <message>
         <source>Background</source>
-        <translation type="unfinished">Sfondo</translation>
+        <translation>Sfondo</translation>
     </message>
     <message>
         <source>Open Masking to remove or replace the background</source>
-        <translation type="unfinished"></translation>
+        <translation>Apri Mascheratura per rimuovere o sostituire lo sfondo</translation>
     </message>
 </context>
 <context>
@@ -21618,7 +21618,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Name, notes and basic details of the clip.</source>
-        <translation type="unfinished"></translation>
+        <translation>Nome, note e dettagli di base della clip.</translation>
     </message>
     <message>
         <source>Text</source>
@@ -21626,7 +21626,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Edit the words, font, colour and animation.</source>
-        <translation type="unfinished"></translation>
+        <translation>Modifica parole, font, colore e animazione.</translation>
     </message>
     <message>
         <source>Shape</source>
@@ -21634,7 +21634,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Fill, outline and corners of the shape.</source>
-        <translation type="unfinished"></translation>
+        <translation>Riempimento, contorno e angoli della forma.</translation>
     </message>
     <message>
         <source>Motion</source>
@@ -21642,7 +21642,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Edit the animated vector graphic.</source>
-        <translation type="unfinished"></translation>
+        <translation>Modifica la grafica vettoriale animata.</translation>
     </message>
     <message>
         <source>3D Model</source>
@@ -21650,7 +21650,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Position and light the 3D model.</source>
-        <translation type="unfinished"></translation>
+        <translation>Posiziona e illumina il modello 3D.</translation>
     </message>
     <message>
         <source>PDF</source>
@@ -21658,7 +21658,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Choose the pages to show.</source>
-        <translation type="unfinished"></translation>
+        <translation>Scegli le pagine da mostrare.</translation>
     </message>
     <message>
         <source>Procedural</source>
@@ -21666,15 +21666,15 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Adjust the generated visual.</source>
-        <translation type="unfinished"></translation>
+        <translation>Regola l&apos;elemento visivo generato.</translation>
     </message>
     <message>
         <source>Generator</source>
-        <translation type="unfinished"></translation>
+        <translation>Generatore</translation>
     </message>
     <message>
         <source>Adjust the generated picture.</source>
-        <translation type="unfinished"></translation>
+        <translation>Regola l&apos;immagine generata.</translation>
     </message>
     <message>
         <source>Subtitles</source>
@@ -21682,7 +21682,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Edit caption lines and their timing.</source>
-        <translation type="unfinished"></translation>
+        <translation>Modifica le righe dei sottotitoli e i relativi tempi.</translation>
     </message>
     <message>
         <source>Transform</source>
@@ -21690,7 +21690,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Move, scale, rotate and crop the clip on the canvas.</source>
-        <translation type="unfinished"></translation>
+        <translation>Sposta, scala, ruota e ritaglia la clip sulla tela.</translation>
     </message>
     <message>
         <source>Camera</source>
@@ -21698,7 +21698,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Pan, zoom and move the viewpoint.</source>
-        <translation type="unfinished"></translation>
+        <translation>Esegui panoramica, zoom e sposta il punto di vista.</translation>
     </message>
     <message>
         <source>Stabilization</source>
@@ -21706,7 +21706,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Smooth out shaky handheld footage.</source>
-        <translation type="unfinished"></translation>
+        <translation>Stabilizza le riprese mosse a mano libera.</translation>
     </message>
     <message>
         <source>Animation</source>
@@ -21714,7 +21714,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Add intro, outro and looping motion.</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiungi movimento iniziale, finale e in loop.</translation>
     </message>
     <message>
         <source>Audio</source>
@@ -21722,7 +21722,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Volume, fades, noise removal and ducking.</source>
-        <translation type="unfinished"></translation>
+        <translation>Volume, dissolvenze, rimozione del rumore e attenuazione.</translation>
     </message>
     <message>
         <source>Speed</source>
@@ -21730,7 +21730,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Slow down, speed up, reverse or ramp the speed.</source>
-        <translation type="unfinished"></translation>
+        <translation>Rallenta, accelera, inverti o crea rampe di velocità.</translation>
     </message>
     <message>
         <source>Blending</source>
@@ -21738,7 +21738,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Opacity and how the clip mixes with layers below.</source>
-        <translation type="unfinished"></translation>
+        <translation>Opacità e modo in cui la clip si fonde con i livelli sottostanti.</translation>
     </message>
     <message>
         <source>Masks</source>
@@ -21746,7 +21746,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Show only part of the clip, or remove its background.</source>
-        <translation type="unfinished"></translation>
+        <translation>Mostra solo una parte della clip o rimuovine lo sfondo.</translation>
     </message>
     <message>
         <source>Effects</source>
@@ -21754,7 +21754,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Filters, blurs and colour looks on this clip.</source>
-        <translation type="unfinished"></translation>
+        <translation>Filtri, sfocature e stili di colore su questa clip.</translation>
     </message>
     <message>
         <source>Audio FX</source>
@@ -21762,7 +21762,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Echo, EQ and other sound effects.</source>
-        <translation type="unfinished"></translation>
+        <translation>Eco, equalizzatore e altri effetti sonori.</translation>
     </message>
     <message>
         <source>Transition</source>
@@ -21770,15 +21770,15 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>How this clip blends into the next one.</source>
-        <translation type="unfinished"></translation>
+        <translation>Come questa clip si fonde con la successiva.</translation>
     </message>
     <message>
         <source>Move the playhead over a clip first</source>
-        <translation type="unfinished"></translation>
+        <translation>Sposta prima la testina di riproduzione sopra una clip</translation>
     </message>
     <message>
         <source>The clip at the playhead has no %1 tab</source>
-        <translation type="unfinished"></translation>
+        <translation>La clip alla testina di riproduzione non ha alcuna scheda %1</translation>
     </message>
     <message>
         <source>Select a clip to edit its %1</source>
@@ -21805,11 +21805,11 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>PropertiesSuggestionStrip</name>
     <message>
         <source>Do it</source>
-        <translation type="unfinished"></translation>
+        <translation>Fallo</translation>
     </message>
     <message>
         <source>Not now</source>
-        <translation type="unfinished">Non ora</translation>
+        <translation>Non ora</translation>
     </message>
 </context>
 <context>
@@ -21832,7 +21832,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Reset %1</source>
-        <translation type="unfinished">Reimposta %1</translation>
+        <translation>Reimposta %1</translation>
     </message>
     <message>
         <source>Easing: %1 — click to change</source>
@@ -22098,51 +22098,51 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>The archive has no definition.json or manifest.xml, so it is not a Premiere motion graphics template.</source>
-        <translation type="unfinished"></translation>
+        <translation>L&apos;archivio non contiene definition.json o manifest.xml, quindi non è un modello di grafica animata di Premiere.</translation>
     </message>
     <message>
         <source>The template size was not found; 1920x1080 was assumed.</source>
-        <translation type="unfinished"></translation>
+        <translation>La dimensione del modello non è stata trovata; è stato assunto 1920x1080.</translation>
     </message>
     <message>
         <source>The template frame rate was not found; 30 fps was assumed.</source>
-        <translation type="unfinished"></translation>
+        <translation>La frequenza dei fotogrammi del modello non è stata trovata; è stato assunto 30 fps.</translation>
     </message>
     <message>
         <source>The template duration was not found; 5 seconds was assumed.</source>
-        <translation type="unfinished"></translation>
+        <translation>La durata del modello non è stata trovata; sono stati assunti 5 secondi.</translation>
     </message>
     <message>
         <source>The bundled Premiere project is imported as tracks. Its effects, transitions and keyframes are not reproduced.</source>
-        <translation type="unfinished"></translation>
+        <translation>Il progetto Premiere incluso viene importato come tracce. Effetti, transizioni e fotogrammi chiave non vengono riprodotti.</translation>
     </message>
     <message>
         <source>Text properties are not applied when the template bundles a Premiere project.</source>
-        <translation type="unfinished"></translation>
+        <translation>Le proprietà del testo non vengono applicate quando il modello include un progetto Premiere.</translation>
     </message>
     <message>
         <source>Media files are added to the bin only, not placed on the timeline.</source>
-        <translation type="unfinished"></translation>
+        <translation>I file multimediali vengono aggiunti solo al raccoglitore, non inseriti nella timeline.</translation>
     </message>
     <message>
         <source>Text is placed at a guessed position and size. The template&apos;s layout, font weight and animation are not reproduced.</source>
-        <translation type="unfinished"></translation>
+        <translation>Il testo viene posizionato con posizione e dimensioni stimate. Il layout, lo spessore del font e l&apos;animazione del modello non vengono riprodotti.</translation>
     </message>
     <message>
         <source>Image controls are not applied.</source>
-        <translation type="unfinished"></translation>
+        <translation>I controlli immagine non vengono applicati.</translation>
     </message>
     <message>
         <source>Controls of type &quot;%1&quot; are not applied.</source>
-        <translation type="unfinished"></translation>
+        <translation>I controlli di tipo "%1" non vengono applicati.</translation>
     </message>
     <message>
         <source>The template size and frame rate are applied only to an empty project.</source>
-        <translation type="unfinished"></translation>
+        <translation>Le dimensioni e la frequenza dei fotogrammi del modello vengono applicate solo a un progetto vuoto.</translation>
     </message>
     <message>
         <source>The template has no text or media that this import can use.</source>
-        <translation type="unfinished"></translation>
+        <translation>Il modello non contiene testo o file multimediali utilizzabili da questa importazione.</translation>
     </message>
     <message>
         <source>Could not open file: %1</source>
@@ -22234,138 +22234,138 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Release to delete</source>
-        <translation type="unfinished"></translation>
+        <translation>Rilascia per eliminare</translation>
     </message>
     <message>
         <source>In %1 → Out %2</source>
-        <translation type="unfinished">Ingresso %1 → Uscita %2</translation>
+        <translation>Ingresso %1 → Uscita %2</translation>
     </message>
     <message>
         <source>Note %1 (ch %2)</source>
-        <translation type="unfinished"></translation>
+        <translation>Nota %1 (can. %2)</translation>
     </message>
     <message>
         <source>Pitch bend (ch %1)</source>
-        <translation type="unfinished"></translation>
+        <translation>Pitch bend (can. %1)</translation>
     </message>
     <message>
         <source>NRPN %1 (ch %2)</source>
-        <translation type="unfinished"></translation>
+        <translation>NRPN %1 (can. %2)</translation>
     </message>
     <message>
         <source>CC %1 fine (ch %2)</source>
-        <translation type="unfinished"></translation>
+        <translation>CC %1 fine (can. %2)</translation>
     </message>
     <message>
         <source>CC %1 (ch %2)</source>
-        <translation type="unfinished"></translation>
+        <translation>CC %1 (can. %2)</translation>
     </message>
     <message>
         <source>Fader %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Fader %1</translation>
     </message>
     <message>
         <source>V-pot %1</source>
-        <translation type="unfinished"></translation>
+        <translation>V-pot %1</translation>
     </message>
     <message>
         <source>Master fader</source>
-        <translation type="unfinished"></translation>
+        <translation>Fader master</translation>
     </message>
     <message>
         <source>Jog wheel</source>
-        <translation type="unfinished"></translation>
+        <translation>Jog wheel</translation>
     </message>
     <message>
         <source>Select %1</source>
-        <translation type="unfinished">Seleziona %1</translation>
+        <translation>Seleziona %1</translation>
     </message>
     <message>
         <source>Mute %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Muto %1</translation>
     </message>
     <message>
         <source>Solo %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Solo %1</translation>
     </message>
     <message>
         <source>Rec %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Reg %1</translation>
     </message>
     <message>
         <source>Play</source>
-        <translation type="unfinished">Riproduci</translation>
+        <translation>Riproduci</translation>
     </message>
     <message>
         <source>Stop</source>
-        <translation type="unfinished">Interrompi</translation>
+        <translation>Interrompi</translation>
     </message>
     <message>
         <source>Step back</source>
-        <translation type="unfinished"></translation>
+        <translation>Passo indietro</translation>
     </message>
     <message>
         <source>Step forward</source>
-        <translation type="unfinished"></translation>
+        <translation>Passo avanti</translation>
     </message>
     <message>
         <source>%1 trackball X</source>
-        <translation type="unfinished"></translation>
+        <translation>Trackball %1 X</translation>
     </message>
     <message>
         <source>%1 trackball Y</source>
-        <translation type="unfinished"></translation>
+        <translation>Trackball %1 Y</translation>
     </message>
     <message>
         <source>%1 ring</source>
-        <translation type="unfinished"></translation>
+        <translation>Anello %1</translation>
     </message>
     <message>
         <source>Look pad X</source>
-        <translation type="unfinished"></translation>
+        <translation>Pad di visuale X</translation>
     </message>
     <message>
         <source>Look pad Y</source>
-        <translation type="unfinished"></translation>
+        <translation>Pad di visuale Y</translation>
     </message>
     <message>
         <source>Gyro yaw</source>
-        <translation type="unfinished"></translation>
+        <translation>Imbardata giroscopio</translation>
     </message>
     <message>
         <source>Gyro pitch</source>
-        <translation type="unfinished"></translation>
+        <translation>Beccheggio giroscopio</translation>
     </message>
     <message>
         <source>Not a valid VEGAS Pro project file</source>
-        <translation type="unfinished"></translation>
+        <translation>File di progetto VEGAS Pro non valido</translation>
     </message>
     <message>
         <source>The VEGAS Pro project header is corrupted</source>
-        <translation type="unfinished"></translation>
+        <translation>L&apos;intestazione del progetto VEGAS Pro è danneggiata</translation>
     </message>
     <message>
         <source>No timeline tracks found in the VEGAS Pro project</source>
-        <translation type="unfinished"></translation>
+        <translation>Nessuna traccia timeline trovata nel progetto VEGAS Pro</translation>
     </message>
     <message>
         <source>ZIP archive is empty</source>
-        <translation type="unfinished"></translation>
+        <translation>L&apos;archivio ZIP è vuoto</translation>
     </message>
 </context>
 <context>
     <name>QuickAddPopup</name>
     <message>
         <source>Add and connect…</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiungi e connetti…</translation>
     </message>
     <message>
         <source>Search nodes…</source>
-        <translation type="unfinished"></translation>
+        <translation>Cerca nodi…</translation>
     </message>
     <message>
         <source>No matching nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>Nessun nodo corrispondente</translation>
     </message>
 </context>
 <context>
@@ -22418,267 +22418,267 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>QuickSetupAgenticPage</name>
     <message>
         <source>None</source>
-        <translation type="unfinished">Nessuno</translation>
+        <translation>Nessuno</translation>
     </message>
     <message>
         <source>Hide the AI workspaces and the Ask button</source>
-        <translation type="unfinished"></translation>
+        <translation>Nascondi le aree di lavoro IA e il pulsante Chiedi</translation>
     </message>
     <message>
         <source>Some</source>
-        <translation type="unfinished"></translation>
+        <translation>Un po&apos;</translation>
     </message>
     <message>
         <source>Keep AI tools and Ask within reach</source>
-        <translation type="unfinished"></translation>
+        <translation>Tieni a portata di mano gli strumenti IA e Chiedi</translation>
     </message>
     <message>
         <source>Lots</source>
-        <translation type="unfinished"></translation>
+        <translation>Molto</translation>
     </message>
     <message>
         <source>AI agents are part of how I edit</source>
-        <translation type="unfinished"></translation>
+        <translation>Gli agenti IA fanno parte del mio modo di montare</translation>
     </message>
     <message>
         <source>Will you work with AI agents?</source>
-        <translation type="unfinished"></translation>
+        <translation>Lavorerai con agenti IA?</translation>
     </message>
     <message>
         <source>Drift can be driven by assistants such as Claude through MCP. Choose how much of that to show.</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift può essere controllato da assistenti come Claude tramite MCP. Scegli quanto mostrarne.</translation>
     </message>
 </context>
 <context>
     <name>QuickSetupDownloads</name>
     <message>
         <source>Needs a newer version of Drift.</source>
-        <translation type="unfinished">Richiede una versione più recente di Drift.</translation>
+        <translation>Richiede una versione più recente di Drift.</translation>
     </message>
     <message>
         <source>Not available in the download store.</source>
-        <translation type="unfinished">Non disponibile nello store di download.</translation>
+        <translation>Non disponibile nello store di download.</translation>
     </message>
     <message>
         <source>The download failed.</source>
-        <translation type="unfinished">Download non riuscito.</translation>
+        <translation>Download non riuscito.</translation>
     </message>
 </context>
 <context>
     <name>QuickSetupExperiencePage</name>
     <message>
         <source>First time</source>
-        <translation type="unfinished"></translation>
+        <translation>Prima volta</translation>
     </message>
     <message>
         <source>Fewer workspaces, labelled tabs and hints as you go</source>
-        <translation type="unfinished"></translation>
+        <translation>Meno aree di lavoro, schede con etichette e suggerimenti passo dopo passo</translation>
     </message>
     <message>
         <source>Some experience</source>
-        <translation type="unfinished"></translation>
+        <translation>Un po&apos; di esperienza</translation>
     </message>
     <message>
         <source>All the usual tools, labels and hints</source>
-        <translation type="unfinished"></translation>
+        <translation>Tutti gli strumenti abituali, etichette e suggerimenti</translation>
     </message>
     <message>
         <source>Pro</source>
-        <translation type="unfinished"></translation>
+        <translation>Pro</translation>
     </message>
     <message>
         <source>Every workspace, compact tabs and no hints</source>
-        <translation type="unfinished"></translation>
+        <translation>Tutte le aree di lavoro, schede compatte e nessun suggerimento</translation>
     </message>
     <message>
         <source>How much editing have you done?</source>
-        <translation type="unfinished"></translation>
+        <translation>Quanta esperienza hai nel montaggio video?</translation>
     </message>
     <message>
         <source>This decides how much Drift shows at first. Anything hidden stays reachable from search (Ctrl+K) and in Settings.</source>
-        <translation type="unfinished"></translation>
+        <translation>Questo stabilisce quanto Drift mostra all&apos;inizio. Tutto ciò che è nascosto resta accessibile dalla ricerca (Ctrl+K) e nelle Impostazioni.</translation>
     </message>
 </context>
 <context>
     <name>QuickSetupFinishPage</name>
     <message>
         <source>YouTube</source>
-        <translation type="unfinished">YouTube</translation>
+        <translation>YouTube</translation>
     </message>
     <message>
         <source>Shorts</source>
-        <translation type="unfinished"></translation>
+        <translation>Shorts</translation>
     </message>
     <message>
         <source>Films</source>
-        <translation type="unfinished"></translation>
+        <translation>Film</translation>
     </message>
     <message>
         <source>Podcasts</source>
-        <translation type="unfinished"></translation>
+        <translation>Podcast</translation>
     </message>
     <message>
         <source>Tutorials</source>
-        <translation type="unfinished"></translation>
+        <translation>Tutorial</translation>
     </message>
     <message>
         <source>First time</source>
-        <translation type="unfinished"></translation>
+        <translation>Prima volta</translation>
     </message>
     <message>
         <source>Some experience</source>
-        <translation type="unfinished"></translation>
+        <translation>Un po&apos; di esperienza</translation>
     </message>
     <message>
         <source>Pro</source>
-        <translation type="unfinished"></translation>
+        <translation>Pro</translation>
     </message>
     <message>
         <source>Start a YouTube project</source>
-        <translation type="unfinished"></translation>
+        <translation>Avvia un progetto YouTube</translation>
     </message>
     <message>
         <source>Start a vertical project</source>
-        <translation type="unfinished"></translation>
+        <translation>Avvia un progetto verticale</translation>
     </message>
     <message>
         <source>Start a widescreen project</source>
-        <translation type="unfinished"></translation>
+        <translation>Avvia un progetto widescreen</translation>
     </message>
     <message>
         <source>Start a podcast project</source>
-        <translation type="unfinished"></translation>
+        <translation>Avvia un progetto podcast</translation>
     </message>
     <message>
         <source>Start a tutorial project</source>
-        <translation type="unfinished"></translation>
+        <translation>Avvia un progetto tutorial</translation>
     </message>
     <message>
         <source>You&apos;re all set</source>
-        <translation type="unfinished">Tutto pronto</translation>
+        <translation>Tutto pronto</translation>
     </message>
     <message>
         <source>Your Drift: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Il tuo Drift: %1</translation>
     </message>
     <message>
         <source>Open the editor</source>
-        <translation type="unfinished"></translation>
+        <translation>Apri l&apos;editor</translation>
     </message>
     <message>
         <source>Add-ons installed</source>
-        <translation type="unfinished"></translation>
+        <translation>Componenti aggiuntivi installati</translation>
     </message>
     <message>
         <source>Installing add-ons: %1 of %2</source>
-        <translation type="unfinished"></translation>
+        <translation>Installazione componenti aggiuntivi: %1 di %2</translation>
     </message>
     <message>
         <source>You can continue now. Downloads carry on in the editor.</source>
-        <translation type="unfinished"></translation>
+        <translation>Puoi continuare ora. I download proseguono nell&apos;editor.</translation>
     </message>
     <message>
         <source>Couldn&apos;t reach the download store. Until the essentials are installed the editor will be missing basic effects, transitions and fonts. You can install them later from Extras.</source>
-        <translation type="unfinished">Impossibile raggiungere lo store di download. Fino a quando gli elementi essenziali non saranno installati, l&apos;editor sarà privo di effetti di base, transizioni e font. Puoi installarli in seguito da Extra.</translation>
+        <translation>Impossibile raggiungere lo store di download. Fino a quando gli elementi essenziali non saranno installati, l&apos;editor sarà privo di effetti di base, transizioni e font. Puoi installarli in seguito da Extra.</translation>
     </message>
     <message>
         <source>Some packs didn&apos;t install. Until they are, the editor will be missing basic effects, transitions and fonts. You can install them later from Extras.</source>
-        <translation type="unfinished">Alcuni pacchetti non sono stati installati. Fino ad allora, l&apos;editor sarà privo di effetti di base, transizioni e font. Puoi installarli in seguito da Extra.</translation>
+        <translation>Alcuni pacchetti non sono stati installati. Fino ad allora, l&apos;editor sarà privo di effetti di base, transizioni e font. Puoi installarli in seguito da Extra.</translation>
     </message>
     <message>
         <source>Retry</source>
-        <translation type="unfinished">Riprova</translation>
+        <translation>Riprova</translation>
     </message>
     <message>
         <source>Hide details</source>
-        <translation type="unfinished"></translation>
+        <translation>Nascondi dettagli</translation>
     </message>
     <message>
         <source>Show details</source>
-        <translation type="unfinished"></translation>
+        <translation>Mostra dettagli</translation>
     </message>
     <message>
         <source>Optional</source>
-        <translation type="unfinished">Facoltativo</translation>
+        <translation>Facoltativo</translation>
     </message>
     <message>
         <source>Drift will restart to apply the interface size. Downloads still running will stop and can be resumed from Extras.</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift si riavvierà per applicare la dimensione dell&apos;interfaccia. I download ancora in corso si fermeranno e potranno essere ripresi da Extra.</translation>
     </message>
     <message>
         <source>Drift will restart to apply the interface size.</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift si riavvierà per applicare la dimensione dell&apos;interfaccia.</translation>
     </message>
     <message>
         <source>Just open the editor</source>
-        <translation type="unfinished"></translation>
+        <translation>Apri semplicemente l&apos;editor</translation>
     </message>
     <message>
         <source>Questions or ideas?</source>
-        <translation type="unfinished"></translation>
+        <translation>Domande o idee?</translation>
     </message>
     <message>
         <source>Join our Discord</source>
-        <translation type="unfinished">Unisciti al nostro Discord</translation>
+        <translation>Unisciti al nostro Discord</translation>
     </message>
     <message>
         <source>If Drift crashes, it sends an error report to help fix it. No project files or media are included. You can turn this off in Settings.</source>
-        <translation type="unfinished">Se Drift si arresta in modo anomalo, invia una segnalazione di errore per facilitare la risoluzione. Nessun file di progetto o elemento multimediale viene incluso. Puoi disattivare questa opzione nelle Impostazioni.</translation>
+        <translation>Se Drift si arresta in modo anomalo, invia una segnalazione di errore per facilitare la risoluzione. Nessun file di progetto o elemento multimediale viene incluso. Puoi disattivare questa opzione nelle Impostazioni.</translation>
     </message>
 </context>
 <context>
     <name>QuickSetupMakePage</name>
     <message>
         <source>YouTube videos</source>
-        <translation type="unfinished"></translation>
+        <translation>Video YouTube</translation>
     </message>
     <message>
         <source>Long videos in widescreen</source>
-        <translation type="unfinished"></translation>
+        <translation>Video lunghi in widescreen</translation>
     </message>
     <message>
         <source>Shorts and Reels</source>
-        <translation type="unfinished"></translation>
+        <translation>Shorts e Reels</translation>
     </message>
     <message>
         <source>Vertical videos for phones</source>
-        <translation type="unfinished"></translation>
+        <translation>Video verticali per telefoni</translation>
     </message>
     <message>
         <source>Films</source>
-        <translation type="unfinished"></translation>
+        <translation>Film</translation>
     </message>
     <message>
         <source>Cinematic edits and color grading</source>
-        <translation type="unfinished"></translation>
+        <translation>Montaggi cinematografici e color grading</translation>
     </message>
     <message>
         <source>Podcasts</source>
-        <translation type="unfinished"></translation>
+        <translation>Podcast</translation>
     </message>
     <message>
         <source>Talking heads, captions and clean audio</source>
-        <translation type="unfinished"></translation>
+        <translation>Video parlati, sottotitoli e audio pulito</translation>
     </message>
     <message>
         <source>Tutorials</source>
-        <translation type="unfinished"></translation>
+        <translation>Tutorial</translation>
     </message>
     <message>
         <source>Screen recordings and walkthroughs</source>
-        <translation type="unfinished"></translation>
+        <translation>Registrazioni dello schermo e guide pratiche</translation>
     </message>
     <message>
         <source>What do you make?</source>
-        <translation type="unfinished"></translation>
+        <translation>Cosa realizzi?</translation>
     </message>
     <message>
         <source>Drift sets up new projects, the workspace and suggested add-ons to match. You can skip this and change it later in Settings.</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift configura nuovi progetti, l&apos;area di lavoro e i componenti aggiuntivi consigliati in base alla scelta. Puoi saltare questo passaggio e cambiarlo in seguito nelle Impostazioni.</translation>
     </message>
     <message>
         <source>Skip</source>
-        <translation type="unfinished">Salta</translation>
+        <translation>Salta</translation>
     </message>
 </context>
 <context>
@@ -22700,7 +22700,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Drift looks cramped or oversized at this screen resolution. We picked a size that fits; change it if you like.</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift appare troppo stretto o troppo grande a questa risoluzione dello schermo. Abbiamo scelto una dimensione adatta; cambiala se preferisci.</translation>
     </message>
     <message>
         <source>Windows</source>
@@ -22730,7 +22730,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Choose how Drift looks, and an accent colour. You can change both any time in Settings.</source>
-        <translation type="unfinished"></translation>
+        <translation>Scegli l&apos;aspetto di Drift e un colore principale. Puoi cambiare entrambi in qualsiasi momento nelle Impostazioni.</translation>
     </message>
     <message>
         <source>Match system</source>
@@ -22754,7 +22754,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Accent colour</source>
-        <translation type="unfinished">Colore accento</translation>
+        <translation>Colore accento</translation>
     </message>
 </context>
 <context>
@@ -22798,55 +22798,55 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>New project</source>
-        <translation type="unfinished">Nuovo progetto</translation>
+        <translation>Nuovo progetto</translation>
     </message>
     <message>
         <source>Open…</source>
-        <translation type="unfinished"></translation>
+        <translation>Apri…</translation>
     </message>
     <message>
         <source>Export video…</source>
-        <translation type="unfinished"></translation>
+        <translation>Esporta video…</translation>
     </message>
     <message>
         <source>Render queue…</source>
-        <translation type="unfinished"></translation>
+        <translation>Coda di rendering…</translation>
     </message>
     <message>
         <source>Import / Export</source>
-        <translation type="unfinished"></translation>
+        <translation>Importa / Esporta</translation>
     </message>
     <message>
         <source>Save project as JSON…</source>
-        <translation type="unfinished"></translation>
+        <translation>Salva progetto come JSON…</translation>
     </message>
     <message>
         <source>Open project from JSON…</source>
-        <translation type="unfinished"></translation>
+        <translation>Apri progetto da JSON…</translation>
     </message>
     <message>
         <source>Open project folder…</source>
-        <translation type="unfinished"></translation>
+        <translation>Apri cartella del progetto…</translation>
     </message>
     <message>
         <source>Save as project folder…</source>
-        <translation type="unfinished"></translation>
+        <translation>Salva come cartella di progetto…</translation>
     </message>
     <message>
         <source>Export .drift bundle…</source>
-        <translation type="unfinished"></translation>
+        <translation>Esporta pacchetto .drift…</translation>
     </message>
     <message>
         <source>Render with data…</source>
-        <translation type="unfinished"></translation>
+        <translation>Esegui rendering con dati…</translation>
     </message>
     <message>
         <source>Import/Export…</source>
-        <translation type="unfinished"></translation>
+        <translation>Importa/Esporta…</translation>
     </message>
     <message>
         <source>Check for missing media…</source>
-        <translation type="unfinished"></translation>
+        <translation>Controlla file multimediali mancanti…</translation>
     </message>
     <message>
         <source>Save as…</source>
@@ -22954,153 +22954,153 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>RenderQueueDialog</name>
     <message>
         <source>Render queue</source>
-        <translation type="unfinished"></translation>
+        <translation>Coda di rendering</translation>
     </message>
     <message>
         <source>Close</source>
-        <translation type="unfinished">Chiudi</translation>
+        <translation>Chiudi</translation>
     </message>
     <message>
         <source>Waiting</source>
-        <translation type="unfinished"></translation>
+        <translation>In attesa</translation>
     </message>
     <message>
         <source>Queued</source>
-        <translation type="unfinished">In coda</translation>
+        <translation>In coda</translation>
     </message>
     <message>
         <source>Rendering</source>
-        <translation type="unfinished"></translation>
+        <translation>Rendering in corso</translation>
     </message>
     <message>
         <source>Done</source>
-        <translation type="unfinished">Fatto</translation>
+        <translation>Fatto</translation>
     </message>
     <message>
         <source>Failed</source>
-        <translation type="unfinished">Non riuscito</translation>
+        <translation>Non riuscito</translation>
     </message>
     <message>
         <source>Cancelled</source>
-        <translation type="unfinished">Annullato</translation>
+        <translation>Annullato</translation>
     </message>
     <message>
         <source>Queue</source>
-        <translation type="unfinished"></translation>
+        <translation>Coda</translation>
     </message>
     <message>
         <source>Farm</source>
-        <translation type="unfinished"></translation>
+        <translation>Farm</translation>
     </message>
     <message>
         <source>Start all</source>
-        <translation type="unfinished"></translation>
+        <translation>Avvia tutto</translation>
     </message>
     <message>
         <source>Resume</source>
-        <translation type="unfinished"></translation>
+        <translation>Riprendi</translation>
     </message>
     <message>
         <source>Pause</source>
-        <translation type="unfinished">Pausa</translation>
+        <translation>Pausa</translation>
     </message>
     <message>
         <source>Finish the current render, then hold the rest</source>
-        <translation type="unfinished"></translation>
+        <translation>Termina il rendering corrente, poi metti in attesa il resto</translation>
     </message>
     <message>
         <source>Clear finished</source>
-        <translation type="unfinished">Cancella completati</translation>
+        <translation>Cancella completati</translation>
     </message>
     <message>
         <source>Start immediately</source>
-        <translation type="unfinished"></translation>
+        <translation>Avvia subito</translation>
     </message>
     <message>
         <source>Render in a separate process</source>
-        <translation type="unfinished"></translation>
+        <translation>Esegui rendering in un processo separato</translation>
     </message>
     <message>
         <source>Nothing queued. Choose Add to queue in the Export dialog to render in the background.</source>
-        <translation type="unfinished"></translation>
+        <translation>Nulla in coda. Scegli Aggiungi alla coda nella finestra Esporta per eseguire il rendering in background.</translation>
     </message>
     <message>
         <source>%1 %2%</source>
-        <translation type="unfinished">%1 %2%</translation>
+        <translation>%1 %2%</translation>
     </message>
     <message>
         <source>Farm %1/%2</source>
-        <translation type="unfinished"></translation>
+        <translation>Farm %1/%2</translation>
     </message>
     <message>
         <source>Start</source>
-        <translation type="unfinished">Inizio</translation>
+        <translation>Inizio</translation>
     </message>
     <message>
         <source>Hold</source>
-        <translation type="unfinished">Fermo</translation>
+        <translation>Fermo</translation>
     </message>
     <message>
         <source>Retry</source>
-        <translation type="unfinished">Riprova</translation>
+        <translation>Riprova</translation>
     </message>
     <message>
         <source>Show the file</source>
-        <translation type="unfinished"></translation>
+        <translation>Mostra il file</translation>
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">Annulla</translation>
+        <translation>Annulla</translation>
     </message>
     <message>
         <source>Move up</source>
-        <translation type="unfinished">Sposta in alto</translation>
+        <translation>Sposta in alto</translation>
     </message>
     <message>
         <source>Move down</source>
-        <translation type="unfinished">Sposta in basso</translation>
+        <translation>Sposta in basso</translation>
     </message>
     <message>
         <source>Remove</source>
-        <translation type="unfinished">Rimuovi</translation>
+        <translation>Rimuovi</translation>
     </message>
     <message>
         <source>Coordinator listening on %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Coordinatore in ascolto su %1</translation>
     </message>
     <message>
         <source>The render farm is off. Turn it on in Settings, Render farm.</source>
-        <translation type="unfinished"></translation>
+        <translation>La render farm è spenta. Attivala in Impostazioni, Render farm.</translation>
     </message>
     <message>
         <source>Token: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Token: %1</translation>
     </message>
     <message>
         <source>Copy token</source>
-        <translation type="unfinished"></translation>
+        <translation>Copia token</translation>
     </message>
     <message>
         <source>No workers yet. On another computer run: drift --headless --farm-worker %1 --token &lt;token&gt;</source>
-        <translation type="unfinished"></translation>
+        <translation>Ancora nessun worker. Su un altro computer esegui: drift --headless --farm-worker %1 --token &lt;token&gt;</translation>
     </message>
     <message>
         <source>%1 · %2%</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 · %2%</translation>
     </message>
     <message>
         <source>Idle</source>
-        <translation type="unfinished"></translation>
+        <translation>Inattivo</translation>
     </message>
     <message>
         <source>%1 fps</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 fps</translation>
     </message>
     <message numerus="yes">
         <source>%n done</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n completato</numerusform>
+            <numerusform>%n completati</numerusform>
         </translation>
     </message>
 </context>
@@ -23424,29 +23424,29 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>No scene cuts fall inside this clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Nessun cambio di scena cade all&apos;interno di questa clip</translation>
     </message>
     <message numerus="yes">
         <source>Split into %n scene(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Divisa in %n scena</numerusform>
+            <numerusform>Divisa in %n scene</numerusform>
         </translation>
     </message>
     <message>
         <source>Scene</source>
-        <translation type="unfinished"></translation>
+        <translation>Scena</translation>
     </message>
     <message numerus="yes">
         <source>Added %n marker(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Aggiunto %n marcatore</numerusform>
+            <numerusform>Aggiunti %n marcatori</numerusform>
         </translation>
     </message>
     <message>
         <source>No new markers to add</source>
-        <translation type="unfinished"></translation>
+        <translation>Nessun nuovo marcatore da aggiungere</translation>
     </message>
 </context>
 <context>
@@ -23484,19 +23484,19 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Split at scenes</source>
-        <translation type="unfinished"></translation>
+        <translation>Dividi alle scene</translation>
     </message>
     <message>
         <source>Cut the selected clip at every detected shot boundary</source>
-        <translation type="unfinished"></translation>
+        <translation>Taglia la clip selezionata a ogni cambio di inquadratura rilevato</translation>
     </message>
     <message>
         <source>Add markers at scenes</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiungi marcatori alle scene</translation>
     </message>
     <message>
         <source>Drop a timeline marker at every detected shot boundary</source>
-        <translation type="unfinished"></translation>
+        <translation>Inserisci un marcatore sulla timeline a ogni cambio di inquadratura rilevato</translation>
     </message>
     <message>
         <source>Identify objects</source>
@@ -23606,63 +23606,63 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>SearchIndex</name>
     <message>
         <source>Ask: “%1”</source>
-        <translation type="unfinished"></translation>
+        <translation>Chiedi: “%1”</translation>
     </message>
     <message>
         <source>Run as an editing command</source>
-        <translation type="unfinished"></translation>
+        <translation>Esegui come comando di modifica</translation>
     </message>
     <message>
         <source>Install the Command Bar Model to run commands like this</source>
-        <translation type="unfinished"></translation>
+        <translation>Installa Command Bar Model per eseguire comandi come questo</translation>
     </message>
     <message>
         <source>Install the Command Bar Model to run editing commands</source>
-        <translation type="unfinished"></translation>
+        <translation>Installa Command Bar Model per eseguire comandi di modifica</translation>
     </message>
     <message>
         <source>A small local model, about 490 MB</source>
-        <translation type="unfinished"></translation>
+        <translation>Un piccolo modello locale, circa 490 MB</translation>
     </message>
     <message>
         <source>Split it at the playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>Dividi alla testina di riproduzione</translation>
     </message>
     <message>
         <source>Fade in over half a second</source>
-        <translation type="unfinished"></translation>
+        <translation>Dissolvenza in entrata in mezzo secondo</translation>
     </message>
     <message>
         <source>Fade out for 1.5 seconds</source>
-        <translation type="unfinished"></translation>
+        <translation>Dissolvenza in uscita per 1,5 secondi</translation>
     </message>
     <message>
         <source>Make it black and white</source>
-        <translation type="unfinished"></translation>
+        <translation>Rendi in bianco e nero</translation>
     </message>
     <message>
         <source>Speed this up to 1.5x</source>
-        <translation type="unfinished"></translation>
+        <translation>Accelera a 1,5x</translation>
     </message>
     <message>
         <source>Set the volume to 50%</source>
-        <translation type="unfinished"></translation>
+        <translation>Imposta il volume al 50%</translation>
     </message>
     <message>
         <source>Mute this clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Disattiva audio di questa clip</translation>
     </message>
     <message>
         <source>Add a title that says Hello</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiungi un titolo che dice Ciao</translation>
     </message>
     <message>
         <source>Go to 10 seconds</source>
-        <translation type="unfinished"></translation>
+        <translation>Vai a 10 secondi</translation>
     </message>
     <message>
         <source>Jump to the start</source>
-        <translation type="unfinished"></translation>
+        <translation>Salta all&apos;inizio</translation>
     </message>
     <message>
         <source>Not available now</source>
@@ -23690,11 +23690,11 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Pre-rendered sections</source>
-        <translation type="unfinished"></translation>
+        <translation>Sezioni pre-renderizzate</translation>
     </message>
     <message>
         <source>Install</source>
-        <translation type="unfinished">Installa</translation>
+        <translation>Installa</translation>
     </message>
     <message>
         <source>Crop video</source>
@@ -23848,7 +23848,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Remove background</source>
-        <translation type="unfinished"></translation>
+        <translation>Rimuovi sfondo</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -23899,7 +23899,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Remove background</source>
-        <translation type="unfinished"></translation>
+        <translation>Rimuovi sfondo</translation>
     </message>
     <message>
         <source>Could not create a cutout file</source>
@@ -23931,7 +23931,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Select a video or image clip to cut out</source>
-        <translation type="unfinished"></translation>
+        <translation>Seleziona una clip video o immagine da ritagliare</translation>
     </message>
     <message>
         <source>That object mask changed while it was being refined</source>
@@ -23973,7 +23973,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>SegmentationWindow</name>
     <message>
         <source>Remove background</source>
-        <translation type="unfinished"></translation>
+        <translation>Rimuovi sfondo</translation>
     </message>
     <message>
         <source>Anything (click to pick)</source>
@@ -24123,11 +24123,11 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Commands in search (Ctrl+K)</source>
-        <translation type="unfinished"></translation>
+        <translation>Comandi nella ricerca (Ctrl+K)</translation>
     </message>
     <message>
         <source>Type a sentence such as &quot;split at 12 seconds&quot; in search and run it as an editing command. Needs the Command Bar Model and llama.cpp runtime add-ons; runs on this device.</source>
-        <translation type="unfinished"></translation>
+        <translation>Digita una frase come "dividi a 12 secondi" nella ricerca ed eseguila come comando di modifica. Richiede i componenti aggiuntivi Command Bar Model e runtime llama.cpp; viene eseguito su questo dispositivo.</translation>
     </message>
     <message>
         <source>Cloud</source>
@@ -24281,7 +24281,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>This theme has a dark and a light variant, and follows your system’s light or dark setting.</source>
-        <translation type="unfinished"></translation>
+        <translation>Questo tema ha una variante scura e una chiara e segue l&apos;impostazione chiara o scura del sistema.</translation>
     </message>
     <message>
         <source>Translucent windows</source>
@@ -24473,115 +24473,115 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>SettingsControllersPage</name>
     <message>
         <source>Controllers</source>
-        <translation type="unfinished"></translation>
+        <translation>Controller</translation>
     </message>
     <message>
         <source>Devices</source>
-        <translation type="unfinished">Dispositivi</translation>
+        <translation>Dispositivi</translation>
     </message>
     <message>
         <source>Use game controllers</source>
-        <translation type="unfinished"></translation>
+        <translation>Usa controller di gioco</translation>
     </message>
     <message>
         <source>Fly the 3D view and drive the timeline from a gamepad.</source>
-        <translation type="unfinished"></translation>
+        <translation>Vola nella vista 3D e controlla la timeline da un gamepad.</translation>
     </message>
     <message>
         <source>This build has no game controller support.</source>
-        <translation type="unfinished"></translation>
+        <translation>Questa build non supporta i controller di gioco.</translation>
     </message>
     <message>
         <source>Connected controllers</source>
-        <translation type="unfinished"></translation>
+        <translation>Controller collegati</translation>
     </message>
     <message>
         <source>None found. Plug one in or pair it over Bluetooth.</source>
-        <translation type="unfinished"></translation>
+        <translation>Nessuno trovato. Collegarne uno o associarlo tramite Bluetooth.</translation>
     </message>
     <message>
         <source> · gyro</source>
-        <translation type="unfinished"></translation>
+        <translation> · giroscopio</translation>
     </message>
     <message>
         <source> · rumble</source>
-        <translation type="unfinished"></translation>
+        <translation> · vibrazione</translation>
     </message>
     <message>
         <source>Test</source>
-        <translation type="unfinished">Verifica</translation>
+        <translation>Verifica</translation>
     </message>
     <message>
         <source>Move the sticks and press buttons to see what the editor receives.</source>
-        <translation type="unfinished"></translation>
+        <translation>Muovi le levette e premi i pulsanti per vedere cosa riceve l&apos;editor.</translation>
     </message>
     <message>
         <source>Sticks</source>
-        <translation type="unfinished"></translation>
+        <translation>Levette</translation>
     </message>
     <message>
         <source>Dead zone</source>
-        <translation type="unfinished"></translation>
+        <translation>Zona morta</translation>
     </message>
     <message>
         <source>How far a stick must move before it counts. Raise it if the view drifts on its own.</source>
-        <translation type="unfinished"></translation>
+        <translation>Quanto deve spostarsi una levetta prima di essere rilevata. Aumentala se la vista deriva da sola.</translation>
     </message>
     <message>
         <source>Response curve</source>
-        <translation type="unfinished"></translation>
+        <translation>Curva di risposta</translation>
     </message>
     <message>
         <source>1 is linear. Higher values give finer control near the centre.</source>
-        <translation type="unfinished"></translation>
+        <translation>1 è lineare. Valori più alti offrono un controllo più fine vicino al centro.</translation>
     </message>
     <message>
         <source>Look speed</source>
-        <translation type="unfinished"></translation>
+        <translation>Velocità visuale</translation>
     </message>
     <message>
         <source>Degrees per second at full right-stick deflection in 3D fly mode.</source>
-        <translation type="unfinished"></translation>
+        <translation>Gradi al secondo alla massima inclinazione della levetta destra in modalità volo 3D.</translation>
     </message>
     <message>
         <source>Motion and feedback</source>
-        <translation type="unfinished"></translation>
+        <translation>Movimento e feedback</translation>
     </message>
     <message>
         <source>Gyro aiming</source>
-        <translation type="unfinished"></translation>
+        <translation>Mira con giroscopio</translation>
     </message>
     <message>
         <source>Tilt the controller to aim the camera in 3D fly mode.</source>
-        <translation type="unfinished"></translation>
+        <translation>Inclina il controller per orientare la videocamera in modalità volo 3D.</translation>
     </message>
     <message>
         <source>Gyro sensitivity</source>
-        <translation type="unfinished"></translation>
+        <translation>Sensibilità giroscopio</translation>
     </message>
     <message>
         <source>Scales how far the view turns for a given tilt.</source>
-        <translation type="unfinished"></translation>
+        <translation>Scala quanto ruota la vista per una data inclinazione.</translation>
     </message>
     <message>
         <source>Rumble feedback</source>
-        <translation type="unfinished"></translation>
+        <translation>Feedback vibrazione</translation>
     </message>
     <message>
         <source>A short pulse when scrubbing crosses a cut or marker and when a gizmo snaps.</source>
-        <translation type="unfinished"></translation>
+        <translation>Un breve impulso quando lo scorrimento attraversa un taglio o marcatore e quando un gizmo si aggancia.</translation>
     </message>
     <message>
         <source>Button bindings</source>
-        <translation type="unfinished"></translation>
+        <translation>Associazioni pulsanti</translation>
     </message>
     <message>
         <source>Gamepad buttons are bound like keys, in the Keyboard shortcuts page: add a binding and press a controller button.</source>
-        <translation type="unfinished"></translation>
+        <translation>I pulsanti del gamepad si associano come i tasti, nella pagina Scorciatoie da tastiera: aggiungi un&apos;associazione e premi un pulsante del controller.</translation>
     </message>
     <message>
         <source>Open shortcuts</source>
-        <translation type="unfinished"></translation>
+        <translation>Apri scorciatoie</translation>
     </message>
 </context>
 <context>
@@ -24599,86 +24599,86 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>SettingsExportPage</name>
     <message>
         <source>Export</source>
-        <translation type="unfinished">Esporta</translation>
+        <translation>Esporta</translation>
     </message>
     <message>
         <source>Encoding</source>
-        <translation type="unfinished"></translation>
+        <translation>Codifica</translation>
     </message>
     <message>
         <source>Prefer hardware encoder for new exports</source>
-        <translation type="unfinished">Preferisci codificatore hardware per le nuove esportazioni</translation>
+        <translation>Preferisci codificatore hardware per le nuove esportazioni</translation>
     </message>
     <message>
         <source>Start new exports on a GPU H.264 encoder when one is available. Faster, but quality per bitrate is usually lower than the default software encoder.</source>
-        <translation type="unfinished">Avvia le nuove esportazioni con un codificatore H.264 su GPU quando disponibile. Più veloce, ma la qualità per bitrate è generalmente inferiore rispetto al codificatore software predefinito.</translation>
+        <translation>Avvia le nuove esportazioni con un codificatore H.264 su GPU quando disponibile. Più veloce, ma la qualità per bitrate è generalmente inferiore rispetto al codificatore software predefinito.</translation>
     </message>
 </context>
 <context>
     <name>SettingsFarmPage</name>
     <message>
         <source>Render farm</source>
-        <translation type="unfinished"></translation>
+        <translation>Render farm</translation>
     </message>
     <message>
         <source>Coordinator</source>
-        <translation type="unfinished"></translation>
+        <translation>Coordinatore</translation>
     </message>
     <message>
         <source>Let other computers render for this one</source>
-        <translation type="unfinished"></translation>
+        <translation>Consenti ad altri computer di eseguire il rendering per questo</translation>
     </message>
     <message>
         <source>Listens for render workers on your network. Jobs sent to the farm from the Export dialog are split up between them. Only turn this on in a network you trust.</source>
-        <translation type="unfinished"></translation>
+        <translation>Resta in ascolto di worker di rendering sulla tua rete. I lavori inviati alla farm dalla finestra Esporta vengono suddivisi tra loro. Attiva questa opzione solo in una rete di cui ti fidi.</translation>
     </message>
     <message>
         <source>Port</source>
-        <translation type="unfinished">Porta</translation>
+        <translation>Porta</translation>
     </message>
     <message>
         <source>The TCP port workers connect to.</source>
-        <translation type="unfinished"></translation>
+        <translation>La porta TCP a cui si connettono i worker.</translation>
     </message>
     <message>
         <source>Token</source>
-        <translation type="unfinished"></translation>
+        <translation>Token</translation>
     </message>
     <message>
         <source>Workers need this to join %1. Paste it on the worker with --token.</source>
-        <translation type="unfinished"></translation>
+        <translation>I worker ne hanno bisogno per unirsi a %1. Incollalo sul worker con --token.</translation>
     </message>
     <message>
         <source>Workers need this to join. Paste it on the worker with --token.</source>
-        <translation type="unfinished"></translation>
+        <translation>I worker ne hanno bisogno per unirsi. Incollalo sul worker con --token.</translation>
     </message>
     <message>
         <source>Copy</source>
-        <translation type="unfinished">Copia</translation>
+        <translation>Copia</translation>
     </message>
     <message>
         <source>New token</source>
-        <translation type="unfinished"></translation>
+        <translation>Nuovo token</translation>
     </message>
     <message>
         <source>Workers using the old token are turned away the next time they connect</source>
-        <translation type="unfinished"></translation>
+        <translation>I worker che usano il vecchio token vengono respinti al prossimo tentativo di connessione</translation>
     </message>
     <message>
         <source>Worker</source>
-        <translation type="unfinished"></translation>
+        <translation>Worker</translation>
     </message>
     <message>
         <source>Media cache size</source>
-        <translation type="unfinished"></translation>
+        <translation>Dimensione cache multimediale</translation>
     </message>
     <message>
         <source>How much of a coordinator&apos;s media a worker started on this computer keeps for the next job, in GB. The least recently used files go first.</source>
-        <translation type="unfinished"></translation>
+        <translation>Quanti file multimediali di un coordinatore vengono conservati da un worker avviato su questo computer per il lavoro successivo, in GB. I file usati meno di recente vengono eliminati per primi.</translation>
     </message>
     <message>
         <source>GB</source>
-        <translation type="unfinished"></translation>
+        <translation>GB</translation>
     </message>
 </context>
 <context>
@@ -24856,63 +24856,63 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>%1 — only while it is in focus</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 — solo mentre ha il focus</translation>
     </message>
     <message>
         <source>Click + to add a shortcut, × to remove. Esc cancels.</source>
-        <translation type="unfinished"></translation>
+        <translation>Fai clic su + per aggiungere una scorciatoia, × per rimuovere. Esc annulla.</translation>
     </message>
     <message>
         <source>Shortcut preset</source>
-        <translation type="unfinished"></translation>
+        <translation>Preset scorciatoie</translation>
     </message>
     <message>
         <source>The set of keys your changes are applied on top of.</source>
-        <translation type="unfinished"></translation>
+        <translation>L&apos;insieme di tasti su cui vengono applicate le tue modifiche.</translation>
     </message>
     <message>
         <source>Reset to preset</source>
-        <translation type="unfinished"></translation>
+        <translation>Ripristina al preset</translation>
     </message>
     <message>
         <source>Removes every change you made and restores the preset&apos;s keys.</source>
-        <translation type="unfinished"></translation>
+        <translation>Rimuove ogni modifica effettuata e ripristina i tasti del preset.</translation>
     </message>
     <message>
         <source>Shortcuts reset to the preset.</source>
-        <translation type="unfinished"></translation>
+        <translation>Scorciatoie ripristinate al preset.</translation>
     </message>
     <message>
         <source>Modified</source>
-        <translation type="unfinished">Modificato</translation>
+        <translation>Modificato</translation>
     </message>
     <message>
         <source>Reset this shortcut</source>
-        <translation type="unfinished"></translation>
+        <translation>Ripristina questa scorciatoia</translation>
     </message>
     <message>
         <source>Reset shortcut for %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Ripristina scorciatoia per %1</translation>
     </message>
     <message>
         <source>Switch preset</source>
-        <translation type="unfinished"></translation>
+        <translation>Cambia preset</translation>
     </message>
     <message>
         <source>You have changed some shortcuts. Keep those changes on top of the new preset, or discard them?</source>
-        <translation type="unfinished"></translation>
+        <translation>Hai modificato alcune scorciatoie. Mantenere queste modifiche sopra il nuovo preset o scartarle?</translation>
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">Annulla</translation>
+        <translation>Annulla</translation>
     </message>
     <message>
         <source>Discard my changes</source>
-        <translation type="unfinished"></translation>
+        <translation>Scarta le mie modifiche</translation>
     </message>
     <message>
         <source>Keep my changes</source>
-        <translation type="unfinished"></translation>
+        <translation>Mantieni le mie modifiche</translation>
     </message>
 </context>
 <context>
@@ -24923,11 +24923,11 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Network &amp; internet</source>
-        <translation type="unfinished"></translation>
+        <translation>Rete e Internet</translation>
     </message>
     <message>
         <source>Internet proxy server</source>
-        <translation type="unfinished"></translation>
+        <translation>Server proxy Internet</translation>
     </message>
     <message>
         <source>How Drift reaches the internet for downloads, updates, and online services. Applies immediately.</source>
@@ -24951,7 +24951,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Proxy server details</source>
-        <translation type="unfinished"></translation>
+        <translation>Dettagli server proxy</translation>
     </message>
     <message>
         <source>Host and port of the proxy. The username and password are optional.</source>
@@ -24978,51 +24978,51 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>SettingsNotificationsPage</name>
     <message>
         <source>Notifications</source>
-        <translation type="unfinished">Notifiche</translation>
+        <translation>Notifiche</translation>
     </message>
     <message>
         <source>Extras</source>
-        <translation type="unfinished">Extra</translation>
+        <translation>Extra</translation>
     </message>
     <message>
         <source>Remind about essential packs</source>
-        <translation type="unfinished">Ricorda i pacchetti essenziali</translation>
+        <translation>Ricorda i pacchetti essenziali</translation>
     </message>
     <message>
         <source>Pulse the Extras icon when the video, transitions, and audio packs are not installed.</source>
-        <translation type="unfinished">Fai pulsare l&apos;icona Extra quando i pacchetti video, transizioni e audio non sono installati.</translation>
+        <translation>Fai pulsare l&apos;icona Extra quando i pacchetti video, transizioni e audio non sono installati.</translation>
     </message>
     <message>
         <source>Remind about pack updates</source>
-        <translation type="unfinished">Ricorda gli aggiornamenti dei pacchetti</translation>
+        <translation>Ricorda gli aggiornamenti dei pacchetti</translation>
     </message>
     <message>
         <source>Pulse the Extras icon when updates are available for packs you already have installed.</source>
-        <translation type="unfinished">Fai pulsare l&apos;icona Extra quando sono disponibili aggiornamenti per i pacchetti già installati.</translation>
+        <translation>Fai pulsare l&apos;icona Extra quando sono disponibili aggiornamenti per i pacchetti già installati.</translation>
     </message>
     <message>
         <source>Agents</source>
-        <translation type="unfinished">Agenti</translation>
+        <translation>Agenti</translation>
     </message>
     <message>
         <source>Notifications for agent actions</source>
-        <translation type="unfinished">Notifiche per le azioni dell&apos;agente</translation>
+        <translation>Notifiche per le azioni dell&apos;agente</translation>
     </message>
     <message>
         <source>Which pop-ups an agent&apos;s own edits show you. Errors always show.</source>
-        <translation type="unfinished">Quali notifiche a comparsa mostrare per le modifiche dell&apos;agente. Gli errori vengono sempre mostrati.</translation>
+        <translation>Quali notifiche a comparsa mostrare per le modifiche dell&apos;agente. Gli errori vengono sempre mostrati.</translation>
     </message>
     <message>
         <source>All</source>
-        <translation type="unfinished">Tutti</translation>
+        <translation>Tutti</translation>
     </message>
     <message>
         <source>Problems only</source>
-        <translation type="unfinished">Solo problemi</translation>
+        <translation>Solo problemi</translation>
     </message>
     <message>
         <source>None (errors still show)</source>
-        <translation type="unfinished">Nessuna (gli errori vengono comunque mostrati)</translation>
+        <translation>Nessuna (gli errori vengono comunque mostrati)</translation>
     </message>
 </context>
 <context>
@@ -25033,7 +25033,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Personalize</source>
-        <translation type="unfinished"></translation>
+        <translation>Personalizza</translation>
     </message>
     <message>
         <source>Appearance</source>
@@ -25053,7 +25053,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Control surfaces</source>
-        <translation type="unfinished"></translation>
+        <translation>Superfici di controllo</translation>
     </message>
     <message>
         <source>Preview</source>
@@ -25061,7 +25061,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Controllers</source>
-        <translation type="unfinished"></translation>
+        <translation>Controller</translation>
     </message>
     <message>
         <source>Performance</source>
@@ -25069,15 +25069,15 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Storage &amp; media</source>
-        <translation type="unfinished"></translation>
+        <translation>Archiviazione e media</translation>
     </message>
     <message>
         <source>Export</source>
-        <translation type="unfinished">Esporta</translation>
+        <translation>Esporta</translation>
     </message>
     <message>
         <source>Render farm</source>
-        <translation type="unfinished"></translation>
+        <translation>Render farm</translation>
     </message>
     <message>
         <source>Audio</source>
@@ -25089,11 +25089,11 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Notifications</source>
-        <translation type="unfinished">Notifiche</translation>
+        <translation>Notifiche</translation>
     </message>
     <message>
         <source>Network &amp; internet</source>
-        <translation type="unfinished"></translation>
+        <translation>Rete e Internet</translation>
     </message>
     <message>
         <source>About</source>
@@ -25148,59 +25148,59 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Graphics</source>
-        <translation type="unfinished"></translation>
+        <translation>Grafica</translation>
     </message>
     <message>
         <source>Faster preview (experimental)</source>
-        <translation type="unfinished">Anteprima più veloce (sperimentale)</translation>
+        <translation>Anteprima più veloce (sperimentale)</translation>
     </message>
     <message>
         <source>Can make playback smoother by keeping video on the graphics card. Turn it off if the picture looks wrong. Takes effect after restart.</source>
-        <translation type="unfinished">Può rendere la riproduzione più fluida mantenendo il video sulla scheda grafica. Disattivalo se l&apos;immagine presenta anomalie. Diventa effettivo dopo il riavvio.</translation>
+        <translation>Può rendere la riproduzione più fluida mantenendo il video sulla scheda grafica. Disattivalo se l&apos;immagine presenta anomalie. Diventa effettivo dopo il riavvio.</translation>
     </message>
     <message>
         <source>Graphics card</source>
-        <translation type="unfinished">Scheda grafica</translation>
+        <translation>Scheda grafica</translation>
     </message>
     <message>
         <source>Which graphics card Drift runs on. High performance keeps video decoded on an NVIDIA card on that card; power saving uses less battery. Takes effect after restart.</source>
-        <translation type="unfinished">Scheda grafica su cui viene eseguito Drift. Alte prestazioni mantiene sulla scheda NVIDIA i video decodificati su di essa; Risparmio energetico consuma meno batteria. Diventa effettivo dopo il riavvio.</translation>
+        <translation>Scheda grafica su cui viene eseguito Drift. Alte prestazioni mantiene sulla scheda NVIDIA i video decodificati su di essa; Risparmio energetico consuma meno batteria. Diventa effettivo dopo il riavvio.</translation>
     </message>
     <message>
         <source>Windows default</source>
-        <translation type="unfinished">Predefinito di Windows</translation>
+        <translation>Predefinito di Windows</translation>
     </message>
     <message>
         <source>Power saving (integrated GPU)</source>
-        <translation type="unfinished">Risparmio energetico (GPU integrata)</translation>
+        <translation>Risparmio energetico (GPU integrata)</translation>
     </message>
     <message>
         <source>High performance (discrete GPU)</source>
-        <translation type="unfinished">Alte prestazioni (GPU dedicata)</translation>
+        <translation>Alte prestazioni (GPU dedicata)</translation>
     </message>
     <message>
         <source>Choose which graphics card Drift runs on in Windows Settings, under Display &gt; Graphics. Takes effect after restart.</source>
-        <translation type="unfinished">Scegli la scheda grafica su cui eseguire Drift nelle Impostazioni di Windows, in Schermo &gt; Grafica. Ha effetto dopo il riavvio.</translation>
+        <translation>Scegli la scheda grafica su cui eseguire Drift nelle Impostazioni di Windows, in Schermo &gt; Grafica. Ha effetto dopo il riavvio.</translation>
     </message>
     <message>
         <source>Open graphics settings</source>
-        <translation type="unfinished">Apri impostazioni grafiche</translation>
+        <translation>Apri impostazioni grafiche</translation>
     </message>
     <message>
         <source>Advanced tuning</source>
-        <translation type="unfinished"></translation>
+        <translation>Ottimizzazione avanzata</translation>
     </message>
     <message>
         <source>Memory use and playback behaviour. The defaults suit most machines; changing them can make playback stutter or use far more memory. Most changes apply immediately.</source>
-        <translation type="unfinished"></translation>
+        <translation>Uso della memoria e comportamento di riproduzione. I valori predefiniti vanno bene per la maggior parte dei computer; modificarli può rendere la riproduzione a scatti o usare molta più memoria. La maggior parte delle modifiche si applica subito.</translation>
     </message>
     <message>
         <source>Hide</source>
-        <translation type="unfinished">Nascondi</translation>
+        <translation>Nascondi</translation>
     </message>
     <message>
         <source>Show</source>
-        <translation type="unfinished"></translation>
+        <translation>Mostra</translation>
     </message>
     <message>
         <source>Playback</source>
@@ -25208,43 +25208,43 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Skip frames when playback falls behind</source>
-        <translation type="unfinished"></translation>
+        <translation>Salta fotogrammi quando la riproduzione resta indietro</translation>
     </message>
     <message>
         <source>Skip frames that are late by more than</source>
-        <translation type="unfinished"></translation>
+        <translation>Salta i fotogrammi in ritardo di oltre</translation>
     </message>
     <message>
         <source>Playback buffer</source>
-        <translation type="unfinished"></translation>
+        <translation>Buffer di riproduzione</translation>
     </message>
     <message>
         <source>Keep the playback buffer full</source>
-        <translation type="unfinished"></translation>
+        <translation>Mantieni pieno il buffer di riproduzione</translation>
     </message>
     <message>
         <source>Preview memory</source>
-        <translation type="unfinished"></translation>
+        <translation>Memoria anteprima</translation>
     </message>
     <message>
         <source>Scrubbing memory per clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Memoria di scorrimento per clip</translation>
     </message>
     <message>
         <source>Effects workspace: buffer count</source>
-        <translation type="unfinished"></translation>
+        <translation>Area di lavoro Effetti: numero di buffer</translation>
     </message>
     <message>
         <source>Effects workspace: video memory limit</source>
-        <translation type="unfinished"></translation>
+        <translation>Area di lavoro Effetti: limite memoria video</translation>
     </message>
     <message>
         <source>Graphics card image cache: image count</source>
-        <translation type="unfinished"></translation>
+        <translation>Cache immagini scheda grafica: numero di immagini</translation>
     </message>
     <message>
         <source>Graphics card image cache: video memory limit</source>
-        <translation type="unfinished"></translation>
+        <translation>Cache immagini scheda grafica: limite memoria video</translation>
     </message>
     <message>
         <source>Skip preview frames that finish this far behind the playhead, instead of showing them late. Can reduce slow-motion at clip cuts on slow machines. Off never drops a frame for being late.</source>
@@ -25319,143 +25319,143 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>SettingsPersonalizePage</name>
     <message>
         <source>Personalize</source>
-        <translation type="unfinished"></translation>
+        <translation>Personalizza</translation>
     </message>
     <message>
         <source>About you</source>
-        <translation type="unfinished"></translation>
+        <translation>Su di te</translation>
     </message>
     <message>
         <source>What you make</source>
-        <translation type="unfinished"></translation>
+        <translation>Cosa realizzi</translation>
     </message>
     <message>
         <source>Used to suggest sensible defaults for new projects.</source>
-        <translation type="unfinished"></translation>
+        <translation>Usato per suggerire impostazioni predefinite adatte per i nuovi progetti.</translation>
     </message>
     <message>
         <source>Not set</source>
-        <translation type="unfinished"></translation>
+        <translation>Non impostato</translation>
     </message>
     <message>
         <source>YouTube videos</source>
-        <translation type="unfinished"></translation>
+        <translation>Video YouTube</translation>
     </message>
     <message>
         <source>Shorts and Reels</source>
-        <translation type="unfinished"></translation>
+        <translation>Shorts e Reels</translation>
     </message>
     <message>
         <source>Films</source>
-        <translation type="unfinished"></translation>
+        <translation>Film</translation>
     </message>
     <message>
         <source>Podcasts</source>
-        <translation type="unfinished"></translation>
+        <translation>Podcast</translation>
     </message>
     <message>
         <source>Tutorials</source>
-        <translation type="unfinished"></translation>
+        <translation>Tutorial</translation>
     </message>
     <message>
         <source>Experience with video editing</source>
-        <translation type="unfinished"></translation>
+        <translation>Esperienza nel montaggio video</translation>
     </message>
     <message>
         <source>First time hides the Studio workspaces. You can show any of them again below.</source>
-        <translation type="unfinished"></translation>
+        <translation>Prima volta nasconde le aree di lavoro Studio. Puoi mostrarle di nuovo qui sotto.</translation>
     </message>
     <message>
         <source>First time</source>
-        <translation type="unfinished"></translation>
+        <translation>Prima volta</translation>
     </message>
     <message>
         <source>Some experience</source>
-        <translation type="unfinished"></translation>
+        <translation>Un po&apos; di esperienza</translation>
     </message>
     <message>
         <source>Pro</source>
-        <translation type="unfinished"></translation>
+        <translation>Pro</translation>
     </message>
     <message>
         <source>Working with AI agents</source>
-        <translation type="unfinished"></translation>
+        <translation>Lavoro con agenti IA</translation>
     </message>
     <message>
         <source>None hides the AI and Procedural workspaces and the Ask button in the header.</source>
-        <translation type="unfinished"></translation>
+        <translation>Nessuno nasconde le aree di lavoro IA e Procedurale e il pulsante Chiedi nell&apos;intestazione.</translation>
     </message>
     <message>
         <source>None</source>
-        <translation type="unfinished">Nessuno</translation>
+        <translation>Nessuno</translation>
     </message>
     <message>
         <source>Some</source>
-        <translation type="unfinished"></translation>
+        <translation>Un po&apos;</translation>
     </message>
     <message>
         <source>Lots</source>
-        <translation type="unfinished"></translation>
+        <translation>Molto</translation>
     </message>
     <message>
         <source>Look</source>
-        <translation type="unfinished"></translation>
+        <translation>Aspetto</translation>
     </message>
     <message>
         <source>Accent colour</source>
-        <translation type="unfinished">Colore accento</translation>
+        <translation>Colore accento</translation>
     </message>
     <message>
         <source>Colours buttons, selections and highlights on top of the current theme.</source>
-        <translation type="unfinished"></translation>
+        <translation>Colora pulsanti, selezioni ed evidenziazioni sopra il tema corrente.</translation>
     </message>
     <message>
         <source>Labels under panel tabs</source>
-        <translation type="unfinished"></translation>
+        <translation>Etichette sotto le schede del pannello</translation>
     </message>
     <message>
         <source>Show a name under each icon on the side tab rails.</source>
-        <translation type="unfinished"></translation>
+        <translation>Mostra un nome sotto ogni icona sulle barre laterali delle schede.</translation>
     </message>
     <message>
         <source>Hints</source>
-        <translation type="unfinished"></translation>
+        <translation>Suggerimenti</translation>
     </message>
     <message>
         <source>Show hints</source>
-        <translation type="unfinished"></translation>
+        <translation>Mostra suggerimenti</translation>
     </message>
     <message>
         <source>Short tips and suggestions that appear as you work.</source>
-        <translation type="unfinished"></translation>
+        <translation>Brevi consigli e suggerimenti che appaiono mentre lavori.</translation>
     </message>
     <message>
         <source>Reset dismissed tips</source>
-        <translation type="unfinished"></translation>
+        <translation>Ripristina suggerimenti chiusi</translation>
     </message>
     <message>
         <source>Bring back every tip and suggestion you closed. They reappear the next time you open the panel they belong to.</source>
-        <translation type="unfinished"></translation>
+        <translation>Ripristina tutti i consigli e suggerimenti che hai chiuso. Riapariranno la prossima volta che aprirai il pannello a cui appartengono.</translation>
     </message>
     <message>
         <source>Reset tips</source>
-        <translation type="unfinished"></translation>
+        <translation>Ripristina suggerimenti</translation>
     </message>
     <message>
         <source>Tips will show again</source>
-        <translation type="unfinished"></translation>
+        <translation>I suggerimenti verranno mostrati di nuovo</translation>
     </message>
     <message>
         <source>Workspaces</source>
-        <translation type="unfinished">Aree di lavoro</translation>
+        <translation>Aree di lavoro</translation>
     </message>
     <message>
         <source>Workspaces in the switcher</source>
-        <translation type="unfinished"></translation>
+        <translation>Aree di lavoro nel selettore</translation>
     </message>
     <message>
         <source>Hidden workspaces stay reachable from search (Ctrl+K) and their Alt+number shortcuts. Edit is always shown.</source>
-        <translation type="unfinished"></translation>
+        <translation>Le aree di lavoro nascoste restano accessibili dalla ricerca (Ctrl+K) e dalle relative scorciatoie Alt+numero. Modifica è sempre mostrata.</translation>
     </message>
 </context>
 <context>
@@ -25562,365 +25562,365 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>3D view</source>
-        <translation type="unfinished"></translation>
+        <translation>Vista 3D</translation>
     </message>
     <message>
         <source>Fly look</source>
-        <translation type="unfinished"></translation>
+        <translation>Sguardo in volo</translation>
     </message>
     <message>
         <source>How the mouse turns the view in fly mode. Mouse look locks the pointer; steering turns toward the pointer and suits touchpads.</source>
-        <translation type="unfinished"></translation>
+        <translation>Come il mouse ruota la vista in modalità volo. Sguardo con mouse blocca il puntatore; sterzata ruota verso il puntatore ed è adatta ai touchpad.</translation>
     </message>
     <message>
         <source>Mouse look (locked pointer)</source>
-        <translation type="unfinished"></translation>
+        <translation>Sguardo con mouse (puntatore bloccato)</translation>
     </message>
     <message>
         <source>Steer toward pointer</source>
-        <translation type="unfinished"></translation>
+        <translation>Sterza verso il puntatore</translation>
     </message>
     <message>
         <source>Recording smoothing</source>
-        <translation type="unfinished"></translation>
+        <translation>Smussamento registrazione</translation>
     </message>
     <message>
         <source>How much a recorded camera flight or clip motion is thinned into keyframes. Higher gives fewer, smoother keys.</source>
-        <translation type="unfinished"></translation>
+        <translation>Quanto viene semplificato in fotogrammi chiave un volo di videocamera o un movimento clip registrato. Valori più alti generano meno fotogrammi chiave e più fluidi.</translation>
     </message>
     <message>
         <source>Smoothing</source>
-        <translation type="unfinished">Attenuazione</translation>
+        <translation>Attenuazione</translation>
     </message>
 </context>
 <context>
     <name>SettingsStoragePage</name>
     <message>
         <source>Storage &amp; media</source>
-        <translation type="unfinished"></translation>
+        <translation>Archiviazione e media</translation>
     </message>
     <message>
         <source>%1 GB</source>
-        <translation type="unfinished">%1 GB</translation>
+        <translation>%1 GB</translation>
     </message>
     <message>
         <source>%1 MB</source>
-        <translation type="unfinished">%1 MB</translation>
+        <translation>%1 MB</translation>
     </message>
     <message>
         <source>Cache</source>
-        <translation type="unfinished">Cache</translation>
+        <translation>Cache</translation>
     </message>
     <message>
         <source>%1 used</source>
-        <translation type="unfinished">%1 in uso</translation>
+        <translation>%1 in uso</translation>
     </message>
     <message>
         <source>Clear cache</source>
-        <translation type="unfinished">Cancella cache</translation>
+        <translation>Cancella cache</translation>
     </message>
     <message>
         <source>Cache location</source>
-        <translation type="unfinished">Posizione della cache</translation>
+        <translation>Posizione della cache</translation>
     </message>
     <message>
         <source>%1. Takes effect after restart.</source>
-        <translation type="unfinished">%1. Diventerà effettivo dopo il riavvio.</translation>
+        <translation>%1. Diventerà effettivo dopo il riavvio.</translation>
     </message>
     <message>
         <source>Reset</source>
-        <translation type="unfinished">Reimposta</translation>
+        <translation>Reimposta</translation>
     </message>
     <message>
         <source>Change…</source>
-        <translation type="unfinished">Cambia…</translation>
+        <translation>Cambia…</translation>
     </message>
     <message>
         <source>Preview copies (proxies)</source>
-        <translation type="unfinished"></translation>
+        <translation>Copie di anteprima (proxy)</translation>
     </message>
     <message>
         <source>Use preview copies for playback</source>
-        <translation type="unfinished"></translation>
+        <translation>Usa copie di anteprima per la riproduzione</translation>
     </message>
     <message>
         <source>Play clips from their low-resolution preview copies (proxies) where one exists. Export always uses the original media.</source>
-        <translation type="unfinished"></translation>
+        <translation>Riproduci le clip dalle loro copie di anteprima a bassa risoluzione (proxy) quando esistono. L&apos;esportazione usa sempre i file originali.</translation>
     </message>
     <message>
         <source>Suggest preview copies on import</source>
-        <translation type="unfinished"></translation>
+        <translation>Suggerisci copie di anteprima all&apos;importazione</translation>
     </message>
     <message>
         <source>What to do when imported footage may preview slowly.</source>
-        <translation type="unfinished">Cosa fare quando i filmati importati potrebbero essere riprodotti lentamente in anteprima.</translation>
+        <translation>Cosa fare quando i filmati importati potrebbero essere riprodotti lentamente in anteprima.</translation>
     </message>
     <message>
         <source>Ask</source>
-        <translation type="unfinished">Chiedi</translation>
+        <translation>Chiedi</translation>
     </message>
     <message>
         <source>Always create preview copies</source>
-        <translation type="unfinished"></translation>
+        <translation>Crea sempre copie di anteprima</translation>
     </message>
     <message>
         <source>Never ask</source>
-        <translation type="unfinished">Non chiedere mai</translation>
+        <translation>Non chiedere mai</translation>
     </message>
     <message>
         <source>Preview copy resolution</source>
-        <translation type="unfinished"></translation>
+        <translation>Risoluzione copie di anteprima</translation>
     </message>
     <message>
         <source>Size of new preview copies. Copies made at another size are not used until you create them again.</source>
-        <translation type="unfinished"></translation>
+        <translation>Dimensione delle nuove copie di anteprima. Le copie create a un&apos;altra dimensione non vengono usate finché non le ricrei.</translation>
     </message>
     <message>
         <source>360p</source>
-        <translation type="unfinished">360p</translation>
+        <translation>360p</translation>
     </message>
     <message>
         <source>540p</source>
-        <translation type="unfinished">540p</translation>
+        <translation>540p</translation>
     </message>
     <message>
         <source>720p</source>
-        <translation type="unfinished">720p</translation>
+        <translation>720p</translation>
     </message>
     <message>
         <source>1080p</source>
-        <translation type="unfinished">1080p</translation>
+        <translation>1080p</translation>
     </message>
     <message>
         <source>Save screen and camera recordings</source>
-        <translation type="unfinished"></translation>
+        <translation>Salva registrazioni schermo e videocamera</translation>
     </message>
     <message>
         <source>Where Drift puts the recordings it makes. A recording is the only copy of what it caught, so Drift’s cache is not an option here — it gets cleared. Changing this doesn’t move recordings you already made.</source>
-        <translation type="unfinished"></translation>
+        <translation>Dove Drift salva le registrazioni che effettua. Una registrazione è l&apos;unica copia di ciò che è stato catturato, quindi la cache di Drift non è un&apos;opzione qui — viene svuotata. Modificare questa opzione non sposta le registrazioni già create.</translation>
     </message>
     <message>
         <source>Folder for recordings</source>
-        <translation type="unfinished"></translation>
+        <translation>Cartella per le registrazioni</translation>
     </message>
     <message>
         <source>In my Movies folder</source>
-        <translation type="unfinished"></translation>
+        <translation>Nella mia cartella Filmati</translation>
     </message>
     <message>
         <source>Beside the project</source>
-        <translation type="unfinished"></translation>
+        <translation>Accanto al progetto</translation>
     </message>
     <message>
         <source>Until the project is saved, recordings go to your Movies folder.</source>
-        <translation type="unfinished"></translation>
+        <translation>Finché il progetto non viene salvato, le registrazioni vanno nella cartella Filmati.</translation>
     </message>
     <message>
         <source>Save preview copies and reversed clips</source>
-        <translation type="unfinished"></translation>
+        <translation>Salva copie di anteprima e clip invertite</translation>
     </message>
     <message>
         <source>Where Drift saves the files it makes from your media. Changing the folder doesn’t move or delete anything. Proxies in the previous folder are no longer found; choosing that folder again finds them.</source>
-        <translation type="unfinished"></translation>
+        <translation>Dove Drift salva i file che crea dai tuoi media. Cambiare cartella non sposta né elimina nulla. I proxy nella cartella precedente non vengono più trovati; scegliendo di nuovo quella cartella vengono ritrovati.</translation>
     </message>
     <message>
         <source>Folder for proxies</source>
-        <translation type="unfinished"></translation>
+        <translation>Cartella per i proxy</translation>
     </message>
     <message>
         <source>Beside the original</source>
-        <translation type="unfinished"></translation>
+        <translation>Accanto all&apos;originale</translation>
     </message>
     <message>
         <source>In Drift’s cache</source>
-        <translation type="unfinished"></translation>
+        <translation>Nella cache di Drift</translation>
     </message>
     <message>
         <source>In this folder…</source>
-        <translation type="unfinished"></translation>
+        <translation>In questa cartella…</translation>
     </message>
     <message>
         <source>No folder chosen</source>
-        <translation type="unfinished"></translation>
+        <translation>Nessuna cartella scelta</translation>
     </message>
     <message>
         <source>Choose…</source>
-        <translation type="unfinished"></translation>
+        <translation>Scegli…</translation>
     </message>
     <message>
         <source>Drift’s files in this folder: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>File di Drift in questa cartella: %1</translation>
     </message>
     <message>
         <source>0 B</source>
-        <translation type="unfinished">0 B</translation>
+        <translation>0 B</translation>
     </message>
     <message>
         <source>Drift’s cache is pruned when it passes its size limit.</source>
-        <translation type="unfinished"></translation>
+        <translation>La cache di Drift viene ripulita quando supera il limite di dimensione.</translation>
     </message>
     <message>
         <source>Preview copy name patterns</source>
-        <translation type="unfinished"></translation>
+        <translation>Modelli di nome per le copie di anteprima</translation>
     </message>
     <message>
         <source>Linking a proxy teaches Drift its name pattern. Proxies next to your media that match a pattern below link automatically.</source>
-        <translation type="unfinished">Il collegamento di un proxy permette a Drift di apprenderne il modello del nome. I proxy accanto ai file multimediali corrispondenti a uno dei modelli sottostanti si collegano automaticamente.</translation>
+        <translation>Il collegamento di un proxy permette a Drift di apprenderne il modello del nome. I proxy accanto ai file multimediali corrispondenti a uno dei modelli sottostanti si collegano automaticamente.</translation>
     </message>
     <message>
         <source>Remove pattern</source>
-        <translation type="unfinished">Rimuovi modello</translation>
+        <translation>Rimuovi modello</translation>
     </message>
     <message>
         <source>Reset to defaults</source>
-        <translation type="unfinished">Reimposta ai valori predefiniti</translation>
+        <translation>Reimposta ai valori predefiniti</translation>
     </message>
 </context>
 <context>
     <name>SettingsSurfacesPage</name>
     <message>
         <source>Control surfaces</source>
-        <translation type="unfinished"></translation>
+        <translation>Superfici di controllo</translation>
     </message>
     <message>
         <source>Learn</source>
-        <translation type="unfinished"></translation>
+        <translation>Apprendimento</translation>
     </message>
     <message>
         <source>Learn mode</source>
-        <translation type="unfinished"></translation>
+        <translation>Modalità apprendimento</translation>
     </message>
     <message>
         <source>Click a parameter in the editor, such as a slider, a colour wheel or a mixer fader, then move a knob, fader or button on your device to bind it.</source>
-        <translation type="unfinished"></translation>
+        <translation>Fai clic su un parametro nell&apos;editor, come un cursore, una ruota colore o un fader del mixer, poi muovi una manopola, un fader o un pulsante sul tuo dispositivo per associarlo.</translation>
     </message>
     <message>
         <source>Waiting for a control. Move a fader or knob, or press a button, on a connected device.</source>
-        <translation type="unfinished"></translation>
+        <translation>In attesa di un controllo. Muovi un fader o una manopola, oppure premi un pulsante su un dispositivo connesso.</translation>
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">Annulla</translation>
+        <translation>Annulla</translation>
     </message>
     <message>
         <source>MIDI</source>
-        <translation type="unfinished"></translation>
+        <translation>MIDI</translation>
     </message>
     <message>
         <source>MIDI controllers</source>
-        <translation type="unfinished"></translation>
+        <translation>Controller MIDI</translation>
     </message>
     <message>
         <source>Open every MIDI controller that is plugged in, including ones that appear later.</source>
-        <translation type="unfinished"></translation>
+        <translation>Apri ogni controller MIDI collegato, inclusi quelli che appaiono in seguito.</translation>
     </message>
     <message>
         <source>Protocol: Mackie Control and HUI faders and buttons drive the mixer and transport, and follow the editor.</source>
-        <translation type="unfinished"></translation>
+        <translation>Protocollo: i fader e i pulsanti Mackie Control e HUI controllano il mixer e il trasporto e seguono l&apos;editor.</translation>
     </message>
     <message>
         <source>OSC</source>
-        <translation type="unfinished"></translation>
+        <translation>OSC</translation>
     </message>
     <message>
         <source>OSC control</source>
-        <translation type="unfinished"></translation>
+        <translation>Controllo OSC</translation>
     </message>
     <message>
         <source>Listen for OSC messages over UDP, for TouchOSC, Open Stage Control and scripts. Anything else a sender transmits shows up as a control to bind.</source>
-        <translation type="unfinished"></translation>
+        <translation>Ascolta i messaggi OSC su UDP, per TouchOSC, Open Stage Control e script. Tutto il resto trasmesso da un mittente appare come controllo da associare.</translation>
     </message>
     <message>
         <source>Listen port</source>
-        <translation type="unfinished"></translation>
+        <translation>Porta di ascolto</translation>
     </message>
     <message>
         <source>The UDP port Drift receives on.</source>
-        <translation type="unfinished"></translation>
+        <translation>La porta UDP su cui Drift riceve.</translation>
     </message>
     <message>
         <source>Feedback port</source>
-        <translation type="unfinished"></translation>
+        <translation>Porta di feedback</translation>
     </message>
     <message>
         <source>The UDP port on the sender&apos;s machine that Drift answers to.</source>
-        <translation type="unfinished"></translation>
+        <translation>La porta UDP sulla macchina del mittente a cui Drift risponde.</translation>
     </message>
     <message>
         <source>Allowed hosts</source>
-        <translation type="unfinished"></translation>
+        <translation>Host consentiti</translation>
     </message>
     <message>
         <source>One address or range per line, such as 192.168.1.40 or 10.0.0.0/24. Empty allows the local network only.</source>
-        <translation type="unfinished"></translation>
+        <translation>Un indirizzo o intervallo per riga, come 192.168.1.40 o 10.0.0.0/24. Vuoto consente solo la rete locale.</translation>
     </message>
     <message>
         <source>OSC problem</source>
-        <translation type="unfinished"></translation>
+        <translation>Problema OSC</translation>
     </message>
     <message>
         <source>Phone remote</source>
-        <translation type="unfinished"></translation>
+        <translation>Telecomando telefono</translation>
     </message>
     <message>
         <source>Let a phone running Drift act as a jog wheel, fader bank and colour trackballs for this editor over your local network.</source>
-        <translation type="unfinished"></translation>
+        <translation>Consenti a un telefono con Drift di fungere da jog wheel, banco fader e trackball colore per questo editor sulla rete locale.</translation>
     </message>
     <message>
         <source>Pair a phone</source>
-        <translation type="unfinished"></translation>
+        <translation>Associa un telefono</translation>
     </message>
     <message>
         <source>Scan the code from the Drift app on your phone, or type the code into its Remote page. It works for a few minutes.</source>
-        <translation type="unfinished"></translation>
+        <translation>Scansiona il codice dall&apos;app Drift sul telefono oppure digita il codice nella pagina Telecomando. Funziona per alcuni minuti.</translation>
     </message>
     <message>
         <source>Stop pairing</source>
-        <translation type="unfinished"></translation>
+        <translation>Interrompi associazione</translation>
     </message>
     <message>
         <source>Pair phone</source>
-        <translation type="unfinished"></translation>
+        <translation>Associa telefono</translation>
     </message>
     <message>
         <source>Connected</source>
-        <translation type="unfinished"></translation>
+        <translation>Connesso</translation>
     </message>
     <message>
         <source>Paired, not connected</source>
-        <translation type="unfinished"></translation>
+        <translation>Associato, non connesso</translation>
     </message>
     <message>
         <source>Forget</source>
-        <translation type="unfinished"></translation>
+        <translation>Dimentica</translation>
     </message>
     <message>
         <source>Use this phone as a remote</source>
-        <translation type="unfinished"></translation>
+        <translation>Usa questo telefono come telecomando</translation>
     </message>
     <message>
         <source>Pair with Drift on your computer to jog, fly the 3D view and set colours from here.</source>
-        <translation type="unfinished"></translation>
+        <translation>Associa con Drift sul computer per usare la jog, volare nella vista 3D e regolare i colori da qui.</translation>
     </message>
     <message>
         <source>Open remote</source>
-        <translation type="unfinished"></translation>
+        <translation>Apri telecomando</translation>
     </message>
     <message>
         <source>Devices</source>
-        <translation type="unfinished">Dispositivi</translation>
+        <translation>Dispositivi</translation>
     </message>
     <message>
         <source>No control surfaces</source>
-        <translation type="unfinished"></translation>
+        <translation>Nessuna superficie di controllo</translation>
     </message>
     <message>
         <source>Plug in a MIDI controller, or enable OSC or the phone remote, and it appears here.</source>
-        <translation type="unfinished"></translation>
+        <translation>Collega un controller MIDI oppure attiva OSC o il telecomando telefono, e apparirà qui.</translation>
     </message>
     <message>
         <source>Not connected</source>
-        <translation type="unfinished"></translation>
+        <translation>Non connesso</translation>
     </message>
 </context>
 <context>
@@ -25989,7 +25989,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Tracks, or time when they fit</source>
-        <translation type="unfinished"></translation>
+        <translation>Tracce, oppure tempo quando ci stanno</translation>
     </message>
     <message>
         <source>Time (left and right)</source>
@@ -26017,7 +26017,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Animation</source>
-        <translation type="unfinished">Animazione</translation>
+        <translation>Animazione</translation>
     </message>
     <message>
         <source>Auto keyframes</source>
@@ -26029,15 +26029,15 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Toolbar</source>
-        <translation type="unfinished"></translation>
+        <translation>Barra degli strumenti</translation>
     </message>
     <message>
         <source>Toolbar layout</source>
-        <translation type="unfinished">Layout della barra degli strumenti</translation>
+        <translation>Layout della barra degli strumenti</translation>
     </message>
     <message>
         <source>Choose which actions appear on the toolbar above the timeline and which go in its overflow menu.</source>
-        <translation type="unfinished">Scegli quali azioni visualizzare sulla barra sopra la timeline e quali inserire nel menu a comparsa.</translation>
+        <translation>Scegli quali azioni visualizzare sulla barra sopra la timeline e quali inserire nel menu a comparsa.</translation>
     </message>
     <message>
         <source>Defaults</source>
@@ -26092,31 +26092,31 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Orientation</source>
-        <translation type="unfinished"></translation>
+        <translation>Orientamento</translation>
     </message>
     <message>
         <source>Workspace orientation</source>
-        <translation type="unfinished">Orientamento area di lavoro</translation>
+        <translation>Orientamento area di lavoro</translation>
     </message>
     <message>
         <source>Landscape or portrait workspace. Auto follows the shape of the canvas.</source>
-        <translation type="unfinished">Area di lavoro orizzontale o verticale. Automatico segue la forma del quadro.</translation>
+        <translation>Area di lavoro orizzontale o verticale. Automatico segue la forma del quadro.</translation>
     </message>
     <message>
         <source>Auto (follow canvas)</source>
-        <translation type="unfinished">Automatico (segui area di disegno)</translation>
+        <translation>Automatico (segui area di disegno)</translation>
     </message>
     <message>
         <source>Landscape</source>
-        <translation type="unfinished">Orizzontale</translation>
+        <translation>Orizzontale</translation>
     </message>
     <message>
         <source>Portrait</source>
-        <translation type="unfinished">Verticale</translation>
+        <translation>Verticale</translation>
     </message>
     <message>
         <source>Layouts</source>
-        <translation type="unfinished"></translation>
+        <translation>Disposizioni</translation>
     </message>
     <message>
         <source>Layout designer</source>
@@ -26205,7 +26205,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>More</source>
-        <translation type="unfinished">Altro</translation>
+        <translation>Altro</translation>
     </message>
     <message>
         <source>Duplicate layer</source>
@@ -26296,11 +26296,11 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Butt</source>
-        <translation type="unfinished"></translation>
+        <translation>Piatto</translation>
     </message>
     <message>
         <source>Square</source>
-        <translation type="unfinished">Quadrato</translation>
+        <translation>Quadrato</translation>
     </message>
     <message>
         <source>Opacity</source>
@@ -26340,11 +26340,11 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Cap</source>
-        <translation type="unfinished"></translation>
+        <translation>Estremità</translation>
     </message>
     <message>
         <source>How the stroke ends on open paths and dashes: flat, rounded or squared off</source>
-        <translation type="unfinished"></translation>
+        <translation>Come termina il tratto su tracciati aperti e trattini: piatto, arrotondato o squadrato</translation>
     </message>
     <message>
         <source>Miter limit</source>
@@ -26554,15 +26554,15 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Sides</source>
-        <translation type="unfinished"></translation>
+        <translation>Lati</translation>
     </message>
     <message>
         <source>Teeth</source>
-        <translation type="unfinished"></translation>
+        <translation>Denti</translation>
     </message>
     <message>
         <source>Custom path</source>
-        <translation type="unfinished"></translation>
+        <translation>Tracciato personalizzato</translation>
     </message>
     <message>
         <source>Shape style</source>
@@ -26570,102 +26570,102 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Make editable</source>
-        <translation type="unfinished"></translation>
+        <translation>Rendi modificabile</translation>
     </message>
     <message>
         <source>Turn this shape into a path you can reshape point by point</source>
-        <translation type="unfinished"></translation>
+        <translation>Trasforma questa forma in un tracciato rimodellabile punto per punto</translation>
     </message>
     <message>
         <source>Make shape editable</source>
-        <translation type="unfinished"></translation>
+        <translation>Rendi modificabile la forma</translation>
     </message>
     <message>
         <source>Its size, style and effects stay; knob animation on the shape is dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>Dimensioni, stile ed effetti restano; l&apos;animazione delle manopole sulla forma viene rimossa.</translation>
     </message>
     <message>
         <source>Edit path</source>
-        <translation type="unfinished"></translation>
+        <translation>Modifica tracciato</translation>
     </message>
     <message>
         <source>Edit this path&apos;s points and handles in the preview</source>
-        <translation type="unfinished"></translation>
+        <translation>Modifica punti e maniglie di questo tracciato nell&apos;anteprima</translation>
     </message>
     <message>
         <source>Fill rule</source>
-        <translation type="unfinished"></translation>
+        <translation>Regola di riempimento</translation>
     </message>
     <message>
         <source>Non-zero</source>
-        <translation type="unfinished"></translation>
+        <translation>Non zero</translation>
     </message>
     <message>
         <source>Even-odd</source>
-        <translation type="unfinished"></translation>
+        <translation>Pari-dispari</translation>
     </message>
     <message>
         <source>How overlapping or nested contours are filled</source>
-        <translation type="unfinished"></translation>
+        <translation>Come vengono riempiti i contorni sovrapposti o nidificati</translation>
     </message>
     <message numerus="yes">
         <source>Path animation: %n key(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Animazione tracciato: %n fotogramma chiave</numerusform>
+            <numerusform>Animazione tracciato: %n fotogrammi chiave</numerusform>
         </translation>
     </message>
     <message>
         <source>Path animation</source>
-        <translation type="unfinished"></translation>
+        <translation>Animazione tracciato</translation>
     </message>
     <message>
         <source>Stop</source>
-        <translation type="unfinished">Interrompi</translation>
+        <translation>Interrompi</translation>
     </message>
     <message>
         <source>Animate</source>
-        <translation type="unfinished">Anima</translation>
+        <translation>Anima</translation>
     </message>
     <message>
         <source>Remove all path keys and keep the current outline</source>
-        <translation type="unfinished"></translation>
+        <translation>Rimuovi tutti i fotogrammi chiave del tracciato e mantieni il contorno corrente</translation>
     </message>
     <message>
         <source>Key the whole outline at the playhead, then edit it at other times</source>
-        <translation type="unfinished"></translation>
+        <translation>Imposta un fotogramma chiave per l&apos;intero contorno alla testina di riproduzione, poi modificalo in altri istanti</translation>
     </message>
     <message>
         <source>Animate path</source>
-        <translation type="unfinished"></translation>
+        <translation>Anima tracciato</translation>
     </message>
     <message>
         <source>Key at %1 s</source>
-        <translation type="unfinished"></translation>
+        <translation>Fotogramma chiave a %1 s</translation>
     </message>
     <message>
         <source>Move the playhead to this key</source>
-        <translation type="unfinished"></translation>
+        <translation>Sposta la testina di riproduzione su questo fotogramma chiave</translation>
     </message>
     <message>
         <source>Remove this key</source>
-        <translation type="unfinished"></translation>
+        <translation>Rimuovi questo fotogramma chiave</translation>
     </message>
     <message>
         <source>Save to My shapes</source>
-        <translation type="unfinished"></translation>
+        <translation>Salva in Le mie forme</translation>
     </message>
     <message>
         <source>Keep this shape&apos;s outline in the Shapes tab to reuse it</source>
-        <translation type="unfinished"></translation>
+        <translation>Conserva il contorno di questa forma nella scheda Forme per riutilizzarlo</translation>
     </message>
     <message>
         <source>My shape</source>
-        <translation type="unfinished"></translation>
+        <translation>La mia forma</translation>
     </message>
     <message>
         <source>Save shape to My shapes</source>
-        <translation type="unfinished"></translation>
+        <translation>Salva forma in Le mie forme</translation>
     </message>
     <message>
         <source>Layers</source>
@@ -26713,7 +26713,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Sweep</source>
-        <translation type="unfinished">A ventaglio</translation>
+        <translation>A ventaglio</translation>
     </message>
     <message>
         <source>Head size</source>
@@ -26752,23 +26752,23 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Rename</source>
-        <translation type="unfinished">Rinomina</translation>
+        <translation>Rinomina</translation>
     </message>
     <message>
         <source>Rename shape</source>
-        <translation type="unfinished"></translation>
+        <translation>Rinomina forma</translation>
     </message>
     <message>
         <source>Delete</source>
-        <translation type="unfinished">Elimina</translation>
+        <translation>Elimina</translation>
     </message>
     <message>
         <source>Delete shape</source>
-        <translation type="unfinished"></translation>
+        <translation>Elimina forma</translation>
     </message>
     <message>
         <source>Remove “%1” from My shapes? Clips already using it keep their outline.</source>
-        <translation type="unfinished"></translation>
+        <translation>Rimuovere “%1” da Le mie forme? Le clip che la usano già mantengono il loro contorno.</translation>
     </message>
 </context>
 <context>
@@ -26827,47 +26827,47 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Pill</source>
-        <translation type="unfinished"></translation>
+        <translation>Pillola</translation>
     </message>
     <message>
         <source>Polygon</source>
-        <translation type="unfinished">Poligono</translation>
+        <translation>Poligono</translation>
     </message>
     <message>
         <source>Ring</source>
-        <translation type="unfinished"></translation>
+        <translation>Anello</translation>
     </message>
     <message>
         <source>Frame</source>
-        <translation type="unfinished">Fotogramma</translation>
+        <translation>Fotogramma</translation>
     </message>
     <message>
         <source>Pie</source>
-        <translation type="unfinished"></translation>
+        <translation>Torta</translation>
     </message>
     <message>
         <source>Arc</source>
-        <translation type="unfinished"></translation>
+        <translation>Arco</translation>
     </message>
     <message>
         <source>Crescent</source>
-        <translation type="unfinished"></translation>
+        <translation>Mezzaluna</translation>
     </message>
     <message>
         <source>Line</source>
-        <translation type="unfinished">Riga</translation>
+        <translation>Riga</translation>
     </message>
     <message>
         <source>Curve</source>
-        <translation type="unfinished">Curva</translation>
+        <translation>Curva</translation>
     </message>
     <message>
         <source>Wave</source>
-        <translation type="unfinished">Onda</translation>
+        <translation>Onda</translation>
     </message>
     <message>
         <source>Zigzag</source>
-        <translation type="unfinished"></translation>
+        <translation>Zigzag</translation>
     </message>
     <message>
         <source>Arrow</source>
@@ -26935,39 +26935,39 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Gear</source>
-        <translation type="unfinished"></translation>
+        <translation>Ingranaggio</translation>
     </message>
     <message>
         <source>Badge</source>
-        <translation type="unfinished"></translation>
+        <translation>Distintivo</translation>
     </message>
     <message>
         <source>Shield</source>
-        <translation type="unfinished"></translation>
+        <translation>Scudo</translation>
     </message>
     <message>
         <source>Teardrop</source>
-        <translation type="unfinished"></translation>
+        <translation>Goccia</translation>
     </message>
     <message>
         <source>Location pin</source>
-        <translation type="unfinished"></translation>
+        <translation>Segnaposto</translation>
     </message>
     <message>
         <source>Tag</source>
-        <translation type="unfinished"></translation>
+        <translation>Etichetta</translation>
     </message>
     <message>
         <source>Bookmark</source>
-        <translation type="unfinished">Segnalibro</translation>
+        <translation>Segnalibro</translation>
     </message>
     <message>
         <source>Checkmark</source>
-        <translation type="unfinished"></translation>
+        <translation>Segno di spunta</translation>
     </message>
     <message>
         <source>X mark</source>
-        <translation type="unfinished"></translation>
+        <translation>Segno X</translation>
     </message>
     <message>
         <source>Basic</source>
@@ -26975,7 +26975,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Lines</source>
-        <translation type="unfinished"></translation>
+        <translation>Linee</translation>
     </message>
     <message>
         <source>Arrows</source>
@@ -27015,7 +27015,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Sweep</source>
-        <translation type="unfinished">A ventaglio</translation>
+        <translation>A ventaglio</translation>
     </message>
     <message>
         <source>Points</source>
@@ -27026,11 +27026,11 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>ShapesTab</name>
     <message>
         <source>Import SVG</source>
-        <translation type="unfinished"></translation>
+        <translation>Importa SVG</translation>
     </message>
     <message>
         <source>SVG images (*.svg)</source>
-        <translation type="unfinished"></translation>
+        <translation>Immagini SVG (*.svg)</translation>
     </message>
     <message>
         <source>Search shapes</source>
@@ -27038,19 +27038,19 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Draw</source>
-        <translation type="unfinished"></translation>
+        <translation>Disegna</translation>
     </message>
     <message>
         <source>Draw a line or custom shape</source>
-        <translation type="unfinished"></translation>
+        <translation>Disegna una linea o una forma personalizzata</translation>
     </message>
     <message>
         <source>Add an SVG file to My shapes</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiungi un file SVG a Le mie forme</translation>
     </message>
     <message>
         <source>My shapes: draw or import a shape, then Save to My shapes.</source>
-        <translation type="unfinished"></translation>
+        <translation>Le mie forme: disegna o importa una forma, poi fai clic su Salva in Le mie forme.</translation>
     </message>
     <message>
         <source>No shapes match “%1”.</source>
@@ -27058,7 +27058,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>My shapes</source>
-        <translation type="unfinished"></translation>
+        <translation>Le mie forme</translation>
     </message>
 </context>
 <context>
@@ -27069,11 +27069,11 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Undo</source>
-        <translation type="unfinished">Annulla</translation>
+        <translation>Annulla</translation>
     </message>
     <message>
         <source>Run</source>
-        <translation type="unfinished"></translation>
+        <translation>Esegui</translation>
     </message>
 </context>
 <context>
@@ -27123,7 +27123,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>ShortcutCaptureField</name>
     <message>
         <source>Add shortcut for %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiungi scorciatoia per %1</translation>
     </message>
     <message>
         <source>Press keys…</source>
@@ -27131,7 +27131,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Press keys or a button…</source>
-        <translation type="unfinished"></translation>
+        <translation>Premi tasti o un pulsante…</translation>
     </message>
     <message>
         <source>“%1” is already used by %2.</source>
@@ -27142,74 +27142,74 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>ShortcutChip</name>
     <message>
         <source>Remove this shortcut</source>
-        <translation type="unfinished"></translation>
+        <translation>Rimuovi questa scorciatoia</translation>
     </message>
     <message>
         <source>Remove shortcut %1 from %2</source>
-        <translation type="unfinished"></translation>
+        <translation>Rimuovi scorciatoia %1 da %2</translation>
     </message>
 </context>
 <context>
     <name>SoundEffectDialog</name>
     <message>
         <source>Sound effect</source>
-        <translation type="unfinished"></translation>
+        <translation>Effetto sonoro</translation>
     </message>
     <message>
         <source>Sound effects come from ElevenLabs. Add your API key in Settings to use them.</source>
-        <translation type="unfinished"></translation>
+        <translation>Gli effetti sonori provengono da ElevenLabs. Aggiungi la tua chiave API nelle Impostazioni per usarli.</translation>
     </message>
     <message>
         <source>Allow sending prompts to ElevenLabs in Settings to use sound effects.</source>
-        <translation type="unfinished"></translation>
+        <translation>Consenti l&apos;invio di prompt a ElevenLabs nelle Impostazioni per usare gli effetti sonori.</translation>
     </message>
     <message>
         <source>Open settings</source>
-        <translation type="unfinished"></translation>
+        <translation>Apri impostazioni</translation>
     </message>
     <message>
         <source>Describe the sound</source>
-        <translation type="unfinished"></translation>
+        <translation>Descrivi il suono</translation>
     </message>
     <message>
         <source>Heavy wooden door creaking open</source>
-        <translation type="unfinished"></translation>
+        <translation>Pesante porta di legno che si apre scricchiolando</translation>
     </message>
     <message>
         <source>Let the model pick the length</source>
-        <translation type="unfinished"></translation>
+        <translation>Lascia che il modello scelga la durata</translation>
     </message>
     <message>
         <source>Prompt influence</source>
-        <translation type="unfinished"></translation>
+        <translation>Influenza del prompt</translation>
     </message>
     <message>
         <source>Higher values follow the prompt more literally and vary less</source>
-        <translation type="unfinished"></translation>
+        <translation>Valori più alti seguono il prompt più alla lettera e variano meno</translation>
     </message>
     <message>
         <source>Make it loop seamlessly</source>
-        <translation type="unfinished"></translation>
+        <translation>Rendi il loop continuo senza stacchi</translation>
     </message>
     <message>
         <source>Place at the playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>Posiziona alla testina di riproduzione</translation>
     </message>
     <message>
         <source>Generate</source>
-        <translation type="unfinished">Genera</translation>
+        <translation>Genera</translation>
     </message>
     <message>
         <source>Billed by ElevenLabs to your account</source>
-        <translation type="unfinished"></translation>
+        <translation>Fatturato da ElevenLabs sul tuo account</translation>
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">Annulla</translation>
+        <translation>Annulla</translation>
     </message>
     <message>
         <source>Close</source>
-        <translation type="unfinished">Chiudi</translation>
+        <translation>Chiudi</translation>
     </message>
 </context>
 <context>
@@ -27602,7 +27602,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>SourceLabCropOverlay</name>
     <message>
         <source>Crop</source>
-        <translation type="unfinished">Ritaglio quadro</translation>
+        <translation>Ritaglio quadro</translation>
     </message>
 </context>
 <context>
@@ -28387,11 +28387,11 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Sound effect…</source>
-        <translation type="unfinished"></translation>
+        <translation>Effetto sonoro…</translation>
     </message>
     <message>
         <source>Generate a sound effect from a text prompt (ElevenLabs)</source>
-        <translation type="unfinished"></translation>
+        <translation>Genera un effetto sonoro da un prompt testuale (ElevenLabs)</translation>
     </message>
     <message>
         <source>Record a voice</source>
@@ -28470,7 +28470,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>SpeedCurveController</name>
     <message>
         <source>Speed ramp works on video and audio clips</source>
-        <translation type="unfinished"></translation>
+        <translation>La rampa di velocità funziona su clip video e audio</translation>
     </message>
     <message>
         <source>This clip has no media to speed up or slow down</source>
@@ -28478,11 +28478,11 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>That clip moved — open Speed ramp again</source>
-        <translation type="unfinished"></translation>
+        <translation>Quella clip è stata spostata — apri di nuovo Rampa di velocità</translation>
     </message>
     <message>
         <source>Speed ramp applied</source>
-        <translation type="unfinished"></translation>
+        <translation>Rampa di velocità applicata</translation>
     </message>
 </context>
 <context>
@@ -28496,7 +28496,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>SpeedCurveWindow</name>
     <message>
         <source>Speed ramp</source>
-        <translation type="unfinished"></translation>
+        <translation>Rampa di velocità</translation>
     </message>
     <message>
         <source>Pause</source>
@@ -28540,7 +28540,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Edit speed curve</source>
-        <translation type="unfinished"></translation>
+        <translation>Modifica curva di velocità</translation>
     </message>
     <message>
         <source>Applied as a copy on a new track — the original clip is left alone.</source>
@@ -28571,27 +28571,27 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Speed ramp…</source>
-        <translation type="unfinished"></translation>
+        <translation>Rampa di velocità…</translation>
     </message>
     <message>
         <source>Speed ramp active — remove</source>
-        <translation type="unfinished"></translation>
+        <translation>Rampa di velocità attiva — rimuovi</translation>
     </message>
     <message>
         <source>Split (%1) to speed up only part of a clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Dividi (%1) per accelerare solo una parte di una clip</translation>
     </message>
     <message>
         <source>Split the clip to speed up only part of it</source>
-        <translation type="unfinished"></translation>
+        <translation>Dividi la clip per accelerarne solo una parte</translation>
     </message>
     <message>
         <source>Ramp</source>
-        <translation type="unfinished"></translation>
+        <translation>Rampa</translation>
     </message>
     <message>
         <source>Speed ramp</source>
-        <translation type="unfinished"></translation>
+        <translation>Rampa di velocità</translation>
     </message>
     <message>
         <source> (reversed)</source>
@@ -28800,11 +28800,11 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Smooths camera shake with position keyframes. Apply to update the preview.</source>
-        <translation type="unfinished"></translation>
+        <translation>Riduce il tremolio della videocamera con fotogrammi chiave di posizione. Applica per aggiornare l&apos;anteprima.</translation>
     </message>
     <message>
         <source>Smooths camera shake by rendering a stabilized copy of the clip. Apply to update the preview.</source>
-        <translation type="unfinished"></translation>
+        <translation>Riduce il tremolio della videocamera generando una copia stabilizzata della clip. Applica per aggiornare l&apos;anteprima.</translation>
     </message>
     <message>
         <source>Stabilize</source>
@@ -28816,11 +28816,11 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Smoothing is how many frames the smoother looks ahead and behind; higher values hide more shake but crop more.</source>
-        <translation type="unfinished"></translation>
+        <translation>La fluidità indica quanti fotogrammi vengono analizzati prima e dopo; valori più alti eliminano più tremolio ma ritagliano di più.</translation>
     </message>
     <message>
         <source>Tripod mode locks the framing and crops more aggressively.</source>
-        <translation type="unfinished"></translation>
+        <translation>La modalità treppiede blocca l&apos;inquadratura e ritaglia in modo più aggressivo.</translation>
     </message>
     <message>
         <source>Smoothing</source>
@@ -28867,11 +28867,11 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Help</source>
-        <translation type="unfinished">Aiuto</translation>
+        <translation>Aiuto</translation>
     </message>
     <message>
         <source>Help and support</source>
-        <translation type="unfinished"></translation>
+        <translation>Guida e supporto</translation>
     </message>
     <message>
         <source>Debug info</source>
@@ -28906,7 +28906,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Import/Export…</source>
-        <translation type="unfinished"></translation>
+        <translation>Importa/Esporta…</translation>
     </message>
 </context>
 <context>
@@ -28987,51 +28987,51 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>StickerPackImport</name>
     <message>
         <source>The pack has too many images</source>
-        <translation type="unfinished"></translation>
+        <translation>Il pacchetto contiene troppe immagini</translation>
     </message>
     <message>
         <source>No .png or .webp images found</source>
-        <translation type="unfinished"></translation>
+        <translation>Nessuna immagine .png o .webp trovata</translation>
     </message>
     <message>
         <source>Could not create the sticker folder</source>
-        <translation type="unfinished"></translation>
+        <translation>Impossibile creare la cartella degli adesivi</translation>
     </message>
     <message>
         <source>The pack is too large</source>
-        <translation type="unfinished"></translation>
+        <translation>Il pacchetto è troppo grande</translation>
     </message>
     <message>
         <source>Could not write the sticker files</source>
-        <translation type="unfinished"></translation>
+        <translation>Impossibile scrivere i file degli adesivi</translation>
     </message>
     <message>
         <source>Could not install the sticker pack</source>
-        <translation type="unfinished"></translation>
+        <translation>Impossibile installare il pacchetto di adesivi</translation>
     </message>
     <message>
         <source>Custom stickers</source>
-        <translation type="unfinished"></translation>
+        <translation>Adesivi personalizzati</translation>
     </message>
     <message>
         <source>Could not open %1</source>
-        <translation type="unfinished">Impossibile aprire %1</translation>
+        <translation>Impossibile aprire %1</translation>
     </message>
     <message>
         <source>%1 is not a .zip archive</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 non è un archivio .zip</translation>
     </message>
     <message>
         <source>%1 has too many files</source>
-        <translation type="unfinished">%1 contiene troppi file</translation>
+        <translation>%1 contiene troppi file</translation>
     </message>
     <message>
         <source>“%1” is not an imported sticker pack</source>
-        <translation type="unfinished"></translation>
+        <translation>“%1” non è un pacchetto di adesivi importato</translation>
     </message>
     <message>
         <source>Could not delete “%1”</source>
-        <translation type="unfinished">Impossibile eliminare “%1”</translation>
+        <translation>Impossibile eliminare “%1”</translation>
     </message>
 </context>
 <context>
@@ -29057,11 +29057,11 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>StickersTab</name>
     <message>
         <source>Import sticker pack</source>
-        <translation type="unfinished"></translation>
+        <translation>Importa pacchetto di adesivi</translation>
     </message>
     <message>
         <source>Zip archives (*.zip)</source>
-        <translation type="unfinished">Archivi zip (*.zip)</translation>
+        <translation>Archivi zip (*.zip)</translation>
     </message>
     <message>
         <source>Search stickers</source>
@@ -29073,19 +29073,19 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Import or manage sticker packs</source>
-        <translation type="unfinished"></translation>
+        <translation>Importa o gestisci pacchetti di adesivi</translation>
     </message>
     <message>
         <source>Import sticker pack (.zip)…</source>
-        <translation type="unfinished"></translation>
+        <translation>Importa pacchetto di adesivi (.zip)…</translation>
     </message>
     <message>
         <source>Import sticker folder…</source>
-        <translation type="unfinished"></translation>
+        <translation>Importa cartella di adesivi…</translation>
     </message>
     <message>
         <source>Remove “%1”</source>
-        <translation type="unfinished"></translation>
+        <translation>Rimuovi “%1”</translation>
     </message>
     <message>
         <source>No sticker packs installed</source>
@@ -29093,7 +29093,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Install the emoji pack, or import your own images with the upload button.</source>
-        <translation type="unfinished"></translation>
+        <translation>Installa il pacchetto emoji oppure importa le tue immagini con il pulsante di caricamento.</translation>
     </message>
     <message>
         <source>Install the emoji pack to add stickers.</source>
@@ -29245,11 +29245,11 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>SubtitleCueEdgeGrip</name>
     <message>
         <source>Adjust subtitle timing</source>
-        <translation type="unfinished">Regola temporizzazione sottotitoli</translation>
+        <translation>Regola temporizzazione sottotitoli</translation>
     </message>
     <message>
         <source>  →  </source>
-        <translation type="unfinished"></translation>
+        <translation>  →  </translation>
     </message>
 </context>
 <context>
@@ -29394,15 +29394,15 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Import and export</source>
-        <translation type="unfinished"></translation>
+        <translation>Importa ed esporta</translation>
     </message>
     <message>
         <source>Import subtitles…</source>
-        <translation type="unfinished"></translation>
+        <translation>Importa sottotitoli…</translation>
     </message>
     <message>
         <source>Export subtitles…</source>
-        <translation type="unfinished"></translation>
+        <translation>Esporta sottotitoli…</translation>
     </message>
     <message>
         <source>Timestamps from the start of the video</source>
@@ -29453,11 +29453,11 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Add subtitle at %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiungi sottotitolo a %1</translation>
     </message>
     <message>
         <source>Move the playhead into this clip to add</source>
-        <translation type="unfinished"></translation>
+        <translation>Sposta la testina di riproduzione dentro questa clip per aggiungere</translation>
     </message>
     <message>
         <source>Add subtitle at current time</source>
@@ -29945,7 +29945,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>SubtitlesPanel</name>
     <message>
         <source>Captions</source>
-        <translation type="unfinished"></translation>
+        <translation>Sottotitoli</translation>
     </message>
     <message>
         <source>No cues yet</source>
@@ -30016,27 +30016,27 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Auto captions</source>
-        <translation type="unfinished"></translation>
+        <translation>Sottotitoli automatici</translation>
     </message>
     <message>
         <source>Writes captions from the selected clips&apos; speech.</source>
-        <translation type="unfinished"></translation>
+        <translation>Genera i sottotitoli dal parlato delle clip selezionate.</translation>
     </message>
     <message>
         <source>Select a video or audio clip first.</source>
-        <translation type="unfinished"></translation>
+        <translation>Seleziona prima una clip video o audio.</translation>
     </message>
     <message>
         <source>Writes captions from the speech in your clips, on your computer.</source>
-        <translation type="unfinished"></translation>
+        <translation>Genera i sottotitoli dal parlato nelle tue clip, sul tuo computer.</translation>
     </message>
     <message>
         <source>Needs speech model</source>
-        <translation type="unfinished"></translation>
+        <translation>Richiede modello vocale</translation>
     </message>
     <message>
         <source>Needs AI Engine</source>
-        <translation type="unfinished"></translation>
+        <translation>Richiede il motore di IA</translation>
     </message>
     <message>
         <source>Creating captions… %1%</source>
@@ -30075,75 +30075,75 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>SurfaceDeviceBindings</name>
     <message>
         <source>Nothing is bound yet. Turn on learn mode, click a parameter in the editor, then move a control.</source>
-        <translation type="unfinished"></translation>
+        <translation>Nulla è ancora associato. Attiva la modalità apprendimento, fai clic su un parametro nell&apos;editor, poi muovi un controllo.</translation>
     </message>
     <message>
         <source>Position</source>
-        <translation type="unfinished">Posizione</translation>
+        <translation>Posizione</translation>
     </message>
     <message>
         <source>Counter, 2&apos;s complement</source>
-        <translation type="unfinished"></translation>
+        <translation>Contatore, complemento a 2</translation>
     </message>
     <message>
         <source>Counter, sign and size</source>
-        <translation type="unfinished"></translation>
+        <translation>Contatore, segno e dimensione</translation>
     </message>
     <message>
         <source>Counter around 64</source>
-        <translation type="unfinished"></translation>
+        <translation>Contatore attorno a 64</translation>
     </message>
     <message>
         <source>Invert</source>
-        <translation type="unfinished">Inverti</translation>
+        <translation>Inverti</translation>
     </message>
     <message>
         <source>Speed</source>
-        <translation type="unfinished">Velocità</translation>
+        <translation>Velocità</translation>
     </message>
     <message>
         <source>Remove</source>
-        <translation type="unfinished">Rimuovi</translation>
+        <translation>Rimuovi</translation>
     </message>
     <message>
         <source>Bind</source>
-        <translation type="unfinished"></translation>
+        <translation>Associa</translation>
     </message>
     <message>
         <source>Learn</source>
-        <translation type="unfinished"></translation>
+        <translation>Apprendi</translation>
     </message>
     <message>
         <source>Export…</source>
-        <translation type="unfinished">Esporta…</translation>
+        <translation>Esporta…</translation>
     </message>
     <message>
         <source>Export bindings</source>
-        <translation type="unfinished"></translation>
+        <translation>Esporta associazioni</translation>
     </message>
     <message>
         <source>Bindings (*.json)</source>
-        <translation type="unfinished"></translation>
+        <translation>Associazioni (*.json)</translation>
     </message>
     <message>
         <source>Import…</source>
-        <translation type="unfinished">Importa…</translation>
+        <translation>Importa…</translation>
     </message>
     <message>
         <source>Import bindings</source>
-        <translation type="unfinished"></translation>
+        <translation>Importa associazioni</translation>
     </message>
     <message>
         <source>That file is not a bindings file.</source>
-        <translation type="unfinished"></translation>
+        <translation>Quel file non è un file di associazioni.</translation>
     </message>
     <message>
         <source>Clear</source>
-        <translation type="unfinished">Cancella</translation>
+        <translation>Cancella</translation>
     </message>
     <message>
         <source>Forget device</source>
-        <translation type="unfinished"></translation>
+        <translation>Dimentica dispositivo</translation>
     </message>
 </context>
 <context>
@@ -30205,89 +30205,89 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>TemplateRenderDialog</name>
     <message>
         <source>Render now</source>
-        <translation type="unfinished"></translation>
+        <translation>Esegui rendering ora</translation>
     </message>
     <message>
         <source>Add to render queue</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiungi alla coda di rendering</translation>
     </message>
     <message>
         <source>Send to render farm</source>
-        <translation type="unfinished"></translation>
+        <translation>Invia alla render farm</translation>
     </message>
     <message>
         <source>Render with data</source>
-        <translation type="unfinished"></translation>
+        <translation>Esegui rendering con dati</translation>
     </message>
     <message>
         <source>Rendering…</source>
-        <translation type="unfinished">Rendering in corso…</translation>
+        <translation>Rendering in corso…</translation>
     </message>
     <message>
         <source>Render</source>
-        <translation type="unfinished">Rendering</translation>
+        <translation>Rendering</translation>
     </message>
     <message>
         <source>Add</source>
-        <translation type="unfinished">Aggiungi</translation>
+        <translation>Aggiungi</translation>
     </message>
     <message numerus="yes">
         <source>%n row(s) could not be queued: %1</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Impossibile mettere in coda %n riga: %1</numerusform>
+            <numerusform>Impossibile mettere in coda %n righe: %1</numerusform>
         </translation>
     </message>
     <message>
         <source>Sent to the render farm</source>
-        <translation type="unfinished"></translation>
+        <translation>Inviato alla render farm</translation>
     </message>
     <message>
         <source>Added to the render queue</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiunto alla coda di rendering</translation>
     </message>
     <message numerus="yes">
         <source>%n row(s) of data: one video per row.</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n riga di dati: un video per riga.</numerusform>
+            <numerusform>%n righe di dati: un video per riga.</numerusform>
         </translation>
     </message>
     <message>
         <source>No data file: the template renders once with its default parameters.</source>
-        <translation type="unfinished"></translation>
+        <translation>Nessun file di dati: il modello viene renderizzato una sola volta con i parametri predefiniti.</translation>
     </message>
     <message>
         <source>Choose data file…</source>
-        <translation type="unfinished"></translation>
+        <translation>Scegli file di dati…</translation>
     </message>
     <message>
         <source>Data file</source>
-        <translation type="unfinished"></translation>
+        <translation>File di dati</translation>
     </message>
     <message>
         <source>CSV or JSON (*.csv *.json)</source>
-        <translation type="unfinished"></translation>
+        <translation>CSV o JSON (*.csv *.json)</translation>
     </message>
     <message>
         <source>Every row</source>
-        <translation type="unfinished"></translation>
+        <translation>Ogni riga</translation>
     </message>
     <message>
         <source>Row</source>
-        <translation type="unfinished">Riga</translation>
+        <translation>Riga</translation>
     </message>
     <message>
         <source>Output file</source>
-        <translation type="unfinished"></translation>
+        <translation>File di uscita</translation>
     </message>
     <message>
         <source>/path/to/renders/{row}.mp4</source>
-        <translation type="unfinished"></translation>
+        <translation>/percorso/dei/rendering/{row}.mp4</translation>
     </message>
     <message>
         <source>{row} is the row number; {name} is any template parameter.</source>
-        <translation type="unfinished"></translation>
+        <translation>{row} è il numero di riga; {name} è qualsiasi parametro del modello.</translation>
     </message>
 </context>
 <context>
@@ -30320,19 +30320,19 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Show built-in styles</source>
-        <translation type="unfinished"></translation>
+        <translation>Mostra stili integrati</translation>
     </message>
     <message>
         <source>Show title templates</source>
-        <translation type="unfinished"></translation>
+        <translation>Mostra modelli di titolo</translation>
     </message>
     <message>
         <source>Show my styles</source>
-        <translation type="unfinished"></translation>
+        <translation>Mostra i miei stili</translation>
     </message>
     <message>
         <source>Templates</source>
-        <translation type="unfinished">Modelli</translation>
+        <translation>Modelli</translation>
     </message>
     <message>
         <source>My styles</source>
@@ -30478,59 +30478,59 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Import animation</source>
-        <translation type="unfinished"></translation>
+        <translation>Importa animazione</translation>
     </message>
     <message>
         <source>Animation presets (*.json *.lottie)</source>
-        <translation type="unfinished"></translation>
+        <translation>Preset di animazione (*.json *.lottie)</translation>
     </message>
     <message>
         <source>Couldn’t import that animation.</source>
-        <translation type="unfinished"></translation>
+        <translation>Impossibile importare quell&apos;animazione.</translation>
     </message>
     <message>
         <source>Imported, but some features aren’t supported: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Importata, ma alcune funzionalità non sono supportate: %1</translation>
     </message>
     <message>
         <source>Animation imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>Animazione importata.</translation>
     </message>
     <message>
         <source>Export animation</source>
-        <translation type="unfinished"></translation>
+        <translation>Esporta animazione</translation>
     </message>
     <message>
         <source>Animation preset (*.json)</source>
-        <translation type="unfinished"></translation>
+        <translation>Preset di animazione (*.json)</translation>
     </message>
     <message>
         <source>Animation exported.</source>
-        <translation type="unfinished"></translation>
+        <translation>Animazione esportata.</translation>
     </message>
     <message>
         <source>Couldn’t export the animation.</source>
-        <translation type="unfinished"></translation>
+        <translation>Impossibile esportare l&apos;animazione.</translation>
     </message>
     <message>
         <source>Rename animation</source>
-        <translation type="unfinished"></translation>
+        <translation>Rinomina animazione</translation>
     </message>
     <message>
         <source>Rename</source>
-        <translation type="unfinished">Rinomina</translation>
+        <translation>Rinomina</translation>
     </message>
     <message>
         <source>Delete animation</source>
-        <translation type="unfinished"></translation>
+        <translation>Elimina animazione</translation>
     </message>
     <message>
         <source>Delete</source>
-        <translation type="unfinished">Elimina</translation>
+        <translation>Elimina</translation>
     </message>
     <message>
         <source>Remove “%1” from your imported animations? It is also cleared from the selected clip.</source>
-        <translation type="unfinished"></translation>
+        <translation>Rimuovere “%1” dalle animazioni importate? Verrà rimossa anche dalla clip selezionata.</translation>
     </message>
 </context>
 <context>
@@ -30695,23 +30695,23 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>TextInspectorAnimatePage</name>
     <message>
         <source>Import…</source>
-        <translation type="unfinished">Importa…</translation>
+        <translation>Importa…</translation>
     </message>
     <message>
         <source>Import an animation from a Lottie or exported preset file</source>
-        <translation type="unfinished"></translation>
+        <translation>Importa un&apos;animazione da un file Lottie o da un preset esportato</translation>
     </message>
     <message>
         <source>Rename…</source>
-        <translation type="unfinished">Rinomina…</translation>
+        <translation>Rinomina…</translation>
     </message>
     <message>
         <source>Export…</source>
-        <translation type="unfinished">Esporta…</translation>
+        <translation>Esporta…</translation>
     </message>
     <message>
         <source>Delete</source>
-        <translation type="unfinished">Elimina</translation>
+        <translation>Elimina</translation>
     </message>
 </context>
 <context>
@@ -31037,82 +31037,82 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>TextInspectorScriptSection</name>
     <message>
         <source>Script</source>
-        <translation type="unfinished"></translation>
+        <translation>Script</translation>
     </message>
     <message>
         <source>Make this text the result of a Lua script, evaluated for every frame.</source>
-        <translation type="unfinished"></translation>
+        <translation>Rendi questo testo il risultato di uno script Lua, valutato per ogni fotogramma.</translation>
     </message>
     <message>
         <source>Generate the text with a script instead of typing it</source>
-        <translation type="unfinished"></translation>
+        <translation>Genera il testo con uno script invece di digitarlo</translation>
     </message>
     <message>
         <source>Scripted text</source>
-        <translation type="unfinished"></translation>
+        <translation>Testo con script</translation>
     </message>
     <message>
         <source>Start from a preset…</source>
-        <translation type="unfinished"></translation>
+        <translation>Parti da un preset…</translation>
     </message>
     <message>
         <source>Replace the script with a ready-made one</source>
-        <translation type="unfinished"></translation>
+        <translation>Sostituisci lo script con uno pronto all&apos;uso</translation>
     </message>
     <message>
         <source>Now: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Ora: %1</translation>
     </message>
     <message>
         <source>Return a string. Read ctx.time, ctx.timeline, ctx.progress, ctx.frame, ctx.fps, ctx.source and ctx.now; helpers: timecode, lerp, ease, pad, commas.</source>
-        <translation type="unfinished"></translation>
+        <translation>Restituisci una stringa. Leggi ctx.time, ctx.timeline, ctx.progress, ctx.frame, ctx.fps, ctx.source e ctx.now; funzioni utili: timecode, lerp, ease, pad, commas.</translation>
     </message>
 </context>
 <context>
     <name>TextInspectorScrollSection</name>
     <message>
         <source>Scroll</source>
-        <translation type="unfinished"></translation>
+        <translation>Scorrimento</translation>
     </message>
     <message>
         <source>Roll the text up the screen like end credits, or crawl it sideways like a ticker</source>
-        <translation type="unfinished"></translation>
+        <translation>Fai scorrere il testo verso l&apos;alto come i titoli di coda o lateralmente come un ticker</translation>
     </message>
     <message>
         <source>None</source>
-        <translation type="unfinished">Nessuno</translation>
+        <translation>Nessuno</translation>
     </message>
     <message>
         <source>Roll up</source>
-        <translation type="unfinished"></translation>
+        <translation>Scorri verso l&apos;alto</translation>
     </message>
     <message>
         <source>Crawl left</source>
-        <translation type="unfinished"></translation>
+        <translation>Scorri a sinistra</translation>
     </message>
     <message>
         <source>Crawl right</source>
-        <translation type="unfinished"></translation>
+        <translation>Scorri a destra</translation>
     </message>
     <message>
         <source>The text crosses the screen over the clip&apos;s length: a longer clip scrolls slower.</source>
-        <translation type="unfinished"></translation>
+        <translation>Il testo attraversa lo schermo per la durata della clip: una clip più lunga scorre più lentamente.</translation>
     </message>
     <message>
         <source>Enter off-screen</source>
-        <translation type="unfinished"></translation>
+        <translation>Entra da fuori schermo</translation>
     </message>
     <message>
         <source>Start with the text fully outside the frame; off, it starts where the box lays it out</source>
-        <translation type="unfinished"></translation>
+        <translation>Inizia con il testo completamente fuori dal fotogramma; se disattivato, inizia dove lo posiziona il riquadro</translation>
     </message>
     <message>
         <source>Exit off-screen</source>
-        <translation type="unfinished"></translation>
+        <translation>Esci fuori schermo</translation>
     </message>
     <message>
         <source>End with the text fully outside the frame; off, it settles where the box lays it out</source>
-        <translation type="unfinished"></translation>
+        <translation>Termina con il testo completamente fuori dal fotogramma; se disattivato, si ferma dove lo posiziona il riquadro</translation>
     </message>
 </context>
 <context>
@@ -31215,31 +31215,31 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>TextScriptPresets</name>
     <message>
         <source>Timecode burn-in (timeline)</source>
-        <translation type="unfinished"></translation>
+        <translation>Timecode sovraimpresso (timeline)</translation>
     </message>
     <message>
         <source>Timecode burn-in (source)</source>
-        <translation type="unfinished"></translation>
+        <translation>Timecode sovraimpresso (sorgente)</translation>
     </message>
     <message>
         <source>Frame counter</source>
-        <translation type="unfinished"></translation>
+        <translation>Contatore fotogrammi</translation>
     </message>
     <message>
         <source>Number ticker</source>
-        <translation type="unfinished"></translation>
+        <translation>Contatore numerico</translation>
     </message>
     <message>
         <source>Stopwatch</source>
-        <translation type="unfinished"></translation>
+        <translation>Cronometro</translation>
     </message>
     <message>
         <source>Date and clock (at render)</source>
-        <translation type="unfinished"></translation>
+        <translation>Data e ora (al rendering)</translation>
     </message>
     <message>
         <source>Percentage loader</source>
-        <translation type="unfinished"></translation>
+        <translation>Indicatore percentuale</translation>
     </message>
 </context>
 <context>
@@ -31517,73 +31517,73 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>TimelineAutoReframeDialog</name>
     <message>
         <source>Auto reframe</source>
-        <translation type="unfinished"></translation>
+        <translation>Reinquadratura automatica</translation>
     </message>
     <message>
         <source>Reframe</source>
-        <translation type="unfinished"></translation>
+        <translation>Reinquadra</translation>
     </message>
     <message>
         <source>Track</source>
-        <translation type="unfinished">Traccia</translation>
+        <translation>Traccia</translation>
     </message>
     <message>
         <source>Follow face</source>
-        <translation type="unfinished"></translation>
+        <translation>Segui volto</translation>
     </message>
     <message>
         <source>Keep centred</source>
-        <translation type="unfinished"></translation>
+        <translation>Mantieni centrato</translation>
     </message>
     <message>
         <source>Follows the clip&apos;s face track. Without one, the crop stays centred.</source>
-        <translation type="unfinished"></translation>
+        <translation>Segue la traccia del volto della clip. Senza una, il ritaglio resta centrato.</translation>
     </message>
     <message>
         <source>Shape</source>
-        <translation type="unfinished">Forma</translation>
+        <translation>Forma</translation>
     </message>
     <message>
         <source>Vertical 9:16</source>
-        <translation type="unfinished"></translation>
+        <translation>Verticale 9:16</translation>
     </message>
     <message>
         <source>Square 1:1</source>
-        <translation type="unfinished"></translation>
+        <translation>Quadrato 1:1</translation>
     </message>
     <message>
         <source>Portrait 4:5</source>
-        <translation type="unfinished"></translation>
+        <translation>Ritratto 4:5</translation>
     </message>
     <message>
         <source>Wide 16:9</source>
-        <translation type="unfinished"></translation>
+        <translation>Panoramico 16:9</translation>
     </message>
 </context>
 <context>
     <name>TimelineBakeContextMenu</name>
     <message>
         <source>Re-render</source>
-        <translation type="unfinished"></translation>
+        <translation>Esegui di nuovo il rendering</translation>
     </message>
     <message>
         <source>Set work area to pre-render</source>
-        <translation type="unfinished"></translation>
+        <translation>Imposta area di lavoro per il pre-rendering</translation>
     </message>
     <message>
         <source>Delete pre-rendered section</source>
-        <translation type="unfinished"></translation>
+        <translation>Elimina sezione pre-renderizzata</translation>
     </message>
     <message>
         <source>Manage pre-rendered sections…</source>
-        <translation type="unfinished"></translation>
+        <translation>Gestisci sezioni pre-renderizzate…</translation>
     </message>
 </context>
 <context>
     <name>TimelineBakeStrip</name>
     <message>
         <source>Pre-rendering %1%</source>
-        <translation type="unfinished"></translation>
+        <translation>Pre-rendering %1%</translation>
     </message>
     <message>
         <source>Stale</source>
@@ -31614,7 +31614,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Default colour</source>
-        <translation type="unfinished"></translation>
+        <translation>Colore predefinito</translation>
     </message>
     <message>
         <source>Delete</source>
@@ -31629,11 +31629,11 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Paste at current time</source>
-        <translation type="unfinished">Incolla alla posizione corrente</translation>
+        <translation>Incolla alla posizione corrente</translation>
     </message>
     <message>
         <source>Detach from %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Scollega da %1</translation>
     </message>
     <message>
         <source>Properties</source>
@@ -31645,75 +31645,75 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Speed and reverse…</source>
-        <translation type="unfinished"></translation>
+        <translation>Velocità e inversione…</translation>
     </message>
     <message>
         <source>Volume…</source>
-        <translation type="unfinished"></translation>
+        <translation>Volume…</translation>
     </message>
     <message>
         <source>Freeze frame</source>
-        <translation type="unfinished">Fermo immagine</translation>
+        <translation>Fermo immagine</translation>
     </message>
     <message>
         <source>Detach audio</source>
-        <translation type="unfinished"></translation>
+        <translation>Scollega audio</translation>
     </message>
     <message>
         <source>Detach all audio tracks</source>
-        <translation type="unfinished"></translation>
+        <translation>Scollega tutte le tracce audio</translation>
     </message>
     <message>
         <source>Unlink video and audio</source>
-        <translation type="unfinished">Scollega video e audio</translation>
+        <translation>Scollega video e audio</translation>
     </message>
     <message>
         <source>Effects</source>
-        <translation type="unfinished">Effetti</translation>
+        <translation>Effetti</translation>
     </message>
     <message>
         <source>Blur area</source>
-        <translation type="unfinished">Area di sfocatura</translation>
+        <translation>Area di sfocatura</translation>
     </message>
     <message>
         <source>Audio</source>
-        <translation type="unfinished">Audio</translation>
+        <translation>Audio</translation>
     </message>
     <message>
         <source>Generate captions</source>
-        <translation type="unfinished"></translation>
+        <translation>Genera sottotitoli</translation>
     </message>
     <message>
         <source>Add beat markers: every beat</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiungi marcatori di battuta: ogni battuta</translation>
     </message>
     <message>
         <source>Add beat markers: every 2 beats</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiungi marcatori di battuta: ogni 2 battute</translation>
     </message>
     <message>
         <source>Add beat markers: every bar</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiungi marcatori di battuta: ogni misura</translation>
     </message>
     <message>
         <source>Auto-cut to beat…</source>
-        <translation type="unfinished"></translation>
+        <translation>Taglio automatico a battuta…</translation>
     </message>
     <message>
         <source>Transform</source>
-        <translation type="unfinished">Trasformazione</translation>
+        <translation>Trasformazione</translation>
     </message>
     <message>
         <source>Crop on canvas</source>
-        <translation type="unfinished"></translation>
+        <translation>Ritaglia su tela</translation>
     </message>
     <message>
         <source>Stabilize…</source>
-        <translation type="unfinished"></translation>
+        <translation>Stabilizza…</translation>
     </message>
     <message>
         <source>More</source>
-        <translation type="unfinished">Altro</translation>
+        <translation>Altro</translation>
     </message>
     <message>
         <source>Open composite</source>
@@ -31757,19 +31757,19 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Split on beats</source>
-        <translation type="unfinished"></translation>
+        <translation>Dividi sulle battute</translation>
     </message>
     <message>
         <source>Snap clips to beats</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggancia clip alle battute</translation>
     </message>
     <message>
         <source>Swap with previous clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Scambia con la clip precedente</translation>
     </message>
     <message>
         <source>Swap with next clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Scambia con la clip successiva</translation>
     </message>
     <message>
         <source>Enable clip</source>
@@ -31793,7 +31793,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Auto duck…</source>
-        <translation type="unfinished"></translation>
+        <translation>Attenuazione automatica…</translation>
     </message>
     <message>
         <source>Sync by audio</source>
@@ -31817,7 +31817,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Convert to Apple ProRes 422…</source>
-        <translation type="unfinished"></translation>
+        <translation>Converti in Apple ProRes 422…</translation>
     </message>
     <message>
         <source>Convert to edit-friendly format</source>
@@ -31829,7 +31829,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Auto reframe…</source>
-        <translation type="unfinished"></translation>
+        <translation>Reinquadratura automatica…</translation>
     </message>
     <message>
         <source>Enhance video…</source>
@@ -31889,7 +31889,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Remove all effects</source>
-        <translation type="unfinished">Rimuovi tutti gli effetti</translation>
+        <translation>Rimuovi tutti gli effetti</translation>
     </message>
     <message>
         <source>Save effects as preset…</source>
@@ -31946,11 +31946,11 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Drag media here from the library, or import a file to start.</source>
-        <translation type="unfinished"></translation>
+        <translation>Trascina qui i media dalla libreria oppure importa un file per iniziare.</translation>
     </message>
     <message>
         <source>Import media</source>
-        <translation type="unfinished">Importa elementi multimediali</translation>
+        <translation>Importa elementi multimediali</translation>
     </message>
     <message>
         <source>New track</source>
@@ -31969,7 +31969,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>%1 s</source>
-        <translation type="unfinished">%1 s</translation>
+        <translation>%1 s</translation>
     </message>
     <message>
         <source>Fade out %1s</source>
@@ -31984,22 +31984,22 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>TimelineKeyframeMenu</name>
     <message>
         <source>Easing…</source>
-        <translation type="unfinished">Attenuazione…</translation>
+        <translation>Attenuazione…</translation>
     </message>
     <message numerus="yes">
         <source>Delete %n keyframe(s) here</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Elimina %n fotogramma chiave qui</numerusform>
+            <numerusform>Elimina %n fotogrammi chiave qui</numerusform>
         </translation>
     </message>
     <message>
         <source>Set playhead here</source>
-        <translation type="unfinished">Posiziona la testina di riproduzione qui</translation>
+        <translation>Posiziona la testina di riproduzione qui</translation>
     </message>
     <message>
         <source>Edit keyframes…</source>
-        <translation type="unfinished">Modifica fotogrammi chiave…</translation>
+        <translation>Modifica fotogrammi chiave…</translation>
     </message>
 </context>
 <context>
@@ -32078,7 +32078,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Keyframe. Right-click for easing presets, or to open the Keyframes tab.</source>
-        <translation type="unfinished"></translation>
+        <translation>Fotogramma chiave. Fai clic destro per i preset di andamento o per aprire la scheda Fotogrammi chiave.</translation>
     </message>
     <message>
         <source>Save effect preset</source>
@@ -32106,55 +32106,55 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Close gap</source>
-        <translation type="unfinished">Chiudi spazio</translation>
+        <translation>Chiudi spazio</translation>
     </message>
     <message>
         <source>Close gap on all tracks</source>
-        <translation type="unfinished"></translation>
+        <translation>Chiudi spazio su tutte le tracce</translation>
     </message>
     <message>
         <source>Close gaps in work area</source>
-        <translation type="unfinished"></translation>
+        <translation>Chiudi spazi nell&apos;area di lavoro</translation>
     </message>
     <message>
         <source>Close all gaps on track</source>
-        <translation type="unfinished"></translation>
+        <translation>Chiudi tutti gli spazi sulla traccia</translation>
     </message>
     <message>
         <source>Add track</source>
-        <translation type="unfinished">Aggiungi traccia</translation>
+        <translation>Aggiungi traccia</translation>
     </message>
     <message>
         <source>Video</source>
-        <translation type="unfinished">Video</translation>
+        <translation>Video</translation>
     </message>
     <message>
         <source>Audio</source>
-        <translation type="unfinished">Audio</translation>
+        <translation>Audio</translation>
     </message>
     <message>
         <source>Text</source>
-        <translation type="unfinished">Testo</translation>
+        <translation>Testo</translation>
     </message>
     <message>
         <source>Subtitle</source>
-        <translation type="unfinished"></translation>
+        <translation>Sottotitolo</translation>
     </message>
     <message>
         <source>Graphic</source>
-        <translation type="unfinished">Grafica</translation>
+        <translation>Grafica</translation>
     </message>
     <message>
         <source>Adjustment</source>
-        <translation type="unfinished">Regolazione</translation>
+        <translation>Regolazione</translation>
     </message>
     <message>
         <source>Split all tracks here</source>
-        <translation type="unfinished"></translation>
+        <translation>Dividi tutte le tracce qui</translation>
     </message>
     <message>
         <source>Delete all empty tracks</source>
-        <translation type="unfinished"></translation>
+        <translation>Elimina tutte le tracce vuote</translation>
     </message>
     <message>
         <source>Add bookmark here</source>
@@ -32288,31 +32288,31 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Let clips sit on top of each other on one track instead of pushing apart.</source>
-        <translation type="unfinished"></translation>
+        <translation>Consenti alle clip di sovrapporsi su una traccia invece di spingersi via.</translation>
     </message>
     <message>
         <source>Auto-select</source>
-        <translation type="unfinished"></translation>
+        <translation>Selezione automatica</translation>
     </message>
     <message>
         <source>Selects the clip under the playhead as you move it, so the inspector follows.</source>
-        <translation type="unfinished"></translation>
+        <translation>Seleziona la clip sotto la testina di riproduzione mentre la sposti, così l&apos;ispettore la segue.</translation>
     </message>
     <message>
         <source>Snapping</source>
-        <translation type="unfinished">Allineamento magnetico</translation>
+        <translation>Allineamento magnetico</translation>
     </message>
     <message>
         <source>Clips and the playhead snap to neighbouring edges so cuts line up exactly.</source>
-        <translation type="unfinished"></translation>
+        <translation>Le clip e la testina di riproduzione si agganciano ai bordi vicini per allineare esattamente i tagli.</translation>
     </message>
     <message>
         <source>Ripple editing</source>
-        <translation type="unfinished"></translation>
+        <translation>Modifica con scorrimento</translation>
     </message>
     <message>
         <source>When you trim or delete, later clips shift to close or open the gap.</source>
-        <translation type="unfinished"></translation>
+        <translation>Quando ritagli o elimini, le clip successive si spostano per chiudere o aprire lo spazio.</translation>
     </message>
     <message>
         <source>Toggle audio mixer strip</source>
@@ -32363,31 +32363,31 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Click, drag and trim clips as normal. Switch back here after using Cut.</source>
-        <translation type="unfinished"></translation>
+        <translation>Fai clic, trascina e ritaglia le clip normalmente. Torna qui dopo aver usato Taglio.</translation>
     </message>
     <message>
         <source>Click a clip to split it there. Fast for chopping out the parts you do not need.</source>
-        <translation type="unfinished"></translation>
+        <translation>Fai clic su una clip per dividerla in quel punto. Veloce per eliminare le parti che non ti servono.</translation>
     </message>
     <message>
         <source>Pull the sound out of a video onto its own track to edit it separately.</source>
-        <translation type="unfinished"></translation>
+        <translation>Estrai l&apos;audio da un video su una traccia dedicata per modificarlo separatamente.</translation>
     </message>
     <message>
         <source>Move or trim the picture and its sound separately.</source>
-        <translation type="unfinished"></translation>
+        <translation>Sposta o ritaglia l&apos;immagine e il relativo audio separatamente.</translation>
     </message>
     <message>
         <source>Keep the selected clips moving, trimming and deleting together.</source>
-        <translation type="unfinished"></translation>
+        <translation>Mantieni unite le clip selezionate durante spostamento, ritaglio ed eliminazione.</translation>
     </message>
     <message>
         <source>Click a clip to drop everything before that point.</source>
-        <translation type="unfinished"></translation>
+        <translation>Fai clic su una clip per eliminare tutto ciò che precede quel punto.</translation>
     </message>
     <message>
         <source>Click a clip to drop everything after that point.</source>
-        <translation type="unfinished"></translation>
+        <translation>Fai clic su una clip per eliminare tutto ciò che segue quel punto.</translation>
     </message>
     <message>
         <source>Trim start to playhead</source>
@@ -32395,7 +32395,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Drop everything before the playhead from the selected clip.</source>
-        <translation type="unfinished"></translation>
+        <translation>Elimina tutto prima della testina di riproduzione dalla clip selezionata.</translation>
     </message>
     <message>
         <source>Trim end to playhead</source>
@@ -32403,7 +32403,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Drop everything after the playhead from the selected clip.</source>
-        <translation type="unfinished"></translation>
+        <translation>Elimina tutto dopo la testina di riproduzione dalla clip selezionata.</translation>
     </message>
     <message>
         <source>Undo</source>
@@ -32459,7 +32459,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Hold the current frame as a still. Good for emphasis or a title card.</source>
-        <translation type="unfinished"></translation>
+        <translation>Blocca il fotogramma corrente come immagine fissa. Utile per dare risalto o per una schermata di titolo.</translation>
     </message>
     <message>
         <source>Add adjustment layer</source>
@@ -32467,7 +32467,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>An empty layer whose effects apply to everything under it.</source>
-        <translation type="unfinished"></translation>
+        <translation>Un livello vuoto i cui effetti si applicano a tutto ciò che sta sotto.</translation>
     </message>
     <message>
         <source>Add transform layer</source>
@@ -32475,11 +32475,11 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Move, scale and rotate the selected clips together as one.</source>
-        <translation type="unfinished"></translation>
+        <translation>Sposta, scala e ruota insieme le clip selezionate come un&apos;unica clip.</translation>
     </message>
     <message>
         <source>One viewpoint the whole timeline is seen through. Use it for pans and zooms.</source>
-        <translation type="unfinished"></translation>
+        <translation>Un unico punto di vista attraverso cui viene vista l&apos;intera timeline. Usalo per panoramiche e zoom.</translation>
     </message>
     <message>
         <source>Add camera</source>
@@ -32625,11 +32625,11 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>TimelineTransitionToffee</name>
     <message>
         <source>Resize transition</source>
-        <translation type="unfinished"></translation>
+        <translation>Ridimensiona transizione</translation>
     </message>
     <message>
         <source>  →  </source>
-        <translation type="unfinished"></translation>
+        <translation>  →  </translation>
     </message>
 </context>
 <context>
@@ -32648,7 +32648,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>  →  </source>
-        <translation type="unfinished"></translation>
+        <translation>  →  </translation>
     </message>
     <message>
         <source>Trim clip</source>
@@ -32659,11 +32659,11 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>TimelineWorkAreaBakeChip</name>
     <message>
         <source>Pre-rendering %1%</source>
-        <translation type="unfinished"></translation>
+        <translation>Pre-rendering %1%</translation>
     </message>
     <message>
         <source>Pre-render</source>
-        <translation type="unfinished"></translation>
+        <translation>Pre-renderizza</translation>
     </message>
     <message>
         <source>Cancel baking</source>
@@ -32671,7 +32671,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Pre-rendered sections are of the main timeline. Switch to it to pre-render.</source>
-        <translation type="unfinished"></translation>
+        <translation>Le sezioni pre-renderizzate appartengono alla timeline principale. Passa a essa per eseguire il pre-rendering.</translation>
     </message>
     <message>
         <source>Pre-render the work area for smooth playback and export</source>
@@ -32682,7 +32682,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>TitleTemplateCard</name>
     <message>
         <source>%1 — click to add at the playhead, then type over the text.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 — fai clic per aggiungere alla testina di riproduzione, poi scrivi sopra il testo.</translation>
     </message>
 </context>
 <context>
@@ -32704,11 +32704,11 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Copied</source>
-        <translation type="unfinished">Copiato</translation>
+        <translation>Copiato</translation>
     </message>
     <message>
         <source>Copy message</source>
-        <translation type="unfinished"></translation>
+        <translation>Copia messaggio</translation>
     </message>
     <message>
         <source>Dismiss</source>
@@ -32719,38 +32719,38 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>TouchContextBar</name>
     <message>
         <source>Lock ratio</source>
-        <translation type="unfinished"></translation>
+        <translation>Blocca proporzioni</translation>
     </message>
     <message>
         <source>Constrain</source>
-        <translation type="unfinished"></translation>
+        <translation>Vincola</translation>
     </message>
     <message>
         <source>From centre</source>
-        <translation type="unfinished"></translation>
+        <translation>Dal centro</translation>
     </message>
     <message>
         <source>Snap</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggancia</translation>
     </message>
     <message>
         <source>Break handle</source>
-        <translation type="unfinished"></translation>
+        <translation>Spezza maniglia</translation>
     </message>
     <message>
         <source>Exclude</source>
-        <translation type="unfinished"></translation>
+        <translation>Escludi</translation>
     </message>
 </context>
 <context>
     <name>TrackHeaderBottomResize</name>
     <message>
         <source>Resize track</source>
-        <translation type="unfinished"></translation>
+        <translation>Ridimensiona traccia</translation>
     </message>
     <message>
         <source>%1 px</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 px</translation>
     </message>
 </context>
 <context>
@@ -32910,7 +32910,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Show in clips</source>
-        <translation type="unfinished"></translation>
+        <translation>Mostra nelle clip</translation>
     </message>
     <message>
         <source>Hide track</source>
@@ -32934,7 +32934,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Recording setup (teleprompter, noise)…</source>
-        <translation type="unfinished"></translation>
+        <translation>Configurazione registrazione (gobbo, rumore)…</translation>
     </message>
     <message>
         <source>Add camera clip at playhead</source>
@@ -32982,23 +32982,23 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Add track above</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiungi traccia sopra</translation>
     </message>
     <message>
         <source>Add track below</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiungi traccia sotto</translation>
     </message>
     <message>
         <source>Move up</source>
-        <translation type="unfinished">Sposta in alto</translation>
+        <translation>Sposta in alto</translation>
     </message>
     <message>
         <source>Move down</source>
-        <translation type="unfinished">Sposta in basso</translation>
+        <translation>Sposta in basso</translation>
     </message>
     <message>
         <source>Select clips on track</source>
-        <translation type="unfinished">Seleziona clip sulla traccia</translation>
+        <translation>Seleziona clip sulla traccia</translation>
     </message>
     <message>
         <source>Delete track</source>
@@ -33160,11 +33160,11 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>TrackHeaderResizeHandle</name>
     <message>
         <source>Resize track labels</source>
-        <translation type="unfinished"></translation>
+        <translation>Ridimensiona etichette tracce</translation>
     </message>
     <message>
         <source>%1 px</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 px</translation>
     </message>
 </context>
 <context>
@@ -33213,7 +33213,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>TrackerOverlay</name>
     <message>
         <source>Nudge tracker</source>
-        <translation type="unfinished"></translation>
+        <translation>Sposta tracciatore di precisione</translation>
     </message>
     <message>
         <source>Trackers need a video clip</source>
@@ -33221,43 +33221,43 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Move tracking outline corner</source>
-        <translation type="unfinished"></translation>
+        <translation>Sposta angolo contorno di tracciamento</translation>
     </message>
     <message>
         <source>Resize pattern box</source>
-        <translation type="unfinished"></translation>
+        <translation>Ridimensiona riquadro motivo</translation>
     </message>
     <message>
         <source>Resize search box</source>
-        <translation type="unfinished"></translation>
+        <translation>Ridimensiona riquadro ricerca</translation>
     </message>
     <message>
         <source>Move tracking point</source>
-        <translation type="unfinished">Sposta punto di tracciamento</translation>
+        <translation>Sposta punto di tracciamento</translation>
     </message>
     <message>
         <source>Corner %1   X %2 %   Y %3 %</source>
-        <translation type="unfinished"></translation>
+        <translation>Angolo %1   X %2 %   Y %3 %</translation>
     </message>
     <message>
         <source>Pattern %1 %</source>
-        <translation type="unfinished"></translation>
+        <translation>Motivo %1 %</translation>
     </message>
     <message>
         <source>Search %1 %</source>
-        <translation type="unfinished"></translation>
+        <translation>Ricerca %1 %</translation>
     </message>
     <message>
         <source>X %1 %   Y %2 %   Box %3 %</source>
-        <translation type="unfinished"></translation>
+        <translation>X %1 %   Y %2 %   Riquadro %3 %</translation>
     </message>
     <message>
         <source>Confidence %1 %</source>
-        <translation type="unfinished"></translation>
+        <translation>Affidabilità %1 %</translation>
     </message>
     <message>
         <source>This tracker drives other clips. Remove it from the Tracking panel to choose what happens to their keys.</source>
-        <translation type="unfinished"></translation>
+        <translation>Questo tracciatore guida altre clip. Rimuovilo dal pannello Tracciamento per scegliere cosa succede ai loro fotogrammi chiave.</translation>
     </message>
     <message>
         <source>Select a clip on the timeline to track motion in it</source>
@@ -33273,7 +33273,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Tap the feature to track on the preview.</source>
-        <translation type="unfinished"></translation>
+        <translation>Tocca l&apos;elemento da tracciare sull&apos;anteprima.</translation>
     </message>
     <message>
         <source>Click the feature to add to this tracker.</source>
@@ -33281,7 +33281,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Tap the feature to add to this tracker.</source>
-        <translation type="unfinished"></translation>
+        <translation>Tocca l&apos;elemento da aggiungere a questo tracciatore.</translation>
     </message>
     <message>
         <source>Click the object the clip should follow.</source>
@@ -33289,11 +33289,11 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Tap the object the clip should follow.</source>
-        <translation type="unfinished"></translation>
+        <translation>Tocca l&apos;oggetto che la clip deve seguire.</translation>
     </message>
     <message>
         <source>%1 corners · tap Done when you have four</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 angoli · tocca Fatto quando ne hai quattro</translation>
     </message>
     <message>
         <source>Click the corners of a flat surface, Enter to finish.</source>
@@ -33305,11 +33305,11 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Pick Point or Planar, then tap the feature to track</source>
-        <translation type="unfinished"></translation>
+        <translation>Scegli Punto o Planare, poi tocca l&apos;elemento da tracciare</translation>
     </message>
     <message>
         <source>Drag a marker to correct it, then track from this frame</source>
-        <translation type="unfinished"></translation>
+        <translation>Trascina un marcatore per correggerlo, poi traccia da questo fotogramma</translation>
     </message>
     <message>
         <source>Use Point or Planar in the Tracking panel to start a track</source>
@@ -33317,55 +33317,55 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Drag a marker to correct it · Right-click to re-track from here · ◀ ▶ in the Tracking panel to track</source>
-        <translation type="unfinished"></translation>
+        <translation>Trascina un marcatore per correggerlo · Fai clic destro per tracciare di nuovo da qui · ◀ ▶ nel pannello Tracciamento per tracciare</translation>
     </message>
     <message>
         <source>Re-track forward from here</source>
-        <translation type="unfinished"></translation>
+        <translation>Traccia di nuovo in avanti da qui</translation>
     </message>
     <message>
         <source>Re-track backward from here</source>
-        <translation type="unfinished"></translation>
+        <translation>Traccia di nuovo all&apos;indietro da qui</translation>
     </message>
     <message>
         <source>Delete tracker</source>
-        <translation type="unfinished">Elimina tracker</translation>
+        <translation>Elimina tracker</translation>
     </message>
     <message>
         <source>Point</source>
-        <translation type="unfinished">Punto</translation>
+        <translation>Punto</translation>
     </message>
     <message>
         <source>Tap the feature to follow</source>
-        <translation type="unfinished"></translation>
+        <translation>Tocca l&apos;elemento da seguire</translation>
     </message>
     <message>
         <source>Planar</source>
-        <translation type="unfinished">Planare</translation>
+        <translation>Planare</translation>
     </message>
     <message>
         <source>Tap the corners of a flat surface</source>
-        <translation type="unfinished"></translation>
+        <translation>Tocca gli angoli di una superficie piana</translation>
     </message>
     <message>
         <source>Done</source>
-        <translation type="unfinished">Fatto</translation>
+        <translation>Fatto</translation>
     </message>
     <message>
         <source>Track back to the start</source>
-        <translation type="unfinished">Traccia indietro fino all&apos;inizio</translation>
+        <translation>Traccia indietro fino all&apos;inizio</translation>
     </message>
     <message>
         <source>Track one frame back</source>
-        <translation type="unfinished">Traccia indietro di un fotogramma</translation>
+        <translation>Traccia indietro di un fotogramma</translation>
     </message>
     <message>
         <source>Track one frame forward</source>
-        <translation type="unfinished">Traccia avanti di un fotogramma</translation>
+        <translation>Traccia avanti di un fotogramma</translation>
     </message>
     <message>
         <source>Track to the end</source>
-        <translation type="unfinished">Traccia fino alla fine</translation>
+        <translation>Traccia fino alla fine</translation>
     </message>
     <message>
         <source>Tracking… %1%</source>
@@ -33759,7 +33759,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Motion tracking</source>
-        <translation type="unfinished"></translation>
+        <translation>Tracciamento movimento</translation>
     </message>
     <message>
         <source>Position + rotation</source>
@@ -33771,27 +33771,27 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Click something in the preview and this clip follows it, such as a label on a moving car.</source>
-        <translation type="unfinished"></translation>
+        <translation>Fai clic su un elemento nell&apos;anteprima e questa clip lo seguirà, come un&apos;etichetta su un&apos;auto in movimento.</translation>
     </message>
     <message>
         <source>Point tracker</source>
-        <translation type="unfinished"></translation>
+        <translation>Tracciatore puntuale</translation>
     </message>
     <message>
         <source>Follows one spot, such as a corner or a face, for position-only following.</source>
-        <translation type="unfinished"></translation>
+        <translation>Segue un singolo punto, come un angolo o un volto, per seguire solo la posizione.</translation>
     </message>
     <message>
         <source>Planar tracker</source>
-        <translation type="unfinished"></translation>
+        <translation>Tracciatore planare</translation>
     </message>
     <message>
         <source>Follows a flat surface, such as a screen or sign, including its rotation and scale.</source>
-        <translation type="unfinished"></translation>
+        <translation>Segue una superficie piana, come uno schermo o un cartello, incluse rotazione e scala.</translation>
     </message>
     <message>
         <source>Follows the feature backward and forward from here through the whole clip.</source>
-        <translation type="unfinished"></translation>
+        <translation>Segue l&apos;elemento indietro e avanti da qui per tutta la clip.</translation>
     </message>
     <message>
         <source>Track one frame forward</source>
@@ -34063,88 +34063,88 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>TransformClipBox</name>
     <message>
         <source>Move clip</source>
-        <translation type="unfinished">Sposta clip</translation>
+        <translation>Sposta clip</translation>
     </message>
     <message>
         <source>X %1   Y %2</source>
-        <translation type="unfinished"></translation>
+        <translation>X %1   Y %2</translation>
     </message>
     <message>
         <source>Resize clip</source>
-        <translation type="unfinished">Ridimensiona clip</translation>
+        <translation>Ridimensiona clip</translation>
     </message>
     <message>
         <source>Rotate clip</source>
-        <translation type="unfinished">Ruota clip</translation>
+        <translation>Ruota clip</translation>
     </message>
     <message>
         <source>Move anchor</source>
-        <translation type="unfinished"></translation>
+        <translation>Sposta ancoraggio</translation>
     </message>
     <message>
         <source>Anchor %1, %2</source>
-        <translation type="unfinished"></translation>
+        <translation>Ancoraggio %1, %2</translation>
     </message>
     <message numerus="yes">
         <source>%1 · %n clip(s)</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>%1 · %n clip</numerusform>
             <numerusform>%1 · %n clip</numerusform>
         </translation>
     </message>
     <message>
         <source>Transform</source>
-        <translation type="unfinished">Trasformazione</translation>
+        <translation>Trasformazione</translation>
     </message>
 </context>
 <context>
     <name>TransformGizmo</name>
     <message>
         <source>%1 %2 / %3</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 %2 / %3</translation>
     </message>
     <message>
         <source>%1 %2</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 %2</translation>
     </message>
     <message>
         <source>Rot %1 %2°</source>
-        <translation type="unfinished"></translation>
+        <translation>Rot %1 %2°</translation>
     </message>
     <message>
         <source>Scale %1 %2×</source>
-        <translation type="unfinished"></translation>
+        <translation>Scala %1 %2×</translation>
     </message>
     <message>
         <source>Scale %1×</source>
-        <translation type="unfinished"></translation>
+        <translation>Scala %1×</translation>
     </message>
     <message>
         <source>Local</source>
-        <translation type="unfinished">Locale</translation>
+        <translation>Locale</translation>
     </message>
     <message>
         <source>World</source>
-        <translation type="unfinished">Mondo</translation>
+        <translation>Mondo</translation>
     </message>
 </context>
 <context>
     <name>TransformGroupBox</name>
     <message>
         <source>Δ %1, %2</source>
-        <translation type="unfinished"></translation>
+        <translation>Δ %1, %2</translation>
     </message>
     <message>
         <source>Rotate clips</source>
-        <translation type="unfinished"></translation>
+        <translation>Ruota clip</translation>
     </message>
     <message>
         <source>Move clips</source>
-        <translation type="unfinished"></translation>
+        <translation>Sposta clip</translation>
     </message>
     <message>
         <source>Resize clips</source>
-        <translation type="unfinished"></translation>
+        <translation>Ridimensiona clip</translation>
     </message>
 </context>
 <context>
@@ -34171,7 +34171,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Move the playhead, set a value, then tap the diamond to keyframe it. Auto keyframes does this as you drag.</source>
-        <translation type="unfinished"></translation>
+        <translation>Sposta la testina di riproduzione, imposta un valore, poi tocca il rombo per aggiungere un fotogramma chiave. Fotogrammi chiave automatici lo fa mentre trascini.</translation>
     </message>
     <message>
         <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider or the preview also creates them.</source>
@@ -34223,7 +34223,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Follow an object…</source>
-        <translation type="unfinished"></translation>
+        <translation>Segui un oggetto…</translation>
     </message>
     <message>
         <source>Reset size</source>
@@ -34239,11 +34239,11 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>To animate Scale, move to a time and change it. Auto keyframes adds the keyframes for you.</source>
-        <translation type="unfinished"></translation>
+        <translation>Per animare la Scala, spostati a un istante e modificala. Fotogrammi chiave automatici aggiunge i fotogrammi chiave per te.</translation>
     </message>
     <message>
         <source>Turn on Auto keyframes</source>
-        <translation type="unfinished"></translation>
+        <translation>Attiva Fotogrammi chiave automatici</translation>
     </message>
     <message>
         <source>Previous scale keyframe</source>
@@ -34303,7 +34303,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Open 3D workspace ↗</source>
-        <translation type="unfinished"></translation>
+        <translation>Apri area di lavoro 3D ↗</translation>
     </message>
     <message>
         <source>Corrects the source&apos;s own rotation losslessly — unlike Rotation above, this changes decoding, not just the on-screen box.</source>
@@ -34412,70 +34412,70 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>TransformManip</name>
     <message>
         <source>Nudge clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Sposta clip di precisione</translation>
     </message>
     <message>
         <source>Multi-select</source>
-        <translation type="unfinished"></translation>
+        <translation>Selezione multipla</translation>
     </message>
     <message>
         <source>Move</source>
-        <translation type="unfinished">Sposta</translation>
+        <translation>Sposta</translation>
     </message>
     <message>
         <source>Rotate</source>
-        <translation type="unfinished">Ruota</translation>
+        <translation>Ruota</translation>
     </message>
     <message>
         <source>Scale</source>
-        <translation type="unfinished">Scala</translation>
+        <translation>Scala</translation>
     </message>
     <message>
         <source>Local</source>
-        <translation type="unfinished">Locale</translation>
+        <translation>Locale</translation>
     </message>
     <message>
         <source>X</source>
-        <translation type="unfinished">X</translation>
+        <translation>X</translation>
     </message>
     <message>
         <source>Y</source>
-        <translation type="unfinished">Y</translation>
+        <translation>Y</translation>
     </message>
     <message>
         <source>Z</source>
-        <translation type="unfinished"></translation>
+        <translation>Z</translation>
     </message>
     <message>
         <source>Free</source>
-        <translation type="unfinished">Libero</translation>
+        <translation>Libero</translation>
     </message>
     <message>
         <source>Move clip in 3D</source>
-        <translation type="unfinished">Sposta clip in 3D</translation>
+        <translation>Sposta clip in 3D</translation>
     </message>
     <message>
         <source>Rotate clip in 3D</source>
-        <translation type="unfinished">Ruota clip in 3D</translation>
+        <translation>Ruota clip in 3D</translation>
     </message>
     <message>
         <source>Scale clip</source>
-        <translation type="unfinished">Scala clip</translation>
+        <translation>Scala clip</translation>
     </message>
 </context>
 <context>
     <name>TransformParentFrame</name>
     <message>
         <source>Select %1</source>
-        <translation type="unfinished">Seleziona %1</translation>
+        <translation>Seleziona %1</translation>
     </message>
     <message>
         <source>Transform</source>
-        <translation type="unfinished">Trasformazione</translation>
+        <translation>Trasformazione</translation>
     </message>
     <message>
         <source>Select the transform layer moving this clip (%1)</source>
-        <translation type="unfinished">Seleziona il livello di trasformazione che sposta questa clip (%1)</translation>
+        <translation>Seleziona il livello di trasformazione che sposta questa clip (%1)</translation>
     </message>
 </context>
 <context>
@@ -34493,7 +34493,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Change transform span</source>
-        <translation type="unfinished">Modifica estensione trasformazione</translation>
+        <translation>Modifica estensione trasformazione</translation>
     </message>
 </context>
 <context>
@@ -34527,7 +34527,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>TransitionInspector</name>
     <message>
         <source>Tap the + on the cut between two clips to add a transition.</source>
-        <translation type="unfinished"></translation>
+        <translation>Tocca il + sul taglio tra due clip per aggiungere una transizione.</translation>
     </message>
     <message>
         <source>Hover the cut between two clips and click + to add a transition.</source>
@@ -34547,7 +34547,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Overlap transition. Tap the type to replace it.</source>
-        <translation type="unfinished"></translation>
+        <translation>Transizione con sovrapposizione. Tocca il tipo per sostituirla.</translation>
     </message>
     <message>
         <source>Overlap transition. Drag another kind from Transitions to replace it.</source>
@@ -34555,7 +34555,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Transition to the next clip. Scrub across the cut to preview it.</source>
-        <translation type="unfinished"></translation>
+        <translation>Transizione verso la clip successiva. Scorri sul taglio per visualizzarla in anteprima.</translation>
     </message>
     <message>
         <source>Transition to the next clip. Move across the cut to preview it.</source>
@@ -34571,7 +34571,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>A transition needs two clips next to each other on one track.</source>
-        <translation type="unfinished"></translation>
+        <translation>Una transizione richiede due clip adiacenti su una traccia.</translation>
     </message>
     <message>
         <source>Duration</source>
@@ -34652,11 +34652,11 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>TransitionPresetCard</name>
     <message>
         <source>Drag onto where two clips meet. On touch, hold then drag.</source>
-        <translation type="unfinished"></translation>
+        <translation>Trascina dove si incontrano due clip. Su touch, tieni premuto poi trascina.</translation>
     </message>
     <message>
         <source>Click to use this transition</source>
-        <translation type="unfinished"></translation>
+        <translation>Fai clic per usare questa transizione</translation>
     </message>
     <message>
         <source>Remove from favorites</source>
@@ -34668,7 +34668,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Edit in Forge</source>
-        <translation type="unfinished"></translation>
+        <translation>Modifica in Forge</translation>
     </message>
 </context>
 <context>
@@ -34679,7 +34679,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Create a new transition in Forge</source>
-        <translation type="unfinished"></translation>
+        <translation>Crea una nuova transizione in Forge</translation>
     </message>
 </context>
 <context>
@@ -34698,11 +34698,11 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Sound effect added to the timeline</source>
-        <translation type="unfinished"></translation>
+        <translation>Effetto sonoro aggiunto alla timeline</translation>
     </message>
     <message>
         <source>Sound effect added to the media bin</source>
-        <translation type="unfinished"></translation>
+        <translation>Effetto sonoro aggiunto al raccoglitore multimediale</translation>
     </message>
     <message>
         <source>Speech added to the timeline</source>
@@ -35276,7 +35276,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>VideoMenu</name>
     <message>
         <source>Size, aspect &amp; frame rate…</source>
-        <translation type="unfinished"></translation>
+        <translation>Dimensioni, proporzioni e frequenza fotogrammi…</translation>
     </message>
     <message>
         <source>Cancel crop</source>
@@ -35284,15 +35284,15 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Crop canvas</source>
-        <translation type="unfinished">Ritaglia area di disegno</translation>
+        <translation>Ritaglia area di disegno</translation>
     </message>
     <message>
         <source>Multicam…</source>
-        <translation type="unfinished"></translation>
+        <translation>Multicam…</translation>
     </message>
     <message>
         <source>Pre-rendered sections…</source>
-        <translation type="unfinished"></translation>
+        <translation>Sezioni pre-renderizzate…</translation>
     </message>
 </context>
 <context>
@@ -35393,11 +35393,11 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Scale step</source>
-        <translation type="unfinished"></translation>
+        <translation>Passo scala</translation>
     </message>
     <message>
         <source>Gizmo drags are free; hold Ctrl to move, turn and scale in these steps, and Shift for fine control. 0 turns a step off.</source>
-        <translation type="unfinished"></translation>
+        <translation>I trascinamenti del gizmo sono liberi; tieni premuto Ctrl per spostare, ruotare e scalare secondo questi passi, e Maiusc per il controllo fine. 0 disattiva un passo.</translation>
     </message>
     <message>
         <source>Navigation</source>
@@ -35492,7 +35492,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>3D viewport</source>
-        <translation type="unfinished"></translation>
+        <translation>Vista 3D</translation>
     </message>
     <message>
         <source>View</source>
@@ -35540,7 +35540,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Record: the next play keys the scene camera&apos;s flight, or the selected clip&apos;s stick-driven motion, as one undo step</source>
-        <translation type="unfinished"></translation>
+        <translation>Registra: la prossima riproduzione registra i fotogrammi chiave del volo della videocamera di scena, o del movimento guidato da levetta della clip selezionata, come unico passaggio annullabile</translation>
     </message>
     <message>
         <source>Look through the scene camera</source>
@@ -35743,7 +35743,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>WorkspaceBackPill</name>
     <message>
         <source>← Back to %1</source>
-        <translation type="unfinished"></translation>
+        <translation>← Torna a %1</translation>
     </message>
 </context>
 <context>
@@ -35849,7 +35849,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>WorkspaceLink</name>
     <message>
         <source>Open in %1 ↗</source>
-        <translation type="unfinished"></translation>
+        <translation>Apri in %1 ↗</translation>
     </message>
 </context>
 <context>
@@ -35963,7 +35963,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Looks</source>
-        <translation type="unfinished"></translation>
+        <translation>Stili visivi</translation>
     </message>
     <message>
         <source>Scopes</source>
@@ -36011,27 +36011,27 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Forge Graph</source>
-        <translation type="unfinished"></translation>
+        <translation>Grafico Forge</translation>
     </message>
     <message>
         <source>Forge Nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>Nodi Forge</translation>
     </message>
     <message>
         <source>Forge Inspector</source>
-        <translation type="unfinished"></translation>
+        <translation>Ispettore Forge</translation>
     </message>
     <message>
         <source>Audio Forge Graph</source>
-        <translation type="unfinished"></translation>
+        <translation>Grafico Audio Forge</translation>
     </message>
     <message>
         <source>Audio Forge Pedals</source>
-        <translation type="unfinished"></translation>
+        <translation>Pedali Audio Forge</translation>
     </message>
     <message>
         <source>Audio Forge Inspector</source>
-        <translation type="unfinished"></translation>
+        <translation>Ispettore Audio Forge</translation>
     </message>
     <message>
         <source>Media</source>
@@ -36252,154 +36252,154 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>drift::CameraCaptureSource</name>
     <message>
         <source>A camera recording is already running.</source>
-        <translation type="unfinished"></translation>
+        <translation>Una registrazione della videocamera è già in corso.</translation>
     </message>
     <message>
         <source>No camera is connected.</source>
-        <translation type="unfinished"></translation>
+        <translation>Nessuna videocamera collegata.</translation>
     </message>
     <message>
         <source>The camera stopped working.</source>
-        <translation type="unfinished"></translation>
+        <translation>La videocamera ha smesso di funzionare.</translation>
     </message>
 </context>
 <context>
     <name>drift::EditorSurfaceTargets</name>
     <message>
         <source>Playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>Testina di riproduzione</translation>
     </message>
     <message>
         <source>Jog (frames)</source>
-        <translation type="unfinished"></translation>
+        <translation>Jog (fotogrammi)</translation>
     </message>
     <message>
         <source>Shuttle (spring fader)</source>
-        <translation type="unfinished"></translation>
+        <translation>Navetta (fader a molla)</translation>
     </message>
     <message>
         <source>Playhead position</source>
-        <translation type="unfinished"></translation>
+        <translation>Posizione testina di riproduzione</translation>
     </message>
     <message>
         <source>Timeline zoom</source>
-        <translation type="unfinished">Zoom timeline</translation>
+        <translation>Zoom timeline</translation>
     </message>
     <message>
         <source>3D view</source>
-        <translation type="unfinished"></translation>
+        <translation>Vista 3D</translation>
     </message>
     <message>
         <source>Turn left and right</source>
-        <translation type="unfinished"></translation>
+        <translation>Ruota a sinistra e a destra</translation>
     </message>
     <message>
         <source>Look up and down</source>
-        <translation type="unfinished"></translation>
+        <translation>Guarda in alto e in basso</translation>
     </message>
     <message>
         <source>Fly forward and back</source>
-        <translation type="unfinished"></translation>
+        <translation>Vola avanti e indietro</translation>
     </message>
     <message>
         <source>Fly left and right</source>
-        <translation type="unfinished"></translation>
+        <translation>Vola a sinistra e a destra</translation>
     </message>
     <message>
         <source>Mixer</source>
-        <translation type="unfinished"></translation>
+        <translation>Mixer</translation>
     </message>
     <message>
         <source>Strip %1 volume</source>
-        <translation type="unfinished"></translation>
+        <translation>Volume canale %1</translation>
     </message>
     <message>
         <source>Strip %1 pan</source>
-        <translation type="unfinished"></translation>
+        <translation>Bilanciamento canale %1</translation>
     </message>
     <message>
         <source>Strip %1 mute</source>
-        <translation type="unfinished"></translation>
+        <translation>Muto canale %1</translation>
     </message>
     <message>
         <source>Strip %1 solo</source>
-        <translation type="unfinished"></translation>
+        <translation>Solo canale %1</translation>
     </message>
     <message>
         <source>Previous strip bank</source>
-        <translation type="unfinished"></translation>
+        <translation>Banco canali precedente</translation>
     </message>
     <message>
         <source>Next strip bank</source>
-        <translation type="unfinished"></translation>
+        <translation>Banco canali successivo</translation>
     </message>
     <message>
         <source>Selected clip</source>
-        <translation type="unfinished">Clip selezionata</translation>
+        <translation>Clip selezionata</translation>
     </message>
     <message>
         <source>Color</source>
-        <translation type="unfinished">Colore</translation>
+        <translation>Colore</translation>
     </message>
     <message>
         <source>%1 hue X</source>
-        <translation type="unfinished"></translation>
+        <translation>Tonalità X %1</translation>
     </message>
     <message>
         <source>%1 hue Y</source>
-        <translation type="unfinished"></translation>
+        <translation>Tonalità Y %1</translation>
     </message>
     <message>
         <source>%1 brightness</source>
-        <translation type="unfinished"></translation>
+        <translation>Luminosità %1</translation>
     </message>
     <message>
         <source>Actions</source>
-        <translation type="unfinished"></translation>
+        <translation>Azioni</translation>
     </message>
     <message>
         <source>Adjust with control surface</source>
-        <translation type="unfinished"></translation>
+        <translation>Regola con superficie di controllo</translation>
     </message>
 </context>
 <context>
     <name>drift::OscSurfaceService</name>
     <message>
         <source>OSC (port %1)</source>
-        <translation type="unfinished"></translation>
+        <translation>OSC (porta %1)</translation>
     </message>
 </context>
 <context>
     <name>drift::PhoneRemoteClient</name>
     <message>
         <source>The desktop did not accept this code. Pair again from Settings &gt; Control surfaces.</source>
-        <translation type="unfinished"></translation>
+        <translation>Il desktop non ha accettato questo codice. Associa di nuovo da Impostazioni &gt; Superfici di controllo.</translation>
     </message>
 </context>
 <context>
     <name>drift::PhoneRemoteServer</name>
     <message>
         <source>Phone</source>
-        <translation type="unfinished"></translation>
+        <translation>Telefono</translation>
     </message>
     <message>
         <source>Phone: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Telefono: %1</translation>
     </message>
 </context>
 <context>
     <name>drift::PortalScreenCapture</name>
     <message>
         <source>A screen recording is already starting.</source>
-        <translation type="unfinished"></translation>
+        <translation>Una registrazione dello schermo è già in avvio.</translation>
     </message>
     <message>
         <source>This desktop has no screen-sharing portal, so Drift cannot record the screen. Install xdg-desktop-portal and a backend for your desktop.</source>
-        <translation type="unfinished"></translation>
+        <translation>Questo desktop non ha un portale di condivisione schermo, quindi Drift non può registrare lo schermo. Installa xdg-desktop-portal e un backend per il tuo desktop.</translation>
     </message>
     <message>
         <source>The screen-sharing portal returned no session.</source>
-        <translation type="unfinished"></translation>
+        <translation>Il portale di condivisione schermo non ha restituito alcuna sessione.</translation>
     </message>
 </context>
 <context>
@@ -36437,170 +36437,170 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>drift::edl</name>
     <message>
         <source>Speed changes (M2) are not imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>Le variazioni di velocità (M2) non vengono importate.</translation>
     </message>
     <message>
         <source>Transitions (dissolves and wipes) are not imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>Le transizioni (dissolvenze e tendine) non vengono importate.</translation>
     </message>
     <message>
         <source>Retimed clips play at normal speed.</source>
-        <translation type="unfinished"></translation>
+        <translation>Le clip con velocità modificata vengono riprodotte a velocità normale.</translation>
     </message>
 </context>
 <context>
     <name>drift::farm::RenderQueue</name>
     <message>
         <source>Couldn’t copy the project into the render queue</source>
-        <translation type="unfinished"></translation>
+        <translation>Impossibile copiare il progetto nella coda di rendering</translation>
     </message>
     <message>
         <source>There is no project to queue</source>
-        <translation type="unfinished"></translation>
+        <translation>Non c&apos;è nessun progetto da mettere in coda</translation>
     </message>
     <message>
         <source>That save location isn’t valid</source>
-        <translation type="unfinished">Il percorso di salvataggio non è valido</translation>
+        <translation>Il percorso di salvataggio non è valido</translation>
     </message>
     <message>
         <source>Couldn’t write the render queue</source>
-        <translation type="unfinished"></translation>
+        <translation>Impossibile scrivere la coda di rendering</translation>
     </message>
     <message>
         <source>This computer (worker process)</source>
-        <translation type="unfinished"></translation>
+        <translation>Questo computer (processo worker)</translation>
     </message>
     <message>
         <source>This computer (editor)</source>
-        <translation type="unfinished"></translation>
+        <translation>Questo computer (editor)</translation>
     </message>
 </context>
 <context>
     <name>drift::interchange</name>
     <message>
         <source>Motion graphics templates are not opened as projects.</source>
-        <translation type="unfinished"></translation>
+        <translation>I modelli di grafica animata non vengono aperti come progetti.</translation>
     </message>
     <message>
         <source>Unknown import format.</source>
-        <translation type="unfinished"></translation>
+        <translation>Formato di importazione sconosciuto.</translation>
     </message>
 </context>
 <context>
     <name>drift::kdenlive</name>
     <message>
         <source>Filters are not imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>I filtri non vengono importati.</translation>
     </message>
     <message>
         <source>Filter keyframes are not imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>I fotogrammi chiave dei filtri non vengono importati.</translation>
     </message>
     <message>
         <source>Transitions are not imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>Le transizioni non vengono importate.</translation>
     </message>
     <message>
         <source>Only the last sequence is imported; other sequences are ignored.</source>
-        <translation type="unfinished"></translation>
+        <translation>Viene importata solo l&apos;ultima sequenza; le altre sequenze vengono ignorate.</translation>
     </message>
     <message>
         <source>Guides and markers are not imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>Guide e marcatori non vengono importati.</translation>
     </message>
     <message>
         <source>Generated clips (colour, noise, counters) are left as a gap.</source>
-        <translation type="unfinished"></translation>
+        <translation>Le clip generate (colore, rumore, contatori) vengono lasciate come spazio vuoto.</translation>
     </message>
     <message>
         <source>Clips that point at another sequence or an unknown source are left as a gap.</source>
-        <translation type="unfinished"></translation>
+        <translation>Le clip che puntano a un&apos;altra sequenza o a una sorgente sconosciuta vengono lasciate come spazio vuoto.</translation>
     </message>
 </context>
 <context>
     <name>drift::llm::LlamaServer</name>
     <message>
         <source>The llama.cpp runtime is not installed.</source>
-        <translation type="unfinished"></translation>
+        <translation>Il runtime llama.cpp non è installato.</translation>
     </message>
     <message>
         <source>The command model file is missing.</source>
-        <translation type="unfinished"></translation>
+        <translation>Il file del modello di comando è mancante.</translation>
     </message>
     <message>
         <source>Local language models are not supported on this platform.</source>
-        <translation type="unfinished"></translation>
+        <translation>I modelli linguistici locali non sono supportati su questa piattaforma.</translation>
     </message>
     <message>
         <source>No free local port for the language model.</source>
-        <translation type="unfinished"></translation>
+        <translation>Nessuna porta locale libera per il modello linguistico.</translation>
     </message>
     <message>
         <source>Could not start llama-server: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Impossibile avviare llama-server: %1</translation>
     </message>
     <message>
         <source>llama-server exited (code %1).</source>
-        <translation type="unfinished"></translation>
+        <translation>llama-server è terminato (codice %1).</translation>
     </message>
     <message>
         <source>llama-server did not become ready within 60 seconds.</source>
-        <translation type="unfinished"></translation>
+        <translation>llama-server non è diventato pronto entro 60 secondi.</translation>
     </message>
     <message>
         <source>The language model was stopped.</source>
-        <translation type="unfinished"></translation>
+        <translation>Il modello linguistico è stato arrestato.</translation>
     </message>
     <message>
         <source>Unexpected reply from llama-server.</source>
-        <translation type="unfinished"></translation>
+        <translation>Risposta imprevista da llama-server.</translation>
     </message>
 </context>
 <context>
     <name>drift::manip::CurveGraphModel</name>
     <message>
         <source>Release to delete</source>
-        <translation type="unfinished"></translation>
+        <translation>Rilascia per eliminare</translation>
     </message>
     <message>
         <source>Hue %1° → %2</source>
-        <translation type="unfinished">Tonalità %1° → %2</translation>
+        <translation>Tonalità %1° → %2</translation>
     </message>
     <message>
         <source>In %1 → Out %2</source>
-        <translation type="unfinished">Ingresso %1 → Uscita %2</translation>
+        <translation>Ingresso %1 → Uscita %2</translation>
     </message>
     <message>
         <source>Add point</source>
-        <translation type="unfinished">Aggiungi punto</translation>
+        <translation>Aggiungi punto</translation>
     </message>
     <message>
         <source>Delete point</source>
-        <translation type="unfinished">Elimina punto</translation>
+        <translation>Elimina punto</translation>
     </message>
     <message>
         <source>Smooth point</source>
-        <translation type="unfinished"></translation>
+        <translation>Punto morbido</translation>
     </message>
     <message>
         <source>Corner point</source>
-        <translation type="unfinished"></translation>
+        <translation>Punto ad angolo</translation>
     </message>
     <message>
         <source>Reset point</source>
-        <translation type="unfinished"></translation>
+        <translation>Ripristina punto</translation>
     </message>
     <message>
         <source>Reset curve</source>
-        <translation type="unfinished"></translation>
+        <translation>Ripristina curva</translation>
     </message>
     <message>
         <source>Nudge points</source>
-        <translation type="unfinished"></translation>
+        <translation>Sposta punti di precisione</translation>
     </message>
     <message>
         <source>Edit curve</source>
-        <translation type="unfinished">Modifica curva</translation>
+        <translation>Modifica curva</translation>
     </message>
 </context>
 <context>
@@ -36660,39 +36660,39 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <name>drift::otio</name>
     <message>
         <source>The file does not state a frame rate; 24 fps was assumed.</source>
-        <translation type="unfinished"></translation>
+        <translation>Il file non indica una frequenza dei fotogrammi; è stato assunto 24 fps.</translation>
     </message>
     <message>
         <source>The file does not state a resolution; 1920x1080 was assumed.</source>
-        <translation type="unfinished"></translation>
+        <translation>Il file non indica una risoluzione; è stato assunto 1920x1080.</translation>
     </message>
     <message>
         <source>Marker colours are not kept.</source>
-        <translation type="unfinished"></translation>
+        <translation>I colori dei marcatori non vengono mantenuti.</translation>
     </message>
     <message>
         <source>Track effects are not imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>Gli effetti di traccia non vengono importati.</translation>
     </message>
     <message>
         <source>Transitions are not imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>Le transizioni non vengono importate.</translation>
     </message>
     <message>
         <source>Nested stacks and tracks are left as a gap.</source>
-        <translation type="unfinished"></translation>
+        <translation>Gli stack e le tracce nidificate vengono lasciati come spazio vuoto.</translation>
     </message>
     <message>
         <source>Generated media (such as solid colours) is left as a gap.</source>
-        <translation type="unfinished"></translation>
+        <translation>I media generati (come le tinte unite) vengono lasciati come spazio vuoto.</translation>
     </message>
     <message>
         <source>The clip has no media file and is left as a gap.</source>
-        <translation type="unfinished"></translation>
+        <translation>La clip non ha alcun file multimediale e viene lasciata come spazio vuoto.</translation>
     </message>
     <message>
         <source>Effects other than a constant speed change are not imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>Gli effetti diversi da una variazione di velocità costante non vengono importati.</translation>
     </message>
 </context>
 <context>

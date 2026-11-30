@@ -55,39 +55,39 @@
     <name>AccentSwatches</name>
     <message>
         <source>Amber</source>
-        <translation type="unfinished"></translation>
+        <translation>ඇම්බර්</translation>
     </message>
     <message>
         <source>Orange</source>
-        <translation type="unfinished">තැඹිලි</translation>
+        <translation>තැඹිලි</translation>
     </message>
     <message>
         <source>Red</source>
-        <translation type="unfinished"></translation>
+        <translation>රතු</translation>
     </message>
     <message>
         <source>Pink</source>
-        <translation type="unfinished"></translation>
+        <translation>රෝස</translation>
     </message>
     <message>
         <source>Purple</source>
-        <translation type="unfinished">දම්</translation>
+        <translation>දම්</translation>
     </message>
     <message>
         <source>Blue</source>
-        <translation type="unfinished"></translation>
+        <translation>නිල්</translation>
     </message>
     <message>
         <source>Teal</source>
-        <translation type="unfinished"></translation>
+        <translation>ටීල්</translation>
     </message>
     <message>
         <source>Green</source>
-        <translation type="unfinished"></translation>
+        <translation>කොළ</translation>
     </message>
     <message>
         <source>Theme default</source>
-        <translation type="unfinished"></translation>
+        <translation>තේමා පෙරනිමිය</translation>
     </message>
 </context>
 <context>
@@ -514,7 +514,7 @@
     </message>
     <message>
         <source>Curve</source>
-        <translation type="unfinished"></translation>
+        <translation>වක්‍රය</translation>
     </message>
     <message>
         <source>Animation</source>
@@ -794,7 +794,7 @@
     <name>AndroidCropOverlay</name>
     <message>
         <source>Crop canvas</source>
-        <translation type="unfinished">කැන්වසය කප්පාදු කරන්න</translation>
+        <translation>කැන්වසය කප්පාදු කරන්න</translation>
     </message>
     <message>
         <source>Reset</source>
@@ -821,7 +821,7 @@
     </message>
     <message>
         <source>Straighten</source>
-        <translation type="unfinished"></translation>
+        <translation>කෙළින් කරන්න</translation>
     </message>
     <message>
         <source>Rotate</source>
@@ -998,15 +998,15 @@
     </message>
     <message>
         <source>Clips you add appear here as layers.</source>
-        <translation type="unfinished"></translation>
+        <translation>ඔබ එක් කරන ක්ලිප් මෙහි ස්තර ලෙස දිස්වේ.</translation>
     </message>
     <message>
         <source>Create a new folder here</source>
-        <translation type="unfinished">මෙහි නව ෆෝල්ඩරයක් සාදන්න</translation>
+        <translation>මෙහි නව ෆෝල්ඩරයක් සාදන්න</translation>
     </message>
     <message>
         <source>Create an empty timeline and open it</source>
-        <translation type="unfinished">හිස් කාලරේඛාවක් සාදා එය විවෘත කරන්න</translation>
+        <translation>හිස් කාලරේඛාවක් සාදා එය විවෘත කරන්න</translation>
     </message>
 </context>
 <context>
@@ -1136,7 +1136,7 @@
     <name>AndroidInfoButton</name>
     <message>
         <source>Information</source>
-        <translation type="unfinished"></translation>
+        <translation>තොරතුරු</translation>
     </message>
 </context>
 <context>
@@ -1347,35 +1347,35 @@
     <name>AndroidMaskPage</name>
     <message>
         <source>Rectangle</source>
-        <translation type="unfinished">සෘජුකෝණාස්‍රය</translation>
+        <translation>සෘජුකෝණාස්‍රය</translation>
     </message>
     <message>
         <source>Ellipse</source>
-        <translation type="unfinished">ඉලිප්සය</translation>
+        <translation>ඉලිප්සය</translation>
     </message>
     <message>
         <source>Polygon</source>
-        <translation type="unfinished">බහුඅස්‍රය</translation>
+        <translation>බහුඅස්‍රය</translation>
     </message>
     <message>
         <source>Brush</source>
-        <translation type="unfinished">බුරුසුව</translation>
+        <translation>බුරුසුව</translation>
     </message>
     <message>
         <source>AI select</source>
-        <translation type="unfinished"></translation>
+        <translation>AI තේරීම</translation>
     </message>
     <message>
         <source>Track</source>
-        <translation type="unfinished">ලුහුබඳින්න</translation>
+        <translation>ලුහුබඳින්න</translation>
     </message>
     <message>
         <source>Edit</source>
-        <translation type="unfinished">සංස්කරණය</translation>
+        <translation>සංස්කරණය</translation>
     </message>
     <message>
         <source>Needs AI Engine</source>
-        <translation type="unfinished"></translation>
+        <translation>AI එන්ජිම අවශ්‍ය වේ</translation>
     </message>
 </context>
 <context>
@@ -1847,22 +1847,22 @@
     </message>
     <message>
         <source>Close gap on all tracks</source>
-        <translation type="unfinished"></translation>
+        <translation>සියලුම ට්‍රැක්වල හිඩැස වසන්න</translation>
     </message>
     <message>
         <source>Close the gap after the clip on every free track</source>
-        <translation type="unfinished"></translation>
+        <translation>සෑම නිදහස් ට්‍රැකයකම ක්ලිපයට පසු හිඩැස වසන්න</translation>
     </message>
 </context>
 <context>
     <name>AndroidMotionPage</name>
     <message>
         <source>Not an animation</source>
-        <translation type="unfinished"></translation>
+        <translation>සජීවිකරණයක් නොවේ</translation>
     </message>
     <message>
         <source>Motion settings apply to Lottie and SVG clips.</source>
-        <translation type="unfinished"></translation>
+        <translation>චලන සැකසුම් Lottie සහ SVG ක්ලිප් සඳහා අදාළ වේ.</translation>
     </message>
 </context>
 <context>
@@ -1899,15 +1899,15 @@
     <name>AndroidPreview</name>
     <message>
         <source>No media yet</source>
-        <translation type="unfinished">තවමත් මාධ්‍ය කිසිවක් නැත</translation>
+        <translation>තවමත් මාධ්‍ය කිසිවක් නැත</translation>
     </message>
     <message>
         <source>Add a video, photo or audio file to start.</source>
-        <translation type="unfinished"></translation>
+        <translation>ආරම්භ කිරීමට වීඩියෝ, ඡායාරූප හෝ ශ්‍රව්‍ය ගොනුවක් එක් කරන්න.</translation>
     </message>
     <message>
         <source>Add media</source>
-        <translation type="unfinished"></translation>
+        <translation>මාධ්‍ය එක් කරන්න</translation>
     </message>
     <message>
         <source>Seek</source>
@@ -1942,11 +1942,11 @@
     </message>
     <message>
         <source>Hardware</source>
-        <translation type="unfinished"></translation>
+        <translation>දෘඪාංග</translation>
     </message>
     <message>
         <source>3D view</source>
-        <translation type="unfinished"></translation>
+        <translation>3D දසුන</translation>
     </message>
     <message>
         <source>Guides</source>
@@ -2052,7 +2052,7 @@
     </message>
     <message>
         <source>Trim the frame to a smaller area</source>
-        <translation type="unfinished"></translation>
+        <translation>රාමුව කුඩා ප්‍රදේශයකට කප්පාදු කරන්න</translation>
     </message>
     <message>
         <source>Project properties</source>
@@ -2072,11 +2072,11 @@
     </message>
     <message>
         <source>Notifications</source>
-        <translation type="unfinished">දැනුම්දීම්</translation>
+        <translation>දැනුම්දීම්</translation>
     </message>
     <message>
         <source>Recent messages and finished jobs</source>
-        <translation type="unfinished"></translation>
+        <translation>මෑත පණිවිඩ සහ අවසන් කළ කාර්යයන්</translation>
     </message>
     <message>
         <source>Extras</source>
@@ -2185,87 +2185,87 @@
     <name>AndroidRemotePage</name>
     <message>
         <source>Remote</source>
-        <translation type="unfinished"></translation>
+        <translation>දුරස්ථ පාලකය</translation>
     </message>
     <message>
         <source>Reconnect to your desktop, or pair again with a new code.</source>
-        <translation type="unfinished"></translation>
+        <translation>ඔබේ ඩෙස්ක්ටොප් එකට නැවත සම්බන්ධ වන්න, නැතහොත් නව කේතයකින් නැවත යුගල කරන්න.</translation>
     </message>
     <message>
         <source>On your desktop open Settings, Control surfaces, then Pair phone. Type the code shown there, in the form 192.168.1.20:47890/ABCD2345.</source>
-        <translation type="unfinished"></translation>
+        <translation>ඔබේ ඩෙස්ක්ටොප් එකේ සැකසීම්, පාලන පෘෂ්ඨ (Control surfaces), ඉන්පසු දුරකථනය යුගල කරන්න (Pair phone) විවෘත කරන්න. එහි පෙන්වන කේතය 192.168.1.20:47890/ABCD2345 ආකාරයෙන් ටයිප් කරන්න.</translation>
     </message>
     <message>
         <source>Pairing code</source>
-        <translation type="unfinished"></translation>
+        <translation>යුගල කිරීමේ කේතය</translation>
     </message>
     <message>
         <source>Connecting…</source>
-        <translation type="unfinished"></translation>
+        <translation>සම්බන්ධ වෙමින්…</translation>
     </message>
     <message>
         <source>Connect</source>
-        <translation type="unfinished"></translation>
+        <translation>සම්බන්ධ කරන්න</translation>
     </message>
     <message>
         <source>That is not a pairing code.</source>
-        <translation type="unfinished"></translation>
+        <translation>එය යුගල කිරීමේ කේතයක් නොවේ.</translation>
     </message>
     <message>
         <source>Reconnect</source>
-        <translation type="unfinished"></translation>
+        <translation>නැවත සම්බන්ධ වන්න</translation>
     </message>
     <message>
         <source>Forget desktop</source>
-        <translation type="unfinished"></translation>
+        <translation>ඩෙස්ක්ටොප් එක අමතක කරන්න</translation>
     </message>
     <message>
         <source>Connected to %1</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 වෙත සම්බන්ධ විය</translation>
     </message>
     <message>
         <source>Disconnect</source>
-        <translation type="unfinished"></translation>
+        <translation>විසන්ධි කරන්න</translation>
     </message>
     <message>
         <source>Back</source>
-        <translation type="unfinished">ආපසු</translation>
+        <translation>ආපසු</translation>
     </message>
     <message>
         <source>Pause</source>
-        <translation type="unfinished">විරාමය</translation>
+        <translation>විරාමය</translation>
     </message>
     <message>
         <source>Play</source>
-        <translation type="unfinished">ධාවනය කරන්න</translation>
+        <translation>ධාවනය කරන්න</translation>
     </message>
     <message>
         <source>Stop</source>
-        <translation type="unfinished">නවත්වන්න</translation>
+        <translation>නවත්වන්න</translation>
     </message>
     <message>
         <source>Next</source>
-        <translation type="unfinished">ඊළඟ</translation>
+        <translation>ඊළඟ</translation>
     </message>
     <message>
         <source>Shadows</source>
-        <translation type="unfinished">සෙවනැලි (Shadows)</translation>
+        <translation>සෙවනැලි (Shadows)</translation>
     </message>
     <message>
         <source>Midtones</source>
-        <translation type="unfinished">මධ්‍යස්ථ තානයන් (Midtones)</translation>
+        <translation>මධ්‍යස්ථ තානයන් (Midtones)</translation>
     </message>
     <message>
         <source>Highlights</source>
-        <translation type="unfinished">උද්දීපන (Highlights)</translation>
+        <translation>උද්දීපන (Highlights)</translation>
     </message>
     <message>
         <source>Look pad: drag to turn the 3D view</source>
-        <translation type="unfinished"></translation>
+        <translation>බැලීමේ පෑඩය: 3D දසුන හැරවීමට අදින්න</translation>
     </message>
     <message>
         <source>Steer with the gyroscope</source>
-        <translation type="unfinished"></translation>
+        <translation>ගයිරොස්කෝප් මගින් හසුරුවන්න</translation>
     </message>
 </context>
 <context>
@@ -2306,7 +2306,7 @@
     <name>AndroidSliderRow</name>
     <message>
         <source>Reset</source>
-        <translation type="unfinished">යළි සකසන්න</translation>
+        <translation>යළි සකසන්න</translation>
     </message>
 </context>
 <context>
@@ -2374,27 +2374,27 @@
     <name>AndroidTextTabs</name>
     <message>
         <source>Font</source>
-        <translation type="unfinished">ෆොන්ට් (අකුරු)</translation>
+        <translation>ෆොන්ට් (අකුරු)</translation>
     </message>
     <message>
         <source>Style</source>
-        <translation type="unfinished">විලාසය</translation>
+        <translation>විලාසය</translation>
     </message>
     <message>
         <source>Effects</source>
-        <translation type="unfinished">ප්‍රයෝග</translation>
+        <translation>ප්‍රයෝග</translation>
     </message>
     <message>
         <source>Animation</source>
-        <translation type="unfinished">සජීවිකරණය</translation>
+        <translation>සජීවිකරණය</translation>
     </message>
     <message>
         <source>Layout</source>
-        <translation type="unfinished">පිරිසැලසුම</translation>
+        <translation>පිරිසැලසුම</translation>
     </message>
     <message>
         <source>Tap to type text</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙළ ටයිප් කිරීමට තට්ටු කරන්න</translation>
     </message>
 </context>
 <context>
@@ -2473,7 +2473,7 @@
     </message>
     <message>
         <source>Media file not found. Use Replace media… on this item to point it at the file again.</source>
-        <translation type="unfinished">මාධ්‍ය ගොනුව හමු නොවීය. නැවත එම ගොනුව වෙත යොමු කිරීමට මෙම අයිතමය මත &apos;මාධ්‍ය ප්‍රතිස්ථාපනය කරන්න…&apos; භාවිතා කරන්න.</translation>
+        <translation>මාධ්‍ය ගොනුව හමු නොවීය. නැවත එම ගොනුව වෙත යොමු කිරීමට මෙම අයිතමය මත &apos;මාධ්‍ය ප්‍රතිස්ථාපනය කරන්න…&apos; භාවිතා කරන්න.</translation>
     </message>
     <message>
         <source>Transform layer: moves, scales and turns every track its bracket covers</source>
@@ -2505,7 +2505,7 @@
     </message>
     <message>
         <source>Close gap on all tracks</source>
-        <translation type="unfinished"></translation>
+        <translation>සියලුම ට්‍රැක්වල හිඩැස වසන්න</translation>
     </message>
 </context>
 <context>
@@ -2560,7 +2560,7 @@
     </message>
     <message>
         <source>Trim start</source>
-        <translation type="unfinished">ආරම්භය කප්පාදු කරන්න</translation>
+        <translation>ආරම්භය කප්පාදු කරන්න</translation>
     </message>
     <message>
         <source>Out</source>
@@ -2568,15 +2568,15 @@
     </message>
     <message>
         <source>Trim end</source>
-        <translation type="unfinished">අවසානය කප්පාදු කරන්න</translation>
+        <translation>අවසානය කප්පාදු කරන්න</translation>
     </message>
     <message>
         <source>%1 one frame earlier</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 රාමුවක් පෙරට</translation>
     </message>
     <message>
         <source>%1 one frame later</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 රාමුවක් පසුපසට</translation>
     </message>
 </context>
 <context>
@@ -2670,11 +2670,11 @@
     </message>
     <message>
         <source>Edit this animation in Forge</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම සජීවිකරණය Forge හි සංස්කරණය කරන්න</translation>
     </message>
     <message>
         <source>Create a new animation in Forge</source>
-        <translation type="unfinished"></translation>
+        <translation>Forge හි නව සජීවිකරණයක් සාදන්න</translation>
     </message>
     <message>
         <source>Fade and motion combine — fade also ramps the volume.</source>
@@ -2817,7 +2817,7 @@
     </message>
     <message>
         <source>Split every track at current time</source>
-        <translation type="unfinished"></translation>
+        <translation>වත්මන් වේලාවේදී සෑම ට්‍රැකයක්ම බෙදන්න</translation>
     </message>
     <message>
         <source>Add transition at playhead</source>
@@ -2873,7 +2873,7 @@
     </message>
     <message>
         <source>Add speed point at playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්ලේහෙඩ් එකේදී වේග ලක්ෂ්‍යයක් එක් කරන්න</translation>
     </message>
     <message>
         <source>Add/remove bookmark at current time</source>
@@ -2893,7 +2893,7 @@
     </message>
     <message>
         <source>Render queue…</source>
-        <translation type="unfinished"></translation>
+        <translation>රෙන්ඩර් පෝලිම…</translation>
     </message>
     <message>
         <source>Mark work area out</source>
@@ -2917,135 +2917,135 @@
     </message>
     <message>
         <source>Rename bookmark at playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්ලේහෙඩ් එකේ ඇති පොත් සලකුණේ නම වෙනස් කරන්න</translation>
     </message>
     <message>
         <source>Delete bookmark at playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්ලේහෙඩ් එකේ ඇති පොත් සලකුණ මකන්න</translation>
     </message>
     <message>
         <source>Delete all bookmarks</source>
-        <translation type="unfinished"></translation>
+        <translation>සියලුම පොත් සලකුණු මකන්න</translation>
     </message>
     <message>
         <source>Move selection left one second</source>
-        <translation type="unfinished"></translation>
+        <translation>තේරීම තත්පරයක් වමට ගෙන යන්න</translation>
     </message>
     <message>
         <source>Move selection right one second</source>
-        <translation type="unfinished"></translation>
+        <translation>තේරීම තත්පරයක් දකුණට ගෙන යන්න</translation>
     </message>
     <message>
         <source>Trim start tool</source>
-        <translation type="unfinished"></translation>
+        <translation>ආරම්භය කප්පාදු කිරීමේ මෙවලම</translation>
     </message>
     <message>
         <source>Trim end tool</source>
-        <translation type="unfinished"></translation>
+        <translation>අවසානය කප්පාදු කිරීමේ මෙවලම</translation>
     </message>
     <message>
         <source>Freeze frame at playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්ලේහෙඩ් එකේදී රාමුව නිශ්චල කරන්න</translation>
     </message>
     <message>
         <source>Split selected clip on beats</source>
-        <translation type="unfinished"></translation>
+        <translation>තෝරාගත් ක්ලිපය බීට් මත බෙදන්න</translation>
     </message>
     <message>
         <source>Swap with previous clip</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙර ක්ලිපය සමඟ හුවමාරු කරන්න</translation>
     </message>
     <message>
         <source>Swap with next clip</source>
-        <translation type="unfinished"></translation>
+        <translation>ඊළඟ ක්ලිපය සමඟ හුවමාරු කරන්න</translation>
     </message>
     <message>
         <source>Add text at playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්ලේහෙඩ් එකේදී පෙළක් එක් කරන්න</translation>
     </message>
     <message>
         <source>Replace clip with…</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිපය මෙයින් ප්‍රතිස්ථාපනය කරන්න…</translation>
     </message>
     <message>
         <source>Move adjustment to its own track</source>
-        <translation type="unfinished"></translation>
+        <translation>සැකසුම එහිම ට්‍රැකයකට ගෙන යන්න</translation>
     </message>
     <message>
         <source>Make composite from selection</source>
-        <translation type="unfinished"></translation>
+        <translation>තේරීමෙන් සංයුක්තයක් (Composite) සාදන්න</translation>
     </message>
     <message>
         <source>Open composite</source>
-        <translation type="unfinished">සංයුක්තය විවෘත කරන්න</translation>
+        <translation>සංයුක්තය විවෘත කරන්න</translation>
     </message>
     <message>
         <source>Flatten composite</source>
-        <translation type="unfinished">සංයුක්තය (Composite) සමතලා කරන්න</translation>
+        <translation>සංයුක්තය (Composite) සමතලා කරන්න</translation>
     </message>
     <message>
         <source>Clip speed</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිප් වේගය</translation>
     </message>
     <message>
         <source>Reverse clip</source>
-        <translation type="unfinished">ක්ලිපය ප්‍රතිලෝම කරන්න</translation>
+        <translation>ක්ලිපය ප්‍රතිලෝම කරන්න</translation>
     </message>
     <message>
         <source>Crop…</source>
-        <translation type="unfinished">කප්පාදු කරන්න…</translation>
+        <translation>කප්පාදු කරන්න…</translation>
     </message>
     <message>
         <source>Color grade</source>
-        <translation type="unfinished">වර්ණ සංශෝධනය</translation>
+        <translation>වර්ණ සංශෝධනය</translation>
     </message>
     <message>
         <source>Edit keyframes</source>
-        <translation type="unfinished"></translation>
+        <translation>කීෆ්‍රේම සංස්කරණය කරන්න</translation>
     </message>
     <message>
         <source>Mask &amp; track</source>
-        <translation type="unfinished"></translation>
+        <translation>ආවරණය සහ ලුහුබැඳීම</translation>
     </message>
     <message>
         <source>Clip properties</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිප් ගුණාංග</translation>
     </message>
     <message>
         <source>Auto duck</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්වයංක්‍රීය ඩකින් (Auto duck)</translation>
     </message>
     <message>
         <source>Sync by audio</source>
-        <translation type="unfinished">ශ්‍රව්‍ය මඟින් සමමුහුර්ත කරන්න</translation>
+        <translation>ශ්‍රව්‍ය මඟින් සමමුහුර්ත කරන්න</translation>
     </message>
     <message>
         <source>Mute/unmute selected clip&apos;s track</source>
-        <translation type="unfinished"></translation>
+        <translation>තෝරාගත් ක්ලිපයේ ට්‍රැකය නිහඬ/සක්‍රීය කරන්න</translation>
     </message>
     <message>
         <source>Solo/unsolo selected clip&apos;s track</source>
-        <translation type="unfinished"></translation>
+        <translation>තෝරාගත් ක්ලිපයේ ට්‍රැකය තනි/සාමාන්‍ය කරන්න</translation>
     </message>
     <message>
         <source>Add video track</source>
-        <translation type="unfinished"></translation>
+        <translation>වීඩියෝ ට්‍රැකයක් එක් කරන්න</translation>
     </message>
     <message>
         <source>Add audio track</source>
-        <translation type="unfinished">ශ්‍රව්‍ය ට්‍රැකයක් එක් කරන්න</translation>
+        <translation>ශ්‍රව්‍ය ට්‍රැකයක් එක් කරන්න</translation>
     </message>
     <message>
         <source>Make selected track taller</source>
-        <translation type="unfinished"></translation>
+        <translation>තෝරාගත් ට්‍රැකය උසින් වැඩි කරන්න</translation>
     </message>
     <message>
         <source>Make selected track shorter</source>
-        <translation type="unfinished"></translation>
+        <translation>තෝරාගත් ට්‍රැකය උසින් අඩු කරන්න</translation>
     </message>
     <message>
         <source>Start/stop voiceover recording</source>
-        <translation type="unfinished"></translation>
+        <translation>හඬ කැවීම පටිගත කිරීම අරඹන්න/නවත්වන්න</translation>
     </message>
     <message>
         <source>Select tool</source>
@@ -3053,367 +3053,367 @@
     </message>
     <message>
         <source>Zoom timeline to fit project</source>
-        <translation type="unfinished"></translation>
+        <translation>ව්‍යාපෘතියට සරිලන සේ කාලරේඛාව විශාලනය කරන්න</translation>
     </message>
     <message>
         <source>Toggle snapping</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්නැප් කිරීම මාරු කරන්න</translation>
     </message>
     <message>
         <source>Toggle ripple editing</source>
-        <translation type="unfinished"></translation>
+        <translation>රිපල් සංස්කරණය මාරු කරන්න</translation>
     </message>
     <message>
         <source>Toggle clip overlap</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිප් අතිච්ඡාදනය මාරු කරන්න</translation>
     </message>
     <message>
         <source>Toggle auto-select under playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්ලේහෙඩ් යටතේ ස්වයංක්‍රීය තේරීම මාරු කරන්න</translation>
     </message>
     <message>
         <source>Toggle audio mixer strip</source>
-        <translation type="unfinished">ශ්‍රව්‍ය මිශ්‍රක තීරුව ටොගල් කරන්න</translation>
+        <translation>ශ්‍රව්‍ය මිශ්‍රක තීරුව ටොගල් කරන්න</translation>
     </message>
     <message>
         <source>Toggle keyframe strip</source>
-        <translation type="unfinished">කීෆ්‍රේම් තීරුව මාරු කරන්න</translation>
+        <translation>කීෆ්‍රේම් තීරුව මාරු කරන්න</translation>
     </message>
     <message>
         <source>Toggle timeline overview</source>
-        <translation type="unfinished"></translation>
+        <translation>කාලරේඛා දළ විශ්ලේෂණය මාරු කරන්න</translation>
     </message>
     <message>
         <source>Toggle preview fullscreen</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙරදසුන පූර්ණ තිරය මාරු කරන්න</translation>
     </message>
     <message>
         <source>Add or remove keyframe at playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්ලේහෙඩ් එකේදී කීෆ්‍රේමයක් එක් කරන්න හෝ ඉවත් කරන්න</translation>
     </message>
     <message>
         <source>Fit view to the selected keys, or all</source>
-        <translation type="unfinished"></translation>
+        <translation>තෝරාගත් කීෆ්‍රේමවලට හෝ සියල්ලට දසුන සකසන්න</translation>
     </message>
     <message>
         <source>Fit view to the whole clip</source>
-        <translation type="unfinished"></translation>
+        <translation>සම්පූර්ණ ක්ලිපයට දසුන සකසන්න</translation>
     </message>
     <message>
         <source>Go to previous keyframe</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙර කීෆ්‍රේමයට යන්න</translation>
     </message>
     <message>
         <source>Go to next keyframe</source>
-        <translation type="unfinished"></translation>
+        <translation>ඊළඟ කීෆ්‍රේමයට යන්න</translation>
     </message>
     <message>
         <source>Nudge selected keys one frame earlier</source>
-        <translation type="unfinished"></translation>
+        <translation>තෝරාගත් කීෆ්‍රේම රාමුවක් පෙරට තල්ලු කරන්න</translation>
     </message>
     <message>
         <source>Nudge selected keys one frame later</source>
-        <translation type="unfinished"></translation>
+        <translation>තෝරාගත් කීෆ්‍රේම රාමුවක් පසුවට තල්ලු කරන්න</translation>
     </message>
     <message>
         <source>Nudge selected keys ten frames earlier</source>
-        <translation type="unfinished"></translation>
+        <translation>තෝරාගත් කීෆ්‍රේම රාමු දහයක් පෙරට තල්ලු කරන්න</translation>
     </message>
     <message>
         <source>Nudge selected keys ten frames later</source>
-        <translation type="unfinished"></translation>
+        <translation>තෝරාගත් කීෆ්‍රේම රාමු දහයක් පසුවට තල්ලු කරන්න</translation>
     </message>
     <message>
         <source>Nudge selected keys up in the curves</source>
-        <translation type="unfinished"></translation>
+        <translation>වක්‍රවල තෝරාගත් කීෆ්‍රේම ඉහළට තල්ලු කරන්න</translation>
     </message>
     <message>
         <source>Nudge selected keys down in the curves</source>
-        <translation type="unfinished"></translation>
+        <translation>වක්‍රවල තෝරාගත් කීෆ්‍රේම පහළට තල්ලු කරන්න</translation>
     </message>
     <message>
         <source>Nudge selected keys ten steps up in the curves</source>
-        <translation type="unfinished"></translation>
+        <translation>වක්‍රවල තෝරාගත් කීෆ්‍රේම පියවර දහයක් ඉහළට තල්ලු කරන්න</translation>
     </message>
     <message>
         <source>Nudge selected keys ten steps down in the curves</source>
-        <translation type="unfinished"></translation>
+        <translation>වක්‍රවල තෝරාගත් කීෆ්‍රේම පියවර දහයක් පහළට තල්ලු කරන්න</translation>
     </message>
     <message>
         <source>Rectangle mask tool</source>
-        <translation type="unfinished"></translation>
+        <translation>සෘජුකෝණාස්‍ර ආවරණ මෙවලම</translation>
     </message>
     <message>
         <source>Ellipse mask tool</source>
-        <translation type="unfinished"></translation>
+        <translation>ඉලිප්ස ආවරණ මෙවලම</translation>
     </message>
     <message>
         <source>Brush mask tool</source>
-        <translation type="unfinished"></translation>
+        <translation>බුරුසු ආවරණ මෙවලම</translation>
     </message>
     <message>
         <source>Lasso mask tool</source>
-        <translation type="unfinished"></translation>
+        <translation>ලැසෝ ආවරණ මෙවලම</translation>
     </message>
     <message>
         <source>Intelligent scissors mask tool</source>
-        <translation type="unfinished"></translation>
+        <translation>බුද්ධිමත් කතුරු ආවරණ මෙවලම</translation>
     </message>
     <message>
         <source>Magic wand mask tool</source>
-        <translation type="unfinished"></translation>
+        <translation>මැජික් යෂ්ටි ආවරණ මෙවලම</translation>
     </message>
     <message>
         <source>Decrease brush hardness</source>
-        <translation type="unfinished"></translation>
+        <translation>බුරුසු දෘඪතාව අඩු කරන්න</translation>
     </message>
     <message>
         <source>Increase brush hardness</source>
-        <translation type="unfinished"></translation>
+        <translation>බුරුසු දෘඪතාව වැඩි කරන්න</translation>
     </message>
     <message>
         <source>Brush: switch between paint and erase</source>
-        <translation type="unfinished"></translation>
+        <translation>බුරුසුව: තීන්ත ආලේප කිරීම සහ මැකීම අතර මාරු වන්න</translation>
     </message>
     <message>
         <source>Pen tool: add points to a path</source>
-        <translation type="unfinished"></translation>
+        <translation>පෑන මෙවලම: මාර්ගයකට ලක්ෂ්‍ය එක් කරන්න</translation>
     </message>
     <message>
         <source>Convert point between corner and smooth</source>
-        <translation type="unfinished"></translation>
+        <translation>ලක්ෂ්‍යය කොනක් සහ සුමට ලක්ෂ්‍යයක් අතර පරිවර්තනය කරන්න</translation>
     </message>
     <message>
         <source>Delete point without keeping the curve</source>
-        <translation type="unfinished"></translation>
+        <translation>වක්‍රය තබා නොගෙන ලක්ෂ්‍යය මකන්න</translation>
     </message>
     <message>
         <source>Nudge selected cues earlier</source>
-        <translation type="unfinished"></translation>
+        <translation>තෝරාගත් cue පෙරට තල්ලු කරන්න</translation>
     </message>
     <message>
         <source>Nudge selected cues later</source>
-        <translation type="unfinished"></translation>
+        <translation>තෝරාගත් cue පසුවට තල්ලු කරන්න</translation>
     </message>
     <message>
         <source>Nudge selected cues 0.1 s earlier</source>
-        <translation type="unfinished"></translation>
+        <translation>තෝරාගත් cue තත්පර 0.1ක් පෙරට තල්ලු කරන්න</translation>
     </message>
     <message>
         <source>Nudge selected cues 0.1 s later</source>
-        <translation type="unfinished"></translation>
+        <translation>තෝරාගත් cue තත්පර 0.1ක් පසුවට තල්ලු කරන්න</translation>
     </message>
     <message>
         <source>Find in cues</source>
-        <translation type="unfinished"></translation>
+        <translation>cue තුළ සොයන්න</translation>
     </message>
     <message>
         <source>Stop shuttle</source>
-        <translation type="unfinished"></translation>
+        <translation>ෂටලය (Shuttle) නවත්වන්න</translation>
     </message>
     <message>
         <source>Toggle before/after compare</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙර/පසු සංසන්දනය මාරු කරන්න</translation>
     </message>
     <message>
         <source>Favorite the selected ranges</source>
-        <translation type="unfinished"></translation>
+        <translation>තෝරාගත් පරාස ප්‍රියතම කරන්න</translation>
     </message>
     <message>
         <source>Reject the selected ranges</source>
-        <translation type="unfinished"></translation>
+        <translation>තෝරාගත් පරාස ප්‍රතික්ෂේප කරන්න</translation>
     </message>
     <message>
         <source>Remove the selected ranges</source>
-        <translation type="unfinished"></translation>
+        <translation>තෝරාගත් පරාස ඉවත් කරන්න</translation>
     </message>
     <message>
         <source>Bypass color grade</source>
-        <translation type="unfinished"></translation>
+        <translation>වර්ණ ශ්‍රේණිගත කිරීම මඟහරින්න</translation>
     </message>
     <message>
         <source>Gizmo: move</source>
-        <translation type="unfinished"></translation>
+        <translation>Gizmo: ගෙන යන්න</translation>
     </message>
     <message>
         <source>Gizmo: rotate</source>
-        <translation type="unfinished"></translation>
+        <translation>Gizmo: කරකවන්න</translation>
     </message>
     <message>
         <source>Gizmo: scale</source>
-        <translation type="unfinished"></translation>
+        <translation>Gizmo: පරිමාණය කරන්න</translation>
     </message>
     <message>
         <source>Gizmo: cycle world/local/view axes</source>
-        <translation type="unfinished"></translation>
+        <translation>Gizmo: ලෝක/දේශීය/දසුන් අක්ෂ මාරු කරන්න</translation>
     </message>
     <message>
         <source>Frame the selection</source>
-        <translation type="unfinished">තේරීම රාමු කරන්න</translation>
+        <translation>තේරීම රාමු කරන්න</translation>
     </message>
     <message>
         <source>Frame everything</source>
-        <translation type="unfinished">සියල්ල රාමුගත කරන්න</translation>
+        <translation>සියල්ල රාමුගත කරන්න</translation>
     </message>
     <message>
         <source>Reset the view</source>
-        <translation type="unfinished">දසුන යළි සකසන්න</translation>
+        <translation>දසුන යළි සකසන්න</translation>
     </message>
     <message>
         <source>Fly mode</source>
-        <translation type="unfinished"></translation>
+        <translation>පියාසර ප්‍රකාරය</translation>
     </message>
     <message>
         <source>Toggle orthographic projection</source>
-        <translation type="unfinished"></translation>
+        <translation>ඕතොග්‍රැෆික් ප්‍රක්ෂේපණය මාරු කරන්න</translation>
     </message>
     <message>
         <source>Record camera or motion on play</source>
-        <translation type="unfinished"></translation>
+        <translation>ධාවනයේදී කැමරාව හෝ චලනය පටිගත කරන්න</translation>
     </message>
     <message>
         <source>Look through the scene camera</source>
-        <translation type="unfinished">දර්ශන කැමරාව හරහා බලන්න</translation>
+        <translation>දර්ශන කැමරාව හරහා බලන්න</translation>
     </message>
     <message>
         <source>Front view</source>
-        <translation type="unfinished"></translation>
+        <translation>ඉදිරිපස දසුන</translation>
     </message>
     <message>
         <source>Back view</source>
-        <translation type="unfinished"></translation>
+        <translation>පසුපස දසුන</translation>
     </message>
     <message>
         <source>Right view</source>
-        <translation type="unfinished"></translation>
+        <translation>දකුණු දසුන</translation>
     </message>
     <message>
         <source>Left view</source>
-        <translation type="unfinished"></translation>
+        <translation>වම් දසුන</translation>
     </message>
     <message>
         <source>Top view</source>
-        <translation type="unfinished"></translation>
+        <translation>ඉහළ දසුන</translation>
     </message>
     <message>
         <source>Bottom view</source>
-        <translation type="unfinished"></translation>
+        <translation>පහළ දසුන</translation>
     </message>
     <message>
         <source>Orbit up</source>
-        <translation type="unfinished"></translation>
+        <translation>ඉහළට කක්ෂගත වන්න</translation>
     </message>
     <message>
         <source>Orbit down</source>
-        <translation type="unfinished"></translation>
+        <translation>පහළට කක්ෂගත වන්න</translation>
     </message>
     <message>
         <source>Fly forward</source>
-        <translation type="unfinished"></translation>
+        <translation>ඉදිරියට පියාසර කරන්න</translation>
     </message>
     <message>
         <source>Fly backward</source>
-        <translation type="unfinished"></translation>
+        <translation>පසුපසට පියාසර කරන්න</translation>
     </message>
     <message>
         <source>Fly left</source>
-        <translation type="unfinished"></translation>
+        <translation>වමට පියාසර කරන්න</translation>
     </message>
     <message>
         <source>Fly right</source>
-        <translation type="unfinished"></translation>
+        <translation>දකුණට පියාසර කරන්න</translation>
     </message>
     <message>
         <source>Fly down</source>
-        <translation type="unfinished"></translation>
+        <translation>පහළට පියාසර කරන්න</translation>
     </message>
     <message>
         <source>Fly up</source>
-        <translation type="unfinished"></translation>
+        <translation>ඉහළට පියාසර කරන්න</translation>
     </message>
     <message>
         <source>Land (finish flying)</source>
-        <translation type="unfinished"></translation>
+        <translation>ගොඩබසින්න (පියාසර කිරීම අවසන් කරන්න)</translation>
     </message>
     <message>
         <source>Redo (alternate)</source>
-        <translation type="unfinished"></translation>
+        <translation>නැවත කරන්න (විකල්ප)</translation>
     </message>
     <message>
         <source>Select all nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>සියලුම නෝඩ් තෝරන්න</translation>
     </message>
     <message>
         <source>Copy nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>නෝඩ් පිටපත් කරන්න</translation>
     </message>
     <message>
         <source>Paste nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>නෝඩ් අලවන්න</translation>
     </message>
     <message>
         <source>Duplicate nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>නෝඩ් අනුපිටපත් කරන්න</translation>
     </message>
     <message>
         <source>Cancel the pending connection</source>
-        <translation type="unfinished"></translation>
+        <translation>පොරොත්තු සම්බන්ධතාව අවලංගු කරන්න</translation>
     </message>
     <message>
         <source>Fit all nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>සියලුම නෝඩ් සරිලන සේ සකසන්න</translation>
     </message>
     <message>
         <source>Zoom in (alternate)</source>
-        <translation type="unfinished"></translation>
+        <translation>විශාලනය කරන්න (විකල්ප)</translation>
     </message>
     <message>
         <source>Hold to pan, tap for quick add</source>
-        <translation type="unfinished"></translation>
+        <translation>පෑන් කිරීමට අල්ලාගෙන සිටින්න, ඉක්මනින් එක් කිරීමට තට්ටු කරන්න</translation>
     </message>
     <message>
         <source>Switch to angle 1</source>
-        <translation type="unfinished"></translation>
+        <translation>කෝණය 1 වෙත මාරු වන්න</translation>
     </message>
     <message>
         <source>Switch to angle 2</source>
-        <translation type="unfinished"></translation>
+        <translation>කෝණය 2 වෙත මාරු වන්න</translation>
     </message>
     <message>
         <source>Switch to angle 3</source>
-        <translation type="unfinished"></translation>
+        <translation>කෝණය 3 වෙත මාරු වන්න</translation>
     </message>
     <message>
         <source>Switch to angle 4</source>
-        <translation type="unfinished"></translation>
+        <translation>කෝණය 4 වෙත මාරු වන්න</translation>
     </message>
     <message>
         <source>Switch to angle 5</source>
-        <translation type="unfinished"></translation>
+        <translation>කෝණය 5 වෙත මාරු වන්න</translation>
     </message>
     <message>
         <source>Switch to angle 6</source>
-        <translation type="unfinished"></translation>
+        <translation>කෝණය 6 වෙත මාරු වන්න</translation>
     </message>
     <message>
         <source>Switch to angle 7</source>
-        <translation type="unfinished"></translation>
+        <translation>කෝණය 7 වෙත මාරු වන්න</translation>
     </message>
     <message>
         <source>Switch to angle 8</source>
-        <translation type="unfinished"></translation>
+        <translation>කෝණය 8 වෙත මාරු වන්න</translation>
     </message>
     <message>
         <source>Switch to angle 9</source>
-        <translation type="unfinished"></translation>
+        <translation>කෝණය 9 වෙත මාරු වන්න</translation>
     </message>
     <message>
         <source>Set in point</source>
-        <translation type="unfinished"></translation>
+        <translation>ආරම්භක ලක්ෂ්‍යය සකසන්න</translation>
     </message>
     <message>
         <source>Set out point</source>
-        <translation type="unfinished"></translation>
+        <translation>අවසන් ලක්ෂ්‍යය සකසන්න</translation>
     </message>
     <message>
         <source>Search…</source>
@@ -3421,75 +3421,75 @@
     </message>
     <message>
         <source>Import media to timeline…</source>
-        <translation type="unfinished"></translation>
+        <translation>කාලරේඛාවට මාධ්‍ය ආයාත කරන්න…</translation>
     </message>
     <message>
         <source>Export…</source>
-        <translation type="unfinished">නිර්යාත කරන්න…</translation>
+        <translation>නිර්යාත කරන්න…</translation>
     </message>
     <message>
         <source>Open settings</source>
-        <translation type="unfinished"></translation>
+        <translation>සැකසීම් විවෘත කරන්න</translation>
     </message>
     <message>
         <source>Open keyboard shortcuts</source>
-        <translation type="unfinished"></translation>
+        <translation>යතුරුපුවරු කෙටිමං විවෘත කරන්න</translation>
     </message>
     <message>
         <source>Ask (editing command)…</source>
-        <translation type="unfinished"></translation>
+        <translation>අසන්න (සංස්කරණ විධානය)…</translation>
     </message>
     <message>
         <source>Deselect all</source>
-        <translation type="unfinished"></translation>
+        <translation>සියල්ල තේරීමෙන් ඉවත් කරන්න</translation>
     </message>
     <message>
         <source>Select clip at playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්ලේහෙඩ් එකේ ඇති ක්ලිපය තෝරන්න</translation>
     </message>
     <message>
         <source>Select next clip</source>
-        <translation type="unfinished"></translation>
+        <translation>ඊළඟ ක්ලිපය තෝරන්න</translation>
     </message>
     <message>
         <source>Select previous clip</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙර ක්ලිපය තෝරන්න</translation>
     </message>
     <message>
         <source>Ripple delete selection</source>
-        <translation type="unfinished"></translation>
+        <translation>තේරීම රිපල් මකන්න</translation>
     </message>
     <message>
         <source>Remove all effects from clip</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිපයෙන් සියලුම ප්‍රයෝග ඉවත් කරන්න</translation>
     </message>
     <message>
         <source>Rename clip…</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිපයේ නම වෙනස් කරන්න…</translation>
     </message>
     <message>
         <source>Stop and reset speed</source>
-        <translation type="unfinished"></translation>
+        <translation>නවත්වා වේගය යළි සකසන්න</translation>
     </message>
     <message>
         <source>Step back five frames</source>
-        <translation type="unfinished"></translation>
+        <translation>රාමු පහක් පසුපසට යන්න</translation>
     </message>
     <message>
         <source>Step forward five frames</source>
-        <translation type="unfinished"></translation>
+        <translation>රාමු පහක් ඉදිරියට යන්න</translation>
     </message>
     <message>
         <source>Mark work area to selected clip</source>
-        <translation type="unfinished"></translation>
+        <translation>තෝරාගත් ක්ලිපයට වැඩ කලාපය ලකුණු කරන්න</translation>
     </message>
     <message>
         <source>Lock selected clip&apos;s track</source>
-        <translation type="unfinished"></translation>
+        <translation>තෝරාගත් ක්ලිපයේ ට්‍රැකය අගුළු දමන්න</translation>
     </message>
     <message>
         <source>Cut tool</source>
-        <translation type="unfinished"></translation>
+        <translation>කැපුම් මෙවලම</translation>
     </message>
     <message>
         <source>Restore Workspace Windows</source>
@@ -3613,66 +3613,66 @@
     </message>
     <message>
         <source>Detect beats first</source>
-        <translation type="unfinished"></translation>
+        <translation>පළමුව බීට් හඳුනාගන්න</translation>
     </message>
     <message>
         <source>Split on beats</source>
-        <translation type="unfinished"></translation>
+        <translation>බීට් මත බෙදන්න</translation>
     </message>
     <message>
         <source>No beats fall inside the clip</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිපය තුළ කිසිදු බීට් එකක් නොවැටේ</translation>
     </message>
     <message numerus="yes">
         <source>Split on %n beat(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>බීට් %nකදී බෙදන්න</numerusform>
+            <numerusform>බීට් %nකදී බෙදන්න</numerusform>
         </translation>
     </message>
     <message>
         <source>No cuts were made</source>
-        <translation type="unfinished"></translation>
+        <translation>කැපුම් කිසිවක් සිදු නොකෙරිණි</translation>
     </message>
     <message numerus="yes">
         <source>Snapped %n clip(s) to the beat</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>ක්ලිප් %nක් බීට් එකට ස්නැප් කරන ලදී</numerusform>
+            <numerusform>ක්ලිප් %nක් බීට් එකට ස්නැප් කරන ලදී</numerusform>
         </translation>
     </message>
     <message>
         <source>No clips were close enough to a beat</source>
-        <translation type="unfinished"></translation>
+        <translation>බීට් එකකට ප්‍රමාණවත් තරම් ආසන්න ක්ලිප් කිසිවක් නොතිබුණි</translation>
     </message>
     <message>
         <source>Beat</source>
-        <translation type="unfinished"></translation>
+        <translation>බීට්</translation>
     </message>
     <message numerus="yes">
         <source>Added %n marker(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>සලකුණු %nක් එක් කරන ලදී</numerusform>
+            <numerusform>සලකුණු %nක් එක් කරන ලදී</numerusform>
         </translation>
     </message>
     <message>
         <source>No new markers to add</source>
-        <translation type="unfinished"></translation>
+        <translation>එක් කිරීමට නව සලකුණු නොමැත</translation>
     </message>
     <message>
         <source>No gaps to close</source>
-        <translation type="unfinished"></translation>
+        <translation>වැසීමට හිඩැස් නොමැත</translation>
     </message>
     <message>
         <source>Gaps are blocked by linked clips</source>
-        <translation type="unfinished"></translation>
+        <translation>සම්බන්ධිත ක්ලිප් මගින් හිඩැස් අවහිර කර ඇත</translation>
     </message>
     <message numerus="yes">
         <source>Closed %n gap(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>හිඩැස් %nක් වසන ලදී</numerusform>
+            <numerusform>හිඩැස් %nක් වසන ලදී</numerusform>
         </translation>
     </message>
     <message>
@@ -3685,11 +3685,11 @@
     </message>
     <message>
         <source>Edit text script</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙළ පිටපත සංස්කරණය කරන්න</translation>
     </message>
     <message>
         <source>Text script updated</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙළ පිටපත යාවත්කාලීන විය</translation>
     </message>
     <message>
         <source>Subtitle clip added</source>
@@ -3958,7 +3958,7 @@
     </message>
     <message>
         <source>A locked track would be changed or deleted. Unlock it first</source>
-        <translation type="unfinished"></translation>
+        <translation>අගුළු දැමූ ට්‍රැකයක් වෙනස් වීමට හෝ මැකීමට ඉඩ ඇත. පළමුව එය අගුළු හරින්න</translation>
     </message>
     <message>
         <source>Media rotated</source>
@@ -3974,7 +3974,7 @@
     </message>
     <message>
         <source>Split selection, or every track, at current time</source>
-        <translation type="unfinished"></translation>
+        <translation>වත්මන් වේලාවේදී තේරීම හෝ සෑම ට්‍රැකයක්ම බෙදන්න</translation>
     </message>
     <message>
         <source>Go to previous cut point</source>
@@ -4046,7 +4046,7 @@
     </message>
     <message>
         <source>Tracker tool</source>
-        <translation type="unfinished"></translation>
+        <translation>ලුහුබැඳීමේ මෙවලම</translation>
     </message>
     <message>
         <source>Track forward</source>
@@ -4154,7 +4154,7 @@
     </message>
     <message>
         <source>Slip clip</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිපය ලිස්සා යවන්න (Slip)</translation>
     </message>
     <message>
         <source>Clips swapped</source>
@@ -4194,7 +4194,7 @@
     </message>
     <message>
         <source>Speed point added</source>
-        <translation type="unfinished"></translation>
+        <translation>වේග ලක්ෂ්‍යය එක් කරන ලදී</translation>
     </message>
     <message>
         <source>Transition curve</source>
@@ -4206,18 +4206,18 @@
     </message>
     <message numerus="yes">
         <source>Imported “%1” (%n sticker(s))</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>“%1” ආයාත කරන ලදී (ස්ටිකර් %nක්)</numerusform>
+            <numerusform>“%1” ආයාත කරන ලදී (ස්ටිකර් %nක්)</numerusform>
         </translation>
     </message>
     <message>
         <source>Sticker pack removed</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්ටිකර් ඇසුරුම ඉවත් කරන ලදී</translation>
     </message>
     <message>
         <source>My shapes</source>
-        <translation type="unfinished"></translation>
+        <translation>මගේ හැඩතල</translation>
     </message>
     <message>
         <source>Shape added</source>
@@ -4301,75 +4301,75 @@
     </message>
     <message>
         <source>Dolly in</source>
-        <translation type="unfinished"></translation>
+        <translation>ඉදිරියට ඩොලි කරන්න (Dolly in)</translation>
     </message>
     <message>
         <source>Dolly out</source>
-        <translation type="unfinished"></translation>
+        <translation>පසුපසට ඩොලි කරන්න (Dolly out)</translation>
     </message>
     <message>
         <source>Push in (zoom)</source>
-        <translation type="unfinished"></translation>
+        <translation>ඇතුළට තල්ලු කරන්න (විශාලනය)</translation>
     </message>
     <message>
         <source>Pull out (zoom)</source>
-        <translation type="unfinished"></translation>
+        <translation>පිටතට අදින්න (කුඩා කරන්න)</translation>
     </message>
     <message>
         <source>Pan left</source>
-        <translation type="unfinished"></translation>
+        <translation>වමට පෑන් කරන්න</translation>
     </message>
     <message>
         <source>Pan right</source>
-        <translation type="unfinished"></translation>
+        <translation>දකුණට පෑන් කරන්න</translation>
     </message>
     <message>
         <source>Tilt up</source>
-        <translation type="unfinished"></translation>
+        <translation>ඉහළට ඇල කරන්න (Tilt up)</translation>
     </message>
     <message>
         <source>Tilt down</source>
-        <translation type="unfinished"></translation>
+        <translation>පහළට ඇල කරන්න (Tilt down)</translation>
     </message>
     <message>
         <source>Truck left</source>
-        <translation type="unfinished"></translation>
+        <translation>වමට ට්‍රක් කරන්න (Truck left)</translation>
     </message>
     <message>
         <source>Truck right</source>
-        <translation type="unfinished"></translation>
+        <translation>දකුණට ට්‍රක් කරන්න (Truck right)</translation>
     </message>
     <message>
         <source>Crane up</source>
-        <translation type="unfinished"></translation>
+        <translation>ඉහළට ක්‍රේන් කරන්න (Crane up)</translation>
     </message>
     <message>
         <source>Crane down</source>
-        <translation type="unfinished"></translation>
+        <translation>පහළට ක්‍රේන් කරන්න (Crane down)</translation>
     </message>
     <message>
         <source>Orbit left</source>
-        <translation type="unfinished"></translation>
+        <translation>වමට කක්ෂගත වන්න</translation>
     </message>
     <message>
         <source>Orbit right</source>
-        <translation type="unfinished"></translation>
+        <translation>දකුණට කක්ෂගත වන්න</translation>
     </message>
     <message>
         <source>Camera move</source>
-        <translation type="unfinished"></translation>
+        <translation>කැමරා චලනය</translation>
     </message>
     <message>
         <source>That move changes nothing</source>
-        <translation type="unfinished"></translation>
+        <translation>එම චලනයෙන් කිසිවක් වෙනස් නොවේ</translation>
     </message>
     <message>
         <source>Select a camera clip first</source>
-        <translation type="unfinished"></translation>
+        <translation>පළමුව කැමරා ක්ලිපයක් තෝරන්න</translation>
     </message>
     <message>
         <source>The camera clip does not cover that span</source>
-        <translation type="unfinished"></translation>
+        <translation>කැමරා ක්ලිපය එම පරාසය ආවරණය නොකරයි</translation>
     </message>
     <message>
         <source>Edit clip</source>
@@ -4409,7 +4409,7 @@
     </message>
     <message>
         <source>Move anchor</source>
-        <translation type="unfinished"></translation>
+        <translation>නැංගුරම ගෙන යන්න</translation>
     </message>
     <message>
         <source>Turn on Auto keyframes to edit this</source>
@@ -4953,35 +4953,35 @@
     </message>
     <message>
         <source>unknown generator &quot;%1&quot;</source>
-        <translation type="unfinished"></translation>
+        <translation>නොදන්නා උත්පාදකය "%1"</translation>
     </message>
     <message>
         <source>Generator added</source>
-        <translation type="unfinished"></translation>
+        <translation>උත්පාදකය එක් කරන ලදී</translation>
     </message>
     <message>
         <source>Backgrounds</source>
-        <translation type="unfinished"></translation>
+        <translation>පසුබිම්</translation>
     </message>
     <message>
         <source>Test patterns</source>
-        <translation type="unfinished"></translation>
+        <translation>පරීක්ෂණ රටා</translation>
     </message>
     <message>
         <source>Leaders</source>
-        <translation type="unfinished"></translation>
+        <translation>නායක රේඛා (Leaders)</translation>
     </message>
     <message>
         <source>Particles</source>
-        <translation type="unfinished"></translation>
+        <translation>අංශු (Particles)</translation>
     </message>
     <message>
         <source>Edit generator</source>
-        <translation type="unfinished"></translation>
+        <translation>උත්පාදකය සංස්කරණය කරන්න</translation>
     </message>
     <message>
         <source>Generator updated</source>
-        <translation type="unfinished"></translation>
+        <translation>උත්පාදකය යාවත්කාලීන විය</translation>
     </message>
     <message>
         <source>Edit curve</source>
@@ -5109,11 +5109,11 @@
     </message>
     <message>
         <source>Record camera</source>
-        <translation type="unfinished"></translation>
+        <translation>කැමරාව පටිගත කරන්න</translation>
     </message>
     <message>
         <source>Record motion</source>
-        <translation type="unfinished"></translation>
+        <translation>චලනය පටිගත කරන්න</translation>
     </message>
     <message>
         <source>Audio effects go on the timeline.</source>
@@ -5359,11 +5359,11 @@
     </message>
     <message>
         <source>Reframed, but the crop enlarges the source %1x</source>
-        <translation type="unfinished"></translation>
+        <translation>නැවත රාමුගත කරන ලදී, නමුත් කප්පාදුව මූලය %1x ගුණයකින් විශාල කරයි</translation>
     </message>
     <message>
         <source>Reframed the clip</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිපය නැවත රාමුගත කරන ලදී</translation>
     </message>
     <message>
         <source>Reset camera</source>
@@ -5788,11 +5788,11 @@
     </message>
     <message>
         <source>Colour bookmark</source>
-        <translation type="unfinished"></translation>
+        <translation>පොත් සලකුණ වර්ණ ගන්වන්න</translation>
     </message>
     <message>
         <source>Bookmark colour changed</source>
-        <translation type="unfinished"></translation>
+        <translation>පොත් සලකුණු වර්ණය වෙනස් කරන ලදී</translation>
     </message>
     <message>
         <source>No video at the current time</source>
@@ -5823,99 +5823,99 @@
     </message>
     <message>
         <source>Not a valid key combination</source>
-        <translation type="unfinished"></translation>
+        <translation>වලංගු යතුරු සංයෝජනයක් නොවේ</translation>
     </message>
     <message>
         <source>Mark work area to clip</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිපයට වැඩ කලාපය ලකුණු කරන්න</translation>
     </message>
     <message>
         <source>Work area set to clip</source>
-        <translation type="unfinished"></translation>
+        <translation>වැඩ කලාපය ක්ලිපයට සකසන ලදී</translation>
     </message>
     <message>
         <source>Clear work area in</source>
-        <translation type="unfinished"></translation>
+        <translation>වැඩ කලාපයේ ආරම්භය හිස් කරන්න</translation>
     </message>
     <message>
         <source>Work area in cleared</source>
-        <translation type="unfinished"></translation>
+        <translation>වැඩ කලාපයේ ආරම්භය හිස් කරන ලදී</translation>
     </message>
     <message>
         <source>Clear work area out</source>
-        <translation type="unfinished"></translation>
+        <translation>වැඩ කලාපයේ අවසානය හිස් කරන්න</translation>
     </message>
     <message>
         <source>Work area out cleared</source>
-        <translation type="unfinished"></translation>
+        <translation>වැඩ කලාපයේ අවසානය හිස් කරන ලදී</translation>
     </message>
     <message>
         <source>Remove all bookmarks</source>
-        <translation type="unfinished"></translation>
+        <translation>සියලුම පොත් සලකුණු ඉවත් කරන්න</translation>
     </message>
     <message>
         <source>Bookmarks removed</source>
-        <translation type="unfinished"></translation>
+        <translation>පොත් සලකුණු ඉවත් කරන ලදී</translation>
     </message>
     <message>
         <source>Unknown clip</source>
-        <translation type="unfinished"></translation>
+        <translation>නොදන්නා ක්ලිපයක්</translation>
     </message>
     <message>
         <source>Beats come from an audio or video clip</source>
-        <translation type="unfinished"></translation>
+        <translation>බීට් ලැබෙන්නේ ශ්‍රව්‍ය හෝ වීඩියෝ ක්ලිපයකිනි</translation>
     </message>
     <message>
         <source>The clip is too short to find a tempo</source>
-        <translation type="unfinished"></translation>
+        <translation>තාලය සොයා ගැනීමට ක්ලිපය ඉතා කෙටි වැඩිය</translation>
     </message>
     <message>
         <source>No steady beat found in that clip</source>
-        <translation type="unfinished"></translation>
+        <translation>එම ක්ලිපයේ ස්ථාවර බීට් එකක් හමු නොවීය</translation>
     </message>
     <message>
         <source>Add beat markers</source>
-        <translation type="unfinished"></translation>
+        <translation>බීට් සලකුණු එක් කරන්න</translation>
     </message>
     <message>
         <source>Select the video or image clips to cut together</source>
-        <translation type="unfinished"></translation>
+        <translation>එකට කැපීමට වීඩියෝ හෝ රූප ක්ලිප් තෝරන්න</translation>
     </message>
     <message>
         <source>The music clip is gone</source>
-        <translation type="unfinished"></translation>
+        <translation>සංගීත ක්ලිපය නැති වී ඇත</translation>
     </message>
     <message>
         <source>No beat to cut on between the start point and the end of the music</source>
-        <translation type="unfinished"></translation>
+        <translation>ආරම්භක ලක්ෂ්‍යය සහ සංගීතයේ අවසානය අතර කැපීමට බීට් එකක් නොමැත</translation>
     </message>
     <message>
         <source>Auto-cut to beat</source>
-        <translation type="unfinished"></translation>
+        <translation>බීට් එකට ස්වයංක්‍රීයව කපන්න</translation>
     </message>
     <message>
         <source>Could not add a track</source>
-        <translation type="unfinished"></translation>
+        <translation>ට්‍රැකයක් එක් කිරීමට නොහැකි විය</translation>
     </message>
     <message numerus="yes">
         <source>Added %n beat marker(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>බීට් සලකුණු %nක් එක් කරන ලදී</numerusform>
+            <numerusform>බීට් සලකුණු %nක් එක් කරන ලදී</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>Cut %n clip(s) to the beat; %1 did not fit the music</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>ක්ලිප් %nක් බීට් එකට කපන ලදී; %1ක් සංගීතයට නොගැළපුණි</numerusform>
+            <numerusform>ක්ලිප් %nක් බීට් එකට කපන ලදී; %1ක් සංගීතයට නොගැළපුණි</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>Cut %n clip(s) to the beat</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>ක්ලිප් %nක් බීට් එකට කපන ලදී</numerusform>
+            <numerusform>ක්ලිප් %nක් බීට් එකට කපන ලදී</numerusform>
         </translation>
     </message>
     <message>
@@ -6154,192 +6154,192 @@
     </message>
     <message>
         <source>%1 is an adjustment track; its clips follow the clips they apply to</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 යනු සැකසුම් ට්‍රැකයකි; එහි ක්ලිප් ඒවා අදාළ වන ක්ලිප් අනුගමනය කරයි</translation>
     </message>
     <message>
         <source>No gap at %1 s</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 s හි හිඩැසක් නොමැත</translation>
     </message>
     <message>
         <source>a clip</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිපයක්</translation>
     </message>
     <message>
         <source>Track %1 is locked</source>
-        <translation type="unfinished"></translation>
+        <translation>ට්‍රැකය %1 අගුළු දමා ඇත</translation>
     </message>
     <message>
         <source>%1 is locked</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 අගුළු දමා ඇත</translation>
     </message>
     <message>
         <source>Clip %1 sits in the gap on track %2</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිපය %1 ට්‍රැකය %2 හි හිඩැස තුළ පිහිටා ඇත</translation>
     </message>
     <message>
         <source>%1 sits in the gap on %2</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 යන්න %2 හි හිඩැස තුළ පිහිටා ඇත</translation>
     </message>
     <message>
         <source>Closing would push clip %1 onto another</source>
-        <translation type="unfinished"></translation>
+        <translation>වැසීමෙන් ක්ලිපය %1 තවත් එකක් මතට තල්ලු වනු ඇත</translation>
     </message>
     <message>
         <source>Closing would push %1 onto another clip</source>
-        <translation type="unfinished"></translation>
+        <translation>වැසීමෙන් %1 තවත් ක්ලිපයක් මතට තල්ලු වනු ඇත</translation>
     </message>
     <message>
         <source>Close gap on all tracks</source>
-        <translation type="unfinished"></translation>
+        <translation>සියලුම ට්‍රැක්වල හිඩැස වසන්න</translation>
     </message>
     <message>
         <source>Camera</source>
-        <translation type="unfinished">කැමරාව</translation>
+        <translation>කැමරාව</translation>
     </message>
     <message>
         <source>Audio FX</source>
-        <translation type="unfinished">ශ්‍රව්‍ය ප්‍රයෝග</translation>
+        <translation>ශ්‍රව්‍ය ප්‍රයෝග</translation>
     </message>
     <message>
         <source>Mask</source>
-        <translation type="unfinished">ආවරණය (Mask)</translation>
+        <translation>ආවරණය (Mask)</translation>
     </message>
     <message>
         <source>Effects</source>
-        <translation type="unfinished">ප්‍රයෝග</translation>
+        <translation>ප්‍රයෝග</translation>
     </message>
     <message>
         <source>Transform %1</source>
-        <translation type="unfinished"></translation>
+        <translation>පරිවර්තනය %1</translation>
     </message>
     <message>
         <source>Video %1</source>
-        <translation type="unfinished"></translation>
+        <translation>වීඩියෝ %1</translation>
     </message>
     <message>
         <source>Audio %1</source>
-        <translation type="unfinished"></translation>
+        <translation>ශ්‍රව්‍ය %1</translation>
     </message>
     <message>
         <source>Text %1</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙළ %1</translation>
     </message>
     <message>
         <source>Subtitle %1</source>
-        <translation type="unfinished"></translation>
+        <translation>උපසිරැසි %1</translation>
     </message>
     <message>
         <source>Graphic %1</source>
-        <translation type="unfinished"></translation>
+        <translation>ග්‍රැෆික් %1</translation>
     </message>
     <message>
         <source>Adjustment %1</source>
-        <translation type="unfinished"></translation>
+        <translation>සැකසුම %1</translation>
     </message>
     <message numerus="yes">
         <source>Gap closed on %n track(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>ට්‍රැක් %nක හිඩැස වසන ලදී</numerusform>
+            <numerusform>ට්‍රැක් %nක හිඩැස වසන ලදී</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>Gap closed on %n track(s). Not moved: %1</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>ට්‍රැක් %nක හිඩැස වසන ලදී. ගෙන නොගිය ඒවා: %1</numerusform>
+            <numerusform>ට්‍රැක් %nක හිඩැස වසන ලදී. ගෙන නොගිය ඒවා: %1</numerusform>
         </translation>
     </message>
     <message>
         <source>Edit shape path</source>
-        <translation type="unfinished"></translation>
+        <translation>හැඩ මාර්ගය සංස්කරණය කරන්න</translation>
     </message>
     <message>
         <source>Shape path changed</source>
-        <translation type="unfinished"></translation>
+        <translation>හැඩ මාර්ගය වෙනස් විය</translation>
     </message>
     <message>
         <source>Animate shape path</source>
-        <translation type="unfinished"></translation>
+        <translation>හැඩ මාර්ගය සජීවිකරණය කරන්න</translation>
     </message>
     <message>
         <source>Stop animating shape path</source>
-        <translation type="unfinished"></translation>
+        <translation>හැඩ මාර්ගය සජීවිකරණය කිරීම නවත්වන්න</translation>
     </message>
     <message>
         <source>Shape path animated</source>
-        <translation type="unfinished"></translation>
+        <translation>හැඩ මාර්ගය සජීවිකරණය කරන ලදී</translation>
     </message>
     <message>
         <source>Shape path static</source>
-        <translation type="unfinished"></translation>
+        <translation>හැඩ මාර්ගය ස්ථිතිකයි</translation>
     </message>
     <message>
         <source>Delete shape key</source>
-        <translation type="unfinished">Shape key මකන්න</translation>
+        <translation>Shape key මකන්න</translation>
     </message>
     <message>
         <source>Shape path key removed</source>
-        <translation type="unfinished"></translation>
+        <translation>හැඩ මාර්ග කීය ඉවත් කරන ලදී</translation>
     </message>
     <message>
         <source>This shape has no outline to edit</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම හැඩයට සංස්කරණය කිරීමට දළ සටහනක් නොමැත</translation>
     </message>
     <message>
         <source>Make shape editable</source>
-        <translation type="unfinished"></translation>
+        <translation>හැඩය සංස්කරණය කළ හැකි කරන්න</translation>
     </message>
     <message>
         <source>Shape is now editable</source>
-        <translation type="unfinished"></translation>
+        <translation>හැඩය දැන් සංස්කරණය කළ හැකිය</translation>
     </message>
     <message>
         <source>Path</source>
-        <translation type="unfinished"></translation>
+        <translation>මාර්ගය</translation>
     </message>
     <message>
         <source>This shape has no outline to save</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම හැඩයට සුරැකීමට දළ සටහනක් නොමැත</translation>
     </message>
     <message>
         <source>Could not save the shape</source>
-        <translation type="unfinished"></translation>
+        <translation>හැඩය සුරැකීමට නොහැකි විය</translation>
     </message>
     <message>
         <source>Saved to My shapes</source>
-        <translation type="unfinished"></translation>
+        <translation>මගේ හැඩතල වෙත සුරකින ලදී</translation>
     </message>
     <message>
         <source>Could not import the SVG: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>SVG ආයාත කිරීමට නොහැකි විය: %1</translation>
     </message>
     <message>
         <source>Added to My shapes</source>
-        <translation type="unfinished"></translation>
+        <translation>මගේ හැඩතල වෙත එක් කරන ලදී</translation>
     </message>
     <message>
         <source>Unknown title template</source>
-        <translation type="unfinished"></translation>
+        <translation>නොදන්නා මාතෘකා අච්චුවකි</translation>
     </message>
     <message>
         <source>Insert %1</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 ඇතුළු කරන්න</translation>
     </message>
 </context>
 <context>
     <name>AppSettingsMenu</name>
     <message>
         <source>Help</source>
-        <translation type="unfinished">උදවු</translation>
+        <translation>උදවු</translation>
     </message>
     <message>
         <source>Keyboard shortcuts</source>
-        <translation type="unfinished">යතුරුපුවරු කෙටිමං</translation>
+        <translation>යතුරුපුවරු කෙටිමං</translation>
     </message>
     <message>
         <source>Check for updates…</source>
-        <translation type="unfinished"></translation>
+        <translation>යාවත්කාලීන සඳහා පරීක්ෂා කරන්න…</translation>
     </message>
     <message>
         <source>Save diagnostics…</source>
@@ -6347,11 +6347,11 @@
     </message>
     <message>
         <source>Debug info…</source>
-        <translation type="unfinished">දෝෂ නිවාරණ තොරතුරු…</translation>
+        <translation>දෝෂ නිවාරණ තොරතුරු…</translation>
     </message>
     <message>
         <source>About Drift</source>
-        <translation type="unfinished">Drift පිළිබඳව</translation>
+        <translation>Drift පිළිබඳව</translation>
     </message>
 </context>
 <context>
@@ -6418,11 +6418,11 @@
     </message>
     <message>
         <source>Search</source>
-        <translation type="unfinished">සොයන්න</translation>
+        <translation>සොයන්න</translation>
     </message>
     <message>
         <source>Close search</source>
-        <translation type="unfinished"></translation>
+        <translation>සෙවීම වසන්න</translation>
     </message>
 </context>
 <context>
@@ -6593,11 +6593,11 @@
     </message>
     <message>
         <source>Couldn’t save to the proxy folder</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්‍රොක්සි ෆෝල්ඩරයට සුරැකීමට නොහැකි විය</translation>
     </message>
     <message>
         <source>Drift can’t write to the proxy folder below. It may be unplugged or read-only. New proxies and reversed clips go to Drift’s cache until it’s back.</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift හට පහත ප්‍රොක්සි ෆෝල්ඩරයට ලිවීමට නොහැක. එය විසන්ධි කර හෝ කියවීමට පමණක් විය හැකිය. එය නැවත පැමිණෙන තෙක් නව ප්‍රොක්සි සහ ප්‍රතිවර්ත කළ ක්ලිප් Drift හි කෑෂ් එකට යයි.</translation>
     </message>
     <message>
         <source>OK</source>
@@ -6642,11 +6642,11 @@
     </message>
     <message>
         <source>Choose what to share in the dialog your desktop shows.</source>
-        <translation type="unfinished"></translation>
+        <translation>ඔබේ ඩෙස්ක්ටොප් එක පෙන්වන සංවාදයේ බෙදා ගත යුතු දේ තෝරන්න.</translation>
     </message>
     <message>
         <source>%1:%2</source>
-        <translation type="unfinished"></translation>
+        <translation>%1:%2</translation>
     </message>
     <message>
         <source>Collect Media to Folder</source>
@@ -6674,7 +6674,7 @@
     </message>
     <message>
         <source>Generators</source>
-        <translation type="unfinished"></translation>
+        <translation>උත්පාදක (Generators)</translation>
     </message>
     <message>
         <source>Scenes</source>
@@ -6702,67 +6702,67 @@
     </message>
     <message>
         <source>Your imported video, audio and images. Drag them onto the timeline.</source>
-        <translation type="unfinished"></translation>
+        <translation>ඔබ ආයාත කළ වීඩියෝ, ශ්‍රව්‍ය සහ රූප. ඒවා කාලරේඛාව මතට අදින්න.</translation>
     </message>
     <message>
         <source>Titles and captions with ready-made styles.</source>
-        <translation type="unfinished"></translation>
+        <translation>සූදානම් කළ විලාස සහිත මාතෘකා සහ උපසිරැසි.</translation>
     </message>
     <message>
         <source>Generate captions from speech, or import a subtitle file.</source>
-        <translation type="unfinished"></translation>
+        <translation>කථනයෙන් උපසිරැසි ජනනය කරන්න, නැතහොත් උපසිරැසි ගොනුවක් ආයාත කරන්න.</translation>
     </message>
     <message>
         <source>Turn text into a voiceover, or clone a voice.</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙළ හඬ කැවීමක් බවට පත් කරන්න, නැතහොත් හඬක් අනුරූප කරන්න.</translation>
     </message>
     <message>
         <source>Emoji and stickers to place over your video.</source>
-        <translation type="unfinished"></translation>
+        <translation>ඔබේ වීඩියෝව මත තැබීමට ඉමොජි සහ ස්ටිකර්.</translation>
     </message>
     <message>
         <source>Shapes and arrows for callouts and backgrounds.</source>
-        <translation type="unfinished"></translation>
+        <translation>කැඳවුම් (Callouts) සහ පසුබිම් සඳහා හැඩතල සහ ඊතල.</translation>
     </message>
     <message>
         <source>Solid colours, gradients, noise, test patterns, countdowns and particle effects.</source>
-        <translation type="unfinished"></translation>
+        <translation>තනි වර්ණ, අනුක්‍රමණ, ඝෝෂාව, පරීක්ෂණ රටා, ගණන්කිරීම් සහ අංශු ප්‍රයෝග.</translation>
     </message>
     <message>
         <source>Find the cuts in a long clip so you can jump to each scene.</source>
-        <translation type="unfinished"></translation>
+        <translation>ඔබට සෑම දර්ශනයකටම පැනීමට හැකි වන පරිදි දිගු ක්ලිපයක කැපුම් සොයා ගන්න.</translation>
     </message>
     <message>
         <source>Show only part of a clip, or cut a subject out of its background.</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිපයක කොටසක් පමණක් පෙන්වන්න, නැතහොත් විෂය එහි පසුබිමෙන් කපා ඉවත් කරන්න.</translation>
     </message>
     <message>
         <source>Looks, glitches, blurs and more. Click one to apply it.</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙනුම, දෝෂ (glitches), බොඳ කිරීම් සහ තවත් බොහෝ දේ. යෙදීමට එකක් ක්ලික් කරන්න.</translation>
     </message>
     <message>
         <source>Ready-made effect combinations you can apply in one click.</source>
-        <translation type="unfinished"></translation>
+        <translation>එක් ක්ලික් කිරීමකින් ඔබට යෙදිය හැකි සූදානම් කළ ප්‍රයෝග සංයෝජන.</translation>
     </message>
     <message>
         <source>Fades, wipes and zooms between two clips.</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිප් දෙකක් අතර මැකී යාම්, පිසදැමීම් සහ විශාලනයන්.</translation>
     </message>
     <message>
         <source>Audio effects like echo, EQ and noise gate.</source>
-        <translation type="unfinished"></translation>
+        <translation>දෝංකාරය, EQ සහ ඝෝෂා ද්වාරය (noise gate) වැනි ශ්‍රව්‍ය ප්‍රයෝග.</translation>
     </message>
     <message>
         <source>%1 — %2</source>
-        <translation type="unfinished">%1 — %2</translation>
+        <translation>%1 — %2</translation>
     </message>
     <message>
         <source>Stop</source>
-        <translation type="unfinished">නවත්වන්න</translation>
+        <translation>නවත්වන්න</translation>
     </message>
     <message>
         <source>Discard</source>
-        <translation type="unfinished">ඉවතලන්න</translation>
+        <translation>ඉවතලන්න</translation>
     </message>
     <message>
         <source>New folder</source>
@@ -6845,15 +6845,15 @@
     </message>
     <message>
         <source>Record Screen…</source>
-        <translation type="unfinished"></translation>
+        <translation>තිරය පටිගත කරන්න…</translation>
     </message>
     <message>
         <source>Record Screen with Computer Sound…</source>
-        <translation type="unfinished"></translation>
+        <translation>පරිගණක ශබ්දය සමඟ තිරය පටිගත කරන්න…</translation>
     </message>
     <message>
         <source>Record Camera…</source>
-        <translation type="unfinished"></translation>
+        <translation>කැමරාව පටිගත කරන්න…</translation>
     </message>
     <message>
         <source>Browse Marketplace…</source>
@@ -6930,42 +6930,42 @@
     </message>
     <message>
         <source>No audio on the other tracks under this clip</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම ක්ලිපය යටතේ ඇති අනෙකුත් ට්‍රැක්වල ශ්‍රව්‍ය නොමැත</translation>
     </message>
     <message>
         <source>Voice detection needs the Voice activity (silero.vad) addon. Install it from the addon store, or use level detection.</source>
-        <translation type="unfinished"></translation>
+        <translation>හඬ හඳුනාගැනීම සඳහා Voice activity (silero.vad) ඇඩෝනය අවශ්‍ය වේ. ඇඩෝන ගබඩාවෙන් එය ස්ථාපනය කරන්න, නැතහොත් මට්ටම් හඳුනාගැනීම භාවිත කරන්න.</translation>
     </message>
     <message>
         <source>Voice detection could not run: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>හඬ හඳුනාගැනීම ධාවනය කිරීමට නොහැකි විය: %1</translation>
     </message>
     <message>
         <source>Finding speech…</source>
-        <translation type="unfinished"></translation>
+        <translation>කථනය සොයමින්…</translation>
     </message>
     <message>
         <source>Auto duck cancelled</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්වයංක්‍රීය ඩකින් අවලංගු කරන ලදී</translation>
     </message>
     <message>
         <source>Cancelled</source>
-        <translation type="unfinished">අවලංගු කෙරිණි</translation>
+        <translation>අවලංගු කෙරිණි</translation>
     </message>
     <message>
         <source>Auto duck</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්වයංක්‍රීය ඩකින්</translation>
     </message>
     <message numerus="yes">
         <source>Ducked music under %n passage(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>කොටස් %nක් යටතේ සංගීතය පහළ දමන ලදී</numerusform>
+            <numerusform>කොටස් %nක් යටතේ සංගීතය පහළ දමන ලදී</numerusform>
         </translation>
     </message>
     <message>
         <source>No speech found</source>
-        <translation type="unfinished"></translation>
+        <translation>කථනයක් හමු නොවීය</translation>
     </message>
     <message>
         <source>Select exactly two clips with audio to sync</source>
@@ -7048,7 +7048,7 @@
     </message>
     <message>
         <source>Create a new audio effect in Audio Forge</source>
-        <translation type="unfinished"></translation>
+        <translation>Audio Forge හි නව ශ්‍රව්‍ය ප්‍රයෝගයක් සාදන්න</translation>
     </message>
     <message>
         <source>My Audio Effects</source>
@@ -7086,31 +7086,31 @@
     <name>AudioEffectHeader</name>
     <message>
         <source>Disable effect</source>
-        <translation type="unfinished">ප්‍රයෝගය අක්‍රිය කරන්න</translation>
+        <translation>ප්‍රයෝගය අක්‍රිය කරන්න</translation>
     </message>
     <message>
         <source>Enable effect</source>
-        <translation type="unfinished">ප්‍රයෝගය ක්‍රියාත්මක කරන්න</translation>
+        <translation>ප්‍රයෝගය ක්‍රියාත්මක කරන්න</translation>
     </message>
     <message>
         <source>Move up</source>
-        <translation type="unfinished">ඉහළට ගෙන යන්න</translation>
+        <translation>ඉහළට ගෙන යන්න</translation>
     </message>
     <message>
         <source>Move down</source>
-        <translation type="unfinished">පහළට ගෙන යන්න</translation>
+        <translation>පහළට ගෙන යන්න</translation>
     </message>
     <message>
         <source>Copy effect</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්‍රයෝගය පිටපත් කරන්න</translation>
     </message>
     <message>
         <source>Edit in Forge</source>
-        <translation type="unfinished"></translation>
+        <translation>Forge හි සංස්කරණය කරන්න</translation>
     </message>
     <message>
         <source>Remove effect</source>
-        <translation type="unfinished">ප්‍රයෝගය ඉවත් කරන්න</translation>
+        <translation>ප්‍රයෝගය ඉවත් කරන්න</translation>
     </message>
     <message>
         <source>%1 (not installed)</source>
@@ -7142,7 +7142,7 @@
     </message>
     <message>
         <source>More</source>
-        <translation type="unfinished">තවත්</translation>
+        <translation>තවත්</translation>
     </message>
 </context>
 <context>
@@ -7169,7 +7169,7 @@
     </message>
     <message>
         <source>Edit in Forge</source>
-        <translation type="unfinished"></translation>
+        <translation>Forge හි සංස්කරණය කරන්න</translation>
     </message>
 </context>
 <context>
@@ -7196,7 +7196,7 @@
     </message>
     <message>
         <source>Tap Browse audio effects and pick a preset.</source>
-        <translation type="unfinished"></translation>
+        <translation>ශ්‍රව්‍ය ප්‍රයෝග පිරික්සන්න තට්ටු කර පෙරසැකසුමක් තෝරන්න.</translation>
     </message>
     <message>
         <source>Drag a preset from Audio FX onto this clip, or click a preset card.</source>
@@ -7208,7 +7208,7 @@
     </message>
     <message>
         <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation type="unfinished"></translation>
+        <translation>වේලාවකට ගොස්, අගයක් සකසා, කීෆ්‍රේමයක් එක් කිරීමට දියමන්තිය තට්ටු කරන්න. ස්වයංක්‍රීය කීෆ්‍රේම ක්‍රියාත්මක විට, ස්ලයිඩරයක් ඇදගෙන යාමෙන් ද ඒවා නිර්මාණය වේ.</translation>
     </message>
     <message>
         <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
@@ -7220,7 +7220,7 @@
     </message>
     <message>
         <source>Tap a diamond to keyframe a value, or let Auto add one as you drag.</source>
-        <translation type="unfinished"></translation>
+        <translation>අගයක් කීෆ්‍රේම කිරීමට දියමන්තියක් තට්ටු කරන්න, නැතහොත් ඔබ ඇදගෙන යන විට ස්වයංක්‍රීයව එකක් එක් කිරීමට ඉඩ දෙන්න.</translation>
     </message>
     <message>
         <source>Audio effect settings</source>
@@ -7231,421 +7231,421 @@
     <name>AudioForgeAuditionBar</name>
     <message>
         <source>Valid</source>
-        <translation type="unfinished"></translation>
+        <translation>වලංගුයි</translation>
     </message>
     <message numerus="yes">
         <source>%n problem(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>ගැටලු %nක්</numerusform>
+            <numerusform>ගැටලු %nක්</numerusform>
         </translation>
     </message>
     <message>
         <source>Use selection</source>
-        <translation type="unfinished"></translation>
+        <translation>තේරීම භාවිත කරන්න</translation>
     </message>
     <message>
         <source>Stop</source>
-        <translation type="unfinished">නවත්වන්න</translation>
+        <translation>නවත්වන්න</translation>
     </message>
     <message>
         <source>Loop play</source>
-        <translation type="unfinished"></translation>
+        <translation>ලූප් ධාවනය</translation>
     </message>
     <message>
         <source>Follow selection</source>
-        <translation type="unfinished"></translation>
+        <translation>තේරීම අනුගමනය කරන්න</translation>
     </message>
     <message>
         <source>Pick an audio or video clip on the timeline to hear the pedalboard on it. Loop play repeats its first four seconds.</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙඩල්බෝඩය ඇසීමට කාලරේඛාවෙන් ශ්‍රව්‍ය හෝ වීඩියෝ ක්ලිපයක් තෝරන්න. ලූප් ධාවනය එහි පළමු තත්පර හතර නැවත නැවත වාදනය කරයි.</translation>
     </message>
 </context>
 <context>
     <name>AudioForgeController</name>
     <message>
         <source>Move nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>නෝඩ් ගෙන යන්න</translation>
     </message>
     <message>
         <source>Connect</source>
-        <translation type="unfinished"></translation>
+        <translation>සම්බන්ධ කරන්න</translation>
     </message>
     <message>
         <source>Audio wiring follows pedal order. Drag a pedal to a new place or delete it.</source>
-        <translation type="unfinished"></translation>
+        <translation>ශ්‍රව්‍ය රැහැන්ගත කිරීම පෙඩල් අනුපිළිවෙල අනුගමනය කරයි. පෙඩලයක් නව ස්ථානයකට අදින්න හෝ එය මකන්න.</translation>
     </message>
     <message>
         <source>Disconnect</source>
-        <translation type="unfinished"></translation>
+        <translation>විසන්ධි කරන්න</translation>
     </message>
     <message>
         <source>Delete nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>නෝඩ් මකන්න</translation>
     </message>
     <message>
         <source>Duplicate nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>නෝඩ් අනුපිටපත් කරන්න</translation>
     </message>
     <message>
         <source>Paste nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>නෝඩ් අලවන්න</translation>
     </message>
     <message>
         <source>Add node</source>
-        <translation type="unfinished"></translation>
+        <translation>නෝඩය එක් කරන්න</translation>
     </message>
     <message>
         <source>Edit value</source>
-        <translation type="unfinished">අගය සංස්කරණය කරන්න</translation>
+        <translation>අගය සංස්කරණය කරන්න</translation>
     </message>
     <message>
         <source>Switch on</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්‍රියාත්මක කරන්න</translation>
     </message>
     <message>
         <source>Bypass</source>
-        <translation type="unfinished"></translation>
+        <translation>මඟහරින්න (Bypass)</translation>
     </message>
     <message>
         <source>Unexpose %1</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 සැඟවීමට</translation>
     </message>
     <message>
         <source>Expose %1 as slider</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 ස්ලයිඩරයක් ලෙස පෙන්වන්න</translation>
     </message>
     <message>
         <source>Add lane</source>
-        <translation type="unfinished"></translation>
+        <translation>මංතීරුවක් (Lane) එක් කරන්න</translation>
     </message>
     <message>
         <source>Remove last lane</source>
-        <translation type="unfinished"></translation>
+        <translation>අවසන් මංතීරුව ඉවත් කරන්න</translation>
     </message>
     <message>
         <source>Remove modulation</source>
-        <translation type="unfinished"></translation>
+        <translation>මොඩියුලේෂන් ඉවත් කරන්න</translation>
     </message>
     <message>
         <source>Lane %1</source>
-        <translation type="unfinished"></translation>
+        <translation>මංතීරුව %1</translation>
     </message>
     <message>
         <source>Expose as slider</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්ලයිඩරයක් ලෙස පෙන්වන්න</translation>
     </message>
     <message>
         <source>Unexpose slider</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්ලයිඩරය සඟවන්න</translation>
     </message>
     <message>
         <source>Remove lane</source>
-        <translation type="unfinished"></translation>
+        <translation>මංතීරුව ඉවත් කරන්න</translation>
     </message>
     <message>
         <source>Edit lane</source>
-        <translation type="unfinished"></translation>
+        <translation>මංතීරුව සංස්කරණය කරන්න</translation>
     </message>
     <message>
         <source>Edit steps</source>
-        <translation type="unfinished"></translation>
+        <translation>පියවර සංස්කරණය කරන්න</translation>
     </message>
     <message>
         <source>Edit depth</source>
-        <translation type="unfinished"></translation>
+        <translation>ගැඹුර සංස්කරණය කරන්න</translation>
     </message>
     <message>
         <source>Cannot open %1</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 විවෘත කළ නොහැක</translation>
     </message>
     <message>
         <source>That recording is larger than 16 MB.</source>
-        <translation type="unfinished"></translation>
+        <translation>එම පටිගත කිරීම 16 MB ට වඩා විශාලය.</translation>
     </message>
     <message>
         <source>Impulse responses must be WAV files.</source>
-        <translation type="unfinished"></translation>
+        <translation>Impulse response ගොනු WAV ගොනු විය යුතුය.</translation>
     </message>
     <message>
         <source>Select a convolution reverb first.</source>
-        <translation type="unfinished"></translation>
+        <translation>පළමුව convolution reverb එකක් තෝරන්න.</translation>
     </message>
     <message>
         <source>Import impulse response</source>
-        <translation type="unfinished"></translation>
+        <translation>Impulse response ආයාත කරන්න</translation>
     </message>
     <message>
         <source>Edit slider</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්ලයිඩරය සංස්කරණය කරන්න</translation>
     </message>
     <message>
         <source>Reorder sliders</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්ලයිඩර නැවත පෙළගස්වන්න</translation>
     </message>
     <message>
         <source>Remove slider</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්ලයිඩරය ඉවත් කරන්න</translation>
     </message>
     <message>
         <source>Save preset</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙරසැකසුම සුරකින්න</translation>
     </message>
     <message>
         <source>Delete preset</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙරසැකසුම මකන්න</translation>
     </message>
     <message>
         <source>Use lowercase letters, digits, underscores and dots, starting with a letter or digit.</source>
-        <translation type="unfinished"></translation>
+        <translation>අකුරකින් හෝ ඉලක්කමකින් ආරම්භ වන කුඩා අකුරු, ඉලක්කම්, යටි ඉරි සහ තිත් භාවිත කරන්න.</translation>
     </message>
     <message>
         <source>Unknown field.</source>
-        <translation type="unfinished"></translation>
+        <translation>නොදන්නා ක්ෂේත්‍රයකි.</translation>
     </message>
     <message>
         <source>Edit details</source>
-        <translation type="unfinished"></translation>
+        <translation>විස්තර සංස්කරණය කරන්න</translation>
     </message>
     <message>
         <source>This package was not made in Forge.</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම පැකේජය Forge හි සාදන ලද්දක් නොවේ.</translation>
     </message>
     <message>
         <source>Name the package</source>
-        <translation type="unfinished"></translation>
+        <translation>පැකේජය නම් කරන්න</translation>
     </message>
     <message>
         <source>%1 is already installed.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 දැනටමත් ස්ථාපනය කර ඇත.</translation>
     </message>
     <message>
         <source>%1 already exists and is not a package folder.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 දැනටමත් පවතින අතර එය පැකේජ ෆෝල්ඩරයක් නොවේ.</translation>
     </message>
     <message>
         <source>That project is not an audio effect.</source>
-        <translation type="unfinished"></translation>
+        <translation>එම ව්‍යාපෘතිය ශ්‍රව්‍ය ප්‍රයෝගයක් නොවේ.</translation>
     </message>
     <message>
         <source>Clip: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිපය: %1</translation>
     </message>
     <message>
         <source>Select an audio clip</source>
-        <translation type="unfinished"></translation>
+        <translation>ශ්‍රව්‍ය ක්ලිපයක් තෝරන්න</translation>
     </message>
     <message>
         <source>Select an audio clip first.</source>
-        <translation type="unfinished"></translation>
+        <translation>පළමුව ශ්‍රව්‍ය ක්ලිපයක් තෝරන්න.</translation>
     </message>
 </context>
 <context>
     <name>AudioForgeGraphPanel</name>
     <message>
         <source>Audio Forge graph</source>
-        <translation type="unfinished"></translation>
+        <translation>Audio Forge ප්‍රස්තාරය</translation>
     </message>
     <message>
         <source>New audio effect</source>
-        <translation type="unfinished"></translation>
+        <translation>නව ශ්‍රව්‍ය ප්‍රයෝගය</translation>
     </message>
     <message>
         <source>Open a saved audio effect</source>
-        <translation type="unfinished"></translation>
+        <translation>සුරැකි ශ්‍රව්‍ය ප්‍රයෝගයක් විවෘත කරන්න</translation>
     </message>
     <message>
         <source>Undo</source>
-        <translation type="unfinished">අහෝසි කරන්න</translation>
+        <translation>අහෝසි කරන්න</translation>
     </message>
     <message>
         <source>Redo</source>
-        <translation type="unfinished">නැවත කරන්න</translation>
+        <translation>නැවත කරන්න</translation>
     </message>
     <message>
         <source>Install</source>
-        <translation type="unfinished">ස්ථාපනය කරන්න</translation>
+        <translation>ස්ථාපනය කරන්න</translation>
     </message>
     <message>
         <source>Install it into the audio effects browser</source>
-        <translation type="unfinished"></translation>
+        <translation>ශ්‍රව්‍ය ප්‍රයෝග පිරික්සුමට එය ස්ථාපනය කරන්න</translation>
     </message>
     <message>
         <source>Export</source>
-        <translation type="unfinished">නිර්යාත කරන්න</translation>
+        <translation>නිර්යාත කරන්න</translation>
     </message>
     <message>
         <source>Installed “%1”</source>
-        <translation type="unfinished">“%1” ස්ථාපනය කරන ලදී</translation>
+        <translation>“%1” ස්ථාපනය කරන ලදී</translation>
     </message>
     <message>
         <source>Replace existing?</source>
-        <translation type="unfinished"></translation>
+        <translation>පවතින එක ප්‍රතිස්ථාපනය කරන්නද?</translation>
     </message>
     <message>
         <source>Replace</source>
-        <translation type="unfinished">ප්‍රතිස්ථාපනය කරන්න</translation>
+        <translation>ප්‍රතිස්ථාපනය කරන්න</translation>
     </message>
     <message>
         <source>“%1” is already installed. Replace it with this version?</source>
-        <translation type="unfinished"></translation>
+        <translation>“%1” දැනටමත් ස්ථාපනය කර ඇත. මෙම අනුවාදය සමඟ එය ප්‍රතිස්ථාපනය කරන්නද?</translation>
     </message>
     <message>
         <source>Export .driftfx…</source>
-        <translation type="unfinished"></translation>
+        <translation>.driftfx නිර්යාත කරන්න…</translation>
     </message>
     <message>
         <source>Export .driftfx</source>
-        <translation type="unfinished"></translation>
+        <translation>.driftfx නිර්යාත කරන්න</translation>
     </message>
     <message>
         <source>Drift package (*.driftfx)</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift පැකේජය (*.driftfx)</translation>
     </message>
     <message>
         <source>Exported to %1</source>
-        <translation type="unfinished">%1 වෙත නිර්යාත කරන ලදී</translation>
+        <translation>%1 වෙත නිර්යාත කරන ලදී</translation>
     </message>
     <message>
         <source>Export folder…</source>
-        <translation type="unfinished"></translation>
+        <translation>ෆෝල්ඩරය නිර්යාත කරන්න…</translation>
     </message>
     <message>
         <source>Export folder</source>
-        <translation type="unfinished"></translation>
+        <translation>ෆෝල්ඩරය නිර්යාත කරන්න</translation>
     </message>
     <message>
         <source>No saved projects yet</source>
-        <translation type="unfinished"></translation>
+        <translation>තවමත් සුරැකි ව්‍යාපෘති නොමැත</translation>
     </message>
 </context>
 <context>
     <name>AudioForgeInspectorPanel</name>
     <message>
         <source>Audio Forge inspector</source>
-        <translation type="unfinished"></translation>
+        <translation>Audio Forge පරීක්ෂක</translation>
     </message>
     <message>
         <source>Node</source>
-        <translation type="unfinished"></translation>
+        <translation>නෝඩය</translation>
     </message>
     <message>
         <source>Sliders</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්ලයිඩර</translation>
     </message>
     <message>
         <source>Details</source>
-        <translation type="unfinished">විස්තර</translation>
+        <translation>විස්තර</translation>
     </message>
 </context>
 <context>
     <name>AudioForgeNodeTab</name>
     <message>
         <source>Select a single node in the graph to edit its settings.</source>
-        <translation type="unfinished"></translation>
+        <translation>එහි සැකසීම් සංස්කරණය කිරීමට ප්‍රස්තාරයෙන් තනි නෝඩයක් තෝරන්න.</translation>
     </message>
     <message>
         <source>Delete</source>
-        <translation type="unfinished">මකන්න</translation>
+        <translation>මකන්න</translation>
     </message>
     <message>
         <source>The clip&apos;s sound enters the board here.</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිපයේ ශබ්දය පුවරුවට ඇතුළු වන්නේ මෙතැනිනි.</translation>
     </message>
     <message>
         <source>Whatever reaches this node is what you hear.</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම නෝඩයට ළඟා වන ඕනෑම දෙයක් ඔබට ඇසෙන දේ වේ.</translation>
     </message>
     <message>
         <source>Mixes the lanes of its split back into one sound. It follows the split.</source>
-        <translation type="unfinished"></translation>
+        <translation>එහි බෙදීමේ මංතීරු නැවත එක් ශබ්දයකට මිශ්‍ර කරයි. එය බෙදීම අනුගමනය කරයි.</translation>
     </message>
     <message>
         <source>Bypass</source>
-        <translation type="unfinished"></translation>
+        <translation>මඟහරින්න (Bypass)</translation>
     </message>
     <message>
         <source>Slider: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්ලයිඩරය: %1</translation>
     </message>
     <message>
         <source>Expose</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙන්වන්න (Expose)</translation>
     </message>
     <message>
         <source>Unexpose</source>
-        <translation type="unfinished"></translation>
+        <translation>සඟවන්න (Unexpose)</translation>
     </message>
     <message>
         <source>Modulated</source>
-        <translation type="unfinished"></translation>
+        <translation>මොඩියුලේට් කළ</translation>
     </message>
     <message>
         <source>Import recording…</source>
-        <translation type="unfinished"></translation>
+        <translation>පටිගත කිරීම ආයාත කරන්න…</translation>
     </message>
     <message>
         <source>Import impulse response</source>
-        <translation type="unfinished"></translation>
+        <translation>Impulse response ආයාත කරන්න</translation>
     </message>
     <message>
         <source>WAV audio (*.wav)</source>
-        <translation type="unfinished"></translation>
+        <translation>WAV ශ්‍රව්‍ය (*.wav)</translation>
     </message>
     <message>
         <source>A short WAV recording of a room, spring or plate. Its length sets the reverb tail.</source>
-        <translation type="unfinished"></translation>
+        <translation>කාමරයක, ස්ප්‍රින්ග් එකක හෝ තහඩුවක කෙටි WAV පටිගත කිරීමකි. එහි දිග reverb tail එක සකසයි.</translation>
     </message>
     <message>
         <source>Lane levels</source>
-        <translation type="unfinished"></translation>
+        <translation>මංතීරු මට්ටම්</translation>
     </message>
     <message>
         <source>Add lane</source>
-        <translation type="unfinished"></translation>
+        <translation>මංතීරුවක් එක් කරන්න</translation>
     </message>
     <message>
         <source>Remove last lane</source>
-        <translation type="unfinished"></translation>
+        <translation>අවසන් මංතීරුව ඉවත් කරන්න</translation>
     </message>
     <message>
         <source>Steps</source>
-        <translation type="unfinished"></translation>
+        <translation>පියවර</translation>
     </message>
     <message>
         <source>Fewer steps</source>
-        <translation type="unfinished"></translation>
+        <translation>පියවර අඩු කරන්න</translation>
     </message>
     <message>
         <source>More steps</source>
-        <translation type="unfinished"></translation>
+        <translation>පියවර වැඩි කරන්න</translation>
     </message>
     <message>
         <source>Moves</source>
-        <translation type="unfinished">චලනයන්</translation>
+        <translation>චලනයන්</translation>
     </message>
     <message>
         <source>Moved by</source>
-        <translation type="unfinished"></translation>
+        <translation>ගෙන යන ලද්දේ</translation>
     </message>
     <message>
         <source>Remove</source>
-        <translation type="unfinished">ඉවත් කරන්න</translation>
+        <translation>ඉවත් කරන්න</translation>
     </message>
     <message>
         <source>Depth</source>
-        <translation type="unfinished">ගැඹුර (Depth)</translation>
+        <translation>ගැඹුර (Depth)</translation>
     </message>
 </context>
 <context>
     <name>AudioForgePalettePanel</name>
     <message>
         <source>Audio Forge pedals</source>
-        <translation type="unfinished"></translation>
+        <translation>Audio Forge පෙඩල්</translation>
     </message>
     <message>
         <source>Search pedals</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙඩල් සොයන්න</translation>
     </message>
 </context>
 <context>
@@ -7668,7 +7668,7 @@
     </message>
     <message>
         <source>Mixer ↗</source>
-        <translation type="unfinished"></translation>
+        <translation>මිශ්‍රකය ↗</translation>
     </message>
     <message>
         <source>Pan</source>
@@ -7712,11 +7712,11 @@
     </message>
     <message>
         <source>Remove noise</source>
-        <translation type="unfinished"></translation>
+        <translation>ඝෝෂාව ඉවත් කරන්න</translation>
     </message>
     <message>
         <source>Cleans hiss, hum and background noise from speech.</source>
-        <translation type="unfinished"></translation>
+        <translation>කථනයෙන් හිස් හඬ, ගුගුරන හඬ සහ පසුබිම් ඝෝෂාව පිරිසිදු කරයි.</translation>
     </message>
     <message>
         <source>Download noise removal (about 9 MB)</source>
@@ -7728,11 +7728,11 @@
     </message>
     <message>
         <source>Needs noise model</source>
-        <translation type="unfinished"></translation>
+        <translation>ඝෝෂා ආකෘතිය අවශ්‍ය වේ</translation>
     </message>
     <message>
         <source>Needs AI Engine</source>
-        <translation type="unfinished"></translation>
+        <translation>AI එන්ජිම අවශ්‍ය වේ</translation>
     </message>
     <message>
         <source>Auto subtitles</source>
@@ -7783,19 +7783,19 @@
     </message>
     <message>
         <source>%1 dB</source>
-        <translation type="unfinished">%1 dB</translation>
+        <translation>%1 dB</translation>
     </message>
     <message>
         <source>%1%</source>
-        <translation type="unfinished">%1%</translation>
+        <translation>%1%</translation>
     </message>
     <message>
         <source>%1 ms</source>
-        <translation type="unfinished">%1 ms</translation>
+        <translation>%1 ms</translation>
     </message>
     <message>
         <source>Ducked</source>
-        <translation type="unfinished"></translation>
+        <translation>ඩක් කළ (Ducked)</translation>
     </message>
     <message>
         <source>Audio Mixer</source>
@@ -7803,103 +7803,103 @@
     </message>
     <message>
         <source>Ducking</source>
-        <translation type="unfinished"></translation>
+        <translation>ඩකින් (Ducking)</translation>
     </message>
     <message>
         <source>Lower the selected music clip while other tracks are speaking</source>
-        <translation type="unfinished"></translation>
+        <translation>අනෙකුත් ට්‍රැක් කතා කරන අතරතුර තෝරාගත් සංගීත ක්ලිපය පහළ දමන්න</translation>
     </message>
     <message>
         <source>Duck against</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙයට එරෙහිව ඩක් කරන්න</translation>
     </message>
     <message>
         <source>All other tracks</source>
-        <translation type="unfinished"></translation>
+        <translation>අනෙකුත් සියලුම ට්‍රැක්</translation>
     </message>
     <message>
         <source>The tracks whose audio lowers the music</source>
-        <translation type="unfinished"></translation>
+        <translation>යම් ට්‍රැක්වල ශ්‍රව්‍ය සංගීතය පහළ දමන්නේද යන්න</translation>
     </message>
     <message>
         <source>Detect</source>
-        <translation type="unfinished"></translation>
+        <translation>හඳුනාගන්න</translation>
     </message>
     <message>
         <source>Auto</source>
-        <translation type="unfinished">ස්වයංක්‍රීය</translation>
+        <translation>ස්වයංක්‍රීය</translation>
     </message>
     <message>
         <source>Level</source>
-        <translation type="unfinished"></translation>
+        <translation>මට්ටම</translation>
     </message>
     <message>
         <source>Voice</source>
-        <translation type="unfinished">කටහඬ</translation>
+        <translation>කටහඬ</translation>
     </message>
     <message>
         <source>Auto uses voice detection when installed, otherwise loudness. Voice ignores music and noise.</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්වයංක්‍රීය ප්‍රකාරය ස්ථාපනය කර ඇති විට හඬ හඳුනාගැනීම භාවිත කරයි, එසේ නොමැති නම් ශබ්ද ප්‍රබලතාව භාවිත කරයි. හඬ ප්‍රකාරය සංගීතය සහ ඝෝෂාව නොසලකා හරියි.</translation>
     </message>
     <message>
         <source>Auto uses loudness only. Install the Voice activity (silero.vad) addon to enable Voice detection.</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්වයංක්‍රීය ප්‍රකාරය ශබ්ද ප්‍රබලතාව පමණක් භාවිත කරයි. හඬ හඳුනාගැනීම සක්‍රීය කිරීමට Voice activity (silero.vad) ඇඩෝනය ස්ථාපනය කරන්න.</translation>
     </message>
     <message>
         <source>Preset</source>
-        <translation type="unfinished">පෙරසැකසුම</translation>
+        <translation>පෙරසැකසුම</translation>
     </message>
     <message>
         <source>Gentle</source>
-        <translation type="unfinished"></translation>
+        <translation>මෘදු</translation>
     </message>
     <message>
         <source>Standard</source>
-        <translation type="unfinished">සම්මත</translation>
+        <translation>සම්මත</translation>
     </message>
     <message>
         <source>Voiceover</source>
-        <translation type="unfinished">හඬ කැවීම (Voiceover)</translation>
+        <translation>හඬ කැවීම (Voiceover)</translation>
     </message>
     <message>
         <source>Silence</source>
-        <translation type="unfinished"></translation>
+        <translation>නිශ්ශබ්දතාව</translation>
     </message>
     <message>
         <source>Custom</source>
-        <translation type="unfinished">අභිරුචි</translation>
+        <translation>අභිරුචි</translation>
     </message>
     <message>
         <source>Reduce by</source>
-        <translation type="unfinished"></translation>
+        <translation>අඩු කරන්න</translation>
     </message>
     <message>
         <source>Sensitivity</source>
-        <translation type="unfinished">සංවේදීතාව</translation>
+        <translation>සංවේදීතාව</translation>
     </message>
     <message>
         <source>Fade down</source>
-        <translation type="unfinished"></translation>
+        <translation>පහළට මැකී යාම (Fade down)</translation>
     </message>
     <message>
         <source>Fade up</source>
-        <translation type="unfinished"></translation>
+        <translation>ඉහළට මතුවීම (Fade up)</translation>
     </message>
     <message>
         <source>Duck music</source>
-        <translation type="unfinished"></translation>
+        <translation>සංගීතය ඩක් කරන්න</translation>
     </message>
     <message>
         <source>Lower the selected clip under the other tracks&apos; audio</source>
-        <translation type="unfinished"></translation>
+        <translation>අනෙකුත් ට්‍රැක්වල ශ්‍රව්‍ය යටතේ තෝරාගත් ක්ලිපය පහළ දමන්න</translation>
     </message>
     <message>
         <source>Select a music clip with other audio overlapping it</source>
-        <translation type="unfinished"></translation>
+        <translation>වෙනත් ශ්‍රව්‍ය අතිච්ඡාදනය වන සංගීත ක්ලිපයක් තෝරන්න</translation>
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">අවලංගු කරන්න</translation>
+        <translation>අවලංගු කරන්න</translation>
     </message>
     <message>
         <source>Measuring… %1%</source>
@@ -7966,7 +7966,7 @@
     </message>
     <message>
         <source>Open in Audio workspace</source>
-        <translation type="unfinished"></translation>
+        <translation>ශ්‍රව්‍ය වැඩබිමේ විවෘත කරන්න</translation>
     </message>
     <message>
         <source>Resume recording</source>
@@ -8172,7 +8172,7 @@
     </message>
     <message>
         <source>Bands</source>
-        <translation type="unfinished"></translation>
+        <translation>කලාප (Bands)</translation>
     </message>
     <message>
         <source>Add speech &amp; music</source>
@@ -8235,15 +8235,15 @@
     <name>BakeController</name>
     <message>
         <source>Pre-rendered sections are of the main timeline. Switch to it to pre-render.</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙර-රෙන්ඩර් කළ කොටස් ප්‍රධාන කාලරේඛාවේ වේ. පෙර-රෙන්ඩර් කිරීමට එය වෙත මාරු වන්න.</translation>
     </message>
     <message>
         <source>Set a work area to pre-render</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙර-රෙන්ඩර් කිරීමට වැඩ කලාපයක් සකසන්න</translation>
     </message>
     <message>
         <source>Could not open the pre-render cache</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙර-රෙන්ඩර් කෑෂ් එක විවෘත කිරීමට නොහැකි විය</translation>
     </message>
     <message>
         <source>Baking…</source>
@@ -8251,19 +8251,19 @@
     </message>
     <message>
         <source>Pre-render cancelled</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙර-රෙන්ඩර් කිරීම අවලංගු කරන ලදී</translation>
     </message>
     <message>
         <source>Pre-render failed</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙර-රෙන්ඩර් කිරීම අසාර්ථක විය</translation>
     </message>
     <message>
         <source>Pre-render complete</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙර-රෙන්ඩර් කිරීම සම්පූර්ණයි</translation>
     </message>
     <message>
         <source>Set work area to pre-render</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙර-රෙන්ඩර් කිරීමට වැඩ කලාපය සකසන්න</translation>
     </message>
     <message>
         <source>Work area set</source>
@@ -8274,7 +8274,7 @@
     <name>BakesDialog</name>
     <message>
         <source>Pre-rendered sections</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙර-රෙන්ඩර් කළ කොටස්</translation>
     </message>
     <message>
         <source>Close</source>
@@ -8302,58 +8302,58 @@
     </message>
     <message>
         <source>Pre-rendering %1%</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙර-රෙන්ඩර් වෙමින් %1%</translation>
     </message>
     <message>
         <source>Delete all pre-rendered sections?</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙර-රෙන්ඩර් කළ සියලුම කොටස් මකන්නද?</translation>
     </message>
     <message>
         <source>Re-render at current quality</source>
-        <translation type="unfinished"></translation>
+        <translation>වත්මන් ගුණාත්මකභාවයෙන් නැවත රෙන්ඩර් කරන්න</translation>
     </message>
     <message>
         <source>Set work area to pre-render</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙර-රෙන්ඩර් කිරීමට වැඩ කලාපය සකසන්න</translation>
     </message>
     <message>
         <source>Quality for new pre-rendered sections</source>
-        <translation type="unfinished"></translation>
+        <translation>නව පෙර-රෙන්ඩර් කළ කොටස් සඳහා ගුණාත්මකභාවය</translation>
     </message>
     <message>
         <source>Pre-render work area</source>
-        <translation type="unfinished"></translation>
+        <translation>වැඩ කලාපය පෙර-රෙන්ඩර් කරන්න</translation>
     </message>
     <message>
         <source>Pre-rendered sections are of the main timeline. Switch to it to pre-render.</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙර-රෙන්ඩර් කළ කොටස් ප්‍රධාන කාලරේඛාවේ වේ. පෙර-රෙන්ඩර් කිරීමට එය වෙත මාරු වන්න.</translation>
     </message>
     <message>
         <source>Pre-render a finished part of your timeline to play and export it smoothly. Set a work area with %1 and %2, then press Pre-render.</source>
-        <translation type="unfinished"></translation>
+        <translation>සුමටව ධාවනය කිරීමට සහ නිර්යාත කිරීමට ඔබේ කාලරේඛාවේ අවසන් කළ කොටසක් පෙර-රෙන්ඩර් කරන්න. %1 සහ %2 සමඟ වැඩ කලාපයක් සකසා, ඉන්පසු පෙර-රෙන්ඩර් ඔබන්න.</translation>
     </message>
     <message>
         <source>Re-render</source>
-        <translation type="unfinished"></translation>
+        <translation>නැවත රෙන්ඩර් කරන්න</translation>
     </message>
     <message>
         <source>Delete pre-rendered section</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙර-රෙන්ඩර් කළ කොටස මකන්න</translation>
     </message>
     <message numerus="yes">
         <source>%n pre-rendered section(s) · %1</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>පෙර-රෙන්ඩර් කළ කොටස් %nක් · %1</numerusform>
+            <numerusform>පෙර-රෙන්ඩර් කළ කොටස් %nක් · %1</numerusform>
         </translation>
     </message>
     <message>
         <source>Re-render all stale</source>
-        <translation type="unfinished"></translation>
+        <translation>පැරණි වූ සියල්ල නැවත රෙන්ඩර් කරන්න</translation>
     </message>
     <message>
         <source>Delete all pre-rendered sections</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙර-රෙන්ඩර් කළ සියලුම කොටස් මකන්න</translation>
     </message>
     <message>
         <source>Stale</source>
@@ -8424,45 +8424,45 @@
     <name>BeatCutDialog</name>
     <message>
         <source>Auto-cut to beat</source>
-        <translation type="unfinished"></translation>
+        <translation>බීට් එකට ස්වයංක්‍රීයව කපන්න</translation>
     </message>
     <message>
         <source>Cut</source>
-        <translation type="unfinished">කපන්න</translation>
+        <translation>කපන්න</translation>
     </message>
     <message numerus="yes">
         <source>%n selected clip(s) will be placed on a new track, one per cut.</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>තෝරාගත් ක්ලිප් %nක් එක් කැපුමකට එක බැගින් නව ට්‍රැකයක තබනු ඇත.</numerusform>
+            <numerusform>තෝරාගත් ක්ලිප් %nක් එක් කැපුමකට එක බැගින් නව ට්‍රැකයක තබනු ඇත.</numerusform>
         </translation>
     </message>
     <message>
         <source>Cut every</source>
-        <translation type="unfinished"></translation>
+        <translation>සෑම කැපුමක්ම</translation>
     </message>
     <message numerus="yes">
         <source>%n beat(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>බීට් %nක්</numerusform>
+            <numerusform>බීට් %nක්</numerusform>
         </translation>
     </message>
     <message>
         <source>Start at the playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්ලේහෙඩ් එකෙන් ආරම්භ කරන්න</translation>
     </message>
     <message>
         <source>Otherwise the first clip starts where the music starts</source>
-        <translation type="unfinished"></translation>
+        <translation>එසේ නොමැති නම් පළමු ක්ලිපය සංගීතය ආරම්භ වන තැනින් ආරම්භ වේ</translation>
     </message>
     <message>
         <source>Cut on bar lines only</source>
-        <translation type="unfinished"></translation>
+        <translation>තීරු රේඛා (Bar lines) මත පමණක් කපන්න</translation>
     </message>
     <message>
         <source>Start on the first downbeat and keep every cut on the music&apos;s strong beats</source>
-        <translation type="unfinished"></translation>
+        <translation>පළමු downbeat එකෙන් ආරම්භ කර සෑම කැපුමක්ම සංගීතයේ ප්‍රබල බීට් මත තබා ගන්න</translation>
     </message>
 </context>
 <context>
@@ -8610,23 +8610,23 @@
     <name>BrushSideSliders</name>
     <message>
         <source>Size</source>
-        <translation type="unfinished">ප්‍රමාණය</translation>
+        <translation>ප්‍රමාණය</translation>
     </message>
     <message>
         <source>Opacity</source>
-        <translation type="unfinished">පාරාන්ධතාව</translation>
+        <translation>පාරාන්ධතාව</translation>
     </message>
     <message>
         <source>Brush size</source>
-        <translation type="unfinished">බුරුසු ප්‍රමාණය</translation>
+        <translation>බුරුසු ප්‍රමාණය</translation>
     </message>
     <message>
         <source>Brush opacity</source>
-        <translation type="unfinished">බුරුසු පාරාන්ධතාව</translation>
+        <translation>බුරුසු පාරාන්ධතාව</translation>
     </message>
     <message>
         <source>%1 %</source>
-        <translation type="unfinished">%1 %</translation>
+        <translation>%1 %</translation>
     </message>
 </context>
 <context>
@@ -8748,11 +8748,11 @@
     </message>
     <message>
         <source>Add camera move</source>
-        <translation type="unfinished"></translation>
+        <translation>කැමරා චලනය එක් කරන්න</translation>
     </message>
     <message>
         <source>Keys a named move (dolly, pan, crane, orbit…) over the work area, else this clip, from the camera&apos;s current framing.</source>
-        <translation type="unfinished"></translation>
+        <translation>කැමරාවේ වත්මන් රාමුගත කිරීමෙන් වැඩ කලාපය මත, නැතහොත් මෙම ක්ලිපය මත, නම් කළ චලනයක් (dolly, pan, crane, orbit…) කීෆ්‍රේම කරයි.</translation>
     </message>
     <message>
         <source>Reset camera</source>
@@ -8771,105 +8771,105 @@
     <name>CaptureController</name>
     <message>
         <source>The folder for recordings isn&apos;t available, so this one goes to your Movies folder.</source>
-        <translation type="unfinished"></translation>
+        <translation>පටිගත කිරීම් සඳහා ෆෝල්ඩරය නොමැති බැවින්, මෙය ඔබේ Movies ෆෝල්ඩරයට යයි.</translation>
     </message>
     <message>
         <source>Save the project to keep recordings beside it. This one goes to your Movies folder.</source>
-        <translation type="unfinished"></translation>
+        <translation>පටිගත කිරීම් ඒ අසල තබා ගැනීමට ව්‍යාපෘතිය සුරකින්න. මෙය ඔබේ Movies ෆෝල්ඩරයට යයි.</translation>
     </message>
     <message>
         <source>The computer&apos;s sound could not be recorded, so this recording has no audio.</source>
-        <translation type="unfinished"></translation>
+        <translation>පරිගණකයේ ශබ්දය පටිගත කිරීමට නොහැකි වූ බැවින්, මෙම පටිගත කිරීමේ ශ්‍රව්‍ය නොමැත.</translation>
     </message>
     <message>
         <source>The recording did not produce a file.</source>
-        <translation type="unfinished"></translation>
+        <translation>පටිගත කිරීමෙන් ගොනුවක් නිපදවූයේ නැත.</translation>
     </message>
     <message>
         <source>Recording saved and added to the bin</source>
-        <translation type="unfinished"></translation>
+        <translation>පටිගත කිරීම සුරැකි අතර බින් එකට එක් කරන ලදී</translation>
     </message>
     <message>
         <source>A recording is already running.</source>
-        <translation type="unfinished"></translation>
+        <translation>පටිගත කිරීමක් දැනටමත් ක්‍රියාත්මක වෙමින් පවතී.</translation>
     </message>
     <message>
         <source>Drift cannot record the screen on this system. On Linux this needs xdg-desktop-portal and PipeWire.</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift හට මෙම පද්ධතියේ තිරය පටිගත කළ නොහැක. Linux හිදී මේ සඳහා xdg-desktop-portal සහ PipeWire අවශ්‍ය වේ.</translation>
     </message>
     <message>
         <source>Screen</source>
-        <translation type="unfinished">Screen</translation>
+        <translation>Screen</translation>
     </message>
     <message>
         <source>There is nowhere to save the recording.</source>
-        <translation type="unfinished"></translation>
+        <translation>පටිගත කිරීම සුරැකීමට ස්ථානයක් නොමැත.</translation>
     </message>
     <message>
         <source>This clip has no recorded mouse activity to zoom to. Only screen recordings Drift made carry it.</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම ක්ලිපයේ විශාලනය කිරීමට පටිගත කළ මවුස් ක්‍රියාකාරකම් නොමැත. එය ඇත්තේ Drift මගින් කළ තිර පටිගත කිරීම්වල පමණි.</translation>
     </message>
     <message>
         <source>This clip&apos;s recorded mouse activity is empty.</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම ක්ලිපයේ පටිගත කළ මවුස් ක්‍රියාකාරකම් හිස්ය.</translation>
     </message>
     <message>
         <source>Nothing to zoom to in this part of the recording.</source>
-        <translation type="unfinished"></translation>
+        <translation>පටිගත කිරීමේ මෙම කොටසේ විශාලනය කිරීමට කිසිවක් නොමැත.</translation>
     </message>
     <message>
         <source>Zoom to clicks</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලික් කිරීම් වෙත විශාලනය කරන්න</translation>
     </message>
     <message numerus="yes">
         <source>Added %n zoom keyframe(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>විශාලන කීෆ්‍රේම %nක් එක් කරන ලදී</numerusform>
+            <numerusform>විශාලන කීෆ්‍රේම %nක් එක් කරන ලදී</numerusform>
         </translation>
     </message>
     <message>
         <source>The clip&apos;s own position and scale keyframes were replaced. Undo brings them back.</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිපයේම පිහිටීම සහ පරිමාණ කීෆ්‍රේම ප්‍රතිස්ථාපනය කරන ලදී. අහෝසි කිරීමෙන් (Undo) ඒවා ආපසු ගෙන එයි.</translation>
     </message>
     <message>
         <source>That microphone could not be opened, so this recording has no sound.</source>
-        <translation type="unfinished"></translation>
+        <translation>එම මයික්‍රෆෝනය විවෘත කිරීමට නොහැකි වූ බැවින්, මෙම පටිගත කිරීමේ ශබ්දයක් නොමැත.</translation>
     </message>
     <message>
         <source>Recording</source>
-        <translation type="unfinished">පටිගත වෙමින් පවතී</translation>
+        <translation>පටිගත වෙමින් පවතී</translation>
     </message>
     <message>
         <source>Waiting for you to choose what to share…</source>
-        <translation type="unfinished"></translation>
+        <translation>බෙදා ගත යුතු දේ ඔබ තෝරන තෙක් රැඳී සිටිමින්…</translation>
     </message>
     <message>
         <source>Starting…</source>
-        <translation type="unfinished">ආරම්භ කරමින්…</translation>
+        <translation>ආරම්භ කරමින්…</translation>
     </message>
     <message>
         <source>No camera is connected.</source>
-        <translation type="unfinished"></translation>
+        <translation>කැමරාවක් සම්බන්ධ කර නොමැත.</translation>
     </message>
     <message>
         <source>Camera</source>
-        <translation type="unfinished">කැමරාව</translation>
+        <translation>කැමරාව</translation>
     </message>
 </context>
 <context>
     <name>CaptureRequest</name>
     <message>
         <source>There is nowhere to save this recording.</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම පටිගත කිරීම සුරැකීමට ස්ථානයක් නොමැත.</translation>
     </message>
     <message>
         <source>Pick a window to record.</source>
-        <translation type="unfinished"></translation>
+        <translation>පටිගත කිරීමට කවුළුවක් තෝරන්න.</translation>
     </message>
     <message>
         <source>Drag out the area to record first.</source>
-        <translation type="unfinished"></translation>
+        <translation>පළමුව පටිගත කිරීමට ප්‍රදේශය ඇද දක්වන්න.</translation>
     </message>
 </context>
 <context>
@@ -8930,38 +8930,38 @@
     <name>ClipCropOverlay</name>
     <message>
         <source>Crop clip</source>
-        <translation type="unfinished">ක්ලිප් එක කප්පාදු කරන්න</translation>
+        <translation>ක්ලිප් එක කප්පාදු කරන්න</translation>
     </message>
     <message>
         <source>Reset</source>
-        <translation type="unfinished">යළි සකසන්න</translation>
+        <translation>යළි සකසන්න</translation>
     </message>
     <message>
         <source>Show the whole source again</source>
-        <translation type="unfinished"></translation>
+        <translation>සම්පූර්ණ මූලය නැවත පෙන්වන්න</translation>
     </message>
     <message>
         <source>Done</source>
-        <translation type="unfinished"></translation>
+        <translation>අවසන්</translation>
     </message>
     <message>
         <source>Leave the crop tool (Enter)</source>
-        <translation type="unfinished"></translation>
+        <translation>කප්පාදු මෙවලමෙන් ඉවත් වන්න (Enter)</translation>
     </message>
 </context>
 <context>
     <name>ClipSuggestions</name>
     <message>
         <source>Generate captions</source>
-        <translation type="unfinished"></translation>
+        <translation>උපසිරැසි ජනනය කරන්න</translation>
     </message>
     <message>
         <source>Auto reframe…</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්වයංක්‍රීයව නැවත රාමුගත කරන්න…</translation>
     </message>
     <message>
         <source>Stabilize this shaky clip</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම සෙලවෙන ක්ලිපය ස්ථාවර කරන්න</translation>
     </message>
 </context>
 <context>
@@ -9213,47 +9213,47 @@
     </message>
     <message>
         <source>Hue Centre</source>
-        <translation type="unfinished"></translation>
+        <translation>පැහැ මධ්‍යය (Hue Centre)</translation>
     </message>
     <message>
         <source>Hue Width</source>
-        <translation type="unfinished"></translation>
+        <translation>පැහැ පළල (Hue Width)</translation>
     </message>
     <message>
         <source>Hue Softness</source>
-        <translation type="unfinished"></translation>
+        <translation>පැහැ මෘදුබව (Hue Softness)</translation>
     </message>
     <message>
         <source>Saturation Low</source>
-        <translation type="unfinished"></translation>
+        <translation>සන්තෘප්තිය අඩු (Saturation Low)</translation>
     </message>
     <message>
         <source>Saturation High</source>
-        <translation type="unfinished"></translation>
+        <translation>සන්තෘප්තිය වැඩි (Saturation High)</translation>
     </message>
     <message>
         <source>Saturation Softness</source>
-        <translation type="unfinished"></translation>
+        <translation>සන්තෘප්ත මෘදුබව (Saturation Softness)</translation>
     </message>
     <message>
         <source>Luminance Low</source>
-        <translation type="unfinished"></translation>
+        <translation>දීප්තිය අඩු (Luminance Low)</translation>
     </message>
     <message>
         <source>Luminance High</source>
-        <translation type="unfinished"></translation>
+        <translation>දීප්තිය වැඩි (Luminance High)</translation>
     </message>
     <message>
         <source>Luminance Softness</source>
-        <translation type="unfinished"></translation>
+        <translation>දීප්ති මෘදුබව (Luminance Softness)</translation>
     </message>
     <message>
         <source>Invert</source>
-        <translation type="unfinished">ප්‍රතිලෝම කරන්න (Invert)</translation>
+        <translation>ප්‍රතිලෝම කරන්න (Invert)</translation>
     </message>
     <message>
         <source>Show matte</source>
-        <translation type="unfinished"></translation>
+        <translation>මැට් පෙන්වන්න</translation>
     </message>
     <message>
         <source>Film Grain</source>
@@ -9381,7 +9381,7 @@
     </message>
     <message>
         <source>None. Choose one in the Looks panel.</source>
-        <translation type="unfinished"></translation>
+        <translation>කිසිවක් නැත. Looks පැනලයෙන් එකක් තෝරන්න.</translation>
     </message>
     <message>
         <source>Color wheels</source>
@@ -9405,11 +9405,11 @@
     </message>
     <message>
         <source>Qualifier</source>
-        <translation type="unfinished"></translation>
+        <translation>සුදුසුකම් ලබන්නා (Qualifier)</translation>
     </message>
     <message>
         <source>Limit the grade to a range of colours</source>
-        <translation type="unfinished"></translation>
+        <translation>වර්ණ ශ්‍රේණිගත කිරීම වර්ණ පරාසයකට සීමා කරන්න</translation>
     </message>
     <message>
         <source>Remove</source>
@@ -9504,35 +9504,35 @@
     <name>CommandBarController</name>
     <message>
         <source>The command model took too long to answer.</source>
-        <translation type="unfinished"></translation>
+        <translation>විධාන ආකෘතියට පිළිතුරු දීමට වැඩි වේලාවක් ගත විය.</translation>
     </message>
     <message>
         <source>The Command Bar Model add-on is not installed.</source>
-        <translation type="unfinished"></translation>
+        <translation>Command Bar Model ඇඩෝනය ස්ථාපනය කර නොමැත.</translation>
     </message>
     <message>
         <source>The command model failed: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>විධාන ආකෘතිය අසාර්ථක විය: %1</translation>
     </message>
     <message>
         <source>No matching command for “%1”</source>
-        <translation type="unfinished"></translation>
+        <translation>“%1” සඳහා ගැළපෙන විධානයක් නොමැත</translation>
     </message>
     <message>
         <source>Couldn&apos;t run “%1”: %2</source>
-        <translation type="unfinished"></translation>
+        <translation>“%1” ධාවනය කිරීමට නොහැකි විය: %2</translation>
     </message>
     <message>
         <source>%1 can&apos;t be undone, so it was not run.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 අහෝසි කළ නොහැකි බැවින් එය ධාවනය නොකෙරිණි.</translation>
     </message>
     <message>
         <source>Done: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>අවසන්: %1</translation>
     </message>
     <message>
         <source>Couldn&apos;t run: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>ධාවනය කිරීමට නොහැකි විය: %1</translation>
     </message>
 </context>
 <context>
@@ -9566,7 +9566,7 @@
     <name>ControllerTestView</name>
     <message>
         <source>No buttons held</source>
-        <translation type="unfinished"></translation>
+        <translation>බොත්තම් කිසිවක් ඔබාගෙන නොමැත</translation>
     </message>
 </context>
 <context>
@@ -9619,22 +9619,22 @@
     <name>CropFrame</name>
     <message>
         <source>Crop</source>
-        <translation type="unfinished">කප්පාදු (Crop)</translation>
+        <translation>කප්පාදු (Crop)</translation>
     </message>
     <message>
         <source>Nudge crop</source>
-        <translation type="unfinished"></translation>
+        <translation>කප්පාදුව තල්ලු කරන්න</translation>
     </message>
     <message>
         <source>Thirds</source>
-        <translation type="unfinished"></translation>
+        <translation>තුනෙන් කොටස් (Thirds)</translation>
     </message>
 </context>
 <context>
     <name>CropOverlay</name>
     <message>
         <source>Crop canvas</source>
-        <translation type="unfinished">කැන්වසය කප්පාදු කරන්න</translation>
+        <translation>කැන්වසය කප්පාදු කරන්න</translation>
     </message>
     <message>
         <source>Fit view</source>
@@ -9676,15 +9676,15 @@
     <name>CropPresets</name>
     <message>
         <source>Free</source>
-        <translation type="unfinished">Free</translation>
+        <translation>Free</translation>
     </message>
     <message>
         <source>Original</source>
-        <translation type="unfinished">මුල් පිටපත</translation>
+        <translation>මුල් පිටපත</translation>
     </message>
     <message>
         <source>Thirds</source>
-        <translation type="unfinished"></translation>
+        <translation>තුනෙන් කොටස් (Thirds)</translation>
     </message>
 </context>
 <context>
@@ -9731,11 +9731,11 @@
     </message>
     <message>
         <source>Tap to add a point. Drag to move it. Hold a point for more, or drag it off the plot to remove.</source>
-        <translation type="unfinished"></translation>
+        <translation>ලක්ෂ්‍යයක් එක් කිරීමට තට්ටු කරන්න. එය ගෙනයාමට අදින්න. තවත් විකල්ප සඳහා ලක්ෂ්‍යයක් ඔබාගෙන සිටින්න, නැතහොත් ඉවත් කිරීමට ප්‍රස්තාරයෙන් පිටතට අදින්න.</translation>
     </message>
     <message>
         <source>Click to add a point. Drag to move it. Double-click, Delete or drag it off to remove. Esc cancels a drag.</source>
-        <translation type="unfinished"></translation>
+        <translation>ලක්ෂ්‍යයක් එක් කිරීමට ක්ලික් කරන්න. එය ගෙනයාමට අදින්න. ඉවත් කිරීමට දෙවරක් ක්ලික් කරන්න, Delete ඔබන්න හෝ පිටතට අදින්න. Esc මගින් ඇදීම අවලංගු කරයි.</translation>
     </message>
 </context>
 <context>
@@ -9780,34 +9780,34 @@
     <name>CurveGraphPointBar</name>
     <message>
         <source>Delete</source>
-        <translation type="unfinished">මකන්න</translation>
+        <translation>මකන්න</translation>
     </message>
     <message>
         <source>Smooth</source>
-        <translation type="unfinished"></translation>
+        <translation>සුමට</translation>
     </message>
     <message>
         <source>Corner</source>
-        <translation type="unfinished"></translation>
+        <translation>කොන</translation>
     </message>
     <message>
         <source>Reset</source>
-        <translation type="unfinished">යළි සකසන්න</translation>
+        <translation>යළි සකසන්න</translation>
     </message>
     <message>
         <source>Done</source>
-        <translation type="unfinished"></translation>
+        <translation>අවසන්</translation>
     </message>
 </context>
 <context>
     <name>CurveGraphView</name>
     <message>
         <source>Edit curve</source>
-        <translation type="unfinished">වක්‍රය සංස්කරණය කරන්න</translation>
+        <translation>වක්‍රය සංස්කරණය කරන්න</translation>
     </message>
     <message>
         <source>Reset view</source>
-        <translation type="unfinished"></translation>
+        <translation>දසුන යළි සකසන්න</translation>
     </message>
 </context>
 <context>
@@ -10086,7 +10086,7 @@
     <name>DenoisePanel</name>
     <message>
         <source>Remove noise</source>
-        <translation type="unfinished"></translation>
+        <translation>ඝෝෂාව ඉවත් කරන්න</translation>
     </message>
     <message>
         <source>Noise Removal</source>
@@ -10549,7 +10549,7 @@
     </message>
     <message>
         <source>Edit curve in graph ↗</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්‍රස්තාරයේ වක්‍රය සංස්කරණය කරන්න ↗</translation>
     </message>
     <message>
         <source>Rename…</source>
@@ -10739,31 +10739,31 @@
     </message>
     <message>
         <source>Open Project Folder</source>
-        <translation type="unfinished"></translation>
+        <translation>ව්‍යාපෘති ෆෝල්ඩරය විවෘත කරන්න</translation>
     </message>
     <message>
         <source>Choose where to create the project folder</source>
-        <translation type="unfinished"></translation>
+        <translation>ව්‍යාපෘති ෆෝල්ඩරය සෑදිය යුතු ස්ථානය තෝරන්න</translation>
     </message>
     <message>
         <source>Export .drift Bundle</source>
-        <translation type="unfinished"></translation>
+        <translation>.drift පොදිය නිර්යාත කරන්න</translation>
     </message>
     <message>
         <source>Save with media</source>
-        <translation type="unfinished"></translation>
+        <translation>මාධ්‍ය සමඟ සුරකින්න</translation>
     </message>
     <message>
         <source>Project not saved</source>
-        <translation type="unfinished"></translation>
+        <translation>ව්‍යාපෘතිය සුරැකී නොමැත</translation>
     </message>
     <message>
         <source>The project couldn&apos;t be saved, and your changes are not on disk yet: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>ව්‍යාපෘතිය සුරැකීමට නොහැකි වූ අතර, ඔබේ වෙනස්කම් තවමත් තැටියේ නොමැත: %1</translation>
     </message>
     <message>
         <source>The project couldn&apos;t be saved, and your changes are not on disk yet.</source>
-        <translation type="unfinished"></translation>
+        <translation>ව්‍යාපෘතිය සුරැකීමට නොහැකි වූ අතර, ඔබේ වෙනස්කම් තවමත් තැටියේ නොමැත.</translation>
     </message>
     <message>
         <source>Untitled Project</source>
@@ -10805,7 +10805,7 @@
     </message>
     <message>
         <source>Effects, transitions, sound effects and stock media to add to projects</source>
-        <translation type="unfinished"></translation>
+        <translation>ව්‍යාපෘතිවලට එක් කිරීමට ප්‍රයෝග, සංක්‍රාන්ති, ශබ්ද ප්‍රයෝග සහ තොග මාධ්‍ය</translation>
     </message>
     <message>
         <source>Marketplace</source>
@@ -10846,22 +10846,22 @@
     </message>
     <message>
         <source>Optional AI engines, models and add-ons that unlock more features</source>
-        <translation type="unfinished"></translation>
+        <translation>තවත් අංග අගුළු හරින විකල්ප AI එන්ජින්, ආකෘති සහ ඇඩෝන</translation>
     </message>
 </context>
 <context>
     <name>EditorHeaderHelpButton</name>
     <message>
         <source>Help</source>
-        <translation type="unfinished">උදවු</translation>
+        <translation>උදවු</translation>
     </message>
     <message>
         <source>Help and support</source>
-        <translation type="unfinished"></translation>
+        <translation>උදව් සහ සහාය</translation>
     </message>
     <message>
         <source>Guides, keyboard shortcuts, updates and diagnostics</source>
-        <translation type="unfinished"></translation>
+        <translation>මාර්ගෝපදේශ, යතුරුපුවරු කෙටිමං, යාවත්කාලීන සහ රෝග විනිශ්චය</translation>
     </message>
 </context>
 <context>
@@ -10902,7 +10902,7 @@
     <name>EditorHeaderSearchField</name>
     <message>
         <source>Describe an edit, e.g. “fade in over half a second”</source>
-        <translation type="unfinished"></translation>
+        <translation>සංස්කරණයක් විස්තර කරන්න, උදා. “තත්පර භාගයකින් fade in කරන්න”</translation>
     </message>
     <message>
         <source>Search  %1</source>
@@ -10914,15 +10914,15 @@
     </message>
     <message>
         <source>Ask</source>
-        <translation type="unfinished">විමසන්න</translation>
+        <translation>විමසන්න</translation>
     </message>
     <message>
         <source>Describe an edit in plain words and Drift does it, e.g. “fade in over half a second”.</source>
-        <translation type="unfinished"></translation>
+        <translation>සරල වචනවලින් සංස්කරණයක් විස්තර කරන්න, එවිට Drift එය සිදු කරයි, උදා. “තත්පර භාගයකින් fade in කරන්න”.</translation>
     </message>
     <message>
         <source>Thinking…</source>
-        <translation type="unfinished"></translation>
+        <translation>සිතමින්…</translation>
     </message>
 </context>
 <context>
@@ -10933,7 +10933,7 @@
     </message>
     <message>
         <source>Preferences, appearance, shortcuts and workspaces</source>
-        <translation type="unfinished"></translation>
+        <translation>මනාපයන්, පෙනුම, කෙටිමං සහ වැඩබිම්</translation>
     </message>
 </context>
 <context>
@@ -10944,105 +10944,105 @@
     </message>
     <message>
         <source>Video size, crop, multicam and pre-rendered sections</source>
-        <translation type="unfinished"></translation>
+        <translation>වීඩියෝ ප්‍රමාණය, කප්පාදුව, බහු කැමරා සහ පෙර-රෙන්ඩර් කළ කොටස්</translation>
     </message>
 </context>
 <context>
     <name>EditorHeaderWorkspaceButton</name>
     <message>
         <source>Workspace: %1</source>
-        <translation type="unfinished">වැඩබිම: %1</translation>
+        <translation>වැඩබිම: %1</translation>
     </message>
     <message>
         <source>Switch workspace</source>
-        <translation type="unfinished">වැඩබිම මාරු කරන්න</translation>
+        <translation>වැඩබිම මාරු කරන්න</translation>
     </message>
     <message>
         <source>Each workspace arranges the panels for one kind of task</source>
-        <translation type="unfinished"></translation>
+        <translation>සෑම වැඩබිමක්ම එක් කාර්ය වර්ගයක් සඳහා පැනල සකසයි</translation>
     </message>
     <message>
         <source>Everyday</source>
-        <translation type="unfinished"></translation>
+        <translation>එදිනෙදා</translation>
     </message>
     <message>
         <source>Studio</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්ටුඩියෝ</translation>
     </message>
     <message>
         <source>Customize layouts in Settings…</source>
-        <translation type="unfinished">Settings තුළ පිරිසැලසුම් අභිරුචිකරණය කරන්න…</translation>
+        <translation>Settings තුළ පිරිසැලසුම් අභිරුචිකරණය කරන්න…</translation>
     </message>
 </context>
 <context>
     <name>EditorSurfaceTargets</name>
     <message>
         <source>Exposure</source>
-        <translation type="unfinished">නිරාවරණය (Exposure)</translation>
+        <translation>නිරාවරණය (Exposure)</translation>
     </message>
     <message>
         <source>Contrast</source>
-        <translation type="unfinished">පරස්පරතාව (Contrast)</translation>
+        <translation>පරස්පරතාව (Contrast)</translation>
     </message>
     <message>
         <source>Highlights</source>
-        <translation type="unfinished">උද්දීපන (Highlights)</translation>
+        <translation>උද්දීපන (Highlights)</translation>
     </message>
     <message>
         <source>Shadows</source>
-        <translation type="unfinished">සෙවනැලි (Shadows)</translation>
+        <translation>සෙවනැලි (Shadows)</translation>
     </message>
     <message>
         <source>Whites</source>
-        <translation type="unfinished">සුදු (Whites)</translation>
+        <translation>සුදු (Whites)</translation>
     </message>
     <message>
         <source>Blacks</source>
-        <translation type="unfinished">කළු (Blacks)</translation>
+        <translation>කළු (Blacks)</translation>
     </message>
     <message>
         <source>Temperature</source>
-        <translation type="unfinished">උෂ්ණත්වය (Temperature)</translation>
+        <translation>උෂ්ණත්වය (Temperature)</translation>
     </message>
     <message>
         <source>Tint</source>
-        <translation type="unfinished">පැහැය (Tint)</translation>
+        <translation>පැහැය (Tint)</translation>
     </message>
     <message>
         <source>Saturation</source>
-        <translation type="unfinished">සංතෘප්තිය (Saturation)</translation>
+        <translation>සංතෘප්තිය (Saturation)</translation>
     </message>
     <message>
         <source>Vibrance</source>
-        <translation type="unfinished">විචිත්‍රත්වය (Vibrance)</translation>
+        <translation>විචිත්‍රත්වය (Vibrance)</translation>
     </message>
     <message>
         <source>Shadows wheel</source>
-        <translation type="unfinished"></translation>
+        <translation>සෙවනැලි රෝදය</translation>
     </message>
     <message>
         <source>Midtones wheel</source>
-        <translation type="unfinished"></translation>
+        <translation>මැද තාන රෝදය</translation>
     </message>
     <message>
         <source>Highlights wheel</source>
-        <translation type="unfinished"></translation>
+        <translation>දීප්ති රෝදය</translation>
     </message>
     <message>
         <source>Clip volume</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිප් ශබ්ද මට්ටම</translation>
     </message>
     <message>
         <source>Clip opacity</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිප් පාරාන්ධතාව</translation>
     </message>
     <message>
         <source>Clip scale</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිප් පරිමාණය</translation>
     </message>
     <message>
         <source>Clip rotation</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිප් භ්‍රමණය</translation>
     </message>
 </context>
 <context>
@@ -11065,15 +11065,15 @@
     </message>
     <message>
         <source>More</source>
-        <translation type="unfinished">තවත්</translation>
+        <translation>තවත්</translation>
     </message>
     <message>
         <source>Add adjustment layer</source>
-        <translation type="unfinished">ගැලපුම් ස්තරයක් එක් කරන්න</translation>
+        <translation>ගැලපුම් ස්තරයක් එක් කරන්න</translation>
     </message>
     <message>
         <source>Import effect…</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්‍රයෝගය ආයාත කරන්න…</translation>
     </message>
     <message>
         <source>Adjustment layer</source>
@@ -11097,7 +11097,7 @@
     </message>
     <message>
         <source>Create a new effect in Forge</source>
-        <translation type="unfinished"></translation>
+        <translation>Forge හි නව ප්‍රයෝගයක් සාදන්න</translation>
     </message>
     <message>
         <source>Delete effect</source>
@@ -11167,15 +11167,15 @@
     </message>
     <message>
         <source>Fix</source>
-        <translation type="unfinished"></translation>
+        <translation>සකසන්න (Fix)</translation>
     </message>
     <message>
         <source>Privacy</source>
-        <translation type="unfinished">පෞද්ගලිකත්වය</translation>
+        <translation>පෞද්ගලිකත්වය</translation>
     </message>
     <message>
         <source>Background</source>
-        <translation type="unfinished">පසුබිම</translation>
+        <translation>පසුබිම</translation>
     </message>
     <message>
         <source>Other</source>
@@ -11186,11 +11186,11 @@
     <name>EffectPresetCard</name>
     <message>
         <source>Click to apply to the selection, or drag onto a clip</source>
-        <translation type="unfinished">තේරීමට යෙදීමට ක්ලික් කරන්න, නැතහොත් ක්ලිපයක් මතට අදින්න</translation>
+        <translation>තේරීමට යෙදීමට ක්ලික් කරන්න, නැතහොත් ක්ලිපයක් මතට අදින්න</translation>
     </message>
     <message>
         <source>Click to add as an adjustment layer, or drag onto a clip</source>
-        <translation type="unfinished"></translation>
+        <translation>සැකසුම් ස්තරයක් ලෙස එක් කිරීමට ක්ලික් කරන්න, නැතහොත් ක්ලිපයක් මතට අදින්න</translation>
     </message>
     <message>
         <source>Apply to selected clip</source>
@@ -11206,7 +11206,7 @@
     </message>
     <message>
         <source>Edit in Forge</source>
-        <translation type="unfinished"></translation>
+        <translation>Forge හි සංස්කරණය කරන්න</translation>
     </message>
     <message>
         <source>Delete from My Effects</source>
@@ -11396,7 +11396,7 @@
     <name>EffectsAutoKeyHint</name>
     <message>
         <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation type="unfinished"></translation>
+        <translation>වේලාවකට ගොස්, අගයක් සකසා, කීෆ්‍රේමයක් එක් කිරීමට දියමන්තිය තට්ටු කරන්න. ස්වයංක්‍රීය කීෆ්‍රේම ක්‍රියාත්මක විට, ස්ලයිඩරයක් ඇදගෙන යාමෙන් ද ඒවා නිර්මාණය වේ.</translation>
     </message>
     <message>
         <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
@@ -11408,7 +11408,7 @@
     </message>
     <message>
         <source>Tap a diamond to keyframe a value, or let Auto add one as you drag.</source>
-        <translation type="unfinished"></translation>
+        <translation>අගයක් කීෆ්‍රේම කිරීමට දියමන්තියක් තට්ටු කරන්න, නැතහොත් ඔබ ඇදගෙන යන විට ස්වයංක්‍රීයව එකක් එක් කිරීමට ඉඩ දෙන්න.</translation>
     </message>
 </context>
 <context>
@@ -11517,23 +11517,23 @@
     </message>
     <message>
         <source>Move up</source>
-        <translation type="unfinished">ඉහළට ගෙන යන්න</translation>
+        <translation>ඉහළට ගෙන යන්න</translation>
     </message>
     <message>
         <source>Move down</source>
-        <translation type="unfinished">පහළට ගෙන යන්න</translation>
+        <translation>පහළට ගෙන යන්න</translation>
     </message>
     <message>
         <source>Copy effect</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්‍රයෝගය පිටපත් කරන්න</translation>
     </message>
     <message>
         <source>Open in Color</source>
-        <translation type="unfinished"></translation>
+        <translation>වර්ණ තුළ විවෘත කරන්න</translation>
     </message>
     <message>
         <source>Edit in Forge</source>
-        <translation type="unfinished"></translation>
+        <translation>Forge හි සංස්කරණය කරන්න</translation>
     </message>
     <message>
         <source>%1 (not installed)</source>
@@ -11549,7 +11549,7 @@
     </message>
     <message>
         <source>More</source>
-        <translation type="unfinished">තවත්</translation>
+        <translation>තවත්</translation>
     </message>
     <message>
         <source>Disable effect</source>
@@ -11660,7 +11660,7 @@
     </message>
     <message>
         <source>Tap Browse effects and pick a preset.</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්‍රයෝග පිරික්සන්න තට්ටු කර පෙරසැකසුමක් තෝරන්න.</translation>
     </message>
     <message>
         <source>Drag a preset from the Effects library onto this clip, or click a preset card.</source>
@@ -11676,15 +11676,15 @@
     </message>
     <message>
         <source>Blurring something that moves?</source>
-        <translation type="unfinished"></translation>
+        <translation>චලනය වන දෙයක් බොඳ කරන්නේද?</translation>
     </message>
     <message>
         <source>Track it in Mask &amp; track</source>
-        <translation type="unfinished"></translation>
+        <translation>ආවරණය සහ ලුහුබැඳීම තුළ එය ලුහුබඳින්න</translation>
     </message>
     <message>
         <source>This clip already has a frame for every project frame, so Motion Smoothing adds nothing here. It helps footage with a lower frame rate than the project, or slowed down.</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම ක්ලිපයට දැනටමත් සෑම ව්‍යාපෘති රාමුවකටම රාමුවක් ඇති බැවින්, චලන සුමට කිරීම මෙහි කිසිවක් එක් නොකරයි. එය ව්‍යාපෘතියට වඩා අඩු රාමු අනුපාතයක් ඇති හෝ මන්දගාමී කළ දර්ශන සඳහා උපකාරී වේ.</translation>
     </message>
 </context>
 <context>
@@ -11722,15 +11722,15 @@
     </message>
     <message>
         <source>Remove background</source>
-        <translation type="unfinished"></translation>
+        <translation>පසුබිම ඉවත් කරන්න</translation>
     </message>
     <message>
         <source>Blur faces</source>
-        <translation type="unfinished"></translation>
+        <translation>මුහුණු බොඳ කරන්න</translation>
     </message>
     <message>
         <source>Find and blur faces</source>
-        <translation type="unfinished"></translation>
+        <translation>මුහුණු සොයා බොඳ කරන්න</translation>
     </message>
 </context>
 <context>
@@ -11764,7 +11764,7 @@
     </message>
     <message>
         <source>Remove all</source>
-        <translation type="unfinished"></translation>
+        <translation>සියල්ල ඉවත් කරන්න</translation>
     </message>
 </context>
 <context>
@@ -11853,42 +11853,42 @@
     </message>
     <message>
         <source>Sent to the render farm</source>
-        <translation type="unfinished"></translation>
+        <translation>රෙන්ඩර් ගොවිපළට (Render farm) යවන ලදී</translation>
     </message>
     <message>
         <source>Added to the render queue</source>
-        <translation type="unfinished"></translation>
+        <translation>රෙන්ඩර් පෝලිමට එක් කරන ලදී</translation>
     </message>
     <message>
         <source>Added to the render queue. Press Start there to render it.</source>
-        <translation type="unfinished"></translation>
+        <translation>රෙන්ඩර් පෝලිමට එක් කරන ලදී. එය රෙන්ඩර් කිරීමට එහි ඇති අරඹන්න (Start) ඔබන්න.</translation>
     </message>
     <message>
         <source>Add to queue</source>
-        <translation type="unfinished"></translation>
+        <translation>පෝලිමට එක් කරන්න</translation>
     </message>
     <message>
         <source>Send to farm</source>
-        <translation type="unfinished"></translation>
+        <translation>ගොවිපළට යවන්න</translation>
     </message>
     <message>
         <source>Some pre-rendered sections are out of date</source>
-        <translation type="unfinished"></translation>
+        <translation>සමහර පෙර-රෙන්ඩර් කළ කොටස් යල් පැන ගොස් ඇත</translation>
     </message>
     <message numerus="yes">
         <source>%n pre-rendered section(s) no longer match your edits. Exporting them as is uses the old pictures.</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>පෙර-රෙන්ඩර් කළ කොටස් %nක් තවදුරටත් ඔබේ සංස්කරණ සමඟ නොගැළපේ. ඒවා එලෙසම නිර්යාත කිරීමෙන් පැරණි රූප භාවිත වේ.</numerusform>
+            <numerusform>පෙර-රෙන්ඩර් කළ කොටස් %nක් තවදුරටත් ඔබේ සංස්කරණ සමඟ නොගැළපේ. ඒවා එලෙසම නිර්යාත කිරීමෙන් පැරණි රූප භාවිත වේ.</numerusform>
         </translation>
     </message>
     <message>
         <source>Re-render first</source>
-        <translation type="unfinished"></translation>
+        <translation>පළමුව නැවත රෙන්ඩර් කරන්න</translation>
     </message>
     <message>
         <source>Use pre-rendered sections</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙර-රෙන්ඩර් කළ කොටස් භාවිත කරන්න</translation>
     </message>
     <message>
         <source>Re-baking. Export again when it finishes.</source>
@@ -12004,27 +12004,27 @@
     <name>ExportDialogSizeEstimate</name>
     <message>
         <source>%1 KB</source>
-        <translation type="unfinished">%1 KB</translation>
+        <translation>%1 KB</translation>
     </message>
     <message>
         <source>%1 MB</source>
-        <translation type="unfinished">%1 MB</translation>
+        <translation>%1 MB</translation>
     </message>
     <message>
         <source>%1 GB</source>
-        <translation type="unfinished">%1 GB</translation>
+        <translation>%1 GB</translation>
     </message>
     <message>
         <source>Estimated size</source>
-        <translation type="unfinished"></translation>
+        <translation>ඇස්තමේන්තුගත ප්‍රමාණය</translation>
     </message>
     <message>
         <source>≈ %1</source>
-        <translation type="unfinished"></translation>
+        <translation>≈ %1</translation>
     </message>
     <message>
         <source>Estimate — varies with content</source>
-        <translation type="unfinished"></translation>
+        <translation>ඇස්තමේන්තුව — අන්තර්ගතය අනුව වෙනස් වේ</translation>
     </message>
 </context>
 <context>
@@ -12035,35 +12035,35 @@
     </message>
     <message>
         <source>Format</source>
-        <translation type="unfinished"></translation>
+        <translation>ආකෘතිය</translation>
     </message>
     <message>
         <source>%1×%2. Vertical for TikTok, Reels and Shorts, wide for YouTube.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1×%2. TikTok, Reels සහ Shorts සඳහා සිරස්, YouTube සඳහා පළල්.</translation>
     </message>
     <message>
         <source>%1×%2</source>
-        <translation type="unfinished">%1×%2</translation>
+        <translation>%1×%2</translation>
     </message>
     <message>
         <source>Choose layout…</source>
-        <translation type="unfinished">පිරිසැලසුම තෝරන්න…</translation>
+        <translation>පිරිසැලසුම තෝරන්න…</translation>
     </message>
     <message>
         <source>Pick a platform template (YouTube, Instagram, TikTok, …) and quality</source>
-        <translation type="unfinished">වේදිකා ආකෘතියක් (YouTube, Instagram, TikTok, …) සහ ගුණාත්මකභාවය තෝරන්න</translation>
+        <translation>වේදිකා ආකෘතියක් (YouTube, Instagram, TikTok, …) සහ ගුණාත්මකභාවය තෝරන්න</translation>
     </message>
     <message>
         <source>Auto reframe…</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්වයංක්‍රීයව නැවත රාමුගත කරන්න…</translation>
     </message>
     <message>
         <source>Crop the selected clip to follow its subject in a new shape</source>
-        <translation type="unfinished"></translation>
+        <translation>තෝරාගත් ක්ලිපය නව හැඩයකින් එහි විෂය අනුගමනය කිරීමට කප්පාදු කරන්න</translation>
     </message>
     <message>
         <source>Select a video clip on the timeline first</source>
-        <translation type="unfinished"></translation>
+        <translation>පළමුව කාලරේඛාවේ වීඩියෝ ක්ලිපයක් තෝරන්න</translation>
     </message>
     <message>
         <source>Downscale</source>
@@ -12083,7 +12083,7 @@
     </message>
     <message>
         <source>Above the project rate, extra frames come from the source footage, which keeps slowed clips smooth.</source>
-        <translation type="unfinished"></translation>
+        <translation>ව්‍යාපෘති අනුපාතයට ඉහළින්, අමතර රාමු මූල දර්ශනවලින් ලැබෙන අතර, එය මන්දගාමී කළ ක්ලිප් සුමටව තබා ගනී.</translation>
     </message>
     <message>
         <source>Exporting above the project rate pulls extra frames from the source footage where it has them — this is what makes slowed clips look smooth. Where it doesn&apos;t, frames repeat.</source>
@@ -12111,7 +12111,7 @@
     </message>
     <message>
         <source>Quality</source>
-        <translation type="unfinished">ගුණාත්මකභාවය</translation>
+        <translation>ගුණාත්මකභාවය</translation>
     </message>
     <message>
         <source>Bitrate</source>
@@ -12795,29 +12795,29 @@
     </message>
     <message>
         <source>Scan this clip for faces first</source>
-        <translation type="unfinished"></translation>
+        <translation>පළමුව මුහුණු සඳහා මෙම ක්ලිපය පරිලෝකනය කරන්න</translation>
     </message>
     <message>
         <source>This clip&apos;s face track could not be read — re-detect faces</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම ක්ලිපයේ මුහුණු ට්‍රැකය කියවීමට නොහැකි විය — මුහුණු නැවත හඳුනාගන්න</translation>
     </message>
     <message>
         <source>Face %1</source>
-        <translation type="unfinished">මුහුණ %1</translation>
+        <translation>මුහුණ %1</translation>
     </message>
     <message>
         <source>Face</source>
-        <translation type="unfinished"></translation>
+        <translation>මුහුණ</translation>
     </message>
     <message>
         <source>Mask faces</source>
-        <translation type="unfinished"></translation>
+        <translation>මුහුණු ආවරණය කරන්න</translation>
     </message>
     <message numerus="yes">
         <source>Masked %n face(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>මුහුණු %nක් ආවරණය කරන ලදී</numerusform>
+            <numerusform>මුහුණු %nක් ආවරණය කරන ලදී</numerusform>
         </translation>
     </message>
     <message>
@@ -12905,15 +12905,15 @@
     </message>
     <message>
         <source>Drag the two handles to shape the cubic. The ends stay pinned, and handles are held inside the box so the curve cannot fold back on itself. Shift keeps a handle flat, Ctrl suspends snapping, Esc cancels a drag.</source>
-        <translation type="unfinished"></translation>
+        <translation>ඝන වක්‍රය හැඩගැස්වීමට හසුරු දෙක අදින්න. කෙළවර සවි වී පවතින අතර, වක්‍රය එය මතටම නැමිය නොහැකි වන පරිදි හසුරු කොටුව තුළ රඳවා තබා ගනී. Shift මගින් හසුරුවක් සමතලා කරයි, Ctrl ස්නැප් කිරීම අත්හිටුවයි, Esc ඇදීම අවලංගු කරයි.</translation>
     </message>
     <message>
         <source>Click the curve to add a point and drag the points to shape the ramp (ends stay pinned). Delete or double-click removes, drag an empty spot to select several, Esc cancels a drag.</source>
-        <translation type="unfinished"></translation>
+        <translation>ලක්ෂ්‍යයක් එක් කිරීමට වක්‍රය ක්ලික් කර බෑවුම හැඩගැස්වීමට ලක්ෂ්‍ය අදින්න (කෙළවර සවි වී පවතී). Delete හෝ දෙවරක් ක්ලික් කිරීම ඉවත් කරයි, කිහිපයක් තේරීමට හිස් තැනක් අදින්න, Esc ඇදීම අවලංගු කරයි.</translation>
     </message>
     <message>
         <source>Edit curve</source>
-        <translation type="unfinished">වක්‍රය සංස්කරණය කරන්න</translation>
+        <translation>වක්‍රය සංස්කරණය කරන්න</translation>
     </message>
     <message>
         <source>Apply</source>
@@ -13022,494 +13022,494 @@
     <name>ForgeCodeTab</name>
     <message>
         <source>Copy</source>
-        <translation type="unfinished">පිටපත් කරන්න</translation>
+        <translation>පිටපත් කරන්න</translation>
     </message>
     <message>
         <source>Nothing compiled yet.</source>
-        <translation type="unfinished"></translation>
+        <translation>තවමත් කිසිවක් සම්පාදනය කර නොමැත.</translation>
     </message>
 </context>
 <context>
     <name>ForgeController</name>
     <message>
         <source>Move nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>නෝඩ් ගෙන යන්න</translation>
     </message>
     <message>
         <source>Connect</source>
-        <translation type="unfinished"></translation>
+        <translation>සම්බන්ධ කරන්න</translation>
     </message>
     <message>
         <source>Disconnect</source>
-        <translation type="unfinished"></translation>
+        <translation>විසන්ධි කරන්න</translation>
     </message>
     <message>
         <source>Delete nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>නෝඩ් මකන්න</translation>
     </message>
     <message>
         <source>Duplicate nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>නෝඩ් අනුපිටපත් කරන්න</translation>
     </message>
     <message>
         <source>Paste nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>නෝඩ් අලවන්න</translation>
     </message>
     <message>
         <source>Add node</source>
-        <translation type="unfinished"></translation>
+        <translation>නෝඩය එක් කරන්න</translation>
     </message>
     <message>
         <source>Edit value</source>
-        <translation type="unfinished">අගය සංස්කරණය කරන්න</translation>
+        <translation>අගය සංස්කරණය කරන්න</translation>
     </message>
     <message>
         <source>Unexpose %1</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 සඟවන්න</translation>
     </message>
     <message>
         <source>Expose %1 as slider</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 ස්ලයිඩරයක් ලෙස පෙන්වන්න</translation>
     </message>
     <message>
         <source>Disconnect all</source>
-        <translation type="unfinished"></translation>
+        <translation>සියල්ල විසන්ධි කරන්න</translation>
     </message>
     <message>
         <source>Preview %1</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 පෙරදසුන් කරන්න</translation>
     </message>
     <message>
         <source>Preview this node</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම නෝඩය පෙරදසුන් කරන්න</translation>
     </message>
     <message>
         <source>Preview output</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්‍රතිදානය පෙරදසුන් කරන්න</translation>
     </message>
     <message>
         <source>Edit option</source>
-        <translation type="unfinished"></translation>
+        <translation>විකල්පය සංස්කරණය කරන්න</translation>
     </message>
     <message>
         <source>Expose as slider</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්ලයිඩරයක් ලෙස පෙන්වන්න</translation>
     </message>
     <message>
         <source>Unexpose slider</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්ලයිඩරය සඟවන්න</translation>
     </message>
     <message>
         <source>Edit slider</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්ලයිඩරය සංස්කරණය කරන්න</translation>
     </message>
     <message>
         <source>Reorder sliders</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්ලයිඩර නැවත පෙළගස්වන්න</translation>
     </message>
     <message>
         <source>Remove slider</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්ලයිඩරය ඉවත් කරන්න</translation>
     </message>
     <message>
         <source>Save preset</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙරසැකසුම සුරකින්න</translation>
     </message>
     <message>
         <source>Delete preset</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙරසැකසුම මකන්න</translation>
     </message>
     <message>
         <source>Use lowercase letters, digits, underscores and dots, starting with a letter or digit.</source>
-        <translation type="unfinished"></translation>
+        <translation>අකුරකින් හෝ ඉලක්කමකින් ආරම්භ වන කුඩා අකුරු, ඉලක්කම්, යටි ඉරි සහ තිත් භාවිත කරන්න.</translation>
     </message>
     <message>
         <source>Unknown field.</source>
-        <translation type="unfinished"></translation>
+        <translation>නොදන්නා ක්ෂේත්‍රයකි.</translation>
     </message>
     <message>
         <source>Edit details</source>
-        <translation type="unfinished"></translation>
+        <translation>විස්තර සංස්කරණය කරන්න</translation>
     </message>
     <message>
         <source>This package was not made in Forge.</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම පැකේජය Forge හි සාදන ලද්දක් නොවේ.</translation>
     </message>
     <message>
         <source>Name the package</source>
-        <translation type="unfinished"></translation>
+        <translation>පැකේජය නම් කරන්න</translation>
     </message>
     <message>
         <source>%1 is already installed.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 දැනටමත් ස්ථාපනය කර ඇත.</translation>
     </message>
     <message>
         <source>%1 already exists and is not a package folder.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 දැනටමත් පවතින අතර එය පැකේජ ෆෝල්ඩරයක් නොවේ.</translation>
     </message>
     <message>
         <source>Cannot open %1</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 විවෘත කළ නොහැක</translation>
     </message>
     <message>
         <source>Audio effects are not supported yet.</source>
-        <translation type="unfinished"></translation>
+        <translation>ශ්‍රව්‍ය ප්‍රයෝග සඳහා තවමත් සහාය නොදක්වයි.</translation>
     </message>
     <message>
         <source>Built-in sample</source>
-        <translation type="unfinished"></translation>
+        <translation>තිළැලි නියැදිය</translation>
     </message>
     <message>
         <source>Cut: %1 to %2</source>
-        <translation type="unfinished"></translation>
+        <translation>කැපුම: %1 සිට %2 දක්වා</translation>
     </message>
     <message>
         <source>Clip: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිපය: %1</translation>
     </message>
 </context>
 <context>
     <name>ForgeDetailsTab</name>
     <message>
         <source>Name</source>
-        <translation type="unfinished">නම</translation>
+        <translation>නම</translation>
     </message>
     <message>
         <source>Identifier</source>
-        <translation type="unfinished"></translation>
+        <translation>හඳුනාගැනීම (Identifier)</translation>
     </message>
     <message>
         <source>Category</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්‍රවර්ගය</translation>
     </message>
     <message>
         <source>Description</source>
-        <translation type="unfinished">විස්තරය</translation>
+        <translation>විස්තරය</translation>
     </message>
     <message>
         <source>Author</source>
-        <translation type="unfinished">කර්තෘ</translation>
+        <translation>කර්තෘ</translation>
     </message>
     <message>
         <source>Version</source>
-        <translation type="unfinished"></translation>
+        <translation>අනුවාදය</translation>
     </message>
     <message>
         <source>Plays as</source>
-        <translation type="unfinished"></translation>
+        <translation>ධාවනය වන්නේ</translation>
     </message>
     <message>
         <source>In</source>
-        <translation type="unfinished">පිවිසුම (In)</translation>
+        <translation>පිවිසුම (In)</translation>
     </message>
     <message>
         <source>Out</source>
-        <translation type="unfinished">පිටවීම (Out)</translation>
+        <translation>පිටවීම (Out)</translation>
     </message>
     <message>
         <source>Default duration</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙරනිමි කාලසීමාව</translation>
     </message>
     <message>
         <source>ms</source>
-        <translation type="unfinished">ms</translation>
+        <translation>ms</translation>
     </message>
 </context>
 <context>
     <name>ForgeGraphPanel</name>
     <message>
         <source>Forge node graph</source>
-        <translation type="unfinished"></translation>
+        <translation>Forge නෝඩ් ප්‍රස්තාරය</translation>
     </message>
     <message>
         <source>Effect</source>
-        <translation type="unfinished">ප්‍රයෝගය</translation>
+        <translation>ප්‍රයෝගය</translation>
     </message>
     <message>
         <source>Transition</source>
-        <translation type="unfinished"></translation>
+        <translation>සංක්‍රාන්තිය</translation>
     </message>
     <message>
         <source>Animation</source>
-        <translation type="unfinished">සජීවිකරණය</translation>
+        <translation>සජීවිකරණය</translation>
     </message>
     <message>
         <source>New %1</source>
-        <translation type="unfinished"></translation>
+        <translation>නව %1</translation>
     </message>
     <message>
         <source>Open a saved Forge project</source>
-        <translation type="unfinished"></translation>
+        <translation>සුරැකි Forge ව්‍යාපෘතියක් විවෘත කරන්න</translation>
     </message>
     <message>
         <source>Undo</source>
-        <translation type="unfinished">අහෝසි කරන්න</translation>
+        <translation>අහෝසි කරන්න</translation>
     </message>
     <message>
         <source>Redo</source>
-        <translation type="unfinished">නැවත කරන්න</translation>
+        <translation>නැවත කරන්න</translation>
     </message>
     <message>
         <source>Install</source>
-        <translation type="unfinished">ස්ථාපනය කරන්න</translation>
+        <translation>ස්ථාපනය කරන්න</translation>
     </message>
     <message>
         <source>Install it into the effect, transition or animation browsers</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්‍රයෝග, සංක්‍රාන්ති හෝ සජීවිකරණ පිරික්සුම්වලට එය ස්ථාපනය කරන්න</translation>
     </message>
     <message>
         <source>Export</source>
-        <translation type="unfinished">නිර්යාත කරන්න</translation>
+        <translation>නිර්යාත කරන්න</translation>
     </message>
     <message>
         <source>Installed “%1”</source>
-        <translation type="unfinished">“%1” ස්ථාපනය කරන ලදී</translation>
+        <translation>“%1” ස්ථාපනය කරන ලදී</translation>
     </message>
     <message>
         <source>Replace existing?</source>
-        <translation type="unfinished"></translation>
+        <translation>පවතින එක ප්‍රතිස්ථාපනය කරන්නද?</translation>
     </message>
     <message>
         <source>Replace</source>
-        <translation type="unfinished">ප්‍රතිස්ථාපනය කරන්න</translation>
+        <translation>ප්‍රතිස්ථාපනය කරන්න</translation>
     </message>
     <message>
         <source>“%1” is already installed. Replace it with this version?</source>
-        <translation type="unfinished"></translation>
+        <translation>“%1” දැනටමත් ස්ථාපනය කර ඇත. මෙම අනුවාදය සමඟ එය ප්‍රතිස්ථාපනය කරන්නද?</translation>
     </message>
     <message>
         <source>Export .driftfx…</source>
-        <translation type="unfinished"></translation>
+        <translation>.driftfx නිර්යාත කරන්න…</translation>
     </message>
     <message>
         <source>Export .driftfx</source>
-        <translation type="unfinished"></translation>
+        <translation>.driftfx නිර්යාත කරන්න</translation>
     </message>
     <message>
         <source>Drift package (*.driftfx)</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift පැකේජය (*.driftfx)</translation>
     </message>
     <message>
         <source>Exported to %1</source>
-        <translation type="unfinished">%1 වෙත නිර්යාත කරන ලදී</translation>
+        <translation>%1 වෙත නිර්යාත කරන ලදී</translation>
     </message>
     <message>
         <source>Export folder…</source>
-        <translation type="unfinished"></translation>
+        <translation>ෆෝල්ඩරය නිර්යාත කරන්න…</translation>
     </message>
     <message>
         <source>Export folder</source>
-        <translation type="unfinished"></translation>
+        <translation>ෆෝල්ඩරය නිර්යාත කරන්න</translation>
     </message>
     <message>
         <source>No saved projects yet</source>
-        <translation type="unfinished"></translation>
+        <translation>තවමත් සුරැකි ව්‍යාපෘති නොමැත</translation>
     </message>
 </context>
 <context>
     <name>ForgeInspectorPanel</name>
     <message>
         <source>Forge inspector</source>
-        <translation type="unfinished"></translation>
+        <translation>Forge පරීක්ෂක</translation>
     </message>
     <message>
         <source>Node</source>
-        <translation type="unfinished"></translation>
+        <translation>නෝඩය</translation>
     </message>
     <message>
         <source>Sliders</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්ලයිඩර</translation>
     </message>
     <message>
         <source>Details</source>
-        <translation type="unfinished">විස්තර</translation>
+        <translation>විස්තර</translation>
     </message>
     <message>
         <source>Code</source>
-        <translation type="unfinished"></translation>
+        <translation>කේතය</translation>
     </message>
 </context>
 <context>
     <name>ForgeNodeTab</name>
     <message>
         <source>Slider: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්ලයිඩරය: %1</translation>
     </message>
     <message>
         <source>Select a single node in the graph to edit its settings.</source>
-        <translation type="unfinished"></translation>
+        <translation>එහි සැකසීම් සංස්කරණය කිරීමට ප්‍රස්තාරයෙන් තනි නෝඩයක් තෝරන්න.</translation>
     </message>
     <message>
         <source>Connected</source>
-        <translation type="unfinished"></translation>
+        <translation>සම්බන්ධිතයි</translation>
     </message>
     <message>
         <source>Expose</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙන්වන්න (Expose)</translation>
     </message>
     <message>
         <source>Unexpose</source>
-        <translation type="unfinished"></translation>
+        <translation>සඟවන්න (Unexpose)</translation>
     </message>
     <message>
         <source>Comma-separated choices</source>
-        <translation type="unfinished"></translation>
+        <translation>කොමාවෙන් වෙන් කළ තේරීම්</translation>
     </message>
     <message>
         <source>Not exposed</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙන්වා නැත</translation>
     </message>
 </context>
 <context>
     <name>ForgePalettePanel</name>
     <message>
         <source>Forge node palette</source>
-        <translation type="unfinished"></translation>
+        <translation>Forge නෝඩ් පුවරුව</translation>
     </message>
     <message>
         <source>Search nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>නෝඩ් සොයන්න</translation>
     </message>
 </context>
 <context>
     <name>ForgePreviewBar</name>
     <message>
         <source>Plays across the cut; Loop repeats the transition window.</source>
-        <translation type="unfinished"></translation>
+        <translation>කැපුම හරහා ධාවනය වේ; ලූප් මගින් සංක්‍රාන්ති කවුළුව නැවත නැවත වාදනය කරයි.</translation>
     </message>
     <message>
         <source>Loop repeats the in or out window of the clip.</source>
-        <translation type="unfinished"></translation>
+        <translation>ලූප් මගින් ක්ලිපයේ ආරම්භක හෝ අවසන් කවුළුව නැවත නැවත වාදනය කරයි.</translation>
     </message>
     <message>
         <source>Shown on the target clip with the current slider values.</source>
-        <translation type="unfinished"></translation>
+        <translation>වත්මන් ස්ලයිඩර අගයන් සමඟ ඉලක්කගත ක්ලිපයේ පෙන්වනු ලැබේ.</translation>
     </message>
     <message>
         <source>Previewing a single node</source>
-        <translation type="unfinished"></translation>
+        <translation>තනි නෝඩයක් පෙරදසුන් කරමින්</translation>
     </message>
     <message>
         <source>Compiles</source>
-        <translation type="unfinished"></translation>
+        <translation>සම්පාදනය වේ</translation>
     </message>
     <message numerus="yes">
         <source>%n error(s)</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>දෝෂ %nක්</numerusform>
             <numerusform>දෝෂ %nක්</numerusform>
         </translation>
     </message>
     <message>
         <source>Use selection</source>
-        <translation type="unfinished"></translation>
+        <translation>තේරීම භාවිත කරන්න</translation>
     </message>
     <message>
         <source>Stop</source>
-        <translation type="unfinished">නවත්වන්න</translation>
+        <translation>නවත්වන්න</translation>
     </message>
     <message>
         <source>Loop play</source>
-        <translation type="unfinished"></translation>
+        <translation>ලූප් ධාවනය</translation>
     </message>
     <message>
         <source>Preview output</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්‍රතිදානය පෙරදසුන් කරන්න</translation>
     </message>
     <message>
         <source>Follow selection</source>
-        <translation type="unfinished"></translation>
+        <translation>තේරීම අනුගමනය කරන්න</translation>
     </message>
     <message>
         <source>In</source>
-        <translation type="unfinished">පිවිසුම (In)</translation>
+        <translation>පිවිසුම (In)</translation>
     </message>
     <message>
         <source>Out</source>
-        <translation type="unfinished">පිටවීම (Out)</translation>
+        <translation>පිටවීම (Out)</translation>
     </message>
     <message>
         <source>ms</source>
-        <translation type="unfinished">ms</translation>
+        <translation>ms</translation>
     </message>
 </context>
 <context>
     <name>ForgeSlidersTab</name>
     <message>
         <source>Reset values</source>
-        <translation type="unfinished"></translation>
+        <translation>අගයන් යළි සකසන්න</translation>
     </message>
     <message>
         <source>Preset name</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙරසැකසුම් නම</translation>
     </message>
     <message>
         <source>Save preset</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙරසැකසුම සුරකින්න</translation>
     </message>
     <message>
         <source>Delete preset</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙරසැකසුම මකන්න</translation>
     </message>
     <message>
         <source>No sliders yet. Right-click a node and choose Expose as slider, or use Expose in the Node tab.</source>
-        <translation type="unfinished"></translation>
+        <translation>තවමත් ස්ලයිඩර නොමැත. නෝඩයක් මත දකුණු-ක්ලික් කර ස්ලයිඩරයක් ලෙස පෙන්වන්න තෝරන්න, නැතහොත් නෝඩ් ටැබයේ පෙන්වන්න භාවිත කරන්න.</translation>
     </message>
     <message>
         <source>Label</source>
-        <translation type="unfinished">ලේබලය</translation>
+        <translation>ලේබලය</translation>
     </message>
     <message>
         <source>Move up</source>
-        <translation type="unfinished">ඉහළට ගෙන යන්න</translation>
+        <translation>ඉහළට ගෙන යන්න</translation>
     </message>
     <message>
         <source>Move down</source>
-        <translation type="unfinished">පහළට ගෙන යන්න</translation>
+        <translation>පහළට ගෙන යන්න</translation>
     </message>
     <message>
         <source>Remove slider</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්ලයිඩරය ඉවත් කරන්න</translation>
     </message>
     <message>
         <source>identifier</source>
-        <translation type="unfinished"></translation>
+        <translation>හඳුනාගැනීම</translation>
     </message>
     <message>
         <source>Min</source>
-        <translation type="unfinished"></translation>
+        <translation>අවම</translation>
     </message>
     <message>
         <source>Max</source>
-        <translation type="unfinished"></translation>
+        <translation>උපරිම</translation>
     </message>
     <message>
         <source>Default</source>
-        <translation type="unfinished">පෙරනිමි</translation>
+        <translation>පෙරනිමි</translation>
     </message>
     <message>
         <source>On by default</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙරනිමියෙන් ක්‍රියාත්මකයි</translation>
     </message>
     <message>
         <source>Default color</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙරනිමි වර්ණය</translation>
     </message>
     <message>
         <source>Comma-separated options</source>
-        <translation type="unfinished"></translation>
+        <translation>කොමාවෙන් වෙන් කළ විකල්ප</translation>
     </message>
     <message>
         <source>Group</source>
-        <translation type="unfinished"></translation>
+        <translation>සමූහය</translation>
     </message>
     <message>
         <source>Preview</source>
-        <translation type="unfinished">පෙරදසුන</translation>
+        <translation>පෙරදසුන</translation>
     </message>
     <message>
         <source>Nothing uses this slider.</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම ස්ලයිඩරය කිසිවක් භාවිත නොකරයි.</translation>
     </message>
 </context>
 <context>
@@ -13584,7 +13584,7 @@
     </message>
     <message>
         <source>Crop on canvas</source>
-        <translation type="unfinished"></translation>
+        <translation>කැන්වසය මත කප්පාදු කරන්න</translation>
     </message>
     <message>
         <source>Starts at</source>
@@ -13679,53 +13679,53 @@
     <name>GeneratorCard</name>
     <message>
         <source>Couldn’t add the generator.</source>
-        <translation type="unfinished"></translation>
+        <translation>උත්පාදකය එක් කිරීමට නොහැකි විය.</translation>
     </message>
     <message>
         <source>%1 — click to add at the playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 — ප්ලේහෙඩ් එකේදී එක් කිරීමට ක්ලික් කරන්න</translation>
     </message>
     <message>
         <source>Add at playhead</source>
-        <translation type="unfinished">ප්ලේහෙඩ් එක ඇති තැනට එක් කරන්න</translation>
+        <translation>ප්ලේහෙඩ් එක ඇති තැනට එක් කරන්න</translation>
     </message>
 </context>
 <context>
     <name>GeneratorInspector</name>
     <message>
         <source>Generator</source>
-        <translation type="unfinished"></translation>
+        <translation>උත්පාදකය</translation>
     </message>
     <message>
         <source>Seed</source>
-        <translation type="unfinished">Seed</translation>
+        <translation>Seed</translation>
     </message>
     <message>
         <source>Generator seed</source>
-        <translation type="unfinished"></translation>
+        <translation>උත්පාදක බීජය (Seed)</translation>
     </message>
     <message>
         <source>Parameters</source>
-        <translation type="unfinished">පරාමිතීන්</translation>
+        <translation>පරාමිතීන්</translation>
     </message>
     <message>
         <source>Generator parameters</source>
-        <translation type="unfinished"></translation>
+        <translation>උත්පාදක පරාමිතීන්</translation>
     </message>
     <message>
         <source>Emoji or path to an image</source>
-        <translation type="unfinished"></translation>
+        <translation>ඉමොජි හෝ රූපයකට මාර්ගය</translation>
     </message>
 </context>
 <context>
     <name>GeneratorsTab</name>
     <message>
         <source>Search generators</source>
-        <translation type="unfinished"></translation>
+        <translation>උත්පාදක සොයන්න</translation>
     </message>
     <message>
         <source>No generators match “%1”.</source>
-        <translation type="unfinished"></translation>
+        <translation>“%1” සමඟ ගැළපෙන උත්පාදක නොමැත.</translation>
     </message>
 </context>
 <context>
@@ -13788,11 +13788,11 @@
     </message>
     <message>
         <source>Ask</source>
-        <translation type="unfinished">විමසන්න</translation>
+        <translation>විමසන්න</translation>
     </message>
     <message>
         <source>Suggestion</source>
-        <translation type="unfinished"></translation>
+        <translation>යෝජනාව</translation>
     </message>
     <message>
         <source>No matches</source>
@@ -13800,35 +13800,35 @@
     </message>
     <message>
         <source>No matches for “%1”</source>
-        <translation type="unfinished"></translation>
+        <translation>“%1” සඳහා ගැළපීම් නොමැත</translation>
     </message>
     <message>
         <source>Popular searches</source>
-        <translation type="unfinished"></translation>
+        <translation>ජනප්‍රිය සෙවුම්</translation>
     </message>
     <message>
         <source>Captions</source>
-        <translation type="unfinished"></translation>
+        <translation>උපසිරැසි</translation>
     </message>
     <message>
         <source>Remove background</source>
-        <translation type="unfinished"></translation>
+        <translation>පසුබිම ඉවත් කරන්න</translation>
     </message>
     <message>
         <source>Speed</source>
-        <translation type="unfinished">වේගය</translation>
+        <translation>වේගය</translation>
     </message>
     <message>
         <source>Crop</source>
-        <translation type="unfinished">කප්පාදු (Crop)</translation>
+        <translation>කප්පාදු (Crop)</translation>
     </message>
     <message>
         <source>Stabilize</source>
-        <translation type="unfinished">ස්ථාවර කරන්න</translation>
+        <translation>ස්ථාවර කරන්න</translation>
     </message>
     <message>
         <source>Export</source>
-        <translation type="unfinished">නිර්යාත කරන්න</translation>
+        <translation>නිර්යාත කරන්න</translation>
     </message>
 </context>
 <context>
@@ -13975,7 +13975,7 @@
     </message>
     <message>
         <source>Move guide</source>
-        <translation type="unfinished"></translation>
+        <translation>මාර්ගෝපදේශය ගෙන යන්න</translation>
     </message>
 </context>
 <context>
@@ -14197,16 +14197,16 @@
     </message>
     <message numerus="yes">
         <source>%n step(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>පියවර %nක්</numerusform>
+            <numerusform>පියවර %nක්</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%n state(s) in memory</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>මතකයේ ඇති තත්ත්ව %nක්</numerusform>
+            <numerusform>මතකයේ ඇති තත්ත්ව %nක්</numerusform>
         </translation>
     </message>
     <message>
@@ -14215,95 +14215,95 @@
     </message>
     <message>
         <source>Clear history…</source>
-        <translation type="unfinished"></translation>
+        <translation>ඉතිහාසය හිස් කරන්න…</translation>
     </message>
     <message>
         <source>Clear history</source>
-        <translation type="unfinished"></translation>
+        <translation>ඉතිහාසය හිස් කරන්න</translation>
     </message>
     <message>
         <source>Clear</source>
-        <translation type="unfinished">හිස් කරන්න</translation>
+        <translation>හිස් කරන්න</translation>
     </message>
     <message>
         <source>Frees undo memory. Undone steps (redo) are dropped too, and cleared steps can&apos;t be restored.</source>
-        <translation type="unfinished"></translation>
+        <translation>අහෝසි කිරීමේ මතකය නිදහස් කරයි. නැවත කළ පියවර (Redo) ද ඉවත් වන අතර, හිස් කළ පියවර නැවත පිහිටුවිය නොහැක.</translation>
     </message>
     <message>
         <source>Keep last steps</source>
-        <translation type="unfinished"></translation>
+        <translation>අවසන් පියවර තබා ගන්න</translation>
     </message>
     <message>
         <source>Snapshots</source>
-        <translation type="unfinished"></translation>
+        <translation>සැණෙළි (Snapshots)</translation>
     </message>
     <message>
         <source>Named copies of the project at this step, kept outside the undo stack</source>
-        <translation type="unfinished"></translation>
+        <translation>අහෝසි කිරීමේ ගොඩෙන් පිටත තබා ඇති, මෙම පියවරේදී ව්‍යාපෘතියේ නම් කළ පිටපත්</translation>
     </message>
     <message>
         <source>Save snapshot…</source>
-        <translation type="unfinished"></translation>
+        <translation>සැණෙළිය සුරකින්න…</translation>
     </message>
     <message>
         <source>Save snapshot</source>
-        <translation type="unfinished"></translation>
+        <translation>සැණෙළිය සුරකින්න</translation>
     </message>
     <message>
         <source>This project…</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම ව්‍යාපෘතිය…</translation>
     </message>
     <message>
         <source>Undo history settings for this project</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම ව්‍යාපෘතිය සඳහා අහෝසි කිරීමේ ඉතිහාස සැකසීම්</translation>
     </message>
     <message>
         <source>No snapshots yet.</source>
-        <translation type="unfinished"></translation>
+        <translation>තවමත් සැණෙළි නොමැත.</translation>
     </message>
     <message>
         <source>Restore</source>
-        <translation type="unfinished">ප්‍රතිසාධනය කරන්න</translation>
+        <translation>ප්‍රතිසාධනය කරන්න</translation>
     </message>
     <message>
         <source>Before colour pass</source>
-        <translation type="unfinished"></translation>
+        <translation>වර්ණ සැකසුමට පෙර</translation>
     </message>
     <message>
         <source>Restore snapshot</source>
-        <translation type="unfinished"></translation>
+        <translation>සැණෙළිය ප්‍රතිසාධනය කරන්න</translation>
     </message>
     <message>
         <source>Replaces the project with this snapshot. A snapshot that is no longer in the undo history starts a new history, so steps after it can&apos;t be restored.</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම සැණෙළිය සමඟ ව්‍යාපෘතිය ප්‍රතිස්ථාපනය කරයි. තවදුරටත් අහෝසි කිරීමේ ඉතිහාසයේ නොමැති සැණෙළියක් නව ඉතිහාසයක් ආරම්භ කරන බැවින්, එයට පසු පියවර නැවත පිහිටුවිය නොහැක.</translation>
     </message>
     <message>
         <source>History settings for this project</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම ව්‍යාපෘතිය සඳහා ඉතිහාස සැකසීම්</translation>
     </message>
     <message>
         <source>Apply</source>
-        <translation type="unfinished">යොදන්න</translation>
+        <translation>යොදන්න</translation>
     </message>
     <message>
         <source>This project overrides the app&apos;s undo history settings.</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම ව්‍යාපෘතිය යෙදුමේ අහෝසි කිරීමේ ඉතිහාස සැකසීම් අභිබවා යයි.</translation>
     </message>
     <message>
         <source>Following the app&apos;s undo history settings (Settings, General).</source>
-        <translation type="unfinished"></translation>
+        <translation>යෙදුමේ අහෝසි කිරීමේ ඉතිහාස සැකසීම් අනුගමනය කරමින් (සැකසීම්, සාමාන්‍ය).</translation>
     </message>
     <message>
         <source>Undo steps kept (-1 unlimited, 0 off)</source>
-        <translation type="unfinished"></translation>
+        <translation>තබාගත් අහෝසි කිරීමේ පියවර (-1 අසීමිත, 0 අක්‍රීය)</translation>
     </message>
     <message>
         <source>Save history with the project</source>
-        <translation type="unfinished"></translation>
+        <translation>ව්‍යාපෘතිය සමඟ ඉතිහාසය සුරකින්න</translation>
     </message>
     <message>
         <source>Use app settings</source>
-        <translation type="unfinished"></translation>
+        <translation>යෙදුම් සැකසීම් භාවිත කරන්න</translation>
     </message>
     <message>
         <source>Nothing to undo yet. Your edits will be listed here.</source>
@@ -14424,453 +14424,453 @@
     <name>InlineTip</name>
     <message>
         <source>Hide this tip</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම ඉඟිය සඟවන්න</translation>
     </message>
 </context>
 <context>
     <name>Interchange</name>
     <message>
         <source>Sony/MAGIX VEGAS Pro</source>
-        <translation type="unfinished"></translation>
+        <translation>Sony/MAGIX VEGAS Pro</translation>
     </message>
     <message>
         <source>Effects other than Levels, Color Corrector and Sharpen are dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>Levels, Color Corrector සහ Sharpen හැර අනෙකුත් ප්‍රයෝග ඉවත් කෙරේ.</translation>
     </message>
     <message>
         <source>Envelopes and keyframes are not read.</source>
-        <translation type="unfinished"></translation>
+        <translation>ලියුම් කවර (Envelopes) සහ කීෆ්‍රේම කියවනු නොලැබේ.</translation>
     </message>
     <message>
         <source>Nested projects that cannot be opened are left out.</source>
-        <translation type="unfinished"></translation>
+        <translation>විවෘත කළ නොහැකි කැදලි ව්‍යාපෘති ඉවත් කරනු ලැබේ.</translation>
     </message>
     <message>
         <source>Adobe Premiere Pro</source>
-        <translation type="unfinished"></translation>
+        <translation>Adobe Premiere Pro</translation>
     </message>
     <message>
         <source>Transitions are dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>සංක්‍රාන්ති ඉවත් කෙරේ.</translation>
     </message>
     <message>
         <source>Effects and keyframes are dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්‍රයෝග සහ කීෆ්‍රේම ඉවත් කෙරේ.</translation>
     </message>
     <message>
         <source>Audio levels and opacity are not read.</source>
-        <translation type="unfinished"></translation>
+        <translation>ශ්‍රව්‍ය මට්ටම් සහ පාරාන්ධතාව කියවනු නොලැබේ.</translation>
     </message>
     <message>
         <source>Only the first sequence is imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>පළමු අනුපිළිවෙල පමණක් ආයාත කෙරේ.</translation>
     </message>
     <message>
         <source>DaVinci Resolve / FCPXML</source>
-        <translation type="unfinished"></translation>
+        <translation>DaVinci Resolve / FCPXML</translation>
     </message>
     <message>
         <source>The timeline is flattened to one video track and one audio track.</source>
-        <translation type="unfinished"></translation>
+        <translation>කාලරේඛාව එක් වීඩියෝ ට්‍රැකයකට සහ එක් ශ්‍රව්‍ය ට්‍රැකයකට සමතලා කෙරේ.</translation>
     </message>
     <message>
         <source>Effects, transitions, keyframes, retiming and audio levels are dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්‍රයෝග, සංක්‍රාන්ති, කීෆ්‍රේම, නැවත වේලාව සැකසීම සහ ශ්‍රව්‍ය මට්ටම් ඉවත් කෙරේ.</translation>
     </message>
     <message>
         <source>Markers and compound or multicam clips are dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>සලකුණු සහ සංයුක්ත හෝ බහු කැමරා ක්ලිප් ඉවත් කෙරේ.</translation>
     </message>
     <message>
         <source>A .drp project is always opened at 1080p 24 fps.</source>
-        <translation type="unfinished"></translation>
+        <translation>.drp ව්‍යාපෘතියක් සැමවිටම 1080p 24 fps හි විවෘත කෙරේ.</translation>
     </message>
     <message>
         <source>When the chosen timeline is not found, the default timeline is used.</source>
-        <translation type="unfinished"></translation>
+        <translation>තෝරාගත් කාලරේඛාව හමු නොවූ විට, පෙරනිමි කාලරේඛාව භාවිත කෙරේ.</translation>
     </message>
     <message>
         <source>Kdenlive / Shotcut (MLT)</source>
-        <translation type="unfinished"></translation>
+        <translation>Kdenlive / Shotcut (MLT)</translation>
     </message>
     <message>
         <source>Guides and markers are not read.</source>
-        <translation type="unfinished"></translation>
+        <translation>මාර්ගෝපදේශ සහ සලකුණු කියවනු නොලැබේ.</translation>
     </message>
     <message>
         <source>Only the last sequence is imported; earlier ones are ignored.</source>
-        <translation type="unfinished"></translation>
+        <translation>අවසන් අනුපිළිවෙල පමණක් ආයාත කෙරේ; පෙර ඒවා නොසලකා හරිනු ලැබේ.</translation>
     </message>
     <message>
         <source>Filters and transitions are dropped, including their keyframes.</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙරහන් සහ සංක්‍රාන්ති, ඒවායේ කීෆ්‍රේම ඇතුළුව ඉවත් කෙරේ.</translation>
     </message>
     <message>
         <source>Colour, noise and count generators are left as gaps.</source>
-        <translation type="unfinished"></translation>
+        <translation>වර්ණ, ඝෝෂා සහ ගණන් කිරීමේ උත්පාදක හිඩැස් ලෙස තබනු ලැබේ.</translation>
     </message>
     <message>
         <source>Volume and pan are not read.</source>
-        <translation type="unfinished"></translation>
+        <translation>ශබ්ද මට්ටම සහ පෑන් කියවනු නොලැබේ.</translation>
     </message>
     <message>
         <source>Motion Graphics Template</source>
-        <translation type="unfinished"></translation>
+        <translation>චලන ග්‍රැෆික් අච්චුව (Motion Graphics Template)</translation>
     </message>
     <message>
         <source>Imported as a single clip inserted into the current project.</source>
-        <translation type="unfinished"></translation>
+        <translation>වත්මන් ව්‍යාපෘතියට ඇතුළු කළ තනි ක්ලිපයක් ලෙස ආයාත කෙරේ.</translation>
     </message>
     <message>
         <source>Only the properties the template exposes are carried over.</source>
-        <translation type="unfinished"></translation>
+        <translation>අච්චුව පෙන්වන ගුණාංග පමණක් ඉදිරියට ගෙන යනු ලැබේ.</translation>
     </message>
     <message>
         <source>CMX 3600 EDL</source>
-        <translation type="unfinished"></translation>
+        <translation>CMX 3600 EDL</translation>
     </message>
     <message>
         <source>Speed changes (M2) and retiming are dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>වේග වෙනස්කම් (M2) සහ නැවත වේලාව සැකසීම ඉවත් කෙරේ.</translation>
     </message>
     <message>
         <source>Clips and tracks are not written; only markers are exported.</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිප් සහ ට්‍රැක් ලියනු නොලැබේ; සලකුණු පමණක් නිර්යාත කෙරේ.</translation>
     </message>
     <message>
         <source>Adjustment tracks are not written.</source>
-        <translation type="unfinished"></translation>
+        <translation>සැකසුම් ට්‍රැක් ලියනු නොලැබේ.</translation>
     </message>
     <message>
         <source>Hidden tracks are not written.</source>
-        <translation type="unfinished"></translation>
+        <translation>සැඟවූ ට්‍රැක් ලියනු නොලැබේ.</translation>
     </message>
     <message>
         <source>Disabled clips are not written.</source>
-        <translation type="unfinished"></translation>
+        <translation>අක්‍රීය කළ ක්ලිප් ලියනු නොලැබේ.</translation>
     </message>
     <message>
         <source>Text clips are not written with their text.</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙළ ක්ලිප් ඒවායේ පෙළ සමඟ ලියනු නොලැබේ.</translation>
     </message>
     <message>
         <source>Nested sequence clips are not written.</source>
-        <translation type="unfinished"></translation>
+        <translation>කැදලි අනුපිළිවෙල ක්ලිප් ලියනු නොලැබේ.</translation>
     </message>
     <message>
         <source>Effects are not written.</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්‍රයෝග ලියනු නොලැබේ.</translation>
     </message>
     <message>
         <source>Speed changes are not written; the clip plays at normal speed.</source>
-        <translation type="unfinished"></translation>
+        <translation>වේග වෙනස්කම් ලියනු නොලැබේ; ක්ලිපය සාමාන්‍ය වේගයෙන් ධාවනය වේ.</translation>
     </message>
     <message>
         <source>Keyframes are not written.</source>
-        <translation type="unfinished"></translation>
+        <translation>කීෆ්‍රේම ලියනු නොලැබේ.</translation>
     </message>
     <message>
         <source>Transitions are not written.</source>
-        <translation type="unfinished"></translation>
+        <translation>සංක්‍රාන්ති ලියනු නොලැබේ.</translation>
     </message>
     <message>
         <source>Only the open timeline is written; other sequences are left out.</source>
-        <translation type="unfinished"></translation>
+        <translation>විවෘත කර ඇති කාලරේඛාව පමණක් ලියනු ලැබේ; අනෙකුත් අනුපිළිවෙලවල් ඉතිරි කරනු ලැබේ.</translation>
     </message>
     <message>
         <source>OpenTimelineIO</source>
-        <translation type="unfinished"></translation>
+        <translation>OpenTimelineIO</translation>
     </message>
     <message>
         <source>Marker colours are dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>සලකුණු වර්ණ ඉවත් කෙරේ.</translation>
     </message>
     <message>
         <source>Effects other than a constant speed change are dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්ථාවර වේග වෙනසක් හැර අනෙකුත් ප්‍රයෝග ඉවත් කෙරේ.</translation>
     </message>
     <message>
         <source>Nested stacks and generator references are left as gaps.</source>
-        <translation type="unfinished"></translation>
+        <translation>කැදලි ගොඩවල් (Nested stacks) සහ උත්පාදක යොමු හිඩැස් ලෙස තබනු ලැබේ.</translation>
     </message>
     <message>
         <source>Only the first stack is read.</source>
-        <translation type="unfinished"></translation>
+        <translation>පළමු ගොඩ (Stack) පමණක් කියවනු ලැබේ.</translation>
     </message>
     <message>
         <source>Resolution and frame rate are guessed when the file does not say.</source>
-        <translation type="unfinished"></translation>
+        <translation>ගොනුවේ සඳහන් නොවන විට විභේදනය සහ රාමු අනුපාතය අනුමාන කරනු ලැබේ.</translation>
     </message>
     <message>
         <source>Effects, transitions and keyframes are not written.</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්‍රයෝග, සංක්‍රාන්ති සහ කීෆ්‍රේම ලියනු නොලැබේ.</translation>
     </message>
     <message>
         <source>Speed changes and text clips are not written.</source>
-        <translation type="unfinished"></translation>
+        <translation>වේග වෙනස්කම් සහ පෙළ ක්ලිප් ලියනු නොලැබේ.</translation>
     </message>
     <message>
         <source>Nested sequences and other sequences are not written.</source>
-        <translation type="unfinished"></translation>
+        <translation>කැදලි අනුපිළිවෙලවල් සහ අනෙකුත් අනුපිළිවෙලවල් ලියනු නොලැබේ.</translation>
     </message>
     <message>
         <source>Final Cut Pro XML</source>
-        <translation type="unfinished"></translation>
+        <translation>Final Cut Pro XML</translation>
     </message>
     <message>
         <source>Disabled clips are dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>අක්‍රීය කළ ක්ලිප් ඉවත් කෙරේ.</translation>
     </message>
     <message>
         <source>VEGAS markers (TSV)</source>
-        <translation type="unfinished"></translation>
+        <translation>VEGAS සලකුණු (TSV)</translation>
     </message>
     <message>
         <source>Only markers and regions are written; clips are not exported.</source>
-        <translation type="unfinished"></translation>
+        <translation>සලකුණු සහ කලාප පමණක් ලියනු ලැබේ; ක්ලිප් නිර්යාත නොකෙරේ.</translation>
     </message>
     <message>
         <source>This VEGAS plugin is not supported and was dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම VEGAS ප්ලගිනය සඳහා සහාය නොදක්වන අතර එය ඉවත් කරන ලදී.</translation>
     </message>
     <message>
         <source>A nested VEGAS project could not be imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>කැදලි VEGAS ව්‍යාපෘතියක් ආයාත කිරීමට නොහැකි විය.</translation>
     </message>
 </context>
 <context>
     <name>InterchangeController</name>
     <message>
         <source>That file location isn’t valid</source>
-        <translation type="unfinished"></translation>
+        <translation>එම ගොනු ස්ථානය වලංගු නොවේ</translation>
     </message>
     <message>
         <source>Drift doesn’t recognise this file as an importable format.</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift මෙම ගොනුව ආයාත කළ හැකි ආකෘතියක් ලෙස හඳුනා නොගනී.</translation>
     </message>
     <message>
         <source>Failed to read the Motion Graphics Template</source>
-        <translation type="unfinished"></translation>
+        <translation>Motion Graphics Template කියවීමට අසමත් විය</translation>
     </message>
     <message>
         <source>Failed to read this file</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම ගොනුව කියවීමට අසමත් විය</translation>
     </message>
     <message>
         <source>Failed to unpack Motion Graphics Template</source>
-        <translation type="unfinished">Motion Graphics ආකෘතිය දිගහැරීමට අසමත් විය</translation>
+        <translation>Motion Graphics ආකෘතිය දිගහැරීමට අසමත් විය</translation>
     </message>
     <message>
         <source>Failed to apply template to project</source>
-        <translation type="unfinished">ව්‍යාපෘතියට ආකෘතිය යෙදීමට අසමත් විය</translation>
+        <translation>ව්‍යාපෘතියට ආකෘතිය යෙදීමට අසමත් විය</translation>
     </message>
     <message>
         <source>Import template: %1</source>
-        <translation type="unfinished">ආකෘතිය ආයාත කරන්න: %1</translation>
+        <translation>ආකෘතිය ආයාත කරන්න: %1</translation>
     </message>
     <message>
         <source>Template imported: %1</source>
-        <translation type="unfinished">ආකෘතිය ආයාත කරන ලදී: %1</translation>
+        <translation>ආකෘතිය ආයාත කරන ලදී: %1</translation>
     </message>
     <message>
         <source>That export location isn’t valid</source>
-        <translation type="unfinished"></translation>
+        <translation>එම නිර්යාත ස්ථානය වලංගු නොවේ</translation>
     </message>
     <message>
         <source>Export failed</source>
-        <translation type="unfinished">නිර්යාත කිරීම අසාර්ථක විය</translation>
+        <translation>නිර්යාත කිරීම අසාර්ථක විය</translation>
     </message>
     <message>
         <source>Exported %1</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 නිර්යාත කරන ලදී</translation>
     </message>
 </context>
 <context>
     <name>InterchangeGapList</name>
     <message>
         <source>Known limitations</source>
-        <translation type="unfinished"></translation>
+        <translation>දන්නා සීමාවන්</translation>
     </message>
 </context>
 <context>
     <name>InterchangeReportView</name>
     <message>
         <source>Nothing is lost.</source>
-        <translation type="unfinished"></translation>
+        <translation>කිසිවක් අහිමි නොවේ.</translation>
     </message>
     <message>
         <source>Error</source>
-        <translation type="unfinished"></translation>
+        <translation>දෝෂය</translation>
     </message>
     <message>
         <source>Dropped</source>
-        <translation type="unfinished"></translation>
+        <translation>ඉවත් කළ</translation>
     </message>
     <message>
         <source>Degraded</source>
-        <translation type="unfinished"></translation>
+        <translation>පහළ හෙළන ලද (Degraded)</translation>
     </message>
     <message>
         <source>Info</source>
-        <translation type="unfinished"></translation>
+        <translation>තොරතුරු</translation>
     </message>
     <message>
         <source>Transitions</source>
-        <translation type="unfinished">සංක්‍රාන්ති</translation>
+        <translation>සංක්‍රාන්ති</translation>
     </message>
     <message>
         <source>Effects</source>
-        <translation type="unfinished">ප්‍රයෝග</translation>
+        <translation>ප්‍රයෝග</translation>
     </message>
     <message>
         <source>Speed changes</source>
-        <translation type="unfinished"></translation>
+        <translation>වේග වෙනස්කම්</translation>
     </message>
     <message>
         <source>Keyframes</source>
-        <translation type="unfinished">කීෆ්‍රේම</translation>
+        <translation>කීෆ්‍රේම</translation>
     </message>
     <message>
         <source>Text</source>
-        <translation type="unfinished">පෙළ</translation>
+        <translation>පෙළ</translation>
     </message>
     <message>
         <source>Nested sequences</source>
-        <translation type="unfinished"></translation>
+        <translation>කැදලි අනුපිළිවෙලවල්</translation>
     </message>
     <message>
         <source>Sequences</source>
-        <translation type="unfinished"></translation>
+        <translation>අනුපිළිවෙලවල්</translation>
     </message>
     <message>
         <source>Markers</source>
-        <translation type="unfinished">සලකුණු</translation>
+        <translation>සලකුණු</translation>
     </message>
     <message>
         <source>Audio</source>
-        <translation type="unfinished">ශ්‍රව්‍ය</translation>
+        <translation>ශ්‍රව්‍ය</translation>
     </message>
     <message>
         <source>Generators</source>
-        <translation type="unfinished"></translation>
+        <translation>උත්පාදක</translation>
     </message>
     <message>
         <source>Media</source>
-        <translation type="unfinished">මාධ්‍ය</translation>
+        <translation>මාධ්‍ය</translation>
     </message>
     <message>
         <source>Format</source>
-        <translation type="unfinished"></translation>
+        <translation>ආකෘතිය</translation>
     </message>
     <message>
         <source>Tracks</source>
-        <translation type="unfinished"></translation>
+        <translation>ට්‍රැක්</translation>
     </message>
     <message>
         <source>Disabled clips</source>
-        <translation type="unfinished"></translation>
+        <translation>අක්‍රීය කළ ක්ලිප්</translation>
     </message>
     <message>
         <source>Clips</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිප්</translation>
     </message>
     <message>
         <source>Assets</source>
-        <translation type="unfinished">වත්කම්</translation>
+        <translation>වත්කම්</translation>
     </message>
     <message>
         <source>Missing assets</source>
-        <translation type="unfinished"></translation>
+        <translation>අස්ථානගත වූ වත්කම්</translation>
     </message>
 </context>
 <context>
     <name>InterchangeStabilityChip</name>
     <message>
         <source>Stable</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්ථාවර</translation>
     </message>
     <message>
         <source>Beta</source>
-        <translation type="unfinished"></translation>
+        <translation>බීටා</translation>
     </message>
     <message>
         <source>Experimental</source>
-        <translation type="unfinished"></translation>
+        <translation>පරීක්ෂණාත්මක</translation>
     </message>
 </context>
 <context>
     <name>InterchangeWindow</name>
     <message>
         <source>Import / Export</source>
-        <translation type="unfinished"></translation>
+        <translation>ආයාත / නිර්යාත</translation>
     </message>
     <message>
         <source>%1 (%2)</source>
-        <translation type="unfinished">%1 (%2)</translation>
+        <translation>%1 (%2)</translation>
     </message>
     <message>
         <source>All supported (%1)</source>
-        <translation type="unfinished"></translation>
+        <translation>සහාය දක්වන සියල්ල (%1)</translation>
     </message>
     <message>
         <source>Choose a file to import</source>
-        <translation type="unfinished"></translation>
+        <translation>ආයාත කිරීමට ගොනුවක් තෝරන්න</translation>
     </message>
     <message>
         <source>Export %1</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 නිර්යාත කරන්න</translation>
     </message>
     <message>
         <source>Import a project from another editor</source>
-        <translation type="unfinished"></translation>
+        <translation>වෙනත් සංස්කාරකයකින් ව්‍යාපෘතියක් ආයාත කරන්න</translation>
     </message>
     <message>
         <source>Export the timeline for another editor</source>
-        <translation type="unfinished"></translation>
+        <translation>වෙනත් සංස්කාරකයක් සඳහා කාලරේඛාව නිර්යාත කරන්න</translation>
     </message>
     <message>
         <source>Import</source>
-        <translation type="unfinished">ආයාත කරන්න</translation>
+        <translation>ආයාත කරන්න</translation>
     </message>
     <message>
         <source>Export</source>
-        <translation type="unfinished">නිර්යාත කරන්න</translation>
+        <translation>නිර්යාත කරන්න</translation>
     </message>
     <message>
         <source>Choose file…</source>
-        <translation type="unfinished"></translation>
+        <translation>ගොනුව තෝරන්න…</translation>
     </message>
     <message>
         <source>Choose another file…</source>
-        <translation type="unfinished"></translation>
+        <translation>වෙනත් ගොනුවක් තෝරන්න…</translation>
     </message>
     <message>
         <source>Nothing is lost in this import.</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම ආයාත කිරීමේදී කිසිවක් අහිමි නොවේ.</translation>
     </message>
     <message>
         <source>Imported. The report stays here for reference.</source>
-        <translation type="unfinished"></translation>
+        <translation>ආයාත කරන ලදී. වාර්තාව යොමුව සඳහා මෙහි රැඳී පවතී.</translation>
     </message>
     <message>
         <source>Adds to the current project</source>
-        <translation type="unfinished"></translation>
+        <translation>වත්මන් ව්‍යාපෘතියට එක් කරයි</translation>
     </message>
     <message>
         <source>Opens as a new untitled project</source>
-        <translation type="unfinished"></translation>
+        <translation>නව මාතෘකාවක් නැති ව්‍යාපෘතියක් ලෙස විවෘත වේ</translation>
     </message>
     <message>
         <source>Insert at playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්ලේහෙඩ් එකේදී ඇතුළු කරන්න</translation>
     </message>
     <message>
         <source>Nothing is lost in this export.</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම නිර්යාත කිරීමේදී කිසිවක් අහිමි නොවේ.</translation>
     </message>
     <message>
         <source>Export…</source>
-        <translation type="unfinished">නිර්යාත කරන්න…</translation>
+        <translation>නිර්යාත කරන්න…</translation>
     </message>
 </context>
 <context>
@@ -15198,11 +15198,11 @@
     </message>
     <message>
         <source>Auto-smooth keyframes</source>
-        <translation type="unfinished"></translation>
+        <translation>කීෆ්‍රේම ස්වයංක්‍රීයව සුමට කරන්න</translation>
     </message>
     <message>
         <source>No keyframes on this clip</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම ක්ලිපයේ කීෆ්‍රේම නොමැත</translation>
     </message>
     <message>
         <source>%1 (keyframes off)</source>
@@ -15222,11 +15222,11 @@
     </message>
     <message>
         <source>Interpolation</source>
-        <translation type="unfinished"></translation>
+        <translation>අන්තර්නිවේශනය (Interpolation)</translation>
     </message>
     <message>
         <source>Smooth</source>
-        <translation type="unfinished"></translation>
+        <translation>සුමට</translation>
     </message>
     <message>
         <source>Straight</source>
@@ -15234,7 +15234,7 @@
     </message>
     <message>
         <source>Hold</source>
-        <translation type="unfinished">රඳවාගැනීම (Hold)</translation>
+        <translation>රඳවාගැනීම (Hold)</translation>
     </message>
     <message>
         <source>Easing…</source>
@@ -15289,15 +15289,15 @@
     </message>
     <message>
         <source>Add timeline markers at the detected beats</source>
-        <translation type="unfinished"></translation>
+        <translation>හඳුනාගත් බීට් මත කාලරේඛා සලකුණු එක් කරන්න</translation>
     </message>
     <message>
         <source>Auto-smooth the focused curve</source>
-        <translation type="unfinished"></translation>
+        <translation>නාභිගත කළ වක්‍රය ස්වයංක්‍රීයව සුමට කරන්න</translation>
     </message>
     <message>
         <source>Auto-smooth every shown curve</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙන්වා ඇති සෑම වක්‍රයක්ම ස්වයංක්‍රීයව සුමට කරන්න</translation>
     </message>
     <message>
         <source>More keyframe tools</source>
@@ -15334,26 +15334,26 @@
     <name>KeyframeInteraction</name>
     <message numerus="yes">
         <source>%n key(s)</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>යතුරු %nක්</numerusform>
             <numerusform>යතුරු %nක්</numerusform>
         </translation>
     </message>
     <message>
         <source>Move keyframes</source>
-        <translation type="unfinished">කීෆ්‍රේම ගෙන යන්න</translation>
+        <translation>කීෆ්‍රේම ගෙන යන්න</translation>
     </message>
     <message>
         <source>Edit keyframe curve</source>
-        <translation type="unfinished">කීෆ්‍රේම වක්‍රය සංස්කරණය කරන්න</translation>
+        <translation>කීෆ්‍රේම වක්‍රය සංස්කරණය කරන්න</translation>
     </message>
     <message>
         <source>Stretch keyframes</source>
-        <translation type="unfinished">කීෆ්‍රේම දිගු කරන්න</translation>
+        <translation>කීෆ්‍රේම දිගු කරන්න</translation>
     </message>
     <message>
         <source>Nudge keyframes</source>
-        <translation type="unfinished">කීෆ්‍රේම මඳක් චලනය කරන්න</translation>
+        <translation>කීෆ්‍රේම මඳක් චලනය කරන්න</translation>
     </message>
 </context>
 <context>
@@ -15364,15 +15364,15 @@
     </message>
     <message>
         <source>Interpolation</source>
-        <translation type="unfinished"></translation>
+        <translation>අන්තර්නිවේශනය (Interpolation)</translation>
     </message>
     <message>
         <source>Smooth</source>
-        <translation type="unfinished"></translation>
+        <translation>සුමට</translation>
     </message>
     <message>
         <source>Hold</source>
-        <translation type="unfinished">රඳවාගැනීම (Hold)</translation>
+        <translation>රඳවාගැනීම (Hold)</translation>
     </message>
     <message>
         <source>Easing…</source>
@@ -15407,7 +15407,7 @@
     </message>
     <message>
         <source>Auto-smooth keyframes</source>
-        <translation type="unfinished"></translation>
+        <translation>කීෆ්‍රේම ස්වයංක්‍රීයව සුමට කරන්න</translation>
     </message>
     <message>
         <source>Scale</source>
@@ -15454,7 +15454,7 @@
     </message>
     <message>
         <source>Auto-smooth the selected keyframes, or every key of the selected properties</source>
-        <translation type="unfinished"></translation>
+        <translation>තෝරාගත් කීෆ්‍රේම, හෝ තෝරාගත් ගුණාංගවල සෑම කීයම ස්වයංක්‍රීයව සුමට කරන්න</translation>
     </message>
     <message>
         <source>Lanes</source>
@@ -15551,107 +15551,107 @@
     <name>Keymap</name>
     <message>
         <source>File &amp; app</source>
-        <translation type="unfinished"></translation>
+        <translation>ගොනු සහ යෙදුම</translation>
     </message>
     <message>
         <source>Edit</source>
-        <translation type="unfinished">සංස්කරණය</translation>
+        <translation>සංස්කරණය</translation>
     </message>
     <message>
         <source>Playback</source>
-        <translation type="unfinished">ධාවනය</translation>
+        <translation>ධාවනය</translation>
     </message>
     <message>
         <source>Navigation</source>
-        <translation type="unfinished">සංචාලනය</translation>
+        <translation>සංචාලනය</translation>
     </message>
     <message>
         <source>Marking &amp; work area</source>
-        <translation type="unfinished"></translation>
+        <translation>ලකුණු කිරීම සහ වැඩ කලාපය</translation>
     </message>
     <message>
         <source>Markers</source>
-        <translation type="unfinished">සලකුණු</translation>
+        <translation>සලකුණු</translation>
     </message>
     <message>
         <source>Timeline editing</source>
-        <translation type="unfinished"></translation>
+        <translation>කාලරේඛා සංස්කරණය</translation>
     </message>
     <message>
         <source>Clips</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිප්</translation>
     </message>
     <message>
         <source>Tracks &amp; audio</source>
-        <translation type="unfinished"></translation>
+        <translation>ට්‍රැක් සහ ශ්‍රව්‍ය</translation>
     </message>
     <message>
         <source>Tools</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙවලම්</translation>
     </message>
     <message>
         <source>Preview &amp; view</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙරදසුන සහ දසුන</translation>
     </message>
     <message>
         <source>Workspaces</source>
-        <translation type="unfinished">වැඩබිම්</translation>
+        <translation>වැඩබිම්</translation>
     </message>
     <message>
         <source>Keyframes panel</source>
-        <translation type="unfinished"></translation>
+        <translation>කීෆ්‍රේම පැනලය</translation>
     </message>
     <message>
         <source>Masking</source>
-        <translation type="unfinished">ආවරණය (Masking)</translation>
+        <translation>ආවරණය (Masking)</translation>
     </message>
     <message>
         <source>Path editing</source>
-        <translation type="unfinished"></translation>
+        <translation>මාර්ග සංස්කරණය</translation>
     </message>
     <message>
         <source>Tracking</source>
-        <translation type="unfinished">ලුහුබැඳීම (Tracking)</translation>
+        <translation>ලුහුබැඳීම (Tracking)</translation>
     </message>
     <message>
         <source>Subtitles</source>
-        <translation type="unfinished">උපසිරැසි</translation>
+        <translation>උපසිරැසි</translation>
     </message>
     <message>
         <source>Source Lab viewer</source>
-        <translation type="unfinished"></translation>
+        <translation>Source Lab නරඹන්නා</translation>
     </message>
     <message>
         <source>Source Lab ranges</source>
-        <translation type="unfinished"></translation>
+        <translation>Source Lab පරාස</translation>
     </message>
     <message>
         <source>Color panel</source>
-        <translation type="unfinished"></translation>
+        <translation>වර්ණ පැනලය</translation>
     </message>
     <message>
         <source>3D viewport</source>
-        <translation type="unfinished"></translation>
+        <translation>3D දසුන් තොට</translation>
     </message>
     <message>
         <source>3D fly mode</source>
-        <translation type="unfinished"></translation>
+        <translation>3D පියාසර ප්‍රකාරය</translation>
     </message>
     <message>
         <source>Node editor</source>
-        <translation type="unfinished"></translation>
+        <translation>නෝඩ් සංස්කාරකය</translation>
     </message>
     <message>
         <source>Multicam window</source>
-        <translation type="unfinished">බහු කැමරා කවුළුව</translation>
+        <translation>බහු කැමරා කවුළුව</translation>
     </message>
     <message>
         <source>Media preview</source>
-        <translation type="unfinished"></translation>
+        <translation>මාධ්‍ය පෙරදසුන</translation>
     </message>
     <message>
         <source>Drift</source>
-        <translation type="unfinished">Drift</translation>
+        <translation>Drift</translation>
     </message>
 </context>
 <context>
@@ -15705,7 +15705,7 @@
     </message>
     <message>
         <source>Pick a category, then a template and quality. You can change this anytime from Video → Size, aspect &amp; frame rate….</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්‍රවර්ගයක්, ඉන්පසු අච්චුවක් සහ ගුණාත්මකභාවයක් තෝරන්න. වීඩියෝ → ප්‍රමාණය, දර්ශන අනුපාතය සහ රාමු අනුපාතය… වෙතින් ඔබට ඕනෑම වේලාවක මෙය වෙනස් කළ හැකිය.</translation>
     </message>
     <message>
         <source>Favorites</source>
@@ -15879,7 +15879,7 @@
     </message>
     <message>
         <source>Looks</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙනුම් (Looks)</translation>
     </message>
     <message>
         <source>LUT Intensity</source>
@@ -15961,7 +15961,7 @@
     </message>
     <message>
         <source>Review captions</source>
-        <translation type="unfinished"></translation>
+        <translation>උපසිරැසි සමාලෝචනය කරන්න</translation>
     </message>
     <message>
         <source>Couldn&apos;t create the shareable copy: %1</source>
@@ -16028,7 +16028,7 @@
     </message>
     <message>
         <source>Save with &amp;Media…</source>
-        <translation type="unfinished"></translation>
+        <translation>මාධ්‍ය සමඟ සුරකින්න (&amp;M)…</translation>
     </message>
     <message>
         <source>&amp;Close Project</source>
@@ -16204,7 +16204,7 @@
     </message>
     <message>
         <source>Drift Help</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift උදව්</translation>
     </message>
     <message>
         <source>Keyboard Shortcuts</source>
@@ -16768,19 +16768,19 @@
     <name>MaskAiOverlay</name>
     <message>
         <source>Tap the object to select it. Switch to Exclude to mark what to leave out.</source>
-        <translation type="unfinished"></translation>
+        <translation>වස්තුව තේරීමට එය තට්ටු කරන්න. ඉවත් කළ යුතු දේ සලකුණු කිරීමට බැහැර කරන්න (Exclude) වෙත මාරු වන්න.</translation>
     </message>
     <message>
         <source>Click the object to select it. Right-click, Alt-click or X to exclude.</source>
-        <translation type="unfinished"></translation>
+        <translation>වස්තුව තේරීමට එය ක්ලික් කරන්න. බැහැර කිරීමට දකුණු-ක්ලික්, Alt-ක්ලික් හෝ X ඔබන්න.</translation>
     </message>
     <message>
         <source>Add points to refine, then press “Cut out through whole clip” in the Masking panel</source>
-        <translation type="unfinished"></translation>
+        <translation>පිරිපහදු කිරීමට ලක්ෂ්‍ය එක් කර, ඉන්පසු ආවරණ පැනලයේ “සම්පූර්ණ ක්ලිපය හරහා කපා ඉවත් කරන්න” ඔබන්න</translation>
     </message>
     <message>
         <source>People are found automatically. Press “Cut out people” in the Masking panel</source>
-        <translation type="unfinished"></translation>
+        <translation>පුද්ගලයින් ස්වයංක්‍රීයව හඳුනාගැනේ. ආවරණ පැනලයේ “පුද්ගලයින් කපා ඉවත් කරන්න” ඔබන්න</translation>
     </message>
     <message>
         <source>Tracking object… %1%</source>
@@ -16811,47 +16811,47 @@
     </message>
     <message>
         <source>Drag to draw an outline, release to fill it. Right-drag or Alt to subtract.</source>
-        <translation type="unfinished"></translation>
+        <translation>දළ සටහනක් ඇඳීමට අදින්න, එය පිරවීමට අතහරින්න. අඩු කිරීමට දකුණු-අදින්න හෝ Alt භාවිත කරන්න.</translation>
     </message>
     <message>
         <source>Click along an edge to place points. Right-click or Alt to subtract.</source>
-        <translation type="unfinished"></translation>
+        <translation>ලක්ෂ්‍ය තැබීමට දාරයක් දිගේ ක්ලික් කරන්න. අඩු කිරීමට දකුණු-ක්ලික් හෝ Alt භාවිත කරන්න.</translation>
     </message>
     <message>
         <source>%1 points. Click the first point or Enter to close, Backspace to undo, Esc to cancel.</source>
-        <translation type="unfinished"></translation>
+        <translation>ලක්ෂ්‍ය %1ක්. වැසීමට පළමු ලක්ෂ්‍යය හෝ Enter ක්ලික් කරන්න, අහෝසි කිරීමට Backspace, අවලංගු කිරීමට Esc ඔබන්න.</translation>
     </message>
     <message>
         <source>Click to select a region of similar colour. Shift adds, Alt or right-click subtracts.</source>
-        <translation type="unfinished"></translation>
+        <translation>සමාන වර්ණයකින් යුත් කලාපයක් තේරීමට ක්ලික් කරන්න. Shift එක් කරයි, Alt හෝ දකුණු-ක්ලික් අඩු කරයි.</translation>
     </message>
     <message>
         <source>Paint with one finger, or switch to Navigate to pan. Two fingers always zoom and pan.</source>
-        <translation type="unfinished"></translation>
+        <translation>එක් ඇඟිල්ලකින් තීන්ත ආලේප කරන්න, නැතහොත් පෑන් කිරීමට සැරිසැරීම (Navigate) වෙත මාරු වන්න. ඇඟිලි දෙකක් සැමවිටම විශාලනය කර පෑන් කරයි.</translation>
     </message>
     <message>
         <source>Paint to add. Right-drag, Alt or %1 to subtract. [ ] sizes, Shift+[ ] sets hardness. Shift-drag or Alt+right-drag resizes.</source>
-        <translation type="unfinished"></translation>
+        <translation>එක් කිරීමට තීන්ත ආලේප කරන්න. අඩු කිරීමට දකුණු-අදින්න, Alt හෝ %1 භාවිත කරන්න. [ ] ප්‍රමාණය සකසයි, Shift+[ ] දෘඪතාව සකසයි. Shift-අදින්න හෝ Alt+දකුණු-අදින්න ප්‍රමාණය වෙනස් කරයි.</translation>
     </message>
     <message>
         <source>Size %1 %   Hardness %2 %</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්‍රමාණය %1 %   දෘඪතාව %2 %</translation>
     </message>
     <message>
         <source>Paint</source>
-        <translation type="unfinished">තීන්ත (Paint)</translation>
+        <translation>තීන්ත (Paint)</translation>
     </message>
     <message>
         <source>One finger paints. Two fingers always zoom and pan</source>
-        <translation type="unfinished"></translation>
+        <translation>එක් ඇඟිල්ලක් තීන්ත ආලේප කරයි. ඇඟිලි දෙකක් සැමවිටම විශාලනය කර පෑන් කරයි</translation>
     </message>
     <message>
         <source>Navigate</source>
-        <translation type="unfinished"></translation>
+        <translation>සැරිසරන්න (Navigate)</translation>
     </message>
     <message>
         <source>One finger pans the preview. A stylus still paints</source>
-        <translation type="unfinished"></translation>
+        <translation>එක් ඇඟිල්ලක් පෙරදසුන පෑන් කරයි. ස්ටයිලසයක් තවමත් තීන්ත ආලේප කරයි</translation>
     </message>
     <message>
         <source>Select a video or image clip to paint a mask</source>
@@ -16874,7 +16874,7 @@
     </message>
     <message>
         <source>Drag on the picture to draw</source>
-        <translation type="unfinished"></translation>
+        <translation>ඇඳීමට පින්තූරය මත අදින්න</translation>
     </message>
     <message>
         <source>Drag to draw · Shift for square/circle · Alt from centre</source>
@@ -16892,19 +16892,19 @@
     <name>MaskModeChips</name>
     <message>
         <source>Include</source>
-        <translation type="unfinished"></translation>
+        <translation>ඇතුළත් කරන්න</translation>
     </message>
     <message>
         <source>Add to the mask</source>
-        <translation type="unfinished"></translation>
+        <translation>ආවරණයට එක් කරන්න</translation>
     </message>
     <message>
         <source>Exclude</source>
-        <translation type="unfinished"></translation>
+        <translation>බැහැර කරන්න</translation>
     </message>
     <message>
         <source>Take away from the mask. Alt or right-drag does this for one stroke</source>
-        <translation type="unfinished"></translation>
+        <translation>ආවරණයෙන් ඉවත් කරන්න. Alt හෝ දකුණු-අදින්න එක් පහරක් සඳහා මෙය සිදු කරයි</translation>
     </message>
 </context>
 <context>
@@ -16948,22 +16948,22 @@
     <name>MaskOverlayResizeGrip</name>
     <message>
         <source>Edit %1</source>
-        <translation type="unfinished">%1 සංස්කරණය කරන්න</translation>
+        <translation>%1 සංස්කරණය කරන්න</translation>
     </message>
     <message>
         <source>Mask</source>
-        <translation type="unfinished">ආවරණය (Mask)</translation>
+        <translation>ආවරණය (Mask)</translation>
     </message>
 </context>
 <context>
     <name>MaskOverlayRotateHandle</name>
     <message>
         <source>Edit %1</source>
-        <translation type="unfinished">%1 සංස්කරණය කරන්න</translation>
+        <translation>%1 සංස්කරණය කරන්න</translation>
     </message>
     <message>
         <source>Mask</source>
-        <translation type="unfinished">ආවරණය (Mask)</translation>
+        <translation>ආවරණය (Mask)</translation>
     </message>
 </context>
 <context>
@@ -17000,15 +17000,15 @@
     <name>MaskingController</name>
     <message>
         <source>Hard</source>
-        <translation type="unfinished"></translation>
+        <translation>දෘඪ</translation>
     </message>
     <message>
         <source>Soft</source>
-        <translation type="unfinished"></translation>
+        <translation>මෘදු</translation>
     </message>
     <message>
         <source>Detail</source>
-        <translation type="unfinished"></translation>
+        <translation>විස්තර</translation>
     </message>
     <message>
         <source>Use as mask</source>
@@ -17104,23 +17104,23 @@
     </message>
     <message>
         <source>Lasso selection</source>
-        <translation type="unfinished"></translation>
+        <translation>ලැසෝ තේරීම</translation>
     </message>
     <message>
         <source>Scissors selection</source>
-        <translation type="unfinished"></translation>
+        <translation>කතුරු තේරීම</translation>
     </message>
     <message>
         <source>This clip has no picture to follow edges on</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම ක්ලිපයේ දාර අනුගමනය කිරීමට පින්තූරයක් නොමැත</translation>
     </message>
     <message>
         <source>This clip has no picture to select from</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම ක්ලිපයේ තේරීමට පින්තූරයක් නොමැත</translation>
     </message>
     <message>
         <source>Magic wand</source>
-        <translation type="unfinished"></translation>
+        <translation>මැජික් යෂ්ටිය</translation>
     </message>
     <message>
         <source>Could not save the brush mask. The next stroke will try again</source>
@@ -17156,11 +17156,11 @@
     </message>
     <message>
         <source>Reset mask</source>
-        <translation type="unfinished"></translation>
+        <translation>ආවරණය යළි සකසන්න</translation>
     </message>
     <message>
         <source>Mask reset</source>
-        <translation type="unfinished"></translation>
+        <translation>ආවරණය යළි සකසන ලදී</translation>
     </message>
     <message>
         <source>Draw polygon mask</source>
@@ -17287,15 +17287,15 @@
     </message>
     <message>
         <source>Lasso</source>
-        <translation type="unfinished"></translation>
+        <translation>ලැසෝ</translation>
     </message>
     <message>
         <source>Scissors</source>
-        <translation type="unfinished"></translation>
+        <translation>කතුරු</translation>
     </message>
     <message>
         <source>Magic wand</source>
-        <translation type="unfinished"></translation>
+        <translation>මැජික් යෂ්ටිය</translation>
     </message>
     <message>
         <source>AI object</source>
@@ -17311,39 +17311,39 @@
     </message>
     <message>
         <source>Click to select the region of similar colour. It is added to the same still mask the Brush paints.</source>
-        <translation type="unfinished"></translation>
+        <translation>සමාන වර්ණයකින් යුත් කලාපය තේරීමට ක්ලික් කරන්න. එය බුරුසුව තීන්ත ආලේප කරන එම නිශ්චල ආවරණයටම එක් කෙරේ.</translation>
     </message>
     <message>
         <source>Drag around an area to fill it into the same still mask the Brush paints.</source>
-        <translation type="unfinished"></translation>
+        <translation>බුරුසුව තීන්ත ආලේප කරන එම නිශ්චල ආවරණයටම එය පිරවීමට ප්‍රදේශයක් වටා අදින්න.</translation>
     </message>
     <message>
         <source>Click along an object&apos;s edge; the outline snaps to it. Close the outline to fill it into the same still mask the Brush paints.</source>
-        <translation type="unfinished"></translation>
+        <translation>වස්තුවක දාරයක් දිගේ ක්ලික් කරන්න; දළ සටහන එයට ස්නැප් වේ. බුරුසුව තීන්ත ආලේප කරන එම නිශ්චල ආවරණයටම එය පිරවීමට දළ සටහන වසන්න.</translation>
     </message>
     <message>
         <source>Tolerance</source>
-        <translation type="unfinished"></translation>
+        <translation>ඉවසීම (Tolerance)</translation>
     </message>
     <message>
         <source>Wand tolerance</source>
-        <translation type="unfinished"></translation>
+        <translation>යෂ්ටි ඉවසීම</translation>
     </message>
     <message>
         <source>Contiguous</source>
-        <translation type="unfinished"></translation>
+        <translation>යාබද (Contiguous)</translation>
     </message>
     <message>
         <source>Click adds to the mask. Shift also adds</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලික් කිරීම ආවරණයට එක් කරයි. Shift ද එක් කරයි</translation>
     </message>
     <message>
         <source>Click removes from the mask. Alt or right-click also subtracts</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලික් කිරීම ආවරණයෙන් ඉවත් කරයි. Alt හෝ දකුණු-ක්ලික් ද අඩු කරයි</translation>
     </message>
     <message>
         <source>%1 brush: %2 % size, %3 % hardness</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 බුරුසුව: %2 % ප්‍රමාණය, %3 % දෘඪතාව</translation>
     </message>
     <message>
         <source>Size</source>
@@ -17371,11 +17371,11 @@
     </message>
     <message>
         <source>Smoothing</source>
-        <translation type="unfinished">සුමටතාව</translation>
+        <translation>සුමටතාව</translation>
     </message>
     <message>
         <source>Brush smoothing</source>
-        <translation type="unfinished"></translation>
+        <translation>බුරුසු සුමට කිරීම</translation>
     </message>
     <message>
         <source>Paint</source>
@@ -17395,7 +17395,7 @@
     </message>
     <message>
         <source>Fill closed loops</source>
-        <translation type="unfinished"></translation>
+        <translation>වසන ලද ලූප පුරවන්න</translation>
     </message>
     <message>
         <source>Pressure changes size</source>
@@ -17501,7 +17501,7 @@
     </message>
     <message>
         <source>Needs AI Engine</source>
-        <translation type="unfinished"></translation>
+        <translation>AI එන්ජිම අවශ්‍ය වේ</translation>
     </message>
     <message>
         <source>Invert</source>
@@ -17625,47 +17625,47 @@
     </message>
     <message>
         <source>Remove background</source>
-        <translation type="unfinished"></translation>
+        <translation>පසුබිම ඉවත් කරන්න</translation>
     </message>
     <message>
         <source>Move and reshape masks you have already drawn.</source>
-        <translation type="unfinished"></translation>
+        <translation>ඔබ දැනටමත් ඇඳ ඇති ආවරණ ගෙන ගොස් නැවත හැඩගස්වන්න.</translation>
     </message>
     <message>
         <source>Draw a rectangular mask to keep or hide a box-shaped area.</source>
-        <translation type="unfinished"></translation>
+        <translation>කොටු හැඩැති ප්‍රදේශයක් තබා ගැනීමට හෝ සැඟවීමට සෘජුකෝණාස්‍ර ආවරණයක් අඳින්න.</translation>
     </message>
     <message>
         <source>Draw an oval mask, such as a spotlight or a vignette.</source>
-        <translation type="unfinished"></translation>
+        <translation>ආලෝක ලපයක් (Spotlight) හෝ විග්නෙට් (Vignette) එකක් වැනි ඕවලාකාර ආවරණයක් අඳින්න.</translation>
     </message>
     <message>
         <source>Click out a shape point by point for precise edges.</source>
-        <translation type="unfinished"></translation>
+        <translation>නිවැරදි දාර සඳහා ලක්ෂ්‍යයෙන් ලක්ෂ්‍යයට හැඩයක් ක්ලික් කර සාදන්න.</translation>
     </message>
     <message>
         <source>Paint the mask by hand and fix the edges.</source>
-        <translation type="unfinished"></translation>
+        <translation>අතින් ආවරණය තීන්ත ආලේප කර දාර සකසන්න.</translation>
     </message>
     <message>
         <source>Draw around an object freehand to select it.</source>
-        <translation type="unfinished"></translation>
+        <translation>වස්තුවක් තේරීමට නිදහස් අතින් ඒ වටා අඳින්න.</translation>
     </message>
     <message>
         <source>Click along an edge and it snaps to the outline.</source>
-        <translation type="unfinished"></translation>
+        <translation>දාරයක් දිගේ ක්ලික් කළ විට එය දළ සටහනට ස්නැප් වේ.</translation>
     </message>
     <message>
         <source>Click a colour to select all similar pixels next to it.</source>
-        <translation type="unfinished"></translation>
+        <translation>ඒ අසල ඇති සමාන සියලුම පික්සල තේරීමට වර්ණයක් ක්ලික් කරන්න.</translation>
     </message>
     <message>
         <source>Click what you want and AI finds its outline. Use it to remove a background.</source>
-        <translation type="unfinished"></translation>
+        <translation>ඔබට අවශ්‍ය දේ ක්ලික් කරන්න, එවිට AI එහි දළ සටහන සොයා ගනී. පසුබිමක් ඉවත් කිරීමට එය භාවිත කරන්න.</translation>
     </message>
     <message>
         <source>Pin a point to something moving so a mask or object can follow it.</source>
-        <translation type="unfinished"></translation>
+        <translation>ආවරණයකට හෝ වස්තුවකට එය අනුගමනය කළ හැකි වන පරිදි චලනය වන දෙයකට ලක්ෂ්‍යයක් අමුණන්න.</translation>
     </message>
     <message>
         <source>Subtract</source>
@@ -17823,7 +17823,7 @@
     </message>
     <message>
         <source>Draw &amp; track ↗</source>
-        <translation type="unfinished"></translation>
+        <translation>ඇඳීම සහ ලුහුබැඳීම ↗</translation>
     </message>
     <message>
         <source>Rectangle</source>
@@ -17867,11 +17867,11 @@
     </message>
     <message>
         <source>Reset mask</source>
-        <translation type="unfinished"></translation>
+        <translation>ආවරණය යළි සකසන්න</translation>
     </message>
     <message>
         <source>Restore the default mask settings without deleting the mask</source>
-        <translation type="unfinished"></translation>
+        <translation>ආවරණය මකා නොදමා පෙරනිමි ආවරණ සැකසීම් ප්‍රතිසාධනය කරන්න</translation>
     </message>
     <message>
         <source>Remove cutout layer</source>
@@ -17966,7 +17966,7 @@
     </message>
     <message>
         <source>Remove background…</source>
-        <translation type="unfinished"></translation>
+        <translation>පසුබිම ඉවත් කරන්න…</translation>
     </message>
     <message>
         <source>Trace the subject and pin the result as a mask layer</source>
@@ -17974,7 +17974,7 @@
     </message>
     <message>
         <source>Select a video or image clip first</source>
-        <translation type="unfinished"></translation>
+        <translation>පළමුව වීඩියෝ හෝ රූප ක්ලිපයක් තෝරන්න</translation>
     </message>
     <message>
         <source>Download people cutout (about 20 MB)</source>
@@ -18163,7 +18163,7 @@
     </message>
     <message>
         <source>Preview and trim…</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙරදසුන් කර කප්පාදු කරන්න…</translation>
     </message>
     <message>
         <source>Rename…</source>
@@ -18175,29 +18175,29 @@
     </message>
     <message>
         <source>Reload from disk</source>
-        <translation type="unfinished"></translation>
+        <translation>තැටියෙන් නැවත පූරණය කරන්න</translation>
     </message>
     <message>
         <source>Couldn’t reload this media. It may not be a file on disk, or is already being read.</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම මාධ්‍යය නැවත පූරණය කිරීමට නොහැකි විය. එය තැටියේ ඇති ගොනුවක් නොවිය හැකිය, නැතහොත් දැනටමත් කියවමින් පවතී.</translation>
     </message>
     <message>
         <source>Prepare in Source Lab…</source>
-        <translation type="unfinished"></translation>
+        <translation>Source Lab හි සූදානම් කරන්න…</translation>
     </message>
     <message>
         <source>Save a copy…</source>
-        <translation type="unfinished"></translation>
+        <translation>පිටපතක් සුරකින්න…</translation>
     </message>
     <message>
         <source>Playback</source>
-        <translation type="unfinished">ධාවනය</translation>
+        <translation>ධාවනය</translation>
     </message>
     <message numerus="yes">
         <source>Convert %n clips to Apple ProRes 422…</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>ක්ලිප් %nක් Apple ProRes 422 වෙත පරිවර්තනය කරන්න…</numerusform>
+            <numerusform>ක්ලිප් %nක් Apple ProRes 422 වෙත පරිවර්තනය කරන්න…</numerusform>
         </translation>
     </message>
     <message>
@@ -18255,7 +18255,7 @@
     </message>
     <message>
         <source>Convert to Apple ProRes 422…</source>
-        <translation type="unfinished"></translation>
+        <translation>Apple ProRes 422 වෙත පරිවර්තනය කරන්න…</translation>
     </message>
     <message>
         <source>Convert to edit-friendly format</source>
@@ -18346,19 +18346,19 @@
     </message>
     <message>
         <source>Search by sound, e.g. heavy rain</source>
-        <translation type="unfinished"></translation>
+        <translation>ශබ්දය අනුව සොයන්න, උදා. තද වැස්ස</translation>
     </message>
     <message>
         <source>Search by sound</source>
-        <translation type="unfinished"></translation>
+        <translation>ශබ්දය අනුව සොයන්න</translation>
     </message>
     <message>
         <source>Search by sound needs the audio tagging add-on. Click to get it.</source>
-        <translation type="unfinished"></translation>
+        <translation>ශබ්දය අනුව සෙවීම සඳහා ශ්‍රව්‍ය ටැග් කිරීමේ ඇඩෝනය අවශ්‍ය වේ. එය ලබා ගැනීමට ක්ලික් කරන්න.</translation>
     </message>
     <message>
         <source>Clear search</source>
-        <translation type="unfinished">සෙවීම හිස් කරන්න</translation>
+        <translation>සෙවීම හිස් කරන්න</translation>
     </message>
     <message>
         <source>Expand all</source>
@@ -18402,19 +18402,19 @@
     </message>
     <message>
         <source>Listening to the bin…</source>
-        <translation type="unfinished"></translation>
+        <translation>බින් එකට සවන් දෙමින්…</translation>
     </message>
     <message>
         <source>Type a sound, like heavy rain or applause, and press Enter.</source>
-        <translation type="unfinished"></translation>
+        <translation>තද වැස්ස හෝ අත්පොළසන් වැනි ශබ්දයක් ටයිප් කර Enter ඔබන්න.</translation>
     </message>
     <message>
         <source>Not a sound Drift knows. Closest: %1</source>
-        <translation type="unfinished">Drift හඳුනන ශබ්දයක් නොවේ. ආසන්නතම: %1</translation>
+        <translation>Drift හඳුනන ශබ්දයක් නොවේ. ආසන්නතම: %1</translation>
     </message>
     <message>
         <source>Nothing in the bin sounds like that.</source>
-        <translation type="unfinished"></translation>
+        <translation>බින් එකේ කිසිවක් එලෙස නොඇසේ.</translation>
     </message>
     <message>
         <source>Drag media here, or import more.</source>
@@ -18425,15 +18425,15 @@
     <name>MediaAssetsViewToolbar</name>
     <message>
         <source>Switch to list view</source>
-        <translation type="unfinished"></translation>
+        <translation>ලැයිස්තු දසුනට මාරු වන්න</translation>
     </message>
     <message>
         <source>Switch to tree view</source>
-        <translation type="unfinished"></translation>
+        <translation>රුක් දසුනට මාරු වන්න</translation>
     </message>
     <message>
         <source>Switch to grid view</source>
-        <translation type="unfinished"></translation>
+        <translation>ජාලක දසුනට මාරු වන්න</translation>
     </message>
     <message>
         <source>Grid view</source>
@@ -18547,30 +18547,30 @@
     </message>
     <message>
         <source>Another conversion or media edit is currently running</source>
-        <translation type="unfinished"></translation>
+        <translation>තවත් පරිවර්තනයක් හෝ මාධ්‍ය සංස්කරණයක් දැනට ක්‍රියාත්මක වෙමින් පවතී</translation>
     </message>
     <message>
         <source>Could not create the folder %1</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 ෆෝල්ඩරය සෑදීමට නොහැකි විය</translation>
     </message>
     <message>
         <source>Those clips are already Apple ProRes</source>
-        <translation type="unfinished"></translation>
+        <translation>එම ක්ලිප් දැනටමත් Apple ProRes වේ</translation>
     </message>
     <message>
         <source>No valid video files to transcode</source>
-        <translation type="unfinished"></translation>
+        <translation>පරිවර්තනය කිරීමට වලංගු වීඩියෝ ගොනු නොමැත</translation>
     </message>
     <message numerus="yes">
         <source>Transcoded %n clip(s) to Apple ProRes 422 and relinked</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>ක්ලිප් %nක් Apple ProRes 422 වෙත පරිවර්තනය කර නැවත සම්බන්ධ කරන ලදී</numerusform>
+            <numerusform>ක්ලිප් %nක් Apple ProRes 422 වෙත පරිවර්තනය කර නැවත සම්බන්ධ කරන ලදී</numerusform>
         </translation>
     </message>
     <message>
         <source>ProRes transcoding failed</source>
-        <translation type="unfinished"></translation>
+        <translation>ProRes පරිවර්තනය අසාර්ථක විය</translation>
     </message>
     <message>
         <source>The project was closed before the replace landed</source>
@@ -18625,25 +18625,25 @@
     </message>
     <message>
         <source>Transcoding to Apple ProRes 422 (%1/%2)…</source>
-        <translation type="unfinished"></translation>
+        <translation>Apple ProRes 422 වෙත පරිවර්තනය වෙමින් (%1/%2)…</translation>
     </message>
     <message numerus="yes">
         <source>ProRes transcoding cancelled after %n clip(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>ක්ලිප් %nකට පසු ProRes පරිවර්තනය අවලංගු කරන ලදී</numerusform>
+            <numerusform>ක්ලිප් %nකට පසු ProRes පරිවර්තනය අවලංගු කරන ලදී</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>Transcoded %n clip(s) to Apple ProRes 422, %1 failed</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>ක්ලිප් %nක් Apple ProRes 422 වෙත පරිවර්තනය කරන ලදී, %1ක් අසාර්ථක විය</numerusform>
+            <numerusform>ක්ලිප් %nක් Apple ProRes 422 වෙත පරිවර්තනය කරන ලදී, %1ක් අසාර්ථක විය</numerusform>
         </translation>
     </message>
     <message>
         <source>ProRes transcoding failed: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>ProRes පරිවර්තනය අසාර්ථක විය: %1</translation>
     </message>
     <message>
         <source>Could not refresh “%1”: %2</source>
@@ -18784,11 +18784,11 @@
     </message>
     <message>
         <source>Auto-fit</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්වයංක්‍රීයව සරිලන සේ සකසන්න</translation>
     </message>
     <message>
         <source>The crop box shrinks to stay inside the straightened picture</source>
-        <translation type="unfinished"></translation>
+        <translation>කෙළින් කළ පින්තූරය තුළ රැඳී සිටීමට කප්පාදු කොටුව හැකිලේ</translation>
     </message>
     <message>
         <source>Pause</source>
@@ -18938,87 +18938,87 @@
     <name>MidiProtocol</name>
     <message>
         <source>Mackie Control</source>
-        <translation type="unfinished"></translation>
+        <translation>Mackie Control</translation>
     </message>
     <message>
         <source>HUI</source>
-        <translation type="unfinished"></translation>
+        <translation>HUI</translation>
     </message>
     <message>
         <source>Generic MIDI</source>
-        <translation type="unfinished"></translation>
+        <translation>සාමාන්‍ය MIDI</translation>
     </message>
     <message>
         <source>Bank left</source>
-        <translation type="unfinished"></translation>
+        <translation>බැංකුව වමට</translation>
     </message>
     <message>
         <source>Bank right</source>
-        <translation type="unfinished"></translation>
+        <translation>බැංකුව දකුණට</translation>
     </message>
     <message>
         <source>Rewind</source>
-        <translation type="unfinished"></translation>
+        <translation>ආපසු යවන්න</translation>
     </message>
     <message>
         <source>Fast forward</source>
-        <translation type="unfinished"></translation>
+        <translation>වේගයෙන් ඉදිරියට</translation>
     </message>
     <message>
         <source>Stop</source>
-        <translation type="unfinished">නවත්වන්න</translation>
+        <translation>නවත්වන්න</translation>
     </message>
     <message>
         <source>Play</source>
-        <translation type="unfinished">ධාවනය කරන්න</translation>
+        <translation>ධාවනය කරන්න</translation>
     </message>
     <message>
         <source>Record</source>
-        <translation type="unfinished"></translation>
+        <translation>පටිගත කරන්න</translation>
     </message>
     <message>
         <source>Cursor up</source>
-        <translation type="unfinished"></translation>
+        <translation>කර්සරය ඉහළට</translation>
     </message>
     <message>
         <source>Cursor down</source>
-        <translation type="unfinished"></translation>
+        <translation>කර්සරය පහළට</translation>
     </message>
     <message>
         <source>Cursor left</source>
-        <translation type="unfinished"></translation>
+        <translation>කර්සරය වමට</translation>
     </message>
     <message>
         <source>Cursor right</source>
-        <translation type="unfinished"></translation>
+        <translation>කර්සරය දකුණට</translation>
     </message>
     <message>
         <source>Zoom</source>
-        <translation type="unfinished">විශාලනය</translation>
+        <translation>විශාලනය</translation>
     </message>
     <message>
         <source>Scrub</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්ක්‍රබ් (Scrub)</translation>
     </message>
     <message>
         <source>Rec %1</source>
-        <translation type="unfinished"></translation>
+        <translation>පටිගත %1</translation>
     </message>
     <message>
         <source>Solo %1</source>
-        <translation type="unfinished"></translation>
+        <translation>තනි %1</translation>
     </message>
     <message>
         <source>Mute %1</source>
-        <translation type="unfinished"></translation>
+        <translation>නිහඬ %1</translation>
     </message>
     <message>
         <source>Select %1</source>
-        <translation type="unfinished">%1 තෝරන්න</translation>
+        <translation>%1 තෝරන්න</translation>
     </message>
     <message>
         <source>V-pot press %1</source>
-        <translation type="unfinished"></translation>
+        <translation>V-pot එබීම %1</translation>
     </message>
 </context>
 <context>
@@ -19106,7 +19106,7 @@
     </message>
     <message>
         <source>%1 volume</source>
-        <translation type="unfinished">%1 ශබ්දය</translation>
+        <translation>%1 ශබ්දය</translation>
     </message>
 </context>
 <context>
@@ -19509,73 +19509,73 @@
     <name>NodeGraphEditor</name>
     <message>
         <source>Zoom out</source>
-        <translation type="unfinished">කුඩා කරන්න</translation>
+        <translation>කුඩා කරන්න</translation>
     </message>
     <message>
         <source>Zoom in</source>
-        <translation type="unfinished"></translation>
+        <translation>විශාලනය කරන්න</translation>
     </message>
     <message>
         <source>Fit all</source>
-        <translation type="unfinished"></translation>
+        <translation>සියල්ල සරිලන සේ සකසන්න</translation>
     </message>
     <message>
         <source>Minimap</source>
-        <translation type="unfinished"></translation>
+        <translation>කුඩා සිතියම</translation>
     </message>
     <message>
         <source>Add node…</source>
-        <translation type="unfinished"></translation>
+        <translation>නෝඩය එක් කරන්න…</translation>
     </message>
     <message>
         <source>Paste</source>
-        <translation type="unfinished">අලවන්න</translation>
+        <translation>අලවන්න</translation>
     </message>
     <message>
         <source>Disconnect</source>
-        <translation type="unfinished"></translation>
+        <translation>විසන්ධි කරන්න</translation>
     </message>
     <message>
         <source>Select all</source>
-        <translation type="unfinished">සියල්ල තෝරන්න</translation>
+        <translation>සියල්ල තෝරන්න</translation>
     </message>
     <message>
         <source>Undo</source>
-        <translation type="unfinished">අහෝසි කරන්න</translation>
+        <translation>අහෝසි කරන්න</translation>
     </message>
     <message>
         <source>Redo</source>
-        <translation type="unfinished">නැවත කරන්න</translation>
+        <translation>නැවත කරන්න</translation>
     </message>
     <message>
         <source>Open inspector</source>
-        <translation type="unfinished"></translation>
+        <translation>පරීක්ෂක විවෘත කරන්න</translation>
     </message>
     <message>
         <source>Copy</source>
-        <translation type="unfinished">පිටපත් කරන්න</translation>
+        <translation>පිටපත් කරන්න</translation>
     </message>
     <message>
         <source>Duplicate</source>
-        <translation type="unfinished">අනුපිටපත් කරන්න</translation>
+        <translation>අනුපිටපත් කරන්න</translation>
     </message>
     <message>
         <source>Delete</source>
-        <translation type="unfinished">මකන්න</translation>
+        <translation>මකන්න</translation>
     </message>
 </context>
 <context>
     <name>NodeInputControl</name>
     <message>
         <source>Randomize</source>
-        <translation type="unfinished"></translation>
+        <translation>අහඹු කරන්න</translation>
     </message>
 </context>
 <context>
     <name>NodeMinimap</name>
     <message>
         <source>Empty</source>
-        <translation type="unfinished"></translation>
+        <translation>හිස්</translation>
     </message>
 </context>
 <context>
@@ -19586,11 +19586,11 @@
     </message>
     <message>
         <source>Copied</source>
-        <translation type="unfinished">පිටපත් කරන ලදී</translation>
+        <translation>පිටපත් කරන ලදී</translation>
     </message>
     <message>
         <source>Copy message</source>
-        <translation type="unfinished"></translation>
+        <translation>පණිවිඩය පිටපත් කරන්න</translation>
     </message>
 </context>
 <context>
@@ -19609,11 +19609,11 @@
     </message>
     <message>
         <source>No notifications yet</source>
-        <translation type="unfinished"></translation>
+        <translation>තවමත් දැනුම්දීම් නොමැත</translation>
     </message>
     <message>
         <source>Messages about exports, downloads and errors show up here.</source>
-        <translation type="unfinished"></translation>
+        <translation>නිර්යාත කිරීම්, බාගැනීම් සහ දෝෂ පිළිබඳ පණිවිඩ මෙහි පෙන්වනු ලැබේ.</translation>
     </message>
 </context>
 <context>
@@ -19876,151 +19876,151 @@
     <name>PathActionChips</name>
     <message>
         <source>Pen</source>
-        <translation type="unfinished"></translation>
+        <translation>පෑන</translation>
     </message>
     <message>
         <source>Open path</source>
-        <translation type="unfinished"></translation>
+        <translation>මාර්ගය විවෘත කරන්න</translation>
     </message>
     <message>
         <source>Close path</source>
-        <translation type="unfinished"></translation>
+        <translation>මාර්ගය වසන්න</translation>
     </message>
     <message>
         <source>Done</source>
-        <translation type="unfinished"></translation>
+        <translation>අවසන්</translation>
     </message>
 </context>
 <context>
     <name>PathEditSession</name>
     <message>
         <source>Close path</source>
-        <translation type="unfinished"></translation>
+        <translation>මාර්ගය වසන්න</translation>
     </message>
     <message>
         <source>Move point</source>
-        <translation type="unfinished"></translation>
+        <translation>ලක්ෂ්‍යය ගෙන යන්න</translation>
     </message>
     <message>
         <source>Edit handle</source>
-        <translation type="unfinished"></translation>
+        <translation>හසුරුව සංස්කරණය කරන්න</translation>
     </message>
     <message>
         <source>Bend segment</source>
-        <translation type="unfinished"></translation>
+        <translation>කොටස නවන්න</translation>
     </message>
     <message>
         <source>Move path</source>
-        <translation type="unfinished"></translation>
+        <translation>මාර්ගය ගෙන යන්න</translation>
     </message>
     <message>
         <source>Add point</source>
-        <translation type="unfinished">ලක්ෂ්‍යයක් එක් කරන්න</translation>
+        <translation>ලක්ෂ්‍යයක් එක් කරන්න</translation>
     </message>
     <message>
         <source>Convert point</source>
-        <translation type="unfinished"></translation>
+        <translation>ලක්ෂ්‍යය පරිවර්තනය කරන්න</translation>
     </message>
     <message>
         <source>Delete point</source>
-        <translation type="unfinished">ලක්ෂ්‍යය මකන්න</translation>
+        <translation>ලක්ෂ්‍යය මකන්න</translation>
     </message>
     <message>
         <source>Change point type</source>
-        <translation type="unfinished"></translation>
+        <translation>ලක්ෂ්‍ය වර්ගය වෙනස් කරන්න</translation>
     </message>
     <message>
         <source>Change path</source>
-        <translation type="unfinished"></translation>
+        <translation>මාර්ගය වෙනස් කරන්න</translation>
     </message>
     <message>
         <source>Remove point</source>
-        <translation type="unfinished"></translation>
+        <translation>ලක්ෂ්‍යය ඉවත් කරන්න</translation>
     </message>
 </context>
 <context>
     <name>PathEditor</name>
     <message>
         <source>Nudge points</source>
-        <translation type="unfinished"></translation>
+        <translation>ලක්ෂ්‍ය තල්ලු කරන්න</translation>
     </message>
     <message>
         <source>Tap for a corner point, drag for a smooth one. Tap the first point to close.</source>
-        <translation type="unfinished"></translation>
+        <translation>කොන ලක්ෂ්‍යයක් සඳහා තට්ටු කරන්න, සුමට එකක් සඳහා අදින්න. වැසීමට පළමු ලක්ෂ්‍යය තට්ටු කරන්න.</translation>
     </message>
     <message>
         <source>Click for a corner point, drag for a smooth one. Shift snaps to 45 degrees. Click the first point to close, Enter to finish, Esc to cancel.</source>
-        <translation type="unfinished"></translation>
+        <translation>කොන ලක්ෂ්‍යයක් සඳහා ක්ලික් කරන්න, සුමට එකක් සඳහා අදින්න. Shift අංශක 45ට ස්නැප් කරයි. වැසීමට පළමු ලක්ෂ්‍යය ක්ලික් කරන්න, අවසන් කිරීමට Enter, අවලංගු කිරීමට Esc ඔබන්න.</translation>
     </message>
     <message>
         <source>Click or drag to extend the path. Enter or Esc ends it, Backspace removes the last point.</source>
-        <translation type="unfinished"></translation>
+        <translation>මාර්ගය දිගු කිරීමට ක්ලික් කරන්න හෝ අදින්න. Enter හෝ Esc එය අවසන් කරයි, Backspace අවසන් ලක්ෂ්‍යය ඉවත් කරයි.</translation>
     </message>
     <message>
         <source>Drag points and handles. Tap an edge to add a point, hold a point for more.</source>
-        <translation type="unfinished"></translation>
+        <translation>ලක්ෂ්‍ය සහ හසුරු අදින්න. ලක්ෂ්‍යයක් එක් කිරීමට දාරයක් තට්ටු කරන්න, තවත් විකල්ප සඳහා ලක්ෂ්‍යයක් ඔබාගෙන සිටින්න.</translation>
     </message>
     <message>
         <source>Drag points and handles. Click an edge to add a point, Alt-click a point to switch corner and smooth, Alt-drag a handle to break it, Delete heals.</source>
-        <translation type="unfinished"></translation>
+        <translation>ලක්ෂ්‍ය සහ හසුරු අදින්න. ලක්ෂ්‍යයක් එක් කිරීමට දාරයක් ක්ලික් කරන්න, කොන සහ සුමට අතර මාරු වීමට Alt-ක්ලික් කරන්න, හසුරුවක් කැඩීමට Alt-අදින්න, Delete සුව කරයි (heals).</translation>
     </message>
     <message>
         <source>This path is keyframed: edits are stored as a key at the playhead.</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම මාර්ගය කීෆ්‍රේම කර ඇත: සංස්කරණ ප්ලේහෙඩ් එකේදී කීයක් ලෙස ගබඩා කෙරේ.</translation>
     </message>
     <message>
         <source>Move the playhead over the selected clip</source>
-        <translation type="unfinished">තෝරාගත් ක්ලිප් එක මතට ප්ලේහෙඩ් එක ගෙන යන්න</translation>
+        <translation>තෝරාගත් ක්ලිප් එක මතට ප්ලේහෙඩ් එක ගෙන යන්න</translation>
     </message>
 </context>
 <context>
     <name>PathPointBar</name>
     <message>
         <source>Delete</source>
-        <translation type="unfinished">මකන්න</translation>
+        <translation>මකන්න</translation>
     </message>
     <message>
         <source>Smooth</source>
-        <translation type="unfinished"></translation>
+        <translation>සුමට</translation>
     </message>
     <message>
         <source>Corner</source>
-        <translation type="unfinished"></translation>
+        <translation>කොන</translation>
     </message>
     <message>
         <source>Break handles</source>
-        <translation type="unfinished"></translation>
+        <translation>හසුරු කඩන්න</translation>
     </message>
     <message>
         <source>Heal</source>
-        <translation type="unfinished"></translation>
+        <translation>සුව කරන්න (Heal)</translation>
     </message>
 </context>
 <context>
     <name>PathPointModeRow</name>
     <message>
         <source>Point type</source>
-        <translation type="unfinished"></translation>
+        <translation>ලක්ෂ්‍ය වර්ගය</translation>
     </message>
     <message>
         <source>Corner</source>
-        <translation type="unfinished"></translation>
+        <translation>කොන</translation>
     </message>
     <message>
         <source>Mirrored</source>
-        <translation type="unfinished"></translation>
+        <translation>දර්පණගත (Mirrored)</translation>
     </message>
     <message>
         <source>Aligned</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙළගැස්වූ (Aligned)</translation>
     </message>
     <message>
         <source>Free</source>
-        <translation type="unfinished">Free</translation>
+        <translation>Free</translation>
     </message>
     <message>
         <source>Smooth</source>
-        <translation type="unfinished"></translation>
+        <translation>සුමට</translation>
     </message>
 </context>
 <context>
@@ -20221,38 +20221,38 @@
     <name>PortalScreenCapture</name>
     <message>
         <source>The desktop refused to share the screen.</source>
-        <translation type="unfinished"></translation>
+        <translation>ඩෙස්ක්ටොප් එක තිරය බෙදා ගැනීම ප්‍රතික්ෂේප කළේය.</translation>
     </message>
     <message>
         <source>The desktop shared nothing to record.</source>
-        <translation type="unfinished"></translation>
+        <translation>ඩෙස්ක්ටොප් එක පටිගත කිරීමට කිසිවක් බෙදා ගත්තේ නැත.</translation>
     </message>
     <message>
         <source>The desktop would not open the screen-sharing stream.</source>
-        <translation type="unfinished"></translation>
+        <translation>ඩෙස්ක්ටොප් එක තිර-බෙදාගැනීමේ ප්‍රවාහය විවෘත නොකරනු ඇත.</translation>
     </message>
 </context>
 <context>
     <name>PreferencesController</name>
     <message>
         <source>Choosing a folder isn’t supported on this device.</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම උපාංගයේ ෆෝල්ඩරයක් තේරීමට සහාය නොදක්වයි.</translation>
     </message>
     <message>
         <source>Choose a folder by its full path.</source>
-        <translation type="unfinished"></translation>
+        <translation>එහි සම්පූර්ණ මාර්ගයෙන් ෆෝල්ඩරයක් තෝරන්න.</translation>
     </message>
     <message>
         <source>That folder doesn’t exist.</source>
-        <translation type="unfinished"></translation>
+        <translation>එම ෆෝල්ඩරය නොපවතී.</translation>
     </message>
     <message>
         <source>That is Drift’s own cache. Choose another folder, or pick “In Drift’s cache”.</source>
-        <translation type="unfinished"></translation>
+        <translation>එය Drift හිම කෑෂ් එකයි. වෙනත් ෆෝල්ඩරයක් තෝරන්න, නැතහොත් “Drift හි කෑෂ් එකේ” තෝරන්න.</translation>
     </message>
     <message>
         <source>Drift can’t write to that folder.</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift හට එම ෆෝල්ඩරයට ලිවීමට නොහැක.</translation>
     </message>
     <message>
         <source>Faster preview takes effect after you restart Drift.</source>
@@ -20291,7 +20291,7 @@
     <name>Preview3DMode</name>
     <message>
         <source>Mouse looks · W/A/S/D move · Q/E down/up · Shift faster · Wheel speed (%1×) · Esc or click to finish</source>
-        <translation type="unfinished"></translation>
+        <translation>මවුසය බලයි · W/A/S/D ගමන් කරයි · Q/E පහළ/ඉහළ · Shift වේගවත් · රෝද වේගය (%1×) · අවසන් කිරීමට Esc හෝ ක්ලික් කරන්න</translation>
     </message>
     <message>
         <source>W/A/S/D move · Q/E down/up · Shift faster · Wheel speed (%1×) · Esc or click to finish</source>
@@ -20419,11 +20419,11 @@ If playback stutters, try another.</source>
     <name>PreviewOsdGuidesButton</name>
     <message>
         <source>Guides</source>
-        <translation type="unfinished">මඟපෙන්වුම් රේඛා</translation>
+        <translation>මඟපෙන්වුම් රේඛා</translation>
     </message>
     <message>
         <source>Overlay safe areas and grids so titles and subjects stay framed.</source>
-        <translation type="unfinished"></translation>
+        <translation>මාතෘකා සහ විෂයයන් රාමුව තුළ රැඳී සිටින පරිදි ආරක්ෂිත ප්‍රදේශ සහ ජාලක උඩින් දමන්න.</translation>
     </message>
 </context>
 <context>
@@ -20463,11 +20463,11 @@ If playback stutters, try another.</source>
     <name>PreviewStatusLayer</name>
     <message>
         <source>Stale pre-render</source>
-        <translation type="unfinished"></translation>
+        <translation>පැරණි පෙර-රෙන්ඩරය</translation>
     </message>
     <message>
         <source>Pre-rendered</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙර-රෙන්ඩර් කළ</translation>
     </message>
     <message>
         <source>Nothing to preview yet</source>
@@ -20827,7 +20827,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Edit package ↗</source>
-        <translation type="unfinished"></translation>
+        <translation>පැකේජය සංස්කරණය කරන්න ↗</translation>
     </message>
     <message>
         <source>Package</source>
@@ -21075,9 +21075,9 @@ If playback stutters, try another.</source>
     </message>
     <message numerus="yes">
         <source>Relinked %n clip(s) to ProRes transcodes</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>ක්ලිප් %nක් ProRes පරිවර්තන වෙත නැවත සම්බන්ධ කරන ලදී</numerusform>
+            <numerusform>ක්ලිප් %nක් ProRes පරිවර්තන වෙත නැවත සම්බන්ධ කරන ලදී</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -21093,23 +21093,23 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>This project uses %1 effects, transitions or animations that aren’t installed (%2%3) — they won’t show. Open Extras to install them.</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම ව්‍යාපෘතිය ස්ථාපනය කර නොමැති ප්‍රයෝග, සංක්‍රාන්ති හෝ සජීවිකරණ %1ක් භාවිත කරයි (%2%3) — ඒවා නොපෙන්වනු ඇත. ඒවා ස්ථාපනය කිරීමට අමතර දෑ (Extras) විවෘත කරන්න.</translation>
     </message>
     <message>
         <source>Not enough memory to save the project</source>
-        <translation type="unfinished"></translation>
+        <translation>ව්‍යාපෘතිය සුරැකීමට ප්‍රමාණවත් මතකයක් නොමැත</translation>
     </message>
     <message>
         <source>Couldn’t save the project: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>ව්‍යාපෘතිය සුරැකීමට නොහැකි විය: %1</translation>
     </message>
     <message>
         <source>Couldn’t save the project</source>
-        <translation type="unfinished"></translation>
+        <translation>ව්‍යාපෘතිය සුරැකීමට නොහැකි විය</translation>
     </message>
     <message>
         <source>Project saved without its undo history: the history was too large to save</source>
-        <translation type="unfinished"></translation>
+        <translation>අහෝසි කිරීමේ ඉතිහාසය නොමැතිව ව්‍යාපෘතිය සුරකින ලදී: ඉතිහාසය සුරැකීමට ඉතා විශාල වැඩිය</translation>
     </message>
     <message>
         <source>Couldn’t write %1</source>
@@ -21183,52 +21183,52 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>%1 files open from File › Import/Export…</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 ගොනු ගොනු › ආයාත/නිර්යාත… වෙතින් විවෘත වේ</translation>
     </message>
     <message numerus="yes">
         <source>Imported %1 — %n item(s) left out. See Import/Export for details.</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%1 ආයාත කරන ලදී — අයිතම %nක් ඉතිරි කරන ලදී. විස්තර සඳහා ආයාත/නිර්යාත බලන්න.</numerusform>
+            <numerusform>%1 ආයාත කරන ලදී — අයිතම %nක් ඉතිරි කරන ලදී. විස්තර සඳහා ආයාත/නිර්යාත බලන්න.</numerusform>
         </translation>
     </message>
     <message>
         <source>Imported %1</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 ආයාත කරන ලදී</translation>
     </message>
     <message numerus="yes">
         <source>%n media file(s) could not be found.</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>මාධ්‍ය ගොනු %nක් සොයා ගැනීමට නොහැකි විය.</numerusform>
+            <numerusform>මාධ්‍ය ගොනු %nක් සොයා ගැනීමට නොහැකි විය.</numerusform>
         </translation>
     </message>
     <message>
         <source>%1 isn’t a project folder (there is no project.json in it)</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 යනු ව්‍යාපෘති ෆෝල්ඩරයක් නොවේ (එහි project.json නොමැත)</translation>
     </message>
     <message numerus="yes">
         <source>Project folder loaded, but %n media file(s) could not be found</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>ව්‍යාපෘති ෆෝල්ඩරය පූරණය විය, නමුත් මාධ්‍ය ගොනු %nක් සොයා ගැනීමට නොහැකි විය</numerusform>
+            <numerusform>ව්‍යාපෘති ෆෝල්ඩරය පූරණය විය, නමුත් මාධ්‍ය ගොනු %nක් සොයා ගැනීමට නොහැකි විය</numerusform>
         </translation>
     </message>
     <message>
         <source>Project folder loaded</source>
-        <translation type="unfinished"></translation>
+        <translation>ව්‍යාපෘති ෆෝල්ඩරය පූරණය විය</translation>
     </message>
     <message>
         <source>Detach generated items</source>
-        <translation type="unfinished"></translation>
+        <translation>ජනනය කළ අයිතම වෙන් කරන්න</translation>
     </message>
     <message>
         <source>Detach clip</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිපය වෙන් කරන්න</translation>
     </message>
     <message>
         <source>Exported %1</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 නිර්යාත කරන ලදී</translation>
     </message>
     <message>
         <source>No recovery file found</source>
@@ -21247,203 +21247,203 @@ If playback stutters, try another.</source>
     <name>ProjectFolderBanner</name>
     <message>
         <source>Project folder — %1</source>
-        <translation type="unfinished"></translation>
+        <translation>ව්‍යාපෘති ෆෝල්ඩරය — %1</translation>
     </message>
     <message>
         <source>Dismiss</source>
-        <translation type="unfinished">ඉවත් කරන්න</translation>
+        <translation>ඉවත් කරන්න</translation>
     </message>
 </context>
 <context>
     <name>ProjectFolderController</name>
     <message>
         <source>%1 was changed on disk while you edited it; the version on disk was kept and yours is in .drift/conflicts</source>
-        <translation type="unfinished"></translation>
+        <translation>ඔබ එය සංස්කරණය කරන අතරතුර %1 තැටියේ වෙනස් විය; තැටියේ ඇති අනුවාදය තබා ගත් අතර ඔබේ එක .drift/conflicts හි ඇත</translation>
     </message>
     <message numerus="yes">
         <source> and %n more</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform> සහ තවත් %nක්</numerusform>
+            <numerusform> සහ තවත් %nක්</numerusform>
         </translation>
     </message>
     <message>
         <source>The project folder has no project.json (moved or deleted?)</source>
-        <translation type="unfinished"></translation>
+        <translation>ව්‍යාපෘති ෆෝල්ඩරයේ project.json නොමැත (ගෙන ගොස් හෝ මකා දමා ඇත්ද?)</translation>
     </message>
     <message>
         <source>External edit: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>බාහිර සංස්කරණය: %1</translation>
     </message>
     <message>
         <source>Template render finished</source>
-        <translation type="unfinished"></translation>
+        <translation>අච්චු රෙන්ඩරය අවසන්</translation>
     </message>
     <message>
         <source>Template render failed</source>
-        <translation type="unfinished"></translation>
+        <translation>අච්චු රෙන්ඩරය අසාර්ථක විය</translation>
     </message>
     <message>
         <source>Could not start the renderer</source>
-        <translation type="unfinished"></translation>
+        <translation>රෙන්ඩරය ආරම්භ කිරීමට නොහැකි විය</translation>
     </message>
     <message>
         <source>Rendering a template needs a desktop build</source>
-        <translation type="unfinished"></translation>
+        <translation>අච්චුවක් රෙන්ඩර් කිරීමට ඩෙස්ක්ටොප් ගොඩනැගීමක් අවශ්‍ය වේ</translation>
     </message>
     <message>
         <source>%1 already exists and isn’t empty</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 දැනටමත් පවතින අතර එය හිස් නොවේ</translation>
     </message>
     <message>
         <source>Saved as project folder %1</source>
-        <translation type="unfinished"></translation>
+        <translation>ව්‍යාපෘති ෆෝල්ඩරය %1 ලෙස සුරකින ලදී</translation>
     </message>
 </context>
 <context>
     <name>ProjectHealthDialog</name>
     <message>
         <source>Missing media</source>
-        <translation type="unfinished"></translation>
+        <translation>අස්ථානගත වූ මාධ්‍ය</translation>
     </message>
     <message>
         <source>Missing asset</source>
-        <translation type="unfinished"></translation>
+        <translation>අස්ථානගත වූ වත්කම</translation>
     </message>
     <message>
         <source>Asset mismatch</source>
-        <translation type="unfinished"></translation>
+        <translation>වත්කම් නොගැළපීම</translation>
     </message>
     <message>
         <source>Past end of media</source>
-        <translation type="unfinished"></translation>
+        <translation>මාධ්‍යයේ අවසානය ඉක්මවා ඇත</translation>
     </message>
     <message>
         <source>Orphaned effect</source>
-        <translation type="unfinished"></translation>
+        <translation>අනාථ වූ ප්‍රයෝගය</translation>
     </message>
     <message>
         <source>Broken link</source>
-        <translation type="unfinished"></translation>
+        <translation>බිඳුණු සබැඳිය</translation>
     </message>
     <message>
         <source>Dangling transition</source>
-        <translation type="unfinished"></translation>
+        <translation>එල්ලෙන සංක්‍රාන්තිය</translation>
     </message>
     <message>
         <source>Empty lane</source>
-        <translation type="unfinished"></translation>
+        <translation>හිස් මංතීරුව</translation>
     </message>
     <message>
         <source>Overlap</source>
-        <translation type="unfinished">අතිච්ඡාදනය (Overlap)</translation>
+        <translation>අතිච්ඡාදනය (Overlap)</translation>
     </message>
     <message>
         <source>Unused asset</source>
-        <translation type="unfinished"></translation>
+        <translation>භාවිත නොකළ වත්කම</translation>
     </message>
     <message>
         <source>Project health</source>
-        <translation type="unfinished"></translation>
+        <translation>ව්‍යාපෘති සෞඛ්‍යය</translation>
     </message>
     <message>
         <source>Close</source>
-        <translation type="unfinished">වසන්න</translation>
+        <translation>වසන්න</translation>
     </message>
     <message numerus="yes">
         <source>Relinked %n file(s), %1 still missing</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>ගොනු %nක් නැවත සම්බන්ධ කරන ලදී, %1ක් තවමත් අස්ථානගතයි</numerusform>
+            <numerusform>ගොනු %nක් නැවත සම්බන්ධ කරන ලදී, %1ක් තවමත් අස්ථානගතයි</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>Relinked %n file(s)</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>ගොනු %nක් නැවත සම්බන්ධ කරන ලදී</numerusform>
             <numerusform>ගොනු %nක් නැවත සම්බන්ධ කරන ලදී</numerusform>
         </translation>
     </message>
     <message>
         <source>Search folder for missing media</source>
-        <translation type="unfinished"></translation>
+        <translation>අස්ථානගත මාධ්‍ය සඳහා ෆෝල්ඩරය සොයන්න</translation>
     </message>
     <message>
         <source>Remove unused assets</source>
-        <translation type="unfinished"></translation>
+        <translation>භාවිත නොකළ වත්කම් ඉවත් කරන්න</translation>
     </message>
     <message>
         <source>Remove</source>
-        <translation type="unfinished">ඉවත් කරන්න</translation>
+        <translation>ඉවත් කරන්න</translation>
     </message>
     <message numerus="yes">
         <source>Removed %n asset(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>වත්කම් %nක් ඉවත් කරන ලදී</numerusform>
+            <numerusform>වත්කම් %nක් ඉවත් කරන ලදී</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>These %n asset(s) are not used by any clip. Removing them can be undone.</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>මෙම වත්කම් %n කිසිදු ක්ලිපයක් මගින් භාවිත නොකෙරේ. ඒවා ඉවත් කිරීම අහෝසි කළ හැකිය.</numerusform>
+            <numerusform>මෙම වත්කම් %n කිසිදු ක්ලිපයක් මගින් භාවිත නොකෙරේ. ඒවා ඉවත් කිරීම අහෝසි කළ හැකිය.</numerusform>
         </translation>
     </message>
     <message>
         <source>Relink folder</source>
-        <translation type="unfinished"></translation>
+        <translation>ෆෝල්ඩරය නැවත සම්බන්ධ කරන්න</translation>
     </message>
     <message>
         <source>Relink</source>
-        <translation type="unfinished">නැවත සම්බන්ධ කරන්න</translation>
+        <translation>නැවත සම්බන්ධ කරන්න</translation>
     </message>
     <message>
         <source>Missing files under the old folder are pointed at the same place under the new one.</source>
-        <translation type="unfinished"></translation>
+        <translation>පැරණි ෆෝල්ඩරය යටතේ ඇති අස්ථානගත ගොනු නව ෆෝල්ඩරය යටතේ එම ස්ථානයටම යොමු කෙරේ.</translation>
     </message>
     <message>
         <source>Old folder</source>
-        <translation type="unfinished"></translation>
+        <translation>පැරණි ෆෝල්ඩරය</translation>
     </message>
     <message>
         <source>D:/footage</source>
-        <translation type="unfinished"></translation>
+        <translation>D:/footage</translation>
     </message>
     <message>
         <source>New folder</source>
-        <translation type="unfinished">නව ෆෝල්ඩරය</translation>
+        <translation>නව ෆෝල්ඩරය</translation>
     </message>
     <message>
         <source>Browse…</source>
-        <translation type="unfinished"></translation>
+        <translation>පිරික්සන්න…</translation>
     </message>
     <message>
         <source>No problems found.</source>
-        <translation type="unfinished"></translation>
+        <translation>ගැටලු කිසිවක් හමු නොවීය.</translation>
     </message>
     <message numerus="yes">
         <source>%n finding(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>සොයාගැනීම් %nක්</numerusform>
+            <numerusform>සොයාගැනීම් %nක්</numerusform>
         </translation>
     </message>
     <message>
         <source>(first %1 listed)</source>
-        <translation type="unfinished"></translation>
+        <translation>(පළමු %1 ලැයිස්තුගත කර ඇත)</translation>
     </message>
     <message>
         <source>Remove unused assets…</source>
-        <translation type="unfinished"></translation>
+        <translation>භාවිත නොකළ වත්කම් ඉවත් කරන්න…</translation>
     </message>
     <message>
         <source>Relink folder…</source>
-        <translation type="unfinished"></translation>
+        <translation>ෆෝල්ඩරය නැවත සම්බන්ධ කරන්න…</translation>
     </message>
     <message>
         <source>Search folder for missing media…</source>
-        <translation type="unfinished"></translation>
+        <translation>අස්ථානගත මාධ්‍ය සඳහා ෆෝල්ඩරය සොයන්න…</translation>
     </message>
 </context>
 <context>
@@ -21567,47 +21567,47 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Select a clip to…</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙය සඳහා ක්ලිපයක් තෝරන්න…</translation>
     </message>
     <message>
         <source>Captions</source>
-        <translation type="unfinished"></translation>
+        <translation>උපසිරැසි</translation>
     </message>
     <message>
         <source>Open the subtitle cues to generate or edit captions</source>
-        <translation type="unfinished"></translation>
+        <translation>උපසිරැසි ජනනය කිරීමට හෝ සංස්කරණය කිරීමට උපසිරැසි cue විවෘත කරන්න</translation>
     </message>
     <message>
         <source>Speed</source>
-        <translation type="unfinished">වේගය</translation>
+        <translation>වේගය</translation>
     </message>
     <message>
         <source>Select the clip at the playhead and open its Speed tab</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්ලේහෙඩ් එකේ ඇති ක්ලිපය තෝරා එහි වේග ටැබය විවෘත කරන්න</translation>
     </message>
     <message>
         <source>Look</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙනුම (Look)</translation>
     </message>
     <message>
         <source>Select the clip at the playhead and open its Effects tab</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්ලේහෙඩ් එකේ ඇති ක්ලිපය තෝරා එහි ප්‍රයෝග ටැබය විවෘත කරන්න</translation>
     </message>
     <message>
         <source>Text</source>
-        <translation type="unfinished">පෙළ</translation>
+        <translation>පෙළ</translation>
     </message>
     <message>
         <source>Select the clip at the playhead and open its Text tab</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්ලේහෙඩ් එකේ ඇති ක්ලිපය තෝරා එහි පෙළ ටැබය විවෘත කරන්න</translation>
     </message>
     <message>
         <source>Background</source>
-        <translation type="unfinished">පසුබිම</translation>
+        <translation>පසුබිම</translation>
     </message>
     <message>
         <source>Open Masking to remove or replace the background</source>
-        <translation type="unfinished"></translation>
+        <translation>පසුබිම ඉවත් කිරීමට හෝ ප්‍රතිස්ථාපනය කිරීමට ආවරණ විවෘත කරන්න</translation>
     </message>
 </context>
 <context>
@@ -21618,7 +21618,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Name, notes and basic details of the clip.</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිපයේ නම, සටහන් සහ මූලික විස්තර.</translation>
     </message>
     <message>
         <source>Text</source>
@@ -21626,7 +21626,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Edit the words, font, colour and animation.</source>
-        <translation type="unfinished"></translation>
+        <translation>වචන, අකුරු, වර්ණය සහ සජීවිකරණය සංස්කරණය කරන්න.</translation>
     </message>
     <message>
         <source>Shape</source>
@@ -21634,7 +21634,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Fill, outline and corners of the shape.</source>
-        <translation type="unfinished"></translation>
+        <translation>හැඩයේ පිරවුම, දළ සටහන සහ කොන්.</translation>
     </message>
     <message>
         <source>Motion</source>
@@ -21642,7 +21642,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Edit the animated vector graphic.</source>
-        <translation type="unfinished"></translation>
+        <translation>සජීවිකරණ දෛශික ග්‍රැෆිකය සංස්කරණය කරන්න.</translation>
     </message>
     <message>
         <source>3D Model</source>
@@ -21650,7 +21650,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Position and light the 3D model.</source>
-        <translation type="unfinished"></translation>
+        <translation>3D ආකෘතිය ස්ථානගත කර ආලෝකමත් කරන්න.</translation>
     </message>
     <message>
         <source>PDF</source>
@@ -21658,7 +21658,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Choose the pages to show.</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙන්විය යුතු පිටු තෝරන්න.</translation>
     </message>
     <message>
         <source>Procedural</source>
@@ -21666,15 +21666,15 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Adjust the generated visual.</source>
-        <translation type="unfinished"></translation>
+        <translation>ජනනය කළ දෘශ්‍යය සකසන්න.</translation>
     </message>
     <message>
         <source>Generator</source>
-        <translation type="unfinished"></translation>
+        <translation>උත්පාදකය</translation>
     </message>
     <message>
         <source>Adjust the generated picture.</source>
-        <translation type="unfinished"></translation>
+        <translation>ජනනය කළ පින්තූරය සකසන්න.</translation>
     </message>
     <message>
         <source>Subtitles</source>
@@ -21682,7 +21682,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Edit caption lines and their timing.</source>
-        <translation type="unfinished"></translation>
+        <translation>උපසිරැසි පේළි සහ ඒවායේ වේලාවන් සංස්කරණය කරන්න.</translation>
     </message>
     <message>
         <source>Transform</source>
@@ -21690,7 +21690,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Move, scale, rotate and crop the clip on the canvas.</source>
-        <translation type="unfinished"></translation>
+        <translation>කැන්වසය මත ක්ලිපය ගෙන යන්න, පරිමාණය කරන්න, කරකවන්න සහ කප්පාදු කරන්න.</translation>
     </message>
     <message>
         <source>Camera</source>
@@ -21698,7 +21698,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Pan, zoom and move the viewpoint.</source>
-        <translation type="unfinished"></translation>
+        <translation>දසුන් ලක්ෂ්‍යය පෑන් කරන්න, විශාලනය කරන්න සහ ගෙන යන්න.</translation>
     </message>
     <message>
         <source>Stabilization</source>
@@ -21706,7 +21706,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Smooth out shaky handheld footage.</source>
-        <translation type="unfinished"></translation>
+        <translation>සෙලවෙන අතින් ගත් දර්ශන සුමට කරන්න.</translation>
     </message>
     <message>
         <source>Animation</source>
@@ -21714,7 +21714,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Add intro, outro and looping motion.</source>
-        <translation type="unfinished"></translation>
+        <translation>ආරම්භක, අවසන් සහ ලූප් වන චලන එක් කරන්න.</translation>
     </message>
     <message>
         <source>Audio</source>
@@ -21722,7 +21722,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Volume, fades, noise removal and ducking.</source>
-        <translation type="unfinished"></translation>
+        <translation>ශබ්ද මට්ටම, මැකී යාම්, ඝෝෂා ඉවත් කිරීම සහ ඩකින්.</translation>
     </message>
     <message>
         <source>Speed</source>
@@ -21730,7 +21730,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Slow down, speed up, reverse or ramp the speed.</source>
-        <translation type="unfinished"></translation>
+        <translation>මන්දගාමී කරන්න, වේගවත් කරන්න, ප්‍රතිවර්ත කරන්න හෝ වේගය අනුක්‍රමණය කරන්න.</translation>
     </message>
     <message>
         <source>Blending</source>
@@ -21738,7 +21738,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Opacity and how the clip mixes with layers below.</source>
-        <translation type="unfinished"></translation>
+        <translation>පාරාන්ධතාව සහ ක්ලිපය පහළ ස්තර සමඟ මිශ්‍ර වන ආකාරය.</translation>
     </message>
     <message>
         <source>Masks</source>
@@ -21746,7 +21746,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Show only part of the clip, or remove its background.</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිපයේ කොටසක් පමණක් පෙන්වන්න, නැතහොත් එහි පසුබිම ඉවත් කරන්න.</translation>
     </message>
     <message>
         <source>Effects</source>
@@ -21754,7 +21754,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Filters, blurs and colour looks on this clip.</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම ක්ලිපයේ පෙරහන්, බොඳ කිරීම් සහ වර්ණ පෙනුම.</translation>
     </message>
     <message>
         <source>Audio FX</source>
@@ -21762,7 +21762,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Echo, EQ and other sound effects.</source>
-        <translation type="unfinished"></translation>
+        <translation>දෝංකාරය, EQ සහ අනෙකුත් ශබ්ද ප්‍රයෝග.</translation>
     </message>
     <message>
         <source>Transition</source>
@@ -21770,15 +21770,15 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>How this clip blends into the next one.</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම ක්ලිපය ඊළඟ එකට මුසු වන ආකාරය.</translation>
     </message>
     <message>
         <source>Move the playhead over a clip first</source>
-        <translation type="unfinished"></translation>
+        <translation>පළමුව ප්ලේහෙඩ් එක ක්ලිපයක් මතට ගෙන යන්න</translation>
     </message>
     <message>
         <source>The clip at the playhead has no %1 tab</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්ලේහෙඩ් එකේ ඇති ක්ලිපයට %1 ටැබයක් නොමැත</translation>
     </message>
     <message>
         <source>Select a clip to edit its %1</source>
@@ -21805,11 +21805,11 @@ If playback stutters, try another.</source>
     <name>PropertiesSuggestionStrip</name>
     <message>
         <source>Do it</source>
-        <translation type="unfinished"></translation>
+        <translation>එය කරන්න</translation>
     </message>
     <message>
         <source>Not now</source>
-        <translation type="unfinished">දැන් නොවේ</translation>
+        <translation>දැන් නොවේ</translation>
     </message>
 </context>
 <context>
@@ -21832,7 +21832,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Reset %1</source>
-        <translation type="unfinished">%1 යළි සකසන්න</translation>
+        <translation>%1 යළි සකසන්න</translation>
     </message>
     <message>
         <source>Easing: %1 — click to change</source>
@@ -22098,51 +22098,51 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>The archive has no definition.json or manifest.xml, so it is not a Premiere motion graphics template.</source>
-        <translation type="unfinished"></translation>
+        <translation>ලේඛනාගාරයේ definition.json හෝ manifest.xml නොමැති බැවින් එය Premiere චලන ග්‍රැෆික් අච්චුවක් නොවේ.</translation>
     </message>
     <message>
         <source>The template size was not found; 1920x1080 was assumed.</source>
-        <translation type="unfinished"></translation>
+        <translation>අච්චු ප්‍රමාණය හමු නොවීය; 1920x1080 උපකල්පනය කරන ලදී.</translation>
     </message>
     <message>
         <source>The template frame rate was not found; 30 fps was assumed.</source>
-        <translation type="unfinished"></translation>
+        <translation>අච්චු රාමු අනුපාතය හමු නොවීය; 30 fps උපකල්පනය කරන ලදී.</translation>
     </message>
     <message>
         <source>The template duration was not found; 5 seconds was assumed.</source>
-        <translation type="unfinished"></translation>
+        <translation>අච්චු කාලසීමාව හමු නොවීය; තත්පර 5ක් උපකල්පනය කරන ලදී.</translation>
     </message>
     <message>
         <source>The bundled Premiere project is imported as tracks. Its effects, transitions and keyframes are not reproduced.</source>
-        <translation type="unfinished"></translation>
+        <translation>පොදි බැඳි Premiere ව්‍යාපෘතිය ට්‍රැක් ලෙස ආයාත කෙරේ. එහි ප්‍රයෝග, සංක්‍රාන්ති සහ කීෆ්‍රේම ප්‍රතිනිෂ්පාදනය නොකෙරේ.</translation>
     </message>
     <message>
         <source>Text properties are not applied when the template bundles a Premiere project.</source>
-        <translation type="unfinished"></translation>
+        <translation>අච්චුව Premiere ව්‍යාපෘතියක් පොදි බැඳ ඇති විට පෙළ ගුණාංග යොදනු නොලැබේ.</translation>
     </message>
     <message>
         <source>Media files are added to the bin only, not placed on the timeline.</source>
-        <translation type="unfinished"></translation>
+        <translation>මාධ්‍ය ගොනු කාලරේඛාවේ තබනු නොලැබ බින් එකට පමණක් එක් කෙරේ.</translation>
     </message>
     <message>
         <source>Text is placed at a guessed position and size. The template&apos;s layout, font weight and animation are not reproduced.</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙළ අනුමාන කළ ස්ථානයක සහ ප්‍රමාණයක තබනු ලැබේ. අච්චුවේ පිරිසැලසුම, අකුරු බර සහ සජීවිකරණය ප්‍රතිනිෂ්පාදනය නොකෙරේ.</translation>
     </message>
     <message>
         <source>Image controls are not applied.</source>
-        <translation type="unfinished"></translation>
+        <translation>රූප පාලන යොදනු නොලැබේ.</translation>
     </message>
     <message>
         <source>Controls of type &quot;%1&quot; are not applied.</source>
-        <translation type="unfinished"></translation>
+        <translation>"%1" වර්ගයේ පාලන යොදනු නොලැබේ.</translation>
     </message>
     <message>
         <source>The template size and frame rate are applied only to an empty project.</source>
-        <translation type="unfinished"></translation>
+        <translation>අච්චු ප්‍රමාණය සහ රාමු අනුපාතය යොදනු ලබන්නේ හිස් ව්‍යාපෘතියකට පමණි.</translation>
     </message>
     <message>
         <source>The template has no text or media that this import can use.</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම ආයාත කිරීමට භාවිත කළ හැකි පෙළ හෝ මාධ්‍ය අච්චුවේ නොමැත.</translation>
     </message>
     <message>
         <source>Could not open file: %1</source>
@@ -22234,138 +22234,138 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Release to delete</source>
-        <translation type="unfinished"></translation>
+        <translation>මැකීමට අතහරින්න</translation>
     </message>
     <message>
         <source>In %1 → Out %2</source>
-        <translation type="unfinished">In %1 → Out %2</translation>
+        <translation>In %1 → Out %2</translation>
     </message>
     <message>
         <source>Note %1 (ch %2)</source>
-        <translation type="unfinished"></translation>
+        <translation>සටහන %1 (ch %2)</translation>
     </message>
     <message>
         <source>Pitch bend (ch %1)</source>
-        <translation type="unfinished"></translation>
+        <translation>තාර නැමීම (Pitch bend) (ch %1)</translation>
     </message>
     <message>
         <source>NRPN %1 (ch %2)</source>
-        <translation type="unfinished"></translation>
+        <translation>NRPN %1 (ch %2)</translation>
     </message>
     <message>
         <source>CC %1 fine (ch %2)</source>
-        <translation type="unfinished"></translation>
+        <translation>CC %1 සියුම් (ch %2)</translation>
     </message>
     <message>
         <source>CC %1 (ch %2)</source>
-        <translation type="unfinished"></translation>
+        <translation>CC %1 (ch %2)</translation>
     </message>
     <message>
         <source>Fader %1</source>
-        <translation type="unfinished"></translation>
+        <translation>ෆේඩරය %1</translation>
     </message>
     <message>
         <source>V-pot %1</source>
-        <translation type="unfinished"></translation>
+        <translation>V-pot %1</translation>
     </message>
     <message>
         <source>Master fader</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්‍රධාන ෆේඩරය</translation>
     </message>
     <message>
         <source>Jog wheel</source>
-        <translation type="unfinished"></translation>
+        <translation>ජොග් රෝදය (Jog wheel)</translation>
     </message>
     <message>
         <source>Select %1</source>
-        <translation type="unfinished">%1 තෝරන්න</translation>
+        <translation>%1 තෝරන්න</translation>
     </message>
     <message>
         <source>Mute %1</source>
-        <translation type="unfinished"></translation>
+        <translation>නිහඬ %1</translation>
     </message>
     <message>
         <source>Solo %1</source>
-        <translation type="unfinished"></translation>
+        <translation>තනි %1</translation>
     </message>
     <message>
         <source>Rec %1</source>
-        <translation type="unfinished"></translation>
+        <translation>පටිගත %1</translation>
     </message>
     <message>
         <source>Play</source>
-        <translation type="unfinished">ධාවනය කරන්න</translation>
+        <translation>ධාවනය කරන්න</translation>
     </message>
     <message>
         <source>Stop</source>
-        <translation type="unfinished">නවත්වන්න</translation>
+        <translation>නවත්වන්න</translation>
     </message>
     <message>
         <source>Step back</source>
-        <translation type="unfinished"></translation>
+        <translation>පියවරක් පසුපසට</translation>
     </message>
     <message>
         <source>Step forward</source>
-        <translation type="unfinished"></translation>
+        <translation>පියවරක් ඉදිරියට</translation>
     </message>
     <message>
         <source>%1 trackball X</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 ට්‍රැක්බෝලය X</translation>
     </message>
     <message>
         <source>%1 trackball Y</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 ට්‍රැක්බෝලය Y</translation>
     </message>
     <message>
         <source>%1 ring</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 මුදුව</translation>
     </message>
     <message>
         <source>Look pad X</source>
-        <translation type="unfinished"></translation>
+        <translation>බැලීමේ පෑඩය X</translation>
     </message>
     <message>
         <source>Look pad Y</source>
-        <translation type="unfinished"></translation>
+        <translation>බැලීමේ පෑඩය Y</translation>
     </message>
     <message>
         <source>Gyro yaw</source>
-        <translation type="unfinished"></translation>
+        <translation>ගයිරෝ yaw</translation>
     </message>
     <message>
         <source>Gyro pitch</source>
-        <translation type="unfinished"></translation>
+        <translation>ගයිරෝ pitch</translation>
     </message>
     <message>
         <source>Not a valid VEGAS Pro project file</source>
-        <translation type="unfinished"></translation>
+        <translation>වලංගු VEGAS Pro ව්‍යාපෘති ගොනුවක් නොවේ</translation>
     </message>
     <message>
         <source>The VEGAS Pro project header is corrupted</source>
-        <translation type="unfinished"></translation>
+        <translation>VEGAS Pro ව්‍යාපෘති ශීර්ෂය දූෂිත වී ඇත</translation>
     </message>
     <message>
         <source>No timeline tracks found in the VEGAS Pro project</source>
-        <translation type="unfinished"></translation>
+        <translation>VEGAS Pro ව්‍යාපෘතියේ කාලරේඛා ට්‍රැක් හමු නොවීය</translation>
     </message>
     <message>
         <source>ZIP archive is empty</source>
-        <translation type="unfinished"></translation>
+        <translation>ZIP ලේඛනාගාරය හිස්ය</translation>
     </message>
 </context>
 <context>
     <name>QuickAddPopup</name>
     <message>
         <source>Add and connect…</source>
-        <translation type="unfinished"></translation>
+        <translation>එක් කර සම්බන්ධ කරන්න…</translation>
     </message>
     <message>
         <source>Search nodes…</source>
-        <translation type="unfinished"></translation>
+        <translation>නෝඩ් සොයන්න…</translation>
     </message>
     <message>
         <source>No matching nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>ගැළපෙන නෝඩ් නොමැත</translation>
     </message>
 </context>
 <context>
@@ -22418,267 +22418,267 @@ If playback stutters, try another.</source>
     <name>QuickSetupAgenticPage</name>
     <message>
         <source>None</source>
-        <translation type="unfinished">කිසිවක් නැත</translation>
+        <translation>කිසිවක් නැත</translation>
     </message>
     <message>
         <source>Hide the AI workspaces and the Ask button</source>
-        <translation type="unfinished"></translation>
+        <translation>AI වැඩබිම් සහ අසන්න බොත්තම සඟවන්න</translation>
     </message>
     <message>
         <source>Some</source>
-        <translation type="unfinished"></translation>
+        <translation>ටිකක්</translation>
     </message>
     <message>
         <source>Keep AI tools and Ask within reach</source>
-        <translation type="unfinished"></translation>
+        <translation>AI මෙවලම් සහ අසන්න ළඟින් තබා ගන්න</translation>
     </message>
     <message>
         <source>Lots</source>
-        <translation type="unfinished"></translation>
+        <translation>ගොඩක්</translation>
     </message>
     <message>
         <source>AI agents are part of how I edit</source>
-        <translation type="unfinished"></translation>
+        <translation>AI නියෝජිතයින් මා සංස්කරණය කරන ආකාරයේ කොටසකි</translation>
     </message>
     <message>
         <source>Will you work with AI agents?</source>
-        <translation type="unfinished"></translation>
+        <translation>ඔබ AI නියෝජිතයින් සමඟ වැඩ කරන්නේද?</translation>
     </message>
     <message>
         <source>Drift can be driven by assistants such as Claude through MCP. Choose how much of that to show.</source>
-        <translation type="unfinished"></translation>
+        <translation>MCP හරහා Claude වැනි සහායකයින් මගින් Drift මෙහෙයවිය හැකිය. එයින් කොපමණ ප්‍රමාණයක් පෙන්විය යුතුද යන්න තෝරන්න.</translation>
     </message>
 </context>
 <context>
     <name>QuickSetupDownloads</name>
     <message>
         <source>Needs a newer version of Drift.</source>
-        <translation type="unfinished">Drift හි නව අනුවාදයක් අවශ්‍ය වේ.</translation>
+        <translation>Drift හි නව අනුවාදයක් අවශ්‍ය වේ.</translation>
     </message>
     <message>
         <source>Not available in the download store.</source>
-        <translation type="unfinished">බාගැනීම් ගබඩාවේ ලබාගත නොහැක.</translation>
+        <translation>බාගැනීම් ගබඩාවේ ලබාගත නොහැක.</translation>
     </message>
     <message>
         <source>The download failed.</source>
-        <translation type="unfinished">බාගැනීම අසාර්ථක විය.</translation>
+        <translation>බාගැනීම අසාර්ථක විය.</translation>
     </message>
 </context>
 <context>
     <name>QuickSetupExperiencePage</name>
     <message>
         <source>First time</source>
-        <translation type="unfinished"></translation>
+        <translation>පළමු වරට</translation>
     </message>
     <message>
         <source>Fewer workspaces, labelled tabs and hints as you go</source>
-        <translation type="unfinished"></translation>
+        <translation>අඩු වැඩබිම්, ලේබල් කළ ටැබ් සහ ඔබ යන විට ඉඟි</translation>
     </message>
     <message>
         <source>Some experience</source>
-        <translation type="unfinished"></translation>
+        <translation>යම් අත්දැකීමක් ඇත</translation>
     </message>
     <message>
         <source>All the usual tools, labels and hints</source>
-        <translation type="unfinished"></translation>
+        <translation>සාමාන්‍ය මෙවලම්, ලේබල් සහ ඉඟි සියල්ල</translation>
     </message>
     <message>
         <source>Pro</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්‍රවීණ (Pro)</translation>
     </message>
     <message>
         <source>Every workspace, compact tabs and no hints</source>
-        <translation type="unfinished"></translation>
+        <translation>සෑම වැඩබිමක්ම, සංයුක්ත ටැබ් සහ ඉඟි නොමැත</translation>
     </message>
     <message>
         <source>How much editing have you done?</source>
-        <translation type="unfinished"></translation>
+        <translation>ඔබ කොපමණ සංස්කරණ කටයුතු කර තිබේද?</translation>
     </message>
     <message>
         <source>This decides how much Drift shows at first. Anything hidden stays reachable from search (Ctrl+K) and in Settings.</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙය මුලින්ම Drift කොපමණ පෙන්වන්නේද යන්න තීරණය කරයි. සැඟවුණු ඕනෑම දෙයක් සෙවුමෙන් (Ctrl+K) සහ සැකසීම් තුළින් ළඟා විය හැකිය.</translation>
     </message>
 </context>
 <context>
     <name>QuickSetupFinishPage</name>
     <message>
         <source>YouTube</source>
-        <translation type="unfinished">YouTube</translation>
+        <translation>YouTube</translation>
     </message>
     <message>
         <source>Shorts</source>
-        <translation type="unfinished"></translation>
+        <translation>Shorts</translation>
     </message>
     <message>
         <source>Films</source>
-        <translation type="unfinished"></translation>
+        <translation>චිත්‍රපට</translation>
     </message>
     <message>
         <source>Podcasts</source>
-        <translation type="unfinished"></translation>
+        <translation>පොඩ්කාස්ට්</translation>
     </message>
     <message>
         <source>Tutorials</source>
-        <translation type="unfinished"></translation>
+        <translation>නිබන්ධන</translation>
     </message>
     <message>
         <source>First time</source>
-        <translation type="unfinished"></translation>
+        <translation>පළමු වරට</translation>
     </message>
     <message>
         <source>Some experience</source>
-        <translation type="unfinished"></translation>
+        <translation>යම් අත්දැකීමක් ඇත</translation>
     </message>
     <message>
         <source>Pro</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්‍රවීණ (Pro)</translation>
     </message>
     <message>
         <source>Start a YouTube project</source>
-        <translation type="unfinished"></translation>
+        <translation>YouTube ව්‍යාපෘතියක් අරඹන්න</translation>
     </message>
     <message>
         <source>Start a vertical project</source>
-        <translation type="unfinished"></translation>
+        <translation>සිරස් ව්‍යාපෘතියක් අරඹන්න</translation>
     </message>
     <message>
         <source>Start a widescreen project</source>
-        <translation type="unfinished"></translation>
+        <translation>පුළුල් තිර ව්‍යාපෘතියක් අරඹන්න</translation>
     </message>
     <message>
         <source>Start a podcast project</source>
-        <translation type="unfinished"></translation>
+        <translation>පොඩ්කාස්ට් ව්‍යාපෘතියක් අරඹන්න</translation>
     </message>
     <message>
         <source>Start a tutorial project</source>
-        <translation type="unfinished"></translation>
+        <translation>නිබන්ධන ව්‍යාපෘතියක් අරඹන්න</translation>
     </message>
     <message>
         <source>You&apos;re all set</source>
-        <translation type="unfinished">සියල්ල සූදානම්</translation>
+        <translation>සියල්ල සූදානම්</translation>
     </message>
     <message>
         <source>Your Drift: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>ඔබේ Drift: %1</translation>
     </message>
     <message>
         <source>Open the editor</source>
-        <translation type="unfinished"></translation>
+        <translation>සංස්කාරකය විවෘත කරන්න</translation>
     </message>
     <message>
         <source>Add-ons installed</source>
-        <translation type="unfinished"></translation>
+        <translation>ඇඩෝන ස්ථාපනය කරන ලදී</translation>
     </message>
     <message>
         <source>Installing add-ons: %1 of %2</source>
-        <translation type="unfinished"></translation>
+        <translation>ඇඩෝන ස්ථාපනය වෙමින්: %2න් %1ක්</translation>
     </message>
     <message>
         <source>You can continue now. Downloads carry on in the editor.</source>
-        <translation type="unfinished"></translation>
+        <translation>ඔබට දැන් ඉදිරියට යා හැකිය. බාගැනීම් සංස්කාරකයේ දිගටම සිදු වේ.</translation>
     </message>
     <message>
         <source>Couldn&apos;t reach the download store. Until the essentials are installed the editor will be missing basic effects, transitions and fonts. You can install them later from Extras.</source>
-        <translation type="unfinished">බාගැනීම් ගබඩාව වෙත සම්බන්ධ විය නොහැකි විය. අත්‍යවශ්‍ය දෑ ස්ථාපනය කරන තුරු සංස්කාරකයට මූලික ප්‍රයෝග, සංක්‍රාන්ති සහ අකුරු මඟහැරෙනු ඇත. ඔබට පසුව Extras වෙතින් ඒවා ස්ථාපනය කළ හැක.</translation>
+        <translation>බාගැනීම් ගබඩාව වෙත සම්බන්ධ විය නොහැකි විය. අත්‍යවශ්‍ය දෑ ස්ථාපනය කරන තුරු සංස්කාරකයට මූලික ප්‍රයෝග, සංක්‍රාන්ති සහ අකුරු මඟහැරෙනු ඇත. ඔබට පසුව Extras වෙතින් ඒවා ස්ථාපනය කළ හැක.</translation>
     </message>
     <message>
         <source>Some packs didn&apos;t install. Until they are, the editor will be missing basic effects, transitions and fonts. You can install them later from Extras.</source>
-        <translation type="unfinished">සමහර ඇසුරුම් ස්ථාපනය නොවීය. ඒවා ස්ථාපනය වන තුරු, සංස්කාරකයට මූලික ප්‍රයෝග, සංක්‍රාන්ති සහ අකුරු මඟහැරෙනු ඇත. ඔබට පසුව Extras වෙතින් ඒවා ස්ථාපනය කළ හැක.</translation>
+        <translation>සමහර ඇසුරුම් ස්ථාපනය නොවීය. ඒවා ස්ථාපනය වන තුරු, සංස්කාරකයට මූලික ප්‍රයෝග, සංක්‍රාන්ති සහ අකුරු මඟහැරෙනු ඇත. ඔබට පසුව Extras වෙතින් ඒවා ස්ථාපනය කළ හැක.</translation>
     </message>
     <message>
         <source>Retry</source>
-        <translation type="unfinished">නැවත උත්සාහ කරන්න</translation>
+        <translation>නැවත උත්සාහ කරන්න</translation>
     </message>
     <message>
         <source>Hide details</source>
-        <translation type="unfinished"></translation>
+        <translation>විස්තර සඟවන්න</translation>
     </message>
     <message>
         <source>Show details</source>
-        <translation type="unfinished"></translation>
+        <translation>විස්තර පෙන්වන්න</translation>
     </message>
     <message>
         <source>Optional</source>
-        <translation type="unfinished">විකල්ප</translation>
+        <translation>විකල්ප</translation>
     </message>
     <message>
         <source>Drift will restart to apply the interface size. Downloads still running will stop and can be resumed from Extras.</source>
-        <translation type="unfinished"></translation>
+        <translation>අතුරුමුහුණත් ප්‍රමාණය යෙදීමට Drift නැවත ආරම්භ වනු ඇත. තවමත් ක්‍රියාත්මක වන බාගැනීම් නතර වන අතර අමතර දෑ (Extras) වෙතින් නැවත ආරම්භ කළ හැකිය.</translation>
     </message>
     <message>
         <source>Drift will restart to apply the interface size.</source>
-        <translation type="unfinished"></translation>
+        <translation>අතුරුමුහුණත් ප්‍රමාණය යෙදීමට Drift නැවත ආරම්භ වනු ඇත.</translation>
     </message>
     <message>
         <source>Just open the editor</source>
-        <translation type="unfinished"></translation>
+        <translation>සංස්කාරකය පමණක් විවෘත කරන්න</translation>
     </message>
     <message>
         <source>Questions or ideas?</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්‍රශ්න හෝ අදහස් තිබේද?</translation>
     </message>
     <message>
         <source>Join our Discord</source>
-        <translation type="unfinished">අපගේ Discord හා එක්වන්න</translation>
+        <translation>අපගේ Discord හා එක්වන්න</translation>
     </message>
     <message>
         <source>If Drift crashes, it sends an error report to help fix it. No project files or media are included. You can turn this off in Settings.</source>
-        <translation type="unfinished">Drift බිඳවැටුණහොත්, එය නිවැරදි කිරීමට සහාය වීම සඳහා දෝෂ වාර්තාවක් යවයි. කිසිදු ව්‍යාපෘති ගොනුවක් හෝ මාධ්‍යයක් ඇතුළත් නොවේ. ඔබට Settings තුළදී මෙය අක්‍රිය කළ හැක.</translation>
+        <translation>Drift බිඳවැටුණහොත්, එය නිවැරදි කිරීමට සහාය වීම සඳහා දෝෂ වාර්තාවක් යවයි. කිසිදු ව්‍යාපෘති ගොනුවක් හෝ මාධ්‍යයක් ඇතුළත් නොවේ. ඔබට Settings තුළදී මෙය අක්‍රිය කළ හැක.</translation>
     </message>
 </context>
 <context>
     <name>QuickSetupMakePage</name>
     <message>
         <source>YouTube videos</source>
-        <translation type="unfinished"></translation>
+        <translation>YouTube වීඩියෝ</translation>
     </message>
     <message>
         <source>Long videos in widescreen</source>
-        <translation type="unfinished"></translation>
+        <translation>පුළුල් තිරයේ දිගු වීඩියෝ</translation>
     </message>
     <message>
         <source>Shorts and Reels</source>
-        <translation type="unfinished"></translation>
+        <translation>Shorts සහ Reels</translation>
     </message>
     <message>
         <source>Vertical videos for phones</source>
-        <translation type="unfinished"></translation>
+        <translation>දුරකථන සඳහා සිරස් වීඩියෝ</translation>
     </message>
     <message>
         <source>Films</source>
-        <translation type="unfinished"></translation>
+        <translation>චිත්‍රපට</translation>
     </message>
     <message>
         <source>Cinematic edits and color grading</source>
-        <translation type="unfinished"></translation>
+        <translation>සිනමාත්මක සංස්කරණ සහ වර්ණ ශ්‍රේණිගත කිරීම</translation>
     </message>
     <message>
         <source>Podcasts</source>
-        <translation type="unfinished"></translation>
+        <translation>පොඩ්කාස්ට්</translation>
     </message>
     <message>
         <source>Talking heads, captions and clean audio</source>
-        <translation type="unfinished"></translation>
+        <translation>කථන වීඩියෝ, උපසිරැසි සහ පිරිසිදු ශ්‍රව්‍ය</translation>
     </message>
     <message>
         <source>Tutorials</source>
-        <translation type="unfinished"></translation>
+        <translation>නිබන්ධන</translation>
     </message>
     <message>
         <source>Screen recordings and walkthroughs</source>
-        <translation type="unfinished"></translation>
+        <translation>තිර පටිගත කිරීම් සහ මගපෙන්වීම්</translation>
     </message>
     <message>
         <source>What do you make?</source>
-        <translation type="unfinished"></translation>
+        <translation>ඔබ නිර්මාණය කරන්නේ කුමක්ද?</translation>
     </message>
     <message>
         <source>Drift sets up new projects, the workspace and suggested add-ons to match. You can skip this and change it later in Settings.</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift එයට ගැළපෙන පරිදි නව ව්‍යාපෘති, වැඩබිම සහ යෝජිත ඇඩෝන සකසයි. ඔබට මෙය මඟහැර පසුව සැකසීම් තුළින් වෙනස් කළ හැකිය.</translation>
     </message>
     <message>
         <source>Skip</source>
-        <translation type="unfinished">මඟහරින්න</translation>
+        <translation>මඟහරින්න</translation>
     </message>
 </context>
 <context>
@@ -22700,7 +22700,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Drift looks cramped or oversized at this screen resolution. We picked a size that fits; change it if you like.</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම තිර විභේදනයේදී Drift හිර වූ හෝ ඉතා විශාල පෙනුමක් ගනී. අපි ගැළපෙන ප්‍රමාණයක් තෝරා ගත්තෙමු; ඔබ කැමති නම් එය වෙනස් කරන්න.</translation>
     </message>
     <message>
         <source>Windows</source>
@@ -22730,7 +22730,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Choose how Drift looks, and an accent colour. You can change both any time in Settings.</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift පෙනෙන ආකාරය සහ උච්චාරණ වර්ණයක් තෝරන්න. ඔබට ඕනෑම වේලාවක සැකසීම් තුළින් දෙකම වෙනස් කළ හැකිය.</translation>
     </message>
     <message>
         <source>Match system</source>
@@ -22754,7 +22754,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Accent colour</source>
-        <translation type="unfinished">Accent වර්ණය</translation>
+        <translation>Accent වර්ණය</translation>
     </message>
 </context>
 <context>
@@ -22798,55 +22798,55 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>New project</source>
-        <translation type="unfinished">නව ව්‍යාපෘතිය</translation>
+        <translation>නව ව්‍යාපෘතිය</translation>
     </message>
     <message>
         <source>Open…</source>
-        <translation type="unfinished"></translation>
+        <translation>විවෘත කරන්න…</translation>
     </message>
     <message>
         <source>Export video…</source>
-        <translation type="unfinished"></translation>
+        <translation>වීඩියෝව නිර්යාත කරන්න…</translation>
     </message>
     <message>
         <source>Render queue…</source>
-        <translation type="unfinished"></translation>
+        <translation>රෙන්ඩර් පෝලිම…</translation>
     </message>
     <message>
         <source>Import / Export</source>
-        <translation type="unfinished"></translation>
+        <translation>ආයාත / නිර්යාත</translation>
     </message>
     <message>
         <source>Save project as JSON…</source>
-        <translation type="unfinished"></translation>
+        <translation>ව්‍යාපෘතිය JSON ලෙස සුරකින්න…</translation>
     </message>
     <message>
         <source>Open project from JSON…</source>
-        <translation type="unfinished"></translation>
+        <translation>JSON වෙතින් ව්‍යාපෘතිය විවෘත කරන්න…</translation>
     </message>
     <message>
         <source>Open project folder…</source>
-        <translation type="unfinished"></translation>
+        <translation>ව්‍යාපෘති ෆෝල්ඩරය විවෘත කරන්න…</translation>
     </message>
     <message>
         <source>Save as project folder…</source>
-        <translation type="unfinished"></translation>
+        <translation>ව්‍යාපෘති ෆෝල්ඩරය ලෙස සුරකින්න…</translation>
     </message>
     <message>
         <source>Export .drift bundle…</source>
-        <translation type="unfinished"></translation>
+        <translation>.drift පොදිය නිර්යාත කරන්න…</translation>
     </message>
     <message>
         <source>Render with data…</source>
-        <translation type="unfinished"></translation>
+        <translation>දත්ත සමඟ රෙන්ඩර් කරන්න…</translation>
     </message>
     <message>
         <source>Import/Export…</source>
-        <translation type="unfinished"></translation>
+        <translation>ආයාත/නිර්යාත…</translation>
     </message>
     <message>
         <source>Check for missing media…</source>
-        <translation type="unfinished"></translation>
+        <translation>අස්ථානගත මාධ්‍ය සඳහා පරීක්ෂා කරන්න…</translation>
     </message>
     <message>
         <source>Save as…</source>
@@ -22954,153 +22954,153 @@ If playback stutters, try another.</source>
     <name>RenderQueueDialog</name>
     <message>
         <source>Render queue</source>
-        <translation type="unfinished"></translation>
+        <translation>රෙන්ඩර් පෝලිම</translation>
     </message>
     <message>
         <source>Close</source>
-        <translation type="unfinished">වසන්න</translation>
+        <translation>වසන්න</translation>
     </message>
     <message>
         <source>Waiting</source>
-        <translation type="unfinished"></translation>
+        <translation>රැඳී සිටිමින්</translation>
     </message>
     <message>
         <source>Queued</source>
-        <translation type="unfinished">පෝලිම්ගතයි</translation>
+        <translation>පෝලිම්ගතයි</translation>
     </message>
     <message>
         <source>Rendering</source>
-        <translation type="unfinished"></translation>
+        <translation>රෙන්ඩර් වෙමින්</translation>
     </message>
     <message>
         <source>Done</source>
-        <translation type="unfinished"></translation>
+        <translation>අවසන්</translation>
     </message>
     <message>
         <source>Failed</source>
-        <translation type="unfinished">අසාර්ථක විය</translation>
+        <translation>අසාර්ථක විය</translation>
     </message>
     <message>
         <source>Cancelled</source>
-        <translation type="unfinished">අවලංගු කෙරිණි</translation>
+        <translation>අවලංගු කෙරිණි</translation>
     </message>
     <message>
         <source>Queue</source>
-        <translation type="unfinished"></translation>
+        <translation>පෝලිම</translation>
     </message>
     <message>
         <source>Farm</source>
-        <translation type="unfinished"></translation>
+        <translation>ගොවිපළ (Farm)</translation>
     </message>
     <message>
         <source>Start all</source>
-        <translation type="unfinished"></translation>
+        <translation>සියල්ල අරඹන්න</translation>
     </message>
     <message>
         <source>Resume</source>
-        <translation type="unfinished"></translation>
+        <translation>නැවත අරඹන්න</translation>
     </message>
     <message>
         <source>Pause</source>
-        <translation type="unfinished">විරාමය</translation>
+        <translation>විරාමය</translation>
     </message>
     <message>
         <source>Finish the current render, then hold the rest</source>
-        <translation type="unfinished"></translation>
+        <translation>වත්මන් රෙන්ඩරය අවසන් කර, ඉතිරිය රඳවා තබන්න</translation>
     </message>
     <message>
         <source>Clear finished</source>
-        <translation type="unfinished">අවසන් වූ දෑ ඉවත් කරන්න</translation>
+        <translation>අවසන් වූ දෑ ඉවත් කරන්න</translation>
     </message>
     <message>
         <source>Start immediately</source>
-        <translation type="unfinished"></translation>
+        <translation>වහාම අරඹන්න</translation>
     </message>
     <message>
         <source>Render in a separate process</source>
-        <translation type="unfinished"></translation>
+        <translation>වෙනම ක්‍රියාවලියක රෙන්ඩර් කරන්න</translation>
     </message>
     <message>
         <source>Nothing queued. Choose Add to queue in the Export dialog to render in the background.</source>
-        <translation type="unfinished"></translation>
+        <translation>පෝලිමේ කිසිවක් නැත. පසුබිමේ රෙන්ඩර් කිරීමට නිර්යාත සංවාදයේ පෝලිමට එක් කරන්න තෝරන්න.</translation>
     </message>
     <message>
         <source>%1 %2%</source>
-        <translation type="unfinished">%1 %2%</translation>
+        <translation>%1 %2%</translation>
     </message>
     <message>
         <source>Farm %1/%2</source>
-        <translation type="unfinished"></translation>
+        <translation>ගොවිපළ %1/%2</translation>
     </message>
     <message>
         <source>Start</source>
-        <translation type="unfinished">ආරම්භය</translation>
+        <translation>ආරම්භය</translation>
     </message>
     <message>
         <source>Hold</source>
-        <translation type="unfinished">රඳවාගැනීම (Hold)</translation>
+        <translation>රඳවාගැනීම (Hold)</translation>
     </message>
     <message>
         <source>Retry</source>
-        <translation type="unfinished">නැවත උත්සාහ කරන්න</translation>
+        <translation>නැවත උත්සාහ කරන්න</translation>
     </message>
     <message>
         <source>Show the file</source>
-        <translation type="unfinished"></translation>
+        <translation>ගොනුව පෙන්වන්න</translation>
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">අවලංගු කරන්න</translation>
+        <translation>අවලංගු කරන්න</translation>
     </message>
     <message>
         <source>Move up</source>
-        <translation type="unfinished">ඉහළට ගෙන යන්න</translation>
+        <translation>ඉහළට ගෙන යන්න</translation>
     </message>
     <message>
         <source>Move down</source>
-        <translation type="unfinished">පහළට ගෙන යන්න</translation>
+        <translation>පහළට ගෙන යන්න</translation>
     </message>
     <message>
         <source>Remove</source>
-        <translation type="unfinished">ඉවත් කරන්න</translation>
+        <translation>ඉවත් කරන්න</translation>
     </message>
     <message>
         <source>Coordinator listening on %1</source>
-        <translation type="unfinished"></translation>
+        <translation>සම්බන්ධීකාරකය %1 හි සවන් දෙමින්</translation>
     </message>
     <message>
         <source>The render farm is off. Turn it on in Settings, Render farm.</source>
-        <translation type="unfinished"></translation>
+        <translation>රෙන්ඩර් ගොවිපළ අක්‍රීයයි. සැකසීම්, රෙන්ඩර් ගොවිපළ තුළ එය ක්‍රියාත්මක කරන්න.</translation>
     </message>
     <message>
         <source>Token: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>ටෝකනය: %1</translation>
     </message>
     <message>
         <source>Copy token</source>
-        <translation type="unfinished"></translation>
+        <translation>ටෝකනය පිටපත් කරන්න</translation>
     </message>
     <message>
         <source>No workers yet. On another computer run: drift --headless --farm-worker %1 --token &lt;token&gt;</source>
-        <translation type="unfinished"></translation>
+        <translation>තවමත් සේවකයින් (Workers) නොමැත. වෙනත් පරිගණකයක ධාවනය කරන්න: drift --headless --farm-worker %1 --token &lt;token&gt;</translation>
     </message>
     <message>
         <source>%1 · %2%</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 · %2%</translation>
     </message>
     <message>
         <source>Idle</source>
-        <translation type="unfinished"></translation>
+        <translation>අක්‍රීය</translation>
     </message>
     <message>
         <source>%1 fps</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 fps</translation>
     </message>
     <message numerus="yes">
         <source>%n done</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%nක් අවසන්</numerusform>
+            <numerusform>%nක් අවසන්</numerusform>
         </translation>
     </message>
 </context>
@@ -23424,29 +23424,29 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>No scene cuts fall inside this clip</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම ක්ලිපය තුළ දර්ශන කැපුම් කිසිවක් නොවැටේ</translation>
     </message>
     <message numerus="yes">
         <source>Split into %n scene(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>දර්ශන %nකට බෙදන ලදී</numerusform>
+            <numerusform>දර්ශන %nකට බෙදන ලදී</numerusform>
         </translation>
     </message>
     <message>
         <source>Scene</source>
-        <translation type="unfinished"></translation>
+        <translation>දර්ශනය</translation>
     </message>
     <message numerus="yes">
         <source>Added %n marker(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>සලකුණු %nක් එක් කරන ලදී</numerusform>
+            <numerusform>සලකුණු %nක් එක් කරන ලදී</numerusform>
         </translation>
     </message>
     <message>
         <source>No new markers to add</source>
-        <translation type="unfinished"></translation>
+        <translation>එක් කිරීමට නව සලකුණු නොමැත</translation>
     </message>
 </context>
 <context>
@@ -23484,19 +23484,19 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Split at scenes</source>
-        <translation type="unfinished"></translation>
+        <translation>දර්ශනවලදී බෙදන්න</translation>
     </message>
     <message>
         <source>Cut the selected clip at every detected shot boundary</source>
-        <translation type="unfinished"></translation>
+        <translation>හඳුනාගත් සෑම රූගත කිරීම් මායිමකදීම තෝරාගත් ක්ලිපය කපන්න</translation>
     </message>
     <message>
         <source>Add markers at scenes</source>
-        <translation type="unfinished"></translation>
+        <translation>දර්ශනවලදී සලකුණු එක් කරන්න</translation>
     </message>
     <message>
         <source>Drop a timeline marker at every detected shot boundary</source>
-        <translation type="unfinished"></translation>
+        <translation>හඳුනාගත් සෑම රූගත කිරීම් මායිමකදීම කාලරේඛා සලකුණක් තබන්න</translation>
     </message>
     <message>
         <source>Identify objects</source>
@@ -23606,63 +23606,63 @@ If playback stutters, try another.</source>
     <name>SearchIndex</name>
     <message>
         <source>Ask: “%1”</source>
-        <translation type="unfinished"></translation>
+        <translation>අසන්න: “%1”</translation>
     </message>
     <message>
         <source>Run as an editing command</source>
-        <translation type="unfinished"></translation>
+        <translation>සංස්කරණ විධානයක් ලෙස ධාවනය කරන්න</translation>
     </message>
     <message>
         <source>Install the Command Bar Model to run commands like this</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙවැනි විධාන ධාවනය කිරීමට Command Bar Model ස්ථාපනය කරන්න</translation>
     </message>
     <message>
         <source>Install the Command Bar Model to run editing commands</source>
-        <translation type="unfinished"></translation>
+        <translation>සංස්කරණ විධාන ධාවනය කිරීමට Command Bar Model ස්ථාපනය කරන්න</translation>
     </message>
     <message>
         <source>A small local model, about 490 MB</source>
-        <translation type="unfinished"></translation>
+        <translation>කුඩා දේශීය ආකෘතියක්, MB 490ක් පමණ</translation>
     </message>
     <message>
         <source>Split it at the playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්ලේහෙඩ් එකේදී එය බෙදන්න</translation>
     </message>
     <message>
         <source>Fade in over half a second</source>
-        <translation type="unfinished"></translation>
+        <translation>තත්පර භාගයකින් fade in කරන්න</translation>
     </message>
     <message>
         <source>Fade out for 1.5 seconds</source>
-        <translation type="unfinished"></translation>
+        <translation>තත්පර 1.5ක් සඳහා fade out කරන්න</translation>
     </message>
     <message>
         <source>Make it black and white</source>
-        <translation type="unfinished"></translation>
+        <translation>එය කළු සහ සුදු කරන්න</translation>
     </message>
     <message>
         <source>Speed this up to 1.5x</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙය 1.5x දක්වා වේගවත් කරන්න</translation>
     </message>
     <message>
         <source>Set the volume to 50%</source>
-        <translation type="unfinished"></translation>
+        <translation>ශබ්ද මට්ටම 50% ලෙස සකසන්න</translation>
     </message>
     <message>
         <source>Mute this clip</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම ක්ලිපය නිහඬ කරන්න</translation>
     </message>
     <message>
         <source>Add a title that says Hello</source>
-        <translation type="unfinished"></translation>
+        <translation>Hello යනුවෙන් පවසන මාතෘකාවක් එක් කරන්න</translation>
     </message>
     <message>
         <source>Go to 10 seconds</source>
-        <translation type="unfinished"></translation>
+        <translation>තත්පර 10 වෙත යන්න</translation>
     </message>
     <message>
         <source>Jump to the start</source>
-        <translation type="unfinished"></translation>
+        <translation>ආරම්භයට පනින්න</translation>
     </message>
     <message>
         <source>Not available now</source>
@@ -23690,11 +23690,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Pre-rendered sections</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙර-රෙන්ඩර් කළ කොටස්</translation>
     </message>
     <message>
         <source>Install</source>
-        <translation type="unfinished">ස්ථාපනය කරන්න</translation>
+        <translation>ස්ථාපනය කරන්න</translation>
     </message>
     <message>
         <source>Crop video</source>
@@ -23848,7 +23848,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Remove background</source>
-        <translation type="unfinished"></translation>
+        <translation>පසුබිම ඉවත් කරන්න</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -23899,7 +23899,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Remove background</source>
-        <translation type="unfinished"></translation>
+        <translation>පසුබිම ඉවත් කරන්න</translation>
     </message>
     <message>
         <source>Could not create a cutout file</source>
@@ -23931,7 +23931,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Select a video or image clip to cut out</source>
-        <translation type="unfinished"></translation>
+        <translation>කපා ඉවත් කිරීමට වීඩියෝ හෝ රූප ක්ලිපයක් තෝරන්න</translation>
     </message>
     <message>
         <source>That object mask changed while it was being refined</source>
@@ -23973,7 +23973,7 @@ If playback stutters, try another.</source>
     <name>SegmentationWindow</name>
     <message>
         <source>Remove background</source>
-        <translation type="unfinished"></translation>
+        <translation>පසුබිම ඉවත් කරන්න</translation>
     </message>
     <message>
         <source>Anything (click to pick)</source>
@@ -24123,11 +24123,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Commands in search (Ctrl+K)</source>
-        <translation type="unfinished"></translation>
+        <translation>සෙවුමේ විධාන (Ctrl+K)</translation>
     </message>
     <message>
         <source>Type a sentence such as &quot;split at 12 seconds&quot; in search and run it as an editing command. Needs the Command Bar Model and llama.cpp runtime add-ons; runs on this device.</source>
-        <translation type="unfinished"></translation>
+        <translation>සෙවුමේ "split at 12 seconds" වැනි වාක්‍යයක් ටයිප් කර එය සංස්කරණ විධානයක් ලෙස ධාවනය කරන්න. Command Bar Model සහ llama.cpp ධාවන කාල ඇඩෝන අවශ්‍ය වේ; මෙම උපාංගයේ ධාවනය වේ.</translation>
     </message>
     <message>
         <source>Cloud</source>
@@ -24281,7 +24281,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>This theme has a dark and a light variant, and follows your system’s light or dark setting.</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම තේමාවට අඳුරු සහ ආලෝක ප්‍රභේදයක් ඇති අතර, ඔබේ පද්ධතියේ ආලෝක හෝ අඳුරු සැකසීම අනුගමනය කරයි.</translation>
     </message>
     <message>
         <source>Translucent windows</source>
@@ -24473,115 +24473,115 @@ If playback stutters, try another.</source>
     <name>SettingsControllersPage</name>
     <message>
         <source>Controllers</source>
-        <translation type="unfinished"></translation>
+        <translation>පාලක (Controllers)</translation>
     </message>
     <message>
         <source>Devices</source>
-        <translation type="unfinished">උපාංග</translation>
+        <translation>උපාංග</translation>
     </message>
     <message>
         <source>Use game controllers</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්‍රීඩා පාලක භාවිත කරන්න</translation>
     </message>
     <message>
         <source>Fly the 3D view and drive the timeline from a gamepad.</source>
-        <translation type="unfinished"></translation>
+        <translation>ගේම්පෑඩයකින් 3D දසුන පියාසර කර කාලරේඛාව මෙහෙයවන්න.</translation>
     </message>
     <message>
         <source>This build has no game controller support.</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම ගොඩනැගීමට ක්‍රීඩා පාලක සහාය නොමැත.</translation>
     </message>
     <message>
         <source>Connected controllers</source>
-        <translation type="unfinished"></translation>
+        <translation>සම්බන්ධිත පාලක</translation>
     </message>
     <message>
         <source>None found. Plug one in or pair it over Bluetooth.</source>
-        <translation type="unfinished"></translation>
+        <translation>කිසිවක් හමු නොවීය. එකක් සම්බන්ධ කරන්න හෝ Bluetooth හරහා යුගල කරන්න.</translation>
     </message>
     <message>
         <source> · gyro</source>
-        <translation type="unfinished"></translation>
+        <translation> · ගයිරෝ</translation>
     </message>
     <message>
         <source> · rumble</source>
-        <translation type="unfinished"></translation>
+        <translation> · කම්පනය</translation>
     </message>
     <message>
         <source>Test</source>
-        <translation type="unfinished">පරීක්ෂා කරන්න</translation>
+        <translation>පරීක්ෂා කරන්න</translation>
     </message>
     <message>
         <source>Move the sticks and press buttons to see what the editor receives.</source>
-        <translation type="unfinished"></translation>
+        <translation>සංස්කාරකයට ලැබෙන දේ බැලීමට ස්ටික් ගෙන ගොස් බොත්තම් ඔබන්න.</translation>
     </message>
     <message>
         <source>Sticks</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්ටික් (Sticks)</translation>
     </message>
     <message>
         <source>Dead zone</source>
-        <translation type="unfinished"></translation>
+        <translation>අක්‍රීය කලාපය (Dead zone)</translation>
     </message>
     <message>
         <source>How far a stick must move before it counts. Raise it if the view drifts on its own.</source>
-        <translation type="unfinished"></translation>
+        <translation>එය ගණන් ගැනීමට පෙර ස්ටික් එකක් කොපමණ දුරක් ගමන් කළ යුතුද යන්න. දසුන ඉබේම ඇදී යන්නේ නම් එය වැඩි කරන්න.</translation>
     </message>
     <message>
         <source>Response curve</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්‍රතිචාර වක්‍රය</translation>
     </message>
     <message>
         <source>1 is linear. Higher values give finer control near the centre.</source>
-        <translation type="unfinished"></translation>
+        <translation>1 යනු රේඛීය වේ. ඉහළ අගයන් මැද අසල සියුම් පාලනයක් ලබා දෙයි.</translation>
     </message>
     <message>
         <source>Look speed</source>
-        <translation type="unfinished"></translation>
+        <translation>බැලීමේ වේගය</translation>
     </message>
     <message>
         <source>Degrees per second at full right-stick deflection in 3D fly mode.</source>
-        <translation type="unfinished"></translation>
+        <translation>3D පියාසර ප්‍රකාරයේදී සම්පූර්ණ දකුණු-ස්ටික් අපගමනයේදී තත්පරයට අංශක.</translation>
     </message>
     <message>
         <source>Motion and feedback</source>
-        <translation type="unfinished"></translation>
+        <translation>චලනය සහ ප්‍රතිපෝෂණය</translation>
     </message>
     <message>
         <source>Gyro aiming</source>
-        <translation type="unfinished"></translation>
+        <translation>ගයිරෝ ඉලක්ක කිරීම</translation>
     </message>
     <message>
         <source>Tilt the controller to aim the camera in 3D fly mode.</source>
-        <translation type="unfinished"></translation>
+        <translation>3D පියාසර ප්‍රකාරයේදී කැමරාව ඉලක්ක කිරීමට පාලකය ඇල කරන්න.</translation>
     </message>
     <message>
         <source>Gyro sensitivity</source>
-        <translation type="unfinished"></translation>
+        <translation>ගයිරෝ සංවේදීතාව</translation>
     </message>
     <message>
         <source>Scales how far the view turns for a given tilt.</source>
-        <translation type="unfinished"></translation>
+        <translation>දී ඇති ඇලවීමක් සඳහා දසුන කොපමණ දුරක් හැරෙන්නේද යන්න පරිමාණය කරයි.</translation>
     </message>
     <message>
         <source>Rumble feedback</source>
-        <translation type="unfinished"></translation>
+        <translation>කම්පන ප්‍රතිපෝෂණය</translation>
     </message>
     <message>
         <source>A short pulse when scrubbing crosses a cut or marker and when a gizmo snaps.</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්ක්‍රබ් කිරීම කැපුමක් හෝ සලකුණක් හරහා යන විට සහ gizmo එකක් ස්නැප් වන විට කෙටි ස්පන්දනයක්.</translation>
     </message>
     <message>
         <source>Button bindings</source>
-        <translation type="unfinished"></translation>
+        <translation>බොත්තම් බැඳීම්</translation>
     </message>
     <message>
         <source>Gamepad buttons are bound like keys, in the Keyboard shortcuts page: add a binding and press a controller button.</source>
-        <translation type="unfinished"></translation>
+        <translation>ගේම්පෑඩ් බොත්තම් යතුරු මෙන් යතුරුපුවරු කෙටිමං පිටුවේ බැඳ තබයි: බැඳීමක් එක් කර පාලක බොත්තමක් ඔබන්න.</translation>
     </message>
     <message>
         <source>Open shortcuts</source>
-        <translation type="unfinished"></translation>
+        <translation>කෙටිමං විවෘත කරන්න</translation>
     </message>
 </context>
 <context>
@@ -24599,86 +24599,86 @@ If playback stutters, try another.</source>
     <name>SettingsExportPage</name>
     <message>
         <source>Export</source>
-        <translation type="unfinished">නිර්යාත කරන්න</translation>
+        <translation>නිර්යාත කරන්න</translation>
     </message>
     <message>
         <source>Encoding</source>
-        <translation type="unfinished"></translation>
+        <translation>කේතනය කිරීම</translation>
     </message>
     <message>
         <source>Prefer hardware encoder for new exports</source>
-        <translation type="unfinished">නව නිර්යාත සඳහා දෘඩාංග කේතකය වඩාත් කැමති කරන්න</translation>
+        <translation>නව නිර්යාත සඳහා දෘඩාංග කේතකය වඩාත් කැමති කරන්න</translation>
     </message>
     <message>
         <source>Start new exports on a GPU H.264 encoder when one is available. Faster, but quality per bitrate is usually lower than the default software encoder.</source>
-        <translation type="unfinished">GPU H.264 කේතකයක් ඇති විට නව නිර්යාත ආරම්භ කරන්න. වේගවත්, නමුත් බිට් අනුපාතයකට ගුණාත්මකභාවය සාමාන්‍යයෙන් පෙරනිමි මෘදුකාංග කේතකයට වඩා අඩුය.</translation>
+        <translation>GPU H.264 කේතකයක් ඇති විට නව නිර්යාත ආරම්භ කරන්න. වේගවත්, නමුත් බිට් අනුපාතයකට ගුණාත්මකභාවය සාමාන්‍යයෙන් පෙරනිමි මෘදුකාංග කේතකයට වඩා අඩුය.</translation>
     </message>
 </context>
 <context>
     <name>SettingsFarmPage</name>
     <message>
         <source>Render farm</source>
-        <translation type="unfinished"></translation>
+        <translation>රෙන්ඩර් ගොවිපළ</translation>
     </message>
     <message>
         <source>Coordinator</source>
-        <translation type="unfinished"></translation>
+        <translation>සම්බන්ධීකාරක</translation>
     </message>
     <message>
         <source>Let other computers render for this one</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම පරිගණකය වෙනුවෙන් වෙනත් පරිගණකවලට රෙන්ඩර් කිරීමට ඉඩ දෙන්න</translation>
     </message>
     <message>
         <source>Listens for render workers on your network. Jobs sent to the farm from the Export dialog are split up between them. Only turn this on in a network you trust.</source>
-        <translation type="unfinished"></translation>
+        <translation>ඔබේ ජාලයේ රෙන්ඩර් සේවකයින් සඳහා සවන් දෙයි. නිර්යාත සංවාදයෙන් ගොවිපළට යවන කාර්යයන් ඔවුන් අතර බෙදා හරිනු ලැබේ. මෙය ක්‍රියාත්මක කරන්නේ ඔබ විශ්වාස කරන ජාලයක පමණි.</translation>
     </message>
     <message>
         <source>Port</source>
-        <translation type="unfinished">තොට</translation>
+        <translation>තොට</translation>
     </message>
     <message>
         <source>The TCP port workers connect to.</source>
-        <translation type="unfinished"></translation>
+        <translation>සේවකයින් සම්බන්ධ වන TCP තොට.</translation>
     </message>
     <message>
         <source>Token</source>
-        <translation type="unfinished"></translation>
+        <translation>ටෝකනය</translation>
     </message>
     <message>
         <source>Workers need this to join %1. Paste it on the worker with --token.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 වෙත සම්බන්ධ වීමට සේවකයින්ට මෙය අවශ්‍ය වේ. --token සමඟ සේවකයා මත එය අලවන්න.</translation>
     </message>
     <message>
         <source>Workers need this to join. Paste it on the worker with --token.</source>
-        <translation type="unfinished"></translation>
+        <translation>සම්බන්ධ වීමට සේවකයින්ට මෙය අවශ්‍ය වේ. --token සමඟ සේවකයා මත එය අලවන්න.</translation>
     </message>
     <message>
         <source>Copy</source>
-        <translation type="unfinished">පිටපත් කරන්න</translation>
+        <translation>පිටපත් කරන්න</translation>
     </message>
     <message>
         <source>New token</source>
-        <translation type="unfinished"></translation>
+        <translation>නව ටෝකනය</translation>
     </message>
     <message>
         <source>Workers using the old token are turned away the next time they connect</source>
-        <translation type="unfinished"></translation>
+        <translation>පැරණි ටෝකනය භාවිත කරන සේවකයින් ඊළඟ වතාවේ සම්බන්ධ වන විට ප්‍රතික්ෂේප කරනු ලැබේ</translation>
     </message>
     <message>
         <source>Worker</source>
-        <translation type="unfinished"></translation>
+        <translation>සේවකයා (Worker)</translation>
     </message>
     <message>
         <source>Media cache size</source>
-        <translation type="unfinished"></translation>
+        <translation>මාධ්‍ය කෑෂ් ප්‍රමාණය</translation>
     </message>
     <message>
         <source>How much of a coordinator&apos;s media a worker started on this computer keeps for the next job, in GB. The least recently used files go first.</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම පරිගණකයේ ආරම්භ කළ සේවකයෙකු ඊළඟ කාර්යය සඳහා සම්බන්ධීකාරකයෙකුගේ මාධ්‍ය කොපමණ තබා ගන්නේද යන්න, GB වලින්. අවම වශයෙන් මෑතකදී භාවිත කළ ගොනු පළමුව ඉවත් වේ.</translation>
     </message>
     <message>
         <source>GB</source>
-        <translation type="unfinished"></translation>
+        <translation>GB</translation>
     </message>
 </context>
 <context>
@@ -24856,63 +24856,63 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>%1 — only while it is in focus</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 — එය නාභිගත වී ඇති විට පමණි</translation>
     </message>
     <message>
         <source>Click + to add a shortcut, × to remove. Esc cancels.</source>
-        <translation type="unfinished"></translation>
+        <translation>කෙටිමඟක් එක් කිරීමට + ක්ලික් කරන්න, ඉවත් කිරීමට × ක්ලික් කරන්න. Esc අවලංගු කරයි.</translation>
     </message>
     <message>
         <source>Shortcut preset</source>
-        <translation type="unfinished"></translation>
+        <translation>කෙටිමං පෙරසැකසුම</translation>
     </message>
     <message>
         <source>The set of keys your changes are applied on top of.</source>
-        <translation type="unfinished"></translation>
+        <translation>ඔබේ වෙනස්කම් යොදනු ලබන යතුරු කට්ටලය.</translation>
     </message>
     <message>
         <source>Reset to preset</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙරසැකසුමට යළි සකසන්න</translation>
     </message>
     <message>
         <source>Removes every change you made and restores the preset&apos;s keys.</source>
-        <translation type="unfinished"></translation>
+        <translation>ඔබ කළ සෑම වෙනසක්ම ඉවත් කර පෙරසැකසුමේ යතුරු ප්‍රතිසාධනය කරයි.</translation>
     </message>
     <message>
         <source>Shortcuts reset to the preset.</source>
-        <translation type="unfinished"></translation>
+        <translation>කෙටිමං පෙරසැකසුමට යළි සකසන ලදී.</translation>
     </message>
     <message>
         <source>Modified</source>
-        <translation type="unfinished">වෙනස් කරන ලද්දේ</translation>
+        <translation>වෙනස් කරන ලද්දේ</translation>
     </message>
     <message>
         <source>Reset this shortcut</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම කෙටිමඟ යළි සකසන්න</translation>
     </message>
     <message>
         <source>Reset shortcut for %1</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 සඳහා කෙටිමඟ යළි සකසන්න</translation>
     </message>
     <message>
         <source>Switch preset</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙරසැකසුම මාරු කරන්න</translation>
     </message>
     <message>
         <source>You have changed some shortcuts. Keep those changes on top of the new preset, or discard them?</source>
-        <translation type="unfinished"></translation>
+        <translation>ඔබ සමහර කෙටිමං වෙනස් කර ඇත. එම වෙනස්කම් නව පෙරසැකසුම මත තබා ගන්නද, නැතහොත් ඉවතලන්නද?</translation>
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">අවලංගු කරන්න</translation>
+        <translation>අවලංගු කරන්න</translation>
     </message>
     <message>
         <source>Discard my changes</source>
-        <translation type="unfinished"></translation>
+        <translation>මගේ වෙනස්කම් ඉවතලන්න</translation>
     </message>
     <message>
         <source>Keep my changes</source>
-        <translation type="unfinished"></translation>
+        <translation>මගේ වෙනස්කම් තබා ගන්න</translation>
     </message>
 </context>
 <context>
@@ -24923,11 +24923,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Network &amp; internet</source>
-        <translation type="unfinished"></translation>
+        <translation>ජාලය සහ අන්තර්ජාලය</translation>
     </message>
     <message>
         <source>Internet proxy server</source>
-        <translation type="unfinished"></translation>
+        <translation>අන්තර්ජාල ප්‍රොක්සි සේවාදායකය</translation>
     </message>
     <message>
         <source>How Drift reaches the internet for downloads, updates, and online services. Applies immediately.</source>
@@ -24951,7 +24951,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Proxy server details</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්‍රොක්සි සේවාදායක විස්තර</translation>
     </message>
     <message>
         <source>Host and port of the proxy. The username and password are optional.</source>
@@ -24978,51 +24978,51 @@ If playback stutters, try another.</source>
     <name>SettingsNotificationsPage</name>
     <message>
         <source>Notifications</source>
-        <translation type="unfinished">දැනුම්දීම්</translation>
+        <translation>දැනුම්දීම්</translation>
     </message>
     <message>
         <source>Extras</source>
-        <translation type="unfinished">අමතර අංග</translation>
+        <translation>අමතර අංග</translation>
     </message>
     <message>
         <source>Remind about essential packs</source>
-        <translation type="unfinished">අත්‍යවශ්‍ය පැකේජ ගැන මතක් කරන්න</translation>
+        <translation>අත්‍යවශ්‍ය පැකේජ ගැන මතක් කරන්න</translation>
     </message>
     <message>
         <source>Pulse the Extras icon when the video, transitions, and audio packs are not installed.</source>
-        <translation type="unfinished">වීඩියෝ, සංක්‍රාන්ති සහ ශ්‍රව්‍ය ඇසුරුම් ස්ථාපනය කර නොමැති විට Extras අයිකනය ස්පන්දනය කරන්න.</translation>
+        <translation>වීඩියෝ, සංක්‍රාන්ති සහ ශ්‍රව්‍ය ඇසුරුම් ස්ථාපනය කර නොමැති විට Extras අයිකනය ස්පන්දනය කරන්න.</translation>
     </message>
     <message>
         <source>Remind about pack updates</source>
-        <translation type="unfinished">පැකේජ යාවත්කාලීන ගැන මතක් කරන්න</translation>
+        <translation>පැකේජ යාවත්කාලීන ගැන මතක් කරන්න</translation>
     </message>
     <message>
         <source>Pulse the Extras icon when updates are available for packs you already have installed.</source>
-        <translation type="unfinished">ඔබ දැනටමත් ස්ථාපනය කර ඇති ඇසුරුම් සඳහා යාවත්කාලීන ලබා ගත හැකි විට Extras අයිකනය ස්පන්දනය කරන්න.</translation>
+        <translation>ඔබ දැනටමත් ස්ථාපනය කර ඇති ඇසුරුම් සඳහා යාවත්කාලීන ලබා ගත හැකි විට Extras අයිකනය ස්පන්දනය කරන්න.</translation>
     </message>
     <message>
         <source>Agents</source>
-        <translation type="unfinished">නියෝජිතයන් (Agents)</translation>
+        <translation>නියෝජිතයන් (Agents)</translation>
     </message>
     <message>
         <source>Notifications for agent actions</source>
-        <translation type="unfinished">නියෝජිත ක්‍රියා සඳහා දැනුම්දීම්</translation>
+        <translation>නියෝජිත ක්‍රියා සඳහා දැනුම්දීම්</translation>
     </message>
     <message>
         <source>Which pop-ups an agent&apos;s own edits show you. Errors always show.</source>
-        <translation type="unfinished">නියෝජිතයාගේම සංස්කරණයන් මඟින් ඔබට පෙන්වන උත්පතන. දෝෂ සෑම විටම පෙන්වයි.</translation>
+        <translation>නියෝජිතයාගේම සංස්කරණයන් මඟින් ඔබට පෙන්වන උත්පතන. දෝෂ සෑම විටම පෙන්වයි.</translation>
     </message>
     <message>
         <source>All</source>
-        <translation type="unfinished">සියල්ල</translation>
+        <translation>සියල්ල</translation>
     </message>
     <message>
         <source>Problems only</source>
-        <translation type="unfinished">ගැටලු පමණි</translation>
+        <translation>ගැටලු පමණි</translation>
     </message>
     <message>
         <source>None (errors still show)</source>
-        <translation type="unfinished">කිසිවක් නැත (දෝෂ තවමත් පෙන්වයි)</translation>
+        <translation>කිසිවක් නැත (දෝෂ තවමත් පෙන්වයි)</translation>
     </message>
 </context>
 <context>
@@ -25033,7 +25033,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Personalize</source>
-        <translation type="unfinished"></translation>
+        <translation>පෞද්ගලීකරණය කරන්න</translation>
     </message>
     <message>
         <source>Appearance</source>
@@ -25053,7 +25053,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Control surfaces</source>
-        <translation type="unfinished"></translation>
+        <translation>පාලන පෘෂ්ඨ</translation>
     </message>
     <message>
         <source>Preview</source>
@@ -25061,7 +25061,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Controllers</source>
-        <translation type="unfinished"></translation>
+        <translation>පාලක</translation>
     </message>
     <message>
         <source>Performance</source>
@@ -25069,15 +25069,15 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Storage &amp; media</source>
-        <translation type="unfinished"></translation>
+        <translation>ගබඩාව සහ මාධ්‍ය</translation>
     </message>
     <message>
         <source>Export</source>
-        <translation type="unfinished">නිර්යාත කරන්න</translation>
+        <translation>නිර්යාත කරන්න</translation>
     </message>
     <message>
         <source>Render farm</source>
-        <translation type="unfinished"></translation>
+        <translation>රෙන්ඩර් ගොවිපළ</translation>
     </message>
     <message>
         <source>Audio</source>
@@ -25089,11 +25089,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Notifications</source>
-        <translation type="unfinished">දැනුම්දීම්</translation>
+        <translation>දැනුම්දීම්</translation>
     </message>
     <message>
         <source>Network &amp; internet</source>
-        <translation type="unfinished"></translation>
+        <translation>ජාලය සහ අන්තර්ජාලය</translation>
     </message>
     <message>
         <source>About</source>
@@ -25148,59 +25148,59 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Graphics</source>
-        <translation type="unfinished"></translation>
+        <translation>ග්‍රැෆික්ස්</translation>
     </message>
     <message>
         <source>Faster preview (experimental)</source>
-        <translation type="unfinished">වේගවත් පෙරදසුන (පර්යේෂණාත්මක)</translation>
+        <translation>වේගවත් පෙරදසුන (පර්යේෂණාත්මක)</translation>
     </message>
     <message>
         <source>Can make playback smoother by keeping video on the graphics card. Turn it off if the picture looks wrong. Takes effect after restart.</source>
-        <translation type="unfinished">වීඩියෝව ග්‍රැෆික් කාඩ්පත මතම තබා ගැනීමෙන් ධාවනය වඩාත් සුමට කළ හැක. පින්තූරය වැරදි ලෙස පෙනේ නම් එය අක්‍රිය කරන්න. නැවත ආරම්භ කිරීමෙන් පසු බලපැවැත්වේ.</translation>
+        <translation>වීඩියෝව ග්‍රැෆික් කාඩ්පත මතම තබා ගැනීමෙන් ධාවනය වඩාත් සුමට කළ හැක. පින්තූරය වැරදි ලෙස පෙනේ නම් එය අක්‍රිය කරන්න. නැවත ආරම්භ කිරීමෙන් පසු බලපැවැත්වේ.</translation>
     </message>
     <message>
         <source>Graphics card</source>
-        <translation type="unfinished">ග්‍රැෆික් කාඩ්පත</translation>
+        <translation>ග්‍රැෆික් කාඩ්පත</translation>
     </message>
     <message>
         <source>Which graphics card Drift runs on. High performance keeps video decoded on an NVIDIA card on that card; power saving uses less battery. Takes effect after restart.</source>
-        <translation type="unfinished">Drift ධාවනය වන ග්‍රැෆික් කාඩ්පත. ඉහළ කාර්යසාධනය මඟින් NVIDIA කාඩ්පතක් මත විකේතනය කළ වීඩියෝ එම කාඩ්පතේම තබා ගනී; බලශක්ති ඉතිරිකිරීම මඟින් බැටරි භාවිතය අඩු කරයි. නැවත ආරම්භ කිරීමෙන් පසු බලපැවැත්වේ.</translation>
+        <translation>Drift ධාවනය වන ග්‍රැෆික් කාඩ්පත. ඉහළ කාර්යසාධනය මඟින් NVIDIA කාඩ්පතක් මත විකේතනය කළ වීඩියෝ එම කාඩ්පතේම තබා ගනී; බලශක්ති ඉතිරිකිරීම මඟින් බැටරි භාවිතය අඩු කරයි. නැවත ආරම්භ කිරීමෙන් පසු බලපැවැත්වේ.</translation>
     </message>
     <message>
         <source>Windows default</source>
-        <translation type="unfinished">Windows පෙරනිමිය</translation>
+        <translation>Windows පෙරනිමිය</translation>
     </message>
     <message>
         <source>Power saving (integrated GPU)</source>
-        <translation type="unfinished">බලශක්ති ඉතිරිකිරීම (සමෝධානික GPU)</translation>
+        <translation>බලශක්ති ඉතිරිකිරීම (සමෝධානික GPU)</translation>
     </message>
     <message>
         <source>High performance (discrete GPU)</source>
-        <translation type="unfinished">ඉහළ කාර්යසාධනය (විශේෂිත GPU)</translation>
+        <translation>ඉහළ කාර්යසාධනය (විශේෂිත GPU)</translation>
     </message>
     <message>
         <source>Choose which graphics card Drift runs on in Windows Settings, under Display &gt; Graphics. Takes effect after restart.</source>
-        <translation type="unfinished">Windows Settings හි Display &gt; Graphics යටතේ Drift ධාවනය වන ග්‍රැෆික් කාඩ්පත තෝරන්න. නැවත ආරම්භ කිරීමෙන් පසු බලපැවැත්වේ.</translation>
+        <translation>Windows Settings හි Display &gt; Graphics යටතේ Drift ධාවනය වන ග්‍රැෆික් කාඩ්පත තෝරන්න. නැවත ආරම්භ කිරීමෙන් පසු බලපැවැත්වේ.</translation>
     </message>
     <message>
         <source>Open graphics settings</source>
-        <translation type="unfinished">ග්‍රැෆික් සැකසීම් විවෘත කරන්න</translation>
+        <translation>ග්‍රැෆික් සැකසීම් විවෘත කරන්න</translation>
     </message>
     <message>
         <source>Advanced tuning</source>
-        <translation type="unfinished"></translation>
+        <translation>උසස් සුසර කිරීම</translation>
     </message>
     <message>
         <source>Memory use and playback behaviour. The defaults suit most machines; changing them can make playback stutter or use far more memory. Most changes apply immediately.</source>
-        <translation type="unfinished"></translation>
+        <translation>මතක භාවිතය සහ ධාවන හැසිරීම. පෙරනිමි බොහෝ යන්ත්‍රවලට ගැළපේ; ඒවා වෙනස් කිරීමෙන් ධාවනය ඇනහිටීමට හෝ වැඩි මතකයක් භාවිත කිරීමට ඉඩ ඇත. බොහෝ වෙනස්කම් වහාම ක්‍රියාත්මක වේ.</translation>
     </message>
     <message>
         <source>Hide</source>
-        <translation type="unfinished">සඟවන්න</translation>
+        <translation>සඟවන්න</translation>
     </message>
     <message>
         <source>Show</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙන්වන්න</translation>
     </message>
     <message>
         <source>Playback</source>
@@ -25208,43 +25208,43 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Skip frames when playback falls behind</source>
-        <translation type="unfinished"></translation>
+        <translation>ධාවනය පසුබසින විට රාමු මඟහරින්න</translation>
     </message>
     <message>
         <source>Skip frames that are late by more than</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙයට වඩා ප්‍රමාද වූ රාමු මඟහරින්න</translation>
     </message>
     <message>
         <source>Playback buffer</source>
-        <translation type="unfinished"></translation>
+        <translation>ධාවන බෆරය</translation>
     </message>
     <message>
         <source>Keep the playback buffer full</source>
-        <translation type="unfinished"></translation>
+        <translation>ධාවන බෆරය පිරී තබා ගන්න</translation>
     </message>
     <message>
         <source>Preview memory</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙරදසුන් මතකය</translation>
     </message>
     <message>
         <source>Scrubbing memory per clip</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිපයකට ස්ක්‍රබ් කිරීමේ මතකය</translation>
     </message>
     <message>
         <source>Effects workspace: buffer count</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්‍රයෝග වැඩබිම: බෆර ගණන</translation>
     </message>
     <message>
         <source>Effects workspace: video memory limit</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්‍රයෝග වැඩබිම: වීඩියෝ මතක සීමාව</translation>
     </message>
     <message>
         <source>Graphics card image cache: image count</source>
-        <translation type="unfinished"></translation>
+        <translation>ග්‍රැෆික් කාඩ්පත් රූප කෑෂ්: රූප ගණන</translation>
     </message>
     <message>
         <source>Graphics card image cache: video memory limit</source>
-        <translation type="unfinished"></translation>
+        <translation>ග්‍රැෆික් කාඩ්පත් රූප කෑෂ්: වීඩියෝ මතක සීමාව</translation>
     </message>
     <message>
         <source>Skip preview frames that finish this far behind the playhead, instead of showing them late. Can reduce slow-motion at clip cuts on slow machines. Off never drops a frame for being late.</source>
@@ -25319,143 +25319,143 @@ If playback stutters, try another.</source>
     <name>SettingsPersonalizePage</name>
     <message>
         <source>Personalize</source>
-        <translation type="unfinished"></translation>
+        <translation>පෞද්ගලීකරණය කරන්න</translation>
     </message>
     <message>
         <source>About you</source>
-        <translation type="unfinished"></translation>
+        <translation>ඔබ ගැන</translation>
     </message>
     <message>
         <source>What you make</source>
-        <translation type="unfinished"></translation>
+        <translation>ඔබ නිර්මාණය කරන දේ</translation>
     </message>
     <message>
         <source>Used to suggest sensible defaults for new projects.</source>
-        <translation type="unfinished"></translation>
+        <translation>නව ව්‍යාපෘති සඳහා සුදුසු පෙරනිමි යෝජනා කිරීමට භාවිත කෙරේ.</translation>
     </message>
     <message>
         <source>Not set</source>
-        <translation type="unfinished"></translation>
+        <translation>සකසා නැත</translation>
     </message>
     <message>
         <source>YouTube videos</source>
-        <translation type="unfinished"></translation>
+        <translation>YouTube වීඩියෝ</translation>
     </message>
     <message>
         <source>Shorts and Reels</source>
-        <translation type="unfinished"></translation>
+        <translation>Shorts සහ Reels</translation>
     </message>
     <message>
         <source>Films</source>
-        <translation type="unfinished"></translation>
+        <translation>චිත්‍රපට</translation>
     </message>
     <message>
         <source>Podcasts</source>
-        <translation type="unfinished"></translation>
+        <translation>පොඩ්කාස්ට්</translation>
     </message>
     <message>
         <source>Tutorials</source>
-        <translation type="unfinished"></translation>
+        <translation>නිබන්ධන</translation>
     </message>
     <message>
         <source>Experience with video editing</source>
-        <translation type="unfinished"></translation>
+        <translation>වීඩියෝ සංස්කරණය පිළිබඳ අත්දැකීම්</translation>
     </message>
     <message>
         <source>First time hides the Studio workspaces. You can show any of them again below.</source>
-        <translation type="unfinished"></translation>
+        <translation>පළමු වරට තේරීමෙන් ස්ටුඩියෝ වැඩබිම් සඟවයි. ඔබට පහතින් ඒවායින් ඕනෑම එකක් නැවත පෙන්විය හැකිය.</translation>
     </message>
     <message>
         <source>First time</source>
-        <translation type="unfinished"></translation>
+        <translation>පළමු වරට</translation>
     </message>
     <message>
         <source>Some experience</source>
-        <translation type="unfinished"></translation>
+        <translation>යම් අත්දැකීමක් ඇත</translation>
     </message>
     <message>
         <source>Pro</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්‍රවීණ (Pro)</translation>
     </message>
     <message>
         <source>Working with AI agents</source>
-        <translation type="unfinished"></translation>
+        <translation>AI නියෝජිතයින් සමඟ වැඩ කිරීම</translation>
     </message>
     <message>
         <source>None hides the AI and Procedural workspaces and the Ask button in the header.</source>
-        <translation type="unfinished"></translation>
+        <translation>කිසිවක් නැත තේරීමෙන් AI සහ ක්‍රියාපටිපාටික වැඩබිම් සහ ශීර්ෂයේ ඇති අසන්න බොත්තම සඟවයි.</translation>
     </message>
     <message>
         <source>None</source>
-        <translation type="unfinished">කිසිවක් නැත</translation>
+        <translation>කිසිවක් නැත</translation>
     </message>
     <message>
         <source>Some</source>
-        <translation type="unfinished"></translation>
+        <translation>ටිකක්</translation>
     </message>
     <message>
         <source>Lots</source>
-        <translation type="unfinished"></translation>
+        <translation>ගොඩක්</translation>
     </message>
     <message>
         <source>Look</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙනුම (Look)</translation>
     </message>
     <message>
         <source>Accent colour</source>
-        <translation type="unfinished">Accent වර්ණය</translation>
+        <translation>Accent වර්ණය</translation>
     </message>
     <message>
         <source>Colours buttons, selections and highlights on top of the current theme.</source>
-        <translation type="unfinished"></translation>
+        <translation>වත්මන් තේමාව මත බොත්තම්, තේරීම් සහ උද්දීපනයන් වර්ණ ගන්වයි.</translation>
     </message>
     <message>
         <source>Labels under panel tabs</source>
-        <translation type="unfinished"></translation>
+        <translation>පැනල ටැබ් යට ලේබල</translation>
     </message>
     <message>
         <source>Show a name under each icon on the side tab rails.</source>
-        <translation type="unfinished"></translation>
+        <translation>පැති ටැබ් තීරුවල ඇති සෑම අයිකනයක් යටම නමක් පෙන්වන්න.</translation>
     </message>
     <message>
         <source>Hints</source>
-        <translation type="unfinished"></translation>
+        <translation>ඉඟි</translation>
     </message>
     <message>
         <source>Show hints</source>
-        <translation type="unfinished"></translation>
+        <translation>ඉඟි පෙන්වන්න</translation>
     </message>
     <message>
         <source>Short tips and suggestions that appear as you work.</source>
-        <translation type="unfinished"></translation>
+        <translation>ඔබ වැඩ කරන විට දිස්වන කෙටි ඉඟි සහ යෝජනා.</translation>
     </message>
     <message>
         <source>Reset dismissed tips</source>
-        <translation type="unfinished"></translation>
+        <translation>ඉවත් කළ ඉඟි යළි සකසන්න</translation>
     </message>
     <message>
         <source>Bring back every tip and suggestion you closed. They reappear the next time you open the panel they belong to.</source>
-        <translation type="unfinished"></translation>
+        <translation>ඔබ වැසූ සෑම ඉඟියක්ම සහ යෝජනාවක්ම නැවත ගෙන එන්න. ඊළඟ වතාවේ ඔබ ඒවා අයත් පැනලය විවෘත කරන විට ඒවා නැවත දිස්වේ.</translation>
     </message>
     <message>
         <source>Reset tips</source>
-        <translation type="unfinished"></translation>
+        <translation>ඉඟි යළි සකසන්න</translation>
     </message>
     <message>
         <source>Tips will show again</source>
-        <translation type="unfinished"></translation>
+        <translation>ඉඟි නැවත පෙන්වනු ඇත</translation>
     </message>
     <message>
         <source>Workspaces</source>
-        <translation type="unfinished">වැඩබිම්</translation>
+        <translation>වැඩබිම්</translation>
     </message>
     <message>
         <source>Workspaces in the switcher</source>
-        <translation type="unfinished"></translation>
+        <translation>මාරු කරන්නා තුළ වැඩබිම්</translation>
     </message>
     <message>
         <source>Hidden workspaces stay reachable from search (Ctrl+K) and their Alt+number shortcuts. Edit is always shown.</source>
-        <translation type="unfinished"></translation>
+        <translation>සැඟවුණු වැඩබිම් සෙවුමෙන් (Ctrl+K) සහ ඒවායේ Alt+අංක කෙටිමංවලින් ළඟා විය හැකිය. සංස්කරණය සැමවිටම පෙන්වනු ලැබේ.</translation>
     </message>
 </context>
 <context>
@@ -25562,365 +25562,365 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>3D view</source>
-        <translation type="unfinished"></translation>
+        <translation>3D දසුන</translation>
     </message>
     <message>
         <source>Fly look</source>
-        <translation type="unfinished"></translation>
+        <translation>පියාසර බැලීම</translation>
     </message>
     <message>
         <source>How the mouse turns the view in fly mode. Mouse look locks the pointer; steering turns toward the pointer and suits touchpads.</source>
-        <translation type="unfinished"></translation>
+        <translation>පියාසර ප්‍රකාරයේදී මවුසය දසුන හරවන ආකාරය. මවුස් බැලීම (Mouse look) දර්ශකය අගුළු දමයි; හැසිරවීම (Steering) දර්ශකය දෙසට හැරෙන අතර ටච්පෑඩ්වලට ගැළපේ.</translation>
     </message>
     <message>
         <source>Mouse look (locked pointer)</source>
-        <translation type="unfinished"></translation>
+        <translation>මවුස් බැලීම (අගුළු දැමූ දර්ශකය)</translation>
     </message>
     <message>
         <source>Steer toward pointer</source>
-        <translation type="unfinished"></translation>
+        <translation>දර්ශකය දෙසට හසුරුවන්න</translation>
     </message>
     <message>
         <source>Recording smoothing</source>
-        <translation type="unfinished"></translation>
+        <translation>පටිගත කිරීම සුමට කිරීම</translation>
     </message>
     <message>
         <source>How much a recorded camera flight or clip motion is thinned into keyframes. Higher gives fewer, smoother keys.</source>
-        <translation type="unfinished"></translation>
+        <translation>පටිගත කළ කැමරා පියාසැරියක් හෝ ක්ලිප් චලනයක් කීෆ්‍රේමවලට කොපමණ තුනී කරන්නේද යන්න. ඉහළ අගයන් අඩු, සුමට කී ලබා දෙයි.</translation>
     </message>
     <message>
         <source>Smoothing</source>
-        <translation type="unfinished">සුමටතාව</translation>
+        <translation>සුමටතාව</translation>
     </message>
 </context>
 <context>
     <name>SettingsStoragePage</name>
     <message>
         <source>Storage &amp; media</source>
-        <translation type="unfinished"></translation>
+        <translation>ගබඩාව සහ මාධ්‍ය</translation>
     </message>
     <message>
         <source>%1 GB</source>
-        <translation type="unfinished">%1 GB</translation>
+        <translation>%1 GB</translation>
     </message>
     <message>
         <source>%1 MB</source>
-        <translation type="unfinished">%1 MB</translation>
+        <translation>%1 MB</translation>
     </message>
     <message>
         <source>Cache</source>
-        <translation type="unfinished">හැඹිලිය</translation>
+        <translation>හැඹිලිය</translation>
     </message>
     <message>
         <source>%1 used</source>
-        <translation type="unfinished">%1ක් භාවිත කර ඇත</translation>
+        <translation>%1ක් භාවිත කර ඇත</translation>
     </message>
     <message>
         <source>Clear cache</source>
-        <translation type="unfinished">හැඹිලිය හිස් කරන්න</translation>
+        <translation>හැඹිලිය හිස් කරන්න</translation>
     </message>
     <message>
         <source>Cache location</source>
-        <translation type="unfinished">හැඹිලි (Cache) ස්ථානය</translation>
+        <translation>හැඹිලි (Cache) ස්ථානය</translation>
     </message>
     <message>
         <source>%1. Takes effect after restart.</source>
-        <translation type="unfinished">%1. නැවත ආරම්භ කිරීමෙන් පසු බලාත්මක වේ.</translation>
+        <translation>%1. නැවත ආරම්භ කිරීමෙන් පසු බලාත්මක වේ.</translation>
     </message>
     <message>
         <source>Reset</source>
-        <translation type="unfinished">යළි සකසන්න</translation>
+        <translation>යළි සකසන්න</translation>
     </message>
     <message>
         <source>Change…</source>
-        <translation type="unfinished">වෙනස් කරන්න…</translation>
+        <translation>වෙනස් කරන්න…</translation>
     </message>
     <message>
         <source>Preview copies (proxies)</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙරදසුන් පිටපත් (ප්‍රොක්සි)</translation>
     </message>
     <message>
         <source>Use preview copies for playback</source>
-        <translation type="unfinished"></translation>
+        <translation>ධාවනය සඳහා පෙරදසුන් පිටපත් භාවිත කරන්න</translation>
     </message>
     <message>
         <source>Play clips from their low-resolution preview copies (proxies) where one exists. Export always uses the original media.</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙරදසුන් පිටපතක් (ප්‍රොක්සියක්) ඇති තැන ඒවායේ අඩු-විභේදන පිටපත්වලින් ක්ලිප් ධාවනය කරන්න. නිර්යාත කිරීම සැමවිටම මුල් මාධ්‍යය භාවිත කරයි.</translation>
     </message>
     <message>
         <source>Suggest preview copies on import</source>
-        <translation type="unfinished"></translation>
+        <translation>ආයාත කිරීමේදී පෙරදසුන් පිටපත් යෝජනා කරන්න</translation>
     </message>
     <message>
         <source>What to do when imported footage may preview slowly.</source>
-        <translation type="unfinished">ආයාත කළ දර්ශන පෙරදසුන් වීම මන්දගාමී විය හැකි විට කළ යුතු දේ.</translation>
+        <translation>ආයාත කළ දර්ශන පෙරදසුන් වීම මන්දගාමී විය හැකි විට කළ යුතු දේ.</translation>
     </message>
     <message>
         <source>Ask</source>
-        <translation type="unfinished">විමසන්න</translation>
+        <translation>විමසන්න</translation>
     </message>
     <message>
         <source>Always create preview copies</source>
-        <translation type="unfinished"></translation>
+        <translation>සැමවිටම පෙරදසුන් පිටපත් සාදන්න</translation>
     </message>
     <message>
         <source>Never ask</source>
-        <translation type="unfinished">කිසිවිටෙකත් නොවිමසන්න</translation>
+        <translation>කිසිවිටෙකත් නොවිමසන්න</translation>
     </message>
     <message>
         <source>Preview copy resolution</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙරදසුන් පිටපත් විභේදනය</translation>
     </message>
     <message>
         <source>Size of new preview copies. Copies made at another size are not used until you create them again.</source>
-        <translation type="unfinished"></translation>
+        <translation>නව පෙරදසුන් පිටපත්වල ප්‍රමාණය. වෙනත් ප්‍රමාණයකින් සාදන ලද පිටපත් ඔබ ඒවා නැවත සාදන තෙක් භාවිත නොකෙරේ.</translation>
     </message>
     <message>
         <source>360p</source>
-        <translation type="unfinished">360p</translation>
+        <translation>360p</translation>
     </message>
     <message>
         <source>540p</source>
-        <translation type="unfinished">540p</translation>
+        <translation>540p</translation>
     </message>
     <message>
         <source>720p</source>
-        <translation type="unfinished">720p</translation>
+        <translation>720p</translation>
     </message>
     <message>
         <source>1080p</source>
-        <translation type="unfinished">1080p</translation>
+        <translation>1080p</translation>
     </message>
     <message>
         <source>Save screen and camera recordings</source>
-        <translation type="unfinished"></translation>
+        <translation>තිර සහ කැමරා පටිගත කිරීම් සුරකින්න</translation>
     </message>
     <message>
         <source>Where Drift puts the recordings it makes. A recording is the only copy of what it caught, so Drift’s cache is not an option here — it gets cleared. Changing this doesn’t move recordings you already made.</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift එය සාදන පටිගත කිරීම් තබන ස්ථානය. පටිගත කිරීමක් යනු එය ග්‍රහණය කළ දේහි ඇති එකම පිටපත වන බැවින්, Drift හි කෑෂ් එක මෙහි විකල්පයක් නොවේ — එය හිස් වේ. මෙය වෙනස් කිරීමෙන් ඔබ දැනටමත් කළ පටිගත කිරීම් ගෙන නොයයි.</translation>
     </message>
     <message>
         <source>Folder for recordings</source>
-        <translation type="unfinished"></translation>
+        <translation>පටිගත කිරීම් සඳහා ෆෝල්ඩරය</translation>
     </message>
     <message>
         <source>In my Movies folder</source>
-        <translation type="unfinished"></translation>
+        <translation>මගේ Movies ෆෝල්ඩරයේ</translation>
     </message>
     <message>
         <source>Beside the project</source>
-        <translation type="unfinished"></translation>
+        <translation>ව්‍යාපෘතිය අසල</translation>
     </message>
     <message>
         <source>Until the project is saved, recordings go to your Movies folder.</source>
-        <translation type="unfinished"></translation>
+        <translation>ව්‍යාපෘතිය සුරකින තෙක්, පටිගත කිරීම් ඔබේ Movies ෆෝල්ඩරයට යයි.</translation>
     </message>
     <message>
         <source>Save preview copies and reversed clips</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙරදසුන් පිටපත් සහ ප්‍රතිවර්ත කළ ක්ලිප් සුරකින්න</translation>
     </message>
     <message>
         <source>Where Drift saves the files it makes from your media. Changing the folder doesn’t move or delete anything. Proxies in the previous folder are no longer found; choosing that folder again finds them.</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift ඔබේ මාධ්‍යවලින් සාදන ගොනු සුරකින ස්ථානය. ෆෝල්ඩරය වෙනස් කිරීමෙන් කිසිවක් ගෙන යාම හෝ මැකීම සිදු නොවේ. පෙර ෆෝල්ඩරයේ ඇති ප්‍රොක්සි තවදුරටත් හමු නොවේ; එම ෆෝල්ඩරය නැවත තේරීමෙන් ඒවා හමු වේ.</translation>
     </message>
     <message>
         <source>Folder for proxies</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්‍රොක්සි සඳහා ෆෝල්ඩරය</translation>
     </message>
     <message>
         <source>Beside the original</source>
-        <translation type="unfinished"></translation>
+        <translation>මුල් ගොනුව අසල</translation>
     </message>
     <message>
         <source>In Drift’s cache</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift හි කෑෂ් එකේ</translation>
     </message>
     <message>
         <source>In this folder…</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම ෆෝල්ඩරයේ…</translation>
     </message>
     <message>
         <source>No folder chosen</source>
-        <translation type="unfinished"></translation>
+        <translation>ෆෝල්ඩරයක් තෝරා නැත</translation>
     </message>
     <message>
         <source>Choose…</source>
-        <translation type="unfinished"></translation>
+        <translation>තෝරන්න…</translation>
     </message>
     <message>
         <source>Drift’s files in this folder: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම ෆෝල්ඩරයේ ඇති Drift ගොනු: %1</translation>
     </message>
     <message>
         <source>0 B</source>
-        <translation type="unfinished">0 B</translation>
+        <translation>0 B</translation>
     </message>
     <message>
         <source>Drift’s cache is pruned when it passes its size limit.</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift හි කෑෂ් එක එහි ප්‍රමාණ සීමාව ඉක්මවූ විට කප්පාදු කෙරේ.</translation>
     </message>
     <message>
         <source>Preview copy name patterns</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙරදසුන් පිටපත් නාම රටා</translation>
     </message>
     <message>
         <source>Linking a proxy teaches Drift its name pattern. Proxies next to your media that match a pattern below link automatically.</source>
-        <translation type="unfinished">ප්‍රොක්සියක් සම්බන්ධ කිරීමෙන් Drift හට එහි නාම රටාව උගන්වයි. පහත රටාවකට ගැළපෙන ඔබේ මාධ්‍ය අසල ඇති ප්‍රොක්සි ස්වයංක්‍රීයව සම්බන්ධ වේ.</translation>
+        <translation>ප්‍රොක්සියක් සම්බන්ධ කිරීමෙන් Drift හට එහි නාම රටාව උගන්වයි. පහත රටාවකට ගැළපෙන ඔබේ මාධ්‍ය අසල ඇති ප්‍රොක්සි ස්වයංක්‍රීයව සම්බන්ධ වේ.</translation>
     </message>
     <message>
         <source>Remove pattern</source>
-        <translation type="unfinished">රටාව ඉවත් කරන්න</translation>
+        <translation>රටාව ඉවත් කරන්න</translation>
     </message>
     <message>
         <source>Reset to defaults</source>
-        <translation type="unfinished">පෙරනිමි වෙත යළි සකසන්න</translation>
+        <translation>පෙරනිමි වෙත යළි සකසන්න</translation>
     </message>
 </context>
 <context>
     <name>SettingsSurfacesPage</name>
     <message>
         <source>Control surfaces</source>
-        <translation type="unfinished"></translation>
+        <translation>පාලන පෘෂ්ඨ</translation>
     </message>
     <message>
         <source>Learn</source>
-        <translation type="unfinished"></translation>
+        <translation>ඉගෙන ගන්න</translation>
     </message>
     <message>
         <source>Learn mode</source>
-        <translation type="unfinished"></translation>
+        <translation>ඉගෙනීමේ ප්‍රකාරය</translation>
     </message>
     <message>
         <source>Click a parameter in the editor, such as a slider, a colour wheel or a mixer fader, then move a knob, fader or button on your device to bind it.</source>
-        <translation type="unfinished"></translation>
+        <translation>සංස්කාරකයේ ස්ලයිඩරයක්, වර්ණ රෝදයක් හෝ මිශ්‍රක ෆේඩරයක් වැනි පරාමිතියක් ක්ලික් කර, එය බැඳීමට ඔබේ උපාංගයේ නොබ් එකක්, ෆේඩරයක් හෝ බොත්තමක් ගෙන යන්න.</translation>
     </message>
     <message>
         <source>Waiting for a control. Move a fader or knob, or press a button, on a connected device.</source>
-        <translation type="unfinished"></translation>
+        <translation>පාලනයක් සඳහා රැඳී සිටිමින්. සම්බන්ධිත උපාංගයක ෆේඩරයක් හෝ නොබ් එකක් ගෙන යන්න, නැතහොත් බොත්තමක් ඔබන්න.</translation>
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">අවලංගු කරන්න</translation>
+        <translation>අවලංගු කරන්න</translation>
     </message>
     <message>
         <source>MIDI</source>
-        <translation type="unfinished"></translation>
+        <translation>MIDI</translation>
     </message>
     <message>
         <source>MIDI controllers</source>
-        <translation type="unfinished"></translation>
+        <translation>MIDI පාලක</translation>
     </message>
     <message>
         <source>Open every MIDI controller that is plugged in, including ones that appear later.</source>
-        <translation type="unfinished"></translation>
+        <translation>පසුව දිස්වන ඒවා ඇතුළුව සම්බන්ධ කර ඇති සෑම MIDI පාලකයක්ම විවෘත කරන්න.</translation>
     </message>
     <message>
         <source>Protocol: Mackie Control and HUI faders and buttons drive the mixer and transport, and follow the editor.</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්‍රොටෝකෝලය: Mackie Control සහ HUI ෆේඩර සහ බොත්තම් මිශ්‍රකය සහ ප්‍රවාහනය මෙහෙයවන අතර සංස්කාරකය අනුගමනය කරයි.</translation>
     </message>
     <message>
         <source>OSC</source>
-        <translation type="unfinished"></translation>
+        <translation>OSC</translation>
     </message>
     <message>
         <source>OSC control</source>
-        <translation type="unfinished"></translation>
+        <translation>OSC පාලනය</translation>
     </message>
     <message>
         <source>Listen for OSC messages over UDP, for TouchOSC, Open Stage Control and scripts. Anything else a sender transmits shows up as a control to bind.</source>
-        <translation type="unfinished"></translation>
+        <translation>TouchOSC, Open Stage Control සහ ස්ක්‍රිප්ට් සඳහා UDP හරහා OSC පණිවිඩවලට සවන් දෙන්න. යවන්නෙකු සම්ප්‍රේෂණය කරන වෙනත් ඕනෑම දෙයක් බැඳීමට පාලනයක් ලෙස පෙන්වනු ලැබේ.</translation>
     </message>
     <message>
         <source>Listen port</source>
-        <translation type="unfinished"></translation>
+        <translation>සවන් දීමේ තොට</translation>
     </message>
     <message>
         <source>The UDP port Drift receives on.</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift ලබා ගන්නා UDP තොට.</translation>
     </message>
     <message>
         <source>Feedback port</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්‍රතිපෝෂණ තොට</translation>
     </message>
     <message>
         <source>The UDP port on the sender&apos;s machine that Drift answers to.</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift පිළිතුරු දෙන යවන්නාගේ යන්ත්‍රයේ ඇති UDP තොට.</translation>
     </message>
     <message>
         <source>Allowed hosts</source>
-        <translation type="unfinished"></translation>
+        <translation>අවසර ලත් සත්කාරක (Allowed hosts)</translation>
     </message>
     <message>
         <source>One address or range per line, such as 192.168.1.40 or 10.0.0.0/24. Empty allows the local network only.</source>
-        <translation type="unfinished"></translation>
+        <translation>පේළියකට එක් ලිපිනයක් හෝ පරාසයක්, උදා. 192.168.1.40 හෝ 10.0.0.0/24. හිස් නම් දේශීය ජාලයට පමණක් ඉඩ දෙයි.</translation>
     </message>
     <message>
         <source>OSC problem</source>
-        <translation type="unfinished"></translation>
+        <translation>OSC ගැටලුව</translation>
     </message>
     <message>
         <source>Phone remote</source>
-        <translation type="unfinished"></translation>
+        <translation>දුරකථන දුරස්ථ පාලකය</translation>
     </message>
     <message>
         <source>Let a phone running Drift act as a jog wheel, fader bank and colour trackballs for this editor over your local network.</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift ධාවනය වන දුරකථනයකට ඔබේ දේශීය ජාලය හරහා මෙම සංස්කාරකය සඳහා ජොග් රෝදයක්, ෆේඩර් බැංකුවක් සහ වර්ණ ට්‍රැක්බෝල් ලෙස ක්‍රියා කිරීමට ඉඩ දෙන්න.</translation>
     </message>
     <message>
         <source>Pair a phone</source>
-        <translation type="unfinished"></translation>
+        <translation>දුරකථනයක් යුගල කරන්න</translation>
     </message>
     <message>
         <source>Scan the code from the Drift app on your phone, or type the code into its Remote page. It works for a few minutes.</source>
-        <translation type="unfinished"></translation>
+        <translation>ඔබේ දුරකථනයේ Drift යෙදුමෙන් කේතය පරිලෝකනය කරන්න, නැතහොත් එහි දුරස්ථ පාලක පිටුවට කේතය ටයිප් කරන්න. එය මිනිත්තු කිහිපයක් ක්‍රියා කරයි.</translation>
     </message>
     <message>
         <source>Stop pairing</source>
-        <translation type="unfinished"></translation>
+        <translation>යුගල කිරීම නවත්වන්න</translation>
     </message>
     <message>
         <source>Pair phone</source>
-        <translation type="unfinished"></translation>
+        <translation>දුරකථනය යුගල කරන්න</translation>
     </message>
     <message>
         <source>Connected</source>
-        <translation type="unfinished"></translation>
+        <translation>සම්බන්ධිතයි</translation>
     </message>
     <message>
         <source>Paired, not connected</source>
-        <translation type="unfinished"></translation>
+        <translation>යුගල කර ඇත, සම්බන්ධ වී නැත</translation>
     </message>
     <message>
         <source>Forget</source>
-        <translation type="unfinished"></translation>
+        <translation>අමතක කරන්න</translation>
     </message>
     <message>
         <source>Use this phone as a remote</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම දුරකථනය දුරස්ථ පාලකයක් ලෙස භාවිත කරන්න</translation>
     </message>
     <message>
         <source>Pair with Drift on your computer to jog, fly the 3D view and set colours from here.</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙතැන් සිට ජොග් කිරීමට, 3D දසුන පියාසර කිරීමට සහ වර්ණ සැකසීමට ඔබේ පරිගණකයේ Drift සමඟ යුගල කරන්න.</translation>
     </message>
     <message>
         <source>Open remote</source>
-        <translation type="unfinished"></translation>
+        <translation>දුරස්ථ පාලකය විවෘත කරන්න</translation>
     </message>
     <message>
         <source>Devices</source>
-        <translation type="unfinished">උපාංග</translation>
+        <translation>උපාංග</translation>
     </message>
     <message>
         <source>No control surfaces</source>
-        <translation type="unfinished"></translation>
+        <translation>පාලන පෘෂ්ඨ නොමැත</translation>
     </message>
     <message>
         <source>Plug in a MIDI controller, or enable OSC or the phone remote, and it appears here.</source>
-        <translation type="unfinished"></translation>
+        <translation>MIDI පාලකයක් සම්බන්ධ කරන්න, නැතහොත් OSC හෝ දුරකථන දුරස්ථ පාලකය සක්‍රීය කරන්න, එවිට එය මෙහි දිස්වේ.</translation>
     </message>
     <message>
         <source>Not connected</source>
-        <translation type="unfinished"></translation>
+        <translation>සම්බන්ධ වී නැත</translation>
     </message>
 </context>
 <context>
@@ -25989,7 +25989,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Tracks, or time when they fit</source>
-        <translation type="unfinished"></translation>
+        <translation>ට්‍රැක්, හෝ ඒවා ගැළපෙන විට වේලාව</translation>
     </message>
     <message>
         <source>Time (left and right)</source>
@@ -26017,7 +26017,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Animation</source>
-        <translation type="unfinished">සජීවිකරණය</translation>
+        <translation>සජීවිකරණය</translation>
     </message>
     <message>
         <source>Auto keyframes</source>
@@ -26029,15 +26029,15 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Toolbar</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙවලම් තීරුව</translation>
     </message>
     <message>
         <source>Toolbar layout</source>
-        <translation type="unfinished">මෙවලම් තීරු පිරිසැලසුම</translation>
+        <translation>මෙවලම් තීරු පිරිසැලසුම</translation>
     </message>
     <message>
         <source>Choose which actions appear on the toolbar above the timeline and which go in its overflow menu.</source>
-        <translation type="unfinished">කාලරේඛාවට ඉහළින් ඇති මෙවලම් තීරුවේ දිස්වන ක්‍රියා සහ එහි අතිරේක මෙනුවට යන ක්‍රියා තෝරන්න.</translation>
+        <translation>කාලරේඛාවට ඉහළින් ඇති මෙවලම් තීරුවේ දිස්වන ක්‍රියා සහ එහි අතිරේක මෙනුවට යන ක්‍රියා තෝරන්න.</translation>
     </message>
     <message>
         <source>Defaults</source>
@@ -26092,31 +26092,31 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Orientation</source>
-        <translation type="unfinished"></translation>
+        <translation>දිශානතිය</translation>
     </message>
     <message>
         <source>Workspace orientation</source>
-        <translation type="unfinished">වැඩබිම් දිශානතිය</translation>
+        <translation>වැඩබිම් දිශානතිය</translation>
     </message>
     <message>
         <source>Landscape or portrait workspace. Auto follows the shape of the canvas.</source>
-        <translation type="unfinished">තිරස් හෝ සිරස් වැඩබිම. ස්වයංක්‍රීයව කැන්වසයේ හැඩය අනුගමනය කරයි.</translation>
+        <translation>තිරස් හෝ සිරස් වැඩබිම. ස්වයංක්‍රීයව කැන්වසයේ හැඩය අනුගමනය කරයි.</translation>
     </message>
     <message>
         <source>Auto (follow canvas)</source>
-        <translation type="unfinished">ස්වයංක්‍රීය (කැන්වසය අනුව)</translation>
+        <translation>ස්වයංක්‍රීය (කැන්වසය අනුව)</translation>
     </message>
     <message>
         <source>Landscape</source>
-        <translation type="unfinished">තිරස් (Landscape)</translation>
+        <translation>තිරස් (Landscape)</translation>
     </message>
     <message>
         <source>Portrait</source>
-        <translation type="unfinished">සිරස් (Portrait)</translation>
+        <translation>සිරස් (Portrait)</translation>
     </message>
     <message>
         <source>Layouts</source>
-        <translation type="unfinished"></translation>
+        <translation>පිරිසැලසුම්</translation>
     </message>
     <message>
         <source>Layout designer</source>
@@ -26205,7 +26205,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>More</source>
-        <translation type="unfinished">තවත්</translation>
+        <translation>තවත්</translation>
     </message>
     <message>
         <source>Duplicate layer</source>
@@ -26296,11 +26296,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Butt</source>
-        <translation type="unfinished"></translation>
+        <translation>කෙළින් (Butt)</translation>
     </message>
     <message>
         <source>Square</source>
-        <translation type="unfinished">සමචතුරස්‍රය</translation>
+        <translation>සමචතුරස්‍රය</translation>
     </message>
     <message>
         <source>Opacity</source>
@@ -26340,11 +26340,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Cap</source>
-        <translation type="unfinished"></translation>
+        <translation>කෙළවර (Cap)</translation>
     </message>
     <message>
         <source>How the stroke ends on open paths and dashes: flat, rounded or squared off</source>
-        <translation type="unfinished"></translation>
+        <translation>විවෘත මාර්ග සහ ඉරි මත රේඛාව අවසන් වන ආකාරය: සමතලා, වටකුරු හෝ කොටු හැඩැති</translation>
     </message>
     <message>
         <source>Miter limit</source>
@@ -26554,15 +26554,15 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Sides</source>
-        <translation type="unfinished"></translation>
+        <translation>පැති</translation>
     </message>
     <message>
         <source>Teeth</source>
-        <translation type="unfinished"></translation>
+        <translation>දත්</translation>
     </message>
     <message>
         <source>Custom path</source>
-        <translation type="unfinished"></translation>
+        <translation>අභිරුචි මාර්ගය</translation>
     </message>
     <message>
         <source>Shape style</source>
@@ -26570,102 +26570,102 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Make editable</source>
-        <translation type="unfinished"></translation>
+        <translation>සංස්කරණය කළ හැකි කරන්න</translation>
     </message>
     <message>
         <source>Turn this shape into a path you can reshape point by point</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම හැඩය ඔබට ලක්ෂ්‍යයෙන් ලක්ෂ්‍යයට නැවත හැඩගැස්විය හැකි මාර්ගයක් බවට පත් කරන්න</translation>
     </message>
     <message>
         <source>Make shape editable</source>
-        <translation type="unfinished"></translation>
+        <translation>හැඩය සංස්කරණය කළ හැකි කරන්න</translation>
     </message>
     <message>
         <source>Its size, style and effects stay; knob animation on the shape is dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>එහි ප්‍රමාණය, විලාසය සහ ප්‍රයෝග පවතී; හැඩයේ ඇති නොබ් සජීවිකරණය ඉවත් කෙරේ.</translation>
     </message>
     <message>
         <source>Edit path</source>
-        <translation type="unfinished"></translation>
+        <translation>මාර්ගය සංස්කරණය කරන්න</translation>
     </message>
     <message>
         <source>Edit this path&apos;s points and handles in the preview</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙරදසුන තුළ මෙම මාර්ගයේ ලක්ෂ්‍ය සහ හසුරු සංස්කරණය කරන්න</translation>
     </message>
     <message>
         <source>Fill rule</source>
-        <translation type="unfinished"></translation>
+        <translation>පිරවුම් නීතිය</translation>
     </message>
     <message>
         <source>Non-zero</source>
-        <translation type="unfinished"></translation>
+        <translation>ශුන්‍ය නොවන (Non-zero)</translation>
     </message>
     <message>
         <source>Even-odd</source>
-        <translation type="unfinished"></translation>
+        <translation>ඉරට්ටේ-ඔත්තේ (Even-odd)</translation>
     </message>
     <message>
         <source>How overlapping or nested contours are filled</source>
-        <translation type="unfinished"></translation>
+        <translation>අතිච්ඡාදනය වන හෝ කැදලි සමෝච්ඡයන් පුරවන ආකාරය</translation>
     </message>
     <message numerus="yes">
         <source>Path animation: %n key(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>මාර්ග සජීවිකරණය: කී %nක්</numerusform>
+            <numerusform>මාර්ග සජීවිකරණය: කී %nක්</numerusform>
         </translation>
     </message>
     <message>
         <source>Path animation</source>
-        <translation type="unfinished"></translation>
+        <translation>මාර්ග සජීවිකරණය</translation>
     </message>
     <message>
         <source>Stop</source>
-        <translation type="unfinished">නවත්වන්න</translation>
+        <translation>නවත්වන්න</translation>
     </message>
     <message>
         <source>Animate</source>
-        <translation type="unfinished">සජීවිකරණය කරන්න</translation>
+        <translation>සජීවිකරණය කරන්න</translation>
     </message>
     <message>
         <source>Remove all path keys and keep the current outline</source>
-        <translation type="unfinished"></translation>
+        <translation>සියලුම මාර්ග කී ඉවත් කර වත්මන් දළ සටහන තබා ගන්න</translation>
     </message>
     <message>
         <source>Key the whole outline at the playhead, then edit it at other times</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්ලේහෙඩ් එකේදී සම්පූර්ණ දළ සටහන කී කර, පසුව වෙනත් වේලාවලදී එය සංස්කරණය කරන්න</translation>
     </message>
     <message>
         <source>Animate path</source>
-        <translation type="unfinished"></translation>
+        <translation>මාර්ගය සජීවිකරණය කරන්න</translation>
     </message>
     <message>
         <source>Key at %1 s</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 s හිදී කීය</translation>
     </message>
     <message>
         <source>Move the playhead to this key</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්ලේහෙඩ් එක මෙම කීය වෙත ගෙන යන්න</translation>
     </message>
     <message>
         <source>Remove this key</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම කීය ඉවත් කරන්න</translation>
     </message>
     <message>
         <source>Save to My shapes</source>
-        <translation type="unfinished"></translation>
+        <translation>මගේ හැඩතල වෙත සුරකින්න</translation>
     </message>
     <message>
         <source>Keep this shape&apos;s outline in the Shapes tab to reuse it</source>
-        <translation type="unfinished"></translation>
+        <translation>එය නැවත භාවිත කිරීමට හැඩතල ටැබයේ මෙම හැඩයේ දළ සටහන තබා ගන්න</translation>
     </message>
     <message>
         <source>My shape</source>
-        <translation type="unfinished"></translation>
+        <translation>මගේ හැඩය</translation>
     </message>
     <message>
         <source>Save shape to My shapes</source>
-        <translation type="unfinished"></translation>
+        <translation>හැඩය මගේ හැඩතල වෙත සුරකින්න</translation>
     </message>
     <message>
         <source>Layers</source>
@@ -26713,7 +26713,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Sweep</source>
-        <translation type="unfinished">ස්වීප් (Sweep)</translation>
+        <translation>ස්වීප් (Sweep)</translation>
     </message>
     <message>
         <source>Head size</source>
@@ -26752,23 +26752,23 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Rename</source>
-        <translation type="unfinished">නම වෙනස් කරන්න</translation>
+        <translation>නම වෙනස් කරන්න</translation>
     </message>
     <message>
         <source>Rename shape</source>
-        <translation type="unfinished"></translation>
+        <translation>හැඩයේ නම වෙනස් කරන්න</translation>
     </message>
     <message>
         <source>Delete</source>
-        <translation type="unfinished">මකන්න</translation>
+        <translation>මකන්න</translation>
     </message>
     <message>
         <source>Delete shape</source>
-        <translation type="unfinished"></translation>
+        <translation>හැඩය මකන්න</translation>
     </message>
     <message>
         <source>Remove “%1” from My shapes? Clips already using it keep their outline.</source>
-        <translation type="unfinished"></translation>
+        <translation>මගේ හැඩතල වෙතින් “%1” ඉවත් කරන්නද? දැනටමත් එය භාවිත කරන ක්ලිප් ඒවායේ දළ සටහන තබා ගනී.</translation>
     </message>
 </context>
 <context>
@@ -26827,47 +26827,47 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Pill</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙත්ත (Pill)</translation>
     </message>
     <message>
         <source>Polygon</source>
-        <translation type="unfinished">බහුඅස්‍රය</translation>
+        <translation>බහුඅස්‍රය</translation>
     </message>
     <message>
         <source>Ring</source>
-        <translation type="unfinished"></translation>
+        <translation>මුදුව</translation>
     </message>
     <message>
         <source>Frame</source>
-        <translation type="unfinished">රාමුව</translation>
+        <translation>රාමුව</translation>
     </message>
     <message>
         <source>Pie</source>
-        <translation type="unfinished"></translation>
+        <translation>පයි (Pie)</translation>
     </message>
     <message>
         <source>Arc</source>
-        <translation type="unfinished"></translation>
+        <translation>චාපය</translation>
     </message>
     <message>
         <source>Crescent</source>
-        <translation type="unfinished"></translation>
+        <translation>අඩ සඳ</translation>
     </message>
     <message>
         <source>Line</source>
-        <translation type="unfinished">පේළිය</translation>
+        <translation>පේළිය</translation>
     </message>
     <message>
         <source>Curve</source>
-        <translation type="unfinished"></translation>
+        <translation>වක්‍රය</translation>
     </message>
     <message>
         <source>Wave</source>
-        <translation type="unfinished">Wave</translation>
+        <translation>Wave</translation>
     </message>
     <message>
         <source>Zigzag</source>
-        <translation type="unfinished"></translation>
+        <translation>සිග්සැග්</translation>
     </message>
     <message>
         <source>Arrow</source>
@@ -26935,39 +26935,39 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Gear</source>
-        <translation type="unfinished"></translation>
+        <translation>ගියරය</translation>
     </message>
     <message>
         <source>Badge</source>
-        <translation type="unfinished"></translation>
+        <translation>ලාංඡනය</translation>
     </message>
     <message>
         <source>Shield</source>
-        <translation type="unfinished"></translation>
+        <translation>පළිහ</translation>
     </message>
     <message>
         <source>Teardrop</source>
-        <translation type="unfinished"></translation>
+        <translation>කඳුළු බිංදුව</translation>
     </message>
     <message>
         <source>Location pin</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්ථාන පිනය</translation>
     </message>
     <message>
         <source>Tag</source>
-        <translation type="unfinished"></translation>
+        <translation>ටැගය</translation>
     </message>
     <message>
         <source>Bookmark</source>
-        <translation type="unfinished">පොත් සලකුණ</translation>
+        <translation>පොත් සලකුණ</translation>
     </message>
     <message>
         <source>Checkmark</source>
-        <translation type="unfinished"></translation>
+        <translation>හරි ලකුණ</translation>
     </message>
     <message>
         <source>X mark</source>
-        <translation type="unfinished"></translation>
+        <translation>X ලකුණ</translation>
     </message>
     <message>
         <source>Basic</source>
@@ -26975,7 +26975,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Lines</source>
-        <translation type="unfinished"></translation>
+        <translation>රේඛා</translation>
     </message>
     <message>
         <source>Arrows</source>
@@ -27015,7 +27015,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Sweep</source>
-        <translation type="unfinished">ස්වීප් (Sweep)</translation>
+        <translation>ස්වීප් (Sweep)</translation>
     </message>
     <message>
         <source>Points</source>
@@ -27026,11 +27026,11 @@ If playback stutters, try another.</source>
     <name>ShapesTab</name>
     <message>
         <source>Import SVG</source>
-        <translation type="unfinished"></translation>
+        <translation>SVG ආයාත කරන්න</translation>
     </message>
     <message>
         <source>SVG images (*.svg)</source>
-        <translation type="unfinished"></translation>
+        <translation>SVG රූප (*.svg)</translation>
     </message>
     <message>
         <source>Search shapes</source>
@@ -27038,19 +27038,19 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Draw</source>
-        <translation type="unfinished"></translation>
+        <translation>අඳින්න</translation>
     </message>
     <message>
         <source>Draw a line or custom shape</source>
-        <translation type="unfinished"></translation>
+        <translation>රේඛාවක් හෝ අභිරුචි හැඩයක් අඳින්න</translation>
     </message>
     <message>
         <source>Add an SVG file to My shapes</source>
-        <translation type="unfinished"></translation>
+        <translation>මගේ හැඩතල වෙත SVG ගොනුවක් එක් කරන්න</translation>
     </message>
     <message>
         <source>My shapes: draw or import a shape, then Save to My shapes.</source>
-        <translation type="unfinished"></translation>
+        <translation>මගේ හැඩතල: හැඩයක් අඳින්න හෝ ආයාත කරන්න, ඉන්පසු මගේ හැඩතල වෙත සුරකින්න.</translation>
     </message>
     <message>
         <source>No shapes match “%1”.</source>
@@ -27058,7 +27058,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>My shapes</source>
-        <translation type="unfinished"></translation>
+        <translation>මගේ හැඩතල</translation>
     </message>
 </context>
 <context>
@@ -27069,11 +27069,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Undo</source>
-        <translation type="unfinished">අහෝසි කරන්න</translation>
+        <translation>අහෝසි කරන්න</translation>
     </message>
     <message>
         <source>Run</source>
-        <translation type="unfinished"></translation>
+        <translation>ධාවනය කරන්න</translation>
     </message>
 </context>
 <context>
@@ -27123,7 +27123,7 @@ If playback stutters, try another.</source>
     <name>ShortcutCaptureField</name>
     <message>
         <source>Add shortcut for %1</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 සඳහා කෙටිමඟ එක් කරන්න</translation>
     </message>
     <message>
         <source>Press keys…</source>
@@ -27131,7 +27131,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Press keys or a button…</source>
-        <translation type="unfinished"></translation>
+        <translation>යතුරු හෝ බොත්තමක් ඔබන්න…</translation>
     </message>
     <message>
         <source>“%1” is already used by %2.</source>
@@ -27142,74 +27142,74 @@ If playback stutters, try another.</source>
     <name>ShortcutChip</name>
     <message>
         <source>Remove this shortcut</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම කෙටිමඟ ඉවත් කරන්න</translation>
     </message>
     <message>
         <source>Remove shortcut %1 from %2</source>
-        <translation type="unfinished"></translation>
+        <translation>%2 වෙතින් %1 කෙටිමඟ ඉවත් කරන්න</translation>
     </message>
 </context>
 <context>
     <name>SoundEffectDialog</name>
     <message>
         <source>Sound effect</source>
-        <translation type="unfinished"></translation>
+        <translation>ශබ්ද ප්‍රයෝගය</translation>
     </message>
     <message>
         <source>Sound effects come from ElevenLabs. Add your API key in Settings to use them.</source>
-        <translation type="unfinished"></translation>
+        <translation>ශබ්ද ප්‍රයෝග ElevenLabs වෙතින් ලැබේ. ඒවා භාවිත කිරීමට සැකසීම් තුළ ඔබේ API යතුර එක් කරන්න.</translation>
     </message>
     <message>
         <source>Allow sending prompts to ElevenLabs in Settings to use sound effects.</source>
-        <translation type="unfinished"></translation>
+        <translation>ශබ්ද ප්‍රයෝග භාවිත කිරීමට සැකසීම් තුළ ElevenLabs වෙත ප්‍රේරක යැවීමට ඉඩ දෙන්න.</translation>
     </message>
     <message>
         <source>Open settings</source>
-        <translation type="unfinished"></translation>
+        <translation>සැකසීම් විවෘත කරන්න</translation>
     </message>
     <message>
         <source>Describe the sound</source>
-        <translation type="unfinished"></translation>
+        <translation>ශබ්දය විස්තර කරන්න</translation>
     </message>
     <message>
         <source>Heavy wooden door creaking open</source>
-        <translation type="unfinished"></translation>
+        <translation>බර ලී දොරක් කිරි කිරි ගා විවෘත වීම</translation>
     </message>
     <message>
         <source>Let the model pick the length</source>
-        <translation type="unfinished"></translation>
+        <translation>ආකෘතියට දිග තෝරා ගැනීමට ඉඩ දෙන්න</translation>
     </message>
     <message>
         <source>Prompt influence</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්‍රේරක බලපෑම</translation>
     </message>
     <message>
         <source>Higher values follow the prompt more literally and vary less</source>
-        <translation type="unfinished"></translation>
+        <translation>ඉහළ අගයන් ප්‍රේරකය වඩාත් නිවැරදිව අනුගමනය කරන අතර අඩුවෙන් වෙනස් වේ</translation>
     </message>
     <message>
         <source>Make it loop seamlessly</source>
-        <translation type="unfinished"></translation>
+        <translation>එය බාධාවකින් තොරව ලූප් කරන්න</translation>
     </message>
     <message>
         <source>Place at the playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්ලේහෙඩ් එකේදී තබන්න</translation>
     </message>
     <message>
         <source>Generate</source>
-        <translation type="unfinished">ජනනය කරන්න</translation>
+        <translation>ජනනය කරන්න</translation>
     </message>
     <message>
         <source>Billed by ElevenLabs to your account</source>
-        <translation type="unfinished"></translation>
+        <translation>ElevenLabs මගින් ඔබේ ගිණුමට බිල් කෙරේ</translation>
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">අවලංගු කරන්න</translation>
+        <translation>අවලංගු කරන්න</translation>
     </message>
     <message>
         <source>Close</source>
-        <translation type="unfinished">වසන්න</translation>
+        <translation>වසන්න</translation>
     </message>
 </context>
 <context>
@@ -27602,7 +27602,7 @@ If playback stutters, try another.</source>
     <name>SourceLabCropOverlay</name>
     <message>
         <source>Crop</source>
-        <translation type="unfinished">කප්පාදු (Crop)</translation>
+        <translation>කප්පාදු (Crop)</translation>
     </message>
 </context>
 <context>
@@ -28387,11 +28387,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Sound effect…</source>
-        <translation type="unfinished"></translation>
+        <translation>ශබ්ද ප්‍රයෝගය…</translation>
     </message>
     <message>
         <source>Generate a sound effect from a text prompt (ElevenLabs)</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙළ ප්‍රේරකයකින් ශබ්ද ප්‍රයෝගයක් ජනනය කරන්න (ElevenLabs)</translation>
     </message>
     <message>
         <source>Record a voice</source>
@@ -28470,7 +28470,7 @@ If playback stutters, try another.</source>
     <name>SpeedCurveController</name>
     <message>
         <source>Speed ramp works on video and audio clips</source>
-        <translation type="unfinished"></translation>
+        <translation>වේග අනුක්‍රමණය වීඩියෝ සහ ශ්‍රව්‍ය ක්ලිප් මත ක්‍රියා කරයි</translation>
     </message>
     <message>
         <source>This clip has no media to speed up or slow down</source>
@@ -28478,11 +28478,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>That clip moved — open Speed ramp again</source>
-        <translation type="unfinished"></translation>
+        <translation>එම ක්ලිපය ගෙන යන ලදී — වේග අනුක්‍රමණය නැවත විවෘත කරන්න</translation>
     </message>
     <message>
         <source>Speed ramp applied</source>
-        <translation type="unfinished"></translation>
+        <translation>වේග අනුක්‍රමණය යොදන ලදී</translation>
     </message>
 </context>
 <context>
@@ -28496,7 +28496,7 @@ If playback stutters, try another.</source>
     <name>SpeedCurveWindow</name>
     <message>
         <source>Speed ramp</source>
-        <translation type="unfinished"></translation>
+        <translation>වේග අනුක්‍රමණය</translation>
     </message>
     <message>
         <source>Pause</source>
@@ -28540,7 +28540,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Edit speed curve</source>
-        <translation type="unfinished"></translation>
+        <translation>වේග වක්‍රය සංස්කරණය කරන්න</translation>
     </message>
     <message>
         <source>Applied as a copy on a new track — the original clip is left alone.</source>
@@ -28571,27 +28571,27 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Speed ramp…</source>
-        <translation type="unfinished"></translation>
+        <translation>වේග අනුක්‍රමණය…</translation>
     </message>
     <message>
         <source>Speed ramp active — remove</source>
-        <translation type="unfinished"></translation>
+        <translation>වේග අනුක්‍රමණය සක්‍රීයයි — ඉවත් කරන්න</translation>
     </message>
     <message>
         <source>Split (%1) to speed up only part of a clip</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිපයක කොටසක් පමණක් වේගවත් කිරීමට බෙදන්න (%1)</translation>
     </message>
     <message>
         <source>Split the clip to speed up only part of it</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිපයෙන් කොටසක් පමණක් වේගවත් කිරීමට එය බෙදන්න</translation>
     </message>
     <message>
         <source>Ramp</source>
-        <translation type="unfinished"></translation>
+        <translation>අනුක්‍රමණය (Ramp)</translation>
     </message>
     <message>
         <source>Speed ramp</source>
-        <translation type="unfinished"></translation>
+        <translation>වේග අනුක්‍රමණය</translation>
     </message>
     <message>
         <source> (reversed)</source>
@@ -28800,11 +28800,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Smooths camera shake with position keyframes. Apply to update the preview.</source>
-        <translation type="unfinished"></translation>
+        <translation>පිහිටුම් කීෆ්‍රේම මගින් කැමරා සෙලවීම සුමට කරයි. පෙරදසුන යාවත්කාලීන කිරීමට යොදන්න.</translation>
     </message>
     <message>
         <source>Smooths camera shake by rendering a stabilized copy of the clip. Apply to update the preview.</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිපයේ ස්ථාවර කළ පිටපතක් රෙන්ඩර් කිරීමෙන් කැමරා සෙලවීම සුමට කරයි. පෙරදසුන යාවත්කාලීන කිරීමට යොදන්න.</translation>
     </message>
     <message>
         <source>Stabilize</source>
@@ -28816,11 +28816,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Smoothing is how many frames the smoother looks ahead and behind; higher values hide more shake but crop more.</source>
-        <translation type="unfinished"></translation>
+        <translation>සුමට කිරීම යනු සුමටකාරකය ඉදිරියෙන් සහ පිටුපසින් බලන රාමු ගණනයි; ඉහළ අගයන් වැඩි සෙලවීම් සඟවන නමුත් වැඩිපුර කප්පාදු කරයි.</translation>
     </message>
     <message>
         <source>Tripod mode locks the framing and crops more aggressively.</source>
-        <translation type="unfinished"></translation>
+        <translation>ට්‍රයිපොඩ් ප්‍රකාරය රාමුගත කිරීම අගුළු දමා වඩාත් දැඩි ලෙස කප්පාදු කරයි.</translation>
     </message>
     <message>
         <source>Smoothing</source>
@@ -28867,11 +28867,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Help</source>
-        <translation type="unfinished">උදවු</translation>
+        <translation>උදවු</translation>
     </message>
     <message>
         <source>Help and support</source>
-        <translation type="unfinished"></translation>
+        <translation>උදව් සහ සහාය</translation>
     </message>
     <message>
         <source>Debug info</source>
@@ -28906,7 +28906,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Import/Export…</source>
-        <translation type="unfinished"></translation>
+        <translation>ආයාත/නිර්යාත…</translation>
     </message>
 </context>
 <context>
@@ -28987,51 +28987,51 @@ If playback stutters, try another.</source>
     <name>StickerPackImport</name>
     <message>
         <source>The pack has too many images</source>
-        <translation type="unfinished"></translation>
+        <translation>ඇසුරුමේ රූප ඕනෑවට වඩා ඇත</translation>
     </message>
     <message>
         <source>No .png or .webp images found</source>
-        <translation type="unfinished"></translation>
+        <translation>.png හෝ .webp රූප හමු නොවීය</translation>
     </message>
     <message>
         <source>Could not create the sticker folder</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්ටිකර් ෆෝල්ඩරය සෑදීමට නොහැකි විය</translation>
     </message>
     <message>
         <source>The pack is too large</source>
-        <translation type="unfinished"></translation>
+        <translation>ඇසුරුම ඉතා විශාල වැඩිය</translation>
     </message>
     <message>
         <source>Could not write the sticker files</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්ටිකර් ගොනු ලිවීමට නොහැකි විය</translation>
     </message>
     <message>
         <source>Could not install the sticker pack</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්ටිකර් ඇසුරුම ස්ථාපනය කිරීමට නොහැකි විය</translation>
     </message>
     <message>
         <source>Custom stickers</source>
-        <translation type="unfinished"></translation>
+        <translation>අභිරුචි ස්ටිකර්</translation>
     </message>
     <message>
         <source>Could not open %1</source>
-        <translation type="unfinished">%1 විවෘත කිරීමට නොහැකි විය</translation>
+        <translation>%1 විවෘත කිරීමට නොහැකි විය</translation>
     </message>
     <message>
         <source>%1 is not a .zip archive</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 යනු .zip ලේඛනාගාරයක් නොවේ</translation>
     </message>
     <message>
         <source>%1 has too many files</source>
-        <translation type="unfinished">%1 හි ගොනු අධික ප්‍රමාණයක් පවතී</translation>
+        <translation>%1 හි ගොනු අධික ප්‍රමාණයක් පවතී</translation>
     </message>
     <message>
         <source>“%1” is not an imported sticker pack</source>
-        <translation type="unfinished"></translation>
+        <translation>“%1” යනු ආයාත කළ ස්ටිකර් ඇසුරුමක් නොවේ</translation>
     </message>
     <message>
         <source>Could not delete “%1”</source>
-        <translation type="unfinished">“%1” මැකීමට නොහැකි විය</translation>
+        <translation>“%1” මැකීමට නොහැකි විය</translation>
     </message>
 </context>
 <context>
@@ -29057,11 +29057,11 @@ If playback stutters, try another.</source>
     <name>StickersTab</name>
     <message>
         <source>Import sticker pack</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්ටිකර් ඇසුරුම ආයාත කරන්න</translation>
     </message>
     <message>
         <source>Zip archives (*.zip)</source>
-        <translation type="unfinished">Zip සංරක්ෂිත (*.zip)</translation>
+        <translation>Zip සංරක්ෂිත (*.zip)</translation>
     </message>
     <message>
         <source>Search stickers</source>
@@ -29073,19 +29073,19 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Import or manage sticker packs</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්ටිකර් ඇසුරුම් ආයාත කරන්න හෝ කළමනාකරණය කරන්න</translation>
     </message>
     <message>
         <source>Import sticker pack (.zip)…</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්ටිකර් ඇසුරුම (.zip) ආයාත කරන්න…</translation>
     </message>
     <message>
         <source>Import sticker folder…</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්ටිකර් ෆෝල්ඩරය ආයාත කරන්න…</translation>
     </message>
     <message>
         <source>Remove “%1”</source>
-        <translation type="unfinished"></translation>
+        <translation>“%1” ඉවත් කරන්න</translation>
     </message>
     <message>
         <source>No sticker packs installed</source>
@@ -29093,7 +29093,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Install the emoji pack, or import your own images with the upload button.</source>
-        <translation type="unfinished"></translation>
+        <translation>ඉමොජි ඇසුරුම ස්ථාපනය කරන්න, නැතහොත් උඩුගත කිරීමේ බොත්තමෙන් ඔබේම රූප ආයාත කරන්න.</translation>
     </message>
     <message>
         <source>Install the emoji pack to add stickers.</source>
@@ -29245,11 +29245,11 @@ If playback stutters, try another.</source>
     <name>SubtitleCueEdgeGrip</name>
     <message>
         <source>Adjust subtitle timing</source>
-        <translation type="unfinished">උපසිරැසි කාලය සකසන්න</translation>
+        <translation>උපසිරැසි කාලය සකසන්න</translation>
     </message>
     <message>
         <source>  →  </source>
-        <translation type="unfinished"></translation>
+        <translation>  →  </translation>
     </message>
 </context>
 <context>
@@ -29394,15 +29394,15 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Import and export</source>
-        <translation type="unfinished"></translation>
+        <translation>ආයාත සහ නිර්යාත</translation>
     </message>
     <message>
         <source>Import subtitles…</source>
-        <translation type="unfinished"></translation>
+        <translation>උපසිරැසි ආයාත කරන්න…</translation>
     </message>
     <message>
         <source>Export subtitles…</source>
-        <translation type="unfinished"></translation>
+        <translation>උපසිරැසි නිර්යාත කරන්න…</translation>
     </message>
     <message>
         <source>Timestamps from the start of the video</source>
@@ -29453,11 +29453,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Add subtitle at %1</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 හිදී උපසිරැසිය එක් කරන්න</translation>
     </message>
     <message>
         <source>Move the playhead into this clip to add</source>
-        <translation type="unfinished"></translation>
+        <translation>එක් කිරීමට ප්ලේහෙඩ් එක මෙම ක්ලිපය තුළට ගෙන යන්න</translation>
     </message>
     <message>
         <source>Add subtitle at current time</source>
@@ -29945,7 +29945,7 @@ If playback stutters, try another.</source>
     <name>SubtitlesPanel</name>
     <message>
         <source>Captions</source>
-        <translation type="unfinished"></translation>
+        <translation>උපසිරැසි</translation>
     </message>
     <message>
         <source>No cues yet</source>
@@ -30016,27 +30016,27 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Auto captions</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්වයංක්‍රීය උපසිරැසි</translation>
     </message>
     <message>
         <source>Writes captions from the selected clips&apos; speech.</source>
-        <translation type="unfinished"></translation>
+        <translation>තෝරාගත් ක්ලිප්වල කථනයෙන් උපසිරැසි ලියයි.</translation>
     </message>
     <message>
         <source>Select a video or audio clip first.</source>
-        <translation type="unfinished"></translation>
+        <translation>පළමුව වීඩියෝ හෝ ශ්‍රව්‍ය ක්ලිපයක් තෝරන්න.</translation>
     </message>
     <message>
         <source>Writes captions from the speech in your clips, on your computer.</source>
-        <translation type="unfinished"></translation>
+        <translation>ඔබේ පරිගණකයේම, ඔබේ ක්ලිප්වල කථනයෙන් උපසිරැසි ලියයි.</translation>
     </message>
     <message>
         <source>Needs speech model</source>
-        <translation type="unfinished"></translation>
+        <translation>කථන ආකෘතිය අවශ්‍ය වේ</translation>
     </message>
     <message>
         <source>Needs AI Engine</source>
-        <translation type="unfinished"></translation>
+        <translation>AI එන්ජිම අවශ්‍ය වේ</translation>
     </message>
     <message>
         <source>Creating captions… %1%</source>
@@ -30075,75 +30075,75 @@ If playback stutters, try another.</source>
     <name>SurfaceDeviceBindings</name>
     <message>
         <source>Nothing is bound yet. Turn on learn mode, click a parameter in the editor, then move a control.</source>
-        <translation type="unfinished"></translation>
+        <translation>තවමත් කිසිවක් බැඳ නැත. ඉගෙනීමේ ප්‍රකාරය ක්‍රියාත්මක කර, සංස්කාරකයේ පරාමිතියක් ක්ලික් කර, ඉන්පසු පාලනයක් ගෙන යන්න.</translation>
     </message>
     <message>
         <source>Position</source>
-        <translation type="unfinished">පිහිටීම</translation>
+        <translation>පිහිටීම</translation>
     </message>
     <message>
         <source>Counter, 2&apos;s complement</source>
-        <translation type="unfinished"></translation>
+        <translation>කවුන්ටරය, 2 හි අනුපූරකය</translation>
     </message>
     <message>
         <source>Counter, sign and size</source>
-        <translation type="unfinished"></translation>
+        <translation>කවුන්ටරය, ලකුණ සහ ප්‍රමාණය</translation>
     </message>
     <message>
         <source>Counter around 64</source>
-        <translation type="unfinished"></translation>
+        <translation>64 වටා කවුන්ටරය</translation>
     </message>
     <message>
         <source>Invert</source>
-        <translation type="unfinished">ප්‍රතිලෝම කරන්න (Invert)</translation>
+        <translation>ප්‍රතිලෝම කරන්න (Invert)</translation>
     </message>
     <message>
         <source>Speed</source>
-        <translation type="unfinished">වේගය</translation>
+        <translation>වේගය</translation>
     </message>
     <message>
         <source>Remove</source>
-        <translation type="unfinished">ඉවත් කරන්න</translation>
+        <translation>ඉවත් කරන්න</translation>
     </message>
     <message>
         <source>Bind</source>
-        <translation type="unfinished"></translation>
+        <translation>බඳින්න (Bind)</translation>
     </message>
     <message>
         <source>Learn</source>
-        <translation type="unfinished"></translation>
+        <translation>ඉගෙන ගන්න</translation>
     </message>
     <message>
         <source>Export…</source>
-        <translation type="unfinished">නිර්යාත කරන්න…</translation>
+        <translation>නිර්යාත කරන්න…</translation>
     </message>
     <message>
         <source>Export bindings</source>
-        <translation type="unfinished"></translation>
+        <translation>බැඳීම් නිර්යාත කරන්න</translation>
     </message>
     <message>
         <source>Bindings (*.json)</source>
-        <translation type="unfinished"></translation>
+        <translation>බැඳීම් (*.json)</translation>
     </message>
     <message>
         <source>Import…</source>
-        <translation type="unfinished">ආයාත කරන්න…</translation>
+        <translation>ආයාත කරන්න…</translation>
     </message>
     <message>
         <source>Import bindings</source>
-        <translation type="unfinished"></translation>
+        <translation>බැඳීම් ආයාත කරන්න</translation>
     </message>
     <message>
         <source>That file is not a bindings file.</source>
-        <translation type="unfinished"></translation>
+        <translation>එම ගොනුව බැඳීම් ගොනුවක් නොවේ.</translation>
     </message>
     <message>
         <source>Clear</source>
-        <translation type="unfinished">හිස් කරන්න</translation>
+        <translation>හිස් කරන්න</translation>
     </message>
     <message>
         <source>Forget device</source>
-        <translation type="unfinished"></translation>
+        <translation>උපාංගය අමතක කරන්න</translation>
     </message>
 </context>
 <context>
@@ -30205,89 +30205,89 @@ If playback stutters, try another.</source>
     <name>TemplateRenderDialog</name>
     <message>
         <source>Render now</source>
-        <translation type="unfinished"></translation>
+        <translation>දැන් රෙන්ඩර් කරන්න</translation>
     </message>
     <message>
         <source>Add to render queue</source>
-        <translation type="unfinished"></translation>
+        <translation>රෙන්ඩර් පෝලිමට එක් කරන්න</translation>
     </message>
     <message>
         <source>Send to render farm</source>
-        <translation type="unfinished"></translation>
+        <translation>රෙන්ඩර් ගොවිපළට යවන්න</translation>
     </message>
     <message>
         <source>Render with data</source>
-        <translation type="unfinished"></translation>
+        <translation>දත්ත සමඟ රෙන්ඩර් කරන්න</translation>
     </message>
     <message>
         <source>Rendering…</source>
-        <translation type="unfinished">රෙන්ඩර් කරමින්…</translation>
+        <translation>රෙන්ඩර් කරමින්…</translation>
     </message>
     <message>
         <source>Render</source>
-        <translation type="unfinished">රෙන්ඩර් කරන්න</translation>
+        <translation>රෙන්ඩර් කරන්න</translation>
     </message>
     <message>
         <source>Add</source>
-        <translation type="unfinished">Add</translation>
+        <translation>Add</translation>
     </message>
     <message numerus="yes">
         <source>%n row(s) could not be queued: %1</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>පේළි %nක් පෝලිම්ගත කිරීමට නොහැකි විය: %1</numerusform>
+            <numerusform>පේළි %nක් පෝලිම්ගත කිරීමට නොහැකි විය: %1</numerusform>
         </translation>
     </message>
     <message>
         <source>Sent to the render farm</source>
-        <translation type="unfinished"></translation>
+        <translation>රෙන්ඩර් ගොවිපළට යවන ලදී</translation>
     </message>
     <message>
         <source>Added to the render queue</source>
-        <translation type="unfinished"></translation>
+        <translation>රෙන්ඩර් පෝලිමට එක් කරන ලදී</translation>
     </message>
     <message numerus="yes">
         <source>%n row(s) of data: one video per row.</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>දත්ත පේළි %nක්: පේළියකට එක් වීඩියෝවක්.</numerusform>
+            <numerusform>දත්ත පේළි %nක්: පේළියකට එක් වීඩියෝවක්.</numerusform>
         </translation>
     </message>
     <message>
         <source>No data file: the template renders once with its default parameters.</source>
-        <translation type="unfinished"></translation>
+        <translation>දත්ත ගොනුවක් නොමැත: අච්චුව එහි පෙරනිමි පරාමිතීන් සමඟ එක් වරක් රෙන්ඩර් වේ.</translation>
     </message>
     <message>
         <source>Choose data file…</source>
-        <translation type="unfinished"></translation>
+        <translation>දත්ත ගොනුව තෝරන්න…</translation>
     </message>
     <message>
         <source>Data file</source>
-        <translation type="unfinished"></translation>
+        <translation>දත්ත ගොනුව</translation>
     </message>
     <message>
         <source>CSV or JSON (*.csv *.json)</source>
-        <translation type="unfinished"></translation>
+        <translation>CSV හෝ JSON (*.csv *.json)</translation>
     </message>
     <message>
         <source>Every row</source>
-        <translation type="unfinished"></translation>
+        <translation>සෑම පේළියක්ම</translation>
     </message>
     <message>
         <source>Row</source>
-        <translation type="unfinished">පේළිය (Row)</translation>
+        <translation>පේළිය (Row)</translation>
     </message>
     <message>
         <source>Output file</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්‍රතිදාන ගොනුව</translation>
     </message>
     <message>
         <source>/path/to/renders/{row}.mp4</source>
-        <translation type="unfinished"></translation>
+        <translation>/path/to/renders/{row}.mp4</translation>
     </message>
     <message>
         <source>{row} is the row number; {name} is any template parameter.</source>
-        <translation type="unfinished"></translation>
+        <translation>{row} යනු පේළි අංකයයි; {name} යනු ඕනෑම අච්චු පරාමිතියකි.</translation>
     </message>
 </context>
 <context>
@@ -30320,19 +30320,19 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Show built-in styles</source>
-        <translation type="unfinished"></translation>
+        <translation>තිළැලි විලාස පෙන්වන්න</translation>
     </message>
     <message>
         <source>Show title templates</source>
-        <translation type="unfinished"></translation>
+        <translation>මාතෘකා අච්චු පෙන්වන්න</translation>
     </message>
     <message>
         <source>Show my styles</source>
-        <translation type="unfinished"></translation>
+        <translation>මගේ විලාස පෙන්වන්න</translation>
     </message>
     <message>
         <source>Templates</source>
-        <translation type="unfinished">ආකෘති</translation>
+        <translation>ආකෘති</translation>
     </message>
     <message>
         <source>My styles</source>
@@ -30478,59 +30478,59 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Import animation</source>
-        <translation type="unfinished"></translation>
+        <translation>සජීවිකරණය ආයාත කරන්න</translation>
     </message>
     <message>
         <source>Animation presets (*.json *.lottie)</source>
-        <translation type="unfinished"></translation>
+        <translation>සජීවිකරණ පෙරසැකසුම් (*.json *.lottie)</translation>
     </message>
     <message>
         <source>Couldn’t import that animation.</source>
-        <translation type="unfinished"></translation>
+        <translation>එම සජීවිකරණය ආයාත කිරීමට නොහැකි විය.</translation>
     </message>
     <message>
         <source>Imported, but some features aren’t supported: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>ආයාත කරන ලදී, නමුත් සමහර අංග සඳහා සහාය නොදක්වයි: %1</translation>
     </message>
     <message>
         <source>Animation imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>සජීවිකරණය ආයාත කරන ලදී.</translation>
     </message>
     <message>
         <source>Export animation</source>
-        <translation type="unfinished"></translation>
+        <translation>සජීවිකරණය නිර්යාත කරන්න</translation>
     </message>
     <message>
         <source>Animation preset (*.json)</source>
-        <translation type="unfinished"></translation>
+        <translation>සජීවිකරණ පෙරසැකසුම (*.json)</translation>
     </message>
     <message>
         <source>Animation exported.</source>
-        <translation type="unfinished"></translation>
+        <translation>සජීවිකරණය නිර්යාත කරන ලදී.</translation>
     </message>
     <message>
         <source>Couldn’t export the animation.</source>
-        <translation type="unfinished"></translation>
+        <translation>සජීවිකරණය නිර්යාත කිරීමට නොහැකි විය.</translation>
     </message>
     <message>
         <source>Rename animation</source>
-        <translation type="unfinished"></translation>
+        <translation>සජීවිකරණයේ නම වෙනස් කරන්න</translation>
     </message>
     <message>
         <source>Rename</source>
-        <translation type="unfinished">නම වෙනස් කරන්න</translation>
+        <translation>නම වෙනස් කරන්න</translation>
     </message>
     <message>
         <source>Delete animation</source>
-        <translation type="unfinished"></translation>
+        <translation>සජීවිකරණය මකන්න</translation>
     </message>
     <message>
         <source>Delete</source>
-        <translation type="unfinished">මකන්න</translation>
+        <translation>මකන්න</translation>
     </message>
     <message>
         <source>Remove “%1” from your imported animations? It is also cleared from the selected clip.</source>
-        <translation type="unfinished"></translation>
+        <translation>ඔබ ආයාත කළ සජීවිකරණවලින් “%1” ඉවත් කරන්නද? එය තෝරාගත් ක්ලිපයෙන් ද ඉවත් කෙරේ.</translation>
     </message>
 </context>
 <context>
@@ -30695,23 +30695,23 @@ If playback stutters, try another.</source>
     <name>TextInspectorAnimatePage</name>
     <message>
         <source>Import…</source>
-        <translation type="unfinished">ආයාත කරන්න…</translation>
+        <translation>ආයාත කරන්න…</translation>
     </message>
     <message>
         <source>Import an animation from a Lottie or exported preset file</source>
-        <translation type="unfinished"></translation>
+        <translation>Lottie හෝ නිර්යාත කළ පෙරසැකසුම් ගොනුවකින් සජීවිකරණයක් ආයාත කරන්න</translation>
     </message>
     <message>
         <source>Rename…</source>
-        <translation type="unfinished">නම වෙනස් කරන්න…</translation>
+        <translation>නම වෙනස් කරන්න…</translation>
     </message>
     <message>
         <source>Export…</source>
-        <translation type="unfinished">නිර්යාත කරන්න…</translation>
+        <translation>නිර්යාත කරන්න…</translation>
     </message>
     <message>
         <source>Delete</source>
-        <translation type="unfinished">මකන්න</translation>
+        <translation>මකන්න</translation>
     </message>
 </context>
 <context>
@@ -31037,82 +31037,82 @@ If playback stutters, try another.</source>
     <name>TextInspectorScriptSection</name>
     <message>
         <source>Script</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්ක්‍රිප්ටය</translation>
     </message>
     <message>
         <source>Make this text the result of a Lua script, evaluated for every frame.</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම පෙළ සෑම රාමුවක් සඳහාම ඇගයීමට ලක් කරන Lua ස්ක්‍රිප්ටයක ප්‍රතිඵලය බවට පත් කරන්න.</translation>
     </message>
     <message>
         <source>Generate the text with a script instead of typing it</source>
-        <translation type="unfinished"></translation>
+        <translation>ටයිප් කිරීම වෙනුවට ස්ක්‍රිප්ටයකින් පෙළ ජනනය කරන්න</translation>
     </message>
     <message>
         <source>Scripted text</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්ක්‍රිප්ට් කළ පෙළ</translation>
     </message>
     <message>
         <source>Start from a preset…</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙරසැකසුමකින් අරඹන්න…</translation>
     </message>
     <message>
         <source>Replace the script with a ready-made one</source>
-        <translation type="unfinished"></translation>
+        <translation>සූදානම් කළ එකකින් ස්ක්‍රිප්ටය ප්‍රතිස්ථාපනය කරන්න</translation>
     </message>
     <message>
         <source>Now: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>දැන්: %1</translation>
     </message>
     <message>
         <source>Return a string. Read ctx.time, ctx.timeline, ctx.progress, ctx.frame, ctx.fps, ctx.source and ctx.now; helpers: timecode, lerp, ease, pad, commas.</source>
-        <translation type="unfinished"></translation>
+        <translation>තන්තුවක් (string) ආපසු ලබා දෙන්න. ctx.time, ctx.timeline, ctx.progress, ctx.frame, ctx.fps, ctx.source සහ ctx.now කියවන්න; උදව්කරුවන්: timecode, lerp, ease, pad, commas.</translation>
     </message>
 </context>
 <context>
     <name>TextInspectorScrollSection</name>
     <message>
         <source>Scroll</source>
-        <translation type="unfinished"></translation>
+        <translation>අනුචලනය (Scroll)</translation>
     </message>
     <message>
         <source>Roll the text up the screen like end credits, or crawl it sideways like a ticker</source>
-        <translation type="unfinished"></translation>
+        <translation>අවසන් නාමාවලියක් මෙන් තිරයේ ඉහළට පෙළ රෝල් කරන්න, නැතහොත් ටිකරයක් මෙන් පැත්තට ඇදගෙන යන්න</translation>
     </message>
     <message>
         <source>None</source>
-        <translation type="unfinished">කිසිවක් නැත</translation>
+        <translation>කිසිවක් නැත</translation>
     </message>
     <message>
         <source>Roll up</source>
-        <translation type="unfinished"></translation>
+        <translation>ඉහළට රෝල් කරන්න</translation>
     </message>
     <message>
         <source>Crawl left</source>
-        <translation type="unfinished"></translation>
+        <translation>වමට ගෙන යන්න</translation>
     </message>
     <message>
         <source>Crawl right</source>
-        <translation type="unfinished"></translation>
+        <translation>දකුණට ගෙන යන්න</translation>
     </message>
     <message>
         <source>The text crosses the screen over the clip&apos;s length: a longer clip scrolls slower.</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිපයේ දිග පුරා පෙළ තිරය හරහා ගමන් කරයි: දිගු ක්ලිපයක් සෙමින් අනුචලනය වේ.</translation>
     </message>
     <message>
         <source>Enter off-screen</source>
-        <translation type="unfinished"></translation>
+        <translation>තිරයෙන් පිටතින් ඇතුළු වන්න</translation>
     </message>
     <message>
         <source>Start with the text fully outside the frame; off, it starts where the box lays it out</source>
-        <translation type="unfinished"></translation>
+        <translation>රාමුවෙන් සම්පූර්ණයෙන්ම පිටත පෙළ සමඟ ආරම්භ කරන්න; අක්‍රීය නම්, කොටුව එය සකසන තැනින් ආරම්භ වේ</translation>
     </message>
     <message>
         <source>Exit off-screen</source>
-        <translation type="unfinished"></translation>
+        <translation>තිරයෙන් පිටතට පිටවන්න</translation>
     </message>
     <message>
         <source>End with the text fully outside the frame; off, it settles where the box lays it out</source>
-        <translation type="unfinished"></translation>
+        <translation>රාමුවෙන් සම්පූර්ණයෙන්ම පිටත පෙළ සමඟ අවසන් කරන්න; අක්‍රීය නම්, කොටුව එය සකසන තැන නතර වේ</translation>
     </message>
 </context>
 <context>
@@ -31215,31 +31215,31 @@ If playback stutters, try another.</source>
     <name>TextScriptPresets</name>
     <message>
         <source>Timecode burn-in (timeline)</source>
-        <translation type="unfinished"></translation>
+        <translation>කාල කේත මුද්‍රණය (කාලරේඛාව)</translation>
     </message>
     <message>
         <source>Timecode burn-in (source)</source>
-        <translation type="unfinished"></translation>
+        <translation>කාල කේත මුද්‍රණය (මූලය)</translation>
     </message>
     <message>
         <source>Frame counter</source>
-        <translation type="unfinished"></translation>
+        <translation>රාමු ගණකය</translation>
     </message>
     <message>
         <source>Number ticker</source>
-        <translation type="unfinished"></translation>
+        <translation>අංක ටිකරය</translation>
     </message>
     <message>
         <source>Stopwatch</source>
-        <translation type="unfinished"></translation>
+        <translation>විරාම ඝටිකාව (Stopwatch)</translation>
     </message>
     <message>
         <source>Date and clock (at render)</source>
-        <translation type="unfinished"></translation>
+        <translation>දිනය සහ ඔරලෝසුව (රෙන්ඩරයේදී)</translation>
     </message>
     <message>
         <source>Percentage loader</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්‍රතිශත පූරකය</translation>
     </message>
 </context>
 <context>
@@ -31517,73 +31517,73 @@ If playback stutters, try another.</source>
     <name>TimelineAutoReframeDialog</name>
     <message>
         <source>Auto reframe</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්වයංක්‍රීයව නැවත රාමුගත කරන්න</translation>
     </message>
     <message>
         <source>Reframe</source>
-        <translation type="unfinished"></translation>
+        <translation>නැවත රාමුගත කරන්න</translation>
     </message>
     <message>
         <source>Track</source>
-        <translation type="unfinished">ලුහුබඳින්න</translation>
+        <translation>ලුහුබඳින්න</translation>
     </message>
     <message>
         <source>Follow face</source>
-        <translation type="unfinished"></translation>
+        <translation>මුහුණ අනුගමනය කරන්න</translation>
     </message>
     <message>
         <source>Keep centred</source>
-        <translation type="unfinished"></translation>
+        <translation>මැද තබා ගන්න</translation>
     </message>
     <message>
         <source>Follows the clip&apos;s face track. Without one, the crop stays centred.</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිපයේ මුහුණු ට්‍රැකය අනුගමනය කරයි. එකක් නොමැති නම්, කප්පාදුව මැද පවතී.</translation>
     </message>
     <message>
         <source>Shape</source>
-        <translation type="unfinished"></translation>
+        <translation>හැඩය</translation>
     </message>
     <message>
         <source>Vertical 9:16</source>
-        <translation type="unfinished"></translation>
+        <translation>සිරස් 9:16</translation>
     </message>
     <message>
         <source>Square 1:1</source>
-        <translation type="unfinished"></translation>
+        <translation>සමචතුරස්‍ර 1:1</translation>
     </message>
     <message>
         <source>Portrait 4:5</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්‍රතිමූර්ති 4:5</translation>
     </message>
     <message>
         <source>Wide 16:9</source>
-        <translation type="unfinished"></translation>
+        <translation>පුළුල් 16:9</translation>
     </message>
 </context>
 <context>
     <name>TimelineBakeContextMenu</name>
     <message>
         <source>Re-render</source>
-        <translation type="unfinished"></translation>
+        <translation>නැවත රෙන්ඩර් කරන්න</translation>
     </message>
     <message>
         <source>Set work area to pre-render</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙර-රෙන්ඩර් කිරීමට වැඩ කලාපය සකසන්න</translation>
     </message>
     <message>
         <source>Delete pre-rendered section</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙර-රෙන්ඩර් කළ කොටස මකන්න</translation>
     </message>
     <message>
         <source>Manage pre-rendered sections…</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙර-රෙන්ඩර් කළ කොටස් කළමනාකරණය කරන්න…</translation>
     </message>
 </context>
 <context>
     <name>TimelineBakeStrip</name>
     <message>
         <source>Pre-rendering %1%</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙර-රෙන්ඩර් වෙමින් %1%</translation>
     </message>
     <message>
         <source>Stale</source>
@@ -31614,7 +31614,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Default colour</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙරනිමි වර්ණය</translation>
     </message>
     <message>
         <source>Delete</source>
@@ -31629,11 +31629,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Paste at current time</source>
-        <translation type="unfinished">වත්මන් වේලාවේ අලවන්න</translation>
+        <translation>වත්මන් වේලාවේ අලවන්න</translation>
     </message>
     <message>
         <source>Detach from %1</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 වෙතින් වෙන් කරන්න</translation>
     </message>
     <message>
         <source>Properties</source>
@@ -31645,75 +31645,75 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Speed and reverse…</source>
-        <translation type="unfinished"></translation>
+        <translation>වේගය සහ ප්‍රතිවර්තය…</translation>
     </message>
     <message>
         <source>Volume…</source>
-        <translation type="unfinished"></translation>
+        <translation>ශබ්ද මට්ටම…</translation>
     </message>
     <message>
         <source>Freeze frame</source>
-        <translation type="unfinished">නිශ්චල රාමුව</translation>
+        <translation>නිශ්චල රාමුව</translation>
     </message>
     <message>
         <source>Detach audio</source>
-        <translation type="unfinished"></translation>
+        <translation>ශ්‍රව්‍ය වෙන් කරන්න</translation>
     </message>
     <message>
         <source>Detach all audio tracks</source>
-        <translation type="unfinished"></translation>
+        <translation>සියලුම ශ්‍රව්‍ය ට්‍රැක් වෙන් කරන්න</translation>
     </message>
     <message>
         <source>Unlink video and audio</source>
-        <translation type="unfinished">වීඩියෝ සහ ශ්‍රව්‍ය විසන්ධි කරන්න</translation>
+        <translation>වීඩියෝ සහ ශ්‍රව්‍ය විසන්ධි කරන්න</translation>
     </message>
     <message>
         <source>Effects</source>
-        <translation type="unfinished">ප්‍රයෝග</translation>
+        <translation>ප්‍රයෝග</translation>
     </message>
     <message>
         <source>Blur area</source>
-        <translation type="unfinished">බොඳ කළ ප්‍රදේශය</translation>
+        <translation>බොඳ කළ ප්‍රදේශය</translation>
     </message>
     <message>
         <source>Audio</source>
-        <translation type="unfinished">ශ්‍රව්‍ය</translation>
+        <translation>ශ්‍රව්‍ය</translation>
     </message>
     <message>
         <source>Generate captions</source>
-        <translation type="unfinished"></translation>
+        <translation>උපසිරැසි ජනනය කරන්න</translation>
     </message>
     <message>
         <source>Add beat markers: every beat</source>
-        <translation type="unfinished"></translation>
+        <translation>බීට් සලකුණු එක් කරන්න: සෑම බීට් එකක්ම</translation>
     </message>
     <message>
         <source>Add beat markers: every 2 beats</source>
-        <translation type="unfinished"></translation>
+        <translation>බීට් සලකුණු එක් කරන්න: සෑම බීට් 2කටම වරක්</translation>
     </message>
     <message>
         <source>Add beat markers: every bar</source>
-        <translation type="unfinished"></translation>
+        <translation>බීට් සලකුණු එක් කරන්න: සෑම තීරුවක්ම (bar)</translation>
     </message>
     <message>
         <source>Auto-cut to beat…</source>
-        <translation type="unfinished"></translation>
+        <translation>බීට් එකට ස්වයංක්‍රීයව කපන්න…</translation>
     </message>
     <message>
         <source>Transform</source>
-        <translation type="unfinished">පරිවර්තනය</translation>
+        <translation>පරිවර්තනය</translation>
     </message>
     <message>
         <source>Crop on canvas</source>
-        <translation type="unfinished"></translation>
+        <translation>කැන්වසය මත කප්පාදු කරන්න</translation>
     </message>
     <message>
         <source>Stabilize…</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්ථාවර කරන්න…</translation>
     </message>
     <message>
         <source>More</source>
-        <translation type="unfinished">තවත්</translation>
+        <translation>තවත්</translation>
     </message>
     <message>
         <source>Open composite</source>
@@ -31757,19 +31757,19 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Split on beats</source>
-        <translation type="unfinished"></translation>
+        <translation>බීට් මත බෙදන්න</translation>
     </message>
     <message>
         <source>Snap clips to beats</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිප් බීට්වලට ස්නැප් කරන්න</translation>
     </message>
     <message>
         <source>Swap with previous clip</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙර ක්ලිපය සමඟ හුවමාරු කරන්න</translation>
     </message>
     <message>
         <source>Swap with next clip</source>
-        <translation type="unfinished"></translation>
+        <translation>ඊළඟ ක්ලිපය සමඟ හුවමාරු කරන්න</translation>
     </message>
     <message>
         <source>Enable clip</source>
@@ -31793,7 +31793,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Auto duck…</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්වයංක්‍රීය ඩකින්…</translation>
     </message>
     <message>
         <source>Sync by audio</source>
@@ -31817,7 +31817,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Convert to Apple ProRes 422…</source>
-        <translation type="unfinished"></translation>
+        <translation>Apple ProRes 422 වෙත පරිවර්තනය කරන්න…</translation>
     </message>
     <message>
         <source>Convert to edit-friendly format</source>
@@ -31829,7 +31829,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Auto reframe…</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්වයංක්‍රීයව නැවත රාමුගත කරන්න…</translation>
     </message>
     <message>
         <source>Enhance video…</source>
@@ -31889,7 +31889,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Remove all effects</source>
-        <translation type="unfinished">සියලුම ප්‍රයෝග ඉවත් කරන්න</translation>
+        <translation>සියලුම ප්‍රයෝග ඉවත් කරන්න</translation>
     </message>
     <message>
         <source>Save effects as preset…</source>
@@ -31946,11 +31946,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Drag media here from the library, or import a file to start.</source>
-        <translation type="unfinished"></translation>
+        <translation>ආරම්භ කිරීමට පුස්තකාලයෙන් මාධ්‍ය මෙහි අදින්න, නැතහොත් ගොනුවක් ආයාත කරන්න.</translation>
     </message>
     <message>
         <source>Import media</source>
-        <translation type="unfinished">මාධ්‍ය ආයාත කරන්න</translation>
+        <translation>මාධ්‍ය ආයාත කරන්න</translation>
     </message>
     <message>
         <source>New track</source>
@@ -31969,7 +31969,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>%1 s</source>
-        <translation type="unfinished">තත් %1</translation>
+        <translation>තත් %1</translation>
     </message>
     <message>
         <source>Fade out %1s</source>
@@ -31984,22 +31984,22 @@ If playback stutters, try another.</source>
     <name>TimelineKeyframeMenu</name>
     <message>
         <source>Easing…</source>
-        <translation type="unfinished">Easing…</translation>
+        <translation>Easing…</translation>
     </message>
     <message numerus="yes">
         <source>Delete %n keyframe(s) here</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>මෙහි ඇති කීෆ්‍රේම %nක් මකන්න</numerusform>
+            <numerusform>මෙහි ඇති කීෆ්‍රේම %nක් මකන්න</numerusform>
         </translation>
     </message>
     <message>
         <source>Set playhead here</source>
-        <translation type="unfinished">ප්ලේහෙඩ් එක මෙහි සකසන්න</translation>
+        <translation>ප්ලේහෙඩ් එක මෙහි සකසන්න</translation>
     </message>
     <message>
         <source>Edit keyframes…</source>
-        <translation type="unfinished">කීෆ්‍රේම සංස්කරණය කරන්න…</translation>
+        <translation>කීෆ්‍රේම සංස්කරණය කරන්න…</translation>
     </message>
 </context>
 <context>
@@ -32078,7 +32078,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Keyframe. Right-click for easing presets, or to open the Keyframes tab.</source>
-        <translation type="unfinished"></translation>
+        <translation>කීෆ්‍රේමය. සුමට කිරීමේ පෙරසැකසුම් සඳහා හෝ කීෆ්‍රේම ටැබය විවෘත කිරීමට දකුණු-ක්ලික් කරන්න.</translation>
     </message>
     <message>
         <source>Save effect preset</source>
@@ -32106,55 +32106,55 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Close gap</source>
-        <translation type="unfinished">හිඩැස වසන්න</translation>
+        <translation>හිඩැස වසන්න</translation>
     </message>
     <message>
         <source>Close gap on all tracks</source>
-        <translation type="unfinished"></translation>
+        <translation>සියලුම ට්‍රැක්වල හිඩැස වසන්න</translation>
     </message>
     <message>
         <source>Close gaps in work area</source>
-        <translation type="unfinished"></translation>
+        <translation>වැඩ කලාපයේ හිඩැස් වසන්න</translation>
     </message>
     <message>
         <source>Close all gaps on track</source>
-        <translation type="unfinished"></translation>
+        <translation>ට්‍රැකයේ ඇති සියලුම හිඩැස් වසන්න</translation>
     </message>
     <message>
         <source>Add track</source>
-        <translation type="unfinished">ට්‍රැකයක් එක් කරන්න</translation>
+        <translation>ට්‍රැකයක් එක් කරන්න</translation>
     </message>
     <message>
         <source>Video</source>
-        <translation type="unfinished">වීඩියෝ</translation>
+        <translation>වීඩියෝ</translation>
     </message>
     <message>
         <source>Audio</source>
-        <translation type="unfinished">ශ්‍රව්‍ය</translation>
+        <translation>ශ්‍රව්‍ය</translation>
     </message>
     <message>
         <source>Text</source>
-        <translation type="unfinished">පෙළ</translation>
+        <translation>පෙළ</translation>
     </message>
     <message>
         <source>Subtitle</source>
-        <translation type="unfinished">උපසිරැසි</translation>
+        <translation>උපසිරැසි</translation>
     </message>
     <message>
         <source>Graphic</source>
-        <translation type="unfinished">ග්‍රැෆික්</translation>
+        <translation>ග්‍රැෆික්</translation>
     </message>
     <message>
         <source>Adjustment</source>
-        <translation type="unfinished"></translation>
+        <translation>සැකසුම (Adjustment)</translation>
     </message>
     <message>
         <source>Split all tracks here</source>
-        <translation type="unfinished"></translation>
+        <translation>සියලුම ට්‍රැක් මෙහිදී බෙදන්න</translation>
     </message>
     <message>
         <source>Delete all empty tracks</source>
-        <translation type="unfinished"></translation>
+        <translation>සියලුම හිස් ට්‍රැක් මකන්න</translation>
     </message>
     <message>
         <source>Add bookmark here</source>
@@ -32288,31 +32288,31 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Let clips sit on top of each other on one track instead of pushing apart.</source>
-        <translation type="unfinished"></translation>
+        <translation>එකිනෙක ඉවතට තල්ලු කරනවා වෙනුවට එක් ට්‍රැකයක එක මත එක ක්ලිප් තැබීමට ඉඩ දෙන්න.</translation>
     </message>
     <message>
         <source>Auto-select</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්වයංක්‍රීය තේරීම</translation>
     </message>
     <message>
         <source>Selects the clip under the playhead as you move it, so the inspector follows.</source>
-        <translation type="unfinished"></translation>
+        <translation>ඔබ එය ගෙන යන විට ප්ලේහෙඩ් එක යටතේ ඇති ක්ලිපය තෝරයි, එවිට පරීක්ෂකය එය අනුගමනය කරයි.</translation>
     </message>
     <message>
         <source>Snapping</source>
-        <translation type="unfinished">ස්නැප් කිරීම</translation>
+        <translation>ස්නැප් කිරීම</translation>
     </message>
     <message>
         <source>Clips and the playhead snap to neighbouring edges so cuts line up exactly.</source>
-        <translation type="unfinished"></translation>
+        <translation>කැපුම් නිවැරදිව පෙළගැසෙන පරිදි ක්ලිප් සහ ප්ලේහෙඩ් එක යාබද දාරවලට ස්නැප් වේ.</translation>
     </message>
     <message>
         <source>Ripple editing</source>
-        <translation type="unfinished"></translation>
+        <translation>රිපල් සංස්කරණය</translation>
     </message>
     <message>
         <source>When you trim or delete, later clips shift to close or open the gap.</source>
-        <translation type="unfinished"></translation>
+        <translation>ඔබ කප්පාදු කරන විට හෝ මකන විට, හිඩැස වැසීමට හෝ විවෘත කිරීමට පසු ක්ලිප් මාරු වේ.</translation>
     </message>
     <message>
         <source>Toggle audio mixer strip</source>
@@ -32363,31 +32363,31 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Click, drag and trim clips as normal. Switch back here after using Cut.</source>
-        <translation type="unfinished"></translation>
+        <translation>සාමාන්‍ය පරිදි ක්ලිප් ක්ලික් කරන්න, අදින්න සහ කප්පාදු කරන්න. කැපුම භාවිත කිරීමෙන් පසු මෙහි මාරු වන්න.</translation>
     </message>
     <message>
         <source>Click a clip to split it there. Fast for chopping out the parts you do not need.</source>
-        <translation type="unfinished"></translation>
+        <translation>එතැනදී ක්ලිපයක් බෙදීමට එය ක්ලික් කරන්න. ඔබට අවශ්‍ය නැති කොටස් කපා ඉවත් කිරීමට වේගවත්ය.</translation>
     </message>
     <message>
         <source>Pull the sound out of a video onto its own track to edit it separately.</source>
-        <translation type="unfinished"></translation>
+        <translation>වෙනම සංස්කරණය කිරීමට වීඩියෝවකින් ශබ්දය එහිම ට්‍රැකයකට ගන්න.</translation>
     </message>
     <message>
         <source>Move or trim the picture and its sound separately.</source>
-        <translation type="unfinished"></translation>
+        <translation>පින්තූරය සහ එහි ශබ්දය වෙන වෙනම ගෙන යන්න හෝ කප්පාදු කරන්න.</translation>
     </message>
     <message>
         <source>Keep the selected clips moving, trimming and deleting together.</source>
-        <translation type="unfinished"></translation>
+        <translation>තෝරාගත් ක්ලිප් එකට ගමන් කිරීම, කප්පාදු කිරීම සහ මැකීම සිදු කරන්න.</translation>
     </message>
     <message>
         <source>Click a clip to drop everything before that point.</source>
-        <translation type="unfinished"></translation>
+        <translation>එම ලක්ෂ්‍යයට පෙර ඇති සියල්ල ඉවත් කිරීමට ක්ලිපයක් ක්ලික් කරන්න.</translation>
     </message>
     <message>
         <source>Click a clip to drop everything after that point.</source>
-        <translation type="unfinished"></translation>
+        <translation>එම ලක්ෂ්‍යයට පසු ඇති සියල්ල ඉවත් කිරීමට ක්ලිපයක් ක්ලික් කරන්න.</translation>
     </message>
     <message>
         <source>Trim start to playhead</source>
@@ -32395,7 +32395,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Drop everything before the playhead from the selected clip.</source>
-        <translation type="unfinished"></translation>
+        <translation>තෝරාගත් ක්ලිපයෙන් ප්ලේහෙඩ් එකට පෙර ඇති සියල්ල ඉවත් කරන්න.</translation>
     </message>
     <message>
         <source>Trim end to playhead</source>
@@ -32403,7 +32403,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Drop everything after the playhead from the selected clip.</source>
-        <translation type="unfinished"></translation>
+        <translation>තෝරාගත් ක්ලිපයෙන් ප්ලේහෙඩ් එකට පසු ඇති සියල්ල ඉවත් කරන්න.</translation>
     </message>
     <message>
         <source>Undo</source>
@@ -32459,7 +32459,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Hold the current frame as a still. Good for emphasis or a title card.</source>
-        <translation type="unfinished"></translation>
+        <translation>වත්මන් රාමුව නිශ්චල රූපයක් ලෙස තබා ගන්න. අවධාරණය කිරීමට හෝ මාතෘකා කාඩ්පතක් සඳහා හොඳය.</translation>
     </message>
     <message>
         <source>Add adjustment layer</source>
@@ -32467,7 +32467,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>An empty layer whose effects apply to everything under it.</source>
-        <translation type="unfinished"></translation>
+        <translation>එයට යටින් ඇති සියල්ලටම ප්‍රයෝග යෙදෙන හිස් ස්තරයකි.</translation>
     </message>
     <message>
         <source>Add transform layer</source>
@@ -32475,11 +32475,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Move, scale and rotate the selected clips together as one.</source>
-        <translation type="unfinished"></translation>
+        <translation>තෝරාගත් ක්ලිප් එකක් ලෙස එකට ගෙන යන්න, පරිමාණය කරන්න සහ කරකවන්න.</translation>
     </message>
     <message>
         <source>One viewpoint the whole timeline is seen through. Use it for pans and zooms.</source>
-        <translation type="unfinished"></translation>
+        <translation>සම්පූර්ණ කාලරේඛාවම දකින එක් දසුන් ලක්ෂ්‍යයකි. පෑන් කිරීම් සහ විශාලනයන් සඳහා එය භාවිත කරන්න.</translation>
     </message>
     <message>
         <source>Add camera</source>
@@ -32625,11 +32625,11 @@ If playback stutters, try another.</source>
     <name>TimelineTransitionToffee</name>
     <message>
         <source>Resize transition</source>
-        <translation type="unfinished"></translation>
+        <translation>සංක්‍රාන්තියේ ප්‍රමාණය වෙනස් කරන්න</translation>
     </message>
     <message>
         <source>  →  </source>
-        <translation type="unfinished"></translation>
+        <translation>  →  </translation>
     </message>
 </context>
 <context>
@@ -32648,7 +32648,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>  →  </source>
-        <translation type="unfinished"></translation>
+        <translation>  →  </translation>
     </message>
     <message>
         <source>Trim clip</source>
@@ -32659,11 +32659,11 @@ If playback stutters, try another.</source>
     <name>TimelineWorkAreaBakeChip</name>
     <message>
         <source>Pre-rendering %1%</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙර-රෙන්ඩර් වෙමින් %1%</translation>
     </message>
     <message>
         <source>Pre-render</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙර-රෙන්ඩර් කරන්න</translation>
     </message>
     <message>
         <source>Cancel baking</source>
@@ -32671,7 +32671,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Pre-rendered sections are of the main timeline. Switch to it to pre-render.</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙර-රෙන්ඩර් කළ කොටස් ප්‍රධාන කාලරේඛාවේ වේ. පෙර-රෙන්ඩර් කිරීමට එය වෙත මාරු වන්න.</translation>
     </message>
     <message>
         <source>Pre-render the work area for smooth playback and export</source>
@@ -32682,7 +32682,7 @@ If playback stutters, try another.</source>
     <name>TitleTemplateCard</name>
     <message>
         <source>%1 — click to add at the playhead, then type over the text.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 — ප්ලේහෙඩ් එකේදී එක් කිරීමට ක්ලික් කර, ඉන්පසු පෙළ මත ටයිප් කරන්න.</translation>
     </message>
 </context>
 <context>
@@ -32704,11 +32704,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Copied</source>
-        <translation type="unfinished">පිටපත් කරන ලදී</translation>
+        <translation>පිටපත් කරන ලදී</translation>
     </message>
     <message>
         <source>Copy message</source>
-        <translation type="unfinished"></translation>
+        <translation>පණිවිඩය පිටපත් කරන්න</translation>
     </message>
     <message>
         <source>Dismiss</source>
@@ -32719,38 +32719,38 @@ If playback stutters, try another.</source>
     <name>TouchContextBar</name>
     <message>
         <source>Lock ratio</source>
-        <translation type="unfinished"></translation>
+        <translation>අනුපාතය අගුළු දමන්න</translation>
     </message>
     <message>
         <source>Constrain</source>
-        <translation type="unfinished"></translation>
+        <translation>සීමා කරන්න (Constrain)</translation>
     </message>
     <message>
         <source>From centre</source>
-        <translation type="unfinished"></translation>
+        <translation>මැද සිට</translation>
     </message>
     <message>
         <source>Snap</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්නැප් කරන්න</translation>
     </message>
     <message>
         <source>Break handle</source>
-        <translation type="unfinished"></translation>
+        <translation>හසුරුව කඩන්න</translation>
     </message>
     <message>
         <source>Exclude</source>
-        <translation type="unfinished"></translation>
+        <translation>බැහැර කරන්න</translation>
     </message>
 </context>
 <context>
     <name>TrackHeaderBottomResize</name>
     <message>
         <source>Resize track</source>
-        <translation type="unfinished"></translation>
+        <translation>ට්‍රැකයේ ප්‍රමාණය වෙනස් කරන්න</translation>
     </message>
     <message>
         <source>%1 px</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 px</translation>
     </message>
 </context>
 <context>
@@ -32910,7 +32910,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Show in clips</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිප් තුළ පෙන්වන්න</translation>
     </message>
     <message>
         <source>Hide track</source>
@@ -32934,7 +32934,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Recording setup (teleprompter, noise)…</source>
-        <translation type="unfinished"></translation>
+        <translation>පටිගත කිරීමේ සැකසුම (ටෙලිප්‍රොම්ප්ටරය, ඝෝෂාව)…</translation>
     </message>
     <message>
         <source>Add camera clip at playhead</source>
@@ -32982,23 +32982,23 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Add track above</source>
-        <translation type="unfinished"></translation>
+        <translation>ඉහළින් ට්‍රැකයක් එක් කරන්න</translation>
     </message>
     <message>
         <source>Add track below</source>
-        <translation type="unfinished"></translation>
+        <translation>පහළින් ට්‍රැකයක් එක් කරන්න</translation>
     </message>
     <message>
         <source>Move up</source>
-        <translation type="unfinished">ඉහළට ගෙන යන්න</translation>
+        <translation>ඉහළට ගෙන යන්න</translation>
     </message>
     <message>
         <source>Move down</source>
-        <translation type="unfinished">පහළට ගෙන යන්න</translation>
+        <translation>පහළට ගෙන යන්න</translation>
     </message>
     <message>
         <source>Select clips on track</source>
-        <translation type="unfinished">ට්‍රැකයේ ඇති ක්ලිප් තෝරන්න</translation>
+        <translation>ට්‍රැකයේ ඇති ක්ලිප් තෝරන්න</translation>
     </message>
     <message>
         <source>Delete track</source>
@@ -33160,11 +33160,11 @@ If playback stutters, try another.</source>
     <name>TrackHeaderResizeHandle</name>
     <message>
         <source>Resize track labels</source>
-        <translation type="unfinished"></translation>
+        <translation>ට්‍රැක් ලේබලවල ප්‍රමාණය වෙනස් කරන්න</translation>
     </message>
     <message>
         <source>%1 px</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 px</translation>
     </message>
 </context>
 <context>
@@ -33213,7 +33213,7 @@ If playback stutters, try another.</source>
     <name>TrackerOverlay</name>
     <message>
         <source>Nudge tracker</source>
-        <translation type="unfinished"></translation>
+        <translation>ලුහුබඳින්නා තල්ලු කරන්න</translation>
     </message>
     <message>
         <source>Trackers need a video clip</source>
@@ -33221,43 +33221,43 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Move tracking outline corner</source>
-        <translation type="unfinished"></translation>
+        <translation>ලුහුබැඳීමේ දළ සටහන් කොන ගෙන යන්න</translation>
     </message>
     <message>
         <source>Resize pattern box</source>
-        <translation type="unfinished"></translation>
+        <translation>රටා කොටුවේ ප්‍රමාණය වෙනස් කරන්න</translation>
     </message>
     <message>
         <source>Resize search box</source>
-        <translation type="unfinished"></translation>
+        <translation>සෙවුම් කොටුවේ ප්‍රමාණය වෙනස් කරන්න</translation>
     </message>
     <message>
         <source>Move tracking point</source>
-        <translation type="unfinished">ලුහුබැඳීමේ ලක්ෂ්‍යය ගෙන යන්න</translation>
+        <translation>ලුහුබැඳීමේ ලක්ෂ්‍යය ගෙන යන්න</translation>
     </message>
     <message>
         <source>Corner %1   X %2 %   Y %3 %</source>
-        <translation type="unfinished"></translation>
+        <translation>කොන %1   X %2 %   Y %3 %</translation>
     </message>
     <message>
         <source>Pattern %1 %</source>
-        <translation type="unfinished"></translation>
+        <translation>රටාව %1 %</translation>
     </message>
     <message>
         <source>Search %1 %</source>
-        <translation type="unfinished"></translation>
+        <translation>සෙවුම %1 %</translation>
     </message>
     <message>
         <source>X %1 %   Y %2 %   Box %3 %</source>
-        <translation type="unfinished"></translation>
+        <translation>X %1 %   Y %2 %   කොටුව %3 %</translation>
     </message>
     <message>
         <source>Confidence %1 %</source>
-        <translation type="unfinished"></translation>
+        <translation>විශ්වාසය %1 %</translation>
     </message>
     <message>
         <source>This tracker drives other clips. Remove it from the Tracking panel to choose what happens to their keys.</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම ලුහුබඳින්නා වෙනත් ක්ලිප් මෙහෙයවයි. ඒවායේ කීවලට සිදුවන දේ තේරීමට ලුහුබැඳීමේ පැනලයෙන් එය ඉවත් කරන්න.</translation>
     </message>
     <message>
         <source>Select a clip on the timeline to track motion in it</source>
@@ -33273,7 +33273,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Tap the feature to track on the preview.</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙරදසුන මත ලුහුබැඳිය යුතු අංගය තට්ටු කරන්න.</translation>
     </message>
     <message>
         <source>Click the feature to add to this tracker.</source>
@@ -33281,7 +33281,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Tap the feature to add to this tracker.</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම ලුහුබඳින්නාට එක් කිරීමට අංගය තට්ටු කරන්න.</translation>
     </message>
     <message>
         <source>Click the object the clip should follow.</source>
@@ -33289,11 +33289,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Tap the object the clip should follow.</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිපය අනුගමනය කළ යුතු වස්තුව තට්ටු කරන්න.</translation>
     </message>
     <message>
         <source>%1 corners · tap Done when you have four</source>
-        <translation type="unfinished"></translation>
+        <translation>කොන් %1ක් · හතරක් ඇති විට අවසන් තට්ටු කරන්න</translation>
     </message>
     <message>
         <source>Click the corners of a flat surface, Enter to finish.</source>
@@ -33305,11 +33305,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Pick Point or Planar, then tap the feature to track</source>
-        <translation type="unfinished"></translation>
+        <translation>ලක්ෂ්‍ය හෝ තලීය තෝරා, ලුහුබැඳිය යුතු අංගය තට්ටු කරන්න</translation>
     </message>
     <message>
         <source>Drag a marker to correct it, then track from this frame</source>
-        <translation type="unfinished"></translation>
+        <translation>නිවැරදි කිරීමට සලකුණක් අදින්න, ඉන්පසු මෙම රාමුවෙන් ලුහුබඳින්න</translation>
     </message>
     <message>
         <source>Use Point or Planar in the Tracking panel to start a track</source>
@@ -33317,55 +33317,55 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Drag a marker to correct it · Right-click to re-track from here · ◀ ▶ in the Tracking panel to track</source>
-        <translation type="unfinished"></translation>
+        <translation>නිවැරදි කිරීමට සලකුණක් අදින්න · මෙතැන් සිට නැවත ලුහුබැඳීමට දකුණු-ක්ලික් කරන්න · ලුහුබැඳීමට ලුහුබැඳීමේ පැනලයේ ◀ ▶ ඔබන්න</translation>
     </message>
     <message>
         <source>Re-track forward from here</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙතැන් සිට ඉදිරියට නැවත ලුහුබඳින්න</translation>
     </message>
     <message>
         <source>Re-track backward from here</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙතැන් සිට පසුපසට නැවත ලුහුබඳින්න</translation>
     </message>
     <message>
         <source>Delete tracker</source>
-        <translation type="unfinished">ට්‍රැකර් එක මකන්න</translation>
+        <translation>ට්‍රැකර් එක මකන්න</translation>
     </message>
     <message>
         <source>Point</source>
-        <translation type="unfinished">ලක්ෂ්‍යය (Point)</translation>
+        <translation>ලක්ෂ්‍යය (Point)</translation>
     </message>
     <message>
         <source>Tap the feature to follow</source>
-        <translation type="unfinished"></translation>
+        <translation>අනුගමනය කළ යුතු අංගය තට්ටු කරන්න</translation>
     </message>
     <message>
         <source>Planar</source>
-        <translation type="unfinished">Planar</translation>
+        <translation>Planar</translation>
     </message>
     <message>
         <source>Tap the corners of a flat surface</source>
-        <translation type="unfinished"></translation>
+        <translation>සමතලා පෘෂ්ඨයක කොන් තට්ටු කරන්න</translation>
     </message>
     <message>
         <source>Done</source>
-        <translation type="unfinished"></translation>
+        <translation>අවසන්</translation>
     </message>
     <message>
         <source>Track back to the start</source>
-        <translation type="unfinished">නැවත ආරම්භය දක්වා ලුහුබඳින්න</translation>
+        <translation>නැවත ආරම්භය දක්වා ලුහුබඳින්න</translation>
     </message>
     <message>
         <source>Track one frame back</source>
-        <translation type="unfinished">එක් රාමුවක් පසුපසට ලුහුබඳින්න</translation>
+        <translation>එක් රාමුවක් පසුපසට ලුහුබඳින්න</translation>
     </message>
     <message>
         <source>Track one frame forward</source>
-        <translation type="unfinished">එක් රාමුවක් ඉදිරියට ලුහුබඳින්න</translation>
+        <translation>එක් රාමුවක් ඉදිරියට ලුහුබඳින්න</translation>
     </message>
     <message>
         <source>Track to the end</source>
-        <translation type="unfinished">අවසානය දක්වා ලුහුබඳින්න</translation>
+        <translation>අවසානය දක්වා ලුහුබඳින්න</translation>
     </message>
     <message>
         <source>Tracking… %1%</source>
@@ -33759,7 +33759,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Motion tracking</source>
-        <translation type="unfinished"></translation>
+        <translation>චලන ලුහුබැඳීම</translation>
     </message>
     <message>
         <source>Position + rotation</source>
@@ -33771,27 +33771,27 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Click something in the preview and this clip follows it, such as a label on a moving car.</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙරදසුනේ යමක් ක්ලික් කරන්න, එවිට මෙම ක්ලිපය චලනය වන මෝටර් රථයක ලේබලයක් මෙන් එය අනුගමනය කරයි.</translation>
     </message>
     <message>
         <source>Point tracker</source>
-        <translation type="unfinished"></translation>
+        <translation>ලක්ෂ්‍ය ලුහුබඳින්නා</translation>
     </message>
     <message>
         <source>Follows one spot, such as a corner or a face, for position-only following.</source>
-        <translation type="unfinished"></translation>
+        <translation>පිහිටුම පමණක් අනුගමනය කිරීම සඳහා කොනක් හෝ මුහුණක් වැනි එක් ස්ථානයක් අනුගමනය කරයි.</translation>
     </message>
     <message>
         <source>Planar tracker</source>
-        <translation type="unfinished"></translation>
+        <translation>තලීය ලුහුබඳින්නා (Planar)</translation>
     </message>
     <message>
         <source>Follows a flat surface, such as a screen or sign, including its rotation and scale.</source>
-        <translation type="unfinished"></translation>
+        <translation>එහි භ්‍රමණය සහ පරිමාණය ඇතුළුව තිරයක් හෝ පුවරුවක් වැනි සමතලා පෘෂ්ඨයක් අනුගමනය කරයි.</translation>
     </message>
     <message>
         <source>Follows the feature backward and forward from here through the whole clip.</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙතැන් සිට සම්පූර්ණ ක්ලිපය පුරාම පසුපසට සහ ඉදිරියට අංගය අනුගමනය කරයි.</translation>
     </message>
     <message>
         <source>Track one frame forward</source>
@@ -34063,88 +34063,88 @@ If playback stutters, try another.</source>
     <name>TransformClipBox</name>
     <message>
         <source>Move clip</source>
-        <translation type="unfinished">ක්ලිපය ගෙනයන්න</translation>
+        <translation>ක්ලිපය ගෙනයන්න</translation>
     </message>
     <message>
         <source>X %1   Y %2</source>
-        <translation type="unfinished"></translation>
+        <translation>X %1   Y %2</translation>
     </message>
     <message>
         <source>Resize clip</source>
-        <translation type="unfinished">ක්ලිපයේ ප්‍රමාණය වෙනස් කරන්න</translation>
+        <translation>ක්ලිපයේ ප්‍රමාණය වෙනස් කරන්න</translation>
     </message>
     <message>
         <source>Rotate clip</source>
-        <translation type="unfinished">ක්ලිපය කරකවන්න</translation>
+        <translation>ක්ලිපය කරකවන්න</translation>
     </message>
     <message>
         <source>Move anchor</source>
-        <translation type="unfinished"></translation>
+        <translation>නැංගුරම ගෙන යන්න</translation>
     </message>
     <message>
         <source>Anchor %1, %2</source>
-        <translation type="unfinished"></translation>
+        <translation>නැංගුරම %1, %2</translation>
     </message>
     <message numerus="yes">
         <source>%1 · %n clip(s)</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>%1 · ක්ලිප් %nක්</numerusform>
             <numerusform>%1 · ක්ලිප් %nක්</numerusform>
         </translation>
     </message>
     <message>
         <source>Transform</source>
-        <translation type="unfinished">පරිවර්තනය</translation>
+        <translation>පරිවර්තනය</translation>
     </message>
 </context>
 <context>
     <name>TransformGizmo</name>
     <message>
         <source>%1 %2 / %3</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 %2 / %3</translation>
     </message>
     <message>
         <source>%1 %2</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 %2</translation>
     </message>
     <message>
         <source>Rot %1 %2°</source>
-        <translation type="unfinished"></translation>
+        <translation>භ්‍රමණය %1 %2°</translation>
     </message>
     <message>
         <source>Scale %1 %2×</source>
-        <translation type="unfinished"></translation>
+        <translation>පරිමාණය %1 %2×</translation>
     </message>
     <message>
         <source>Scale %1×</source>
-        <translation type="unfinished"></translation>
+        <translation>පරිමාණය %1×</translation>
     </message>
     <message>
         <source>Local</source>
-        <translation type="unfinished">දේශීය</translation>
+        <translation>දේශීය</translation>
     </message>
     <message>
         <source>World</source>
-        <translation type="unfinished">World</translation>
+        <translation>World</translation>
     </message>
 </context>
 <context>
     <name>TransformGroupBox</name>
     <message>
         <source>Δ %1, %2</source>
-        <translation type="unfinished"></translation>
+        <translation>Δ %1, %2</translation>
     </message>
     <message>
         <source>Rotate clips</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිප් කරකවන්න</translation>
     </message>
     <message>
         <source>Move clips</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිප් ගෙන යන්න</translation>
     </message>
     <message>
         <source>Resize clips</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිප් ප්‍රමාණය වෙනස් කරන්න</translation>
     </message>
 </context>
 <context>
@@ -34171,7 +34171,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Move the playhead, set a value, then tap the diamond to keyframe it. Auto keyframes does this as you drag.</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්ලේහෙඩ් එක ගෙන ගොස්, අගයක් සකසා, එය කීෆ්‍රේම කිරීමට දියමන්තිය තට්ටු කරන්න. ඔබ ඇදගෙන යන විට ස්වයංක්‍රීය කීෆ්‍රේම මෙය සිදු කරයි.</translation>
     </message>
     <message>
         <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider or the preview also creates them.</source>
@@ -34223,7 +34223,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Follow an object…</source>
-        <translation type="unfinished"></translation>
+        <translation>වස්තුවක් අනුගමනය කරන්න…</translation>
     </message>
     <message>
         <source>Reset size</source>
@@ -34239,11 +34239,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>To animate Scale, move to a time and change it. Auto keyframes adds the keyframes for you.</source>
-        <translation type="unfinished"></translation>
+        <translation>පරිමාණය සජීවිකරණය කිරීමට, වේලාවකට ගොස් එය වෙනස් කරන්න. ස්වයංක්‍රීය කීෆ්‍රේම ඔබ වෙනුවෙන් කීෆ්‍රේම එක් කරයි.</translation>
     </message>
     <message>
         <source>Turn on Auto keyframes</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්වයංක්‍රීය කීෆ්‍රේම ක්‍රියාත්මක කරන්න</translation>
     </message>
     <message>
         <source>Previous scale keyframe</source>
@@ -34303,7 +34303,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Open 3D workspace ↗</source>
-        <translation type="unfinished"></translation>
+        <translation>3D වැඩබිම විවෘත කරන්න ↗</translation>
     </message>
     <message>
         <source>Corrects the source&apos;s own rotation losslessly — unlike Rotation above, this changes decoding, not just the on-screen box.</source>
@@ -34412,70 +34412,70 @@ If playback stutters, try another.</source>
     <name>TransformManip</name>
     <message>
         <source>Nudge clip</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිපය තල්ලු කරන්න</translation>
     </message>
     <message>
         <source>Multi-select</source>
-        <translation type="unfinished"></translation>
+        <translation>බහු-තේරීම</translation>
     </message>
     <message>
         <source>Move</source>
-        <translation type="unfinished">ගෙනයන්න</translation>
+        <translation>ගෙනයන්න</translation>
     </message>
     <message>
         <source>Rotate</source>
-        <translation type="unfinished">කරකවන්න</translation>
+        <translation>කරකවන්න</translation>
     </message>
     <message>
         <source>Scale</source>
-        <translation type="unfinished">පරිමාණය (Scale)</translation>
+        <translation>පරිමාණය (Scale)</translation>
     </message>
     <message>
         <source>Local</source>
-        <translation type="unfinished">දේශීය</translation>
+        <translation>දේශීය</translation>
     </message>
     <message>
         <source>X</source>
-        <translation type="unfinished">X</translation>
+        <translation>X</translation>
     </message>
     <message>
         <source>Y</source>
-        <translation type="unfinished">Y</translation>
+        <translation>Y</translation>
     </message>
     <message>
         <source>Z</source>
-        <translation type="unfinished"></translation>
+        <translation>Z</translation>
     </message>
     <message>
         <source>Free</source>
-        <translation type="unfinished">Free</translation>
+        <translation>Free</translation>
     </message>
     <message>
         <source>Move clip in 3D</source>
-        <translation type="unfinished">ක්ලිපය 3D තුළ ගෙනයන්න</translation>
+        <translation>ක්ලිපය 3D තුළ ගෙනයන්න</translation>
     </message>
     <message>
         <source>Rotate clip in 3D</source>
-        <translation type="unfinished">ක්ලිපය 3D තුළ කරකවන්න</translation>
+        <translation>ක්ලිපය 3D තුළ කරකවන්න</translation>
     </message>
     <message>
         <source>Scale clip</source>
-        <translation type="unfinished">ක්ලිපය පරිමාණය කරන්න</translation>
+        <translation>ක්ලිපය පරිමාණය කරන්න</translation>
     </message>
 </context>
 <context>
     <name>TransformParentFrame</name>
     <message>
         <source>Select %1</source>
-        <translation type="unfinished">%1 තෝරන්න</translation>
+        <translation>%1 තෝරන්න</translation>
     </message>
     <message>
         <source>Transform</source>
-        <translation type="unfinished">පරිවර්තනය</translation>
+        <translation>පරිවර්තනය</translation>
     </message>
     <message>
         <source>Select the transform layer moving this clip (%1)</source>
-        <translation type="unfinished">මෙම ක්ලිපය ගෙනයන පරිවර්තන ස්තරය (%1) තෝරන්න</translation>
+        <translation>මෙම ක්ලිපය ගෙනයන පරිවර්තන ස්තරය (%1) තෝරන්න</translation>
     </message>
 </context>
 <context>
@@ -34493,7 +34493,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Change transform span</source>
-        <translation type="unfinished">පරිවර්තන පරාසය වෙනස් කරන්න</translation>
+        <translation>පරිවර්තන පරාසය වෙනස් කරන්න</translation>
     </message>
 </context>
 <context>
@@ -34527,7 +34527,7 @@ If playback stutters, try another.</source>
     <name>TransitionInspector</name>
     <message>
         <source>Tap the + on the cut between two clips to add a transition.</source>
-        <translation type="unfinished"></translation>
+        <translation>සංක්‍රාන්තියක් එක් කිරීමට ක්ලිප් දෙකක් අතර ඇති කැපුම මත + තට්ටු කරන්න.</translation>
     </message>
     <message>
         <source>Hover the cut between two clips and click + to add a transition.</source>
@@ -34547,7 +34547,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Overlap transition. Tap the type to replace it.</source>
-        <translation type="unfinished"></translation>
+        <translation>අතිච්ඡාදන සංක්‍රාන්තිය. එය ප්‍රතිස්ථාපනය කිරීමට වර්ගය තට්ටු කරන්න.</translation>
     </message>
     <message>
         <source>Overlap transition. Drag another kind from Transitions to replace it.</source>
@@ -34555,7 +34555,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Transition to the next clip. Scrub across the cut to preview it.</source>
-        <translation type="unfinished"></translation>
+        <translation>ඊළඟ ක්ලිපය වෙත සංක්‍රාන්තිය. එය පෙරදසුන් කිරීමට කැපුම හරහා ස්ක්‍රබ් කරන්න.</translation>
     </message>
     <message>
         <source>Transition to the next clip. Move across the cut to preview it.</source>
@@ -34571,7 +34571,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>A transition needs two clips next to each other on one track.</source>
-        <translation type="unfinished"></translation>
+        <translation>සංක්‍රාන්තියකට එක් ට්‍රැකයක එකිනෙකට යාබදව ක්ලිප් දෙකක් අවශ්‍ය වේ.</translation>
     </message>
     <message>
         <source>Duration</source>
@@ -34652,11 +34652,11 @@ If playback stutters, try another.</source>
     <name>TransitionPresetCard</name>
     <message>
         <source>Drag onto where two clips meet. On touch, hold then drag.</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිප් දෙකක් හමුවන ස්ථානයට අදින්න. ස්පර්ශ තිරයේ, ඔබාගෙන සිට අදින්න.</translation>
     </message>
     <message>
         <source>Click to use this transition</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම සංක්‍රාන්තිය භාවිත කිරීමට ක්ලික් කරන්න</translation>
     </message>
     <message>
         <source>Remove from favorites</source>
@@ -34668,7 +34668,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Edit in Forge</source>
-        <translation type="unfinished"></translation>
+        <translation>Forge හි සංස්කරණය කරන්න</translation>
     </message>
 </context>
 <context>
@@ -34679,7 +34679,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Create a new transition in Forge</source>
-        <translation type="unfinished"></translation>
+        <translation>Forge හි නව සංක්‍රාන්තියක් සාදන්න</translation>
     </message>
 </context>
 <context>
@@ -34698,11 +34698,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Sound effect added to the timeline</source>
-        <translation type="unfinished"></translation>
+        <translation>ශබ්ද ප්‍රයෝගය කාලරේඛාවට එක් කරන ලදී</translation>
     </message>
     <message>
         <source>Sound effect added to the media bin</source>
-        <translation type="unfinished"></translation>
+        <translation>ශබ්ද ප්‍රයෝගය මාධ්‍ය බින් එකට එක් කරන ලදී</translation>
     </message>
     <message>
         <source>Speech added to the timeline</source>
@@ -35276,7 +35276,7 @@ If playback stutters, try another.</source>
     <name>VideoMenu</name>
     <message>
         <source>Size, aspect &amp; frame rate…</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්‍රමාණය, දර්ශන අනුපාතය සහ රාමු අනුපාතය…</translation>
     </message>
     <message>
         <source>Cancel crop</source>
@@ -35284,15 +35284,15 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Crop canvas</source>
-        <translation type="unfinished">කැන්වසය කප්පාදු කරන්න</translation>
+        <translation>කැන්වසය කප්පාදු කරන්න</translation>
     </message>
     <message>
         <source>Multicam…</source>
-        <translation type="unfinished"></translation>
+        <translation>බහු කැමරා…</translation>
     </message>
     <message>
         <source>Pre-rendered sections…</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙර-රෙන්ඩර් කළ කොටස්…</translation>
     </message>
 </context>
 <context>
@@ -35393,11 +35393,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Scale step</source>
-        <translation type="unfinished"></translation>
+        <translation>පරිමාණ පියවර</translation>
     </message>
     <message>
         <source>Gizmo drags are free; hold Ctrl to move, turn and scale in these steps, and Shift for fine control. 0 turns a step off.</source>
-        <translation type="unfinished"></translation>
+        <translation>Gizmo ඇදීම් නිදහස්ය; මෙම පියවරවලින් ගෙන යාමට, හැරවීමට සහ පරිමාණය කිරීමට Ctrl අල්ලාගෙන සිටින්න, සියුම් පාලනය සඳහා Shift භාවිත කරන්න. 0 මගින් පියවරක් අක්‍රීය කරයි.</translation>
     </message>
     <message>
         <source>Navigation</source>
@@ -35492,7 +35492,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>3D viewport</source>
-        <translation type="unfinished"></translation>
+        <translation>3D දසුන් තොට</translation>
     </message>
     <message>
         <source>View</source>
@@ -35540,7 +35540,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Record: the next play keys the scene camera&apos;s flight, or the selected clip&apos;s stick-driven motion, as one undo step</source>
-        <translation type="unfinished"></translation>
+        <translation>පටිගත කරන්න: ඊළඟ ධාවනය දර්ශන කැමරාවේ පියාසැරිය, හෝ තෝරාගත් ක්ලිපයේ ස්ටික්-මෙහෙයවන චලනය, එක් අහෝසි කිරීමේ පියවරක් ලෙස කී කරයි</translation>
     </message>
     <message>
         <source>Look through the scene camera</source>
@@ -35743,7 +35743,7 @@ If playback stutters, try another.</source>
     <name>WorkspaceBackPill</name>
     <message>
         <source>← Back to %1</source>
-        <translation type="unfinished"></translation>
+        <translation>← %1 වෙත ආපසු</translation>
     </message>
 </context>
 <context>
@@ -35849,7 +35849,7 @@ If playback stutters, try another.</source>
     <name>WorkspaceLink</name>
     <message>
         <source>Open in %1 ↗</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 හි විවෘත කරන්න ↗</translation>
     </message>
 </context>
 <context>
@@ -35963,7 +35963,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Looks</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙනුම් (Looks)</translation>
     </message>
     <message>
         <source>Scopes</source>
@@ -36011,27 +36011,27 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Forge Graph</source>
-        <translation type="unfinished"></translation>
+        <translation>Forge ප්‍රස්තාරය</translation>
     </message>
     <message>
         <source>Forge Nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>Forge නෝඩ්</translation>
     </message>
     <message>
         <source>Forge Inspector</source>
-        <translation type="unfinished"></translation>
+        <translation>Forge පරීක්ෂක</translation>
     </message>
     <message>
         <source>Audio Forge Graph</source>
-        <translation type="unfinished"></translation>
+        <translation>Audio Forge ප්‍රස්තාරය</translation>
     </message>
     <message>
         <source>Audio Forge Pedals</source>
-        <translation type="unfinished"></translation>
+        <translation>Audio Forge පෙඩල්</translation>
     </message>
     <message>
         <source>Audio Forge Inspector</source>
-        <translation type="unfinished"></translation>
+        <translation>Audio Forge පරීක්ෂක</translation>
     </message>
     <message>
         <source>Media</source>
@@ -36252,154 +36252,154 @@ If playback stutters, try another.</source>
     <name>drift::CameraCaptureSource</name>
     <message>
         <source>A camera recording is already running.</source>
-        <translation type="unfinished"></translation>
+        <translation>කැමරා පටිගත කිරීමක් දැනටමත් ක්‍රියාත්මක වෙමින් පවතී.</translation>
     </message>
     <message>
         <source>No camera is connected.</source>
-        <translation type="unfinished"></translation>
+        <translation>කැමරාවක් සම්බන්ධ කර නොමැත.</translation>
     </message>
     <message>
         <source>The camera stopped working.</source>
-        <translation type="unfinished"></translation>
+        <translation>කැමරාව ක්‍රියා කිරීම නතර විය.</translation>
     </message>
 </context>
 <context>
     <name>drift::EditorSurfaceTargets</name>
     <message>
         <source>Playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්ලේහෙඩ්</translation>
     </message>
     <message>
         <source>Jog (frames)</source>
-        <translation type="unfinished"></translation>
+        <translation>ජොග් (රාමු)</translation>
     </message>
     <message>
         <source>Shuttle (spring fader)</source>
-        <translation type="unfinished"></translation>
+        <translation>ෂටලය (ස්ප්‍රින්ග් ෆේඩරය)</translation>
     </message>
     <message>
         <source>Playhead position</source>
-        <translation type="unfinished"></translation>
+        <translation>ප්ලේහෙඩ් පිහිටුම</translation>
     </message>
     <message>
         <source>Timeline zoom</source>
-        <translation type="unfinished">කාලරේඛා විශාලනය</translation>
+        <translation>කාලරේඛා විශාලනය</translation>
     </message>
     <message>
         <source>3D view</source>
-        <translation type="unfinished"></translation>
+        <translation>3D දසුන</translation>
     </message>
     <message>
         <source>Turn left and right</source>
-        <translation type="unfinished"></translation>
+        <translation>වමට සහ දකුණට හැරෙන්න</translation>
     </message>
     <message>
         <source>Look up and down</source>
-        <translation type="unfinished"></translation>
+        <translation>ඉහළ සහ පහළ බලන්න</translation>
     </message>
     <message>
         <source>Fly forward and back</source>
-        <translation type="unfinished"></translation>
+        <translation>ඉදිරියට සහ පසුපසට පියාසර කරන්න</translation>
     </message>
     <message>
         <source>Fly left and right</source>
-        <translation type="unfinished"></translation>
+        <translation>වමට සහ දකුණට පියාසර කරන්න</translation>
     </message>
     <message>
         <source>Mixer</source>
-        <translation type="unfinished"></translation>
+        <translation>මිශ්‍රකය</translation>
     </message>
     <message>
         <source>Strip %1 volume</source>
-        <translation type="unfinished"></translation>
+        <translation>තීරුව %1 ශබ්ද මට්ටම</translation>
     </message>
     <message>
         <source>Strip %1 pan</source>
-        <translation type="unfinished"></translation>
+        <translation>තීරුව %1 පෑන්</translation>
     </message>
     <message>
         <source>Strip %1 mute</source>
-        <translation type="unfinished"></translation>
+        <translation>තීරුව %1 නිහඬ</translation>
     </message>
     <message>
         <source>Strip %1 solo</source>
-        <translation type="unfinished"></translation>
+        <translation>තීරුව %1 තනි</translation>
     </message>
     <message>
         <source>Previous strip bank</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙර තීරු බැංකුව</translation>
     </message>
     <message>
         <source>Next strip bank</source>
-        <translation type="unfinished"></translation>
+        <translation>ඊළඟ තීරු බැංකුව</translation>
     </message>
     <message>
         <source>Selected clip</source>
-        <translation type="unfinished">තෝරාගත් ක්ලිපය</translation>
+        <translation>තෝරාගත් ක්ලිපය</translation>
     </message>
     <message>
         <source>Color</source>
-        <translation type="unfinished">වර්ණ</translation>
+        <translation>වර්ණ</translation>
     </message>
     <message>
         <source>%1 hue X</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 පැහැය X</translation>
     </message>
     <message>
         <source>%1 hue Y</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 පැහැය Y</translation>
     </message>
     <message>
         <source>%1 brightness</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 දීප්තිය</translation>
     </message>
     <message>
         <source>Actions</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්‍රියා</translation>
     </message>
     <message>
         <source>Adjust with control surface</source>
-        <translation type="unfinished"></translation>
+        <translation>පාලන පෘෂ්ඨය සමඟ සකසන්න</translation>
     </message>
 </context>
 <context>
     <name>drift::OscSurfaceService</name>
     <message>
         <source>OSC (port %1)</source>
-        <translation type="unfinished"></translation>
+        <translation>OSC (තොට %1)</translation>
     </message>
 </context>
 <context>
     <name>drift::PhoneRemoteClient</name>
     <message>
         <source>The desktop did not accept this code. Pair again from Settings &gt; Control surfaces.</source>
-        <translation type="unfinished"></translation>
+        <translation>ඩෙස්ක්ටොප් එක මෙම කේතය පිළිගත්තේ නැත. සැකසීම් &gt; පාලන පෘෂ්ඨ වෙතින් නැවත යුගල කරන්න.</translation>
     </message>
 </context>
 <context>
     <name>drift::PhoneRemoteServer</name>
     <message>
         <source>Phone</source>
-        <translation type="unfinished"></translation>
+        <translation>දුරකථනය</translation>
     </message>
     <message>
         <source>Phone: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>දුරකථනය: %1</translation>
     </message>
 </context>
 <context>
     <name>drift::PortalScreenCapture</name>
     <message>
         <source>A screen recording is already starting.</source>
-        <translation type="unfinished"></translation>
+        <translation>තිර පටිගත කිරීමක් දැනටමත් ආරම්භ වෙමින් පවතී.</translation>
     </message>
     <message>
         <source>This desktop has no screen-sharing portal, so Drift cannot record the screen. Install xdg-desktop-portal and a backend for your desktop.</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම ඩෙස්ක්ටොප් එකට තිර-බෙදාගැනීමේ ද්වාරයක් නොමැති බැවින් Drift හට තිරය පටිගත කළ නොහැක. ඔබේ ඩෙස්ක්ටොප් එක සඳහා xdg-desktop-portal සහ පසුබිම් මෘදුකාංගයක් ස්ථාපනය කරන්න.</translation>
     </message>
     <message>
         <source>The screen-sharing portal returned no session.</source>
-        <translation type="unfinished"></translation>
+        <translation>තිර-බෙදාගැනීමේ ද්වාරය කිසිදු සැසියක් ආපසු ලබා නොදුන්නේය.</translation>
     </message>
 </context>
 <context>
@@ -36437,170 +36437,170 @@ If playback stutters, try another.</source>
     <name>drift::edl</name>
     <message>
         <source>Speed changes (M2) are not imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>වේග වෙනස්කම් (M2) ආයාත නොකෙරේ.</translation>
     </message>
     <message>
         <source>Transitions (dissolves and wipes) are not imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>සංක්‍රාන්ති (දියවීම් සහ පිසදැමීම්) ආයාත නොකෙරේ.</translation>
     </message>
     <message>
         <source>Retimed clips play at normal speed.</source>
-        <translation type="unfinished"></translation>
+        <translation>නැවත වේලාව සැකසූ ක්ලිප් සාමාන්‍ය වේගයෙන් ධාවනය වේ.</translation>
     </message>
 </context>
 <context>
     <name>drift::farm::RenderQueue</name>
     <message>
         <source>Couldn’t copy the project into the render queue</source>
-        <translation type="unfinished"></translation>
+        <translation>ව්‍යාපෘතිය රෙන්ඩර් පෝලිමට පිටපත් කිරීමට නොහැකි විය</translation>
     </message>
     <message>
         <source>There is no project to queue</source>
-        <translation type="unfinished"></translation>
+        <translation>පෝලිම්ගත කිරීමට ව්‍යාපෘතියක් නොමැත</translation>
     </message>
     <message>
         <source>That save location isn’t valid</source>
-        <translation type="unfinished">එම සුරැකීමේ ස්ථානය වලංගු නැත</translation>
+        <translation>එම සුරැකීමේ ස්ථානය වලංගු නැත</translation>
     </message>
     <message>
         <source>Couldn’t write the render queue</source>
-        <translation type="unfinished"></translation>
+        <translation>රෙන්ඩර් පෝලිම ලිවීමට නොහැකි විය</translation>
     </message>
     <message>
         <source>This computer (worker process)</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම පරිගණකය (සේවක ක්‍රියාවලිය)</translation>
     </message>
     <message>
         <source>This computer (editor)</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම පරිගණකය (සංස්කාරකය)</translation>
     </message>
 </context>
 <context>
     <name>drift::interchange</name>
     <message>
         <source>Motion graphics templates are not opened as projects.</source>
-        <translation type="unfinished"></translation>
+        <translation>චලන ග්‍රැෆික් අච්චු ව්‍යාපෘති ලෙස විවෘත නොකෙරේ.</translation>
     </message>
     <message>
         <source>Unknown import format.</source>
-        <translation type="unfinished"></translation>
+        <translation>නොදන්නා ආයාත ආකෘතියකි.</translation>
     </message>
 </context>
 <context>
     <name>drift::kdenlive</name>
     <message>
         <source>Filters are not imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙරහන් ආයාත නොකෙරේ.</translation>
     </message>
     <message>
         <source>Filter keyframes are not imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>පෙරහන් කීෆ්‍රේම ආයාත නොකෙරේ.</translation>
     </message>
     <message>
         <source>Transitions are not imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>සංක්‍රාන්ති ආයාත නොකෙරේ.</translation>
     </message>
     <message>
         <source>Only the last sequence is imported; other sequences are ignored.</source>
-        <translation type="unfinished"></translation>
+        <translation>අවසන් අනුපිළිවෙල පමණක් ආයාත කෙරේ; අනෙකුත් අනුපිළිවෙලවල් නොසලකා හරිනු ලැබේ.</translation>
     </message>
     <message>
         <source>Guides and markers are not imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>මාර්ගෝපදේශ සහ සලකුණු ආයාත නොකෙරේ.</translation>
     </message>
     <message>
         <source>Generated clips (colour, noise, counters) are left as a gap.</source>
-        <translation type="unfinished"></translation>
+        <translation>ජනනය කළ ක්ලිප් (වර්ණ, ඝෝෂාව, ගණක) හිඩැසක් ලෙස තබනු ලැබේ.</translation>
     </message>
     <message>
         <source>Clips that point at another sequence or an unknown source are left as a gap.</source>
-        <translation type="unfinished"></translation>
+        <translation>වෙනත් අනුපිළිවෙලකට හෝ නොදන්නා මූලයකට යොමු කරන ක්ලිප් හිඩැසක් ලෙස තබනු ලැබේ.</translation>
     </message>
 </context>
 <context>
     <name>drift::llm::LlamaServer</name>
     <message>
         <source>The llama.cpp runtime is not installed.</source>
-        <translation type="unfinished"></translation>
+        <translation>llama.cpp ධාවන කාලය ස්ථාපනය කර නොමැත.</translation>
     </message>
     <message>
         <source>The command model file is missing.</source>
-        <translation type="unfinished"></translation>
+        <translation>විධාන ආකෘති ගොනුව අස්ථානගත වී ඇත.</translation>
     </message>
     <message>
         <source>Local language models are not supported on this platform.</source>
-        <translation type="unfinished"></translation>
+        <translation>මෙම වේදිකාවේ දේශීය භාෂා ආකෘති සඳහා සහාය නොදක්වයි.</translation>
     </message>
     <message>
         <source>No free local port for the language model.</source>
-        <translation type="unfinished"></translation>
+        <translation>භාෂා ආකෘතිය සඳහා නිදහස් දේශීය තොටක් නොමැත.</translation>
     </message>
     <message>
         <source>Could not start llama-server: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>llama-server ආරම්භ කිරීමට නොහැකි විය: %1</translation>
     </message>
     <message>
         <source>llama-server exited (code %1).</source>
-        <translation type="unfinished"></translation>
+        <translation>llama-server පිටවිය (කේතය %1).</translation>
     </message>
     <message>
         <source>llama-server did not become ready within 60 seconds.</source>
-        <translation type="unfinished"></translation>
+        <translation>තත්පර 60ක් ඇතුළත llama-server සූදානම් නොවීය.</translation>
     </message>
     <message>
         <source>The language model was stopped.</source>
-        <translation type="unfinished"></translation>
+        <translation>භාෂා ආකෘතිය නවත්වන ලදී.</translation>
     </message>
     <message>
         <source>Unexpected reply from llama-server.</source>
-        <translation type="unfinished"></translation>
+        <translation>llama-server වෙතින් අනපේක්ෂිත පිළිතුරකි.</translation>
     </message>
 </context>
 <context>
     <name>drift::manip::CurveGraphModel</name>
     <message>
         <source>Release to delete</source>
-        <translation type="unfinished"></translation>
+        <translation>මැකීමට අතහරින්න</translation>
     </message>
     <message>
         <source>Hue %1° → %2</source>
-        <translation type="unfinished">Hue %1° → %2</translation>
+        <translation>Hue %1° → %2</translation>
     </message>
     <message>
         <source>In %1 → Out %2</source>
-        <translation type="unfinished">In %1 → Out %2</translation>
+        <translation>In %1 → Out %2</translation>
     </message>
     <message>
         <source>Add point</source>
-        <translation type="unfinished">ලක්ෂ්‍යයක් එක් කරන්න</translation>
+        <translation>ලක්ෂ්‍යයක් එක් කරන්න</translation>
     </message>
     <message>
         <source>Delete point</source>
-        <translation type="unfinished">ලක්ෂ්‍යය මකන්න</translation>
+        <translation>ලක්ෂ්‍යය මකන්න</translation>
     </message>
     <message>
         <source>Smooth point</source>
-        <translation type="unfinished"></translation>
+        <translation>සුමට ලක්ෂ්‍යය</translation>
     </message>
     <message>
         <source>Corner point</source>
-        <translation type="unfinished"></translation>
+        <translation>කොන ලක්ෂ්‍යය</translation>
     </message>
     <message>
         <source>Reset point</source>
-        <translation type="unfinished"></translation>
+        <translation>ලක්ෂ්‍යය යළි සකසන්න</translation>
     </message>
     <message>
         <source>Reset curve</source>
-        <translation type="unfinished"></translation>
+        <translation>වක්‍රය යළි සකසන්න</translation>
     </message>
     <message>
         <source>Nudge points</source>
-        <translation type="unfinished"></translation>
+        <translation>ලක්ෂ්‍ය තල්ලු කරන්න</translation>
     </message>
     <message>
         <source>Edit curve</source>
-        <translation type="unfinished">වක්‍රය සංස්කරණය කරන්න</translation>
+        <translation>වක්‍රය සංස්කරණය කරන්න</translation>
     </message>
 </context>
 <context>
@@ -36660,39 +36660,39 @@ If playback stutters, try another.</source>
     <name>drift::otio</name>
     <message>
         <source>The file does not state a frame rate; 24 fps was assumed.</source>
-        <translation type="unfinished"></translation>
+        <translation>ගොනුව රාමු අනුපාතයක් සඳහන් නොකරයි; 24 fps උපකල්පනය කරන ලදී.</translation>
     </message>
     <message>
         <source>The file does not state a resolution; 1920x1080 was assumed.</source>
-        <translation type="unfinished"></translation>
+        <translation>ගොනුව විභේදනයක් සඳහන් නොකරයි; 1920x1080 උපකල්පනය කරන ලදී.</translation>
     </message>
     <message>
         <source>Marker colours are not kept.</source>
-        <translation type="unfinished"></translation>
+        <translation>සලකුණු වර්ණ තබා නොගනී.</translation>
     </message>
     <message>
         <source>Track effects are not imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>ට්‍රැක් ප්‍රයෝග ආයාත නොකෙරේ.</translation>
     </message>
     <message>
         <source>Transitions are not imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>සංක්‍රාන්ති ආයාත නොකෙරේ.</translation>
     </message>
     <message>
         <source>Nested stacks and tracks are left as a gap.</source>
-        <translation type="unfinished"></translation>
+        <translation>කැදලි ගොඩවල් (Nested stacks) සහ ට්‍රැක් හිඩැසක් ලෙස තබනු ලැබේ.</translation>
     </message>
     <message>
         <source>Generated media (such as solid colours) is left as a gap.</source>
-        <translation type="unfinished"></translation>
+        <translation>ජනනය කළ මාධ්‍ය (තනි වර්ණ වැනි) හිඩැසක් ලෙස තබනු ලැබේ.</translation>
     </message>
     <message>
         <source>The clip has no media file and is left as a gap.</source>
-        <translation type="unfinished"></translation>
+        <translation>ක්ලිපයට මාධ්‍ය ගොනුවක් නොමැති අතර එය හිඩැසක් ලෙස තබනු ලැබේ.</translation>
     </message>
     <message>
         <source>Effects other than a constant speed change are not imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>ස්ථාවර වේග වෙනසක් හැර අනෙකුත් ප්‍රයෝග ආයාත නොකෙරේ.</translation>
     </message>
 </context>
 <context>
