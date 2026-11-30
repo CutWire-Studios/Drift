@@ -225,7 +225,7 @@ sk_sp<SkShader> gradientShaderFor(const TextGradient &g, const QRectF &box, doub
 
 sk_sp<SkShader> textureShaderFor(const TextTexture &texture, const QRectF &box)
 {
-    if (texture.path.isEmpty() || box.isEmpty())
+    if (texture.path.isEmpty() || box.isEmpty() || texture.source == TextTextureSource::Video)
         return nullptr;
     sk_sp<SkImage> image = cachedTexture(texture.path);
     if (!image)

@@ -293,6 +293,70 @@ TextShadingLayer glowLayer(const QColor &color, double radius, double opacity, c
     return layer;
 }
 
+QString textTextureSourceToString(TextTextureSource source)
+{
+    return source == TextTextureSource::Video ? QStringLiteral("video") : QStringLiteral("image");
+}
+
+TextTextureSource textTextureSourceFromString(const QString &source)
+{
+    return source == QStringLiteral("video") ? TextTextureSource::Video : TextTextureSource::Image;
+}
+
+qint64 textVideoSourceUs(const TextTexture &texture, qint64 localUs, qint64 mediaDurationUs)
+{
+    const double speed = qBound(0.01, texture.videoSpeed, 100.0);
+    qint64 us = qRound64(texture.videoOffsetSec * 1e6 + double(qMax<qint64>(0, localUs)) * speed);
+    if (mediaDurationUs > 0) {
+        if (texture.videoLoop)
+            us = ((us % mediaDurationUs) + mediaDurationUs) % mediaDurationUs;
+        else
+            us = qBound<qint64>(0, us, mediaDurationUs - 1);
+    }
+    return qMax<qint64>(0, us);
+}
+
+QTransform textVideoFillTransform(const TextTexture &texture, const QRectF &box, const QSizeF &videoSize)
+{
+    const double sc = qMax(0.01, texture.scale);
+    const QPointF c = box.center();
+    QTransform t;
+    if (texture.tile) {
+        t = QTransform::fromScale(sc, sc) * QTransform::fromTranslate(box.x() + texture.offset.x(), box.y() + texture.offset.y());
+    } else {
+        const double fit = qMax(box.width() / videoSize.width(), box.height() / videoSize.height());
+        t = QTransform::fromTranslate(-videoSize.width() / 2.0, -videoSize.height() / 2.0) * QTransform::fromScale(fit, fit)
+            * QTransform::fromTranslate(c.x() + texture.offset.x(), c.y() + texture.offset.y());
+        t = t * QTransform::fromTranslate(-c.x(), -c.y()) * QTransform::fromScale(sc, sc) * QTransform::fromTranslate(c.x(), c.y());
+    }
+    QTransform turn;
+    turn.translate(c.x(), c.y());
+    turn.rotate(texture.angle);
+    turn.translate(-c.x(), -c.y());
+    t = t * turn;
+    bool ok = false;
+    const QTransform inverse = t.inverted(&ok);
+    return (ok ? inverse : QTransform()) * QTransform::fromScale(1.0 / videoSize.width(), 1.0 / videoSize.height());
+}
+
+const TextTexture *videoFillOf(const TextShadingLayer &layer)
+{
+    const TextPaint &paint = layer.paint;
+    if ((layer.kind == TextLayerKind::Fill || layer.kind == TextLayerKind::Stroke)
+        && paint.kind == TextPaintKind::Texture && paint.texture.source == TextTextureSource::Video
+        && !paint.texture.path.isEmpty())
+        return &paint.texture;
+    return nullptr;
+}
+
+const TextShadingLayer *firstVideoFillLayer(const QList<TextShadingLayer> &layers)
+{
+    for (const TextShadingLayer &layer : layers)
+        if (layer.enabled && layer.opacity > 0.0 && videoFillOf(layer))
+            return &layer;
+    return nullptr;
+}
+
 QString mintTextLayerId(const QList<TextShadingLayer> &layers)
 {
     for (;;) {
@@ -353,7 +417,8 @@ quint64 paintHash(const TextPaint &p)
             h = qHashMulti(h, stop.pos, stop.color.rgba());
     } else if (p.kind == TextPaintKind::Texture) {
         h = qHashMulti(h, p.texture.path, p.texture.scale, p.texture.angle, p.texture.offset.x(),
-                       p.texture.offset.y(), p.texture.tile);
+                       p.texture.offset.y(), p.texture.tile, static_cast<int>(p.texture.source),
+                       p.texture.videoOffsetSec, p.texture.videoSpeed, p.texture.videoLoop);
     } else if (p.kind == TextPaintKind::Effect) {
         h = qHashMulti(h, p.effect.id);
         for (auto it = p.effect.params.constBegin(); it != p.effect.params.constEnd(); ++it) {
@@ -503,13 +568,21 @@ QJsonObject textPaintToJson(const TextPaint &paint)
         o.insert(QStringLiteral("gradient"), gradientToJson(paint.gradient));
         break;
     case TextPaintKind::Texture:
-        o.insert(QStringLiteral("texture"),
-                 QJsonObject{{QStringLiteral("path"), paint.texture.path},
-                             {QStringLiteral("scale"), paint.texture.scale},
-                             {QStringLiteral("angle"), paint.texture.angle},
-                             {QStringLiteral("offset"), QJsonArray{paint.texture.offset.x(), paint.texture.offset.y()}},
-                             {QStringLiteral("tile"), paint.texture.tile}});
+    {
+        QJsonObject t{{QStringLiteral("path"), paint.texture.path},
+                      {QStringLiteral("scale"), paint.texture.scale},
+                      {QStringLiteral("angle"), paint.texture.angle},
+                      {QStringLiteral("offset"), QJsonArray{paint.texture.offset.x(), paint.texture.offset.y()}},
+                      {QStringLiteral("tile"), paint.texture.tile}};
+        if (paint.texture.source == TextTextureSource::Video) {
+            t.insert(QStringLiteral("source"), textTextureSourceToString(paint.texture.source));
+            t.insert(QStringLiteral("videoOffset"), paint.texture.videoOffsetSec);
+            t.insert(QStringLiteral("videoSpeed"), paint.texture.videoSpeed);
+            t.insert(QStringLiteral("videoLoop"), paint.texture.videoLoop);
+        }
+        o.insert(QStringLiteral("texture"), t);
         break;
+    }
     case TextPaintKind::Effect: {
         QJsonObject params;
         for (auto it = paint.effect.params.constBegin(); it != paint.effect.params.constEnd(); ++it)
@@ -538,6 +611,10 @@ TextPaint textPaintFromJson(const QJsonObject &o)
         if (off.size() == 2)
             p.texture.offset = QPointF(off.at(0).toDouble(), off.at(1).toDouble());
         p.texture.tile = t.value(QStringLiteral("tile")).toBool(true);
+        p.texture.source = textTextureSourceFromString(t.value(QStringLiteral("source")).toString());
+        p.texture.videoOffsetSec = t.value(QStringLiteral("videoOffset")).toDouble(0.0);
+        p.texture.videoSpeed = t.value(QStringLiteral("videoSpeed")).toDouble(1.0);
+        p.texture.videoLoop = t.value(QStringLiteral("videoLoop")).toBool(true);
     }
     const QJsonObject e = o.value(QStringLiteral("effect")).toObject();
     if (!e.isEmpty()) {

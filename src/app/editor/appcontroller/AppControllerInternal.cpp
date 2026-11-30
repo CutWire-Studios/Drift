@@ -643,6 +643,8 @@ QVariantMap textStyleToMap(const drift::TextStyle &s, drift::TimeUs timelineStar
     }
     if (!keyframes.isEmpty())
         map.insert(QStringLiteral("keyframes"), keyframes);
+    if (s.boxFrame)
+        map.insert(QStringLiteral("boxFrame"), true);
     return map;
 }
 

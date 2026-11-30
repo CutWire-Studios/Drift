@@ -578,6 +578,76 @@ void main() {
 }
 )";
 
+// The text's own pixels with a video shown through the coverage matte of its video-filled layers.
+// `base` and `matte` are Skia's premultiplied rasters of the same size; the video is opaque.
+constexpr const char *kTextVideoFillFragShader = R"(#version 330 core
+in vec2 v_texCoord;
+out vec4 fragColor;
+uniform sampler2D u_base;
+uniform sampler2D u_matte;
+uniform sampler2D u_video;
+uniform vec2 u_baseSize;
+uniform mat3 u_map;
+uniform int u_tile;
+void main() {
+    vec4 base = texture(u_base, v_texCoord);
+    float m = texture(u_matte, v_texCoord).a;
+    vec2 uv = (u_map * vec3(v_texCoord * u_baseSize, 1.0)).xy;
+    uv = u_tile != 0 ? fract(uv) : clamp(uv, 0.0, 1.0);
+    vec3 v = texture(u_video, uv).rgb;
+    fragColor = vec4(v * m, m) + base * (1.0 - m);
+}
+)";
+
+// Returns `base` unchanged when the matte or video cannot be drawn: the text then shows without its
+// video-filled layers, and the host only asks for a matte once it holds the frame.
+GlTarget applyTextVideoFill(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget base, const GpuTextFill &fill)
+{
+    QOpenGLShaderProgram *program = rt.builtinProgram(
+        QStringLiteral("__text_video_fill__"), kQuadVertexShader, kTextVideoFillFragShader);
+    auto *sk = drift::skia::SkiaRuntime::acquire(rt);
+    if (!program || !sk)
+        return base;
+    GlTarget matte = sk->paintToTarget(rt, gl, *fill.matte);
+    GlTarget video = promoteVideoFrameToTargetCached(rt, gl, fill.video);
+    GlTarget out = matte.isValid() && video.isValid() ? rt.acquireTarget(base.width, base.height) : GlTarget{};
+    if (!out.isValid()) {
+        rt.releaseTarget(std::move(matte));
+        rt.releaseTarget(std::move(video));
+        return base;
+    }
+    const QSizeF baseSize = fill.baseSize.isEmpty() ? QSizeF(base.width, base.height) : QSizeF(fill.baseSize);
+    const QTransform map = textVideoFillTransform(fill.texture, fill.box,
+                                                  QSizeF(fill.video.displayWidth(), fill.video.displayHeight()));
+    const float rows[9] = {float(map.m11()), float(map.m21()), float(map.dx()),
+                           float(map.m12()), float(map.m22()), float(map.dy()), 0.f, 0.f, 1.f};
+    out.fbo->bind();
+    gl->glViewport(0, 0, out.width, out.height);
+    gl->glDisable(GL_BLEND);
+    program->bind();
+    program->setUniformValue("u_base", 0);
+    program->setUniformValue("u_matte", 1);
+    program->setUniformValue("u_video", 2);
+    program->setUniformValue("u_baseSize", QVector2D(baseSize.width(), baseSize.height()));
+    program->setUniformValue("u_map", QMatrix3x3(rows));
+    program->setUniformValue("u_tile", fill.texture.tile ? 1 : 0);
+    gl->glActiveTexture(GL_TEXTURE0);
+    gl->glBindTexture(GL_TEXTURE_2D, base.texture());
+    gl->glActiveTexture(GL_TEXTURE1);
+    gl->glBindTexture(GL_TEXTURE_2D, matte.texture());
+    gl->glActiveTexture(GL_TEXTURE2);
+    gl->glBindTexture(GL_TEXTURE_2D, video.texture());
+    gl->glActiveTexture(GL_TEXTURE0);
+    bindQuad(rt, gl);
+    program->release();
+    out.fbo->release();
+    out.premultiplied = true;
+    rt.releaseTarget(std::move(matte));
+    rt.releaseTarget(std::move(video));
+    rt.releaseTarget(std::move(base));
+    return out;
+}
+
 // A composed canvas is premultiplied, while every layer target is straight alpha.
 GlTarget unpremultipliedCopy(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GlTarget &canvas)
 {
@@ -906,6 +976,8 @@ GlTarget buildLayerTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLay
         if (layer.vector) {
             if (auto *sk = drift::skia::SkiaRuntime::acquire(rt))
                 target = sk->paintToTarget(rt, gl, *layer.vector);
+            if (target.isValid() && layer.textFill.active())
+                target = applyTextVideoFill(rt, gl, std::move(target), layer.textFill);
             // No Ganesh on this context: Skia's CPU raster keeps the layer visible.
             if (!target.isValid() && layer.source.isNull()) {
                 const QImage raster = drift::skia::SkiaRuntime::rasterize(*layer.vector);

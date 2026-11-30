@@ -1334,6 +1334,8 @@ void AppController::applyTextStylePatch(drift::TextStyle &s, const QVariantMap &
         s.boxColor = QColor(m.value(QStringLiteral("boxColor")).toString());
     if (m.contains(QStringLiteral("boxPadding")))
         s.boxPadding = qMax(0.0, m.value(QStringLiteral("boxPadding")).toDouble());
+    if (m.contains(QStringLiteral("boxFrame")))
+        s.boxFrame = m.value(QStringLiteral("boxFrame")).toBool();
     if (m.contains(QStringLiteral("boxRadius")))
         s.boxRadius = qMax(0.0, m.value(QStringLiteral("boxRadius")).toDouble());
     if (m.contains(QStringLiteral("underlineEnabled")))

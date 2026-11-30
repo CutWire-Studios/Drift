@@ -694,6 +694,7 @@ QJsonObject textStyleToJson(const TextStyle &s)
         {QStringLiteral("boxColor"), s.boxColor.name(QColor::HexArgb)},
         {QStringLiteral("boxPadding"), s.boxPadding},
         {QStringLiteral("boxRadius"), s.boxRadius},
+        {QStringLiteral("boxFrame"), s.boxFrame},
         {QStringLiteral("wordHighlight"), textHighlightToJson(s.wordHighlight)},
         {QStringLiteral("underlineEnabled"), s.underlineEnabled},
         {QStringLiteral("underlineColor"), s.underlineColor.name(QColor::HexArgb)},
@@ -814,6 +815,7 @@ TextStyle textStyleFromJson(const QJsonObject &o)
     s.boxColor = QColor(o.value(QStringLiteral("boxColor")).toString(s.boxColor.name(QColor::HexArgb)));
     s.boxPadding = o.value(QStringLiteral("boxPadding")).toDouble(s.boxPadding);
     s.boxRadius = o.value(QStringLiteral("boxRadius")).toDouble(s.boxRadius);
+    s.boxFrame = o.value(QStringLiteral("boxFrame")).toBool(s.boxFrame);
     s.wordHighlight =
         textHighlightFromJson(o.value(QStringLiteral("wordHighlight")).toObject(), s.wordHighlight);
     s.underlineEnabled = o.value(QStringLiteral("underlineEnabled")).toBool(s.underlineEnabled);

@@ -501,6 +501,21 @@ void forEachTrackParamRead(const drift::Project &project, drift::TimeUs timeline
     }
 }
 
+// Where a text block's video fill is decoded: the stream it owns and the bound it is decoded at.
+struct TextFillRead
+{
+    quint64 streamId = 0;
+    int width = 0;
+    int height = 0;
+    drift::TimeUs startUs = 0; // timeline time the video starts playing at: the clip's, so it runs through cues
+};
+
+// The text-fill video's frame at `localUs` into the text's window, for the layer `video` fills from.
+drift::TimeUs textFillSourceUs(const drift::TextTexture &texture, drift::TimeUs localUs)
+{
+    return drift::textVideoSourceUs(texture, localUs, maskMediaDurationUs(texture.path));
+}
+
 void collectActivePaths(const drift::Project *project, drift::TimeUs timelineUs, QSet<QString> &videoPaths,
                         QSet<QString> &audioPaths)
 {
@@ -544,6 +559,12 @@ void collectActivePaths(const drift::Project *project, drift::TimeUs timelineUs,
         for (const drift::Clip &clip : track.clips) {
             if (!clip.enabled || (!clip.containsTime(timelineUs) && !transitionClipIds.contains(clip.id)))
                 continue;
+
+            if (clip.type == drift::ClipType::Text || clip.type == drift::ClipType::Subtitle) {
+                if (const drift::TextShadingLayer *fill = drift::firstVideoFillLayer(clip.textStyle.layers))
+                    videoPaths.insert(fill->paint.texture.path);
+                continue;
+            }
 
             // A composite and its separated audio both read the nested timeline.
             if (!clip.sequenceId.isEmpty()) {
@@ -682,6 +703,16 @@ QList<ClipReaderPool::VideoRequest> collectVideoRequests(const drift::Project *p
                 if (readUs <= timelineUs || readUs - timelineUs > lookaheadUs)
                     continue;
                 upcoming = true;
+            }
+
+            if (clip.type == drift::ClipType::Text || clip.type == drift::ClipType::Subtitle) {
+                if (const drift::TextShadingLayer *fill = drift::firstVideoFillLayer(clip.textStyle.layers);
+                    fill && !upcoming) {
+                    requests.append(ClipReaderPool::VideoRequest{
+                        fill->paint.texture.path, streamIdFor(clip.id + QStringLiteral("/textfill")),
+                        textFillSourceUs(fill->paint.texture, timelineUs - clip.timelineStart), maxWidth, maxHeight});
+                }
+                continue;
             }
 
             if (clip.type == drift::ClipType::Composite) {
@@ -1529,7 +1560,8 @@ std::shared_ptr<const drift::text::FragmentSet> textFragments(const drift::TextS
 QRectF fillTextLayer(GpuLayer &layer, const drift::TextStyle &style, const QString &text,
                      const QRectF &layoutRect, double renderScale, const TextWords &words,
                      const QList<drift::text::WordMark> &marks, drift::TimeUs windowStartUs, drift::TimeUs windowDurationUs, drift::TimeUs timelineUs,
-                     int projectFps, drift::textanim::BlockProps *block, bool atRest = false)
+                     int projectFps, drift::textanim::BlockProps *block, bool atRest = false,
+                     const TextFillRead *fillRead = nullptr)
 {
     *block = drift::textanim::BlockProps{};
 #ifdef DRIFT_WITH_SKIA
@@ -1558,12 +1590,26 @@ QRectF fillTextLayer(GpuLayer &layer, const drift::TextStyle &style, const QStri
     request.anchorGrouping = anim.set.anchorGrouping;
     request.anchorAlignment = anim.set.anchorAlignment;
     *block = request.frame.block;
+    // The video is read first: without its frame the fill layers paint their tint instead of nothing.
+    PreviewVideoFrame fillFrame;
+    const drift::TextShadingLayer *fillLayer = fillRead ? drift::firstVideoFillLayer(style.layers) : nullptr;
+    if (fillLayer) {
+        const drift::TextTexture &texture = fillLayer->paint.texture;
+        fillFrame = ClipReaderPool::instance().readPreviewVideoFrame(
+            texture.path, fillRead->streamId, textFillSourceUs(texture, timelineUs - fillRead->startUs), fillRead->width,
+            fillRead->height);
+        if (fillFrame.isValid())
+            request.fillPass = drift::skia::TextFillPass::SkipVideoFill;
+    }
     const drift::skia::TextPainterResult painted = drift::skia::makeTextPainter(request);
     layer.vector = painted.painter;
+    if (painted.fillMatte && painted.painter)
+        layer.textFill = {std::move(fillFrame), painted.fillMatte, painted.fillBox, painted.painter->size(),
+                          fillLayer->paint.texture};
     return painted.rect;
 #else
     Q_UNUSED(layer); Q_UNUSED(style); Q_UNUSED(text); Q_UNUSED(layoutRect); Q_UNUSED(renderScale);
-    Q_UNUSED(words); Q_UNUSED(marks); Q_UNUSED(windowStartUs); Q_UNUSED(windowDurationUs); Q_UNUSED(timelineUs);
+    Q_UNUSED(words); Q_UNUSED(marks); Q_UNUSED(windowStartUs); Q_UNUSED(windowDurationUs); Q_UNUSED(timelineUs); Q_UNUSED(fillRead);
     static bool warned = false;
     if (!warned) {
         warned = true;
@@ -1627,8 +1673,11 @@ void rasterAtDrawnSize(GpuLayer &layer, const QSize &canvas)
         return;
     double k = std::exp2(std::round(4.0 * std::log2(wanted)) / 4.0);
     k = qMin(k, qMin(double(canvas.width()) / base.width(), double(canvas.height()) / base.height()));
-    if (k > 1.0)
+    if (k > 1.0) {
         layer.vector = drift::skia::scaledPainter(layer.vector, k);
+        if (layer.textFill.matte)
+            layer.textFill.matte = drift::skia::scaledPainter(layer.textFill.matte, k);
+    }
 }
 #endif
 
@@ -1671,6 +1720,8 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
         textClip = &resolvedText;
     }
 
+    const TextFillRead textFill{streamIdFor(clip.id + QStringLiteral("/textfill")), canvasWidth, canvasHeight,
+                                clip.timelineStart};
     if (clip.type == drift::ClipType::Text) {
         // The painter's image carries a bleed margin for the strokes, shadows, box and the
         // animation envelope, so its destination rect is wider than the layout rect.
@@ -1685,7 +1736,8 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
             fillTextLayer(layer, textClip->textStyle, shown, layoutRect,
                           contentRenderScale, textWordsFor(clip, textClip->textStyle, timelineUs),
                           drift::text::wordMarksFromRoles(clip.textWordRoles), clip.timelineStart,
-                          clip.timelineDuration, timelineUs, projectFps, &block, editingText);
+                          clip.timelineDuration, timelineUs, projectFps, &block, editingText,
+                          &textFill);
         if (editingText && !layer.hasPixels()) {
             // Empty or blank text paints nothing, but the layer must exist for the caret's.
             layer.vector = std::make_shared<BlankPainter>(QSize(layoutW, layoutH));
@@ -1737,7 +1789,7 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
             fillTextLayer(layer, cueStyle, cue->text, cueRect, contentRenderScale,
                           textWordsFor(cueStyle, *cue, clip.timelineStart, localUs), drift::text::wordMarksFromCue(cue->words),
                           clip.timelineStart + windowStartUs,
-                          windowEndUs - windowStartUs, timelineUs, projectFps, &block);
+                          windowEndUs - windowStartUs, timelineUs, projectFps, &block, false, &textFill);
         if (!layer.hasPixels())
             return layer;
         layer.effects = resolvedClipEffects(clip, clipTimeUs);

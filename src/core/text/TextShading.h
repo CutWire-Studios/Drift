@@ -11,6 +11,7 @@
 #include <QMap>
 #include <QPointF>
 #include <QString>
+#include <QTransform>
 
 // The look of a text block or a shape as an ordered stack of shading layers (Resolve's "shading
 // elements"): each layer is a fill, stroke, shadow, glow or extrude painted from a solid colour, a
@@ -80,6 +81,14 @@ struct TextGradient
     TextGradientSpace space = TextGradientSpace::Block;
 };
 
+// Image: `path` is a still the paint repeats or stretches. Video: `path` is a bin video, played from
+// `videoOffsetSec` into the file at the text clip's start at `videoSpeed`, wrapping when `videoLoop`
+// and holding the last frame otherwise. A video fill is composited on the GPU through a coverage matte
+// of the text, so the text raster stays time-independent.
+enum class TextTextureSource { Image, Video };
+QString textTextureSourceToString(TextTextureSource source);
+TextTextureSource textTextureSourceFromString(const QString &source);
+
 struct TextTexture
 {
     QString path;
@@ -87,7 +96,18 @@ struct TextTexture
     double angle = 0.0;
     QPointF offset;
     bool tile = true;
+    TextTextureSource source = TextTextureSource::Image;
+    double videoOffsetSec = 0.0;
+    double videoSpeed = 1.0;
+    bool videoLoop = true;
 };
+
+// Maps a point of the text raster to a normalised point of the video: the video fitted into `box`
+// (cover when `tile` is off, native pixels repeated when on), then moved, scaled and turned like an image texture.
+QTransform textVideoFillTransform(const TextTexture &texture, const QRectF &box, const QSizeF &videoSize);
+
+// Source time of a video fill `localUs` into the text clip; `mediaDurationUs` <= 0 means unknown (no wrap).
+qint64 textVideoSourceUs(const TextTexture &texture, qint64 localUs, qint64 mediaDurationUs);
 
 // A shader effect (SkSL) over the layer's base paint; ids are the renderer's registry
 // ("shine", "shimmer", "neon-pulse", "glitch", "chrome", "dissolve").
@@ -144,6 +164,11 @@ TextShadingLayer strokeLayer(double width, const QColor &color, const QString &i
 TextShadingLayer shadowLayer(const QColor &color, double offsetX, double offsetY, double blur, double opacity,
                              const QString &id = QStringLiteral("shadow"));
 TextShadingLayer glowLayer(const QColor &color, double radius, double opacity, const QString &id = QStringLiteral("glow"));
+
+// The layer's video source when it is a fill or stroke painted from a video texture with a file, else null.
+const TextTexture *videoFillOf(const TextShadingLayer &layer);
+// The first enabled layer that fills from a video, else null.
+const TextShadingLayer *firstVideoFillLayer(const QList<TextShadingLayer> &layers);
 
 QString mintTextLayerId(const QList<TextShadingLayer> &layers);
 TextShadingLayer *findTextLayer(QList<TextShadingLayer> &layers, const QString &id);

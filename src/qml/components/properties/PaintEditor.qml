@@ -14,6 +14,7 @@ Column {
     readonly property var effects: EditorState.textPaintEffects()
     readonly property var effect: (paint && paint.effect) || ({})
     readonly property var texture: (paint && paint.texture) || ({})
+    readonly property bool videoSource: root.texture.source === "video"
     readonly property var effectSpec: {
         for (let i = 0; i < root.effects.length; ++i) {
             if (root.effects[i].id === root.effect.id)
@@ -54,8 +55,9 @@ Column {
         return { "effect": { "id": root.effectSpec ? root.effectSpec.id : root.effect.id, "params": params } }
     }
     function chooseTexture() {
-        const url = FileDialogs.openFile(qsTr("Texture Image"),
-                                         [qsTr("Images (*.png *.jpg *.jpeg *.webp)")])
+        const url = root.videoSource
+            ? FileDialogs.openFile(qsTr("Texture Video"), [qsTr("Videos (*.mp4 *.mov *.mkv *.webm *.m4v)")])
+            : FileDialogs.openFile(qsTr("Texture Image"), [qsTr("Images (*.png *.jpg *.jpeg *.webp)")])
         if (url != "")
             root.setPaint({ "texture": { "path": url.toString().replace(/^file:\/\//, "") } })
     }
@@ -117,17 +119,35 @@ Column {
         visible: root.kind === "texture"
 
         Row {
+            spacing: Theme.spacingSm
+            ThemedToggleButton {
+                text: qsTr("Image")
+                checked: !root.videoSource
+                tooltip: qsTr("Fill from a still image")
+                onClicked: root.setPaint({ "texture": { "source": "image", "path": "" } })
+            }
+            ThemedToggleButton {
+                text: qsTr("Video")
+                checked: root.videoSource
+                tooltip: qsTr("Show a playing video through the text")
+                onClicked: root.setPaint({ "texture": { "source": "video", "path": "" } })
+            }
+        }
+
+        Row {
             width: parent.width
             spacing: 8
             ThemedButton {
                 glyph: Theme.icons.image
-                text: root.texture.path ? qsTr("Change image…") : qsTr("Choose image…")
+                text: root.videoSource ? (root.texture.path ? qsTr("Change video…") : qsTr("Choose video…"))
+                                       : (root.texture.path ? qsTr("Change image…") : qsTr("Choose image…"))
                 onClicked: root.chooseTexture()
             }
             Text {
                 width: parent.width - parent.spacing - 130
                 anchors.verticalCenter: parent.verticalCenter
-                text: root.texture.path ? String(root.texture.path).split("/").pop() : qsTr("No image")
+                text: root.texture.path ? String(root.texture.path).split("/").pop()
+                                        : (root.videoSource ? qsTr("No video") : qsTr("No image"))
                 elide: Text.ElideMiddle
                 color: Theme.c.paintEditor.foregroundMuted
                 font.pixelSize: Theme.fontSizeXs
@@ -159,7 +179,7 @@ Column {
                     ThemedToggleButton {
                         text: qsTr("Cover")
                         checked: root.texture.tile !== true
-                        tooltip: qsTr("Stretch one copy of the image over the layer")
+                        tooltip: qsTr("Stretch one copy of the image, or fit the video, over the layer")
                         onClicked: root.setPaint({ "texture": { "tile": false } })
                     }
                 }
@@ -214,6 +234,70 @@ Column {
                 }
                 onEdited: v => root.setPaint({ "texture": { "angle": v } })
             }
+        }
+
+        Row {
+            width: parent.width
+            spacing: 8
+            visible: root.videoSource
+
+            Column {
+                width: (parent.width - parent.spacing) / 2
+                spacing: 4
+                Text {
+                    text: qsTr("Start at")
+                    color: Theme.c.paintEditor.foregroundMuted
+                    font.pixelSize: Theme.fontSizeXs
+                    font.family: Theme.fontFamily
+                }
+                ThemedNumberField {
+                    id: videoOffsetField
+                    width: parent.width
+                    decimals: 2
+                    step: 0.1
+                    from: 0
+                    to: 36000
+                    unit: "s"
+                    Binding on value {
+                        when: !videoOffsetField.activeFocus
+                        value: Number(root.texture.videoOffset) || 0
+                    }
+                    onEdited: v => root.setPaint({ "texture": { "videoOffset": v } })
+                }
+            }
+
+            Column {
+                width: (parent.width - parent.spacing) / 2
+                spacing: 4
+                Text {
+                    text: qsTr("Speed")
+                    color: Theme.c.paintEditor.foregroundMuted
+                    font.pixelSize: Theme.fontSizeXs
+                    font.family: Theme.fontFamily
+                }
+                ThemedNumberField {
+                    id: videoSpeedField
+                    width: parent.width
+                    decimals: 2
+                    step: 0.1
+                    from: 0.01
+                    to: 100
+                    unit: "x"
+                    Binding on value {
+                        when: !videoSpeedField.activeFocus
+                        value: root.texture.videoSpeed !== undefined ? Number(root.texture.videoSpeed) : 1
+                    }
+                    onEdited: v => root.setPaint({ "texture": { "videoSpeed": v } })
+                }
+            }
+        }
+
+        ThemedToggleButton {
+            visible: root.videoSource
+            text: qsTr("Loop")
+            checked: root.texture.videoLoop !== false
+            tooltip: qsTr("Restart the video when it ends, otherwise hold its last frame")
+            onClicked: root.setPaint({ "texture": { "videoLoop": root.texture.videoLoop === false } })
         }
     }
 

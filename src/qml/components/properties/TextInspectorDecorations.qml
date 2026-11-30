@@ -34,6 +34,13 @@ CollapsibleSection {
             onEdited: value => inspector.setTextStyleKey("boxColor", value)
         }
 
+        ThemedToggleButton {
+            text: qsTr("Whole frame")
+            checked: inspector.textStyle.boxFrame === true
+            tooltip: qsTr("Make the background cover the clip's whole frame, not just the text. Pair it with a knockout fill to cut the text out of it")
+            onClicked: inspector.setTextStyleKey("boxFrame", inspector.textStyle.boxFrame !== true)
+        }
+
         Row {
             width: parent.width
             spacing: 8

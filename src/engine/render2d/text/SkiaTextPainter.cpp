@@ -291,7 +291,8 @@ public:
           m_set(request.set), m_geometry(std::move(geometry)), m_frame(request.frame), m_bend(bend),
           m_bleed(bleedPx), m_timeSec(request.timeSec), m_frameRate(request.frameRate),
           m_grouping(request.anchorGrouping),
-          m_alignment(request.anchorAlignment), m_activeWord(request.activeWordIndex), m_fx(std::move(fx))
+          m_alignment(request.anchorAlignment), m_activeWord(request.activeWordIndex), m_fx(std::move(fx)),
+          m_pass(request.fillPass), m_frameRect(QPointF(0, 0), request.layoutRect.size())
     {
         m_style.keyframes.clear();
         for (int r = 0; r < kWordRoleCount; ++r)
@@ -352,17 +353,18 @@ private:
     {
         SkPaint fill;
         fill.setAntiAlias(true);
+        const bool matte = m_pass == TextFillPass::VideoFillMatte;
 
-        if (m_style.boxEnabled && !m_set->ink.isEmpty()) {
+        if (!matte && m_style.boxEnabled && !m_set->ink.isEmpty()) {
             const double padding = m_style.boxPadding * m_scale;
-            const QRectF box = m_set->ink.adjusted(-padding, -padding, padding, padding);
+            const QRectF box = (m_style.boxFrame ? m_frameRect : m_set->ink).adjusted(-padding, -padding, padding, padding);
             fill.setColor(toSkColor(m_style.boxColor));
             const float r = float(m_style.boxRadius * m_scale);
             canvas.drawRoundRect(toSkRect(box), r, r, fill);
         }
 
         // Pills follow the straight cell geometry, which a bent line no longer has.
-        if (!m_bend.active) {
+        if (!matte && !m_bend.active) {
             bool tweened = false;
             for (int i = 0; i < m_pieces.size(); ++i) {
                 if (!visible(i))
@@ -388,7 +390,8 @@ private:
             }
         }
 
-        drawEcho(canvas);
+        if (!matte)
+            drawEcho(canvas);
 
         // Fully opaque fragments are drawn layer by layer, so every stroke sits under every fill.
         // A fragment mid-fade is drawn on its own translucent layer instead, so the stroke and
@@ -410,6 +413,8 @@ private:
             canvas.restore();
         }
 
+        if (matte)
+            return;
         drawUnderline(canvas);
         drawRoleUnderlines(canvas);
         drawStrikethrough(canvas);
@@ -614,6 +619,10 @@ private:
         const textanim::FragmentProps &p = props(i);
         paint.setShader(nullptr);
         paint.setColorFilter(nullptr);
+        if (m_pass == TextFillPass::VideoFillMatte) {
+            paint.setColor(toSkColor(withAlpha(Qt::white, alpha)));
+            return;
+        }
         std::optional<QColor> override;
         if (layer.kind == TextLayerKind::Fill) {
             if (p.fillColor)
@@ -653,6 +662,8 @@ private:
     void drawLayer(SkCanvas &canvas, const TextShadingLayer &layer, const QList<int> &pieces, double alpha) const
     {
         if (!layer.enabled || layer.opacity <= 0.0 || pieces.isEmpty())
+            return;
+        if (m_pass != TextFillPass::Full && (m_pass == TextFillPass::VideoFillMatte) != (videoFillOf(layer) != nullptr))
             return;
         QList<int> scoped;
         for (int i : pieces)
@@ -971,6 +982,8 @@ private:
     QPointF m_alignment;
     int m_activeWord = -1;
     WordFx m_fx;
+    TextFillPass m_pass = TextFillPass::Full;
+    QRectF m_frameRect;
     QList<WordRoleStyle> m_roles;
     QList<Piece> m_pieces;
     QList<SkMatrix> m_matrices;
@@ -1117,16 +1130,25 @@ TextPainterResult makeTextPainter(const TextPaintRequest &request)
     const WordFx fx = wordFxFor(request);
     const bool cacheable = request.frame.isStatic && !style.isAnimated() && !timeDrivenPaint(style);
     const int activeWord = style.accent.rule == WordAccentRule::Karaoke ? request.activeWordIndex : -1;
-    const quint64 key = cacheable ? qHashMulti(request.set->key, text::styleHash(style), imageW, imageH,
-                                               qRound(scale * 1000.0), request.frame.poseHash, activeWord, fx.hash)
-                                  : 0;
-    result.painter = std::make_shared<AnimatedTextPainter>(QSize(imageW, imageH), key, request, std::move(geometry),
-                                                           bend, bleed, fx);
+    const auto keyFor = [&](TextFillPass pass) {
+        return cacheable ? qHashMulti(request.set->key, text::styleHash(style), imageW, imageH, qRound(scale * 1000.0),
+                                      request.frame.poseHash, activeWord, fx.hash, static_cast<int>(pass))
+                         : 0;
+    };
+    result.painter = std::make_shared<AnimatedTextPainter>(QSize(imageW, imageH), keyFor(request.fillPass), request,
+                                                           geometry, bend, bleed, fx);
+    if (request.fillPass == TextFillPass::SkipVideoFill && firstVideoFillLayer(style.layers)) {
+        TextPaintRequest matte = request;
+        matte.fillPass = TextFillPass::VideoFillMatte;
+        result.fillMatte = std::make_shared<AnimatedTextPainter>(QSize(imageW, imageH), keyFor(matte.fillPass), matte,
+                                                                 std::move(geometry), bend, bleed, fx);
+        result.fillBox = request.set->ink.translated(bleed, bleed);
+    }
     return result;
 }
 
 TextPainterResult makeTextPainter(const Clip &clip, const QString &text, const QRectF &layoutRect,
-                                  double renderScale, int activeWordIndex, TimeUs clipTimeUs)
+                                  double renderScale, int activeWordIndex, TimeUs clipTimeUs, TextFillPass fillPass)
 {
     if (text.isEmpty())
         return {};
@@ -1162,6 +1184,7 @@ TextPainterResult makeTextPainter(const Clip &clip, const QString &text, const Q
     request.layoutRect = layoutRect;
     request.renderScale = renderScale;
     request.timeSec = usToSeconds(t);
+    request.fillPass = fillPass;
     request.anchorGrouping = anim.set.anchorGrouping;
     request.anchorAlignment = anim.set.anchorAlignment;
     return makeTextPainter(request);

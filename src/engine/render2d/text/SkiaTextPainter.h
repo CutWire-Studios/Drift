@@ -18,9 +18,17 @@
 
 namespace drift::skia {
 
+// Which layers a painter draws. A video fill is composited on the GPU: the host asks for the stack
+// without its video layers (SkipVideoFill) and for their coverage as white-on-clear (VideoFillMatte).
+enum class TextFillPass { Full, SkipVideoFill, VideoFillMatte };
+
 struct TextPainterResult
 {
     std::shared_ptr<const VectorPainter> painter; // null when there is nothing to draw
+    // Set for a SkipVideoFill request that has video layers: same size and rect as `painter`, the
+    // coverage the video shows through.
+    std::shared_ptr<const VectorPainter> fillMatte;
+    QRectF fillBox; // the block's ink box in raster px: what the video is fitted into
     QRectF rect;                                  // destination in canvas px, bleed included
     // Whole-block motion the painter leaves to its host: the compositor puts it on the GPU
     // layer, a CPU card has to apply it itself.
@@ -46,6 +54,7 @@ struct TextPaintRequest
     // the Active pill's glide, sweeping underlines and the emoji pop. Without them those rest.
     textanim::WordTiming timing;
     TimeUs timelineUs = -1;
+    TextFillPass fillPass = TextFillPass::Full;
 };
 
 TextPainterResult makeTextPainter(const TextPaintRequest &request);
@@ -74,7 +83,8 @@ TextPainterResult makeTextEditPainter(const TextEditPaintRequest &request);
 // Lays the text out and evaluates its animation at clipTimeUs inside the clip's own window (3 s
 // when the clip has no duration); -1 picks the middle of the hold. For thumbnails and tests.
 TextPainterResult makeTextPainter(const Clip &clip, const QString &text, const QRectF &layoutRect,
-                                  double renderScale, int activeWordIndex = -1, TimeUs clipTimeUs = -1);
+                                  double renderScale, int activeWordIndex = -1, TimeUs clipTimeUs = -1,
+                                  TextFillPass fillPass = TextFillPass::Full);
 
 void clearTextGeometryCache();
 

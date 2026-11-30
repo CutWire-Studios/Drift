@@ -189,6 +189,9 @@ struct TextStyle
     QColor boxColor = QColor(0, 0, 0, 128);
     double boxPadding = 8.0;
     double boxRadius = 0.0;
+    // The box spans the clip's frame instead of the text's ink; with a knockout fill layer the text
+    // becomes a hole in that panel.
+    bool boxFrame = false;
 
     TextHighlight wordHighlight; // pill behind every word
 

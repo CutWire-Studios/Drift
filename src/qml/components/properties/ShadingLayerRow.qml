@@ -104,6 +104,14 @@ Column {
             }
         }
 
+        ThemedToggleButton {
+            visible: row.kind === "fill"
+            text: qsTr("Knockout")
+            checked: row.layerData.knockout === true
+            tooltip: qsTr("Cut the text out of everything beneath it, such as a background box, instead of painting it")
+            onClicked: row.setLayer({ "knockout": row.layerData.knockout !== true })
+        }
+
         // Fill and stroke carry a full paint; the back layers are colour only.
         PaintEditor {
             width: parent.width - parent.leftPadding - parent.rightPadding

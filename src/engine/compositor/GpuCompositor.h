@@ -4,6 +4,7 @@
 #include "core/project/clip/Clip.h"
 #include "core/effects/Effect.h"
 #include "core/effects/Mask.h"
+#include "core/text/TextShading.h"
 #include "core/base/Time.h"
 #include "engine/render3d/scene/ClipTransform3d.h"
 #include "engine/render3d/scene/SceneCamera3d.h"
@@ -81,6 +82,20 @@ struct GpuShaderAnim
     drift::TimeUs timeUs = 0;
 };
 
+// A text clip whose fill or stroke is a video: `matte` is the text's coverage for the video-filled
+// layers (white on clear, the same size as the layer's `vector`), and the GPU shows `video` through it
+// over the rest of the text. `box` and `baseSize` are in the raster's pixels at the size the matte was built.
+struct GpuTextFill
+{
+    PreviewVideoFrame video;
+    std::shared_ptr<const drift::skia::VectorPainter> matte;
+    QRectF box;
+    QSize baseSize;
+    drift::TextTexture texture;
+
+    bool active() const { return matte && video.isValid(); }
+};
+
 struct GpuLayer
 {
     QImage source; // null => fully transparent layer (unless video or vector is set)
@@ -93,6 +108,7 @@ struct GpuLayer
     // the struct has one layout; without DRIFT_WITH_SKIA nothing ever sets it. When Skia cannot
     // draw it, `source` is the fallback if the builder filled one.
     std::shared_ptr<const drift::skia::VectorPainter> vector;
+    GpuTextFill textFill;
     // A glTF model drawn by GlModelRenderer straight into a full-canvas layer target.
     std::shared_ptr<const drift::model3d::ModelDrawRequest> model3d;
     // A Lua-built scene drawn by GlProceduralRenderer into a full-canvas layer target, like a model.

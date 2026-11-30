@@ -170,6 +170,9 @@ private slots:
     void staggerMatchesMovingRamp();
     void animatorCompositionOrder();
     void trackingLineAdjust();
+    void textVideoFillRoundTrip();
+    void textVideoFillTiming();
+    void textVideoFillTransformFitsTheBox();
     void karaokeEnvelopeCoverage();
     void wordAnimationFiresInsideItsWindow();
     void captionHighlightAndUnderlineRoundTrip();
@@ -1478,7 +1481,7 @@ void CoreTest::subtitleCueSerialization()
 
 void CoreTest::subtitleCueWordsRoundTripAndLegacy()
 {
-    QCOMPARE(drift::Project::kCurrentVersion, 40);
+    QCOMPARE(drift::Project::kCurrentVersion, 41);
     drift::Project project;
     project.tracks().clear();
     project.tracks().append(drift::Track{.type = drift::TrackType::Subtitle});
@@ -1499,7 +1502,7 @@ void CoreTest::subtitleCueWordsRoundTripAndLegacy()
     project.tracks()[0].clips.append(clip);
 
     QJsonObject json = project.toJson();
-    QCOMPARE(json.value(QStringLiteral("version")).toInt(), 40);
+    QCOMPARE(json.value(QStringLiteral("version")).toInt(), 41);
     QString error;
     drift::Project loaded = drift::Project::fromJson(json, &error);
     QVERIFY2(error.isEmpty(), qPrintable(error));
@@ -2771,7 +2774,7 @@ void CoreTest::sourceLabAnnotationsRoundTrip()
 
     const QJsonObject json = project.toJson();
     QCOMPARE(json.value(QStringLiteral("version")).toInt(), drift::Project::kCurrentVersion);
-    QCOMPARE(drift::Project::kCurrentVersion, 40);
+    QCOMPARE(drift::Project::kCurrentVersion, 41);
 
     QString error;
     const drift::Project loaded = drift::Project::fromJson(json, &error);
@@ -8143,6 +8146,100 @@ void CoreTest::captionLibraryPresetsBehave()
     QVERIFY(active.underline.enabled && active.underline.sweep);
     QCOMPARE(active.emphasisAnimation, QStringLiteral("pop-overshoot"));
     QVERIFY(TextAnimationPresetCatalog::instance().presetForId(active.emphasisAnimation).has_value());
+}
+
+void CoreTest::textVideoFillRoundTrip()
+{
+    drift::TextShadingLayer layer = drift::solidFillLayer(Qt::white);
+    layer.paint.kind = drift::TextPaintKind::Texture;
+    layer.paint.texture.path = QStringLiteral("/media/loop.mp4");
+    layer.paint.texture.source = drift::TextTextureSource::Video;
+    layer.paint.texture.videoOffsetSec = 1.5;
+    layer.paint.texture.videoSpeed = 0.5;
+    layer.paint.texture.videoLoop = false;
+    layer.paint.texture.tile = false;
+
+    const QJsonObject json = drift::textShadingLayerToJson(layer);
+    const QJsonObject texture = json.value(QStringLiteral("paint")).toObject().value(QStringLiteral("texture")).toObject();
+    QCOMPARE(texture.value(QStringLiteral("source")).toString(), QStringLiteral("video"));
+    QCOMPARE(texture.value(QStringLiteral("videoOffset")).toDouble(), 1.5);
+    QCOMPARE(texture.value(QStringLiteral("videoSpeed")).toDouble(), 0.5);
+    QCOMPARE(texture.value(QStringLiteral("videoLoop")).toBool(true), false);
+    const drift::TextShadingLayer back = drift::textShadingLayerFromJson(json);
+    QCOMPARE(back.paint.texture.source, drift::TextTextureSource::Video);
+    QCOMPARE(back.paint.texture.path, QStringLiteral("/media/loop.mp4"));
+    QCOMPARE(back.paint.texture.videoOffsetSec, 1.5);
+    QCOMPARE(back.paint.texture.videoSpeed, 0.5);
+    QVERIFY(!back.paint.texture.videoLoop);
+    QVERIFY(drift::videoFillOf(back));
+    QCOMPARE(drift::textLayersHash({layer}) == drift::textLayersHash({back}), true);
+
+    // An image texture writes none of the video keys, and a plain fill is not a video fill.
+    layer.paint.texture.source = drift::TextTextureSource::Image;
+    const QJsonObject still = drift::textShadingLayerToJson(layer).value(QStringLiteral("paint")).toObject()
+                                  .value(QStringLiteral("texture")).toObject();
+    QVERIFY(!still.contains(QStringLiteral("source")) && !still.contains(QStringLiteral("videoLoop")));
+    QVERIFY(!drift::videoFillOf(layer));
+    QVERIFY(drift::textLayersHash({layer}) != drift::textLayersHash({back}));
+    QVERIFY(!drift::firstVideoFillLayer({drift::solidFillLayer(Qt::white)}));
+    QVERIFY(drift::firstVideoFillLayer({drift::solidFillLayer(Qt::white), back}));
+
+    // The knockout panel flag survives the style round trip.
+    drift::TextStyle style;
+    style.boxEnabled = true;
+    style.boxFrame = true;
+    style.layers.first().knockout = true;
+    const drift::TextStyle loaded = drift::textStyleFromJson(drift::textStyleToJson(style));
+    QVERIFY(loaded.boxFrame);
+    QVERIFY(loaded.layers.first().knockout);
+    QVERIFY(!drift::textStyleFromJson(drift::textStyleToJson(drift::TextStyle{})).boxFrame);
+}
+
+void CoreTest::textVideoFillTiming()
+{
+    drift::TextTexture t;
+    t.videoOffsetSec = 2.0;
+    t.videoSpeed = 2.0;
+    QCOMPARE(drift::textVideoSourceUs(t, 1'500'000, 0), qint64(5'000'000));
+    QCOMPARE(drift::textVideoSourceUs(t, 0, 0), qint64(2'000'000));
+    QCOMPARE(drift::textVideoSourceUs(t, -500'000, 0), qint64(2'000'000));
+    // Looping folds into the file's length; holding clamps to its last frame.
+    QCOMPARE(drift::textVideoSourceUs(t, 1'500'000, 4'000'000), qint64(1'000'000));
+    t.videoLoop = false;
+    QCOMPARE(drift::textVideoSourceUs(t, 1'500'000, 4'000'000), qint64(3'999'999));
+    QCOMPARE(drift::textVideoSourceUs(t, 100'000, 4'000'000), qint64(2'200'000));
+    t.videoSpeed = 0.0;
+    QCOMPARE(drift::textVideoSourceUs(t, 1'000'000, 0), qint64(2'010'000));
+}
+
+void CoreTest::textVideoFillTransformFitsTheBox()
+{
+    drift::TextTexture t;
+    t.tile = false;
+    const QRectF box(100, 100, 200, 100);
+    const QSizeF video(400, 400);
+    // Cover: a 400x400 video scaled to 200x200 around the box centre (200, 150).
+    QTransform m = drift::textVideoFillTransform(t, box, video);
+    QCOMPARE(m.map(QPointF(200, 150)), QPointF(0.5, 0.5));
+    QCOMPARE(m.map(QPointF(100, 50)), QPointF(0.0, 0.0));
+    QCOMPARE(m.map(QPointF(300, 250)), QPointF(1.0, 1.0));
+    // Twice the scale halves the visible part of the video.
+    t.scale = 2.0;
+    m = drift::textVideoFillTransform(t, box, video);
+    QCOMPARE(m.map(QPointF(200, 150)), QPointF(0.5, 0.5));
+    QCOMPARE(m.map(QPointF(300, 250)), QPointF(0.75, 0.75));
+    // A turn of 180 degrees flips the picture about the centre.
+    t.scale = 1.0;
+    t.angle = 180.0;
+    m = drift::textVideoFillTransform(t, box, video);
+    const QPointF flipped = m.map(QPointF(100, 50));
+    QVERIFY(qAbs(flipped.x() - 1.0) < 1e-9 && qAbs(flipped.y() - 1.0) < 1e-9);
+    // Tiled: native pixels from the box's corner.
+    t.angle = 0.0;
+    t.tile = true;
+    m = drift::textVideoFillTransform(t, box, video);
+    QCOMPARE(m.map(QPointF(100, 100)), QPointF(0.0, 0.0));
+    QCOMPARE(m.map(QPointF(300, 100)), QPointF(0.5, 0.0));
 }
 
 void CoreTest::trackingLineAdjust()

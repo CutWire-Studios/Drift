@@ -330,6 +330,8 @@ private slots:
     void fragmentAnimationRendersPerCharacter();
     void bleedIsTimeInvariant();
     void shadingLayersCompositeInOrder();
+    void knockoutCutsTextOutOfFramePanel();
+    void videoFillPassesSplitTheStack();
     void gradientOffsetShiftsColour();
     void wipeMaskRevealsBottomUp();
     void caretDrawsAfterLastVisibleFragment();
@@ -1613,6 +1615,90 @@ void SkiaTest::shadingLayersCompositeInOrder()
     style.layers = {strokeLayer(6.0, QColor(0, 255, 0)), hollow};
     const Ink hollowed = inkOf(skiaText(textClip(style, text), text, layout, 1.0, -1, nullptr));
     QVERIFY2(hollowed.count < stroked.count * 0.8 && hollowed.count > 0, qPrintable(describe(stroked, hollowed)));
+}
+
+// A knockout fill over a full-frame panel leaves the glyphs transparent and the panel opaque.
+void SkiaTest::knockoutCutsTextOutOfFramePanel()
+{
+    reloadFontCatalog({QString::fromUtf8(DRIFT_TEST_FONTS_DIR)});
+    SKIP_WITHOUT_FONTS();
+    TextStyle style;
+    style.fontFamily = QStringLiteral("Inter");
+    style.pixelSize = 120;
+    const QString text = QStringLiteral("HI");
+    const QRectF layout(0, 0, 400, 200);
+    QRectF plainRect;
+    const QImage plain = skiaText(textClip(style, text), text, layout, 1.0, -1, &plainRect).convertToFormat(QImage::Format_RGBA8888);
+
+    style.boxEnabled = true;
+    style.boxFrame = true;
+    style.boxColor = QColor(255, 0, 0);
+    style.boxPadding = 0.0;
+    style.layers.first().knockout = true;
+    QRectF rect;
+    const QImage cut = skiaText(textClip(style, text), text, layout, 1.0, -1, &rect).convertToFormat(QImage::Format_RGBA8888);
+    QVERIFY(!cut.isNull());
+
+    const auto cutAt = [&](int layoutX, int layoutY) {
+        return cut.pixel(int(layoutX - rect.x()), int(layoutY - rect.y()));
+    };
+    QVERIFY2(qAlpha(cutAt(3, 3)) > 250 && qRed(cutAt(3, 3)) > 250 && qGreen(cutAt(3, 3)) < 5, "panel corner");
+    QVERIFY2(qAlpha(cutAt(396, 196)) > 250, "panel opposite corner");
+    int checked = 0;
+    for (int y = 0; y < plain.height() && checked < 20; y += 3)
+        for (int x = 0; x < plain.width() && checked < 20; x += 3) {
+            if (qAlpha(plain.pixel(x, y)) < 250)
+                continue;
+            const int lx = int(x + plainRect.x()), ly = int(y + plainRect.y());
+            QVERIFY2(qAlpha(cutAt(lx, ly)) < 5, qPrintable(QStringLiteral("glyph pixel %1,%2 alpha %3").arg(lx).arg(ly).arg(qAlpha(cutAt(lx, ly)))));
+            ++checked;
+        }
+    QVERIFY(checked > 10);
+}
+
+// A video fill splits the stack: the base pass leaves the fill out, the matte pass is the fill's
+// coverage in white, and neither depends on the video.
+void SkiaTest::videoFillPassesSplitTheStack()
+{
+    reloadFontCatalog({QString::fromUtf8(DRIFT_TEST_FONTS_DIR)});
+    SKIP_WITHOUT_FONTS();
+    TextStyle style;
+    style.fontFamily = QStringLiteral("Inter");
+    style.pixelSize = 96;
+    TextShadingLayer fill = solidFillLayer(Qt::white);
+    fill.paint.kind = TextPaintKind::Texture;
+    fill.paint.color = QColor(0, 200, 0);
+    fill.paint.texture.source = TextTextureSource::Video;
+    fill.paint.texture.path = QStringLiteral("/nonexistent/clip.mp4");
+    style.layers = {strokeLayer(6.0, QColor(255, 0, 0)), fill};
+    const QString text = QStringLiteral("HELLO");
+    const QRectF layout(0, 0, 400, 140);
+    const Clip clip = textClip(style, text);
+
+    // Without a decoded frame the fill falls back to its tint.
+    const Ink full = inkOf(skiaText(clip, text, layout, 1.0, -1, nullptr));
+    QVERIFY2(full.g > 0 && full.count > 500, "tint fallback paints the fill");
+
+    const skia::TextPainterResult base = skia::makeTextPainter(clip, text, layout, 1.0, -1, -1, skia::TextFillPass::SkipVideoFill);
+    QVERIFY(base.painter && base.fillMatte);
+    QVERIFY(!base.fillBox.isEmpty());
+    QCOMPARE(base.fillMatte->size(), base.painter->size());
+    QVERIFY(base.painter->cacheKey() != 0 && base.fillMatte->cacheKey() != 0);
+    QVERIFY(base.painter->cacheKey() != base.fillMatte->cacheKey());
+
+    const QImage baseImage = skia::SkiaRuntime::rasterize(*base.painter).convertToFormat(QImage::Format_RGBA8888);
+    const QImage matteImage = skia::SkiaRuntime::rasterize(*base.fillMatte).convertToFormat(QImage::Format_RGBA8888);
+    const Ink baseInk = inkOf(baseImage);
+    const Ink matteInk = inkOf(matteImage);
+    QVERIFY2(baseInk.g < baseInk.r * 0.1 + 1.0, "the base pass holds the stroke only");
+    QVERIFY(baseInk.count > 0 && matteInk.count > 0);
+    // The matte is the fill alone: white, and smaller than stroke + fill together.
+    QVERIFY2(matteInk.r > 200 && matteInk.g > 200 && matteInk.b > 200, qPrintable(describe(full, matteInk)));
+    QVERIFY(matteInk.count < full.count);
+
+    // A style without a video layer yields no matte.
+    style.layers = {solidFillLayer(Qt::white)};
+    QVERIFY(!skia::makeTextPainter(textClip(style, text), text, layout, 1.0, -1, -1, skia::TextFillPass::SkipVideoFill).fillMatte);
 }
 
 // A repeating left→right gradient slides with its offset, and maps per word when asked.

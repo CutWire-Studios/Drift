@@ -35,6 +35,7 @@ Item {
                                                                        "boxColor": "#80000000",
                                                                        "boxPadding": 8,
                                                                        "boxRadius": 0,
+                                                                       "boxFrame": false,
                                                                        "packId": "",
                                                                        "wordHighlight": { "enabled": false, "color": "#ffe62828", "padding": 6, "radius": 4 },
                                                                        "underlineEnabled": false,

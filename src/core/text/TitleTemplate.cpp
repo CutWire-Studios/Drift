@@ -110,6 +110,7 @@ TextStyle textStyleOf(const QJsonObject &e, double refH)
                                   colorOf(stroke.value(QStringLiteral("color")), Qt::black)));
     }
     layers.append(solidFillLayer(colorOf(e.value(QStringLiteral("color")), Qt::white)));
+    layers.last().knockout = e.value(QStringLiteral("knockout")).toBool(false);
     s.layers = layers;
 
     const QJsonObject back = e.value(QStringLiteral("background")).toObject();
@@ -118,6 +119,7 @@ TextStyle textStyleOf(const QJsonObject &e, double refH)
         s.boxColor = colorOf(back.value(QStringLiteral("color")), QColor(0, 0, 0, 160));
         s.boxPadding = back.value(QStringLiteral("padding")).toDouble(0.3) * s.pixelSize;
         s.boxRadius = back.value(QStringLiteral("radius")).toDouble(0.0) * s.pixelSize;
+        s.boxFrame = back.value(QStringLiteral("frame")).toBool(false);
     }
 
     if (e.contains(QStringLiteral("in")))
@@ -499,11 +501,15 @@ std::optional<TitleTemplate> titleTemplateFromClips(const QList<Clip> &clips, in
                                      {QStringLiteral("color"), colorName(stroke->paint.color)}});
             }
             if (s.boxEnabled) {
-                e.insert(QStringLiteral("background"),
-                         QJsonObject{{QStringLiteral("color"), colorName(s.boxColor)},
-                                     {QStringLiteral("padding"), fraction(s.boxPadding / px)},
-                                     {QStringLiteral("radius"), fraction(s.boxRadius / px)}});
+                QJsonObject background{{QStringLiteral("color"), colorName(s.boxColor)},
+                                       {QStringLiteral("padding"), fraction(s.boxPadding / px)},
+                                       {QStringLiteral("radius"), fraction(s.boxRadius / px)}};
+                if (s.boxFrame)
+                    background.insert(QStringLiteral("frame"), true);
+                e.insert(QStringLiteral("background"), background);
             }
+            if (const TextShadingLayer *fill = firstTextLayerOfKind(s.layers, TextLayerKind::Fill); fill && fill->knockout)
+                e.insert(QStringLiteral("knockout"), true);
             if (!s.animation.in.presetId.isEmpty())
                 e.insert(QStringLiteral("in"), slotJson(s.animation.in));
             if (!s.animation.out.presetId.isEmpty())
