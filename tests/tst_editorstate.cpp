@@ -222,6 +222,7 @@ private slots:
     void undoTrackMute();
     void packagedProjectCarriesDerivedArtifacts();
     void undoBookmarkAdd();
+    void recentFontsPersistNewestFirstAndCapped();
     void undoHistorySurvivesSaveAndLoad();
     void undoHistoryLimitDropsTheOldestSteps();
     void undoHistoryOffKeepsNoSteps();
@@ -2136,6 +2137,37 @@ auto restoreUndoHistorySettings()
     });
 }
 } // namespace
+
+void EditorStateTest::recentFontsPersistNewestFirstAndCapped()
+{
+    const QString org = QCoreApplication::organizationName();
+    const QString app = QCoreApplication::applicationName();
+    QCoreApplication::setOrganizationName(QStringLiteral("DriftTest"));
+    QCoreApplication::setApplicationName(QStringLiteral("DriftTestRecentFonts"));
+    const auto clear = [] { QSettings().remove(QStringLiteral("text/recentFonts")); };
+    clear();
+    const auto restore = qScopeGuard([org, app, clear] {
+        clear();
+        QCoreApplication::setOrganizationName(org);
+        QCoreApplication::setApplicationName(app);
+    });
+
+    {
+        PreferencesController prefs;
+        QVERIFY(prefs.recentFonts().isEmpty());
+        for (int i = 0; i < 10; ++i)
+            prefs.pushRecentFont(QStringLiteral("Font %1").arg(i));
+        prefs.pushRecentFont(QStringLiteral("Font 5"));
+        prefs.pushRecentFont(QString());
+        QCOMPARE(prefs.recentFonts().size(), 8);
+        QCOMPARE(prefs.recentFonts().first(), QStringLiteral("Font 5"));
+        QCOMPARE(prefs.recentFonts().count(QStringLiteral("Font 5")), 1);
+        QVERIFY(!prefs.recentFonts().contains(QStringLiteral("Font 0")));
+    }
+    PreferencesController reloaded;
+    QCOMPARE(reloaded.recentFonts().size(), 8);
+    QCOMPARE(reloaded.recentFonts().first(), QStringLiteral("Font 5"));
+}
 
 void EditorStateTest::undoHistorySurvivesSaveAndLoad()
 {

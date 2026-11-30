@@ -57,7 +57,7 @@
             "positionY": 0.8,
             "wordsPerLine": 6
         },
-        "fontFamily": "DM Sans",
+        "fontFamily": "JetBrains Mono",
         "fontWeight": 500,
         "italic": false,
         "layers": [

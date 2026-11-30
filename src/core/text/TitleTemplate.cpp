@@ -85,7 +85,7 @@ TextStyle textStyleOf(const QJsonObject &e, double refH)
 {
     TextStyle s;
     s.fontFamily = e.value(QStringLiteral("font")).toString(s.fontFamily);
-    s.fontWeight = qBound(100, e.value(QStringLiteral("weight")).toInt(700), 900);
+    s.fontWeight = qBound(1, e.value(QStringLiteral("weight")).toInt(700), 1000);
     s.italic = e.value(QStringLiteral("italic")).toBool(false);
     s.pixelSize = qBound(8, qRound(e.value(QStringLiteral("size")).toDouble(0.06) * refH), 800);
     s.align = textAlignFromString(e.value(QStringLiteral("align")).toString(QStringLiteral("center")));

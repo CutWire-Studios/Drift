@@ -341,6 +341,7 @@ if(DRIFT_WITH_SKIA)
     target_link_libraries(tst_skia PRIVATE Qt6::Test Qt6::Gui Qt6::OpenGL driftengine Skia::Skia)
     target_compile_definitions(tst_skia PRIVATE
         DRIFT_TEST_FONTS_DIR="${CMAKE_SOURCE_DIR}/fonts"
+        DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
         DRIFT_TEST_EMOJI_FONT_DIR="${CMAKE_SOURCE_DIR}/emoji-fonts")
     add_test(NAME Skia COMMAND tst_skia)
 

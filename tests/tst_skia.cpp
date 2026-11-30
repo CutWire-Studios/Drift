@@ -317,6 +317,7 @@ private slots:
     void keyframedTextGrowsOverTime();
     void userFontImportResolvesAndRemoves();
     void systemFontFamiliesAreListed();
+    void variableFontWeightAxis();
     void gradientFillSweepsTheBlock();
     void pathBendArchesTheLine();
     void emojiOutlineDrawsARing();
@@ -1777,6 +1778,13 @@ TextStyle layoutTestStyle()
     return style;
 }
 
+TextStyle slabStyle(const QString &family)
+{
+    TextStyle style = layoutTestStyle();
+    style.fontFamily = family;
+    return style;
+}
+
 bool hasScriptFont(QFontDatabase::WritingSystem system)
 {
     return !QFontDatabase::families(system).isEmpty();
@@ -1914,6 +1922,80 @@ void SkiaTest::userFontImportResolvesAndRemoves()
     QVERIFY(importUserFontFile(notAFont, &error).isEmpty());
     QVERIFY(!error.isEmpty());
     QVERIFY(userFontFamilies().isEmpty());
+    QStandardPaths::setTestModeEnabled(false);
+}
+
+void SkiaTest::variableFontWeightAxis()
+{
+    const QString source = QString::fromUtf8(DRIFT_TEST_DATA_DIR) + QStringLiteral("/fonts/RobotoSlab-VariableFont_wght.ttf");
+    QVERIFY(QFile::exists(source));
+
+    QStandardPaths::setTestModeEnabled(true);
+    QTemporaryDir emptyRoot;
+    QVERIFY(emptyRoot.isValid());
+    reloadFontCatalog({emptyRoot.path()});
+    reloadUserFonts();
+    for (const QString &family : userFontFamilies())
+        removeUserFont(family);
+
+    QTemporaryDir staging;
+    QVERIFY(staging.isValid());
+    const QString copy = staging.filePath(QStringLiteral("slab.ttf"));
+    QVERIFY(QFile::copy(source, copy));
+    QString error;
+    const QStringList families = importUserFontFile(copy, &error);
+    QVERIFY2(!families.isEmpty(), qPrintable(error));
+    const QString family = families.first();
+
+    const FontWeightRange range = fontWeightRange(family);
+    QVERIFY(range.variable);
+    QCOMPARE(range.min, 100);
+    QCOMPARE(range.max, 900);
+    QCOMPARE(range.def, 400);
+    QVERIFY(!fontWeightRange(QStringLiteral("No Such Family 12345")).variable);
+
+    TextStyle style = slabStyle(family);
+    style.fontWeight = 150;
+    const ResolvedFont light = resolveFont(style);
+    style.fontWeight = 850;
+    const ResolvedFont heavy = resolveFont(style);
+    QVERIFY(light.family != heavy.family);
+    QCOMPARE(light.weight, 150);
+    QCOMPARE(heavy.weight, 850);
+    style.fontWeight = 850;
+    QCOMPARE(resolveFont(style).family, heavy.family);
+    style.fontWeight = 5000;
+    QCOMPARE(resolveFont(style).weight, 900);
+    style.fontWeight = 1;
+    QCOMPARE(resolveFont(style).weight, 100);
+
+    const auto width = [&](int weight) {
+        text::clearLayoutCache();
+        TextStyle s = slabStyle(family);
+        s.fontWeight = weight;
+        const text::TextLayoutResult laid =
+            text::layoutStyledText(QStringLiteral("Hamburgefonstiv"), s, 1.0, 2000.0, 120.0, text::WordSplit::Whole);
+        return laid.words.isEmpty() ? 0.0 : laid.words.first().cellRect.width();
+    };
+    const double thin = width(100);
+    const double regular = width(400);
+    const double black = width(900);
+    QVERIFY(thin > 0.0);
+    QVERIFY(thin < regular);
+    QVERIFY(regular < black);
+    QCOMPARE(width(950), black);
+    QVERIFY(width(401) > regular);
+
+    text::clearLayoutCache();
+    TextStyle s = slabStyle(family);
+    s.fontWeight = 700;
+    const text::TextLayoutResult laid =
+        text::layoutStyledText(QStringLiteral("Hello"), s, 1.0, 2000.0, 120.0, text::WordSplit::Whole);
+    QVERIFY(laid.paragraph);
+    QCOMPARE(text::firstFontFamily(*laid.paragraph), family);
+
+    QVERIFY(removeUserFont(family));
+    QVERIFY(!fontWeightRange(family).variable);
     QStandardPaths::setTestModeEnabled(false);
 }
 

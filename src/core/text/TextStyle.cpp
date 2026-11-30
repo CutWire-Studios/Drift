@@ -519,7 +519,7 @@ const QStringList &flatKeyframeKeys()
 {
     static const QStringList keys{QStringLiteral("pixelSize"), QStringLiteral("letterSpacing"),
                                   QStringLiteral("lineHeight"), QStringLiteral("boxPadding"),
-                                  QStringLiteral("pathBend")};
+                                  QStringLiteral("pathBend"), QStringLiteral("fontWeight")};
     return keys;
 }
 
@@ -586,6 +586,8 @@ QString textKeyframeLabel(const QString &key, const TextStyle &s)
         return QCoreApplication::translate("TextStyle", "Box padding");
     if (canonical == QLatin1String("pathBend"))
         return QCoreApplication::translate("TextStyle", "Bend");
+    if (canonical == QLatin1String("fontWeight"))
+        return QCoreApplication::translate("TextStyle", "Font weight");
     return shadingLayerKeyframeLabel(s.layers, canonical.isEmpty() ? key : canonical);
 }
 
@@ -604,6 +606,8 @@ bool textStyleScalar(const TextStyle &s, const QString &rawKey, double *out)
         *out = s.boxPadding;
     else if (key == QStringLiteral("pathBend"))
         *out = s.pathBend;
+    else if (key == QStringLiteral("fontWeight"))
+        *out = s.fontWeight;
     else {
         LayerKeyPath path;
         parseLayerKey(key, &path);
@@ -627,6 +631,8 @@ bool setTextStyleScalar(TextStyle &s, const QString &rawKey, double value)
         s.boxPadding = qMax(0.0, value);
     else if (key == QStringLiteral("pathBend"))
         s.pathBend = qBound(-100.0, value, 100.0);
+    else if (key == QStringLiteral("fontWeight"))
+        s.fontWeight = qBound(1, qRound(value), 1000);
     else {
         LayerKeyPath path;
         parseLayerKey(key, &path);
@@ -790,7 +796,7 @@ TextStyle textStyleFromJson(const QJsonObject &o)
     s.pixelSize = o.value(QStringLiteral("pixelSize")).toInt(s.pixelSize);
     // Projects written before the weight ladder only had a bold flag.
     if (o.contains(QStringLiteral("fontWeight")))
-        s.fontWeight = qBound(100, o.value(QStringLiteral("fontWeight")).toInt(s.fontWeight), 900);
+        s.fontWeight = qBound(1, o.value(QStringLiteral("fontWeight")).toInt(s.fontWeight), 1000);
     else
         s.fontWeight = o.value(QStringLiteral("bold")).toBool(true) ? 700 : 400;
     s.italic = o.value(QStringLiteral("italic")).toBool(s.italic);

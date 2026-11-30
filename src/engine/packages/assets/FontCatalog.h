@@ -63,6 +63,16 @@ QStringList systemFontFamilies();
 // families that are not in the catalog, so projects written before the bundle still render.
 QFont fontForStyle(const drift::TextStyle &style, int pixelSizePx);
 
+// The wght axis of a variable family — catalog, user or system. variable is false for static fonts.
+struct FontWeightRange
+{
+    bool variable = false;
+    int min = 0;
+    int max = 0;
+    int def = 0;
+};
+FontWeightRange fontWeightRange(const QString &family);
+
 // What the Skia layout asks its font collection for. `family` is the face's file path when the
 // style resolved to a bundled face (registered under that name), else the requested family for
 // the system manager to match.

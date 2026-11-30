@@ -65,6 +65,13 @@ Item {
     }
     readonly property var availableWeights: fontFamilyInfo ? fontFamilyInfo.weights
                                                            : [100, 200, 300, 400, 500, 600, 700, 800, 900]
+    // {min, max, default} when the family has a wght axis; weight is then any integer in the range.
+    readonly property var variableWeight: {
+        void clipDataRevision
+        const info = fontFamilyInfo ? fontFamilyInfo.variableWeight
+                                    : EditorState.fontVariableWeight(root.textStyle.fontFamily)
+        return info && info.min !== undefined ? info : null
+    }
     readonly property bool familyHasItalic: fontFamilyInfo ? fontFamilyInfo.hasItalic : true
 
     readonly property var weightLabels: ({

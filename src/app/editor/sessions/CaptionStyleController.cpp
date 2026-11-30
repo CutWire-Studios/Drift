@@ -290,7 +290,7 @@ void CaptionStyleController::setCustomization(int track, int clip, const QVarian
     if (has("fontFamily"))
         s.fontFamily = str("fontFamily");
     if (has("fontWeight"))
-        s.fontWeight = std::clamp(integer("fontWeight"), 100, 900);
+        s.fontWeight = std::clamp(integer("fontWeight"), 1, 1000);
     if (has("pixelSize"))
         s.pixelSize = std::clamp(integer("pixelSize"), 8, 800);
     if (has("animationIn")) {

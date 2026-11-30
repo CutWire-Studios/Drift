@@ -144,7 +144,49 @@ CollapsibleSection {
             width: (parent.width - 8) / 2
             spacing: 4
             RoleLabel { text: qsTr("Weight") }
+            Row {
+                visible: !!inspector.variableWeight
+                width: parent.width
+                spacing: 4
+                ThemedNumberField {
+                    id: roleWeightField
+                    width: parent.width - (resetWeight.visible ? resetWeight.width + parent.spacing : 0)
+                    from: inspector.variableWeight ? inspector.variableWeight.min : 1
+                    to: inspector.variableWeight ? inspector.variableWeight.max : 1000
+                    step: 1
+                    onEdited: v => root.setRole({ "weight": Math.round(v) })
+                    Binding on value {
+                        value: root.r.weight > 0 ? root.r.weight : Number(inspector.textStyle.fontWeight)
+                        when: !roleWeightField.activeFocus
+                    }
+                }
+                IconButton {
+                    id: resetWeight
+                    visible: root.r.weight > 0
+                    glyph: Theme.icons.x
+                    variant: "ghost"
+                    buttonSize: 24
+                    iconSize: 12
+                    tooltip: qsTr("Same as text")
+                    onClicked: root.setRole({ "weight": 0 })
+                }
+            }
+            ThemedSlider {
+                visible: !!inspector.variableWeight
+                id: roleWeightSlider
+                width: parent.width
+                from: inspector.variableWeight ? inspector.variableWeight.min : 1
+                to: inspector.variableWeight ? inspector.variableWeight.max : 1000
+                stepSize: 1
+                valueFormatter: function (v) { return String(Math.round(v)) }
+                Binding on value {
+                    when: !roleWeightSlider.pressed
+                    value: root.r.weight > 0 ? root.r.weight : Number(inspector.textStyle.fontWeight)
+                }
+                onMoved: root.setRole({ "weight": Math.round(value) })
+            }
             ThemedComboBox {
+                visible: !inspector.variableWeight
                 width: parent.width
                 model: [qsTr("Same as text")].concat(inspector.availableWeights.map(
                                                         w => inspector.weightLabels[w] || String(w)))

@@ -379,7 +379,7 @@ QJsonObject textStyleSchema()
                                  {{QStringLiteral("index"), integerProp(QStringLiteral("Layer index, when no id"))}}));
     return objectSchema({
         {QStringLiteral("fontFamily"), stringProp(QStringLiteral("Font family name"))},
-        {QStringLiteral("fontWeight"), integerProp(QStringLiteral("Font weight (e.g. 400, 700)"), 100, 900)},
+        {QStringLiteral("fontWeight"), integerProp(QStringLiteral("Font weight (e.g. 400, 700; any 1-1000 on variable fonts)"), 1, 1000)},
         {QStringLiteral("pixelSize"), numberProp(QStringLiteral("Font size in pixels"), 8, 800)},
         {QStringLiteral("layers"), QJsonObject{{QStringLiteral("type"), QStringLiteral("array")},
                                                {QStringLiteral("items"), textLayerSchema(QStringLiteral("A shading layer"))},
@@ -453,7 +453,7 @@ QJsonObject textStyleSchema()
          arrayProp(objectSchema({{QStringLiteral("colorEnabled"), boolProp(QStringLiteral("Recolour the role's words"))},
                                  {QStringLiteral("color"), stringProp(QStringLiteral("Role colour"))},
                                  {QStringLiteral("scale"), numberProp(QStringLiteral("Size relative to pixelSize"), 0.25, 4.0)},
-                                 {QStringLiteral("weight"), integerProp(QStringLiteral("Font weight 100..900; omit to inherit"), 100, 900)},
+                                 {QStringLiteral("weight"), integerProp(QStringLiteral("Font weight 1..1000 (100..900 on static fonts); omit to inherit"), 1, 1000)},
                                  {QStringLiteral("italic"), boolProp(QStringLiteral("Force italic on or off; omit to inherit"))},
                                  {QStringLiteral("fontFamily"), stringProp(QStringLiteral("Font family; omit to inherit"))},
                                  {QStringLiteral("strokeEnabled"), boolProp(QStringLiteral("Outline the role's words"))},

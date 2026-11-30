@@ -22,6 +22,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <limits>
+#include <optional>
 
 QList<int> FontFamilyEntry::weights() const
 {
@@ -378,12 +379,42 @@ const FontFace *faceForStyle(const FontFamilyEntry &entry, const drift::TextStyl
 
 } // namespace
 
+FontWeightRange fontWeightRange(const QString &family)
+{
+#ifdef DRIFT_WITH_SKIA
+    std::optional<drift::skia::WeightAxis> axis;
+    if (const FontFamilyEntry *entry = fontFamilyForName(family)) {
+        for (const FontFace &face : entry->faces) {
+            if ((axis = drift::skia::weightAxis(face.file)))
+                break;
+        }
+    } else {
+        axis = drift::skia::weightAxis(family);
+    }
+    if (axis)
+        return {true, axis->min, axis->max, axis->def};
+#else
+    Q_UNUSED(family)
+#endif
+    return {};
+}
+
 ResolvedFont resolveFont(const drift::TextStyle &style)
 {
+    const int weight = qBound(1, style.fontWeight, 1000);
     const FontFamilyEntry *entry = fontFamilyForName(style.fontFamily);
-    if (!entry)
-        return {style.fontFamily, qBound(100, style.fontWeight, 900), style.italic, false};
+    if (!entry) {
+#ifdef DRIFT_WITH_SKIA
+        if (const auto instance = drift::skia::weightInstance(style.fontFamily, weight))
+            return {instance->alias, instance->weight, style.italic, true};
+#endif
+        return {style.fontFamily, weight, style.italic, false};
+    }
     const FontFace *face = faceForStyle(*entry, style);
+#ifdef DRIFT_WITH_SKIA
+    if (const auto instance = drift::skia::weightInstance(face->file, weight))
+        return {instance->alias, instance->weight, face->italic, true};
+#endif
     return {face->file, face->weight, face->italic, true};
 }
 
@@ -395,7 +426,7 @@ QFont fontForStyle(const drift::TextStyle &style, int pixelSizePx)
     if (!entry) { // not in the bundle — let the system font database resolve it
         QFont font(style.fontFamily);
         font.setPixelSize(px);
-        font.setWeight(QFont::Weight(qBound(100, style.fontWeight, 900)));
+        font.setWeight(QFont::Weight(qBound(1, style.fontWeight, 1000)));
         font.setItalic(style.italic);
         return font;
     }

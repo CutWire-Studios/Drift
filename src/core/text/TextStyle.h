@@ -159,7 +159,7 @@ struct TextStyle
     QString packId; // last applied style pack; cleared once the style is hand-edited
     QString fontFamily = QStringLiteral("Inter");
     int pixelSize = 64; // at project height
-    int fontWeight = 700; // 100..900
+    int fontWeight = 700; // 1..1000; static fonts snap to their nearest face, variable fonts use it as wght
     bool italic = false;
 
     // The look: an ordered shading stack, layers[0] drawn first. A fresh style is one solid

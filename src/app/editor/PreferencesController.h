@@ -143,6 +143,8 @@ class PreferencesController : public QObject
     Q_PROPERTY(QStringList recentTransitions READ recentTransitions NOTIFY recentTransitionsChanged)
     // Most recently inserted title template ids, newest first, at most 8. QSettings("text/recentTitleTemplates").
     Q_PROPERTY(QStringList recentTitleTemplates READ recentTitleTemplates NOTIFY recentTitleTemplatesChanged)
+    // Font families last applied through the font picker, newest first, at most 8. QSettings("text/recentFonts").
+    Q_PROPERTY(QStringList recentFonts READ recentFonts NOTIFY recentFontsChanged)
     // Size of the cache folder, minus the subfolders a live disk cache owns. refreshCacheSize and
     // clearCache run off the GUI thread; cacheBusy is true while either is in flight.
     Q_PROPERTY(qint64 cacheSizeBytes READ cacheSizeBytes NOTIFY cacheSizeChanged)
@@ -314,6 +316,8 @@ public:
     void pushRecentTransition(const QString &kind);
     QStringList recentTitleTemplates() const { return m_recentTitleTemplates; }
     void pushRecentTitleTemplate(const QString &id);
+    QStringList recentFonts() const { return m_recentFonts; }
+    Q_INVOKABLE void pushRecentFont(const QString &family);
     // Recent queries of one asset search bar, newest first. Stored as a JSON string under
     // "assetSearchHistory/<key>/json", the layout QtCore's QML Settings used before.
     Q_INVOKABLE QStringList assetSearchHistory(const QString &key) const;
@@ -445,6 +449,7 @@ signals:
     void transitionDurationSecondsChanged();
     void recentTransitionsChanged();
     void recentTitleTemplatesChanged();
+    void recentFontsChanged();
     void cacheSizeChanged();
     void cacheLocationChanged();
     void uiLanguageChanged();
@@ -509,6 +514,7 @@ private:
     double m_transitionDurationSeconds = 1.0;
     QStringList m_recentTransitions;
     QStringList m_recentTitleTemplates;
+    QStringList m_recentFonts;
     qint64 m_cacheSizeBytes = 0;
     bool m_cacheBusy = false;
 

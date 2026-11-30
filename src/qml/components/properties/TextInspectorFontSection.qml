@@ -38,6 +38,7 @@ CollapsibleSection {
         spacing: 8
 
         Column {
+            visible: !inspector.variableWeight
             width: (parent.width - parent.spacing) / 2
             spacing: 4
             Text {
@@ -66,6 +67,17 @@ CollapsibleSection {
             sliderTo: 500
             unit: "px"
         }
+    }
+
+    PropertyKeyframeRow {
+        visible: !!inspector.variableWeight && inspector.mode !== "settings"
+        width: parent.width
+        propDef: inspector.textProp("fontWeight", qsTr("Weight"), 0)
+        keyframeList: inspector.textKeyframes("fontWeight")
+        useSlider: true
+        sliderFrom: inspector.variableWeight ? inspector.variableWeight.min : 1
+        sliderTo: inspector.variableWeight ? inspector.variableWeight.max : 1000
+        sliderStep: 1
     }
 
     PropertyKeyframeRow {

@@ -126,7 +126,7 @@ void applyWordRolePatch(drift::WordRoleStyle *r, const QVariantMap &m)
     if (m.contains(QStringLiteral("scale")))
         r->scale = qBound(0.25, m.value(QStringLiteral("scale")).toDouble(), 4.0);
     if (m.contains(QStringLiteral("weight")))
-        r->weight = qBound(0, m.value(QStringLiteral("weight")).toInt(), 900);
+        r->weight = qBound(0, m.value(QStringLiteral("weight")).toInt(), 1000);
     if (m.contains(QStringLiteral("italic")))
         r->italic = qBound(-1, m.value(QStringLiteral("italic")).toInt(), 1);
     if (m.contains(QStringLiteral("fontFamily")))
@@ -1305,7 +1305,7 @@ void AppController::applyTextStylePatch(drift::TextStyle &s, const QVariantMap &
     if (m.contains(QStringLiteral("pixelSize")))
         s.pixelSize = qBound(8, m.value(QStringLiteral("pixelSize")).toInt(), 800);
     if (m.contains(QStringLiteral("fontWeight")))
-        s.fontWeight = qBound(100, m.value(QStringLiteral("fontWeight")).toInt(), 900);
+        s.fontWeight = qBound(1, m.value(QStringLiteral("fontWeight")).toInt(), 1000);
     if (m.contains(QStringLiteral("italic")))
         s.italic = m.value(QStringLiteral("italic")).toBool();
     if (m.contains(QStringLiteral("pathBend")))
@@ -1696,6 +1696,7 @@ QVariantList AppController::fontCatalog() const
             {QStringLiteral("categoryLabel"), labels.value(entry.category, entry.category)},
             {QStringLiteral("weights"), weights},
             {QStringLiteral("hasItalic"), entry.hasItalic()},
+            {QStringLiteral("variableWeight"), fontVariableWeight(entry.family)},
         });
     }
     return out;
@@ -1718,6 +1719,18 @@ QStringList AppController::systemFontFamilies() const
 QStringList AppController::userFonts() const
 {
     return ::userFontFamilies();
+}
+
+QVariantMap AppController::fontVariableWeight(const QString &family) const
+{
+    const FontWeightRange range = fontWeightRange(family);
+    if (!range.variable)
+        return {};
+    return QVariantMap{
+        {QStringLiteral("min"), range.min},
+        {QStringLiteral("max"), range.max},
+        {QStringLiteral("default"), range.def},
+    };
 }
 
 QStringList AppController::importFontFile(const QUrl &fileUrl)

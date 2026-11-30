@@ -352,6 +352,7 @@ PreferencesController::PreferencesController(QObject *parent)
         settings.value(QStringLiteral("timeline/transitionDurationSeconds"), 1.0).toDouble(), 5.0);
     m_recentTransitions = settings.value(QStringLiteral("timeline/recentTransitions")).toStringList();
     m_recentTitleTemplates = settings.value(QStringLiteral("text/recentTitleTemplates")).toStringList();
+    m_recentFonts = settings.value(QStringLiteral("text/recentFonts")).toStringList();
     applyNetworkProxy(m_networkProxyMode, m_networkProxyHost, m_networkProxyPort, m_networkProxyUser,
                       m_networkProxyPassword);
     m_uiLanguage = storedUiLanguage();
@@ -1016,6 +1017,18 @@ void PreferencesController::pushRecentTitleTemplate(const QString &id)
         m_recentTitleTemplates.removeLast();
     QSettings().setValue(QStringLiteral("text/recentTitleTemplates"), m_recentTitleTemplates);
     emit recentTitleTemplatesChanged();
+}
+
+void PreferencesController::pushRecentFont(const QString &family)
+{
+    if (family.isEmpty() || (!m_recentFonts.isEmpty() && m_recentFonts.first() == family))
+        return;
+    m_recentFonts.removeAll(family);
+    m_recentFonts.prepend(family);
+    while (m_recentFonts.size() > 8)
+        m_recentFonts.removeLast();
+    QSettings().setValue(QStringLiteral("text/recentFonts"), m_recentFonts);
+    emit recentFontsChanged();
 }
 
 QStringList PreferencesController::assetSearchHistory(const QString &key) const
