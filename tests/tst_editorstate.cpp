@@ -337,6 +337,7 @@ private slots:
     void exportAudioOnlyIsExposedWhileExporting();
     void lastExportSettingsNormalisesStringTypedValues();
     void textStyleBlendModeKeyframesAndEffects();
+    void textRoleEditRoundTrip();
     void previewSetTextRectResizesTheFrame();
     void previewDragUndoEdges();
     void fontCatalogIsExposedToQml();
@@ -6323,6 +6324,44 @@ void EditorStateTest::lastExportSettingsNormalisesStringTypedValues()
     QCOMPARE(remembered.value(QStringLiteral("fpsDen")).typeId(), QMetaType::Int);
     QCOMPARE(remembered.value(QStringLiteral("crf")).typeId(), QMetaType::Int);
     QCOMPARE(remembered.value(QStringLiteral("crf")).toInt(), 23);
+}
+
+void EditorStateTest::textRoleEditRoundTrip()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    state.addTextClip(QStringLiteral("Hello"), 0.0);
+    const int track = state.selectedTrack();
+    const int clip = state.selectedClip();
+    QVERIFY(track >= 0);
+
+    state.setTextStyle(track, clip, QVariantMap{{"accent", QVariantMap{{"rule", QStringLiteral("firstWord")},
+                                                                       {"colorEnabled", true}}}});
+    const QVariantList before = state.textRoleStyles(track, clip);
+    QCOMPARE(before.size(), 5);
+    QCOMPARE(before.at(2).toMap().value("colorEnabled").toBool(), true);
+
+    state.setTextRoleKey(track, clip, 3,
+                         QVariantMap{{"scale", 1.5}, {"italic", 1}, {"emphasisAnimation", QStringLiteral("pop-overshoot")},
+                                     {"color", QStringLiteral("#ff112233")}, {"colorEnabled", true},
+                                     {"highlight", QVariantMap{{"enabled", true}, {"padding", 9.0}}},
+                                     {"underline", QVariantMap{{"enabled", true}, {"sweep", true}}}});
+    auto styleNow = [&]() { return state.project()->tracks().at(track).clips.at(clip).textStyle; };
+    drift::TextStyle s = styleNow();
+    QCOMPARE(s.roles.size(), 5);
+    QCOMPARE(s.roles.at(3).scale, 1.5);
+    QCOMPARE(s.roles.at(3).italic, 1);
+    QCOMPARE(s.roles.at(3).color, QColor(0x11, 0x22, 0x33));
+    QCOMPARE(s.roles.at(3).emphasisAnimation, QStringLiteral("pop-overshoot"));
+    QVERIFY(s.roles.at(3).highlight.enabled);
+    QCOMPARE(s.roles.at(3).highlight.padding, 9.0);
+    QVERIFY(s.roles.at(3).underline.enabled);
+    QVERIFY(s.roles.at(3).underline.sweep);
+    QVERIFY(s.roles.at(2).colorEnabled);
+
+    state.undo();
+    s = styleNow();
+    QVERIFY(s.roles.isEmpty());
 }
 
 void EditorStateTest::textStyleBlendModeKeyframesAndEffects()

@@ -35,4 +35,9 @@ Column {
         width: parent.width
         inspector: root.inspector
     }
+    TextInspectorRolesSection {
+        visible: inspector.showLook && inspector.hasTextStyle
+        width: parent.width
+        inspector: root.inspector
+    }
 }

@@ -117,6 +117,81 @@ void applyWordAccentPatch(drift::WordAccent *accent, const QVariantMap &m)
     applyTextHighlightPatch(&accent->highlight, m.value(QStringLiteral("highlight")).toMap());
 }
 
+void applyWordRolePatch(drift::WordRoleStyle *r, const QVariantMap &m)
+{
+    if (m.contains(QStringLiteral("colorEnabled")))
+        r->colorEnabled = m.value(QStringLiteral("colorEnabled")).toBool();
+    if (m.contains(QStringLiteral("color")))
+        r->color = QColor(m.value(QStringLiteral("color")).toString());
+    if (m.contains(QStringLiteral("scale")))
+        r->scale = qBound(0.25, m.value(QStringLiteral("scale")).toDouble(), 4.0);
+    if (m.contains(QStringLiteral("weight")))
+        r->weight = qBound(0, m.value(QStringLiteral("weight")).toInt(), 900);
+    if (m.contains(QStringLiteral("italic")))
+        r->italic = qBound(-1, m.value(QStringLiteral("italic")).toInt(), 1);
+    if (m.contains(QStringLiteral("fontFamily")))
+        r->fontFamily = m.value(QStringLiteral("fontFamily")).toString();
+    if (m.contains(QStringLiteral("strokeEnabled")))
+        r->strokeEnabled = m.value(QStringLiteral("strokeEnabled")).toBool();
+    if (m.contains(QStringLiteral("strokeColor")))
+        r->strokeColor = QColor(m.value(QStringLiteral("strokeColor")).toString());
+    if (m.contains(QStringLiteral("strokeWidth")))
+        r->strokeWidth = qMax(0.0, m.value(QStringLiteral("strokeWidth")).toDouble());
+    if (m.contains(QStringLiteral("emphasisAnimation")))
+        r->emphasisAnimation = m.value(QStringLiteral("emphasisAnimation")).toString();
+    applyTextHighlightPatch(&r->highlight, m.value(QStringLiteral("highlight")).toMap());
+    const QVariantMap u = m.value(QStringLiteral("underline")).toMap();
+    if (u.contains(QStringLiteral("enabled")))
+        r->underline.enabled = u.value(QStringLiteral("enabled")).toBool();
+    if (u.contains(QStringLiteral("color")))
+        r->underline.color = QColor(u.value(QStringLiteral("color")).toString());
+    if (u.contains(QStringLiteral("width")))
+        r->underline.width = qMax(0.0, u.value(QStringLiteral("width")).toDouble());
+    if (u.contains(QStringLiteral("offset")))
+        r->underline.offset = u.value(QStringLiteral("offset")).toDouble();
+    if (u.contains(QStringLiteral("sweep")))
+        r->underline.sweep = u.value(QStringLiteral("sweep")).toBool();
+}
+
+// Writes the palette out in full the first time a role is edited, so the roles the accent rule
+// derived keep their look.
+void materializeWordRoles(drift::TextStyle &s)
+{
+    if (s.roles.size() >= drift::kWordRoleCount)
+        return;
+    QList<drift::WordRoleStyle> full;
+    for (int i = 0; i < drift::kWordRoleCount; ++i)
+        full.append(drift::textRoleStyle(s, i));
+    s.roles = full;
+}
+
+QList<QVariantMap> textRoleStylesToMaps(const drift::TextStyle &s)
+{
+    QList<QVariantMap> out;
+    for (int i = 0; i < drift::kWordRoleCount; ++i) {
+        const drift::WordRoleStyle r = drift::textRoleStyle(s, i);
+        out.append(QVariantMap{
+            {QStringLiteral("colorEnabled"), r.colorEnabled},
+            {QStringLiteral("color"), r.color.name(QColor::HexArgb)},
+            {QStringLiteral("scale"), r.scale},
+            {QStringLiteral("weight"), r.weight},
+            {QStringLiteral("italic"), r.italic},
+            {QStringLiteral("fontFamily"), r.fontFamily},
+            {QStringLiteral("strokeEnabled"), r.strokeEnabled},
+            {QStringLiteral("strokeColor"), r.strokeColor.name(QColor::HexArgb)},
+            {QStringLiteral("strokeWidth"), r.strokeWidth},
+            {QStringLiteral("highlight"), textHighlightToMap(r.highlight)},
+            {QStringLiteral("underline"), QVariantMap{{QStringLiteral("enabled"), r.underline.enabled},
+                                                      {QStringLiteral("color"), r.underline.color.name(QColor::HexArgb)},
+                                                      {QStringLiteral("width"), r.underline.width},
+                                                      {QStringLiteral("offset"), r.underline.offset},
+                                                      {QStringLiteral("sweep"), r.underline.sweep}}},
+            {QStringLiteral("emphasisAnimation"), r.emphasisAnimation},
+        });
+    }
+    return out;
+}
+
 QList<drift::SubtitleCue> subtitleCuesFromMap(const QVariantList &list)
 {
     QList<drift::SubtitleCue> cues;
@@ -1184,6 +1259,33 @@ void AppController::setTextStyle(int trackIndex, int clipIndex, const QVariantMa
     finishEdit(tr("Text style updated"));
 }
 
+void AppController::setTextRoleKey(int trackIndex, int clipIndex, int role, const QVariantMap &patch)
+{
+    QVariantMap edit = patch;
+    edit.insert(QStringLiteral("role"), role);
+    setTextStyle(trackIndex, clipIndex, QVariantMap{{QStringLiteral("roleEdit"), edit}});
+}
+
+void AppController::previewSetTextRoleKey(int trackIndex, int clipIndex, int role, const QVariantMap &patch)
+{
+    QVariantMap edit = patch;
+    edit.insert(QStringLiteral("role"), role);
+    previewSetTextStyle(trackIndex, clipIndex, QVariantMap{{QStringLiteral("roleEdit"), edit}});
+}
+
+QVariantList AppController::textRoleStyles(int trackIndex, int clipIndex) const
+{
+    if (trackIndex < 0 || trackIndex >= m_project.tracks().size())
+        return {};
+    const drift::Track &track = m_project.tracks().at(trackIndex);
+    if (clipIndex < 0 || clipIndex >= track.clips.size())
+        return {};
+    QVariantList out;
+    for (const QVariantMap &m : textRoleStylesToMaps(track.clips.at(clipIndex).textStyle))
+        out.append(m);
+    return out;
+}
+
 void AppController::previewSetTextStyle(int trackIndex, int clipIndex, const QVariantMap &m)
 {
     drift::Clip *clip = textClipAt(trackIndex, clipIndex);
@@ -1257,6 +1359,14 @@ void AppController::applyTextStylePatch(drift::TextStyle &s, const QVariantMap &
     }
     if (m.contains(QStringLiteral("roles")))
         s.roles = drift::wordRolesFromJson(QJsonArray::fromVariantList(m.value(QStringLiteral("roles")).toList()));
+    if (m.contains(QStringLiteral("roleEdit"))) {
+        const QVariantMap edit = m.value(QStringLiteral("roleEdit")).toMap();
+        const int role = edit.value(QStringLiteral("role")).toInt();
+        if (role > drift::kRoleBase && role < drift::kWordRoleCount) {
+            materializeWordRoles(s);
+            applyWordRolePatch(&s.roles[role], edit);
+        }
+    }
 
     // The look: canonical layers first, then the flat v6 keys onto their well-known layers.
     bool lookEdited = applyLayerStackPatch(s.layers, m, drift::solidFillLayer(Qt::white));

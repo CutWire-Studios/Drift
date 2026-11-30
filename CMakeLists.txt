@@ -2316,6 +2316,7 @@ qt_add_qml_module(drift
         src/qml/components/properties/TextInspectorSpacingSection.qml
         src/qml/components/properties/TextInspectorScrollSection.qml
         src/qml/components/properties/TextInspectorPresetSection.qml
+        src/qml/components/properties/TextInspectorRolesSection.qml
         src/qml/components/properties/TextInspectorLookSection.qml
         src/qml/components/properties/TextInspectorFontSection.qml
         src/qml/components/properties/TextInspectorDecorations.qml

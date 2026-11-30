@@ -2838,6 +2838,9 @@
     "textInspectorPresetSection": {
       "foregroundMuted": "$semantic.mutedForeground"
     },
+    "textInspectorRolesSection": {
+      "foregroundMuted": "$semantic.mutedForeground"
+    },
     "textInspectorSpacingSection": {
       "foregroundMuted": "$semantic.mutedForeground"
     },

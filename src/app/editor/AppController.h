@@ -1280,6 +1280,11 @@ public:
                                               const QVariantList &words = {});
     Q_INVOKABLE void seekToSubtitleCue(int trackIndex, int clipIndex, int cueIndex);
     Q_INVOKABLE void setTextStyle(int trackIndex, int clipIndex, const QVariantMap &style);
+    // Edits one word role (2-4 = Emphasis 1-3, 1 = Active); `patch` holds only the keys to change,
+    // with highlight / underline as nested maps. One undo step; the preview variant has none.
+    Q_INVOKABLE void setTextRoleKey(int trackIndex, int clipIndex, int role, const QVariantMap &patch);
+    Q_INVOKABLE void previewSetTextRoleKey(int trackIndex, int clipIndex, int role, const QVariantMap &patch);
+    Q_INVOKABLE QVariantList textRoleStyles(int trackIndex, int clipIndex) const;
     Q_INVOKABLE void previewSetTextStyle(int trackIndex, int clipIndex, const QVariantMap &style);
     // The shading stack of a text, subtitle or shape clip: layers[0] is drawn first. Each call
     // is one undo step; the preview variants coalesce into one through begin/commitPreviewDrag.
