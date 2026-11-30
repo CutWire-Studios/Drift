@@ -21,6 +21,13 @@ StabilizeController::StabilizeController(AppController *app, QObject *parent)
 {
 }
 
+StabilizeController::~StabilizeController()
+{
+    for (const QSharedPointer<QAtomicInt> &cancel : std::as_const(m_jobs))
+        cancel->storeRelaxed(1);
+    m_workers.waitForDone();
+}
+
 bool StabilizeController::available()
 {
     return drift::hasVideoFilter("vidstabdetect") && drift::hasVideoFilter("vidstabtransform");
@@ -336,7 +343,7 @@ void StabilizeController::run(int trackIndex, int clipIndex)
         const bool tripod = clipCopy.stabilizeTripod;
 
         m_planning.insert(clipId);
-        (void)QtConcurrent::run([this, clipId, trfPath, rangeIn, clipCopy, fps, scaleX, scaleY,
+        (void)QtConcurrent::run(&m_workers, [this, clipId, trfPath, rangeIn, clipCopy, fps, scaleX, scaleY,
                                  smoothing, tripod, finishStabilizeFailure]() {
             const drift::StabilizePlan plan = drift::planStabilizeKeyframes(
                 trfPath, rangeIn, clipCopy, fps, scaleX, scaleY, smoothing, tripod);
@@ -463,7 +470,7 @@ void StabilizeController::run(int trackIndex, int clipIndex)
         const auto cancel = QSharedPointer<QAtomicInt>::create(0);
         m_jobs.insert(clipId, cancel);
         const auto onProgress = progressReporter(clipId, cancel, rangeFrom, 1.0);
-        (void)QtConcurrent::run([this, clipId, spec, generator, onProgress, finishStabilizeFailure]() {
+        (void)QtConcurrent::run(&m_workers, [this, clipId, spec, generator, onProgress, finishStabilizeFailure]() {
             QString error;
             const bool ok = drift::editMedia(spec, &error, onProgress);
             const MediaInfo info = ok ? MediaProbe::probe(spec.outputPath) : MediaInfo();
@@ -624,7 +631,7 @@ void StabilizeController::run(int trackIndex, int clipIndex)
     const auto cancel = QSharedPointer<QAtomicInt>::create(0);
     m_jobs.insert(clipId, cancel);
     const auto onProgress = progressReporter(clipId, cancel, 0.0, keyframeMode ? 0.8 : 0.5);
-    (void)QtConcurrent::run([this, clipId, inputPath = origin->path, rangeIn, rangeOut, onProgress,
+    (void)QtConcurrent::run(&m_workers, [this, clipId, inputPath = origin->path, rangeIn, rangeOut, onProgress,
                              trfPath, partPath, runPass2, finishStabilizeFailure]() {
         QString error;
         const bool ok = drift::analyzeVideo(

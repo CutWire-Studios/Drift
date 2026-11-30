@@ -6,6 +6,7 @@
 #include <QSet>
 #include <QSharedPointer>
 #include <QString>
+#include <QThreadPool>
 
 #include <functional>
 
@@ -21,6 +22,7 @@ class StabilizeController : public QObject
 
 public:
     explicit StabilizeController(AppController *app, QObject *parent = nullptr);
+    ~StabilizeController() override;
 
     Q_INVOKABLE void run(int trackIndex, int clipIndex);
     Q_INVOKABLE void cancel(int trackIndex, int clipIndex);
@@ -67,4 +69,6 @@ private:
     QMap<QString, QString> m_status;
     QMap<QString, qint64> m_lastProgressEmit;
     QSet<QString> m_cancelRequested;
+    // Workers that capture `this`; the destructor cancels and waits for them.
+    QThreadPool m_workers;
 };
