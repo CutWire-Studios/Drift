@@ -3552,6 +3552,10 @@
         <translation>Selecione um clipe para normalizar</translation>
     </message>
     <message>
+        <source>Microphone access is denied. Allow it in system settings to record audio.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Clip added</source>
         <translation>Clipe adicionado</translation>
     </message>
@@ -4953,7 +4957,7 @@
     </message>
     <message>
         <source>unknown generator &quot;%1&quot;</source>
-        <translation>gerador desconhecido "%1"</translation>
+        <translation>gerador desconhecido &quot;%1&quot;</translation>
     </message>
     <message>
         <source>Generator added</source>
@@ -20447,6 +20451,10 @@ Se a reprodução travar, experimente outro.</translation>
         <source>Zoom in</source>
         <translation>Ampliar</translation>
     </message>
+    <message>
+        <source>Fit and centre</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>PreviewPanel</name>
@@ -22134,7 +22142,7 @@ Se a reprodução travar, experimente outro.</translation>
     </message>
     <message>
         <source>Controls of type &quot;%1&quot; are not applied.</source>
-        <translation>Controles do tipo "%1" não são aplicados.</translation>
+        <translation>Controles do tipo &quot;%1&quot; não são aplicados.</translation>
     </message>
     <message>
         <source>The template size and frame rate are applied only to an empty project.</source>
@@ -24127,7 +24135,7 @@ Se a reprodução travar, experimente outro.</translation>
     </message>
     <message>
         <source>Type a sentence such as &quot;split at 12 seconds&quot; in search and run it as an editing command. Needs the Command Bar Model and llama.cpp runtime add-ons; runs on this device.</source>
-        <translation>Digite uma frase como "dividir em 12 segundos" na busca e execute-a como um comando de edição. Requer os complementos Modelo da Barra de Comandos e runtime llama.cpp; executa neste dispositivo.</translation>
+        <translation>Digite uma frase como &quot;dividir em 12 segundos&quot; na busca e execute-a como um comando de edição. Requer os complementos Modelo da Barra de Comandos e runtime llama.cpp; executa neste dispositivo.</translation>
     </message>
     <message>
         <source>Cloud</source>
@@ -26373,6 +26381,18 @@ Se a reprodução travar, experimente outro.</translation>
     <message>
         <source>Seed</source>
         <translation>Semente</translation>
+    </message>
+    <message>
+        <source>Boil</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>every</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>frames</source>
+        <translation type="unfinished">quadros</translation>
     </message>
     <message>
         <source>Colour</source>
@@ -28809,6 +28829,10 @@ Se a reprodução travar, experimente outro.</translation>
     <message>
         <source>Stabilize</source>
         <translation>Estabilizar</translation>
+    </message>
+    <message>
+        <source>Stabilization isn&apos;t available in this build of Drift (its FFmpeg has no vid.stab).</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Render a stabilized copy, or animate the clip with sparse transform keys</source>
@@ -31287,6 +31311,10 @@ Se a reprodução travar, experimente outro.</translation>
     <message>
         <source>Sketch deviation</source>
         <translation>Desvio do esboço</translation>
+    </message>
+    <message>
+        <source>Sketch seed</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Red</source>
@@ -35588,6 +35616,10 @@ Se a reprodução travar, experimente outro.</translation>
     <message>
         <source>A recording is already in progress</source>
         <translation>Uma gravação já está em andamento</translation>
+    </message>
+    <message>
+        <source>Microphone access is denied. Allow it in system settings to record audio.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Failed to start audio recording</source>

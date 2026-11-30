@@ -3668,6 +3668,10 @@
         <translation>انزلاق المقطع</translation>
     </message>
     <message>
+        <source>Microphone access is denied. Allow it in system settings to record audio.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Clips swapped</source>
         <translation>تم تبديل المقاطع</translation>
     </message>
@@ -4769,7 +4773,7 @@
     </message>
     <message>
         <source>unknown generator &quot;%1&quot;</source>
-        <translation>مولّد غير معروف "%1"</translation>
+        <translation>مولّد غير معروف &quot;%1&quot;</translation>
     </message>
     <message>
         <source>Generator added</source>
@@ -20811,6 +20815,10 @@ If playback stutters, try another.</source>
         <source>Zoom in</source>
         <translation>تكبير</translation>
     </message>
+    <message>
+        <source>Fit and centre</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>PreviewPanel</name>
@@ -22550,7 +22558,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Controls of type &quot;%1&quot; are not applied.</source>
-        <translation>لا تُطبّق عناصر التحكم من النوع "%1".</translation>
+        <translation>لا تُطبّق عناصر التحكم من النوع &quot;%1&quot;.</translation>
     </message>
     <message>
         <source>The template size and frame rate are applied only to an empty project.</source>
@@ -24559,7 +24567,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Type a sentence such as &quot;split at 12 seconds&quot; in search and run it as an editing command. Needs the Command Bar Model and llama.cpp runtime add-ons; runs on this device.</source>
-        <translation>اكتب جملة مثل "split at 12 seconds" في البحث وشغّلها كأمر تحرير. يتطلب نموذج شريط الأوامر وملحقات وقت تشغيل llama.cpp؛ ويعمل على هذا الجهاز.</translation>
+        <translation>اكتب جملة مثل &quot;split at 12 seconds&quot; في البحث وشغّلها كأمر تحرير. يتطلب نموذج شريط الأوامر وملحقات وقت تشغيل llama.cpp؛ ويعمل على هذا الجهاز.</translation>
     </message>
     <message>
         <source>Cloud</source>
@@ -26805,6 +26813,18 @@ If playback stutters, try another.</source>
     <message>
         <source>Seed</source>
         <translation>البذرة</translation>
+    </message>
+    <message>
+        <source>Boil</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>every</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>frames</source>
+        <translation type="unfinished">إطارات</translation>
     </message>
     <message>
         <source>Colour</source>
@@ -29253,6 +29273,10 @@ If playback stutters, try another.</source>
     <message>
         <source>Stabilize</source>
         <translation>تثبيت الاهتزاز</translation>
+    </message>
+    <message>
+        <source>Stabilization isn&apos;t available in this build of Drift (its FFmpeg has no vid.stab).</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Render a stabilized copy, or animate the clip with sparse transform keys</source>
@@ -31763,6 +31787,10 @@ If playback stutters, try another.</source>
     <message>
         <source>Sketch deviation</source>
         <translation>انحراف التخطيط</translation>
+    </message>
+    <message>
+        <source>Sketch seed</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Red</source>
@@ -36108,6 +36136,10 @@ If playback stutters, try another.</source>
     <message>
         <source>A recording is already in progress</source>
         <translation>هناك تسجيل قيد التقدم بالفعل</translation>
+    </message>
+    <message>
+        <source>Microphone access is denied. Allow it in system settings to record audio.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Failed to start audio recording</source>

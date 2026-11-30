@@ -3550,6 +3550,10 @@
         <translation>Chọn một clip để chuẩn hóa</translation>
     </message>
     <message>
+        <source>Microphone access is denied. Allow it in system settings to record audio.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Clip added</source>
         <translation>Đã thêm clip</translation>
     </message>
@@ -4951,7 +4955,7 @@
     </message>
     <message>
         <source>unknown generator &quot;%1&quot;</source>
-        <translation>trình tạo không xác định "%1"</translation>
+        <translation>trình tạo không xác định &quot;%1&quot;</translation>
     </message>
     <message>
         <source>Generator added</source>
@@ -20357,6 +20361,10 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
         <source>Zoom in</source>
         <translation>Phóng to</translation>
     </message>
+    <message>
+        <source>Fit and centre</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>PreviewPanel</name>
@@ -22031,7 +22039,7 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
     </message>
     <message>
         <source>Controls of type &quot;%1&quot; are not applied.</source>
-        <translation>Các điều khiển thuộc loại "%1" không được áp dụng.</translation>
+        <translation>Các điều khiển thuộc loại &quot;%1&quot; không được áp dụng.</translation>
     </message>
     <message>
         <source>The template size and frame rate are applied only to an empty project.</source>
@@ -24020,7 +24028,7 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
     </message>
     <message>
         <source>Type a sentence such as &quot;split at 12 seconds&quot; in search and run it as an editing command. Needs the Command Bar Model and llama.cpp runtime add-ons; runs on this device.</source>
-        <translation>Nhập một câu như "split at 12 seconds" vào thanh tìm kiếm và chạy nó như một lệnh chỉnh sửa. Cần các add-on Mô hình thanh lệnh và môi trường chạy llama.cpp; chạy trực tiếp trên thiết bị này.</translation>
+        <translation>Nhập một câu như &quot;split at 12 seconds&quot; vào thanh tìm kiếm và chạy nó như một lệnh chỉnh sửa. Cần các add-on Mô hình thanh lệnh và môi trường chạy llama.cpp; chạy trực tiếp trên thiết bị này.</translation>
     </message>
     <message>
         <source>Cloud</source>
@@ -26266,6 +26274,18 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
     <message>
         <source>Seed</source>
         <translation>Hạt giống</translation>
+    </message>
+    <message>
+        <source>Boil</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>every</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>frames</source>
+        <translation type="unfinished">khung hình</translation>
     </message>
     <message>
         <source>Colour</source>
@@ -28699,6 +28719,10 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
     <message>
         <source>Stabilize</source>
         <translation>Ổn định</translation>
+    </message>
+    <message>
+        <source>Stabilization isn&apos;t available in this build of Drift (its FFmpeg has no vid.stab).</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Render a stabilized copy, or animate the clip with sparse transform keys</source>
@@ -31169,6 +31193,10 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
     <message>
         <source>Sketch deviation</source>
         <translation>Độ lệch vẽ tay</translation>
+    </message>
+    <message>
+        <source>Sketch seed</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Red</source>
@@ -35459,6 +35487,10 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
     <message>
         <source>A recording is already in progress</source>
         <translation>Đang trong quá trình ghi</translation>
+    </message>
+    <message>
+        <source>Microphone access is denied. Allow it in system settings to record audio.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Failed to start audio recording</source>

@@ -3552,6 +3552,10 @@
         <translation>Sélectionnez un clip à normaliser</translation>
     </message>
     <message>
+        <source>Microphone access is denied. Allow it in system settings to record audio.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Clip added</source>
         <translation>Clip ajouté</translation>
     </message>
@@ -20448,6 +20452,10 @@ En cas de saccades à la lecture, essayez un autre mode.</translation>
         <source>Zoom in</source>
         <translation>Zoom avant</translation>
     </message>
+    <message>
+        <source>Fit and centre</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>PreviewPanel</name>
@@ -26376,6 +26384,18 @@ En cas de saccades à la lecture, essayez un autre mode.</translation>
         <translation>Graine</translation>
     </message>
     <message>
+        <source>Boil</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>every</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>frames</source>
+        <translation type="unfinished">images</translation>
+    </message>
+    <message>
         <source>Colour</source>
         <translation>Couleur</translation>
     </message>
@@ -28810,6 +28830,10 @@ En cas de saccades à la lecture, essayez un autre mode.</translation>
     <message>
         <source>Stabilize</source>
         <translation>Stabiliser</translation>
+    </message>
+    <message>
+        <source>Stabilization isn&apos;t available in this build of Drift (its FFmpeg has no vid.stab).</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Render a stabilized copy, or animate the clip with sparse transform keys</source>
@@ -31290,6 +31314,10 @@ En cas de saccades à la lecture, essayez un autre mode.</translation>
     <message>
         <source>Sketch deviation</source>
         <translation>Déviation de l&apos;esquisse</translation>
+    </message>
+    <message>
+        <source>Sketch seed</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Red</source>
@@ -35591,6 +35619,10 @@ En cas de saccades à la lecture, essayez un autre mode.</translation>
     <message>
         <source>A recording is already in progress</source>
         <translation>Un enregistrement est déjà en cours</translation>
+    </message>
+    <message>
+        <source>Microphone access is denied. Allow it in system settings to record audio.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Failed to start audio recording</source>

@@ -3552,6 +3552,10 @@
         <translation>Selecciona un clip para normalizar</translation>
     </message>
     <message>
+        <source>Microphone access is denied. Allow it in system settings to record audio.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Clip added</source>
         <translation>Clip añadido</translation>
     </message>
@@ -20447,6 +20451,10 @@ Si la reproducción se corta, prueba con otra opción.</translation>
         <source>Zoom in</source>
         <translation>Acercar zoom</translation>
     </message>
+    <message>
+        <source>Fit and centre</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>PreviewPanel</name>
@@ -26375,6 +26383,18 @@ Si la reproducción se corta, prueba con otra opción.</translation>
         <translation>Semilla</translation>
     </message>
     <message>
+        <source>Boil</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>every</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>frames</source>
+        <translation type="unfinished">fotogramas</translation>
+    </message>
+    <message>
         <source>Colour</source>
         <translation>Color</translation>
     </message>
@@ -28809,6 +28829,10 @@ Si la reproducción se corta, prueba con otra opción.</translation>
     <message>
         <source>Stabilize</source>
         <translation>Estabilizar</translation>
+    </message>
+    <message>
+        <source>Stabilization isn&apos;t available in this build of Drift (its FFmpeg has no vid.stab).</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Render a stabilized copy, or animate the clip with sparse transform keys</source>
@@ -31287,6 +31311,10 @@ Si la reproducción se corta, prueba con otra opción.</translation>
     <message>
         <source>Sketch deviation</source>
         <translation>Desviación de boceto</translation>
+    </message>
+    <message>
+        <source>Sketch seed</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Red</source>
@@ -35588,6 +35616,10 @@ Si la reproducción se corta, prueba con otra opción.</translation>
     <message>
         <source>A recording is already in progress</source>
         <translation>Ya hay una grabación en curso</translation>
+    </message>
+    <message>
+        <source>Microphone access is denied. Allow it in system settings to record audio.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Failed to start audio recording</source>

@@ -3552,6 +3552,10 @@
         <translation>নর্মালাইজ করার জন্য একটি ক্লিপ নির্বাচন করুন</translation>
     </message>
     <message>
+        <source>Microphone access is denied. Allow it in system settings to record audio.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Clip added</source>
         <translation>ক্লিপ যোগ করা হয়েছে</translation>
     </message>
@@ -20447,6 +20451,10 @@ If playback stutters, try another.</source>
         <source>Zoom in</source>
         <translation>জুম বাড়ান</translation>
     </message>
+    <message>
+        <source>Fit and centre</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>PreviewPanel</name>
@@ -26375,6 +26383,18 @@ If playback stutters, try another.</source>
         <translation>বীজ</translation>
     </message>
     <message>
+        <source>Boil</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>every</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>frames</source>
+        <translation type="unfinished">ফ্রেম</translation>
+    </message>
+    <message>
         <source>Colour</source>
         <translation>রঙ</translation>
     </message>
@@ -28809,6 +28829,10 @@ If playback stutters, try another.</source>
     <message>
         <source>Stabilize</source>
         <translation>স্ট্যাবিলাইজ করুন</translation>
+    </message>
+    <message>
+        <source>Stabilization isn&apos;t available in this build of Drift (its FFmpeg has no vid.stab).</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Render a stabilized copy, or animate the clip with sparse transform keys</source>
@@ -31287,6 +31311,10 @@ If playback stutters, try another.</source>
     <message>
         <source>Sketch deviation</source>
         <translation>স্কেচ বিচ্যুতি</translation>
+    </message>
+    <message>
+        <source>Sketch seed</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Red</source>
@@ -35588,6 +35616,10 @@ If playback stutters, try another.</source>
     <message>
         <source>A recording is already in progress</source>
         <translation>একটি রেকর্ডিং ইতিমধ্যে চলছে</translation>
+    </message>
+    <message>
+        <source>Microphone access is denied. Allow it in system settings to record audio.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Failed to start audio recording</source>

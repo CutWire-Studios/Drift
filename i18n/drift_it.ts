@@ -3552,6 +3552,10 @@
         <translation>Seleziona una clip da normalizzare</translation>
     </message>
     <message>
+        <source>Microphone access is denied. Allow it in system settings to record audio.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Clip added</source>
         <translation>Clip aggiunta</translation>
     </message>
@@ -4953,7 +4957,7 @@
     </message>
     <message>
         <source>unknown generator &quot;%1&quot;</source>
-        <translation>generatore sconosciuto "%1"</translation>
+        <translation>generatore sconosciuto &quot;%1&quot;</translation>
     </message>
     <message>
         <source>Generator added</source>
@@ -20447,6 +20451,10 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
         <source>Zoom in</source>
         <translation>Ingrandisci</translation>
     </message>
+    <message>
+        <source>Fit and centre</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>PreviewPanel</name>
@@ -22134,7 +22142,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Controls of type &quot;%1&quot; are not applied.</source>
-        <translation>I controlli di tipo "%1" non vengono applicati.</translation>
+        <translation>I controlli di tipo &quot;%1&quot; non vengono applicati.</translation>
     </message>
     <message>
         <source>The template size and frame rate are applied only to an empty project.</source>
@@ -24127,7 +24135,7 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
     <message>
         <source>Type a sentence such as &quot;split at 12 seconds&quot; in search and run it as an editing command. Needs the Command Bar Model and llama.cpp runtime add-ons; runs on this device.</source>
-        <translation>Digita una frase come "dividi a 12 secondi" nella ricerca ed eseguila come comando di modifica. Richiede i componenti aggiuntivi Command Bar Model e runtime llama.cpp; viene eseguito su questo dispositivo.</translation>
+        <translation>Digita una frase come &quot;dividi a 12 secondi&quot; nella ricerca ed eseguila come comando di modifica. Richiede i componenti aggiuntivi Command Bar Model e runtime llama.cpp; viene eseguito su questo dispositivo.</translation>
     </message>
     <message>
         <source>Cloud</source>
@@ -26373,6 +26381,18 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <message>
         <source>Seed</source>
         <translation>Seme</translation>
+    </message>
+    <message>
+        <source>Boil</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>every</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>frames</source>
+        <translation type="unfinished">fotogrammi</translation>
     </message>
     <message>
         <source>Colour</source>
@@ -28809,6 +28829,10 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <message>
         <source>Stabilize</source>
         <translation>Stabilizza</translation>
+    </message>
+    <message>
+        <source>Stabilization isn&apos;t available in this build of Drift (its FFmpeg has no vid.stab).</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Render a stabilized copy, or animate the clip with sparse transform keys</source>
@@ -31287,6 +31311,10 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <message>
         <source>Sketch deviation</source>
         <translation>Deviazione schizzo</translation>
+    </message>
+    <message>
+        <source>Sketch seed</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Red</source>
@@ -35588,6 +35616,10 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <message>
         <source>A recording is already in progress</source>
         <translation>Una registrazione è già in corso</translation>
+    </message>
+    <message>
+        <source>Microphone access is denied. Allow it in system settings to record audio.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Failed to start audio recording</source>

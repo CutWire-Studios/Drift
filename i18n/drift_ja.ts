@@ -3402,6 +3402,10 @@
         <translation>クリップはタイムライン上にもう存在しません</translation>
     </message>
     <message>
+        <source>Microphone access is denied. Allow it in system settings to record audio.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Clip added</source>
         <translation>クリップを追加しました</translation>
     </message>
@@ -20357,6 +20361,10 @@ If playback stutters, try another.</source>
         <source>Zoom in</source>
         <translation>ズームイン</translation>
     </message>
+    <message>
+        <source>Fit and centre</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>PreviewPanel</name>
@@ -26268,6 +26276,18 @@ If playback stutters, try another.</source>
         <translation>シード</translation>
     </message>
     <message>
+        <source>Boil</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>every</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>frames</source>
+        <translation type="unfinished">フレーム</translation>
+    </message>
+    <message>
         <source>Colour</source>
         <translation>カラー</translation>
     </message>
@@ -28699,6 +28719,10 @@ If playback stutters, try another.</source>
     <message>
         <source>Stabilize</source>
         <translation>手ぶれ補正</translation>
+    </message>
+    <message>
+        <source>Stabilization isn&apos;t available in this build of Drift (its FFmpeg has no vid.stab).</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Render a stabilized copy, or animate the clip with sparse transform keys</source>
@@ -31169,6 +31193,10 @@ If playback stutters, try another.</source>
     <message>
         <source>Sketch deviation</source>
         <translation>スケッチのずれ</translation>
+    </message>
+    <message>
+        <source>Sketch seed</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Red</source>
@@ -35459,6 +35487,10 @@ If playback stutters, try another.</source>
     <message>
         <source>A recording is already in progress</source>
         <translation>すでに録音が進行中です</translation>
+    </message>
+    <message>
+        <source>Microphone access is denied. Allow it in system settings to record audio.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Failed to start audio recording</source>

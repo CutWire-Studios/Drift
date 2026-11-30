@@ -3554,6 +3554,10 @@
         <translation>Zaznacz klip do normalizacji</translation>
     </message>
     <message>
+        <source>Microphone access is denied. Allow it in system settings to record audio.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Clip added</source>
         <translation>Dodano klip</translation>
     </message>
@@ -20539,6 +20543,10 @@ Jeśli odtwarzanie się zacina, spróbuj innego.</translation>
         <source>Zoom in</source>
         <translation>Przybliż</translation>
     </message>
+    <message>
+        <source>Fit and centre</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>PreviewPanel</name>
@@ -24236,7 +24244,7 @@ Jeśli odtwarzanie się zacina, spróbuj innego.</translation>
     </message>
     <message>
         <source>Type a sentence such as &quot;split at 12 seconds&quot; in search and run it as an editing command. Needs the Command Bar Model and llama.cpp runtime add-ons; runs on this device.</source>
-        <translation>Wpisz zdanie takie jak "podziel w 12 sekundzie" w wyszukiwaniu i uruchom je jako polecenie edycji. Wymaga dodatków Model paska poleceń i środowiska wykonawczego llama.cpp; działa na tym urządzeniu.</translation>
+        <translation>Wpisz zdanie takie jak &quot;podziel w 12 sekundzie&quot; w wyszukiwaniu i uruchom je jako polecenie edycji. Wymaga dodatków Model paska poleceń i środowiska wykonawczego llama.cpp; działa na tym urządzeniu.</translation>
     </message>
     <message>
         <source>Cloud</source>
@@ -26482,6 +26490,18 @@ Jeśli odtwarzanie się zacina, spróbuj innego.</translation>
     <message>
         <source>Seed</source>
         <translation>Ziarno</translation>
+    </message>
+    <message>
+        <source>Boil</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>every</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>frames</source>
+        <translation type="unfinished">klatek</translation>
     </message>
     <message>
         <source>Colour</source>
@@ -28921,6 +28941,10 @@ Jeśli odtwarzanie się zacina, spróbuj innego.</translation>
     <message>
         <source>Stabilize</source>
         <translation>Stabilizuj</translation>
+    </message>
+    <message>
+        <source>Stabilization isn&apos;t available in this build of Drift (its FFmpeg has no vid.stab).</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Render a stabilized copy, or animate the clip with sparse transform keys</source>
@@ -31407,6 +31431,10 @@ Jeśli odtwarzanie się zacina, spróbuj innego.</translation>
     <message>
         <source>Sketch deviation</source>
         <translation>Odchylenie szkicu</translation>
+    </message>
+    <message>
+        <source>Sketch seed</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Red</source>
@@ -35719,6 +35747,10 @@ Jeśli odtwarzanie się zacina, spróbuj innego.</translation>
     <message>
         <source>A recording is already in progress</source>
         <translation>Nagrywanie jest już w toku</translation>
+    </message>
+    <message>
+        <source>Microphone access is denied. Allow it in system settings to record audio.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Failed to start audio recording</source>

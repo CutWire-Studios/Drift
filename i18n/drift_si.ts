@@ -3552,6 +3552,10 @@
         <translation>සාමාන්‍යකරණය කිරීමට ක්ලිප් එකක් තෝරන්න</translation>
     </message>
     <message>
+        <source>Microphone access is denied. Allow it in system settings to record audio.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Clip added</source>
         <translation>ක්ලිපය එක් කරන ලදී</translation>
     </message>
@@ -4953,7 +4957,7 @@
     </message>
     <message>
         <source>unknown generator &quot;%1&quot;</source>
-        <translation>නොදන්නා උත්පාදකය "%1"</translation>
+        <translation>නොදන්නා උත්පාදකය &quot;%1&quot;</translation>
     </message>
     <message>
         <source>Generator added</source>
@@ -20447,6 +20451,10 @@ If playback stutters, try another.</source>
         <source>Zoom in</source>
         <translation>විශාලනය කරන්න</translation>
     </message>
+    <message>
+        <source>Fit and centre</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>PreviewPanel</name>
@@ -22134,7 +22142,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Controls of type &quot;%1&quot; are not applied.</source>
-        <translation>"%1" වර්ගයේ පාලන යොදනු නොලැබේ.</translation>
+        <translation>&quot;%1&quot; වර්ගයේ පාලන යොදනු නොලැබේ.</translation>
     </message>
     <message>
         <source>The template size and frame rate are applied only to an empty project.</source>
@@ -24127,7 +24135,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Type a sentence such as &quot;split at 12 seconds&quot; in search and run it as an editing command. Needs the Command Bar Model and llama.cpp runtime add-ons; runs on this device.</source>
-        <translation>සෙවුමේ "split at 12 seconds" වැනි වාක්‍යයක් ටයිප් කර එය සංස්කරණ විධානයක් ලෙස ධාවනය කරන්න. Command Bar Model සහ llama.cpp ධාවන කාල ඇඩෝන අවශ්‍ය වේ; මෙම උපාංගයේ ධාවනය වේ.</translation>
+        <translation>සෙවුමේ &quot;split at 12 seconds&quot; වැනි වාක්‍යයක් ටයිප් කර එය සංස්කරණ විධානයක් ලෙස ධාවනය කරන්න. Command Bar Model සහ llama.cpp ධාවන කාල ඇඩෝන අවශ්‍ය වේ; මෙම උපාංගයේ ධාවනය වේ.</translation>
     </message>
     <message>
         <source>Cloud</source>
@@ -26373,6 +26381,18 @@ If playback stutters, try another.</source>
     <message>
         <source>Seed</source>
         <translation>Seed</translation>
+    </message>
+    <message>
+        <source>Boil</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>every</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>frames</source>
+        <translation type="unfinished">රාමු</translation>
     </message>
     <message>
         <source>Colour</source>
@@ -28809,6 +28829,10 @@ If playback stutters, try another.</source>
     <message>
         <source>Stabilize</source>
         <translation>ස්ථාවර කරන්න</translation>
+    </message>
+    <message>
+        <source>Stabilization isn&apos;t available in this build of Drift (its FFmpeg has no vid.stab).</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Render a stabilized copy, or animate the clip with sparse transform keys</source>
@@ -31287,6 +31311,10 @@ If playback stutters, try another.</source>
     <message>
         <source>Sketch deviation</source>
         <translation>ස්කෙච් අපගමනය</translation>
+    </message>
+    <message>
+        <source>Sketch seed</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Red</source>
@@ -35588,6 +35616,10 @@ If playback stutters, try another.</source>
     <message>
         <source>A recording is already in progress</source>
         <translation>පටිගත කිරීමක් දැනටමත් ක්‍රියාත්මක වෙමින් පවතී</translation>
+    </message>
+    <message>
+        <source>Microphone access is denied. Allow it in system settings to record audio.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Failed to start audio recording</source>

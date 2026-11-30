@@ -3404,6 +3404,10 @@
         <translation>Wala na ang clip sa timeline</translation>
     </message>
     <message>
+        <source>Microphone access is denied. Allow it in system settings to record audio.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Clip added</source>
         <translation>Naidagdag ang clip</translation>
     </message>
@@ -4953,7 +4957,7 @@
     </message>
     <message>
         <source>unknown generator &quot;%1&quot;</source>
-        <translation>hindi kilalang generator "%1"</translation>
+        <translation>hindi kilalang generator &quot;%1&quot;</translation>
     </message>
     <message>
         <source>Generator added</source>
@@ -20448,6 +20452,10 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
         <source>Zoom in</source>
         <translation>Mag-zoom in</translation>
     </message>
+    <message>
+        <source>Fit and centre</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>PreviewPanel</name>
@@ -22135,7 +22143,7 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
     </message>
     <message>
         <source>Controls of type &quot;%1&quot; are not applied.</source>
-        <translation>Hindi inilalapat ang mga kontrol na may uring "%1".</translation>
+        <translation>Hindi inilalapat ang mga kontrol na may uring &quot;%1&quot;.</translation>
     </message>
     <message>
         <source>The template size and frame rate are applied only to an empty project.</source>
@@ -24128,7 +24136,7 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
     </message>
     <message>
         <source>Type a sentence such as &quot;split at 12 seconds&quot; in search and run it as an editing command. Needs the Command Bar Model and llama.cpp runtime add-ons; runs on this device.</source>
-        <translation>Mag-type ng pangungusap tulad ng "split at 12 seconds" sa paghahanap at patakbuhin ito bilang utos sa pag-edit. Kailangan ng mga add-on na Command Bar Model at llama.cpp runtime; tumatakbo sa device na ito.</translation>
+        <translation>Mag-type ng pangungusap tulad ng &quot;split at 12 seconds&quot; sa paghahanap at patakbuhin ito bilang utos sa pag-edit. Kailangan ng mga add-on na Command Bar Model at llama.cpp runtime; tumatakbo sa device na ito.</translation>
     </message>
     <message>
         <source>Cloud</source>
@@ -26374,6 +26382,18 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
     <message>
         <source>Seed</source>
         <translation>Seed</translation>
+    </message>
+    <message>
+        <source>Boil</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>every</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>frames</source>
+        <translation type="unfinished">mga frame</translation>
     </message>
     <message>
         <source>Colour</source>
@@ -28810,6 +28830,10 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
     <message>
         <source>Stabilize</source>
         <translation>Patatagin</translation>
+    </message>
+    <message>
+        <source>Stabilization isn&apos;t available in this build of Drift (its FFmpeg has no vid.stab).</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Render a stabilized copy, or animate the clip with sparse transform keys</source>
@@ -31288,6 +31312,10 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
     <message>
         <source>Sketch deviation</source>
         <translation>Deviation ng sketch</translation>
+    </message>
+    <message>
+        <source>Sketch seed</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Red</source>
@@ -35589,6 +35617,10 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
     <message>
         <source>A recording is already in progress</source>
         <translation>Kasalukuyan nang isinasagawa ang isang pag-record</translation>
+    </message>
+    <message>
+        <source>Microphone access is denied. Allow it in system settings to record audio.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Failed to start audio recording</source>
