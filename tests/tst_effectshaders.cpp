@@ -55,6 +55,7 @@ private slots:
     void everyEffectCompilesAndRuns();
     void everyTransitionCompilesAndRuns();
     void paddingEffectDrawsPastTheClipFrame();
+    void textEffectsAskForTheGlyphIndex();
 
 private:
     QStringList m_effectRoots;
@@ -230,6 +231,18 @@ void main() {
     QVERIFY(masked.pixelColor(56, 64).red() > 200);
     QVERIFY(masked.pixelColor(72, 64).red() < 50);
     QVERIFY(masked.pixelColor(40, 64).red() < 50);
+}
+
+void EffectShadersTest::textEffectsAskForTheGlyphIndex()
+{
+    reloadEffectCatalog(m_effectRoots);
+    for (const char *id : {"text.ink_reveal", "text.liquid_warp", "text.rgb_split", "text.dissolve_glow"}) {
+        const EffectPresetEntry *def = effectDefForId(QString::fromLatin1(id));
+        QVERIFY2(def, id);
+        QVERIFY2(def->gpu.valid, id);
+        QVERIFY2(def->needsGlyphIndex && def->gpu.needsGlyphIndex, id);
+        QCOMPARE(def->meta.category, QStringLiteral("text"));
+    }
 }
 
 QTEST_MAIN(EffectShadersTest)

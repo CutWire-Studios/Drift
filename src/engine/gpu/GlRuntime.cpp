@@ -376,6 +376,60 @@ float driftMask(vec2 uv)
 }
 )";
 
+// Compiled into every pass of a "requires": "glyphIndex" package. On a text clip u_glyphIndex is
+// Skia's raster of the same layer where every glyph is filled with its own code, so the helpers
+// recover glyph, word and line ordinals; elsewhere u_glyphCounts.w is 0 and they fall back to a
+// left-to-right order over uv.x, so an effect still does something sensible on any clip.
+constexpr const char *kGlyphPrelude = R"(
+uniform sampler2D u_glyphIndex;
+uniform vec4 u_glyphCounts; // glyphs, words, lines, 1 when the map is bound
+
+vec4 driftGlyphCode(vec2 uv)
+{
+    if (u_glyphCounts.w < 0.5)
+        return vec4(0.0);
+    vec4 c = texelFetch(u_glyphIndex, ivec2(clamp(uv, 0.0, 0.9999) * vec2(textureSize(u_glyphIndex, 0))), 0);
+    return c.a > 0.02 ? vec4(c.rgb / c.a, c.a) : vec4(0.0);
+}
+
+// 0-based glyph ordinal at uv in reading order, -1 where no glyph is drawn.
+float driftGlyphId(vec2 uv)
+{
+    vec4 c = driftGlyphCode(uv);
+    return c.a > 0.0 ? floor(c.r * u_glyphCounts.x + 0.5) - 1.0 : -1.0;
+}
+
+float driftWordId(vec2 uv)
+{
+    vec4 c = driftGlyphCode(uv);
+    return c.a > 0.0 ? floor(c.g * u_glyphCounts.y + 0.5) - 1.0 : -1.0;
+}
+
+float driftLineId(vec2 uv)
+{
+    vec4 c = driftGlyphCode(uv);
+    return c.a > 0.0 ? floor(c.b * u_glyphCounts.z + 0.5) - 1.0 : -1.0;
+}
+
+// The glyph's place in reading order, 0 for the first and 1 for the last. Without a map, uv.x.
+float driftGlyphOrder(vec2 uv)
+{
+    if (u_glyphCounts.w < 0.5)
+        return clamp(uv.x, 0.0, 1.0);
+    float id = driftGlyphId(uv);
+    return id < 0.0 ? clamp(uv.x, 0.0, 1.0) : id / max(u_glyphCounts.x - 1.0, 1.0);
+}
+
+// A per-glyph number to hash for jitter. Without a map, the 16-column cell the pixel is in.
+float driftGlyphSeed(vec2 uv)
+{
+    if (u_glyphCounts.w < 0.5)
+        return floor(uv.x * 16.0);
+    float id = driftGlyphId(uv);
+    return id < 0.0 ? floor(uv.x * 16.0) + 97.0 : id;
+}
+)";
+
 // Compiled into every pass of a "history" package. Same uv convention as the source.
 constexpr const char *kHistoryPrelude = R"(
 uniform sampler2D u_historyTexture;
@@ -520,6 +574,8 @@ QByteArray packagePrelude(const drift::GpuEffectDefinition &gpu)
         out += kDepthPrelude;
     if (gpu.needsMask)
         out += kMaskPrelude;
+    if (gpu.needsGlyphIndex)
+        out += kGlyphPrelude;
     if (gpu.usesFloatBuffers())
         out += kFloatBufferPrelude;
     return out;
@@ -3448,6 +3504,8 @@ CompiledEffect *GlRuntime::compile(const QString &cacheKey, const drift::GpuEffe
         sourceSig += QLatin1String("#depth");
     if (gpu.needsMask)
         sourceSig += QLatin1String("#mask");
+    if (gpu.needsGlyphIndex)
+        sourceSig += QLatin1String("#glyph");
     if (gpu.historyFrames > 0)
         sourceSig += QLatin1String("#history");
     if (gpu.futureFrames > 0)
@@ -4569,6 +4627,16 @@ GlTarget runPipeline(GlRuntime &rt, QOpenGLExtraFunctions *gl, const QString &ca
                 gl->glActiveTexture(GL_TEXTURE0);
                 program->setUniformValue("u_clipMask", kClipMaskTextureUnit);
                 program->setUniformValue("u_hasClipMask", maskTex ? 1.f : 0.f);
+            }
+
+            if (gpu.needsGlyphIndex) {
+                const GLuint glyphTex = aux ? aux->glyphIndex : 0;
+                gl->glActiveTexture(GL_TEXTURE0 + kGlyphIndexTextureUnit);
+                gl->glBindTexture(GL_TEXTURE_2D, glyphTex);
+                gl->glActiveTexture(GL_TEXTURE0);
+                program->setUniformValue("u_glyphIndex", kGlyphIndexTextureUnit);
+                const std::array<float, 3> counts = glyphTex ? aux->glyphCounts : std::array<float, 3>{};
+                program->setUniformValue("u_glyphCounts", QVector4D(counts[0], counts[1], counts[2], glyphTex ? 1.f : 0.f));
             }
 
             if (gpu.historyFrames > 0) {

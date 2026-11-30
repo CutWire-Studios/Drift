@@ -85,6 +85,8 @@ EffectPresetEntry EffectPackageLoader::loadPackage(const QString &packageDir, QS
             entry.needsDepth = true;
         } else if (requirement == QLatin1String("mask") && backend == QLatin1String("gpu")) {
             entry.needsMask = true;
+        } else if (requirement == QLatin1String("glyphIndex") && backend == QLatin1String("gpu")) {
+            entry.needsGlyphIndex = true;
         } else {
             setError(errorOut, &entry, QStringLiteral("unsupported requires '%1'").arg(requirement));
             return entry;
@@ -165,6 +167,7 @@ EffectPresetEntry EffectPackageLoader::loadPackage(const QString &packageDir, QS
         }
         entry.gpu.needsDepth = entry.needsDepth;
         entry.gpu.needsMask = entry.needsMask;
+        entry.gpu.needsGlyphIndex = entry.needsGlyphIndex;
         const QString units = root.value(QStringLiteral("historyUnits")).toString(QStringLiteral("project"));
         if (units != QLatin1String("project") && units != QLatin1String("source")) {
             entry.gpu.valid = false;

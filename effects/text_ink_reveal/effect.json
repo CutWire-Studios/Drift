@@ -1,0 +1,95 @@
+{
+  "id": "text.ink_reveal",
+  "displayName": "Ink Reveal",
+  "category": "text",
+  "keywords": [
+    "text",
+    "title",
+    "smoke",
+    "ink",
+    "reveal",
+    "fade in",
+    "letters"
+  ],
+  "order": 800,
+  "requires": "glyphIndex",
+  "nextFeatures": [
+    "requires:glyphIndex"
+  ],
+  "parameters": [
+    {
+      "identifier": "progress",
+      "displayName": "Progress",
+      "type": "float",
+      "minValue": 0,
+      "maxValue": 1,
+      "defaultValue": 0.5
+    },
+    {
+      "identifier": "softness",
+      "displayName": "Softness",
+      "type": "float",
+      "minValue": 0.02,
+      "maxValue": 0.6,
+      "defaultValue": 0.25
+    },
+    {
+      "identifier": "stagger",
+      "displayName": "Letter Stagger",
+      "type": "float",
+      "minValue": 0,
+      "maxValue": 1,
+      "defaultValue": 0.5
+    },
+    {
+      "identifier": "scale",
+      "displayName": "Noise Scale",
+      "type": "float",
+      "minValue": 1,
+      "maxValue": 20,
+      "defaultValue": 6
+    },
+    {
+      "identifier": "flow",
+      "displayName": "Flow",
+      "type": "float",
+      "minValue": 0,
+      "maxValue": 1,
+      "defaultValue": 0.5
+    },
+    {
+      "identifier": "rise",
+      "displayName": "Rise",
+      "type": "float",
+      "minValue": 0,
+      "maxValue": 1,
+      "defaultValue": 0.4
+    },
+    {
+      "identifier": "speed",
+      "displayName": "Drift Speed",
+      "type": "float",
+      "minValue": 0,
+      "maxValue": 4,
+      "defaultValue": 1
+    }
+  ],
+  "backend": "gpu",
+  "pipeline": {
+    "intermediateBuffers": [],
+    "passes": [
+      {
+        "passIndex": 0,
+        "fragmentShader": "main.frag",
+        "inputs": [
+          {
+            "type": "source_texture"
+          }
+        ],
+        "output": {
+          "type": "canvas"
+        }
+      }
+    ]
+  }
+}

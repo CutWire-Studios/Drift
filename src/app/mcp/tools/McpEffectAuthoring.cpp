@@ -134,6 +134,9 @@ Keep alpha: write the source alpha back unless the effect means to change covera
 "requires": "mask" reads the clip's masks instead of cutting the clip out with them: every pass gets
 float driftMask(vec2 uv) (1 inside the mask stack, 0 outside) and u_hasClipMask (0: the clip has no
 mask, driftMask is 0 everywhere). Pair it with Cut out subject for a person matte.
+"requires": "glyphIndex" (nextFeatures "requires:glyphIndex") is for text effects: every pass gets
+driftGlyphId/driftWordId/driftLineId(uv), driftGlyphOrder(uv) (0..1 in reading order) and driftGlyphSeed(uv);
+u_glyphCounts.w is 0 on a clip that is not text, where the helpers fall back to a left-to-right order.
 )";
 
 const char *const kGuideTime = R"(

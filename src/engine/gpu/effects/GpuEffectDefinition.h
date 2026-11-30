@@ -46,7 +46,8 @@ inline bool isEngineBoundGpuUniform(const QString &name)
         || name == QLatin1String("u_meshAspect") || name == QLatin1String("u_prevOutput")
         || name == QLatin1String("u_sourceFps") || name == QLatin1String("u_sourcePhase")
         || name == QLatin1String("u_sourceStep") || name == QLatin1String("u_projectFps")
-        || name == QLatin1String("u_contentRect")) {
+        || name == QLatin1String("u_contentRect") || name == QLatin1String("u_glyphIndex")
+        || name == QLatin1String("u_glyphCounts")) {
         return true;
     }
     // The depth map and its size, bound for "requires": "depth" packages.
@@ -164,6 +165,9 @@ struct GpuEffectDefinition
     // stack is bound beside the declared inputs. The package consumes the masks: the clip is no
     // longer cut out by them. See docs/gpu-effects.md.
     bool needsMask = false;
+    // "requires": "glyphIndex": the glyph prelude is compiled into every pass and, on a text clip,
+    // the per-glyph index raster is bound beside the declared inputs. Elsewhere u_glyphCounts.w is 0.
+    bool needsGlyphIndex = false;
     // "history": N source frames before the current one are kept for the clip and sampled with
     // historyFrame(age, uv). 0 for packages that do not look back. See docs/gpu-effects.md.
     int historyFrames = 0;

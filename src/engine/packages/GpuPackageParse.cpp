@@ -441,7 +441,7 @@ bool checkNextFeatures(const QJsonObject &root, QString *errorOut)
         QStringLiteral("param:track"),      QStringLiteral("param:trackMask"),
         QStringLiteral("param:audio"),      QStringLiteral("param:color-alpha"),
         QStringLiteral("uniform:audio"),    QStringLiteral("requires:mask"),
-        QStringLiteral("requires:depth"),   QStringLiteral("requires:face"),
+        QStringLiteral("requires:depth"),   QStringLiteral("requires:face"),    QStringLiteral("requires:glyphIndex"),
         QStringLiteral("history:source"),   QStringLiteral("history:previous-output"),
         QStringLiteral("history:exact"),     QStringLiteral("history:future"),    QStringLiteral("history:source-units"),
         QStringLiteral("buffer:float"),     QStringLiteral("layout:padding"),

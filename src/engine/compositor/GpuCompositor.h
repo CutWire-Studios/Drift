@@ -24,6 +24,7 @@
 #include <QTransform>
 #include <QVariant>
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -96,6 +97,14 @@ struct GpuTextFill
     bool active() const { return matte && video.isValid(); }
 };
 
+// A text clip's glyph index raster, built only when an effect on the clip asks for it: the same size
+// as the layer's `vector`, plus the glyph, word and line counts the codes are normalised by.
+struct GpuTextGlyphs
+{
+    std::shared_ptr<const drift::skia::VectorPainter> painter;
+    std::array<float, 3> counts{};
+};
+
 struct GpuLayer
 {
     QImage source; // null => fully transparent layer (unless video or vector is set)
@@ -109,6 +118,7 @@ struct GpuLayer
     // draw it, `source` is the fallback if the builder filled one.
     std::shared_ptr<const drift::skia::VectorPainter> vector;
     GpuTextFill textFill;
+    GpuTextGlyphs glyphs;
     // A glTF model drawn by GlModelRenderer straight into a full-canvas layer target.
     std::shared_ptr<const drift::model3d::ModelDrawRequest> model3d;
     // A Lua-built scene drawn by GlProceduralRenderer into a full-canvas layer target, like a model.

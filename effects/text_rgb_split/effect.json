@@ -1,0 +1,97 @@
+{
+  "id": "text.rgb_split",
+  "displayName": "Text RGB Split",
+  "category": "text",
+  "keywords": [
+    "text",
+    "title",
+    "glitch",
+    "chromatic",
+    "rgb",
+    "split",
+    "jitter"
+  ],
+  "order": 820,
+  "requires": "glyphIndex",
+  "nextFeatures": [
+    "requires:glyphIndex",
+    "layout:padding"
+  ],
+  "parameters": [
+    {
+      "identifier": "amount",
+      "displayName": "Amount",
+      "type": "float",
+      "minValue": 0,
+      "maxValue": 60,
+      "defaultValue": 10
+    },
+    {
+      "identifier": "angle",
+      "displayName": "Angle",
+      "type": "float",
+      "minValue": 0,
+      "maxValue": 360,
+      "defaultValue": 0
+    },
+    {
+      "identifier": "glitch",
+      "displayName": "Glitch",
+      "type": "float",
+      "minValue": 0,
+      "maxValue": 1,
+      "defaultValue": 0.5
+    },
+    {
+      "identifier": "rate",
+      "displayName": "Jump Rate",
+      "type": "float",
+      "minValue": 1,
+      "maxValue": 30,
+      "defaultValue": 12
+    },
+    {
+      "identifier": "jitter",
+      "displayName": "Letter Jitter",
+      "type": "float",
+      "minValue": 0,
+      "maxValue": 1,
+      "defaultValue": 0.5
+    },
+    {
+      "identifier": "blocks",
+      "displayName": "Block Rows",
+      "type": "float",
+      "minValue": 2,
+      "maxValue": 40,
+      "defaultValue": 10
+    },
+    {
+      "identifier": "seed",
+      "displayName": "Seed",
+      "type": "float",
+      "minValue": 0,
+      "maxValue": 100,
+      "defaultValue": 1
+    }
+  ],
+  "backend": "gpu",
+  "padding": 0.08,
+  "pipeline": {
+    "intermediateBuffers": [],
+    "passes": [
+      {
+        "passIndex": 0,
+        "fragmentShader": "main.frag",
+        "inputs": [
+          {
+            "type": "source_texture"
+          }
+        ],
+        "output": {
+          "type": "canvas"
+        }
+      }
+    ]
+  }
+}

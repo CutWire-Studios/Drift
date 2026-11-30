@@ -351,8 +351,41 @@ public:
     }
 
 private:
+    void paintGlyphIndex(SkCanvas &canvas) const
+    {
+        int words = 1, lines = 1;
+        for (const Piece &piece : m_pieces) {
+            words = qMax(words, piece.wordIndex + 1);
+            lines = qMax(lines, piece.line + 1);
+        }
+        const auto code = [](int ordinal, int count) {
+            return uint8_t(qBound(1, qRound(double(ordinal + 1) / count * 255.0), 255));
+        };
+        for (int i = 0; i < m_pieces.size(); ++i) {
+            if (!visible(i))
+                continue;
+            const Piece &piece = m_pieces.at(i);
+            SkPaint paint;
+            paint.setAntiAlias(true);
+            paint.setColor(SkColorSetARGB(uint8_t(qBound(0, qRound(props(i).opacity * 255.0), 255)),
+                                          code(i, m_pieces.size()), code(piece.wordIndex, words),
+                                          code(piece.line, lines)));
+            canvas.save();
+            canvas.concat(m_matrices.at(i));
+            if (piece.emoji)
+                canvas.drawRect(toSkRect(piece.inkRect), paint);
+            else
+                canvas.drawPath(piece.glyphs, paint);
+            canvas.restore();
+        }
+    }
+
     void paintContent(SkCanvas &canvas) const
     {
+        if (m_pass == TextFillPass::GlyphIndex) {
+            paintGlyphIndex(canvas);
+            return;
+        }
         SkPaint fill;
         fill.setAntiAlias(true);
         const bool matte = m_pass == TextFillPass::VideoFillMatte;
@@ -1171,14 +1204,26 @@ TextPainterResult makeTextPainter(const TextPaintRequest &request)
         TextPaintRequest matte = request;
         matte.fillPass = TextFillPass::VideoFillMatte;
         result.fillMatte = std::make_shared<AnimatedTextPainter>(QSize(imageW, imageH), keyFor(matte.fillPass), matte,
-                                                                 std::move(geometry), bend, bleed, fx);
+                                                                 geometry, bend, bleed, fx);
         result.fillBox = request.set->ink.translated(bleed, bleed);
+    }
+    if (request.wantGlyphIndex) {
+        TextPaintRequest index = request;
+        index.fillPass = TextFillPass::GlyphIndex;
+        result.glyphIndex = std::make_shared<AnimatedTextPainter>(QSize(imageW, imageH), keyFor(index.fillPass), index,
+                                                                  std::move(geometry), bend, bleed, fx);
+        result.glyphCounts.glyphs = int(request.set->frags.size());
+        for (const text::StyledWord &w : request.set->frags) {
+            result.glyphCounts.words = qMax(result.glyphCounts.words, w.index + 1);
+            result.glyphCounts.lines = qMax(result.glyphCounts.lines, w.line + 1);
+        }
     }
     return result;
 }
 
 TextPainterResult makeTextPainter(const Clip &clip, const QString &text, const QRectF &layoutRect,
-                                  double renderScale, int activeWordIndex, TimeUs clipTimeUs, TextFillPass fillPass)
+                                  double renderScale, int activeWordIndex, TimeUs clipTimeUs, TextFillPass fillPass,
+                                  bool glyphIndex)
 {
     if (text.isEmpty())
         return {};
@@ -1188,8 +1233,9 @@ TextPainterResult makeTextPainter(const Clip &clip, const QString &text, const Q
     request.style = clip.textStyle.isAnimated() ? clip.textStyle.resolvedAt(t) : clip.textStyle;
     const ResolvedTextAnimation anim = resolveTextAnimation(request.style.animation);
     request.set = text::fragmentsFor(text, request.style, layoutRect.width(), layoutRect.height(), renderScale,
-                                     text::splitFor(anim.resolved, request.style),
+                                     glyphIndex ? text::WordSplit::Characters : text::splitFor(anim.resolved, request.style),
                                      text::wordMarksFromRoles(clip.textWordRoles));
+    request.wantGlyphIndex = glyphIndex;
     request.activeWordIndex = activeWordIndex;
     if (!request.set || request.set->frags.isEmpty())
         return {};

@@ -1545,11 +1545,14 @@ void fillGpuLayerMasks(const drift::Project &project, GpuLayer &layer, const dri
 #ifdef DRIFT_WITH_SKIA
 std::shared_ptr<const drift::text::FragmentSet> textFragments(const drift::TextStyle &style, const QString &text,
                                                               const QRectF &layoutRect, double renderScale,
-                                                              const QList<drift::text::WordMark> &marks)
+                                                              const QList<drift::text::WordMark> &marks,
+                                                              bool perGlyph = false)
 {
     const drift::ResolvedTextAnimation anim = drift::resolveTextAnimation(style.animation);
     return drift::text::fragmentsFor(text, style, layoutRect.width(), layoutRect.height(), renderScale,
-                                     drift::text::splitFor(anim.resolved, style), marks);
+                                     perGlyph ? drift::text::WordSplit::Characters
+                                              : drift::text::splitFor(anim.resolved, style),
+                                     marks);
 }
 #endif
 
@@ -1561,14 +1564,15 @@ QRectF fillTextLayer(GpuLayer &layer, const drift::TextStyle &style, const QStri
                      const QRectF &layoutRect, double renderScale, const TextWords &words,
                      const QList<drift::text::WordMark> &marks, drift::TimeUs windowStartUs, drift::TimeUs windowDurationUs, drift::TimeUs timelineUs,
                      int projectFps, drift::textanim::BlockProps *block, bool atRest = false,
-                     const TextFillRead *fillRead = nullptr)
+                     const TextFillRead *fillRead = nullptr, bool glyphIndex = false)
 {
     *block = drift::textanim::BlockProps{};
 #ifdef DRIFT_WITH_SKIA
     const drift::ResolvedTextAnimation anim = drift::resolveTextAnimation(style.animation);
     drift::skia::TextPaintRequest request;
     request.style = style;
-    request.set = textFragments(style, text, layoutRect, renderScale, marks);
+    request.set = textFragments(style, text, layoutRect, renderScale, marks, glyphIndex);
+    request.wantGlyphIndex = glyphIndex;
     const int paintActive = style.accent.rule == drift::WordAccentRule::Karaoke ? words.active : -1;
     request.activeWordIndex = paintActive;
     if (!request.set || request.set->frags.isEmpty())
@@ -1606,10 +1610,13 @@ QRectF fillTextLayer(GpuLayer &layer, const drift::TextStyle &style, const QStri
     if (painted.fillMatte && painted.painter)
         layer.textFill = {std::move(fillFrame), painted.fillMatte, painted.fillBox, painted.painter->size(),
                           fillLayer->paint.texture};
+    if (painted.glyphIndex && painted.painter)
+        layer.glyphs = {painted.glyphIndex, {float(painted.glyphCounts.glyphs), float(painted.glyphCounts.words),
+                                             float(painted.glyphCounts.lines)}};
     return painted.rect;
 #else
     Q_UNUSED(layer); Q_UNUSED(style); Q_UNUSED(text); Q_UNUSED(layoutRect); Q_UNUSED(renderScale);
-    Q_UNUSED(words); Q_UNUSED(marks); Q_UNUSED(windowStartUs); Q_UNUSED(windowDurationUs); Q_UNUSED(timelineUs); Q_UNUSED(fillRead);
+    Q_UNUSED(words); Q_UNUSED(marks); Q_UNUSED(windowStartUs); Q_UNUSED(windowDurationUs); Q_UNUSED(timelineUs); Q_UNUSED(fillRead); Q_UNUSED(glyphIndex);
     static bool warned = false;
     if (!warned) {
         warned = true;
@@ -1722,6 +1729,11 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
 
     const TextFillRead textFill{streamIdFor(clip.id + QStringLiteral("/textfill")), canvasWidth, canvasHeight,
                                 clip.timelineStart};
+    bool wantsGlyphIndex = false;
+    for (const drift::Effect &effect : clip.effects) {
+        const EffectPresetEntry *def = effect.enabled && !effect.catalogId.isEmpty() ? effectDefForId(effect.catalogId) : nullptr;
+        wantsGlyphIndex = wantsGlyphIndex || (def && def->needsGlyphIndex);
+    }
     if (clip.type == drift::ClipType::Text) {
         // The painter's image carries a bleed margin for the strokes, shadows, box and the
         // animation envelope, so its destination rect is wider than the layout rect.
@@ -1737,7 +1749,7 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
                           contentRenderScale, textWordsFor(clip, textClip->textStyle, timelineUs),
                           drift::text::wordMarksFromRoles(clip.textWordRoles), clip.timelineStart,
                           clip.timelineDuration, timelineUs, projectFps, &block, editingText,
-                          &textFill);
+                          &textFill, wantsGlyphIndex);
         if (editingText && !layer.hasPixels()) {
             // Empty or blank text paints nothing, but the layer must exist for the caret's.
             layer.vector = std::make_shared<BlankPainter>(QSize(layoutW, layoutH));
@@ -1789,7 +1801,8 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
             fillTextLayer(layer, cueStyle, cue->text, cueRect, contentRenderScale,
                           textWordsFor(cueStyle, *cue, clip.timelineStart, localUs), drift::text::wordMarksFromCue(cue->words),
                           clip.timelineStart + windowStartUs,
-                          windowEndUs - windowStartUs, timelineUs, projectFps, &block, false, &textFill);
+                          windowEndUs - windowStartUs, timelineUs, projectFps, &block, false, &textFill,
+                          wantsGlyphIndex);
         if (!layer.hasPixels())
             return layer;
         layer.effects = resolvedClipEffects(clip, clipTimeUs);

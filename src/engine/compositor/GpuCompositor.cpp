@@ -1030,6 +1030,9 @@ GlTarget buildLayerTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLay
     // The folded mask stack, built the first time an effect asks for it and shared down the chain.
     GlTarget clipMask;
     bool clipMaskTried = false;
+    // The text glyph index raster, painted for the first effect that reads it and regrown to match
+    // the target when a padding effect has since enlarged it.
+    GlTarget glyphIndex;
     // The frames after this one, uploaded the first time a "future" effect asks for them.
     std::vector<GlTarget> futureTargets;
     bool futureTried = false;
@@ -1106,11 +1109,26 @@ GlTarget buildLayerTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLay
                 clipMask = composeMaskTarget(rt, gl, layer, target.size());
         }
 
+        if (def->gpu.needsGlyphIndex && layer.glyphs.painter && glyphIndex.size() != target.size()) {
+            rt.releaseTarget(std::move(glyphIndex));
+#ifdef DRIFT_WITH_SKIA
+            if (auto *sk = drift::skia::SkiaRuntime::acquire(rt)) {
+                glyphIndex = sk->paintToTarget(rt, gl, *layer.glyphs.painter);
+                if (glyphIndex.isValid() && !pad.isNull())
+                    glyphIndex = padTarget(rt, gl, std::move(glyphIndex), pad);
+            }
+#endif
+        }
+
         // Audio goes after the track inputs: rendering one can run a layer that uploads its own
         // analysis under the same key.
         PipelineAux aux{layer.depth, clipMask.isValid() ? clipMask.texture() : 0u};
         aux.frameRate = layer.frameRate;
         aux.contentRect = contentRect;
+        if (def->gpu.needsGlyphIndex && glyphIndex.isValid() && glyphIndex.size() == target.size()) {
+            aux.glyphIndex = glyphIndex.texture();
+            aux.glyphCounts = layer.glyphs.counts;
+        }
         std::vector<GlTarget> inputTargets;
         bindTrackInputs(rt, gl, layer, effectIndex, def->gpu, canvasSize, aux.paramTextures, inputTargets);
         bindAudioInputs(rt, gl, layer, effectIndex, def->gpu, aux);
@@ -1164,6 +1182,8 @@ GlTarget buildLayerTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLay
 
     if (clipMask.isValid())
         rt.releaseTarget(std::move(clipMask));
+    if (glyphIndex.isValid())
+        rt.releaseTarget(std::move(glyphIndex));
     for (GlTarget &ahead : futureTargets)
         rt.releaseTarget(std::move(ahead));
     if (neighbours.atlas.isValid())

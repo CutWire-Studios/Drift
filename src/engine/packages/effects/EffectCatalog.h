@@ -24,6 +24,7 @@ struct EffectPresetEntry
     bool needsFace = false;                // "requires": "face" — engine injects u_face* uniforms
     bool needsDepth = false;               // "requires": "depth" — engine binds the depth map
     bool needsMask = false;                // "requires": "mask" — engine binds the clip's masks
+    bool needsGlyphIndex = false;          // "requires": "glyphIndex" — a text clip's per-glyph index raster
     drift::GpuEffectDefinition gpu;        // valid when isGpu && gpu.valid; packageDir also set for model3d
     int catalogOrder = 0;                  // lower sorts first in the browser catalog
     QString thumbnailPath;                 // absolute path to package thumbnail (optional)

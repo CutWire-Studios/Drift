@@ -673,6 +673,9 @@ GLuint staticTexture(GlRuntime &rt, QOpenGLExtraFunctions *gl, const QString &pa
 constexpr int kDepthTextureUnit = 8;
 // The clip's folded mask stack, for "requires": "mask" packages. Next to the depth unit.
 constexpr int kClipMaskTextureUnit = 9;
+// A text clip's per-glyph index raster, for "requires": "glyphIndex" packages. Shares the top of the
+// range with the future frames, so a package cannot ask for both of those and two future frames.
+constexpr int kGlyphIndexTextureUnit = 12;
 // The clip's recorded source frames (an atlas) for "history" packages, and the effect's own
 // result from the previous frame for "previousOutput" ones. The top of the 16 units every context
 // guarantees, out of reach of the sampler params paramSamplerUnit hands out from the bottom.
@@ -712,6 +715,10 @@ struct PipelineAux
     // The clip's masks folded into one coverage map (r: 1 inside), in the same uv space as the
     // pipeline's source 0. 0 leaves u_hasClipMask at 0.
     GLuint clipMask = 0;
+    // A text clip's glyph index raster in the same uv space as source 0 (see driftGlyphId in the
+    // package prelude), and its glyph, word and line counts. 0 leaves u_glyphCounts.w at 0.
+    GLuint glyphIndex = 0;
+    std::array<float, 3> glyphCounts{};
     // Track, trackMask and audio params' textures, keyed by param key. A missing key binds transparent.
     QHash<QString, GLuint> paramTextures;
     // Audio params' level, bass and beat, keyed by param key; a missing key reads 0.

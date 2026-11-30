@@ -23,7 +23,7 @@ Search order: `DRIFT_EFFECTS_DIR`, `<applicationDir>/effects`, `<AppDataLocation
 | `backend` | `"gpu"` or `"model3d"` |
 | `parameters[]` | User-facing uniforms — see the parameter types below |
 | `fixedParams` | Hidden uniforms (colors as `#rrggbb`, enums as strings) |
-| `requires` | `"face"` to receive the baked face anchors, `"depth"` to receive the clip's depth map (see below), or an array of both. Any other value is a parse error. `"depth"` is `gpu` backend only |
+| `requires` | `"face"` to receive the baked face anchors, `"depth"` to receive the clip's depth map (see below), `"mask"` for the clip's masks, `"glyphIndex"` for a text clip's glyph index, or an array of them. Any other value is a parse error. `"depth"` is `gpu` backend only |
 | `history` | Whole number 1–32: the effect samples that many of the clip's earlier source frames (see "Time effects" below). `gpu` backend only |
 | `historyExact` | Whole number 1–2, no more than `history`: the engine decodes that many earlier source frames on demand when its ring lacks them (see "Time effects"). `gpu` backend only; `nextFeatures` name `history:exact` |
 | `historyUnits` | `"project"` (default) or `"source"`. With `"source"`, `historyExact` and `future` count the media's own frames (up to 4 each) instead of project frames; `history` is ignored. `gpu` backend only; `nextFeatures` name `history:source-units` |
@@ -242,6 +242,27 @@ not declare these yourself**:
 A transition with `"requires": "mask"` reads the **outgoing** clip's masks, laid out on the canvas
 where that clip is drawn, and that side is drawn whole for the transition. Neither is applied on the
 CPU compositor, where the package runs with `u_hasClipMask = 0` and the clip is still cut out.
+
+## Text effects (`glyphIndex`)
+
+A package with `"requires": "glyphIndex"` (`nextFeatures`: `requires:glyphIndex`) can tell the glyphs of a
+text or subtitle clip apart. While one is on the clip, the text is laid out one fragment per character and
+Skia paints a second raster of the same size, every glyph filled with a code for its place; it is cached like
+the text itself and built for nothing else. The prelude compiled into every pass — **do not declare these
+yourself**:
+
+| Name | Kind | Notes |
+|---|---|---|
+| `u_glyphIndex` | `sampler2D` | The codes, premultiplied, on unit 12, in the source's uv space |
+| `u_glyphCounts` | `vec4` | glyphs, words, lines, and `w` = 1 when the map is bound (**0 on any clip that is not text**) |
+| `float driftGlyphId(vec2 uv)` | helper | 0-based glyph ordinal in reading order, -1 where no glyph is drawn |
+| `float driftWordId(vec2 uv)`, `driftLineId(vec2 uv)` | helper | The same for the word and the line |
+| `float driftGlyphOrder(vec2 uv)` | helper | 0 for the first glyph to 1 for the last; `uv.x` without a map |
+| `float driftGlyphSeed(vec2 uv)` | helper | A number to hash for per-glyph variation; a 16-column cell index without a map |
+
+Codes are 8 bit, so ordinals are exact up to 255 glyphs. The map moves with the glyphs' animation, and is
+padded together with the layer when a `padding` effect grows it. Without a map an effect should still do
+something sensible; the helpers fall back so a package written for text runs on any clip.
 
 ## Time effects (`history`, `previousOutput`, `future`)
 

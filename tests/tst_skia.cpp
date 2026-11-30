@@ -334,6 +334,7 @@ private slots:
     void shadingLayersCompositeInOrder();
     void knockoutCutsTextOutOfFramePanel();
     void videoFillPassesSplitTheStack();
+    void glyphIndexRasterEncodesEachGlyph();
     void gradientOffsetShiftsColour();
     void wipeMaskRevealsBottomUp();
     void caretDrawsAfterLastVisibleFragment();
@@ -1701,6 +1702,48 @@ void SkiaTest::videoFillPassesSplitTheStack()
     // A style without a video layer yields no matte.
     style.layers = {solidFillLayer(Qt::white)};
     QVERIFY(!skia::makeTextPainter(textClip(style, text), text, layout, 1.0, -1, -1, skia::TextFillPass::SkipVideoFill).fillMatte);
+}
+
+// The glyph index raster is only built on request, and every glyph gets its own code, words and lines
+// theirs: R counts glyphs, G words, B lines.
+void SkiaTest::glyphIndexRasterEncodesEachGlyph()
+{
+    reloadFontCatalog({QString::fromUtf8(DRIFT_TEST_FONTS_DIR)});
+    SKIP_WITHOUT_FONTS();
+    TextStyle style;
+    style.fontFamily = QStringLiteral("Inter");
+    style.pixelSize = 80;
+    style.align = TextAlign::Left;
+    const QString text = QStringLiteral("AB C\nDE");
+    const QRectF layout(0, 0, 600, 300);
+    const Clip clip = textClip(style, text);
+
+    QVERIFY(!skia::makeTextPainter(clip, text, layout, 1.0).glyphIndex);
+
+    const skia::TextPainterResult result = skia::makeTextPainter(clip, text, layout, 1.0, -1, -1, skia::TextFillPass::Full, true);
+    QVERIFY(result.painter && result.glyphIndex);
+    QCOMPARE(result.glyphIndex->size(), result.painter->size());
+    QCOMPARE(result.glyphCounts.glyphs, 5);
+    QCOMPARE(result.glyphCounts.words, 3);
+    QCOMPARE(result.glyphCounts.lines, 2);
+    QVERIFY(result.glyphIndex->cacheKey() != 0 && result.glyphIndex->cacheKey() != result.painter->cacheKey());
+
+    const QImage image = skia::SkiaRuntime::rasterize(*result.glyphIndex).convertToFormat(QImage::Format_RGBA8888);
+    QSet<int> glyphCodes, wordCodes, lineCodes;
+    for (int y = 0; y < image.height(); ++y)
+        for (int x = 0; x < image.width(); ++x) {
+            const QRgb px = image.pixel(x, y);
+            if (qAlpha(px) < 255)
+                continue;
+            glyphCodes.insert(qRed(px));
+            wordCodes.insert(qGreen(px));
+            lineCodes.insert(qBlue(px));
+        }
+    QCOMPARE(glyphCodes.size(), 5);
+    QCOMPARE(wordCodes.size(), 3);
+    QCOMPARE(lineCodes.size(), 2);
+    for (int i = 1; i <= 5; ++i)
+        QVERIFY2(glyphCodes.contains(qRound(i / 5.0 * 255.0)), qPrintable(QString::number(i)));
 }
 
 // A repeating left→right gradient slides with its offset, and maps per word when asked.
