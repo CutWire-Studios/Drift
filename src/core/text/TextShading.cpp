@@ -652,7 +652,7 @@ QStringList shadingLayerKeyframeFields(const TextShadingLayer &layer)
     if (layer.kind == TextLayerKind::Stroke)
         fields << QStringLiteral("trimStart") << QStringLiteral("trimEnd") << QStringLiteral("dashOffset");
     if (layer.kind == TextLayerKind::Stroke || layer.kind == TextLayerKind::Fill)
-        fields << QStringLiteral("sketchLength") << QStringLiteral("sketchDeviation");
+        fields << QStringLiteral("sketchLength") << QStringLiteral("sketchDeviation") << QStringLiteral("sketchSeed");
     switch (layer.paint.kind) {
     case TextPaintKind::Solid:
     case TextPaintKind::Texture:
@@ -718,6 +718,8 @@ bool shadingLayerScalar(const TextShadingLayer &l, const QString &field, double 
         *out = l.sketchLength;
     else if (field == QLatin1String("sketchDeviation"))
         *out = l.sketchDeviation;
+    else if (field == QLatin1String("sketchSeed"))
+        *out = l.sketchSeed;
     else if (field == QLatin1String("color.r"))
         *out = l.paint.color.redF();
     else if (field == QLatin1String("color.g"))
@@ -778,6 +780,8 @@ bool setShadingLayerScalar(TextShadingLayer &l, const QString &field, double val
         l.sketchLength = qMax(0.0, value);
     else if (field == QLatin1String("sketchDeviation"))
         l.sketchDeviation = qMax(0.0, value);
+    else if (field == QLatin1String("sketchSeed"))
+        l.sketchSeed = qMax(0, qRound(value));
     else if (field == QLatin1String("color.r"))
         l.paint.color.setRedF(qBound(0.0, value, 1.0));
     else if (field == QLatin1String("color.g"))
@@ -826,6 +830,7 @@ QString shadingLayerFieldLabel(const QString &field)
         {QStringLiteral("dashOffset"), QCoreApplication::translate("TextStyle", "Dash offset")},
         {QStringLiteral("sketchLength"), QCoreApplication::translate("TextStyle", "Sketch length")},
         {QStringLiteral("sketchDeviation"), QCoreApplication::translate("TextStyle", "Sketch deviation")},
+        {QStringLiteral("sketchSeed"), QCoreApplication::translate("TextStyle", "Sketch seed")},
         {QStringLiteral("color.r"), QCoreApplication::translate("TextStyle", "Red")},
         {QStringLiteral("color.g"), QCoreApplication::translate("TextStyle", "Green")},
         {QStringLiteral("color.b"), QCoreApplication::translate("TextStyle", "Blue")},

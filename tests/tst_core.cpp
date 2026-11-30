@@ -185,6 +185,7 @@ private slots:
     void vectorSourceSerialization();
     void dotLottieUnpacks();
     void textStyleKeyframesSerialization();
+    void sketchSeedKeyframable();
     void vectorClipIsSyntheticOnGraphicTracks();
     void model3dSourceSerialization();
     void proceduralSourceSerializationAndSplit();
@@ -2215,6 +2216,21 @@ void CoreTest::karaokeWordIndexTracksTheCue()
     QCOMPARE(drift::activeWordIndexAt(text, start, end, end - 1), 3);
     // Past the end (rounding at a cue boundary) keeps the last word lit rather than blanking it.
     QCOMPARE(drift::activeWordIndexAt(text, start, end, end), 3);
+}
+
+void CoreTest::sketchSeedKeyframable()
+{
+    drift::TextShadingLayer stroke = drift::strokeLayer(4.0, Qt::white);
+    QVERIFY(drift::shadingLayerKeyframeFields(stroke).contains(QStringLiteral("sketchSeed")));
+
+    QVERIFY(drift::setShadingLayerScalar(stroke, QStringLiteral("sketchSeed"), 41.6));
+    QCOMPARE(stroke.sketchSeed, 42);
+    QVERIFY(drift::setShadingLayerScalar(stroke, QStringLiteral("sketchSeed"), -3.0));
+    QCOMPARE(stroke.sketchSeed, 0);
+
+    double seed = -1.0;
+    QVERIFY(drift::shadingLayerScalar(stroke, QStringLiteral("sketchSeed"), &seed));
+    QCOMPARE(seed, 0.0);
 }
 
 void CoreTest::shapeStyleSerialization()

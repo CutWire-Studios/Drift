@@ -77,7 +77,7 @@ QJsonObject animPropProp()
         "(e.g. fx.0.amount), mask.<x|y|w|h|rotation|feather|roundness>, or on a text/subtitle clip text.<key> with "
         "key one of pixelSize, letterSpacing, lineHeight, boxPadding, pathBend, or a shading layer field "
         "text.layer.<layerId>.<opacity|offsetX|offsetY|blur|width|spread|trimStart|trimEnd|dashOffset|"
-        "sketchLength|sketchDeviation|color.r|color.g|color.b|color.a|gradient.angle|gradient.offset|"
+        "sketchLength|sketchDeviation|sketchSeed|color.r|color.g|color.b|color.a|gradient.angle|gradient.offset|"
         "gradient.scale|gradient.center.x|gradient.center.y|gradient.stop.<n>.pos|effect.<param>> (the legacy names "
         "outlineWidth, shadowBlur, glowRadius, gradientAngle, color.r… still map onto the "
         "stroke/shadow/glow/fill layers; colour channels 0..1). On a shape clip the same layer fields "

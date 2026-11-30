@@ -334,29 +334,10 @@ Column {
                         sliderTo: 30
                         unit: "px"
                     }
-                }
-
-                Column {
-                    width: (parent.width - 8) / 2
-                    spacing: 4
-                    Text {
-                        text: qsTr("Seed")
-                        color: Theme.c.shadingLayerRow.foregroundMuted
-                        font.pixelSize: Theme.touchInput && Theme.compact ? Theme.fontSizeSm : Theme.fontSizeXs
-                        font.family: Theme.fontFamily
-                    }
-                    ThemedNumberField {
-                        id: sketchSeedField
-                        width: parent.width
-                        decimals: 0
-                        step: 1
-                        from: 0
-                        to: 9999
-                        Binding on value {
-                            when: !sketchSeedField.activeFocus
-                            value: Number(row.layerData.sketchSeed) || 0
-                        }
-                        onEdited: v => row.setLayer({ "sketchSeed": Math.round(v) })
+                    PropertyKeyframeRow {
+                        width: Theme.touchInput && Theme.compact ? parent.width : (parent.width - parent.spacing) / 2
+                        propDef: row.prop("sketchSeed", qsTr("Seed"), 0)
+                        keyframeList: row.keyframes("sketchSeed")
                     }
                 }
             }
