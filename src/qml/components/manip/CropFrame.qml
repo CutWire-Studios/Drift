@@ -277,7 +277,7 @@ ManipOverlay {
 
     function beginGesture(kind, dx, dy, point, device) {
         forceActiveFocus()
-        gesture = { kind: kind, dx: dx, dy: dy, start: crop, press: point, device: device }
+        gesture = { kind: kind, dx: dx, dy: dy, start: Qt.rect(crop.x, crop.y, crop.width, crop.height), press: point, device: device }
         startCrop = crop
         pending = true
         EditorState.drag.begin("crop", device, undoText)
