@@ -15,7 +15,8 @@ namespace drift::crash {
 // Chains to whichever filter was installed before, so the one-line log entry still happens.
 // Linux and macOS: installs signal handlers; a crash writes <crashesDir>/<new uuid>/{crash.json,
 // stack.txt} and appends the signal and backtrace to the log set with setCrashLogFd. No minidumps.
-void installCrashHandler(const QString &crashesDir);
+// appVersion goes into crash.json: the report is sent by the next launch, which may be a newer build.
+void installCrashHandler(const QString &crashesDir, const QString &appVersion = QString());
 
 // Whether a process with this id is still running.
 bool processAlive(qint64 pid);
@@ -25,7 +26,7 @@ bool processAlive(qint64 pid);
 void setCrashLogFd(int fd);
 #endif
 #else
-inline void installCrashHandler(const QString &) {}
+inline void installCrashHandler(const QString &, const QString & = QString()) {}
 inline bool processAlive(qint64) { return false; }
 #endif
 

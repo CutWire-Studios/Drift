@@ -18,6 +18,7 @@ struct CrashInfo
     QString modulePath;    // full path; stays in the saved bundle, never uploaded
     QString moduleVersion;
     QString offset;
+    QString appVersion;    // the build that crashed; empty in reports from before 0.9.5
     QDateTime crashedAt;
     int uptimeSeconds = 0;
 

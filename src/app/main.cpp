@@ -762,7 +762,8 @@ int main(int argc, char *argv[])
 #ifdef DRIFT_HAS_CRASH_HANDLER
     openStartupLog();
     drift::crash::installCrashHandler(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)
-                                      + QStringLiteral("/crashes"));
+                                      + QStringLiteral("/crashes"),
+                                      QStringLiteral(DRIFT_VERSION));
 #endif
     // Offered after an unclean exit: the default graphics API (see GraphicsApiChoice) and no
     // addons, for this run only.

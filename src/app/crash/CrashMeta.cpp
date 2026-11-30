@@ -40,7 +40,7 @@ QJsonObject buildMeta(const CrashInfo &crash, const QString &reasonKey, const Sy
                       int uptimeSeconds)
 {
     QJsonObject app{{QStringLiteral("name"), QStringLiteral("drift")},
-                    {QStringLiteral("version"), capped(system.appVersion)},
+                    {QStringLiteral("version"), capped(crash.appVersion.isEmpty() ? system.appVersion : crash.appVersion)},
                     {QStringLiteral("channel"), capped(system.channel)},
                     {QStringLiteral("arch"), capped(system.arch)}};
     QJsonObject os{{QStringLiteral("name"), capped(system.osName)},
