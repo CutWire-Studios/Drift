@@ -19,7 +19,7 @@ Item {
     readonly property var clips: panel.tracks[trackIndex].clips
     readonly property var leftClip: clips[region.leftClip]
     readonly property var rightClip: clips[region.rightClip]
-    readonly property bool roomy: leftClip && rightClip
+    readonly property bool roomy: !!leftClip && !!rightClip
         && Math.min(leftClip.duration, rightClip.duration) * panel.pxPerSecond >= pillW * 2
     readonly property bool pickerOpen: panel.transitionPicker.visible
         && panel.transitionPicker.trackIndex === trackIndex
