@@ -30,12 +30,17 @@ void applyShadingPaint(SkPaint &paint, const TextPaint &source, const QRectF &bo
 // Trim → dash → sketch, composed inner-to-outer so the write-on trims the original outline, the
 // dash runs along what is left and the jitter is applied last. Null when none applies.
 // `strokeWidthPx` scales the dash pattern and offset; `scale` the sketch lengths.
-sk_sp<SkPathEffect> strokePathEffectFor(const TextShadingLayer &layer, double strokeWidthPx, double scale);
+sk_sp<SkPathEffect> strokePathEffectFor(const TextShadingLayer &layer, double strokeWidthPx, double scale,
+                                        double timeSec = 0.0, double frameRate = 0.0);
 // The layer's corner join (and the miter limit it implies) on a stroke paint.
 void applyStrokeJoin(SkPaint &paint, StrokeJoin join, double miterLimit);
 void applyStrokeCap(SkPaint &paint, StrokeCap cap);
 // The sketch jitter on a fill outline; null when off.
-sk_sp<SkPathEffect> fillPathEffectFor(const TextShadingLayer &layer, double scale);
+sk_sp<SkPathEffect> fillPathEffectFor(const TextShadingLayer &layer, double scale, double timeSec = 0.0,
+                                      double frameRate = 0.0);
+
+// The sketch seed in effect at `timeSec`: the layer's seed, advanced once per `sketchBoilFrames` frames.
+int effectiveSketchSeed(const TextShadingLayer &layer, double timeSec, double frameRate);
 
 // Wraps the layer's draws in a saveLayer when its opacity, blend, knockout, spread or blur asks
 // for one. Blur is left out for strokes and extrudes, which draw sharp. Every begin is matched by

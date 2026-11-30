@@ -598,6 +598,8 @@ bool shapeTimeDrivenPaint(const ShapeStyle &style)
     for (const TextShadingLayer &layer : style.layers) {
         if (!layer.enabled)
             continue;
+        if (layer.sketchBoilFrames > 0)
+            return true;
         if (layer.paint.kind == TextPaintKind::Gradient && !qFuzzyIsNull(layer.paint.gradient.offsetSpeed))
             return true;
         if (layer.paint.kind == TextPaintKind::Effect) {

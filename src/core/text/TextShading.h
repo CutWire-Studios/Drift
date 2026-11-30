@@ -131,6 +131,7 @@ struct TextShadingLayer
     double sketchLength = 0.0;    // SkDiscretePathEffect segment length, px; 0 = off
     double sketchDeviation = 0.0; // px
     int sketchSeed = 0;
+    int sketchBoilFrames = 0; // reseed every N frames for a boiling look; 0 = off
     int extrudeSteps = 8;
     double extrudeAngle = 45.0;
     double extrudeDarken = 0.5;

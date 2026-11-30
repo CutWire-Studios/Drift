@@ -340,6 +340,54 @@ Column {
                         keyframeList: row.keyframes("sketchSeed")
                     }
                 }
+
+                Row {
+                    spacing: 8
+                    readonly property int boilFrames: Number(row.layerData.sketchBoilFrames) || 0
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: qsTr("Boil")
+                        color: Theme.c.shadingLayerRow.foregroundMuted
+                        font.pixelSize: Theme.touchInput && Theme.compact ? Theme.fontSizeSm : Theme.fontSizeXs
+                        font.family: Theme.fontFamily
+                    }
+                    ThemedSwitch {
+                        anchors.verticalCenter: parent.verticalCenter
+                        checked: parent.boilFrames > 0
+                        onToggled: row.setLayer({ "sketchBoilFrames": checked ? 2 : 0 })
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: parent.boilFrames > 0
+                        text: qsTr("every")
+                        color: Theme.c.shadingLayerRow.foregroundMuted
+                        font.pixelSize: Theme.touchInput && Theme.compact ? Theme.fontSizeSm : Theme.fontSizeXs
+                        font.family: Theme.fontFamily
+                    }
+                    ThemedNumberField {
+                        id: boilFramesField
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: parent.boilFrames > 0
+                        width: 72
+                        decimals: 0
+                        step: 1
+                        from: 1
+                        to: 24
+                        Binding on value {
+                            when: !boilFramesField.activeFocus
+                            value: parent.boilFrames || 2
+                        }
+                        onEdited: v => row.setLayer({ "sketchBoilFrames": Math.max(1, Math.min(24, Math.round(v))) })
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: parent.boilFrames > 0
+                        text: qsTr("frames")
+                        color: Theme.c.shadingLayerRow.foregroundMuted
+                        font.pixelSize: Theme.touchInput && Theme.compact ? Theme.fontSizeSm : Theme.fontSizeXs
+                        font.family: Theme.fontFamily
+                    }
+                }
             }
         }
 

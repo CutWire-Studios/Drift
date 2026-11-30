@@ -417,7 +417,7 @@ quint64 textLayersHash(const QList<TextShadingLayer> &layers)
         h = qHashMulti(h, l.id, static_cast<int>(l.kind), paintHash(l.paint), l.opacity, static_cast<int>(l.blend),
                        l.offsetX, l.offsetY, l.blur, l.width, l.spread, static_cast<int>(l.strokeAlign),
                        static_cast<int>(l.dash), static_cast<int>(l.join), static_cast<int>(l.cap), l.miterLimit, l.dashOffset, l.knockout, l.trimStart, l.trimEnd, l.sketchLength,
-                       l.sketchDeviation, l.sketchSeed, l.extrudeSteps, l.extrudeAngle, l.extrudeDarken,
+                       l.sketchDeviation, l.sketchSeed, l.sketchBoilFrames, l.extrudeSteps, l.extrudeAngle, l.extrudeDarken,
                        static_cast<int>(l.scope));
     }
     return h;
@@ -575,6 +575,8 @@ QJsonObject textShadingLayerToJson(const TextShadingLayer &l)
         o.insert(QStringLiteral("sketchLength"), l.sketchLength);
         o.insert(QStringLiteral("sketchDeviation"), l.sketchDeviation);
         o.insert(QStringLiteral("sketchSeed"), l.sketchSeed);
+        if (l.sketchBoilFrames > 0)
+            o.insert(QStringLiteral("sketchBoilFrames"), l.sketchBoilFrames);
     }
     if (l.knockout)
         o.insert(QStringLiteral("knockout"), true);
@@ -616,6 +618,7 @@ TextShadingLayer textShadingLayerFromJson(const QJsonObject &o)
     l.sketchLength = o.value(QStringLiteral("sketchLength")).toDouble(0.0);
     l.sketchDeviation = o.value(QStringLiteral("sketchDeviation")).toDouble(0.0);
     l.sketchSeed = o.value(QStringLiteral("sketchSeed")).toInt(0);
+    l.sketchBoilFrames = qBound(0, o.value(QStringLiteral("sketchBoilFrames")).toInt(0), 24);
     l.knockout = o.value(QStringLiteral("knockout")).toBool(false);
     l.trimStart = o.value(QStringLiteral("trimStart")).toDouble(0.0);
     l.trimEnd = o.value(QStringLiteral("trimEnd")).toDouble(1.0);

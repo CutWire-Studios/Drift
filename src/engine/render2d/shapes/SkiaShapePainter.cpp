@@ -158,7 +158,7 @@ private:
         switch (layer.kind) {
         case TextLayerKind::Fill:
             applyShadingPaint(paint, layer.paint, box, m_timeSec, 1.0, -1.0, m_frameRate);
-            paint.setPathEffect(fillPathEffectFor(layer, m_scale));
+            paint.setPathEffect(fillPathEffectFor(layer, m_scale, m_timeSec, m_frameRate));
             canvas.drawPath(m_path, paint);
             break;
         case TextLayerKind::Stroke: {
@@ -169,7 +169,7 @@ private:
             paint.setStyle(SkPaint::kStroke_Style);
             applyStrokeJoin(paint, layer.join, layer.miterLimit);
             applyStrokeCap(paint, layer.cap);
-            paint.setPathEffect(strokePathEffectFor(layer, width, m_scale));
+            paint.setPathEffect(strokePathEffectFor(layer, width, m_scale, m_timeSec, m_frameRate));
             const StrokeAlign align = effectiveAlign(m_style, layer);
             if (align == StrokeAlign::Center) {
                 paint.setStrokeWidth(float(width));

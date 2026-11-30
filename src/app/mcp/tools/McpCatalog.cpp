@@ -305,6 +305,7 @@ QJsonObject textLayerSchema(const QString &description)
         {QStringLiteral("sketchLength"), numberProp(QStringLiteral("Hand-drawn jitter segment length in px; 0 = off"))},
         {QStringLiteral("sketchDeviation"), numberProp(QStringLiteral("Hand-drawn jitter amount in px"))},
         {QStringLiteral("sketchSeed"), integerProp(QStringLiteral("Jitter seed"))},
+        {QStringLiteral("sketchBoilFrames"), integerProp(QStringLiteral("Reseed the jitter every N frames (1-24) for a boiling hand-drawn look; 0 = off"))},
         {QStringLiteral("knockout"), boolProp(QStringLiteral("A fill that punches through the layers beneath (hollow)"))},
         {QStringLiteral("trimStart"), numberProp(QStringLiteral("Stroke write-on start 0..1"), 0.0, 1.0)},
         {QStringLiteral("trimEnd"), numberProp(QStringLiteral("Stroke write-on end 0..1"), 0.0, 1.0)},

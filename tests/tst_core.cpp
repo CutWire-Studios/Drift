@@ -2260,6 +2260,7 @@ void CoreTest::shapeStyleSerialization()
     stroke.sketchLength = 8.0;
     stroke.sketchDeviation = 2.0;
     stroke.sketchSeed = 7;
+    stroke.sketchBoilFrames = 3;
     clip.shapeStyle.layers.append(drift::shadowLayer(Qt::black, 3.0, 5.0, 10.0, 0.5, QStringLiteral("shadow")));
     clip.shapeStyle.cornerRadius = 18.0;
     clip.shapeStyle.points = 9;
@@ -2306,6 +2307,8 @@ void CoreTest::shapeStyleSerialization()
     QCOMPARE(style.layers[1].sketchLength, 8.0);
     QCOMPARE(style.layers[1].sketchDeviation, 2.0);
     QCOMPARE(style.layers[1].sketchSeed, 7);
+    QCOMPARE(style.layers[1].sketchBoilFrames, 3);
+    QCOMPARE(style.layers[0].sketchBoilFrames, 0);
     QCOMPARE(style.layers[2].kind, drift::TextLayerKind::Shadow);
     QCOMPARE(style.layers[2].offsetY, 5.0);
     QCOMPARE(style.cornerRadius, 18.0);

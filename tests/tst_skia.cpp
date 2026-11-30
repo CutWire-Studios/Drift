@@ -845,6 +845,14 @@ void SkiaTest::shapeTrimAndDashRemoveMass()
     sketchy.layers[1].sketchLength = 6.0;
     sketchy.layers[1].sketchDeviation = 3.0;
     QVERIFY(rasterShape(sketchy, 140, 140) != rasterShape(style, 140, 140));
+
+    sketchy.layers[1].sketchBoilFrames = 2;
+    QCOMPARE(skia::effectiveSketchSeed(sketchy.layers[1], 0.0, 30.0), 0);
+    QCOMPARE(skia::effectiveSketchSeed(sketchy.layers[1], 1.0 / 30.0, 30.0), 0);
+    QCOMPARE(skia::effectiveSketchSeed(sketchy.layers[1], 2.0 / 30.0, 30.0), 1);
+    QCOMPARE(skia::effectiveSketchSeed(sketchy.layers[1], 5.0 / 30.0, 30.0), 2);
+    QVERIFY(rasterShape(sketchy, 140, 140, 1.0, 0.0) != rasterShape(sketchy, 140, 140, 1.0, 4.0 / 30.0));
+    QCOMPARE(rasterShape(sketchy, 140, 140, 1.0, 0.0), rasterShape(sketchy, 140, 140, 1.0, 1.0 / 30.0));
 }
 
 // A shadow layer behind the fill is the fill's silhouette pushed along its offset: the ink's

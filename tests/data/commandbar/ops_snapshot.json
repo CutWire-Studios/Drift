@@ -3504,6 +3504,10 @@
          ],
          "type": "string"
         },
+        "sketchBoilFrames": {
+         "description": "Reseed the jitter every N frames (1-24) for a boiling hand-drawn look; 0 = off",
+         "type": "integer"
+        },
         "sketchDeviation": {
          "description": "Hand-drawn jitter amount in px",
          "type": "number"
@@ -3818,6 +3822,10 @@
            "accent"
           ],
           "type": "string"
+         },
+         "sketchBoilFrames": {
+          "description": "Reseed the jitter every N frames (1-24) for a boiling hand-drawn look; 0 = off",
+          "type": "integer"
          },
          "sketchDeviation": {
           "description": "Hand-drawn jitter amount in px",
@@ -4254,6 +4262,10 @@
         "accent"
        ],
        "type": "string"
+      },
+      "sketchBoilFrames": {
+       "description": "Reseed the jitter every N frames (1-24) for a boiling hand-drawn look; 0 = off",
+       "type": "integer"
       },
       "sketchDeviation": {
        "description": "Hand-drawn jitter amount in px",
@@ -5715,6 +5727,10 @@
          ],
          "type": "string"
         },
+        "sketchBoilFrames": {
+         "description": "Reseed the jitter every N frames (1-24) for a boiling hand-drawn look; 0 = off",
+         "type": "integer"
+        },
         "sketchDeviation": {
          "description": "Hand-drawn jitter amount in px",
          "type": "number"
@@ -6029,6 +6045,10 @@
            "accent"
           ],
           "type": "string"
+         },
+         "sketchBoilFrames": {
+          "description": "Reseed the jitter every N frames (1-24) for a boiling hand-drawn look; 0 = off",
+          "type": "integer"
          },
          "sketchDeviation": {
           "description": "Hand-drawn jitter amount in px",
@@ -6592,6 +6612,10 @@
         "accent"
        ],
        "type": "string"
+      },
+      "sketchBoilFrames": {
+       "description": "Reseed the jitter every N frames (1-24) for a boiling hand-drawn look; 0 = off",
+       "type": "integer"
       },
       "sketchDeviation": {
        "description": "Hand-drawn jitter amount in px",
