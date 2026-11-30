@@ -1,8 +1,10 @@
 #include "ui/preview/PreviewItem.h"
 
+#include "engine/gpu/GlRuntime.h"
 #include "playback/PlaybackEngine.h"
 
 #include <QQuickWindow>
+#include <QSGRendererInterface>
 #include <QSGSimpleTextureNode>
 #include <QSGTexture>
 #include <QScreen>
@@ -14,6 +16,16 @@ PreviewItem::PreviewItem(QQuickItem *parent)
     // The item has no window until it enters a scene, so the cadence hook-up cannot happen
     // here — it happens on every window change, including the first.
     connect(this, &QQuickItem::windowChanged, this, &PreviewItem::bindDisplayCadence);
+    connect(this, &QQuickItem::windowChanged, this, [this](QQuickWindow *win) {
+        if (!win)
+            return;
+        auto report = [win] {
+            if (const QSGRendererInterface *ri = win->rendererInterface())
+                drift::gl::GlRuntime::setGuiSceneGraphIsOpenGL(ri->graphicsApi() == QSGRendererInterface::OpenGL);
+        };
+        report();
+        connect(win, &QQuickWindow::sceneGraphInitialized, this, report, Qt::DirectConnection);
+    });
 }
 
 PreviewItem::~PreviewItem()
@@ -206,6 +218,15 @@ QSGNode *PreviewItem::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData *)
             if (upload.format() != QImage::Format_ARGB32_Premultiplied)
                 upload = upload.convertToFormat(QImage::Format_ARGB32_Premultiplied);
             texture = window()->createTextureFromImage(upload);
+        } else if (window()->rendererInterface()
+                   && window()->rendererInterface()->graphicsApi() != QSGRendererInterface::OpenGL) {
+            // A texture published before the compositor learned this window is not OpenGL.
+            // The next frame arrives as an image.
+            delete node;
+            m_boundTextureId = 0;
+            m_boundTextureSize = {};
+            m_boundImageCacheKey = 0;
+            return nullptr;
         } else {
             // Wraps the compositor's framebuffer texture — no copy, no upload. The GL
             // object stays owned by the engine's presentation ring, so the scene graph

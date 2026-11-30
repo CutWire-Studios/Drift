@@ -315,6 +315,11 @@ public:
     // texture *name* from here resolves in the scene graph's context.
     bool sharesWithGuiContext();
 
+    // Qt Quick on the software or an RHI-only backend cannot wrap a GL texture name even when
+    // the contexts share, so the preview reports its window's backend here and the compositor
+    // reads back instead.
+    static void setGuiSceneGraphIsOpenGL(bool isOpenGL);
+
     QOpenGLExtraFunctions *functions();
 
     // Compiled programs are cached by key + source signature.

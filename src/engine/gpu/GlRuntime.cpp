@@ -1,3 +1,4 @@
+#include <atomic>
 #include "engine/gpu/GlRuntime.h"
 #include "engine/EngineTuning.h"
 #include "engine/gpu/effects/FrameHistory.h"
@@ -1518,9 +1519,16 @@ bool GlRuntime::available()
     return ensureReady();
 }
 
+static std::atomic<bool> g_guiSceneGraphIsOpenGL{true};
+
+void GlRuntime::setGuiSceneGraphIsOpenGL(bool isOpenGL)
+{
+    g_guiSceneGraphIsOpenGL.store(isOpenGL);
+}
+
 bool GlRuntime::sharesWithGuiContext()
 {
-    return ensureReady() && m_sharesWithGui;
+    return ensureReady() && m_sharesWithGui && g_guiSceneGraphIsOpenGL.load();
 }
 
 bool GlRuntime::exec(const std::function<void()> &fn)
