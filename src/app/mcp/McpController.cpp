@@ -6359,7 +6359,7 @@ QJsonObject McpController::assemble(const QJsonArray &edl, int trackIndex, bool 
         const QJsonObject range{{QStringLiteral("start"), e.value(QStringLiteral("start"))},
                                 {QStringLiteral("end"), e.value(QStringLiteral("end"))}};
         if (runs.isEmpty() || runs.last().asset != asset)
-            runs.append({asset, {}});
+            runs.append(Run{asset, {}});
         runs.last().ranges.append(range);
     }
     if (runs.isEmpty())

@@ -263,7 +263,7 @@ void diffTimeline(const QString &sequence, const QList<Track> &from, const QList
         for (int c = 0; c < from.at(t).clips.size(); ++c)
             if (!after.contains(fromKeys.at(t).at(c))) {
                 const Clip &clip = from.at(t).clips.at(c);
-                diff.clips.append({clip.id, sequence, QStringLiteral("removed"), t, -1, {}, clip.name, {}});
+                diff.clips.append(ClipDiff{clip.id, sequence, QStringLiteral("removed"), t, -1, {}, clip.name, {}});
             }
 
     QHash<QString, int> trackBefore;
@@ -276,7 +276,7 @@ void diffTimeline(const QString &sequence, const QList<Track> &from, const QList
         trackAfter.insert(key);
         const auto was = trackBefore.constFind(key);
         if (was == trackBefore.constEnd()) {
-            diff.tracks.append({track.id, sequence, QStringLiteral("added"), t, {}});
+            diff.tracks.append(TrackDiff{track.id, sequence, QStringLiteral("added"), t, {}});
             continue;
         }
         const QStringList fields = changedTrackFields(from.at(*was), track, *was, t);
@@ -285,7 +285,7 @@ void diffTimeline(const QString &sequence, const QList<Track> &from, const QList
     }
     for (int t = 0; t < from.size(); ++t)
         if (!trackAfter.contains(trackKey(from.at(t), t)))
-            diff.tracks.append({from.at(t).id, sequence, QStringLiteral("removed"), t, {}});
+            diff.tracks.append(TrackDiff{from.at(t).id, sequence, QStringLiteral("removed"), t, {}});
 }
 
 } // namespace
