@@ -130,6 +130,7 @@ struct Clip
     QString emoji;
 
     BlendMode blendMode = BlendMode::Normal;
+    bool preservePitch = true;
     double speed = 1.0; // 1.0 = realtime; >1 faster, <1 slower
     // Variable rate across the clip. When set it supersedes `speed` outright rather than
     // multiplying with it, so there is only ever one number describing the rate at a given

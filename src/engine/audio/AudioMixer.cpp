@@ -101,8 +101,8 @@ drift::TimeUs framesToUs(int frames, int sampleRate)
 quint64 clipAudioIdentity(const drift::Clip &clip)
 {
     return qHashMulti(0, clip.path, clip.srcIn, clip.srcOut, clip.timelineStart, clip.timelineDuration,
-                      clip.reverse, clip.speed, clip.speedCurve.isEmpty(), clip.speedCurve.speedAt(0.0),
-                      clip.speedCurve.speedAt(0.25), clip.speedCurve.speedAt(0.5),
+                      clip.reverse, clip.preservePitch, clip.speed, clip.speedCurve.isEmpty(),
+                      clip.speedCurve.speedAt(0.0), clip.speedCurve.speedAt(0.25), clip.speedCurve.speedAt(0.5),
                       clip.speedCurve.speedAt(0.75), clip.speedCurve.speedAt(1.0));
 }
 
@@ -285,7 +285,9 @@ void AudioMixer::readClipAudio(QVector<float> &out, const drift::Clip &clip, qui
     // For a reversed clip this is already the source position of the first sample in playback
     // order, which is exactly what the retimer's cursor means; it walks backwards from there.
     block.sourceStartUs = toSource(playStartUs);
-    block.tempo = tempo;
+    // Varispeed needs the magnitude of a reversed curve; the pull handles direction.
+    block.tempo = !clip.preservePitch && clip.reverse && clip.hasSpeedCurve() ? std::abs(tempo) : tempo;
+    block.preservePitch = clip.preservePitch;
     block.reverse = clip.reverse;
 
     const QString path = clip.path;
