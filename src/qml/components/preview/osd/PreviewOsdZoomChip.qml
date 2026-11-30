@@ -8,7 +8,7 @@ Item {
     property var viewport
 
     visible: !!chip.viewport && (chip.viewport.viewMoved || EditorState.preview.maskingTool !== "")
-    width: visible ? zoomOut.width + zoomLabel.width + zoomIn.width : 0
+    width: visible ? zoomOut.width + zoomLabel.width + zoomIn.width + zoomFit.width : 0
     height: Theme.iconButtonSize
 
     IconButton {
@@ -58,5 +58,14 @@ Item {
         variant: "text"
         tooltip: qsTr("Zoom in")
         onClicked: chip.viewport.zoomAt(chip.viewport.width / 2, chip.viewport.height / 2, 1.25)
+    }
+
+    IconButton {
+        id: zoomFit
+        anchors.left: zoomIn.right
+        glyph: Theme.icons.zoomFit
+        variant: "text"
+        tooltip: qsTr("Fit and centre")
+        onClicked: chip.viewport.resetView()
     }
 }
