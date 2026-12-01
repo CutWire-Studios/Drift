@@ -9,7 +9,6 @@ Row {
     signal heightEdited(real value)
 
     spacing: Theme.spacingSm
-    visible: aspect.item.kind === "aspect"
 
     ThemedNumberField {
         id: aspectW

@@ -26,20 +26,33 @@ Column {
         onRemoveRequested: EditorState.removeGuideItem(row.setId, row.item.id)
     }
 
-    GuidesPopoverLinePosition {
-        item: row.item
-        onEdited: f => row.set("pos", f)
+    // Only the fields of this item's kind exist: the others would bind keys the item doesn't have.
+    Loader {
+        active: row.item.kind === "v" || row.item.kind === "h"
+        visible: active
+        sourceComponent: GuidesPopoverLinePosition {
+            item: row.item
+            onEdited: f => row.set("pos", f)
+        }
     }
 
-    GuidesPopoverMarginFields {
-        item: row.item
-        onEdited: (key, fraction) => row.set(key, fraction)
+    Loader {
+        active: row.item.kind === "rect"
+        visible: active
+        sourceComponent: GuidesPopoverMarginFields {
+            item: row.item
+            onEdited: (key, fraction) => row.set(key, fraction)
+        }
     }
 
-    GuidesPopoverAspectFields {
-        item: row.item
-        onWidthEdited: v => row.set("aspectW", v)
-        onHeightEdited: v => row.set("aspectH", v)
+    Loader {
+        active: row.item.kind === "aspect"
+        visible: active
+        sourceComponent: GuidesPopoverAspectFields {
+            item: row.item
+            onWidthEdited: v => row.set("aspectW", v)
+            onHeightEdited: v => row.set("aspectH", v)
+        }
     }
 
     GuidesPopoverColorRow {
