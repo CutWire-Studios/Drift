@@ -14,8 +14,10 @@ Item {
     Connections {
         target: mock
         function onReadyChanged() {
-            if (mock.ready)
+            if (mock.ready) {
                 EditorState.addTextClip("Make it yours", 1)
+                host.setTextStyleKey("scroll", "rollUp")
+            }
         }
     }
 

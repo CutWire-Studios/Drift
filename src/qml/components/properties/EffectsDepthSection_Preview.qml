@@ -2,13 +2,22 @@ import QtQuick
 import Drift
 
 Item {
+    id: root
+
     implicitWidth: 360
     implicitHeight: 420
 
-    readonly property bool previewReady: mock.ready
+    property bool effectAdded: false
+    readonly property bool previewReady: mock.ready && root.effectAdded
 
     PreviewMockData {
         id: mock
+
+        // The section only shows while the selected clip carries an effect that needs it.
+        onReadyChanged: if (ready) {
+            EditorState.addEffect(EditorState.selectedTrack, EditorState.selectedClip, "depth.fog")
+            root.effectAdded = true
+        }
     }
 
     EffectsDepthSection {

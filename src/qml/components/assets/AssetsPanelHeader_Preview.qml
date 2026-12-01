@@ -11,22 +11,26 @@ Item {
 
         AssetsPanelHeader {
             width: parent.width
+            height: Theme.panelHeaderHeight
             title: "Media"
             showActions: true
         }
         AssetsPanelHeader {
             width: parent.width
+            height: Theme.panelHeaderHeight
             title: "Media"
             showActions: true
             importing: true
         }
         AssetsPanelHeader {
             width: 240
+            height: Theme.panelHeaderHeight
             title: "Media"
             showActions: true
         }
         AssetsPanelHeader {
             width: parent.width
+            height: Theme.panelHeaderHeight
             title: "Text"
         }
     }

@@ -34,6 +34,7 @@ Item {
             id: section
             width: parent.width
             inspector: host
+            expanded: true
         }
     }
 }

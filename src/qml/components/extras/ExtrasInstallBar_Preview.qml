@@ -3,19 +3,42 @@ import Drift
 
 Item {
     implicitWidth: 760
-    implicitHeight: 200
+    implicitHeight: 160
 
-    ExtrasStore {
-        id: mockStore
-
-        visible: false
-        selection: ({ "sample.addon": true })
+    // The real store prunes selections that are not in the catalogue, and the catalogue is empty
+    // offline, so the bar is fed plain selection state here. Queue mode needs real downloads.
+    component FakeStore: QtObject {
+        property var selectedIds: []
+        readonly property bool selecting: selectedIds.length > 0
+        readonly property bool detailOpen: false
+        property var transfers: ({})
+        function clearSelection() {
+        }
     }
 
-    ExtrasInstallBar {
+    FakeStore {
+        id: one
+        selectedIds: ["preview.one"]
+    }
+
+    FakeStore {
+        id: several
+        selectedIds: ["preview.one", "preview.two", "preview.three"]
+    }
+
+    Column {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        store: mockStore
+        spacing: Theme.spacingLg
+
+        ExtrasInstallBar {
+            width: parent.width
+            store: one
+        }
+        ExtrasInstallBar {
+            width: parent.width
+            store: several
+        }
     }
 }

@@ -15,6 +15,7 @@ Item {
             height: 40
 
             MediaAssetsListLabels {
+                width: parent.width
                 assetName: "sunset-waves.mp4"
                 kind: "video"
                 duration: "0:10"
@@ -25,6 +26,7 @@ Item {
             height: 40
 
             MediaAssetsListLabels {
+                width: parent.width
                 assetName: "interview-take-3.mov"
                 kind: "video"
                 duration: "2:31"
@@ -37,6 +39,7 @@ Item {
             height: 40
 
             MediaAssetsListLabels {
+                width: parent.width
                 assetName: "B-roll"
                 folder: true
             }

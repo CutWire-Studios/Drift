@@ -14,8 +14,10 @@ Item {
     Connections {
         target: mock
         function onReadyChanged() {
-            if (mock.ready)
+            if (mock.ready) {
                 EditorState.addTextClip("Make it yours", 1)
+                host.setTextGroupKey("accent", "rule", "everyNth")
+            }
         }
     }
 
@@ -34,6 +36,7 @@ Item {
             id: section
             width: parent.width
             inspector: host
+            expanded: true
         }
     }
 }

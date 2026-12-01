@@ -19,5 +19,8 @@ Item {
         y: Theme.spacingLg
     }
 
+    // The overlay is hidden until the stats are switched on (Debug info, Playback tab).
+    Component.onCompleted: EditorState.playback.stats.active = true
+
     onPreviewReadyChanged: if (previewReady) EditorState.playing = true
 }

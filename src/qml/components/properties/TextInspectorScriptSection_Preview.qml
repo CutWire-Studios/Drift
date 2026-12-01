@@ -14,8 +14,11 @@ Item {
     Connections {
         target: mock
         function onReadyChanged() {
-            if (mock.ready)
+            if (mock.ready) {
                 EditorState.addTextClip("Make it yours", 1)
+                EditorState.setTextScript(EditorState.selectedTrack, EditorState.selectedClip,
+                                          EditorState.textScriptPresets()[0].script)
+            }
         }
     }
 

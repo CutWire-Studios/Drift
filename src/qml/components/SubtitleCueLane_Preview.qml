@@ -10,6 +10,12 @@ Item {
     PreviewMockData {
         id: mock
         subtitles: true
+
+        // The lane only shows while the selected subtitle clip is being edited.
+        onReadyChanged: if (ready) {
+            EditorState.subtitleEditing = true
+            EditorState.playheadSeconds = 2
+        }
     }
 
     SubtitleCueLane {
