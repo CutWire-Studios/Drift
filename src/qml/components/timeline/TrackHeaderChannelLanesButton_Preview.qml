@@ -18,13 +18,13 @@ Item {
         }
     }
 
-    // A real header always has its track, so create the buttons only once the mock has placed clips.
+    // A real header repeats over the tracks, so create one button per existing track.
     Row {
         anchors.centerIn: parent
         spacing: Theme.spacingLg
 
         Repeater {
-            model: mock.ready ? 2 : 0
+            model: mock.ready ? Math.min(2, stubColumn.tracks.length) : 0
 
             Item {
                 required property int index

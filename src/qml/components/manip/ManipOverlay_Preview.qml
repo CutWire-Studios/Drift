@@ -31,10 +31,16 @@ Item {
             ManipOverlay {
                 anchors.fill: parent
                 hint: "Tap a handle to start."
+                // Like the real tools: a container as wide as the overlay, so the bar's width doesn't loop through the Loader.
                 touchBar: Component {
-                    TouchContextBar {
-                        anchors.bottom: parent.bottom
-                        anchors.horizontalCenter: parent.horizontalCenter
+                    Item {
+                        width: 380
+                        height: bar.height
+
+                        TouchContextBar {
+                            id: bar
+                            x: (parent.width - width) / 2
+                        }
                     }
                 }
             }
