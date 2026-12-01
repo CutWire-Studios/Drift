@@ -1,0 +1,16 @@
+import QtQuick
+import Drift
+
+Item {
+    implicitWidth: 300
+    implicitHeight: 120
+
+    ThemedToolTip {
+        parent: Overlay.overlay
+        x: 40
+        y: 20
+        visible: true
+        timeout: -1
+        text: "A plain tooltip"
+    }
+}

@@ -1,0 +1,19 @@
+import QtQuick
+import Drift
+
+Item {
+    implicitWidth: 460
+    implicitHeight: 220
+
+    RichToolTip {
+        parent: Overlay.overlay
+        x: 20
+        y: 20
+        visible: true
+        timeout: -1
+        title: "Split clip"
+        body: "Cuts the selected clip at the playhead."
+        shortcut: "Ctrl+B"
+        state: "Enabled"
+    }
+}

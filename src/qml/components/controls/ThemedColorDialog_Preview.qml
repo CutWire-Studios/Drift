@@ -1,0 +1,16 @@
+import QtQuick
+import Drift
+
+Item {
+    implicitWidth: 560
+    implicitHeight: 560
+
+    ThemedColorDialog {
+        id: dlg
+        parent: Overlay.overlay
+        title: "Pick a colour"
+        selectedColor: "#ff6a3d"
+    }
+
+    Component.onCompleted: dlg.open()
+}

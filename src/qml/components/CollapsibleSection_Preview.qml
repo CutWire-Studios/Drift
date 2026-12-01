@@ -1,0 +1,34 @@
+import QtQuick
+import Drift
+
+Column {
+    implicitWidth: 360
+    padding: Theme.spacingMd
+    spacing: Theme.spacingMd
+
+    CollapsibleSection {
+        width: parent.width - 2 * Theme.spacingMd
+        title: "Expanded"
+        tooltip: "An expanded section"
+        ThemedLabel { text: "Section content"; tone: "default" }
+    }
+    CollapsibleSection {
+        width: parent.width - 2 * Theme.spacingMd
+        title: "Collapsed"
+        expanded: false
+        ThemedLabel { text: "Hidden content"; tone: "default" }
+    }
+    CollapsibleSection {
+        width: parent.width - 2 * Theme.spacingMd
+        title: "With switch"
+        showSwitch: true
+        switchChecked: true
+        ThemedLabel { text: "Switchable content"; tone: "default" }
+    }
+    CollapsibleSection {
+        width: parent.width - 2 * Theme.spacingMd
+        title: "Not collapsible"
+        collapsible: false
+        ThemedLabel { text: "Always shown"; tone: "default" }
+    }
+}
