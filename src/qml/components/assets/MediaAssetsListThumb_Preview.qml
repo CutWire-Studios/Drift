@@ -14,7 +14,7 @@ Item {
         }
         MediaAssetsListThumb {
             kind: "video"
-            liveThumbnailPath: PreviewMediaDir + "/sunset-waves.mp4"
+            liveThumbnailPath: ":/app/drift.png"
         }
         MediaAssetsListThumb {
             kind: "video"

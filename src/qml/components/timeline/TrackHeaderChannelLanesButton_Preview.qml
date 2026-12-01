@@ -18,26 +18,24 @@ Item {
         }
     }
 
+    // A real header always has its track, so create the buttons only once the mock has placed clips.
     Row {
         anchors.centerIn: parent
         spacing: Theme.spacingLg
 
-        Item {
-            width: 24
-            height: 24
-            TrackHeaderChannelLanesButton {
-                column: stubColumn
-                trackIndex: 0
-                shown: true
-            }
-        }
-        Item {
-            width: 24
-            height: 24
-            TrackHeaderChannelLanesButton {
-                column: stubColumn
-                trackIndex: 1
-                shown: true
+        Repeater {
+            model: mock.ready ? 2 : 0
+
+            Item {
+                required property int index
+
+                width: 24
+                height: 24
+                TrackHeaderChannelLanesButton {
+                    column: stubColumn
+                    trackIndex: parent.index
+                    shown: true
+                }
             }
         }
     }

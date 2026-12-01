@@ -18,6 +18,8 @@ Item {
             { id: "g2", label: "Scanlines", category: "glitch" }
         ]
         cardDelegate: Rectangle {
+            required property var modelData
+
             width: grid.cardSize
             height: grid.cardSize
             radius: Theme.radiusMd
@@ -25,7 +27,7 @@ Item {
 
             ThemedLabel {
                 anchors.centerIn: parent
-                text: parent.modelData.label
+                text: modelData.label
             }
         }
     }

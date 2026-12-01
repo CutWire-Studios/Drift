@@ -24,13 +24,13 @@ Item {
             width: parent.width
             modelData: ({ title: "Cinematic whoosh", status: "failed", bytesTotal: 0, progress: 0,
                           finished: true, retryable: true, itemId: "c", kind: "sfx",
-                          destinationDir: "" })
+                          destinationDir: "", errorMessage: "Network error" })
         }
         DownloadsJobRow {
             width: parent.width
             modelData: ({ title: "Font pack", status: "preparing", bytesTotal: 0, progress: 0,
                           finished: false, retryable: false, itemId: "d", kind: "font",
-                          destinationDir: "" })
+                          destinationDir: "", phase: "Preparing" })
         }
     }
 }
