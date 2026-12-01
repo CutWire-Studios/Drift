@@ -1,13 +1,17 @@
 import QtQuick
 import Drift
 
-Row {
+Item {
     implicitWidth: 320
     implicitHeight: 60
-    spacing: Theme.spacingLg
-    padding: Theme.spacingMd
 
-    GuidesPopoverPercentField { fraction: 0 }
-    GuidesPopoverPercentField { fraction: 0.333 }
-    GuidesPopoverPercentField { fraction: 1 }
+    Row {
+        anchors.fill: parent
+        spacing: Theme.spacingLg
+        padding: Theme.spacingMd
+
+        GuidesPopoverPercentField { fraction: 0 }
+        GuidesPopoverPercentField { fraction: 0.333 }
+        GuidesPopoverPercentField { fraction: 1 }
+    }
 }

@@ -1,12 +1,16 @@
 import QtQuick
 import Drift
 
-Column {
+Item {
     implicitWidth: 320
     implicitHeight: 200
-    padding: Theme.spacingMd
-    spacing: Theme.spacingMd
 
-    TextStylePackPicker { width: parent.width - 2 * Theme.spacingMd }
-    TextStylePackPicker { width: parent.width - 2 * Theme.spacingMd; packId: EditorState.textPresets()[0].id }
+    Column {
+        anchors.fill: parent
+        padding: Theme.spacingMd
+        spacing: Theme.spacingMd
+
+        TextStylePackPicker { width: parent.width - 2 * Theme.spacingMd }
+        TextStylePackPicker { width: parent.width - 2 * Theme.spacingMd; packId: EditorState.textPresets()[0].id }
+    }
 }

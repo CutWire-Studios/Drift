@@ -1,12 +1,16 @@
 import QtQuick
 import Drift
 
-Column {
+Item {
     implicitWidth: 320
     implicitHeight: 120
-    spacing: Theme.spacingLg
-    padding: Theme.spacingMd
 
-    MaskModeChips { }
-    MaskModeChips { touch: true }
+    Column {
+        anchors.fill: parent
+        spacing: Theme.spacingLg
+        padding: Theme.spacingMd
+
+        MaskModeChips { }
+        MaskModeChips { touch: true }
+    }
 }

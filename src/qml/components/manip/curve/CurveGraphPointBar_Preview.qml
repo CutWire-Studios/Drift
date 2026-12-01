@@ -1,38 +1,42 @@
 import QtQuick
 import Drift
 
-Column {
+Item {
     implicitWidth: 560
     implicitHeight: 280
-    spacing: Theme.spacingLg
-    padding: Theme.spacingMd
 
-    Repeater {
-        model: ["cubic", "polyline", "speed"]
+    Column {
+        anchors.fill: parent
+        spacing: Theme.spacingLg
+        padding: Theme.spacingMd
 
-        Item {
-            id: cell
-            required property string modelData
-            width: 520
-            height: 80
+        Repeater {
+            model: ["cubic", "polyline", "speed"]
 
-            CurveGraphModel {
-                id: curve
-            }
+            Item {
+                id: cell
+                required property string modelData
+                width: 520
+                height: 80
 
-            Component.onCompleted: {
-                if (modelData === "cubic")
-                    curve.setupCubic(false)
-                else if (modelData === "polyline")
-                    curve.setupPolyline()
-                else
-                    curve.setupSpeed(0.1, 100)
-            }
+                CurveGraphModel {
+                    id: curve
+                }
 
-            CurveGraphPointBar {
-                anchors.centerIn: parent
-                graph: curve
-                backendName: cell.modelData
+                Component.onCompleted: {
+                    if (modelData === "cubic")
+                        curve.setupCubic(false)
+                    else if (modelData === "polyline")
+                        curve.setupPolyline()
+                    else
+                        curve.setupSpeed(0.1, 100)
+                }
+
+                CurveGraphPointBar {
+                    anchors.centerIn: parent
+                    graph: curve
+                    backendName: cell.modelData
+                }
             }
         }
     }

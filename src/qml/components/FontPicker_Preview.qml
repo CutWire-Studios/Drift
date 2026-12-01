@@ -1,11 +1,15 @@
 import QtQuick
 import Drift
 
-Column {
+Item {
     implicitWidth: 280
-    padding: Theme.spacingMd
-    spacing: Theme.spacingMd
 
-    FontPicker { width: parent.width - 2 * Theme.spacingMd }
-    FontPicker { width: parent.width - 2 * Theme.spacingMd; family: "Inter" }
+    Column {
+        anchors.fill: parent
+        padding: Theme.spacingMd
+        spacing: Theme.spacingMd
+
+        FontPicker { width: parent.width - 2 * Theme.spacingMd }
+        FontPicker { width: parent.width - 2 * Theme.spacingMd; family: "Inter" }
+    }
 }

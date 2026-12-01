@@ -1,21 +1,25 @@
 import QtQuick
 import Drift
 
-Column {
+Item {
     implicitWidth: 560
     implicitHeight: 280
-    spacing: Theme.spacingLg
-    padding: Theme.spacingMd
 
-    TouchContextBar { }
-    TouchContextBar {
-        chips: ["lockRatio", "constrain", "fromCenter", "snap", "breakHandle", "exclude"]
-        lockRatio: true
-        snap: false
-    }
-    TouchContextBar {
-        chips: ["snap"]
+    Column {
+        anchors.fill: parent
+        spacing: Theme.spacingLg
+        padding: Theme.spacingMd
 
-        ThemedChip { text: qsTr("Done") }
+        TouchContextBar { }
+        TouchContextBar {
+            chips: ["lockRatio", "constrain", "fromCenter", "snap", "breakHandle", "exclude"]
+            lockRatio: true
+            snap: false
+        }
+        TouchContextBar {
+            chips: ["snap"]
+
+            ThemedChip { text: qsTr("Done") }
+        }
     }
 }
