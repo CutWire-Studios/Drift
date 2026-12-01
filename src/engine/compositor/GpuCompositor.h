@@ -83,18 +83,26 @@ struct GpuShaderAnim
     drift::TimeUs timeUs = 0;
 };
 
-// A text clip whose fill or stroke is a video: `matte` is the text's coverage for the video-filled
-// layers (white on clear, the same size as the layer's `vector`), and the GPU shows `video` through it
-// over the rest of the text. `box` and `baseSize` are in the raster's pixels at the size the matte was built.
-struct GpuTextFill
+// One video layer of a text clip, bottom first: `matte` is the layer's coverage (white on clear, the
+// same size as the layer's `vector`) and the GPU shows `video` through it over everything beneath,
+// then draws `above` (the layers up to the next video layer, null for none) over the result.
+struct GpuTextFillStep
 {
     PreviewVideoFrame video;
     std::shared_ptr<const drift::skia::VectorPainter> matte;
+    std::shared_ptr<const drift::skia::VectorPainter> above;
+    drift::TextTexture texture;
+};
+
+// A text clip whose fill or stroke is a video: `vector` holds the layers beneath the first video
+// layer. `box` and `baseSize` are in the raster's pixels at the size the mattes were built.
+struct GpuTextFill
+{
+    QList<GpuTextFillStep> steps;
     QRectF box;
     QSize baseSize;
-    drift::TextTexture texture;
 
-    bool active() const { return matte && video.isValid(); }
+    bool active() const { return !steps.isEmpty(); }
 };
 
 // A text clip's glyph index raster, built only when an effect on the clip asks for it: the same size

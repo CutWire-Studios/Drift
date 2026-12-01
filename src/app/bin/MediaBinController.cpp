@@ -1597,9 +1597,12 @@ QJsonObject MediaBinController::validateProject(int limit) const
     QHash<QString, int> uses;
     const auto countUses = [&](const QList<drift::Track> &tracks) {
         for (const drift::Track &track : tracks)
-            for (const drift::Clip &clip : track.clips)
+            for (const drift::Clip &clip : track.clips) {
                 if (!clip.assetId.isEmpty())
                     ++uses[clip.assetId];
+                for (const QString &fillId : drift::videoFillAssetIds(clip.textStyle.layers))
+                    ++uses[fillId];
+            }
     };
     countUses(project.rootTracks());
     for (const QString &id : project.sequenceIds())
@@ -1788,9 +1791,12 @@ QHash<QString, int> clipsPerAsset(const drift::Project &project)
     QHash<QString, int> uses;
     const auto count = [&](const QList<drift::Track> &tracks) {
         for (const drift::Track &track : tracks)
-            for (const drift::Clip &clip : track.clips)
+            for (const drift::Clip &clip : track.clips) {
                 if (!clip.assetId.isEmpty())
                     ++uses[clip.assetId];
+                for (const QString &fillId : drift::videoFillAssetIds(clip.textStyle.layers))
+                    ++uses[fillId];
+            }
     };
     count(project.rootTracks());
     for (const QString &id : project.sequenceIds())

@@ -173,6 +173,7 @@ private slots:
     void animatorCompositionOrder();
     void trackingLineAdjust();
     void textVideoFillRoundTrip();
+    void textVideoFillMigratesToBinAsset();
     void textVideoFillTiming();
     void textVideoFillTransformFitsTheBox();
     void karaokeEnvelopeCoverage();
@@ -1485,7 +1486,7 @@ void CoreTest::subtitleCueSerialization()
 
 void CoreTest::subtitleCueWordsRoundTripAndLegacy()
 {
-    QCOMPARE(drift::Project::kCurrentVersion, 44);
+    QCOMPARE(drift::Project::kCurrentVersion, 45);
     drift::Project project;
     project.tracks().clear();
     project.tracks().append(drift::Track{.type = drift::TrackType::Subtitle});
@@ -1506,7 +1507,7 @@ void CoreTest::subtitleCueWordsRoundTripAndLegacy()
     project.tracks()[0].clips.append(clip);
 
     QJsonObject json = project.toJson();
-    QCOMPARE(json.value(QStringLiteral("version")).toInt(), 44);
+    QCOMPARE(json.value(QStringLiteral("version")).toInt(), 45);
     QString error;
     drift::Project loaded = drift::Project::fromJson(json, &error);
     QVERIFY2(error.isEmpty(), qPrintable(error));
@@ -2864,7 +2865,7 @@ void CoreTest::sourceLabAnnotationsRoundTrip()
 
     const QJsonObject json = project.toJson();
     QCOMPARE(json.value(QStringLiteral("version")).toInt(), drift::Project::kCurrentVersion);
-    QCOMPARE(drift::Project::kCurrentVersion, 44);
+    QCOMPARE(drift::Project::kCurrentVersion, 45);
 
     QString error;
     const drift::Project loaded = drift::Project::fromJson(json, &error);
@@ -8322,6 +8323,49 @@ void CoreTest::captionLibraryPresetsBehave()
     QVERIFY(TextAnimationPresetCatalog::instance().presetForId(active.emphasisAnimation).has_value());
 }
 
+// A version 44 file names a text video fill by path. The path of a bin asset becomes a reference to
+// it, and a path the bin does not hold keeps playing from where it was.
+void CoreTest::textVideoFillMigratesToBinAsset()
+{
+    drift::Project project;
+    drift::MediaAsset media;
+    media.id = QStringLiteral("bin-video");
+    media.name = QStringLiteral("loop.mp4");
+    media.kind = drift::MediaKind::Video;
+    media.path = QStringLiteral("/media/loop.mp4");
+    project.addAsset(media);
+
+    const auto videoLayer = [](const QString &path) {
+        drift::TextShadingLayer layer = drift::solidFillLayer(Qt::white);
+        layer.paint.kind = drift::TextPaintKind::Texture;
+        layer.paint.texture.source = drift::TextTextureSource::Video;
+        layer.paint.texture.path = path;
+        return layer;
+    };
+    drift::Clip clip;
+    clip.id = QStringLiteral("text");
+    clip.type = drift::ClipType::Text;
+    clip.textStyle.layers = {videoLayer(QStringLiteral("/media/loop.mp4")), videoLayer(QStringLiteral("/elsewhere/other.mp4"))};
+    drift::Track track{.type = drift::TrackType::Text};
+    track.clips.append(clip);
+    project.tracks() = {track};
+
+    QJsonObject json = project.toJson();
+    json.insert(QStringLiteral("version"), 44);
+    drift::Project loaded = drift::Project::fromJson(json);
+    const QList<drift::TextShadingLayer> &layers = loaded.tracks().at(0).clips.at(0).textStyle.layers;
+    QCOMPARE(layers.at(0).paint.texture.assetId, QStringLiteral("bin-video"));
+    QVERIFY(layers.at(0).paint.texture.path.isEmpty());
+    QVERIFY(layers.at(1).paint.texture.assetId.isEmpty());
+    QCOMPARE(layers.at(1).paint.texture.path, QStringLiteral("/elsewhere/other.mp4"));
+    QCOMPARE(loaded.textureSourcePath(layers.at(0).paint.texture), QStringLiteral("/media/loop.mp4"));
+    QCOMPARE(loaded.textureSourcePath(layers.at(1).paint.texture), QStringLiteral("/elsewhere/other.mp4"));
+
+    // The current version round-trips the reference untouched.
+    const drift::Project again = drift::Project::fromJson(loaded.toJson());
+    QCOMPARE(again.tracks().at(0).clips.at(0).textStyle.layers.at(0).paint.texture.assetId, QStringLiteral("bin-video"));
+}
+
 void CoreTest::textVideoFillRoundTrip()
 {
     drift::TextShadingLayer layer = drift::solidFillLayer(Qt::white);
@@ -8355,8 +8399,22 @@ void CoreTest::textVideoFillRoundTrip()
     QVERIFY(!still.contains(QStringLiteral("source")) && !still.contains(QStringLiteral("videoLoop")));
     QVERIFY(!drift::videoFillOf(layer));
     QVERIFY(drift::textLayersHash({layer}) != drift::textLayersHash({back}));
-    QVERIFY(!drift::firstVideoFillLayer({drift::solidFillLayer(Qt::white)}));
-    QVERIFY(drift::firstVideoFillLayer({drift::solidFillLayer(Qt::white), back}));
+    QVERIFY(drift::videoFillLayerIndices({drift::solidFillLayer(Qt::white)}).isEmpty());
+    QCOMPARE(drift::videoFillLayerIndices({drift::solidFillLayer(Qt::white), back}), QList<int>{1});
+    drift::TextShadingLayer hidden = back;
+    hidden.enabled = false;
+    QCOMPARE(drift::videoFillLayerIndices({back, drift::solidFillLayer(Qt::white), hidden, back}), (QList<int>{0, 3}));
+
+    // A bin asset replaces the path, survives the round trip, and is the fill without a path.
+    drift::TextShadingLayer bin = back;
+    bin.paint.texture.path.clear();
+    bin.paint.texture.assetId = QStringLiteral("asset-1");
+    const drift::TextShadingLayer binBack = drift::textShadingLayerFromJson(drift::textShadingLayerToJson(bin));
+    QCOMPARE(binBack.paint.texture.assetId, QStringLiteral("asset-1"));
+    QVERIFY(binBack.paint.texture.path.isEmpty());
+    QVERIFY(drift::videoFillOf(binBack));
+    QVERIFY(drift::textLayersHash({bin}) != drift::textLayersHash({back}));
+    QCOMPARE(drift::videoFillAssetIds({bin, back, drift::solidFillLayer(Qt::white)}), QStringList{QStringLiteral("asset-1")});
 
     // The knockout panel flag survives the style round trip.
     drift::TextStyle style;

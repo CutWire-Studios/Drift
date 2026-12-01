@@ -1908,6 +1908,16 @@ Values are the document text. `$palette` and `$semantic` references are unresolv
 | model3DInspector | foreground | $semantic.panel.foreground | $semantic.panel.foreground |
 | model3DInspector | foregroundMuted | $semantic.mutedForeground | $semantic.mutedForeground |
 | model3DInspector | iconWarning | $semantic.warning | $semantic.warning |
+| binAssetPicker | background | $semantic.surface.panel | $semantic.surface.panel |
+| binAssetPicker | borderWidth | $metrics.borderWidth | $metrics.borderWidth |
+| binAssetPicker | border | $semantic.panel.border | $semantic.panel.border |
+| binAssetPicker | radius | $metrics.radius.md | $metrics.radius.md |
+| binAssetPicker | rowRadius | $metrics.radius.sm | $metrics.radius.sm |
+| binAssetPicker | rowHover | $semantic.panel.muted | $semantic.panel.muted |
+| binAssetPicker | rowSelected | $semantic.panel.accent | $semantic.panel.accent |
+| binAssetPicker | foreground | $semantic.panel.foreground | $semantic.panel.foreground |
+| binAssetPicker | foregroundMuted | $semantic.mutedForeground | $semantic.mutedForeground |
+| binAssetPicker | warning | $semantic.warning | $semantic.warning |
 | paintEditor | foregroundMuted | $semantic.mutedForeground | $semantic.mutedForeground |
 | pdfInspector | foregroundMuted | $semantic.mutedForeground | $semantic.mutedForeground |
 | proceduralInspector | iconError | $semantic.destructive | $semantic.destructive |

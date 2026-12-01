@@ -15,7 +15,15 @@ user-facing surface is the Text tab (Type · Look · Animate) and the `text` MCP
   `strokeOutside` bool reads as outside / center), `dash` solid | dash | dot | dashdot with
   `dashOffset` (in stroke widths), `knockout`, `trimStart/End`, `sketchLength/Deviation/Seed`
   (a hand-drawn wobble on fills and strokes), `extrude*`, `scope` all | base | accent.
-  `layers[0]` is drawn first. Ids are lowercase and stable; the four migrated ones are `shadow`,
+  `layers[0]` is drawn first. A fill or stroke with a `texture` paint whose `source` is `video` plays a
+  bin video (or image) through the text: `texture.asset` is the bin asset id (an unmatched legacy
+  `texture.path` still plays), with `videoOffset`, `videoSpeed` and `videoLoop`. It is composited on
+  the GPU through the layer's coverage matte and honours the stack order: the layers beneath it are
+  one Skia raster, the video shows through its matte over that, and the layers above it (up to the
+  next video layer) are a further raster drawn over the result. Any number of video layers work, each
+  with its own decoder stream. A video on top of the stack costs one matte and no extra raster. The
+  box, pills, echo, underline, caret and particles belong to the bottom raster. A blend mode or
+  `knockout` on a layer above a video acts within its own raster, not on the video. Ids are lowercase and stable; the four migrated ones are `shadow`,
   `glow`, `stroke`, `fill`. The `Text` prefix is historical: `ShapeStyle` carries the same stack
   (project format 8), painted by `SkiaShapePainter` through the shared `SkiaShading` helpers, with
   a fresh shape's layers named `fill` and `stroke`.

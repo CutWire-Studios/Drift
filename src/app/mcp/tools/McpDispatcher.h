@@ -103,6 +103,8 @@ private:
     QJsonObject opClearWorkArea();
     QJsonObject opAddText(const QJsonObject &args);
     QJsonObject opSetText(const QJsonObject &args);
+    // An error reply when a layer patch's paint.texture.asset names no video or image in the bin, else empty.
+    QJsonObject textureAssetError(const QVariantMap &layerPatch) const;
     QJsonObject opListEffects(const QJsonObject &args) const;
     QJsonObject opListAudioEffects(const QJsonObject &args) const;
     QJsonObject opListTransitions(const QJsonObject &args) const;

@@ -11,6 +11,7 @@
 #include <QMap>
 #include <QPointF>
 #include <QString>
+#include <QStringList>
 #include <QTransform>
 
 // The look of a text block or a shape as an ordered stack of shading layers (Resolve's "shading
@@ -81,7 +82,7 @@ struct TextGradient
     TextGradientSpace space = TextGradientSpace::Block;
 };
 
-// Image: `path` is a still the paint repeats or stretches. Video: `path` is a bin video, played from
+// Image: `path` is a still the paint repeats or stretches. Video: `assetId` is a bin video (or image), played from
 // `videoOffsetSec` into the file at the text clip's start at `videoSpeed`, wrapping when `videoLoop`
 // and holding the last frame otherwise. A video fill is composited on the GPU through a coverage matte
 // of the text, so the text raster stays time-independent.
@@ -91,6 +92,9 @@ TextTextureSource textTextureSourceFromString(const QString &source);
 
 struct TextTexture
 {
+    // Video: the bin asset played (`path` is then empty). Image textures, and a video fill whose file
+    // is not in the bin, use `path`.
+    QString assetId;
     QString path;
     double scale = 1.0;
     double angle = 0.0;
@@ -173,8 +177,12 @@ TextShadingLayer glowLayer(const QColor &color, double radius, double opacity, c
 
 // The layer's video source when it is a fill or stroke painted from a video texture with a file, else null.
 const TextTexture *videoFillOf(const TextShadingLayer &layer);
-// The first enabled layer that fills from a video, else null.
-const TextShadingLayer *firstVideoFillLayer(const QList<TextShadingLayer> &layers);
+// Indices of the enabled layers that fill from a video, bottom first. Each draws above the layers
+// listed before it and beneath the ones after it.
+QList<int> videoFillLayerIndices(const QList<TextShadingLayer> &layers);
+
+// The bin assets the layers' video fills play, one per layer (enabled or not), so a caller can count uses.
+QStringList videoFillAssetIds(const QList<TextShadingLayer> &layers);
 
 QString mintTextLayerId(const QList<TextShadingLayer> &layers);
 TextShadingLayer *findTextLayer(QList<TextShadingLayer> &layers, const QString &id);

@@ -15,6 +15,15 @@ Column {
     readonly property var effect: (paint && paint.effect) || ({})
     readonly property var texture: (paint && paint.texture) || ({})
     readonly property bool videoSource: root.texture.source === "video"
+    readonly property string textureAsset: root.texture.asset || ""
+    readonly property string textureName: {
+        if (root.textureAsset !== "") {
+            const index = AssetLibrary.indexOfId(root.textureAsset)
+            return index >= 0 ? AssetLibrary.assetAt(index).name : qsTr("Missing media")
+        }
+        return root.texture.path ? String(root.texture.path).split("/").pop() : ""
+    }
+    readonly property bool hasTexture: root.textureAsset !== "" || !!root.texture.path
     readonly property var effectSpec: {
         for (let i = 0; i < root.effects.length; ++i) {
             if (root.effects[i].id === root.effect.id)
@@ -55,11 +64,16 @@ Column {
         return { "effect": { "id": root.effectSpec ? root.effectSpec.id : root.effect.id, "params": params } }
     }
     function chooseTexture() {
-        const url = root.videoSource
-            ? FileDialogs.openFile(qsTr("Texture Video"), [qsTr("Videos (*.mp4 *.mov *.mkv *.webm *.m4v)")])
-            : FileDialogs.openFile(qsTr("Texture Image"), [qsTr("Images (*.png *.jpg *.jpeg *.webp)")])
+        const url = FileDialogs.openFile(qsTr("Texture Image"), [qsTr("Images (*.png *.jpg *.jpeg *.webp)")])
         if (url != "")
             root.setPaint({ "texture": { "path": url.toString().replace(/^file:\/\//, "") } })
+    }
+
+    BinAssetPicker {
+        id: binPicker
+        currentAssetId: root.textureAsset
+        importTitle: qsTr("Texture Video")
+        onPicked: assetId => root.setPaint({ "texture": { "asset": assetId, "path": "" } })
     }
 
     Row {
@@ -124,13 +138,13 @@ Column {
                 text: qsTr("Image")
                 checked: !root.videoSource
                 tooltip: qsTr("Fill from a still image")
-                onClicked: root.setPaint({ "texture": { "source": "image", "path": "" } })
+                onClicked: root.setPaint({ "texture": { "source": "image", "path": "", "asset": "" } })
             }
             ThemedToggleButton {
                 text: qsTr("Video")
                 checked: root.videoSource
                 tooltip: qsTr("Show a playing video through the text")
-                onClicked: root.setPaint({ "texture": { "source": "video", "path": "" } })
+                onClicked: root.setPaint({ "texture": { "source": "video", "path": "", "asset": "" } })
             }
         }
 
@@ -139,15 +153,15 @@ Column {
             spacing: 8
             ThemedButton {
                 glyph: Theme.icons.image
-                text: root.videoSource ? (root.texture.path ? qsTr("Change video…") : qsTr("Choose video…"))
-                                       : (root.texture.path ? qsTr("Change image…") : qsTr("Choose image…"))
-                onClicked: root.chooseTexture()
+                text: root.videoSource ? (root.hasTexture ? qsTr("Change video…") : qsTr("Choose video…"))
+                                       : (root.hasTexture ? qsTr("Change image…") : qsTr("Choose image…"))
+                onClicked: root.videoSource ? binPicker.open() : root.chooseTexture()
             }
             Text {
                 width: parent.width - parent.spacing - 130
                 anchors.verticalCenter: parent.verticalCenter
-                text: root.texture.path ? String(root.texture.path).split("/").pop()
-                                        : (root.videoSource ? qsTr("No video") : qsTr("No image"))
+                text: root.hasTexture ? root.textureName
+                                      : (root.videoSource ? qsTr("No video") : qsTr("No image"))
                 elide: Text.ElideMiddle
                 color: Theme.c.paintEditor.foregroundMuted
                 font.pixelSize: Theme.fontSizeXs

@@ -2600,6 +2600,18 @@
       "foregroundMuted": "$semantic.mutedForeground",
       "iconWarning": "$semantic.warning"
     },
+    "binAssetPicker": {
+      "background": "$semantic.surface.panel",
+      "borderWidth": "$metrics.borderWidth",
+      "border": "$semantic.panel.border",
+      "radius": "$metrics.radius.md",
+      "rowRadius": "$metrics.radius.sm",
+      "rowHover": "$semantic.panel.muted",
+      "rowSelected": "$semantic.panel.accent",
+      "foreground": "$semantic.panel.foreground",
+      "foregroundMuted": "$semantic.mutedForeground",
+      "warning": "$semantic.warning"
+    },
     "paintEditor": {
       "foregroundMuted": "$semantic.mutedForeground"
     },

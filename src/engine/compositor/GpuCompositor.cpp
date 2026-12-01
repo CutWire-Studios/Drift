@@ -578,14 +578,17 @@ void main() {
 }
 )";
 
-// The text's own pixels with a video shown through the coverage matte of its video-filled layers.
-// `base` and `matte` are Skia's premultiplied rasters of the same size; the video is opaque.
+// The text so far with a video shown through the coverage matte of one video-filled layer, and the
+// layers above it drawn over that. `base`, `matte` and `above` are Skia's premultiplied rasters of the
+// same size (or the previous step's result); the video is opaque.
 constexpr const char *kTextVideoFillFragShader = R"(#version 330 core
 in vec2 v_texCoord;
 out vec4 fragColor;
 uniform sampler2D u_base;
 uniform sampler2D u_matte;
 uniform sampler2D u_video;
+uniform sampler2D u_above;
+uniform int u_hasAbove;
 uniform vec2 u_baseSize;
 uniform mat3 u_map;
 uniform int u_tile;
@@ -595,30 +598,39 @@ void main() {
     vec2 uv = (u_map * vec3(v_texCoord * u_baseSize, 1.0)).xy;
     uv = u_tile != 0 ? fract(uv) : clamp(uv, 0.0, 1.0);
     vec3 v = texture(u_video, uv).rgb;
-    fragColor = vec4(v * m, m) + base * (1.0 - m);
+    vec4 shown = vec4(v * m, m) + base * (1.0 - m);
+    if (u_hasAbove != 0) {
+        vec4 above = texture(u_above, v_texCoord);
+        shown = above + shown * (1.0 - above.a);
+    }
+    fragColor = shown;
 }
 )";
 
-// Returns `base` unchanged when the matte or video cannot be drawn: the text then shows without its
-// video-filled layers, and the host only asks for a matte once it holds the frame.
-GlTarget applyTextVideoFill(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget base, const GpuTextFill &fill)
+// Returns `base` unchanged when the matte or video cannot be drawn: the text then shows without that
+// video-filled layer, and the host only asks for a matte once it holds the frame.
+GlTarget applyTextVideoFillStep(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget base, const GpuTextFill &fill,
+                                const GpuTextFillStep &step)
 {
     QOpenGLShaderProgram *program = rt.builtinProgram(
         QStringLiteral("__text_video_fill__"), kQuadVertexShader, kTextVideoFillFragShader);
     auto *sk = drift::skia::SkiaRuntime::acquire(rt);
     if (!program || !sk)
         return base;
-    GlTarget matte = sk->paintToTarget(rt, gl, *fill.matte);
-    GlTarget video = promoteVideoFrameToTargetCached(rt, gl, fill.video);
+    GlTarget matte = sk->paintToTarget(rt, gl, *step.matte);
+    GlTarget video = promoteVideoFrameToTargetCached(rt, gl, step.video);
+    GlTarget above = step.above && matte.isValid() ? sk->paintToTarget(rt, gl, *step.above) : GlTarget{};
     GlTarget out = matte.isValid() && video.isValid() ? rt.acquireTarget(base.width, base.height) : GlTarget{};
-    if (!out.isValid()) {
+    if (!out.isValid() || (step.above && !above.isValid())) {
+        rt.releaseTarget(std::move(out));
+        rt.releaseTarget(std::move(above));
         rt.releaseTarget(std::move(matte));
         rt.releaseTarget(std::move(video));
         return base;
     }
     const QSizeF baseSize = fill.baseSize.isEmpty() ? QSizeF(base.width, base.height) : QSizeF(fill.baseSize);
-    const QTransform map = textVideoFillTransform(fill.texture, fill.box,
-                                                  QSizeF(fill.video.displayWidth(), fill.video.displayHeight()));
+    const QTransform map = textVideoFillTransform(step.texture, fill.box,
+                                                  QSizeF(step.video.displayWidth(), step.video.displayHeight()));
     const float rows[9] = {float(map.m11()), float(map.m21()), float(map.dx()),
                            float(map.m12()), float(map.m22()), float(map.dy()), 0.f, 0.f, 1.f};
     out.fbo->bind();
@@ -628,15 +640,19 @@ GlTarget applyTextVideoFill(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget b
     program->setUniformValue("u_base", 0);
     program->setUniformValue("u_matte", 1);
     program->setUniformValue("u_video", 2);
+    program->setUniformValue("u_above", 3);
+    program->setUniformValue("u_hasAbove", above.isValid() ? 1 : 0);
     program->setUniformValue("u_baseSize", QVector2D(baseSize.width(), baseSize.height()));
     program->setUniformValue("u_map", QMatrix3x3(rows));
-    program->setUniformValue("u_tile", fill.texture.tile ? 1 : 0);
+    program->setUniformValue("u_tile", step.texture.tile ? 1 : 0);
     gl->glActiveTexture(GL_TEXTURE0);
     gl->glBindTexture(GL_TEXTURE_2D, base.texture());
     gl->glActiveTexture(GL_TEXTURE1);
     gl->glBindTexture(GL_TEXTURE_2D, matte.texture());
     gl->glActiveTexture(GL_TEXTURE2);
     gl->glBindTexture(GL_TEXTURE_2D, video.texture());
+    gl->glActiveTexture(GL_TEXTURE3);
+    gl->glBindTexture(GL_TEXTURE_2D, above.isValid() ? above.texture() : matte.texture());
     gl->glActiveTexture(GL_TEXTURE0);
     bindQuad(rt, gl);
     program->release();
@@ -644,8 +660,16 @@ GlTarget applyTextVideoFill(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget b
     out.premultiplied = true;
     rt.releaseTarget(std::move(matte));
     rt.releaseTarget(std::move(video));
+    rt.releaseTarget(std::move(above));
     rt.releaseTarget(std::move(base));
     return out;
+}
+
+GlTarget applyTextVideoFill(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget base, const GpuTextFill &fill)
+{
+    for (const GpuTextFillStep &step : fill.steps)
+        base = applyTextVideoFillStep(rt, gl, std::move(base), fill, step);
+    return base;
 }
 
 // A composed canvas is premultiplied, while every layer target is straight alpha.

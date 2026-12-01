@@ -207,6 +207,7 @@ private slots:
     void captureBeyondEndFlags();
     void previewViewTools();
     void relinkMediaMovesAFolder();
+    void textVideoFillReferencesABinAsset();
     void applyBatchStopsAndUndoRevertsPrefix();
     void undoToCarriesTheSelectionById();
     void applyBatchOfNoOpsAddsNoUndoStep();
@@ -5095,6 +5096,72 @@ void McpTest::transportStopAndRotateDuringAWait()
              QJsonDocument(rpc(QStringLiteral("ping"))).toJson(QJsonDocument::Compact), &status);
     QCOMPARE(status, 200);
     state.mcp()->setEnabled(false);
+}
+
+// A text video fill is set by bin asset id: the id is checked, the bin counts the use (so the asset is
+// neither "unused" nor removable) and list_missing_media reports it when its file is gone.
+void McpTest::textVideoFillReferencesABinAsset()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    drift::Project &project = *state.project();
+    const auto addAsset = [&](const QString &id, drift::MediaKind kind) {
+        drift::MediaAsset media;
+        media.id = id;
+        media.name = id + QStringLiteral(".mp4");
+        media.kind = kind;
+        media.path = QStringLiteral("/gone/") + media.name;
+        media.durationUs = drift::secondsToUs(4.0);
+        project.assets().insert(id, media);
+        project.assetOrder().append(id);
+    };
+    addAsset(QStringLiteral("loop"), drift::MediaKind::Video);
+    addAsset(QStringLiteral("song"), drift::MediaKind::Audio);
+    library.syncToProject();
+
+    const QString clip = dispatcher.applyOne(QStringLiteral("add_text"),
+                                             {{QStringLiteral("text"), QStringLiteral("Hi")}, {QStringLiteral("at"), 0.0}})
+                             .value(QStringLiteral("id")).toString();
+    const auto setFill = [&](const QString &asset) {
+        return dispatcher.applyOne(
+            QStringLiteral("set_text_layer"),
+            {{QStringLiteral("clip"), clip}, {QStringLiteral("id"), QStringLiteral("fill")},
+             {QStringLiteral("layer"),
+              QJsonObject{{QStringLiteral("paint"),
+                           QJsonObject{{QStringLiteral("kind"), QStringLiteral("texture")},
+                                       {QStringLiteral("texture"), QJsonObject{{QStringLiteral("source"), QStringLiteral("video")},
+                                                                               {QStringLiteral("asset"), asset}}}}}}}});
+    };
+    QCOMPARE(setFill(QStringLiteral("nope")).value(QStringLiteral("error")).toString(), QStringLiteral("not_found"));
+    QCOMPARE(setFill(QStringLiteral("song")).value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
+    const QJsonObject set = setFill(QStringLiteral("loop"));
+    QVERIFY2(set.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(set).toJson(QJsonDocument::Compact)));
+
+    const drift::Clip *text = nullptr;
+    for (const drift::Track &track : project.tracks())
+        for (const drift::Clip &c : track.clips)
+            if (c.id == clip)
+                text = &c;
+    QVERIFY(text);
+    const drift::TextShadingLayer *fill = drift::findTextLayer(text->textStyle.layers, QStringLiteral("fill"));
+    QVERIFY(fill && drift::videoFillOf(*fill));
+    QCOMPARE(fill->paint.texture.assetId, QStringLiteral("loop"));
+    QVERIFY(fill->paint.texture.path.isEmpty());
+    QCOMPARE(project.textureSourcePath(fill->paint.texture), QStringLiteral("/gone/loop.mp4"));
+
+    const QJsonObject missing = dispatcher.applyOne(QStringLiteral("list_missing_media"), {});
+    bool listed = false;
+    for (const QJsonValue &v : missing.value(QStringLiteral("missing")).toArray()) {
+        if (v.toObject().value(QStringLiteral("asset")).toString() == QLatin1String("loop")) {
+            listed = true;
+            QCOMPARE(v.toObject().value(QStringLiteral("clips")).toInt(), 1);
+        }
+    }
+    QVERIFY(listed);
+    QCOMPARE(state.clipCountsByAsset().value(QStringLiteral("loop")), 1);
+    QCOMPARE(state.clipCountForAsset(library.indexOfId(QStringLiteral("loop"))), 1);
+    QVERIFY(!state.removeAsset(library.indexOfId(QStringLiteral("loop"))));
 }
 
 // #55: list_missing_media names what's gone; relink_media points a moved folder (or files found by

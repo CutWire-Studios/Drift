@@ -4,6 +4,7 @@
 #include "core/project/media/MediaAsset.h"
 #include "core/project/Transcript.h"
 #include "core/project/Track.h"
+#include "core/text/TextShading.h"
 #include "core/base/Time.h"
 
 #include <QColor>
@@ -138,7 +139,7 @@ struct Sequence
 class Project
 {
 public:
-    static constexpr int kCurrentVersion = 44;
+    static constexpr int kCurrentVersion = 45;
 
     Project() { resetToDefaultTimeline(); }
 
@@ -277,6 +278,8 @@ public:
     QString addAsset(MediaAsset asset);
     MediaAsset *asset(const QString &id);
     const MediaAsset *asset(const QString &id) const;
+    // The file a text video fill plays: its bin asset's, else the texture's own path.
+    QString textureSourcePath(const TextTexture &texture) const;
     int assetIndex(const QString &id) const;
     QString assetIdAt(int index) const;
 

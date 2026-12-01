@@ -2253,6 +2253,8 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
             layer.insert(QStringLiteral("index"), int(jsonNumber(args.value(QStringLiteral("index")), 0)));
         else
             return err("bad_args", QStringLiteral("id or index required"));
+        if (const QJsonObject bad = textureAssetError(layer); !bad.isEmpty())
+            return bad;
         const QString id = layer.value(QStringLiteral("id")).toString();
         if (!id.isEmpty()) {
             layer.remove(QStringLiteral("id"));

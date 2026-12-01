@@ -16,10 +16,17 @@
 // animator engine's frame says where every fragment sits at this instant; the shading stack says
 // how each is painted. Skia-free header.
 
+#include <limits>
+
 namespace drift::skia {
 
 // Which layers a painter draws. A video fill is composited on the GPU: the host asks for the stack
 // without its video layers (SkipVideoFill) and for their coverage as white-on-clear (VideoFillMatte).
+// A video fill honours layer order: the host asks for the layers below the first video layer
+// (SkipVideoFill with `layerTo` set to it), the coverage of each video layer (VideoFillMatte over
+// `[layerFrom, layerTo)`), and the layers between two video layers or above the last one
+// (SkipVideoFill over that range). Only the range starting at layer 0 draws the box, pills, echo,
+// underlines, caret and particles.
 // GlyphIndex draws every fragment's outline in a flat colour that encodes its place: R the fragment's
 // reading-order ordinal, G its word's and B its line's, each as (ordinal + 1) / count out of 255, A the
 // coverage. The raster is premultiplied, so a reader divides the colour by A.
@@ -30,12 +37,21 @@ struct GlyphCounts
     int glyphs = 0, words = 0, lines = 0;
 };
 
+// One video layer: `matte` is its coverage (white on clear), the video shows through it over everything
+// beneath, and `above` holds the layers up to the next video layer (null when there are none).
+struct TextVideoFillStep
+{
+    int layer = 0; // index into the style's layers
+    std::shared_ptr<const VectorPainter> matte;
+    std::shared_ptr<const VectorPainter> above;
+};
+
 struct TextPainterResult
 {
     std::shared_ptr<const VectorPainter> painter; // null when there is nothing to draw
-    // Set for a SkipVideoFill request that has video layers: same size and rect as `painter`, the
-    // coverage the video shows through.
-    std::shared_ptr<const VectorPainter> fillMatte;
+    // Set for a SkipVideoFill request whose style has video layers, bottom layer first: the rasters
+    // have the size and rect of `painter`, which holds the layers beneath the first video layer.
+    QList<TextVideoFillStep> fillSteps;
     // Set when the request asked for a glyph index: same size and rect as `painter`.
     std::shared_ptr<const VectorPainter> glyphIndex;
     GlyphCounts glyphCounts;
@@ -70,6 +86,9 @@ struct TextPaintRequest
     textanim::WordTiming timing;
     TimeUs timelineUs = -1;
     TextFillPass fillPass = TextFillPass::Full;
+    // The style layers [layerFrom, layerTo) the SkipVideoFill and VideoFillMatte passes draw.
+    int layerFrom = 0;
+    int layerTo = std::numeric_limits<int>::max();
     // Also build `TextPainterResult::glyphIndex`. The set should be split into characters, or the
     // index tells words apart rather than glyphs.
     bool wantGlyphIndex = false;

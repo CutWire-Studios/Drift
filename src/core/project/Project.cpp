@@ -5,6 +5,7 @@
 #include "core/project/SubtitleCue.h"
 #include "core/edit/TimelineOps.h"
 
+#include <QDir>
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QFileInfo>
@@ -1226,6 +1227,13 @@ const MediaAsset *Project::asset(const QString &id) const
     return it == m_assetsById.constEnd() ? nullptr : &it.value();
 }
 
+QString Project::textureSourcePath(const TextTexture &texture) const
+{
+    if (const MediaAsset *source = texture.assetId.isEmpty() ? nullptr : asset(texture.assetId))
+        return source->path;
+    return texture.path;
+}
+
 int Project::assetIndex(const QString &id) const
 {
     return m_assetOrder.indexOf(id);
@@ -1302,6 +1310,32 @@ KeyframeTrack<double> scaledTrack(const KeyframeTrack<double> &source, double si
 //  - model lights already ran z away from the viewer, so they now agree with the clips and stay;
 //  - an empty perspective track used to mean 2000 px and now means "derive from the project
 //    height", so a 3D layer that relied on it gets the old value written down.
+// Version 45 moved a text video fill from a file path to a bin asset. A path the bin already holds becomes
+// a reference to that asset; any other path stays as it was, and the fill keeps playing it from there.
+void migrateTextVideoFillsTo45(Project &project)
+{
+    QHash<QString, QString> assetByPath;
+    for (const QString &id : project.assetOrder())
+        if (const MediaAsset *asset = project.asset(id))
+            assetByPath.insert(QDir::cleanPath(asset->path), id);
+    project.forEachTrackList([&](QList<Track> &tracks) {
+        for (Track &track : tracks) {
+            for (Clip &clip : track.clips) {
+                for (TextShadingLayer &layer : clip.textStyle.layers) {
+                    TextTexture &texture = layer.paint.texture;
+                    if (!videoFillOf(layer) || !texture.assetId.isEmpty())
+                        continue;
+                    const QString id = assetByPath.value(QDir::cleanPath(texture.path));
+                    if (id.isEmpty())
+                        continue;
+                    texture.assetId = id;
+                    texture.path.clear();
+                }
+            }
+        }
+    });
+}
+
 // Camera clips are skipped here; migrateCameraTo22 rewrites them.
 void migrateWorldTo22(QList<Track> &tracks)
 {
@@ -1801,6 +1835,8 @@ Project Project::fromJson(const QJsonObject &object, QString *errorOut)
             }
         });
     }
+    if (version < 45)
+        migrateTextVideoFillsTo45(project);
     // A dangling span end has no earlier state to recover from here, so it is cleared.
     project.forEachTrackList([](QList<Track> &tracks) {
         normalizeTransformLayers(tracks);
@@ -1848,6 +1884,8 @@ Project Project::fromJson(const QJsonObject &object, QString *errorOut)
     // Version 42 added TextShadingLayer::extrudeLong / extrudeFade / extrudeColorEnd (long shadow) and the
     // `glow` text-animator prop. Absent keys are the defaults; nothing to migrate. The bump is a gate: an
     // older build would drop them on save.
+    // Version 45 made a text video fill reference a bin asset (TextTexture::assetId); migrateTextVideoFillsTo45
+    // converts the paths the bin holds.
     // Version 41 added TextTexture::source / videoOffset / videoSpeed / videoLoop (a video fill for text) and
     // TextStyle::boxFrame (the box panel spans the clip's frame, for knockout text). Absent keys are the
     // defaults; nothing to migrate. The bump is a gate: an older build would drop them on save.

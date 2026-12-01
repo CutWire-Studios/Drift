@@ -1695,6 +1695,8 @@ target_sources(driftapp PRIVATE
     src/app/jobs/audio/TtsController.cpp
     src/app/jobs/audio/VoiceLibrary.h
     src/app/jobs/audio/VoiceLibrary.cpp
+    src/app/bin/AssetKindFilterModel.h
+    src/app/bin/AssetKindFilterModel.cpp
     src/app/bin/AssetLibrary.h
     src/app/bin/AssetLibrary.cpp
     src/app/bin/BinFolderListModel.h
@@ -2278,6 +2280,7 @@ qt_add_qml_module(drift
         src/qml/components/properties/GeneralInspector.qml
         src/qml/components/properties/TextInspector.qml
         src/qml/components/properties/TextParamSlots.qml
+        src/qml/components/properties/BinAssetPicker.qml
         src/qml/components/properties/PaintEditor.qml
         src/qml/components/properties/GradientStopEditor.qml
         src/qml/components/properties/ShadingLayerRow.qml

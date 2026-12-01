@@ -2692,6 +2692,18 @@ QString AssetLibrary::imageSequenceImportPath(const QString &pattern, int start,
     return drift::imageSequencePath(seq);
 }
 
+QString AssetLibrary::importOne(const QUrl &url)
+{
+    QString sourceUri;
+    const QString path = materializeOne(url, &sourceUri);
+    if (path.isEmpty())
+        return {};
+    QHash<QString, QString> sourceUris;
+    if (!sourceUri.isEmpty())
+        sourceUris.insert(QFileInfo(path).absoluteFilePath(), sourceUri);
+    return importFilesReturningIds({path}, sourceUris, m_importFolderId).value(0);
+}
+
 QStringList AssetLibrary::importLocalPaths(const QStringList &paths)
 {
     return importFilesReturningIds(paths, {}, m_importFolderId);

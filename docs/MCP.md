@@ -887,7 +887,7 @@ they change files on disk, not the project.
 A caption's look is an ordered **shading stack** (`textStyle.layers`, `layers[0]` drawn first):
 each layer is a `fill`, `stroke`, `shadow`, `glow` or `extrude` painted from a `solid` colour, a
 `gradient` (multi-stop; `space` block|line|word|glyph|accentRun; `offset` keyframable and
-`offsetSpeed` for a moving gradient), a `texture` (image path) or a shader `effect` (`shine`,
+`offsetSpeed` for a moving gradient), a `texture` (image path, or `source:"video"` with `asset` the bin id of a video: the text becomes a window onto it, and the layer's place in the stack decides what draws over it) or a shader `effect` (`shine`,
 `shimmer`, `neon-pulse`, `glitch`, `chrome`, `dissolve`). Motion is three **animation slots** —
 `in`, `out`, `loop` — each a preset id plus params, or an inline After Effects-style animator
 tree for experts.

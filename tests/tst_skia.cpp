@@ -338,6 +338,9 @@ private slots:
     void shadingLayersCompositeInOrder();
     void knockoutCutsTextOutOfFramePanel();
     void videoFillPassesSplitTheStack();
+    void videoFillHonoursLayerOrder();
+    void videoFillSourceTravelsWithTheBundle();
+    void videoFillSplitOnlyWhereLayersSitAboveIt();
     void glyphIndexRasterEncodesEachGlyph();
     void gradientOffsetShiftsColour();
     void wipeMaskRevealsBottomUp();
@@ -1687,14 +1690,20 @@ void SkiaTest::videoFillPassesSplitTheStack()
     QVERIFY2(full.g > 0 && full.count > 500, "tint fallback paints the fill");
 
     const skia::TextPainterResult base = skia::makeTextPainter(clip, text, layout, 1.0, -1, -1, skia::TextFillPass::SkipVideoFill);
-    QVERIFY(base.painter && base.fillMatte);
+    QVERIFY(base.painter);
+    QCOMPARE(base.fillSteps.size(), 1);
+    const skia::TextVideoFillStep &step = base.fillSteps.first();
+    QCOMPARE(step.layer, 1);
+    QVERIFY(step.matte);
+    // The video is topmost: no raster is drawn over it.
+    QVERIFY(!step.above);
     QVERIFY(!base.fillBox.isEmpty());
-    QCOMPARE(base.fillMatte->size(), base.painter->size());
-    QVERIFY(base.painter->cacheKey() != 0 && base.fillMatte->cacheKey() != 0);
-    QVERIFY(base.painter->cacheKey() != base.fillMatte->cacheKey());
+    QCOMPARE(step.matte->size(), base.painter->size());
+    QVERIFY(base.painter->cacheKey() != 0 && step.matte->cacheKey() != 0);
+    QVERIFY(base.painter->cacheKey() != step.matte->cacheKey());
 
     const QImage baseImage = skia::SkiaRuntime::rasterize(*base.painter).convertToFormat(QImage::Format_RGBA8888);
-    const QImage matteImage = skia::SkiaRuntime::rasterize(*base.fillMatte).convertToFormat(QImage::Format_RGBA8888);
+    const QImage matteImage = skia::SkiaRuntime::rasterize(*step.matte).convertToFormat(QImage::Format_RGBA8888);
     const Ink baseInk = inkOf(baseImage);
     const Ink matteInk = inkOf(matteImage);
     QVERIFY2(baseInk.g < baseInk.r * 0.1 + 1.0, "the base pass holds the stroke only");
@@ -1705,7 +1714,186 @@ void SkiaTest::videoFillPassesSplitTheStack()
 
     // A style without a video layer yields no matte.
     style.layers = {solidFillLayer(Qt::white)};
-    QVERIFY(!skia::makeTextPainter(textClip(style, text), text, layout, 1.0, -1, -1, skia::TextFillPass::SkipVideoFill).fillMatte);
+    QVERIFY(skia::makeTextPainter(textClip(style, text), text, layout, 1.0, -1, -1, skia::TextFillPass::SkipVideoFill).fillSteps.isEmpty());
+}
+
+namespace {
+
+TextShadingLayer videoLayer(const QString &id, const QString &asset)
+{
+    TextShadingLayer layer = solidFillLayer(Qt::white, id);
+    layer.paint.kind = TextPaintKind::Texture;
+    layer.paint.texture.source = TextTextureSource::Video;
+    layer.paint.texture.assetId = asset;
+    return layer;
+}
+
+PreviewVideoFrame solidVideoFrame(const QColor &color)
+{
+    AVFrame *frame = av_frame_alloc();
+    frame->format = AV_PIX_FMT_RGBA;
+    frame->width = 16;
+    frame->height = 16;
+    av_frame_get_buffer(frame, 32);
+    for (int y = 0; y < frame->height; ++y)
+        for (int x = 0; x < frame->width; ++x) {
+            uint8_t *px = frame->data[0] + y * frame->linesize[0] + x * 4;
+            px[0] = uint8_t(color.red());
+            px[1] = uint8_t(color.green());
+            px[2] = uint8_t(color.blue());
+            px[3] = 255;
+        }
+    return takePreviewFrame(frame, 0);
+}
+
+// How many pixels of `image` are (near) each of the pure colours.
+int pixelsOfColor(const QImage &image, const QColor &color)
+{
+    int count = 0;
+    for (int y = 0; y < image.height(); ++y)
+        for (int x = 0; x < image.width(); ++x) {
+            const QColor c = QColor::fromRgb(image.pixel(x, y));
+            count += qAbs(c.red() - color.red()) < 40 && qAbs(c.green() - color.green()) < 40
+                     && qAbs(c.blue() - color.blue()) < 40;
+        }
+    return count;
+}
+
+// The text drawn through the compositor with `frames[k]` playing in the k-th video layer (bottom first).
+QImage renderVideoFillStack(const QList<TextShadingLayer> &layers, const QList<QColor> &frames, int *steps = nullptr)
+{
+    TextStyle style;
+    style.fontFamily = QStringLiteral("Inter");
+    style.fontWeight = 900;
+    style.pixelSize = 120;
+    style.layers = layers;
+    const QString text = QStringLiteral("HI");
+    const QRectF layout(20, 20, 300, 160);
+    const skia::TextPainterResult painted = skia::makeTextPainter(textClip(style, text), text, layout, 1.0, -1, -1,
+                                                                  skia::TextFillPass::SkipVideoFill);
+    if (steps)
+        *steps = int(painted.fillSteps.size());
+    GpuScene scene;
+    scene.canvasSize = QSize(340, 200);
+    scene.backgroundColor = Qt::black;
+    GpuItem item;
+    item.layer.vector = painted.painter;
+    item.layer.rect = painted.rect;
+    item.layer.valid = true;
+    for (int k = 0; k < painted.fillSteps.size(); ++k)
+        item.layer.textFill.steps.append({solidVideoFrame(frames.at(k)), painted.fillSteps.at(k).matte,
+                                          painted.fillSteps.at(k).above, style.layers.at(painted.fillSteps.at(k).layer).paint.texture});
+    item.layer.textFill.box = painted.fillBox;
+    item.layer.textFill.baseSize = painted.painter->size();
+    scene.items.push_back(item);
+    return GpuCompositor::render(scene).convertToFormat(QImage::Format_RGB32);
+}
+
+} // namespace
+
+// A video fill draws above the layers listed before it and beneath the ones after it, at the bottom,
+// middle or top of the stack, and every video layer of a stack has its own video.
+void SkiaTest::videoFillHonoursLayerOrder()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("GL unavailable");
+    reloadFontCatalog({QString::fromUtf8(DRIFT_TEST_FONTS_DIR)});
+    SKIP_WITHOUT_FONTS();
+    const QColor red(255, 0, 0), green(0, 255, 0), blue(0, 0, 255), yellow(255, 255, 0);
+    const TextShadingLayer redFill = solidFillLayer(red, QStringLiteral("red"));
+    TextShadingLayer blueStroke = strokeLayer(4.0, blue, QStringLiteral("blue"));
+    const TextShadingLayer video = videoLayer(QStringLiteral("video"), QStringLiteral("asset"));
+
+    int steps = 0;
+    // Bottom: the opaque fill above hides the video.
+    QImage out = renderVideoFillStack({video, redFill}, {green}, &steps);
+    QCOMPARE(steps, 1);
+    QVERIFY(pixelsOfColor(out, red) > 1500);
+    QVERIFY2(pixelsOfColor(out, green) < pixelsOfColor(out, red) / 20, "video beneath an opaque fill stays hidden");
+
+    // Top: the video hides the fill beneath it.
+    out = renderVideoFillStack({redFill, video}, {green}, &steps);
+    QCOMPARE(steps, 1);
+    QVERIFY(pixelsOfColor(out, green) > 1500);
+    QVERIFY2(pixelsOfColor(out, red) < pixelsOfColor(out, green) / 20, "video above an opaque fill hides it");
+
+    // Middle: video over the fill, the stroke over the video's edge.
+    out = renderVideoFillStack({redFill, video, blueStroke}, {green}, &steps);
+    QCOMPARE(steps, 1);
+    QVERIFY(pixelsOfColor(out, green) > 1000);
+    QVERIFY(pixelsOfColor(out, blue) > 300);
+    QVERIFY2(pixelsOfColor(out, red) < pixelsOfColor(out, green) / 20, "the fill beneath the video is covered");
+
+    // Two video layers: the upper one hides the lower one and the fill between them.
+    out = renderVideoFillStack({videoLayer(QStringLiteral("a"), QStringLiteral("a")), redFill, videoLayer(QStringLiteral("b"), QStringLiteral("b"))},
+                               {green, yellow}, &steps);
+    QCOMPARE(steps, 2);
+    QVERIFY(pixelsOfColor(out, yellow) > 1500);
+    QVERIFY(pixelsOfColor(out, red) < pixelsOfColor(out, yellow) / 20);
+    QVERIFY(pixelsOfColor(out, green) < pixelsOfColor(out, yellow) / 20);
+}
+
+// A video fill's source is bin media: the bundle carries the asset's file, and a fill that still names
+// a path outside the bin carries that file too.
+void SkiaTest::videoFillSourceTravelsWithTheBundle()
+{
+    Project project;
+    MediaAsset media;
+    media.id = QStringLiteral("loop");
+    media.name = QStringLiteral("loop.mp4");
+    media.kind = MediaKind::Video;
+    media.path = QStringLiteral("/media/bin/loop.mp4");
+    project.addAsset(media);
+
+    Clip clip;
+    clip.id = QStringLiteral("text");
+    clip.type = ClipType::Text;
+    TextShadingLayer fromBin = videoLayer(QStringLiteral("bin"), QStringLiteral("loop"));
+    TextShadingLayer fromPath = videoLayer(QStringLiteral("path"), QString());
+    fromPath.paint.texture.path = QStringLiteral("/media/loose/other.mp4");
+    clip.textStyle.layers = {fromBin, fromPath};
+    Track track{.type = TrackType::Text};
+    track.clips.append(clip);
+    project.tracks() = {track};
+
+    QStringList paths;
+    for (const drift::bundle::MediaEntry &entry : drift::bundle::collectMedia(project, true))
+        paths.append(entry.originalPath);
+    QVERIFY(paths.contains(QStringLiteral("/media/bin/loop.mp4")));
+    QVERIFY(paths.contains(QStringLiteral("/media/loose/other.mp4")));
+}
+
+// The split costs nothing when no layer sits above the video, and nothing at all without one.
+void SkiaTest::videoFillSplitOnlyWhereLayersSitAboveIt()
+{
+    reloadFontCatalog({QString::fromUtf8(DRIFT_TEST_FONTS_DIR)});
+    SKIP_WITHOUT_FONTS();
+    TextStyle style;
+    style.fontFamily = QStringLiteral("Inter");
+    style.pixelSize = 80;
+    const QString text = QStringLiteral("HELLO");
+    const QRectF layout(0, 0, 400, 140);
+    const auto split = [&](const QList<TextShadingLayer> &layers) {
+        style.layers = layers;
+        return skia::makeTextPainter(textClip(style, text), text, layout, 1.0, -1, -1, skia::TextFillPass::SkipVideoFill);
+    };
+    const TextShadingLayer fill = solidFillLayer(Qt::red);
+    const TextShadingLayer video = videoLayer(QStringLiteral("video"), QStringLiteral("asset"));
+
+    QVERIFY(split({fill}).fillSteps.isEmpty());
+    skia::TextPainterResult top = split({fill, video});
+    QCOMPARE(top.fillSteps.size(), 1);
+    QVERIFY(!top.fillSteps.first().above);
+
+    skia::TextPainterResult bottom = split({video, fill});
+    QCOMPARE(bottom.fillSteps.size(), 1);
+    QVERIFY(bottom.fillSteps.first().above);
+
+    // A disabled layer above does not count; a second video yields a second step.
+    TextShadingLayer off = fill;
+    off.enabled = false;
+    QVERIFY(!split({video, off}).fillSteps.first().above);
+    QCOMPARE(split({video, fill, videoLayer(QStringLiteral("two"), QStringLiteral("other"))}).fillSteps.size(), 2);
 }
 
 // The glyph index raster is only built on request, and every glyph gets its own code, words and lines

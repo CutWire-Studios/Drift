@@ -2490,6 +2490,21 @@ QJsonObject McpDispatcher::opAddText(const QJsonObject &args)
     return ok(clipFeedback(after));
 }
 
+QJsonObject McpDispatcher::textureAssetError(const QVariantMap &layerPatch) const
+{
+    const QVariantMap texture = layerPatch.value(QStringLiteral("paint")).toMap().value(QStringLiteral("texture")).toMap();
+    const QString id = texture.value(QStringLiteral("asset")).toString();
+    if (id.isEmpty())
+        return {};
+    const drift::MediaAsset *asset = m_controller->project()->asset(id);
+    if (!asset)
+        return err("not_found", QStringLiteral("No bin asset %1; list_assets has the ids").arg(id));
+    if (asset->kind != drift::MediaKind::Video && asset->kind != drift::MediaKind::Image)
+        return err("bad_args", QStringLiteral("A texture asset must be a video or an image, %1 is %2")
+                                   .arg(id, drift::mediaKindToString(asset->kind)));
+    return {};
+}
+
 QJsonObject McpDispatcher::opSetText(const QJsonObject &args)
 {
     const ClipRef ref = resolveClip(args);
@@ -2501,8 +2516,15 @@ QJsonObject McpDispatcher::opSetText(const QJsonObject &args)
         m_controller->setClipTextContent(ref.track, ref.clip, args.value(QStringLiteral("text")).toString());
     if (args.contains(QStringLiteral("wordRoles")))
         m_controller->setClipWordRoles(ref.track, ref.clip, args.value(QStringLiteral("wordRoles")).toObject().toVariantMap());
-    if (args.contains(QStringLiteral("style")))
-        m_controller->setTextStyle(ref.track, ref.clip, args.value(QStringLiteral("style")).toObject().toVariantMap());
+    if (args.contains(QStringLiteral("style"))) {
+        const QVariantMap style = args.value(QStringLiteral("style")).toObject().toVariantMap();
+        if (const QJsonObject bad = textureAssetError(style.value(QStringLiteral("layer")).toMap()); !bad.isEmpty())
+            return bad;
+        for (const QVariant &layer : style.value(QStringLiteral("layers")).toList())
+            if (const QJsonObject bad = textureAssetError(layer.toMap()); !bad.isEmpty())
+                return bad;
+        m_controller->setTextStyle(ref.track, ref.clip, style);
+    }
     const ClipRef after = resolveClip(QJsonObject{{QStringLiteral("clip"), ref.id}});
     return ok(clipFeedback(after));
 }

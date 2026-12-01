@@ -1441,6 +1441,7 @@ int AppController::clipCountForAsset(int assetIndex) const
             for (const drift::Clip &clip : track.clips) {
                 if (clip.assetId == assetId)
                     ++count;
+                count += drift::videoFillAssetIds(clip.textStyle.layers).count(assetId);
             }
         }
     });
@@ -1455,6 +1456,8 @@ QHash<QString, int> AppController::clipCountsByAsset() const
             for (const drift::Clip &clip : track.clips) {
                 if (!clip.assetId.isEmpty())
                     ++counts[clip.assetId];
+                for (const QString &fillId : drift::videoFillAssetIds(clip.textStyle.layers))
+                    ++counts[fillId];
             }
         }
     });

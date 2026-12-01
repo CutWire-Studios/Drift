@@ -504,16 +504,22 @@ void forEachTrackParamRead(const drift::Project &project, drift::TimeUs timeline
 // Where a text block's video fill is decoded: the stream it owns and the bound it is decoded at.
 struct TextFillRead
 {
-    quint64 streamId = 0;
+    const drift::Project *project = nullptr;
+    QString clipId; // each video layer owns the stream <clipId>/textfill/<layer index>
     int width = 0;
     int height = 0;
     drift::TimeUs startUs = 0; // timeline time the video starts playing at: the clip's, so it runs through cues
 };
 
 // The text-fill video's frame at `localUs` into the text's window, for the layer `video` fills from.
-drift::TimeUs textFillSourceUs(const drift::TextTexture &texture, drift::TimeUs localUs)
+drift::TimeUs textFillSourceUs(const QString &path, const drift::TextTexture &texture, drift::TimeUs localUs)
 {
-    return drift::textVideoSourceUs(texture, localUs, maskMediaDurationUs(texture.path));
+    return drift::textVideoSourceUs(texture, localUs, maskMediaDurationUs(path));
+}
+
+quint64 textFillStreamId(const QString &clipId, int layerIndex)
+{
+    return streamIdFor(clipId + QStringLiteral("/textfill/") + QString::number(layerIndex));
 }
 
 void collectActivePaths(const drift::Project *project, drift::TimeUs timelineUs, QSet<QString> &videoPaths,
@@ -561,8 +567,8 @@ void collectActivePaths(const drift::Project *project, drift::TimeUs timelineUs,
                 continue;
 
             if (clip.type == drift::ClipType::Text || clip.type == drift::ClipType::Subtitle) {
-                if (const drift::TextShadingLayer *fill = drift::firstVideoFillLayer(clip.textStyle.layers))
-                    videoPaths.insert(fill->paint.texture.path);
+                for (int l : drift::videoFillLayerIndices(clip.textStyle.layers))
+                    videoPaths.insert(project->textureSourcePath(clip.textStyle.layers.at(l).paint.texture));
                 continue;
             }
 
@@ -706,11 +712,14 @@ QList<ClipReaderPool::VideoRequest> collectVideoRequests(const drift::Project *p
             }
 
             if (clip.type == drift::ClipType::Text || clip.type == drift::ClipType::Subtitle) {
-                if (const drift::TextShadingLayer *fill = drift::firstVideoFillLayer(clip.textStyle.layers);
-                    fill && !upcoming) {
-                    requests.append(ClipReaderPool::VideoRequest{
-                        fill->paint.texture.path, streamIdFor(clip.id + QStringLiteral("/textfill")),
-                        textFillSourceUs(fill->paint.texture, timelineUs - clip.timelineStart), maxWidth, maxHeight});
+                if (!upcoming) {
+                    for (int l : drift::videoFillLayerIndices(clip.textStyle.layers)) {
+                        const drift::TextTexture &texture = clip.textStyle.layers.at(l).paint.texture;
+                        const QString path = project->textureSourcePath(texture);
+                        requests.append(ClipReaderPool::VideoRequest{
+                            path, textFillStreamId(clip.id, l),
+                            textFillSourceUs(path, texture, timelineUs - clip.timelineStart), maxWidth, maxHeight});
+                    }
                 }
                 continue;
             }
@@ -1683,22 +1692,37 @@ QRectF fillTextLayer(GpuLayer &layer, const drift::TextStyle &style, const QStri
     request.anchorGrouping = anim.set.anchorGrouping;
     request.anchorAlignment = anim.set.anchorAlignment;
     *block = request.frame.block;
-    // The video is read first: without its frame the fill layers paint their tint instead of nothing.
-    PreviewVideoFrame fillFrame;
-    const drift::TextShadingLayer *fillLayer = fillRead ? drift::firstVideoFillLayer(style.layers) : nullptr;
-    if (fillLayer) {
-        const drift::TextTexture &texture = fillLayer->paint.texture;
-        fillFrame = ClipReaderPool::instance().readPreviewVideoFrame(
-            texture.path, fillRead->streamId, textFillSourceUs(texture, timelineUs - fillRead->startUs), fillRead->width,
-            fillRead->height);
-        if (fillFrame.isValid())
+    // The videos are read first: without all of their frames the fill layers paint their tint instead of nothing.
+    GpuTextFill textFill;
+    QList<int> videoLayers;
+    if (fillRead) {
+        videoLayers = drift::videoFillLayerIndices(style.layers);
+        for (int l : videoLayers) {
+            const drift::TextTexture &texture = style.layers.at(l).paint.texture;
+            const QString path = fillRead->project->textureSourcePath(texture);
+            PreviewVideoFrame frame = ClipReaderPool::instance().readPreviewVideoFrame(
+                path, textFillStreamId(fillRead->clipId, l), textFillSourceUs(path, texture, timelineUs - fillRead->startUs),
+                fillRead->width, fillRead->height);
+            if (!frame.isValid()) {
+                textFill.steps.clear();
+                break;
+            }
+            textFill.steps.append({std::move(frame), nullptr, nullptr, texture});
+        }
+        if (textFill.steps.size() == videoLayers.size() && !videoLayers.isEmpty())
             request.fillPass = drift::skia::TextFillPass::SkipVideoFill;
     }
     const drift::skia::TextPainterResult painted = drift::skia::makeTextPainter(request);
     layer.vector = painted.painter;
-    if (painted.fillMatte && painted.painter)
-        layer.textFill = {std::move(fillFrame), painted.fillMatte, painted.fillBox, painted.painter->size(),
-                          fillLayer->paint.texture};
+    if (painted.fillSteps.size() == textFill.steps.size() && !textFill.steps.isEmpty() && painted.painter) {
+        for (int k = 0; k < textFill.steps.size(); ++k) {
+            textFill.steps[k].matte = painted.fillSteps.at(k).matte;
+            textFill.steps[k].above = painted.fillSteps.at(k).above;
+        }
+        textFill.box = painted.fillBox;
+        textFill.baseSize = painted.painter->size();
+        layer.textFill = std::move(textFill);
+    }
     if (painted.glyphIndex && painted.painter)
         layer.glyphs = {painted.glyphIndex, {float(painted.glyphCounts.glyphs), float(painted.glyphCounts.words),
                                              float(painted.glyphCounts.lines)}};
@@ -1771,8 +1795,11 @@ void rasterAtDrawnSize(GpuLayer &layer, const QSize &canvas)
     k = qMin(k, qMin(double(canvas.width()) / base.width(), double(canvas.height()) / base.height()));
     if (k > 1.0) {
         layer.vector = drift::skia::scaledPainter(layer.vector, k);
-        if (layer.textFill.matte)
-            layer.textFill.matte = drift::skia::scaledPainter(layer.textFill.matte, k);
+        for (GpuTextFillStep &step : layer.textFill.steps) {
+            step.matte = drift::skia::scaledPainter(step.matte, k);
+            if (step.above)
+                step.above = drift::skia::scaledPainter(step.above, k);
+        }
     }
 }
 #endif
@@ -1816,8 +1843,7 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
         textClip = &resolvedText;
     }
 
-    const TextFillRead textFill{streamIdFor(clip.id + QStringLiteral("/textfill")), canvasWidth, canvasHeight,
-                                clip.timelineStart};
+    const TextFillRead textFill{&project, clip.id, canvasWidth, canvasHeight, clip.timelineStart};
     bool wantsGlyphIndex = false;
     QList<GpuShaderAnim> textShaderAnims;
     if (clip.type == drift::ClipType::Text || clip.type == drift::ClipType::Subtitle)

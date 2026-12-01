@@ -344,17 +344,27 @@ const TextTexture *videoFillOf(const TextShadingLayer &layer)
     const TextPaint &paint = layer.paint;
     if ((layer.kind == TextLayerKind::Fill || layer.kind == TextLayerKind::Stroke)
         && paint.kind == TextPaintKind::Texture && paint.texture.source == TextTextureSource::Video
-        && !paint.texture.path.isEmpty())
+        && !(paint.texture.assetId.isEmpty() && paint.texture.path.isEmpty()))
         return &paint.texture;
     return nullptr;
 }
 
-const TextShadingLayer *firstVideoFillLayer(const QList<TextShadingLayer> &layers)
+QList<int> videoFillLayerIndices(const QList<TextShadingLayer> &layers)
 {
+    QList<int> indices;
+    for (int i = 0; i < layers.size(); ++i)
+        if (layers.at(i).enabled && layers.at(i).opacity > 0.0 && videoFillOf(layers.at(i)))
+            indices.append(i);
+    return indices;
+}
+
+QStringList videoFillAssetIds(const QList<TextShadingLayer> &layers)
+{
+    QStringList ids;
     for (const TextShadingLayer &layer : layers)
-        if (layer.enabled && layer.opacity > 0.0 && videoFillOf(layer))
-            return &layer;
-    return nullptr;
+        if (const TextTexture *texture = videoFillOf(layer); texture && !texture->assetId.isEmpty())
+            ids.append(texture->assetId);
+    return ids;
 }
 
 QString mintTextLayerId(const QList<TextShadingLayer> &layers)
@@ -416,7 +426,7 @@ quint64 paintHash(const TextPaint &p)
         for (const TextGradientStop &stop : g.stops)
             h = qHashMulti(h, stop.pos, stop.color.rgba());
     } else if (p.kind == TextPaintKind::Texture) {
-        h = qHashMulti(h, p.texture.path, p.texture.scale, p.texture.angle, p.texture.offset.x(),
+        h = qHashMulti(h, p.texture.assetId, p.texture.path, p.texture.scale, p.texture.angle, p.texture.offset.x(),
                        p.texture.offset.y(), p.texture.tile, static_cast<int>(p.texture.source),
                        p.texture.videoOffsetSec, p.texture.videoSpeed, p.texture.videoLoop);
     } else if (p.kind == TextPaintKind::Effect) {
@@ -577,6 +587,8 @@ QJsonObject textPaintToJson(const TextPaint &paint)
                       {QStringLiteral("tile"), paint.texture.tile}};
         if (paint.texture.source == TextTextureSource::Video) {
             t.insert(QStringLiteral("source"), textTextureSourceToString(paint.texture.source));
+            if (!paint.texture.assetId.isEmpty())
+                t.insert(QStringLiteral("asset"), paint.texture.assetId);
             t.insert(QStringLiteral("videoOffset"), paint.texture.videoOffsetSec);
             t.insert(QStringLiteral("videoSpeed"), paint.texture.videoSpeed);
             t.insert(QStringLiteral("videoLoop"), paint.texture.videoLoop);
@@ -613,6 +625,7 @@ TextPaint textPaintFromJson(const QJsonObject &o)
             p.texture.offset = QPointF(off.at(0).toDouble(), off.at(1).toDouble());
         p.texture.tile = t.value(QStringLiteral("tile")).toBool(true);
         p.texture.source = textTextureSourceFromString(t.value(QStringLiteral("source")).toString());
+        p.texture.assetId = t.value(QStringLiteral("asset")).toString();
         p.texture.videoOffsetSec = t.value(QStringLiteral("videoOffset")).toDouble(0.0);
         p.texture.videoSpeed = t.value(QStringLiteral("videoSpeed")).toDouble(1.0);
         p.texture.videoLoop = t.value(QStringLiteral("videoLoop")).toBool(true);

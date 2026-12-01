@@ -114,6 +114,9 @@ public:
     Q_INVOKABLE QString provisionalKindForUrl(const QUrl &url) const;
     // The same set spelled as a QFileDialog name filter, e.g. "Media files (*.mp4 *.mov ...)".
     Q_INVOKABLE QString mediaNameFilter() const;
+    // Imports one picked file and returns its asset id (an existing row's when the bin already holds
+    // it), empty when it could not be read. The row may still be probing; see isImportPending.
+    Q_INVOKABLE QString importOne(const QUrl &url);
     // Import local paths and return the asset ids involved (new or already-present).
     QStringList importLocalPaths(const QStringList &paths);
     // Q_INVOKABLE because QML has to know when a freshly imported row is still a placeholder:

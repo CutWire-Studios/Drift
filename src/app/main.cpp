@@ -26,6 +26,7 @@
 #include "app/mcp/transport/McpStdio.h"
 #endif
 #include "app/online/addons/AddonManager.h"
+#include "app/bin/AssetKindFilterModel.h"
 #include "app/bin/AssetLibrary.h"
 #include "app/editor/EditorState.h"
 #if !defined(Q_OS_ANDROID) && !defined(Q_OS_WASM)
@@ -953,6 +954,7 @@ int main(int argc, char *argv[])
     qmlRegisterType<TimelineViewState>("Drift", 1, 0, "TimelineViewState");
     qmlRegisterType<TimelineTrackItem>("Drift", 1, 0, "TimelineTrackClips");
     qmlRegisterType<KeyframeSelection>("Drift", 1, 0, "KeyframeSelection");
+    qmlRegisterType<AssetKindFilterModel>("Drift", 1, 0, "AssetKindFilterModel");
     qmlRegisterType<KeyframeTimeView>("Drift", 1, 0, "KeyframeTimeView");
     qmlRegisterType<KeyframeRowsModel>("Drift", 1, 0, "KeyframeRowsModel");
     qmlRegisterType<KeyframeCurvesModel>("Drift", 1, 0, "KeyframeCurvesModel");
