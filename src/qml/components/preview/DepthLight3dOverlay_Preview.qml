@@ -9,12 +9,14 @@ Item {
 
     PreviewMockData { id: mock }
 
-    // The editor view (stream 1) draws nothing until the 3D viewport is open. The light grips need
+    // The editor view (stream 1) draws nothing until it is enabled and the 3D viewport is open. The light grips need
     // the clip's depth map, which is an estimated sidecar, so they only appear once depth is installed and run.
-    onPreviewReadyChanged: if (previewReady) {
-        EditorState.addEffect(EditorState.selectedTrack, EditorState.selectedClip, "depth.relight")
+    Component.onCompleted: {
+        EditorState.playback.setStreamEnabled(1, true)
         EditorState.preview.viewport3dOpen = true
     }
+    onPreviewReadyChanged: if (previewReady)
+        EditorState.addEffect(EditorState.selectedTrack, EditorState.selectedClip, "depth.relight")
 
     PreviewViewport {
         id: vp

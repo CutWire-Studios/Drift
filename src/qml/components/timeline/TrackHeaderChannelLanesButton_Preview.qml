@@ -8,6 +8,7 @@ Item {
     implicitHeight: 80
 
     property int musicTrack: -1
+    property bool musicPlaced: false
     readonly property bool previewReady: mock.ready && root.musicTrack >= 0
 
     PreviewMockData {
@@ -24,9 +25,13 @@ Item {
             const asset = AssetLibrary.indexOfId(AssetLibrary.assetIdForPath(PreviewMediaDir + "/music.mp3"))
             if (asset < 0 || AssetLibrary.isImportPending(AssetLibrary.assetIdAt(asset)))
                 return
+            // The mock project has video tracks only, so the music gets an audio track of its own.
+            if (!root.musicPlaced) {
+                EditorState.addClipFromAssetOnNewTrack(asset, 0)
+                root.musicPlaced = true
+            }
             for (let i = 0; i < EditorState.trackCount; ++i) {
-                if (EditorState.trackAcceptsAsset(i, asset)) {
-                    EditorState.addClipFromAssetAt(asset, i, 0)
+                if (EditorState.trackMaxChannelCount(i) > 1) {
                     root.musicTrack = i
                     return
                 }

@@ -9,6 +9,13 @@ Item {
 
     PreviewMockData { id: mock; model3d: true }
 
+    // Stream 1 (the 3D view) renders nothing until it is enabled and the 3D viewport is open, as
+    // Viewport3dPanel does when shown.
+    Component.onCompleted: {
+        EditorState.playback.setStreamEnabled(1, true)
+        EditorState.preview.viewport3dOpen = true
+    }
+
     PreviewViewport {
         id: vp
         anchors.fill: parent
