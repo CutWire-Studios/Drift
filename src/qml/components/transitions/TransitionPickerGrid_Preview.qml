@@ -2,10 +2,12 @@ import QtQuick
 import Drift
 
 Item {
+    implicitWidth: content.implicitWidth
     implicitHeight: 560
 
     Row {
-        anchors.fill: parent
+        id: content
+        height: parent.height
         padding: Theme.spacingMd
         spacing: Theme.spacingLg
 

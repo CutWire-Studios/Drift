@@ -3,9 +3,11 @@ import Drift
 
 Item {
     implicitWidth: 280
+    implicitHeight: content.implicitHeight
 
     Column {
-        anchors.fill: parent
+        id: content
+        width: parent.width
         padding: Theme.spacingMd
         spacing: Theme.spacingMd
 
