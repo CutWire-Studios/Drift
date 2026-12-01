@@ -30,6 +30,7 @@
 #include "engine/render2d/text/SkiaTextPainter.h"
 #include "engine/render2d/text/SkiaTextEffects.h"
 #include "engine/render2d/text/TextLayout.h"
+#include "engine/render3d/text/TextMesh.h"
 #include "core/text/animation/TextAnimationPreset.h"
 #include "engine/render2d/generators/ParticleSim.h"
 #include "core/text/TextLook.h"
@@ -366,6 +367,11 @@ private slots:
     void shadingBlendersMatchFormulas();
     void textLookRenders();
     void textPacksRender();
+    void textPieceMotionMatchesGolden();
+    void textMeshCountsAndTopology();
+    void textMeshOverlappingGlyphs();
+    void textMeshThinBevelStaysValid();
+    void textMeshCapAndCache();
 };
 
 void SkiaTest::grContextAttaches()
@@ -3242,6 +3248,320 @@ void SkiaTest::textPacksRender()
         const Ink ink = inkOf(skiaTextAt(clip, preset.sampleText, layout, 1.0, secondsToUs(2.0)));
         QVERIFY2(ink.count > 100, qPrintable(preset.id + QStringLiteral(": %1").arg(ink.count)));
     }
+}
+
+// The per-piece motion (bend, anchor, rotate, skew, scale, karaoke active scale) against frames
+// rendered before the matrix maths moved into TextPieceMatrices.h. DRIFT_UPDATE_GOLDEN=1 rewrites them.
+void SkiaTest::textPieceMotionMatchesGolden()
+{
+    reloadFontCatalog({QString::fromUtf8(DRIFT_TEST_FONTS_DIR)});
+    SKIP_WITHOUT_FONTS();
+    struct Scenario
+    {
+        const char *name;
+        TextAnchorGrouping grouping;
+        QPointF alignment;
+        double bend;
+        bool karaoke;
+    };
+    const Scenario scenarios[] = {
+        {"character", TextAnchorGrouping::Character, QPointF(0, 0), 0.0, false},
+        {"word", TextAnchorGrouping::Word, QPointF(-1, 1), 0.0, false},
+        {"line", TextAnchorGrouping::Line, QPointF(0.5, -0.5), 0.0, false},
+        {"all", TextAnchorGrouping::All, QPointF(0, 0), 0.0, false},
+        {"bend", TextAnchorGrouping::Character, QPointF(0, 0), 55.0, false},
+        {"karaoke", TextAnchorGrouping::Word, QPointF(0, 0), -40.0, true},
+    };
+    const QRectF layout(0, 0, 520, 150);
+    const QString text = QStringLiteral("Drift moves text");
+    for (const Scenario &sc : scenarios) {
+        TextStyle style;
+        style.fontFamily = QStringLiteral("Inter");
+        style.fontWeight = 700;
+        style.pixelSize = 56;
+        style.wordWrap = false;
+        style.pathBend = sc.bend;
+        setSolidFill(style, QColor(240, 180, 40));
+        if (sc.karaoke) {
+            style.accent.rule = WordAccentRule::Karaoke;
+            WordRoleStyle active;
+            active.scale = 1.3;
+            style.roles = {WordRoleStyle{}, active};
+        }
+        skia::TextPaintRequest request;
+        request.style = style;
+        request.set = text::fragmentsFor(text, style, layout.width(), layout.height(), 1.0, text::WordSplit::Characters);
+        QVERIFY(request.set);
+        for (int i = 0; i < request.set->frags.size(); ++i) {
+            textanim::FragmentProps p;
+            p.rotation = 12.0 * ((i % 5) - 2);
+            p.scaleX = 0.8 + 0.07 * (i % 4);
+            p.scaleY = 1.2 - 0.05 * (i % 3);
+            p.skew = 9.0 * ((i % 3) - 1);
+            p.dx = 3.0 * (i % 4);
+            p.dy = -2.0 * (i % 3);
+            p.wordAnchor = (i % 7) == 3;
+            request.frame.props.append(p);
+        }
+        request.frame.isStatic = false;
+        request.layoutRect = layout;
+        request.anchorGrouping = sc.grouping;
+        request.anchorAlignment = sc.alignment;
+        request.activeWordIndex = sc.karaoke ? 1 : -1;
+        const skia::TextPainterResult painted = skia::makeTextPainter(request);
+        QVERIFY2(painted.painter, sc.name);
+        const QImage image = skia::SkiaRuntime::rasterize(*painted.painter).convertToFormat(QImage::Format_RGBA8888);
+        const QString path = QStringLiteral(DRIFT_TEST_DATA_DIR "/golden/text_motion_%1.png").arg(QLatin1String(sc.name));
+        if (qEnvironmentVariableIsSet("DRIFT_UPDATE_GOLDEN")) {
+            QDir().mkpath(QFileInfo(path).absolutePath());
+            QVERIFY(image.save(path));
+            continue;
+        }
+        const QImage golden = QImage(path).convertToFormat(QImage::Format_RGBA8888);
+        QVERIFY2(!golden.isNull(), qPrintable(path));
+        QCOMPARE(image.size(), golden.size());
+        int off = 0;
+        for (int y = 0; y < image.height(); ++y) {
+            const uchar *a = image.constScanLine(y);
+            const uchar *b = golden.constScanLine(y);
+            for (int x = 0; x < image.width() * 4; ++x)
+                off += qAbs(int(a[x]) - int(b[x])) > 3;
+        }
+        QVERIFY2(off == 0, qPrintable(QStringLiteral("%1: %2 differing bytes").arg(QLatin1String(sc.name)).arg(off)));
+    }
+}
+
+namespace {
+
+std::shared_ptr<const text::FragmentSet> meshSet(const QString &str, int weight, double px)
+{
+    TextStyle style;
+    style.fontFamily = QStringLiteral("Inter");
+    style.fontWeight = weight;
+    style.pixelSize = px;
+    style.wordWrap = false;
+    return text::fragmentsFor(str, style, 4000, 1000, 1.0, text::WordSplit::Characters);
+}
+
+struct MeshTri
+{
+    std::array<QVector3D, 3> p;
+    std::array<QVector3D, 3> n;
+};
+
+QList<MeshTri> meshTriangles(const text::TextMeshResult &mesh, int piece, int material = -1)
+{
+    QList<MeshTri> out;
+    const ModelRig &rig = *mesh.asset->rig;
+    for (const ModelPrimitive &prim : rig.primitives) {
+        if (prim.node != piece || (material >= 0 && prim.material != material))
+            continue;
+        for (int i = 0; i < prim.indexCount; i += 3) {
+            MeshTri t;
+            for (int k = 0; k < 3; ++k) {
+                const float *v = rig.vertices.constData() + rig.indices[prim.firstIndex + i + k] * kRigVertStride;
+                t.p[k] = QVector3D(v[0], v[1], v[2]);
+                t.n[k] = QVector3D(v[3], v[4], v[5]);
+            }
+            out.append(t);
+        }
+    }
+    return out;
+}
+
+// Closed: every undirected edge belongs to two triangles, vertices compared by position because a
+// crease splits one into several. Outward: a triangle's winding agrees with its vertex normals.
+QString meshProblems(const text::TextMeshResult &mesh, int piece)
+{
+    QHash<QByteArray, int> edges;
+    const auto key = [](const QVector3D &a) {
+        return QByteArray::number(qRound64(a.x() * 1000.0)) + ',' + QByteArray::number(qRound64(a.y() * 1000.0)) + ','
+               + QByteArray::number(qRound64(a.z() * 1000.0));
+    };
+    int flipped = 0;
+    for (const MeshTri &t : meshTriangles(mesh, piece)) {
+        for (int k = 0; k < 3; ++k) {
+            QByteArray a = key(t.p[k]), b = key(t.p[(k + 1) % 3]);
+            if (a == b)
+                continue;
+            if (a > b)
+                std::swap(a, b);
+            ++edges[a + '|' + b];
+        }
+        const QVector3D geo = QVector3D::crossProduct(t.p[1] - t.p[0], t.p[2] - t.p[0]);
+        if (geo.length() > 1e-2f && QVector3D::dotProduct(geo.normalized(), t.n[0] + t.n[1] + t.n[2]) <= 0.f)
+            ++flipped;
+    }
+    int open = 0;
+    for (auto it = edges.cbegin(); it != edges.cend(); ++it)
+        open += it.value() != 2;
+    return open || flipped ? QStringLiteral("piece %1: %2 of %3 edges not shared twice, %4 triangles face inward")
+                                 .arg(piece).arg(open).arg(edges.size()).arg(flipped)
+                           : QString();
+}
+
+int frontComponents(const text::TextMeshResult &mesh, int piece, const QPointF &probe, bool *probeCovered)
+{
+    QList<int> parent;
+    QHash<QPair<qint64, qint64>, int> at;
+    const auto find = [&](int i) {
+        while (parent[i] != i)
+            i = parent[i] = parent[parent[i]];
+        return i;
+    };
+    *probeCovered = false;
+    for (const MeshTri &t : meshTriangles(mesh, piece, text::kTextMeshFront)) {
+        if (t.p[0].z() != 0.f || t.p[1].z() != 0.f || t.p[2].z() != 0.f)
+            continue;
+        int first = -1;
+        for (const QVector3D &p : t.p) {
+            const QPair<qint64, qint64> k(qRound64(p.x() * 100.0), qRound64(p.y() * 100.0));
+            if (!at.contains(k)) {
+                at.insert(k, int(parent.size()));
+                parent.append(int(parent.size()));
+            }
+            const int id = at.value(k);
+            if (first < 0)
+                first = id;
+            else
+                parent[find(id)] = find(first);
+        }
+        const auto side = [&](int a, int b) {
+            return (t.p[b].x() - t.p[a].x()) * (probe.y() - t.p[a].y()) - (t.p[b].y() - t.p[a].y()) * (probe.x() - t.p[a].x());
+        };
+        const float s0 = side(0, 1), s1 = side(1, 2), s2 = side(2, 0);
+        *probeCovered = *probeCovered || (s0 >= 0 && s1 >= 0 && s2 >= 0) || (s0 <= 0 && s1 <= 0 && s2 <= 0);
+    }
+    QSet<int> roots;
+    for (int i = 0; i < parent.size(); ++i)
+        roots.insert(find(i));
+    return int(roots.size());
+}
+
+text::TextSolidParams meshParams(double depth, double bevel, int segments = 1,
+                                 text::BevelProfile profile = text::BevelProfile::Chamfer)
+{
+    text::TextSolidParams p;
+    p.depth = depth;
+    p.bevelSize = bevel;
+    p.bevelSegments = segments;
+    p.bevelProfile = profile;
+    p.front = Qt::white;
+    p.side = Qt::gray;
+    p.bevel = Qt::lightGray;
+    return p;
+}
+
+} // namespace
+
+// "O" is one outline with a hole, "i" two outlines; each is a closed, outward-facing solid.
+void SkiaTest::textMeshCountsAndTopology()
+{
+    reloadFontCatalog({QString::fromUtf8(DRIFT_TEST_FONTS_DIR)});
+    SKIP_WITHOUT_FONTS();
+    text::clearTextMeshCache();
+    for (const text::BevelProfile profile : {text::BevelProfile::Chamfer, text::BevelProfile::Round}) {
+        for (const double bevel : {0.0, 4.0}) {
+            const auto set = meshSet(QStringLiteral("Oi"), 600, 120.0);
+            QVERIFY(set && set->frags.size() == 2);
+            QString reason;
+            const auto mesh = text::buildTextMesh(*set, meshParams(30.0, bevel, 4, profile), &reason);
+            QVERIFY2(mesh, qPrintable(reason));
+            QCOMPARE(mesh->pieceCount, 2);
+            QCOMPARE(mesh->bevelFallbacks, 0);
+            QCOMPARE(int(mesh->asset->rig->nodes.size()), 2);
+            QCOMPARE(mesh->asset->vertexCount(), mesh->asset->rig->vertexCount());
+            QCOMPARE(mesh->asset->materials.size(), 3);
+            QVERIFY(mesh->triangleCount > 100);
+            for (int piece = 0; piece < 2; ++piece)
+                QVERIFY2(meshProblems(*mesh, piece).isEmpty(), qPrintable(meshProblems(*mesh, piece)));
+
+            // Each rig vertex names its own piece's palette row.
+            const ModelRig &rig = *mesh->asset->rig;
+            for (const ModelPrimitive &prim : rig.primitives) {
+                const float *v = rig.vertices.constData() + rig.indices[prim.firstIndex] * kRigVertStride;
+                QCOMPARE(int(v[8]), prim.node);
+                QCOMPARE(v[12], 1.f);
+            }
+
+            // The front face is at z = 0, facing +z; the back is at -depth, facing away.
+            for (const MeshTri &t : meshTriangles(*mesh, 0, text::kTextMeshFront)) {
+                const bool front = t.p[0].z() == 0.f;
+                QVERIFY(front || qFuzzyCompare(t.p[0].z(), -30.f));
+                QCOMPARE(t.n[0].z(), front ? 1.f : -1.f);
+            }
+
+            bool covered = false;
+            const QRectF ink = set->frags.at(0).inkRect;
+            QCOMPARE(frontComponents(*mesh, 0, QPointF(ink.center().x(), -ink.center().y()), &covered), 1);
+            QVERIFY2(!covered, "the counter of O is filled");
+            QCOMPARE(frontComponents(*mesh, 1, QPointF(), &covered), 2);
+        }
+    }
+}
+
+// Glyphs whose source contours overlap are unioned first, so the solid is still closed.
+void SkiaTest::textMeshOverlappingGlyphs()
+{
+    reloadFontCatalog({QString::fromUtf8(DRIFT_TEST_FONTS_DIR)});
+    SKIP_WITHOUT_FONTS();
+    const auto set = meshSet(QStringLiteral("\u00c4\u00d6k&@%gQ"), 800, 100.0);
+    QVERIFY(set && set->frags.size() == 8);
+    QString reason;
+    const auto mesh = text::buildTextMesh(*set, meshParams(25.0, 5.0, 3, text::BevelProfile::Round), &reason);
+    QVERIFY2(mesh, qPrintable(reason));
+    for (int piece = 0; piece < set->frags.size(); ++piece)
+        QVERIFY2(meshProblems(*mesh, piece).isEmpty(), qPrintable(meshProblems(*mesh, piece)));
+}
+
+// A bevel wider than the stroke is clamped to what fits instead of folding over itself.
+void SkiaTest::textMeshThinBevelStaysValid()
+{
+    reloadFontCatalog({QString::fromUtf8(DRIFT_TEST_FONTS_DIR)});
+    SKIP_WITHOUT_FONTS();
+    const auto set = meshSet(QStringLiteral("lIio"), 100, 240.0);
+    QVERIFY(set && set->frags.size() == 4);
+    for (const text::BevelProfile profile : {text::BevelProfile::Chamfer, text::BevelProfile::Round}) {
+        QString reason;
+        const auto mesh = text::buildTextMesh(*set, meshParams(80.0, 60.0, 4, profile), &reason);
+        QVERIFY2(mesh, qPrintable(reason));
+        for (int piece = 0; piece < 4; ++piece) {
+            QVERIFY2(meshProblems(*mesh, piece).isEmpty(), qPrintable(meshProblems(*mesh, piece)));
+            for (const MeshTri &t : meshTriangles(*mesh, piece, text::kTextMeshFront)) {
+                if (t.p[0].z() != 0.f)
+                    continue;
+                const float area = QVector3D::crossProduct(t.p[1] - t.p[0], t.p[2] - t.p[0]).z();
+                QVERIFY2(area >= 0.f, "an inverted cap triangle");
+            }
+        }
+    }
+}
+
+void SkiaTest::textMeshCapAndCache()
+{
+    reloadFontCatalog({QString::fromUtf8(DRIFT_TEST_FONTS_DIR)});
+    SKIP_WITHOUT_FONTS();
+    text::clearTextMeshCache();
+    text::FragmentSet tooMany;
+    tooMany.key = 77;
+    for (int i = 0; i <= kMaxModelPaletteRows; ++i)
+        tooMany.frags.append(text::StyledWord());
+    QString reason;
+    QVERIFY(!text::buildTextMesh(tooMany, meshParams(10.0, 1.0), &reason));
+    QVERIFY(!reason.isEmpty());
+    reason.clear();
+    QVERIFY(!text::buildTextMesh(tooMany, meshParams(10.0, 1.0), &reason));
+    QVERIFY2(!reason.isEmpty(), "a cached refusal keeps its reason");
+
+    const auto set = meshSet(QStringLiteral("Drift"), 600, 80.0);
+    QVERIFY(set);
+    const auto a = text::buildTextMesh(*set, meshParams(10.0, 1.0));
+    QVERIFY(a);
+    QCOMPARE(text::buildTextMesh(*set, meshParams(10.0, 1.0)).get(), a.get());
+    QVERIFY(text::buildTextMesh(*set, meshParams(12.0, 1.0)).get() != a.get());
+    QVERIFY(text::buildTextMesh(*set, meshParams(10.0, 2.0)).get() != a.get());
+    const auto other = meshSet(QStringLiteral("Drifts"), 600, 80.0);
+    QVERIFY(text::buildTextMesh(*other, meshParams(10.0, 1.0)).get() != a.get());
 }
 
 QTEST_MAIN(SkiaTest)

@@ -1217,6 +1217,8 @@ add_library(driftengine STATIC
 target_include_directories(driftengine PUBLIC src)
 # cgltf is PRIVATE: ModelAsset.h exposes no cgltf type, so nothing outside ModelAsset.cpp includes it.
 target_include_directories(driftengine SYSTEM PRIVATE ${CMAKE_SOURCE_DIR}/third_party/cgltf)
+# earcut is PRIVATE for the same reason: TextMesh.h exposes no earcut type.
+target_include_directories(driftengine SYSTEM PRIVATE ${CMAKE_SOURCE_DIR}/third_party/earcut)
 target_link_libraries(driftengine PUBLIC Qt6::Core Qt6::Gui Qt6::OpenGL Qt6::Multimedia FFmpeg::FFmpeg driftcore
     driftaudiodsp driftprocedural onnxruntime::headers)
 target_link_libraries(driftengine PRIVATE ${DRIFT_ZSTD_TARGET} OpenSSL::Crypto ${CMAKE_DL_LIBS})
@@ -1289,6 +1291,9 @@ if(DRIFT_WITH_SKIA)
         src/engine/render2d/vector/SkiaVectorObservers.cpp
         src/engine/render2d/text/SkiaTextPainter.h
         src/engine/render2d/text/SkiaTextPainter.cpp
+        src/engine/render2d/text/TextPieceMatrices.h
+        src/engine/render3d/text/TextMesh.h
+        src/engine/render3d/text/TextMesh.cpp
         src/engine/render2d/text/SkiaTextEffects.h
         src/engine/render2d/text/SkiaTextEffects.cpp
     )

@@ -6,6 +6,7 @@
 #include "engine/render2d/skia/SkiaShading.h"
 #include "engine/render2d/text/SkiaTextGeometry.h"
 #include "engine/render2d/text/SkiaTextEffects.h"
+#include "engine/render2d/text/TextPieceMatrices.h"
 #include "engine/render2d/vector/SkiaVectorResources.h"
 #include "core/text/animation/TextAnimationPreset.h"
 
@@ -113,36 +114,6 @@ std::shared_ptr<const BlockGeometry> geometryFor(const text::FragmentSet &set)
     g_geometryCache.insert(key, new std::shared_ptr<const BlockGeometry>(geometry));
     return geometry;
 }
-
-// The arc a bent single line sits on: chord = the line's extent, rise = textBendRise. Glyphs keep
-// their advances along the arc and the slack the longer arc leaves is split between the ends.
-struct Bend
-{
-    bool active = false;
-    double left = 0, width = 0, baseline = 0;
-    double radius = 0, sweep = 0, arcLen = 0;
-    bool up = true;
-    QPointF centre;
-
-    SkMatrix matrixFor(double x0, double baselineY) const
-    {
-        const double d = (x0 - left) + (arcLen - width) / 2.0;
-        const double phi = -sweep / 2.0 + d / radius;
-        QPointF pos;
-        double rot;
-        if (up) {
-            pos = centre + QPointF(radius * std::sin(phi), -radius * std::cos(phi));
-            rot = phi;
-        } else {
-            pos = centre + QPointF(radius * std::sin(phi), radius * std::cos(phi));
-            rot = -phi;
-        }
-        SkMatrix m = SkMatrix::Translate(float(pos.x()), float(pos.y()));
-        m.preConcat(SkMatrix::RotateRad(float(rot)));
-        m.preConcat(SkMatrix::Translate(float(-x0), float(-baselineY)));
-        return m;
-    }
-};
 
 Bend bendFor(const QList<text::StyledWord> &words, const TextStyle &style, double renderScale)
 {
@@ -552,47 +523,12 @@ private:
         return box;
     }
 
-    // The point a fragment scales and rotates about, per the anchor grouping.
-    QPointF anchorFor(int i) const
-    {
-        const Piece &piece = m_pieces.at(i);
-        QRectF box = piece.cellRect;
-        const TextAnchorGrouping grouping =
-            m_grouping == TextAnchorGrouping::Character && props(i).wordAnchor ? TextAnchorGrouping::Word : m_grouping;
-        switch (grouping) {
-        case TextAnchorGrouping::Character:
-            break;
-        case TextAnchorGrouping::Word:
-            for (const Piece &other : m_pieces)
-                if (other.wordIndex == piece.wordIndex && other.line == piece.line)
-                    box = box.united(other.cellRect);
-            break;
-        case TextAnchorGrouping::Line:
-            for (const Piece &other : m_pieces)
-                if (other.line == piece.line)
-                    box = box.united(other.cellRect);
-            break;
-        case TextAnchorGrouping::All:
-            box = m_set->ink;
-            break;
-        }
-        return QPointF(box.center().x() + box.width() * 0.5 * m_alignment.x(),
-                       piece.baselineY + box.height() * 0.5 * m_alignment.y());
-    }
-
     void prepare()
     {
         m_pieces = m_geometry->pieces;
-        m_matrices.reserve(m_pieces.size());
         // The word being spoken takes the Active role on top of the cached layout: no reflow, so its
         // scale is a transform about the word's centre.
         const bool followsSpeech = m_style.accent.rule == WordAccentRule::Karaoke && m_activeWord >= 0;
-        QRectF activeBox;
-        if (followsSpeech) {
-            for (const Piece &piece : m_pieces)
-                if (piece.wordIndex == m_activeWord)
-                    activeBox = activeBox.isNull() ? piece.cellRect : activeBox.united(piece.cellRect);
-        }
         for (Piece &piece : m_pieces) {
             if (followsSpeech && piece.wordIndex == m_activeWord && piece.role == kRoleBase) {
                 piece.role = kRoleActive;
@@ -602,35 +538,24 @@ private:
         for (int i = 0; i < m_pieces.size(); ++i) {
             if (const char32_t cp = props(i).scrambleCp; cp != 0 && !m_pieces.at(i).emoji)
                 substituteGlyph(m_pieces[i], cp);
-            const Piece &piece = m_pieces.at(i);
-            const textanim::FragmentProps &p = props(i);
-            const QPointF anchor = anchorFor(i);
-            SkMatrix m = m_bend.active ? m_bend.matrixFor(piece.cellRect.left(), piece.baselineY) : SkMatrix::I();
-            SkMatrix anim = SkMatrix::Translate(float(anchor.x() + p.dx), float(anchor.y() + p.dy));
-            anim.preConcat(SkMatrix::RotateDeg(float(p.rotation)));
-            anim.preConcat(SkMatrix::Skew(float(std::tan(qDegreesToRadians(p.skew))), 0.0f));
-            anim.preConcat(SkMatrix::Scale(float(p.scaleX), float(p.scaleY)));
-            anim.preConcat(SkMatrix::Translate(float(-anchor.x()), float(-anchor.y())));
-            m.preConcat(anim);
-            const double activeScale = m_roles.at(kRoleActive).scale;
-            if (followsSpeech && piece.role == kRoleActive && piece.wordIndex == m_activeWord && activeScale > 0.0
-                && !qFuzzyCompare(activeScale, 1.0)) {
-                const QPointF c = activeBox.center();
-                m.preConcat(SkMatrix::Translate(float(c.x()), float(c.y())));
-                m.preConcat(SkMatrix::Scale(float(activeScale), float(activeScale)));
-                m.preConcat(SkMatrix::Translate(float(-c.x()), float(-c.y())));
-            }
-            if (piece.emoji) {
-                const auto pop = m_fx.emojiScale.constFind(piece.wordIndex);
-                if (pop != m_fx.emojiScale.constEnd() && *pop > 0.001) {
-                    const QPointF c = piece.cellRect.center();
-                    m.preConcat(SkMatrix::Translate(float(c.x()), float(c.y())));
-                    m.preConcat(SkMatrix::Scale(float(*pop), float(*pop)));
-                    m.preConcat(SkMatrix::Translate(float(-c.x()), float(-c.y())));
-                }
-            }
-            m_matrices.append(m);
         }
+        PieceMotion motion;
+        motion.props = &m_frame.props;
+        motion.grouping = m_grouping;
+        motion.alignment = m_alignment;
+        motion.ink = m_set->ink;
+        motion.bend = &m_bend;
+        motion.activeWord = followsSpeech ? m_activeWord : -1;
+        motion.activeScale = m_roles.at(kRoleActive).scale;
+        motion.emojiScale = &m_fx.emojiScale;
+        m_matrices.resize(m_pieces.size());
+        computePieceMatrices(
+            int(m_pieces.size()),
+            [this](int i) {
+                const Piece &piece = m_pieces.at(i);
+                return PieceBox{piece.cellRect, piece.baselineY, piece.line, piece.wordIndex, piece.role, bool(piece.emoji)};
+            },
+            motion, m_matrices.data());
         m_strokeWidthPx = widestStroke(m_style) * m_scale;
         if (const TextShadingLayer *stroke = firstTextLayerOfKind(m_style.layers, TextLayerKind::Stroke, true))
         {
