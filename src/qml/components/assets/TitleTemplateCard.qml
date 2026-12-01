@@ -64,6 +64,8 @@ Column {
                     id: label
                     readonly property real contentX: horizontalAlignment === Text.AlignRight ? width - contentWidth
                                                      : horizontalAlignment === Text.AlignHCenter ? (width - contentWidth) / 2 : 0
+                    // Not read back through `font`: any font sub-property change re-evaluates its readers, which loops letterSpacing.
+                    readonly property real pixelSize: Math.max(3, (element.modelData.size || 0.06) * stage.height)
                     visible: element.isText
                     anchors.fill: parent
                     text: element.isText ? element.modelData.text : ""
@@ -71,9 +73,9 @@ Column {
                     font.family: element.modelData.font || Theme.fontFamily
                     font.weight: element.modelData.weight || 700
                     font.italic: !!element.modelData.italic
-                    font.pixelSize: Math.max(3, (element.modelData.size || 0.06) * stage.height)
+                    font.pixelSize: pixelSize
                     font.capitalization: element.modelData.case === "upper" ? Font.AllUppercase : Font.MixedCase
-                    font.letterSpacing: (element.modelData.letterSpacing || 0) * font.pixelSize
+                    font.letterSpacing: (element.modelData.letterSpacing || 0) * pixelSize
                     wrapMode: element.modelData.wrap === false ? Text.NoWrap : Text.WordWrap
                     horizontalAlignment: element.modelData.align === "left" ? Text.AlignLeft
                                          : element.modelData.align === "right" ? Text.AlignRight : Text.AlignHCenter
