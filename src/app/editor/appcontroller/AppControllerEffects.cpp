@@ -407,6 +407,66 @@ void resetTemplateDerivedClip(drift::Clip &clip, double opacity)
 
 } // namespace
 
+QStringList AppController::replaceStyleEffects(const QString &clipId,
+                                               const QList<drift::TextPresetEffect> &effects)
+{
+    int track = -1;
+    int clip = -1;
+    if (!findClipById(m_project, clipId, &track, &clip))
+        return {};
+
+    const drift::ClipRef existing =
+        effectHostRef(track, clip, drift::AdjustmentKind::VideoEffects, /*create=*/false);
+    if (existing.trackIndex >= 0) {
+        QList<drift::Effect> &stack = m_project.tracks()[existing.trackIndex].clips[existing.clipIndex].effects;
+        for (int i = stack.size() - 1; i >= 0; --i) {
+            if (stack.at(i).fromStyle) {
+                stack.removeAt(i);
+                dropKeyframeGraphPropertiesForEffect(i);
+            }
+        }
+    }
+    if (effects.isEmpty())
+        return {};
+
+    // Minting the host lane inserts a track, so the clip is found again by id afterwards.
+    m_project.ensureTrackIds();
+    const drift::ClipRef host =
+        effectHostRef(track, clip, drift::AdjustmentKind::VideoEffects, /*create=*/true);
+    if (host.trackIndex < 0)
+        return {};
+    QList<drift::Effect> &stack = m_project.tracks()[host.trackIndex].clips[host.clipIndex].effects;
+
+    QStringList missing;
+    for (const drift::TextPresetEffect &incoming : effects) {
+        drift::Effect effect;
+        if (const EffectPresetEntry *def = effectDefForId(incoming.id)) {
+            effect = effectFromCatalogEntry(*def, incoming.params);
+        } else {
+            effect.catalogId = incoming.id;
+            effect.parameters = incoming.params;
+            missing.append(incoming.id);
+        }
+        effect.fromStyle = true;
+        stack.append(effect);
+    }
+    return missing;
+}
+
+void AppController::warnMissingStyleEffects(QStringList missing)
+{
+    if (missing.isEmpty())
+        return;
+    missing.removeDuplicates();
+    missing.sort();
+    setLastMessage(missing.size() == 1
+                       ? tr("This style uses “%1”, which isn’t installed — it won’t show. "
+                            "Open Extras to install it.").arg(missing.first())
+                       : tr("This style uses %1 effects that aren’t installed — they won’t show. "
+                            "Open Extras to install them.").arg(missing.size()),
+                   QStringLiteral("warning"));
+}
+
 QVariantList AppController::effectTemplateCatalog() const
 {
     QVariantList out;

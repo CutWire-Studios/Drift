@@ -162,6 +162,7 @@ private slots:
     void textPresetsAreWellFormed();
     void longShadowAndGlowPropRoundTrip();
     void textStyleCatalogLoadsEveryFile();
+    void textPresetEffectsRoundTrip();
     void userTextPresetsRoundTrip();
     void effectStackJsonRoundTrip();
     void effectStackRejectsForeignPayloads();
@@ -1484,7 +1485,7 @@ void CoreTest::subtitleCueSerialization()
 
 void CoreTest::subtitleCueWordsRoundTripAndLegacy()
 {
-    QCOMPARE(drift::Project::kCurrentVersion, 43);
+    QCOMPARE(drift::Project::kCurrentVersion, 44);
     drift::Project project;
     project.tracks().clear();
     project.tracks().append(drift::Track{.type = drift::TrackType::Subtitle});
@@ -1505,7 +1506,7 @@ void CoreTest::subtitleCueWordsRoundTripAndLegacy()
     project.tracks()[0].clips.append(clip);
 
     QJsonObject json = project.toJson();
-    QCOMPARE(json.value(QStringLiteral("version")).toInt(), 43);
+    QCOMPARE(json.value(QStringLiteral("version")).toInt(), 44);
     QString error;
     drift::Project loaded = drift::Project::fromJson(json, &error);
     QVERIFY2(error.isEmpty(), qPrintable(error));
@@ -2570,6 +2571,49 @@ void CoreTest::textStyleCatalogLoadsEveryFile()
     QVERIFY(!drift::textPresetIsCaption(*drift::textPresetForId(QStringLiteral("neon"))));
 }
 
+void CoreTest::textPresetEffectsRoundTrip()
+{
+    const QJsonObject json{
+        {QStringLiteral("id"), QStringLiteral("fx-pack")},
+        {QStringLiteral("style"), drift::textStyleToJson(drift::TextStyle{})},
+        {QStringLiteral("effects"),
+         QJsonArray{QJsonObject{{QStringLiteral("id"), QStringLiteral("text.rgb_split")},
+                                {QStringLiteral("params"), QJsonObject{{QStringLiteral("amount"), 7.5}}}},
+                    QJsonObject{{QStringLiteral("params"), QJsonObject{}}}}}, // no id: dropped
+    };
+    const std::optional<drift::TextPreset> preset = drift::textPresetFromJson(json);
+    QVERIFY(preset.has_value());
+    QCOMPARE(preset->effects.size(), 1);
+    QCOMPARE(preset->effects.first().id, QStringLiteral("text.rgb_split"));
+    QCOMPARE(preset->effects.first().params.value(QStringLiteral("amount")).toDouble(), 7.5);
+
+    const std::optional<drift::TextPreset> again = drift::textPresetFromJson(drift::textPresetToJson(*preset));
+    QVERIFY(again.has_value());
+    QCOMPARE(again->effects.size(), 1);
+    QCOMPARE(again->effects.first().id, preset->effects.first().id);
+    QCOMPARE(again->effects.first().params, preset->effects.first().params);
+
+    // A pack without effects writes no key, so existing packs round-trip byte for byte.
+    drift::TextPreset plain = *preset;
+    plain.effects.clear();
+    QVERIFY(!drift::textPresetToJson(plain).contains(QStringLiteral("effects")));
+
+    drift::Effect effect;
+    effect.catalogId = QStringLiteral("text.rgb_split");
+    effect.fromStyle = true;
+    const QList<drift::Effect> back = drift::effectsFromJson(drift::effectsToJson({effect}));
+    QCOMPARE(back.size(), 1);
+    QVERIFY(back.first().fromStyle);
+    QVERIFY(!drift::effectsFromJson(drift::effectsToJson({drift::Effect{}})).first().fromStyle);
+
+    for (const char *id : {"glitch", "glitch-caption"}) {
+        const std::optional<drift::TextPreset> glitch = drift::textPresetForId(QLatin1String(id));
+        QVERIFY2(glitch.has_value(), id);
+        QCOMPARE(glitch->effects.size(), 1);
+        QCOMPARE(glitch->effects.first().id, QStringLiteral("text.rgb_split"));
+    }
+}
+
 void CoreTest::longShadowAndGlowPropRoundTrip()
 {
     drift::TextShadingLayer layer = drift::solidFillLayer(QColor(10, 20, 30), QStringLiteral("shadow"));
@@ -2820,7 +2864,7 @@ void CoreTest::sourceLabAnnotationsRoundTrip()
 
     const QJsonObject json = project.toJson();
     QCOMPARE(json.value(QStringLiteral("version")).toInt(), drift::Project::kCurrentVersion);
-    QCOMPARE(drift::Project::kCurrentVersion, 43);
+    QCOMPARE(drift::Project::kCurrentVersion, 44);
 
     QString error;
     const drift::Project loaded = drift::Project::fromJson(json, &error);

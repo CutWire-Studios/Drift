@@ -15,6 +15,7 @@
 #include <QSizeF>
 #include <QString>
 #include <QStringList>
+#include <QVariant>
 
 #include <optional>
 
@@ -270,11 +271,23 @@ QString textKeyframeLabel(const QString &key, const TextStyle &style);
 bool textStyleScalar(const TextStyle &style, const QString &key, double *out);
 bool setTextStyleScalar(TextStyle &style, const QString &key, double value);
 
+// A clip effect a style pack attaches: the catalog id and the parameters it overrides.
+struct TextPresetEffect
+{
+    QString id;
+    QMap<QString, QVariant> params;
+};
+
+QJsonArray textPresetEffectsToJson(const QList<TextPresetEffect> &effects);
+QList<TextPresetEffect> textPresetEffectsFromJson(const QJsonArray &array);
+
 struct TextPreset
 {
     QString id;
     QString label;
     TextStyle style;
+    // Added to the clip's effect stack when the pack is applied, on top of the style itself.
+    QList<TextPresetEffect> effects;
     // Short phrase shown on picker thumbnails — chosen to demo the pack's look
     // (accents, wrap, weight) rather than a meaningless filler line.
     QString sampleText;

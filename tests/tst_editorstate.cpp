@@ -46,6 +46,7 @@
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include "core/shapes/ShapePath.h"
+#include "core/text/TextPresetStore.h"
 #include "engine/render2d/shapes/UserShapeStore.h"
 #include <QTemporaryDir>
 #include <QTemporaryFile>
@@ -217,6 +218,7 @@ private slots:
     void addTextClipEmptyUsesPlaceholder();
     void addTextClipWithTextDoesNotRequestEdit();
     void addTextClipWithPresetAppliesStyle();
+    void textStyleEffectsAreSwappedNotStacked();
     void undoRedoClipAdd();
     void sourceFramingPreservesOriginalAndUndoes();
     void undoLibraryClipDropOntoExistingTrack();
@@ -894,6 +896,90 @@ void EditorStateTest::addTextClipWithPresetAppliesStyle()
     const QVariantMap style = clip.value(QStringLiteral("textStyle")).toMap();
     QCOMPARE(style.value(QStringLiteral("packId")).toString(), QStringLiteral("neon"));
     QCOMPARE(style.value(QStringLiteral("fontFamily")).toString(), QStringLiteral("Bebas Neue"));
+}
+
+void EditorStateTest::textStyleEffectsAreSwappedNotStacked()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    const auto restore = qScopeGuard([] {
+        QFile::remove(drift::TextPresetStore::storePath());
+        drift::TextPresetStore::instance().reload();
+        QStandardPaths::setTestModeEnabled(false);
+    });
+    QFile::remove(drift::TextPresetStore::storePath());
+    drift::TextPresetStore &store = drift::TextPresetStore::instance();
+    store.reload();
+    const QString splitId = store.add(QStringLiteral("Split"), drift::TextStyle{}, QStringLiteral("x"),
+                                      {{QStringLiteral("text.rgb_split"), {{QStringLiteral("amount"), 9.0}}}});
+    const QString ghostId = store.add(QStringLiteral("Ghost"), drift::TextStyle{}, QStringLiteral("x"),
+                                      {{QStringLiteral("no.such_effect"), {}}});
+    const QString plainId = store.add(QStringLiteral("Plain"), drift::TextStyle{}, QStringLiteral("x"));
+
+    AssetLibrary library;
+    AppController state(&library);
+    state.addTextClip(QStringLiteral("Styled"), 0.0);
+    const int track = state.selectedTrack();
+    const int clip = state.selectedClip();
+    const QString clipId = state.m_project.tracks().at(track).clips.at(clip).id;
+    state.addEffect(track, clip, QStringLiteral("adjust.contrast"));
+
+    const auto stack = [&] {
+        int t = -1;
+        int c = -1;
+        drift::mcpdetail::findClipById(state.m_project, clipId, &t, &c);
+        const drift::Clip *host = state.effectHostClip(t, c, drift::AdjustmentKind::VideoEffects);
+        return host ? host->effects : QList<drift::Effect>{};
+    };
+    const auto find = [&] {
+        int t = -1;
+        int c = -1;
+        drift::mcpdetail::findClipById(state.m_project, clipId, &t, &c);
+        return qMakePair(t, c);
+    };
+
+    QCOMPARE(stack().size(), 1);
+    QVERIFY(!stack().first().fromStyle);
+
+    state.applyTextPreset(find().first, find().second, splitId);
+    QCOMPARE(stack().size(), 2);
+    QCOMPARE(stack().at(0).catalogId, QStringLiteral("adjust.contrast"));
+    QVERIFY(!stack().at(0).fromStyle);
+    QCOMPARE(stack().at(1).catalogId, QStringLiteral("text.rgb_split"));
+    QVERIFY(stack().at(1).fromStyle);
+    QCOMPARE(stack().at(1).parameters.value(QStringLiteral("amount")).toDouble(), 9.0);
+
+    // Re-applying the same pack replaces its effects instead of stacking a second copy.
+    state.applyTextPreset(find().first, find().second, splitId);
+    QCOMPARE(stack().size(), 2);
+
+    // Saving the style captures what the style added and none of the user's own effects.
+    const QString savedId = state.saveTextStyleAsPreset(find().first, find().second, QStringLiteral("Mine"));
+    const std::optional<drift::TextPreset> saved = drift::textPresetForId(savedId);
+    QVERIFY(saved.has_value());
+    QCOMPARE(saved->effects.size(), 1);
+    QCOMPARE(saved->effects.first().id, QStringLiteral("text.rgb_split"));
+
+    // A pack with no effects removes the previous pack's effects and keeps the user's.
+    state.applyTextPreset(find().first, find().second, plainId);
+    QCOMPARE(stack().size(), 1);
+    QCOMPARE(stack().first().catalogId, QStringLiteral("adjust.contrast"));
+
+    // One undo step takes back the style and the effects together.
+    state.applyTextPreset(find().first, find().second, splitId);
+    QCOMPARE(stack().size(), 2);
+    state.undo();
+    QCOMPARE(stack().size(), 1);
+    QCOMPARE(state.m_project.tracks().at(find().first).clips.at(find().second).textStyle.packId, plainId);
+    state.redo();
+    QCOMPARE(stack().size(), 2);
+    QCOMPARE(state.m_project.tracks().at(find().first).clips.at(find().second).textStyle.packId, splitId);
+
+    // An effect that is not installed stays on the stack and is reported.
+    state.applyTextPreset(find().first, find().second, ghostId);
+    QCOMPARE(stack().size(), 2);
+    QCOMPARE(stack().at(1).catalogId, QStringLiteral("no.such_effect"));
+    QVERIFY(stack().at(1).fromStyle);
+    QVERIFY2(state.lastMessage().contains(QStringLiteral("no.such_effect")), qPrintable(state.lastMessage()));
 }
 
 void EditorStateTest::undoRedoClipAdd()

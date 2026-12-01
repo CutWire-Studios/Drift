@@ -60,19 +60,28 @@ void AppController::addTextClip(const QString &text, double atSeconds, const QSt
     clip.timelineDuration = drift::kTextClipDurationUs;
     clip.srcIn = 0;
     clip.srcOut = drift::kTextClipDurationUs;
+    QList<drift::TextPresetEffect> styleEffects;
     if (!presetId.isEmpty()) {
-        if (const std::optional<drift::TextStyle> preset = drift::textStyleForPresetId(presetId)) {
-            clip.textStyle = *preset;
+        if (const std::optional<drift::TextPreset> preset = drift::textPresetForId(presetId)) {
+            clip.textStyle = preset->style;
             clip.textStyle.packId = presetId;
+            styleEffects = preset->effects;
         }
     }
     applyDefaultVisualLayout(clip, m_project.width(), m_project.height());
 
     track.clips.append(clip);
-    const int newClipIndex = track.clips.size() - 1;
+    int clipTrack = trackIndex;
+    int newClipIndex = track.clips.size() - 1;
+    QStringList missingStyleEffects;
+    if (!styleEffects.isEmpty()) {
+        missingStyleEffects = replaceStyleEffects(clip.id, styleEffects);
+        findClipById(m_project, clip.id, &clipTrack, &newClipIndex);
+    }
     pushProjectEdit(before, tr("Text clip added"));
     finishEdit(tr("Text clip added"));
-    selectClip(trackIndex, newClipIndex);
+    warnMissingStyleEffects(missingStyleEffects);
+    selectClip(clipTrack, newClipIndex);
 
     if (placeholder) {
         // resolveClipStart pushes the clip past anything already occupying the
@@ -80,7 +89,7 @@ void AppController::addTextClip(const QString &text, double atSeconds, const QSt
         // edit) a clip that spans the current time.
         if (m_playheadUs < start || m_playheadUs >= start + drift::kTextClipDurationUs)
             setPlayheadSeconds(drift::usToSeconds(start));
-        emit inlineTextEditRequested(trackIndex, newClipIndex);
+        emit inlineTextEditRequested(clipTrack, newClipIndex);
     }
 }
 

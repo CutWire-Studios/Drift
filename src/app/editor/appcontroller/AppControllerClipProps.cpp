@@ -1477,6 +1477,16 @@ void AppController::applyTextStylePatch(drift::TextStyle &s, const QVariantMap &
     }
 }
 
+namespace {
+QStringList styleEffectIds(const drift::TextPreset &preset)
+{
+    QStringList ids;
+    for (const drift::TextPresetEffect &effect : preset.effects)
+        ids.append(effect.id);
+    return ids;
+}
+} // namespace
+
 void AppController::applyTextPreset(int trackIndex, int clipIndex, const QString &presetId)
 {
     if (trackIndex < 0 || trackIndex >= m_project.tracks().size())
@@ -1490,20 +1500,23 @@ void AppController::applyTextPreset(int trackIndex, int clipIndex, const QString
     if (clip.type != drift::ClipType::Text && clip.type != drift::ClipType::Subtitle)
         return;
 
-    const std::optional<drift::TextStyle> preset = drift::textStyleForPresetId(presetId);
+    const std::optional<drift::TextPreset> preset = drift::textPresetForId(presetId);
     if (!preset)
         return;
 
     const drift::Project before = m_project;
     // Scrolling is motion, not look: a credits roll keeps rolling when its font changes.
     const drift::TextStyle old = clip.textStyle;
-    clip.textStyle = *preset;
+    clip.textStyle = preset->style;
     clip.textStyle.packId = presetId;
     clip.textStyle.scroll = old.scroll;
     clip.textStyle.scrollEnterOffscreen = old.scrollEnterOffscreen;
     clip.textStyle.scrollExitOffscreen = old.scrollExitOffscreen;
+    // May insert a lane, which invalidates `clip`.
+    const QStringList missing = replaceStyleEffects(clip.id, preset->effects);
     pushProjectEdit(before, tr("Apply text preset"));
     finishEdit(tr("Text preset applied"));
+    warnMissingStyleEffects(missing);
 }
 
 QVariantList AppController::textPresets() const
@@ -1517,6 +1530,7 @@ QVariantList AppController::textPresets() const
             {QStringLiteral("label"), preset.label},
             {QStringLiteral("sampleText"), preset.sampleText},
             {QStringLiteral("style"), textStyleToMap(preset.style, 0)},
+            {QStringLiteral("effects"), styleEffectIds(preset)},
         });
     }
     return out;
@@ -1530,6 +1544,7 @@ QVariantList AppController::userTextPresets() const
             {QStringLiteral("id"), preset.id},
             {QStringLiteral("label"), preset.label},
             {QStringLiteral("style"), textStyleToMap(preset.style, 0)},
+            {QStringLiteral("effects"), styleEffectIds(preset)},
         });
     }
     return out;
@@ -1555,8 +1570,17 @@ QString AppController::saveTextStyleAsPreset(int trackIndex, int clipIndex, cons
     if (words.size() > 4)
         sample = words.mid(0, 4).join(QLatin1Char(' '));
 
+    // Only what a style put there: the user's own effects are the clip's, not part of its style.
+    QList<drift::TextPresetEffect> styleEffects;
+    if (const drift::Clip *host = effectHostClip(trackIndex, clipIndex, drift::AdjustmentKind::VideoEffects)) {
+        for (const drift::Effect &effect : host->effects) {
+            if (effect.fromStyle)
+                styleEffects.append({effect.catalogId, effect.parameters});
+        }
+    }
+
     const QString presetId =
-        drift::TextPresetStore::instance().add(label, clip.textStyle, sample);
+        drift::TextPresetStore::instance().add(label, clip.textStyle, sample, styleEffects);
     if (presetId.isEmpty()) {
         setLastMessage(tr("Could not save the text style"), QStringLiteral("error"));
         return {};

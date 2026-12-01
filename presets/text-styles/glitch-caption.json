@@ -1,5 +1,15 @@
 {
     "category": "caption",
+    "effects": [
+        {
+            "id": "text.rgb_split",
+            "params": {
+                "amount": 6,
+                "glitch": 0.4,
+                "jitter": 0.3
+            }
+        }
+    ],
     "id": "glitch-caption",
     "label": "Glitch Caption",
     "order": 490,
@@ -71,40 +81,6 @@
         "fontWeight": 600,
         "italic": false,
         "layers": [
-            {
-                "blend": "normal",
-                "blur": 0,
-                "enabled": true,
-                "id": "shadowR",
-                "kind": "shadow",
-                "offsetX": -5,
-                "offsetY": 0,
-                "opacity": 0.8,
-                "paint": {
-                    "color": "#ffff2050",
-                    "kind": "solid"
-                },
-                "scope": "all",
-                "spread": 0,
-                "width": 2
-            },
-            {
-                "blend": "normal",
-                "blur": 0,
-                "enabled": true,
-                "id": "shadowC",
-                "kind": "shadow",
-                "offsetX": 5,
-                "offsetY": 0,
-                "opacity": 0.8,
-                "paint": {
-                    "color": "#ff00e5ff",
-                    "kind": "solid"
-                },
-                "scope": "all",
-                "spread": 0,
-                "width": 2
-            },
             {
                 "blend": "normal",
                 "blur": 0,

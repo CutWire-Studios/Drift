@@ -1,5 +1,15 @@
 {
     "category": "text",
+    "effects": [
+        {
+            "id": "text.rgb_split",
+            "params": {
+                "amount": 5,
+                "glitch": 0.4,
+                "jitter": 0.3
+            }
+        }
+    ],
     "id": "glitch",
     "label": "Glitch",
     "order": 240,
@@ -72,40 +82,6 @@
         "fontWeight": 800,
         "italic": false,
         "layers": [
-            {
-                "blend": "screen",
-                "blur": 0,
-                "enabled": true,
-                "id": "glitcha",
-                "kind": "fill",
-                "offsetX": -4,
-                "offsetY": 0,
-                "opacity": 0.8,
-                "paint": {
-                    "color": "#ffff00ff",
-                    "kind": "solid"
-                },
-                "scope": "all",
-                "spread": 0,
-                "width": 2
-            },
-            {
-                "blend": "screen",
-                "blur": 0,
-                "enabled": true,
-                "id": "glitchb",
-                "kind": "fill",
-                "offsetX": 4,
-                "offsetY": 0,
-                "opacity": 0.8,
-                "paint": {
-                    "color": "#ff00ffff",
-                    "kind": "solid"
-                },
-                "scope": "all",
-                "spread": 0,
-                "width": 2
-            },
             {
                 "blend": "normal",
                 "blur": 0,

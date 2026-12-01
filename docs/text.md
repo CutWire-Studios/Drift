@@ -95,6 +95,13 @@ user-facing surface is the Text tab (Type · Look · Animate) and the `text` MCP
   / extrude layer helpers there; every pack carries In and Out slots and may carry a Loop.
   `tst_core::textPresetsAreWellFormed` checks the slots resolve and no animator recolours a
   gradient or effect fill; `tst_skia::textPacksRender` rasterises each one.
+- **Clip effects on a style pack**: add `"effects": [{"id": "text.rgb_split", "params": {...}}]` next
+  to `style` in the pack JSON (`id` is an effect catalog id, `params` overrides its defaults).
+  Applying the pack adds these to the clip's effect stack, marked `fromStyle`; applying another pack
+  swaps only the marked ones and keeps effects the user added. A missing effect id is kept on the
+  stack and reported. Saving a style from a clip captures the marked effects only. Older apps ignore
+  the key and apply the style alone, so an addon pack that uses it should set `minAppVersion` to the
+  release that first reads it.
 - **A shader effect**: add its SkSL to `kEffects` in `SkiaTextEffects.cpp` and its params to
   `textShaderEffectSpecs()` in `TextShading.cpp`; `tst_skia::skslEffectsCompileAndRender` compiles
   every id on the CPU path and on Ganesh.

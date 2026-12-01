@@ -1839,6 +1839,9 @@ Project Project::fromJson(const QJsonObject &object, QString *errorOut)
     // Version 23 added the teleprompter script. Nothing to migrate; the bump is a gate so an older
     // build does not silently drop the script on save.
     // Version 22 moved the 3D world to After Effects' convention (migrateWorldTo22 above).
+    // Version 44 added Effect::fromStyle (an effect a text style pack attached, swapped when another pack
+    // is applied). Absent means false; nothing to migrate. The bump is a gate: an older build would drop
+    // the marker on save, and the next style change would then leave the pack's effects stacked.
     // Version 43 added the `particles` text-animator prop (grains shed by a text clip's own pixels).
     // Absent keys are the defaults; nothing to migrate. The bump is a gate: an older build would drop
     // it on save.

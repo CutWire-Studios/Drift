@@ -2465,6 +2465,11 @@ protected:
                                  bool create);
     const drift::Clip *effectHostClip(int trackIndex, int clipIndex,
                                       drift::AdjustmentKind kind) const;
+    // Swaps the clip's style-provided video effects for `effects`, leaving the user's own alone.
+    // Part of the caller's edit: the caller snapshots before and commits after. Returns the ids
+    // that are not installed; those are kept on the stack, like any missing effect.
+    QStringList replaceStyleEffects(const QString &clipId, const QList<drift::TextPresetEffect> &effects);
+    void warnMissingStyleEffects(QStringList missing);
     drift::ClipRef createLinkedAdjustment(int trackIndex, int clipIndex, drift::AdjustmentKind kind);
     int ensureAdjustmentLaneFor(int parentTrackIndex, drift::AdjustmentKind kind,
                                 drift::TimeUs startUs, drift::TimeUs durationUs);

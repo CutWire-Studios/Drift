@@ -950,9 +950,38 @@ bool textPresetIsCaption(const TextPreset &preset)
     return preset.category == QLatin1String("caption") || preset.category == QLatin1String("both");
 }
 
+QJsonArray textPresetEffectsToJson(const QList<TextPresetEffect> &effects)
+{
+    QJsonArray array;
+    for (const TextPresetEffect &effect : effects) {
+        QJsonObject params;
+        for (auto it = effect.params.constBegin(); it != effect.params.constEnd(); ++it)
+            params.insert(it.key(), QJsonValue::fromVariant(it.value()));
+        array.append(QJsonObject{{QStringLiteral("id"), effect.id}, {QStringLiteral("params"), params}});
+    }
+    return array;
+}
+
+QList<TextPresetEffect> textPresetEffectsFromJson(const QJsonArray &array)
+{
+    QList<TextPresetEffect> effects;
+    for (const QJsonValue &value : array) {
+        const QJsonObject o = value.toObject();
+        TextPresetEffect effect;
+        effect.id = o.value(QStringLiteral("id")).toString();
+        if (effect.id.isEmpty())
+            continue;
+        const QJsonObject params = o.value(QStringLiteral("params")).toObject();
+        for (auto it = params.constBegin(); it != params.constEnd(); ++it)
+            effect.params.insert(it.key(), it.value().toVariant());
+        effects.append(effect);
+    }
+    return effects;
+}
+
 QJsonObject textPresetToJson(const TextPreset &p)
 {
-    return QJsonObject{
+    QJsonObject o{
         {QStringLiteral("id"), p.id},
         {QStringLiteral("label"), p.label},
         {QStringLiteral("sampleText"), p.sampleText},
@@ -961,6 +990,9 @@ QJsonObject textPresetToJson(const TextPreset &p)
         {QStringLiteral("tags"), QJsonArray::fromStringList(p.tags)},
         {QStringLiteral("style"), textStyleToJson(p.style)},
     };
+    if (!p.effects.isEmpty())
+        o.insert(QStringLiteral("effects"), textPresetEffectsToJson(p.effects));
+    return o;
 }
 
 std::optional<TextPreset> textPresetFromJson(const QJsonObject &o)
@@ -976,6 +1008,7 @@ std::optional<TextPreset> textPresetFromJson(const QJsonObject &o)
     for (const QJsonValue &tag : o.value(QStringLiteral("tags")).toArray())
         p.tags.append(tag.toString());
     p.style = textStyleFromJson(o.value(QStringLiteral("style")).toObject());
+    p.effects = textPresetEffectsFromJson(o.value(QStringLiteral("effects")).toArray());
     return p;
 }
 

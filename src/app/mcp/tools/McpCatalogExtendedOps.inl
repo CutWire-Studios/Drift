@@ -491,8 +491,8 @@
                         {QStringLiteral("limit"), propWithDefault(integerProp(QStringLiteral("Max rows"), 1, 2000), 50)}}),
           true, false, true },
         { "list_text_presets", "text", "Text style packs",
-          "Returns {presets:[{id, label, sampleText, font, accent?, anim:{in?, out?, loop?}}], n} "
-          "— accent is the word-accent rule of caption packs, anim the pack's animation preset ids. "
+          "Returns {presets:[{id, label, sampleText, font, accent?, anim:{in?, out?, loop?}, effects?}], n} "
+          "— accent is the word-accent rule of caption packs, anim the pack's animation preset ids, effects the clip effect ids it adds. "
           "Use id as the preset argument to add_text or apply_text_preset. q also matches font and "
           "accent.",
           objectSchema({{QStringLiteral("q"), stringProp(QStringLiteral("Case-insensitive substring over id/label"))}}),
@@ -1926,7 +1926,10 @@
         { "apply_text_preset", "text", "Restyle an existing title",
           "Apply a text style pack (builtin from list_text_presets, or a user: id from "
           "list_user_text_presets) to a text or subtitle clip. Replaces the whole style — font, "
-          "layers AND the in/out/loop animation slots — and records it as packId. Unknown id fails "
+          "layers AND the in/out/loop animation slots — and records it as packId. A pack with an effects "
+          "list also adds those clip effects (marked as from the style); applying another pack swaps "
+          "only those and keeps effects you added. An effect that is not installed is kept, and "
+          "and shows once it is installed. Unknown id fails "
           "not_found; a non-text clip fails type_mismatch.",
           objectSchema(mergeProps({{QStringLiteral("preset"), stringProp(QStringLiteral("Preset id from list_text_presets"))}},
                                   clipRefProps()),

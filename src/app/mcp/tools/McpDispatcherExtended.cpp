@@ -318,6 +318,9 @@ QJsonObject compactTextPresetItem(const QVariantMap &item)
     }
     if (!anim.isEmpty())
         o.insert(QStringLiteral("anim"), anim);
+    const QStringList effects = item.value(QStringLiteral("effects")).toStringList();
+    if (!effects.isEmpty())
+        o.insert(QStringLiteral("effects"), QJsonArray::fromStringList(effects));
     return o;
 }
 
@@ -4263,7 +4266,13 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         if (!drift::textStyleForPresetId(preset))
             return unknownTextPresetId(m_controller, preset);
         m_controller->applyTextPreset(ref.track, ref.clip, preset);
-        return ok(clipFeedback(ref, {{QStringLiteral("preset"), preset}}));
+        QJsonObject extra{{QStringLiteral("preset"), preset}};
+        QJsonArray effects;
+        for (const drift::TextPresetEffect &effect : drift::textPresetForId(preset)->effects)
+            effects.append(effect.id);
+        if (!effects.isEmpty())
+            extra.insert(QStringLiteral("effects"), effects);
+        return ok(clipFeedback(ref, extra));
     }
 
     if (tool == QLatin1String("list_caption_styles")) {

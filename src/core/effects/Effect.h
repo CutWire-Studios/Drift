@@ -32,6 +32,10 @@ struct Effect
     // skipped at render/mix time. Default true so older projects load as enabled.
     bool enabled = true;
 
+    // Added by a text style pack rather than by the user. Applying another pack swaps these and
+    // leaves every other effect alone.
+    bool fromStyle = false;
+
     QString filterGraphString() const;
 
     // parameters[key], overridden by paramKeyframes[key] evaluated at clipTimeUs.

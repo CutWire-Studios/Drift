@@ -28,7 +28,8 @@ public:
     std::optional<TextPreset> presetForId(const QString &id) const;
 
     // Returns the minted id, or an empty string when the label is blank.
-    QString add(const QString &label, const TextStyle &style, const QString &sampleText);
+    QString add(const QString &label, const TextStyle &style, const QString &sampleText,
+                const QList<TextPresetEffect> &effects = {});
     bool rename(const QString &id, const QString &label);
     bool remove(const QString &id);
 

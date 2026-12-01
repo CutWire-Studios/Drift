@@ -16,16 +16,19 @@ namespace drift {
 namespace {
 
 const QString kIdPrefix = QStringLiteral("user:");
-constexpr int kFormatVersion = 2;
+constexpr int kFormatVersion = 3;
 
 QJsonObject presetToJson(const TextPreset &preset)
 {
-    return QJsonObject{
+    QJsonObject o{
         {QStringLiteral("id"), preset.id},
         {QStringLiteral("label"), preset.label},
         {QStringLiteral("sampleText"), preset.sampleText},
         {QStringLiteral("style"), textStyleToJson(preset.style)},
     };
+    if (!preset.effects.isEmpty())
+        o.insert(QStringLiteral("effects"), textPresetEffectsToJson(preset.effects));
+    return o;
 }
 
 // `id` is taken from the object only when the caller trusts it (the library file); imports pass
@@ -39,6 +42,7 @@ TextPreset presetFromJson(const QJsonObject &o, bool keepId)
     preset.label = o.value(QStringLiteral("label")).toString();
     preset.sampleText = o.value(QStringLiteral("sampleText")).toString();
     preset.style = textStyleFromJson(o.value(QStringLiteral("style")).toObject());
+    preset.effects = textPresetEffectsFromJson(o.value(QStringLiteral("effects")).toArray());
     // A saved pack is the style itself; a stale packId pointing at whatever clip it came from
     // would make the picker claim the wrong parent pack.
     preset.style.packId.clear();
@@ -140,7 +144,7 @@ std::optional<TextPreset> TextPresetStore::presetForId(const QString &id) const
 }
 
 QString TextPresetStore::add(const QString &label, const TextStyle &style,
-                             const QString &sampleText)
+                             const QString &sampleText, const QList<TextPresetEffect> &effects)
 {
     const QString trimmed = label.trimmed();
     if (trimmed.isEmpty())
@@ -154,6 +158,7 @@ QString TextPresetStore::add(const QString &label, const TextStyle &style,
     preset.id = mintId();
     preset.label = trimmed;
     preset.style = style;
+    preset.effects = effects;
     preset.style.packId.clear();
     // A pack is a look, not a motion: keys belong to the clip they were authored on.
     preset.style.keyframes.clear();
@@ -232,7 +237,7 @@ QString TextPresetStore::importFromFile(const QString &path)
     const TextPreset incoming = presetFromJson(o, false);
     const QString label = incoming.label.isEmpty() ? QFileInfo(path).completeBaseName()
                                                    : incoming.label;
-    return add(label, incoming.style, incoming.sampleText);
+    return add(label, incoming.style, incoming.sampleText, incoming.effects);
 }
 
 void TextPresetStore::reload()
