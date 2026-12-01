@@ -6,7 +6,10 @@ Item {
     implicitWidth: 460
     implicitHeight: 220
 
+    readonly property var toolWindow: tip
+
     RichToolTip {
+        id: tip
         parent: Overlay.overlay
         x: 20
         y: 20

@@ -5,6 +5,8 @@ Item {
     implicitWidth: 480
     implicitHeight: 360
 
+    readonly property var toolWindow: menu
+
     PreviewOptionsMenu {
         id: menu
         x: 40

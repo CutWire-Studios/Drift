@@ -5,6 +5,8 @@ Item {
     implicitWidth: 480
     implicitHeight: 520
 
+    readonly property var toolWindow: popup
+
     QuickAddPopup {
         id: popup
         controller: Forge

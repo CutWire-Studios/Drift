@@ -6,6 +6,8 @@ Item {
     implicitWidth: 420
     implicitHeight: 460
 
+    readonly property var toolWindow: picker
+
     EmojiPicker {
         id: picker
         parent: Overlay.overlay

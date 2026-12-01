@@ -5,7 +5,10 @@ Item {
     implicitWidth: 360
     implicitHeight: 360
 
-    readonly property bool previewReady: mock.ready
+    readonly property var toolWindow: menu.contextMenu
+    readonly property bool previewReady: mock.ready && keyed
+
+    property bool keyed: false
 
     PreviewMockData {
         id: mock
@@ -14,15 +17,17 @@ Item {
     Connections {
         target: mock
         function onReadyChanged() {
-            if (mock.ready)
-                menu.openFor(0, 1)
+            if (!mock.ready)
+                return
+            const track = EditorState.selectedTrack
+            EditorState.keyframes.addKeysAt(track, 0, ["scaleX", "scaleY"], 1)
+            menu.trackIndex = track
+            menu.openFor(0, 1)
+            keyed = true
         }
     }
 
     TimelineKeyframeMenu {
         id: menu
-        trackIndex: 0
-        x: 16
-        y: 16
     }
 }

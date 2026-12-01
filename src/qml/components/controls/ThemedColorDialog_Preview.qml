@@ -6,6 +6,8 @@ Item {
     implicitWidth: 560
     implicitHeight: 560
 
+    readonly property var toolWindow: dlg
+
     ThemedColorDialog {
         id: dlg
         parent: Overlay.overlay

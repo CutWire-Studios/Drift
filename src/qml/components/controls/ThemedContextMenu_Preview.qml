@@ -6,6 +6,8 @@ Item {
     implicitWidth: 320
     implicitHeight: 320
 
+    readonly property var toolWindow: menu
+
     ThemedContextMenu {
         id: menu
         parent: Overlay.overlay

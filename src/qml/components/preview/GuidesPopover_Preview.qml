@@ -5,6 +5,8 @@ Item {
     implicitWidth: 520
     implicitHeight: 720
 
+    readonly property var toolWindow: popover
+
     GuidesPopover {
         id: popover
         x: 20

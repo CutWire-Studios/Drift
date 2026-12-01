@@ -5,6 +5,8 @@ Item {
     implicitWidth: 720
     implicitHeight: 560
 
+    readonly property var toolWindow: dlg
+
     readonly property bool previewReady: mock.ready
 
     PreviewMockData {
