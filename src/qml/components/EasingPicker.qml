@@ -481,7 +481,7 @@ Column {
 
             EasingTile {
                 visible: root.curveMode
-                preset: ({ label: qsTr("+ New curve"), samples: [] })
+                preset: ({ id: "", label: qsTr("+ New curve"), samples: [] })
                 width: root.tileWidth
                 selected: root.draft !== null
                 onActivated: {
