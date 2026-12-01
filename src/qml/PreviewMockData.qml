@@ -58,7 +58,10 @@ QtObject {
         if (root.vector)
             EditorState.addVectorClip(PreviewMediaDir + "/../vector/styled.svg", -1, 0)
         if (root.procedural) {
-            const id = ProceduralEditor.createNew("preview_orb")
+            // No procedural package is bundled; only author one when the profile has none, so a manual
+            // --preview run against a real profile doesn't add a package to it.
+            const packages = EditorState.proceduralPackages()
+            const id = packages.length > 0 ? packages[0].id : ProceduralEditor.createNew("preview_orb")
             if (id.length > 0)
                 EditorState.addProceduralClip(id, -1, 0)
         }
