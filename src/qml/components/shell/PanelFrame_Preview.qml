@@ -16,7 +16,7 @@ Item {
 
             ThemedLabel {
                 anchors.centerIn: parent
-                text: qsTr("Panel content")
+                text: "Panel content"
             }
         }
 

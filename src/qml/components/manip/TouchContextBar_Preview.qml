@@ -19,7 +19,7 @@ Item {
         TouchContextBar {
             chips: ["snap"]
 
-            ThemedChip { text: qsTr("Done") }
+            ThemedChip { text: "Done" }
         }
     }
 }
