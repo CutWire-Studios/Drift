@@ -312,8 +312,6 @@ QList<AddonRef> collectAddons(const Project &project)
                     addForPath(def->packageDir, QStringLiteral("audio-effects"));
             }
             if (clip.type == ClipType::Text || clip.type == ClipType::Subtitle) {
-                if (const FontFamilyEntry *font = fontFamilyForName(clip.textStyle.fontFamily))
-                    addForPath(font->packageDir, QStringLiteral("fonts"));
                 const TextAnimationSet &textAnim = clip.textStyle.animation;
                 for (const TextAnimationSlot *slot : {&textAnim.in, &textAnim.loop, &textAnim.out}) {
                     if (const AnimationPresetEntry *def = animationDefForId(shaderTextAnimationPackageId(slot->presetId)))
@@ -334,6 +332,17 @@ QList<AddonRef> collectAddons(const Project &project)
             if (const TransitionPresetEntry *def = transitionDefForId(transition.kindId))
                 addForPath(def->gpu.packageDir, QStringLiteral("transitions"));
         }
+    }
+
+    for (const FontUsage &usage : collectFontUsage(project)) {
+        const FontFamilyEntry *font = fontFamilyForName(usage.family);
+        const addon::InstalledAddon *installed = font ? addon::addonForPath(font->packageDir) : nullptr;
+        if (!installed)
+            continue;
+        addAddon(installed, QStringLiteral("fonts"), &addons, &seen);
+        QStringList &families = addons[seen.value(installed->id)].fontFamilies;
+        if (!families.contains(font->family))
+            families.append(font->family);
     }
 
     // The raster is regenerated from the glyph sequence on load, which needs the font back.
@@ -451,10 +460,6 @@ QList<MediaEntry> collectFonts(const Project &project, QStringList *notEmbedded)
 
 QList<MissingFont> collectMissingFonts(const Project &project, const QList<AddonRef> &bundleAddons)
 {
-    for (const AddonRef &addon : bundleAddons) {
-        if (addon.kinds.contains(QStringLiteral("fonts")) && !addon::installedAddon(addon.id))
-            return {};
-    }
     QList<MissingFont> missing;
     for (const FontUsage &usage : collectFontUsage(project)) {
         if (fontOrigin(usage.family) != FontOrigin::Missing)
@@ -463,7 +468,17 @@ QList<MissingFont> collectMissingFonts(const Project &project, const QList<Addon
             return m.family.compare(usage.family, Qt::CaseInsensitive) == 0;
         });
         if (it == missing.end()) {
-            missing.append({usage.family, usage.clips});
+            MissingFont font{usage.family, usage.clips, {}, {}};
+            for (const AddonRef &addon : bundleAddons) {
+                const bool provides = std::any_of(addon.fontFamilies.cbegin(), addon.fontFamilies.cend(),
+                    [&](const QString &family) { return family.compare(usage.family, Qt::CaseInsensitive) == 0; });
+                if (provides && !addon::installedAddon(addon.id)) {
+                    font.addonId = addon.id;
+                    font.addonName = addon.name.isEmpty() ? addon.id : addon.name;
+                    break;
+                }
+            }
+            missing.append(font);
             continue;
         }
         for (const QString &clip : usage.clips) {

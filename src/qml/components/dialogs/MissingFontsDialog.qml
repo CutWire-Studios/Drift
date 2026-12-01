@@ -7,17 +7,40 @@ import Drift
 ThemedDialog {
     id: root
 
-    // family / clips, from ProjectFileController.missingFonts.
-    property var fonts: []
+    // From ProjectFileController.missingFontGroups: fonts addons that would supply some families
+    // ({id, name, version, families:[{family, clips}]}) and families nothing is known to provide.
+    property var groups: ({ addons: [], missing: [] })
+    // id -> { fraction, phase }, mirroring MissingAddonsDialog.
+    property var transfers: ({})
 
     title: qsTr("Missing fonts")
     acceptText: qsTr("OK")
     showReject: false
     preferredWidth: Theme.dialogWidthMd
 
-    function openFor(list) {
-        fonts = list
+    function refresh() {
+        groups = EditorState.projectFile.missingFontGroups()
+    }
+
+    function openFor() {
+        refresh()
+        transfers = ({})
+        // A stale index rejects installs with expired download tickets.
+        Addons.refresh(false)
         open()
+    }
+
+    Connections {
+        target: Addons
+        function onProgressChanged(id, fraction, phase) {
+            var next = Object.assign({}, root.transfers)
+            next[id] = { fraction: fraction, phase: phase }
+            root.transfers = next
+        }
+        function onKindChanged(kind) {
+            if (kind === "fonts" && root.opened)
+                root.refresh()
+        }
     }
 
     contentItem: Column {
@@ -32,7 +55,31 @@ ThemedDialog {
         }
 
         Repeater {
-            model: root.fonts
+            model: root.groups.addons
+
+            Column {
+                id: group
+                required property var modelData
+                width: parent.width
+                spacing: Theme.spacingXs
+
+                MissingAddonsRow {
+                    modelData: group.modelData
+                    transfers: root.transfers
+                }
+
+                ThemedLabel {
+                    width: parent.width
+                    text: qsTr("Provides: %1").arg(group.modelData.families.map(function (f) { return f.family }).join(", "))
+                    wrapMode: Text.WordWrap
+                    maximumLineCount: 3
+                    elide: Text.ElideRight
+                }
+            }
+        }
+
+        Repeater {
+            model: root.groups.missing
 
             Column {
                 id: entry

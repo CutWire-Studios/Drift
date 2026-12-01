@@ -50,8 +50,10 @@
           "in place since the project was saved is re-probed before this returns: those asset ids "
           "are in reprobed (new duration, clips clamped if it got shorter), and any that could not "
           "be re-read in stale. Fonts the project embedded and this machine lacked are installed as user "
-          "fonts (importedFonts); families still unavailable are in missingFonts as {family, clips} "
-          "and render with a fallback face.",
+          "fonts (importedFonts); families still unavailable are in missingFonts as {family, clips, addonId, addonName} "
+          "and render with a fallback face. addonId/addonName are non-empty when the project's bundle "
+          "recorded a fonts addon that is not installed as the provider of that family (install it "
+          "with the addon tools); empty means nothing is known to supply it.",
           objectSchema({{QStringLiteral("path"), stringProp(QStringLiteral("Absolute .drift or .json path"))}},
                        {QStringLiteral("path")}),
           false, true },

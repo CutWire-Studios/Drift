@@ -26,7 +26,8 @@ QList<MediaEntry> collectMedia(const Project &project, bool embedSource);
 
 // Addons that must be present for the project to render as saved. Resolved by tracing each catalog
 // entry the project uses back to the install directory it came from, so an effect that ships with
-// the build contributes nothing. Baked artifacts (subtitle cues, mattes, face tracks) create no
+// the build contributes nothing. A fonts addon carries the families the project uses from it
+// (AddonRef::fontFamilies), so a machine without it can report them per family. Baked artifacts (subtitle cues, mattes, face tracks) create no
 // dependency — the model that produced them is not needed again.
 QList<AddonRef> collectAddons(const Project &project);
 
@@ -52,10 +53,14 @@ struct MissingFont
 {
     QString family;
     QStringList clips;
+    // The not-installed addon a bundle recorded as providing this family; empty when no bundle
+    // addon claims it (a family from neither an addon nor this machine, or a bundle older than 1.4).
+    QString addonId;
+    QString addonName;
 };
 // Families the project uses that no catalog, user or system font provides. `bundleAddons` are the
-// addons a bundle named: when one that provides fonts is not installed, it is what supplies the
-// families this machine lacks (the bundle does not say which), so none are reported twice.
+// addons a bundle named: a missing family one of them recorded in fontFamilies, while it is not
+// installed, is attributed to it.
 QList<MissingFont> collectMissingFonts(const Project &project, const QList<AddonRef> &bundleAddons = {});
 
 // Installs the Font entries of an opened bundle (extracted under extractDir) as user fonts, unless

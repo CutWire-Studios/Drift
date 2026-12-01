@@ -1193,7 +1193,7 @@ ApplicationWindow {
                             ? qsTr("This project uses a font that isn't installed: %1").arg(names[0])
                             : qsTr("This project uses %n font(s) that aren't installed", "", names.length),
                         undefined, qsTr("Details"),
-                        function () { missingFontsDialogLoader.ensure().openFor(fonts) })
+                        function () { missingFontsDialogLoader.ensure().openFor() })
         }
         // Saving a project whose media is embedded runs on a worker, so saveProject() returns
         // before the result exists and the action queued behind the unsaved-changes dialog

@@ -39,7 +39,7 @@ namespace drift::bundle {
 // Bumped only by this file. Major is the compatibility gate: a reader refuses a larger major and
 // warns on a larger minor.
 inline constexpr int kFormatMajor = 1;
-inline constexpr int kFormatMinor = 3;
+inline constexpr int kFormatMinor = 4;
 inline constexpr int kFormatPatch = 0;
 
 QString formatVersionString();
@@ -52,6 +52,10 @@ struct AddonRef
     QString version;
     QString name;
     QStringList kinds;
+    // For an addon providing fonts: the families this project uses from it. The addon's own
+    // family list is not known when it is not installed, so this is how a project opened without
+    // it can still say which families it supplies. Empty in bundles written before 1.4.
+    QStringList fontFamilies;
 };
 
 // Source media is the only thing that can be referenced instead of embedded; derived artifacts are

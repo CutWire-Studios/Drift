@@ -1586,15 +1586,47 @@ void ProjectFileController::finishLoad(int generation, const QUrl &url,
 
 void ProjectFileController::reportMissingFonts(const QList<drift::bundle::AddonRef> &bundleAddons)
 {
+    m_bundleAddons = bundleAddons;
     m_lastMissingFonts.clear();
     for (const drift::bundle::MissingFont &font : drift::bundle::collectMissingFonts(m_app->m_project, bundleAddons)) {
         m_lastMissingFonts.append(QVariantMap{
             {QStringLiteral("family"), font.family},
             {QStringLiteral("clips"), font.clips},
+            {QStringLiteral("addonId"), font.addonId},
+            {QStringLiteral("addonName"), font.addonName},
         });
     }
     if (!m_lastMissingFonts.isEmpty())
         emit missingFonts(m_lastMissingFonts);
+}
+
+QVariantMap ProjectFileController::missingFontGroups() const
+{
+    QVariantList addons;
+    QVariantList missing;
+    for (const drift::bundle::MissingFont &font : drift::bundle::collectMissingFonts(m_app->m_project, m_bundleAddons)) {
+        const QVariantMap entry{{QStringLiteral("family"), font.family}, {QStringLiteral("clips"), font.clips}};
+        if (font.addonId.isEmpty()) {
+            missing.append(entry);
+            continue;
+        }
+        auto group = std::find_if(addons.begin(), addons.end(), [&](const QVariant &a) {
+            return a.toMap().value(QStringLiteral("id")).toString() == font.addonId;
+        });
+        if (group == addons.end()) {
+            addons.append(QVariantMap{{QStringLiteral("id"), font.addonId},
+                                      {QStringLiteral("name"), font.addonName},
+                                      {QStringLiteral("version"), QString()},
+                                      {QStringLiteral("families"), QVariantList{}}});
+            group = addons.end() - 1;
+        }
+        QVariantMap map = group->toMap();
+        QVariantList families = map.value(QStringLiteral("families")).toList();
+        families.append(entry);
+        map.insert(QStringLiteral("families"), families);
+        *group = map;
+    }
+    return {{QStringLiteral("addons"), addons}, {QStringLiteral("missing"), missing}};
 }
 
 void ProjectFileController::warnFontsNotEmbedded(const QStringList &families)

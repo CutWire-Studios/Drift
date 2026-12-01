@@ -1421,7 +1421,7 @@ ApplicationWindow {
                             ? qsTr("This project uses a font that isn't installed: %1").arg(names[0])
                             : qsTr("This project uses %n font(s) that aren't installed", "", names.length),
                         undefined, qsTr("Details"),
-                        function () { missingFontsDialogLoader.ensure().openFor(fonts) })
+                        function () { missingFontsDialogLoader.ensure().openFor() })
         }
 
         function onPackageFinished(ok, message) {

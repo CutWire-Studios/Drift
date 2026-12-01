@@ -6,9 +6,11 @@
 #include <QFontDatabase>
 #include <QStandardPaths>
 #include <QTemporaryDir>
+#include <QScopeGuard>
 #include <QOpenGLExtraFunctions>
 
 #include "core/project/Project.h"
+#include "engine/addons/AddonRegistry.h"
 #include "engine/compositor/FrameCompositor.h"
 #include "engine/gpu/GlRuntime.h"
 #include "engine/compositor/GpuCompositor.h"
@@ -328,6 +330,7 @@ private slots:
     void fontsRoundTripThroughABundle();
     void restrictedFontsAreNotEmbedded();
     void missingFontsCoverRolesCuesAndAddons();
+    void addonFontFamiliesAreRecordedAndReported();
     void gradientFillSweepsTheBlock();
     void pathBendArchesTheLine();
     void emojiOutlineDrawsARing();
@@ -2512,11 +2515,112 @@ void SkiaTest::missingFontsCoverRolesCuesAndAddons()
 
     drift::bundle::AddonRef addon;
     addon.id = QStringLiteral("not-installed-fonts");
+    addon.name = QStringLiteral("Not Installed Fonts");
     addon.kinds = {QStringLiteral("fonts")};
-    QVERIFY(drift::bundle::collectMissingFonts(project, {addon}).isEmpty());
+    addon.fontFamilies = {QStringLiteral("missing cue font")};
+    for (const drift::bundle::MissingFont &font : drift::bundle::collectMissingFonts(project, {addon}))
+        QCOMPARE(font.addonId, font.family == QLatin1String("Missing Cue Font") ? addon.id : QString());
+    QCOMPARE(drift::bundle::collectMissingFonts(project, {addon}).size(), 3);
 
     removeUserFont(family);
     QStandardPaths::setTestModeEnabled(false);
+}
+
+void SkiaTest::addonFontFamiliesAreRecordedAndReported()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    const QString addonId = QStringLiteral("test.fontaddon");
+    const QString installDir = drift::addon::addonInstallDir(addonId);
+    QDir(installDir).removeRecursively();
+    auto cleanup = qScopeGuard([&] {
+        QString ignored;
+        drift::addon::forgetInstalledAddon(addonId, &ignored);
+        QDir(installDir).removeRecursively();
+        drift::addon::reloadAddonRegistry();
+        QStandardPaths::setTestModeEnabled(false);
+    });
+
+    const QString packageDir = installDir + QStringLiteral("/fonts/slab");
+    QVERIFY(QDir().mkpath(packageDir));
+    QVERIFY(QFile::copy(QString::fromUtf8(DRIFT_TEST_DATA_DIR) + QStringLiteral("/fonts/RobotoSlab-VariableFont_wght.ttf"),
+                        packageDir + QStringLiteral("/slab.ttf")));
+    QFile manifest(packageDir + QStringLiteral("/family.json"));
+    QVERIFY(manifest.open(QIODevice::WriteOnly));
+    manifest.write(R"({"id":"slab","family":"Test Addon Slab","category":"clean","faces":[
+        {"weight":400,"italic":false,"styleName":"Regular","file":"slab.ttf"}]})");
+    manifest.close();
+
+    drift::addon::PackageInfo info;
+    info.id = addonId;
+    info.version = QStringLiteral("1.0.0");
+    info.name = QStringLiteral("Test Fonts");
+    info.provides = {{QStringLiteral("fonts"), QStringLiteral("fonts"), 1}};
+    const auto install = [&] {
+        QString error;
+        QVERIFY2(drift::addon::recordInstalledAddon(info, &error), qPrintable(error));
+        drift::addon::reloadAddonRegistry();
+        reloadFontCatalog({installDir + QStringLiteral("/fonts")});
+    };
+    const auto uninstall = [&] {
+        QString error;
+        QVERIFY2(drift::addon::forgetInstalledAddon(addonId, &error), qPrintable(error));
+        drift::addon::reloadAddonRegistry();
+        reloadFontCatalog({installDir + QStringLiteral("/none")});
+    };
+
+    install();
+    Project project = textProject(QStringLiteral("Test Addon Slab"), 400);
+    Clip other = project.tracks()[0].clips.first();
+    other.id = QStringLiteral("other");
+    other.name = QStringLiteral("Other");
+    other.textStyle.fontFamily = QStringLiteral("Unknown Family");
+    project.tracks()[0].clips.append(other);
+
+    const QList<drift::bundle::AddonRef> addons = drift::bundle::collectAddons(project);
+    QCOMPARE(addons.size(), 1);
+    QCOMPARE(addons.first().id, addonId);
+    QCOMPARE(addons.first().fontFamilies, QStringList{QStringLiteral("Test Addon Slab")});
+    QVERIFY(drift::bundle::collectMissingFonts(project, addons).size() == 1);
+
+    QTemporaryDir staging;
+    QVERIFY(staging.isValid());
+    drift::bundle::WriteRequest request;
+    request.document = QJsonObject{{QStringLiteral("version"), 3}};
+    request.addons = addons;
+    const QString bundlePath = staging.filePath(QStringLiteral("addons.drift"));
+    QString error;
+    QVERIFY2(drift::bundle::write(bundlePath, request, {}, &error), qPrintable(error));
+    const auto read = drift::bundle::readManifest(bundlePath, &error);
+    QVERIFY2(read.has_value(), qPrintable(error));
+    QCOMPARE(read->addons.size(), 1);
+    QCOMPARE(read->addons.first().fontFamilies, addons.first().fontFamilies);
+
+    uninstall();
+    QCOMPARE(fontOrigin(QStringLiteral("Test Addon Slab")), FontOrigin::Missing);
+    const QList<drift::bundle::MissingFont> missing = drift::bundle::collectMissingFonts(project, read->addons);
+    QCOMPARE(missing.size(), 2);
+    for (const drift::bundle::MissingFont &font : missing) {
+        if (font.family == QLatin1String("Test Addon Slab")) {
+            QCOMPARE(font.addonId, addonId);
+            QCOMPARE(font.addonName, QStringLiteral("Test Fonts"));
+        } else {
+            QCOMPARE(font.family, QStringLiteral("Unknown Family"));
+            QVERIFY(font.addonId.isEmpty());
+        }
+    }
+
+    // A bundle written before the families were recorded cannot say what the addon supplies.
+    QList<drift::bundle::AddonRef> legacy = read->addons;
+    legacy.first().fontFamilies.clear();
+    const QList<drift::bundle::MissingFont> legacyMissing = drift::bundle::collectMissingFonts(project, legacy);
+    QCOMPARE(legacyMissing.size(), 2);
+    for (const drift::bundle::MissingFont &font : legacyMissing)
+        QVERIFY(font.addonId.isEmpty());
+
+    install();
+    const QList<drift::bundle::MissingFont> installed = drift::bundle::collectMissingFonts(project, read->addons);
+    QCOMPARE(installed.size(), 1);
+    QCOMPARE(installed.first().family, QStringLiteral("Unknown Family"));
 }
 
 void SkiaTest::systemFontFamiliesAreListed()

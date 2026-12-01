@@ -92,9 +92,14 @@ public:
     double collectMediaProgress() const { return m_collectMediaProgress; }
     bool projectLoadPending() const { return m_projectLoadPending; }
     // What the last project open reported about fonts: families imported from the bundle, and
-    // families still unavailable ({family, clips}).
+    // families still unavailable ({family, clips, addonId, addonName}).
     QStringList lastImportedFonts() const { return m_lastImportedFonts; }
     QVariantList lastMissingFonts() const { return m_lastMissingFonts; }
+    // The missing families as the dialog shows them, recomputed against what is installed now:
+    // {addons:[{id, name, families:[{family, clips}]}], missing:[{family, clips}]}. `addons` are
+    // fonts addons the project was saved with that this machine lacks, each with the families it
+    // would supply; `missing` are families nothing is known to provide.
+    Q_INVOKABLE QVariantMap missingFontGroups() const;
     double projectLoadProgress() const { return m_projectLoadProgress; }
     bool hasUnsavedChanges() const { return m_dirty; }
     // The project as it was when it last became clean (saved, loaded or new): what
@@ -346,6 +351,7 @@ private:
     QAtomicInt m_collectMediaCancel = 0;
     QStringList m_lastImportedFonts;
     QVariantList m_lastMissingFonts;
+    QList<drift::bundle::AddonRef> m_bundleAddons;
     int m_loadGeneration = 0; // bumped per loadProject; stale extracts are dropped
     bool m_projectLoadPending = false;
     double m_projectLoadProgress = 0.0;

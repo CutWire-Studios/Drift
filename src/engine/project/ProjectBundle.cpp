@@ -146,12 +146,15 @@ QJsonObject addonToJson(const AddonRef &addon)
     QJsonArray kinds;
     for (const QString &kind : addon.kinds)
         kinds.append(kind);
-    return QJsonObject{
+    QJsonObject object{
         {QStringLiteral("id"), addon.id},
         {QStringLiteral("version"), addon.version},
         {QStringLiteral("name"), addon.name},
         {QStringLiteral("kinds"), kinds},
     };
+    if (!addon.fontFamilies.isEmpty())
+        object.insert(QStringLiteral("fontFamilies"), QJsonArray::fromStringList(addon.fontFamilies));
+    return object;
 }
 
 AddonRef addonFromJson(const QJsonObject &object)
@@ -162,6 +165,8 @@ AddonRef addonFromJson(const QJsonObject &object)
     addon.name = object.value(QStringLiteral("name")).toString();
     for (const QJsonValue &value : object.value(QStringLiteral("kinds")).toArray())
         addon.kinds.append(value.toString());
+    for (const QJsonValue &value : object.value(QStringLiteral("fontFamilies")).toArray())
+        addon.fontFamilies.append(value.toString());
     return addon;
 }
 
