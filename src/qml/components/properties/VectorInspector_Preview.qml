@@ -9,6 +9,7 @@ Item {
 
     PreviewMockData {
         id: mock
+        vector: true
     }
 
     Flickable {

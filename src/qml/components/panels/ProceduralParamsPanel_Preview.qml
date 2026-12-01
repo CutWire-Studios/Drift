@@ -9,6 +9,7 @@ Item {
 
     PreviewMockData {
         id: mock
+        procedural: true
     }
 
     ProceduralParamsPanel {

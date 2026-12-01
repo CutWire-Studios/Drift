@@ -9,6 +9,7 @@ Item {
 
     PreviewMockData {
         id: mock
+        camera: true
     }
 
     Camera3dPanel {

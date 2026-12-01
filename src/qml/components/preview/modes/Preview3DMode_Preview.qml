@@ -7,7 +7,7 @@ Item {
 
     readonly property bool previewReady: mock.ready
 
-    PreviewMockData { id: mock }
+    PreviewMockData { id: mock; model3d: true }
 
     PreviewViewport {
         id: vp

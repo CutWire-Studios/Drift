@@ -10,6 +10,13 @@ QtObject {
     // Also imports captions.srt over the first clip, so the Subtitles panel has cues to show.
     property bool subtitles: false
 
+    // Each adds one clip of that kind after the media clips and selects it, so the last enabled flag
+    // wins the selection: vector, then procedural, then model3d, then camera.
+    property bool vector: false
+    property bool procedural: false
+    property bool model3d: false
+    property bool camera: false
+
     readonly property bool ready: root._placed
     property bool _placed: false
 
@@ -48,6 +55,17 @@ QtObject {
         EditorState.sourceLab.load(AssetLibrary.assetIdAt(talking))
         if (root.subtitles)
             EditorState.importSubtitleFile("file://" + PreviewMediaDir + "/captions.srt", 0)
+        if (root.vector)
+            EditorState.addVectorClip(PreviewMediaDir + "/../vector/styled.svg", -1, 0)
+        if (root.procedural) {
+            const id = ProceduralEditor.createNew("preview_orb")
+            if (id.length > 0)
+                EditorState.addProceduralClip(id, -1, 0)
+        }
+        if (root.model3d)
+            EditorState.addModel3dClip(PreviewMediaDir + "/../cube.glb", -1, 0)
+        if (root.camera)
+            EditorState.addCameraClip(0, 4)
         root._placed = true
     }
 

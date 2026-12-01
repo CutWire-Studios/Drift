@@ -9,6 +9,7 @@ Item {
 
     PreviewMockData {
         id: mock
+        model3d: true
     }
 
     View3dPanel {

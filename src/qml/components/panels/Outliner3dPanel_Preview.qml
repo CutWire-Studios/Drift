@@ -9,6 +9,9 @@ Item {
 
     PreviewMockData {
         id: mock
+        procedural: true
+        model3d: true
+        camera: true
     }
 
     Outliner3dPanel {
