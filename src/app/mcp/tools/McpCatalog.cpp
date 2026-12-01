@@ -1250,7 +1250,8 @@ const QList<Op> &ops()
         { "list_animations", "effects", "See shader-based in/out animation packages",
           "Lists installed animation packages (bundled, add-ons and your own): {animations:[{id, "
           "displayName, category, directions, defaultDurationMs}], n}. Pass the id as `kind` to "
-          "set_animation; built-in kinds (slideUp, pop, …) are not listed here.",
+          "set_animation; built-in kinds (slideUp, pop, …) are not listed here. Loop-only packages "
+          "are for text slots and appear in list_text_animations instead.",
           objectSchema({{QStringLiteral("id"), stringProp(QStringLiteral("One animation id"))},
                         {QStringLiteral("q"), stringProp(QStringLiteral("Case-insensitive substring over id/name/category"))}}),
           true, false, true },

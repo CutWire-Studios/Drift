@@ -1987,9 +1987,11 @@ GlTarget maskCanvasTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLay
 }
 
 // With `canvasMask`, the transition reading this side consumes its masks: the layer is drawn
-// whole and its mask stack comes back laid out on the canvas instead.
+// whole and its mask stack comes back laid out on the canvas instead. `premultiplied` returns the
+// canvas as drawn, before the layer's shader animations, for the glyph index raster.
 GlTarget renderIsolatedLayer(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLayer &layer,
-                             const QSize &canvasSize, GlTarget *canvasMask = nullptr)
+                             const QSize &canvasSize, GlTarget *canvasMask = nullptr,
+                             bool premultiplied = false)
 {
     GlTarget isolated = rt.acquireTarget(canvasSize.width(), canvasSize.height());
     if (!isolated.isValid())
@@ -2027,6 +2029,8 @@ GlTarget renderIsolatedLayer(GlRuntime &rt, QOpenGLExtraFunctions *gl, const Gpu
         drawLayerOnCanvas(rt, gl, isolated, source, drawn, drift::BlendMode::Normal, canvasSize);
     }
     rt.releaseTarget(std::move(source));
+    if (premultiplied)
+        return isolated;
 
     // Drawing source-over leaves the canvas premultiplied; transition and effect shaders, and
     // the draw that composites a transition's result, take straight alpha like any layer target.
@@ -2035,12 +2039,38 @@ GlTarget renderIsolatedLayer(GlRuntime &rt, QOpenGLExtraFunctions *gl, const Gpu
         return isolated;
     rt.releaseTarget(std::move(isolated));
 
+    // The glyph index raster is laid out on the canvas exactly as the text is, so the animations
+    // that read it see the glyph under each canvas pixel, whatever the clip's transform.
+    GlTarget glyphCanvas;
+    const bool wantsGlyphs = std::any_of(layer.shaderAnims.cbegin(), layer.shaderAnims.cend(),
+                                         [](const GpuShaderAnim &a) { return a.gpu && a.gpu->needsGlyphIndex; });
+    if (wantsGlyphs && layer.glyphs.painter) {
+        GpuLayer glyphLayer = layer;
+        glyphLayer.source = {};
+        glyphLayer.video = {};
+        glyphLayer.vector = layer.glyphs.painter;
+        glyphLayer.textFill = {};
+        glyphLayer.fgr = {};
+        glyphLayer.effects.clear();
+        glyphLayer.shaderAnims.clear();
+        glyphLayer.masks.clear();
+        glyphLayer.maskMedia.clear();
+        glyphLayer.maskPatch.clear();
+        glyphLayer.glyphs = {};
+        glyphLayer.opacity = 1.0;
+        glyphCanvas = renderIsolatedLayer(rt, gl, glyphLayer, canvasSize, nullptr, true);
+    }
+
     for (const GpuShaderAnim &anim : layer.shaderAnims) {
         if (!anim.gpu || !anim.gpu->valid)
             continue;
         const std::vector<const GlTarget *> sources{&straight};
         PipelineAux aux;
         aux.frameRate = layer.frameRate;
+        if (anim.gpu->needsGlyphIndex && glyphCanvas.isValid()) {
+            aux.glyphIndex = glyphCanvas.texture();
+            aux.glyphCounts = layer.glyphs.counts;
+        }
         GlTarget next = runPipeline(rt, gl, anim.cacheKey, *anim.gpu, sources, anim.params,
                                     anim.timeUs, anim.progress, canvasSize, &aux);
         if (!next.isValid())
@@ -2048,6 +2078,8 @@ GlTarget renderIsolatedLayer(GlRuntime &rt, QOpenGLExtraFunctions *gl, const Gpu
         rt.releaseTarget(std::move(straight));
         straight = std::move(next);
     }
+    if (glyphCanvas.isValid())
+        rt.releaseTarget(std::move(glyphCanvas));
     return straight;
 }
 

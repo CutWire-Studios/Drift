@@ -1,5 +1,6 @@
 #include "app/editor/appcontroller/AppControllerInternal.h"
 #include "core/base/CacheRoot.h"
+#include "engine/packages/animations/AnimationCatalog.h"
 #include "engine/packages/procedurals/ProceduralCatalog.h"
 
 #include "core/project/sources/DotLottie.h"
@@ -343,6 +344,34 @@ QVariantList AppController::textAnimationPresets(const QString &slot) const
                        : drift::TextAnimationPresetCatalog::instance().presetsFor(drift::textAnimSlotKindFromString(slot));
     for (const drift::TextAnimationPreset &preset : presets)
         out.append(textAnimationPresetToMap(preset));
+    for (const AnimationPresetEntry &entry : animationCatalog()) {
+        QVariantList slots_;
+        for (const QString &direction : entry.directions) {
+            if (slot.isEmpty() || direction == slot)
+                slots_.append(direction);
+        }
+        if (slots_.isEmpty() || !entry.gpu.valid)
+            continue;
+        const bool loopOnly = slot == QLatin1String("loop");
+        out.append(QVariantMap{
+            {QStringLiteral("id"), QString(drift::kShaderTextAnimationPrefix) + entry.meta.id},
+            {QStringLiteral("label"), entry.meta.displayName},
+            {QStringLiteral("category"), QStringLiteral("shader")},
+            {QStringLiteral("sampleText"), QString()},
+            {QStringLiteral("slots"), slots_},
+            {QStringLiteral("order"), 1000 + entry.catalogOrder},
+            {QStringLiteral("builtIn"), true},
+            {QStringLiteral("shader"), true},
+            {QStringLiteral("glyphAware"), entry.gpu.needsGlyphIndex},
+            {QStringLiteral("description"), entry.meta.description},
+            {QStringLiteral("params"), paramSpecsToList(drift::appcontroller_detail::shaderAnimationParamSpecs(entry, slot))},
+            {QStringLiteral("flags"), QVariantMap{{QStringLiteral("unitLocked"), true},
+                                                  {QStringLiteral("orderLocked"), true},
+                                                  {QStringLiteral("staggerLocked"), true},
+                                                  {QStringLiteral("easeLocked"), loopOnly}}},
+            {QStringLiteral("report"), QStringList()},
+        });
+    }
     return out;
 }
 
@@ -359,6 +388,7 @@ QVariantList AppController::textAnimationCategories(const QString &slot) const
         {QStringLiteral("word"), tr("By word")},        {QStringLiteral("kinetic"), tr("Kinetic")},
         {QStringLiteral("light"), tr("Light")},         {QStringLiteral("colour"), tr("Colour")},
         {QStringLiteral("hold"), tr("Hold")},           {QStringLiteral("imported"), tr("Imported")},
+        {QStringLiteral("shader"), tr("Shader")},
     };
     QVariantList out;
     for (const QString &id : seen)

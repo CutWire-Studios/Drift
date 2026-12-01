@@ -180,6 +180,7 @@ target_include_directories(tst_editorstate PRIVATE ../src)
 # parsed there. Costs a Qt6::Quick link, but needs no QML engine — requestImage is called directly.
 target_link_libraries(tst_editorstate PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Multimedia Qt6::Concurrent Qt6::Network driftapp driftcore driftengine)
 target_compile_definitions(tst_editorstate PRIVATE
+    DRIFT_TEST_ANIMATIONS_DIR="${CMAKE_SOURCE_DIR}/animations"
     DRIFT_TEST_DENOISE_MODEL_DIR="${CMAKE_SOURCE_DIR}/models/deepfilternet3"
     DRIFT_VERSION="${PROJECT_VERSION}")
 if(DRIFT_WITH_SKIA)

@@ -229,15 +229,23 @@ isolated layer: u_currentTexture, canvas-sized, straight alpha, transparent outs
 source_texture takes only "index": 0.
 
 Contract: u_progress runs 0..1 in time order across the animation window (already eased) and
-u_direction is 0 for an in animation, 1 for an out animation. Write the shader once for both ends:
+u_direction is 0 for an in animation, 1 for an out animation, 2 for a loop. Write the shader once
+for both ends:
   float settled = mix(u_progress, 1.0 - u_progress, u_direction);
-settled is 0 when the clip is hidden or displaced and 1 when it rests, for in and out alike.
+settled is 0 when the clip is hidden or displaced and 1 when it rests, for in and out alike. In a loop
+u_progress is the phase of one cycle (0..1, repeating), so return to the same picture at 0 and 1.
 
 Determinism rule: output must be a pure function of (u_currentTexture, u_progress, u_direction,
 parameters). Never use u_time or u_frameIndex; derive noise from v_texCoord and u_progress.
 
-Optional manifest fields: "directions": ["in", "out"] (default both; list one to restrict) and
-"defaultDurationMs" (default 500).
+Optional manifest fields: "directions": any of "in", "out", "loop" (default ["in", "out"]); "loop" is
+for the Loop slot of a text clip, set with set_text_animation({which: "loop", preset: "anim:<id>"}) and
+listed by list_text_animations, and a package with only "loop" is not offered as a clip In/Out kind.
+"defaultDurationMs" (default 500; the length of an In/Out, the period of a Loop). "requires":
+"glyphIndex" (nextFeatures "requires:glyphIndex") gives every pass the glyph prelude of effects
+(driftGlyphId/WordId/LineId(uv), driftGlyphOrder(uv) 0..1 in reading order, driftGlyphSeed(uv),
+u_glyphCounts.w = 0 off text, where driftGlyphOrder falls back to uv.x) for per-glyph staggers on text.
+Text slots run these after the clip-level in/out, in the order In, Loop, Out.
 
 {"displayName": "Slide Pop", "category": "basic", "order": 900, "directions": ["in", "out"],
  "defaultDurationMs": 400,

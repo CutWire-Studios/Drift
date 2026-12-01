@@ -4,6 +4,8 @@ import Drift
 Rectangle {
     property string slot: "in"
     property string presetId: ""
+    // A GLSL package has no sample sprite: the tile shows a mark instead of a rendered pose.
+    property bool shader: false
     property bool selected: false
     property bool playing: false
     property real tileWidth: 104
@@ -25,7 +27,7 @@ Rectangle {
         ColorAnimation { duration: Theme.durationFast; easing.type: Theme.easing }
     }
 
-    readonly property string spriteBase: root.presetId.length > 0
+    readonly property string spriteBase: root.presetId.length > 0 && !root.shader
                                          ? "image://textanim/" + root.slot + "/" + root.presetId + "?w=104&h=58"
                                          : ""
 
@@ -51,6 +53,15 @@ Rectangle {
         loops: AnimatedSprite.Infinite
         interpolate: false
         running: root.playing
+    }
+
+    Text {
+        anchors.centerIn: parent
+        visible: root.shader
+        text: qsTr("Shader")
+        color: Theme.c.textAnimPresetFrame.foregroundMuted
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.fontSizeXs
     }
 
     Text {

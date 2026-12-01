@@ -865,8 +865,12 @@ and `add_audio_effect` as soon as it is created. The format is in
 in My Effects (the key is absent otherwise).
 
 `kind:"animation"` authors a shader in/out animation (`animations/<id>/animation.json`): one input,
-`u_progress` 0..1 across the window and `u_direction` (0 in, 1 out). `list_animations` lists the
-installed packages with `directions` and `defaultDurationMs`; pass a package id to `set_animation`.
+`u_progress` 0..1 across the window and `u_direction` (0 in, 1 out, 2 loop). `directions` may include
+`"loop"` and `"requires": "glyphIndex"` is accepted. `list_animations` lists the installed in/out
+packages with `directions` and `defaultDurationMs`; pass a package id to `set_animation`. A text clip's
+slots take packages too: `list_text_animations` returns them as `anim:<id>` rows (`shader:true`, category
+`shader`), and `set_text_animation({preset:"anim:<id>"})` sets one (`duration`/`ease` for In/Out,
+`period` for Loop, the package's own `params`).
 
 Saved effect stacks (`list_user_effect_presets`, `apply_effect_preset`) are managed like text presets:
 `save_effect_preset({clip, label, effect_index?, audio?})` saves the whole stack, or just one effect

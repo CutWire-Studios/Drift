@@ -152,6 +152,7 @@
 #include "engine/encode/MediaEditor.h"
 #include "engine/decode/readers/ClipReaderPool.h"
 #include "engine/decode/probe/MediaProbe.h"
+#include "engine/packages/animations/AnimationCatalog.h"
 #include "engine/packages/transitions/TransitionCatalog.h"
 #include "core/project/Transition.h"
 #include "TestClipLayout.h"
@@ -480,6 +481,8 @@ private slots:
     void everyStylePackRenders();
     void heavyWeightsRenderSolidGlyphs();
     void textClipCarriesGpuEffects();
+    void textSlotsBuildShaderAnimations();
+    void glyphIndexSurvivesTheClipTransform();
     void textAnimationFadesAndSlides();
     void clipBodyAnimationFadeRampsOpacity();
     void vectorLayerRasterFollowsItsDrawnScale();
@@ -13567,6 +13570,203 @@ void EngineTest::textClipCarriesGpuEffects()
     // Effects used to be dropped for text clips: the layer only got them in the video branch.
     QVERIFY2(meanLuminance(brightened) > meanLuminance(plain) + 1.0,
              "GPU effect had no visible effect on a text clip");
+}
+
+// A package named by a text slot runs after the clip-level animation, In then Loop then Out, with
+// u_direction 0 / 2 / 1, and the glyph raster is only built when one of them reads it.
+void EngineTest::textSlotsBuildShaderAnimations()
+{
+#ifdef DRIFT_WITH_SKIA
+    SKIP_WITHOUT_FONTS();
+    reloadAnimationCatalog({QString::fromUtf8(DRIFT_TEST_ANIMATIONS_DIR)});
+    QVERIFY(animationDefForId(QStringLiteral("text_glyph_rise")));
+
+    drift::Project project;
+    project.setResolution(128, 128);
+    project.tracks().clear();
+    project.tracks().append(drift::Track{.type = drift::TrackType::Text});
+    drift::Clip clip = makeTextClip(QStringLiteral("FX"), QRectF(0, 0, 128, 128));
+    clip.textStyle.fontFamily = QStringLiteral("Anton");
+    clip.textStyle.pixelSize = 48;
+    clip.animIn.kindId = QStringLiteral("forge_sample_dissolve");
+    clip.animIn.durationUs = drift::secondsToUs(0.5);
+    const QString rise = QStringLiteral("anim:text_glyph_rise");
+    for (drift::TextAnimationSlot *slot : {&clip.textStyle.animation.in, &clip.textStyle.animation.loop,
+                                           &clip.textStyle.animation.out}) {
+        slot->presetId = rise;
+        slot->params.insert(QStringLiteral("duration"), drift::VectorSlotValue::fromScalar(0.5));
+    }
+    project.tracks()[0].clips.append(clip);
+
+    FrameCompositor compositor;
+    compositor.setProject(&project);
+    const auto build = [&](double seconds) {
+        GpuScene scene;
+        [&] { QVERIFY(compositor.buildSceneAt(drift::secondsToUs(seconds), {}, &scene)); }();
+        return scene;
+    };
+    const auto directions = [](const GpuScene &scene) {
+        QList<double> out;
+        for (const GpuShaderAnim &anim : scene.items.first().layer.shaderAnims)
+            out.append(anim.params.value(QStringLiteral("u_direction")).toDouble());
+        return out;
+    };
+
+    GpuScene early = build(0.2);
+    QCOMPARE(early.items.size(), 1);
+    const GpuLayer &earlyLayer = early.items.first().layer;
+    QCOMPARE(earlyLayer.shaderAnims.size(), 3);
+    QCOMPARE(earlyLayer.shaderAnims.at(0).cacheKey, QStringLiteral("animation:forge_sample_dissolve"));
+    QCOMPARE(earlyLayer.shaderAnims.at(1).cacheKey, QStringLiteral("animation:text_glyph_rise"));
+    QCOMPARE(directions(early), QList<double>({0.0, 0.0, 2.0}));
+    // 0.2 s into a 0.5 s In, smooth-eased.
+    QVERIFY(qAbs(earlyLayer.shaderAnims.at(1).progress - 0.352) < 1e-6);
+    QVERIFY(earlyLayer.glyphs.painter);
+
+    QCOMPARE(directions(build(2.0)), QList<double>({2.0}));
+    QCOMPARE(directions(build(3.9)), QList<double>({2.0, 1.0}));
+
+    project.tracks()[0].clips[0].textStyle.animation.in.presetId = QStringLiteral("anim:forge_sample_dissolve");
+    project.tracks()[0].clips[0].textStyle.animation.loop = {};
+    project.tracks()[0].clips[0].textStyle.animation.out = {};
+    project.tracks()[0].clips[0].animIn = {};
+    GpuScene plain = build(0.2);
+    QCOMPARE(plain.items.first().layer.shaderAnims.size(), 1);
+    QVERIFY(!plain.items.first().layer.glyphs.painter);
+
+    if (!GpuCompositor::isAvailable())
+        return;
+    // Drawn: Glyph Rise holds the letters back one after another, so a quarter of the way in only
+    // the first one shows, and by the end of the In all of them do.
+    project.tracks()[0].clips[0].textStyle.animation.in.presetId = rise;
+    const auto bright = [&](double seconds) {
+        const QImage frame = compositor.compositeAt(drift::secondsToUs(seconds));
+        int count = 0;
+        for (int y = 0; y < frame.height(); ++y)
+            for (int x = 0; x < frame.width(); ++x)
+                count += qGray(frame.pixel(x, y)) > 128;
+        return count;
+    };
+    const int hidden = bright(0.0);
+    const int partial = bright(0.2);
+    const int whole = bright(1.0);
+    QCOMPARE(hidden, 0);
+    QVERIFY2(partial > whole / 5 && partial < whole * 4 / 5,
+             qPrintable(QStringLiteral("hidden %1 partial %2 whole %3").arg(hidden).arg(partial).arg(whole)));
+#else
+    QSKIP("needs Skia");
+#endif
+}
+
+// A shader animation that reads the glyph index sees one id per letter, edges included, however the
+// clip is scaled or turned: a fringe of antialiased or blended texels must not decode to another glyph.
+void EngineTest::glyphIndexSurvivesTheClipTransform()
+{
+#ifdef DRIFT_WITH_SKIA
+    SKIP_WITHOUT_FONTS();
+    if (!GpuCompositor::isAvailable())
+        QSKIP("No GPU compositor available");
+
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString pkg = dir.filePath(QStringLiteral("glyph_probe"));
+    QVERIFY(QDir().mkpath(pkg));
+    const auto write = [&](const QString &name, const QByteArray &data) {
+        QFile f(pkg + QLatin1Char('/') + name);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(data);
+    };
+    write(QStringLiteral("animation.json"), R"({"id": "glyph_probe", "displayName": "Probe", "directions": ["loop"],
+ "requires": "glyphIndex", "parameters": [],
+ "pipeline": {"intermediateBuffers": [], "passes": [{"passIndex": 0, "fragmentShader": "main.frag",
+   "inputs": [{"type": "source_texture", "index": 0}], "output": {"type": "canvas"}}]}})");
+    write(QStringLiteral("main.frag"), R"(#version 330 core
+in vec2 v_texCoord; out vec4 fragColor;
+uniform sampler2D u_currentTexture;
+void main() {
+    if (texture(u_currentTexture, v_texCoord).a < 0.02) { fragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+    fragColor = vec4((driftGlyphId(v_texCoord) + 2.0) / 64.0, 0.0, 0.0, 1.0);
+})");
+    reloadAnimationCatalog({dir.path()});
+    QVERIFY(animationDefForId(QStringLiteral("glyph_probe")));
+
+    struct Pose { double scale; double rotation; };
+    for (const Pose pose : {Pose{1.0, 0.0}, Pose{1.37, 0.0}, Pose{1.0, 17.0}, Pose{1.37, 17.0}}) {
+        drift::Project project;
+        project.setResolution(1024, 160);
+        project.tracks().clear();
+        project.tracks().append(drift::Track{.type = drift::TrackType::Text});
+        drift::Clip clip = makeTextClip(QStringLiteral("A   B   C   D   E   F   G   H"), QRectF(0, 0, 1024, 160));
+        clip.textStyle.fontFamily = QStringLiteral("Anton");
+        clip.textStyle.pixelSize = 56;
+        clip.scaleX.setKeyframe(0, pose.scale);
+        clip.scaleY.setKeyframe(0, pose.scale);
+        clip.rotation.setKeyframe(0, pose.rotation);
+        clip.textStyle.animation.loop.presetId = QStringLiteral("anim:glyph_probe");
+        project.tracks()[0].clips.append(clip);
+        FrameCompositor compositor;
+        compositor.setProject(&project);
+        const QImage frame = compositor.compositeAt(drift::secondsToUs(1.0)).convertToFormat(QImage::Format_RGB32);
+        const QString where = QStringLiteral("scale %1 rotation %2").arg(pose.scale).arg(pose.rotation);
+
+        // Gaps between letters are far wider than the probe radius, so neighbours share an id.
+        const auto idAt = [&](int x, int y) { return qRound(qRed(frame.pixel(x, y)) / 255.0 * 64.0) - 2; };
+        QSet<int> ids;
+        int lit = 0;
+        for (int y = 4; y < frame.height() - 4; ++y) {
+            for (int x = 4; x < frame.width() - 4; ++x) {
+                if (qRed(frame.pixel(x, y)) == 0)
+                    continue;
+                ++lit;
+                const int id = idAt(x, y);
+                ids.insert(id);
+                for (int dy = -3; dy <= 3; ++dy)
+                    for (int dx = -3; dx <= 3; ++dx)
+                        if (qRed(frame.pixel(x + dx, y + dy)) != 0 && idAt(x + dx, y + dy) != id)
+                            QFAIL(qPrintable(QStringLiteral("%1: pixel %2,%3 decodes %4 beside %5")
+                                                 .arg(where).arg(x).arg(y).arg(id).arg(idAt(x + dx, y + dy))));
+            }
+        }
+        QVERIFY2(lit > 200, qPrintable(where));
+        QCOMPARE(ids, QSet<int>({0, 1, 2, 3, 4, 5, 6, 7}));
+    }
+
+    // Packed letters: where two touch, an edge texel may blend the pair, but no texel may stray more than
+    // one glyph from its neighbours, even with many glyphs (a code is 8 bit, so low coverage is the hard case).
+    for (const Pose pose : {Pose{1.0, 0.0}, Pose{1.37, 17.0}}) {
+        drift::Project project;
+        project.setResolution(1280, 160);
+        project.tracks().clear();
+        project.tracks().append(drift::Track{.type = drift::TrackType::Text});
+        drift::Clip clip = makeTextClip(QStringLiteral("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123"), QRectF(0, 0, 1280, 160));
+        clip.textStyle.fontFamily = QStringLiteral("Anton");
+        clip.textStyle.pixelSize = 40;
+        clip.scaleX.setKeyframe(0, pose.scale);
+        clip.scaleY.setKeyframe(0, pose.scale);
+        clip.rotation.setKeyframe(0, pose.rotation);
+        clip.textStyle.animation.loop.presetId = QStringLiteral("anim:glyph_probe");
+        project.tracks()[0].clips.append(clip);
+        FrameCompositor compositor;
+        compositor.setProject(&project);
+        const QImage frame = compositor.compositeAt(drift::secondsToUs(1.0)).convertToFormat(QImage::Format_RGB32);
+        const auto idAt = [&](int x, int y) { return qRound(qRed(frame.pixel(x, y)) / 255.0 * 64.0) - 2; };
+        int worst = 0;
+        for (int y = 4; y < frame.height() - 4; ++y)
+            for (int x = 4; x < frame.width() - 4; ++x) {
+                if (qRed(frame.pixel(x, y)) == 0)
+                    continue;
+                for (int dy = -1; dy <= 1; ++dy)
+                    for (int dx = -1; dx <= 1; ++dx)
+                        if (qRed(frame.pixel(x + dx, y + dy)) != 0)
+                            worst = qMax(worst, qAbs(idAt(x, y) - idAt(x + dx, y + dy)));
+            }
+        QVERIFY2(worst <= 1, qPrintable(QStringLiteral("scale %1 rotation %2: neighbouring texels differ by %3 glyphs")
+                                            .arg(pose.scale).arg(pose.rotation).arg(worst)));
+    }
+    reloadAnimationCatalog({});
+#else
+    QSKIP("needs Skia");
+#endif
 }
 
 void EngineTest::textAnimationFadesAndSlides()

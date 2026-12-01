@@ -25,7 +25,7 @@ Item {
     readonly property var caseLabels: [qsTr("As typed"), qsTr("UPPERCASE"), qsTr("lowercase"), qsTr("Title Case")]
     readonly property var emojiIds: ["off", "above", "inline"]
     readonly property var emojiLabels: [qsTr("Off"), qsTr("Above the line"), qsTr("Inline")]
-    readonly property var animationPresets: [{ id: "", label: qsTr("None") }].concat(EditorState.textAnimationPresets("in"))
+    readonly property var animationPresets: [{ id: "", label: qsTr("None") }].concat(EditorState.textAnimationPresets("in").filter(p => !p.shader))
 
     function set(key, value) {
         const patch = {}

@@ -65,7 +65,7 @@ AnimationPresetEntry AnimationPackageLoader::loadPackage(const QString &packageD
     if (root.contains(QStringLiteral("directions"))) {
         for (const QJsonValue &v : root.value(QStringLiteral("directions")).toArray()) {
             const QString dir = v.toString();
-            if (dir != QLatin1String("in") && dir != QLatin1String("out")) {
+            if (dir != QLatin1String("in") && dir != QLatin1String("out") && dir != QLatin1String("loop")) {
                 setError(errorOut, &entry, QStringLiteral("unknown direction '%1'").arg(dir));
                 return entry;
             }
@@ -114,6 +114,24 @@ AnimationPresetEntry AnimationPackageLoader::loadPackage(const QString &packageD
         return entry;
     }
     GpuPackageParse::collectRuntimeParams(entry.meta.parameters, &entry.gpu);
+
+    // A name or a list, as in effect.json. Only the glyph index applies to a clip animation.
+    const QJsonValue requiresValue = root.value(QStringLiteral("requires"));
+    QStringList requirements;
+    if (requiresValue.isArray()) {
+        for (const QJsonValue &v : requiresValue.toArray())
+            requirements.append(v.toString());
+    } else if (!requiresValue.toString().isEmpty()) {
+        requirements.append(requiresValue.toString());
+    }
+    for (const QString &requirement : std::as_const(requirements)) {
+        if (requirement != QLatin1String("glyphIndex")) {
+            entry.gpu.valid = false;
+            setError(errorOut, &entry, QStringLiteral("unsupported requires '%1'").arg(requirement));
+            return entry;
+        }
+        entry.gpu.needsGlyphIndex = true;
+    }
 
     return entry;
 }

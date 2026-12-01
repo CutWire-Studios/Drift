@@ -19,6 +19,7 @@ Grid {
             required property int index
             slot: inspector.animSlot
             presetId: modelData.id
+            shader: modelData.shader === true
             label: modelData.label
             tileWidth: root.tileWidth
             favoriteTab: "textAnim"
@@ -26,7 +27,7 @@ Grid {
                       ? (!inspector.slotHasPreset && !inspector.slotData.custom)
                       : inspector.slotData.preset === modelData.id
             playing: inspector.showAnimate && inspector.visible && !EditorState.playing
-                     && modelData.id.length > 0
+                     && modelData.id.length > 0 && !shader
                      && (Theme.touchUi ? selected : hovered)
             onClicked: inspector.pickPreset(modelData.id)
         }

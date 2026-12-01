@@ -74,6 +74,57 @@ private slots:
         QCOMPARE(entry.defaultDurationMs, 500);
     }
 
+    void loopDirectionAndGlyphRequirementLoad()
+    {
+        QTemporaryDir tmp;
+        const QString dir = tmp.path() + "/pkg";
+        copyDir(QString::fromUtf8(DRIFT_TEST_ANIMATIONS_DIR) + "/forge_sample_dissolve", dir);
+        QFile f(dir + "/animation.json");
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        QJsonObject root = QJsonDocument::fromJson(f.readAll()).object();
+        f.close();
+        const auto rewrite = [&] {
+            QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
+            f.write(QJsonDocument(root).toJson());
+            f.close();
+        };
+
+        QString error;
+        QVERIFY(!AnimationPackageLoader::loadPackage(dir, &error).gpu.needsGlyphIndex);
+
+        root.insert("directions", QJsonArray{"loop"});
+        root.insert("requires", "glyphIndex");
+        rewrite();
+        AnimationPresetEntry entry = AnimationPackageLoader::loadPackage(dir, &error);
+        QVERIFY2(error.isEmpty(), qPrintable(error));
+        QCOMPARE(entry.directions, QStringList({"loop"}));
+        QVERIFY(entry.gpu.valid);
+        QVERIFY(entry.gpu.needsGlyphIndex);
+
+        root.insert("directions", QJsonArray{"sideways"});
+        rewrite();
+        AnimationPackageLoader::loadPackage(dir, &error);
+        QVERIFY(!error.isEmpty());
+
+        root.insert("directions", QJsonArray{"in"});
+        root.insert("requires", "depth");
+        rewrite();
+        AnimationPackageLoader::loadPackage(dir, &error);
+        QVERIFY(!error.isEmpty());
+    }
+
+    void glyphSampleLoads()
+    {
+        const QString dir = QString::fromUtf8(DRIFT_TEST_ANIMATIONS_DIR) + "/text_glyph_rise";
+        QString error;
+        const AnimationPresetEntry entry = AnimationPackageLoader::loadPackage(dir, &error);
+        QVERIFY2(error.isEmpty(), qPrintable(error));
+        QVERIFY(entry.gpu.valid);
+        QVERIFY(entry.gpu.needsGlyphIndex);
+        QCOMPARE(entry.directions, QStringList({"in", "out", "loop"}));
+        QCOMPARE(entry.meta.parameters.size(), 2);
+    }
+
     void secondSourceIsRejected()
     {
         QTemporaryDir tmp;

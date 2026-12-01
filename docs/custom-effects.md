@@ -152,6 +152,32 @@ Packages that use graphs should declare `"minAppVersion": "0.8.0"`; Drift Forge 
 Drift Forge builds these graphs as a pedalboard with a live preview that runs the same DSP compiled
 to WebAssembly (`wasm/`).
 
+## Animations (`animation.json`)
+
+An animation package is a folder `animations/<id>/` with `animation.json` and its fragment shaders,
+in the same grammar as an effect (`parameters`, `pipeline`) with a single input, the clip's isolated
+layer: `u_currentTexture`, canvas-sized, straight alpha, transparent outside the clip. `source_texture`
+takes only `"index": 0`. It runs after the clip's transform, effects, masks, opacity and camera.
+
+| Field | Notes |
+|---|---|
+| `directions` | Any of `"in"`, `"out"`, `"loop"`. Default `["in", "out"]`. `in` and `out` also appear in the clip's In/Out animation lists; `loop` is only for the Loop slot of a text clip |
+| `defaultDurationMs` | Default length of an In/Out animation, and of a Loop's period. Default 500 |
+| `requires` | `"glyphIndex"` (`nextFeatures`: `requires:glyphIndex`) compiles the glyph prelude into every pass, as for [effects](gpu-effects.md#text-effects-glyphindex). On a text clip it gives `driftGlyphOrder(uv)` and the other helpers; elsewhere they fall back to `uv.x` |
+
+Uniforms: `u_progress` runs 0..1 across the animation (already eased), and `u_direction` is `0` for an In,
+`1` for an Out and `2` for a Loop. For In and Out, write the shader once with
+`float settled = mix(u_progress, 1.0 - u_progress, u_direction);` (0 hidden, 1 at rest). For a Loop
+`u_progress` is the phase of one cycle, and the shader should return to the same picture at 0 and 1 (or
+rest at 0 when it is a one-shot over the whole clip). Output must be a pure function of
+`u_currentTexture`, `u_progress`, `u_direction`, the parameters and, with `glyphIndex`, the glyph helpers.
+
+A text clip can use a package in its Animate page: In, Loop and Out slots list the packages whose
+`directions` include the slot, under the **Shader** chip. The slot keeps `preset: "anim:<id>"` and the
+package's parameters in `params`, plus `duration` and `ease` (In/Out) or `period` (Loop; 0 = one pass over
+the whole clip). They run after any clip-level animation, in the order In, Loop, Out. Like clip animations
+they are skipped in the editor-view and mask-view scenes.
+
 ## Sharing
 
 A `.driftfx` file is the folder packed with zstd. It has a SHA-256 digest but no signature (see

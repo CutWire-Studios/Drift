@@ -2,6 +2,7 @@
 
 #include "core/animation/Easing.h"
 #include "core/base/Bezier.h"
+#include "core/text/animation/TextParamSpec.h"
 
 #include <QEasingCurve>
 #include <QHash>
@@ -1589,6 +1590,59 @@ quint64 textAnimationSetHash(const TextAnimationSet &set)
     // The JSON is the canonical spelling of everything that matters; hashing it is far simpler
     // than a field-by-field hash that every new member would have to remember to join.
     return qHash(QJsonDocument(textAnimationSetToJson(set)).toJson(QJsonDocument::Compact));
+}
+
+bool isShaderTextAnimationId(const QString &presetId)
+{
+    return presetId.startsWith(kShaderTextAnimationPrefix);
+}
+
+QString shaderTextAnimationPackageId(const QString &presetId)
+{
+    return isShaderTextAnimationId(presetId) ? presetId.mid(kShaderTextAnimationPrefix.size()) : QString();
+}
+
+std::optional<double> shaderTextSlotProgress(TextAnimSlotKind kind, const TextAnimationSlot &slot,
+                                             TimeUs defaultDurationUs, TimeUs windowStartUs,
+                                             TimeUs windowDurationUs, TimeUs timelineUs)
+{
+    if (!slot.enabled || windowDurationUs <= 0)
+        return std::nullopt;
+    const TimeUs windowEnd = windowStartUs + windowDurationUs;
+    if (kind == TextAnimSlotKind::Loop) {
+        const TimeUs elapsed = std::max<TimeUs>(0, timelineUs - windowStartUs);
+        TimeUs period = slot.periodUs;
+        if (period <= 0)
+            period = secondsToUs(scalarParam(slot.params, QStringLiteral("period"), usToSeconds(defaultDurationUs)));
+        if (period > 0)
+            return static_cast<double>(elapsed % period) / static_cast<double>(period);
+        return clamp01(static_cast<double>(elapsed) / static_cast<double>(windowDurationUs));
+    }
+
+    TimeUs duration = slot.durationUs;
+    if (duration <= 0)
+        duration = secondsToUs(scalarParam(slot.params, QStringLiteral("duration"), usToSeconds(defaultDurationUs)));
+    duration = std::min(duration, windowDurationUs);
+    if (duration <= 0)
+        return std::nullopt;
+
+    double linear;
+    if (kind == TextAnimSlotKind::In) {
+        const TimeUs elapsed = timelineUs - windowStartUs - slot.delayUs;
+        if (elapsed >= duration)
+            return std::nullopt;
+        linear = clamp01(static_cast<double>(elapsed) / static_cast<double>(duration));
+    } else {
+        const TimeUs remaining = windowEnd - slot.delayUs - timelineUs;
+        if (remaining >= duration)
+            return std::nullopt;
+        linear = 1.0 - clamp01(static_cast<double>(remaining) / static_cast<double>(duration));
+    }
+    TextEaseSpec ease;
+    const auto it = slot.params.constFind(QStringLiteral("ease"));
+    ease.kind = textEaseKindFromString(it != slot.params.constEnd() ? it->text : QStringLiteral("smooth"));
+    const double eased = ease.value(linear);
+    return eased;
 }
 
 } // namespace drift

@@ -118,6 +118,7 @@ Column {
         Column {
             width: (parent.width - parent.spacing) / 2
             spacing: 4
+            visible: !inspector.presetFlags.staggerLocked
             Text {
                 text: inspector.animSlot === "loop" ? qsTr("Phase") : qsTr("Stagger")
                 HoverHandler { id: staggerHover }

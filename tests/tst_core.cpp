@@ -185,6 +185,7 @@ private slots:
     void textStyleMigratesFromV6();
     void textStyleV7RoundTrip();
     void textAnimationPresetsAreWellFormed();
+    void shaderTextSlotRoundTripsAndTimes();
     void legacyTextAnimationParity();
     void textKeyframeKeysAreDynamic();
     void textLooksRegenerate();
@@ -8661,6 +8662,51 @@ void CoreTest::textStyleV7RoundTrip()
                                      .value(QStringLiteral("animators")).toArray().first().toObject();
     QVERIFY(animator.value(QStringLiteral("props")).toObject().value(QStringLiteral("opacity")).isDouble());
     QVERIFY(animator.value(QStringLiteral("selectors")).toArray().first().toObject().value(QStringLiteral("offset")).isObject());
+}
+
+// A slot that names a GLSL package keeps "anim:<id>" and its params through JSON, and its progress
+// follows the built-in slots: In after the delay, Out before the end, Loop periodic or over the window.
+void CoreTest::shaderTextSlotRoundTripsAndTimes()
+{
+    using namespace drift;
+    TextAnimationSlot slot;
+    slot.presetId = QStringLiteral("anim:text_glyph_rise");
+    slot.params.insert(QStringLiteral("rise"), VectorSlotValue::fromScalar(0.2));
+    slot.params.insert(QStringLiteral("ease"), VectorSlotValue::fromText(QStringLiteral("linear")));
+    slot.delayUs = secondsToUs(0.5);
+    slot.periodUs = secondsToUs(2.0);
+    QVERIFY(isShaderTextAnimationId(slot.presetId));
+    QVERIFY(!isShaderTextAnimationId(QStringLiteral("fade")));
+    QCOMPARE(shaderTextAnimationPackageId(slot.presetId), QStringLiteral("text_glyph_rise"));
+
+    const TextAnimationSlot back = textAnimationSlotFromJson(textAnimationSlotToJson(slot));
+    QCOMPARE(back.presetId, slot.presetId);
+    QCOMPARE(back.params.value(QStringLiteral("rise")).scalar, 0.2);
+    QCOMPARE(back.params.value(QStringLiteral("ease")).text, QStringLiteral("linear"));
+    QCOMPARE(back.delayUs, slot.delayUs);
+    QCOMPARE(back.periodUs, slot.periodUs);
+
+    const TimeUs start = secondsToUs(10.0);
+    const TimeUs window = secondsToUs(6.0);
+    const TimeUs dflt = secondsToUs(1.0);
+    const auto at = [&](TextAnimSlotKind kind, double seconds) {
+        return shaderTextSlotProgress(kind, slot, dflt, start, window, start + secondsToUs(seconds));
+    };
+    // In: held at 0 through the delay, then over the default 1 s, then nothing left to draw.
+    QCOMPARE(*at(TextAnimSlotKind::In, 0.0), 0.0);
+    QVERIFY(qAbs(*at(TextAnimSlotKind::In, 1.0) - 0.5) < 1e-9);
+    QVERIFY(!at(TextAnimSlotKind::In, 1.5));
+    // Out: not started until its duration (plus delay) before the end, then 0 -> 1.
+    QVERIFY(!at(TextAnimSlotKind::Out, 4.0));
+    QVERIFY(qAbs(*at(TextAnimSlotKind::Out, 5.0) - 0.5) < 1e-9);
+    QCOMPARE(*at(TextAnimSlotKind::Out, 6.0), 1.0);
+    // Loop: the phase of the 2 s period, and one pass over the whole window when the period is 0.
+    QVERIFY(qAbs(*at(TextAnimSlotKind::Loop, 3.5) - 0.75) < 1e-9);
+    slot.periodUs = 0;
+    slot.params.insert(QStringLiteral("period"), VectorSlotValue::fromScalar(0.0));
+    QVERIFY(qAbs(*at(TextAnimSlotKind::Loop, 3.0) - 0.5) < 1e-9);
+    slot.enabled = false;
+    QVERIFY(!at(TextAnimSlotKind::Loop, 3.0));
 }
 
 void CoreTest::textAnimationPresetsAreWellFormed()

@@ -9,6 +9,7 @@
 #include "app/mcp/McpDetail.h"
 
 struct StreamInfo;
+struct AnimationPresetEntry;
 namespace drift {
 struct EffectParamSpec;
 struct EffectPresetMeta;
@@ -85,6 +86,10 @@ QVariantMap paramsToMap(const QMap<QString, drift::VectorSlotValue> &params);
 // Typed by the spec when the param is declared, guessed from the value otherwise.
 void mergeParamsFromMap(QMap<QString, drift::VectorSlotValue> *params, const QVariantMap &m,
                         const QList<drift::TextAnimParamSpec> &specs);
+
+// The controls a text slot offers for a GLSL animation package: duration (In/Out), period (Loop) and
+// ease (In/Out) in front of the package's own parameters; both timing controls when `slot` is empty.
+QList<drift::TextAnimParamSpec> shaderAnimationParamSpecs(const AnimationPresetEntry &def, const QString &slot);
 
 QList<drift::TextAnimParamSpec> specsForSlot(const drift::TextAnimationSlot &slot);
 

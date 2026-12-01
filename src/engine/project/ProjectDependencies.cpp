@@ -314,6 +314,11 @@ QList<AddonRef> collectAddons(const Project &project)
             if (clip.type == ClipType::Text || clip.type == ClipType::Subtitle) {
                 if (const FontFamilyEntry *font = fontFamilyForName(clip.textStyle.fontFamily))
                     addForPath(font->packageDir, QStringLiteral("fonts"));
+                const TextAnimationSet &textAnim = clip.textStyle.animation;
+                for (const TextAnimationSlot *slot : {&textAnim.in, &textAnim.loop, &textAnim.out}) {
+                    if (const AnimationPresetEntry *def = animationDefForId(shaderTextAnimationPackageId(slot->presetId)))
+                        addForPath(def->gpu.packageDir, QStringLiteral("animations"));
+                }
             }
             // Stickers are image clips whose file lives inside the pack that provided them; user
             // media resolves to no addon at all, so this is a cheap miss for ordinary clips.

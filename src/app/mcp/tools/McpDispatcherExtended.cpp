@@ -26,6 +26,7 @@
 #include "engine/render2d/shapes/SvgShapeImport.h"
 #include "engine/render2d/shapes/UserShapeStore.h"
 #include "core/text/animation/TextAnimationPreset.h"
+#include "engine/packages/animations/AnimationCatalog.h"
 #include "core/text/TextPresetStore.h"
 #include "core/text/TextStyle.h"
 #include "core/text/TextLook.h"
@@ -2368,8 +2369,14 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         patch.remove(QStringLiteral("index"));
         if (patch.contains(QStringLiteral("preset"))) {
             const QString preset = patch.value(QStringLiteral("preset")).toString();
-            if (!preset.isEmpty() && preset != QLatin1String("none")
-                && !drift::TextAnimationPresetCatalog::instance().presetForId(preset))
+            if (drift::isShaderTextAnimationId(preset)) {
+                const AnimationPresetEntry *pkg = animationDefForId(drift::shaderTextAnimationPackageId(preset));
+                if (!pkg || !pkg->gpu.valid)
+                    return err("bad_args", QStringLiteral("unknown animation package '%1'; see list_text_animations").arg(preset));
+                if (!pkg->directions.contains(which))
+                    return err("bad_args", QStringLiteral("'%1' does not support the %2 slot; see list_text_animations").arg(preset, which));
+            } else if (!preset.isEmpty() && preset != QLatin1String("none")
+                       && !drift::TextAnimationPresetCatalog::instance().presetForId(preset))
                 return err("bad_args", QStringLiteral("unknown preset '%1'; see list_text_animations").arg(preset));
         }
         m_controller->setTextAnimationSlot(ref.track, ref.clip, which, patch);

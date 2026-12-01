@@ -18,7 +18,7 @@ CollapsibleSection {
         "underline": { "enabled": false, "color": "#ffffffff", "width": 3, "offset": 4, "sweep": false },
         "emphasisAnimation": ""
     })
-    readonly property var animPresets: EditorState.textAnimationPresets("in")
+    readonly property var animPresets: EditorState.textAnimationPresets("in").filter(p => !p.shader)
     readonly property var animIds: [""].concat(animPresets.map(p => p.id))
 
     function setRole(patch) {

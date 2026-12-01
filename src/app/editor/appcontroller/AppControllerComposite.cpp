@@ -2153,6 +2153,8 @@ QVariantList AppController::clipAnimationKinds() const
         });
     }
     for (const AnimationPresetEntry &entry : animationCatalog()) {
+        if (!entry.directions.contains(QLatin1String("in")) && !entry.directions.contains(QLatin1String("out")))
+            continue;
         out.append(QVariantMap{
             {QStringLiteral("id"), entry.meta.id},
             {QStringLiteral("label"), entry.meta.displayName},

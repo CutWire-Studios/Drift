@@ -19,6 +19,7 @@
 #include "app/jobs/audio/VoiceLibrary.h"
 #include "app/editor/keymap/Keymap.h"
 #include "app/editor/keymap/KeymapCatalog.h"
+#include "engine/packages/animations/AnimationCatalog.h"
 #include "app/editor/keymap/KeymapPresets.h"
 #include "app/editor/sessions/CurveEditorController.h"
 #include "app/editor/sessions/SubtitleController.h"
@@ -393,6 +394,7 @@ private slots:
     void customFadeCurveSessionApplyAndCancel();
     void animationCurveSessionIsSeparateFromFade();
     void clipAnimationKindsListsBuiltins();
+    void textSlotsOfferShaderAnimations();
     void bezierFadeCurveSessionKeepsItsMode();
     void transitionCurveSessionApplyAndCancel();
     void keyframeGraphPropertySelection();
@@ -8991,6 +8993,43 @@ void EditorStateTest::clipAnimationKindsListsBuiltins()
     QCOMPARE(kinds.last().toMap().value(QStringLiteral("id")).toString(), QStringLiteral("bounce"));
     for (const QVariant &kind : kinds)
         QVERIFY(!kind.toMap().value(QStringLiteral("label")).toString().isEmpty());
+}
+
+// A GLSL package is offered to the text slots it lists, set like a preset, and a loop-only one stays
+// out of the clip-level In/Out kinds.
+void EditorStateTest::textSlotsOfferShaderAnimations()
+{
+    reloadAnimationCatalog({QString::fromUtf8(DRIFT_TEST_ANIMATIONS_DIR)});
+    const auto restore = qScopeGuard([] { reloadAnimationCatalog({}); });
+
+    AssetLibrary library;
+    AppController state(&library);
+    const auto ids = [](const QVariantList &list) {
+        QStringList out;
+        for (const QVariant &v : list)
+            out.append(v.toMap().value(QStringLiteral("id")).toString());
+        return out;
+    };
+    const QString rise = QStringLiteral("anim:text_glyph_rise");
+    for (const QString &slot : {QStringLiteral("in"), QStringLiteral("out"), QStringLiteral("loop")}) {
+        QVERIFY2(ids(state.textAnimationPresets(slot)).contains(rise), qPrintable(slot));
+        QVERIFY(ids(state.textAnimationCategories(slot)).contains(QStringLiteral("shader")));
+    }
+    QVERIFY(!ids(state.textAnimationPresets(QStringLiteral("loop"))).contains(QStringLiteral("anim:forge_sample_dissolve")));
+    QVERIFY(ids(state.textAnimationPresets(QStringLiteral("in"))).contains(QStringLiteral("anim:forge_sample_dissolve")));
+    QVERIFY(ids(state.clipAnimationKinds()).contains(QStringLiteral("text_glyph_rise")));
+
+    state.addTextClip(QStringLiteral("Title"), 0.0);
+    const int track = state.selectedTrack();
+    const int clip = state.selectedClip();
+    state.setTextAnimationSlot(track, clip, QStringLiteral("loop"),
+                               QVariantMap{{QStringLiteral("preset"), rise},
+                                           {QStringLiteral("params"), QVariantMap{{QStringLiteral("rise"), 0.2}}},
+                                           {QStringLiteral("period"), 1.5}});
+    const drift::TextAnimationSlot &slot = state.project()->tracks().at(track).clips.at(clip).textStyle.animation.loop;
+    QCOMPARE(slot.presetId, rise);
+    QCOMPARE(slot.params.value(QStringLiteral("rise")).scalar, 0.2);
+    QCOMPARE(slot.periodUs, drift::secondsToUs(1.5));
 }
 
 void EditorStateTest::applyClipAnimationPresetCases()

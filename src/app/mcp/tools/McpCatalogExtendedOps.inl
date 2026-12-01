@@ -606,7 +606,11 @@
           "order}]}. `which` filters to one slot. Every In/Out preset takes duration, stagger, unit "
           "(block|character|word|line), order and ease plus its own params, except the controls its "
           "flags lock; Loop presets take period and amount. Categories: basic, character, word, "
-          "kinetic, light, colour, hold, imported (user: ids from import_text_animation).",
+          "kinetic, light, colour, hold, imported (user: ids from import_text_animation), shader. A shader "
+          "entry (id \"anim:<packageId>\", flag shader:true, glyphAware:true when it reads the glyph "
+          "index) is a GLSL animation package, the same kind list_animations shows plus loop-direction "
+          "ones: it takes duration + ease (In/Out) or period (Loop) and its own params, and ignores "
+          "unit, stagger and order.",
           objectSchema({{QStringLiteral("which"), enumProp(QStringLiteral("Slot to list for (default all)"),
                                                             {QStringLiteral("in"), QStringLiteral("out"), QStringLiteral("loop")})},
                         {QStringLiteral("q"), stringProp(QStringLiteral("Filter by id/label substring"))}}),
@@ -618,7 +622,8 @@
           "flags from list_text_animations first: unitLocked/orderLocked/easeLocked/durationLocked "
           "mean that control is ignored. `animators` installs an inline AE-style animator tree "
           "instead of a preset (expert). Loop slots take `period` (0 = one pass over the whole clip: "
-          "hold motion like tracking-drift) and `amount`. Fails type_mismatch on a non-text clip.",
+          "hold motion like tracking-drift) and `amount`. `preset` may be an \"anim:<packageId>\" GLSL "
+          "package from list_text_animations. Fails type_mismatch on a non-text clip.",
           objectSchema(mergeProps({{QStringLiteral("which"), enumProp(QStringLiteral("Slot"),
                                                                        {QStringLiteral("in"), QStringLiteral("out"), QStringLiteral("loop")})},
                                    {QStringLiteral("preset"), stringProp(QStringLiteral("Preset id, or none"))},

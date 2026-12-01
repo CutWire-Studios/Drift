@@ -2,6 +2,7 @@
 #include "app/editor/AppControllerDetail.h"
 #include "app/bin/AssetLibrary.h"
 #include "core/text/animation/TextAnimationPreset.h"
+#include "engine/packages/animations/AnimationCatalog.h"
 #include "engine/render2d/pdf/PdfiumRuntime.h"
 #include "engine/packages/effects/EffectCatalog.h"
 #include "engine/packages/procedurals/ProceduralCatalog.h"
@@ -13,6 +14,7 @@
 #include "app/mcp/McpDetail.h"
 #include "engine/render2d/shapes/SvgShapeImport.h"
 
+#include <QCoreApplication>
 #include <QStandardPaths>
 #include <QDir>
 
@@ -215,8 +217,87 @@ void mergeParamsFromMap(QMap<QString, drift::VectorSlotValue> *params, const QVa
     }
 }
 
+QList<drift::TextAnimParamSpec> shaderAnimationParamSpecs(const AnimationPresetEntry &def, const QString &slot)
+{
+    QList<drift::TextAnimParamSpec> out;
+    const auto scalar = [&out](const char *id, const QString &label, double min, double max, double value) {
+        drift::TextAnimParamSpec s;
+        s.id = QLatin1String(id);
+        s.label = label;
+        s.unit = QStringLiteral("s");
+        s.min = min;
+        s.max = max;
+        s.step = 0.01;
+        s.defaultValue = drift::VectorSlotValue::fromScalar(value);
+        out.append(s);
+    };
+    const double defaultSec = def.defaultDurationMs / 1000.0;
+    if (slot != QLatin1String("loop"))
+        scalar("duration", QCoreApplication::translate("AppController", "Duration"), 0.0, 5.0, defaultSec);
+    if (slot.isEmpty() || slot == QLatin1String("loop"))
+        scalar("period", QCoreApplication::translate("AppController", "Period"), 0.1, 10.0, defaultSec);
+    if (slot != QLatin1String("loop")) {
+        drift::TextAnimParamSpec ease;
+        ease.id = QStringLiteral("ease");
+        ease.label = QCoreApplication::translate("AppController", "Ease");
+        ease.type = drift::TextAnimParamSpec::Type::Enum;
+        ease.enumValues = {QStringLiteral("linear"), QStringLiteral("easeIn"), QStringLiteral("easeOut"),
+                           QStringLiteral("easeInOut"), QStringLiteral("back"), QStringLiteral("bounce"),
+                           QStringLiteral("smooth")};
+        ease.defaultValue = drift::VectorSlotValue::fromText(QStringLiteral("smooth"));
+        out.append(ease);
+    }
+    for (const drift::EffectParamSpec &p : def.meta.parameters) {
+        drift::TextAnimParamSpec s;
+        s.id = p.key;
+        s.label = p.label.isEmpty() ? p.key : p.label;
+        s.group = p.group;
+        s.min = p.min;
+        s.max = p.max;
+        s.step = p.step;
+        switch (p.type) {
+        case drift::EffectParamType::Float:
+            s.defaultValue = drift::VectorSlotValue::fromScalar(p.defaultValue);
+            break;
+        case drift::EffectParamType::Int:
+        case drift::EffectParamType::Seed:
+            s.step = qMax(1.0, p.step);
+            s.defaultValue = drift::VectorSlotValue::fromScalar(p.defaultValue);
+            break;
+        case drift::EffectParamType::Bool:
+            s.type = drift::TextAnimParamSpec::Type::Bool;
+            s.defaultValue = drift::VectorSlotValue::fromScalar(p.defaultValue > 0.5 ? 1.0 : 0.0);
+            break;
+        case drift::EffectParamType::Enum:
+            if (p.options.isEmpty())
+                continue;
+            s.type = drift::TextAnimParamSpec::Type::Enum;
+            s.enumValues = p.options;
+            s.defaultValue = drift::VectorSlotValue::fromText(p.options.value(qBound(0, int(p.defaultValue), p.options.size() - 1)));
+            break;
+        case drift::EffectParamType::Color:
+            s.type = drift::TextAnimParamSpec::Type::Color;
+            s.defaultValue = drift::VectorSlotValue::fromColor(QColor(p.defaultColorHex));
+            break;
+        case drift::EffectParamType::Vec2:
+            s.type = drift::TextAnimParamSpec::Type::Vec2;
+            s.defaultValue = drift::VectorSlotValue::fromVec2(QPointF(p.defaultX, p.defaultY));
+            break;
+        default:
+            continue;
+        }
+        out.append(s);
+    }
+    return out;
+}
+
 QList<drift::TextAnimParamSpec> specsForSlot(const drift::TextAnimationSlot &slot)
 {
+    if (drift::isShaderTextAnimationId(slot.presetId)) {
+        if (const AnimationPresetEntry *def = animationDefForId(drift::shaderTextAnimationPackageId(slot.presetId)))
+            return shaderAnimationParamSpecs(*def, QString());
+        return {};
+    }
     if (!slot.presetId.isEmpty()) {
         if (const std::optional<drift::TextAnimationPreset> preset =
                 drift::TextAnimationPresetCatalog::instance().presetForId(slot.presetId))

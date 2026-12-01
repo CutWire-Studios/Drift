@@ -398,6 +398,12 @@ void ProjectFileController::reportMissingCatalogEntries()
                     && !animationDefForId(anim->kindId))
                     missingAnimations.insert(anim->kindId);
             }
+            const drift::TextAnimationSet &textAnim = clip.textStyle.animation;
+            for (const drift::TextAnimationSlot *slot : {&textAnim.in, &textAnim.loop, &textAnim.out}) {
+                const QString package = drift::shaderTextAnimationPackageId(slot->presetId);
+                if (!package.isEmpty() && !animationDefForId(package))
+                    missingAnimations.insert(package);
+            }
         }
         for (const drift::Transition &transition : track.transitions) {
             if (!transition.kindId.isEmpty() && !transitionDefForId(transition.kindId))

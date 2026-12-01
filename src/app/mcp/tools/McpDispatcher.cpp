@@ -2540,6 +2540,8 @@ QJsonObject McpDispatcher::opListAnimations(const QJsonObject &args) const
     const auto kind = forge::packageKind(QStringLiteral("animation"));
     QJsonArray rows;
     for (const AnimationPresetEntry &entry : animationCatalog()) {
+        if (!entry.directions.contains(QLatin1String("in")) && !entry.directions.contains(QLatin1String("out")))
+            continue;
         if (!id.isEmpty() && entry.meta.id != id)
             continue;
         if (!q.isEmpty() && !entry.meta.id.contains(q, Qt::CaseInsensitive)

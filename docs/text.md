@@ -42,6 +42,10 @@ user-facing surface is the Text tab (Type · Look · Animate) and the `text` MCP
   scaled numbers, expanded by `resolvePresetSlot`. `"selectors": ["stagger"]` is the standard
   reveal selector; `"commonParams": true` (default for In/Out presets) adds duration, stagger,
   unit, order and ease. `resolveTextAnimation` caches the expanded set per style.
+- **GLSL slots**: a slot whose preset is `anim:<packageId>` runs an `animations/<id>` package over the
+  text clip's isolated layer instead of the animator engine (`appendTextShaderAnims` in
+  `FrameCompositor.cpp`; progress from `shaderTextSlotProgress`). With `requires: glyphIndex` the glyph
+  raster is requested and drawn onto the canvas like the text. See `docs/custom-effects.md`.
 - **Looks** (`TextLook.h`): recipes that rewrite the stack from a few params; the style keeps
   `lookId` + `lookParams` so sliders regenerate it. A hand edit of a layer clears the id.
 - **Keyframe keys**: `pixelSize`, `letterSpacing`, `lineHeight`, `boxPadding`, `pathBend`, and

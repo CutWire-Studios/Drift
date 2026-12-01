@@ -1542,6 +1542,92 @@ void fillGpuLayerMasks(const drift::Project &project, GpuLayer &layer, const dri
 // `laneMasks` is the whole mask stack the clip's track contributes at this instant. Masks live on
 // the track's lanes rather than on the clip, so one spanning a cut reaches both clips and each
 // rasterizes it in its own frame space.
+// The package's own parameters at their defaults, overridden by the values a text slot stores.
+// An Enum is kept as its option label there and goes to the shader as the option's index.
+QMap<QString, QVariant> shaderSlotParameters(const drift::TextAnimationSlot &slot, const AnimationPresetEntry &def)
+{
+    QMap<QString, QVariant> params = resolvedAnimationParameters({}, def);
+    for (const drift::EffectParamSpec &spec : def.meta.parameters) {
+        const auto it = slot.params.constFind(spec.key);
+        if (it == slot.params.constEnd())
+            continue;
+        switch (spec.type) {
+        case drift::EffectParamType::Float:
+        case drift::EffectParamType::Int:
+        case drift::EffectParamType::Seed:
+            params.insert(spec.key, it->scalar);
+            break;
+        case drift::EffectParamType::Bool:
+            params.insert(spec.key, it->scalar > 0.5);
+            break;
+        case drift::EffectParamType::Enum:
+            if (const int index = spec.options.indexOf(it->text); index >= 0)
+                params.insert(spec.key, double(index));
+            break;
+        case drift::EffectParamType::Color:
+            params.insert(spec.key, it->color.name(QColor::HexRgb)
+                                        + (spec.alpha ? QString::asprintf("%02x", it->color.alpha()) : QString()));
+            break;
+        case drift::EffectParamType::Vec2:
+            params.insert(spec.key + QStringLiteral(".x"), it->vec2.x());
+            params.insert(spec.key + QStringLiteral(".y"), it->vec2.y());
+            break;
+        default:
+            break;
+        }
+    }
+    return params;
+}
+
+bool textSlotsWantGlyphIndex(const drift::TextAnimationSet &set)
+{
+    for (const drift::TextAnimationSlot *slot : {&set.in, &set.loop, &set.out}) {
+        if (!slot->enabled || !drift::isShaderTextAnimationId(slot->presetId))
+            continue;
+        const AnimationPresetEntry *def = animationDefForId(drift::shaderTextAnimationPackageId(slot->presetId));
+        if (def && def->gpu.valid && def->gpu.needsGlyphIndex)
+            return true;
+    }
+    return false;
+}
+
+// The GLSL packages a text clip's In, Loop and Out slots name, in that order, that have work to do
+// at this instant. They run after the clip-level animations; u_direction is 0 / 2 / 1.
+void appendTextShaderAnims(QList<GpuShaderAnim> &out, const drift::TextAnimationSet &set,
+                           drift::TimeUs windowStartUs, drift::TimeUs windowDurationUs, drift::TimeUs timelineUs,
+                           drift::TimeUs clipTimeUs)
+{
+    struct Entry
+    {
+        const drift::TextAnimationSlot *slot;
+        drift::TextAnimSlotKind kind;
+        double direction;
+    };
+    const Entry entries[] = {{&set.in, drift::TextAnimSlotKind::In, 0.0},
+                             {&set.loop, drift::TextAnimSlotKind::Loop, 2.0},
+                             {&set.out, drift::TextAnimSlotKind::Out, 1.0}};
+    for (const Entry &entry : entries) {
+        if (!entry.slot->enabled || !drift::isShaderTextAnimationId(entry.slot->presetId))
+            continue;
+        const AnimationPresetEntry *def = animationDefForId(drift::shaderTextAnimationPackageId(entry.slot->presetId));
+        if (!def || !def->gpu.valid || !def->directions.contains(drift::textAnimSlotKindToString(entry.kind)))
+            continue;
+        const std::optional<double> progress = drift::shaderTextSlotProgress(
+            entry.kind, *entry.slot, drift::TimeUs(def->defaultDurationMs) * 1000, windowStartUs,
+            windowDurationUs, timelineUs);
+        if (!progress)
+            continue;
+        GpuShaderAnim shader;
+        shader.cacheKey = QLatin1String(kAnimationCacheKeyPrefix) + def->meta.id;
+        shader.gpu = &def->gpu;
+        shader.params = shaderSlotParameters(*entry.slot, *def);
+        shader.params.insert(QStringLiteral("u_direction"), entry.direction);
+        shader.progress = *progress;
+        shader.timeUs = clipTimeUs;
+        out.append(shader);
+    }
+}
+
 #ifdef DRIFT_WITH_SKIA
 std::shared_ptr<const drift::text::FragmentSet> textFragments(const drift::TextStyle &style, const QString &text,
                                                               const QRectF &layoutRect, double renderScale,
@@ -1730,6 +1816,9 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
     const TextFillRead textFill{streamIdFor(clip.id + QStringLiteral("/textfill")), canvasWidth, canvasHeight,
                                 clip.timelineStart};
     bool wantsGlyphIndex = false;
+    QList<GpuShaderAnim> textShaderAnims;
+    if (clip.type == drift::ClipType::Text || clip.type == drift::ClipType::Subtitle)
+        wantsGlyphIndex = textSlotsWantGlyphIndex(textClip->textStyle.animation);
     for (const drift::Effect &effect : clip.effects) {
         const EffectPresetEntry *def = effect.enabled && !effect.catalogId.isEmpty() ? effectDefForId(effect.catalogId) : nullptr;
         wantsGlyphIndex = wantsGlyphIndex || (def && def->needsGlyphIndex);
@@ -1757,6 +1846,8 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
         }
         layer.effects = resolvedClipEffects(clip, clipTimeUs);
         destRect = rasterRect;
+        appendTextShaderAnims(textShaderAnims, textClip->textStyle.animation, clip.timelineStart,
+                              clip.timelineDuration, timelineUs, clipTimeUs);
         if (!editingText && layer.hasPixels() && textClip->textStyle.scroll != drift::TextScroll::None) {
             const QPointF scroll = drift::textScrollOffset(
                 textClip->textStyle, rasterRect, QSizeF(projectWidth * renderScale, projectHeight * renderScale),
@@ -1807,6 +1898,8 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
             return layer;
         layer.effects = resolvedClipEffects(clip, clipTimeUs);
         destRect = rasterRect;
+        appendTextShaderAnims(textShaderAnims, cueStyle.animation, clip.timelineStart + windowStartUs,
+                              windowEndUs - windowStartUs, timelineUs, clipTimeUs);
         applyTextBlockMotion(layer, block, &destRect, &opacity, &rotation);
     } else if (clip.type == drift::ClipType::Shape) {
 #ifdef DRIFT_WITH_SKIA
@@ -2003,6 +2096,7 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
         shader.timeUs = clipTimeUs;
         layer.shaderAnims.append(shader);
     }
+    layer.shaderAnims.append(textShaderAnims);
     layer.valid = true;
     return layer;
 }

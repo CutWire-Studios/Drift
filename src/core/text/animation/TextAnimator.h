@@ -280,6 +280,23 @@ struct TextAnimationSlot
     bool isActive() const { return enabled && (!presetId.isEmpty() || !animators.isEmpty()); }
 };
 
+// A slot can name a GLSL animation package (animations/<id>) instead of a preset: presetId is
+// "anim:<packageId>" and `params` holds the package's own parameter values plus the shared
+// "duration" (In/Out), "period" (Loop) and "ease" (In/Out) controls. The shader runs over the
+// text clip's isolated layer, so the text animator ignores such a slot.
+inline constexpr QLatin1String kShaderTextAnimationPrefix{"anim:"};
+bool isShaderTextAnimationId(const QString &presetId);
+QString shaderTextAnimationPackageId(const QString &presetId);
+
+// The shader progress of a package slot at `timelineUs`, or nullopt when its pass has nothing to
+// do (an In that has settled, an Out that has not started). Timing follows the built-in slots:
+// In and Out run for `defaultDurationUs` (or the slot's "duration" / durationUs) after `delayUs`
+// from the window start / before its end, eased by the "ease" param; Loop is the phase of the
+// "period" param (or `defaultDurationUs`), or one pass over the whole window when that is 0.
+std::optional<double> shaderTextSlotProgress(TextAnimSlotKind kind, const TextAnimationSlot &slot,
+                                             TimeUs defaultDurationUs, TimeUs windowStartUs,
+                                             TimeUs windowDurationUs, TimeUs timelineUs);
+
 enum class TextAnchorGrouping { Character, Word, Line, All };
 
 struct TextAnimationSet
