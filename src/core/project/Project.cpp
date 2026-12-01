@@ -1839,6 +1839,9 @@ Project Project::fromJson(const QJsonObject &object, QString *errorOut)
     // Version 23 added the teleprompter script. Nothing to migrate; the bump is a gate so an older
     // build does not silently drop the script on save.
     // Version 22 moved the 3D world to After Effects' convention (migrateWorldTo22 above).
+    // Version 43 added the `particles` text-animator prop (grains shed by a text clip's own pixels).
+    // Absent keys are the defaults; nothing to migrate. The bump is a gate: an older build would drop
+    // it on save.
     // Version 42 added TextShadingLayer::extrudeLong / extrudeFade / extrudeColorEnd (long shadow) and the
     // `glow` text-animator prop. Absent keys are the defaults; nothing to migrate. The bump is a gate: an
     // older build would drop them on save.

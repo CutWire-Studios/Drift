@@ -1,5 +1,7 @@
 #include "engine/render2d/text/SkiaTextPainter.h"
 
+#include "engine/render2d/generators/ParticleSim.h"
+#include "engine/render2d/generators/SkiaGeneratorPainter.h"
 #include "engine/render2d/skia/SkiaPath.h"
 #include "engine/render2d/skia/SkiaShading.h"
 #include "engine/render2d/text/SkiaTextGeometry.h"
@@ -16,6 +18,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "include/core/SkBitmap.h"
 #include "include/core/SkBlendMode.h"
 #include "include/core/SkBlurTypes.h"
 #include "include/core/SkCanvas.h"
@@ -26,6 +29,7 @@
 #include "include/core/SkPaint.h"
 #include "include/core/SkPathBuilder.h"
 #include "include/core/SkPathEffect.h"
+#include "include/core/SkPixmap.h"
 #include "include/core/SkRRect.h"
 #include "include/core/SkSamplingOptions.h"
 #include "include/core/SkTextBlob.h"
@@ -284,17 +288,35 @@ WordFx wordFxFor(const TextPaintRequest &request)
     return fx;
 }
 
+// The samples a text block's grains are shed from. `cells` are the sample cells' centres in painter
+// space (bleed applied), in emission order, `pitch` px wide: the squares the painter hides as their
+// grains leave and shows as they land.
+struct TextGrains
+{
+    particles::TextEmitter emitter;
+    std::vector<SkPoint> cells;
+    int pitch = 1;
+};
+
+QMutex g_grainsMutex;
+QCache<quint64, std::shared_ptr<const TextGrains>> g_grainsCache(1024);
+
+// Share of a disintegrate / dust slot over which the grains leave or land; the rest of the slot is
+// their flight.
+constexpr double kGrainSpan = 0.65;
+
 class AnimatedTextPainter final : public VectorPainter
 {
 public:
     AnimatedTextPainter(QSize size, quint64 key, const TextPaintRequest &request,
-                        std::shared_ptr<const BlockGeometry> geometry, const Bend &bend, double bleedPx, WordFx fx)
+                        std::shared_ptr<const BlockGeometry> geometry, const Bend &bend, double bleedPx, WordFx fx,
+                        std::shared_ptr<const TextGrains> grains = nullptr)
         : m_size(size), m_key(key == 0 ? 0 : (key | 1)), m_style(request.style), m_scale(request.renderScale),
           m_set(request.set), m_geometry(std::move(geometry)), m_frame(request.frame), m_bend(bend),
           m_bleed(bleedPx), m_timeSec(request.timeSec), m_frameRate(request.frameRate),
           m_grouping(request.anchorGrouping),
           m_alignment(request.anchorAlignment), m_activeWord(request.activeWordIndex), m_fx(std::move(fx)),
-          m_pass(request.fillPass), m_frameRect(QPointF(0, 0), request.layoutRect.size())
+          m_pass(request.fillPass), m_frameRect(QPointF(0, 0), request.layoutRect.size()), m_grains(std::move(grains))
     {
         m_style.keyframes.clear();
         for (int r = 0; r < kWordRoleCount; ++r)
@@ -309,6 +331,11 @@ public:
     {
         canvas.translate(float(m_bleed), float(m_bleed));
         const textanim::BlockProps &block = m_frame.block;
+        const int hidden = m_grains ? m_grains->emitter.emittedCount(block.particleClockSec) : 0;
+        if (m_grains && hidden > 0 && hidden == int(m_grains->cells.size())) {
+            paintGrains(canvas, 0);
+            return;
+        }
         if (block.sliceProgress >= 0.0 && !m_set->ink.isEmpty()) {
             const int count = block.sliceCount;
             const QPointF c = m_set->ink.center();
@@ -348,9 +375,29 @@ public:
                                       m_frame.block.wipeSoftness));
             canvas.drawPaint(mask);
         }
+        if (m_grains)
+            paintGrains(canvas, hidden);
     }
 
 private:
+    // The cells whose grains have left (or not yet landed) are cut out of the text, then the grains
+    // fly over it. Both read the same emission clock, so a pixel goes the moment its grain appears.
+    void paintGrains(SkCanvas &canvas, int hidden) const
+    {
+        const textanim::BlockProps &block = m_frame.block;
+        if (hidden > 0) {
+            SkPaint cut;
+            cut.setBlendMode(SkBlendMode::kDstOut);
+            cut.setStrokeWidth(float(m_grains->pitch));
+            cut.setStrokeCap(SkPaint::kSquare_Cap);
+            canvas.drawPoints(SkCanvas::kPoints_PointMode, SkSpan<const SkPoint>(m_grains->cells.data(), size_t(hidden)), cut);
+        }
+        if (m_pass != TextFillPass::Full && m_pass != TextFillPass::SkipVideoFill)
+            return;
+        const particles::Frame grains = particles::simulateText(m_grains->emitter, block.particles, block.particleClockSec);
+        paintParticles(canvas, m_scale, particles::textParams(block.particles), grains, QString());
+    }
+
     void paintGlyphIndex(SkCanvas &canvas) const
     {
         int words = 1, lines = 1;
@@ -1047,6 +1094,7 @@ private:
     WordFx m_fx;
     TextFillPass m_pass = TextFillPass::Full;
     QRectF m_frameRect;
+    std::shared_ptr<const TextGrains> m_grains;
     QList<WordRoleStyle> m_roles;
     QList<Piece> m_pieces;
     QList<SkMatrix> m_matrices;
@@ -1054,6 +1102,170 @@ private:
     StrokeJoin m_strokeJoin = StrokeJoin::Round;
     double m_strokeMiter = 4.0;
 };
+
+quint64 cellNoise(quint64 seed, int cx, int cy, int channel)
+{
+    quint64 x = seed ^ (quint64(quint32(cx)) << 32) ^ quint64(quint32(cy)) ^ (quint64(channel) << 60);
+    x += 0x9e3779b97f4a7c15ull;
+    x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ull;
+    x = (x ^ (x >> 27)) * 0x94d049bb133111ebull;
+    return x ^ (x >> 31);
+}
+
+double unitNoise(quint64 seed, int cx, int cy, int channel)
+{
+    return double(cellNoise(seed, cx, cy, channel) >> 11) * (1.0 / 9007199254740992.0);
+}
+
+// Renders the block's rest pose `pitch` times smaller than the layer: a pixel per cell.
+bool renderCells(const AnimatedTextPainter &painter, int imageW, int imageH, int pitch, SkBitmap &bitmap)
+{
+    const int cw = (imageW + pitch - 1) / pitch, ch = (imageH + pitch - 1) / pitch;
+    if (!bitmap.tryAllocPixels(SkImageInfo::MakeN32Premul(cw, ch)))
+        return false;
+    bitmap.eraseColor(SK_ColorTRANSPARENT);
+    SkCanvas canvas(bitmap);
+    canvas.scale(1.0f / float(pitch), 1.0f / float(pitch));
+    painter.paint(canvas);
+    return true;
+}
+
+// Samples the block's pixels into grains for its particle animation, once per layout and look. The
+// grid is the coarsest that keeps the cell count within `count` and the platform budget, so every
+// covered pixel belongs to a cell and the cells can hide the whole text.
+std::shared_ptr<const TextGrains> grainsFor(const TextPaintRequest &request,
+                                            const std::shared_ptr<const BlockGeometry> &geometry, const Bend &bend,
+                                            double bleed, int imageW, int imageH)
+{
+    const textanim::BlockProps &block = request.frame.block;
+    const TextAnimParticles &look = block.particles;
+    const bool sparkle = look.mode == TextParticleMode::Sparkle;
+    const int target = qBound(1, look.count, particles::textParticleCap());
+    const textanim::WordTiming &timing = request.timing;
+    const bool timed = sparkle && request.timelineUs >= 0 && !timing.isEmpty();
+    const TimeUs windowStartUs = request.timelineUs - qRound64(request.timeSec * 1e6);
+
+    // The cells are sampled from the style as it stands at one fixed moment of the slot (its start, or
+    // its end for dust, where the text lands), so keyframed colours do not re-sample every frame.
+    TextStyle sampleStyle = request.style;
+    if (sampleStyle.isAnimated()) {
+        const bool dust = look.mode == TextParticleMode::Dust;
+        const double at = request.timeSec - block.particleClockSec + (dust ? block.particleSlotSec : 0.0);
+        sampleStyle = sampleStyle.resolvedAt(qRound64(qMax(0.0, at) * 1000.0) * 1000);
+    }
+
+    quint64 key = qHashMulti(0, request.set->key, text::styleHash(sampleStyle), imageW, imageH,
+                             qRound(request.renderScale * 1000.0), int(look.mode), target, look.seed,
+                             qRound(look.revealAngle * 100.0), qRound(look.scatter * 1000.0),
+                             qRound(block.particleSlotSec * 1000.0));
+    if (timed) {
+        for (int w = 0; w < timing.startUs.size() && w < timing.endUs.size(); ++w)
+            key = qHashMulti(key, timing.startUs.at(w) - windowStartUs, timing.endUs.at(w) - windowStartUs);
+    }
+    {
+        QMutexLocker lock(&g_grainsMutex);
+        if (const auto *hit = g_grainsCache.object(key))
+            return *hit;
+    }
+
+    TextPaintRequest rest = request;
+    rest.style = sampleStyle;
+    rest.frame = textanim::Frame();
+    rest.activeWordIndex = -1;
+    rest.fillPass = TextFillPass::Full;
+    const AnimatedTextPainter color(QSize(imageW, imageH), 0, rest, geometry, bend, bleed, WordFx());
+    rest.fillPass = TextFillPass::GlyphIndex;
+    const AnimatedTextPainter index(QSize(imageW, imageH), 0, rest, geometry, bend, bleed, WordFx());
+
+    const QRectF ink = request.set->ink;
+    int pitch = qBound(1, int(std::ceil(std::sqrt(qMax(1.0, ink.width() * ink.height()) * 0.45 / target))), 64);
+    SkBitmap bitmap;
+    SkPixmap pixels;
+    int covered = 0;
+    for (;;) {
+        covered = 0;
+        if (!renderCells(color, imageW, imageH, pitch, bitmap) || !bitmap.peekPixels(&pixels))
+            return nullptr;
+        for (int y = 0; y < pixels.height(); ++y)
+            for (int x = 0; x < pixels.width(); ++x)
+                covered += SkColorGetA(pixels.getColor(x, y)) > 0;
+        if (covered <= target || pitch >= 4096)
+            break;
+        pitch = qMax(pitch + 1, int(std::ceil(pitch * std::sqrt(double(covered) / target))));
+    }
+
+    const int words = [&] {
+        int n = 1;
+        for (const text::StyledWord &w : request.set->frags)
+            n = qMax(n, w.index + 1);
+        return n;
+    }();
+    SkBitmap indexBitmap;
+    SkPixmap indexPixels;
+    bool haveIndex = false;
+    if (sparkle && timed)
+        haveIndex = renderCells(index, imageW, imageH, pitch, indexBitmap) && indexBitmap.peekPixels(&indexPixels);
+
+    const double rad = qDegreesToRadians(look.revealAngle);
+    const QPointF dir(std::cos(rad), std::sin(rad));
+    double lo = std::numeric_limits<double>::max(), hi = std::numeric_limits<double>::lowest();
+    for (const QPointF &corner : {ink.topLeft(), ink.topRight(), ink.bottomLeft(), ink.bottomRight()}) {
+        const double t = QPointF::dotProduct(corner, dir);
+        lo = qMin(lo, t);
+        hi = qMax(hi, t);
+    }
+    const double len = qMax(1.0, hi - lo);
+    const quint64 seed = quint64(quint32(look.seed));
+    const double scale = request.renderScale;
+    const double slot = block.particleSlotSec;
+
+    auto grains = std::make_shared<TextGrains>();
+    grains->pitch = pitch;
+    particles::TextEmitter &emitter = grains->emitter;
+    emitter.mode = look.mode;
+    emitter.samples.reserve(size_t(covered));
+    std::vector<SkPoint> centres;
+    centres.reserve(size_t(covered));
+    for (int y = 0; y < pixels.height(); ++y) {
+        for (int x = 0; x < pixels.width(); ++x) {
+            const SkColor c = pixels.getColor(x, y);
+            if (SkColorGetA(c) == 0)
+                continue;
+            const double cx = (x + 0.5) * pitch - bleed, cy = (y + 0.5) * pitch - bleed;
+            const double reach = (QPointF::dotProduct(QPointF(cx, cy), dir) - lo) / len;
+            const double u = qBound(0.0, reach + (unitNoise(seed, x, y, 0) - 0.5) * look.scatter, 1.0);
+            particles::TextSample sample;
+            sample.x = float((cx + (unitNoise(seed, x, y, 1) - 0.5) * pitch) / scale);
+            sample.y = float((cy + (unitNoise(seed, x, y, 2) - 0.5) * pitch) / scale);
+            sample.rgba = 0xff000000u | (quint32(SkColorGetR(c)) << 16) | (quint32(SkColorGetG(c)) << 8) | quint32(SkColorGetB(c));
+            if (look.mode == TextParticleMode::Disintegrate)
+                sample.event = float(u * kGrainSpan * slot);
+            else if (look.mode == TextParticleMode::Dust)
+                sample.event = float((1.0 - kGrainSpan + u * kGrainSpan) * slot);
+            if (haveIndex) {
+                const SkColor code = indexPixels.getColor(x, y);
+                sample.word = quint16(qBound(0, qRound(SkColorGetG(code) / 255.0 * words) - 1, words - 1));
+            }
+            emitter.samples.push_back(sample);
+            centres.push_back(SkPoint::Make(float(cx), float(cy)));
+        }
+    }
+    if (timed) {
+        for (int w = 0; w < timing.startUs.size() && w < timing.endUs.size(); ++w) {
+            emitter.wordStart.push_back(float(usToSeconds(timing.startUs.at(w) - windowStartUs)));
+            emitter.wordEnd.push_back(float(usToSeconds(timing.endUs.at(w) - windowStartUs)));
+        }
+    }
+    emitter.finalize();
+    grains->cells.reserve(centres.size());
+    for (const int i : emitter.order)
+        grains->cells.push_back(centres[size_t(i)]);
+
+    std::shared_ptr<const TextGrains> shared = std::move(grains);
+    QMutexLocker lock(&g_grainsMutex);
+    g_grainsCache.insert(key, new std::shared_ptr<const TextGrains>(shared), qMax(1, int(shared->cells.size() / 64)));
+    return shared;
+}
 
 // Selection, preedit underline and caret over a laid-out block; see TextEditPaintRequest.
 class TextEditPainter final : public VectorPainter
@@ -1191,6 +1403,9 @@ TextPainterResult makeTextPainter(const TextPaintRequest &request)
     const Bend bend = bendFor(request.set->frags, style, scale);
 
     const WordFx fx = wordFxFor(request);
+    std::shared_ptr<const TextGrains> grains;
+    if (request.frame.block.particles.enabled)
+        grains = grainsFor(request, geometry, bend, bleed, imageW, imageH);
     const bool cacheable = request.frame.isStatic && !style.isAnimated() && !timeDrivenPaint(style);
     const int activeWord = style.accent.rule == WordAccentRule::Karaoke ? request.activeWordIndex : -1;
     const auto keyFor = [&](TextFillPass pass) {
@@ -1199,19 +1414,19 @@ TextPainterResult makeTextPainter(const TextPaintRequest &request)
                          : 0;
     };
     result.painter = std::make_shared<AnimatedTextPainter>(QSize(imageW, imageH), keyFor(request.fillPass), request,
-                                                           geometry, bend, bleed, fx);
+                                                           geometry, bend, bleed, fx, grains);
     if (request.fillPass == TextFillPass::SkipVideoFill && firstVideoFillLayer(style.layers)) {
         TextPaintRequest matte = request;
         matte.fillPass = TextFillPass::VideoFillMatte;
         result.fillMatte = std::make_shared<AnimatedTextPainter>(QSize(imageW, imageH), keyFor(matte.fillPass), matte,
-                                                                 geometry, bend, bleed, fx);
+                                                                 geometry, bend, bleed, fx, grains);
         result.fillBox = request.set->ink.translated(bleed, bleed);
     }
     if (request.wantGlyphIndex) {
         TextPaintRequest index = request;
         index.fillPass = TextFillPass::GlyphIndex;
         result.glyphIndex = std::make_shared<AnimatedTextPainter>(QSize(imageW, imageH), keyFor(index.fillPass), index,
-                                                                  std::move(geometry), bend, bleed, fx);
+                                                                  std::move(geometry), bend, bleed, fx, grains);
         result.glyphCounts.glyphs = int(request.set->frags.size());
         for (const text::StyledWord &w : request.set->frags) {
             result.glyphCounts.words = qMax(result.glyphCounts.words, w.index + 1);
@@ -1266,10 +1481,20 @@ TextPainterResult makeTextPainter(const Clip &clip, const QString &text, const Q
     return makeTextPainter(request);
 }
 
+int textGrainsCacheCount()
+{
+    QMutexLocker lock(&g_grainsMutex);
+    return g_grainsCache.count();
+}
+
 void clearTextGeometryCache()
 {
     QMutexLocker lock(&g_geometryMutex);
     g_geometryCache.clear();
+    {
+        QMutexLocker grainsLock(&g_grainsMutex);
+        g_grainsCache.clear();
+    }
     clearTextEffectCaches();
 }
 

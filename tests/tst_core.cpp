@@ -178,6 +178,7 @@ private slots:
     void wordAnimationFiresInsideItsWindow();
     void captionHighlightAndUnderlineRoundTrip();
     void scrambleSliceEchoAnimators();
+    void textParticleAnimators();
     void captionLibraryPresetsBehave();
     void caretTiming();
     void animationBoundsCoverTheEnvelope();
@@ -1482,7 +1483,7 @@ void CoreTest::subtitleCueSerialization()
 
 void CoreTest::subtitleCueWordsRoundTripAndLegacy()
 {
-    QCOMPARE(drift::Project::kCurrentVersion, 42);
+    QCOMPARE(drift::Project::kCurrentVersion, 43);
     drift::Project project;
     project.tracks().clear();
     project.tracks().append(drift::Track{.type = drift::TrackType::Subtitle});
@@ -1503,7 +1504,7 @@ void CoreTest::subtitleCueWordsRoundTripAndLegacy()
     project.tracks()[0].clips.append(clip);
 
     QJsonObject json = project.toJson();
-    QCOMPARE(json.value(QStringLiteral("version")).toInt(), 42);
+    QCOMPARE(json.value(QStringLiteral("version")).toInt(), 43);
     QString error;
     drift::Project loaded = drift::Project::fromJson(json, &error);
     QVERIFY2(error.isEmpty(), qPrintable(error));
@@ -2818,7 +2819,7 @@ void CoreTest::sourceLabAnnotationsRoundTrip()
 
     const QJsonObject json = project.toJson();
     QCOMPARE(json.value(QStringLiteral("version")).toInt(), drift::Project::kCurrentVersion);
-    QCOMPARE(drift::Project::kCurrentVersion, 42);
+    QCOMPARE(drift::Project::kCurrentVersion, 43);
 
     QString error;
     const drift::Project loaded = drift::Project::fromJson(json, &error);
@@ -8012,6 +8013,90 @@ void CoreTest::captionHighlightAndUnderlineRoundTrip()
     const QJsonObject json = wordRolesToJson({plain}).at(0).toObject();
     QVERIFY(!json.value(QStringLiteral("highlight")).toObject().contains(QStringLiteral("tweenMs")));
     QVERIFY(!json.contains(QStringLiteral("underline")));
+}
+
+void CoreTest::textParticleAnimators()
+{
+    TextAnimator a;
+    a.props.particles.enabled = true;
+    a.props.particles.mode = TextParticleMode::Dust;
+    a.props.particles.count = 1234;
+    a.props.particles.revealAngle = 45.0;
+    a.props.particles.scatter = 0.6;
+    a.props.particles.rate = 33.0;
+    a.props.particles.speed = 410.0;
+    a.props.particles.sprite = 4;
+    a.props.particles.additive = true;
+    a.props.particles.textColor = false;
+    a.props.particles.color = QColor(12, 200, 99, 128);
+    a.props.particles.seed = 9;
+    const TextAnimator back = textAnimatorFromJson(textAnimatorToJson(a));
+    QVERIFY(back.props.particles.enabled);
+    QCOMPARE(back.props.particles.mode, TextParticleMode::Dust);
+    QCOMPARE(back.props.particles.count, 1234);
+    QCOMPARE(back.props.particles.revealAngle, 45.0);
+    QCOMPARE(back.props.particles.scatter, 0.6);
+    QCOMPARE(back.props.particles.sprite, 4);
+    QVERIFY(back.props.particles.additive && !back.props.particles.textColor);
+    QCOMPARE(back.props.particles.color, QColor(12, 200, 99, 128));
+    QCOMPARE(back.props.particles.seed, 9);
+    QCOMPARE(textAnimatorToJson(back), textAnimatorToJson(a));
+    QVERIFY(!textAnimatorToJson(TextAnimator{}).value(QStringLiteral("props")).toObject().contains(QStringLiteral("particles")));
+
+    for (const char *id : {"dust-in", "disintegrate", "sparkles-active-word"}) {
+        const std::optional<TextAnimationPreset> preset = TextAnimationPresetCatalog::instance().presetForId(QLatin1String(id));
+        QVERIFY2(preset.has_value(), id);
+        const TextAnimSlotKind kind = preset->slotKinds.first();
+        const ResolvedPresetSlot slot = resolvePresetSlot(*preset, {}, kind);
+        QVERIFY2(slot.valid && !slot.animators.isEmpty(), id);
+        QVERIFY2(slot.animators.first().props.particles.enabled, id);
+    }
+    const auto particlesOf = [](const char *id, TextAnimSlotKind kind) {
+        return resolvePresetSlot(*TextAnimationPresetCatalog::instance().presetForId(QLatin1String(id)), {}, kind)
+            .animators.first().props.particles;
+    };
+    QCOMPARE(particlesOf("dust-in", TextAnimSlotKind::In).mode, TextParticleMode::Dust);
+    QCOMPARE(particlesOf("disintegrate", TextAnimSlotKind::Out).mode, TextParticleMode::Disintegrate);
+    QCOMPARE(particlesOf("sparkles-active-word", TextAnimSlotKind::Loop).mode, TextParticleMode::Sparkle);
+    QCOMPARE(particlesOf("disintegrate", TextAnimSlotKind::Out).count, 6000);
+
+    TextAnimationSet set;
+    set.loop.animators = {a};
+    TextAnimator changed = a;
+    changed.props.particles.size += 1.0;
+    TextAnimationSet other;
+    other.loop.animators = {changed};
+    QVERIFY(textAnimationSetHash(set) != textAnimationSetHash(other));
+
+    // The slot's block carries the grains' clock while they are in flight, and drops them once settled.
+    TextAnimationSet out;
+    out.out.durationUs = 1'000'000;
+    TextAnimator disintegrate;
+    disintegrate.props.particles.enabled = true;
+    ResolvedSlots resolved;
+    resolved.out = {disintegrate};
+    const auto at = [&](TimeUs t) {
+        return evaluateTextAnimation(out, resolved, charFragments(4), charDomains(4), contextAt(t, 3'000'000));
+    };
+    QVERIFY(!at(1'000'000).block.particles.enabled);
+    const Frame mid = at(2'500'000);
+    QVERIFY(mid.block.particles.enabled && !mid.isStatic);
+    QCOMPARE(mid.block.particleSlotSec, 1.0);
+    QVERIFY(qAbs(mid.block.particleClockSec - 0.5) < 1e-6);
+    QVERIFY(at(3'000'000).block.particles.enabled);
+
+    TextAnimationSet in;
+    in.in.durationUs = 1'000'000;
+    TextAnimator dust;
+    dust.props.particles.enabled = true;
+    dust.props.particles.mode = TextParticleMode::Dust;
+    resolved.in = {dust};
+    const auto dustAt = [&](TimeUs t) {
+        return evaluateTextAnimation(in, resolved, charFragments(4), charDomains(4), contextAt(t, 3'000'000));
+    };
+    QVERIFY(dustAt(0).block.particles.enabled);
+    const Frame landed = dustAt(1'000'000);
+    QVERIFY(!landed.block.particles.enabled && landed.isStatic);
 }
 
 void CoreTest::scrambleSliceEchoAnimators()

@@ -29,6 +29,7 @@
 #include "engine/render2d/text/SkiaTextEffects.h"
 #include "engine/render2d/text/TextLayout.h"
 #include "core/text/animation/TextAnimationPreset.h"
+#include "engine/render2d/generators/ParticleSim.h"
 #include "core/text/TextLook.h"
 #include "engine/render2d/skia/VectorPainter.h"
 
@@ -315,6 +316,8 @@ private slots:
     void textPainterCacheKeys();
     void captionWordClockEffects();
     void neonFlickerIsAnimated();
+    void textParticlesHandOffCleanly();
+    void textParticleCachesSurviveKeyframedColour();
     void longShadowSweepsAndFades();
     void glowAnimatorScalesGlowLayers();
     void keyframedTextGrowsOverTime();
@@ -2619,6 +2622,81 @@ void SkiaTest::inlineDecorRendersAndExportNeverCarriesIt()
 }
 
 // Neon flicker is time-driven even at speed 0, so it must count as animated.
+// A disintegrate leaves no text behind once every grain has left, and a dust-in shows the plain text
+// once every grain has landed. Grains are made too small to draw so only the text's own pixels count.
+void SkiaTest::textParticlesHandOffCleanly()
+{
+    reloadFontCatalog({QString::fromUtf8(DRIFT_TEST_FONTS_DIR)});
+    SKIP_WITHOUT_FONTS();
+    const QString text = QStringLiteral("HELLO");
+    const QRectF layout(0, 0, 400, 120);
+    const auto styleWith = [](TextParticleMode mode) {
+        TextStyle style;
+        style.fontFamily = QStringLiteral("Inter");
+        style.pixelSize = 64;
+        TextAnimator a;
+        a.props.particles.enabled = true;
+        a.props.particles.mode = mode;
+        a.props.particles.size = 0.1;
+        TextAnimationSlot &slot = mode == TextParticleMode::Dust ? style.animation.in : style.animation.out;
+        slot.animators = {a};
+        slot.durationUs = 1000000;
+        return style;
+    };
+    const Clip plainClip = animatedClip(TextStyle{}, text, secondsToUs(3.0));
+    Clip plain = plainClip;
+    plain.textStyle = styleWith(TextParticleMode::Disintegrate);
+    plain.textStyle.animation = TextAnimationSet{};
+    const Ink whole = inkOf(skiaTextAt(plain, text, layout, 1.0, secondsToUs(1.0)));
+    QVERIFY(whole.count > 500);
+
+    const Clip out = animatedClip(styleWith(TextParticleMode::Disintegrate), text, secondsToUs(3.0));
+    QCOMPARE(inkOf(skiaTextAt(out, text, layout, 1.0, secondsToUs(1.0))).count, whole.count);
+    const int half = inkOf(skiaTextAt(out, text, layout, 1.0, secondsToUs(2.5))).count;
+    QVERIFY2(half > 0 && half < whole.count, qPrintable(QString::number(half)));
+    QCOMPARE(inkOf(skiaTextAt(out, text, layout, 1.0, secondsToUs(3.0))).count, 0);
+    QCOMPARE(inkOf(skiaTextAt(out, text, layout, 1.0, secondsToUs(2.5))).count, half);
+
+    const Clip in = animatedClip(styleWith(TextParticleMode::Dust), text, secondsToUs(3.0));
+    QCOMPARE(inkOf(skiaTextAt(in, text, layout, 1.0, 0)).count, 0);
+    const int landing = inkOf(skiaTextAt(in, text, layout, 1.0, secondsToUs(0.5))).count;
+    QVERIFY2(landing > 0 && landing < whole.count, qPrintable(QString::number(landing)));
+    QCOMPARE(inkOf(skiaTextAt(in, text, layout, 1.0, secondsToUs(1.0))).count, whole.count);
+}
+
+// Keyframed colours change the style every frame; the grains' samples and sim are keyed on the style at
+// a fixed moment of the slot, so playback keeps hitting the same cache entries.
+void SkiaTest::textParticleCachesSurviveKeyframedColour()
+{
+    reloadFontCatalog({QString::fromUtf8(DRIFT_TEST_FONTS_DIR)});
+    SKIP_WITHOUT_FONTS();
+    TextStyle style;
+    style.fontFamily = QStringLiteral("Inter");
+    style.pixelSize = 64;
+    style.layers = {solidFillLayer(Qt::white)};
+    style.keyframes[QStringLiteral("layer.fill.color.g")].setKeyframe(0, 0.0);
+    style.keyframes[QStringLiteral("layer.fill.color.g")].setKeyframe(secondsToUs(3.0), 1.0);
+    QVERIFY(style.isAnimated());
+    TextAnimator a;
+    a.props.particles.enabled = true;
+    a.props.particles.size = 0.1;
+    style.animation.out.animators = {a};
+    style.animation.out.durationUs = 1000000;
+    const QString text = QStringLiteral("HELLO");
+    const QRectF layout(0, 0, 400, 120);
+    const Clip clip = animatedClip(style, text, secondsToUs(3.0));
+
+    skia::clearTextGeometryCache();
+    particles::clearCache();
+    skiaTextAt(clip, text, layout, 1.0, secondsToUs(2.2));
+    QCOMPARE(skia::textGrainsCacheCount(), 1);
+    QCOMPARE(particles::textCacheEntryCount(), 1);
+    skiaTextAt(clip, text, layout, 1.0, secondsToUs(2.6));
+    skiaTextAt(clip, text, layout, 1.0, secondsToUs(2.3));
+    QCOMPARE(skia::textGrainsCacheCount(), 1);
+    QCOMPARE(particles::textCacheEntryCount(), 1);
+}
+
 void SkiaTest::neonFlickerIsAnimated()
 {
     TextShaderEffect neon;

@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <map>
 
 namespace drift::particles {
@@ -95,6 +96,24 @@ struct State
     std::vector<Particle> alive;
 };
 
+Particle makeParticle(const Params &p, quint64 seed, quint64 id, double x, double y)
+{
+    const double dir = (p.angle + (rnd(seed, id, 2) - 0.5) * p.spread) * kPi / 180.0;
+    const double speed = std::max(0.0, p.speed * (1.0 + (rnd(seed, id, 3) * 2.0 - 1.0) * p.speedVar));
+    Particle q;
+    q.id = quint32(id);
+    q.x = float(x);
+    q.y = float(y);
+    q.vx = float(std::cos(dir) * speed);
+    q.vy = float(std::sin(dir) * speed);
+    q.life = float(std::max(0.05, p.life * (1.0 + (rnd(seed, id, 4) * 2.0 - 1.0) * p.lifeVar)));
+    q.spin = float(p.spin + (rnd(seed, id, 5) * 2.0 - 1.0) * p.spinVar);
+    q.sizeK = float(std::max(0.1, 1.0 + (rnd(seed, id, 6) * 2.0 - 1.0) * p.sizeVar));
+    q.hue = float(rnd(seed, id, 7));
+    q.rot = p.randomRotation ? float(rnd(seed, id, 8) * 360.0) : 0.0f;
+    return q;
+}
+
 void spawn(State &s, const Params &p, quint64 seed, double aspect, double burstX, double burstY, bool fromBurstPoint)
 {
     if (int(s.alive.size()) >= kMaxAlive) {
@@ -130,29 +149,12 @@ void spawn(State &s, const Params &p, quint64 seed, double aspect, double burstX
         }
         }
     }
-    const double dir = (p.angle + (rnd(seed, id, 2) - 0.5) * p.spread) * kPi / 180.0;
-    const double speed = std::max(0.0, p.speed * (1.0 + (rnd(seed, id, 3) * 2.0 - 1.0) * p.speedVar));
-    Particle q;
-    q.id = quint32(id);
-    q.x = float(x);
-    q.y = float(y);
-    q.vx = float(std::cos(dir) * speed);
-    q.vy = float(std::sin(dir) * speed);
-    q.life = float(std::max(0.05, p.life * (1.0 + (rnd(seed, id, 4) * 2.0 - 1.0) * p.lifeVar)));
-    q.spin = float(p.spin + (rnd(seed, id, 5) * 2.0 - 1.0) * p.spinVar);
-    q.sizeK = float(std::max(0.1, 1.0 + (rnd(seed, id, 6) * 2.0 - 1.0) * p.sizeVar));
-    q.hue = float(rnd(seed, id, 7));
-    q.rot = p.randomRotation ? float(rnd(seed, id, 8) * 360.0) : 0.0f;
-    s.alive.push_back(q);
+    s.alive.push_back(makeParticle(p, seed, id, x, y));
 }
 
-void advance(State &s, const ProceduralSource &source, double aspect, quint64 seed, double t0)
+void stepPhysics(State &s, const Params &p, quint64 seed, double t)
 {
-    const double t = t0 + double(s.step) * kStep;
-    const TimeUs us = std::max<TimeUs>(0, secondsToUs(t));
-    const Params p = Params::read(source, us);
     const double dt = kStep;
-
     const double drag = std::exp(-p.drag * dt);
     const double freq = p.turbulenceScale / 200.0;
     for (Particle &q : s.alive) {
@@ -173,6 +175,15 @@ void advance(State &s, const ProceduralSource &source, double aspect, quint64 se
     }
     s.alive.erase(std::remove_if(s.alive.begin(), s.alive.end(), [](const Particle &q) { return q.age >= q.life; }),
                   s.alive.end());
+}
+
+void advance(State &s, const ProceduralSource &source, double aspect, quint64 seed, double t0)
+{
+    const double t = t0 + double(s.step) * kStep;
+    const TimeUs us = std::max<TimeUs>(0, secondsToUs(t));
+    const Params p = Params::read(source, us);
+    const double dt = kStep;
+    stepPhysics(s, p, seed, t);
 
     if (p.rate > 0.0) {
         s.acc += p.rate * dt;
@@ -345,17 +356,334 @@ Frame simulate(const QString &cacheId, const ProceduralSource &source, double as
     return finish(s, t0, t);
 }
 
-void clearCache()
-{
-    QMutexLocker lock(&g_mutex);
-    g_cache.clear();
-}
-
 int cachedCheckpointCount(const QString &cacheId)
 {
     QMutexLocker lock(&g_mutex);
     const auto it = g_cache.constFind(cacheId);
     return it == g_cache.constEnd() ? 0 : int(it->checkpoints.size());
+}
+
+// --- TextMask emitter -------------------------------------------------------------------------
+
+namespace {
+
+constexpr size_t kTextCheckpointBudget = 400000; // particles held in one entry's checkpoints
+constexpr int kMaxTextCacheEntries = 16;
+
+quint64 foldBits(quint64 h, float v)
+{
+    quint32 bits;
+    std::memcpy(&bits, &v, sizeof(bits));
+    return mix(h ^ bits);
+}
+
+quint64 lookKey(const TextAnimParticles &q)
+{
+    quint64 h = mix(quint64(q.mode) + 1);
+    for (const double v : {q.rate, q.size, q.sizeVar, q.life, q.lifeVar, q.speed, q.speedVar, q.direction, q.spread,
+                           q.gravity, q.wind, q.drag, q.turbulence})
+        h = foldBits(h, float(v));
+    h = mix(h ^ quint64(q.sprite) ^ (quint64(q.additive) << 8) ^ (quint64(q.textColor) << 9) ^ (quint64(q.seed) << 32));
+    return mix(h ^ q.color.rgba());
+}
+
+struct TextEntry
+{
+    std::map<qint64, State> checkpoints;
+    State last;
+    bool hasLast = false;
+    size_t stored = 0;
+};
+
+QHash<quint64, TextEntry> g_textCache;
+
+quint64 textKey(const TextEmitter &e, const TextAnimParticles &q)
+{
+    return mix(e.key ^ mix(lookKey(q)));
+}
+
+bool grainFits(const State &s)
+{
+    return int(s.alive.size()) < textParticleCap();
+}
+
+// The sim keeps the sample a grain came from in `rgba`; colours are not part of the cached state, so a
+// re-sampled colour reaches grains of an already simulated emitter. finishText resolves it.
+Particle grainFor(const TextEmitter &e, const Params &p, quint64 seed, int sample, quint64 id, double age)
+{
+    const TextSample &sm = e.samples[size_t(sample)];
+    Particle q = makeParticle(p, seed, id, sm.x, sm.y);
+    q.rgba = quint32(sample);
+    q.x += q.vx * float(age);
+    q.y += q.vy * float(age);
+    q.rot += q.spin * float(age);
+    q.age = float(age);
+    return q;
+}
+
+int sparkleSample(const TextEmitter &e, double t, quint64 seed, quint64 id)
+{
+    const double u = rnd(seed, id, 9);
+    if (e.wordStart.empty())
+        return e.samples.empty() ? -1 : std::min(int(u * double(e.samples.size())), int(e.samples.size()) - 1);
+    int word = -1;
+    for (size_t w = 0; w < e.wordStart.size(); ++w)
+        if (double(e.wordStart[w]) <= t && t < double(e.wordEnd[w]))
+            word = int(w);
+    if (word < 0)
+        return -1;
+    const int first = e.wordFirst[size_t(word)], last = e.wordFirst[size_t(word) + 1];
+    if (last <= first)
+        return -1;
+    return e.wordList[size_t(first + std::min(int(u * double(last - first)), last - first - 1))];
+}
+
+void advanceText(State &s, const TextEmitter &e, const Params &p, const TextAnimParticles &look, quint64 seed)
+{
+    const double t0 = double(s.step) * kStep;
+    const double t1 = double(s.step + 1) * kStep;
+    stepPhysics(s, p, seed, t0);
+    if (e.mode == TextParticleMode::Sparkle) {
+        s.acc += look.rate * kStep;
+        const int n = int(s.acc);
+        s.acc -= n;
+        for (int i = 0; i < n; ++i) {
+            const quint64 id = s.nextId++;
+            const int sample = sparkleSample(e, t1, seed, id);
+            if (sample >= 0 && grainFits(s)) {
+                s.alive.push_back(grainFor(e, p, seed, sample, id, 0.0));
+            }
+        }
+    } else {
+        while (size_t(s.nextId) < e.order.size()) {
+            const int sample = e.order[size_t(s.nextId)];
+            const double at = double(e.emitAt[size_t(sample)]);
+            if (at >= t1)
+                break;
+            ++s.nextId;
+            if (grainFits(s))
+                s.alive.push_back(grainFor(e, p, seed, sample, quint64(sample), t1 - at));
+        }
+    }
+    ++s.step;
+}
+
+Frame finishText(const State &s, const TextEmitter &e, const Params &p, const TextAnimParticles &look, quint64 seed,
+                 double simT)
+{
+    const double rem = std::max(0.0, simT - double(s.step) * kStep);
+    Frame out;
+    out.particles.reserve(s.alive.size() + 16);
+    out.particles = s.alive;
+    if (rem > 0.0) {
+        for (Particle &q : out.particles) {
+            q.x += q.vx * float(rem);
+            q.y += q.vy * float(rem);
+            q.rot += q.spin * float(rem);
+            q.age += float(rem);
+        }
+    }
+    if (e.mode != TextParticleMode::Sparkle) {
+        for (size_t i = size_t(s.nextId); i < e.order.size(); ++i) {
+            const int sample = e.order[i];
+            const double at = double(e.emitAt[size_t(sample)]);
+            if (at > simT)
+                break;
+            if (int(out.particles.size()) < textParticleCap())
+                out.particles.push_back(grainFor(e, p, seed, sample, quint64(sample), simT - at));
+        }
+    }
+    for (Particle &q : out.particles)
+        q.rgba = look.textColor ? e.samples[q.rgba].rgba : 0;
+    return out;
+}
+
+qint64 textTarget(double simT)
+{
+    return qint64(std::floor(simT / kStep + 1e-9));
+}
+
+} // namespace
+
+int textParticleCap()
+{
+#ifdef Q_OS_ANDROID
+    return kMaxTextParticlesPhone;
+#else
+    return kMaxTextParticlesDesktop;
+#endif
+}
+
+Params textParams(const TextAnimParticles &q)
+{
+    Params p;
+    p.shape = EmitterShape::TextMask;
+    p.life = q.life;
+    p.lifeVar = q.lifeVar;
+    p.speed = q.speed;
+    p.speedVar = q.speedVar;
+    p.angle = q.direction;
+    p.spread = q.spread;
+    p.gravity = q.gravity;
+    p.wind = q.wind;
+    p.drag = q.drag;
+    p.turbulence = q.turbulence;
+    p.turbulenceScale = 1.5;
+    p.sprite = q.sprite;
+    p.additive = q.additive;
+    p.size = q.size;
+    p.sizeVar = q.sizeVar;
+    p.sizeEnd = q.mode == TextParticleMode::Sparkle ? 1.0 : 0.5;
+    p.opacity = 1.0;
+    p.opacityEnd = 0.0;
+    p.colorStart = p.colorMid = p.colorEnd = q.color;
+    p.twinkle = q.mode == TextParticleMode::Sparkle;
+    return p;
+}
+
+void TextEmitter::finalize()
+{
+    const size_t n = samples.size();
+    eventMin = eventMax = 0;
+    if (n > 0) {
+        eventMin = eventMax = samples[0].event;
+        for (const TextSample &s : samples) {
+            eventMin = std::min(eventMin, s.event);
+            eventMax = std::max(eventMax, s.event);
+        }
+    }
+    emitAt.resize(n);
+    for (size_t i = 0; i < n; ++i)
+        emitAt[i] = mode == TextParticleMode::Dust ? eventMax - samples[i].event : samples[i].event;
+    order.resize(n);
+    for (size_t i = 0; i < n; ++i)
+        order[i] = int(i);
+    std::sort(order.begin(), order.end(), [&](int a, int b) { return emitAt[size_t(a)] != emitAt[size_t(b)] ? emitAt[size_t(a)] < emitAt[size_t(b)] : a < b; });
+
+    wordFirst.clear();
+    wordList.clear();
+    const size_t words = wordStart.size();
+    if (mode == TextParticleMode::Sparkle && words > 0) {
+        wordFirst.assign(words + 1, 0);
+        for (const TextSample &s : samples)
+            ++wordFirst[std::min<size_t>(s.word, words - 1) + 1];
+        for (size_t w = 0; w < words; ++w)
+            wordFirst[w + 1] += wordFirst[w];
+        wordList.resize(n);
+        std::vector<int> fill(wordFirst.begin(), wordFirst.end() - 1);
+        for (size_t i = 0; i < n; ++i)
+            wordList[size_t(fill[std::min<size_t>(samples[i].word, words - 1)]++)] = int(i);
+    }
+
+    quint64 h = mix(quint64(mode) + 0x51);
+    for (const TextSample &s : samples) {
+        h = foldBits(h, s.x);
+        h = foldBits(h, s.y);
+        h = foldBits(h, s.event);
+        h = mix(h ^ s.word);
+    }
+    for (size_t w = 0; w < words; ++w) {
+        h = foldBits(h, wordStart[w]);
+        h = foldBits(h, wordEnd[w]);
+    }
+    key = h;
+}
+
+double TextEmitter::simTime(double windowSec) const
+{
+    if (mode == TextParticleMode::Dust)
+        return double(eventMax) - windowSec;
+    return windowSec;
+}
+
+int TextEmitter::emittedCount(double windowSec) const
+{
+    if (mode == TextParticleMode::Sparkle)
+        return 0;
+    const double simT = simTime(windowSec);
+    if (simT < 0.0)
+        return 0;
+    const auto it = std::upper_bound(order.begin(), order.end(), simT,
+                                     [&](double v, int sample) { return v < double(emitAt[size_t(sample)]); });
+    return int(it - order.begin());
+}
+
+Frame simulateTextUncached(const TextEmitter &emitter, const TextAnimParticles &look, double windowSec)
+{
+    const double simT = emitter.simTime(windowSec);
+    if (simT < 0.0)
+        return {};
+    const Params p = textParams(look);
+    const quint64 seed = quint64(quint32(look.seed));
+    const qint64 target = textTarget(simT);
+    State s;
+    while (s.step < target)
+        advanceText(s, emitter, p, look, seed);
+    return finishText(s, emitter, p, look, seed, simT);
+}
+
+Frame simulateText(const TextEmitter &emitter, const TextAnimParticles &look, double windowSec)
+{
+    const double simT = emitter.simTime(windowSec);
+    if (simT < 0.0)
+        return {};
+    const Params p = textParams(look);
+    const quint64 seed = quint64(quint32(look.seed));
+    const qint64 target = textTarget(simT);
+    const int interval = emitter.mode == TextParticleMode::Sparkle ? kSparkleCheckpointSteps : kTextCheckpointSteps;
+    const quint64 key = textKey(emitter, look);
+
+    QMutexLocker lock(&g_mutex);
+    if (g_textCache.size() >= kMaxTextCacheEntries && !g_textCache.contains(key))
+        g_textCache.clear();
+    TextEntry &entry = g_textCache[key];
+
+    // The last played frame or the nearest checkpoint behind the target, whichever is closer.
+    const State *from = entry.hasLast && entry.last.step <= target ? &entry.last : nullptr;
+    auto it = entry.checkpoints.upper_bound(target);
+    if (it != entry.checkpoints.begin()) {
+        --it;
+        if (!from || it->first > from->step)
+            from = &it->second;
+    }
+    if (from != &entry.last) {
+        if (from)
+            entry.last = *from;
+        else
+            entry.last = State{};
+        entry.hasLast = true;
+    }
+
+    State &s = entry.last;
+    while (s.step < target) {
+        advanceText(s, emitter, p, look, seed);
+        if (s.step % interval == 0 && entry.stored + s.alive.size() <= kTextCheckpointBudget
+            && entry.checkpoints.find(s.step) == entry.checkpoints.end()) {
+            entry.stored += s.alive.size();
+            entry.checkpoints.emplace(s.step, s);
+        }
+    }
+    return finishText(s, emitter, p, look, seed, simT);
+}
+
+int textCacheEntryCount()
+{
+    QMutexLocker lock(&g_mutex);
+    return int(g_textCache.size());
+}
+
+int cachedTextCheckpointCount(const TextEmitter &emitter, const TextAnimParticles &look)
+{
+    QMutexLocker lock(&g_mutex);
+    const auto it = g_textCache.constFind(textKey(emitter, look));
+    return it == g_textCache.constEnd() ? 0 : int(it->checkpoints.size());
+}
+
+void clearCache()
+{
+    QMutexLocker lock(&g_mutex);
+    g_cache.clear();
+    g_textCache.clear();
 }
 
 } // namespace drift::particles

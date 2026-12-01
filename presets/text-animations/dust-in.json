@@ -1,0 +1,17 @@
+{
+  "format": 1, "id": "dust-in", "label": "Dust", "category": "kinetic", "sampleText": "Assemble",
+  "slots": ["in"], "order": 186,
+  "defaults": { "unit": "block", "duration": 1.4, "ease": "linear" },
+  "flags": { "unitLocked": true, "orderLocked": true, "easeLocked": true },
+  "params": [
+    { "id": "angle", "type": "scalar", "label": "Sweep direction", "unit": "°", "min": -180, "max": 180, "step": 15, "default": 0 },
+    { "id": "direction", "type": "scalar", "label": "Drift direction", "unit": "°", "min": 0, "max": 360, "step": 15, "default": 300 },
+    { "id": "speed", "type": "scalar", "label": "Speed", "unit": "px/s", "min": 0, "max": 1200, "step": 10, "default": 220 },
+    { "id": "size", "type": "scalar", "label": "Grain size", "unit": "px", "min": 1, "max": 24, "step": 1, "default": 5 },
+    { "id": "count", "type": "scalar", "label": "Grains", "unit": "", "min": 500, "max": 20000, "step": 500, "default": 6000 }
+  ],
+  "animators": [ {
+    "selectors": [],
+    "props": { "particles": { "enabled": true, "mode": "dust", "count": "{count}", "revealAngle": "{angle}", "direction": "{direction}", "speed": "{speed}", "size": "{size}", "life": 0.9, "wind": 60, "drag": 1.2, "turbulence": 160, "spread": 120 } }
+  } ]
+}

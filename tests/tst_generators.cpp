@@ -40,6 +40,32 @@ bool samePositions(const particles::Frame &a, const particles::Frame &b)
     return true;
 }
 
+particles::TextEmitter textEmitter(TextParticleMode mode, int count, float span = 1.0f)
+{
+    particles::TextEmitter e;
+    e.mode = mode;
+    for (int i = 0; i < count; ++i) {
+        particles::TextSample s;
+        s.x = float(i % 200);
+        s.y = float(i / 200);
+        s.event = span * float(i % 200) / 200.0f;
+        s.word = quint16((i % 200) < 100 ? 0 : 1);
+        e.samples.push_back(s);
+    }
+    e.finalize();
+    return e;
+}
+
+bool sameGrains(const particles::Frame &a, const particles::Frame &b)
+{
+    if (!samePositions(a, b))
+        return false;
+    for (size_t i = 0; i < a.particles.size(); ++i)
+        if (a.particles[i].rgba != b.particles[i].rgba || a.particles[i].vx != b.particles[i].vx)
+            return false;
+    return true;
+}
+
 } // namespace
 
 class GeneratorsTest : public QObject
@@ -54,6 +80,10 @@ private slots:
     void particleCheckpointsAreKept();
     void particleEmitterKeyframesMoveTheSpawn();
     void particleBurstAndPrewarm();
+    void textParticlesAreDeterministic();
+    void textParticleCapHolds();
+    void textParticlesFollowRevealOrder();
+    void textSparkleShedsFromTheActiveWord();
     void textScriptResults();
     void textScriptErrorsAndLimits();
     void textScriptPresetsRun();
@@ -101,7 +131,7 @@ void GeneratorsTest::kindsAndPresetsAreConsistent()
 
 void GeneratorsTest::projectRoundTrip()
 {
-    QCOMPARE(Project::kCurrentVersion, 42);
+    QCOMPARE(Project::kCurrentVersion, 43);
     Project project;
     project.tracks().clear();
     Track track;
@@ -129,7 +159,7 @@ void GeneratorsTest::projectRoundTrip()
     project.tracks().append(textTrack);
 
     const QJsonObject json = project.toJson();
-    QCOMPARE(json.value(QStringLiteral("version")).toInt(), 42);
+    QCOMPARE(json.value(QStringLiteral("version")).toInt(), 43);
     QString error;
     const Project loaded = Project::fromJson(json, &error);
     QVERIFY2(error.isEmpty(), qPrintable(error));
@@ -243,6 +273,105 @@ void GeneratorsTest::particleBurstAndPrewarm()
     QVERIFY2(start.particles.size() > 500, "pre-warmed snow is already falling at the clip start");
     snow.parameters.insert(QStringLiteral("prewarm"), 0.0);
     QVERIFY(particles::simulateUncached(snow, 1.0, 0).particles.empty());
+}
+
+void GeneratorsTest::textParticlesAreDeterministic()
+{
+    particles::clearCache();
+    TextAnimParticles look;
+    look.turbulence = 120.0;
+    for (const TextParticleMode mode : {TextParticleMode::Disintegrate, TextParticleMode::Dust, TextParticleMode::Sparkle}) {
+        look.mode = mode;
+        const particles::TextEmitter emitter = textEmitter(mode, 2000, 1.4f);
+        const double t = 1.1237;
+        const particles::Frame direct = particles::simulateTextUncached(emitter, look, t);
+        QVERIFY(!direct.particles.empty() || mode == TextParticleMode::Sparkle);
+
+        // Forward past a few checkpoints, back before them, then onto the target.
+        particles::simulateText(emitter, look, 0.9);
+        particles::simulateText(emitter, look, 2.0);
+        QVERIFY(particles::cachedTextCheckpointCount(emitter, look) > 0);
+        particles::simulateText(emitter, look, 0.3);
+        QVERIFY(sameGrains(direct, particles::simulateText(emitter, look, t)));
+        QVERIFY(sameGrains(particles::simulateTextUncached(emitter, look, 0.31), particles::simulateText(emitter, look, 0.31)));
+    }
+
+    look.mode = TextParticleMode::Disintegrate;
+    const particles::TextEmitter emitter = textEmitter(look.mode, 500);
+    TextAnimParticles other = look;
+    other.seed = look.seed + 1;
+    QVERIFY(!sameGrains(particles::simulateTextUncached(emitter, look, 0.8), particles::simulateTextUncached(emitter, other, 0.8)));
+}
+
+void GeneratorsTest::textParticleCapHolds()
+{
+    particles::clearCache();
+    TextAnimParticles look;
+    look.life = 5.0;
+    const particles::TextEmitter emitter = textEmitter(TextParticleMode::Disintegrate, particles::textParticleCap() + 10000, 0.5f);
+    QVERIFY(int(emitter.samples.size()) > particles::textParticleCap());
+    QCOMPARE(int(particles::simulateTextUncached(emitter, look, 1.0).particles.size()), particles::textParticleCap());
+    QCOMPARE(int(particles::simulateText(emitter, look, 1.0).particles.size()), particles::textParticleCap());
+
+    look.mode = TextParticleMode::Sparkle;
+    look.rate = 2000.0;
+    const particles::TextEmitter sparkle = textEmitter(look.mode, 300);
+    QVERIFY(int(particles::simulateTextUncached(sparkle, look, 30.0).particles.size()) <= particles::textParticleCap());
+}
+
+void GeneratorsTest::textParticlesFollowRevealOrder()
+{
+    particles::clearCache();
+    const particles::TextEmitter out = textEmitter(TextParticleMode::Disintegrate, 1000, 1.0f);
+    QCOMPARE(out.emittedCount(-0.1), 0);
+    QCOMPARE(out.emittedCount(1.5), int(out.samples.size()));
+    for (size_t k = 1; k < out.order.size(); ++k)
+        QVERIFY(out.samples[size_t(out.order[k])].x >= out.samples[size_t(out.order[k - 1])].x);
+    // The pixels that have left by t are the ones whose events are due.
+    const int half = out.emittedCount(0.5);
+    QVERIFY(half > 0 && half < int(out.samples.size()));
+    for (int k = 0; k < half; ++k)
+        QVERIFY(out.samples[size_t(out.order[size_t(k)])].event <= 0.5f);
+    QVERIFY(out.samples[size_t(out.order[size_t(half)])].event > 0.5f);
+
+    // Every grain in flight at t has a home pixel that is already hidden.
+    TextAnimParticles look;
+    look.speed = 0.0;
+    const particles::Frame frame = particles::simulateText(out, look, 0.5);
+    QCOMPARE(int(frame.particles.size()), half);
+
+    // Dust is the reverse: everything is hidden at the start, nothing once the last pixel has landed.
+    const particles::TextEmitter in = textEmitter(TextParticleMode::Dust, 1000, 1.0f);
+    QCOMPARE(in.emittedCount(0.0), int(in.samples.size()));
+    QVERIFY(in.emittedCount(0.5) < int(in.samples.size()));
+    QCOMPARE(in.emittedCount(in.eventMax + 0.01), 0);
+    QVERIFY(particles::simulateText(in, look, in.eventMax + 0.01).particles.empty());
+    // The left edge lands first, so the hidden pixels at 0.5 are the right-hand ones.
+    for (int k = 0; k < in.emittedCount(0.5); ++k)
+        QVERIFY(in.samples[size_t(in.order[size_t(k)])].event >= 0.5f);
+}
+
+void GeneratorsTest::textSparkleShedsFromTheActiveWord()
+{
+    particles::clearCache();
+    particles::TextEmitter emitter = textEmitter(TextParticleMode::Sparkle, 400);
+    emitter.wordStart = {0.0f, 1.0f};
+    emitter.wordEnd = {1.0f, 2.0f};
+    emitter.finalize();
+    TextAnimParticles look;
+    look.mode = TextParticleMode::Sparkle;
+    look.speed = 0.0;
+    look.life = 0.5;
+    look.rate = 200.0;
+    const particles::Frame first = particles::simulateText(emitter, look, 0.9);
+    QVERIFY(!first.particles.empty());
+    for (const particles::Particle &q : first.particles)
+        QVERIFY(q.x < 100.0f);
+    const particles::Frame second = particles::simulateText(emitter, look, 1.9);
+    QVERIFY(!second.particles.empty());
+    for (const particles::Particle &q : second.particles)
+        QVERIFY(q.x >= 100.0f);
+    QVERIFY(particles::simulateText(emitter, look, 2.8).particles.empty());
 }
 
 void GeneratorsTest::textScriptResults()

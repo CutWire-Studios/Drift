@@ -165,6 +165,42 @@ struct TextAnimEcho
     QColor color{255, 255, 255};
 };
 
+// Particles shed by the text's own pixels (core/.../ParticleSim.h, TextMask emitter). Disintegrate
+// emits as the block wipe of the same animator hides the text, Dust is that run backwards so the
+// text is rebuilt from arriving grains, Sparkle sheds from the active word at `rate` per second.
+// Lengths are project px.
+enum class TextParticleMode { Disintegrate, Dust, Sparkle };
+
+struct TextAnimParticles
+{
+    bool enabled = false;
+    TextParticleMode mode = TextParticleMode::Disintegrate;
+    int count = 6000;    // pixels sampled from the text (capped by the platform budget)
+    double revealAngle = 0.0; // direction the grains leave (or arrive) across the text: 0 = left to right, 90 = down
+    double scatter = 0.3;     // 0..1 noise on that order, so the front is ragged
+    double rate = 90.0;  // Sparkle: particles per second
+    double size = 5.0;
+    double sizeVar = 0.4;
+    double life = 1.2;
+    double lifeVar = 0.4;
+    double speed = 200.0;
+    double speedVar = 0.5;
+    double direction = 300.0; // degrees, 0 = right, 90 = down
+    double spread = 140.0;
+    double gravity = 0.0;
+    double wind = 0.0;
+    double drag = 1.0;
+    double turbulence = 0.0;
+    int sprite = 0;       // GeneratorKinds sprite index
+    bool additive = false;
+    bool textColor = true; // grains take the colour of the pixel they came from
+    QColor color{255, 255, 255};
+    int seed = 1;
+
+    // How far from the text a grain can get, for the raster's bleed.
+    double reachPx() const;
+};
+
 // The deltas an animator applies at coverage 1. Mirrors skottie's AnimatedProps plus skew and a
 // soft-mask wipe. Position/tracking are additive, scale multiplicative, opacity and colours lerp.
 struct TextAnimatorProps
@@ -197,6 +233,7 @@ struct TextAnimatorProps
     TextAnimSlice slice;       // block animators only
     TextAnimScramble scramble; // per-fragment animators only
     TextAnimEcho echo;         // block animators only
+    TextAnimParticles particles; // block animators only
 };
 
 struct TextAnimator
@@ -363,6 +400,9 @@ struct BlockProps
     double wipeAngle = -90.0;
     double wipeSoftness = 0.3;
     double sliceProgress = -1.0; // 0..1 while the bands are still sliding; -1 = none
+    TextAnimParticles particles; // enabled while its slot is shedding grains
+    double particleClockSec = 0.0; // the grains' clock: seconds into a disintegrate / dust slot, into the window for a sparkle
+    double particleSlotSec = 0.0;  // length of that slot (sparkle: 0)
     int sliceCount = 5;
     double sliceAngle = 0.0;
     double sliceOffsetPx = 0.0;  // render px

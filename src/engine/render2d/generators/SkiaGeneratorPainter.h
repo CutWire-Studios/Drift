@@ -3,12 +3,15 @@
 #include "core/base/Time.h"
 #include "core/project/sources/ProceduralSource.h"
 #include "core/text/TextStyle.h"
+#include "engine/render2d/generators/ParticleSim.h"
 #include "engine/render2d/skia/VectorPainter.h"
 
 #include <QRectF>
 #include <QString>
 
 #include <memory>
+
+class SkCanvas;
 
 // The painters of the built-in generator kinds (core/project/sources/GeneratorKinds.h): solid,
 // gradient, noise, test patterns, the countdown leader and the particle emitter. Everything is a
@@ -37,6 +40,11 @@ struct GeneratorPainterResult
 };
 
 GeneratorPainterResult makeGeneratorPainter(const GeneratorPaintRequest &request);
+
+// Draws a sim frame; `unitPx` is the canvas px per sim unit (the generator's layer is 1000 units
+// tall, a text clip's grains are in project px). A grain with a colour of its own keeps it.
+void paintParticles(SkCanvas &canvas, double unitPx, const particles::Params &params, const particles::Frame &frame,
+                    const QString &spriteImagePath);
 
 // Static kinds draw once and are served from the GPU cache; this says whether the request needs a
 // redraw every frame. For tests.

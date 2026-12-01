@@ -102,4 +102,7 @@ TextPainterResult makeTextPainter(const Clip &clip, const QString &text, const Q
 
 void clearTextGeometryCache();
 
+// Sample sets of the particle animations currently cached; for tests.
+int textGrainsCacheCount();
+
 } // namespace drift::skia

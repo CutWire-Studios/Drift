@@ -553,7 +553,7 @@ bool isIdentity(const BlockProps &b)
 {
     return qFuzzyIsNull(b.dx) && qFuzzyIsNull(b.dy) && qFuzzyCompare(b.scale, 1.0)
         && qFuzzyIsNull(b.rotation) && qFuzzyCompare(b.opacity, 1.0) && qFuzzyIsNull(b.blurPx)
-        && b.wipeProgress < 0.0 && b.sliceProgress < 0.0 && b.echoAmount <= 0.0;
+        && b.wipeProgress < 0.0 && b.sliceProgress < 0.0 && b.echoAmount <= 0.0 && !b.particles.enabled;
 }
 
 qint64 q(double v)
@@ -812,6 +812,20 @@ Frame evaluateTextAnimation(const TextAnimationSet &set, const ResolvedSlots &re
                 applyBlockProps(animator.props, a, st.progress, frame.block, ctx);
                 if (animator.props.echo.enabled && a > 0.0)
                     timeDriven = true;
+                if (animator.props.particles.enabled) {
+                    // Grains are in flight while the slot runs (a loop never settles), so the pose
+                    // is not a held one; outside that the layer reads as plain text again.
+                    const TextParticleMode mode = animator.props.particles.mode;
+                    const bool running = mode == TextParticleMode::Sparkle
+                                         || (mode == TextParticleMode::Dust ? st.progress < 1.0 : st.progress > 0.0);
+                    if (running) {
+                        timeDriven = true;
+                        frame.block.particles = animator.props.particles;
+                        const double slotSec = mode == TextParticleMode::Sparkle ? 0.0 : usToSeconds(st.durationUs);
+                        frame.block.particleSlotSec = slotSec;
+                        frame.block.particleClockSec = mode == TextParticleMode::Sparkle ? st.elapsedSec : st.progress * slotSec;
+                    }
+                }
                 for (FragmentProps &p : frame.props)
                     applyFragmentProps(animator.props, a, st.progress, p, ctx, false, 0);
                 continue;
@@ -964,6 +978,8 @@ Bounds animationBounds(const ResolvedSlots &resolved, const EvalContext &ctx)
             b.maxTrackingPx += std::abs(resolveLength(p.tracking.maxAbs(), p.trackingUnit, true, 0.0, ctx));
             if (p.slice.enabled)
                 b.maxExtraPx += p.slice.offsetPx * ctx.renderScale;
+            if (p.particles.enabled)
+                b.maxExtraPx += p.particles.reachPx() * ctx.renderScale;
             if (p.echo.enabled) {
                 b.maxGrow += p.echo.count * p.echo.scaleStep / 100.0;
                 b.maxExtraPx += (p.echo.count * (std::abs(p.echo.offsetX) + std::abs(p.echo.offsetY)) + p.echo.width)
@@ -1223,6 +1239,91 @@ TextRangeSelector textRangeSelectorFromJson(const QJsonObject &o)
     return s;
 }
 
+double TextAnimParticles::reachPx() const
+{
+    const double travel = speed * (1.0 + speedVar) * life * (1.0 + lifeVar);
+    const double fall = 0.5 * (std::abs(gravity) + std::abs(wind)) * life * life * (1.0 + lifeVar) * (1.0 + lifeVar);
+    return std::min(600.0, travel + fall + size * 2.0 + 4.0);
+}
+
+namespace {
+
+QString particleModeName(TextParticleMode m)
+{
+    switch (m) {
+    case TextParticleMode::Disintegrate:
+        return QStringLiteral("disintegrate");
+    case TextParticleMode::Dust:
+        return QStringLiteral("dust");
+    case TextParticleMode::Sparkle:
+        return QStringLiteral("sparkle");
+    }
+    return QStringLiteral("disintegrate");
+}
+
+QJsonObject textParticlesToJson(const TextAnimParticles &q)
+{
+    return QJsonObject{{QStringLiteral("enabled"), true},
+                       {QStringLiteral("mode"), particleModeName(q.mode)},
+                       {QStringLiteral("count"), q.count},
+                       {QStringLiteral("revealAngle"), q.revealAngle},
+                       {QStringLiteral("scatter"), q.scatter},
+                       {QStringLiteral("rate"), q.rate},
+                       {QStringLiteral("size"), q.size},
+                       {QStringLiteral("sizeVar"), q.sizeVar},
+                       {QStringLiteral("life"), q.life},
+                       {QStringLiteral("lifeVar"), q.lifeVar},
+                       {QStringLiteral("speed"), q.speed},
+                       {QStringLiteral("speedVar"), q.speedVar},
+                       {QStringLiteral("direction"), q.direction},
+                       {QStringLiteral("spread"), q.spread},
+                       {QStringLiteral("gravity"), q.gravity},
+                       {QStringLiteral("wind"), q.wind},
+                       {QStringLiteral("drag"), q.drag},
+                       {QStringLiteral("turbulence"), q.turbulence},
+                       {QStringLiteral("sprite"), q.sprite},
+                       {QStringLiteral("additive"), q.additive},
+                       {QStringLiteral("textColor"), q.textColor},
+                       {QStringLiteral("color"), q.color.name(QColor::HexArgb)},
+                       {QStringLiteral("seed"), q.seed}};
+}
+
+TextAnimParticles textParticlesFromJson(const QJsonObject &o)
+{
+    TextAnimParticles q;
+    q.enabled = jsonBool(o.value(QStringLiteral("enabled")), true);
+    const QString mode = o.value(QStringLiteral("mode")).toString();
+    q.mode = mode == QLatin1String("dust")      ? TextParticleMode::Dust
+             : mode == QLatin1String("sparkle") ? TextParticleMode::Sparkle
+                                                : TextParticleMode::Disintegrate;
+    const auto num = [&](const char *key, double fallback) { return o.value(QLatin1String(key)).toDouble(fallback); };
+    q.count = std::clamp(o.value(QStringLiteral("count")).toInt(q.count), 1, 20000);
+    q.revealAngle = num("revealAngle", q.revealAngle);
+    q.scatter = std::clamp(num("scatter", q.scatter), 0.0, 1.0);
+    q.rate = num("rate", q.rate);
+    q.size = num("size", q.size);
+    q.sizeVar = num("sizeVar", q.sizeVar);
+    q.life = std::max(0.05, num("life", q.life));
+    q.lifeVar = num("lifeVar", q.lifeVar);
+    q.speed = num("speed", q.speed);
+    q.speedVar = num("speedVar", q.speedVar);
+    q.direction = num("direction", q.direction);
+    q.spread = num("spread", q.spread);
+    q.gravity = num("gravity", q.gravity);
+    q.wind = num("wind", q.wind);
+    q.drag = num("drag", q.drag);
+    q.turbulence = num("turbulence", q.turbulence);
+    q.sprite = std::clamp(o.value(QStringLiteral("sprite")).toInt(q.sprite), 0, 6);
+    q.additive = jsonBool(o.value(QStringLiteral("additive")), q.additive);
+    q.textColor = jsonBool(o.value(QStringLiteral("textColor")), q.textColor);
+    if (o.contains(QStringLiteral("color")))
+        q.color = QColor(o.value(QStringLiteral("color")).toString());
+    q.seed = o.value(QStringLiteral("seed")).toInt(q.seed);
+    return q;
+}
+
+} // namespace
+
 QJsonObject textAnimatorToJson(const TextAnimator &a)
 {
     const TextAnimatorProps &p = a.props;
@@ -1281,6 +1382,8 @@ QJsonObject textAnimatorToJson(const TextAnimator &a)
                                                          {QStringLiteral("rainbow"), p.echo.rainbow},
                                                          {QStringLiteral("speedHz"), p.echo.speedHz},
                                                          {QStringLiteral("color"), p.echo.color.name(QColor::HexArgb)}});
+    if (p.particles.enabled)
+        props.insert(QStringLiteral("particles"), textParticlesToJson(p.particles));
     QJsonArray selectors;
     for (const TextRangeSelector &s : a.selectors)
         selectors.append(textRangeSelectorToJson(s));
@@ -1355,6 +1458,9 @@ TextAnimator textAnimatorFromJson(const QJsonObject &o)
         p.scramble.charset = scramble.value(QStringLiteral("charset")).toString();
         p.scramble.rateHz = scramble.value(QStringLiteral("rateHz")).toDouble(p.scramble.rateHz);
     }
+    const QJsonObject particles = props.value(QStringLiteral("particles")).toObject();
+    if (!particles.isEmpty())
+        p.particles = textParticlesFromJson(particles);
     const QJsonObject echo = props.value(QStringLiteral("echo")).toObject();
     if (!echo.isEmpty()) {
         p.echo.enabled = jsonBool(echo.value(QStringLiteral("enabled")), true);
