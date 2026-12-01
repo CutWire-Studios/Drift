@@ -304,10 +304,8 @@ void endShadingLayer(SkCanvas &canvas, const ShadingLayerGroup &group)
         canvas.restore();
 }
 
-SkPath sweptPath(const SkPath &path, double angleDeg, double lengthPx)
+SkPath sweptPath(const SkPath &path, SkVector d)
 {
-    const double rad = qDegreesToRadians(angleDeg);
-    const SkVector d = SkVector::Make(float(std::cos(rad) * lengthPx), float(std::sin(rad) * lengthPx));
     SkPathBuilder quads(SkPathFillType::kWinding);
     const auto edge = [&](SkPoint a, SkPoint b) {
         const float cross = (b.fX - a.fX) * d.fY - (b.fY - a.fY) * d.fX;
@@ -377,11 +375,12 @@ SkPath sweptPath(const SkPath &path, double angleDeg, double lengthPx)
     return merged ? *merged : path;
 }
 
-void applyLongShadowPaint(SkPaint &paint, const TextShadingLayer &layer, const SkRect &bounds, double lengthPx,
+void applyLongShadowPaint(SkPaint &paint, const TextShadingLayer &layer, const SkRect &bounds, SkVector sweep,
                           double alpha)
 {
-    const double rad = qDegreesToRadians(layer.extrudeAngle);
-    const SkVector dir = SkVector::Make(float(std::cos(rad)), float(std::sin(rad)));
+    const float lengthPx = sweep.length();
+    SkVector dir = sweep;
+    dir.normalize();
     float lo = std::numeric_limits<float>::max(), hi = std::numeric_limits<float>::lowest();
     const SkPoint corners[4] = {{bounds.left(), bounds.top()}, {bounds.right(), bounds.top()},
                                 {bounds.left(), bounds.bottom()}, {bounds.right(), bounds.bottom()}};
@@ -391,7 +390,7 @@ void applyLongShadowPaint(SkPaint &paint, const TextShadingLayer &layer, const S
         hi = std::max(hi, t);
     }
     const float start = (lo + hi) * 0.5f;
-    const float end = std::max(start + 1.0f, hi + float(lengthPx));
+    const float end = std::max(start + 1.0f, hi + lengthPx);
     const SkPoint pts[2] = {dir * start, dir * end};
     const QColor head = layer.paint.color;
     const QColor tail = layer.extrudeColorEnd.isValid() ? layer.extrudeColorEnd : head;

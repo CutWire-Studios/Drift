@@ -1650,7 +1650,8 @@ QRectF fillTextLayer(GpuLayer &layer, const drift::TextStyle &style, const QStri
                      const QRectF &layoutRect, double renderScale, const TextWords &words,
                      const QList<drift::text::WordMark> &marks, drift::TimeUs windowStartUs, drift::TimeUs windowDurationUs, drift::TimeUs timelineUs,
                      int projectFps, drift::textanim::BlockProps *block, bool atRest = false,
-                     const TextFillRead *fillRead = nullptr, bool glyphIndex = false)
+                     const TextFillRead *fillRead = nullptr, bool glyphIndex = false, double worldScale = 0.0,
+                     double clipRotation = 0.0)
 {
     *block = drift::textanim::BlockProps{};
 #ifdef DRIFT_WITH_SKIA
@@ -1675,6 +1676,8 @@ QRectF fillTextLayer(GpuLayer &layer, const drift::TextStyle &style, const QStri
     }
     request.layoutRect = layoutRect;
     request.renderScale = renderScale;
+    request.worldScale = worldScale;
+    request.clipRotationDeg = clipRotation;
     request.timeSec = drift::usToSeconds(qMax<drift::TimeUs>(0, timelineUs - windowStartUs));
     request.frameRate = projectFps;
     request.anchorGrouping = anim.set.anchorGrouping;
@@ -1838,7 +1841,7 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
                           contentRenderScale, textWordsFor(clip, textClip->textStyle, timelineUs),
                           drift::text::wordMarksFromRoles(clip.textWordRoles), clip.timelineStart,
                           clip.timelineDuration, timelineUs, projectFps, &block, editingText,
-                          &textFill, wantsGlyphIndex);
+                          &textFill, wantsGlyphIndex, renderScale, rotation);
         if (editingText && !layer.hasPixels()) {
             // Empty or blank text paints nothing, but the layer must exist for the caret's.
             layer.vector = std::make_shared<BlankPainter>(QSize(layoutW, layoutH));
@@ -1893,7 +1896,7 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
                           textWordsFor(cueStyle, *cue, clip.timelineStart, localUs), drift::text::wordMarksFromCue(cue->words),
                           clip.timelineStart + windowStartUs,
                           windowEndUs - windowStartUs, timelineUs, projectFps, &block, false, &textFill,
-                          wantsGlyphIndex);
+                          wantsGlyphIndex, renderScale, rotation);
         if (!layer.hasPixels())
             return layer;
         layer.effects = resolvedClipEffects(clip, clipTimeUs);

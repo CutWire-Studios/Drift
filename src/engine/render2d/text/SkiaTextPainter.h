@@ -53,6 +53,10 @@ struct TextPaintRequest
     TextStyle style; // already resolvedAt() the instant
     QRectF layoutRect;
     double renderScale = 1.0;
+    // Canvas px per project px, without the clip's own scale, and the clip's rotation: what a long
+    // shadow needs to hold its canvas direction and length. 0 reads as `renderScale`.
+    double worldScale = 0.0;
+    double clipRotationDeg = 0.0;
     double timeSec = 0.0; // since the window start; drives time-based paints
     double frameRate = 0.0; // the project's, for frame-stepped paints; 0 reads as 30
     textanim::Bounds envelope;

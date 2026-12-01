@@ -312,6 +312,7 @@ public:
                         std::shared_ptr<const BlockGeometry> geometry, const Bend &bend, double bleedPx, WordFx fx,
                         std::shared_ptr<const TextGrains> grains = nullptr)
         : m_size(size), m_key(key == 0 ? 0 : (key | 1)), m_style(request.style), m_scale(request.renderScale),
+          m_worldScale(request.worldScale > 0.0 ? request.worldScale : request.renderScale),
           m_set(request.set), m_geometry(std::move(geometry)), m_frame(request.frame), m_bend(bend),
           m_bleed(bleedPx), m_timeSec(request.timeSec), m_frameRate(request.frameRate),
           m_grouping(request.anchorGrouping),
@@ -321,6 +322,8 @@ public:
         m_style.keyframes.clear();
         for (int r = 0; r < kWordRoleCount; ++r)
             m_roles.append(textRoleStyle(m_style, r));
+        m_outer = SkMatrix::RotateDeg(float(m_frame.block.rotation + request.clipRotationDeg));
+        m_outer.preConcat(SkMatrix::Scale(float(m_frame.block.scale), float(m_frame.block.scale)));
         prepare();
     }
 
@@ -864,12 +867,15 @@ private:
             if (piece.emoji)
                 break;
             if (layer.extrudeLong) {
-                const double length = layer.width * m_scale;
+                const double length = layer.width * m_worldScale;
                 if (length < 0.5)
                     break;
-                applyLongShadowPaint(paint, layer, piece.glyphs.getBounds(), length, alpha);
+                SkVector sweep;
+                if (!localSweep(i, layer.extrudeAngle, length, &sweep))
+                    break;
+                applyLongShadowPaint(paint, layer, piece.glyphs.getBounds(), sweep, alpha);
                 applyFragmentWipe(paint, i);
-                canvas.drawPath(sweptGlyphs(i, layer.extrudeAngle, length), paint);
+                canvas.drawPath(sweptGlyphs(i, sweep), paint);
                 break;
             }
             const int steps = qMax(1, layer.extrudeSteps);
@@ -890,19 +896,35 @@ private:
         canvas.restore();
     }
 
+    // The long shadow is a fixed light: its canvas direction and length hold whatever the piece,
+    // the block and the clip do, so the sweep is the world vector taken back through their linear parts.
+    bool localSweep(int i, double angleDeg, double length, SkVector *out) const
+    {
+        SkMatrix total = SkMatrix::Concat(m_outer, m_matrices.at(i));
+        total.setTranslateX(0.0f);
+        total.setTranslateY(0.0f);
+        SkMatrix inverse;
+        if (!total.invert(&inverse))
+            return false;
+        const double rad = qDegreesToRadians(angleDeg);
+        *out = SkVector::Make(float(std::cos(rad) * length), float(std::sin(rad) * length));
+        inverse.mapVectors(SkSpan<SkVector>(out, 1));
+        return true;
+    }
+
     // The swept solid of piece `i`, kept per layout so only the first frame pays for the path union.
-    SkPath sweptGlyphs(int i, double angleDeg, double length) const
+    SkPath sweptGlyphs(int i, SkVector sweep) const
     {
         const SkPath &glyphs = m_pieces.at(i).glyphs;
         if (props(i).scrambleCp != 0)
-            return sweptPath(glyphs, angleDeg, length);
-        const quint64 key = qHashMulti(m_set->key, i, qRound64(angleDeg * 100.0), qRound64(length * 100.0));
+            return sweptPath(glyphs, sweep);
+        const quint64 key = qHashMulti(m_set->key, i, qRound64(sweep.fX * 100.0), qRound64(sweep.fY * 100.0));
         {
             QMutexLocker lock(&g_sweepMutex);
             if (const SkPath *hit = g_sweepCache.object(key))
                 return *hit;
         }
-        SkPath swept = sweptPath(glyphs, angleDeg, length);
+        SkPath swept = sweptPath(glyphs, sweep);
         QMutexLocker lock(&g_sweepMutex);
         g_sweepCache.insert(key, new SkPath(swept), qMax(1, swept.countPoints() / 64));
         return swept;
@@ -1081,6 +1103,8 @@ private:
     quint64 m_key;
     TextStyle m_style;
     double m_scale;
+    double m_worldScale;
+    SkMatrix m_outer; // the linear motion the host applies to the raster: block scale and rotation, clip rotation
     std::shared_ptr<const text::FragmentSet> m_set;
     std::shared_ptr<const BlockGeometry> m_geometry;
     textanim::Frame m_frame;
@@ -1391,7 +1415,19 @@ TextPainterResult makeTextPainter(const TextPaintRequest &request)
                             + rotationPad + env.maxTrackingPx * lines * 0.5 + (anyEmoji ? maxCell * 0.1 : 0.0)
                             + env.maxGrow * qMax(request.layoutRect.width(), request.layoutRect.height()) * 0.5
                             + env.maxExtraPx;
-    const double bleed = std::ceil((text::bleedFor(style) + style.pixelSize * (maxWordScale - 1.0)) * scale + envelope) + 2.0;
+    double bleed = (text::bleedFor(style) + style.pixelSize * (maxWordScale - 1.0)) * scale + envelope;
+    const double worldScale = request.worldScale > 0.0 ? request.worldScale : scale;
+    bool longShadow = false;
+    for (const TextShadingLayer &layer : style.layers) {
+        if (!layer.enabled || layer.kind != TextLayerKind::Extrude || !layer.extrudeLong)
+            continue;
+        longShadow = true;
+        // A fixed canvas length is longer in the raster when the host shrinks it.
+        const double reach = layer.width * worldScale / qBound(0.05, request.frame.block.scale, 1.0);
+        bleed += qMax(0.0, reach - layer.width * scale);
+        break;
+    }
+    bleed = std::ceil(bleed) + 2.0;
     const int imageW = qMax(1, qRound(request.layoutRect.width() + bleed * 2.0));
     const int imageH = qMax(1, qRound(request.layoutRect.height() + bleed * 2.0));
 
@@ -1410,7 +1446,9 @@ TextPainterResult makeTextPainter(const TextPaintRequest &request)
     const int activeWord = style.accent.rule == WordAccentRule::Karaoke ? request.activeWordIndex : -1;
     const auto keyFor = [&](TextFillPass pass) {
         return cacheable ? qHashMulti(request.set->key, text::styleHash(style), imageW, imageH, qRound(scale * 1000.0),
-                                      request.frame.poseHash, activeWord, fx.hash, static_cast<int>(pass))
+                                      request.frame.poseHash, activeWord, fx.hash, static_cast<int>(pass),
+                                      longShadow ? qRound(worldScale * 1000.0) : 0,
+                                      longShadow ? qRound(request.clipRotationDeg * 100.0) : 0)
                          : 0;
     };
     result.painter = std::make_shared<AnimatedTextPainter>(QSize(imageW, imageH), keyFor(request.fillPass), request,

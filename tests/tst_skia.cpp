@@ -319,6 +319,7 @@ private slots:
     void textParticlesHandOffCleanly();
     void textParticleCachesSurviveKeyframedColour();
     void longShadowSweepsAndFades();
+    void longShadowHoldsCanvasDirection();
     void glowAnimatorScalesGlowLayers();
     void keyframedTextGrowsOverTime();
     void userFontImportResolvesAndRemoves();
@@ -2748,6 +2749,83 @@ void SkiaTest::longShadowSweepsAndFades()
     QVERIFY(qAlpha(longShadow.pixel(tailX, y)) > 200);
     QVERIFY(qAlpha(faded.pixel(tailX, y)) < 80);
     QVERIFY(qAlpha(faded.pixel(l.bbox.left() + 5, y)) > 120);
+}
+
+// A long shadow is a fixed light: rotating or scaling the glyph, the block or the clip leaves its
+// canvas direction and length alone.
+void SkiaTest::longShadowHoldsCanvasDirection()
+{
+    reloadFontCatalog({QString::fromUtf8(DRIFT_TEST_FONTS_DIR)});
+    SKIP_WITHOUT_FONTS();
+    constexpr double kLength = 60.0;
+    const QString text = QStringLiteral("I");
+    const QRectF layout(0, 0, 600, 300);
+    const auto styleWith = [&](const std::function<void(TextAnimatorProps &)> &props, bool perChar) {
+        TextStyle style;
+        style.fontFamily = QStringLiteral("Inter");
+        style.fontWeight = 800;
+        style.pixelSize = 100;
+        TextShadingLayer shadow = solidFillLayer(QColor(255, 0, 0), QStringLiteral("long"));
+        shadow.kind = TextLayerKind::Extrude;
+        shadow.extrudeLong = true;
+        shadow.extrudeAngle = 0.0;
+        shadow.width = kLength;
+        style.layers = {shadow};
+        if (props) {
+            TextAnimator animator;
+            if (perChar) {
+                TextRangeSelector sel;
+                sel.driver = TextSelectorDriver::Stagger;
+                sel.domain = TextSelectorDomain::Chars;
+                sel.staggerUs = 0;
+                sel.durationUs = secondsToUs(2.0);
+                sel.ease.kind = TextEaseKind::Linear;
+                animator.selectors = {sel};
+            }
+            props(animator.props);
+            style.animation.in.animators = {animator};
+            style.animation.in.durationUs = secondsToUs(2.0);
+        }
+        return style;
+    };
+    const auto boxOf = [&](const TextStyle &style) {
+        const Ink ink = inkOf(skiaTextAt(animatedClip(style, text), text, layout, 1.0, 0));
+        return ink.bbox;
+    };
+    const QRect rest = boxOf(styleWith({}, false));
+    QVERIFY(rest.width() > kLength && rest.height() > 50);
+
+    const QRect turned = boxOf(styleWith([](TextAnimatorProps &p) { p.rotation = 90.0; }, true));
+    QVERIFY2(turned.width() > rest.height() + kLength - 8 && turned.height() < rest.height() * 0.5,
+             qPrintable(QStringLiteral("%1x%2").arg(turned.width()).arg(turned.height())));
+
+    const QRect doubled = boxOf(styleWith([](TextAnimatorProps &p) { p.scaleX = 200.0; p.scaleY = 200.0; }, true));
+    QVERIFY2(doubled.width() < rest.width() + kLength * 0.5 && doubled.width() > rest.width(),
+             qPrintable(QStringLiteral("%1 vs %2").arg(doubled.width()).arg(rest.width())));
+
+    const QRect blockTurned = boxOf(styleWith([](TextAnimatorProps &p) { p.rotation = 90.0; }, false));
+    QVERIFY2(blockTurned.height() > rest.height() + kLength - 8 && blockTurned.width() < rest.width() * 1.5,
+             qPrintable(QStringLiteral("%1x%2").arg(blockTurned.width()).arg(blockTurned.height())));
+
+    const QRect blockHalved = boxOf(styleWith([](TextAnimatorProps &p) { p.scaleX = 50.0; p.scaleY = 50.0; }, false));
+    QVERIFY2(blockHalved.width() > rest.width() + kLength * 0.9,
+             qPrintable(QStringLiteral("%1 vs %2").arg(blockHalved.width()).arg(rest.width())));
+
+    const TextStyle plain = styleWith({}, false);
+    skia::TextPaintRequest request;
+    request.style = plain;
+    request.set = text::fragmentsFor(text, plain, layout.width(), layout.height(), 1.0, text::WordSplit::Characters);
+    QVERIFY(request.set);
+    const ResolvedTextAnimation anim = resolveTextAnimation(plain.animation);
+    const textanim::EvalContext ctx = text::evalContextFor(plain, layout, 1.0, 0, secondsToUs(2.0), 0, -1, {});
+    request.frame = text::evaluateTextFrame(plain, anim.set, anim.resolved, *request.set, ctx, -1, &request.envelope);
+    request.layoutRect = layout;
+    request.clipRotationDeg = 90.0;
+    const skia::TextPainterResult clipTurned = skia::makeTextPainter(request);
+    QVERIFY(clipTurned.painter);
+    const QRect turnedByClip = inkOf(skia::SkiaRuntime::rasterize(*clipTurned.painter)).bbox;
+    QVERIFY2(turnedByClip.height() > rest.height() + kLength - 8 && turnedByClip.width() < rest.width() * 1.5,
+             qPrintable(QStringLiteral("%1x%2").arg(turnedByClip.width()).arg(turnedByClip.height())));
 }
 
 // The glow animator prop scales Glow layers.

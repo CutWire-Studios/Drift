@@ -38,12 +38,12 @@ void applyStrokeCap(SkPaint &paint, StrokeCap cap);
 // The sketch jitter on a fill outline; null when off.
 sk_sp<SkPathEffect> fillPathEffectFor(const TextShadingLayer &layer, double scale);
 
-// The union of `path` and itself translated by `lengthPx` along `angleDeg`: the solid a long shadow
-// fills. Built from the glyph's flattened edges, so costly enough to cache by the caller.
-SkPath sweptPath(const SkPath &path, double angleDeg, double lengthPx);
-// A long shadow's gradient on `paint`: the layer colour at the middle of `bounds` along the angle,
-// fading to extrudeColorEnd (its alpha lowered by extrudeFade) at the tail `lengthPx` beyond the far edge.
-void applyLongShadowPaint(SkPaint &paint, const TextShadingLayer &layer, const SkRect &bounds, double lengthPx,
+// The union of `path` and itself translated by `sweep`: the solid a long shadow fills. Built from
+// the glyph's flattened edges, so costly enough to cache by the caller.
+SkPath sweptPath(const SkPath &path, SkVector sweep);
+// A long shadow's gradient on `paint`: the layer colour at the middle of `bounds` along `sweep`,
+// fading to extrudeColorEnd (its alpha lowered by extrudeFade) at the tail `sweep`'s length beyond the far edge.
+void applyLongShadowPaint(SkPaint &paint, const TextShadingLayer &layer, const SkRect &bounds, SkVector sweep,
                           double alpha);
 
 // Wraps the layer's draws in a saveLayer when its opacity, blend, knockout, spread or blur asks
