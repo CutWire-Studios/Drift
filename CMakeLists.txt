@@ -15,6 +15,7 @@ set(CMAKE_AUTORCC ON)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/cmake")
 include(DriftBuildSpeed)
+include(DriftSanitizers)
 include(DriftLint)
 
 option(DRIFT_PCH "Use a precompiled header for the core, engine and app targets" ON)
