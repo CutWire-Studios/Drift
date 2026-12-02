@@ -1390,6 +1390,12 @@ bool GlRuntime::initGlObjects()
         return false;
     }
 
+    gl->glGenSamplers(1, &blurSampler);
+    gl->glSamplerParameteri(blurSampler, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    gl->glSamplerParameteri(blurSampler, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    gl->glSamplerParameteri(blurSampler, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    gl->glSamplerParameteri(blurSampler, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
     const drift::gl::GlStatusInfo ready = describeContext(context.get(), gl, drift::gl::GlStatus::Ready);
     setGlStatus(ready);
     // Decided once, here, rather than per frame: the renderer string cannot change
@@ -1635,6 +1641,8 @@ void GlRuntime::shutdown()
             userPrograms.clear();
             copyProgram.reset();
             if (auto *gl = context->extraFunctions()) {
+                gl->glDeleteSamplers(1, &blurSampler);
+                blurSampler = 0;
                 destroyGlModels(*this, gl);
                 destroyGlSplats(*this, gl);
                 destroyGlProcedurals(*this, gl);

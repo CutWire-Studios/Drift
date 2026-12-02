@@ -886,15 +886,6 @@ QList<drift::Effect> laneAdjustmentEffects(const drift::Project &project, int tr
     return result;
 }
 
-QList<drift::Mask> plainMasks(const QList<drift::LaneMask> &laneMasks)
-{
-    QList<drift::Mask> out;
-    out.reserve(laneMasks.size());
-    for (const drift::LaneMask &laneMask : laneMasks)
-        out.append(laneMask.mask);
-    return out;
-}
-
 // Keyed on mtime and size as well as path: the same path can hold different
 // pixels over time, and serving a stale decode would silently render the old
 // image.
@@ -1016,41 +1007,6 @@ QImage decodeClipMediaFrame(const drift::Clip &clip, drift::TimeUs timelineUs, i
     return image;
 }
 
-// maxWidth/maxHeight bound the decoded frame; the returned image may be smaller
-// (source-limited) and is scaled to the clip's layout rect at draw time.
-// `laneMasks` is the mask stack the clip's track contributes at this instant; only the parametric
-// entries apply here, since this path has no decoded media coverage to fold in.
-// `laneEffects` is what the clip's lanes add (laneAdjustmentEffects), after its own chain.
-QImage imageForClip(const drift::Clip &clip, const QList<drift::Mask> &laneMasks,
-                    drift::TimeUs timelineUs, int maxWidth, int maxHeight,
-                    int projectFps, const QList<drift::Effect> &laneEffects = {})
-{
-    if (clip.path.isEmpty())
-        return {};
-
-    const drift::TimeUs clipTimeUs = timelineUs - clip.timelineStart;
-    QList<drift::Effect> otherEffects = resolvedClipEffects(clip, clipTimeUs);
-    otherEffects.append(laneEffects);
-
-    QImage image = decodeClipMediaFrame(clip, timelineUs, maxWidth, maxHeight);
-    if (image.isNull())
-        return image;
-
-    // Mask geometry is normalized, so it applies at whatever size the decode
-    // actually produced.
-    if (!otherEffects.isEmpty()) {
-        // Baked anchors, so this is a lookup rather than an inference: no ONNX ever runs on the
-        // compositor thread, and preview and export read the same numbers.
-        image = EffectProcessor::applyEffects(image, otherEffects, clipTimeUs,
-                                              faceSlotsForClip(clip, otherEffects, timelineUs),
-                                              depthFrameForClip(clip, otherEffects, timelineUs), projectFps);
-    }
-    if (!drift::masksAreInert(laneMasks))
-        image = drift::applyMask(image, laneMasks, image.width(), image.height());
-    return image;
-}
-
-
 double opacityForClip(const drift::Clip &clip, drift::TimeUs timelineUs)
 {
     double value = 1.0;
@@ -1083,29 +1039,43 @@ double contentScaleForClip(const drift::Clip &clip, drift::TimeUs timelineUs)
     return qMax(1e-6, qMin(qAbs(sx), qAbs(sy)));
 }
 
-// The bottommost active video/image frame at this time, used to derive a blur fill.
-// Track 0 is topmost, so walk tracks back-to-front and take the first hit.
-QImage bottommostVisualFrame(const drift::Project &project, drift::TimeUs timelineUs, int width, int height)
+// Axis-aligned canvas bounds of the transformed layer, used as the
+// blur background reference. May include transparent areas.
+QRectF layerCanvasBounds(const GpuLayer &layer, const QSize &canvasSize)
 {
-    const QList<drift::Track> &tracks = project.tracks();
-    for (int ti = tracks.size() - 1; ti >= 0; --ti) {
-        const drift::Track &track = tracks.at(ti);
-        if (track.hidden || track.type == drift::TrackType::Audio)
-            continue;
-        for (const drift::Clip &clip : track.clips) {
-            if (!clip.activeAt(timelineUs))
-                continue;
-            if (clip.type != drift::ClipType::Video && clip.type != drift::ClipType::Image)
-                continue;
-            // The fill blurs the clip as it looks, lane grade included.
-            QImage frame = imageForClip(clip, plainMasks(drift::laneMasksAt(project, ti, timelineUs, clip.id)),
-                                        timelineUs, width, height, project.fps(),
-                                        laneAdjustmentEffects(project, ti, timelineUs, clip.id));
-            if (!frame.isNull())
-                return frame;
-        }
+    const QRectF canvas(QPointF(0, 0), QSizeF(canvasSize));
+    if (!layer.valid || layer.rect.isEmpty() || canvasSize.isEmpty())
+        return {};
+
+    if (layer.screenSpace)
+        return canvas;
+
+    QPolygonF quad;
+    if (layer.viewActive) {
+        quad = drift::projectedQuad(drift::viewQuadToCanvas(
+            layer.viewProj, layer.rect, layer.rotation, false, false, layer.pose3d, layer.parent,
+            layer.hasParent,
+            layer.layoutCanvas.isEmpty() ? QSizeF(canvasSize) : layer.layoutCanvas));
+    } else if (layer.hasParent) {
+        const QMatrix4x4 q =
+            layer.pose3d.isActive()
+                ? drift::clipQuadToCanvas(layer.rect, layer.rotation, false, false, layer.pose3d,
+                                          QSizeF(canvasSize))
+                : drift::flatQuadToCanvas(layer.rect, layer.rotation, false, false);
+        quad = drift::projectedQuad(drift::parentedQuadToCanvas(layer.parent, q));
+    } else if (layer.pose3d.isActive()) {
+        quad = drift::projectedClipQuad(layer.rect, layer.rotation, layer.pose3d, QSizeF(canvasSize));
+    } else {
+        QTransform transform;
+        transform.translate(layer.rect.center().x(), layer.rect.center().y());
+        transform.rotate(layer.rotation);
+        transform.translate(-layer.rect.center().x(), -layer.rect.center().y());
+        quad << transform.map(layer.rect.topLeft()) << transform.map(layer.rect.topRight())
+             << transform.map(layer.rect.bottomRight()) << transform.map(layer.rect.bottomLeft());
     }
-    return {};
+    if (quad.isEmpty())
+        return {};
+    return quad.boundingRect().intersected(canvas);
 }
 
 // ---------------------------------------------------------------------------
@@ -2047,13 +2017,12 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
         // the camera sees behind everything, so it has no place here.
         scene.backgroundColor = QColor(0x30, 0x30, 0x33);
     } else if (bg.kind == drift::BackgroundKind::Blur) {
-        scene.backgroundColor = Qt::black;
+        // The blur is made from the already-composited foreground after this scene is drawn, so
+        // the canvas stays transparent while items are blended exactly as a transparent project.
+        scene.backgroundColor = QColor(0, 0, 0, 0);
         scene.backgroundBlur = true;
         scene.blurStrengthPx = bg.blurStrength;
         scene.blurReferenceSize = QSize(projectWidth, projectHeight);
-        // The bottommost visual frame, decoded once — the CPU path decoded it a
-        // second time here, effects and all.
-        scene.blurSource = bottommostVisualFrame(project, timelineUs, width, height);
     } else if (bg.kind == drift::BackgroundKind::Transparent) {
         scene.backgroundColor = QColor(0, 0, 0, 0);
     } else {
@@ -2315,6 +2284,8 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
     };
 
     // Track 0 is topmost and composites in front, so emit back-to-front.
+    const QRectF blurCanvasRect(QPointF(0, 0), QSizeF(width, height));
+    bool blurReferenceChosen = false;
     const QList<drift::Track> &tracks = project.tracks();
     for (int ti = tracks.size() - 1; ti >= 0; --ti) {
         const drift::Track &track = tracks.at(ti);
@@ -2368,6 +2339,34 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
                     item.transitionKey = QLatin1String(kTransitionCacheKeyPrefix) + activeTransition->kindId;
                     item.transitionGpu = &def->gpu;
                     item.transitionParams = resolvedTransitionParameters(*activeTransition, *def);
+                }
+                if (scene.backgroundBlur && !blurReferenceChosen) {
+                    QRectF from;
+                    QRectF to;
+                    if (fromClip->type == drift::ClipType::Video
+                        || fromClip->type == drift::ClipType::Image)
+                        from = layerCanvasBounds(item.from, scene.canvasSize);
+                    if (toClip->type == drift::ClipType::Video
+                        || toClip->type == drift::ClipType::Image)
+                        to = layerCanvasBounds(item.to, scene.canvasSize);
+                    QRectF reference = from.isEmpty() ? to : from;
+                    if (!from.isEmpty() && !to.isEmpty()) {
+                        // Match the individual clip bounds at the cuts and ease through the
+                        // union at the midpoint so the crop does not change speed abruptly.
+                        const QRectF both = from.united(to);
+                        const double progress = qBound(0.0, item.progress, 1.0);
+                        const bool expanding = progress < 0.5;
+                        const QRectF &start = expanding ? from : both;
+                        const QRectF &end = expanding ? both : to;
+                        const double phase = expanding ? 2.0 * progress : 2.0 * progress - 1.0;
+                        const double weight = phase * phase * (3.0 - 2.0 * phase);
+                        reference = QRectF(start.topLeft() * (1.0 - weight) + end.topLeft() * weight,
+                                           start.bottomRight() * (1.0 - weight) + end.bottomRight() * weight);
+                    }
+                    if (!reference.isEmpty()) {
+                        scene.blurReferenceRect = reference;
+                        blurReferenceChosen = true;
+                    }
                 }
                 scene.items.append(item);
 
@@ -2433,6 +2432,12 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
                 continue;
             applyParent(item.layer, ti);
             applyCamera(item.layer);
+            if (scene.backgroundBlur && !blurReferenceChosen
+                && (clip.type == drift::ClipType::Video || clip.type == drift::ClipType::Image)) {
+                const QRectF reference = layerCanvasBounds(item.layer, scene.canvasSize);
+                scene.blurReferenceRect = reference.isEmpty() ? blurCanvasRect : reference;
+                blurReferenceChosen = true;
+            }
 #ifdef DRIFT_WITH_SKIA
             rasterAtDrawnSize(item.layer, QSize(width, height));
 #endif
@@ -2461,6 +2466,8 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
         }
     }
 
+    if (scene.backgroundBlur && !blurReferenceChosen)
+        scene.blurReferenceRect = blurCanvasRect;
     if (editorView)
         scene.editorLines = drift::buildEditorOverlay(guides) + reliefGuides;
     return scene;

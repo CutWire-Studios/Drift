@@ -12475,12 +12475,13 @@ void EngineTest::filmBurnAddsWarmLeakContribution()
     QCOMPARE(buildFilterGraphForEffect({.catalogId = QStringLiteral("film_burn")}), QString());
 }
 
-// The blurred fill is built from the bottom clip as it looks; its lane grade used to be lost, so
-// the fill showed the ungraded footage around a graded picture.
+// The blurred background must include the foreground's lane effects.
 void EngineTest::blurredBackgroundCarriesLaneEffects()
 {
     if (!GpuEffectExecutor::instance().isAvailable())
         QSKIP("GPU effect executor unavailable");
+    if (!GpuCompositor::isAvailable())
+        QSKIP("GPU compositor unavailable");
 
     QTemporaryDir dir;
     QVERIFY(dir.isValid());
@@ -12502,6 +12503,8 @@ void EngineTest::blurredBackgroundCarriesLaneEffects()
     clip.path = path;
     clip.timelineDuration = drift::secondsToUs(2.0);
     clip.srcOut = clip.timelineDuration;
+    clip.scaleX.setKeyframe(0, 0.5);
+    clip.scaleY.setKeyframe(0, 0.5);
     project.tracks()[0].clips.append(clip);
     project.ensureTrackIds();
 
@@ -12509,7 +12512,8 @@ void EngineTest::blurredBackgroundCarriesLaneEffects()
     compositor.setProject(&project);
     GpuScene plain;
     QVERIFY(compositor.buildSceneAt(drift::secondsToUs(1.0), FrameCompositor::RenderOptions{}, &plain));
-    QVERIFY(!plain.blurSource.isNull());
+    const QImage plainImage = GpuCompositor::render(plain).convertToFormat(QImage::Format_RGBA8888);
+    QVERIFY(!plainImage.isNull());
 
     const int lane = drift::ensureAdjustmentLane(project, 0, drift::AdjustmentKind::VideoEffects, 0,
                                                  clip.timelineDuration);
@@ -12526,9 +12530,15 @@ void EngineTest::blurredBackgroundCarriesLaneEffects()
     compositor.setProject(&project);
     GpuScene graded;
     QVERIFY(compositor.buildSceneAt(drift::secondsToUs(1.0), FrameCompositor::RenderOptions{}, &graded));
-    QVERIFY2(qGray(graded.blurSource.pixel(16, 16)) > qGray(plain.blurSource.pixel(16, 16)) + 20,
-             qPrintable(QStringLiteral("%1 vs %2").arg(qGray(graded.blurSource.pixel(16, 16)))
-                            .arg(qGray(plain.blurSource.pixel(16, 16)))));
+    const QImage gradedImage = GpuCompositor::render(graded).convertToFormat(QImage::Format_RGBA8888);
+    QVERIFY(!gradedImage.isNull());
+    // The centered half-size clip covers x and y from 8 to 24.
+    const QPoint backgroundPixel(16, 2);
+    const int plainBrightness = qGray(plainImage.pixel(backgroundPixel));
+    const int gradedBrightness = qGray(gradedImage.pixel(backgroundPixel));
+    QVERIFY(plainBrightness > 0);
+    QVERIFY2(gradedBrightness > plainBrightness + 20,
+             qPrintable(QStringLiteral("%1 vs %2").arg(gradedBrightness).arg(plainBrightness)));
 }
 
 static drift::Effect makeShockwavePulseEffect()
