@@ -4908,9 +4908,10 @@ void McpTest::transportStopAndRotateDuringAWait()
     QTemporaryDir dir;
     qputenv("DRIFT_MCP_SESSION_PATH", dir.filePath(QStringLiteral("s.json")).toUtf8());
     const auto unset = qScopeGuard([] { qunsetenv("DRIFT_MCP_SESSION_PATH"); });
+    // Before state: ~JobRegistry waits for the job below, which reads the flag until it returns.
+    std::atomic<bool> release{false};
     AssetLibrary library;
     AppController state(&library);
-    std::atomic<bool> release{false};
     const auto restart = qScopeGuard([&] { release = true; });
     state.jobRegistry()->start(QStringLiteral("test"), QString(), JobRegistry::Lane::Network, [&](JobContext &job) {
         while (!release.load() && !job.cancelled())
