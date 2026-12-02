@@ -2877,8 +2877,11 @@ QJsonObject McpDispatcher::opSetBackground(const QJsonObject &args)
         patch.insert(QStringLiteral("color"), args.value(QStringLiteral("color")).toString());
     if (args.contains(QStringLiteral("blurStrength")))
         patch.insert(QStringLiteral("blurStrength"), jsonNumber(args.value(QStringLiteral("blurStrength")), 0));
+    if (args.contains(QStringLiteral("blurScalePercent")))
+        patch.insert(QStringLiteral("blurScalePercent"),
+                     jsonInt(args.value(QStringLiteral("blurScalePercent")), drift::Background::minBlurScalePercent));
     if (patch.isEmpty())
-        return err("bad_args", QStringLiteral("At least one of kind, color, blurStrength required"));
+        return err("bad_args", QStringLiteral("At least one of kind, color, blurStrength, blurScalePercent required"));
     m_controller->projectFile()->setBackground(patch);
     return ok(QJsonObject::fromVariantMap(m_controller->projectFile()->background()));
 }

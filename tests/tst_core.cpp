@@ -2347,7 +2347,7 @@ void CoreTest::sourceLabAnnotationsRoundTrip()
 
     const QJsonObject json = project.toJson();
     QCOMPARE(json.value(QStringLiteral("version")).toInt(), drift::Project::kCurrentVersion);
-    QCOMPARE(drift::Project::kCurrentVersion, 35);
+    QCOMPARE(drift::Project::kCurrentVersion, 36);
 
     QString error;
     const drift::Project loaded = drift::Project::fromJson(json, &error);
@@ -5277,9 +5277,10 @@ void CoreTest::backgroundSerialization()
         const drift::Project loaded = drift::Project::fromJson(project.toJson());
         QCOMPARE(loaded.background().kind, drift::BackgroundKind::Color);
         QCOMPARE(loaded.background().color, QColor(Qt::black));
+        QCOMPARE(loaded.background().blurScalePercent, 100);
     }
 
-    // Non-default (blur + color + strength) round-trips.
+    // Non-default background settings round-trip, and older projects default to 100% blur scale.
     {
         drift::Project project;
         drift::Background bg;
@@ -5287,13 +5288,32 @@ void CoreTest::backgroundSerialization()
         bg.color = QColor(QStringLiteral("#ff2563eb"));
         bg.blurStrength = 42.0;
         project.setBackground(bg);
-
+        QJsonObject legacyJson = project.toJson();
+        QVERIFY(!legacyJson.value(QStringLiteral("background")).toObject().contains(QStringLiteral("blurScalePercent")));
+        legacyJson.insert(QStringLiteral("version"), 35);
         QString error;
+        const drift::Project legacy = drift::Project::fromJson(legacyJson, &error);
+        QVERIFY2(error.isEmpty(), qPrintable(error));
+        QCOMPARE(legacy.background().kind, drift::BackgroundKind::Blur);
+        QCOMPARE(legacy.background().blurScalePercent, 100);
+
+        bg.blurScalePercent = 275;
+        project.setBackground(bg);
         const drift::Project loaded = drift::Project::fromJson(project.toJson(), &error);
         QVERIFY2(error.isEmpty(), qPrintable(error));
         QCOMPARE(loaded.background().kind, drift::BackgroundKind::Blur);
         QCOMPARE(loaded.background().color, QColor(QStringLiteral("#ff2563eb")));
         QCOMPARE(loaded.background().blurStrength, 42.0);
+        QCOMPARE(loaded.background().blurScalePercent, 275);
+        QCOMPARE(drift::diffProjects(legacy, loaded).settings, QStringList{QStringLiteral("background")});
+
+        QJsonObject json = project.toJson();
+        QJsonObject background = json.value(QStringLiteral("background")).toObject();
+        for (const int scale : {75, 450}) {
+            background.insert(QStringLiteral("blurScalePercent"), scale);
+            json.insert(QStringLiteral("background"), background);
+            QCOMPARE(drift::Project::fromJson(json).background().blurScalePercent, qBound(100, scale, 400));
+        }
     }
 
     {

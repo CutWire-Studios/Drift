@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls.Basic
 import Drift
 
 SettingsPage {
@@ -120,6 +121,32 @@ SettingsPage {
             onPressedChanged: {
                 if (!pressed)
                     EditorState.projectFile.setBackground({ kind: "blur", blurStrength: value })
+            }
+        }
+    }
+
+    SettingsRow {
+        id: blurScaleRow
+        title: qsTr("Blur scale")
+        searchId: "preview-blur-scale"
+        keywords: "fill blur background size zoom"
+        stacked: true
+        available: EditorState.projectFile.background.kind === "blur"
+        query: page.query
+
+        ThemedSlider {
+            width: parent.width
+            label: blurScaleRow.title
+            from: 100
+            to: 400
+            stepSize: 1
+            snapMode: Slider.SnapAlways
+            valueFormatter: function (v) { return Math.round(v) + "%" }
+            readonly property int savedScale: EditorState.projectFile.background.blurScalePercent ?? 100
+            value: savedScale
+            onPressedChanged: {
+                if (!pressed && blurScaleRow.available && value !== savedScale)
+                    EditorState.projectFile.setBackground({ blurScalePercent: value })
             }
         }
     }

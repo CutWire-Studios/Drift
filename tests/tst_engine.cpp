@@ -455,6 +455,7 @@ private slots:
     void filmBurnZeroIntensityUnchanged();
     void filmBurnAddsWarmLeakContribution();
     void blurredBackgroundCarriesLaneEffects();
+    void blurredBackgroundScaleCropsRotatedForeground();
     void shockwavePulseZeroStrengthPassthrough();
     void shockwavePulseChangesPixelsNearWavefront();
     void compositorCrossfadeBetweenShapeClips();
@@ -12539,6 +12540,80 @@ void EngineTest::blurredBackgroundCarriesLaneEffects()
     QVERIFY(plainBrightness > 0);
     QVERIFY2(gradedBrightness > plainBrightness + 20,
              qPrintable(QStringLiteral("%1 vs %2").arg(gradedBrightness).arg(plainBrightness)));
+}
+
+void EngineTest::blurredBackgroundScaleCropsRotatedForeground()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("No GPU compositor available");
+
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath(QStringLiteral("white.png"));
+    QImage white(64, 64, QImage::Format_RGB32);
+    white.fill(Qt::white);
+    QVERIFY(white.save(path, "PNG"));
+
+    drift::Project project;
+    project.setResolution(160, 128);
+    drift::Background background;
+    background.kind = drift::BackgroundKind::Blur;
+    background.blurStrength = 1.0;
+    project.setBackground(background);
+
+    drift::Clip clip;
+    clip.id = QStringLiteral("rotated");
+    clip.type = drift::ClipType::Image;
+    clip.path = path;
+    clip.frameW = white.width();
+    clip.frameH = white.height();
+    clip.timelineDuration = drift::secondsToUs(2.0);
+    clip.srcOut = clip.timelineDuration;
+    clip.rotation.setKeyframe(0, 45.0);
+    project.tracks() = {drift::Track{.type = drift::TrackType::Video, .clips = {clip}}};
+
+    drift::Clip incoming = clip;
+    incoming.id = QStringLiteral("incoming");
+    incoming.timelineStart = clip.timelineEnd();
+    incoming.rotation.setKeyframe(0, 0.0);
+    incoming.positionX.setKeyframe(0, 96.0);
+    project.tracks()[0].clips.append(incoming);
+    project.tracks()[0].transitions.append(drift::Transition{
+        .id = QStringLiteral("crossfade"), .fromClipId = clip.id, .toClipId = incoming.id,
+        .kindId = QStringLiteral("crossfade"), .durationUs = drift::secondsToUs(1.0),
+    });
+    project.ensureTrackIds();
+
+    FrameCompositor compositor;
+    compositor.setProject(&project);
+    FrameCompositor::RenderOptions exporting;
+    exporting.exporting = true;
+    const auto time = drift::secondsToUs(1.0);
+    const QImage original = compositor.compositeAt(time, exporting);
+    const QImage originalMid = compositor.compositeAt(clip.timelineEnd(), exporting);
+    const QPoint corner(8, 8);
+    QCOMPARE(original.size(), QSize(160, 128));
+    QCOMPARE(originalMid.size(), original.size());
+    QCOMPARE(qGray(original.pixel(corner)), 0);
+
+    background.blurScalePercent = 400;
+    project.setBackground(background);
+    compositor.setProject(&project);
+    const QImage zoomed = compositor.compositeAt(time, exporting);
+    QCOMPARE(zoomed.size(), original.size());
+    QCOMPARE(qGray(zoomed.pixel(corner)), 255);
+    const QRect opaqueForeground(64, 48, 32, 32);
+    QCOMPARE(zoomed.copy(opaqueForeground), original.copy(opaqueForeground));
+
+    FrameCompositor::RenderOptions halfPreview;
+    halfPreview.previewScale = 0.5;
+    const QImage preview = compositor.compositeAt(time, halfPreview);
+    QCOMPARE(preview.size(), QSize(80, 64));
+    QCOMPARE(preview.pixel(4, 4), zoomed.pixel(corner));
+
+    const QImage zoomedMid = compositor.compositeAt(clip.timelineEnd(), exporting);
+    QCOMPARE(zoomedMid.size(), originalMid.size());
+    QVERIFY(qGray(zoomedMid.pixel(corner)) > qGray(originalMid.pixel(corner)));
 }
 
 static drift::Effect makeShockwavePulseEffect()

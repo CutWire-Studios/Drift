@@ -2022,6 +2022,7 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
         scene.backgroundColor = QColor(0, 0, 0, 0);
         scene.backgroundBlur = true;
         scene.blurStrengthPx = bg.blurStrength;
+        scene.blurScalePercent = bg.blurScalePercent;
         scene.blurReferenceSize = QSize(projectWidth, projectHeight);
     } else if (bg.kind == drift::BackgroundKind::Transparent) {
         scene.backgroundColor = QColor(0, 0, 0, 0);

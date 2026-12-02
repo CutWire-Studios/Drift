@@ -2065,7 +2065,7 @@ bool drawBlurBackground(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget &out,
         return true;
     }
     const QPointF center = rect.center();
-    rect.setSize(cropSize);
+    rect.setSize(cropSize * (100.0 / scene.blurScalePercent));
     rect.moveCenter(center);
 
     const QRectF srcRect(rect.x() / canvasSize.width(), rect.y() / canvasSize.height(),
