@@ -4820,6 +4820,8 @@ void McpTest::inspectLabelsTracksStably()
 // passes, and says what was still running.
 void McpTest::waitIdleWaitsForBackgroundWork()
 {
+    // Before state: if a check fails early, ~JobRegistry waits for the jobs below, which read the flag.
+    std::atomic<bool> release{false};
     AssetLibrary library;
     AppController state(&library);
     drift::mcp::McpDispatcher dispatcher(&state);
@@ -4843,7 +4845,6 @@ void McpTest::waitIdleWaitsForBackgroundWork()
     QVERIFY(reply.value(QStringLiteral("waited")).toDouble() < 10.0);
 
     // One that doesn't: the timeout ends the wait, and the reply says what is still running.
-    std::atomic<bool> release{false};
     const QString id = state.jobRegistry()->start(QStringLiteral("test"), QString(), JobRegistry::Lane::Network,
                                                   [&](JobContext &job) {
                                                       while (!release.load() && !job.cancelled())
