@@ -16,6 +16,7 @@
 // caches have no other owner outside src/engine to ask. A one-line forwarder on GpuCompositor
 // would restore the boundary.
 #include "engine/color/CubeLut.h"
+#include "core/input/InputLog.h"
 #include "engine/face/tracking/FaceTrack.h"
 #include "playback/stats/PerfLog.h"
 
@@ -39,6 +40,16 @@ namespace {
 //
 // loadFaceTrackCached is a hash lookup once the file has been parsed, so this is cheap enough for
 // the clip map; only the first valid frame is inspected, since a bake never mixes the two.
+// Whether a recording's pointer sidecar is there. Stats the file rather than parsing it: the
+// inspector asks this for every clip it shows, on the GUI thread.
+bool hasInputLogFor(const QString &mediaPath)
+{
+    if (mediaPath.isEmpty())
+        return false;
+    const QString sidecar = drift::inputLogPathFor(mediaPath);
+    return !sidecar.isEmpty() && QFileInfo::exists(sidecar);
+}
+
 bool faceTrackHasContours(const QString &path)
 {
     if (path.isEmpty())
@@ -1045,6 +1056,10 @@ QVariantMap AppController::clipToMap(const drift::Clip &clip, const drift::Clip 
         {QStringLiteral("mask"), maskToMap(maskHost ? maskHost->mask : clip.mask,
                                            maskHost ? maskHost->timelineStart : clip.timelineStart)},
         {QStringLiteral("hasFaceTrack"), !face.faceTrackPath.isEmpty()},
+        // Whether the clip carries the pointer activity Drift recorded alongside it, which
+        // is what zoom_to_clicks reads. Derived from the media path rather than stored, so a
+        // recording and its sidecar cannot drift apart.
+        {QStringLiteral("hasInputLog"), hasInputLogFor(clip.path)},
         {QStringLiteral("faceTrackHasContours"), faceTrackHasContours(face.faceTrackPath)},
         {QStringLiteral("faceTrackHasMesh"), faceTrackHasMesh(face.faceTrackPath)},
         {QStringLiteral("faceTrackFaceCount"), faceTrackFaceCount(face.faceTrackPath)},
