@@ -82,7 +82,8 @@
       "environment": {
         "ASAN_OPTIONS": "detect_leaks=1:abort_on_error=1:detect_stack_use_after_return=1:check_initialization_order=1",
         "LSAN_OPTIONS": "suppressions=${sourceDir}/tools/sanitizers/lsan.supp:print_suppressions=0",
-        "UBSAN_OPTIONS": "print_stacktrace=1:halt_on_error=1:suppressions=${sourceDir}/tools/sanitizers/ubsan.supp"
+        "UBSAN_OPTIONS": "print_stacktrace=1:halt_on_error=1:suppressions=${sourceDir}/tools/sanitizers/ubsan.supp",
+        "QT_AUDIO_BACKEND": "pulseaudio"
       }
     },
     {
