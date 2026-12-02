@@ -825,6 +825,18 @@ Item {
             }
 
             SearchAnchor {
+                searchId: "transform-auto-zoom"
+                title: qsTr("Zoom to clicks")
+                keywords: "zoom clicks pointer screen recording push in auto"
+                target: autoZoomSection
+            }
+            AutoZoomSection {
+                id: autoZoomSection
+                width: parent.width
+                clipDataRevision: root.clipDataRevision
+            }
+
+            SearchAnchor {
                 searchId: "transform-reset-size"
                 title: qsTr("Reset all")
                 keywords: "fit position size transform opacity rotation flip"
