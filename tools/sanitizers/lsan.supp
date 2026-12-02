@@ -15,5 +15,7 @@ leak:vsReadLocalMotionsFile
 # alive past process exit.
 leak:iHD_drv_video.so
 
-# QJsonObject::toVariantMap leaks short strings inside Qt on this Qt build.
+# Not a Qt or ThemeManager leak: tst_thememanager's shared QQmlEngine is deliberately never
+# deleted, and the theme strings it bound (built by QJsonObject::toVariantMap) stay referenced
+# only from that engine. The engine's own blocks are covered by libQt6Qml.so above.
 leak:QCborValue::toVariant
