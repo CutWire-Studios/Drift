@@ -231,24 +231,44 @@ RunState *state(lua_State *L)
     return s;
 }
 
-int luaData(lua_State *L)
+// Pushes the rows, or the error message and returns false.
+bool pushData(lua_State *L, const char *file)
 {
     RunState *s = state(L);
-    const QString name = QString::fromUtf8(luaL_checkstring(L, 1));
-    if (name.contains(QLatin1String("..")) || name.startsWith(QLatin1Char('/')))
-        return luaL_error(L, "data file names stay inside data/");
-    const QString path = QStringLiteral("data/") + name;
-    if (!s->input->data.contains(path))
-        return luaL_error(L, "no such data file: %s", qPrintable(path));
-    const QByteArray bytes = s->input->data.value(path);
-    s->dataBytes += int(bytes.size());
-    if (s->dataBytes > kMaxDataBytes)
-        return luaL_error(L, "data files are too large to load");
+    const QString name = QString::fromUtf8(file);
     QString error;
-    const QJsonArray rows = parseDataRows(name, bytes, &error);
-    if (!error.isEmpty())
-        return luaL_error(L, "%s: %s", qPrintable(path), qPrintable(error));
-    pushJson(L, rows);
+    const QString path = QStringLiteral("data/") + name;
+    if (name.contains(QLatin1String("..")) || name.startsWith(QLatin1Char('/'))) {
+        error = QStringLiteral("data file names stay inside data/");
+    } else if (!s->input->data.contains(path)) {
+        error = QStringLiteral("no such data file: ") + path;
+    } else {
+        const QByteArray bytes = s->input->data.value(path);
+        s->dataBytes += int(bytes.size());
+        if (s->dataBytes > kMaxDataBytes) {
+            error = QStringLiteral("data files are too large to load");
+        } else {
+            const QJsonArray rows = parseDataRows(name, bytes, &error);
+            if (error.isEmpty()) {
+                pushJson(L, rows);
+                return true;
+            }
+            error = path + QStringLiteral(": ") + error;
+        }
+    }
+    luaL_where(L, 1);
+    lua_pushstring(L, error.toUtf8().constData());
+    lua_concat(L, 2);
+    return false;
+}
+
+int luaData(lua_State *L)
+{
+    // Lua is built as C, so lua_error longjmps: no C++ object with a destructor may be alive in a
+    // frame it unwinds. pushData builds the message and returns before the error is raised.
+    const char *file = luaL_checkstring(L, 1);
+    if (!pushData(L, file))
+        return lua_error(L);
     return 1;
 }
 
