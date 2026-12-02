@@ -119,6 +119,7 @@ The Android `versionCode` comes from the CMake version (major*10000 + minor*100 
 - `scripts/dev/` holds stdlib-only helpers for this work. Each has `--help`:
   - `jobs.py`: the job count above
   - `previews.py`, `smoke_load.py`: QML checks
+  - `lint.py`: clang-tidy, clazy and qmllint on changed files
   - `pre_pr.py`: mechanical PR checks
   - `i18n_diff.py`: catalogue changes
   - `logcat_qml.py`: Android QML errors
@@ -128,6 +129,13 @@ The Android `versionCode` comes from the CMake version (major*10000 + minor*100 
   `QT_QPA_PLATFORM=offscreen` (Mesa offscreen has no usable GL, so compositor tests compare
   against a null frame). Headless:
   `QT_QPA_PLATFORM=xcb xvfb-run -a -s "-screen 0 1280x1024x24" ctest --test-dir build --output-on-failure`
+- **Linting:** `python3 scripts/dev/lint.py` runs clang-tidy (`.clang-tidy`), clazy
+  (`cmake/clazy-checks.txt`) and qmllint (`.qmllint.ini`) on the files changed against `origin/main`
+  (`--all` for the tree, `--only cpp|clazy|qml`). It needs a build directory configured with
+  `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON` and built, so the generated sources exist. The CI `lint` job
+  runs the same script and fails on bug-finding clang-tidy groups (`WarningsAsErrors`), any clazy
+  finding and qmllint `error` categories; naming and performance findings only warn. Suppress a
+  false positive on its line with `// NOLINT(check-name): reason`, never a blanket `NOLINT`.
 - Local builds run lupdate (`DRIFT_AUTO_UPDATE_TRANSLATIONS`), and the `Translations` test
   regenerates catalogues. Both rewrite `i18n/*.ts`. Run `git checkout -- i18n` unless you meant to
   change them.

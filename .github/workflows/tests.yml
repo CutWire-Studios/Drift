@@ -326,6 +326,144 @@ jobs:
           key-prefix: ccache-tests-linux-
           max-size: 1G
 
+  # clang-tidy, clazy and qmllint on the files this change touches (scripts/dev/lint.py). Errors
+  # are the bug-finding groups in .clang-tidy, the clazy list in cmake/clazy-checks.txt and the
+  # "error" categories in .qmllint.ini; anything else is printed but does not fail the job.
+  # Same runner, compiler, Qt and Skia as the CTest job so the Skia cache is shared, but nothing
+  # is compiled: clang-tidy needs the generated sources (moc, qmltyperegistrar), so only the
+  # autogen targets are built.
+  lint:
+    name: Lint
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      # Full history: lint.py diffs against the merge-base with the target branch.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install native build dependencies
+        timeout-minutes: 10
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/*microsoft* /etc/apt/sources.list.d/*azure-cli*
+          printf '%s\n' 'Acquire::http::Timeout "10";' 'Acquire::https::Timeout "10";' \
+            'Acquire::Retries "2";' 'APT::Acquire::Retries "2";' \
+            | sudo tee /etc/apt/apt.conf.d/99-ci-timeouts >/dev/null
+          {
+            curl -fsSL --max-time 8 http://mirrors.ubuntu.com/mirrors.txt || true
+            echo "http://us.archive.ubuntu.com/ubuntu/"
+            echo "http://security.ubuntu.com/ubuntu/"
+          } | sed 's:/*$:/:' \
+            | grep -vi 'azure.archive.ubuntu.com' \
+            | grep -viE '^https?://archive\.ubuntu\.com/' \
+            | awk 'NF && !seen[$0]++' \
+            | awk '{ printf "%s\tpriority:%d\n", $0, NR }' \
+            | sudo tee /etc/apt/apt-mirrors.txt
+          sudo apt-get update -o Acquire::Retries=3
+          sudo apt-get install -y -o Acquire::Retries=3 \
+            build-essential ninja-build pkg-config git \
+            libgl1-mesa-dev libegl1-mesa-dev libglib2.0-dev libdbus-1-dev \
+            libzstd-dev libssl-dev libsoundtouch-dev zlib1g-dev \
+            libpulse-dev libasound2-dev \
+            libfontconfig1-dev libfreetype6-dev libxkbcommon-dev libxkbcommon-x11-dev \
+            clang-15 clang-tidy-15 clazy lld libharfbuzz-dev libicu-dev libexpat1-dev libpng-dev \
+            libx11-dev libx11-xcb-dev libxext-dev libxfixes-dev libxi-dev libxrender-dev \
+            libxcb1-dev libxcb-glx0-dev libxcb-keysyms1-dev libxcb-image0-dev libxcb-shm0-dev \
+            libxcb-icccm4-dev libxcb-sync-dev libxcb-xfixes0-dev libxcb-shape0-dev \
+            libxcb-randr0-dev libxcb-render-util0-dev libxcb-xinerama0-dev libxcb-cursor-dev
+          # lint.py looks the tools up by their plain names.
+          sudo ln -sf "$(command -v clang-tidy-15)" /usr/local/bin/clang-tidy
+          clang-tidy --version
+          clazy-standalone --version
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: linux
+          target: desktop
+          arch: linux_gcc_64
+          modules: ${{ env.QT_MODULES }}
+          cache: true
+          add-tools-to-path: true
+
+      - name: Cache FetchContent dependencies
+        uses: actions/cache@v4
+        with:
+          path: .deps
+          key: v2-deps-linux-${{ hashFiles('CMakeLists.txt') }}
+
+      # Same key and build as the CTest job's Skia: the headers have to be there to configure.
+      - name: Restore Skia
+        id: skia-cache
+        uses: actions/cache@v4
+        with:
+          path: third_party/prebuilt/skia/linux-x64
+          key: v2-skia-tests-linux-x64-${{ hashFiles('third_party/build-skia.sh') }}
+
+      - name: Build Skia
+        if: steps.skia-cache.outputs.cache-hit != 'true'
+        run: |
+          JOBS="$(nproc)" CC=clang-15 CXX=clang++-15 third_party/build-skia.sh linux-x64
+          rm -rf third_party/src
+
+      - name: Fetch pinned FFmpeg
+        shell: bash
+        run: |
+          rm -rf "${GITHUB_WORKSPACE}/.deps/ffmpeg"
+          mkdir -p "${GITHUB_WORKSPACE}/.deps/ffmpeg"
+          curl -fsSL "https://github.com/${FFMPEG_REPO}/releases/download/${FFMPEG_TAG}/ffmpeg-${FFMPEG_TAG}-linux64-gpl-shared.tar.xz" \
+            | tar -xJf - --strip-components=1 -C "${GITHUB_WORKSPACE}/.deps/ffmpeg"
+
+      # clang, because the compile database is read by clang-tidy and clazy: gcc-only flags would
+      # make them stop on the first file. Tests and tools are not linted, so they are not configured.
+      - name: Configure
+        run: |
+          export PKG_CONFIG_PATH="${GITHUB_WORKSPACE}/.deps/ffmpeg/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+          cmake -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_C_COMPILER=clang-15 \
+            -DCMAKE_CXX_COMPILER=clang++-15 \
+            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+            -DCMAKE_PREFIX_PATH="${QT_ROOT_DIR};${GITHUB_WORKSPACE}/.deps/ffmpeg" \
+            -DFETCHCONTENT_BASE_DIR="${FETCHCONTENT_BASE_DIR}" \
+            -DDRIFT_BUNDLE_ONNXRUNTIME=OFF \
+            -DDRIFT_WITH_SKIA=ON \
+            -DDRIFT_QML_CACHEGEN=OFF \
+            -DDRIFT_PCH=OFF \
+            -DDRIFT_BUILD_TESTS=OFF \
+            -DDRIFT_BUILD_TOOLS=OFF \
+            -DDRIFT_LINKER=lld
+
+      # What the compile database's sources include but git does not hold: moc output and
+      # ui headers from the autogen targets, and the qmltypes file qmllint imports the Drift
+      # module from.
+      - name: Generate sources
+        run: |
+          cmake --build build --parallel --target \
+            driftcore_autogen driftaudiodsp_autogen driftprocedural_autogen driftforge_autogen \
+            driftengine_autogen driftsurfaces_autogen driftapp_autogen drift_autogen \
+            drift_qmltyperegistration
+
+      - name: Lint changed files
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT_NAME" = pull_request ]; then
+            base="origin/${BASE_REF}"
+          elif [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != 0000000000000000000000000000000000000000 ] \
+               && git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
+            base="$BEFORE_SHA"
+          else
+            base="origin/main"
+          fi
+          python3 scripts/dev/lint.py --base "$base" --require-clazy
+
   # The macOS runner is the reason this job exists rather than trusting the Linux one. glibc's
   # allocator leaves a freed block byte-identical, so a use-after-free through a stale
   # `Track &`/`Clip &` reads back the right answer there and the suite stays green; macOS

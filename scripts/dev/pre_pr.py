@@ -103,9 +103,21 @@ def added_lines(base: str, pathspec: str) -> list[tuple[str, str]]:
     return out
 
 
+def check_lint(base: str, build_dir: str) -> tuple[str, list[str]]:
+    out = subprocess.run([sys.executable, str(ROOT / "scripts" / "dev" / "lint.py"), "--base", base,
+                          "--build-dir", build_dir], capture_output=True, text=True)
+    if out.returncode == 0:
+        return "PASS", []
+    if out.returncode == 1:
+        findings = [line for line in out.stdout.splitlines() if re.match(r"\S+:\d+: ", line) and "(warning)" not in line]
+        return "FAIL", findings[:30] + (["... see scripts/dev/lint.py"] if len(findings) > 30 else [])
+    return "WARN", ["lint did not run: " + (out.stderr.strip().splitlines() or ["unknown error"])[-1]]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--base", help="base ref (default origin/main, else main)")
+    ap.add_argument("--build-dir", default="build", help="build directory for lint.py (default build)")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
     base = args.base or default_base()
@@ -138,6 +150,8 @@ def main() -> int:
     effects = sorted({f for f in added if f.startswith(EFFECT_DIRS)})
     checks.append(("effect files", "WARN" if effects else "PASS",
                    (["PR must say: engine change (which, why) or belongs in Drift-Addons"] + effects) if effects else []))
+
+    checks.append(("lint (clang-tidy, clazy, qmllint)", *check_lint(base, args.build_dir)))
 
     dirty = git("status", "--porcelain").splitlines()
     checks.append(("working tree clean", "WARN" if dirty else "PASS",
