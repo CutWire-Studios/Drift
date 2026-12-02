@@ -179,11 +179,17 @@ in when `DRIFT_QML_PREVIEWS` is on, which is the default for Debug builds (deskt
 - **Layout:** `src/` is `app/` > `ui/` > `playback/` > `engine/` > `core/`, with nested domain
   folders. `core` and `engine` don't include `app`, `ui` or `playback`. Includes are relative to
   `src/` (`"engine/render2d/skia/SkiaRuntime.h"`). Put new files in the matching folder.
-- **Registering QML types:** `QML_ELEMENT` alone is not enough. `main.cpp` registers the Drift
-  singletons first, so `qml_register_types_Drift()` never runs. Each new C++ QML type needs an
-  explicit `qmlRegisterType` / `qmlRegisterUncreatableType` in `src/app/main.cpp`. qmltyperegistrar
-  emits basename-only includes, so a QML-registered header outside the dirs listed in
-  `target_include_directories(drift PRIVATE ...)` needs its dir added there.
+- **Registering QML types:** C++ types are registered by the `Drift` QML module (`qt_add_qml_module`
+  in `CMakeLists.txt`), never with `qmlRegister*` in `main.cpp`. Put `QML_ELEMENT` (or
+  `QML_NAMED_ELEMENT(Name)`, plus `QML_UNCREATABLE("reason")` for types QML must not create) in the
+  header of a class compiled into the `drift` target, and make sure the header is in the `drift`
+  sources and its directory is in `target_include_directories(drift PRIVATE ...)`, because
+  qmltyperegistrar emits basename-only includes. A class in a static library (`driftapp`,
+  `driftsurfaces`) gets a `QML_FOREIGN` wrapper in `src/app/QmlForeignTypes.h` instead. An object
+  `main()` owns and QML reaches by name is a singleton: add a `DRIFT_QML_INSTANCE_SINGLETON` line
+  there and assign its `instance` in `main()` before the engine loads QML. A default-constructible
+  singleton uses `QML_SINGLETON`; one that wraps an existing object needs `static T *create(QQmlEngine *, QJSEngine *)`
+  returning that object with `QJSEngine::CppOwnership`.
 - **Controllers:** feature state lives in controllers owned by `AppController` and exposed as
   `CONSTANT` `Q_PROPERTY`s (`EditorState.bin`, `EditorState.subtitles`, ...). Don't add forwarding
   shims to `AppController`, and keep MCP tool names and schemas stable. A new `src/app` controller

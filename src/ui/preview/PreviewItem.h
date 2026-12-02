@@ -5,6 +5,7 @@
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QSize>
+#include <QtQml/qqmlregistration.h>
 
 class PlaybackEngine;
 
@@ -19,6 +20,7 @@ class PlaybackEngine;
 class PreviewItem : public QQuickItem
 {
     Q_OBJECT
+    QML_ELEMENT
 
     Q_PROPERTY(PlaybackEngine *playback READ playback WRITE setPlayback NOTIFY playbackChanged)
     // PreviewStream: 0 is the scene camera's picture, 1 the editor's free viewpoint. Only a

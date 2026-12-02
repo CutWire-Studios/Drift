@@ -16,13 +16,15 @@ Expose this C++ type to QML: $ARGUMENTS
 3. Add the sources to `CMakeLists.txt` in the matching list: UI items in `qt_add_executable(drift ...)`,
    app code in `target_sources(driftapp PRIVATE ...)`. A new `src/app` controller also goes in
    the `tst_mcp` source list in `tests/CMakeLists.txt`.
-4. Register it explicitly in `src/app/main.cpp`, next to the other `qmlRegisterType<...>("Drift", 1, 0, "Name")`
-   calls (use `qmlRegisterUncreatableType` for types QML must not create). `QML_ELEMENT` alone is
-   not enough, because the Drift singletons are registered first and `qml_register_types_Drift()`
-   never runs. Add the `#include` with a `src/`-relative path.
-5. If the header uses `QML_ELEMENT` and lives in a dir that isn't in
-   `target_include_directories(drift PRIVATE ...)`, add that dir there: qmltyperegistrar emits
-   basename-only includes.
+4. Register it through the Drift QML module, not with `qmlRegister*` in `main.cpp`. Put `QML_ELEMENT`
+   (or `QML_NAMED_ELEMENT(Name)`; add `QML_UNCREATABLE("reason")` for types QML must not create) in the
+   class, with `#include <QtQml/qqmlregistration.h>`. For a class in a static library (`driftapp`,
+   `driftsurfaces`) add a `QML_FOREIGN` wrapper to `src/app/QmlForeignTypes.h` instead. For an
+   object `main()` owns, add a `DRIFT_QML_INSTANCE_SINGLETON(...)` line there and assign
+   `qmlforeign::<Wrapper>::instance = &obj;` in `main()` before the engine loads QML.
+5. Make sure the header is in the `drift` target's sources (`qt_add_executable(drift ...)` or
+   `qt_add_qml_module(drift SOURCES ...)`) and its dir is in `target_include_directories(drift PRIVATE ...)`:
+   qmltyperegistrar emits basename-only includes.
 6. Use it from QML, then add a `<Name>_Preview.qml` fixture for the component that shows it, and
    check it with `/qml-preview` and `/smoke-load`. "X is not a type" means step 4 is missing.
 7. Add a unit test for the C++ logic in the closest `tests/tst_*.cpp`, then `/build` and `/test`.

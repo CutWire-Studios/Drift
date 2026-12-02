@@ -1,5 +1,6 @@
 #include "engine/encode/writers/AudioFileWriter.h"
 #include "core/base/CacheRoot.h"
+#include "app/QmlForeignTypes.h"
 #include "app/bin/MediaBinController.h"
 #include "app/editor/PreferencesController.h"
 #include "app/forge/AudioForgeController.h"
@@ -948,36 +949,6 @@ int main(int argc, char *argv[])
     drift::ReverseProxyCache::instance().load();
     drift::ReverseProxyCache::instance().sweep(drift::ReverseProxyCache::kDefaultMaxBytes);
 
-    qmlRegisterType<PreviewItem>("Drift", 1, 0, "PreviewItem");
-    qmlRegisterType<TimelineViewState>("Drift", 1, 0, "TimelineViewState");
-    qmlRegisterType<TimelineTrackItem>("Drift", 1, 0, "TimelineTrackClips");
-    qmlRegisterType<KeyframeSelection>("Drift", 1, 0, "KeyframeSelection");
-    qmlRegisterType<KeyframeTimeView>("Drift", 1, 0, "KeyframeTimeView");
-    qmlRegisterType<KeyframeRowsModel>("Drift", 1, 0, "KeyframeRowsModel");
-    qmlRegisterType<KeyframeCurvesModel>("Drift", 1, 0, "KeyframeCurvesModel");
-    qmlRegisterType<KeyframeInteraction>("Drift", 1, 0, "KeyframeInteraction");
-    qmlRegisterType<BrushStrokeItem>("Drift", 1, 0, "BrushStrokeItem");
-    qmlRegisterType<ToolCursor>("Drift", 1, 0, "ToolCursor");
-    qmlRegisterType<drift::manip::ClipFrameMapperItem>("Drift", 1, 0, "ClipFrameMapper");
-    qmlRegisterType<drift::manip::StrokeSmoother>("Drift", 1, 0, "StrokeSmoother");
-    qmlRegisterType<drift::manip::CurveGraphModel>("Drift", 1, 0, "CurveGraphModel");
-    qmlRegisterUncreatableMetaObject(drift::manip::ManipModifiers::staticMetaObject, "Drift", 1, 0,
-                                     "ManipModifiers", QStringLiteral("Obtained from Manip.fromQtFlags"));
-    qmlRegisterUncreatableType<drift::manip::DragSession>("Drift", 1, 0, "DragSession",
-                                                          QStringLiteral("Use EditorState.drag"));
-    qmlRegisterSingletonType<drift::manip::ManipService>(
-        "Drift", 1, 0, "Manip", [](QQmlEngine *, QJSEngine *) { return new drift::manip::ManipService; });
-    qmlRegisterType<PolylineDraft>("Drift", 1, 0, "PolylineDraft");
-    qmlRegisterType<ColorWheelPad>("Drift", 1, 0, "ColorWheelPad");
-    qmlRegisterType<ProceduralHighlighter>("Drift", 1, 0, "ProceduralHighlighter");
-    qmlRegisterType<CurvePlot>("Drift", 1, 0, "CurvePlot");
-    qmlRegisterType<KeyframeLanesItem>("Drift", 1, 0, "KeyframeLanesItem");
-    qmlRegisterType<KeyframeCurvesItem>("Drift", 1, 0, "KeyframeCurvesItem");
-    qmlRegisterType<TrackerOverlayItem>("Drift", 1, 0, "TrackerOverlayItem");
-    qmlRegisterType<ConfidenceStripItem>("Drift", 1, 0, "ConfidenceStripItem");
-    qmlRegisterType<NodeGridItem>("Drift", 1, 0, "NodeGridItem");
-    qmlRegisterUncreatableType<NodeGraphController>("Drift", 1, 0, "NodeGraphController",
-                                                     QStringLiteral("Subclassed by the graph workspaces"));
     TimelineTrackItem::installAccessibility();
 
     step(StartupSplash::tr("Starting the playback and audio engines…"), 0.12);
@@ -1030,48 +1001,39 @@ int main(int argc, char *argv[])
     editorState.setMarketplace(market.context());
     DownloadCenter *downloads = DownloadCenter::instance();
     bridgeUpdates(downloads, &updateChecker);
-    qmlRegisterSingletonInstance("Drift", 1, 0, "AssetLibrary", &assetLibrary);
-    qmlRegisterSingletonInstance("Drift", 1, 0, "BinFolderModel", editorState.bin()->folderModel());
-    qmlRegisterSingletonInstance("Drift", 1, 0, "EditorState", &editorState);
-    qmlRegisterSingletonInstance("Drift", 1, 0, "ProceduralEditor", &proceduralEditor);
-    qmlRegisterSingletonInstance("Drift", 1, 0, "Forge", &forge);
-    qmlRegisterSingletonInstance("Drift", 1, 0, "AudioForge", &audioForge);
-    qmlRegisterSingletonInstance("Drift", 1, 0, "AppController", &editorState);
-    qmlRegisterSingletonInstance("Drift", 1, 0, "FileDialogs", &fileDialogs);
-    qmlRegisterSingletonInstance("Drift", 1, 0, "Addons", &addonManager);
-    qmlRegisterSingletonInstance("Drift", 1, 0, "StockInstaller", &market.stock);
-    qmlRegisterSingletonInstance("Drift", 1, 0, "CommunityInstaller", &market.community);
-    qmlRegisterSingletonInstance("Drift", 1, 0, "MarketInstall", &market.router);
-    qmlRegisterSingletonInstance("Drift", 1, 0, "DriftAssets", &market.driftAssets);
-    qmlRegisterSingletonInstance("Drift", 1, 0, "Sfx", &market.sfx);
-    qmlRegisterSingletonInstance("Drift", 1, 0, "Marketplace", &market.manifest);
-    qmlRegisterType<MarketSourceBrowser>("Drift", 1, 0, "MarketSourceBrowser");
-    qmlRegisterType<MarketItemLoader>("Drift", 1, 0, "MarketItemLoader");
-    qmlRegisterSingletonInstance("Drift", 1, 0, "Downloads", downloads);
-    qmlRegisterSingletonInstance("Drift", 1, 0, "Updates", &updateChecker);
-    qmlRegisterSingletonInstance("Drift", 1, 0, "LayoutMemory", &layoutStore);
-    qmlRegisterSingletonInstance("Drift", 1, 0, "Workspaces", &workspaceStore);
+    qmlforeign::AssetLibraryQml::instance = &assetLibrary;
+    qmlforeign::BinFolderModelQml::instance = editorState.bin()->folderModel();
+    qmlforeign::EditorStateQml::instance = &editorState;
+    qmlforeign::ProceduralEditorQml::instance = &proceduralEditor;
+    qmlforeign::ForgeQml::instance = &forge;
+    qmlforeign::AudioForgeQml::instance = &audioForge;
+    qmlforeign::AppControllerQml::instance = &editorState;
+    qmlforeign::FileDialogsQml::instance = &fileDialogs;
+    qmlforeign::AddonsQml::instance = &addonManager;
+    qmlforeign::StockInstallerQml::instance = &market.stock;
+    qmlforeign::CommunityInstallerQml::instance = &market.community;
+    qmlforeign::MarketInstallQml::instance = &market.router;
+    qmlforeign::DriftAssetsQml::instance = &market.driftAssets;
+    qmlforeign::SfxQml::instance = &market.sfx;
+    qmlforeign::MarketplaceQml::instance = &market.manifest;
+    qmlforeign::DownloadsQml::instance = downloads;
+    qmlforeign::UpdatesQml::instance = &updateChecker;
+    qmlforeign::LayoutMemoryQml::instance = &layoutStore;
+    qmlforeign::WorkspacesQml::instance = &workspaceStore;
     searchIndex.setSources(&editorState, &workspaceStore, &addonManager, ThemeManager::shared());
-    qmlRegisterSingletonInstance("Drift", 1, 0, "SearchIndex", &searchIndex);
-    qmlRegisterSingletonInstance("Drift", 1, 0, "Haptics", &haptics);
+    qmlforeign::SearchIndexQml::instance = &searchIndex;
+    qmlforeign::HapticsQml::instance = &haptics;
 #if !defined(Q_OS_ANDROID) && !defined(Q_OS_WASM)
-    qmlRegisterSingletonInstance("Drift", 1, 0, "RenderQueue", &renderQueue);
-    qmlRegisterSingletonInstance("Drift", 1, 0, "RenderFarm", &renderFarm);
+    qmlforeign::RenderQueueQml::instance = &renderQueue;
+    qmlforeign::RenderFarmQml::instance = &renderFarm;
     renderFarm.restore();
 #endif
-    qmlRegisterSingletonInstance("Drift", 1, 0, "PointerDevices", &pointerDevices);
-    qmlRegisterSingletonInstance("Drift", 1, 0, "PointerLock", &pointerLock);
-    qmlRegisterSingletonInstance("Drift", 1, 0, "Gamepad", &gamepad);
-    qmlRegisterSingletonInstance("Drift", 1, 0, "SurfaceHub", &surfaceHub);
-    qmlRegisterSingletonInstance("Drift", 1, 0, "PlatformDrag", &platformDrag);
-    qmlRegisterSingletonInstance("Drift", 1, 0, "CrashReports", &crashReporter);
-    // QML_ELEMENT on ThemeManager is recorded in qml_register_types_Drift(), and
-    // that callback runs only when an import is the first thing to touch the
-    // Drift URI. The registrations above create the module first, so the
-    // callback never runs and QML reports ThemeManager as undefined. Publish
-    // it here, the same way as the other singletons.
-    ThemeManager::registerSingleton();
-    WindowBackdrop::registerSingleton();
+    qmlforeign::PointerDevicesQml::instance = &pointerDevices;
+    qmlforeign::PointerLockQml::instance = &pointerLock;
+    qmlforeign::GamepadQml::instance = &gamepad;
+    qmlforeign::SurfaceHubQml::instance = &surfaceHub;
+    qmlforeign::PlatformDragQml::instance = &platformDrag;
+    qmlforeign::CrashReportsQml::instance = &crashReporter;
     // DRIFT_THEME is a session-only override. ThemeManager applies it after the
     // persisted selection and does not write Theme/selection. setVariant, which
     // Theme.qml calls at startup and when the light/dark toggle changes, leaves

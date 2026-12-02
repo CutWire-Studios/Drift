@@ -24,6 +24,19 @@
 
 #include "ui/theme/ThemeManager.h"
 
+namespace {
+// The app gets ThemeManager from the Drift QML module (ThemeManager::create); a test process has
+// no such module, so it publishes the same instance by hand, once.
+void registerThemeManager()
+{
+    static const bool registered = [] {
+        qmlRegisterSingletonInstance("Drift", 1, 0, "ThemeManager", ThemeManager::shared());
+        return true;
+    }();
+    Q_UNUSED(registered);
+}
+} // namespace
+
 class ThemeManagerTest : public QObject
 {
     Q_OBJECT
@@ -40,7 +53,7 @@ private slots:
     void extendsCycleDoesNotHang();
     void invalidThemeFallsBack();
     void singletonRegistrationExposesThemeManager();
-    void mainRegistersThemeManager();
+    void mainAppliesThemeOverride();
     void liveBindingUpdates();
     void componentTokenUpdatesLive();
     void themeSlotOverrideFollowsTrust();
@@ -385,8 +398,7 @@ void ThemeManagerTest::invalidThemeFallsBack()
 
 void ThemeManagerTest::singletonRegistrationExposesThemeManager()
 {
-    // Same call main() makes. This test does not register the type itself.
-    ThemeManager::registerSingleton();
+    registerThemeManager();
     QVERIFY(ThemeManager::shared()->loadTheme(QStringLiteral("dark")));
 
     QQmlEngine &engine = *sharedEngine();
@@ -403,26 +415,18 @@ QtObject {
     delete object;
 }
 
-void ThemeManagerTest::mainRegistersThemeManager()
+void ThemeManagerTest::mainAppliesThemeOverride()
 {
-    // Drift is an executable-backed module, so a test process cannot import the
-    // app's plugin. The guard is that main() goes through registerSingleton(),
-    // which singletonRegistrationExposesThemeManager() actually loads QML through.
     QFile mainFile(QStringLiteral(DRIFT_MAIN_CPP));
     QVERIFY2(mainFile.open(QIODevice::ReadOnly | QIODevice::Text), qPrintable(mainFile.errorString()));
     const QString source = QString::fromUtf8(mainFile.readAll());
-    QVERIFY(source.contains(QStringLiteral("ThemeManager::registerSingleton()")));
     QVERIFY(source.contains(QStringLiteral("qEnvironmentVariable(\"DRIFT_THEME\")")));
     QVERIFY(source.contains(QStringLiteral("applySessionOverride")));
-    const int registerAt = source.indexOf(QStringLiteral("ThemeManager::registerSingleton()"));
-    const int overrideAt = source.indexOf(QStringLiteral("applySessionOverride"));
-    QVERIFY(registerAt >= 0);
-    QVERIFY(overrideAt > registerAt);
 }
 
 void ThemeManagerTest::liveBindingUpdates()
 {
-    ThemeManager::registerSingleton();
+    registerThemeManager();
     ThemeManager *manager = ThemeManager::shared();
     QVERIFY(manager->loadTheme(QStringLiteral("dark")));
 
@@ -480,7 +484,7 @@ QtObject {
 
 void ThemeManagerTest::componentTokenUpdatesLive()
 {
-    ThemeManager::registerSingleton();
+    registerThemeManager();
     ThemeManager *manager = ThemeManager::shared();
     QVERIFY(manager->loadTheme(QStringLiteral("dark")));
 
@@ -539,7 +543,7 @@ void ThemeManagerTest::themeSlotOverrideFollowsTrust()
     QCOMPARE(file.write(body), body.size());
     file.close();
 
-    ThemeManager::registerSingleton();
+    registerThemeManager();
     ThemeManager *manager = ThemeManager::shared();
     QVERIFY(manager->loadTheme(QStringLiteral("slotpack")));
     QVERIFY(!manager->isThemeTrusted(QStringLiteral("slotpack")));
@@ -1339,7 +1343,7 @@ void ThemeManagerTest::darkModeBindingDoesNotLoop()
         QCOMPARE(followsSpy.count(), 4);
     }
 
-    ThemeManager::registerSingleton();
+    registerThemeManager();
     ThemeManager *manager = ThemeManager::shared();
     QVERIFY(manager->select(QStringLiteral("system")));
     manager->setVariant(QStringLiteral("dark"));

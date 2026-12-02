@@ -4,6 +4,7 @@
 #include <QObject>
 #include <QPointF>
 #include <QVariantList>
+#include <QtQml/qqmlregistration.h>
 
 // A polyline placed one click at a time in frame pixels (the polygon mask tool and the planar
 // tracker's corners). The overlay owns the drawing; this owns the vertices, the 45-degree
@@ -11,6 +12,7 @@
 class PolylineDraft : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
 
     Q_PROPERTY(QList<QPointF> points READ points NOTIFY pointsChanged)
     Q_PROPERTY(int count READ count NOTIFY pointsChanged)

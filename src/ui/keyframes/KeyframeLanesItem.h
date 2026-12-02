@@ -7,6 +7,7 @@
 #include <QPointer>
 #include <QQuickPaintedItem>
 #include <QVariantMap>
+#include <QtQml/qqmlregistration.h>
 
 class KeyframeController;
 class KeyframeRowsModel;
@@ -20,6 +21,7 @@ class KeyframeTimeView;
 class KeyframeLanesItem : public QQuickPaintedItem
 {
     Q_OBJECT
+    QML_ELEMENT
 
     Q_PROPERTY(KeyframeRowsModel *rows READ rows WRITE setRows NOTIFY rowsSourceChanged)
     Q_PROPERTY(KeyframeSelection *selection READ selection WRITE setSelection NOTIFY selectionSourceChanged)

@@ -4,6 +4,7 @@
 
 #include <QCoreApplication>
 #include <QOperatingSystemVersion>
+#include <QJSEngine>
 #include <QPointer>
 #include <QQuickWindow>
 #include <QSettings>
@@ -89,13 +90,11 @@ WindowBackdrop *WindowBackdrop::shared()
     return &instance;
 }
 
-void WindowBackdrop::registerSingleton()
+WindowBackdrop *WindowBackdrop::create(QQmlEngine *, QJSEngine *)
 {
-    static bool registered = false;
-    if (registered)
-        return;
-    registered = true;
-    qmlRegisterSingletonInstance("Drift", 1, 0, "WindowBackdrop", shared());
+    // shared() is a function-local static, so the engine must never delete it.
+    QJSEngine::setObjectOwnership(shared(), QJSEngine::CppOwnership);
+    return shared();
 }
 
 bool WindowBackdrop::startupWantsAlphaBuffer()

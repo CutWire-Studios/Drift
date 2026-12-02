@@ -1393,6 +1393,10 @@ endif()
 # test with its own defines.
 add_library(driftapp STATIC)
 target_include_directories(driftapp PUBLIC src)
+# qmltyperegistrar reads the metatypes of linked libraries for the QML_FOREIGN wrappers in
+# src/app/QmlForeignTypes.h.
+qt_extract_metatypes(driftsurfaces)
+qt_extract_metatypes(driftapp)
 target_link_libraries(driftapp PUBLIC
     Qt6::Quick
     Qt6::Multimedia
@@ -2099,6 +2103,7 @@ qt_add_qml_module(drift
     VERSION 1.0
     ${_drift_qml_cachegen_args}
     SOURCES
+        src/app/QmlForeignTypes.h
         src/ui/theme/ThemeManager.h
         src/ui/theme/ThemeManager.cpp
         src/ui/theme/backdrop/WindowBackdrop.h
@@ -3276,7 +3281,8 @@ if(NOT ANDROID AND NOT EMSCRIPTEN)
 endif()
 target_include_directories(drift PRIVATE src)
 # qmltyperegistrar emits bare-basename includes (<ThemeManager.h>) for the qml module's headers.
-target_include_directories(drift PRIVATE src/ui/theme src/ui/theme/backdrop src/app/online/marketplace src/ui/nodes)
+target_include_directories(drift PRIVATE src/app src/app/editor/sessions src/app/online/marketplace
+    src/ui/color src/ui/keyframes src/ui/nodes src/ui/preview src/ui/theme src/ui/theme/backdrop)
 if(DRIFT_BACKDROP_PLATFORM_LIBS)
     target_link_libraries(drift PRIVATE ${DRIFT_BACKDROP_PLATFORM_LIBS})
 endif()

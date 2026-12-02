@@ -8,6 +8,7 @@
 #include <QQuickItem>
 #include <QSet>
 #include <QVariantMap>
+#include <QtQml/qqmlregistration.h>
 
 // Draws a tracker over the clip frame it fills: each point's pattern and search boxes and crosshair,
 // ghost markers off the tracked span, the onion-skin path of dots over +-N frames (user keys in their
@@ -19,6 +20,7 @@
 class TrackerOverlayItem : public QQuickItem
 {
     Q_OBJECT
+    QML_ELEMENT
 
     Q_PROPERTY(QObject *tracking READ tracking WRITE setTracking NOTIFY trackingChanged)
     Q_PROPERTY(QString clipId READ clipId WRITE setClipId NOTIFY clipIdChanged)
