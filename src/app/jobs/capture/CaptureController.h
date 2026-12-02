@@ -2,6 +2,7 @@
 
 #include "engine/capture/CaptureRequest.h"
 
+#include <QRectF>
 #include <QObject>
 #include <QString>
 #include <QVariantList>
@@ -63,8 +64,14 @@ public:
     // exclusive, not mixable: the file carries one audio track, and two capture devices run on
     // independent clocks that would have to be resampled against each other to stay in step. Use
     // the existing voiceover recording for a commentary over a recording with system sound.
+    //
+    // `region` crops the result, normalized to the recorded frame (0..1, top-left origin). An
+    // empty rect records the whole thing. The crop is applied to the imported asset rather than
+    // burnt in, so the user can still adjust or remove it — and it has to work that way on
+    // Wayland regardless: the compositor's own picker decides what gets shared, so Drift cannot
+    // ask for a rectangle of a screen it has not been given yet.
     Q_INVOKABLE bool recordScreen(const QString &audioInputId = QString(), int fps = 30,
-                                  bool systemAudio = false);
+                                  bool systemAudio = false, const QRectF &region = QRectF());
     Q_INVOKABLE bool recordCamera(const QString &cameraId = QString(),
                                   const QString &audioInputId = QString(), int fps = 30,
                                   bool systemAudio = false);

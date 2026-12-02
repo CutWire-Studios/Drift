@@ -5,6 +5,7 @@
 #include "app/editor/ProjectFileController.h"
 #include "core/animation/AutoZoom.h"
 #include "core/input/InputLog.h"
+#include "core/project/media/MediaAsset.h"
 #include "engine/capture/CaptureDevices.h"
 #include "engine/capture/CaptureWriter.h"
 #include "engine/capture/RecordingLocation.h"
@@ -57,6 +58,8 @@ struct CaptureController::Impl
     std::unique_ptr<drift::SystemAudioSource> systemAudio;
 
     QString path;
+    // Normalized crop to apply to the imported asset, empty for a whole-screen recording.
+    QRectF region;
     QString statusText;
     double seconds = 0.0;
     bool recording = false;
@@ -88,6 +91,7 @@ struct CaptureController::Impl
     void pullAudio();
     void teardown();
     void finishRecording();
+    void applyRegionCrop(const QString &mediaPath, const QRectF &crop);
 };
 
 QString CaptureController::Impl::resolveOutputPath(const QString &kind)
@@ -293,6 +297,22 @@ void CaptureController::Impl::teardown()
     writerOpen = false;
 }
 
+// Puts the requested region on the imported asset, so every clip placed from the recording starts
+// cropped to it. Not burnt into the pixels: the user keeps the whole frame to re-crop from, which
+// also means a region that turns out to be slightly wrong is a drag rather than a re-record.
+void CaptureController::Impl::applyRegionCrop(const QString &mediaPath, const QRectF &crop)
+{
+    QHash<QString, drift::MediaAsset> &assets = app->m_project.assets();
+    for (auto it = assets.begin(); it != assets.end(); ++it) {
+        if (it->path != mediaPath)
+            continue;
+        it->sourceFrame = crop;
+        // No undo step: the asset was created by this import, which is not undoable either (see
+        // undoExemptOps), so there is no earlier state to return to.
+        return;
+    }
+}
+
 void CaptureController::Impl::finishRecording()
 {
     const QString file = path;
@@ -335,8 +355,13 @@ void CaptureController::Impl::finishRecording()
     }
 
     setStatus(QString());
-    if (AssetLibrary *library = app->assetLibrary())
+    const QRectF crop = region;
+    region = QRectF();
+    if (AssetLibrary *library = app->assetLibrary()) {
         library->importUrls({QUrl::fromLocalFile(file)});
+        if (!crop.isEmpty())
+            applyRegionCrop(file, crop);
+    }
     app->setLastMessage(tr("Recording saved and added to the bin"), QStringLiteral("success"));
     emit owner->finished(file);
 }
@@ -411,7 +436,8 @@ bool CaptureController::systemAudioAvailable() const
     return drift::makeSystemAudioSource() != nullptr;
 }
 
-bool CaptureController::recordScreen(const QString &audioInputId, int fps, bool systemAudio)
+bool CaptureController::recordScreen(const QString &audioInputId, int fps, bool systemAudio,
+                                     const QRectF &region)
 {
     if (d->recording) {
         d->app->setLastMessage(tr("A recording is already running."), QStringLiteral("warning"));
@@ -428,9 +454,12 @@ bool CaptureController::recordScreen(const QString &audioInputId, int fps, bool 
     d->source = std::move(source);
 
     drift::CaptureRequest request;
-    request.source = drift::CaptureSource::Screen;
+    // Region is a screen capture that gets cropped: no platform offers a rectangle grab, and on
+    // Wayland the source is not even ours to choose.
+    request.source = region.isEmpty() ? drift::CaptureSource::Screen : drift::CaptureSource::Region;
     request.fps = drift::clampCaptureFps(fps);
     d->fps = request.fps;
+    d->region = region.intersected(QRectF(0.0, 0.0, 1.0, 1.0));
 
     d->path = d->resolveOutputPath(tr("Screen"));
     if (d->path.isEmpty()) {
