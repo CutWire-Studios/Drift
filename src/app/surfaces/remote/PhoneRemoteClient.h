@@ -27,6 +27,7 @@ class PhoneRemoteClient : public QObject {
 
 public:
     explicit PhoneRemoteClient(QObject *parent = nullptr);
+    ~PhoneRemoteClient() override;
 
     QString state() const;
     bool paired() const { return !m_key.isEmpty(); }
