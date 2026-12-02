@@ -441,17 +441,20 @@ jobs:
           key-prefix: ccache-sanitize-${{ matrix.preset }}-
           max-size: 1G
 
+      # ASan changes Skia's class layouts, so the ASan job needs its own Skia (FindSkia looks for
+      # linux-x64-asan when DRIFT_SANITIZE includes address).
       - name: Restore Skia
         id: skia-cache
         uses: actions/cache@v4
         with:
-          path: third_party/prebuilt/skia/linux-x64
-          key: v2-skia-tests-linux-x64-${{ hashFiles('third_party/build-skia.sh') }}
+          path: third_party/prebuilt/skia/${{ matrix.preset == 'asan-ubsan' && 'linux-x64-asan' || 'linux-x64' }}
+          key: v2-skia-tests-${{ matrix.preset == 'asan-ubsan' && 'linux-x64-asan' || 'linux-x64' }}-${{ hashFiles('third_party/build-skia.sh') }}
 
       - name: Build Skia
         if: steps.skia-cache.outputs.cache-hit != 'true'
         run: |
-          JOBS="$(nproc)" CC=clang-15 CXX=clang++-15 third_party/build-skia.sh linux-x64
+          SKIA_ASAN=${{ matrix.preset == 'asan-ubsan' && '1' || '0' }} JOBS="$(nproc)" CC=clang-15 CXX=clang++-15 \
+            third_party/build-skia.sh linux-x64
           rm -rf third_party/src
 
       - name: Fetch pinned FFmpeg

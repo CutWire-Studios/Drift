@@ -6,6 +6,7 @@ GN resolved, and — most importantly — the exact preprocessor defines Skia wa
 Lookup order:
   1. DRIFT_SKIA_DIR            a directory containing SkiaConfig.cmake (Flatpak passes /app/lib/skia)
   2. third_party/prebuilt/skia/<target>   what build-skia.sh installs for this host / Android ABI
+                                           (<target>-asan when DRIFT_SANITIZE includes address)
   3. find_package(unofficial-skia)         vcpkg's port, for Windows builds that prefer it
 
 Sets Skia_FOUND. Fails hard otherwise: a Skia that is half-found (headers without matching
@@ -35,6 +36,13 @@ else()
     set(_skia_target "linux-x64")
 endif()
 
+# ASan changes Skia's class layouts (SkTArray), so an ASan Drift needs a Skia built with SKIA_ASAN=1.
+set(_skia_build_cmd "third_party/build-skia.sh ${_skia_target}")
+if("address" IN_LIST DRIFT_SANITIZE)
+    set(_skia_build_cmd "SKIA_ASAN=1 ${_skia_build_cmd}")
+    string(APPEND _skia_target "-asan")
+endif()
+
 set(_skia_candidates)
 if(DRIFT_SKIA_DIR)
     list(APPEND _skia_candidates "${DRIFT_SKIA_DIR}")
@@ -52,6 +60,11 @@ endforeach()
 if(_skia_config)
     include("${_skia_config}")
     get_filename_component(_skia_root "${_skia_config}" DIRECTORY)
+    if("address" IN_LIST DRIFT_SANITIZE AND NOT SKIA_ASAN)
+        message(FATAL_ERROR
+            "DRIFT_SANITIZE includes address but ${_skia_root} is not an ASan Skia. Run:\n"
+            "    SKIA_ASAN=1 third_party/build-skia.sh ${SKIA_TARGET}")
+    endif()
 
     add_library(Skia::Skia INTERFACE IMPORTED)
     target_include_directories(Skia::Skia SYSTEM INTERFACE "${_skia_root}/include")
@@ -83,5 +96,5 @@ endif()
 
 message(FATAL_ERROR
     "DRIFT_WITH_SKIA is ON but no Skia build was found. Run:\n"
-    "    third_party/build-skia.sh ${_skia_target}\n"
+    "    ${_skia_build_cmd}\n"
     "or point DRIFT_SKIA_DIR at a directory containing SkiaConfig.cmake.")
