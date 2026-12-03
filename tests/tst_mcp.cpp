@@ -51,6 +51,8 @@
 
 #include "app/mcp/tools/McpCatalog.h"
 #include "app/mcp/tools/McpDispatcher.h"
+#include "app/mcp/tools/McpWorkspace.h"
+#include "engine/addons/AddonRegistry.h"
 #include "app/mcp/transport/McpServer.h"
 #include "app/mcp/transport/McpServer.h"
 #include "app/mcp/protocol/McpJson.h"
@@ -184,6 +186,10 @@ private slots:
     void applyUnknownOp();
     void depthToolsSampleAndClear();
     void catalogDispatcherParity();
+    void workspaceListFilesStaysInside();
+    void workspaceImportUrl();
+    void workspaceFileUrl();
+    void systemAddonRootMergesUnderUserRoot();
     void authoredEffectLifecycle();
     void authoredEffectTimeHistory();
     void proceduralAuthoringLifecycle();
@@ -16394,6 +16400,255 @@ void McpTest::setTrackSolo()
     batch = dispatcher.apply({{S("ops"), QJsonArray{op(S("set_track"), {{S("track"), layer.value(S("track")).toInt()}, {S("solo"), true}})}}});
     QVERIFY(!batch.value(S("ok")).toBool());
     QCOMPARE(batch.value(S("failed")).toObject().value(S("error")).toString(), QStringLiteral("bad_args"));
+}
+
+// list_files and import_url exist for an agent with nothing but MCP; a window never lists them.
+void McpTest::workspaceListFilesStaysInside()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    QTemporaryDir workspace;
+    QTemporaryDir outside;
+    QVERIFY(workspace.isValid() && outside.isValid());
+    qputenv("DRIFT_WORKSPACE", workspace.path().toUtf8());
+    const auto restore = qScopeGuard([] {
+        qunsetenv("DRIFT_WORKSPACE");
+        drift::mcp::setHeadlessOps(false);
+        QStandardPaths::setTestModeEnabled(false);
+    });
+
+    const auto touch = [](const QString &path) {
+        QFile file(path);
+        return file.open(QIODevice::WriteOnly) && file.write("x") == 1;
+    };
+    const QDir root(workspace.path());
+    QVERIFY(touch(root.filePath(QStringLiteral("a.mp4"))));
+    QVERIFY(touch(root.filePath(QStringLiteral("b.txt"))));
+    QVERIFY(root.mkdir(QStringLiteral("sub")));
+    QVERIFY(touch(root.filePath(QStringLiteral("sub/c.mp4"))));
+    QVERIFY(touch(QDir(outside.path()).filePath(QStringLiteral("secret.mp4"))));
+
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const auto call = [&](const char *op, const QJsonObject &args) {
+        return dispatcher.applyOne(QString::fromLatin1(op), args);
+    };
+    const auto names = [](const QJsonObject &result) {
+        QStringList out;
+        for (const QJsonValue &v : result.value(QStringLiteral("entries")).toArray())
+            out.append(v.toObject().value(QStringLiteral("name")).toString());
+        return out;
+    };
+
+    drift::mcp::setHeadlessOps(false);
+    QVERIFY(!drift::mcp::opNames().contains(QStringLiteral("list_files")));
+    QVERIFY(!drift::mcp::opNames().contains(QStringLiteral("import_url")));
+    QCOMPARE(call("list_files", {}).value(QStringLiteral("error")).toString(), QStringLiteral("unknown_op"));
+    drift::mcp::setHeadlessOps(true);
+    QVERIFY(drift::mcp::opNames().contains(QStringLiteral("list_files")));
+    QCOMPARE(drift::mcp::toolboxForOp(QStringLiteral("import_url")), QStringLiteral("media"));
+
+    const QJsonObject top = call("list_files", {});
+    QVERIFY2(top.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(top).toJson(QJsonDocument::Compact)));
+    QCOMPARE(names(top), (QStringList{QStringLiteral("sub"), QStringLiteral("a.mp4"), QStringLiteral("b.txt")}));
+    QCOMPARE(top.value(QStringLiteral("dir")).toString(), QString());
+    const QJsonObject first = top.value(QStringLiteral("entries")).toArray().at(1).toObject();
+    QCOMPARE(first.value(QStringLiteral("size")).toInteger(), 1);
+    QVERIFY(!first.value(QStringLiteral("isDir")).toBool());
+    QVERIFY(QFileInfo::exists(first.value(QStringLiteral("path")).toString()));
+
+    // Folders stay listed whatever the glob, so the agent can still walk down.
+    QCOMPARE(names(call("list_files", {{QStringLiteral("glob"), QStringLiteral("*.mp4")}})),
+             (QStringList{QStringLiteral("sub"), QStringLiteral("a.mp4")}));
+    const QJsonObject sub = call("list_files", {{QStringLiteral("dir"), QStringLiteral("sub")}});
+    QCOMPARE(names(sub), QStringList{QStringLiteral("c.mp4")});
+    QCOMPARE(sub.value(QStringLiteral("dir")).toString(), QStringLiteral("sub"));
+
+    for (const QString &escape : {QStringLiteral(".."), QStringLiteral("sub/../.."), QStringLiteral("sub/.."), outside.path()}) {
+        const QJsonObject refused = call("list_files", {{QStringLiteral("dir"), escape}});
+        QVERIFY2(!refused.value(QStringLiteral("ok")).toBool(), qPrintable(escape));
+        QCOMPARE(refused.value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
+    }
+
+#ifndef Q_OS_WIN
+    // QFile::link makes a .lnk shortcut on Windows, not a symlink.
+    QVERIFY(QFile::link(outside.path(), root.filePath(QStringLiteral("out"))));
+    QVERIFY(QFile::link(QDir(outside.path()).filePath(QStringLiteral("secret.mp4")), root.filePath(QStringLiteral("leak.mp4"))));
+    QVERIFY(QFile::link(root.filePath(QStringLiteral("a.mp4")), root.filePath(QStringLiteral("alias.mp4"))));
+    const QStringList listed = names(call("list_files", {}));
+    QVERIFY2(!listed.contains(QStringLiteral("out")) && !listed.contains(QStringLiteral("leak.mp4")), qPrintable(listed.join(' ')));
+    QVERIFY(listed.contains(QStringLiteral("alias.mp4")));
+    QCOMPARE(call("list_files", {{QStringLiteral("dir"), QStringLiteral("out")}}).value(QStringLiteral("error")).toString(),
+             QStringLiteral("bad_args"));
+#endif
+}
+
+void McpTest::workspaceImportUrl()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    QTemporaryDir workspace;
+    QVERIFY(workspace.isValid());
+    qputenv("DRIFT_WORKSPACE", workspace.path().toUtf8());
+    qputenv("DRIFT_FILES_URL", "http://files.test:8081/");
+    const auto restore = qScopeGuard([] {
+        qunsetenv("DRIFT_WORKSPACE");
+        qunsetenv("DRIFT_FILES_URL");
+        drift::mcp::setHeadlessOps(false);
+        QStandardPaths::setTestModeEnabled(false);
+    });
+    drift::mcp::setHeadlessOps(true);
+
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+
+    for (const QString &url : {QStringLiteral("ftp://example.com/a.mp4"), QStringLiteral("file:///etc/passwd"),
+                               QStringLiteral("javascript:alert(1)"), QStringLiteral("not a url"), QStringLiteral("http://")}) {
+        const QJsonObject refused = dispatcher.applyOne(QStringLiteral("import_url"), {{QStringLiteral("url"), url}});
+        QCOMPARE(refused.value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
+    }
+
+    // A one-shot HTTP server on loopback: no test reaches the internet.
+    const QByteArray body("drift test payload");
+    QTcpServer server;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    connect(&server, &QTcpServer::newConnection, &server, [&] {
+        QTcpSocket *socket = server.nextPendingConnection();
+        connect(socket, &QTcpSocket::readyRead, socket, [socket, body] {
+            if (!socket->readAll().contains("\r\n\r\n"))
+                return;
+            // A name with folders in it must land in downloads/ all the same.
+            socket->write("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\n"
+                          "Content-Disposition: attachment; filename=\"../evil:name.bin\"\r\n"
+                          "Connection: close\r\nContent-Length: " + QByteArray::number(body.size()) + "\r\n\r\n" + body);
+            socket->disconnectFromHost();
+        });
+        connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+    });
+
+    QSignalSpy finished(state.jobRegistry(), &JobRegistry::jobFinished);
+    const QJsonObject started = dispatcher.applyOne(
+        QStringLiteral("import_url"),
+        {{QStringLiteral("url"), QStringLiteral("http://127.0.0.1:%1/clip").arg(server.serverPort())},
+         {QStringLiteral("import"), false}});
+    QVERIFY2(started.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(started).toJson(QJsonDocument::Compact)));
+    const QString id = started.value(QStringLiteral("job_id")).toString();
+    QVERIFY(!id.isEmpty());
+    QVERIFY(finished.wait(20000));
+
+    const QJsonObject job = dispatcher.applyOne(QStringLiteral("get_job"), {{QStringLiteral("id"), id}});
+    QVERIFY2(job.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(job).toJson(QJsonDocument::Compact)));
+    const QJsonObject result = job.value(QStringLiteral("result")).toObject();
+    const QString downloads = QDir(QFileInfo(workspace.path()).canonicalFilePath()).filePath(QStringLiteral("downloads"));
+    QCOMPARE(result.value(QStringLiteral("path")).toString(), QDir(downloads).filePath(QStringLiteral("evil_name.bin")));
+    QCOMPARE(result.value(QStringLiteral("url")).toString(), QStringLiteral("http://files.test:8081/downloads/evil_name.bin"));
+    QVERIFY(!result.contains(QStringLiteral("assets")));
+    QFile saved(result.value(QStringLiteral("path")).toString());
+    QVERIFY(saved.open(QIODevice::ReadOnly));
+    QCOMPARE(saved.readAll(), body);
+    QCOMPARE(QDir(downloads).entryList(QDir::Files | QDir::Hidden), QStringList{QStringLiteral("evil_name.bin")});
+    QCOMPARE(library.count(), 0);
+}
+
+void McpTest::workspaceFileUrl()
+{
+    QTemporaryDir workspace;
+    QTemporaryDir outside;
+    QVERIFY(workspace.isValid() && outside.isValid());
+    qputenv("DRIFT_WORKSPACE", workspace.path().toUtf8());
+    const auto restore = qScopeGuard([] {
+        qunsetenv("DRIFT_WORKSPACE");
+        qunsetenv("DRIFT_FILES_URL");
+    });
+    QVERIFY(QDir(workspace.path()).mkdir(QStringLiteral("out dir")));
+    const QString inside = QDir(workspace.path()).filePath(QStringLiteral("out dir/my clip#1.mp4"));
+
+    QCOMPARE(drift::mcp::workspace::fileUrl(inside), QString()); // DRIFT_FILES_URL unset
+    qputenv("DRIFT_FILES_URL", "http://host:8081");
+    // Not written yet, as with export_video({wait:false}).
+    QCOMPARE(drift::mcp::workspace::fileUrl(inside), QStringLiteral("http://host:8081/out%20dir/my%20clip%231.mp4"));
+    QCOMPARE(drift::mcp::workspace::fileUrl(QDir(outside.path()).filePath(QStringLiteral("x.mp4"))), QString());
+}
+
+// A container image bakes addons into <prefix>/share/drift/addons; the user's own root wins on a
+// shared id, and nothing the user does removes or rewrites the system one.
+void McpTest::systemAddonRootMergesUnderUserRoot()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    QTemporaryDir system;
+    QVERIFY(system.isValid());
+    const QString userRoot = drift::addon::addonsDir();
+    QDir(userRoot).removeRecursively();
+    const auto restore = qScopeGuard([&] {
+        drift::addon::setSystemAddonsDir({});
+        QDir(drift::addon::addonsDir()).removeRecursively();
+        drift::addon::reloadAddonRegistry();
+        QStandardPaths::setTestModeEnabled(false);
+    });
+
+    const auto record = [](const QString &root, const QStringList &ids) {
+        QJsonArray addons;
+        for (const QString &id : ids) {
+            if (!QDir(root).mkpath(id + QStringLiteral("/stickers")))
+                return false;
+            addons.append(QJsonObject{
+                {QStringLiteral("id"), id},
+                {QStringLiteral("version"), QStringLiteral("1.0.0")},
+                {QStringLiteral("name"), id},
+                {QStringLiteral("provides"), QJsonArray{QJsonObject{{QStringLiteral("kind"), QStringLiteral("stickers")},
+                                                                    {QStringLiteral("root"), QStringLiteral("stickers")}}}},
+            });
+        }
+        QFile file(QDir(root).filePath(QStringLiteral("installed.json")));
+        return file.open(QIODevice::WriteOnly)
+            && file.write(QJsonDocument(QJsonObject{{QStringLiteral("schema"), 1}, {QStringLiteral("addons"), addons}}).toJson()) > 0;
+    };
+    QVERIFY(record(system.path(), {QStringLiteral("sys.only"), QStringLiteral("shared.pack")}));
+    QVERIFY(record(userRoot, {QStringLiteral("shared.pack")}));
+
+    drift::addon::setSystemAddonsDir(system.path());
+    drift::addon::reloadAddonRegistry();
+
+    const drift::addon::InstalledAddon *sysOnly = drift::addon::installedAddon(QStringLiteral("sys.only"));
+    QVERIFY(sysOnly);
+    QVERIFY(sysOnly->system);
+    const QString sysDir = QDir(system.path()).filePath(QStringLiteral("sys.only"));
+    QCOMPARE(sysOnly->dir, sysDir);
+    const drift::addon::InstalledAddon *shared = drift::addon::installedAddon(QStringLiteral("shared.pack"));
+    QVERIFY(shared);
+    QVERIFY(!shared->system);
+    QCOMPARE(shared->dir, QDir(userRoot).filePath(QStringLiteral("shared.pack")));
+    // Everything that resolves content finds the system copy: catalog roots and path tracing.
+    QVERIFY(drift::addon::addonRootsForKind(QStringLiteral("stickers")).contains(QDir(sysDir).filePath(QStringLiteral("stickers"))));
+    QCOMPARE(drift::addon::addonForPath(QDir(sysDir).filePath(QStringLiteral("stickers/a.png"))), sysOnly);
+
+    AddonManager addons;
+    QVERIFY(addons.entry(QStringLiteral("sys.only")).value(QStringLiteral("system")).toBool());
+    QCOMPARE(addons.entry(QStringLiteral("sys.only")).value(QStringLiteral("state")).toString(), QStringLiteral("installed"));
+
+    addons.uninstall(QStringLiteral("sys.only"));
+    QVERIFY(drift::addon::installedAddon(QStringLiteral("sys.only")));
+    QVERIFY(QDir(sysDir).exists());
+    QVERIFY2(addons.status().contains(QStringLiteral("cannot be removed")), qPrintable(addons.status()));
+
+    // Removing the user's copy uncovers the system one instead of leaving nothing.
+    addons.uninstall(QStringLiteral("shared.pack"));
+    QVERIFY(!QDir(QDir(userRoot).filePath(QStringLiteral("shared.pack"))).exists());
+    const drift::addon::InstalledAddon *uncovered = drift::addon::installedAddon(QStringLiteral("shared.pack"));
+    QVERIFY(uncovered);
+    QVERIFY(uncovered->system);
+
+    // The user's installed.json never takes in a system entry.
+    QFile userRegistry(QDir(userRoot).filePath(QStringLiteral("installed.json")));
+    QVERIFY(userRegistry.open(QIODevice::ReadOnly));
+    QCOMPARE(QJsonDocument::fromJson(userRegistry.readAll()).object().value(QStringLiteral("addons")).toArray().size(), 0);
+
+    // While addonsDir() is redirected (--install-addons --addons-root) the system root is not read.
+    QTemporaryDir target;
+    drift::addon::setAddonsDir(target.path());
+    const auto unredirect = qScopeGuard([] { drift::addon::setAddonsDir({}); });
+    QVERIFY(!drift::addon::installedAddon(QStringLiteral("sys.only")));
+    QCOMPARE(drift::addon::addonInstallDir(QStringLiteral("x")), QDir(target.path()).filePath(QStringLiteral("x")));
 }
 
 QTEST_MAIN(McpTest)

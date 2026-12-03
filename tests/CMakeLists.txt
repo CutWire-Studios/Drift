@@ -466,6 +466,7 @@ qt_add_executable(tst_mcp
     ../src/app/mcp/tools/McpEffectAuthoring.cpp
     ../src/app/mcp/tools/McpProceduralAuthoring.cpp
     ../src/app/mcp/tools/McpProjectFolder.cpp
+    ../src/app/mcp/tools/McpWorkspace.cpp
     ../src/app/procedural/ProceduralAuthoringService.cpp
     ../src/app/mcp/protocol/McpValidate.cpp
     ../src/app/mcp/tools/McpMarket.cpp
