@@ -83,7 +83,7 @@ jobs:
 
   linux:
     name: CTest
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
       contents: read
@@ -176,7 +176,7 @@ jobs:
             libpulse-dev libasound2-dev \
             libva2 libva-drm2 libva-x11-2 \
             libfontconfig1-dev libfreetype6-dev libxkbcommon-dev libxkbcommon-x11-dev \
-            clang-15 lld libharfbuzz-dev libicu-dev libexpat1-dev libpng-dev \
+            clang-20 lld-20 lld libharfbuzz-dev libicu-dev libexpat1-dev libpng-dev \
             libx11-dev libx11-xcb-dev libxext-dev libxfixes-dev libxi-dev libxrender-dev \
             libxcb1-dev libxcb-glx0-dev libxcb-keysyms1-dev libxcb-image0-dev libxcb-shm0-dev \
             libxcb-icccm4-dev libxcb-sync-dev libxcb-xfixes0-dev libxcb-shape0-dev \
@@ -208,7 +208,7 @@ jobs:
         uses: ./.github/actions/ccache
         with:
           phase: restore
-          key-prefix: ccache-tests-linux-
+          key-prefix: ccache-tests-linux-noble-
           max-size: 1G
 
       # Same Skia build package.yml's Linux lane makes, minus SKIA_SYSTEM_ICU=0: nothing is
@@ -218,12 +218,12 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: third_party/prebuilt/skia/linux-x64
-          key: v2-skia-tests-linux-x64-${{ hashFiles('third_party/build-skia.sh') }}
+          key: v3-skia-tests-linux-x64-${{ hashFiles('third_party/build-skia.sh') }}
 
       - name: Build Skia
         if: steps.skia-cache.outputs.cache-hit != 'true'
         run: |
-          JOBS="$(nproc)" CC=clang-15 CXX=clang++-15 third_party/build-skia.sh linux-x64
+          JOBS="$(nproc)" CC=clang-20 CXX=clang++-20 third_party/build-skia.sh linux-x64
           rm -rf third_party/src
 
       - name: Fetch pinned FFmpeg
@@ -322,116 +322,102 @@ jobs:
         uses: ./.github/actions/ccache
         with:
           phase: save
-          key-prefix: ccache-tests-linux-
+          key-prefix: ccache-tests-linux-noble-
           max-size: 1G
 
   # clang-tidy, clazy and qmllint on the files this change touches (scripts/dev/lint.py). Errors
   # are the bug-finding groups in .clang-tidy, the clazy list in cmake/clazy-checks.txt and the
   # "error" categories in .qmllint.ini; anything else is printed but does not fail the job.
-  # Same runner, compiler, Qt and Skia as the CTest job so the Skia cache is shared, but nothing
-  # is compiled: clang-tidy needs the generated sources (moc, qmltyperegistrar), so only the
-  # autogen targets are built.
+  # Runs on Arch Linux because Ubuntu 22.04 ships clang-tidy 15 and a clazy built on LLVM 13.
+  # clang-tidy 15 cannot parse the SystemHeaders key in .clang-tidy (it prints "unknown key", falls
+  # back to its defaults and exits 0, so nothing is ever flagged), and clang 15 cannot compile the
+  # tree (a structured binding captured in a lambda needs clang 16). Arch is rolling, so the
+  # clang-tidy, clazy and Qt here are current, and Qt comes from pacman instead of install-qt-action.
+  # "Generate sources" does compile: the *_autogen targets depend on the libraries they cover,
+  # and driftapp_autogen and drift_autogen on driftapp, so those are built before moc output
+  # for the files clang-tidy reads exists.
   lint:
     name: Lint
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
-    runs-on: ubuntu-22.04
-    timeout-minutes: 60
+    runs-on: ubuntu-24.04
+    container: archlinux:base-devel
+    timeout-minutes: 90
+    env:
+      # qmllint lives with Qt's tools, outside the default PATH on Arch. lint.py looks every
+      # tool up by its plain name.
+      PATH: /usr/lib/qt6/bin:/usr/local/sbin:/usr/local/bin:/usr/bin
     steps:
-      # Full history: lint.py diffs against the merge-base with the target branch.
+      - name: Install native build dependencies
+        timeout-minutes: 10
+        run: |
+          # Same sandbox workaround as docker/Dockerfile: it fails on hosts that cannot set up
+          # Landlock/seccomp for the alpm user.
+          sed -i '/^\[options\]/a DisableSandbox' /etc/pacman.conf
+          # qt6-tools is LinguistTools; qt6-multimedia-ffmpeg and qt6-imageformats are runtime
+          # plugins and not needed to configure. harfbuzz .. freetype2 are what Skia links
+          # against and what build-skia.sh's headers come from. gn drives build-skia.sh, clang
+          # compiles both Skia and Drift, lld is the linker the package build uses.
+          pacman -Syu --noconfirm --needed \
+            git python cmake ninja pkgconf clang clazy lld gn \
+            qt6-base qt6-declarative qt6-svg qt6-multimedia qt6-tools \
+            ffmpeg zstd openssl soundtouch zlib \
+            harfbuzz icu expat libpng fontconfig freetype2 \
+            libglvnd mesa libpulse alsa-lib libxkbcommon libxkbcommon-x11 libx11
+
+      # actions/checkout runs git inside the container as root on a workspace owned by the runner
+      # user, which git refuses without this.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          # Full history: lint.py diffs against the merge-base with the target branch.
           fetch-depth: 0
+
+      - name: Mark the workspace as a safe git directory
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
       # A pin that changed without the deps mirror workflow having run fails here, before any
       # lane tries to download it.
       - name: Check pinned downloads are on the dependency mirror
         run: python3 scripts/ci/mirror-sources.py check
 
-      - name: Install native build dependencies
-        timeout-minutes: 10
-        env:
-          DEBIAN_FRONTEND: noninteractive
+      - name: Tool versions
         run: |
-          sudo rm -f /etc/apt/sources.list.d/*microsoft* /etc/apt/sources.list.d/*azure-cli*
-          printf '%s\n' 'Acquire::http::Timeout "10";' 'Acquire::https::Timeout "10";' \
-            'Acquire::Retries "2";' 'APT::Acquire::Retries "2";' \
-            | sudo tee /etc/apt/apt.conf.d/99-ci-timeouts >/dev/null
-          {
-            curl -fsSL --max-time 8 http://mirrors.ubuntu.com/mirrors.txt || true
-            echo "http://us.archive.ubuntu.com/ubuntu/"
-            echo "http://security.ubuntu.com/ubuntu/"
-          } | sed 's:/*$:/:' \
-            | grep -vi 'azure.archive.ubuntu.com' \
-            | grep -viE '^https?://archive\.ubuntu\.com/' \
-            | awk 'NF && !seen[$0]++' \
-            | awk '{ printf "%s\tpriority:%d\n", $0, NR }' \
-            | sudo tee /etc/apt/apt-mirrors.txt
-          sudo apt-get update -o Acquire::Retries=3
-          sudo apt-get install -y -o Acquire::Retries=3 \
-            build-essential ninja-build pkg-config git \
-            libgl1-mesa-dev libegl1-mesa-dev libglib2.0-dev libdbus-1-dev \
-            libzstd-dev libssl-dev libsoundtouch-dev zlib1g-dev \
-            libpulse-dev libasound2-dev \
-            libfontconfig1-dev libfreetype6-dev libxkbcommon-dev libxkbcommon-x11-dev \
-            clang-15 clang-tidy-15 clazy lld libharfbuzz-dev libicu-dev libexpat1-dev libpng-dev \
-            libx11-dev libx11-xcb-dev libxext-dev libxfixes-dev libxi-dev libxrender-dev \
-            libxcb1-dev libxcb-glx0-dev libxcb-keysyms1-dev libxcb-image0-dev libxcb-shm0-dev \
-            libxcb-icccm4-dev libxcb-sync-dev libxcb-xfixes0-dev libxcb-shape0-dev \
-            libxcb-randr0-dev libxcb-render-util0-dev libxcb-xinerama0-dev libxcb-cursor-dev
-          # lint.py looks the tools up by their plain names.
-          sudo ln -sf "$(command -v clang-tidy-15)" /usr/local/bin/clang-tidy
+          clang --version
           clang-tidy --version
           clazy-standalone --version
-
-      - name: Install Qt
-        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
-        with:
-          version: ${{ env.QT_VERSION }}
-          host: linux
-          target: desktop
-          arch: linux_gcc_64
-          modules: ${{ env.QT_MODULES }}
-          cache: true
-          add-tools-to-path: true
+          qmllint --version
+          cmake --version
 
       - name: Cache FetchContent dependencies
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .deps
-          key: v2-deps-linux-${{ hashFiles('CMakeLists.txt') }}
+          key: v2-deps-lint-arch-${{ hashFiles('CMakeLists.txt') }}
 
-      # Same key and build as the CTest job's Skia: the headers have to be there to configure.
+      # Not the CTest job's Skia cache: that one is built on Ubuntu against its libraries, this
+      # one against Arch's.
       - name: Restore Skia
         id: skia-cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: third_party/prebuilt/skia/linux-x64
-          key: v2-skia-tests-linux-x64-${{ hashFiles('third_party/build-skia.sh') }}
+          key: v2-skia-lint-arch-linux-x64-${{ hashFiles('third_party/build-skia.sh') }}
 
       - name: Build Skia
         if: steps.skia-cache.outputs.cache-hit != 'true'
         run: |
-          JOBS="$(nproc)" CC=clang-15 CXX=clang++-15 third_party/build-skia.sh linux-x64
+          JOBS="$(nproc)" CC=clang CXX=clang++ third_party/build-skia.sh linux-x64
           rm -rf third_party/src
-
-      - name: Fetch pinned FFmpeg
-        shell: bash
-        run: |
-          rm -rf "${GITHUB_WORKSPACE}/.deps/ffmpeg"
-          mkdir -p "${GITHUB_WORKSPACE}/.deps/ffmpeg"
-          third_party/fetch-pinned.sh --extract "ffmpeg-builds-linux64@${FFMPEG_TAG}" "${GITHUB_WORKSPACE}/.deps/ffmpeg"
 
       # clang, because the compile database is read by clang-tidy and clazy: gcc-only flags would
       # make them stop on the first file. Tests and tools are not linted, so they are not configured.
+      # FFmpeg is Arch's own, not the pinned build the other jobs fetch: nothing is run here.
       - name: Configure
         run: |
-          export PKG_CONFIG_PATH="${GITHUB_WORKSPACE}/.deps/ffmpeg/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
           cmake -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=Debug \
-            -DCMAKE_C_COMPILER=clang-15 \
-            -DCMAKE_CXX_COMPILER=clang++-15 \
+            -DCMAKE_C_COMPILER=clang \
+            -DCMAKE_CXX_COMPILER=clang++ \
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
-            -DCMAKE_PREFIX_PATH="${QT_ROOT_DIR};${GITHUB_WORKSPACE}/.deps/ffmpeg" \
             -DFETCHCONTENT_BASE_DIR="${FETCHCONTENT_BASE_DIR}" \
             -DDRIFT_BUNDLE_ONNXRUNTIME=OFF \
             -DDRIFT_WITH_SKIA=ON \
@@ -443,7 +429,8 @@ jobs:
 
       # What the compile database's sources include but git does not hold: moc output and
       # ui headers from the autogen targets, and the qmltypes file qmllint imports the Drift
-      # module from.
+      # module from. Building the autogen targets also compiles the libraries and driftapp
+      # they depend on, which is the slow part of this job.
       - name: Generate sources
         run: |
           cmake --build build --parallel --target \

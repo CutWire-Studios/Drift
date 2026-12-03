@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Guide for coding agents and human contributors working on Drift (C++20, Qt 6.11+, QML, FFmpeg,
+Guide for coding agents and human contributors working on Drift (C++23, Qt 6.11+, QML, FFmpeg,
 GPL-3.0). It holds the rules and design decisions you cannot easily work out from the code. Read
 [CONTRIBUTING.md](CONTRIBUTING.md) for the PR process and [docs/BUILDING.md](docs/BUILDING.md) for
 setup.

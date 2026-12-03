@@ -8,7 +8,7 @@ set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "Oldest macOS release Drift 
 # and its CMake refuses to configure without it.
 project(Drift VERSION 0.9.4 LANGUAGES CXX C)
 
-set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
@@ -2084,7 +2084,7 @@ if(WIN32)
 elseif(APPLE AND CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     # .mm sources are Objective-C++. The project() languages are CXX and C so
     # Linux configure does not ask for a language this host does not have.
-    set(CMAKE_OBJCXX_STANDARD 20)
+    set(CMAKE_OBJCXX_STANDARD 23)
     set(CMAKE_OBJCXX_STANDARD_REQUIRED ON)
     enable_language(OBJCXX)
     list(APPEND DRIFT_BACKDROP_PLATFORM_SOURCES src/ui/theme/backdrop/WindowBackdrop_mac.mm)

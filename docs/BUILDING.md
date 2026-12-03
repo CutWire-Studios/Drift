@@ -12,7 +12,7 @@ see is what you get.
 | Dependency | Version |
 |---|---|
 | CMake | ≥ 3.21 |
-| C++ compiler | C++20 |
+| C++ compiler | C++23 (GCC 13+, Clang 18+, MSVC 2022 17.3+) |
 | Qt | 6.11+ (Quick, QuickControls2, Multimedia, Test, Concurrent, Widgets, OpenGL, Network, Svg, LinguistTools) |
 | Qt ImageFormats | runtime only — supplies the `qwebp` / `qtiff` plugins |
 | FFmpeg | 8.x (libavformat, libavcodec, libavutil, libswscale, libswresample, libavfilter) |

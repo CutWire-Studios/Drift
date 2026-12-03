@@ -396,6 +396,21 @@ jobs:
           JOBS="$(nproc)" CC=clang-15 CXX=clang++-15 SKIA_SYSTEM_ICU=0 third_party/build-skia.sh ${{ matrix.target }}
           rm -rf third_party/src
 
+      # Drift is C++23 (std::expected monadic ops need libstdc++ 13+) but the AppImage stays on
+      # ubuntu-22.04 for its glibc 2.35 baseline, so GCC comes from the toolchain PPA (gcc-14 is
+      # published for jammy on both amd64 and arm64). It is installed after Skia on purpose:
+      # clang-15 picks the newest libstdc++ headers it finds, and 15 cannot parse GCC 13+'s.
+      # The PPA also upgrades libstdc++6, which is why the Configure step links it statically.
+      - name: Install newer GCC from the toolchain PPA
+        timeout-minutes: 10
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test
+          sudo apt-get update -o Acquire::Retries=3
+          sudo apt-get install -y -o Acquire::Retries=3 gcc-14 g++-14
+          g++-14 --version
+
       - name: Fetch pinned FFmpeg
         shell: bash
         run: |
@@ -410,6 +425,12 @@ jobs:
           key-prefix: ccache-appimage-${{ matrix.arch }}-
           max-size: 700M
 
+      # -static-libstdc++ -static-libgcc: g++-14 output needs GLIBCXX_3.4.32, newer than jammy's
+      # libstdc++.so.6 (GCC 12, up to 3.4.30), so on 22.04 / Debian 12 the app would die with
+      # "GLIBCXX_3.4.3x not found". linuxdeploy never bundles libstdc++ (excludelist), so the
+      # runtime has to be inside Drift's own binaries. Qt, FFmpeg and the rest keep using the
+      # host's libstdc++.so.6; that is safe because no std:: type or exception crosses the Qt C
+      # ABI boundary Drift uses, and operator new/delete both end up in malloc/free.
       # DRIFT_BUNDLE_ONNXRUNTIME=OFF: a packaged build ships no runtime at all. Drift dlopens the
       # one the user installs from the Acceleration category, which is what keeps the CPU / CUDA /
       # WebGPU choice theirs instead of the packager's. Only the headers are fetched, to compile.
@@ -429,6 +450,11 @@ jobs:
             -DDRIFT_WITH_SKIA=ON \
             -DDRIFT_DISTRIBUTION=appimage \
             -DDRIFT_LINKER=lld \
+            -DCMAKE_C_COMPILER=gcc-14 \
+            -DCMAKE_CXX_COMPILER=g++-14 \
+            -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc" \
+            -DCMAKE_SHARED_LINKER_FLAGS="-static-libstdc++ -static-libgcc" \
+            -DCMAKE_MODULE_LINKER_FLAGS="-static-libstdc++ -static-libgcc" \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             ${DRIFT_CHANNEL_ARGS}
@@ -598,6 +624,33 @@ jobs:
             -l "${vcpkg_lib}/libcrypto.so.3"
           test -f "${LDAI_OUTPUT}.zsync"
           mv "${LDAI_OUTPUT}" "${LDAI_OUTPUT}.zsync" dist/
+
+      # Fails if anything shipped needs a libstdc++ or glibc newer than ubuntu-22.04's (GLIBCXX
+      # 3.4.30, GLIBC 2.35): the static libstdc++ flags above must have taken effect.
+      - name: Check AppImage symbol baselines
+        shell: bash
+        run: |
+          max_glibcxx=3.4.30
+          max_glibc=2.35
+          fail=0
+          top_glibc=0.0
+          while IFS= read -r -d '' f; do
+            file -b "$f" | grep -q '^ELF' || continue
+            syms="$(objdump -T "$f" 2>/dev/null || true)"
+            gxx="$(grep -o 'GLIBCXX_[0-9.]*' <<<"$syms" | sed 's/GLIBCXX_//' | sort -Vu | tail -1)"
+            gl="$(grep -o 'GLIBC_[0-9.]*' <<<"$syms" | sed 's/GLIBC_//' | sort -Vu | tail -1)"
+            if [ -n "$gxx" ] && [ "$(printf '%s\n%s\n' "$gxx" "$max_glibcxx" | sort -V | tail -1)" != "$max_glibcxx" ]; then
+              echo "::error::$f needs GLIBCXX_$gxx (> $max_glibcxx)"; fail=1
+            fi
+            if [ -n "$gl" ]; then
+              [ "$(printf '%s\n%s\n' "$gl" "$top_glibc" | sort -V | tail -1)" = "$gl" ] && top_glibc="$gl"
+              if [ "$(printf '%s\n%s\n' "$gl" "$max_glibc" | sort -V | tail -1)" != "$max_glibc" ]; then
+                echo "::error::$f needs GLIBC_$gl (> $max_glibc)"; fail=1
+              fi
+            fi
+          done < <(find AppDir -type f -print0)
+          echo "max GLIBC required by the AppDir: $top_glibc"
+          exit $fail
 
       - name: Upload AppImage artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
