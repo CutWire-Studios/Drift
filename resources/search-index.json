@@ -1131,6 +1131,16 @@
       ]
     },
     {
+      "id": "text-solid3d",
+      "target": "panel:properties.text#text-solid3d",
+      "context": "TextInspectorSolidSection",
+      "source": "3D text",
+      "keywords": "extrude solid bevel depth metallic roughness light",
+      "needs": [
+        "textStyled"
+      ]
+    },
+    {
       "id": "transform3d-readout",
       "target": "panel:transform3d#transform3d-readout",
       "context": "Transform3dInspector",
@@ -2395,6 +2405,14 @@
       "id": "subtitles",
       "context": "PropertiesPanel",
       "source": "Subtitles",
+      "needs": [
+        "subtitle"
+      ]
+    },
+    {
+      "id": "captions",
+      "context": "PropertiesPanel",
+      "source": "Captions",
       "needs": [
         "subtitle"
       ]
