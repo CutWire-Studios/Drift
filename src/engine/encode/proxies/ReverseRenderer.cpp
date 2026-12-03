@@ -2,6 +2,7 @@
 
 #include "engine/decode/probe/MediaProbe.h"
 #include "engine/encode/proxies/ProxyEncoder.h"
+#include "engine/media/FfmpegPtr.h"
 
 #include <QCoreApplication>
 #include <QFile>
@@ -17,33 +18,17 @@ extern "C" {
 
 namespace drift {
 
-namespace {
-
-void freeBatch(std::vector<AVFrame *> &batch)
+Expected<> renderReversed(const QString &sourcePath, TimeUs coverInUs, TimeUs coverOutUs,
+                          const QString &outPath, const std::function<bool(double)> &onProgress)
 {
-    for (AVFrame *frame : batch)
-        av_frame_free(&frame);
-    batch.clear();
-}
-
-} // namespace
-
-bool renderReversed(const QString &sourcePath, TimeUs coverInUs, TimeUs coverOutUs,
-                    const QString &outPath, QString *errorOut,
-                    const std::function<bool(double)> &onProgress)
-{
-    auto fail = [&](const QString &message) {
-        if (errorOut)
-            *errorOut = message;
-        return false;
-    };
+    auto fail = [&](const QString &message) { return std::unexpected(message); };
 
     if (coverOutUs <= coverInUs)
         return fail(QCoreApplication::translate("ReverseRenderer", "Nothing to reverse"));
 
     ProxySource source;
-    if (!source.open(sourcePath, errorOut))
-        return false;
+    if (const auto opened = source.open(sourcePath); !opened)
+        return opened;
     AVStream *stream = source.fmt->streams[source.stream];
 
     const AVRational timeBase = stream->time_base;
@@ -62,16 +47,15 @@ bool renderReversed(const QString &sourcePath, TimeUs coverInUs, TimeUs coverOut
     ProxyEncoder encoder;
     // Source resolution, not preview resolution: export goes through the same FrameCompositor, so
     // preview and export have to read identical pixels out of the proxy.
-    if (!encoder.open(outPath, source.dec, timeBase, frameRate, displayRotationOf(stream), {},
-                      errorOut))
-        return false;
+    if (const auto opened = encoder.open(outPath, source.dec.get(), timeBase, frameRate,
+                                         displayRotationOf(stream), {});
+        !opened)
+        return opened;
 
-    AVFrame *frame = av_frame_alloc();
-    AVPacket *packet = av_packet_alloc();
-    std::vector<AVFrame *> batch;
+    const AvFramePtr frame(av_frame_alloc());
+    const AvPacketPtr packet(av_packet_alloc());
+    std::vector<AvFramePtr> batch;
     if (!frame || !packet) {
-        av_frame_free(&frame);
-        av_packet_free(&packet);
         encoder.abort();
         return fail(QCoreApplication::translate("ReverseRenderer", "Could not allocate decode buffers"));
     }
@@ -79,24 +63,24 @@ bool renderReversed(const QString &sourcePath, TimeUs coverInUs, TimeUs coverOut
     // Seek to the keyframe at or before T, decode forward, and keep the frames in
     // [coverInTs, T] nearest to T that fit the budget.
     auto decodeBatch = [&](int64_t upperTs) -> bool {
-        freeBatch(batch);
+        batch.clear();
 
-        if (av_seek_frame(source.fmt, source.stream, upperTs, AVSEEK_FLAG_BACKWARD) < 0) {
+        if (av_seek_frame(source.fmt.get(), source.stream, upperTs, AVSEEK_FLAG_BACKWARD) < 0) {
             // An upper bound past the end of the file lands here on some demuxers. Starting from
             // the bottom of the range still collects the right frames, just with more decoding.
-            if (av_seek_frame(source.fmt, source.stream, coverInTs, AVSEEK_FLAG_BACKWARD) < 0)
+            if (av_seek_frame(source.fmt.get(), source.stream, coverInTs, AVSEEK_FLAG_BACKWARD) < 0)
                 return false;
         }
-        avcodec_flush_buffers(source.dec);
+        avcodec_flush_buffers(source.dec.get());
 
         bool done = false;
         auto receiveFrames = [&] {
             while (!done) {
-                const int rc = avcodec_receive_frame(source.dec, frame);
+                const int rc = avcodec_receive_frame(source.dec.get(), frame.get());
                 if (rc == AVERROR(EAGAIN) || rc == AVERROR_EOF)
                     break;
                 if (rc < 0) {
-                    av_frame_unref(frame);
+                    av_frame_unref(frame.get());
                     done = true;
                     break;
                 }
@@ -105,45 +89,42 @@ bool renderReversed(const QString &sourcePath, TimeUs coverInUs, TimeUs coverOut
                                         ? frame->best_effort_timestamp
                                         : frame->pts;
                 if (pts == AV_NOPTS_VALUE) {
-                    av_frame_unref(frame);
+                    av_frame_unref(frame.get());
                     continue;
                 }
                 if (pts > upperTs) {
-                    av_frame_unref(frame);
+                    av_frame_unref(frame.get());
                     done = true;
                     break;
                 }
                 if (pts >= coverInTs) {
-                    AVFrame *kept = av_frame_alloc();
-                    if (kept && av_frame_ref(kept, frame) == 0) {
+                    AvFramePtr kept(av_frame_alloc());
+                    if (kept && av_frame_ref(kept.get(), frame.get()) == 0) {
                         kept->pts = pts;
-                        batch.push_back(kept);
+                        batch.push_back(std::move(kept));
                         // Over budget: drop the earliest frame. The next batch picks up from
                         // where the surviving run starts, so nothing is lost.
                         if (int(batch.size()) > maxBatch) {
-                            av_frame_free(&batch.front());
                             batch.erase(batch.begin());
                         }
-                    } else {
-                        av_frame_free(&kept);
                     }
                 }
-                av_frame_unref(frame);
+                av_frame_unref(frame.get());
             }
         };
 
         bool eof = false;
         while (!done) {
-            if (av_read_frame(source.fmt, packet) < 0) {
+            if (av_read_frame(source.fmt.get(), packet.get()) < 0) {
                 eof = true;
                 break;
             }
             if (packet->stream_index != source.stream) {
-                av_packet_unref(packet);
+                av_packet_unref(packet.get());
                 continue;
             }
-            const int rc = avcodec_send_packet(source.dec, packet);
-            av_packet_unref(packet);
+            const int rc = avcodec_send_packet(source.dec.get(), packet.get());
+            av_packet_unref(packet.get());
             if (rc < 0 && rc != AVERROR(EAGAIN))
                 continue;
             receiveFrames();
@@ -153,16 +134,10 @@ bool renderReversed(const QString &sourcePath, TimeUs coverInUs, TimeUs coverOut
         // out of packets is not running out of frames. The first batch is exactly the one that
         // reaches the end of the file, so without this drain the clip's tail never gets written.
         if (eof && !done) {
-            avcodec_send_packet(source.dec, nullptr);
+            avcodec_send_packet(source.dec.get(), nullptr);
             receiveFrames();
         }
         return true;
-    };
-
-    const auto cleanup = [&] {
-        freeBatch(batch);
-        av_frame_free(&frame);
-        av_packet_free(&packet);
     };
 
     const double spanTs = double(coverOutTs - coverInTs);
@@ -177,10 +152,10 @@ bool renderReversed(const QString &sourcePath, TimeUs coverInUs, TimeUs coverOut
         // Descending source order is what makes the file play backwards; each frame keeps the
         // exact mirror of its own timestamp, so the mapping holds on variable-rate sources.
         for (int i = int(batch.size()) - 1; i >= 0; --i) {
-            if (!encoder.writeFrame(batch[i], coverOutTs - batch[i]->pts, errorOut)) {
-                cleanup();
+            if (const auto written = encoder.writeFrame(batch[i].get(), coverOutTs - batch[i]->pts);
+                !written) {
                 encoder.abort();
-                return false;
+                return written;
             }
         }
         wroteAny = true;
@@ -190,25 +165,24 @@ bool renderReversed(const QString &sourcePath, TimeUs coverInUs, TimeUs coverOut
         if (onProgress) {
             const double done = spanTs > 0.0 ? double(coverOutTs - upperTs) / spanTs : 1.0;
             if (!onProgress(std::clamp(done, 0.0, 1.0))) {
-                cleanup();
                 encoder.abort();
                 return fail(QCoreApplication::translate("ReverseRenderer", "Reversing cancelled"));
             }
         }
     }
 
-    cleanup();
+    batch.clear();
 
     if (!wroteAny) {
         encoder.abort();
         return fail(QCoreApplication::translate("ReverseRenderer", "No frames could be decoded from this clip"));
     }
-    if (!encoder.finish(errorOut))
-        return false;
+    if (const auto finished = encoder.finish(); !finished)
+        return finished;
 
     if (onProgress)
         onProgress(1.0);
-    return true;
+    return {};
 }
 
 } // namespace drift

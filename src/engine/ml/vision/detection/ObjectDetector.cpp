@@ -197,8 +197,10 @@ bool ObjectDetector::Impl::ensureLoaded()
                                "place it in models/yolox-tiny, or set DRIFT_OBJECT_MODEL_DIR.");
         return false;
     }
-    if (!drift::ort::ensureLoaded(&error))
+    if (const auto rt = drift::ort::ensureLoaded(); !rt) {
+        error = rt.error();
         return false;
+    }
     loadAttempted = true;
 
     if (!loadConstants(modelDir))
@@ -206,14 +208,13 @@ bool ObjectDetector::Impl::ensureLoaded()
 
     Ort::Env &ortEnv = drift::ort::env();
     const QDir dir(modelDir);
-    QString buildError;
-    const bool built = drift::ort::buildSessions(
-        ortEnv, "object", false, &buildError, [&](Ort::SessionOptions &opts) {
+    const auto built = drift::ort::buildSessions(
+        ortEnv, "object", false, [&](Ort::SessionOptions &opts) {
             session = std::make_unique<Ort::Session>(
                 ortEnv, ortPath(dir.filePath(QLatin1String(kModelFile))).c_str(), opts);
         });
     if (!built) {
-        error = QStringLiteral("Failed to load object model: ") + buildError;
+        error = QStringLiteral("Failed to load object model: ") + built.error();
         session.reset();
         return false;
     }

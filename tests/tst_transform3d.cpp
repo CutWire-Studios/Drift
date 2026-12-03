@@ -217,9 +217,9 @@ void Transform3dTest::migrationKeepsClipWorldMatrices()
     // The file as format 21 wrote it: same JSON, the old version number.
     QJsonObject json = asLegacyRectJson(old.toJson());
     json.insert(QStringLiteral("version"), 21);
-    QString error;
-    const drift::Project migrated = drift::Project::fromJson(json, &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto migratedParsed = drift::Project::fromJson(json);
+    QVERIFY2(migratedParsed.has_value(), migratedParsed ? "" : qPrintable(migratedParsed.error()));
+    const drift::Project migrated = *migratedParsed;
     const drift::Clip &now = migrated.tracks().at(0).clips.at(0);
     QVERIFY(now.layer3d);
 
@@ -363,7 +363,7 @@ void Transform3dTest::migrationKeepsPerspectiveAndConvertsCameras()
 
     QJsonObject json = asLegacyRectJson(old.toJson());
     json.insert(QStringLiteral("version"), 21);
-    const drift::Project migrated = drift::Project::fromJson(json);
+    const drift::Project migrated = drift::Project::fromJson(json).value();
 
     const auto byId = [&migrated](const QString &id) -> const drift::Clip * {
         for (const drift::Track &track : migrated.tracks()) {
@@ -395,7 +395,7 @@ void Transform3dTest::migrationKeepsPerspectiveAndConvertsCameras()
     QVERIFY(!now.aimAtTarget);
 
     // Reading and writing the current format changes nothing further.
-    const drift::Project again = drift::Project::fromJson(migrated.toJson());
+    const drift::Project again = drift::Project::fromJson(migrated.toJson()).value();
     for (const drift::Track &track : again.tracks()) {
         for (const drift::Clip &c : track.clips) {
             if (c.id == QStringLiteral("lensless"))
@@ -430,7 +430,7 @@ void Transform3dTest::anchorTracksRoundTripAndKeyframe()
     clip.anchorX.setKeyframe(drift::secondsToUs(1.0), 110.0);
     clip.anchorZ.setKeyframe(0, -30.0);
     project.tracks()[0].clips.append(clip);
-    const drift::Project back = drift::Project::fromJson(project.toJson());
+    const drift::Project back = drift::Project::fromJson(project.toJson()).value();
     const drift::Clip &loaded = back.tracks()[0].clips[0];
     // Only the pose tracks that carry data make a layer 3D, the anchor included.
     QVERIFY(loaded.layer3d);
@@ -602,9 +602,9 @@ void Transform3dTest::migrationKeepsTheCameraViewAtEveryKey()
 
     QJsonObject json = asLegacyRectJson(old.toJson());
     json.insert(QStringLiteral("version"), 21);
-    QString error;
-    const drift::Project migrated = drift::Project::fromJson(json, &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto migratedParsed = drift::Project::fromJson(json);
+    QVERIFY2(migratedParsed.has_value(), migratedParsed ? "" : qPrintable(migratedParsed.error()));
+    const drift::Project migrated = *migratedParsed;
     const auto find = [&migrated](const QString &id) -> const drift::Clip * {
         for (const drift::Track &track : migrated.tracks()) {
             for (const drift::Clip &c : track.clips) {

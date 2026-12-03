@@ -352,16 +352,11 @@ QList<AddonRef> collectAddons(const Project &project)
     return addons;
 }
 
-bool collectToFolder(const QList<MediaEntry> &media, const QHash<QString, QString> &subfolders,
-                     const QString &destDir, bool move, const ProgressFn &progress,
-                     QHash<QString, QString> *pathRemap, int *undeletedOriginals, QString *error)
+Expected<> collectToFolder(const QList<MediaEntry> &media, const QHash<QString, QString> &subfolders,
+                           const QString &destDir, bool move, const ProgressFn &progress,
+                           QHash<QString, QString> *pathRemap, int *undeletedOriginals)
 {
     const QString root = QDir::cleanPath(destDir);
-    const auto fail = [error](const QString &message) {
-        if (error)
-            *error = message;
-        return false;
-    };
 
     const auto collectable = [&root](const MediaEntry &entry) {
         const auto sequence = parseImageSequencePath(entry.originalPath);
@@ -405,53 +400,54 @@ bool collectToFolder(const QList<MediaEntry> &media, const QHash<QString, QStrin
             QFile::remove(path);
     };
 
-    const auto copyFile = [&](const QString &from, const QString &to) {
+    const auto copyFile = [&](const QString &from, const QString &to) -> Expected<> {
         QFile in(from);
         if (!in.open(QIODevice::ReadOnly))
-            return fail(QCoreApplication::translate("ProjectBundle", "Couldn’t read %1")
+            return std::unexpected(QCoreApplication::translate("ProjectBundle", "Couldn’t read %1")
                             .arg(QDir::toNativeSeparators(from)));
         QSaveFile out(to);
         if (!out.open(QIODevice::WriteOnly))
-            return fail(QCoreApplication::translate("ProjectBundle", "Couldn’t write %1")
+            return std::unexpected(QCoreApplication::translate("ProjectBundle", "Couldn’t write %1")
                             .arg(QDir::toNativeSeparators(to)));
         QByteArray buffer(1 << 20, Qt::Uninitialized);
         while (!in.atEnd()) {
             const qint64 read = in.read(buffer.data(), buffer.size());
             if (read < 0 || out.write(buffer.constData(), read) != read)
-                return fail(QCoreApplication::translate("ProjectBundle", "Couldn’t write %1")
+                return std::unexpected(QCoreApplication::translate("ProjectBundle", "Couldn’t write %1")
                                 .arg(QDir::toNativeSeparators(to)));
             done += read;
             if (progress && !progress(done, total))
-                return fail(QCoreApplication::translate("ProjectBundle", "Cancelled"));
+                return std::unexpected(QCoreApplication::translate("ProjectBundle", "Cancelled"));
         }
         if (!out.commit())
-            return fail(QCoreApplication::translate("ProjectBundle", "Couldn’t write %1")
+            return std::unexpected(QCoreApplication::translate("ProjectBundle", "Couldn’t write %1")
                             .arg(QDir::toNativeSeparators(to)));
         created.append(to);
-        return true;
+        return {};
     };
 
-    const auto transfer = [&](const QString &source, const QString &target) {
+    const auto transfer = [&](const QString &source, const QString &target) -> Expected<> {
         const qint64 size = QFileInfo(current(source)).size();
         if (QFileInfo::exists(target)) {
             // Chosen only when the bytes match: the file is already here.
             done += size;
         } else {
             if (!QDir().mkpath(QFileInfo(target).absolutePath()))
-                return fail(QCoreApplication::translate("ProjectBundle", "Couldn’t create %1")
+                return std::unexpected(QCoreApplication::translate("ProjectBundle", "Couldn’t create %1")
                                 .arg(QDir::toNativeSeparators(QFileInfo(target).absolutePath())));
             if (move && !placed.contains(source) && QFile::rename(source, target)) {
                 renamed.append({source, target});
                 done += size;
-            } else if (!copyFile(current(source), target)) {
-                return false;
+            } else if (const auto copied = copyFile(current(source), target); !copied) {
+                return copied;
             }
         }
         if (move && !placed.contains(source))
             originalsToDelete.insert(source);
         placed.insert(source, placed.value(source, target));
-        return !progress || progress(done, total)
-               || fail(QCoreApplication::translate("ProjectBundle", "Cancelled"));
+        if (progress && !progress(done, total))
+            return std::unexpected(QCoreApplication::translate("ProjectBundle", "Cancelled"));
+        return {};
     };
 
     for (const MediaEntry &entry : files) {
@@ -492,9 +488,9 @@ bool collectToFolder(const QList<MediaEntry> &media, const QHash<QString, QStrin
         }
 
         for (const auto &pair : pairs) {
-            if (!transfer(pair.first, pair.second)) {
+            if (const auto transferred = transfer(pair.first, pair.second); !transferred) {
                 rollback();
-                return false;
+                return transferred;
             }
         }
         if (sequence) {
@@ -515,7 +511,7 @@ bool collectToFolder(const QList<MediaEntry> &media, const QHash<QString, QStrin
         *undeletedOriginals = undeleted;
     if (pathRemap)
         *pathRemap = remap;
-    return true;
+    return {};
 }
 
 } // namespace drift::bundle

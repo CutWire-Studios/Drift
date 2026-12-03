@@ -609,8 +609,10 @@ bool WhisperTranscriber::Impl::ensureLoaded()
                                "or set DRIFT_WHISPER_MODEL_DIR.");
         return false;
     }
-    if (!ort::ensureLoaded(&error))
+    if (const auto rt = ort::ensureLoaded(); !rt) {
+        error = rt.error();
         return false;
+    }
 
     try {
         Ort::Env &ortEnv = ort::env();

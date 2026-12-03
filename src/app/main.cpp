@@ -425,12 +425,12 @@ bool runSelfTest()
         return true;
     }
 
-    QString error;
-    drift::Project project = drift::Project::fromJson(doc.object(), &error);
-    if (!error.isEmpty()) {
-        qWarning("selftest: project load failed: %s", qPrintable(error));
+    auto loaded = drift::Project::fromJson(doc.object());
+    if (!loaded) {
+        qWarning("selftest: project load failed: %s", qPrintable(loaded.error()));
         return true;
     }
+    drift::Project project = std::move(*loaded);
 
     const drift::TimeUs timeUs = qEnvironmentVariableIntValue("DRIFT_SELFTEST_TIME_US");
 

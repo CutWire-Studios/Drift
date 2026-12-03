@@ -85,8 +85,10 @@ bool AstClassifier::Impl::ensureLoaded()
     if (loadAttempted)
         return false;
     loadAttempted = true;
-    if (!ort::ensureLoaded(&error))
+    if (const auto rt = ort::ensureLoaded(); !rt) {
+        error = rt.error();
         return false;
+    }
     const QString dir = resolveModelDir();
     if (dir.isEmpty()) {
         error = QStringLiteral("Speech and music model not found. Install it from the Addon Manager "
@@ -110,13 +112,12 @@ bool AstClassifier::Impl::ensureLoaded()
         return false;
     }
     Ort::Env &env = ort::env();
-    QString buildError;
-    const bool built = ort::buildSessions(env, "audio-ast", false, &buildError, [&](Ort::SessionOptions &opts) {
+    const auto built = ort::buildSessions(env, "audio-ast", false, [&](Ort::SessionOptions &opts) {
         session = std::make_unique<Ort::Session>(
             env, ort::ortPath(root.filePath(QLatin1String(kModelFile))).c_str(), opts);
     });
     if (!built) {
-        error = QStringLiteral("Failed to load the speech and music model: ") + buildError;
+        error = QStringLiteral("Failed to load the speech and music model: ") + built.error();
         session.reset();
         return false;
     }

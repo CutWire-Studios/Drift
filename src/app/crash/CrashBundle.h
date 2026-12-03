@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/base/Expected.h"
+
 #include <QByteArray>
 #include <QDateTime>
 #include <QList>
@@ -15,7 +17,7 @@ struct BundleItem
 };
 
 // Writes a zstd-compressed tar (.tar.zst), streaming: a full dump can be hundreds of MB.
-bool writeTarZst(const QString &path, const QList<BundleItem> &items, QString *error);
+[[nodiscard]] Expected<> writeTarZst(const QString &path, const QList<BundleItem> &items);
 
 // Files that exist are included, the rest skipped: a crash bundle has a dump (Windows) or a stack
 // (Linux, macOS) and diagnostics have neither. `crashDir` may be empty; `appleReport` is the path

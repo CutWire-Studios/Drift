@@ -273,17 +273,17 @@ void CrashReporter::saveBundle(const CrashInfo *crash, const QString &prefix)
         prefix + QLatin1Char('-') + QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd_HHmmss"))
         + QStringLiteral(".tar.zst"));
     const QString info = systemInfoText(gatherSystemInfo(), crash, m_reasonKey);
-    QString error;
     QString appleReport;
 #ifdef Q_OS_MACOS
     if (crash)
         appleReport = newestAppleReport(QDir::homePath() + QStringLiteral("/Library/Logs/DiagnosticReports"),
                                         crash->crashedAt.addSecs(-crash->uptimeSeconds));
 #endif
-    if (writeTarZst(path, bundleItems(crash ? crash->dir : QString(), logDir(), info, appleReport), &error))
+    const auto written = writeTarZst(path, bundleItems(crash ? crash->dir : QString(), logDir(), info, appleReport));
+    if (written)
         m_saveMessage = tr("Saved to %1").arg(QDir::toNativeSeparators(path));
     else
-        m_saveMessage = tr("Could not save the file: %1").arg(error);
+        m_saveMessage = tr("Could not save the file: %1").arg(written.error());
     emit saveMessageChanged();
 }
 

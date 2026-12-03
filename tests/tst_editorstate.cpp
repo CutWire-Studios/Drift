@@ -1762,7 +1762,7 @@ void EditorStateTest::newTimelineCreatesEmptyComposite()
     QVERIFY(state.project()->hasSequence(sequenceId));
     QCOMPARE(state.project()->sequenceIds().size(), 2);
 
-    const drift::Project loaded = drift::Project::fromJson(state.project()->toJson());
+    const drift::Project loaded = drift::Project::fromJson(state.project()->toJson()).value();
     QCOMPARE(loaded.sequenceIds().size(), 2);
     QVERIFY(loaded.hasSequence(sequenceId));
     QVERIFY(!loaded.sequenceTracks(sequenceId).isEmpty());
@@ -1811,7 +1811,7 @@ void EditorStateTest::newTimelineKeepsPreviousTimeline()
     state.openSequence(QString());
     QCOMPARE(state.project()->tracks().at(0).clips.size(), 2);
 
-    const drift::Project loaded = drift::Project::fromJson(state.project()->toJson());
+    const drift::Project loaded = drift::Project::fromJson(state.project()->toJson()).value();
     QCOMPARE(loaded.rootTracks().at(0).clips.size(), 2);
     QVERIFY(loaded.hasSequence(sequenceId));
 
@@ -2150,8 +2150,8 @@ void EditorStateTest::undoHistorySurvivesSaveAndLoad()
     const QByteArray saved = state.serializeProjectJson();
 
     AppController reopened(&library);
-    QString error;
-    QVERIFY2(reopened.applyProjectJson(saved, &error), qPrintable(error));
+    const auto reopenedApply = reopened.applyProjectJson(saved);
+    QVERIFY2(reopenedApply, reopenedApply ? "" : qPrintable(reopenedApply.error()));
     QCOMPARE(reopened.bookmarks().size(), 58);
     QCOMPARE(reopened.m_undoStack.count(), 60);
     QCOMPARE(reopened.undoIndex(), 58);
@@ -2174,7 +2174,7 @@ void EditorStateTest::undoHistorySurvivesSaveAndLoad()
     AppController legacy(&library);
     QJsonObject root = QJsonDocument::fromJson(saved).object();
     root.remove(QStringLiteral("undoHistory"));
-    QVERIFY(legacy.applyProjectJson(QJsonDocument(root).toJson(), &error));
+    QVERIFY(legacy.applyProjectJson(QJsonDocument(root).toJson()));
     QCOMPARE(legacy.bookmarks().size(), 58);
     QVERIFY(!legacy.undoAvailable());
     QVERIFY(!legacy.redoAvailable());
@@ -4368,9 +4368,9 @@ void EditorStateTest::renameTrackAndUndo()
     QCOMPARE(state.tracks().at(0).toMap().value(QStringLiteral("name")).toString(),
              QStringLiteral("Dialogue"));
 
-    QString error;
-    const drift::Project reloaded = drift::Project::fromJson(state.project()->toJson(), &error);
-    QVERIFY(error.isEmpty());
+    const auto reloadedParsed = drift::Project::fromJson(state.project()->toJson());
+    QVERIFY2(reloadedParsed.has_value(), reloadedParsed ? "" : qPrintable(reloadedParsed.error()));
+    const drift::Project reloaded = *reloadedParsed;
     QCOMPARE(reloaded.tracks().at(0).name, QStringLiteral("Dialogue"));
 
     // Unchanged and out-of-range are both refused, not pushed as no-op undo steps.
@@ -8083,9 +8083,9 @@ void EditorStateTest::separateAudioFromCombinedClip()
     QCOMPARE(state.project()->tracks().at(1).clips.at(0).timelineStart, drift::secondsToUs(4.0));
 
     // A saved project keeps both the link and the source association.
-    QString parseError;
-    const drift::Project reopened = drift::Project::fromJson(state.project()->toJson(), &parseError);
-    QVERIFY2(parseError.isEmpty(), qPrintable(parseError));
+    const auto reopenedParsed = drift::Project::fromJson(state.project()->toJson());
+    QVERIFY2(reopenedParsed.has_value(), reopenedParsed ? "" : qPrintable(reopenedParsed.error()));
+    const drift::Project reopened = *reopenedParsed;
     QCOMPARE(reopened.tracks().at(1).clips.at(0).sourceVideoClipId, videoId);
     QCOMPARE(reopened.tracks().at(1).clips.at(0).linkId, linkId);
 
@@ -13017,10 +13017,9 @@ void EditorStateTest::panAndChannelWaveformsPersistAndUndo()
     state.setTrackShowChannelWaveforms(0, true);
     QVERIFY(state.trackShowChannelWaveforms(0));
 
-    QString error;
-    const drift::Project loaded =
-        drift::Project::fromJson(state.project()->toJson(), &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto loadedParsed = drift::Project::fromJson(state.project()->toJson());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     QCOMPARE(loaded.tracks().size(), 1);
     QVERIFY(loaded.tracks().at(0).showChannelWaveforms);
     QCOMPARE(loaded.tracks().at(0).clips.at(0).pan, -0.6);
@@ -13371,9 +13370,9 @@ void EditorStateTest::adjustmentLayerCreationAndCompositing()
 
     // Test project JSON serialization roundtrip for Adjustment tracks and clips
     const QJsonObject json = state.project()->toJson();
-    QString error;
-    drift::Project reloaded = drift::Project::fromJson(json, &error);
-    QVERIFY(error.isEmpty());
+    const auto reloadedParsed = drift::Project::fromJson(json);
+    QVERIFY2(reloadedParsed.has_value(), reloadedParsed ? "" : qPrintable(reloadedParsed.error()));
+    drift::Project reloaded = *reloadedParsed;
     QCOMPARE(reloaded.tracks().size(), 2);
     QCOMPARE(reloaded.tracks().at(0).type, drift::TrackType::Adjustment);
     QCOMPARE(reloaded.tracks().at(0).id, state.project()->tracks().at(0).id);
@@ -14465,10 +14464,9 @@ void EditorStateTest::maskScalarsKeyframeThroughTheGenericApi()
     QCOMPARE(state.propertyBaseValue(0, 0, QStringLiteral("mask.y"), -1.0), 0.5);
 
     // Round-trips to the project document.
-    QString error;
-    const drift::Project reloaded =
-        drift::Project::fromJson(state.project()->toJson(), &error);
-    QVERIFY(error.isEmpty());
+    const auto reloadedParsed = drift::Project::fromJson(state.project()->toJson());
+    QVERIFY2(reloadedParsed.has_value(), reloadedParsed ? "" : qPrintable(reloadedParsed.error()));
+    const drift::Project reloaded = *reloadedParsed;
     const QList<drift::LaneMask> masks =
         drift::laneMasksAt(reloaded, 0, drift::secondsToUs(1.0), reloaded.tracks().at(0).clips.at(0).id);
     QCOMPARE(masks.size(), 1);
@@ -14982,9 +14980,9 @@ void EditorStateTest::useTextClipAsSequenceMask()
     QCOMPARE(lane.size(), 1);
     QCOMPARE(lane.constFirst().mask.sequenceId, sequenceId);
 
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(project.toJson(), &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto loadedParsed = drift::Project::fromJson(project.toJson());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     QVERIFY(loaded.hasSequence(sequenceId));
     QCOMPARE(loaded.tracks().at(maskTrack).clips.at(maskIndex).mask.sequenceId, sequenceId);
     QCOMPARE(loaded.tracks().at(maskTrack).clips.at(maskIndex).mask.shape, drift::MaskShape::Sequence);
@@ -15736,7 +15734,7 @@ void EditorStateTest::maskLockAspectPersistsAndGatesCornerResize()
     QVERIFY(pinnedMaskClip(state).mask.lockAspect);
     const QJsonObject json = state.project()->toJson();
     QVERIFY(QJsonDocument(json).toJson().contains("lockAspect"));
-    const drift::Project loaded = drift::Project::fromJson(json);
+    const drift::Project loaded = drift::Project::fromJson(json).value();
     const drift::ClipRef lref = drift::linkedMaskAdjustments(loaded, 0, 0).constFirst();
     QVERIFY(loaded.tracks()[lref.trackIndex].clips[lref.clipIndex].mask.lockAspect);
     state.undo();
@@ -16168,8 +16166,7 @@ void EditorStateTest::collapsedLanesAndEmptyLaneCleanup()
     QVERIFY(state.tracks().at(0).toMap().value(QStringLiteral("lanesCollapsed")).toBool());
 
     AppController reopened(&library);
-    QString error;
-    QVERIFY(reopened.applyProjectJson(state.serializeProjectJson(), &error));
+    QVERIFY(reopened.applyProjectJson(state.serializeProjectJson()));
     QVERIFY(reopened.project()->tracks().at(0).lanesCollapsed);
     QCOMPARE(reopened.trackRowHeight(0, metrics), 65 + 6);
 
@@ -16334,9 +16331,9 @@ void EditorStateTest::projectV3MigratesEffectsOntoAdjustmentLanes()
     QJsonObject json = legacy.toJson();
     json.insert(QStringLiteral("version"), 3);
 
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(json, &error);
-    QVERIFY(error.isEmpty());
+    const auto loadedParsed = drift::Project::fromJson(json);
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
 
     // The legacy adjustment was lifted onto a standalone track directly above the video track it
     // was sharing, which is the z-position it already had.
@@ -16391,8 +16388,9 @@ void EditorStateTest::projectV3MigratesEffectsOntoAdjustmentLanes()
     QVERIFY(foundAudio);
 
     // Re-loading the migrated document is a no-op: the migration is not applied twice.
-    const drift::Project again = drift::Project::fromJson(loaded.toJson(), &error);
-    QVERIFY(error.isEmpty());
+    const auto againParsed = drift::Project::fromJson(loaded.toJson());
+    QVERIFY2(againParsed.has_value(), againParsed ? "" : qPrintable(againParsed.error()));
+    const drift::Project again = *againParsed;
     QCOMPARE(again.tracks().size(), loaded.tracks().size());
 }
 
@@ -19035,9 +19033,9 @@ void EditorStateTest::trackingSurvivesProjectRoundTrip()
     tracker.points[0].samples.insert(5 * fx.frame, drift::TrackSample{QPointF(0.41, 0.6), 0.8f, false});
     tracker.targets.append(drift::TrackerTarget{maskId, drift::TrackerTarget::Mode::Mask});
 
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(state.project()->toJson(), &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto loadedParsed = drift::Project::fromJson(state.project()->toJson());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     const drift::MotionTracker &back = loaded.tracks().at(0).clips.at(0).motionTrackers.first();
     QCOMPARE(back.id, id);
     QCOMPARE(back.points.first().samples.size(), 2);
@@ -19063,17 +19061,19 @@ void EditorStateTest::trackingFollowsMovingSquareBothWays()
             texture.setPixel(x, y, qRgb((x * 37 + y * 11) % 256, (x * 5 + y * 71) % 256, ((x ^ y) * 29) % 256));
     }
     drift::MatteWriter writer;
-    QString error;
-    QVERIFY2(writer.open(path, size, 30, 1, &error, drift::MatteWriter::Mode::Colour), qPrintable(error));
+    const auto opened = writer.open(path, size, 30, 1, drift::MatteWriter::Mode::Colour);
+    QVERIFY2(opened.has_value(), opened ? "" : qPrintable(opened.error()));
     for (int k = 0; k < frames; ++k) {
         QImage image(size, QImage::Format_RGB888);
         image.fill(QColor(90, 90, 90));
         QPainter p(&image);
         p.drawImage(60 + 3 * k, 70, texture);
         p.end();
-        QVERIFY2(writer.writeFrame(image, &error), qPrintable(error));
+        const auto written = writer.writeFrame(image);
+        QVERIFY2(written.has_value(), written ? "" : qPrintable(written.error()));
     }
-    QVERIFY2(writer.finish(&error), qPrintable(error));
+    const auto finished = writer.finish();
+    QVERIFY2(finished.has_value(), finished ? "" : qPrintable(finished.error()));
 
     AssetLibrary library;
     AppController state(&library);
@@ -19127,18 +19127,27 @@ bool writeMovingSquareClip(const QString &path, QSize size, int frames, QString 
             texture.setPixel(x, y, qRgb((x * 37 + y * 11) % 256, (x * 5 + y * 71) % 256, ((x ^ y) * 29) % 256));
     }
     drift::MatteWriter writer;
-    if (!writer.open(path, size, 30, 1, error, drift::MatteWriter::Mode::Colour))
+    if (const auto opened = writer.open(path, size, 30, 1, drift::MatteWriter::Mode::Colour); !opened) {
+        if (error)
+            *error = opened.error();
         return false;
+    }
     for (int k = 0; k < frames; ++k) {
         QImage image(size, QImage::Format_RGB888);
         image.fill(QColor(90, 90, 90));
         QPainter p(&image);
         p.drawImage(60 + 3 * k, 70, texture);
         p.end();
-        if (!writer.writeFrame(image, error))
+        if (const auto written = writer.writeFrame(image); !written) {
+            if (error)
+                *error = written.error();
             return false;
+        }
     }
-    return writer.finish(error);
+    const auto finished = writer.finish();
+    if (!finished && error)
+        *error = finished.error();
+    return finished.has_value();
 }
 
 } // namespace
@@ -19692,9 +19701,9 @@ void EditorStateTest::maskingBrushFixesACutoutFrameAsAPatch()
     QCOMPARE(cutoutMask().mediaPatches.size(), 1);
 
     // The saved project keeps the fix.
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(state.project()->toJson(), &error);
-    QVERIFY(error.isEmpty());
+    const auto loadedParsed = drift::Project::fromJson(state.project()->toJson());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     int lt = 0;
     int lc = 0;
     QVERIFY(drift::mcpdetail::findClipById(loaded, cutoutId, &lt, &lc));

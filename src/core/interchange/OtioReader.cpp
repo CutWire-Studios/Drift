@@ -124,44 +124,35 @@ bool isOtioData(const QByteArray &data)
             || text.contains(QLatin1String("Track"), Qt::CaseInsensitive));
 }
 
-std::optional<Project> readProject(const QString &filePath, QString *error, drift::interchange::InterchangeReport *report)
+Expected<Project> readProject(const QString &filePath, drift::interchange::InterchangeReport *report)
 {
     QFile file(filePath);
     if (!file.open(QIODevice::ReadOnly)) {
-        if (error)
-            *error = QObject::tr("Cannot open file: %1").arg(filePath);
-        return std::nullopt;
+        return std::unexpected(QObject::tr("Cannot open file: %1").arg(filePath));
     }
 
     const QByteArray data = file.readAll();
     const QString sourceDir = QFileInfo(filePath).absolutePath();
-    return readProjectData(data, sourceDir, error, report);
+    return readProjectData(data, sourceDir, report);
 }
 
-std::optional<Project> readProjectData(const QByteArray &data, const QString &sourceDir, QString *error,
-                                      drift::interchange::InterchangeReport *report)
+Expected<Project> readProjectData(const QByteArray &data, const QString &sourceDir, drift::interchange::InterchangeReport *report)
 {
     if (data.isEmpty()) {
-        if (error)
-            *error = QObject::tr("File is empty");
-        return std::nullopt;
+        return std::unexpected(QObject::tr("File is empty"));
     }
 
     QJsonParseError parseErr;
     const QJsonDocument doc = QJsonDocument::fromJson(data, &parseErr);
     if (doc.isNull() || !doc.isObject()) {
-        if (error)
-            *error = QObject::tr("Failed to parse OpenTimelineIO JSON: %1").arg(parseErr.errorString());
-        return std::nullopt;
+        return std::unexpected(QObject::tr("Failed to parse OpenTimelineIO JSON: %1").arg(parseErr.errorString()));
     }
 
     const QJsonObject root = doc.object();
     const QString schema = root.value(QStringLiteral("OTIO_SCHEMA")).toString();
     if (!schema.startsWith(QLatin1String("Timeline"), Qt::CaseInsensitive)
         && !schema.startsWith(QLatin1String("Stack"), Qt::CaseInsensitive)) {
-        if (error)
-            *error = QObject::tr("Not an OpenTimelineIO Timeline or Stack (schema: %1)").arg(schema);
-        return std::nullopt;
+        return std::unexpected(QObject::tr("Not an OpenTimelineIO Timeline or Stack (schema: %1)").arg(schema));
     }
 
     using Severity = drift::interchange::InterchangeIssue::Severity;

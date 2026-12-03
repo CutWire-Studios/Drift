@@ -58,9 +58,9 @@ private slots:
         QVERIFY(dirs.size() >= 150);
         for (const QString &name : dirs) {
             const QJsonObject original = fixture(name);
-            QString error;
-            const ForgeDoc doc = ForgeDoc::fromJson(original, &error);
-            QVERIFY2(error.isEmpty(), qPrintable(name + ": " + error));
+            const auto parsed = ForgeDoc::fromJson(original);
+            QVERIFY2(parsed.has_value(), qPrintable(name + ": " + (parsed ? QString() : parsed.error())));
+            const ForgeDoc doc = parsed.value_or(ForgeDoc{});
             QVERIFY2(doc.toJson() == original, qPrintable(name + " does not round-trip"));
         }
     }
@@ -77,7 +77,7 @@ private slots:
         n0["collapsed"] = true;
         nodes[0] = n0;
         o["nodes"] = nodes;
-        QCOMPARE(ForgeDoc::fromJson(o).toJson(), o);
+        QCOMPARE(ForgeDoc::fromJson(o).value_or(ForgeDoc{}).toJson(), o);
     }
 
     void schema2ClipBecomesTrack()
@@ -86,32 +86,36 @@ private slots:
         o["forge"] = 2;
         o["params"] = QJsonArray{QJsonObject{{"identifier", "src"}, {"displayName", "Src"}, {"type", "clip"},
                                              {"min", 0}, {"max", 1}, {"default", ""}}};
-        const ForgeDoc d = ForgeDoc::fromJson(o);
+        const ForgeDoc d = ForgeDoc::fromJson(o).value_or(ForgeDoc{});
         QCOMPARE(d.params.at(0).type, ParamType::Track);
         QCOMPARE(d.toJson().value("forge").toInt(), 3);
     }
 
     void rejectsBadDocuments()
     {
-        QString error;
-        ForgeDoc::fromJson(QJsonObject{{"kind", "effect"}}, &error);
-        QCOMPARE(error, QStringLiteral("This isn't a Drift Forge document."));
+        const auto noTag = ForgeDoc::fromJson(QJsonObject{{"kind", "effect"}});
+        QVERIFY(!noTag);
+        QCOMPARE(noTag.error(), QStringLiteral("This isn't a Drift Forge document."));
         QJsonObject o = fixture(QStringLiteral("node_number"));
         o["forge"] = 4;
-        ForgeDoc::fromJson(o, &error);
-        QVERIFY(error.contains("newer"));
+        const auto newer = ForgeDoc::fromJson(o);
+        QVERIFY(!newer);
+        QVERIFY(newer.error().contains("newer"));
         o = fixture(QStringLiteral("node_number"));
         o["kind"] = "bogus";
-        ForgeDoc::fromJson(o, &error);
-        QCOMPARE(error, QStringLiteral("Unknown document kind."));
+        const auto unknownKind = ForgeDoc::fromJson(o);
+        QVERIFY(!unknownKind);
+        QCOMPARE(unknownKind.error(), QStringLiteral("Unknown document kind."));
         o = fixture(QStringLiteral("node_number"));
         o.remove("nodes");
-        ForgeDoc::fromJson(o, &error);
-        QCOMPARE(error, QStringLiteral("The document is incomplete."));
+        const auto incomplete = ForgeDoc::fromJson(o);
+        QVERIFY(!incomplete);
+        QCOMPARE(incomplete.error(), QStringLiteral("The document is incomplete."));
         QJsonObject legacy = fixture(QStringLiteral("audio_echo"));
         legacy["audio"] = QJsonObject{{"processor", "echo"}};
-        ForgeDoc::fromJson(legacy, &error);
-        QVERIFY(error.contains("Schema-1"));
+        const auto schema1 = ForgeDoc::fromJson(legacy);
+        QVERIFY(!schema1);
+        QVERIFY(schema1.error().contains("Schema-1"));
     }
 
     void validateFixtures()
@@ -120,7 +124,7 @@ private slots:
         QMap<QString, int> skipped;
         int skippedDocs = 0;
         for (const QString &name : fixtureDirs()) {
-            const ForgeDoc doc = ForgeDoc::fromJson(fixture(name));
+            const ForgeDoc doc = ForgeDoc::fromJson(fixture(name)).value_or(ForgeDoc{});
             if (doc.kind == Kind::Audio)
                 continue;
             if (!fixture(name, QStringLiteral("preview/preview.json")).value("ok").toBool())

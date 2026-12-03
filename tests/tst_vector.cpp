@@ -196,8 +196,8 @@ void VectorTest::inspectSvgReportsSizeAndSmil()
 void VectorTest::probeFillsSource()
 {
     VectorSource source = slideSource();
-    QString error;
-    QVERIFY2(vec::probeVectorSource(source, &error), qPrintable(error));
+    const auto probed = vec::probeVectorSource(source);
+    QVERIFY2(probed, qPrintable(probed ? QString() : probed.error()));
     QCOMPARE(source.hash, vectorSourceHash(source.source.toUtf8()));
     QCOMPARE(source.width, 200);
     QCOMPARE(source.height, 100);
@@ -208,14 +208,16 @@ void VectorTest::probeFillsSource()
     VectorSource file;
     file.kind = VectorKind::Svg;
     file.path = QStringLiteral(DRIFT_TEST_DATA_DIR "/vector/still.svg");
-    QVERIFY2(vec::probeVectorSource(file, &error), qPrintable(error));
+    const auto probedFile = vec::probeVectorSource(file);
+    QVERIFY2(probedFile, qPrintable(probedFile ? QString() : probedFile.error()));
     QCOMPARE(file.width, 200);
     QCOMPARE(file.durationUs, TimeUs(0));
 
     VectorSource missing;
     missing.path = QStringLiteral("/nonexistent/x.json");
-    QVERIFY(!vec::probeVectorSource(missing, &error));
-    QVERIFY(!error.isEmpty());
+    const auto probedMissing = vec::probeVectorSource(missing);
+    QVERIFY(!probedMissing);
+    QVERIFY(!probedMissing.error().isEmpty());
 }
 
 // The box slides from x=30 to x=170 over two seconds: the red bounds must move right with time

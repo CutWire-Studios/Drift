@@ -37,10 +37,10 @@ TemplateBatchResult queueTemplateBatch(RenderQueue &queue, const TemplateBatch &
         }
         dataBytes = file.readAll();
     }
-    QString dataError;
-    const QJsonArray rows = templateRows(folder, spec, dataBytes, batch.dataFile, &dataError);
-    if (!dataError.isEmpty()) {
-        result.error = QStringLiteral("data: %1").arg(dataError);
+    const auto rowsResult = templateRows(folder, spec, dataBytes, batch.dataFile);
+    const QJsonArray rows = rowsResult.value_or(QJsonArray());
+    if (!rowsResult) {
+        result.error = QStringLiteral("data: %1").arg(rowsResult.error());
         return result;
     }
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/base/Expected.h"
 #include "core/project/BinFolder.h"
 #include "core/project/media/MediaAsset.h"
 #include "core/project/Transcript.h"
@@ -294,7 +295,7 @@ public:
     int binFolderIndex(const QString &id) const;
     QString binFolderIdAt(int index) const;
 
-    static Project fromJson(const QJsonObject &object, QString *errorOut = nullptr);
+    [[nodiscard]] static Expected<Project> fromJson(const QJsonObject &object);
     QJsonObject toJson(bool includeTranscripts = true) const;
     // Compact JSON of toJson(false); SHA-256 hex of those bytes. Undo history and on-disk
     // history snapshots share this so a file named <hash>.json hashes back to <hash>.

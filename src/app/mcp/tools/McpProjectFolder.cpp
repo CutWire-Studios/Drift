@@ -92,10 +92,10 @@ QJsonObject renderTemplate(const QJsonObject &args)
             return err("bad_args", QStringLiteral("cannot read %1").arg(data));
         dataBytes = file.readAll();
     }
-    QString dataError;
-    const QJsonArray rows = templateRows(contents, spec, dataBytes, data, &dataError);
-    if (!dataError.isEmpty())
-        return err("bad_args", QStringLiteral("data: %1").arg(dataError));
+    const auto rowsResult = templateRows(contents, spec, dataBytes, data);
+    const QJsonArray rows = rowsResult.value_or(QJsonArray());
+    if (!rowsResult)
+        return err("bad_args", QStringLiteral("data: %1").arg(rowsResult.error()));
 
     const bool all = args.value(QStringLiteral("all")).toBool(false);
     const int row = args.value(QStringLiteral("row")).toInt(0);

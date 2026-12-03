@@ -69,21 +69,17 @@ QJsonValue cellValue(const QString &cell)
 
 } // namespace
 
-QJsonArray parseDataRows(const QString &name, const QByteArray &bytes, QString *error)
+Expected<QJsonArray> parseDataRows(const QString &name, const QByteArray &bytes)
 {
     QJsonArray out;
     if (name.endsWith(QLatin1String(".json"), Qt::CaseInsensitive)) {
         QJsonParseError parseError;
         const QJsonDocument doc = QJsonDocument::fromJson(bytes, &parseError);
         if (parseError.error != QJsonParseError::NoError) {
-            if (error)
-                *error = parseError.errorString();
-            return out;
+            return std::unexpected(parseError.errorString());
         }
         if (!doc.isArray()) {
-            if (error)
-                *error = QStringLiteral("expected a JSON array of objects");
-            return out;
+            return std::unexpected(QStringLiteral("expected a JSON array of objects"));
         }
         return doc.array();
     }

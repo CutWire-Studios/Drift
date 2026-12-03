@@ -392,15 +392,14 @@ bool AppController::deleteUserShape(const QString &shapeId)
 
 QString AppController::importSvgToLibrary(const QString &path)
 {
-    QString error;
-    const QString id = drift::UserShapeStore::instance().addFromSvgFile(localPath(path), &error);
-    if (id.isEmpty()) {
-        setLastMessage(tr("Could not import the SVG: %1").arg(error), QStringLiteral("error"));
+    const auto id = drift::UserShapeStore::instance().addFromSvgFile(localPath(path));
+    if (!id) {
+        setLastMessage(tr("Could not import the SVG: %1").arg(id.error()), QStringLiteral("error"));
         return {};
     }
     emit userShapesChanged();
     setLastMessage(tr("Added to My shapes"), QStringLiteral("success"));
-    return id;
+    return *id;
 }
 
 QVariantMap AppController::importSvgAsShapeClip(const QString &path, int trackIndex, double atSeconds)
@@ -409,9 +408,8 @@ QVariantMap AppController::importSvgAsShapeClip(const QString &path, int trackIn
     QVector<drift::ShapeContour> contours;
     Qt::FillRule rule = Qt::WindingFill;
     double aspect = 1.0;
-    QString error;
-    if (!drift::importSvgShape(file, &contours, &rule, &aspect, &error)) {
-        setLastMessage(tr("Could not import the SVG: %1").arg(error), QStringLiteral("error"));
+    if (const auto imported = drift::importSvgShape(file, &contours, &rule, &aspect); !imported) {
+        setLastMessage(tr("Could not import the SVG: %1").arg(imported.error()), QStringLiteral("error"));
         return {};
     }
     const drift::ClipRef ref = placeShapeClip(drift::pathShapeStyle(contours, rule), QFileInfo(file).completeBaseName(), aspect,

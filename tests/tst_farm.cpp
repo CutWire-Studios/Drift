@@ -148,8 +148,8 @@ void TestFarm::joinedChunksKeepEveryFrame()
     QVERIFY(ffmpeg.waitForFinished(30000));
 
     const QString output = dir.filePath(QStringLiteral("joined.mp4"));
-    QString error;
-    QVERIFY2(joinChunks(chunks, frames, 30, 1, audio, output, &error), qPrintable(error));
+    const auto joined = joinChunks(chunks, frames, 30, 1, audio, output);
+    QVERIFY2(joined.has_value(), joined ? "" : qPrintable(joined.error()));
     QCOMPARE(countVideoFrames(output), qint64(75));
 }
 

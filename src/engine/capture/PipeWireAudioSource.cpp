@@ -129,13 +129,11 @@ bool PipeWireAudioSource::active() const
     return d->running;
 }
 
-bool PipeWireAudioSource::start(int sampleRate, int channels, QString *errorOut)
+Expected<> PipeWireAudioSource::start(int sampleRate, int channels)
 {
     auto fail = [&](const QString &message) {
-        if (errorOut)
-            *errorOut = message;
         d->teardown();
-        return false;
+        return std::unexpected(message);
     };
 
     if (d->running)
@@ -191,7 +189,7 @@ bool PipeWireAudioSource::start(int sampleRate, int channels, QString *errorOut)
         return fail(QStringLiteral("Could not start the system audio thread"));
 
     d->running = true;
-    return true;
+    return {};
 }
 
 void PipeWireAudioSource::stop()

@@ -3,6 +3,7 @@
 #include "app/commandbar/CommandCatalog.h"
 #include "app/commandbar/CommandPrompt.h"
 #include "app/commandbar/CommandRetriever.h"
+#include "core/base/Expected.h"
 
 #include <QJsonArray>
 #include <QObject>
@@ -70,7 +71,7 @@ private:
     void toast(const QString &severity, const QString &message, const QString &action = {});
     void finish(const QString &query, const QString &content, const QString &error);
     void execute(const QString &query, const QList<drift::commandbar::ToolCall> &calls);
-    bool applyBatch(const QJsonArray &ops, bool atomic, QString *error);
+    [[nodiscard]] Expected<> applyBatch(const QJsonArray &ops, bool atomic);
     void logCalls(const QJsonArray &ops, int okCount, const QString &error, qint64 ms);
 
     AppController *m_app = nullptr;

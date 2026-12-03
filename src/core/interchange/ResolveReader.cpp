@@ -207,71 +207,59 @@ bool isResolveData(const QByteArray &data)
     return false;
 }
 
-std::optional<Project> readProject(const QString &filePath, QString *error, drift::interchange::InterchangeReport *report)
+Expected<Project> readProject(const QString &filePath, drift::interchange::InterchangeReport *report)
 {
     if (filePath.endsWith(QLatin1String(".drp"), Qt::CaseInsensitive)) {
-        return readDrpArchive(filePath, error, report);
+        return readDrpArchive(filePath, report);
     }
 
     QFile file(filePath);
     if (!file.open(QIODevice::ReadOnly)) {
-        if (error)
-            *error = QObject::tr("Cannot open file: %1").arg(filePath);
-        return std::nullopt;
+        return std::unexpected(QObject::tr("Cannot open file: %1").arg(filePath));
     }
 
     const QByteArray data = file.readAll();
     const QString sourceDir = QFileInfo(filePath).absolutePath();
 
     if (isResolveData(data) && readU32(data.constData()) == kZipLocalHeaderMagic) {
-        return readDrpArchive(filePath, error, report);
+        return readDrpArchive(filePath, report);
     }
 
-    return readProjectData(data, sourceDir, error, report);
+    return readProjectData(data, sourceDir, report);
 }
 
-std::optional<Project> readProjectData(const QByteArray &data, const QString &sourceDir, QString *error,
-                                      drift::interchange::InterchangeReport *report)
+Expected<Project> readProjectData(const QByteArray &data, const QString &sourceDir, drift::interchange::InterchangeReport *report)
 {
     if (data.isEmpty()) {
-        if (error)
-            *error = QObject::tr("File is empty");
-        return std::nullopt;
+        return std::unexpected(QObject::tr("File is empty"));
     }
 
-    return readFcpxmlData(data, sourceDir, error, report);
+    return readFcpxmlData(data, sourceDir, report);
 }
 
-std::optional<Project> readFcpxmlData(const QByteArray &data, const QString &sourceDir, QString *error,
-                                      drift::interchange::InterchangeReport *report)
+Expected<Project> readFcpxmlData(const QByteArray &data, const QString &sourceDir, drift::interchange::InterchangeReport *report)
 {
     QDomDocument doc;
 #if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
     const QDomDocument::ParseResult parseResult = doc.setContent(data);
     if (!parseResult) {
-        if (error)
-            *error = QObject::tr("XML parse error at line %1, column %2: %3")
+        return std::unexpected(QObject::tr("XML parse error at line %1, column %2: %3")
                          .arg(parseResult.errorLine)
                          .arg(parseResult.errorColumn)
-                         .arg(parseResult.errorMessage);
-        return std::nullopt;
+                         .arg(parseResult.errorMessage));
     }
 #else
     QString parseErrMsg;
     int errLine = 0;
     int errCol = 0;
     if (!doc.setContent(data, &parseErrMsg, &errLine, &errCol)) {
-        if (error)
-            *error = QObject::tr("XML parse error at line %1: %2").arg(errLine).arg(parseErrMsg);
-        return std::nullopt;
+        return std::unexpected(QObject::tr("XML parse error at line %1: %2").arg(errLine).arg(parseErrMsg));
     }
 #endif
 
     const QDomElement root = doc.documentElement();
     if (root.tagName() != QLatin1String("fcpxml")) {
-        if (error)
-            *error = QObject::tr("Root element is <%1>, expected <fcpxml>").arg(root.tagName());
-        return std::nullopt;
+        return std::unexpected(QObject::tr("Root element is <%1>, expected <fcpxml>").arg(root.tagName()));
     }
 
     Project project;
@@ -497,8 +485,7 @@ std::optional<Project> readFcpxmlData(const QByteArray &data, const QString &sou
     return project;
 }
 
-std::optional<Project> readDrpArchive(const QString &drpFilePath, QString *error,
-                                      drift::interchange::InterchangeReport *report)
+Expected<Project> readDrpArchive(const QString &drpFilePath, drift::interchange::InterchangeReport *report)
 {
     const auto isDrpEntry = [](const QString &name) {
         const QString lower = name.toLower();
@@ -508,14 +495,10 @@ std::optional<Project> readDrpArchive(const QString &drpFilePath, QString *error
             || lower.endsWith(QLatin1String(".fcpxml"))
             || (lower.contains(QLatin1String("timeline")) && lower.endsWith(QLatin1String(".xml")));
     };
-    QString zipError;
-    const QList<drift::interchange::ZipEntryData> entries
-        = drift::interchange::readZipEntries(drpFilePath, isDrpEntry, &zipError);
-    if (!zipError.isEmpty()) {
-        if (error)
-            *error = zipError;
-        return std::nullopt;
-    }
+    const auto zipEntries = drift::interchange::readZipEntries(drpFilePath, isDrpEntry);
+    if (!zipEntries)
+        return std::unexpected(zipEntries.error());
+    const QList<drift::interchange::ZipEntryData> &entries = *zipEntries;
 
     // Look for project.xml and any sequence XMLs in SeqContainer/
     const drift::interchange::ZipEntryData *projXmlEntry = nullptr;
@@ -539,7 +522,7 @@ std::optional<Project> readDrpArchive(const QString &drpFilePath, QString *error
     // If an embedded FCPXML or timeline XML was found, extract and parse it directly
     if (fcpxmlEntry != nullptr) {
         const QString sourceDir = QFileInfo(drpFilePath).absolutePath();
-        return readFcpxmlData(fcpxmlEntry->data, sourceDir, error, report);
+        return readFcpxmlData(fcpxmlEntry->data, sourceDir, report);
     }
 
     Project project;

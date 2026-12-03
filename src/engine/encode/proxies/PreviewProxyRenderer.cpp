@@ -2,6 +2,7 @@
 
 #include "engine/decode/probe/MediaProbe.h"
 #include "engine/encode/proxies/ProxyEncoder.h"
+#include "engine/media/FfmpegPtr.h"
 
 #include <QCoreApplication>
 #include <QSize>
@@ -30,19 +31,16 @@ QSize proxySizeFor(int width, int height, int shortSide)
 
 } // namespace
 
-bool renderPreviewProxy(const QString &sourcePath, int shortSide, const QString &outPath,
-                        QString *errorOut, const std::function<bool(double)> &onProgress)
+Expected<> renderPreviewProxy(const QString &sourcePath, int shortSide, const QString &outPath,
+                              const std::function<bool(double)> &onProgress)
 {
     ProxySource source;
-    if (!source.open(sourcePath, errorOut))
-        return false;
+    if (const auto opened = source.open(sourcePath); !opened)
+        return opened;
     AVStream *stream = source.fmt->streams[source.stream];
     // The proxy is plain yuv420p; previewing a transparent clip opaque would be wrong, not slow.
-    if (videoStreamHasAlpha(stream)) {
-        if (errorOut)
-            *errorOut = QCoreApplication::translate("ProxyEncoder", "Clips with transparency can't use a proxy");
-        return false;
-    }
+    if (videoStreamHasAlpha(stream))
+        return std::unexpected(QCoreApplication::translate("ProxyEncoder", "Clips with transparency can't use a proxy"));
 
     ProxyEncoder::Options options;
     options.size = proxySizeFor(source.dec->width, source.dec->height, shortSide);
@@ -50,32 +48,30 @@ bool renderPreviewProxy(const QString &sourcePath, int shortSide, const QString 
     options.preset = "superfast";
 
     ProxyEncoder encoder;
-    if (!encoder.open(outPath, source.dec, stream->time_base, source.frameRate(),
-                      displayRotationOf(stream), options, errorOut))
-        return false;
+    if (const auto opened = encoder.open(outPath, source.dec.get(), stream->time_base,
+                                         source.frameRate(), displayRotationOf(stream), options);
+        !opened)
+        return opened;
 
     const int64_t startTs = stream->start_time != AV_NOPTS_VALUE ? stream->start_time : 0;
     int64_t durationTs = stream->duration;
     if (durationTs <= 0 && source.fmt->duration > 0)
         durationTs = av_rescale_q(source.fmt->duration, {1, AV_TIME_BASE}, stream->time_base);
 
-    AVFrame *frame = av_frame_alloc();
-    AVPacket *packet = av_packet_alloc();
+    const AvFramePtr frame(av_frame_alloc());
+    const AvPacketPtr packet(av_packet_alloc());
     if (!frame || !packet) {
-        av_frame_free(&frame);
-        av_packet_free(&packet);
         encoder.abort();
-        if (errorOut)
-            *errorOut = QCoreApplication::translate("ProxyEncoder", "Could not allocate decode buffers");
-        return false;
+        return std::unexpected(QCoreApplication::translate("ProxyEncoder", "Could not allocate decode buffers"));
     }
 
+    QString writeError;
     bool ok = true;
     bool cancelled = false;
     bool wroteAny = false;
     auto receiveFrames = [&] {
         while (ok) {
-            const int rc = avcodec_receive_frame(source.dec, frame);
+            const int rc = avcodec_receive_frame(source.dec.get(), frame.get());
             if (rc == AVERROR(EAGAIN) || rc == AVERROR_EOF)
                 return;
             if (rc < 0)
@@ -84,12 +80,15 @@ bool renderPreviewProxy(const QString &sourcePath, int shortSide, const QString 
                               ? frame->best_effort_timestamp
                               : frame->pts;
             if (pts == AV_NOPTS_VALUE) {
-                av_frame_unref(frame);
+                av_frame_unref(frame.get());
                 continue;
             }
             pts -= startTs;
-            ok = encoder.writeFrame(frame, pts, errorOut);
-            av_frame_unref(frame);
+            const auto written = encoder.writeFrame(frame.get(), pts);
+            ok = written.has_value();
+            if (!written)
+                writeError = written.error();
+            av_frame_unref(frame.get());
             wroteAny = true;
             if (ok && onProgress && durationTs > 0
                 && !onProgress(std::clamp(double(pts) / double(durationTs), 0.0, 1.0))) {
@@ -100,40 +99,38 @@ bool renderPreviewProxy(const QString &sourcePath, int shortSide, const QString 
     };
 
     while (ok) {
-        if (av_read_frame(source.fmt, packet) < 0)
+        if (av_read_frame(source.fmt.get(), packet.get()) < 0)
             break;
         if (packet->stream_index != source.stream) {
-            av_packet_unref(packet);
+            av_packet_unref(packet.get());
             continue;
         }
-        const int rc = avcodec_send_packet(source.dec, packet);
-        av_packet_unref(packet);
+        const int rc = avcodec_send_packet(source.dec.get(), packet.get());
+        av_packet_unref(packet.get());
         if (rc < 0 && rc != AVERROR(EAGAIN))
             continue;
         receiveFrames();
     }
     // A frame-threaded decoder still holds several frames after the last packet.
     if (ok) {
-        avcodec_send_packet(source.dec, nullptr);
+        avcodec_send_packet(source.dec.get(), nullptr);
         receiveFrames();
     }
 
-    av_frame_free(&frame);
-    av_packet_free(&packet);
 
     if (!ok || !wroteAny) {
         encoder.abort();
-        if (errorOut && cancelled)
-            *errorOut = QCoreApplication::translate("ProxyEncoder", "Proxy cancelled");
-        else if (errorOut && !wroteAny)
-            *errorOut = QCoreApplication::translate("ProxyEncoder", "No frames could be decoded from this clip");
-        return false;
+        if (cancelled)
+            return std::unexpected(QCoreApplication::translate("ProxyEncoder", "Proxy cancelled"));
+        if (!wroteAny)
+            return std::unexpected(QCoreApplication::translate("ProxyEncoder", "No frames could be decoded from this clip"));
+        return std::unexpected(writeError);
     }
-    if (!encoder.finish(errorOut))
-        return false;
+    if (const auto finished = encoder.finish(); !finished)
+        return finished;
     if (onProgress)
         onProgress(1.0);
-    return true;
+    return {};
 }
 
 } // namespace drift

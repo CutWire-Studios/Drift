@@ -203,8 +203,10 @@ bool DeepFilterDenoiser::Impl::ensureLoaded()
         return false;
     loadAttempted = true;
 
-    if (!ort::ensureLoaded(&error))
+    if (const auto rt = ort::ensureLoaded(); !rt) {
+        error = rt.error();
         return false;
+    }
 
     modelDir = resolveModelDir();
     if (modelDir.isEmpty()) {
@@ -221,9 +223,11 @@ bool DeepFilterDenoiser::Impl::ensureLoaded()
     Ort::Env &ortEnv = ort::env();
     const std::basic_string<ORTCHAR_T> path =
         ort::ortPath(QDir(modelDir).filePath(QLatin1String(kModelFile)));
-    if (!ort::buildSessions(ortEnv, "denoise", false, &error, [&](Ort::SessionOptions &opts) {
+    if (const auto built = ort::buildSessions(ortEnv, "denoise", false, [&](Ort::SessionOptions &opts) {
             session = std::make_unique<Ort::Session>(ortEnv, path.c_str(), opts);
-        })) {
+        });
+        !built) {
+        error = built.error();
         return false;
     }
 

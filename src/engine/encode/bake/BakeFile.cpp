@@ -8,10 +8,10 @@
 #include <QUuid>
 #include <QtEndian>
 
+#include <zlib.h>
 #include <zstd.h>
 
 #include <algorithm>
-#include <array>
 #include <filesystem>
 #include <set>
 
@@ -35,22 +35,9 @@ constexpr qint64 kSlotBase = 64;
 constexpr qint64 kSlotSize = 32;
 constexpr quint32 kIndexSchema = 1;
 
-quint32 crc32(const char *data, qsizetype n, quint32 seed = 0)
+quint32 crc32(const char *data, qsizetype n)
 {
-    static const std::array<quint32, 256> table = [] {
-        std::array<quint32, 256> t{};
-        for (quint32 i = 0; i < 256; ++i) {
-            quint32 c = i;
-            for (int k = 0; k < 8; ++k)
-                c = (c & 1) ? 0xEDB88320u ^ (c >> 1) : c >> 1;
-            t[i] = c;
-        }
-        return t;
-    }();
-    quint32 c = ~seed;
-    for (qsizetype i = 0; i < n; ++i)
-        c = table[(c ^ static_cast<quint8>(data[i])) & 0xFF] ^ (c >> 8);
-    return ~c;
+    return quint32(::crc32(0, reinterpret_cast<const Bytef *>(data), uInt(n)));
 }
 
 struct Slot
@@ -232,26 +219,23 @@ bool readGop(QFile &f, const BakeGop &g, QByteArray &out)
     return out.size() == qsizetype(g.size);
 }
 
-std::unique_ptr<BakeFile> BakeFile::open(const QString &path, QString *errorOut)
+std::unique_ptr<BakeFile> BakeFile::open(const QString &path)
 {
     std::unique_ptr<BakeFile> f(new BakeFile);
     f->m_path = path;
     QDir().mkpath(QFileInfo(path).absolutePath());
-    if (!f->load(errorOut))
+    if (!f->load())
         return nullptr;
     return f;
 }
 
 BakeFile::~BakeFile() = default;
 
-bool BakeFile::load(QString *errorOut)
+Expected<> BakeFile::load()
 {
     m_file = std::make_unique<QFile>(m_path);
-    if (!m_file->open(QIODevice::ReadWrite)) {
-        if (errorOut)
-            *errorOut = m_file->errorString();
-        return false;
-    }
+    if (!m_file->open(QIODevice::ReadWrite))
+        return std::unexpected(m_file->errorString());
     m_fileSize = quint64(m_file->size());
     m_free.clear();
     m_live.clear();
@@ -272,14 +256,11 @@ bool BakeFile::load(QString *errorOut)
     }
     if (!headerOk) {
         m_file->resize(0);
-        if (!writeAt(0, headerBytes()) || !sync()) {
-            if (errorOut)
-                *errorOut = m_file->errorString();
-            return false;
-        }
+        if (!writeAt(0, headerBytes()) || !sync())
+            return std::unexpected(m_file->errorString());
         m_fileSize = quint64(kHeaderSize);
         m_committed = std::make_shared<const BakeIndex>(m_working);
-        return true;
+        return {};
     }
 
     Slot sbs[2];
@@ -321,7 +302,7 @@ bool BakeFile::load(QString *errorOut)
         m_free[cursor] = m_fileSize - cursor;
     m_committed = std::make_shared<const BakeIndex>(m_working);
     truncateTail();
-    return true;
+    return {};
 }
 
 std::shared_ptr<const BakeIndex> BakeFile::snapshot() const
@@ -684,7 +665,7 @@ bool BakeFile::compact()
         QFile::remove(part);
     else
         ++m_epoch;
-    return load(nullptr) && !ec;
+    return load().has_value() && !ec;
 }
 
 } // namespace drift

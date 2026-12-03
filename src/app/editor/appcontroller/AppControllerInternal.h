@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/base/Expected.h"
 #include "app/editor/AppController.h"
 #include "app/editor/AppControllerDetail.h"
 #include "app/bin/AssetLibrary.h"
@@ -17,7 +18,7 @@ struct EffectPresetMeta;
 QString writeTargetPath(const QUrl &url, const QString &suffix);
 QString readTargetPath(const QUrl &url);
 QString exportTargetProblem(const QUrl &url, const QString &path);
-bool commitWriteTarget(const QString &staged, const QUrl &url, const std::function<bool(qint64, qint64)> &progress, QString *error);
+[[nodiscard]] Expected<> commitWriteTarget(const QString &staged, const QUrl &url, const std::function<bool(qint64, qint64)> &progress);
 void discardWriteTarget(const QString &staged, const QUrl &url, bool deleteDestination);
 QString exportDisplayName(const QUrl &url);
 

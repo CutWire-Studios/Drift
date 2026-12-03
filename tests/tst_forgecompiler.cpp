@@ -255,9 +255,9 @@ private slots:
                 ++skipped;
                 continue;
             }
-            QString error;
-            const ForgeDoc doc = ForgeDoc::fromJson(json, &error);
-            QVERIFY2(error.isEmpty(), qPrintable(name + ": " + error));
+            const auto parsed = ForgeDoc::fromJson(json);
+            QVERIFY2(parsed.has_value(), qPrintable(name + ": " + (parsed ? QString() : parsed.error())));
+            const ForgeDoc doc = parsed.value_or(ForgeDoc{});
             QString missing;
             for (const ForgeNode &n : doc.nodes) {
                 if (!nodeDef(n.type)) {

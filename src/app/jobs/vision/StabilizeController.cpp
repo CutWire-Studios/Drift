@@ -471,8 +471,9 @@ void StabilizeController::run(int trackIndex, int clipIndex)
         m_jobs.insert(clipId, cancel);
         const auto onProgress = progressReporter(clipId, cancel, rangeFrom, 1.0);
         (void)QtConcurrent::run(&m_workers, [this, clipId, spec, generator, onProgress, finishStabilizeFailure]() {
-            QString error;
-            const bool ok = drift::editMedia(spec, &error, onProgress);
+            const auto edited = drift::editMedia(spec, onProgress);
+            const bool ok = edited.has_value();
+            const QString error = ok ? QString() : edited.error();
             const MediaInfo info = ok ? MediaProbe::probe(spec.outputPath) : MediaInfo();
             QMetaObject::invokeMethod(
                 this,
@@ -633,10 +634,11 @@ void StabilizeController::run(int trackIndex, int clipIndex)
     const auto onProgress = progressReporter(clipId, cancel, 0.0, keyframeMode ? 0.8 : 0.5);
     (void)QtConcurrent::run(&m_workers, [this, clipId, inputPath = origin->path, rangeIn, rangeOut, onProgress,
                              trfPath, partPath, runPass2, finishStabilizeFailure]() {
-        QString error;
-        const bool ok = drift::analyzeVideo(
+        const auto analysed = drift::analyzeVideo(
             inputPath, rangeIn, rangeOut, detectFilter(),
-            {{"vidstabdetect", "result", partPath}}, &error, onProgress);
+            {{"vidstabdetect", "result", partPath}}, onProgress);
+        const bool ok = analysed.has_value();
+        const QString error = ok ? QString() : analysed.error();
         QMetaObject::invokeMethod(
             this,
             [this, clipId, ok, error, trfPath, partPath, runPass2, finishStabilizeFailure]() {

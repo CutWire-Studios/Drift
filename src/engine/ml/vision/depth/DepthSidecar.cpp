@@ -117,13 +117,10 @@ DepthSidecarWriter::~DepthSidecarWriter()
         abort();
 }
 
-bool DepthSidecarWriter::open(const QString &path, const QSize &size, const QString &model,
-                              QString *errorOut)
+Expected<> DepthSidecarWriter::open(const QString &path, const QSize &size, const QString &model)
 {
     if (size.isEmpty() || size.width() > int(kMaxSide) || size.height() > int(kMaxSide)) {
-        if (errorOut)
-            *errorOut = QStringLiteral("Invalid depth map size");
-        return false;
+        return std::unexpected(QStringLiteral("Invalid depth map size"));
     }
     d->path = path;
     d->tmpPath = path + QStringLiteral(".part");
@@ -131,20 +128,16 @@ bool DepthSidecarWriter::open(const QString &path, const QSize &size, const QStr
     d->model = model;
     d->file.setFileName(d->tmpPath);
     if (!d->file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-        if (errorOut)
-            *errorOut = QStringLiteral("Could not create %1").arg(d->tmpPath);
-        return false;
+        return std::unexpected(QStringLiteral("Could not create %1").arg(d->tmpPath));
     }
     // Placeholder; finish() rewrites it once the frame count and index offset are known.
     if (d->file.write(encodeHeader({})) != kHeaderBytes) {
-        if (errorOut)
-            *errorOut = QStringLiteral("Could not write %1").arg(d->tmpPath);
-        return false;
+        return std::unexpected(QStringLiteral("Could not write %1").arg(d->tmpPath));
     }
-    return true;
+    return {};
 }
 
-bool DepthSidecarWriter::writeFrame(TimeUs ptsUs, const float *disparity, QString *errorOut)
+Expected<> DepthSidecarWriter::writeFrame(TimeUs ptsUs, const float *disparity)
 {
     const int w = d->size.width();
     const int h = d->size.height();
@@ -193,10 +186,8 @@ bool DepthSidecarWriter::writeFrame(TimeUs ptsUs, const float *disparity, QStrin
     const size_t bytes = ZSTD_compress(d->compressed.data(), size_t(d->compressed.size()),
                                        d->planes.constData(), size_t(d->planes.size()), kZstdLevel);
     if (ZSTD_isError(bytes)) {
-        if (errorOut)
-            *errorOut = QStringLiteral("Depth compression failed: %1")
-                            .arg(QString::fromUtf8(ZSTD_getErrorName(bytes)));
-        return false;
+        return std::unexpected(QStringLiteral("Depth compression failed: %1")
+                                   .arg(QString::fromUtf8(ZSTD_getErrorName(bytes))));
     }
 
     IndexEntry entry;
@@ -206,21 +197,17 @@ bool DepthSidecarWriter::writeFrame(TimeUs ptsUs, const float *disparity, QStrin
     entry.lo = lo;
     entry.hi = hi;
     if (d->file.write(d->compressed.constData(), qint64(bytes)) != qint64(bytes)) {
-        if (errorOut)
-            *errorOut = QStringLiteral("Could not write %1").arg(d->tmpPath);
-        return false;
+        return std::unexpected(QStringLiteral("Could not write %1").arg(d->tmpPath));
     }
     d->index.push_back(entry);
-    return true;
+    return {};
 }
 
-bool DepthSidecarWriter::finish(QString *errorOut)
+Expected<> DepthSidecarWriter::finish()
 {
     const auto fail = [&](const QString &message) {
-        if (errorOut)
-            *errorOut = message;
         abort();
-        return false;
+        return std::unexpected(message);
     };
     if (d->index.empty())
         return fail(QStringLiteral("No depth frames were written"));
@@ -257,7 +244,7 @@ bool DepthSidecarWriter::finish(QString *errorOut)
     if (!QFile::rename(d->tmpPath, d->path))
         return fail(QStringLiteral("Could not move the depth map into place at %1").arg(d->path));
     d->finished = true;
-    return true;
+    return {};
 }
 
 void DepthSidecarWriter::abort()
@@ -334,13 +321,9 @@ DepthSidecar::DepthSidecar()
 
 DepthSidecar::~DepthSidecar() = default;
 
-std::shared_ptr<const DepthSidecar> DepthSidecar::open(const QString &path, QString *errorOut)
+Expected<std::shared_ptr<const DepthSidecar>> DepthSidecar::open(const QString &path)
 {
-    const auto fail = [&](const QString &message) -> std::shared_ptr<const DepthSidecar> {
-        if (errorOut)
-            *errorOut = message;
-        return nullptr;
-    };
+    const auto fail = [](const QString &message) { return std::unexpected(message); };
 
     std::shared_ptr<DepthSidecar> sidecar(new DepthSidecar());
     Impl &d = *sidecar->d;
@@ -481,10 +464,11 @@ std::shared_ptr<const DepthSidecar> loadDepthSidecarCached(const QString &path)
     if (it != g_cache.cend() && it->modified == info.lastModified() && it->size == info.size())
         return it->sidecar;
 
-    QString error;
-    std::shared_ptr<const DepthSidecar> sidecar = DepthSidecar::open(path, &error);
-    if (!sidecar)
-        qWarning("[depth] %s", qUtf8Printable(error));
+    std::shared_ptr<const DepthSidecar> sidecar;
+    if (const auto opened = DepthSidecar::open(path))
+        sidecar = *opened;
+    else
+        qWarning("[depth] %s", qUtf8Printable(opened.error()));
     g_cache.insert(path, {info.lastModified(), info.size(), sidecar});
     return sidecar;
 }

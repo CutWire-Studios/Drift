@@ -169,9 +169,8 @@ QVariantMap AppController::importStickerPack(const QUrl &url)
 
 bool AppController::removeStickerPack(const QString &packId)
 {
-    QString error;
-    if (!removeUserStickerPack(packId, &error, userStickerPacksDir())) {
-        setLastMessage(error, QStringLiteral("error"));
+    if (const auto removed = removeUserStickerPack(packId, userStickerPacksDir()); !removed) {
+        setLastMessage(removed.error(), QStringLiteral("error"));
         return false;
     }
     reloadStickerCatalog();
@@ -653,9 +652,8 @@ drift::Clip AppController::buildAdjustmentClip(const QString &effectId, drift::T
 
 void AppController::addAdjustmentClipWithEffect(const QString &effectId, int trackIndex, double atSeconds, double durationSeconds)
 {
-    QString why;
-    if (!effectId.isEmpty() && !effectFitsTrack(-1, effectId, &why)) {
-        setLastMessage(why, QStringLiteral("warning"));
+    if (const auto fits = effectId.isEmpty() ? Expected<>() : effectFitsTrack(-1, effectId); !fits) {
+        setLastMessage(fits.error(), QStringLiteral("warning"));
         return;
     }
     const drift::Project before = m_project;
@@ -1183,9 +1181,10 @@ QVariantMap AppController::planAssetDrop(const QString &kind, const QString &pay
     // Over empty track. An effect there becomes an adjustment layer over whatever is below it,
     // and a mask a mask lane — both only make sense over pictures.
     const bool pictureTrack = track.type == drift::TrackType::Video;
-    QString why;
-    if (pictureTrack && kind == QLatin1String("effect") && !effectFitsTrack(-1, payload, &why))
-        return rejectDrop(why);
+    if (pictureTrack && kind == QLatin1String("effect")) {
+        if (const auto fits = effectFitsTrack(-1, payload); !fits)
+            return rejectDrop(fits.error());
+    }
     if (pictureTrack && (kind == QLatin1String("effect") || kind == QLatin1String("effectStack")
                          || maskKind)) {
         const drift::TimeUs duration = kind == QLatin1String("maskMedia")

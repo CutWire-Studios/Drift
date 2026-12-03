@@ -190,9 +190,9 @@ bool AppController::importSubtitleFile(const QUrl &url, double atSeconds)
     }
 
     QList<drift::SubtitleCue> cues;
-    QString error;
-    if (!(isVttPath(path) ? drift::parseVttFile(path, &cues, &error)
-                              : drift::parseSrtFile(path, &cues, &error))) {
+    const auto parsed = isVttPath(path) ? drift::parseVttFile(path, &cues) : drift::parseSrtFile(path, &cues);
+    if (!parsed) {
+        const QString &error = parsed.error();
         setLastMessage(error.isEmpty() ? tr("Could not read subtitle file") : error, QStringLiteral("error"));
         return false;
     }
@@ -254,9 +254,9 @@ bool AppController::importSubtitleFileIntoClip(int trackIndex, int clipIndex, co
     }
 
     QList<drift::SubtitleCue> cues;
-    QString error;
-    if (!(isVttPath(path) ? drift::parseVttFile(path, &cues, &error)
-                              : drift::parseSrtFile(path, &cues, &error))) {
+    const auto parsed = isVttPath(path) ? drift::parseVttFile(path, &cues) : drift::parseSrtFile(path, &cues);
+    if (!parsed) {
+        const QString &error = parsed.error();
         setLastMessage(error.isEmpty() ? tr("Could not read subtitle file") : error, QStringLiteral("error"));
         return false;
     }
@@ -308,9 +308,9 @@ bool AppController::exportSubtitleFile(int trackIndex, int clipIndex, const QUrl
         }
     }
 
-    QString error;
-    if (!(isVttPath(path) ? drift::writeVttFile(path, cues, &error)
-                         : drift::writeSrtFile(path, cues, &error))) {
+    const auto written = isVttPath(path) ? drift::writeVttFile(path, cues) : drift::writeSrtFile(path, cues);
+    if (!written) {
+        const QString &error = written.error();
         setLastMessage(error.isEmpty() ? tr("Could not write subtitle file") : error, QStringLiteral("error"));
         return false;
     }

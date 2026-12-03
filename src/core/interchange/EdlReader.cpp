@@ -125,27 +125,22 @@ bool isEdlData(const QByteArray &data)
     return eventPattern.match(text).hasMatch();
 }
 
-std::optional<Project> readProject(const QString &filePath, QString *error, drift::interchange::InterchangeReport *report)
+Expected<Project> readProject(const QString &filePath, drift::interchange::InterchangeReport *report)
 {
     QFile file(filePath);
     if (!file.open(QIODevice::ReadOnly)) {
-        if (error)
-            *error = QObject::tr("Cannot open file: %1").arg(filePath);
-        return std::nullopt;
+        return std::unexpected(QObject::tr("Cannot open file: %1").arg(filePath));
     }
 
     const QByteArray data = file.readAll();
     const QString sourceDir = QFileInfo(filePath).absolutePath();
-    return readProjectData(data, sourceDir, error, report);
+    return readProjectData(data, sourceDir, report);
 }
 
-std::optional<Project> readProjectData(const QByteArray &data, const QString &sourceDir, QString *error,
-                                      drift::interchange::InterchangeReport *report)
+Expected<Project> readProjectData(const QByteArray &data, const QString &sourceDir, drift::interchange::InterchangeReport *report)
 {
     if (data.isEmpty()) {
-        if (error)
-            *error = QObject::tr("File is empty");
-        return std::nullopt;
+        return std::unexpected(QObject::tr("File is empty"));
     }
 
     using Severity = drift::interchange::InterchangeIssue::Severity;
@@ -267,9 +262,7 @@ std::optional<Project> readProjectData(const QByteArray &data, const QString &so
     }
 
     if (events.isEmpty()) {
-        if (error)
-            *error = QObject::tr("No edit events found in EDL");
-        return std::nullopt;
+        return std::unexpected(QObject::tr("No edit events found in EDL"));
     }
 
     Project project;

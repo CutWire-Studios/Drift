@@ -1586,7 +1586,10 @@ bool AppController::flattenComposite(int trackIndex, int clipIndex)
                 Qt::QueuedConnection);
             return m_exportCancel.loadRelaxed() == 0 && !Exporter::BackgroundHold::cancelRequested();
         };
-        const bool ok = Exporter::run(source, settings, outputPath, &error, report);
+        const auto exported = Exporter::run(source, settings, outputPath, report);
+        const bool ok = exported.has_value();
+        if (!ok)
+            error = exported.error();
         QMetaObject::invokeMethod(
             this,
             [this, ok, error, outputPath, clipId, sequenceId, name, srcInUs, durationUs]() {

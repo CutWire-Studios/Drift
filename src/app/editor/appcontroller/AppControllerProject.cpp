@@ -147,40 +147,31 @@ void AppController::resetSessionState()
     emit projectReset();
 }
 
-bool AppController::applyProjectJson(const QByteArray &data, QString *error)
+Expected<> AppController::applyProjectJson(const QByteArray &data)
 {
-    std::optional<ParsedProject> parsed = parseProjectJson(data, error);
+    Expected<ParsedProject> parsed = parseProjectJson(data);
     if (!parsed)
-        return false;
+        return std::unexpected(parsed.error());
     applyParsedProject(std::move(*parsed));
-    return true;
+    return {};
 }
 
-std::optional<AppController::ParsedProject> AppController::parseProjectJson(const QByteArray &data,
-                                                                             QString *error)
+Expected<AppController::ParsedProject> AppController::parseProjectJson(const QByteArray &data)
 {
     const QJsonDocument document = QJsonDocument::fromJson(data);
-    if (!document.isObject()) {
-        if (error)
-            *error = QStringLiteral("Invalid project file");
-        return std::nullopt;
-    }
-    return parseProjectJson(document.object(), error);
+    if (!document.isObject())
+        return std::unexpected(QStringLiteral("Invalid project file"));
+    return parseProjectJson(document.object());
 }
 
-std::optional<AppController::ParsedProject> AppController::parseProjectJson(const QJsonObject &root,
-                                                                             QString *error)
+Expected<AppController::ParsedProject> AppController::parseProjectJson(const QJsonObject &root)
 {
     // Parse into a local and check before touching anything: a project we end up rejecting must
     // leave the open one exactly as it was, session state included.
-    QString parseError;
-    drift::Project project = drift::Project::fromJson(root, &parseError);
-    if (!parseError.isEmpty()) {
-        if (error)
-            *error = parseError;
-        return std::nullopt;
-    }
-    ParsedProject parsed{std::move(project), root, std::nullopt};
+    auto project = drift::Project::fromJson(root);
+    if (!project)
+        return std::unexpected(project.error());
+    ParsedProject parsed{std::move(*project), root, std::nullopt};
     // A history that fails to decode is dropped; the project itself still opens.
     if (root.contains(QStringLiteral("undoHistory")))
         parsed.history = drift::historyFromJson(root.value(QStringLiteral("undoHistory")).toObject());
@@ -687,21 +678,29 @@ void AppController::exportWithSettings(const QUrl &outputUrl, const QVariantMap 
         };
         // On the worker: probing a disconnected network share can block for many seconds.
         error = exportTargetProblem(outputUrl, outputPath);
-        bool ok = error.isEmpty() && Exporter::run(snapshot, exportSettings, outputPath, &error, report);
+        bool ok = error.isEmpty();
+        if (ok) {
+            const auto exported = Exporter::run(snapshot, exportSettings, outputPath, report);
+            ok = exported.has_value();
+            if (!ok)
+                error = exported.error();
+        }
         // Before the commit: on Android the staged file is gone once it has been streamed out.
         const qint64 sizeBytes = ok ? QFileInfo(outputPath).size() : 0;
         // Android: the encoder needs a real file, and the document the user picked is only
         // reachable through the resolver, so the finished encode is streamed into it — the bar
         // runs a second time for that, and cancel still lands.
         if (ok) {
-            ok = commitWriteTarget(
+            const auto committed = commitWriteTarget(
                 outputPath, outputUrl,
                 [&report](qint64 done, qint64 total) {
                     const double fraction = total > 0 ? double(done) / double(total) : 0.0;
                     Exporter::BackgroundHold::setPercent(static_cast<int>(fraction * 100.0));
                     return report(fraction);
-                },
-                &error);
+                });
+            ok = committed.has_value();
+            if (!committed)
+                error = committed.error();
         }
         // An empty document is one this export created through the save picker: without disposing
         // of it a cancel at 5% leaves a 0-byte file the user's gallery shows as a video. A document
@@ -848,8 +847,9 @@ void AppController::openExportedFile(const QString &uri, bool share)
     const QString name = exportDisplayName(source);
     (void)QtConcurrent::run([this, source, name, share]() {
         Exporter::BackgroundHold hold(QStringLiteral("Preparing to share"));
-        QString error;
-        const QUrl published = Exporter::publishToGallery(source, name, &error);
+        const auto result = Exporter::publishToGallery(source, name);
+        const QUrl published = result.value_or(QUrl());
+        const QString error = result ? QString() : result.error();
         QMetaObject::invokeMethod(
             this,
             [this, published, error, share]() {
@@ -908,8 +908,9 @@ void AppController::saveToGallery(const QString &filePath, const QString &displa
 
     (void)QtConcurrent::run([this, source, name, location]() {
         Exporter::BackgroundHold hold(QStringLiteral("Saving to gallery"));
-        QString error;
-        const QUrl published = Exporter::publishToGallery(source, name, &error);
+        const auto result = Exporter::publishToGallery(source, name);
+        const QUrl published = result.value_or(QUrl());
+        const QString error = result ? QString() : result.error();
         const bool ok = !published.isEmpty();
         QMetaObject::invokeMethod(
             this,
@@ -938,8 +939,9 @@ void AppController::playLastExport()
     const QString name = m_lastExportName;
     (void)QtConcurrent::run([this, source, name]() {
         Exporter::BackgroundHold hold(QStringLiteral("Preparing to play"));
-        QString error;
-        const QUrl published = Exporter::publishToGallery(source, name, &error);
+        const auto result = Exporter::publishToGallery(source, name);
+        const QUrl published = result.value_or(QUrl());
+        const QString error = result ? QString() : result.error();
         QMetaObject::invokeMethod(
             this,
             [this, published, error]() {
@@ -976,8 +978,9 @@ void AppController::shareLastExport()
     const QString name = m_lastExportName;
     (void)QtConcurrent::run([this, source, name]() {
         Exporter::BackgroundHold hold(QStringLiteral("Preparing to share"));
-        QString error;
-        const QUrl published = Exporter::publishToGallery(source, name, &error);
+        const auto result = Exporter::publishToGallery(source, name);
+        const QUrl published = result.value_or(QUrl());
+        const QString error = result ? QString() : result.error();
         QMetaObject::invokeMethod(
             this,
             [this, published, error]() {
@@ -1591,9 +1594,8 @@ QJsonObject AppController::restoreSnapshot(const QString &hash)
         QCryptographicHash::hash(json, QCryptographicHash::Sha256).toHex());
     // Snapshots are hashed without transcripts; keep the session's so restoring one never loses them.
     const auto transcripts = m_project.transcripts();
-    QString error;
-    if (!applyProjectJson(json, &error))
-        return err("bad_args", error.isEmpty() ? QStringLiteral("Snapshot refused") : error);
+    if (const auto applied = applyProjectJson(json); !applied)
+        return err("bad_args", applied.error().isEmpty() ? QStringLiteral("Snapshot refused") : applied.error());
     for (auto it = transcripts.cbegin(); it != transcripts.cend(); ++it) {
         if (!m_project.transcript(it.key()))
             m_project.setTranscript(it.key(), it.value());

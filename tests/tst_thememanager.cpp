@@ -512,6 +512,7 @@ QtObject {
     })"));
     QVERIFY(manager->loadTheme(QStringLiteral("translucent")));
     QCOMPARE(object->property("background").value<QColor>(), QColor(QStringLiteral("#ff0000")));
+    QCOMPARE(object->property("typedBackground").value<QColor>(), QColor(QStringLiteral("#ff0000")));
     QCOMPARE(object->property("windowBackground").value<QColor>(), QColor(QStringLiteral("#00000000")));
     QCOMPARE(object->property("windowBackground").value<QColor>().alpha(), 0);
     // Untouched tokens stay on the dark base.
@@ -1099,13 +1100,12 @@ void ThemeManagerTest::schemaVersionMigratesAndWarns()
 void ThemeManagerTest::templateExportAndReplaceImport()
 {
     ThemeManager manager;
-    QString error;
-    QVERIFY(manager.themeTemplate(QStringLiteral("dark"), QStringLiteral("light"), false, &error).isEmpty());
+    QVERIFY(!manager.themeTemplate(QStringLiteral("dark"), QStringLiteral("light"), false));
 
     QTemporaryDir outside;
     QVERIFY(outside.isValid());
     const QString starterPath = outside.filePath(QStringLiteral("ocean.json"));
-    const QByteArray starter = manager.themeTemplate(QStringLiteral("dark"), QStringLiteral("ocean"), true, &error);
+    const QByteArray starter = manager.themeTemplate(QStringLiteral("dark"), QStringLiteral("ocean"), true).value_or(QByteArray());
     QJsonObject object = QJsonDocument::fromJson(starter).object();
     QCOMPARE(object.value(QStringLiteral("extends")).toString(), QStringLiteral("dark"));
     QCOMPARE(object.value(QStringLiteral("name")).toString(), QStringLiteral("ocean"));
@@ -1138,7 +1138,7 @@ void ThemeManagerTest::templateExportAndReplaceImport()
     QCOMPARE(manager.importTheme(QUrl::fromLocalFile(starterPath), true), QStringLiteral("ocean"));
     QCOMPARE(tokenColor(manager, "semantic.primary"), QColor(QStringLiteral("#ff5500")));
 
-    const QByteArray copy = manager.themeTemplate(QStringLiteral("ocean"), QStringLiteral("ocean2"), false, &error);
+    const QByteArray copy = manager.themeTemplate(QStringLiteral("ocean"), QStringLiteral("ocean2"), false).value_or(QByteArray());
     object = QJsonDocument::fromJson(copy).object();
     QVERIFY(!object.contains(QStringLiteral("extends")));
     QCOMPARE(object.value(QStringLiteral("schemaVersion")).toInt(), ThemeManager::kSchemaVersion);

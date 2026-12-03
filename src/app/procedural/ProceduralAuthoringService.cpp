@@ -1,5 +1,6 @@
 #include "app/procedural/ProceduralAuthoringService.h"
 
+#include "core/base/Expected.h"
 #include "core/project/Project.h"
 #include "engine/gpu/GlRuntime.h"
 #include "engine/packages/procedurals/ProceduralCatalog.h"
@@ -36,14 +37,12 @@ bool validFileName(const QString &name)
     return name == QLatin1String("main.lua") || suffix == QLatin1String("vert") || suffix == QLatin1String("frag");
 }
 
-bool writeFile(const QString &path, const QByteArray &bytes, QString *error)
+[[nodiscard]] Expected<> writeFile(const QString &path, const QByteArray &bytes)
 {
     QFile file(path);
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate) || file.write(bytes) != bytes.size()) {
-        *error = QStringLiteral("cannot write %1: %2").arg(path, file.errorString());
-        return false;
-    }
-    return true;
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate) || file.write(bytes) != bytes.size())
+        return std::unexpected(QStringLiteral("cannot write %1: %2").arg(path, file.errorString()));
+    return {};
 }
 
 QJsonArray vec3(const std::array<float, 3> &v)
@@ -80,7 +79,6 @@ bool stage(const QString &staging, const QString &base, const QString &id, const
         failure(r, "io_error", QStringLiteral("cannot create %1").arg(staging));
         return false;
     }
-    QString error;
     QJsonObject body;
     if (!base.isEmpty()) {
         const QFileInfoList existing = QDir(base).entryInfoList(QDir::Files);
@@ -118,14 +116,15 @@ bool stage(const QString &staging, const QString &base, const QString &id, const
                     QStringLiteral("files: \"%1\" must be main.lua or a bare .vert / .frag file name").arg(it.key()));
             return false;
         }
-        if (!writeFile(QDir(staging).filePath(it.key()), it.value().toUtf8(), &error)) {
-            failure(r, "io_error", error);
+        if (const auto written = writeFile(QDir(staging).filePath(it.key()), it.value().toUtf8()); !written) {
+            failure(r, "io_error", written.error());
             return false;
         }
     }
-    if (!writeFile(QDir(staging).filePath(QStringLiteral("procedural.json")),
-                   QJsonDocument(body).toJson(QJsonDocument::Indented), &error)) {
-        failure(r, "io_error", error);
+    if (const auto written = writeFile(QDir(staging).filePath(QStringLiteral("procedural.json")),
+                                       QJsonDocument(body).toJson(QJsonDocument::Indented));
+        !written) {
+        failure(r, "io_error", written.error());
         return false;
     }
     return true;

@@ -31,11 +31,10 @@ AnimationPresetEntry AnimationPackageLoader::loadPackage(const QString &packageD
         errorOut->clear();
 
     const QString jsonPath = QDir(packageDir).filePath(QStringLiteral("animation.json"));
-    QString readError;
-    const QString jsonText = GpuPackageParse::readTextFile(jsonPath, &readError);
+    const auto jsonRead = GpuPackageParse::readTextFile(jsonPath);
+    const QString jsonText = jsonRead.value_or(QString());
     if (jsonText.isEmpty()) {
-        setError(errorOut, &entry,
-                 readError.isEmpty() ? QStringLiteral("empty animation.json") : readError);
+        setError(errorOut, &entry, jsonRead ? QStringLiteral("empty animation.json") : jsonRead.error());
         return entry;
     }
 
@@ -92,15 +91,14 @@ AnimationPresetEntry AnimationPackageLoader::loadPackage(const QString &packageD
         }
     }
 
-    QString error;
-    if (!GpuPackageParse::checkNextFeatures(root, &error)) {
-        setError(errorOut, &entry, error);
+    if (const auto features = GpuPackageParse::checkNextFeatures(root); !features) {
+        setError(errorOut, &entry, features.error());
         return entry;
     }
-    if (!GpuPackageParse::parseParameters(root.value(QStringLiteral("parameters")).toArray(),
-                                          &entry.meta.parameters, /*gpuBackend=*/true, &error,
-                                          packageDir)) {
-        setError(errorOut, &entry, error);
+    const auto params = GpuPackageParse::parseParameters(root.value(QStringLiteral("parameters")).toArray(),
+                                                          &entry.meta.parameters, /*gpuBackend=*/true, packageDir);
+    if (!params) {
+        setError(errorOut, &entry, params.error());
         return entry;
     }
 
@@ -109,8 +107,9 @@ AnimationPresetEntry AnimationPackageLoader::loadPackage(const QString &packageD
                                           &entry.fixedParams);
 
     // One source: the clip's isolated layer.
-    if (!GpuPackageParse::loadGpuPipeline(root, packageDir, /*maxSourceIndex=*/0, &entry.gpu, &error)) {
-        setError(errorOut, &entry, error);
+    const auto pipeline = GpuPackageParse::loadGpuPipeline(root, packageDir, /*maxSourceIndex=*/0, &entry.gpu);
+    if (!pipeline) {
+        setError(errorOut, &entry, pipeline.error());
         return entry;
     }
     GpuPackageParse::collectRuntimeParams(entry.meta.parameters, &entry.gpu);

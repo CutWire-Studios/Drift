@@ -334,12 +334,12 @@ bool stageData(RunState *s, const char *file)
         if (s->dataBytes > kMaxDataBytes) {
             error = QStringLiteral("data files are too large to load");
         } else {
-            const QJsonArray rows = parseDataRows(name, bytes, &error);
-            if (error.isEmpty()) {
-                stageJson(s, rows);
+            const auto rows = parseDataRows(name, bytes);
+            if (rows) {
+                stageJson(s, *rows);
                 return true;
             }
-            error = path + QStringLiteral(": ") + error;
+            error = path + QStringLiteral(": ") + rows.error();
         }
     }
     s->error = error.toUtf8();

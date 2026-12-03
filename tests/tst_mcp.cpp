@@ -3885,9 +3885,9 @@ void McpTest::sessionFileMissing()
 {
     qputenv("DRIFT_MCP_SESSION_PATH", "/tmp/drift-mcp-does-not-exist-test.json");
     drift::mcp::SessionInfo attached;
-    QString error;
-    QVERIFY(!drift::mcp::resolveAttachedSession(&attached, &error));
-    QVERIFY(error.contains(QStringLiteral("Agent access")));
+    const auto resolved = drift::mcp::resolveAttachedSession(&attached);
+    QVERIFY(!resolved);
+    QVERIFY(resolved.error().contains(QStringLiteral("Agent access")));
     qunsetenv("DRIFT_MCP_SESSION_PATH");
 }
 
@@ -3959,8 +3959,7 @@ void McpTest::stdioBridgeStaysOnAttachedInstance()
     QVERIFY(drift::mcp::writeSessionFile(mine));
 
     drift::mcp::SessionInfo attached;
-    QString error;
-    QVERIFY(drift::mcp::resolveAttachedSession(&attached, &error));
+    QVERIFY(drift::mcp::resolveAttachedSession(&attached));
     QCOMPARE(attached.port, quint16(4731));
 
     // A newer instance appears under another live pid...
@@ -3982,16 +3981,17 @@ void McpTest::stdioBridgeStaysOnAttachedInstance()
     mine.token = QStringLiteral("rotated");
     QVERIFY(drift::mcp::writeSessionFile(mine));
 
-    QVERIFY(drift::mcp::resolveAttachedSession(&attached, &error));
+    QVERIFY(drift::mcp::resolveAttachedSession(&attached));
     QCOMPARE(attached.port, quint16(4731));
     QCOMPARE(attached.token, QStringLiteral("rotated"));
 
     // Once the attached instance turns access off, the bridge reports it instead of
     // moving to the other one.
     drift::mcp::removeSessionFile();
-    QVERIFY(!drift::mcp::resolveAttachedSession(&attached, &error));
-    QVERIFY2(error.contains(QStringLiteral("Project A")), qPrintable(error));
-    QVERIFY2(error.contains(QStringLiteral("Agent access is off")), qPrintable(error));
+    const auto resolved = drift::mcp::resolveAttachedSession(&attached);
+    QVERIFY(!resolved);
+    QVERIFY2(resolved.error().contains(QStringLiteral("Project A")), qPrintable(resolved.error()));
+    QVERIFY2(resolved.error().contains(QStringLiteral("Agent access is off")), qPrintable(resolved.error()));
 }
 
 // An instance that crashed never removes its record; it must not shadow a live one.
@@ -4729,14 +4729,14 @@ void McpTest::depthToolsSampleAndClear()
     const QString depthPath = dir.filePath(QStringLiteral("text.driftdepth"));
     {
         drift::DepthSidecarWriter writer;
-        QString error;
-        QVERIFY(writer.open(depthPath, QSize(16, 8), QStringLiteral("test"), &error));
+        QVERIFY(writer.open(depthPath, QSize(16, 8), QStringLiteral("test")));
         std::vector<float> disparity(16 * 8);
         for (int y = 0; y < 8; ++y)
             for (int x = 0; x < 16; ++x)
                 disparity[size_t(y * 16 + x)] = x < 8 ? 1.0f : 0.0f;
-        QVERIFY(writer.writeFrame(0, disparity.data(), &error));
-        QVERIFY2(writer.finish(&error), qPrintable(error));
+        QVERIFY(writer.writeFrame(0, disparity.data()));
+        const auto finished = writer.finish();
+        QVERIFY2(finished, finished ? "" : qPrintable(finished.error()));
     }
     state.project()->tracks()[track].clips[clip].depthPath = depthPath;
 
@@ -10132,15 +10132,14 @@ void McpTest::authoredEffectLifecycle()
                                                         {QStringLiteral("id"), QStringLiteral("user.test_tint")},
                                                         {QStringLiteral("path"), out}});
     QVERIFY2(exported.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(exported).toJson()));
-    QString error;
-    const auto info = drift::addon::readManifest(exported.value(QStringLiteral("path")).toString(), &error,
+    const auto info = drift::addon::readManifest(exported.value(QStringLiteral("path")).toString(),
                                                  drift::addon::Container::User);
-    QVERIFY2(info.has_value(), qPrintable(error));
+    QVERIFY2(info.has_value(), qPrintable(info ? QString() : info.error()));
     QCOMPARE(info->provides.first().kind, QStringLiteral("effects"));
     const QString reinstall = tmp.filePath(QStringLiteral("reinstall"));
-    QVERIFY2(drift::addon::install(exported.value(QStringLiteral("path")).toString(), reinstall, {}, nullptr, &error,
-                                   drift::addon::Container::User),
-             qPrintable(error));
+    const auto reinstalled = drift::addon::install(exported.value(QStringLiteral("path")).toString(), reinstall, {},
+                                                   nullptr, drift::addon::Container::User);
+    QVERIFY2(reinstalled.has_value(), qPrintable(reinstalled ? QString() : reinstalled.error()));
     QVERIFY(QFile::exists(reinstall + QStringLiteral("/effects/test_tint/main.frag")));
 
     QVERIFY(call("delete_effect", {{QStringLiteral("kind"), QStringLiteral("effect")},
@@ -11060,7 +11059,7 @@ void McpTest::clipCropRoundTrip()
     QCOMPARE(state.project()->tracks().at(0).clips.at(0).sourceFrameAngle, -3.5);
     QCOMPARE(inspectRow(dispatcher, video.id).value(QStringLiteral("cropAngle")).toDouble(), -3.5);
     {
-        const drift::Project reloaded = drift::Project::fromJson(state.project()->toJson());
+        const drift::Project reloaded = drift::Project::fromJson(state.project()->toJson()).value();
         QCOMPARE(reloaded.tracks().at(0).clips.at(0).sourceFrameAngle, -3.5);
     }
 

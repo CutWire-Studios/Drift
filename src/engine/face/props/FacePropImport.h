@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/base/Expected.h"
+
 #include <QByteArray>
 #include <QList>
 #include <QString>
@@ -42,8 +44,8 @@ struct FacePropManifest
 QList<FacePropManifest> facePropDesigns(const FacePropManifest &manifest);
 
 // `fallbackId` (sanitised) stands in when the manifest has no id — the prop's folder name.
-bool parseFacePropManifest(const QByteArray &json, const QString &fallbackId,
-                           FacePropManifest *out, QString *error);
+[[nodiscard]] Expected<> parseFacePropManifest(const QByteArray &json, const QString &fallbackId,
+                                               FacePropManifest *out);
 
 struct FacePropImportResult
 {
@@ -56,4 +58,4 @@ struct FacePropImportResult
 FacePropImportResult importFacePropsFromZip(const QString &zipPath, const QString &destRoot);
 FacePropImportResult importFacePropsFromDirectory(const QString &dirPath, const QString &destRoot);
 
-bool removeUserFaceProp(const QString &id, QString *error, const QString &destRoot);
+[[nodiscard]] Expected<> removeUserFaceProp(const QString &id, const QString &destRoot);

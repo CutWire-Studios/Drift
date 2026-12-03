@@ -619,16 +619,13 @@ void ColorController::importLooks(const QList<QUrl> &urls)
                               QStringLiteral("warning"));
 }
 
-QString ColorController::importLookFile(const QString &path, QString *error)
+Expected<QString> ColorController::importLookFile(const QString &path)
 {
     const drift::LookImportResult result = drift::importCubeFiles({path});
     drift::reloadLookCatalog();
     rebuildLooks();
-    if (result.importedIds.isEmpty()) {
-        if (error)
-            *error = result.errors.value(0, tr("Could not import that LUT"));
-        return {};
-    }
+    if (result.importedIds.isEmpty())
+        return std::unexpected(result.errors.value(0, tr("Could not import that LUT")));
     return result.importedIds.first();
 }
 

@@ -1,6 +1,7 @@
 #include "engine/decode/probe/MediaProbe.h"
 
 #include "core/project/media/ImageSequence.h"
+#include "engine/media/FfmpegPtr.h"
 
 #include <algorithm>
 #include <cmath>
@@ -137,9 +138,9 @@ MediaInfo MediaProbe::probe(const QString &path)
     MediaInfo result;
     result.path = path;
 
-    AVFormatContext *fmt = nullptr;
-
-    int rc = openMediaInput(&fmt, path);
+    AVFormatContext *rawFmt = nullptr;
+    int rc = openMediaInput(&rawFmt, path);
+    const drift::AvFormatInputPtr fmt(rawFmt);
     if (rc < 0) {
         char errBuf[AV_ERROR_MAX_STRING_SIZE] = {};
         av_strerror(rc, errBuf, sizeof(errBuf));
@@ -147,12 +148,11 @@ MediaInfo MediaProbe::probe(const QString &path)
         return result;
     }
 
-    rc = avformat_find_stream_info(fmt, nullptr);
+    rc = avformat_find_stream_info(fmt.get(), nullptr);
     if (rc < 0) {
         char errBuf[AV_ERROR_MAX_STRING_SIZE] = {};
         av_strerror(rc, errBuf, sizeof(errBuf));
         result.errorString = QString::fromUtf8(errBuf);
-        avformat_close_input(&fmt);
         return result;
     }
 
@@ -160,7 +160,7 @@ MediaInfo MediaProbe::probe(const QString &path)
 
     int audioOrdinal = 0;
     for (unsigned i = 0; i < fmt->nb_streams; ++i) {
-        StreamInfo s = describeStream(fmt, fmt->streams[i]);
+        StreamInfo s = describeStream(fmt.get(), fmt->streams[i]);
         if (s.type == StreamInfo::Type::Audio) {
             s.audioStreamOrdinal = audioOrdinal++;
         }
@@ -168,7 +168,6 @@ MediaInfo MediaProbe::probe(const QString &path)
     }
 
     result.ok = true;
-    avformat_close_input(&fmt);
     return result;
 }
 
@@ -191,35 +190,31 @@ bool MediaProbe::isVariableFrameRate(const QString &path)
     constexpr int kMaxPackets = 300;
     constexpr int64_t kMaxScanUs = 10 * int64_t(AV_TIME_BASE);
 
-    AVFormatContext *fmt = nullptr;
-    if (openMediaInput(&fmt, path) < 0)
+    AVFormatContext *rawFmt = nullptr;
+    const int openRc = openMediaInput(&rawFmt, path);
+    const drift::AvFormatInputPtr fmt(rawFmt);
+    if (openRc < 0)
         return false;
-    if (avformat_find_stream_info(fmt, nullptr) < 0) {
-        avformat_close_input(&fmt);
+    if (avformat_find_stream_info(fmt.get(), nullptr) < 0)
         return false;
-    }
-    const int index = av_find_best_stream(fmt, AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0);
-    if (index < 0 || (fmt->streams[index]->disposition & AV_DISPOSITION_ATTACHED_PIC)) {
-        avformat_close_input(&fmt);
+    const int index = av_find_best_stream(fmt.get(), AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0);
+    if (index < 0 || (fmt->streams[index]->disposition & AV_DISPOSITION_ATTACHED_PIC))
         return false;
-    }
     const AVStream *stream = fmt->streams[index];
     const int64_t maxScanTs = av_rescale_q(kMaxScanUs, {1, AV_TIME_BASE}, stream->time_base);
 
     std::vector<int64_t> pts;
-    AVPacket *packet = av_packet_alloc();
-    while (packet && int(pts.size()) < kMaxPackets && av_read_frame(fmt, packet) >= 0) {
+    const drift::AvPacketPtr packet(av_packet_alloc());
+    while (packet && int(pts.size()) < kMaxPackets && av_read_frame(fmt.get(), packet.get()) >= 0) {
         if (packet->stream_index == index && packet->pts != AV_NOPTS_VALUE) {
             pts.push_back(packet->pts);
             if (packet->pts - pts.front() > maxScanTs) {
-                av_packet_unref(packet);
+                av_packet_unref(packet.get());
                 break;
             }
         }
-        av_packet_unref(packet);
+        av_packet_unref(packet.get());
     }
-    av_packet_free(&packet);
-    avformat_close_input(&fmt);
 
     if (pts.size() < 10)
         return false;

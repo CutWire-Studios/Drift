@@ -217,24 +217,24 @@ void InterchangeController::analyze(const QUrl &url)
         } else {
             result->mtime = QFileInfo(result->path).lastModified();
             result->formatId = drift::interchange::detectImportFormat(result->path);
-            QString error;
             if (result->formatId.isEmpty()) {
                 result->error = tr("Drift doesn’t recognise this file as an importable format.");
             } else if (result->formatId == QLatin1String("mogrt")) {
                 result->isTemplate = true;
                 result->report.formatId = result->formatId;
                 drift::mogrt::MogrtTemplate tmpl;
-                result->ok = drift::mogrt::analyzeTemplate(result->path, &tmpl, &result->report, &error);
-                if (!result->ok)
-                    result->error = error.isEmpty() ? tr("Failed to read the Motion Graphics Template") : error;
+                const auto analyzed = drift::mogrt::analyzeTemplate(result->path, &tmpl, &result->report);
+                result->ok = analyzed.has_value();
+                if (!analyzed)
+                    result->error = analyzed.error().isEmpty() ? tr("Failed to read the Motion Graphics Template")
+                                                               : analyzed.error();
             } else {
-                const std::optional<drift::Project> project =
-                    drift::interchange::readImport(result->formatId, result->path, &result->report, &error);
+                const auto project = drift::interchange::readImport(result->formatId, result->path, &result->report);
                 result->ok = project.has_value();
                 if (project)
                     result->project = std::make_shared<drift::Project>(*project);
                 else
-                    result->error = error.isEmpty() ? tr("Failed to read this file") : error;
+                    result->error = project.error().isEmpty() ? tr("Failed to read this file") : project.error();
             }
         }
         QMetaObject::invokeMethod(
@@ -308,9 +308,9 @@ void InterchangeController::importTemplate()
         QDir(base).filePath(QStringLiteral("templates/%1").arg(QUuid::createUuid().toString(QUuid::WithoutBraces)));
     QDir().mkpath(destDir);
 
-    QString readError;
-    const std::optional<drift::mogrt::MogrtTemplate> tmpl = drift::mogrt::readTemplate(m_path, destDir, &readError);
+    const auto tmpl = drift::mogrt::readTemplate(m_path, destDir);
     if (!tmpl) {
+        const QString &readError = tmpl.error();
         m_app->setLastMessage(readError.isEmpty() ? tr("Failed to unpack Motion Graphics Template") : readError,
                               QStringLiteral("error"));
         setBusy(false);
@@ -331,8 +331,8 @@ void InterchangeController::importTemplate()
     if (hasClips)
         insertTime = m_app->m_playheadUs;
 
-    QString applyError;
-    if (!drift::mogrt::applyTemplateToProject(*tmpl, m_app->m_project, insertTime, &applyError)) {
+    if (const auto applied = drift::mogrt::applyTemplateToProject(*tmpl, m_app->m_project, insertTime); !applied) {
+        const QString &applyError = applied.error();
         m_app->setLastMessage(applyError.isEmpty() ? tr("Failed to apply template to project") : applyError,
                               QStringLiteral("error"));
         setBusy(false);
@@ -366,9 +366,9 @@ void InterchangeController::exportTo(const QString &formatId, const QUrl &url)
         m_app->setLastMessage(tr("That export location isn’t valid"), QStringLiteral("error"));
         return;
     }
-    QString error;
     const QString format = formatId == QLatin1String("tsv") ? QStringLiteral("txt") : formatId;
-    if (!drift::interchange::exportProjectInterchange(m_app->m_project, path, format, &error)) {
+    if (const auto exported = drift::interchange::exportProjectInterchange(m_app->m_project, path, format); !exported) {
+        const QString &error = exported.error();
         m_app->setLastMessage(error.isEmpty() ? tr("Export failed") : error, QStringLiteral("error"));
         return;
     }

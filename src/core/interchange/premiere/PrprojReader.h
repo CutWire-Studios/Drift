@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/base/Expected.h"
 #include "core/interchange/InterchangeReport.h"
 #include "core/project/Project.h"
 
@@ -16,13 +17,11 @@ bool isPremiereProject(const QString &filePath);
 bool isPremiereData(const QByteArray &data);
 
 // Reads a Premiere Pro project (.prproj or .xml) from disk and imports it as a drift::Project.
-std::optional<Project> readProject(const QString &filePath, QString *error = nullptr,
-                                   drift::interchange::InterchangeReport *report = nullptr);
+[[nodiscard]] Expected<Project> readProject(const QString &filePath, drift::interchange::InterchangeReport *report = nullptr);
 
 // Reads raw project data (either gzipped or uncompressed XML) and converts it to a drift::Project.
 // sourceDir is used to attempt relative media resolution if original absolute paths do not exist.
-std::optional<Project> readProjectData(const QByteArray &data, const QString &sourceDir = QString(),
-                                      QString *error = nullptr,
+[[nodiscard]] Expected<Project> readProjectData(const QByteArray &data, const QString &sourceDir = QString(),
                                       drift::interchange::InterchangeReport *report = nullptr);
 
 } // namespace drift::prproj

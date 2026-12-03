@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/base/Expected.h"
+
 #include <QHash>
 #include <QObject>
 #include <QPointer>
@@ -28,8 +30,8 @@ class CommunityInstaller : public QObject
 
 public:
     // Installs the file at `path`. Returns the id the item has in its catalog (empty when the
-    // catalog has none to report) and sets *error on failure.
-    using Handler = std::function<QString(const QString &path, QString *error)>;
+    // catalog has none to report) or the error on failure.
+    using Handler = std::function<Expected<QString>(const QString &path)>;
 
     explicit CommunityInstaller(QObject *parent = nullptr,
                                 drift::market::MarketTransport *transport = nullptr,

@@ -1267,14 +1267,13 @@ void AddonManager::beginExtract(const QString &id, const QString &packagePath)
 
     watcher->setFuture(QtConcurrent::run([transfer, packagePath, destination]() -> QPair<bool, QString> {
         PackageInfo info;
-        QString error;
-        const bool ok = drift::addon::install(
+        const auto installed = drift::addon::install(
             packagePath, destination,
-            [transfer](qint64, qint64) { return !transfer->cancelled; }, &info, &error);
-        if (!ok)
-            return {false, error};
-        if (!recordInstalledAddon(info, &error))
-            return {false, error};
+            [transfer](qint64, qint64) { return !transfer->cancelled; }, &info);
+        if (!installed)
+            return {false, installed.error()};
+        if (const auto recorded = recordInstalledAddon(info); !recorded)
+            return {false, recorded.error()};
         return {true, QString()};
     }));
 }
@@ -1332,10 +1331,9 @@ void AddonManager::uninstall(const QString &id)
         kinds.append(provide.kind);
     const bool custom = installed->custom;
 
-    QString error;
     QDir(installed->dir).removeRecursively();
     if (!custom)
-        forgetInstalledAddon(id, &error);
+        (void)forgetInstalledAddon(id);
     reloadAddonRegistry();
     reloadForKinds(kinds);
     m_failures.remove(id);
@@ -1405,11 +1403,10 @@ QVariantMap AddonManager::inspectUserPackage(const QUrl &url)
         return {{QStringLiteral("error"), tr("Could not read that file.")}};
     out.close();
 
-    QString error;
-    const auto info = readManifest(staged, &error, Container::User);
+    const auto info = readManifest(staged, Container::User);
     if (!info) {
         QFile::remove(staged);
-        return {{QStringLiteral("error"), tr("This is not a Drift effect file (%1).").arg(error)}};
+        return {{QStringLiteral("error"), tr("This is not a Drift effect file (%1).").arg(info.error())}};
     }
     m_userPackagePath = staged;
     const PackageProvide &provide = info->provides.first();
@@ -1446,17 +1443,16 @@ QString validateCustomEffect(const QString &kind, const QString &dir)
         TransitionPackageLoader::loadPackage(dir, &error);
     else if (kind == QLatin1String("animations"))
         AnimationPackageLoader::loadPackage(dir, &error);
-    else
-        loadAudioEffectPackage(dir, &error);
+    else if (const auto loaded = loadAudioEffectPackage(dir); !loaded)
+        error = loaded.error();
     return error.isEmpty() ? QString() : QStringLiteral("Drift cannot read it: %1").arg(error);
 }
 
 UserPackageResult extractUserPackage(const QString &packagePath, const QString &appData)
 {
-    QString error;
-    const auto manifest = readManifest(packagePath, &error, Container::User);
+    const auto manifest = readManifest(packagePath, Container::User);
     if (!manifest)
-        return {QString(), QString(), error};
+        return {QString(), QString(), manifest.error()};
     const PackageProvide provide = manifest->provides.first();
     const QString folder = manifest->files.first().path.mid(provide.root.size() + 1).section(QLatin1Char('/'), 0, 0);
 
@@ -1466,8 +1462,8 @@ UserPackageResult extractUserPackage(const QString &packagePath, const QString &
     const QDir kindDir(QDir(appData).filePath(provide.kind));
     const QString staging = kindDir.filePath(QStringLiteral(".import-") + folder);
     PackageInfo info;
-    if (!drift::addon::install(packagePath, staging, {}, &info, &error, Container::User))
-        return {manifest->name, provide.kind, error};
+    if (const auto installed = drift::addon::install(packagePath, staging, {}, &info, Container::User); !installed)
+        return {manifest->name, provide.kind, installed.error()};
 
     const QString extracted = QDir(staging).filePath(provide.root + QLatin1Char('/') + folder);
     if (const QString invalid = validateCustomEffect(provide.kind, extracted); !invalid.isEmpty()) {
@@ -1487,13 +1483,13 @@ UserPackageResult extractUserPackage(const QString &packagePath, const QString &
 UserPackageResult extractForgeZip(const QString &zipPath, const QString &folder, const QString &kind,
                                   const QString &name, const QString &appData)
 {
-    QString error;
     QFile zip(zipPath);
     if (!zip.open(QIODevice::ReadOnly))
         return {name, kind, zip.errorString()};
-    const QList<drift::zip::Entry> entries = drift::zip::readEntries(zip, &error);
+    const auto zipEntries = drift::zip::readEntries(zip);
+    const QList<drift::zip::Entry> entries = zipEntries.value_or(QList<drift::zip::Entry>());
     if (entries.isEmpty())
-        return {name, kind, error.isEmpty() ? QStringLiteral("the zip is empty") : error};
+        return {name, kind, zipEntries ? QStringLiteral("the zip is empty") : zipEntries.error()};
 
     const QDir kindDir(QDir(appData).filePath(kind));
     const QString staging = kindDir.filePath(QStringLiteral(".import-") + folder);
@@ -1611,11 +1607,19 @@ QVariantMap AddonManager::inspectAddonFile(const QUrl &url)
     QString error;
     std::optional<PackageInfo> info;
     if (m_addonFileType == QLatin1String("driftpkg")) {
-        info = readManifest(path, &error);
+        if (auto manifest = readManifest(path))
+            info = *manifest;
+        else
+            error = manifest.error();
     } else {
         QFile zip(path);
-        const QList<drift::zip::Entry> entries =
-            zip.open(QIODevice::ReadOnly) ? drift::zip::readEntries(zip, &error) : QList<drift::zip::Entry>();
+        QList<drift::zip::Entry> entries;
+        if (zip.open(QIODevice::ReadOnly)) {
+            if (auto zipEntries = drift::zip::readEntries(zip))
+                entries = *zipEntries;
+            else
+                error = zipEntries.error();
+        }
         // manifest.json at the top, or inside the single folder a zipped folder unpacks to.
         const drift::zip::Entry *manifest = nullptr;
         for (const drift::zip::Entry &entry : entries) {
@@ -1633,9 +1637,12 @@ QVariantMap AddonManager::inspectAddonFile(const QUrl &url)
         if (manifest) {
             m_addonFileZipPrefix = manifest->path.left(manifest->path.size() - int(qstrlen("manifest.json")));
             QByteArray json;
-            if (drift::zip::extractEntry(zip, *manifest, json))
-                info = parseFolderManifest(json, &error);
-            else
+            if (drift::zip::extractEntry(zip, *manifest, json)) {
+                if (auto folderManifest = parseFolderManifest(json))
+                    info = *folderManifest;
+                else
+                    error = folderManifest.error();
+            } else
                 error = QStringLiteral("cannot read manifest.json");
         } else if (error.isEmpty()) {
             // No manifest.json: maybe a zip from Drift Forge, one folder holding a single
@@ -1718,9 +1725,10 @@ QVariantMap AddonManager::inspectAddonFile(const QUrl &url)
         }
     }
 
-    if (!info || !checkCompatible(*info, &error)) {
+    const auto compatible = info ? checkCompatible(*info) : Expected<>();
+    if (!info || !compatible) {
         discardAddonFile();
-        return {{QStringLiteral("error"), tr("Drift cannot use this file: %1.").arg(error)}};
+        return {{QStringLiteral("error"), tr("Drift cannot use this file: %1.").arg(info ? compatible.error() : error)}};
     }
 
     m_addonFileId = info->id;
@@ -1801,22 +1809,22 @@ void AddonManager::installAddonFile(bool acceptUnverified)
     });
 
     watcher->setFuture(QtConcurrent::run([=]() -> Result {
-        QString error;
         if (type == QLatin1String("driftpkg")) {
             bool official = false;
             if (!acceptUnverified) {
-                const SignatureCheck check = checkSignature(path, &error);
-                if (check == SignatureCheck::Corrupt)
-                    return {Outcome::Failed, {}, error};
-                if (check == SignatureCheck::Unverified)
+                const auto check = checkSignature(path);
+                if (!check)
+                    return {Outcome::Failed, {}, check.error()};
+                if (*check == SignatureCheck::Unverified)
                     return {Outcome::NeedsConfirmation, {}, {}};
                 official = true;
             }
             PackageInfo info;
-            if (!drift::addon::install(path, addonInstallDir(id), {}, &info, &error, Container::Signed, official))
-                return {Outcome::Failed, {}, error};
-            if (!recordInstalledAddon(info, &error, !official))
-                return {Outcome::Failed, {}, error};
+            if (const auto installed = drift::addon::install(path, addonInstallDir(id), {}, &info, Container::Signed, official);
+                !installed)
+                return {Outcome::Failed, {}, installed.error()};
+            if (const auto recorded = recordInstalledAddon(info, !official); !recorded)
+                return {Outcome::Failed, {}, recorded.error()};
             if (previousCustom)
                 QDir(previousDir).removeRecursively();
             QStringList installed;
@@ -1828,9 +1836,10 @@ void AddonManager::installAddonFile(bool acceptUnverified)
         QFile zip(path);
         if (!zip.open(QIODevice::ReadOnly))
             return {Outcome::Failed, {}, zip.errorString()};
-        const QList<drift::zip::Entry> entries = drift::zip::readEntries(zip, &error);
+        const auto zipEntries = drift::zip::readEntries(zip);
+        const QList<drift::zip::Entry> entries = zipEntries.value_or(QList<drift::zip::Entry>());
         if (entries.isEmpty())
-            return {Outcome::Failed, {}, error.isEmpty() ? QStringLiteral("the zip is empty") : error};
+            return {Outcome::Failed, {}, zipEntries ? QStringLiteral("the zip is empty") : zipEntries.error()};
 
         const QString dest = QDir(customAddonsDir()).filePath(id);
         const QString staging = dest + QStringLiteral(".partial");
@@ -1857,15 +1866,15 @@ void AddonManager::installAddonFile(bool acceptUnverified)
         QFile manifestFile(QDir(staging).filePath(QStringLiteral("manifest.json")));
         if (!manifestFile.open(QIODevice::ReadOnly))
             return failZip(QStringLiteral("no manifest.json"));
-        const auto info = parseFolderManifest(manifestFile.readAll(), &error);
+        const auto info = parseFolderManifest(manifestFile.readAll());
         manifestFile.close();
         if (!info)
-            return failZip(error);
+            return failZip(info.error());
 
         if (!previousDir.isEmpty()) {
             QDir(previousDir).removeRecursively();
             if (!previousCustom)
-                forgetInstalledAddon(id, &error);
+                (void)forgetInstalledAddon(id);
         }
         QDir(dest).removeRecursively();
         if (!QDir().rename(staging, dest))

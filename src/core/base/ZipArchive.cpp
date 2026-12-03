@@ -112,13 +112,11 @@ bool looksLikeZip(const QByteArray &head)
     return head.size() >= 4 && readU32(head.constData()) == kZipLocalHeaderMagic;
 }
 
-QList<Entry> readEntries(QFile &file, QString *error)
+Expected<QList<Entry>> readEntries(QFile &file)
 {
     const qint64 eocdPos = findEOCD(file);
     if (eocdPos < 0) {
-        if (error)
-            *error = QObject::tr("Not a valid ZIP archive");
-        return {};
+        return std::unexpected(QObject::tr("Not a valid ZIP archive"));
     }
 
     if (!file.seek(eocdPos))

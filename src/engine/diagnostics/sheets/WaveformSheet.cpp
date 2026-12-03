@@ -1,5 +1,7 @@
 #include "engine/diagnostics/sheets/WaveformSheet.h"
 
+#include "engine/media/FfmpegPtr.h"
+
 #include <QFont>
 #include <QFontMetrics>
 #include <QPainter>
@@ -214,13 +216,14 @@ QVector<QVector<float>> spectrogram(const float *mono, qint64 frameCount, int sa
     if (frames < 1)
         return {};
 
-    AVTXContext *tx = nullptr;
+    AVTXContext *rawTx = nullptr;
     av_tx_fn fn = nullptr;
     float scale = 1.0f;
-    if (av_tx_init(&tx, &fn, AV_TX_FLOAT_RDFT, 0, kNFft, &scale, 0) < 0)
+    if (av_tx_init(&rawTx, &fn, AV_TX_FLOAT_RDFT, 0, kNFft, &scale, 0) < 0)
         return {};
-    float *in = static_cast<float *>(av_malloc(sizeof(float) * kNFft));
-    auto *out = static_cast<float *>(av_malloc(sizeof(float) * 2 * (kNBins + 1)));
+    const AvTxContextPtr tx(rawTx);
+    const AvMallocPtr<float[]> in(static_cast<float *>(av_malloc(sizeof(float) * kNFft)));
+    const AvMallocPtr<float[]> out(static_cast<float *>(av_malloc(sizeof(float) * 2 * (kNBins + 1))));
 
     std::vector<float> hann(kNFft);
     for (int n = 0; n < kNFft; ++n)
@@ -243,7 +246,7 @@ QVector<QVector<float>> spectrogram(const float *mono, qint64 frameCount, int sa
         const float *src = mono + t * kHop;
         for (int i = 0; i < kNFft; ++i)
             in[i] = src[i] * hann[i];
-        fn(tx, out, in, sizeof(float));
+        fn(tx.get(), out.get(), in.get(), sizeof(float));
         QVector<float> &column = result[int(t * columns / frames)];
         for (int k = 0; k < kNBins; ++k) {
             if (band[k] < 0)
@@ -255,9 +258,6 @@ QVector<QVector<float>> spectrogram(const float *mono, qint64 frameCount, int sa
         }
     }
 
-    av_tx_uninit(&tx);
-    av_free(in);
-    av_free(out);
 
     float peak = 0.0f;
     for (QVector<float> &column : result) {

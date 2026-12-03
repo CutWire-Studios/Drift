@@ -1,5 +1,6 @@
 #include "app/forge/PackageInstaller.h"
 
+#include "core/base/Expected.h"
 #include "engine/addons/AddonPackage.h"
 #include "engine/packages/animations/AnimationCatalog.h"
 #include "engine/packages/animations/AnimationPackageLoader.h"
@@ -123,14 +124,12 @@ void reload(AppController *controller, const PackageKind &kind)
         reloadAudioEffectCatalog();
 }
 
-static bool writeFile(const QString &path, const QByteArray &bytes, QString *error)
+[[nodiscard]] static Expected<> writeFile(const QString &path, const QByteArray &bytes)
 {
     QFile file(path);
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate) || file.write(bytes) != bytes.size()) {
-        *error = QStringLiteral("cannot write %1: %2").arg(path, file.errorString());
-        return false;
-    }
-    return true;
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate) || file.write(bytes) != bytes.size())
+        return std::unexpected(QStringLiteral("cannot write %1: %2").arg(path, file.errorString()));
+    return {};
 }
 
 // Writes the manifest and files into a fresh `dir`. Returns an error object, empty on success.
@@ -192,12 +191,13 @@ QJsonObject stage(const PackageKind &kind, const QString &dir, QJsonObject manif
     QDir(dir).removeRecursively();
     if (!QDir().mkpath(dir))
         return err("io_error", QStringLiteral("cannot create %1").arg(dir));
-    QString error;
-    if (!writeFile(QDir(dir).filePath(kind.manifest), QJsonDocument(manifest).toJson(QJsonDocument::Indented), &error))
-        return err("io_error", error);
+    if (const auto written = writeFile(QDir(dir).filePath(kind.manifest),
+                                       QJsonDocument(manifest).toJson(QJsonDocument::Indented));
+        !written)
+        return err("io_error", written.error());
     for (auto it = contents.cbegin(); it != contents.cend(); ++it) {
-        if (!writeFile(QDir(dir).filePath(it.key()), it.value(), &error))
-            return err("io_error", error);
+        if (const auto written = writeFile(QDir(dir).filePath(it.key()), it.value()); !written)
+            return err("io_error", written.error());
     }
     return {};
 }
@@ -224,7 +224,8 @@ QJsonObject validate(const PackageKind &kind, const QString &dir, QString *shade
             error = entry.gpu.errorMessage.isEmpty() ? QStringLiteral("invalid pipeline") : entry.gpu.errorMessage;
         gpu = entry.gpu;
     } else {
-        loadAudioEffectPackage(dir, &error);
+        if (const auto loaded = loadAudioEffectPackage(dir); !loaded)
+            error = loaded.error();
         *shaderCheck = QStringLiteral("n/a");
         return error.isEmpty() ? QJsonObject{} : err("bad_manifest", error);
     }
@@ -337,15 +338,14 @@ QJsonObject exportDriftfx(const PackageKind &kind, const QJsonObject &args)
         // directory the user never sees, so only the app's own data dir is trusted.
         reason = QStringLiteral("Drift is sandboxed and can only write inside its own data folder");
     } else {
-        QString error;
-        if (drift::addon::writeUserPackage(dir, kind.subdir, meta, requested, &error))
+        const auto written = drift::addon::writeUserPackage(dir, kind.subdir, meta, requested);
+        if (written)
             return ok({{QStringLiteral("path"), QDir::cleanPath(requested)}, {QStringLiteral("fellBack"), false}});
-        reason = error;
+        reason = written.error();
     }
 
-    QString error;
-    if (!drift::addon::writeUserPackage(dir, kind.subdir, meta, fallback, &error))
-        return err("io_error", error);
+    if (const auto written = drift::addon::writeUserPackage(dir, kind.subdir, meta, fallback); !written)
+        return err("io_error", written.error());
     return ok({{QStringLiteral("path"), fallback},
                {QStringLiteral("fellBack"), !requested.isEmpty()},
                {QStringLiteral("reason"), reason}});

@@ -335,8 +335,9 @@ StickerPackImportResult importStickerPackFromZip(const QString &zipPath, const Q
         result.error = QCoreApplication::translate("StickerPackImport", "%1 is not a .zip archive").arg(archiveName);
         return result;
     }
-    QString zipError;
-    const QList<drift::zip::Entry> entries = drift::zip::readEntries(file, &zipError);
+    const auto zipEntries = drift::zip::readEntries(file);
+    const QList<drift::zip::Entry> entries = zipEntries.value_or(QList<drift::zip::Entry>());
+    const QString zipError = zipEntries ? QString() : zipEntries.error();
     if (entries.size() > kMaxZipEntries) {
         result.error = QCoreApplication::translate("StickerPackImport", "%1 has too many files").arg(archiveName);
         return result;
@@ -402,7 +403,7 @@ StickerPackImportResult importStickerPackFromDirectory(const QString &dirPath, c
     return install(paths, titleFor(base.dirName()), read, destRoot);
 }
 
-bool removeUserStickerPack(const QString &packId, QString *error, const QString &destRoot)
+Expected<> removeUserStickerPack(const QString &packId, const QString &destRoot)
 {
     const QString root = QFileInfo(destRoot).canonicalFilePath();
     const QString target = QFileInfo(QDir(destRoot).filePath(packId)).canonicalFilePath();
@@ -412,15 +413,9 @@ bool removeUserStickerPack(const QString &packId, QString *error, const QString 
         custom = file.open(QIODevice::ReadOnly)
                  && QJsonDocument::fromJson(file.readAll()).object().value(QStringLiteral("custom")).toBool();
     }
-    if (!custom) {
-        if (error)
-            *error = QCoreApplication::translate("StickerPackImport", "“%1” is not an imported sticker pack").arg(packId);
-        return false;
-    }
-    if (!QDir(target).removeRecursively()) {
-        if (error)
-            *error = QCoreApplication::translate("StickerPackImport", "Could not delete “%1”").arg(packId);
-        return false;
-    }
-    return true;
+    if (!custom)
+        return std::unexpected(QCoreApplication::translate("StickerPackImport", "“%1” is not an imported sticker pack").arg(packId));
+    if (!QDir(target).removeRecursively())
+        return std::unexpected(QCoreApplication::translate("StickerPackImport", "Could not delete “%1”").arg(packId));
+    return {};
 }

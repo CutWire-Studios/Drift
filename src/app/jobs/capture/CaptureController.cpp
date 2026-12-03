@@ -167,9 +167,8 @@ bool CaptureController::Impl::startSystemAudio()
                      [this](const QVector<float> &interleaved) {
                          if (!writerOpen || !writer || interleaved.isEmpty())
                              return;
-                         QString error;
-                         writer->writeAudio(interleaved.constData(),
-                                            interleaved.size() / kAudioChannels, &error);
+                         (void)writer->writeAudio(interleaved.constData(),
+                                                  interleaved.size() / kAudioChannels);
                      });
     QObject::connect(systemAudio.get(), &drift::SystemAudioSource::failed, owner,
                      [this](const QString &message) {
@@ -177,8 +176,7 @@ bool CaptureController::Impl::startSystemAudio()
                          // over a sound device would be worse than losing the sound.
                          app->setLastMessage(message, QStringLiteral("warning"));
                      });
-    QString error;
-    if (!systemAudio->start(kAudioRate, kAudioChannels, &error)) {
+    if (!systemAudio->start(kAudioRate, kAudioChannels)) {
         systemAudio.reset();
         return false;
     }
@@ -198,15 +196,14 @@ void CaptureController::Impl::beginWriting(const QSize &size, const QString &aud
     settings.audioChannels = kAudioChannels;
 
     writer = std::make_unique<drift::CaptureWriter>();
-    QString error;
-    if (!writer->open(path, settings, &error)) {
+    if (const auto r = writer->open(path, settings); !r) {
         writer.reset();
         if (source)
             source->stop();
         recording = false;
         emit owner->recordingChanged();
-        app->setLastMessage(error, QStringLiteral("error"));
-        emit owner->failed(error);
+        app->setLastMessage(r.error(), QStringLiteral("error"));
+        emit owner->failed(r.error());
         return;
     }
     writerOpen = true;
@@ -274,8 +271,7 @@ void CaptureController::Impl::pullAudio()
         }
     }
 
-    QString error;
-    writer->writeAudio(audioFloats.data(), frames, &error);
+    (void)writer->writeAudio(audioFloats.data(), frames);
 }
 
 void CaptureController::Impl::teardown()
@@ -319,15 +315,14 @@ void CaptureController::Impl::finishRecording()
     const bool keep = !discard;
 
     if (writer && writerOpen) {
-        QString error;
         if (keep) {
-            if (!writer->finish(&error)) {
+            if (const auto r = writer->finish(); !r) {
                 teardown();
                 recording = false;
                 emit owner->recordingChanged();
-                setStatus(error);
-                app->setLastMessage(error, QStringLiteral("error"));
-                emit owner->failed(error);
+                setStatus(r.error());
+                app->setLastMessage(r.error(), QStringLiteral("error"));
+                emit owner->failed(r.error());
                 return;
             }
         } else {
@@ -479,8 +474,7 @@ bool CaptureController::recordScreen(const QString &audioInputId, int fps, bool 
             [this](const QImage &image, drift::TimeUs timestampUs) {
                 if (!d->writerOpen || !d->writer)
                     return;
-                QString error;
-                d->writer->writeVideoFrame(image, timestampUs, &error);
+                (void)d->writer->writeVideoFrame(image, timestampUs);
                 const double seconds = double(timestampUs) / double(drift::kUsPerSecond);
                 if (seconds - d->seconds >= 0.1) {
                     d->seconds = seconds;
@@ -550,8 +544,7 @@ bool CaptureController::recordCamera(const QString &cameraId,
             [this](const QImage &image, drift::TimeUs timestampUs) {
                 if (!d->writerOpen || !d->writer)
                     return;
-                QString error;
-                d->writer->writeVideoFrame(image, timestampUs, &error);
+                (void)d->writer->writeVideoFrame(image, timestampUs);
                 const double seconds = double(timestampUs) / double(drift::kUsPerSecond);
                 if (seconds - d->seconds >= 0.1) {
                     d->seconds = seconds;
@@ -600,8 +593,9 @@ int CaptureController::applyAutoZoom(int trackIndex, int clipIndex, double zoom)
     }
 
     drift::InputLog log;
-    QString error;
-    if (!drift::readInputLog(sidecar, &log, &error) || log.isEmpty()) {
+    const auto loaded = drift::readInputLog(sidecar, &log);
+    if (!loaded || log.isEmpty()) {
+        const QString error = loaded ? QString() : loaded.error();
         d->app->setLastMessage(error.isEmpty()
                                    ? tr("This clip's recorded mouse activity is empty.")
                                    : error,

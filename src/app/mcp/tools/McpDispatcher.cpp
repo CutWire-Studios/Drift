@@ -404,7 +404,7 @@ QString argString(const QJsonObject &args, const QString &a, const QString &b = 
     return {};
 }
 
-bool applyExportPatch(AppController *c, QVariantMap &map, const QJsonObject &args, QString *error)
+[[nodiscard]] Expected<> applyExportPatch(AppController *c, QVariantMap &map, const QJsonObject &args)
 {
     const QString scale = argString(args, QStringLiteral("scale"), QStringLiteral("scaleId"));
     if (!scale.isEmpty())
@@ -419,9 +419,7 @@ bool applyExportPatch(AppController *c, QVariantMap &map, const QJsonObject &arg
 
     if (args.contains(QStringLiteral("fps"))) {
         if (!applyFps(c, map, args.value(QStringLiteral("fps")))) {
-            if (error)
-                *error = QStringLiteral("Unknown fps");
-            return false;
+            return std::unexpected(QStringLiteral("Unknown fps"));
         }
     }
     if (args.contains(QStringLiteral("fpsNum")))
@@ -491,9 +489,7 @@ bool applyExportPatch(AppController *c, QVariantMap &map, const QJsonObject &arg
         const double inSec = hasIn ? jsonNumber(args.value(QStringLiteral("in")), 0) : 0;
         const double outSec = hasOut ? jsonNumber(args.value(QStringLiteral("out")), -1) : -1;
         if (hasOut && outSec <= inSec) {
-            if (error)
-                *error = QStringLiteral("out must be greater than in");
-            return false;
+            return std::unexpected(QStringLiteral("out must be greater than in"));
         }
         map.insert(QStringLiteral("startUs"), static_cast<double>(drift::secondsToUs(inSec)));
         if (hasOut)
@@ -502,9 +498,7 @@ bool applyExportPatch(AppController *c, QVariantMap &map, const QJsonObject &arg
     } else if (map.value(QStringLiteral("exportWorkAreaOnly")).toBool()) {
         if (!c->workAreaActive()) {
             if (workAreaRequested) {
-                if (error)
-                    *error = QStringLiteral("No In/Out work area is set");
-                return false;
+                return std::unexpected(QStringLiteral("No In/Out work area is set"));
             }
             map.insert(QStringLiteral("exportWorkAreaOnly"), false);
             map.remove(QStringLiteral("startUs"));
@@ -519,7 +513,7 @@ bool applyExportPatch(AppController *c, QVariantMap &map, const QJsonObject &arg
         map.remove(QStringLiteral("startUs"));
         map.remove(QStringLiteral("endUs"));
     }
-    return true;
+    return {};
 }
 
 QJsonObject compactExportSettings(AppController *c, const QVariantMap &map)
@@ -2157,10 +2151,10 @@ QJsonObject McpDispatcher::opSetTrim(const QJsonObject &args)
         const ClipRef after = resolveClip(QJsonObject{{QStringLiteral("clip"), ref.id}});
         return ok(clipFeedback(after));
     }
-    QString error;
-    const QStringList movedIds = m_controller->setClipTrimRippled(ref.track, ref.clip, in, out, &error);
-    if (!error.isEmpty())
-        return err("bad_args", error);
+    const auto trimmed = m_controller->setClipTrimRippled(ref.track, ref.clip, in, out);
+    if (!trimmed)
+        return err("bad_args", trimmed.error());
+    const QStringList &movedIds = *trimmed;
     QJsonArray moved;
     for (const QString &id : movedIds) {
         const ClipRef m = resolveClip(QJsonObject{{QStringLiteral("clip"), id}});
@@ -2297,11 +2291,10 @@ QJsonObject McpDispatcher::opDeleteClips(const QJsonObject &args)
     for (const drift::Track &t : m_controller->project()->tracks())
         for (const drift::Clip &c : t.clips)
             starts.insert(c.id, c.timelineStart);
-    QString error;
-    if (m_controller->deleteClipsById(ids, jsonBool(args.value(QStringLiteral("with_effects")), true),
-                                      jsonBool(args.value(QStringLiteral("ripple")), true), &error)
-        < 0)
-        return err("bad_args", error);
+    if (const auto deleted = m_controller->deleteClipsById(ids, jsonBool(args.value(QStringLiteral("with_effects")), true),
+                                                           jsonBool(args.value(QStringLiteral("ripple")), true));
+        !deleted)
+        return err("bad_args", deleted.error());
 
     QJsonArray moved;
     QSet<QString> remaining;
@@ -2387,9 +2380,8 @@ QJsonObject McpDispatcher::opSetTransform(const QJsonObject &args)
     const double at = args.contains(QStringLiteral("at")) ? jsonNumber(args.value(QStringLiteral("at")), -1.0) : -1.0;
     if (args.contains(QStringLiteral("at")) && at < 0.0)
         return err("bad_args", QStringLiteral("at must be >= 0 timeline seconds"));
-    QString why;
-    if (!m_controller->mcp()->setClipCanvas(ref.track, ref.clip, patch, at, &why))
-        return err("bad_args", why.isEmpty() ? QStringLiteral("Transform refused") : why);
+    if (const auto set = m_controller->mcp()->setClipCanvas(ref.track, ref.clip, patch, at); !set)
+        return err("bad_args", set.error().isEmpty() ? QStringLiteral("Transform refused") : set.error());
     const ClipRef after = resolveClip(QJsonObject{{QStringLiteral("clip"), ref.id}});
     QJsonObject extra;
     const QJsonArray parented = transformedBy(after.track);
@@ -2569,9 +2561,8 @@ QJsonObject McpDispatcher::opAddEffect(const QJsonObject &args)
     const QString effect = resolveCatalogId(raw, catalogIds(m_controller->effectCatalog()), &nearest);
     if (effect.isEmpty())
         return unknownCatalogId("effect", raw, nearest, "list_effects");
-    QString why;
-    if (!m_controller->effectFitsTrack(ref.track, effect, &why))
-        return err("bad_args", why);
+    if (const auto fits = m_controller->effectFitsTrack(ref.track, effect); !fits)
+        return err("bad_args", fits.error());
     const QString id = m_controller->mcp()->clipId(ref.track, ref.clip);
     const QVariantList before = m_controller->clipAt(ref.track, ref.clip).value(QStringLiteral("effects")).toList();
     m_controller->addEffect(ref.track, ref.clip, effect);
@@ -2629,9 +2620,8 @@ QJsonObject McpDispatcher::opCopyEffects(const QJsonObject &args)
     for (const QString &id : std::as_const(targets)) {
         const int track = mcp->locateClip(id).first;
         for (const drift::Effect &effect : stack.effects) {
-            QString why;
-            if (!m_controller->effectFitsTrack(track, effect.catalogId, &why))
-                return err("bad_args", QStringLiteral("%1 can't take %2: %3").arg(id, effect.catalogId, why));
+            if (const auto fits = m_controller->effectFitsTrack(track, effect.catalogId); !fits)
+                return err("bad_args", QStringLiteral("%1 can't take %2: %3").arg(id, effect.catalogId, fits.error()));
         }
     }
 
@@ -3025,9 +3015,8 @@ QJsonObject McpDispatcher::opExport(const QJsonObject &args)
         return err("bad_args", QStringLiteral("path required"));
 
     QVariantMap map = mergedExportSettings(m_controller);
-    QString error;
-    if (!applyExportPatch(m_controller, map, args, &error))
-        return err("bad_args", error);
+    if (const auto patched = applyExportPatch(m_controller, map, args); !patched)
+        return err("bad_args", patched.error());
     // The schema's enum has already refused anything but fresh, all or none.
     const QString bakeMode = args.value(QStringLiteral("bakes")).toString(QStringLiteral("fresh"));
 

@@ -130,9 +130,9 @@ void GeneratorsTest::projectRoundTrip()
 
     const QJsonObject json = project.toJson();
     QCOMPARE(json.value(QStringLiteral("version")).toInt(), 35);
-    QString error;
-    const Project loaded = Project::fromJson(json, &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto loadedParsed = Project::fromJson(json);
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const Project loaded = *loadedParsed;
     const Clip &g = loaded.tracks().at(0).clips.at(0);
     QCOMPARE(g.type, ClipType::Generator);
     QCOMPARE(g.procedural.packageId, QStringLiteral("gen.particles"));
@@ -158,9 +158,9 @@ void GeneratorsTest::olderProjectsLoadWithoutScripts()
     project.tracks().append(textTrack);
     QJsonObject json = project.toJson();
     json.insert(QStringLiteral("version"), 33);
-    QString error;
-    const Project loaded = Project::fromJson(json, &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto loadedParsed = Project::fromJson(json);
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const Project loaded = *loadedParsed;
     QCOMPARE(loaded.tracks().at(0).clips.at(0).textScript, QString());
     QCOMPARE(loaded.tracks().at(0).clips.at(0).textContent, QStringLiteral("hello"));
 }

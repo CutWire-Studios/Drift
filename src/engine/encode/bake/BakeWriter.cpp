@@ -143,9 +143,8 @@ BakeWriter::Result BakeWriter::bake(BakeFile &file, const Project &project, qint
     settings.bakeGop = def.gop;
     settings.packetSink = sink;
 
-    QString error;
-    const bool ran = Exporter::run(
-        project, settings, QString(), &error, [&](double fraction) {
+    const auto ran = Exporter::run(
+        project, settings, QString(), [&](double fraction) {
             if (progress && !progress(fraction)) {
                 cancelled = true;
                 return false;
@@ -164,7 +163,7 @@ BakeWriter::Result BakeWriter::bake(BakeFile &file, const Project &project, qint
     if (!st.error.isEmpty()) {
         result.error = st.error;
     } else if (!ran && !cancelled) {
-        result.error = error.isEmpty() ? QStringLiteral("Bake failed") : error;
+        result.error = ran.error().isEmpty() ? QStringLiteral("Bake failed") : ran.error();
     } else {
         result.ok = true;
     }

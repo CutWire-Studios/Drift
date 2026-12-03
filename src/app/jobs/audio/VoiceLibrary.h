@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/base/Expected.h"
 #include "engine/audio/AudioRecorder.h"
 #include "engine/ml/speech/tts/ChatterboxTts.h"
 
@@ -68,9 +69,9 @@ public:
     Q_INVOKABLE void cancelRecording();
 
     // Blocking: loads the model if needed and re-encodes a stale cache. Worker threads only.
-    std::optional<drift::VoiceConditioning> conditioning(const QString &id, QString *err);
+    [[nodiscard]] Expected<drift::VoiceConditioning> conditioning(const QString &id);
 
-    static bool writeFlac24k(const QString &path, const std::vector<float> &pcm, QString *err);
+    [[nodiscard]] static Expected<> writeFlac24k(const QString &path, const std::vector<float> &pcm);
 
 signals:
     void recordingChanged();

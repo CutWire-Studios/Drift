@@ -101,9 +101,8 @@ int runStdioAttach(qint64 pinnedPid)
     // nothing but MCP messages onto stdout.
     {
         SessionInfo probe = bridge.attached();
-        QString error;
-        if (!resolveAttachedSession(&probe, &error))
-            fprintf(stderr, "%s\n", qPrintable(error));
+        if (const auto resolved = resolveAttachedSession(&probe); !resolved)
+            fprintf(stderr, "%s\n", qPrintable(resolved.error()));
     }
 
     for (;;) {

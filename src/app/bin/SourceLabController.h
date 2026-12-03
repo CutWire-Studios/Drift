@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/base/Expected.h"
 #include "core/base/Time.h"
 #include "core/project/media/SourceLab.h"
 
@@ -189,8 +190,8 @@ signals:
 
 private:
     struct Pipeline;
-    bool buildPipeline(const QString &mode, const QVariantMap &exportOptions, Pipeline *out,
-                       QString *error) const;
+    [[nodiscard]] Expected<> buildPipeline(const QString &mode, const QVariantMap &exportOptions,
+                                           Pipeline *out) const;
     static SourceRecipe recipeFor(const drift::MediaAsset &asset);
     void resetRecipeToAsset(const QString &assetId);
     bool applyWithoutEncode(const QString &mode);

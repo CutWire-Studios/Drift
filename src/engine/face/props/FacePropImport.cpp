@@ -59,7 +59,7 @@ bool plainFileName(const QString &name)
 
 // Reads one file of a prop folder by name, refusing it before reading when it is over `cap`.
 using PropFileReader =
-    std::function<bool(const QString &name, qint64 cap, QByteArray *data, QString *error)>;
+    std::function<Expected<>(const QString &name, qint64 cap, QByteArray *data)>;
 
 // True when that file is in the folder. A missing variant model is skipped; a missing default
 // model is still an error, reported by the reader.
@@ -101,32 +101,28 @@ QByteArray manifestToJson(const FacePropManifest &manifest)
     return QJsonDocument(root).toJson(QJsonDocument::Compact);
 }
 
-bool installOneDesign(const QString &destRoot, const FacePropManifest &manifest,
-                      const PropFileReader &read, QString *installedId, QString *error)
+[[nodiscard]] Expected<> installOneDesign(const QString &destRoot, const FacePropManifest &manifest,
+                                          const PropFileReader &read, QString *installedId)
 {
     QByteArray model;
-    if (!read(manifest.model, kMaxModelBytes, &model, error))
-        return false;
+    if (const auto r = read(manifest.model, kMaxModelBytes, &model); !r)
+        return std::unexpected(r.error());
     if (!model.startsWith("glTF")) {
-        *error = QCoreApplication::translate("FacePropImport", "%1 is not a binary glTF model")
-                     .arg(manifest.model);
-        return false;
+        return std::unexpected(QCoreApplication::translate("FacePropImport", "%1 is not a binary glTF model")
+                                   .arg(manifest.model));
     }
     // A prop without its thumbnail still works; the picker shows a placeholder tile.
     QByteArray thumbnail;
-    QString ignored;
     FacePropManifest written = manifest;
     written.variants.clear();
-    if (!written.thumbnail.isEmpty() && !read(written.thumbnail, kMaxThumbnailBytes, &thumbnail, &ignored))
+    if (!written.thumbnail.isEmpty() && !read(written.thumbnail, kMaxThumbnailBytes, &thumbnail))
         written.thumbnail.clear();
 
     QDir root(destRoot);
     const QString failedWrite =
         QCoreApplication::translate("FacePropImport", "Could not write to %1").arg(destRoot);
-    if (!root.mkpath(QStringLiteral("."))) {
-        *error = failedWrite;
-        return false;
-    }
+    if (!root.mkpath(QStringLiteral(".")))
+        return std::unexpected(failedWrite);
     const QString stagingName = QStringLiteral(".staging-%1-%2")
                                     .arg(manifest.id)
                                     .arg(QRandomGenerator::global()->generate(), 8, 16, QLatin1Char('0'));
@@ -137,19 +133,17 @@ bool installOneDesign(const QString &destRoot, const FacePropManifest &manifest,
         || !writeFile(staging.filePath(manifest.model), model)
         || (!written.thumbnail.isEmpty() && !writeFile(staging.filePath(written.thumbnail), thumbnail))) {
         staging.removeRecursively();
-        *error = failedWrite;
-        return false;
+        return std::unexpected(failedWrite);
     }
 
     // Replace, not merge: files the new version no longer ships must not linger.
     QDir existing(root.filePath(manifest.id));
     if ((existing.exists() && !existing.removeRecursively()) || !root.rename(stagingName, manifest.id)) {
         staging.removeRecursively();
-        *error = failedWrite;
-        return false;
+        return std::unexpected(failedWrite);
     }
     *installedId = manifest.id;
-    return true;
+    return {};
 }
 
 void installInto(FacePropImportResult *result, const QString &destRoot, const QString &source,
@@ -157,9 +151,8 @@ void installInto(FacePropImportResult *result, const QString &destRoot, const QS
                  const PropExists &exists)
 {
     FacePropManifest manifest;
-    QString error;
-    if (!parseFacePropManifest(manifestJson, fallbackId, &manifest, &error)) {
-        result->errors.append(QStringLiteral("%1: %2").arg(source, error));
+    if (const auto parsed = parseFacePropManifest(manifestJson, fallbackId, &manifest); !parsed) {
+        result->errors.append(QStringLiteral("%1: %2").arg(source, parsed.error()));
         return;
     }
     const QList<FacePropManifest> designs = facePropDesigns(manifest);
@@ -170,10 +163,10 @@ void installInto(FacePropImportResult *result, const QString &destRoot, const QS
         if (i > 0 && !exists(design.model))
             continue;
         QString id;
-        if (installOneDesign(destRoot, design, read, &id, &error))
+        if (const auto installed = installOneDesign(destRoot, design, read, &id))
             result->installedIds.append(id);
         else
-            result->errors.append(QStringLiteral("%1: %2").arg(source, error));
+            result->errors.append(QStringLiteral("%1: %2").arg(source, installed.error()));
     }
 }
 
@@ -193,14 +186,10 @@ void collectPropDirs(const QDir &dir, int depth, QStringList *out)
 
 } // namespace
 
-bool parseFacePropManifest(const QByteArray &json, const QString &fallbackId,
-                           FacePropManifest *out, QString *error)
+Expected<> parseFacePropManifest(const QByteArray &json, const QString &fallbackId,
+                                 FacePropManifest *out)
 {
-    const auto fail = [error](const QString &message) {
-        if (error)
-            *error = message;
-        return false;
-    };
+    const auto fail = [](const QString &message) { return std::unexpected(message); };
 
     QJsonParseError parseError;
     const QJsonDocument doc = QJsonDocument::fromJson(json, &parseError);
@@ -241,7 +230,7 @@ bool parseFacePropManifest(const QByteArray &json, const QString &fallbackId,
             m.tags.append(tag.toString());
     }
 
-    const auto readParams = [&](const QJsonObject &params, QVariantMap *into) {
+    const auto readParams = [&](const QJsonObject &params, QVariantMap *into) -> Expected<> {
         static const QStringList numericKeys{
             QStringLiteral("scale"),           QStringLiteral("offsetX"),
             QStringLiteral("offsetY"),         QStringLiteral("offsetZ"),
@@ -263,10 +252,10 @@ bool parseFacePropManifest(const QByteArray &json, const QString &fallbackId,
                 return fail(QCoreApplication::translate("FacePropImport", "param “occlusion” must be true or false"));
             into->insert(QStringLiteral("occlusion"), v.toBool());
         }
-        return true;
+        return Expected<>();
     };
-    if (!readParams(root.value(QStringLiteral("params")).toObject(), &m.params))
-        return false;
+    if (const auto r = readParams(root.value(QStringLiteral("params")).toObject(), &m.params); !r)
+        return r;
 
     const QJsonValue variantsValue = root.value(QStringLiteral("variants"));
     if (!variantsValue.isUndefined() && !variantsValue.isNull()) {
@@ -305,8 +294,8 @@ bool parseFacePropManifest(const QByteArray &json, const QString &fallbackId,
                 }
             }
             if (o.contains(QStringLiteral("params"))) {
-                if (!readParams(o.value(QStringLiteral("params")).toObject(), &variant.params))
-                    return false;
+                if (const auto r = readParams(o.value(QStringLiteral("params")).toObject(), &variant.params); !r)
+                    return r;
                 variant.hasParams = true;
             }
             m.variants.append(variant);
@@ -314,7 +303,7 @@ bool parseFacePropManifest(const QByteArray &json, const QString &fallbackId,
     }
 
     *out = m;
-    return true;
+    return {};
 }
 
 QList<FacePropManifest> facePropDesigns(const FacePropManifest &manifest)
@@ -366,8 +355,9 @@ FacePropImportResult importFacePropsFromZip(const QString &zipPath, const QStrin
                                  .arg(archiveName));
         return result;
     }
-    QString zipError;
-    const QList<drift::zip::Entry> entries = drift::zip::readEntries(file, &zipError);
+    const auto zipEntries = drift::zip::readEntries(file);
+    const QList<drift::zip::Entry> entries = zipEntries.value_or(QList<drift::zip::Entry>());
+    const QString zipError = zipEntries ? QString() : zipEntries.error();
     if (entries.size() > kMaxZipEntries) {
         result.errors.append(QCoreApplication::translate("FacePropImport", "%1 has too many files")
                                  .arg(archiveName));
@@ -397,22 +387,20 @@ FacePropImportResult importFacePropsFromZip(const QString &zipPath, const QStrin
         return result;
     }
 
-    const auto extract = [&](const QString &path, qint64 cap, QByteArray *data, QString *error) {
+    const auto extract = [&](const QString &path, qint64 cap, QByteArray *data) -> Expected<> {
         const auto it = byPath.constFind(path);
         if (it == byPath.constEnd()) {
-            *error = QCoreApplication::translate("FacePropImport", "%1 is missing")
-                         .arg(path.section(QLatin1Char('/'), -1));
-            return false;
+            return std::unexpected(QCoreApplication::translate("FacePropImport", "%1 is missing")
+                                       .arg(path.section(QLatin1Char('/'), -1)));
         }
         // Checked before extracting so a hostile archive cannot make us inflate gigabytes; the
         // size after is checked too, since the header's size is only the archive's claim.
         if (it->uncompressedSize > cap || it->compressedSize > cap || !drift::zip::extractEntry(file, *it, *data)
             || data->size() > cap) {
-            *error = QCoreApplication::translate("FacePropImport", "%1 is too large or damaged")
-                         .arg(path.section(QLatin1Char('/'), -1));
-            return false;
+            return std::unexpected(QCoreApplication::translate("FacePropImport", "%1 is too large or damaged")
+                                       .arg(path.section(QLatin1Char('/'), -1)));
         }
-        return true;
+        return {};
     };
 
     for (const QString &manifestPath : manifests) {
@@ -421,15 +409,14 @@ FacePropImportResult importFacePropsFromZip(const QString &zipPath, const QStrin
                                                 : prefix.section(QLatin1Char('/'), -2, -2);
         const QString source = prefix.isEmpty() ? archiveName : prefix.chopped(1);
         QByteArray manifestJson;
-        QString error;
-        if (!extract(manifestPath, kMaxManifestBytes, &manifestJson, &error)) {
-            result.errors.append(QStringLiteral("%1: %2").arg(source, error));
+        if (const auto extracted = extract(manifestPath, kMaxManifestBytes, &manifestJson); !extracted) {
+            result.errors.append(QStringLiteral("%1: %2").arg(source, extracted.error()));
             continue;
         }
         installInto(
             &result, destRoot, source, folder, manifestJson,
-            [&](const QString &name, qint64 cap, QByteArray *data, QString *err) {
-                return extract(prefix + name, cap, data, err);
+            [&](const QString &name, qint64 cap, QByteArray *data) {
+                return extract(prefix + name, cap, data);
             },
             [&](const QString &name) { return byPath.contains(prefix + name); });
     }
@@ -460,24 +447,20 @@ FacePropImportResult importFacePropsFromDirectory(const QString &dirPath, const 
 
     for (const QString &propDir : propDirs) {
         const QDir dir(propDir);
-        const auto read = [&](const QString &name, qint64 cap, QByteArray *data, QString *error) {
+        const auto read = [&](const QString &name, qint64 cap, QByteArray *data) -> Expected<> {
             const QFileInfo info(dir.filePath(name));
-            if (!info.isFile() || info.isSymLink()) {
-                *error = QCoreApplication::translate("FacePropImport", "%1 is missing").arg(name);
-                return false;
-            }
+            if (!info.isFile() || info.isSymLink())
+                return std::unexpected(QCoreApplication::translate("FacePropImport", "%1 is missing").arg(name));
             QFile file(info.absoluteFilePath());
             if (info.size() > cap || !file.open(QIODevice::ReadOnly)) {
-                *error = QCoreApplication::translate("FacePropImport", "%1 is too large or unreadable").arg(name);
-                return false;
+                return std::unexpected(QCoreApplication::translate("FacePropImport", "%1 is too large or unreadable").arg(name));
             }
             *data = file.readAll();
-            return true;
+            return {};
         };
         QByteArray manifestJson;
-        QString error;
-        if (!read(kManifestName, kMaxManifestBytes, &manifestJson, &error)) {
-            result.errors.append(QStringLiteral("%1: %2").arg(dir.dirName(), error));
+        if (const auto readResult = read(kManifestName, kMaxManifestBytes, &manifestJson); !readResult) {
+            result.errors.append(QStringLiteral("%1: %2").arg(dir.dirName(), readResult.error()));
             continue;
         }
         installInto(&result, destRoot, dir.dirName(), dir.dirName(), manifestJson, read,
@@ -489,21 +472,16 @@ FacePropImportResult importFacePropsFromDirectory(const QString &dirPath, const 
     return result;
 }
 
-bool removeUserFaceProp(const QString &id, QString *error, const QString &destRoot)
+Expected<> removeUserFaceProp(const QString &id, const QString &destRoot)
 {
     // Canonical on both sides, so neither ".." in the id nor a symlink can reach outside the root.
     const QString root = QFileInfo(destRoot).canonicalFilePath();
     const QString target = QFileInfo(QDir(destRoot).filePath(id)).canonicalFilePath();
     if (root.isEmpty() || target.isEmpty() || QFileInfo(target).absolutePath() != root
         || !QFileInfo(target).isDir()) {
-        if (error)
-            *error = QCoreApplication::translate("FacePropImport", "“%1” is not an imported face prop").arg(id);
-        return false;
+        return std::unexpected(QCoreApplication::translate("FacePropImport", "“%1” is not an imported face prop").arg(id));
     }
-    if (!QDir(target).removeRecursively()) {
-        if (error)
-            *error = QCoreApplication::translate("FacePropImport", "Could not delete “%1”").arg(id);
-        return false;
-    }
-    return true;
+    if (!QDir(target).removeRecursively())
+        return std::unexpected(QCoreApplication::translate("FacePropImport", "Could not delete “%1”").arg(id));
+    return {};
 }

@@ -146,25 +146,25 @@ QString detectImportFormat(const QString &path)
     return {};
 }
 
-std::optional<Project> readImport(const QString &formatId, const QString &path, InterchangeReport *report,
-                                  QString *error)
+Expected<Project> readImport(const QString &formatId, const QString &path, InterchangeReport *report)
 {
-    std::optional<Project> project;
+    Expected<Project> project = std::unexpected(QString());
     if (formatId == QLatin1String("veg"))
-        project = vegas::readProject(path, error, report);
+        project = vegas::readProject(path, report);
     else if (formatId == QLatin1String("prproj"))
-        project = prproj::readProject(path, error, report);
+        project = prproj::readProject(path, report);
     else if (formatId == QLatin1String("resolve"))
-        project = resolve::readProject(path, error, report);
+        project = resolve::readProject(path, report);
     else if (formatId == QLatin1String("kdenlive"))
-        project = kdenlive::readProject(path, error, report);
+        project = kdenlive::readProject(path, report);
     else if (formatId == QLatin1String("edl"))
-        project = edl::readProject(path, error, report);
+        project = edl::readProject(path, report);
     else if (formatId == QLatin1String("otio"))
-        project = otio::readProject(path, error, report);
-    else if (error)
-        *error = formatId == QLatin1String("mogrt") ? tr("Motion graphics templates are not opened as projects.")
-                                                    : tr("Unknown import format.");
+        project = otio::readProject(path, report);
+    else
+        project = std::unexpected(formatId == QLatin1String("mogrt")
+                                      ? tr("Motion graphics templates are not opened as projects.")
+                                      : tr("Unknown import format."));
 
     if (project && report) {
         report->formatId = formatId;

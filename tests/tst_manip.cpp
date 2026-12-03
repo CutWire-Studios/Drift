@@ -677,9 +677,9 @@ private slots:
                 QCOMPARE(v.toArray().size(), 2);
         }
 
-        QString error;
-        const drift::Project loaded = drift::Project::fromJson(json, &error);
-        QVERIFY2(error.isEmpty(), qPrintable(error));
+        const auto loadedParsed = drift::Project::fromJson(json);
+        QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+        const drift::Project loaded = *loadedParsed;
         const drift::Mask &m = loaded.tracks().at(0).clips.at(0).mask;
         QCOMPARE(m.vertices.size(), 4);
         for (int i = 0; i < 4; ++i) {
@@ -726,9 +726,9 @@ private slots:
         const QJsonObject json = maskProject(mask).toJson();
         QCOMPARE(json.value(QStringLiteral("version")).toInt(), drift::Project::kCurrentVersion);
 
-        QString error;
-        const drift::Project loaded = drift::Project::fromJson(json, &error);
-        QVERIFY2(error.isEmpty(), qPrintable(error));
+        const auto loadedParsed = drift::Project::fromJson(json);
+        QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+        const drift::Project loaded = *loadedParsed;
         const drift::Mask &m = loaded.tracks().at(0).clips.at(0).mask;
         QCOMPARE(m.vertices, mask.vertices);
         QCOMPARE(m.pathKeys, mask.pathKeys);

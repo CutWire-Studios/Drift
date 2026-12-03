@@ -11,6 +11,7 @@
 #include "engine/decode/readers/ClipReaderPool.h"
 #include "engine/render3d/editor/ClipGizmo.h"
 #include "core/base/CameraEuler.h"
+#include "core/base/Expected.h"
 #include "engine/render3d/scene/SceneCamera3d.h"
 #include "engine/tracking/MotionTracking.h"
 
@@ -478,9 +479,9 @@ QVector<QPointF> resampled(const QPolygonF &polygon, int count)
 }
 
 // The mask's outline in clip-frame pixels, as vertices the tracker can move. A freeform keeps its
-// handles; every other shape comes out as a polygon of corners. Empty with `error` set when the
-// shape has no such outline.
-QVector<drift::ShapeVertex> restVertices(const drift::Mask &rest, QSizeF px, QString *error)
+// handles; every other shape comes out as a polygon of corners. Fails when the shape has no such
+// outline.
+[[nodiscard]] Expected<QVector<drift::ShapeVertex>> restVertices(const drift::Mask &rest, QSizeF px)
 {
     const QPointF centre(rest.x * px.width(), rest.y * px.height());
     QTransform spin;
@@ -499,11 +500,8 @@ QVector<drift::ShapeVertex> restVertices(const drift::Mask &rest, QSizeF px, QSt
             scaled.out = QPointF(v.out.x() * px.width(), v.out.y() * px.height());
             vertices.append(scaled);
         }
-        if (vertices.size() < 3) {
-            if (error)
-                *error = TrackingController::tr("This mask shape cannot follow a perspective or planar track");
-            return {};
-        }
+        if (vertices.size() < 3)
+            return std::unexpected(TrackingController::tr("This mask shape cannot follow a perspective or planar track"));
         return vertices;
     }
     case drift::MaskShape::Rectangle: {
@@ -551,9 +549,9 @@ QVector<drift::ShapeVertex> restVertices(const drift::Mask &rest, QSizeF px, QSt
     case drift::MaskShape::None:
         break;
     }
-    if (out.size() < 3 && error)
-        *error = TrackingController::tr("This mask shape cannot follow a perspective or planar track");
-    return out.size() < 3 ? QVector<drift::ShapeVertex>() : drift::cornerVertices(out);
+    if (out.size() < 3)
+        return std::unexpected(TrackingController::tr("This mask shape cannot follow a perspective or planar track"));
+    return drift::cornerVertices(out);
 }
 
 QVector<drift::ShapeVertex> normalizedVertices(const QVector<drift::ShapeVertex> &pixels, QSizeF space)
@@ -3489,13 +3487,13 @@ QString TrackingController::applyTargets(const QString &clipId, const QString &t
                 continue;
             }
 
-            QString error;
-            const QVector<drift::ShapeVertex> vertices = restVertices(rest, space, &error);
-            if (vertices.isEmpty()) {
+            const auto restShape = restVertices(rest, space);
+            if (!restShape) {
                 if (firstError.isEmpty())
-                    firstError = error;
+                    firstError = restShape.error();
                 continue;
             }
+            const QVector<drift::ShapeVertex> &vertices = *restShape;
             if (mask.shape != drift::MaskShape::Freeform) {
                 mask.shape = drift::MaskShape::Freeform;
                 mask.vertices = normalizedVertices(vertices, space);

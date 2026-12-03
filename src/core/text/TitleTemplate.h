@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/base/Expected.h"
 #include "core/base/Time.h"
 #include "core/project/clip/Clip.h"
 
@@ -38,7 +39,7 @@ struct TitleTemplate
     // The editable text elements, in stacking order.
     QList<TitleTemplateField> fields() const;
     QJsonObject toJson() const;
-    static std::optional<TitleTemplate> fromJson(const QJsonObject &o, QString *error = nullptr);
+    [[nodiscard]] static Expected<TitleTemplate> fromJson(const QJsonObject &o);
 };
 
 class TitleTemplateCatalog

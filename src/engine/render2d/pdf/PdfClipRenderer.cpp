@@ -110,9 +110,8 @@ QImage renderPdfViewport(const PdfSource &resolved, QSize devicePx)
                                         "Install the PDF viewer addon to show this PDF"),
             devicePx);
     }
-    QString error;
-    if (!pdfium::ensureLoaded(&error))
-        return placeholderImage(error, devicePx);
+    if (const auto loaded = pdfium::ensureLoaded(); !loaded)
+        return placeholderImage(loaded.error(), devicePx);
 
     const QFileInfo info(resolved.path);
     ResultKey key;
@@ -140,11 +139,12 @@ QImage renderPdfViewport(const PdfSource &resolved, QSize devicePx)
         }
     }
 
-    const auto document = pdfium::openDocument(resolved.path);
-    if (!document) {
+    const auto opened = pdfium::openDocument(resolved.path);
+    if (!opened) {
         return placeholderImage(
             QCoreApplication::translate("PdfClipRenderer", "Can't open this PDF"), devicePx);
     }
+    const auto &document = *opened;
 
     PdfSource source = resolved;
     if (source.pageCount <= 0 || source.pageSizes.size() != source.pageCount) {
@@ -181,9 +181,10 @@ bool probePdfSource(PdfSource &source)
 {
     if (!pdfium::available() || !pdfium::ensureLoaded())
         return false;
-    const auto document = pdfium::openDocument(source.path);
-    if (!document)
+    const auto opened = pdfium::openDocument(source.path);
+    if (!opened)
         return false;
+    const auto &document = *opened;
     const int count = pdfium::pageCount(*document);
     if (count <= 0)
         return false;

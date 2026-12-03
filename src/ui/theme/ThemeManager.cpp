@@ -232,22 +232,22 @@ bool isValidSlotName(const QString &slot)
     return re.match(slot).hasMatch();
 }
 
-QVariantMap readObject(const QString &path, QString *error, bool warn = true)
+[[nodiscard]] Expected<QVariantMap> readObject(const QString &path, bool warn = true)
 {
     QFile file(path);
     if (file.exists() && file.size() > kMaxThemeFileBytes) {
-        *error = QStringLiteral("theme file is larger than %1 bytes: %2")
-                     .arg(kMaxThemeFileBytes)
-                     .arg(path);
+        const QString message = QStringLiteral("theme file is larger than %1 bytes: %2")
+                                    .arg(kMaxThemeFileBytes)
+                                    .arg(path);
         if (warn)
-            qWarning("theme: %s", qPrintable(*error));
-        return {};
+            qWarning("theme: %s", qPrintable(message));
+        return std::unexpected(message);
     }
     if (!file.open(QIODevice::ReadOnly)) {
-        *error = QStringLiteral("cannot open %1: %2").arg(path, file.errorString());
+        const QString message = QStringLiteral("cannot open %1: %2").arg(path, file.errorString());
         if (warn)
-            qWarning("theme: %s", qPrintable(*error));
-        return {};
+            qWarning("theme: %s", qPrintable(message));
+        return std::unexpected(message);
     }
     QJsonParseError parseError;
     const QJsonDocument doc = QJsonDocument::fromJson(file.readAll(), &parseError);
@@ -255,10 +255,10 @@ QVariantMap readObject(const QString &path, QString *error, bool warn = true)
         const QString detail = parseError.error == QJsonParseError::NoError
                                    ? QStringLiteral("expected an object")
                                    : parseError.errorString();
-        *error = QStringLiteral("invalid JSON in %1: %2").arg(path, detail);
+        const QString message = QStringLiteral("invalid JSON in %1: %2").arg(path, detail);
         if (warn)
-            qWarning("theme: %s", qPrintable(*error));
-        return {};
+            qWarning("theme: %s", qPrintable(message));
+        return std::unexpected(message);
     }
     return doc.object().toVariantMap();
 }
@@ -267,22 +267,20 @@ QString readThemeName(const QString &path)
 {
     // Name lookup walks every file in the themes directory. The caller reports
     // a real load failure; scanning must not warn about files it only peeks at.
-    QString error;
-    const QVariantMap doc = readObject(path, &error, false);
-    if (!error.isEmpty())
+    const auto doc = readObject(path, false);
+    if (!doc)
         return {};
-    const QVariant name = doc.value(QStringLiteral("name"));
+    const QVariant name = doc->value(QStringLiteral("name"));
     if (name.typeId() != QMetaType::QString)
         return {};
     return name.toString().trimmed();
 }
 
-bool validateOverlay(const QVariantMap &overlay, const QString &path, QString *error)
+[[nodiscard]] Expected<> validateOverlay(const QVariantMap &overlay, const QString &path)
 {
     auto fail = [&](const QString &message) {
-        *error = message;
         qWarning("theme: %s (%s)", qPrintable(message), qPrintable(path));
-        return false;
+        return std::unexpected(message);
     };
     for (auto it = overlay.cbegin(); it != overlay.cend(); ++it) {
         if (it.key() == QLatin1String("name") || it.key() == QLatin1String("extends")
@@ -304,27 +302,28 @@ bool validateOverlay(const QVariantMap &overlay, const QString &path, QString *e
             && window.value(QStringLiteral("backdrop")).typeId() != QMetaType::QString)
             return fail(QStringLiteral("window.backdrop must be a string"));
     }
-    return true;
+    return {};
 }
 
-bool validateStructure(const QVariantMap &doc, const QString &path, QString *error)
+[[nodiscard]] Expected<> validateStructure(const QVariantMap &doc, const QString &path)
 {
     auto fail = [&](const QString &message) {
-        *error = message;
         qWarning("theme: %s (%s)", qPrintable(message), qPrintable(path));
-        return false;
+        return std::unexpected(message);
     };
 
-    const auto requireString = [&](const char *key, bool allowMissing) {
+    const auto requireString = [&](const char *key, bool allowMissing) -> Expected<> {
         if (!doc.contains(QLatin1String(key)))
-            return allowMissing;
+            return allowMissing ? Expected<>() : std::unexpected(QString());
         if (doc.value(QLatin1String(key)).typeId() != QMetaType::QString
             || doc.value(QLatin1String(key)).toString().trimmed().isEmpty())
             return fail(QStringLiteral("\"%1\" must be a non-empty string").arg(QLatin1String(key)));
-        return true;
+        return {};
     };
-    if (!requireString("name", true) || !requireString("extends", true))
-        return false;
+    if (const auto named = requireString("name", true); !named)
+        return named;
+    if (const auto extends = requireString("extends", true); !extends)
+        return extends;
     if (doc.contains(QStringLiteral("schemaVersion"))) {
         const QVariant version = doc.value(QStringLiteral("schemaVersion"));
         const int versionType = version.typeId();
@@ -356,10 +355,9 @@ bool validateStructure(const QVariantMap &doc, const QString &path, QString *err
                 return fail(QStringLiteral("variants.%1 is not \"dark\" or \"light\"").arg(it.key()));
             if (it.value().typeId() != QMetaType::QVariantMap)
                 return fail(QStringLiteral("variants.%1 must be an object").arg(it.key()));
-            QString overlayError;
-            if (!validateOverlay(it.value().toMap(), path + QStringLiteral("#variants.") + it.key(),
-                                 &overlayError))
-                return fail(overlayError);
+            if (const auto overlay = validateOverlay(it.value().toMap(), path + QStringLiteral("#variants.") + it.key());
+                !overlay)
+                return fail(overlay.error());
         }
     }
 
@@ -398,7 +396,7 @@ bool validateStructure(const QVariantMap &doc, const QString &path, QString *err
                          qPrintable(path));
         }
     }
-    return true;
+    return {};
 }
 
 QVariant deepMerge(const QVariant &base, const QVariant &overlay)
@@ -639,12 +637,9 @@ bool isAllowedThemeRelative(const QString &relative)
 // Walks the central directory itself so a traversal entry that ZipArchive
 // would drop still fails the import, and so unix symlink entries are rejected
 // before any byte is written.
-bool zipIsSafe(QFile &file, QString *error)
+[[nodiscard]] Expected<> zipIsSafe(QFile &file)
 {
-    auto fail = [&](const QString &message) {
-        *error = message;
-        return false;
-    };
+    auto fail = [](const QString &message) { return std::unexpected(message); };
     if (file.size() > kMaxThemeTotalBytes)
         return fail(QStringLiteral("theme archive is too large"));
 
@@ -725,7 +720,7 @@ bool zipIsSafe(QFile &file, QString *error)
         if (uncompressedTotal > kMaxThemeTotalBytes)
             return fail(QStringLiteral("theme archive is too large"));
     }
-    return true;
+    return {};
 }
 
 } // namespace
@@ -739,10 +734,10 @@ ThemeManager *ThemeManager::shared()
 QVariantMap ThemeManager::builtinComponent(const QString &variant, const QString &component)
 {
     const QString path = QString::fromLatin1(variant == QLatin1String("light") ? kLightResource : kDarkResource);
-    QString error;
-    const QVariantMap root = readObject(path, &error);
-    if (!error.isEmpty())
+    const auto parsed = readObject(path);
+    if (!parsed)
         return {};
+    const QVariantMap &root = *parsed;
     const QString at = QStringLiteral("components.") + component;
     QStringList stack;
     const QVariant resolved = resolveTree(lookupPath(root, at), root, &stack, at, path);
@@ -779,16 +774,14 @@ ThemeManager::ThemeManager(QObject *parent)
             m_accentOverride = accent.name();
     }
 
-    QString error;
-    if (auto dark = readTheme(QStringLiteral("dark"), &error))
+    if (auto dark = readTheme(QStringLiteral("dark")))
         m_builtinDark = dark->document;
     else
-        qWarning("theme: %s", qPrintable(error));
-    error.clear();
-    if (auto light = readTheme(QStringLiteral("light"), &error))
+        qWarning("theme: %s", qPrintable(dark.error()));
+    if (auto light = readTheme(QStringLiteral("light")))
         m_builtinLight = light->document;
     else
-        qWarning("theme: %s", qPrintable(error));
+        qWarning("theme: %s", qPrintable(light.error()));
 
     if (!m_builtinDark.isEmpty()) {
         Loaded dark;
@@ -863,10 +856,9 @@ QVariant ThemeManager::builtinToken(const QString &variant, const QString &dotte
 
 bool ThemeManager::loadTheme(const QString &nameOrPath)
 {
-    QString error;
-    const std::optional<Loaded> loaded = readTheme(nameOrPath, &error);
+    const auto loaded = readTheme(nameOrPath);
     if (!loaded) {
-        setLastError(error.isEmpty() ? QStringLiteral("cannot load theme") : error);
+        setLastError(loaded.error().isEmpty() ? QStringLiteral("cannot load theme") : loaded.error());
         qWarning("theme: cannot load \"%s\": %s", qPrintable(nameOrPath), qPrintable(m_lastError));
         return false;
     }
@@ -881,10 +873,9 @@ void ThemeManager::reload()
         loadTheme(m_requestedVariant.isEmpty() ? QStringLiteral("dark") : m_requestedVariant);
         return;
     }
-    QString error;
-    const std::optional<Loaded> loaded = readTheme(m_sourcePath, &error);
+    const auto loaded = readTheme(m_sourcePath);
     if (!loaded) {
-        qWarning("theme: reload failed for %s: %s", qPrintable(m_sourcePath), qPrintable(error));
+        qWarning("theme: reload failed for %s: %s", qPrintable(m_sourcePath), qPrintable(loaded.error()));
         const QString fallback = m_requestedVariant == QLatin1String("light") ? QStringLiteral("light")
                                                                                : QStringLiteral("dark");
         const QString fallbackPath = fallback == QLatin1String("light") ? QString::fromLatin1(kLightResource)
@@ -910,10 +901,9 @@ void ThemeManager::setVariant(const QString &variant)
     if (m_userTheme) {
         if (!m_hasVariants)
             return;
-        QString error;
-        const std::optional<Loaded> loaded = readTheme(m_sourcePath, &error);
+        const auto loaded = readTheme(m_sourcePath);
         if (!loaded) {
-            qWarning("theme: cannot apply variant \"%s\": %s", qPrintable(variant), qPrintable(error));
+            qWarning("theme: cannot apply variant \"%s\": %s", qPrintable(variant), qPrintable(loaded.error()));
             return;
         }
         apply(*loaded);
@@ -986,8 +976,7 @@ void ThemeManager::setThemeTrusted(const QString &name, bool trusted)
 
 QStringList ThemeManager::overrideSlots(const QString &name) const
 {
-    QString error;
-    const QString path = pathForThemeName(name.trimmed(), &error);
+    const QString path = pathForThemeName(name.trimmed()).value_or(QString());
     if (path.isEmpty() || !isFolderTheme(path))
         return {};
     const QDir dir(themeQmlDirectory(path));
@@ -1115,7 +1104,7 @@ void ThemeManager::restorePersisted()
     }
 }
 
-QString ThemeManager::locate(const QString &nameOrPath, QString *error) const
+Expected<QString> ThemeManager::locate(const QString &nameOrPath) const
 {
     QString text = nameOrPath.trimmed();
     if (text.startsWith(QLatin1String("qrc:")))
@@ -1127,27 +1116,19 @@ QString ThemeManager::locate(const QString &nameOrPath, QString *error) const
     if (info.exists()) {
         if (info.isDir()) {
             const QString themeFile = info.filePath() + QStringLiteral("/theme.json");
-            if (!QFile::exists(themeFile)) {
-                *error = QStringLiteral("no theme.json in %1").arg(info.filePath());
-                return {};
-            }
+            if (!QFile::exists(themeFile))
+                return std::unexpected(QStringLiteral("no theme.json in %1").arg(info.filePath()));
             return themeFile;
         }
         return info.absoluteFilePath().startsWith(QLatin1Char(':')) ? text : info.absoluteFilePath();
     }
-    if (text.startsWith(QLatin1Char(':')) || text.contains(QLatin1Char('/')) || text.contains(QLatin1Char('\\'))) {
-        *error = QStringLiteral("theme file not found: %1").arg(text);
-        return {};
-    }
+    if (text.startsWith(QLatin1Char(':')) || text.contains(QLatin1Char('/')) || text.contains(QLatin1Char('\\')))
+        return std::unexpected(QStringLiteral("theme file not found: %1").arg(text));
 
-    QString nameError;
-    const QString named = pathForThemeName(text, &nameError);
-    if (named.isEmpty())
-        *error = nameError;
-    return named;
+    return pathForThemeName(text);
 }
 
-QString ThemeManager::pathForThemeName(const QString &name, QString *error) const
+Expected<QString> ThemeManager::pathForThemeName(const QString &name) const
 {
     if (const QString builtin = builtinResource(name); !builtin.isEmpty())
         return builtin;
@@ -1176,43 +1157,42 @@ QString ThemeManager::pathForThemeName(const QString &name, QString *error) cons
                 return path;
         }
     }
-    *error = QStringLiteral("unknown theme \"%1\"").arg(name);
-    return {};
+    return std::unexpected(QStringLiteral("unknown theme \"%1\"").arg(name));
 }
 
-QVariantMap ThemeManager::compose(const QString &path, QStringList *stack, QString *error) const
+Expected<QVariantMap> ThemeManager::compose(const QString &path, QStringList *stack) const
 {
     if (stack->contains(path)) {
-        *error = QStringLiteral("extends cycle at %1").arg(path);
-        qWarning("theme: %s", qPrintable(*error));
-        return {};
+        const QString message = QStringLiteral("extends cycle at %1").arg(path);
+        qWarning("theme: %s", qPrintable(message));
+        return std::unexpected(message);
     }
     stack->append(path);
 
-    QVariantMap doc = readObject(path, error);
-    if (!error->isEmpty()) {
+    const auto read = readObject(path);
+    if (!read) {
         stack->removeLast();
-        return {};
+        return std::unexpected(read.error());
     }
-    if (!validateStructure(doc, path, error)) {
+    QVariantMap doc = *read;
+    if (const auto valid = validateStructure(doc, path); !valid) {
         stack->removeLast();
-        return {};
+        return std::unexpected(valid.error());
     }
     if (doc.contains(QStringLiteral("extends"))) {
         const QString baseName = doc.take(QStringLiteral("extends")).toString();
-        QString baseError;
-        const QString basePath = pathForThemeName(baseName, &baseError);
-        if (basePath.isEmpty()) {
-            *error = baseError;
-            qWarning("theme: %s (from %s)", qPrintable(baseError), qPrintable(path));
+        const auto basePath = pathForThemeName(baseName);
+        if (!basePath) {
+            qWarning("theme: %s (from %s)", qPrintable(basePath.error()), qPrintable(path));
             stack->removeLast();
-            return {};
+            return std::unexpected(basePath.error());
         }
-        const QVariantMap base = compose(basePath, stack, error);
-        if (!error->isEmpty()) {
+        const auto composed = compose(*basePath, stack);
+        if (!composed) {
             stack->removeLast();
-            return {};
+            return std::unexpected(composed.error());
         }
+        const QVariantMap &base = *composed;
         // A newer base can carry keys this build does not understand either.
         const int version = std::max(base.value(QStringLiteral("schemaVersion")).toInt(),
                                      doc.value(QStringLiteral("schemaVersion")).toInt());
@@ -1224,16 +1204,18 @@ QVariantMap ThemeManager::compose(const QString &path, QStringList *stack, QStri
     return doc;
 }
 
-std::optional<ThemeManager::Loaded> ThemeManager::readTheme(const QString &nameOrPath, QString *error) const
+Expected<ThemeManager::Loaded> ThemeManager::readTheme(const QString &nameOrPath) const
 {
-    const QString path = locate(nameOrPath, error);
-    if (path.isEmpty())
-        return std::nullopt;
+    const auto located = locate(nameOrPath);
+    if (!located)
+        return std::unexpected(located.error());
+    const QString path = *located;
 
     QStringList stack;
-    QVariantMap merged = compose(path, &stack, error);
-    if (!error->isEmpty())
-        return std::nullopt;
+    const auto composed = compose(path, &stack);
+    if (!composed)
+        return std::unexpected(composed.error());
+    QVariantMap merged = *composed;
 
     QVariantMap darkOverlay;
     QVariantMap lightOverlay;
@@ -1254,31 +1236,30 @@ std::optional<ThemeManager::Loaded> ThemeManager::readTheme(const QString &nameO
     }
     if (QFileInfo(path).fileName() == QLatin1String("theme.json") && !path.startsWith(QLatin1Char(':'))) {
         const QDir dir = QFileInfo(path).dir();
-        const auto loadSide = [&](const char *fileName, QVariantMap *overlay, bool *present) {
+        const auto loadSide = [&](const char *fileName, QVariantMap *overlay, bool *present) -> Expected<> {
             const QString sidePath = dir.filePath(QLatin1String(fileName));
             if (!QFile::exists(sidePath))
-                return true;
+                return {};
             if (QFileInfo(sidePath).isSymLink()) {
-                *error = QStringLiteral("refusing to read variant symlink %1").arg(sidePath);
-                qWarning("theme: %s", qPrintable(*error));
-                return false;
+                const QString message = QStringLiteral("refusing to read variant symlink %1").arg(sidePath);
+                qWarning("theme: %s", qPrintable(message));
+                return std::unexpected(message);
             }
-            QVariantMap side = readObject(sidePath, error);
-            if (!error->isEmpty())
-                return false;
-            QString overlayError;
-            if (!validateOverlay(side, sidePath, &overlayError)) {
-                *error = overlayError;
-                return false;
-            }
+            const auto parsed = readObject(sidePath);
+            if (!parsed)
+                return std::unexpected(parsed.error());
+            QVariantMap side = *parsed;
+            if (const auto valid = validateOverlay(side, sidePath); !valid)
+                return std::unexpected(valid.error());
             stripOverlayMeta(&side);
             *overlay = deepMerge(*overlay, side).toMap();
             *present = true;
-            return true;
+            return {};
         };
-        if (!loadSide("theme.dark.json", &darkOverlay, &hasDark)
-            || !loadSide("theme.light.json", &lightOverlay, &hasLight))
-            return std::nullopt;
+        if (const auto dark = loadSide("theme.dark.json", &darkOverlay, &hasDark); !dark)
+            return std::unexpected(dark.error());
+        if (const auto light = loadSide("theme.light.json", &lightOverlay, &hasLight); !light)
+            return std::unexpected(light.error());
     }
 
     const bool hasVariants = hasDark && hasLight;
@@ -1301,10 +1282,9 @@ std::optional<ThemeManager::Loaded> ThemeManager::readTheme(const QString &nameO
 
     const int schemaVersion = merged.value(QStringLiteral("schemaVersion")).toInt();
     if (!isBuiltinPath(path)) {
-        QString defaultsError;
         const QVariantMap defaults = readObject(
-            QString::fromLatin1(declared == QLatin1String("light") ? kLightResource : kDarkResource),
-            &defaultsError);
+            QString::fromLatin1(declared == QLatin1String("light") ? kLightResource : kDarkResource))
+                                         .value_or(QVariantMap());
         merged = deepMerge(defaults, merged).toMap();
     }
     merged.insert(QStringLiteral("schemaVersion"), std::max(schemaVersion, kThemeSchemaVersion));
@@ -1331,9 +1311,9 @@ std::optional<ThemeManager::Loaded> ThemeManager::readTheme(const QString &nameO
     const QVariant resolved = resolveTree(merged, merged, &refs, QString(), path);
     const QVariant coerced = coerceTree(resolved, QString(), path);
     if (coerced.typeId() != QMetaType::QVariantMap) {
-        *error = QStringLiteral("theme did not resolve to an object");
-        qWarning("theme: %s (%s)", qPrintable(*error), qPrintable(path));
-        return std::nullopt;
+        const QString message = QStringLiteral("theme did not resolve to an object");
+        qWarning("theme: %s (%s)", qPrintable(message), qPrintable(path));
+        return std::unexpected(message);
     }
 
     Loaded loaded;
@@ -1513,8 +1493,7 @@ QVariantList ThemeManager::themes() const
 
 QVariantMap ThemeManager::themeRecord(const QString &id, const QString &path, bool builtIn) const
 {
-    QString error;
-    const QVariantMap raw = readObject(path, &error, false);
+    const QVariantMap raw = readObject(path, false).value_or(QVariantMap());
     QString name = raw.value(QStringLiteral("name")).toString().trimmed();
     if (name.isEmpty())
         name = id;
@@ -1557,8 +1536,7 @@ QVariantMap ThemeManager::previewColors(const QString &id) const
                               ? (m_requestedVariant == QLatin1String("light") ? QStringLiteral("light")
                                                                               : QStringLiteral("dark"))
                               : key;
-    QString error;
-    const std::optional<Loaded> loaded = readTheme(which, &error);
+    const auto loaded = readTheme(which);
     if (!loaded)
         return {};
     QVariantMap colors;
@@ -1601,10 +1579,9 @@ bool ThemeManager::select(const QString &id)
         return ok;
     }
 
-    QString error;
-    const std::optional<Loaded> loaded = readTheme(choice, &error);
+    const auto loaded = readTheme(choice);
     if (!loaded) {
-        setLastError(error.isEmpty() ? QStringLiteral("unknown theme \"%1\"").arg(choice) : error);
+        setLastError(loaded.error().isEmpty() ? QStringLiteral("unknown theme \"%1\"").arg(choice) : loaded.error());
         return false;
     }
     if (loaded->user && !isSafeThemeId(loaded->name)) {
@@ -1620,17 +1597,13 @@ bool ThemeManager::select(const QString &id)
     return true;
 }
 
-QByteArray ThemeManager::themeTemplate(const QString &id, const QString &name, bool starter,
-                                       QString *error) const
+Expected<QByteArray> ThemeManager::themeTemplate(const QString &id, const QString &name, bool starter) const
 {
-    error->clear();
-    if (!isSafeThemeId(name)) {
-        *error = QStringLiteral("theme name \"%1\" cannot be installed").arg(name);
-        return {};
-    }
-    const std::optional<Loaded> loaded = readTheme(id, error);
+    if (!isSafeThemeId(name))
+        return std::unexpected(QStringLiteral("theme name \"%1\" cannot be installed").arg(name));
+    const auto loaded = readTheme(id);
     if (!loaded)
-        return {};
+        return std::unexpected(loaded.error());
 
     QVariantMap doc;
     if (starter) {
@@ -1718,14 +1691,13 @@ bool ThemeManager::removeTheme(const QString &id)
         setLastError(QStringLiteral("built-in themes cannot be removed"));
         return false;
     }
-    QString error;
-    const QString path = pathForThemeName(theme, &error);
-    if (path.isEmpty() || isBuiltinPath(path)) {
-        setLastError(error.isEmpty() ? QStringLiteral("unknown theme \"%1\"").arg(theme) : error);
+    const auto found = pathForThemeName(theme);
+    if (!found || isBuiltinPath(*found)) {
+        setLastError(!found ? found.error() : QStringLiteral("unknown theme \"%1\"").arg(theme));
         return false;
     }
-    if (!removeInstalled(path, &error)) {
-        setLastError(error);
+    if (const auto removed = removeInstalled(*found); !removed) {
+        setLastError(removed.error());
         return false;
     }
     setThemeTrusted(theme, false);
@@ -1743,36 +1715,26 @@ bool ThemeManager::removeTheme(const QString &id)
     return true;
 }
 
-bool ThemeManager::removeInstalled(const QString &path, QString *error) const
+Expected<> ThemeManager::removeInstalled(const QString &path) const
 {
     const QString root = QFileInfo(userThemesDirectory()).absoluteFilePath();
     const QFileInfo info(path);
-    if (info.isSymLink()) {
-        *error = QStringLiteral("refusing to delete a symlink");
-        return false;
-    }
+    if (info.isSymLink())
+        return std::unexpected(QStringLiteral("refusing to delete a symlink"));
     const QString canonical = info.canonicalFilePath();
-    if (canonical.isEmpty() || canonical == root || !canonical.startsWith(root + QLatin1Char('/'))) {
-        *error = QStringLiteral("theme is outside the themes directory");
-        return false;
-    }
+    if (canonical.isEmpty() || canonical == root || !canonical.startsWith(root + QLatin1Char('/')))
+        return std::unexpected(QStringLiteral("theme is outside the themes directory"));
     if (info.fileName() == QLatin1String("theme.json")) {
         const QString dirPath = info.dir().canonicalPath();
-        if (dirPath.isEmpty() || dirPath == root || !dirPath.startsWith(root + QLatin1Char('/'))) {
-            *error = QStringLiteral("theme is outside the themes directory");
-            return false;
-        }
-        if (!QDir(dirPath).removeRecursively()) {
-            *error = QStringLiteral("cannot remove %1").arg(dirPath);
-            return false;
-        }
-        return true;
+        if (dirPath.isEmpty() || dirPath == root || !dirPath.startsWith(root + QLatin1Char('/')))
+            return std::unexpected(QStringLiteral("theme is outside the themes directory"));
+        if (!QDir(dirPath).removeRecursively())
+            return std::unexpected(QStringLiteral("cannot remove %1").arg(dirPath));
+        return {};
     }
-    if (!QFile::remove(canonical)) {
-        *error = QStringLiteral("cannot remove %1").arg(canonical);
-        return false;
-    }
-    return true;
+    if (!QFile::remove(canonical))
+        return std::unexpected(QStringLiteral("cannot remove %1").arg(canonical));
+    return {};
 }
 
 QString ThemeManager::importTheme(const QUrl &url, bool replace)
@@ -1867,18 +1829,17 @@ QString ThemeManager::importLocal(const QString &path, bool replace)
                 }
             }
         }
-        QString error;
-        const std::optional<Loaded> loaded = readTheme(dir, &error);
+        const auto loaded = readTheme(dir);
         if (!loaded) {
-            setLastError(error.isEmpty() ? QStringLiteral("invalid theme") : error);
+            setLastError(loaded.error().isEmpty() ? QStringLiteral("invalid theme") : loaded.error());
             return QString();
         }
         if (!isSafeThemeId(loaded->name)) {
             setLastError(QStringLiteral("theme name \"%1\" cannot be installed").arg(loaded->name));
             return QString();
         }
-        if (!installDirectory(dir, loaded->name, replace, &error)) {
-            setLastError(error);
+        if (const auto installed = installDirectory(dir, loaded->name, replace); !installed) {
+            setLastError(installed.error());
             return QString();
         }
         setLastError({});
@@ -1895,9 +1856,8 @@ QString ThemeManager::importLocal(const QString &path, bool replace)
             setLastError(QStringLiteral("cannot create a temporary directory"));
             return {};
         }
-        QString error;
-        if (!extractZipTheme(info.absoluteFilePath(), extracted.path(), &error)) {
-            setLastError(error.isEmpty() ? QStringLiteral("cannot read the theme archive") : error);
+        if (const auto extract = extractZipTheme(info.absoluteFilePath(), extracted.path()); !extract) {
+            setLastError(extract.error().isEmpty() ? QStringLiteral("cannot read the theme archive") : extract.error());
             return {};
         }
         return acceptDirectory(extracted.path());
@@ -1911,147 +1871,122 @@ QString ThemeManager::importLocal(const QString &path, bool replace)
         return {};
     }
 
-    QString error;
-    const std::optional<Loaded> loaded = readTheme(info.absoluteFilePath(), &error);
+    const auto loaded = readTheme(info.absoluteFilePath());
     if (!loaded) {
-        setLastError(error.isEmpty() ? QStringLiteral("invalid theme") : error);
+        setLastError(loaded.error().isEmpty() ? QStringLiteral("invalid theme") : loaded.error());
         return {};
     }
     if (!isSafeThemeId(loaded->name)) {
         setLastError(QStringLiteral("theme name \"%1\" cannot be installed").arg(loaded->name));
         return {};
     }
-    if (!installJsonFile(info.absoluteFilePath(), loaded->name, replace, &error)) {
-        setLastError(error);
+    if (const auto installed = installJsonFile(info.absoluteFilePath(), loaded->name, replace); !installed) {
+        setLastError(installed.error());
         return {};
     }
     setLastError({});
     return loaded->name;
 }
 
-bool ThemeManager::installJsonFile(const QString &sourceFile, const QString &id, bool replace,
-                                   QString *error) const
+Expected<> ThemeManager::installJsonFile(const QString &sourceFile, const QString &id, bool replace) const
 {
     const QString root = userThemesDirectory();
-    if (!QDir().mkpath(root)) {
-        *error = QStringLiteral("cannot create the themes directory");
-        return false;
-    }
+    if (!QDir().mkpath(root))
+        return std::unexpected(QStringLiteral("cannot create the themes directory"));
     const QString dest = QDir(root).filePath(id + QStringLiteral(".json"));
     const QString destDir = QDir(root).filePath(id);
     if (QFileInfo::exists(dest) || QFileInfo(destDir).exists()) {
-        if (!replace) {
-            *error = QStringLiteral("theme \"%1\" is already installed").arg(id);
-            return false;
-        }
+        if (!replace)
+            return std::unexpected(QStringLiteral("theme \"%1\" is already installed").arg(id));
         const QString existing = QFileInfo::exists(dest) ? dest : QDir(destDir).filePath(QStringLiteral("theme.json"));
-        if (!removeInstalled(existing, error))
-            return false;
+        if (const auto removed = removeInstalled(existing); !removed)
+            return std::unexpected(removed.error());
     }
-    if (!pathIsInside(root, dest)) {
-        *error = QStringLiteral("theme id escapes the themes directory");
-        return false;
-    }
-    if (!QFile::copy(sourceFile, dest)) {
-        *error = QStringLiteral("cannot copy theme to %1").arg(dest);
-        return false;
-    }
-    return true;
+    if (!pathIsInside(root, dest))
+        return std::unexpected(QStringLiteral("theme id escapes the themes directory"));
+    if (!QFile::copy(sourceFile, dest))
+        return std::unexpected(QStringLiteral("cannot copy theme to %1").arg(dest));
+    return {};
 }
 
-bool ThemeManager::installDirectory(const QString &sourceDir, const QString &id, bool replace,
-                                    QString *error) const
+Expected<> ThemeManager::installDirectory(const QString &sourceDir, const QString &id, bool replace) const
 {
     const QString root = userThemesDirectory();
-    if (!QDir().mkpath(root)) {
-        *error = QStringLiteral("cannot create the themes directory");
-        return false;
-    }
+    if (!QDir().mkpath(root))
+        return std::unexpected(QStringLiteral("cannot create the themes directory"));
     const QString dest = QDir(root).filePath(id);
     const QString destFile = QDir(root).filePath(id + QStringLiteral(".json"));
     if (QFileInfo::exists(dest) || QFileInfo::exists(destFile)) {
-        if (!replace) {
-            *error = QStringLiteral("theme \"%1\" is already installed").arg(id);
-            return false;
-        }
+        if (!replace)
+            return std::unexpected(QStringLiteral("theme \"%1\" is already installed").arg(id));
         const QString existing = QFileInfo::exists(destFile) ? destFile : QDir(dest).filePath(QStringLiteral("theme.json"));
-        if (!removeInstalled(existing, error))
-            return false;
+        if (const auto removed = removeInstalled(existing); !removed)
+            return std::unexpected(removed.error());
     }
-    if (!pathIsInside(root, dest) || !QDir().mkpath(dest)) {
-        *error = QStringLiteral("cannot create %1").arg(dest);
-        return false;
-    }
+    if (!pathIsInside(root, dest) || !QDir().mkpath(dest))
+        return std::unexpected(QStringLiteral("cannot create %1").arg(dest));
 
-    const auto copyChecked = [&](const QString &from, const QString &to) {
+    const auto copyChecked = [&](const QString &from, const QString &to) -> Expected<> {
         const QFileInfo fromInfo(from);
-        if (fromInfo.isSymLink()) {
-            *error = QStringLiteral("refusing to copy a symlink");
-            return false;
-        }
-        if (fromInfo.size() > kMaxThemeFileBytes) {
-            *error = QStringLiteral("theme file is too large");
-            return false;
-        }
-        if (!pathIsInside(dest, to) || !QFile::copy(from, to)) {
-            *error = QStringLiteral("cannot copy %1").arg(fromInfo.fileName());
-            return false;
-        }
-        return true;
+        if (fromInfo.isSymLink())
+            return std::unexpected(QStringLiteral("refusing to copy a symlink"));
+        if (fromInfo.size() > kMaxThemeFileBytes)
+            return std::unexpected(QStringLiteral("theme file is too large"));
+        if (!pathIsInside(dest, to) || !QFile::copy(from, to))
+            return std::unexpected(QStringLiteral("cannot copy %1").arg(fromInfo.fileName()));
+        return {};
     };
     const auto cleanup = [&]() { QDir(dest).removeRecursively(); };
 
-    if (!copyChecked(QDir(sourceDir).filePath(QStringLiteral("theme.json")),
-                     QDir(dest).filePath(QStringLiteral("theme.json")))) {
+    if (const auto copied = copyChecked(QDir(sourceDir).filePath(QStringLiteral("theme.json")),
+                                        QDir(dest).filePath(QStringLiteral("theme.json")));
+        !copied) {
         cleanup();
-        return false;
+        return std::unexpected(copied.error());
     }
     for (const char *sideName : {"theme.dark.json", "theme.light.json"}) {
         const QString from = QDir(sourceDir).filePath(QLatin1String(sideName));
         if (!QFile::exists(from))
             continue;
-        if (!copyChecked(from, QDir(dest).filePath(QLatin1String(sideName)))) {
+        if (const auto copied = copyChecked(from, QDir(dest).filePath(QLatin1String(sideName))); !copied) {
             cleanup();
-            return false;
+            return std::unexpected(copied.error());
         }
     }
     const QDir qmlDir(QDir(sourceDir).filePath(QStringLiteral("qml")));
     if (qmlDir.exists() && !QFileInfo(qmlDir.absolutePath()).isSymLink()) {
         const QString qmlDest = QDir(dest).filePath(QStringLiteral("qml"));
         if (!QDir().mkpath(qmlDest)) {
-            *error = QStringLiteral("cannot create %1").arg(qmlDest);
             cleanup();
-            return false;
+            return std::unexpected(QStringLiteral("cannot create %1").arg(qmlDest));
         }
         const QFileInfoList qmlFiles = qmlDir.entryInfoList({QStringLiteral("*.qml")}, QDir::Files, QDir::Name);
         for (const QFileInfo &qmlFile : qmlFiles) {
             if (!isValidSlotName(qmlFile.completeBaseName()))
                 continue;
-            if (!copyChecked(qmlFile.absoluteFilePath(), QDir(qmlDest).filePath(qmlFile.fileName()))) {
+            if (const auto copied = copyChecked(qmlFile.absoluteFilePath(), QDir(qmlDest).filePath(qmlFile.fileName()));
+                !copied) {
                 cleanup();
-                return false;
+                return std::unexpected(copied.error());
             }
         }
     }
-    return true;
+    return {};
 }
 
-bool ThemeManager::extractZipTheme(const QString &zipPath, const QString &destDir, QString *error) const
+Expected<> ThemeManager::extractZipTheme(const QString &zipPath, const QString &destDir) const
 {
     QFile file(zipPath);
     if (!file.open(QIODevice::ReadOnly)) {
-        *error = QStringLiteral("cannot open %1: %2").arg(zipPath, file.errorString());
-        return false;
+        return std::unexpected(QStringLiteral("cannot open %1: %2").arg(zipPath, file.errorString()));
     }
-    if (!zipIsSafe(file, error))
-        return false;
+    if (const auto safe = zipIsSafe(file); !safe)
+        return std::unexpected(safe.error());
 
-    QString readError;
-    const QList<drift::zip::Entry> entries = drift::zip::readEntries(file, &readError);
-    if (entries.isEmpty() && !readError.isEmpty()) {
-        *error = readError;
-        return false;
-    }
+    const auto zipEntries = drift::zip::readEntries(file);
+    if (!zipEntries)
+        return std::unexpected(zipEntries.error());
+    const QList<drift::zip::Entry> entries = *zipEntries;
 
     struct Item
     {
@@ -2093,8 +2028,7 @@ bool ThemeManager::extractZipTheme(const QString &zipPath, const QString &destDi
     }
 
     if (!QDir().mkpath(destDir)) {
-        *error = QStringLiteral("cannot create a temporary directory");
-        return false;
+        return std::unexpected(QStringLiteral("cannot create a temporary directory"));
     }
 
     bool wroteTheme = false;
@@ -2110,35 +2044,29 @@ bool ThemeManager::extractZipTheme(const QString &zipPath, const QString &destDi
         if (!allowed && !loneJson)
             continue;
         if (loneJson && wroteLoneJson) {
-            *error = QStringLiteral("archive has more than one theme file");
-            return false;
+            return std::unexpected(QStringLiteral("archive has more than one theme file"));
         }
 
         QByteArray data;
         if (!drift::zip::extractEntry(file, items.at(i).entry, data)) {
-            *error = QStringLiteral("cannot extract %1").arg(items.at(i).relative);
-            return false;
+            return std::unexpected(QStringLiteral("cannot extract %1").arg(items.at(i).relative));
         }
         if (data.size() > kMaxThemeFileBytes || total + data.size() > kMaxThemeTotalBytes) {
-            *error = QStringLiteral("theme archive is too large");
-            return false;
+            return std::unexpected(QStringLiteral("theme archive is too large"));
         }
         total += data.size();
 
         const QString outRelative = loneJson ? QStringLiteral("theme.json") : relative;
         const QString outPath = QDir(destDir).filePath(outRelative);
         if (!pathIsInside(destDir, outPath)) {
-            *error = QStringLiteral("theme archive path escapes the destination");
-            return false;
+            return std::unexpected(QStringLiteral("theme archive path escapes the destination"));
         }
         if (!QDir().mkpath(QFileInfo(outPath).path())) {
-            *error = QStringLiteral("cannot create %1").arg(QFileInfo(outPath).path());
-            return false;
+            return std::unexpected(QStringLiteral("cannot create %1").arg(QFileInfo(outPath).path()));
         }
         QFile out(outPath);
         if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate) || out.write(data) != data.size()) {
-            *error = QStringLiteral("cannot write %1").arg(outRelative);
-            return false;
+            return std::unexpected(QStringLiteral("cannot write %1").arg(outRelative));
         }
         if (outRelative == QLatin1String("theme.json"))
             wroteTheme = true;
@@ -2146,10 +2074,9 @@ bool ThemeManager::extractZipTheme(const QString &zipPath, const QString &destDi
             wroteLoneJson = true;
     }
     if (!wroteTheme) {
-        *error = QStringLiteral("archive does not contain a theme");
-        return false;
+        return std::unexpected(QStringLiteral("archive does not contain a theme"));
     }
-    return true;
+    return {};
 }
 
 #include "moc_ThemeManager.cpp"

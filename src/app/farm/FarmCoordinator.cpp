@@ -87,8 +87,10 @@ FarmCoordinator::JobPlan prepareJobPlan(const RenderJob &job, const QString &wor
     plan.wholeOnly = !job.source.isEmpty();
 
     drift::Project project;
-    if (!loadProjectDocument(job.projectPath, &project, &plan.error))
+    if (const auto r = loadProjectDocument(job.projectPath, &project); !r) {
+        plan.error = r.error();
         return plan;
+    }
 
     for (const drift::bundle::MediaEntry &entry : drift::bundle::collectMedia(project, false)) {
         if (!entry.resourceOf.isEmpty()) {
@@ -651,9 +653,8 @@ void FarmCoordinator::maybeFinish(JobPlan &plan)
         publishJob(*it);
     });
     watcher->setFuture(QtConcurrent::run([files, frames, num, den, audio, finalOutput, total]() -> QString {
-        QString error;
-        if (!joinChunks(files, frames, num, den, audio, finalOutput, &error))
-            return error;
+        if (const auto r = joinChunks(files, frames, num, den, audio, finalOutput); !r)
+            return r.error();
         const qint64 counted = countVideoFrames(finalOutput);
         if (counted != total) {
             QFile::remove(finalOutput);

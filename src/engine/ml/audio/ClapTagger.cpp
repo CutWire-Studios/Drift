@@ -489,19 +489,20 @@ bool ClapTagger::Impl::ensureLoaded()
     if (loadAttempted)
         return false;
     loadAttempted = true;
-    if (!ort::ensureLoaded(&error))
+    if (const auto rt = ort::ensureLoaded(); !rt) {
+        error = rt.error();
         return false;
+    }
     if (!ensureVocabulary())
         return false;
     const QString dir = resolveModelDir();
     Ort::Env &env = ort::env();
-    QString buildError;
-    const bool built = ort::buildSessions(env, "audio-clap", false, &buildError, [&](Ort::SessionOptions &opts) {
+    const auto built = ort::buildSessions(env, "audio-clap", false, [&](Ort::SessionOptions &opts) {
         session = std::make_unique<Ort::Session>(
             env, ort::ortPath(QDir(dir).filePath(QLatin1String(kModelFile))).c_str(), opts);
     });
     if (!built) {
-        error = QStringLiteral("Failed to load the audio tagging model: ") + buildError;
+        error = QStringLiteral("Failed to load the audio tagging model: ") + built.error();
         session.reset();
         return false;
     }

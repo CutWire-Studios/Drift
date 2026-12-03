@@ -1563,10 +1563,11 @@ QStringList AppController::importFontFile(const QUrl &fileUrl)
     if (path.isEmpty())
         return {};
 
-    QString error;
-    const QStringList families = ::importUserFontFile(path, &error);
+    const auto imported = ::importUserFontFile(path);
+    const QStringList families = imported.value_or(QStringList());
     if (families.isEmpty()) {
-        setLastMessage(error.isEmpty() ? tr("Could not import the font") : error, QStringLiteral("error"));
+        setLastMessage(!imported && !imported.error().isEmpty() ? imported.error() : tr("Could not import the font"),
+                       QStringLiteral("error"));
         return {};
     }
     drift::text::clearLayoutCache();
@@ -1874,13 +1875,13 @@ void AppController::startReverseRender(const QString &sourcePath, drift::TimeUs 
             return;
         }
 
-        QString error;
-        const bool ok = drift::renderReversed(
-            sourcePath, coverInUs, coverOutUs, proxyPath, &error, [&](double fraction) {
+        const auto rendered = drift::renderReversed(
+            sourcePath, coverInUs, coverOutUs, proxyPath, [&](double fraction) {
                 setProgress(fraction, tr("Reversing video…"));
                 return m_reverseCancel.loadRelaxed() == 0;
             });
-        finish(ok, ok ? QStringLiteral("Reversed clip ready") : error, proxyPath, target);
+        finish(rendered.has_value(), rendered ? QStringLiteral("Reversed clip ready") : rendered.error(),
+               proxyPath, target);
     });
 }
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/base/Expected.h"
 #include "core/edit/commands/ProjectCommands.h"
 #include "core/interchange/InterchangeReport.h"
 #include "core/project/Project.h"
@@ -296,9 +297,9 @@ private:
     // Worker side of captureSave: the request with its document and history media filled in.
     static drift::bundle::WriteRequest completeRequest(const SaveCapture &capture);
     // completeRequest + bundle::write on a worker, with any exception turned into an error.
-    static bool writeBundle(const QString &path, const SaveCapture &capture,
-                            const drift::bundle::ProgressFn &progress,
-                            QList<drift::bundle::MediaEntry> *media, QString *error);
+    [[nodiscard]] static Expected<> writeBundle(const QString &path, const SaveCapture &capture,
+                                                const drift::bundle::ProgressFn &progress,
+                                                QList<drift::bundle::MediaEntry> *media);
     // Who the document becomes when a Save As write succeeds. A fresh id keeps the copy from
     // sharing the original's extraction and derived-media directory, both of which are keyed on it.
     struct ProjectIdentity {

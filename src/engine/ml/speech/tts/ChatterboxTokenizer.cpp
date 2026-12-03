@@ -70,21 +70,17 @@ bool isCloser(QChar c)
 
 } // namespace
 
-bool ChatterboxTokenizer::load(const QString &dir, QString *err)
+Expected<> ChatterboxTokenizer::load(const QString &dir)
 {
     QFile f(QDir(dir).filePath(QStringLiteral("tokenizer.json")));
     if (!f.open(QIODevice::ReadOnly)) {
-        if (err)
-            *err = QStringLiteral("Cannot read tokenizer.json");
-        return false;
+        return std::unexpected(QStringLiteral("Cannot read tokenizer.json"));
     }
     const QJsonObject root = QJsonDocument::fromJson(f.readAll()).object();
     const QJsonObject model = root.value(QStringLiteral("model")).toObject();
     const QJsonObject vocabObj = model.value(QStringLiteral("vocab")).toObject();
     if (vocabObj.isEmpty()) {
-        if (err)
-            *err = QStringLiteral("tokenizer.json has no BPE vocabulary");
-        return false;
+        return std::unexpected(QStringLiteral("tokenizer.json has no BPE vocabulary"));
     }
 
     vocab.clear();
@@ -131,16 +127,14 @@ bool ChatterboxTokenizer::load(const QString &dir, QString *err)
             (seenSequence ? suffix : prefix).push_back(id.toInt());
     }
     if (prefix.empty() || suffix.empty()) {
-        if (err)
-            *err = QStringLiteral("tokenizer.json has no usable post-processor template");
-        return false;
+        return std::unexpected(QStringLiteral("tokenizer.json has no usable post-processor template"));
     }
 
     cangjiePath = QDir(dir).filePath(QStringLiteral("Cangjie5_TC.json"));
     cangjieLoaded = false;
     wordToCj.clear();
     cjToWords.clear();
-    return true;
+    return {};
 }
 
 bool ChatterboxTokenizer::loadCangjie()

@@ -106,34 +106,31 @@ bool isFaceEffectId(const QString &catalogId)
 
 } // namespace
 
-bool AppController::effectFitsTrack(int trackIndex, const QString &effectId, QString *why) const
+Expected<> AppController::effectFitsTrack(int trackIndex, const QString &effectId) const
 {
     const EffectPresetEntry *def = effectDefForId(effectId);
     if (!def || !(def->needsFace || def->needsDepth || def->needsMask || def->isFaceSwap || def->isModel3d))
-        return true;
+        return {};
     const bool standalone = trackIndex < 0
                             || (trackIndex < m_project.tracks().size()
                                 && m_project.tracks().at(trackIndex).isAdjustment()
                                 && !m_project.tracks().at(trackIndex).isAdjustmentLane());
     if (!standalone)
-        return true;
-    if (why) {
-        *why = def->needsDepth
-                   ? tr("Depth effects read one clip's depth, so they go on a clip, not on an adjustment layer.")
-               : def->needsMask
-                   ? tr("Mask effects read one clip's masks, so they go on a clip, not on an adjustment layer.")
-                   : tr("Face effects follow one clip's faces, so they go on a clip, not on an adjustment layer.");
-    }
-    return false;
+        return {};
+    return std::unexpected(
+        def->needsDepth
+            ? tr("Depth effects read one clip's depth, so they go on a clip, not on an adjustment layer.")
+        : def->needsMask
+            ? tr("Mask effects read one clip's masks, so they go on a clip, not on an adjustment layer.")
+            : tr("Face effects follow one clip's faces, so they go on a clip, not on an adjustment layer."));
 }
 
 void AppController::addEffect(int trackIndex, int clipIndex, const QString &effectId)
 {
     if (trackIndex < 0 || trackIndex >= m_project.tracks().size())
         return;
-    QString why;
-    if (!effectFitsTrack(trackIndex, effectId, &why)) {
-        setLastMessage(why, QStringLiteral("warning"));
+    if (const auto fits = effectFitsTrack(trackIndex, effectId); !fits) {
+        setLastMessage(fits.error(), QStringLiteral("warning"));
         return;
     }
 
@@ -1448,15 +1445,15 @@ bool AppController::removeFaceProp(const QString &propId)
         for (const FacePropEntry &e : props)
             sharingDir += !e.dir.isEmpty() && e.dir == prop->dir;
     }
-    QString error;
+    Expected<> removed = std::unexpected(QString());
     // Designs expanded out of one prop.json share a folder. Deleting one would delete the rest.
     if (sharingDir > 1) {
         setLastMessage(tr("That style shares its folder with other styles"), QStringLiteral("error"));
         return false;
     }
     if (prop == props.cend() || !prop->userInstalled
-        || !removeUserFaceProp(QFileInfo(prop->dir).fileName(), &error, userFacePropsDir())) {
-        setLastMessage(error.isEmpty() ? tr("Could not delete the face prop") : error,
+        || !(removed = removeUserFaceProp(QFileInfo(prop->dir).fileName(), userFacePropsDir()))) {
+        setLastMessage(removed.error().isEmpty() ? tr("Could not delete the face prop") : removed.error(),
                        QStringLiteral("error"));
         return false;
     }

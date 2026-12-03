@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/base/Expected.h"
+
 #include <QString>
 
 #include <functional>
@@ -15,7 +17,8 @@ namespace drift {
 //
 // onProgress is called with 0..1 and returns false to cancel; on cancel or failure no file is
 // left behind.
-bool renderPreviewProxy(const QString &sourcePath, int shortSide, const QString &outPath,
-                        QString *errorOut, const std::function<bool(double)> &onProgress);
+[[nodiscard]] Expected<> renderPreviewProxy(const QString &sourcePath, int shortSide,
+                                            const QString &outPath,
+                                            const std::function<bool(double)> &onProgress);
 
 } // namespace drift

@@ -608,8 +608,8 @@ void SkiaTest::svgShapeImportReadsTransformsAndEvenOdd()
     QVector<drift::ShapeContour> contours;
     Qt::FillRule rule = Qt::WindingFill;
     double aspect = 0.0;
-    QString error;
-    QVERIFY2(drift::importSvgShapeData(svg, &contours, &rule, &aspect, &error), qPrintable(error));
+    const auto imported = drift::importSvgShapeData(svg, &contours, &rule, &aspect);
+    QVERIFY2(imported, qPrintable(imported ? QString() : imported.error()));
     QCOMPARE(rule, Qt::OddEvenFill);
     QCOMPARE(contours.size(), 2);
     QVERIFY(contours.at(0).closed && contours.at(1).closed);
@@ -625,7 +625,8 @@ void SkiaTest::svgShapeImportReadsTransformsAndEvenOdd()
         "<rect x='0' y='0' width='40' height='20' rx='5'/>"
         "<path transform='rotate(90 0 0)' d='M0 0 A10 10 0 0 1 20 0'/>"
         "</svg>";
-    QVERIFY2(drift::importSvgShapeData(more, &contours, &rule, &aspect, &error), qPrintable(error));
+    const auto importedMore = drift::importSvgShapeData(more, &contours, &rule, &aspect);
+    QVERIFY2(importedMore, qPrintable(importedMore ? QString() : importedMore.error()));
     QCOMPARE(rule, Qt::WindingFill);
     QCOMPARE(contours.size(), 2);
     QVERIFY(contours.at(0).closed);
@@ -637,25 +638,25 @@ void SkiaTest::svgShapeImportKeepsOpenLinesAndSkipsDefs()
     QVector<drift::ShapeContour> contours;
     Qt::FillRule rule = Qt::WindingFill;
     double aspect = 0.0;
-    QString error;
-    QVERIFY2(drift::importSvgShapeData("<svg xmlns='http://www.w3.org/2000/svg'><line x1='0' y1='5' x2='100' y2='5'/></svg>",
-                                       &contours, &rule, &aspect, &error),
-             qPrintable(error));
+    const auto importedLine = drift::importSvgShapeData(
+        "<svg xmlns='http://www.w3.org/2000/svg'><line x1='0' y1='5' x2='100' y2='5'/></svg>", &contours, &rule,
+        &aspect);
+    QVERIFY2(importedLine, qPrintable(importedLine ? QString() : importedLine.error()));
     QCOMPARE(contours.size(), 1);
     QVERIFY(!contours.first().closed);
     QVERIFY(qAbs(contours.first().vertices.first().p.y() - 0.5) < 1e-9);
     QVERIFY(aspect > 10.0);
 
-    QVERIFY(!drift::importSvgShapeData("<html/>", &contours, &rule, &aspect, &error));
+    QVERIFY(!drift::importSvgShapeData("<html/>", &contours, &rule, &aspect));
     QVERIFY(!drift::importSvgShapeData("<svg xmlns='http://www.w3.org/2000/svg'><defs><path d='M0 0 L1 1'/></defs></svg>",
-                                       &contours, &rule, &aspect, &error));
+                                       &contours, &rule, &aspect));
 
     // The MCP spelling: path data already in the 0..1 box, round-tripped through contoursToSvgPath.
-    QVERIFY(drift::contoursFromSvgPath(QStringLiteral("M 0 1 L 0.5 0 L 1 1 Z"), &contours, &rule, &error));
+    QVERIFY(drift::contoursFromSvgPath(QStringLiteral("M 0 1 L 0.5 0 L 1 1 Z"), &contours, &rule));
     QCOMPARE(contours.size(), 1);
     QVERIFY(contours.first().closed);
     QCOMPARE(contours.first().vertices.size(), 3);
-    QVERIFY(drift::contoursFromSvgPath(drift::contoursToSvgPath(contours), &contours, &rule, &error));
+    QVERIFY(drift::contoursFromSvgPath(drift::contoursToSvgPath(contours), &contours, &rule));
     QCOMPARE(contours.first().vertices.size(), 3);
 }
 
@@ -1831,9 +1832,10 @@ void SkiaTest::userFontImportResolvesAndRemoves()
     if (resolved() == QLatin1String("Anton"))
         QSKIP("Anton is installed system-wide");
 
-    QString error;
-    const QStringList families = importUserFontFile(copy, &error);
-    QVERIFY2(!families.isEmpty(), qPrintable(error));
+    const auto imported = importUserFontFile(copy);
+    QVERIFY2(imported.has_value(), qPrintable(imported ? QString() : imported.error()));
+    const QStringList families = *imported;
+    QVERIFY(!families.isEmpty());
     QVERIFY(families.contains(QStringLiteral("Anton")));
     QVERIFY(userFontFamilies().contains(QStringLiteral("Anton")));
     QCOMPARE(resolved(), QStringLiteral("Anton"));
@@ -1848,8 +1850,9 @@ void SkiaTest::userFontImportResolvesAndRemoves()
     QVERIFY(bad.open(QIODevice::WriteOnly));
     bad.write("not a font");
     bad.close();
-    QVERIFY(importUserFontFile(notAFont, &error).isEmpty());
-    QVERIFY(!error.isEmpty());
+    const auto rejected = importUserFontFile(notAFont);
+    QVERIFY(!rejected);
+    QVERIFY(!rejected.error().isEmpty());
     QVERIFY(userFontFamilies().isEmpty());
     QStandardPaths::setTestModeEnabled(false);
 }

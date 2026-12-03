@@ -5,6 +5,7 @@
 #include "app/forge/compiler/Compiler.h"
 #include "app/forge/compiler/PackageFiles.h"
 #include "app/forge/doc/ForgeDoc.h"
+#include "core/base/Expected.h"
 #include "ui/nodes/NodeGraphController.h"
 
 #include <QElapsedTimer>
@@ -187,7 +188,7 @@ private:
     void scheduleSave();
     QString projectDir(const QString &id) const;
     void deleteNodes(const QStringList &ids);
-    bool buildPackage(drift::forge::PackageContents *out, QString *error);
+    [[nodiscard]] Expected<> buildPackage(drift::forge::PackageContents *out);
     QByteArray thumbnailPng(const drift::forge::PackageContents &contents, const drift::forge::CompileResult &compiled);
     QImage frameAt(drift::TimeUs timeUs, int side) const;
     QString stageForExport(const drift::forge::PackageContents &contents, const QString &dir) const;

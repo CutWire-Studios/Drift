@@ -67,7 +67,7 @@ void rebuildLocked(const QStringList &packageRoots)
                 FacePropManifest manifest;
                 if (!manifestFile.open(QIODevice::ReadOnly)
                     || !parseFacePropManifest(manifestFile.read(64 * 1024), subdir.fileName(),
-                                              &manifest, nullptr)) {
+                                              &manifest)) {
                     continue;
                 }
                 for (const FacePropManifest &design : facePropDesigns(manifest)) {

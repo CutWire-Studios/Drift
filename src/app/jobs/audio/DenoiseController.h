@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/base/Expected.h"
 #include "core/base/Time.h"
 
 #include <QAtomicInt>
@@ -43,9 +44,9 @@ private:
     // Shared body of the two denoise jobs: decodes [srcIn, srcIn + span) of `path` at the model's
     // rate, runs each channel through it, and writes the result. Runs on a worker thread.
     // `originalPathOut` is written only when non-empty, for the preview's A/B source.
-    bool renderAudio(const QString &path, drift::TimeUs srcIn, drift::TimeUs span,
-                     const QString &outPath, const QString &originalPath, double progressFrom,
-                     double progressTo, QString *errorOut);
+    [[nodiscard]] Expected<> renderAudio(const QString &path, drift::TimeUs srcIn, drift::TimeUs span,
+                                         const QString &outPath, const QString &originalPath,
+                                         double progressFrom, double progressTo);
 
     AppController *m_app = nullptr;
     bool m_running = false;

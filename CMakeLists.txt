@@ -569,6 +569,7 @@ add_library(driftcore STATIC
     src/core/project/clip/Stabilize.cpp
     src/core/base/Bezier.h
     src/core/base/CameraEuler.h
+    src/core/base/Expected.h
     src/core/animation/SpeedCurve.h
     src/core/animation/SpeedCurve.cpp
     src/core/animation/FadeShape.h

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/base/Expected.h"
 #include "engine/capture/SystemAudioSource.h"
 
 #include <QString>
@@ -30,9 +31,9 @@ public:
     // Whether a PipeWire server can be reached at all, without starting a stream. For UI gating.
     static bool available();
 
-    // Begins capturing the default sink's output. False with `errorOut` set when the stream could
-    // not be created; a server that goes away afterwards arrives as failed().
-    bool start(int sampleRate, int channels, QString *errorOut) override;
+    // Begins capturing the default sink's output. An error when the stream could not be created;
+    // a server that goes away afterwards arrives as failed().
+    [[nodiscard]] Expected<> start(int sampleRate, int channels) override;
     void stop() override;
     bool active() const override;
 

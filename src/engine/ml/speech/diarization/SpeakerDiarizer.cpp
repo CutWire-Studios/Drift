@@ -282,8 +282,10 @@ bool SpeakerDiarizer::Impl::ensureLoaded()
 {
     if (loaded)
         return true;
-    if (!ort::ensureLoaded(&error))
+    if (const auto rt = ort::ensureLoaded(); !rt) {
+        error = rt.error();
         return false;
+    }
     const QString dir = resolveModelDir();
     if (dir.isEmpty()) {
         error = QStringLiteral("Speaker labelling model not found. Install it from the Addon Manager, "
@@ -292,11 +294,14 @@ bool SpeakerDiarizer::Impl::ensureLoaded()
     }
     const auto segPath = ort::ortPath(QDir(dir).filePath(QLatin1String(kSegmentationFile)));
     const auto embPath = ort::ortPath(QDir(dir).filePath(QLatin1String(kEmbeddingFile)));
-    if (!ort::buildSessions(ort::env(), "diarize", false, &error, [&](Ort::SessionOptions &opts) {
+    if (const auto built = ort::buildSessions(ort::env(), "diarize", false, [&](Ort::SessionOptions &opts) {
             segmentation = std::make_unique<Ort::Session>(ort::env(), segPath.c_str(), opts);
             embedding = std::make_unique<Ort::Session>(ort::env(), embPath.c_str(), opts);
-        }))
+        });
+        !built) {
+        error = built.error();
         return false;
+    }
     try {
         windowSize = metaInt(*segmentation, "window_size", 160000);
         rfSize = metaInt(*segmentation, "receptive_field_size", 991);

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/base/Expected.h"
 #include "core/effects/Effect.h"
 #include "core/effects/EffectPreset.h"
 #include "engine/audio/dsp/AudioEffectRack.h"
@@ -45,8 +46,8 @@ struct AudioEffectEntry
     QString thumbnailPath;
 };
 
-// Parse one package directory without touching the catalog; nullopt with errorOut set on failure.
-std::optional<AudioEffectEntry> loadAudioEffectPackage(const QString &packageDir, QString *errorOut);
+// Parse one package directory without touching the catalog; the error says why it failed.
+[[nodiscard]] Expected<AudioEffectEntry> loadAudioEffectPackage(const QString &packageDir);
 
 const QList<AudioEffectEntry> &audioEffectCatalog();
 const AudioEffectEntry *audioEffectDefForId(const QString &id);

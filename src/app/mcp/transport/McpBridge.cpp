@@ -31,17 +31,14 @@ int httpStatus(const QByteArray &response)
     return parts.size() >= 2 ? parts.at(1).toInt() : 0;
 }
 
-QByteArray postJson(quint16 port, const QString &token, const QByteArray &body, QString *error,
-                    int *statusOut)
+[[nodiscard]] Expected<QByteArray> postJson(quint16 port, const QString &token, const QByteArray &body,
+                                            int *statusOut)
 {
     QTcpSocket socket;
     socket.connectToHost(QStringLiteral("127.0.0.1"), port);
-    if (!socket.waitForConnected(2000)) {
-        if (error)
-            *error = QStringLiteral(
-                "Could not connect to Drift. Is the editor open with Agent access enabled?");
-        return {};
-    }
+    if (!socket.waitForConnected(2000))
+        return std::unexpected(QStringLiteral(
+            "Could not connect to Drift. Is the editor open with Agent access enabled?"));
 
     QByteArray req;
     req += "POST /mcp HTTP/1.1\r\n";
@@ -61,11 +58,8 @@ QByteArray postJson(quint16 port, const QString &token, const QByteArray &body, 
         response += socket.readAll();
 
     const int sep = response.indexOf("\r\n\r\n");
-    if (sep < 0) {
-        if (error)
-            *error = QStringLiteral("Empty response from Drift MCP.");
-        return {};
-    }
+    if (sep < 0)
+        return std::unexpected(QStringLiteral("Empty response from Drift MCP."));
     if (statusOut)
         *statusOut = httpStatus(response);
     return response.mid(sep + 4);
@@ -223,8 +217,8 @@ QJsonValue StdioBridge::handleOne(const QJsonObject &request)
                                      name, params.value(QStringLiteral("arguments")).toObject())));
     }
 
-    QString error;
-    if (!resolveAttachedSession(&m_attached, &error)) {
+    if (const auto resolved = resolveAttachedSession(&m_attached); !resolved) {
+        const QString &error = resolved.error();
         std::fprintf(stderr, "%s\n", qPrintable(error));
         if (notification)
             return QJsonValue(QJsonValue::Undefined);
@@ -243,9 +237,10 @@ QJsonValue StdioBridge::forward(const QJsonObject &request)
     const bool notification = !request.contains(QStringLiteral("id"));
     const QByteArray body = QJsonDocument(request).toJson(QJsonDocument::Compact);
 
-    QString postError;
     int status = 0;
-    const QByteArray reply = postJson(m_attached.port, m_attached.token, body, &postError, &status);
+    const auto posted = postJson(m_attached.port, m_attached.token, body, &status);
+    const QByteArray reply = posted.value_or(QByteArray());
+    const QString postError = posted ? QString() : posted.error();
     QString error;
     if (!postError.isEmpty() && reply.isEmpty())
         error = postError;
@@ -431,11 +426,11 @@ QJsonObject StdioBridge::closeInstance(const QJsonObject &args)
                       QJsonObject{{QStringLiteral("discard"),
                                    args.value(QStringLiteral("discard")).toBool()}}}}},
     };
-    QString postError;
     int status = 0;
-    const QByteArray reply = postJson(target.port, target.token,
-                                      QJsonDocument(call).toJson(QJsonDocument::Compact),
-                                      &postError, &status);
+    const auto posted = postJson(target.port, target.token,
+                                 QJsonDocument(call).toJson(QJsonDocument::Compact), &status);
+    const QByteArray reply = posted.value_or(QByteArray());
+    const QString postError = posted ? QString() : posted.error();
     if (reply.isEmpty() || status < 200 || status >= 300) {
         // The instance may have quit before its reply was out; the process is the real answer.
         QElapsedTimer grace;

@@ -92,10 +92,13 @@ void scanCustomLocked()
         if (!file.open(QIODevice::ReadOnly))
             continue;
 
-        QString error;
-        const auto info = parseFolderManifest(file.readAll(), &error);
-        if (!info || !checkCompatible(*info, &error)) {
-            qWarning() << "AddonRegistry: skipping custom addon" << dir.path() << "—" << error;
+        const auto info = parseFolderManifest(file.readAll());
+        if (!info) {
+            qWarning() << "AddonRegistry: skipping custom addon" << dir.path() << "—" << info.error();
+            continue;
+        }
+        if (const auto compatible = checkCompatible(*info); !compatible) {
+            qWarning() << "AddonRegistry: skipping custom addon" << dir.path() << "—" << compatible.error();
             continue;
         }
         const bool taken = std::any_of(g_addons.cbegin(), g_addons.cend(),
@@ -172,13 +175,10 @@ void ensureLoadedLocked()
         rebuildLocked();
 }
 
-bool writeRegistryLocked(QString *error)
+[[nodiscard]] Expected<> writeRegistryLocked()
 {
-    if (!QDir().mkpath(addonsDir())) {
-        if (error)
-            *error = QStringLiteral("cannot create %1").arg(addonsDir());
-        return false;
-    }
+    if (!QDir().mkpath(addonsDir()))
+        return std::unexpected(QStringLiteral("cannot create %1").arg(addonsDir()));
 
     QJsonArray addons;
     for (const InstalledAddon &addon : std::as_const(g_addons)) {
@@ -194,11 +194,9 @@ bool writeRegistryLocked(QString *error)
     QSaveFile file(registryFilePath(addonsDir()));
     if (!file.open(QIODevice::WriteOnly) || file.write(doc.toJson(QJsonDocument::Indented)) < 0
         || !file.commit()) {
-        if (error)
-            *error = QStringLiteral("cannot write installed.json: %1").arg(file.errorString());
-        return false;
+        return std::unexpected(QStringLiteral("cannot write installed.json: %1").arg(file.errorString()));
     }
-    return true;
+    return {};
 }
 
 } // namespace
@@ -321,14 +319,11 @@ void reloadAddonRegistry()
     rebuildLocked();
 }
 
-bool recordInstalledAddon(const PackageInfo &info, QString *error, bool unofficial)
+Expected<> recordInstalledAddon(const PackageInfo &info, bool unofficial)
 {
     QMutexLocker lock(&g_mutex);
-    if (g_safeMode) {
-        if (error)
-            *error = QStringLiteral("add-ons are disabled in safe mode");
-        return false;
-    }
+    if (g_safeMode)
+        return std::unexpected(QStringLiteral("add-ons are disabled in safe mode"));
     ensureLoadedLocked();
 
     InstalledAddon addon;
@@ -352,22 +347,19 @@ bool recordInstalledAddon(const PackageInfo &info, QString *error, bool unoffici
     else
         g_addons.append(addon);
 
-    return writeRegistryLocked(error);
+    return writeRegistryLocked();
 }
 
-bool forgetInstalledAddon(const QString &id, QString *error)
+Expected<> forgetInstalledAddon(const QString &id)
 {
     QMutexLocker lock(&g_mutex);
-    if (g_safeMode) {
-        if (error)
-            *error = QStringLiteral("add-ons are disabled in safe mode");
-        return false;
-    }
+    if (g_safeMode)
+        return std::unexpected(QStringLiteral("add-ons are disabled in safe mode"));
     ensureLoadedLocked();
 
     // A system copy is not ours to forget; it shows again once the registry is reloaded.
     g_addons.removeIf([&](const InstalledAddon &addon) { return addon.id == id && !addon.system; });
-    return writeRegistryLocked(error);
+    return writeRegistryLocked();
 }
 
 } // namespace drift::addon

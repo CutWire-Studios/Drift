@@ -338,8 +338,8 @@ TextImportReport inspectLottieText(const QByteArray &json)
     return report;
 }
 
-std::optional<TextAnimationPreset> importLottieTextPreset(const QByteArray &json, const ImportOptions &options,
-                                                          QStringList *warnings, QString *error)
+Expected<TextAnimationPreset> importLottieTextPreset(const QByteArray &json, const ImportOptions &options,
+                                                     QStringList *warnings)
 {
     QStringList localWarnings;
     if (!warnings)
@@ -347,15 +347,11 @@ std::optional<TextAnimationPreset> importLottieTextPreset(const QByteArray &json
     QJsonParseError parseError;
     const QJsonDocument doc = QJsonDocument::fromJson(json, &parseError);
     if (!doc.isObject()) {
-        if (error)
-            *error = parseError.errorString();
-        return std::nullopt;
+        return std::unexpected(parseError.errorString());
     }
     const QList<QJsonObject> layers = textLayers(doc.object());
     if (layers.isEmpty()) {
-        if (error)
-            *error = QStringLiteral("the document has no text layer");
-        return std::nullopt;
+        return std::unexpected(QStringLiteral("the document has no text layer"));
     }
     const Comp comp = compOf(doc.object());
 
@@ -381,9 +377,7 @@ std::optional<TextAnimationPreset> importLottieTextPreset(const QByteArray &json
         }
     }
     if (animators.isEmpty()) {
-        if (error)
-            *error = QStringLiteral("no text animator Drift can use");
-        return std::nullopt;
+        return std::unexpected(QStringLiteral("no text animator Drift can use"));
     }
     warnings->removeDuplicates();
 

@@ -656,10 +656,11 @@ QJsonObject McpDispatcher::opCameraLookAt(const QJsonObject &args)
     // The plain writes go first, at the same time as the keys: setClipCanvas refuses before writing
     // anything (auto-key on and `at` outside the clip), and then nothing of the move has landed.
     // Nothing else is touched before this point either, the aim mode included.
-    QString refused;
-    if (!plain.isEmpty() && !m_controller->mcp()->setClipCanvas(track, index, plain, at, &refused)) {
-        m_controller->mcp()->endBatch(QStringLiteral("Camera look at"), false);
-        return err("bad_args", refused.isEmpty() ? QStringLiteral("Camera move refused") : refused);
+    if (!plain.isEmpty()) {
+        if (const auto set = m_controller->mcp()->setClipCanvas(track, index, plain, at); !set) {
+            m_controller->mcp()->endBatch(QStringLiteral("Camera look at"), false);
+            return err("bad_args", set.error().isEmpty() ? QStringLiteral("Camera move refused") : set.error());
+        }
     }
     if (aimRequested)
         m_controller->setCameraAimAtTarget(track, index, from.aimAtTarget);
@@ -2382,9 +2383,8 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         }
         if (style.contains(QStringLiteral("path"))) {
             QVector<drift::ShapeContour> contours;
-            QString pathError;
-            if (!drift::contoursFromSvgPath(style.value(QStringLiteral("path")).toString(), &contours, nullptr, &pathError))
-                return err("bad_args", QStringLiteral("path: %1").arg(pathError));
+            if (const auto parsed = drift::contoursFromSvgPath(style.value(QStringLiteral("path")).toString(), &contours, nullptr); !parsed)
+                return err("bad_args", QStringLiteral("path: %1").arg(parsed.error()));
         }
         m_controller->setShapeStyle(ref.track, ref.clip, style);
         return ok(clipFeedback(ref));
@@ -4598,10 +4598,10 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         if (mode == QLatin1String("starter") && name == source)
             return err("bad_args", QStringLiteral("A starter cannot extend itself; use mode copy to edit "
                                                   "an installed theme under the same name"));
-        QString error;
-        const QByteArray bytes = themes->themeTemplate(source, name, mode == QLatin1String("starter"), &error);
-        if (bytes.isEmpty())
-            return err("bad_args", error.isEmpty() ? QStringLiteral("Could not read theme \"%1\"").arg(source) : error);
+        const auto templ = themes->themeTemplate(source, name, mode == QLatin1String("starter"));
+        if (!templ)
+            return err("bad_args", templ.error().isEmpty() ? QStringLiteral("Could not read theme \"%1\"").arg(source) : templ.error());
+        const QByteArray &bytes = *templ;
         QDir().mkpath(QFileInfo(path).absolutePath());
         QFile out(path);
         if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate) || out.write(bytes) != bytes.size())

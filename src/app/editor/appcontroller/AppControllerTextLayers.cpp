@@ -560,13 +560,14 @@ QVariantMap AppController::importTextAnimationPreset(const QUrl &fileUrl, const 
     QVariantMap result{{QStringLiteral("ok"), false}};
     QStringList files{path};
     if (drift::isDotLottiePath(path)) {
-        QString unpackError;
-        files = drift::unpackDotLottie(path, QDir(drift::cacheRoot())
-                                                .filePath(QStringLiteral("dotlottie")), &unpackError);
-        if (files.isEmpty()) {
+        const auto unpacked = drift::unpackDotLottie(path, QDir(drift::cacheRoot())
+                                                               .filePath(QStringLiteral("dotlottie")));
+        if (!unpacked) {
+            const QString &unpackError = unpacked.error();
             result.insert(QStringLiteral("error"), unpackError.isEmpty() ? tr("Could not unpack the bundle") : unpackError);
             return result;
         }
+        files = *unpacked;
     }
     QFile file(files.first());
     if (!file.open(QIODevice::ReadOnly)) {
@@ -574,19 +575,19 @@ QVariantMap AppController::importTextAnimationPreset(const QUrl &fileUrl, const 
         return result;
     }
     const QByteArray json = file.readAll();
-    std::optional<drift::TextAnimationPreset> preset;
+    Expected<drift::TextAnimationPreset> preset = std::unexpected(QString());
     QStringList warnings;
-    QString error;
     const QJsonObject doc = QJsonDocument::fromJson(json).object();
     if (doc.contains(QStringLiteral("animators")) && doc.contains(QStringLiteral("id"))) {
         // One of our own exported presets.
-        preset = drift::TextAnimationPreset::fromJson(doc, &error);
+        preset = drift::TextAnimationPreset::fromJson(doc);
     } else {
         drift::lottie::ImportOptions options;
         options.category = slot;
-        preset = drift::lottie::importLottieTextPreset(json, options, &warnings, &error);
+        preset = drift::lottie::importLottieTextPreset(json, options, &warnings);
     }
     if (!preset) {
+        const QString &error = preset.error();
         result.insert(QStringLiteral("error"), error.isEmpty() ? tr("Nothing to import") : error);
         return result;
     }

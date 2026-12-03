@@ -157,32 +157,34 @@ struct PipelineHooks
 
 // Runs the passes in order, weighting the shared 0..1 by how long each tends to take. Blocking;
 // temp files are gone on every way out.
-bool runPipeline(drift::MediaEditSpec spec, drift::TimeUs rangeIn, drift::TimeUs rangeOut, bool toEnd,
-                 bool stabilize, bool denoise, bool streamCopy, const QStringList &models,
-                 const PipelineHooks &hooks, QString *error)
+[[nodiscard]] Expected<> runPipeline(drift::MediaEditSpec spec, drift::TimeUs rangeIn, drift::TimeUs rangeOut, bool toEnd,
+                       bool stabilize, bool denoise, bool streamCopy, const QStringList &models,
+                       const PipelineHooks &hooks)
 {
     if (streamCopy) {
         drift::TimeUs actualIn = 0;
-        return drift::remuxRange(spec.inputPath, spec.outputPath, rangeIn, toEnd ? -1 : rangeOut,
-                                 &actualIn, error, [&](double fraction) {
-                                     hooks.progress(fraction, QObject::tr("Copying streams…"));
-                                     return !hooks.cancelled();
-                                 });
+        if (const auto copied = drift::remuxRange(spec.inputPath, spec.outputPath, rangeIn, toEnd ? -1 : rangeOut,
+                                                  &actualIn, [&](double fraction) {
+                                                      hooks.progress(fraction, QObject::tr("Copying streams…"));
+                                                      return !hooks.cancelled();
+                                                  });
+            !copied)
+            return std::unexpected(copied.error());
+        return {};
     }
 
     QList<std::shared_ptr<drift::Restorer>> chain;
     if (!models.isEmpty()) {
         hooks.progress(0.0, QObject::tr("Loading the models…"));
-        if (!drift::Restorer::loadChain(models, &chain, nullptr, error))
-            return false;
+        if (const auto loaded = drift::Restorer::loadChain(models, &chain, nullptr); !loaded)
+            return std::unexpected(loaded.error());
     }
 
     QString trf;
     if (stabilize) {
         trf = StabilizeController::analysisPath(spec.inputPath, rangeIn, rangeOut);
         if (trf.isEmpty()) {
-            *error = QObject::tr("Could not create stabilization cache directory");
-            return false;
+            return std::unexpected(QObject::tr("Could not create stabilization cache directory"));
         }
     }
     const bool analyse = stabilize && !QFile::exists(trf);
@@ -204,15 +206,16 @@ bool runPipeline(drift::MediaEditSpec spec, drift::TimeUs rangeIn, drift::TimeUs
     if (analyse) {
         const QString part = trf + QStringLiteral(".part");
         QFile::remove(part);
-        const bool ok = drift::analyzeVideo(
+        const auto analysed = drift::analyzeVideo(
             spec.inputPath, rangeIn, rangeOut, StabilizeController::detectFilter(),
-            {{"vidstabdetect", "result", part}}, error,
+            {{"vidstabdetect", "result", part}},
             stage(analyseWeight, QObject::tr("Analysing camera motion…")));
-        if (!ok || !QFile::exists(part)) {
+        if (!analysed || !QFile::exists(part)) {
             QFile::remove(part);
-            if (error->isEmpty())
-                *error = QObject::tr("Stabilization analysis failed");
-            return false;
+            QString error = analysed ? QString() : analysed.error();
+            if (error.isEmpty())
+                error = QObject::tr("Stabilization analysis failed");
+            return std::unexpected(error);
         }
         QFile::remove(trf);
         QFile::rename(part, trf);
@@ -230,21 +233,28 @@ bool runPipeline(drift::MediaEditSpec spec, drift::TimeUs rangeIn, drift::TimeUs
     if (denoise) {
         denoised = QDir::temp().filePath(
             QStringLiteral("drift-sourcelab-%1.flac").arg(QUuid::createUuid().toString(QUuid::WithoutBraces)));
-        if (!drift::denoiseAudioRange(spec.inputPath, rangeIn, rangeOut, denoised, error,
-                                      stage(denoiseWeight, QObject::tr("Reducing noise…"))))
-            return false;
+        if (const auto result = drift::denoiseAudioRange(
+                spec.inputPath, rangeIn, rangeOut, denoised,
+                stage(denoiseWeight, QObject::tr("Reducing noise…")));
+            !result)
+            return std::unexpected(result.error());
         spec.audioSourcePath = denoised;
     }
 
     if (!chain.isEmpty()) {
-        spec.frameHook = [&](QImage &frame, QString *frameError) {
-            return drift::Restorer::processChain(
-                chain, frame, [&](double) { return !hooks.cancelled(); }, frameError);
+        spec.frameHook = [&](QImage &frame) -> Expected<> {
+            const auto processed = drift::Restorer::processChain(
+                chain, frame, [&](double) { return !hooks.cancelled(); });
+            if (!processed)
+                return std::unexpected(processed.error());
+            return {};
         };
     }
-    return drift::editMedia(spec, error,
-                            stage(encodeWeight, models.isEmpty() ? QObject::tr("Rendering…")
-                                                                 : QObject::tr("Enhancing…")));
+    if (const auto edited = drift::editMedia(spec, stage(encodeWeight, models.isEmpty() ? QObject::tr("Rendering…")
+                                                                                       : QObject::tr("Enhancing…")));
+        !edited)
+        return std::unexpected(edited.error());
+    return {};
 }
 
 PipelineHooks hooksFor(JobContext &ctx)
@@ -877,22 +887,19 @@ void SourceLabController::cancel()
         m_app->m_jobs->cancel(m_jobId);
 }
 
-bool SourceLabController::buildPipeline(const QString &mode, const QVariantMap &exportOptions,
-                                        Pipeline *out, QString *error) const
+Expected<> SourceLabController::buildPipeline(const QString &mode, const QVariantMap &exportOptions,
+                                              Pipeline *out) const
 {
     const drift::MediaAsset *asset = current();
     if (!asset) {
-        *error = tr("Open a source first");
-        return false;
+        return std::unexpected(tr("Open a source first"));
     }
     const bool video = asset->kind == drift::MediaKind::Video;
     if (!video && asset->kind != drift::MediaKind::Audio) {
-        *error = tr("Only video and audio can be processed");
-        return false;
+        return std::unexpected(tr("Only video and audio can be processed"));
     }
     if (!QFileInfo(asset->path).isFile()) {
-        *error = tr("Could not open the media file");
-        return false;
+        return std::unexpected(tr("Could not open the media file"));
     }
     const SourceRecipe r = m_recipes.value(m_assetId);
 
@@ -900,8 +907,7 @@ bool SourceLabController::buildPipeline(const QString &mode, const QVariantMap &
     drift::TimeUs inUs = 0;
     drift::TimeUs outUs = 0;
     if (!keptRange(*asset, r.trimInUs, r.trimOutUs, &inUs, &outUs, &p.toEnd)) {
-        *error = tr("The trim leaves nothing to keep");
-        return false;
+        return std::unexpected(tr("The trim leaves nothing to keep"));
     }
     p.speed = r.speed;
     drift::MediaEditSpec &spec = p.spec;
@@ -916,8 +922,7 @@ bool SourceLabController::buildPipeline(const QString &mode, const QVariantMap &
     const bool exporting = mode == QLatin1String("export");
     if (exporting && exportOptions.value(QStringLiteral("streamCopy")).toBool()) {
         if (!recipeIsPureTrimCrop() || !fullCrop) {
-            *error = tr("Only a plain trim can be copied without re-encoding");
-            return false;
+            return std::unexpected(tr("Only a plain trim can be copied without re-encoding"));
         }
         p.streamCopy = true;
         p.steps << tr("Trim by copying the streams (no re-encode)");
@@ -939,12 +944,10 @@ bool SourceLabController::buildPipeline(const QString &mode, const QVariantMap &
         p.stabilize = video && r.stabilize;
         p.denoise = r.denoise && hasAudio();
         if (p.stabilize && !stabilizeAvailable()) {
-            *error = tr("This build of Drift has no video stabilization support");
-            return false;
+            return std::unexpected(tr("This build of Drift has no video stabilization support"));
         }
         if (p.denoise && !denoiseAvailable()) {
-            *error = tr("The noise-removal model is not installed");
-            return false;
+            return std::unexpected(tr("The noise-removal model is not installed"));
         }
         if (video) {
             for (const QString &model : {r.decompressModel, r.upscaleModel}) {
@@ -1005,7 +1008,7 @@ bool SourceLabController::buildPipeline(const QString &mode, const QVariantMap &
         }
     }
     *out = p;
-    return true;
+    return {};
 }
 
 QVariantMap SourceLabController::plan(const QString &mode, const QVariantMap &exportOptions) const
@@ -1036,9 +1039,8 @@ QVariantMap SourceLabController::plan(const QString &mode, const QVariantMap &ex
     }
 
     Pipeline p;
-    QString error;
-    if (!buildPipeline(mode, exportOptions, &p, &error)) {
-        result.insert(QStringLiteral("error"), error);
+    if (const auto built = buildPipeline(mode, exportOptions, &p); !built) {
+        result.insert(QStringLiteral("error"), built.error());
         return result;
     }
     result.insert(QStringLiteral("encode"), !p.streamCopy);
@@ -1139,9 +1141,8 @@ QString SourceLabController::apply(const QString &mode, const QVariantMap &expor
     }
 
     Pipeline p;
-    QString error;
-    if (!buildPipeline(mode, exportOptions, &p, &error)) {
-        setLastError(error);
+    if (const auto built = buildPipeline(mode, exportOptions, &p); !built) {
+        setLastError(built.error());
         return {};
     }
     if (exporting) {
@@ -1170,13 +1171,12 @@ QString SourceLabController::apply(const QString &mode, const QVariantMap &expor
     m_jobId = m_app->m_jobs->start(
         QStringLiteral("sourceLab.process"), assetId, JobRegistry::Lane::Model,
         [p, exporting, info](JobContext &ctx) {
-            QString error;
-            const bool ok = runPipeline(p.spec, p.rangeIn, p.rangeOut, p.toEnd, p.stabilize, p.denoise,
-                                        p.streamCopy, p.models, hooksFor(ctx), &error);
+            const auto result = runPipeline(p.spec, p.rangeIn, p.rangeOut, p.toEnd, p.stabilize, p.denoise,
+                                            p.streamCopy, p.models, hooksFor(ctx));
             if (ctx.cancelled())
                 return;
-            if (!ok)
-                return ctx.fail(QStringLiteral("render_error"), error);
+            if (!result)
+                return ctx.fail(QStringLiteral("render_error"), result.error());
             if (!exporting) {
                 *info = MediaProbe::probe(p.spec.outputPath);
                 if (!info->ok)
@@ -1322,9 +1322,8 @@ QString SourceLabController::renderPreviewSegment(double centerSeconds, double l
     if (!std::isfinite(centerSeconds) || !std::isfinite(lengthSeconds))
         return {};
     Pipeline p;
-    QString error;
-    if (!buildPipeline(QStringLiteral("preview"), {}, &p, &error)) {
-        setLastError(error);
+    if (const auto built = buildPipeline(QStringLiteral("preview"), {}, &p); !built) {
+        setLastError(built.error());
         return {};
     }
     // Upscaling a clip just to compare it is the enhance panel's single-frame preview instead.
@@ -1371,13 +1370,12 @@ QString SourceLabController::renderPreviewSegment(double centerSeconds, double l
     m_previewJobId = m_app->m_jobs->start(
         QStringLiteral("sourceLab.preview"), m_assetId, JobRegistry::Lane::Model,
         [p](JobContext &ctx) {
-            QString error;
-            const bool ok = runPipeline(p.spec, p.rangeIn, p.rangeOut, p.toEnd, p.stabilize, p.denoise,
-                                        false, {}, hooksFor(ctx), &error);
+            const auto result = runPipeline(p.spec, p.rangeIn, p.rangeOut, p.toEnd, p.stabilize, p.denoise,
+                                            false, {}, hooksFor(ctx));
             if (ctx.cancelled())
                 return;
-            if (!ok)
-                return ctx.fail(QStringLiteral("render_error"), error);
+            if (!result)
+                return ctx.fail(QStringLiteral("render_error"), result.error());
             ctx.succeed({{QStringLiteral("path"), p.spec.outputPath}});
         },
         [self, serial, key, output = p.spec.outputPath, start](const QJsonObject &job) {

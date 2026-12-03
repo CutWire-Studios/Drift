@@ -2344,10 +2344,9 @@ void GlRuntime::destroyVideoUploadState()
     m_videoRgbaW = 0;
     m_videoRgbaH = 0;
     m_videoPboIndex = 0;
-    av_frame_free(&m_hwImportStaging);
-    av_frame_free(&m_importNv12);
-    sws_freeContext(m_importSws);
-    m_importSws = nullptr;
+    m_hwImportStaging.reset();
+    m_importNv12.reset();
+    m_importSws.reset();
 }
 
 void GlRuntime::stashCurrentUploadSlot()
@@ -3160,17 +3159,17 @@ AVFrame *GlRuntime::ensureSoftwareNv12(const AVFrame *src)
 
     if (isHwPixelFormat(static_cast<AVPixelFormat>(src->format))) {
         if (!m_hwImportStaging)
-            m_hwImportStaging = av_frame_alloc();
+            m_hwImportStaging.reset(av_frame_alloc());
         if (!m_hwImportStaging)
             return nullptr;
-        av_frame_unref(m_hwImportStaging);
-        if (av_hwframe_transfer_data(m_hwImportStaging, src, 0) < 0) {
-            av_frame_unref(m_hwImportStaging);
+        av_frame_unref(m_hwImportStaging.get());
+        if (av_hwframe_transfer_data(m_hwImportStaging.get(), src, 0) < 0) {
+            av_frame_unref(m_hwImportStaging.get());
             return nullptr;
         }
-        src = m_hwImportStaging;
+        src = m_hwImportStaging.get();
         if (src->format == AV_PIX_FMT_NV12)
-            return m_hwImportStaging;
+            return m_hwImportStaging.get();
     }
 
     const int tw = src->width & ~1;
@@ -3178,35 +3177,35 @@ AVFrame *GlRuntime::ensureSoftwareNv12(const AVFrame *src)
     if (tw < 2 || th < 2)
         return nullptr;
 
-    m_importSws = sws_getCachedContext(m_importSws, src->width, src->height,
+    m_importSws.reset(sws_getCachedContext(m_importSws.release(), src->width, src->height,
                                        swsSourceFormat(static_cast<AVPixelFormat>(src->format)), tw, th,
-                                       AV_PIX_FMT_NV12, SWS_BILINEAR, nullptr, nullptr, nullptr);
+                                       AV_PIX_FMT_NV12, SWS_BILINEAR, nullptr, nullptr, nullptr));
     if (!m_importSws)
         return nullptr;
     // m_importNv12->color_range is set to src->color_range below, so the conversion must keep
     // the source's range rather than converting it.
-    configureSwsRangePreserving(m_importSws, src);
+    configureSwsRangePreserving(m_importSws.get(), src);
 
     if (!m_importNv12)
-        m_importNv12 = av_frame_alloc();
+        m_importNv12.reset(av_frame_alloc());
     if (!m_importNv12)
         return nullptr;
     if (m_importNv12->format != AV_PIX_FMT_NV12 || m_importNv12->width != tw
         || m_importNv12->height != th || !m_importNv12->data[0]) {
-        av_frame_unref(m_importNv12);
+        av_frame_unref(m_importNv12.get());
         m_importNv12->format = AV_PIX_FMT_NV12;
         m_importNv12->width = tw;
         m_importNv12->height = th;
-        if (av_frame_get_buffer(m_importNv12, 0) < 0) {
-            av_frame_unref(m_importNv12);
+        if (av_frame_get_buffer(m_importNv12.get(), 0) < 0) {
+            av_frame_unref(m_importNv12.get());
             return nullptr;
         }
     }
-    sws_scale(m_importSws, src->data, src->linesize, 0, src->height, m_importNv12->data,
+    sws_scale(m_importSws.get(), src->data, src->linesize, 0, src->height, m_importNv12->data,
               m_importNv12->linesize);
     m_importNv12->colorspace = src->colorspace;
     m_importNv12->color_range = src->color_range;
-    return m_importNv12;
+    return m_importNv12.get();
 }
 
 GlTarget &GlRuntime::acquirePresentTarget(int stream, int width, int height)

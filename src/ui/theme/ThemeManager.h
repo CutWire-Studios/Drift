@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/base/Expected.h"
+
 #include <QFileSystemWatcher>
 #include <QObject>
 #include <QQmlPropertyMap>
@@ -8,7 +10,6 @@
 #include <QVariant>
 #include <QtQml/qqmlregistration.h>
 
-#include <optional>
 
 class QJSEngine;
 class QQmlEngine;
@@ -135,7 +136,7 @@ public:
     // starter: every resolved token, like exportTheme. With starter: extends
     // `id` plus its resolved core palette, metrics, typography, motion and
     // window, a small file that tracks the base.
-    QByteArray themeTemplate(const QString &id, const QString &name, bool starter, QString *error) const;
+    [[nodiscard]] Expected<QByteArray> themeTemplate(const QString &id, const QString &name, bool starter) const;
     Q_INVOKABLE QUrl themesFolderUrl() const;
     // surface, panel, accent, foreground, primary for the swatch. Dual-variant
     // themes preview the side setVariant last requested.
@@ -177,15 +178,15 @@ private:
     void restorePersisted();
     QVariantMap themeRecord(const QString &id, const QString &path, bool builtIn) const;
     QString importLocal(const QString &path, bool replace);
-    bool installDirectory(const QString &sourceDir, const QString &id, bool replace, QString *error) const;
-    bool installJsonFile(const QString &sourceFile, const QString &id, bool replace, QString *error) const;
-    bool extractZipTheme(const QString &zipPath, const QString &destDir, QString *error) const;
-    bool removeInstalled(const QString &path, QString *error) const;
+    [[nodiscard]] Expected<> installDirectory(const QString &sourceDir, const QString &id, bool replace) const;
+    [[nodiscard]] Expected<> installJsonFile(const QString &sourceFile, const QString &id, bool replace) const;
+    [[nodiscard]] Expected<> extractZipTheme(const QString &zipPath, const QString &destDir) const;
+    [[nodiscard]] Expected<> removeInstalled(const QString &path) const;
 
-    QString locate(const QString &nameOrPath, QString *error) const;
-    QString pathForThemeName(const QString &name, QString *error) const;
-    QVariantMap compose(const QString &path, QStringList *stack, QString *error) const;
-    std::optional<Loaded> readTheme(const QString &nameOrPath, QString *error) const;
+    [[nodiscard]] Expected<QString> locate(const QString &nameOrPath) const;
+    [[nodiscard]] Expected<QString> pathForThemeName(const QString &name) const;
+    [[nodiscard]] Expected<QVariantMap> compose(const QString &path, QStringList *stack) const;
+    [[nodiscard]] Expected<Loaded> readTheme(const QString &nameOrPath) const;
     void apply(const Loaded &loaded);
     void updateWatch();
     // Directory of qml overrides for a folder theme (theme.json). Empty otherwise.

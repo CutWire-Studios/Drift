@@ -40,9 +40,10 @@ bool transitionKindFitsTrack(drift::TrackType type, const QString &kindId)
 QString model3dLoadError(const QString &path)
 {
     QString error;
-    if (isSplatSourcePath(path))
-        drift::model3d::loadSplatSceneCached(path, &error);
-    else
+    if (isSplatSourcePath(path)) {
+        if (const auto splat = drift::model3d::loadSplatSceneCached(path); !splat)
+            error = splat.error();
+    } else
         error = drift::modelAssetWarning(path);
     return error.isEmpty() ? QStringLiteral("could not load model") : error;
 }
@@ -177,11 +178,11 @@ QStringList applyModel3dOptions(drift::Clip &clip, const QVariantMap &opts, doub
 QVariantMap inspectModel3dPath(const QString &path)
 {
     if (isSplatSourcePath(path)) {
-        QString error;
-        const auto splat = drift::model3d::loadSplatSceneCached(path, &error);
-        if (!splat)
+        const auto loadedSplat = drift::model3d::loadSplatSceneCached(path);
+        if (!loadedSplat)
             return {{QStringLiteral("ok"), false},
-                    {QStringLiteral("error"), error.isEmpty() ? QStringLiteral("could not load splat") : error}};
+                    {QStringLiteral("error"), loadedSplat.error().isEmpty() ? QStringLiteral("could not load splat") : loadedSplat.error()}};
+        const auto &splat = *loadedSplat;
         QVariantMap out{
             {QStringLiteral("ok"), true},
             {QStringLiteral("path"), path},
@@ -805,8 +806,10 @@ QVariantMap AppController::addVectorClip(const QString &source, int trackIndex, 
 {
     drift::VectorSource vector;
     QString error = resolveVectorInput(source, opts.value(QStringLiteral("kind")).toString(), &vector);
-    if (error.isEmpty() && !drift::vec::probeVectorSource(vector, &error))
-        error = QStringLiteral("document did not parse: ") + error;
+    if (error.isEmpty()) {
+        if (const auto probed = drift::vec::probeVectorSource(vector); !probed)
+            error = QStringLiteral("document did not parse: ") + probed.error();
+    }
     if (!error.isEmpty())
         return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), error}};
     const drift::vec::InspectReport report =
@@ -892,8 +895,10 @@ QVariantMap AppController::setVectorSource(int trackIndex, int clipIndex, const 
 
     drift::VectorSource vector = m_project.tracks().at(trackIndex).clips.at(clipIndex).vector;
     QString error = resolveVectorInput(source, opts.value(QStringLiteral("kind")).toString(), &vector);
-    if (error.isEmpty() && !drift::vec::probeVectorSource(vector, &error))
-        error = QStringLiteral("document did not parse: ") + error;
+    if (error.isEmpty()) {
+        if (const auto probed = drift::vec::probeVectorSource(vector); !probed)
+            error = QStringLiteral("document did not parse: ") + probed.error();
+    }
     if (!error.isEmpty())
         return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), error}};
     const drift::vec::InspectReport report =

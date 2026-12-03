@@ -32,10 +32,10 @@ EffectPresetEntry EffectPackageLoader::loadPackage(const QString &packageDir, QS
         errorOut->clear();
 
     const QString jsonPath = QDir(packageDir).filePath(QStringLiteral("effect.json"));
-    QString readError;
-    const QString jsonText = GpuPackageParse::readTextFile(jsonPath, &readError);
+    const auto jsonRead = GpuPackageParse::readTextFile(jsonPath);
+    const QString jsonText = jsonRead.value_or(QString());
     if (jsonText.isEmpty()) {
-        setError(errorOut, &entry, readError.isEmpty() ? QStringLiteral("empty effect.json") : readError);
+        setError(errorOut, &entry, jsonRead ? QStringLiteral("empty effect.json") : jsonRead.error());
         return entry;
     }
 
@@ -109,18 +109,17 @@ EffectPresetEntry EffectPackageLoader::loadPackage(const QString &packageDir, QS
         }
     }
 
-    QString error;
-    if (!GpuPackageParse::checkNextFeatures(root, &error)) {
-        setError(errorOut, &entry, error);
+    if (const auto features = GpuPackageParse::checkNextFeatures(root); !features) {
+        setError(errorOut, &entry, features.error());
         return entry;
     }
     // model3d is not a GPU fragment pipeline, but its parameters still use the same schema
     // (and may include file defaults resolved against the package dir).
     const bool reservedUniforms = backend == QLatin1String("gpu");
-    if (!GpuPackageParse::parseParameters(root.value(QStringLiteral("parameters")).toArray(),
-                                          &entry.meta.parameters, reservedUniforms, &error,
-                                          packageDir)) {
-        setError(errorOut, &entry, error);
+    const auto params = GpuPackageParse::parseParameters(root.value(QStringLiteral("parameters")).toArray(),
+                                                          &entry.meta.parameters, reservedUniforms, packageDir);
+    if (!params) {
+        setError(errorOut, &entry, params.error());
         return entry;
     }
 
@@ -148,9 +147,9 @@ EffectPresetEntry EffectPackageLoader::loadPackage(const QString &packageDir, QS
         entry.isGpu = true;
         entry.filterName = QStringLiteral("gpu");
         // Effects have a single source frame.
-        if (!GpuPackageParse::loadGpuPipeline(root, packageDir, /*maxSourceIndex=*/0, &entry.gpu,
-                                              &error)) {
-            setError(errorOut, &entry, error);
+        const auto pipeline = GpuPackageParse::loadGpuPipeline(root, packageDir, /*maxSourceIndex=*/0, &entry.gpu);
+        if (!pipeline) {
+            setError(errorOut, &entry, pipeline.error());
             return entry;
         }
         GpuPackageParse::collectRuntimeParams(entry.meta.parameters, &entry.gpu);

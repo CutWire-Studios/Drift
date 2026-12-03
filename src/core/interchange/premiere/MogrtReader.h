@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/base/Expected.h"
 #include "core/interchange/InterchangeReport.h"
 #include "core/project/Project.h"
 
@@ -50,22 +51,19 @@ bool isMogrtData(const QByteArray &data);
 
 // Reads and unpacks a .mogrt template archive into destDir.
 // If destDir is empty, a directory in the app's cache or temp space is used.
-std::optional<MogrtTemplate> readTemplate(const QString &filePath,
-                                         const QString &destDir = QString(),
-                                         QString *error = nullptr);
+[[nodiscard]] Expected<MogrtTemplate> readTemplate(const QString &filePath, const QString &destDir = QString());
 
 // Reads the template's definition and manifest in memory and reports what applyTemplateToProject cannot
-// reproduce. Nothing is written to disk. Returns false only if the file is not a readable archive.
-bool analyzeTemplate(const QString &path, MogrtTemplate *out, drift::interchange::InterchangeReport *report,
-                     QString *error = nullptr);
+// reproduce. Nothing is written to disk. Fails only if the file is not a readable archive.
+[[nodiscard]] Expected<> analyzeTemplate(const QString &path, MogrtTemplate *out,
+                                         drift::interchange::InterchangeReport *report);
 
 // Applies the template to a project:
 // 1. Adds extracted media assets to the project's AssetLibrary in a dedicated bin folder.
 // 2. If an inner Premiere project exists, imports its sequence tracks.
 // 3. Otherwise, creates background/overlay media clips and styled text clips for the template's properties.
-bool applyTemplateToProject(const MogrtTemplate &tmpl,
-                            Project &project,
-                            TimeUs insertTimeUs = 0,
-                            QString *error = nullptr);
+[[nodiscard]] Expected<> applyTemplateToProject(const MogrtTemplate &tmpl,
+                                                Project &project,
+                                                TimeUs insertTimeUs = 0);
 
 } // namespace drift::mogrt

@@ -443,9 +443,8 @@ std::optional<drift::MediaAsset> buildVectorAsset(const QString &absolutePath, c
     drift::VectorSource source;
     source.path = absolutePath;
     source.kind = drift::vec::detectVectorKind(drift::vec::vectorSourceBytes(source));
-    QString error;
-    if (!drift::vec::probeVectorSource(source, &error)) {
-        qWarning("import: %s is not a Lottie/SVG document: %s", qPrintable(absolutePath), qPrintable(error));
+    if (const auto probed = drift::vec::probeVectorSource(source); !probed) {
+        qWarning("import: %s is not a Lottie/SVG document: %s", qPrintable(absolutePath), qPrintable(probed.error()));
         return std::nullopt;
     }
     const QString thumb =
@@ -498,10 +497,9 @@ std::optional<drift::MediaAsset> buildPdfAsset(const QString &absolutePath, cons
 std::optional<drift::MediaAsset> buildModelAsset(const QString &absolutePath, const QString &name)
 {
     if (drift::isSplatPath(absolutePath)) {
-        QString error;
-        if (!drift::model3d::loadSplatSceneCached(absolutePath, &error)) {
+        if (const auto splat = drift::model3d::loadSplatSceneCached(absolutePath); !splat) {
             qWarning("import: %s is not a usable Gaussian splat: %s", qPrintable(absolutePath),
-                     qPrintable(error));
+                     qPrintable(splat.error()));
             return std::nullopt;
         }
         drift::MediaAsset asset;
@@ -1682,22 +1680,27 @@ void AssetLibrary::startNextProxy()
         const QString outPath = target.path;
         const bool beside = target.where != drift::ProxyTarget::Where::Cache; // a sidecar file
         QString error;
-        const bool ok = !outPath.isEmpty()
-            && drift::renderPreviewProxy(sourcePath, shortSide, outPath, &error,
-                                         [this, posted = -1.0](double fraction) mutable {
-                                             // Called per frame; the bar only needs percents.
-                                             if (fraction - posted >= 0.01) {
-                                                 posted = fraction;
-                                                 QMetaObject::invokeMethod(
-                                                     this,
-                                                     [this, fraction] {
-                                                         m_proxyProgress = fraction;
-                                                         emit proxyJobsChanged();
-                                                     },
-                                                     Qt::QueuedConnection);
-                                             }
-                                             return m_proxyCancel.loadRelaxed() == 0;
-                                         });
+        bool ok = false;
+        if (!outPath.isEmpty()) {
+            const auto rendered = drift::renderPreviewProxy(
+                sourcePath, shortSide, outPath, [this, posted = -1.0](double fraction) mutable {
+                    // Called per frame; the bar only needs percents.
+                    if (fraction - posted >= 0.01) {
+                        posted = fraction;
+                        QMetaObject::invokeMethod(
+                            this,
+                            [this, fraction] {
+                                m_proxyProgress = fraction;
+                                emit proxyJobsChanged();
+                            },
+                            Qt::QueuedConnection);
+                    }
+                    return m_proxyCancel.loadRelaxed() == 0;
+                });
+            ok = rendered.has_value();
+            if (!rendered)
+                error = rendered.error();
+        }
         const bool cancelled = m_proxyCancel.loadRelaxed() != 0;
 
         QMetaObject::invokeMethod(
@@ -2751,13 +2754,12 @@ QStringList AssetLibrary::importFilesReturningIds(const QStringList &paths,
             expanded.append(path);
             continue;
         }
-        QString error;
-        const QStringList animations = drift::unpackDotLottie(
-            path, QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/lottie"),
-            &error);
-        if (animations.isEmpty())
-            qWarning("import: %s: %s", qPrintable(path), qPrintable(error));
-        expanded.append(animations);
+        const auto animations = drift::unpackDotLottie(
+            path, QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/lottie"));
+        if (!animations)
+            qWarning("import: %s: %s", qPrintable(path), qPrintable(animations.error()));
+        else
+            expanded.append(*animations);
     }
 
     for (const QString &path : std::as_const(expanded)) {

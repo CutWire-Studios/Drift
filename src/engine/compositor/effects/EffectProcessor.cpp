@@ -3,6 +3,7 @@
 #include "engine/packages/effects/EffectCatalog.h"
 #include "engine/face/tracking/FaceTrack.h"
 #include "engine/gpu/effects/GpuEffectExecutor.h"
+#include "engine/media/FfmpegPtr.h"
 
 #include <cstring>
 
@@ -15,23 +16,21 @@ extern "C" {
 
 namespace {
 
-AVFrame *imageToFrame(const QImage &image)
+drift::AvFramePtr imageToFrame(const QImage &image)
 {
     if (image.isNull())
         return nullptr;
 
     const QImage rgba = image.convertToFormat(QImage::Format_RGBA8888);
-    AVFrame *frame = av_frame_alloc();
+    drift::AvFramePtr frame(av_frame_alloc());
     if (!frame)
         return nullptr;
 
     frame->format = AV_PIX_FMT_RGBA;
     frame->width = rgba.width();
     frame->height = rgba.height();
-    if (av_frame_get_buffer(frame, 32) < 0) {
-        av_frame_free(&frame);
+    if (av_frame_get_buffer(frame.get(), 32) < 0)
         return nullptr;
-    }
 
     for (int y = 0; y < rgba.height(); ++y) {
         std::memcpy(frame->data[0] + y * frame->linesize[0], rgba.constScanLine(y),
@@ -74,16 +73,14 @@ QImage applyLibavFilterGraph(const QImage &input, const QString &filters)
     if (input.isNull() || filters.isEmpty())
         return input;
 
-    AVFilterGraph *graph = avfilter_graph_alloc();
+    const drift::AvFilterGraphPtr graph(avfilter_graph_alloc());
     if (!graph)
         return input;
 
     const AVFilter *buffersrc = avfilter_get_by_name("buffer");
     const AVFilter *buffersink = avfilter_get_by_name("buffersink");
-    if (!buffersrc || !buffersink) {
-        avfilter_graph_free(&graph);
+    if (!buffersrc || !buffersink)
         return input;
-    }
 
     AVFilterContext *srcCtx = nullptr;
     AVFilterContext *sinkCtx = nullptr;
@@ -91,9 +88,8 @@ QImage applyLibavFilterGraph(const QImage &input, const QString &filters)
     const QByteArray args = QString::asprintf("video_size=%dx%d:pix_fmt=rgba:time_base=1/30:pixel_aspect=1/1",
                                               input.width(), input.height())
                                 .toUtf8();
-    if (avfilter_graph_create_filter(&srcCtx, buffersrc, "in", args.constData(), nullptr, graph) < 0
-        || avfilter_graph_create_filter(&sinkCtx, buffersink, "out", nullptr, nullptr, graph) < 0) {
-        avfilter_graph_free(&graph);
+    if (avfilter_graph_create_filter(&srcCtx, buffersrc, "in", args.constData(), nullptr, graph.get()) < 0
+        || avfilter_graph_create_filter(&sinkCtx, buffersink, "out", nullptr, nullptr, graph.get()) < 0) {
         return input;
     }
 
@@ -110,37 +106,28 @@ QImage applyLibavFilterGraph(const QImage &input, const QString &filters)
     inputs->next = nullptr;
 
     const QByteArray graphDesc = filters.toUtf8();
-    if (avfilter_graph_parse_ptr(graph, graphDesc.constData(), &inputs, &outputs, nullptr) < 0
-        || avfilter_graph_config(graph, nullptr) < 0) {
+    if (avfilter_graph_parse_ptr(graph.get(), graphDesc.constData(), &inputs, &outputs, nullptr) < 0
+        || avfilter_graph_config(graph.get(), nullptr) < 0) {
         avfilter_inout_free(&inputs);
         avfilter_inout_free(&outputs);
-        avfilter_graph_free(&graph);
         return input;
     }
 
     avfilter_inout_free(&inputs);
     avfilter_inout_free(&outputs);
 
-    AVFrame *srcFrame = imageToFrame(input);
-    if (!srcFrame) {
-        avfilter_graph_free(&graph);
+    const drift::AvFramePtr srcFrame = imageToFrame(input);
+    if (!srcFrame)
         return input;
-    }
 
-    if (av_buffersrc_add_frame_flags(srcCtx, srcFrame, AV_BUFFERSRC_FLAG_KEEP_REF) < 0) {
-        av_frame_free(&srcFrame);
-        avfilter_graph_free(&graph);
+    if (av_buffersrc_add_frame_flags(srcCtx, srcFrame.get(), AV_BUFFERSRC_FLAG_KEEP_REF) < 0)
         return input;
-    }
 
-    AVFrame *outFrame = av_frame_alloc();
+    const drift::AvFramePtr outFrame(av_frame_alloc());
     QImage result = input;
-    if (outFrame && av_buffersink_get_frame(sinkCtx, outFrame) >= 0)
-        result = frameToImage(outFrame);
+    if (outFrame && av_buffersink_get_frame(sinkCtx, outFrame.get()) >= 0)
+        result = frameToImage(outFrame.get());
 
-    av_frame_free(&outFrame);
-    av_frame_free(&srcFrame);
-    avfilter_graph_free(&graph);
     return result;
 }
 

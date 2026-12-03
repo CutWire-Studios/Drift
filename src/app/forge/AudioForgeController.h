@@ -4,6 +4,7 @@
 #include "app/forge/audio/Rack.h"
 #include "app/forge/compiler/PackageFiles.h"
 #include "app/forge/doc/ForgeDoc.h"
+#include "core/base/Expected.h"
 #include "ui/nodes/NodeGraphController.h"
 
 #include <QElapsedTimer>
@@ -157,7 +158,7 @@ private:
     void refresh(bool republish);
     void scheduleSave();
     QString projectDir(const QString &id) const;
-    bool buildPackage(drift::forge::PackageContents *out, QString *error);
+    [[nodiscard]] Expected<> buildPackage(drift::forge::PackageContents *out);
     QString stageForExport(const drift::forge::PackageContents &contents, const QString &dir) const;
     void activateWorkspace();
 

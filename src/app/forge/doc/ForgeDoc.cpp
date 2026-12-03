@@ -147,27 +147,18 @@ ParamDef *ForgeDoc::param(const QString &identifier)
     return const_cast<ParamDef *>(std::as_const(*this).param(identifier));
 }
 
-ForgeDoc ForgeDoc::fromJsonText(const QByteArray &text, QString *error)
+Expected<ForgeDoc> ForgeDoc::fromJsonText(const QByteArray &text)
 {
     QJsonParseError pe;
     const QJsonDocument jd = QJsonDocument::fromJson(text, &pe);
-    if (pe.error != QJsonParseError::NoError || !jd.isObject()) {
-        if (error)
-            *error = QStringLiteral("The file isn't valid JSON.");
-        return {};
-    }
-    return fromJson(jd.object(), error);
+    if (pe.error != QJsonParseError::NoError || !jd.isObject())
+        return std::unexpected(QStringLiteral("The file isn't valid JSON."));
+    return fromJson(jd.object());
 }
 
-ForgeDoc ForgeDoc::fromJson(const QJsonObject &o, QString *error)
+Expected<ForgeDoc> ForgeDoc::fromJson(const QJsonObject &o)
 {
-    const auto fail = [&](const QString &msg) {
-        if (error)
-            *error = msg;
-        return ForgeDoc{};
-    };
-    if (error)
-        error->clear();
+    const auto fail = [](const QString &msg) { return std::unexpected(msg); };
     if (!o.contains("forge"))
         return fail(QStringLiteral("This isn't a Drift Forge document."));
     const int schema = o.value("forge").toInt();

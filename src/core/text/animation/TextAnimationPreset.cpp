@@ -184,15 +184,13 @@ QJsonObject TextAnimationPreset::toJson() const
     return o;
 }
 
-std::optional<TextAnimationPreset> TextAnimationPreset::fromJson(const QJsonObject &o, QString *error)
+Expected<TextAnimationPreset> TextAnimationPreset::fromJson(const QJsonObject &o)
 {
     TextAnimationPreset p;
     p.id = o.value(QStringLiteral("id")).toString();
     p.label = o.value(QStringLiteral("label")).toString(p.id);
     if (p.id.isEmpty()) {
-        if (error)
-            *error = QStringLiteral("preset has no id");
-        return std::nullopt;
+        return std::unexpected(QStringLiteral("preset has no id"));
     }
     p.category = o.value(QStringLiteral("category")).toString(QStringLiteral("basic"));
     p.sampleText = o.value(QStringLiteral("sampleText")).toString(QStringLiteral("Your text"));
@@ -243,9 +241,7 @@ std::optional<TextAnimationPreset> TextAnimationPreset::fromJson(const QJsonObje
         p.animators.append(animator);
     }
     if (p.animators.isEmpty()) {
-        if (error)
-            *error = QStringLiteral("preset '%1' has no animators").arg(p.id);
-        return std::nullopt;
+        return std::unexpected(QStringLiteral("preset '%1' has no animators").arg(p.id));
     }
     return p;
 }
@@ -274,11 +270,9 @@ void TextAnimationPresetCatalog::loadDir(const QString &dir, bool builtIn, const
         QFile file(info.absoluteFilePath());
         if (!file.open(QIODevice::ReadOnly))
             continue;
-        QString error;
-        std::optional<TextAnimationPreset> preset =
-            TextAnimationPreset::fromJson(QJsonDocument::fromJson(file.readAll()).object(), &error);
+        auto preset = TextAnimationPreset::fromJson(QJsonDocument::fromJson(file.readAll()).object());
         if (!preset) {
-            qWarning("text animation preset %s: %s", qPrintable(info.fileName()), qPrintable(error));
+            qWarning("text animation preset %s: %s", qPrintable(info.fileName()), qPrintable(preset.error()));
             continue;
         }
         preset->builtIn = builtIn;

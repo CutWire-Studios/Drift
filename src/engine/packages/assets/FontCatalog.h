@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/base/Expected.h"
 #include "core/text/TextStyle.h"
 
 #include <QFont>
@@ -49,7 +50,7 @@ void reloadFontCatalog(const QStringList &packageRoots = {});
 void reloadUserFonts();
 // Copies `path` into the store and registers it. Returns the families it provides; empty with
 // `error` set when the file is not a usable font.
-QStringList importUserFontFile(const QString &path, QString *error = nullptr);
+[[nodiscard]] Expected<QStringList> importUserFontFile(const QString &path);
 // Unregisters the family and deletes the files that provide it.
 bool removeUserFont(const QString &family);
 QStringList userFontFamilies(); // sorted

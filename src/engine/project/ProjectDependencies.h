@@ -46,8 +46,11 @@ QList<AddonRef> collectAddons(const Project &project);
 // the whole set is collected or the project's files are where they were. An original that cannot
 // be deleted afterwards is counted in undeletedOriginals rather than failing the run: the project
 // is already consistent with the new folder.
-bool collectToFolder(const QList<MediaEntry> &media, const QHash<QString, QString> &subfolders,
-                     const QString &destDir, bool move, const ProgressFn &progress,
-                     QHash<QString, QString> *pathRemap, int *undeletedOriginals, QString *error);
+[[nodiscard]] Expected<> collectToFolder(const QList<MediaEntry> &media,
+                                         const QHash<QString, QString> &subfolders,
+                                         const QString &destDir, bool move,
+                                         const ProgressFn &progress,
+                                         QHash<QString, QString> *pathRemap,
+                                         int *undeletedOriginals);
 
 } // namespace drift::bundle

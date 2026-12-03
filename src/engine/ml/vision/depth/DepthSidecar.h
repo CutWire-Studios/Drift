@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/base/Expected.h"
 #include "core/base/Time.h"
 
 #include <QSize>
@@ -37,14 +38,14 @@ public:
     ~DepthSidecarWriter();
 
     // `model` identifies what produced the depth, for diagnostics only.
-    bool open(const QString &path, const QSize &size, const QString &model, QString *errorOut);
+    [[nodiscard]] Expected<> open(const QString &path, const QSize &size, const QString &model);
 
     // Frames in source-time order. `disparity` holds size.width() * size.height() values, larger
     // meaning nearer; negative values are clamped to 0.
-    bool writeFrame(TimeUs ptsUs, const float *disparity, QString *errorOut);
+    [[nodiscard]] Expected<> writeFrame(TimeUs ptsUs, const float *disparity);
 
     // Writes the index and moves the temp file into place. Without this the file stays a ".part".
-    bool finish(QString *errorOut);
+    [[nodiscard]] Expected<> finish();
 
     // Closes and removes the partial file. Safe to call after finish().
     void abort();
@@ -61,7 +62,7 @@ private:
 class DepthSidecar
 {
 public:
-    static std::shared_ptr<const DepthSidecar> open(const QString &path, QString *errorOut = nullptr);
+    [[nodiscard]] static Expected<std::shared_ptr<const DepthSidecar>> open(const QString &path);
     ~DepthSidecar();
 
     QSize size() const;

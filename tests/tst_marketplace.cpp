@@ -535,7 +535,7 @@ void TestMarketplace::routerDispatchesBySource()
     stock.setImporter(importer);
     assets.setImporter(importer);
     sfx.setImporter(importer);
-    community.setHandler(QStringLiteral("theme"), [](const QString &, QString *) { return QStringLiteral("t1"); });
+    community.setHandler(QStringLiteral("theme"), [](const QString &) { return QStringLiteral("t1"); });
 
     const QByteArray bytes = "payload";
     QStringList sources;
@@ -592,7 +592,7 @@ void TestMarketplace::communityRoutesByKind()
     CommunityInstaller community(nullptr, m_transport, &center);
     QMap<QString, QByteArray> received;
     for (const QString &kind : {QStringLiteral("effect"), QStringLiteral("look"), QStringLiteral("effect-template")}) {
-        community.setHandler(kind, [&received, kind](const QString &path, QString *) {
+        community.setHandler(kind, [&received, kind](const QString &path) {
             QFile f(path);
             f.open(QIODevice::ReadOnly);
             received.insert(kind, f.readAll());
@@ -636,7 +636,7 @@ void TestMarketplace::communityShaMismatchFails()
     DownloadCenter center;
     CommunityInstaller community(nullptr, m_transport, &center);
     bool called = false;
-    community.setHandler(QStringLiteral("theme"), [&called](const QString &, QString *) {
+    community.setHandler(QStringLiteral("theme"), [&called](const QString &) {
         called = true;
         return QString();
     });

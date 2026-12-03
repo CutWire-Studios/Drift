@@ -383,21 +383,19 @@ void registerCatalogEps(Ort::Env &env)
 
 } // namespace
 
-bool ensureLoaded(QString *error)
+Expected<> ensureLoaded()
 {
     QMutexLocker lock(&g_mutex);
     if (g_state != State::Unloaded) {
-        if (error)
-            *error = g_error;
-        return g_state == State::Loaded;
+        if (g_state == State::Loaded)
+            return {};
+        return std::unexpected(g_error);
     }
 
     const auto fail = [&](const QString &message) {
         g_state = State::Failed;
         g_error = message;
-        if (error)
-            *error = message;
-        return false;
+        return std::unexpected(message);
     };
 
     const QList<Candidate> found = candidates();
@@ -499,7 +497,7 @@ bool ensureLoaded(QString *error)
     g_state = State::Loaded;
     qInfo("[ort] loaded %s runtime %s (OrtApi %d) from %s", qUtf8Printable(g_variant),
           qUtf8Printable(g_version), g_apiVersion, qUtf8Printable(chosen->dir));
-    return true;
+    return {};
 }
 
 bool available()

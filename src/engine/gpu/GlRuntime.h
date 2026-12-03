@@ -601,9 +601,9 @@ private:
     // pipelining and only these chips need it. Written once on the GL thread when
     // the context comes up, read on the GL thread while compositing.
     bool m_limitedPreviewGpu = false;
-    AVFrame *m_hwImportStaging = nullptr;
-    AVFrame *m_importNv12 = nullptr;
-    ::SwsContext *m_importSws = nullptr;
+    drift::AvFramePtr m_hwImportStaging;
+    drift::AvFramePtr m_importNv12;
+    drift::SwsContextPtr m_importSws;
     void *m_cudaYResource = nullptr;
     void *m_cudaUvResource = nullptr;
     // The CUDA device the two resources were registered under. Registrations belong to its

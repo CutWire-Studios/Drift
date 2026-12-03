@@ -22,13 +22,6 @@ constexpr int kMax3DSize = 256;
 constexpr int kMax1DSize = 65536;
 constexpr int kBakeSize = 33;
 
-bool fail(QString *error, const QString &message)
-{
-    if (error)
-        *error = message;
-    return false;
-}
-
 bool parseIntIn(const QString &token, int lo, int hi, int *out)
 {
     bool ok = false;
@@ -146,7 +139,7 @@ bool CubeLut::isValid() const
     return rgb.size() == n * n * n * 3;
 }
 
-bool parseCube(const QByteArray &data, CubeLut *out, QString *error)
+Expected<CubeLut> parseCube(const QByteArray &data)
 {
     int size3d = 0;
     int size1d = 0;
@@ -175,17 +168,17 @@ bool parseCube(const QByteArray &data, CubeLut *out, QString *error)
                 title = (open >= 0 && close > open) ? line.mid(open + 1, close - open - 1) : QString();
             } else if (keyword == QLatin1String("LUT_3D_SIZE")) {
                 if (tokens.size() != 2 || !parseIntIn(tokens.at(1), kMinSize, kMax3DSize, &size3d))
-                    return fail(error, QStringLiteral("invalid LUT_3D_SIZE"));
+                    return std::unexpected(QStringLiteral("invalid LUT_3D_SIZE"));
             } else if (keyword == QLatin1String("LUT_1D_SIZE")) {
                 if (tokens.size() != 2 || !parseIntIn(tokens.at(1), kMinSize, kMax1DSize, &size1d))
-                    return fail(error, QStringLiteral("invalid LUT_1D_SIZE"));
+                    return std::unexpected(QStringLiteral("invalid LUT_1D_SIZE"));
             } else if (keyword == QLatin1String("DOMAIN_MIN") || keyword == QLatin1String("DOMAIN_MAX")) {
                 double *target = keyword == QLatin1String("DOMAIN_MIN") ? domainMin : domainMax;
                 if (tokens.size() != 4)
-                    return fail(error, QStringLiteral("%1 needs three values").arg(keyword));
+                    return std::unexpected(QStringLiteral("%1 needs three values").arg(keyword));
                 for (int c = 0; c < 3; ++c) {
                     if (!parseFiniteDouble(tokens.at(c + 1), &target[c]))
-                        return fail(error, QStringLiteral("%1 has an invalid value").arg(keyword));
+                        return std::unexpected(QStringLiteral("%1 has an invalid value").arg(keyword));
                 }
             }
             continue;
@@ -193,22 +186,22 @@ bool parseCube(const QByteArray &data, CubeLut *out, QString *error)
 
         const QStringList tokens = line.simplified().split(QLatin1Char(' '));
         if (tokens.size() != 3)
-            return fail(error, QStringLiteral("malformed data row '%1'").arg(line));
+            return std::unexpected(QStringLiteral("malformed data row '%1'").arg(line));
         for (const QString &token : tokens) {
             double value = 0.0;
             if (!parseFiniteDouble(token, &value))
-                return fail(error, QStringLiteral("invalid number '%1'").arg(token));
+                return std::unexpected(QStringLiteral("invalid number '%1'").arg(token));
             rows.push_back(value);
         }
     }
 
     if ((size3d == 0) == (size1d == 0))
-        return fail(error, size3d ? QStringLiteral("file has both LUT_3D_SIZE and LUT_1D_SIZE")
-                                  : QStringLiteral("file has no LUT_3D_SIZE or LUT_1D_SIZE"));
+        return std::unexpected(size3d ? QStringLiteral("file has both LUT_3D_SIZE and LUT_1D_SIZE")
+                                      : QStringLiteral("file has no LUT_3D_SIZE or LUT_1D_SIZE"));
 
     for (int c = 0; c < 3; ++c) {
         if (!(domainMax[c] > domainMin[c]))
-            return fail(error, QStringLiteral("DOMAIN_MAX must be greater than DOMAIN_MIN"));
+            return std::unexpected(QStringLiteral("DOMAIN_MAX must be greater than DOMAIN_MIN"));
     }
 
     CubeLut lut;
@@ -216,8 +209,8 @@ bool parseCube(const QByteArray &data, CubeLut *out, QString *error)
     if (size3d) {
         const size_t n = size_t(size3d);
         if (rows.size() != n * n * n * 3)
-            return fail(error, QStringLiteral("expected %1 data rows, found %2")
-                                   .arg(n * n * n).arg(rows.size() / 3));
+            return std::unexpected(QStringLiteral("expected %1 data rows, found %2")
+                                       .arg(n * n * n).arg(rows.size() / 3));
         lut.size = size3d;
         for (int c = 0; c < 3; ++c) {
             lut.domainMin[c] = float(domainMin[c]);
@@ -229,8 +222,8 @@ bool parseCube(const QByteArray &data, CubeLut *out, QString *error)
     } else {
         const size_t n = size_t(size1d);
         if (rows.size() != n * 3)
-            return fail(error, QStringLiteral("expected %1 data rows, found %2")
-                                   .arg(n).arg(rows.size() / 3));
+            return std::unexpected(QStringLiteral("expected %1 data rows, found %2")
+                                       .arg(n).arg(rows.size() / 3));
         lut.size = kBakeSize;
         lut.rgb.resize(size_t(kBakeSize) * kBakeSize * kBakeSize * 3);
         for (int b = 0; b < kBakeSize; ++b) {
@@ -246,21 +239,20 @@ bool parseCube(const QByteArray &data, CubeLut *out, QString *error)
             }
         }
     }
-    *out = std::move(lut);
-    return true;
+    return lut;
 }
 
-bool loadCubeFile(const QString &path, CubeLut *out, QString *error)
+Expected<CubeLut> loadCubeFile(const QString &path)
 {
     const QFileInfo info(path);
     if (!info.isFile())
-        return fail(error, QStringLiteral("not a file: %1").arg(path));
+        return std::unexpected(QStringLiteral("not a file: %1").arg(path));
     if (info.size() > kMaxFileBytes)
-        return fail(error, QStringLiteral("file is larger than 32 MiB: %1").arg(path));
+        return std::unexpected(QStringLiteral("file is larger than 32 MiB: %1").arg(path));
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly))
-        return fail(error, QStringLiteral("cannot open %1").arg(path));
-    return parseCube(file.readAll(), out, error);
+        return std::unexpected(QStringLiteral("cannot open %1").arg(path));
+    return parseCube(file.readAll());
 }
 
 CubeLut identityLut(int n)
@@ -373,14 +365,13 @@ CachedLut loadLutForPath(const QString &lookId, const QString &path)
 
     CachedLut entry;
     entry.modifiedMs = modifiedMs;
-    CubeLut lut;
-    QString error;
-    if (loadCubeFile(path, &lut, &error)) {
-        auto resampled = std::make_shared<const CubeLut>(resampledLut(lut, kBakeSize));
+    const auto lut = loadCubeFile(path);
+    if (lut) {
+        auto resampled = std::make_shared<const CubeLut>(resampledLut(*lut, kBakeSize));
         entry.baked = std::make_shared<const QByteArray>(bakeTiledRgba8(*resampled));
         entry.lut = std::move(resampled);
     } else {
-        qWarning("CubeLut: cannot use look '%s': %s", qPrintable(lookId), qPrintable(error));
+        qWarning("CubeLut: cannot use look '%s': %s", qPrintable(lookId), qPrintable(lut.error()));
     }
 
     QMutexLocker lock(&cacheMutex());

@@ -36,9 +36,8 @@ bool runTimedExport(const drift::Project &project, const ExportSettings &setting
 
     QElapsedTimer timer;
     timer.start();
-    QString error;
     int lastPct = -1;
-    const bool ok = Exporter::run(project, settings, outPath, &error, [&](double p) {
+    const auto ok = Exporter::run(project, settings, outPath, [&](double p) {
         const int pct = int(p * 100.0);
         if (pct != lastPct && pct % 10 == 0) {
             std::fprintf(stderr, "  %s %d%%\n", qUtf8Printable(label), pct);
@@ -49,7 +48,7 @@ bool runTimedExport(const drift::Project &project, const ExportSettings &setting
     const qint64 ms = timer.elapsed();
 
     if (!ok) {
-        err << label << " failed: " << error << "\n";
+        err << label << " failed: " << ok.error() << "\n";
         return false;
     }
 

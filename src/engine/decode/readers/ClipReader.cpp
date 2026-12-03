@@ -146,7 +146,7 @@ AVPixelFormat hwGetFormat(AVCodecContext *ctx, const AVPixelFormat *pixFmts)
     return pixFmts ? pixFmts[0] : AV_PIX_FMT_NONE;
 }
 
-QImage frameToRgba(const AVFrame *frame, SwsContext *&sws, int targetWidth, int targetHeight,
+QImage frameToRgba(const AVFrame *frame, drift::SwsContextPtr &sws, int targetWidth, int targetHeight,
                    int rotation)
 {
     if (!frame || targetWidth <= 0 || targetHeight <= 0)
@@ -155,26 +155,24 @@ QImage frameToRgba(const AVFrame *frame, SwsContext *&sws, int targetWidth, int 
         return {};
 
     const int flags = swsFlagsForResize(frame->width, frame->height, targetWidth, targetHeight);
-    sws = sws_getCachedContext(sws, frame->width, frame->height,
-                               drift::swsSourceFormat(static_cast<AVPixelFormat>(frame->format)), targetWidth,
-                               targetHeight, AV_PIX_FMT_RGBA, flags, nullptr, nullptr, nullptr);
+    sws.reset(sws_getCachedContext(sws.release(), frame->width, frame->height,
+                                   drift::swsSourceFormat(static_cast<AVPixelFormat>(frame->format)), targetWidth,
+                                   targetHeight, AV_PIX_FMT_RGBA, flags, nullptr, nullptr, nullptr));
     if (!sws)
         return {};
-    drift::configureSwsRange(sws, frame, 1 /* full-range RGB */);
+    drift::configureSwsRange(sws.get(), frame, 1 /* full-range RGB */);
 
-    AVFrame *rgba = av_frame_alloc();
+    const drift::AvFramePtr rgba(av_frame_alloc());
     if (!rgba)
         return {};
 
     rgba->format = AV_PIX_FMT_RGBA;
     rgba->width = targetWidth;
     rgba->height = targetHeight;
-    if (av_frame_get_buffer(rgba, 0) < 0) {
-        av_frame_free(&rgba);
+    if (av_frame_get_buffer(rgba.get(), 0) < 0)
         return {};
-    }
 
-    sws_scale(sws, frame->data, frame->linesize, 0, frame->height, rgba->data, rgba->linesize);
+    sws_scale(sws.get(), frame->data, frame->linesize, 0, frame->height, rgba->data, rgba->linesize);
 
     // Qt's y-axis points down, so a positive angle is the clockwise turn a player would
     // make — which is what displayRotationOf() reports. transformed() allocates its own
@@ -182,13 +180,12 @@ QImage frameToRgba(const AVFrame *frame, SwsContext *&sws, int targetWidth, int 
     // AVFrame that is freed just below.
     QImage image(rgba->data[0], targetWidth, targetHeight, rgba->linesize[0], QImage::Format_RGBA8888);
     const QImage copy = rotation == 0 ? image.copy() : image.transformed(QTransform().rotate(rotation));
-    av_frame_free(&rgba);
     return copy;
 }
 
 // Software preview frames: NV12 at the decode size, still an AVFrame (no packed
 // QByteArray, no CPU rotate). The GL importer honours linesize and applies rotation.
-AVFrame *softwareFrameToNv12(const AVFrame *frame, SwsContext *&sws, int targetWidth, int targetHeight)
+AVFrame *softwareFrameToNv12(const AVFrame *frame, drift::SwsContextPtr &sws, int targetWidth, int targetHeight)
 {
     if (!frame || targetWidth <= 0 || targetHeight <= 0)
         return nullptr;
@@ -205,14 +202,14 @@ AVFrame *softwareFrameToNv12(const AVFrame *frame, SwsContext *&sws, int targetW
         return av_frame_clone(frame);
 
     const int flags = swsPreviewFlagsForResize(frame->width, frame->height, targetWidth, targetHeight);
-    sws = sws_getCachedContext(sws, frame->width, frame->height,
-                               drift::swsSourceFormat(static_cast<AVPixelFormat>(frame->format)), targetWidth,
-                               targetHeight, AV_PIX_FMT_NV12, flags, nullptr, nullptr, nullptr);
+    sws.reset(sws_getCachedContext(sws.release(), frame->width, frame->height,
+                                   drift::swsSourceFormat(static_cast<AVPixelFormat>(frame->format)), targetWidth,
+                                   targetHeight, AV_PIX_FMT_NV12, flags, nullptr, nullptr, nullptr));
     if (!sws)
         return nullptr;
-    drift::configureSwsRange(sws, frame, frame->color_range == AVCOL_RANGE_JPEG ? 1 : 0);
+    drift::configureSwsRange(sws.get(), frame, frame->color_range == AVCOL_RANGE_JPEG ? 1 : 0);
 
-    AVFrame *nv12 = av_frame_alloc();
+    drift::AvFramePtr nv12(av_frame_alloc());
     if (!nv12)
         return nullptr;
     nv12->format = AV_PIX_FMT_NV12;
@@ -221,17 +218,15 @@ AVFrame *softwareFrameToNv12(const AVFrame *frame, SwsContext *&sws, int targetW
     nv12->colorspace = frame->colorspace;
     nv12->color_range = frame->color_range;
     nv12->pts = frame->pts;
-    if (av_frame_get_buffer(nv12, 0) < 0) {
-        av_frame_free(&nv12);
+    if (av_frame_get_buffer(nv12.get(), 0) < 0)
         return nullptr;
-    }
-    sws_scale(sws, frame->data, frame->linesize, 0, frame->height, nv12->data, nv12->linesize);
-    return nv12;
+    sws_scale(sws.get(), frame->data, frame->linesize, 0, frame->height, nv12->data, nv12->linesize);
+    return nv12.release();
 }
 
 // Software preview frames with an alpha plane: RGBA at the decode size, still an AVFrame.
 // The GL importer honours linesize and applies rotation, same as the NV12 path.
-AVFrame *softwareFrameToRgba(const AVFrame *frame, SwsContext *&sws, int targetWidth, int targetHeight)
+AVFrame *softwareFrameToRgba(const AVFrame *frame, drift::SwsContextPtr &sws, int targetWidth, int targetHeight)
 {
     if (!frame || targetWidth <= 0 || targetHeight <= 0)
         return nullptr;
@@ -243,14 +238,14 @@ AVFrame *softwareFrameToRgba(const AVFrame *frame, SwsContext *&sws, int targetW
         return av_frame_clone(frame);
 
     const int flags = swsPreviewFlagsForResize(frame->width, frame->height, targetWidth, targetHeight);
-    sws = sws_getCachedContext(sws, frame->width, frame->height,
-                               drift::swsSourceFormat(static_cast<AVPixelFormat>(frame->format)), targetWidth,
-                               targetHeight, AV_PIX_FMT_RGBA, flags, nullptr, nullptr, nullptr);
+    sws.reset(sws_getCachedContext(sws.release(), frame->width, frame->height,
+                                   drift::swsSourceFormat(static_cast<AVPixelFormat>(frame->format)), targetWidth,
+                                   targetHeight, AV_PIX_FMT_RGBA, flags, nullptr, nullptr, nullptr));
     if (!sws)
         return nullptr;
-    drift::configureSwsRange(sws, frame, 1 /* full-range RGB */);
+    drift::configureSwsRange(sws.get(), frame, 1 /* full-range RGB */);
 
-    AVFrame *rgba = av_frame_alloc();
+    drift::AvFramePtr rgba(av_frame_alloc());
     if (!rgba)
         return nullptr;
     rgba->format = AV_PIX_FMT_RGBA;
@@ -259,12 +254,10 @@ AVFrame *softwareFrameToRgba(const AVFrame *frame, SwsContext *&sws, int targetW
     rgba->colorspace = frame->colorspace;
     rgba->color_range = AVCOL_RANGE_JPEG;
     rgba->pts = frame->pts;
-    if (av_frame_get_buffer(rgba, 0) < 0) {
-        av_frame_free(&rgba);
+    if (av_frame_get_buffer(rgba.get(), 0) < 0)
         return nullptr;
-    }
-    sws_scale(sws, frame->data, frame->linesize, 0, frame->height, rgba->data, rgba->linesize);
-    return rgba;
+    sws_scale(sws.get(), frame->data, frame->linesize, 0, frame->height, rgba->data, rgba->linesize);
+    return rgba.release();
 }
 
 } // namespace
@@ -285,22 +278,11 @@ void ClipReader::teardownVideoDecoder()
     // Hardware surfaces in the cursor belong to the decoder pool; drop them
     // before the context goes away.
     freeVideoCursor();
-    if (m_sws) {
-        sws_freeContext(m_sws);
-        m_sws = nullptr;
-    }
-    if (m_swsNv12) {
-        sws_freeContext(m_swsNv12);
-        m_swsNv12 = nullptr;
-    }
-    if (m_swsRgba) {
-        sws_freeContext(m_swsRgba);
-        m_swsRgba = nullptr;
-    }
-    if (m_videoCtx)
-        avcodec_free_context(&m_videoCtx);
-    if (m_hwDeviceCtx)
-        av_buffer_unref(&m_hwDeviceCtx);
+    m_sws.reset();
+    m_swsNv12.reset();
+    m_swsRgba.reset();
+    m_videoCtx.reset();
+    m_hwDeviceCtx.reset();
     m_hwAccelActive = false;
     m_mediaCodecActive = false;
 #ifdef Q_OS_ANDROID
@@ -880,15 +862,12 @@ void ClipReader::close()
         m_countsForReadAhead = false;
         g_readAheadReaders.fetch_sub(1, std::memory_order_relaxed);
     }
-    if (m_swr)
-        swr_free(&m_swr);
+    m_swr.reset();
 
     teardownVideoDecoder();
 
-    if (m_audioCtx)
-        avcodec_free_context(&m_audioCtx);
-    if (m_fmt)
-        avformat_close_input(&m_fmt);
+    m_audioCtx.reset();
+    m_fmt.reset();
 
     m_videoStream = -1;
     m_audioStream = -1;
@@ -916,15 +895,15 @@ bool ClipReader::open(const QString &path, int audioStreamOrdinal)
     m_path = path;
     m_audioStreamOrdinal = audioStreamOrdinal;
 
-    AVFormatContext *fmt = nullptr;
-    if (openMediaInput(&fmt, path) < 0)
+    AVFormatContext *rawFmt = nullptr;
+    const int openRc = openMediaInput(&rawFmt, path);
+    drift::AvFormatInputPtr fmt(rawFmt);
+    if (openRc < 0)
         return false;
-    if (avformat_find_stream_info(fmt, nullptr) < 0) {
-        avformat_close_input(&fmt);
+    if (avformat_find_stream_info(fmt.get(), nullptr) < 0)
         return false;
-    }
 
-    m_fmt = fmt;
+    m_fmt = std::move(fmt);
     int audioCount = 0;
     for (unsigned i = 0; i < m_fmt->nb_streams; ++i) {
         const AVMediaType type = m_fmt->streams[i]->codecpar->codec_type;
@@ -965,10 +944,8 @@ void ClipReader::setAudioStreamOrdinal(int ordinal)
     if (!m_fmt)
         return;
 
-    if (m_audioCtx)
-        avcodec_free_context(&m_audioCtx);
-    if (m_swr)
-        swr_free(&m_swr);
+    m_audioCtx.reset();
+    m_swr.reset();
     m_audioStream = -1;
     m_audioPositioned = false;
     m_audioNextPtsUs = 0;
@@ -1014,12 +991,12 @@ bool ClipReader::openSoftwareVideoDecoder()
     if (!codec)
         return false;
 
-    m_videoCtx = avcodec_alloc_context3(codec);
+    m_videoCtx.reset(avcodec_alloc_context3(codec));
     if (!m_videoCtx)
         return false;
 
-    if (avcodec_parameters_to_context(m_videoCtx, par) < 0) {
-        avcodec_free_context(&m_videoCtx);
+    if (avcodec_parameters_to_context(m_videoCtx.get(), par) < 0) {
+        m_videoCtx.reset();
         return false;
     }
 
@@ -1033,8 +1010,8 @@ bool ClipReader::openSoftwareVideoDecoder()
     m_videoCtx->thread_count = qBound(1, cores / streams, qMin(8, cores));
     m_videoCtx->thread_type = FF_THREAD_FRAME | FF_THREAD_SLICE;
 
-    if (avcodec_open2(m_videoCtx, codec, nullptr) < 0) {
-        avcodec_free_context(&m_videoCtx);
+    if (avcodec_open2(m_videoCtx.get(), codec, nullptr) < 0) {
+        m_videoCtx.reset();
         return false;
     }
 
@@ -1135,34 +1112,33 @@ bool ClipReader::openHardwareDecoderWith(drift::hwaccel::Backend backend)
     installRecordingLogCallback();
     if (type == AV_HWDEVICE_TYPE_CUDA || type == AV_HWDEVICE_TYPE_VAAPI
         || type == AV_HWDEVICE_TYPE_D3D11VA) {
-        m_hwDeviceCtx = sharedHwDevice(type, drift::hwaccel::deviceString(type));
+        m_hwDeviceCtx.reset(sharedHwDevice(type, drift::hwaccel::deviceString(type)));
         if (!m_hwDeviceCtx)
             return false;
     } else {
         const QByteArray device = drift::hwaccel::deviceString(type);
-        if (av_hwdevice_ctx_create(&m_hwDeviceCtx, type,
-                                   device.isEmpty() ? nullptr : device.constData(), nullptr, 0)
-            < 0) {
-            if (m_hwDeviceCtx)
-                av_buffer_unref(&m_hwDeviceCtx);
+        AVBufferRef *rawDevice = nullptr;
+        const int deviceRc = av_hwdevice_ctx_create(&rawDevice, type,
+                                                    device.isEmpty() ? nullptr : device.constData(), nullptr, 0);
+        m_hwDeviceCtx.reset(rawDevice);
+        if (deviceRc < 0)
             return false;
-        }
     }
 
-    m_videoCtx = avcodec_alloc_context3(codec);
+    m_videoCtx.reset(avcodec_alloc_context3(codec));
     if (!m_videoCtx) {
-        av_buffer_unref(&m_hwDeviceCtx);
+        m_hwDeviceCtx.reset();
         return false;
     }
 
-    if (avcodec_parameters_to_context(m_videoCtx, par) < 0) {
-        avcodec_free_context(&m_videoCtx);
-        av_buffer_unref(&m_hwDeviceCtx);
+    if (avcodec_parameters_to_context(m_videoCtx.get(), par) < 0) {
+        m_videoCtx.reset();
+        m_hwDeviceCtx.reset();
         return false;
     }
 
     m_hwPixFmt = pixFmt;
-    m_videoCtx->hw_device_ctx = av_buffer_ref(m_hwDeviceCtx);
+    m_videoCtx->hw_device_ctx = av_buffer_ref(m_hwDeviceCtx.get());
     m_hwFormatRequest = {};
     m_hwFormatRequest.pixFmt = pixFmt;
 #if defined(Q_OS_WIN) || defined(Q_OS_LINUX)
@@ -1177,9 +1153,9 @@ bool ClipReader::openHardwareDecoderWith(drift::hwaccel::Backend backend)
     // the decoder stalls once those refs are outstanding.
     m_videoCtx->extra_hw_frames = kHwExtraFrames;
 
-    if (avcodec_open2(m_videoCtx, codec, nullptr) < 0) {
-        avcodec_free_context(&m_videoCtx);
-        av_buffer_unref(&m_hwDeviceCtx);
+    if (avcodec_open2(m_videoCtx.get(), codec, nullptr) < 0) {
+        m_videoCtx.reset();
+        m_hwDeviceCtx.reset();
         m_hwPixFmt = AV_PIX_FMT_NONE;
         return false;
     }
@@ -1306,12 +1282,12 @@ bool ClipReader::tryOpenMediaCodecDecoder(HardwareDecodeMode mode)
         }
     }
 
-    m_videoCtx = avcodec_alloc_context3(codec);
+    m_videoCtx.reset(avcodec_alloc_context3(codec));
     if (!m_videoCtx)
         return false;
 
-    if (avcodec_parameters_to_context(m_videoCtx, par) < 0) {
-        avcodec_free_context(&m_videoCtx);
+    if (avcodec_parameters_to_context(m_videoCtx.get(), par) < 0) {
+        m_videoCtx.reset();
         return false;
     }
 
@@ -1359,11 +1335,11 @@ bool ClipReader::tryOpenMediaCodecDecoder(HardwareDecodeMode mode)
     }
 
     // Unsupported profile or dimensions, no decoder instance free, or no MediaCodec at all.
-    if (avcodec_open2(m_videoCtx, codec, nullptr) < 0) {
+    if (avcodec_open2(m_videoCtx.get(), codec, nullptr) < 0) {
         // A surface the driver will not take is worth one retry without it before giving up on
         // hardware entirely — the surfaceless path is what shipped and still works.
         const bool hadSurface = m_mcSurfaceMode;
-        avcodec_free_context(&m_videoCtx);
+        m_videoCtx.reset();
         m_mcImages.reset();
         m_mcSurfaceMode = false;
         if (hadSurface) {
@@ -1455,14 +1431,12 @@ bool ClipReader::ensureVideoDecoder()
 
 void ClipReader::teardownHwScaler()
 {
-    if (m_vppGraph)
-        avfilter_graph_free(&m_vppGraph);
+    m_vppGraph.reset();
     m_vppSrc = nullptr;
     m_vppSink = nullptr;
-    if (m_vppFramesCtx)
-        av_buffer_unref(&m_vppFramesCtx);
-    av_frame_free(&m_vppScaled);
-    av_frame_free(&m_swFrame);
+    m_vppFramesCtx.reset();
+    m_vppScaled.reset();
+    m_swFrame.reset();
     m_vppW = 0;
     m_vppH = 0;
 }
@@ -1500,13 +1474,13 @@ bool ClipReader::ensureHwScaler(const AVFrame *hwFrame, int targetWidth, int tar
     for (const QByteArray &scaleArgs : args) {
         teardownHwScaler();
 
-        m_vppGraph = avfilter_graph_alloc();
-        m_vppScaled = av_frame_alloc();
-        m_swFrame = av_frame_alloc();
+        m_vppGraph.reset(avfilter_graph_alloc());
+        m_vppScaled.reset(av_frame_alloc());
+        m_swFrame.reset(av_frame_alloc());
         if (!m_vppGraph || !m_vppScaled || !m_swFrame)
             continue;
 
-        m_vppSrc = avfilter_graph_alloc_filter(m_vppGraph, bufferFilter, "in");
+        m_vppSrc = avfilter_graph_alloc_filter(m_vppGraph.get(), bufferFilter, "in");
         if (!m_vppSrc)
             continue;
 
@@ -1525,15 +1499,15 @@ bool ClipReader::ensureHwScaler(const AVFrame *hwFrame, int targetWidth, int tar
 
         AVFilterContext *scale = nullptr;
         if (avfilter_graph_create_filter(&scale, scaleFilter, "vpp", scaleArgs.constData(), nullptr,
-                                         m_vppGraph)
+                                         m_vppGraph.get())
                 < 0
-            || avfilter_graph_create_filter(&m_vppSink, sinkFilter, "out", nullptr, nullptr, m_vppGraph)
+            || avfilter_graph_create_filter(&m_vppSink, sinkFilter, "out", nullptr, nullptr, m_vppGraph.get())
                 < 0
             || avfilter_link(m_vppSrc, 0, scale, 0) < 0 || avfilter_link(scale, 0, m_vppSink, 0) < 0
-            || avfilter_graph_config(m_vppGraph, nullptr) < 0)
+            || avfilter_graph_config(m_vppGraph.get(), nullptr) < 0)
             continue;
 
-        m_vppFramesCtx = av_buffer_ref(hwFrame->hw_frames_ctx);
+        m_vppFramesCtx.reset(av_buffer_ref(hwFrame->hw_frames_ctx));
         m_vppW = targetWidth;
         m_vppH = targetHeight;
         return true;
@@ -1560,12 +1534,12 @@ const AVFrame *ClipReader::scaleHwFrame(const AVFrame *hwFrame, int targetWidth,
     if (!ensureHwScaler(hwFrame, targetWidth, targetHeight))
         return hwFrame;
 
-    av_frame_unref(m_vppScaled);
+    av_frame_unref(m_vppScaled.get());
     if (av_buffersrc_add_frame_flags(m_vppSrc, const_cast<AVFrame *>(hwFrame),
                                      AV_BUFFERSRC_FLAG_KEEP_REF)
             >= 0
-        && av_buffersink_get_frame(m_vppSink, m_vppScaled) >= 0)
-        return m_vppScaled;
+        && av_buffersink_get_frame(m_vppSink, m_vppScaled.get()) >= 0)
+        return m_vppScaled.get();
 
     m_hwScalerFailed = true;
     teardownHwScaler();
@@ -1579,18 +1553,18 @@ AVFrame *ClipReader::hwFrameToSoftware(const AVFrame *hwFrame, int targetWidth, 
         return nullptr;
 
     if (!m_swFrame) {
-        m_swFrame = av_frame_alloc();
+        m_swFrame.reset(av_frame_alloc());
         if (!m_swFrame)
             return nullptr;
     }
-    av_frame_unref(m_swFrame);
-    if (av_hwframe_transfer_data(m_swFrame, scaled, 0) < 0) {
-        av_frame_unref(m_swFrame);
+    av_frame_unref(m_swFrame.get());
+    if (av_hwframe_transfer_data(m_swFrame.get(), scaled, 0) < 0) {
+        av_frame_unref(m_swFrame.get());
         return nullptr;
     }
-    if (scaled == m_vppScaled)
-        av_frame_unref(m_vppScaled);
-    return m_swFrame;
+    if (scaled == m_vppScaled.get())
+        av_frame_unref(m_vppScaled.get());
+    return m_swFrame.get();
 }
 
 bool ClipReader::transferHwFrameToImage(const AVFrame *hwFrame, QImage &out, int targetWidth, int targetHeight)
@@ -1657,21 +1631,21 @@ bool ClipReader::convertFramePreview(const AVFrame *frame, PreviewVideoFrame &ou
             if (g_vaapiImportRefused.load(std::memory_order_relaxed) || fc->sw_format != AV_PIX_FMT_NV12) {
                 AVFrame *converted = nullptr;
                 if (!m_swFrame)
-                    m_swFrame = av_frame_alloc();
-                if (m_swFrame && av_hwframe_transfer_data(m_swFrame, scaled, 0) >= 0)
-                    converted = softwareFrameToNv12(m_swFrame, m_swsNv12, targetWidth, targetHeight);
+                    m_swFrame.reset(av_frame_alloc());
+                if (m_swFrame && av_hwframe_transfer_data(m_swFrame.get(), scaled, 0) >= 0)
+                    converted = softwareFrameToNv12(m_swFrame.get(), m_swsNv12, targetWidth, targetHeight);
                 if (m_swFrame)
-                    av_frame_unref(m_swFrame);
-                if (scaled == m_vppScaled)
-                    av_frame_unref(m_vppScaled);
+                    av_frame_unref(m_swFrame.get());
+                if (scaled == m_vppScaled.get())
+                    av_frame_unref(m_vppScaled.get());
                 out = takePreviewFrame(converted, effectiveRotation());
                 return out.isValid();
             }
             drift::hwaccel::syncVaapiFrame(scaled);
         }
         out = makePreviewFrame(scaled, effectiveRotation());
-        if (scaled == m_vppScaled)
-            av_frame_unref(m_vppScaled);
+        if (scaled == m_vppScaled.get())
+            av_frame_unref(m_vppScaled.get());
         return out.isValid();
     }
 
@@ -1694,15 +1668,15 @@ bool ClipReader::ensureAudioDecoder()
     if (!codec)
         return false;
 
-    m_audioCtx = avcodec_alloc_context3(codec);
+    m_audioCtx.reset(avcodec_alloc_context3(codec));
     if (!m_audioCtx)
         return false;
-    if (avcodec_parameters_to_context(m_audioCtx, par) < 0) {
-        avcodec_free_context(&m_audioCtx);
+    if (avcodec_parameters_to_context(m_audioCtx.get(), par) < 0) {
+        m_audioCtx.reset();
         return false;
     }
-    if (avcodec_open2(m_audioCtx, codec, nullptr) < 0) {
-        avcodec_free_context(&m_audioCtx);
+    if (avcodec_open2(m_audioCtx.get(), codec, nullptr) < 0) {
+        m_audioCtx.reset();
         return false;
     }
     return true;
@@ -1718,12 +1692,12 @@ bool ClipReader::seekVideoStream(drift::TimeUs sourceUs)
     const int64_t targetTs = av_rescale_q(sourceUs, {1, AV_TIME_BASE}, stream->time_base) + startTs;
     // A seek invalidates decoder surfaces held in the cover/peek cursor.
     clearVideoCursor();
-    if (av_seek_frame(m_fmt, m_videoStream, targetTs, AVSEEK_FLAG_BACKWARD) < 0) {
+    if (av_seek_frame(m_fmt.get(), m_videoStream, targetTs, AVSEEK_FLAG_BACKWARD) < 0) {
         if (sourceUs > 0)
             return false;
-        av_seek_frame(m_fmt, m_videoStream, 0, AVSEEK_FLAG_BACKWARD);
+        av_seek_frame(m_fmt.get(), m_videoStream, 0, AVSEEK_FLAG_BACKWARD);
     }
-    avcodec_flush_buffers(m_videoCtx);
+    avcodec_flush_buffers(m_videoCtx.get());
     m_videoPositioned = true;
     return true;
 }
@@ -1736,11 +1710,10 @@ bool ClipReader::seekAudioStream(drift::TimeUs sourceUs)
     AVStream *stream = m_fmt->streams[m_audioStream];
     const int64_t startTs = stream->start_time != AV_NOPTS_VALUE ? stream->start_time : 0;
     const int64_t targetTs = av_rescale_q(sourceUs, {1, AV_TIME_BASE}, stream->time_base) + startTs;
-    if (av_seek_frame(m_fmt, m_audioStream, targetTs, AVSEEK_FLAG_BACKWARD) < 0)
+    if (av_seek_frame(m_fmt.get(), m_audioStream, targetTs, AVSEEK_FLAG_BACKWARD) < 0)
         return false;
-    avcodec_flush_buffers(m_audioCtx);
-    if (m_swr)
-        swr_free(&m_swr);
+    avcodec_flush_buffers(m_audioCtx.get());
+    m_swr.reset();
     return true;
 }
 
@@ -1777,9 +1750,9 @@ drift::TimeUs ClipReader::videoPtsToUs(const AVFrame *frame) const
 void ClipReader::clearVideoCursor()
 {
     if (m_coverFrame)
-        av_frame_unref(m_coverFrame);
+        av_frame_unref(m_coverFrame.get());
     if (m_peekFrame)
-        av_frame_unref(m_peekFrame);
+        av_frame_unref(m_peekFrame.get());
     m_hasCover = false;
     m_hasPeek = false;
     m_coverPtsUs = 0;
@@ -1788,8 +1761,8 @@ void ClipReader::clearVideoCursor()
 
 void ClipReader::freeVideoCursor()
 {
-    av_frame_free(&m_coverFrame);
-    av_frame_free(&m_peekFrame);
+    m_coverFrame.reset();
+    m_peekFrame.reset();
     m_hasCover = false;
     m_hasPeek = false;
     m_coverPtsUs = 0;
@@ -1806,7 +1779,7 @@ void ClipReader::promotePeekToCover()
     if (!m_hasPeek)
         return;
     if (m_coverFrame)
-        av_frame_unref(m_coverFrame);
+        av_frame_unref(m_coverFrame.get());
     std::swap(m_coverFrame, m_peekFrame);
     m_coverPtsUs = m_peekPtsUs;
     m_hasCover = true;
@@ -1814,17 +1787,17 @@ void ClipReader::promotePeekToCover()
     m_peekPtsUs = 0;
 }
 
-bool ClipReader::refVideoFrame(AVFrame *&dst, const AVFrame *src)
+bool ClipReader::refVideoFrame(drift::AvFramePtr &dst, const AVFrame *src)
 {
     if (!src)
         return false;
     if (!dst) {
-        dst = av_frame_alloc();
+        dst.reset(av_frame_alloc());
         if (!dst)
             return false;
     }
-    av_frame_unref(dst);
-    return av_frame_ref(dst, src) >= 0;
+    av_frame_unref(dst.get());
+    return av_frame_ref(dst.get(), src) >= 0;
 }
 
 bool ClipReader::advanceVideoTo(drift::TimeUs sourceUs, bool *hwFailure,
@@ -1848,11 +1821,9 @@ bool ClipReader::advanceVideoTo(drift::TimeUs sourceUs, bool *hwFailure,
     if (needSeek && !seekVideoStream(sourceUs))
         return false;
 
-    AVPacket *packet = av_packet_alloc();
-    AVFrame *frame = av_frame_alloc();
+    drift::AvPacketPtr packet(av_packet_alloc());
+    drift::AvFramePtr frame(av_frame_alloc());
     if (!packet || !frame) {
-        av_frame_free(&frame);
-        av_packet_free(&packet);
         return false;
     }
 
@@ -1872,14 +1843,14 @@ bool ClipReader::advanceVideoTo(drift::TimeUs sourceUs, bool *hwFailure,
 
     auto receiveFrames = [&] {
         while (!done) {
-            const int rc = avcodec_receive_frame(m_videoCtx, frame);
+            const int rc = avcodec_receive_frame(m_videoCtx.get(), frame.get());
             if (rc == AVERROR(EAGAIN) || rc == AVERROR_EOF)
                 break;
             if (rc < 0) {
                 // VAAPI often fails here with "hardware accelerator failed to
                 // decode picture". The frame may be partially initialized —
                 // unref before any further use or free.
-                av_frame_unref(frame);
+                av_frame_unref(frame.get());
                 markHwFailure(QStringLiteral("receiving a frame failed: %1").arg(avErrorText(rc)));
                 break;
             }
@@ -1889,11 +1860,11 @@ bool ClipReader::advanceVideoTo(drift::TimeUs sourceUs, bool *hwFailure,
             // buffer instead: that releases the slot immediately and severs the frame from the
             // decoder, which is what lets the cache hold several of them and lets a seek flush
             // freely. Everything below is unchanged and simply operates on `decoded`.
-            AVFrame *decoded = frame;
+            AVFrame *decoded = frame.get();
 #ifdef Q_OS_ANDROID
             if (m_mcSurfaceMode) {
-                const bool latched = latchMediaCodecFrame(frame);
-                av_frame_unref(frame);
+                const bool latched = latchMediaCodecFrame(frame.get());
+                av_frame_unref(frame.get());
                 if (!latched) {
                     markHwFailure(QStringLiteral("latching a MediaCodec output buffer failed"));
                     break;
@@ -1934,16 +1905,16 @@ bool ClipReader::advanceVideoTo(drift::TimeUs sourceUs, bool *hwFailure,
 
     bool eof = false;
     while (!done) {
-        if (av_read_frame(m_fmt, packet) < 0) {
+        if (av_read_frame(m_fmt.get(), packet.get()) < 0) {
             eof = true;
             break;
         }
         if (packet->stream_index != m_videoStream) {
-            av_packet_unref(packet);
+            av_packet_unref(packet.get());
             continue;
         }
 
-        int sendRc = avcodec_send_packet(m_videoCtx, packet);
+        int sendRc = avcodec_send_packet(m_videoCtx.get(), packet.get());
         // MediaCodec's input queue is finite, so EAGAIN here is routine rather than the
         // cannot-happen it is for a software decoder — and dropping the packet would corrupt
         // every frame up to the next keyframe. Drain, resend, and if it still will not fit,
@@ -1951,11 +1922,11 @@ bool ClipReader::advanceVideoTo(drift::TimeUs sourceUs, bool *hwFailure,
         if (sendRc == AVERROR(EAGAIN) && m_mediaCodecActive) {
             receiveFrames();
             if (!done)
-                sendRc = avcodec_send_packet(m_videoCtx, packet);
+                sendRc = avcodec_send_packet(m_videoCtx.get(), packet.get());
             if (sendRc == AVERROR(EAGAIN))
                 droppedPacket = true;
         }
-        av_packet_unref(packet);
+        av_packet_unref(packet.get());
         if (sendRc == AVERROR(EAGAIN)) {
             // Decoder is full; drain below then retry is handled by the next read.
             // Fall through to receive.
@@ -1974,16 +1945,15 @@ bool ClipReader::advanceVideoTo(drift::TimeUs sourceUs, bool *hwFailure,
     // has always drained here; the video path did not.
     bool drained = false;
     if (eof && !done && !sawHwFailure) {
-        avcodec_send_packet(m_videoCtx, nullptr);
+        avcodec_send_packet(m_videoCtx.get(), nullptr);
         receiveFrames();
         // Leaves the decoder usable; the demuxer is at EOF, so the next call has to seek.
-        avcodec_flush_buffers(m_videoCtx);
+        avcodec_flush_buffers(m_videoCtx.get());
         drained = true;
     }
 
-    av_frame_unref(frame);
-    av_frame_free(&frame);
-    av_packet_free(&packet);
+    frame.reset();
+    packet.reset();
 
     if (sawHwFailure) {
         if (hwFailure)
@@ -2028,7 +1998,7 @@ bool ClipReader::decodeVideoFrameAtOnce(drift::TimeUs sourceUs, QImage &out, int
         return false;
 
     QImage converted;
-    if (!convertFrame(m_coverFrame, converted, m_decodeW, m_decodeH)) {
+    if (!convertFrame(m_coverFrame.get(), converted, m_decodeW, m_decodeH)) {
         if (m_hwAccelActive
             && (m_coverFrame->format == m_hwPixFmt
                 || isHardwarePixelFormat(static_cast<AVPixelFormat>(m_coverFrame->format)))) {
@@ -2096,7 +2066,7 @@ bool ClipReader::decodePreviewVideoFrameAtOnce(drift::TimeUs sourceUs, PreviewVi
         return false;
 
     PreviewVideoFrame converted;
-    if (!convertFramePreview(m_coverFrame, converted, m_decodeW, m_decodeH)) {
+    if (!convertFramePreview(m_coverFrame.get(), converted, m_decodeW, m_decodeH)) {
         if (m_hwAccelActive
             && (m_coverFrame->format == m_hwPixFmt
                 || isHardwarePixelFormat(static_cast<AVPixelFormat>(m_coverFrame->format)))) {
@@ -2223,7 +2193,7 @@ bool ClipReader::decodePreviewVideoFrameApprox(drift::TimeUs sourceUs, PreviewVi
         return false;
 
     PreviewVideoFrame converted;
-    if (!convertFramePreview(m_coverFrame, converted, m_decodeW, m_decodeH)) {
+    if (!convertFramePreview(m_coverFrame.get(), converted, m_decodeW, m_decodeH)) {
         if (m_hwAccelActive
             && (m_coverFrame->format == m_hwPixFmt
                 || isHardwarePixelFormat(static_cast<AVPixelFormat>(m_coverFrame->format)))) {
@@ -2322,22 +2292,21 @@ int ClipReader::readAudioInterleaved(drift::TimeUs sourceStartUs, int sampleCoun
 
     if (!m_swr) {
         AVChannelLayout outLayout = AV_CHANNEL_LAYOUT_STEREO;
-        if (swr_alloc_set_opts2(&m_swr, &outLayout, AV_SAMPLE_FMT_FLT, outputSampleRate,
-                                &m_audioCtx->ch_layout, static_cast<AVSampleFormat>(m_audioCtx->sample_fmt),
-                                m_audioCtx->sample_rate, 0, nullptr)
-                < 0
-            || swr_init(m_swr) < 0) {
-            if (m_swr)
-                swr_free(&m_swr);
+        SwrContext *rawSwr = nullptr;
+        const int swrRc = swr_alloc_set_opts2(&rawSwr, &outLayout, AV_SAMPLE_FMT_FLT, outputSampleRate,
+                                              &m_audioCtx->ch_layout,
+                                              static_cast<AVSampleFormat>(m_audioCtx->sample_fmt),
+                                              m_audioCtx->sample_rate, 0, nullptr);
+        m_swr.reset(rawSwr);
+        if (swrRc < 0 || swr_init(m_swr.get()) < 0) {
+            m_swr.reset();
             return 0;
         }
     }
 
-    AVPacket *packet = av_packet_alloc();
-    AVFrame *frame = av_frame_alloc();
+    drift::AvPacketPtr packet(av_packet_alloc());
+    drift::AvFramePtr frame(av_frame_alloc());
     if (!packet || !frame) {
-        av_frame_free(&frame);
-        av_packet_free(&packet);
         return 0;
     }
 
@@ -2346,30 +2315,30 @@ int ClipReader::readAudioInterleaved(drift::TimeUs sourceStartUs, int sampleCoun
     bool sentFlush = false;
 
     while (m_audioLeftover.size() < sampleCount * 2) {
-        const int rc = avcodec_receive_frame(m_audioCtx, frame);
+        const int rc = avcodec_receive_frame(m_audioCtx.get(), frame.get());
         if (rc == AVERROR(EAGAIN)) {
             if (sentFlush)
                 break;
-            if (av_read_frame(m_fmt, packet) < 0) {
-                avcodec_send_packet(m_audioCtx, nullptr); // drain the decoder at EOF
+            if (av_read_frame(m_fmt.get(), packet.get()) < 0) {
+                avcodec_send_packet(m_audioCtx.get(), nullptr); // drain the decoder at EOF
                 sentFlush = true;
                 continue;
             }
             if (packet->stream_index != m_audioStream) {
-                av_packet_unref(packet);
+                av_packet_unref(packet.get());
                 continue;
             }
-            avcodec_send_packet(m_audioCtx, packet);
-            av_packet_unref(packet);
+            avcodec_send_packet(m_audioCtx.get(), packet.get());
+            av_packet_unref(packet.get());
             continue;
         }
         if (rc < 0) { // AVERROR_EOF or a decode error
-            av_frame_unref(frame);
+            av_frame_unref(frame.get());
             break;
         }
 
         if (alignToStart) {
-            const drift::TimeUs framePtsUs = audioPtsToUs(frame);
+            const drift::TimeUs framePtsUs = audioPtsToUs(frame.get());
             m_audioNextPtsUs = framePtsUs;
             if (sourceStartUs > framePtsUs)
                 pendingDrop = static_cast<int>(((sourceStartUs - framePtsUs) * outputSampleRate)
@@ -2377,10 +2346,10 @@ int ClipReader::readAudioInterleaved(drift::TimeUs sourceStartUs, int sampleCoun
             alignToStart = false;
         }
 
-        const int maxOut = swr_get_out_samples(m_swr, frame->nb_samples);
+        const int maxOut = swr_get_out_samples(m_swr.get(), frame->nb_samples);
         scratch.resize(maxOut * 2);
         uint8_t *outData[1] = {reinterpret_cast<uint8_t *>(scratch.data())};
-        const int converted = swr_convert(m_swr, outData, maxOut,
+        const int converted = swr_convert(m_swr.get(), outData, maxOut,
                                           const_cast<const uint8_t **>(frame->data), frame->nb_samples);
         if (converted <= 0)
             continue;
@@ -2396,9 +2365,8 @@ int ClipReader::readAudioInterleaved(drift::TimeUs sourceStartUs, int sampleCoun
             m_audioLeftover.append(scratch[i]);
     }
 
-    av_frame_unref(frame);
-    av_frame_free(&frame);
-    av_packet_free(&packet);
+    frame.reset();
+    packet.reset();
 
     const int outFrames = qMin(sampleCount, static_cast<int>(m_audioLeftover.size() / 2));
     if (outFrames > 0) {

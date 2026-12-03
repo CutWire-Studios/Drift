@@ -163,8 +163,9 @@ bool windowingMatches(const QJsonObject &obj)
     return true;
 }
 
-bool discoverRoot(ModelRoot *out, QString *why)
+Expected<ModelRoot> discoverRoot()
 {
+    QString why;
     const QStringList roots = PackageSearchPaths::defaultSearchPaths(
         QStringLiteral("DRIFT_DEPTH_MODEL_DIR"), QStringLiteral("models/depth"),
         QStringLiteral("depth-model"));
@@ -174,10 +175,9 @@ bool discoverRoot(ModelRoot *out, QString *why)
             continue;
         const QJsonObject obj = QJsonDocument::fromJson(f.readAll()).object();
         if (!windowingMatches(obj)) {
-            if (why)
-                *why = QStringLiteral("The depth model in %1 was exported with windowing this "
-                                      "version of Drift does not support.")
-                           .arg(root);
+            why = QStringLiteral("The depth model in %1 was exported with windowing this "
+                                 "version of Drift does not support.")
+                      .arg(root);
             continue;
         }
 
@@ -209,10 +209,9 @@ bool discoverRoot(ModelRoot *out, QString *why)
             m.mean[size_t(c)] = float(mean.at(c).toDouble());
             m.std[size_t(c)] = float(std.at(c).toDouble());
         }
-        *out = m;
-        return true;
+        return m;
     }
-    return false;
+    return std::unexpected(why);
 }
 
 } // namespace
@@ -241,15 +240,19 @@ bool VdaDepth::Impl::ensureLoaded()
         return false;
     }
 
-    QString why;
-    if (!discoverRoot(&root, &why)) {
-        error = why.isEmpty() ? QStringLiteral("Depth model not found. Install the Depth addon, or "
-                                               "set DRIFT_DEPTH_MODEL_DIR.")
-                              : why;
+    const auto discovered = discoverRoot();
+    if (!discovered) {
+        error = discovered.error().isEmpty()
+            ? QStringLiteral("Depth model not found. Install the Depth addon, or "
+                             "set DRIFT_DEPTH_MODEL_DIR.")
+            : discovered.error();
         return false;
     }
-    if (!drift::ort::ensureLoaded(&error))
+    root = *discovered;
+    if (const auto rt = drift::ort::ensureLoaded(); !rt) {
+        error = rt.error();
         return false;
+    }
 
     // fp16 only pays on a GPU provider; on CPU ONNX Runtime runs a half graph through inserted
     // casts and it measured about 30% slower than fp32.
@@ -257,9 +260,8 @@ bool VdaDepth::Impl::ensureLoaded()
     const ModelFiles files = wantHalf || root.fp32.encoder.isEmpty() ? root.fp16 : root.fp32;
 
     Ort::Env &env = drift::ort::env();
-    QString loadError;
-    const bool built = drift::ort::buildSessions(
-        env, "depth", false, &loadError, [&](Ort::SessionOptions &opts) {
+    const auto built = drift::ort::buildSessions(
+        env, "depth", false, [&](Ort::SessionOptions &opts) {
             encoder = std::make_unique<Ort::Session>(
                 env, ortPath(QDir(root.dir).filePath(files.encoder)).c_str(), opts);
             head = std::make_unique<Ort::Session>(
@@ -268,7 +270,7 @@ bool VdaDepth::Impl::ensureLoaded()
     if (!built) {
         encoder.reset();
         head.reset();
-        failed = error = QStringLiteral("Failed to load the depth model: ") + loadError;
+        failed = error = QStringLiteral("Failed to load the depth model: ") + built.error();
         return false;
     }
 
@@ -503,8 +505,7 @@ VdaDepth &VdaDepth::instance()
 
 bool VdaDepth::modelPresent()
 {
-    ModelRoot root;
-    return discoverRoot(&root, nullptr);
+    return discoverRoot().has_value();
 }
 
 bool VdaDepth::available()

@@ -334,34 +334,30 @@ QString exportTargetProblem(const QUrl &url, const QString &path)
     return {};
 }
 
-bool commitWriteTarget(const QString &staged, const QUrl &url,
-                       const std::function<bool(qint64, qint64)> &progress, QString *error)
+[[nodiscard]] Expected<> commitWriteTarget(const QString &staged, const QUrl &url,
+                                           const std::function<bool(qint64, qint64)> &progress)
 {
     Q_UNUSED(staged);
     Q_UNUSED(url);
     Q_UNUSED(progress);
-    Q_UNUSED(error);
 #ifdef Q_OS_ANDROID
     if (AndroidUri::isContentUri(url)) {
         constexpr qint64 kChunk = 1024 * 1024;
         QFile src(staged);
         std::unique_ptr<QFile> dst = AndroidUri::openForWrite(url);
         if (!dst || !src.open(QIODevice::ReadOnly)) {
-            *error = QStringLiteral("Could not write to the location you picked");
-            return false;
+            return std::unexpected(QStringLiteral("Could not write to the location you picked"));
         }
 
         const qint64 total = src.size();
         qint64 done = 0;
         for (QByteArray chunk = src.read(kChunk); !chunk.isEmpty(); chunk = src.read(kChunk)) {
             if (dst->write(chunk) != chunk.size()) {
-                *error = dst->errorString();
-                return false;
+                return std::unexpected(dst->errorString());
             }
             done += chunk.size();
             if (progress && !progress(done, total)) {
-                *error = QStringLiteral("Cancelled");
-                return false;
+                return std::unexpected(QStringLiteral("Cancelled"));
             }
         }
         // The staged file is the only other copy, so it must not be unlinked until the
@@ -370,23 +366,20 @@ bool commitWriteTarget(const QString &staged, const QUrl &url,
         // destruction, and a cloud-backed DocumentsProvider commits the upload when the
         // ParcelFileDescriptor closes. Both of those failures used to be reported as success.
         if (src.error() != QFile::NoError) {
-            *error = src.errorString();
-            return false;
+            return std::unexpected(src.errorString());
         }
         if (!dst->flush()) {
-            *error = dst->errorString();
-            return false;
+            return std::unexpected(dst->errorString());
         }
         dst->close();
         if (dst->error() != QFile::NoError) {
-            *error = dst->errorString();
-            return false;
+            return std::unexpected(dst->errorString());
         }
         src.close();
         QFile::remove(staged);
     }
 #endif
-    return true;
+    return {};
 }
 
 // `deleteDestination` disposes of the document the output was headed for, not just the staging

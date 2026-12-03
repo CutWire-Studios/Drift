@@ -23,15 +23,12 @@ QString trDenoise(const char *text)
 
 } // namespace
 
-bool denoiseAudioRange(const QString &input, TimeUs inUs, TimeUs outUs, const QString &outputFlac,
-                       QString *error, const std::function<bool(double)> &onProgress,
-                       const QString &originalFlac)
+Expected<> denoiseAudioRange(const QString &input, TimeUs inUs, TimeUs outUs,
+                             const QString &outputFlac,
+                             const std::function<bool(double)> &onProgress,
+                             const QString &originalFlac)
 {
-    const auto fail = [&](const QString &message) {
-        if (error)
-            *error = message;
-        return false;
-    };
+    const auto fail = [&](const QString &message) { return std::unexpected(message); };
     bool cancelled = false;
     const auto report = [&](double fraction) {
         if (onProgress && !onProgress(std::clamp(fraction, 0.0, 1.0)))
@@ -74,13 +71,14 @@ bool denoiseAudioRange(const QString &input, TimeUs inUs, TimeUs outUs, const QS
     // Written before the model runs so a cancel still leaves nothing half-made.
     if (!originalFlac.isEmpty()) {
         AudioFileWriter orig;
-        QString writeError;
-        if (!orig.open(originalFlac, rate, 2, &writeError))
-            return fail(writeError);
-        if (!orig.writeFrames(interleaved.data(), int(have), &writeError)
-            || !orig.finish(&writeError)) {
+        if (const auto opened = orig.open(originalFlac, rate, 2); !opened)
+            return fail(opened.error());
+        auto written = orig.writeFrames(interleaved.data(), int(have));
+        if (written)
+            written = orig.finish();
+        if (!written) {
             orig.abort();
-            return fail(writeError);
+            return fail(written.error());
         }
     }
 
@@ -102,17 +100,18 @@ bool denoiseAudioRange(const QString &input, TimeUs inUs, TimeUs outUs, const QS
     if (!report(0.95))
         return fail(cancelMessage);
     AudioFileWriter writer;
-    QString writeError;
-    if (!writer.open(outputFlac, rate, 2, &writeError))
-        return fail(writeError);
-    if (!writer.writeFrames(interleaved.data(), int(have), &writeError)
-        || !writer.finish(&writeError)) {
+    if (const auto opened = writer.open(outputFlac, rate, 2); !opened)
+        return fail(opened.error());
+    auto written = writer.writeFrames(interleaved.data(), int(have));
+    if (written)
+        written = writer.finish();
+    if (!written) {
         writer.abort();
-        return fail(writeError);
+        return fail(written.error());
     }
 
     report(1.0);
-    return true;
+    return {};
 }
 
 } // namespace drift

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/base/Expected.h"
+
 #include <QByteArray>
 #include <QString>
 #include <QStringList>
@@ -45,7 +47,7 @@ public:
     ~ChatterboxTts();
 
     // Resolves the model directory and loads the sessions. Safe to call repeatedly.
-    bool load(QString *err);
+    [[nodiscard]] Expected<> load();
 
     // Language codes the model was trained for and this build can prepare text for.
     static QStringList supportedLanguages();
@@ -53,14 +55,14 @@ public:
     QString modelDir() const;
 
     // pcm: 24 kHz mono float. Only the first 20 s are used.
-    std::optional<VoiceConditioning> encodeVoice(const std::vector<float> &pcm24k, QString *err);
+    [[nodiscard]] Expected<VoiceConditioning> encodeVoice(const std::vector<float> &pcm24k);
 
     // 24 kHz mono float. `text` is split into sentence-sized chunks, each generated separately and
-    // joined with a short pause. progress(0..1) returning false cancels: the result is then empty
-    // and *err is left untouched. Failures return empty with *err set.
-    std::vector<float> synthesize(const QString &text, const QString &lang,
-                                  const VoiceConditioning &voice, float exaggeration,
-                                  const std::function<bool(double)> &progress, QString *err);
+    // joined with a short pause. progress(0..1) returning false cancels: the result is then an
+    // error with an empty message. Failures carry the message.
+    [[nodiscard]] Expected<std::vector<float>> synthesize(
+        const QString &text, const QString &lang, const VoiceConditioning &voice,
+        float exaggeration, const std::function<bool(double)> &progress);
 
     ChatterboxTts(const ChatterboxTts &) = delete;
     ChatterboxTts &operator=(const ChatterboxTts &) = delete;

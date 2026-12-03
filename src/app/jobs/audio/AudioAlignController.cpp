@@ -237,13 +237,12 @@ void AudioAlignController::applySilence(const QString &clipId, qint64 startUs, q
         keptTotal += k.length();
 
     const drift::Project before = m_app->m_project;
-    QString error;
     if (!m_app->replaceClipGroupWithSegments(
             track, index,
             [&kept](const drift::Clip &member) {
                 return drift::packedSegments(member, kept, kDeclickUs);
             },
-            true, nullptr, &error)) {
+            true, nullptr)) {
         m_app->m_project = before;
         m_app->setLastMessage(tr("Could not remove the silence"), QStringLiteral("error"));
         return;

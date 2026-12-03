@@ -35,12 +35,12 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    QString error;
-    drift::Project project = drift::Project::fromJson(doc.object(), &error);
-    if (!error.isEmpty()) {
-        err << "project load failed: " << error << "\n";
+    auto parsed = drift::Project::fromJson(doc.object());
+    if (!parsed) {
+        err << "project load failed: " << parsed.error() << "\n";
         return 1;
     }
+    drift::Project project = std::move(*parsed);
 
     bool ok = false;
     const drift::TimeUs timeUs = args.at(2).toLongLong(&ok);

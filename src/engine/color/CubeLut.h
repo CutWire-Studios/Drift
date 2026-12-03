@@ -4,6 +4,8 @@
 #include <QColor>
 #include <QString>
 
+#include "core/base/Expected.h"
+
 #include <functional>
 #include <memory>
 #include <vector>
@@ -23,8 +25,8 @@ struct CubeLut
     bool isValid() const;
 };
 
-bool parseCube(const QByteArray &data, CubeLut *out, QString *error = nullptr);
-bool loadCubeFile(const QString &path, CubeLut *out, QString *error = nullptr);
+[[nodiscard]] Expected<CubeLut> parseCube(const QByteArray &data);
+[[nodiscard]] Expected<CubeLut> loadCubeFile(const QString &path);
 CubeLut identityLut(int n);
 CubeLut resampledLut(const CubeLut &lut, int n = 33);
 // Width n*n, height n. Texel (x = b*n + r, y = g) holds lut(r, g, b), rows top to bottom.

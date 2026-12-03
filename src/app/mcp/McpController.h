@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/base/Expected.h"
 #include "app/mcp/AgentImageLog.h"
 #include "core/effects/EffectStackStore.h"
 #include "core/project/Project.h"
@@ -160,8 +161,8 @@ public:
     // A keyed write (the property already animates, or auto-key is on) lands at `atSeconds` on the
     // timeline, or at the playhead when it is negative. Either has to fall inside the clip, else
     // nothing is written and *error says why: a key at the clip's edge is not what was asked for.
-    bool setClipCanvas(int trackIndex, int clipIndex, const QVariantMap &patch, double atSeconds = -1.0,
-                       QString *error = nullptr);
+    [[nodiscard]] Expected<> setClipCanvas(int trackIndex, int clipIndex, const QVariantMap &patch,
+                                           double atSeconds = -1.0);
     // editor3d: the preview's free 3D viewpoint (or the overview when never placed) instead of the
     // composition.
     // `outPath`, when given, is where the PNG goes (the agent's choice); otherwise full=true
@@ -493,7 +494,7 @@ private:
     QList<ChangeEntry> m_changeLog;
     void recordChange(ChangeKind kind);
     void computeChange(int index);
-    std::optional<drift::Project> projectForState(const QString &state, QString *error) const;
+    [[nodiscard]] Expected<drift::Project> projectForState(const QString &state) const;
     int m_agentCallsPaused = 0;
     QString m_pendingWarning;
     drift::Project m_batchBefore;

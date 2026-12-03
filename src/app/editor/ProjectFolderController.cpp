@@ -437,10 +437,9 @@ void ProjectFolderController::rescan()
         setProblems(composed.problems);
         return;
     }
-    QString error;
-    std::optional<AppController::ParsedProject> parsed = AppController::parseProjectJson(composed.doc, &error);
+    Expected<AppController::ParsedProject> parsed = AppController::parseProjectJson(composed.doc);
     if (!parsed) {
-        composed.problems.prepend({QStringLiteral("project.json"), 1, 1, error});
+        composed.problems.prepend({QStringLiteral("project.json"), 1, 1, parsed.error()});
         setProblems(composed.problems);
         return;
     }
@@ -492,8 +491,9 @@ QVariantMap ProjectFolderController::templateInfo(const QUrl &dataFile) const
         if (file.open(QIODevice::ReadOnly))
             override = file.readAll();
     }
-    QString error;
-    const QJsonArray rows = templateRows(contents, spec, override, dataFile.toLocalFile(), &error);
+    const auto rowsResult = templateRows(contents, spec, override, dataFile.toLocalFile());
+    const QJsonArray rows = rowsResult.value_or(QJsonArray());
+    const QString error = rowsResult ? QString() : rowsResult.error();
     out.insert(QStringLiteral("params"), params);
     out.insert(QStringLiteral("rowCount"), int(rows.size()));
     out.insert(QStringLiteral("dataError"), error);

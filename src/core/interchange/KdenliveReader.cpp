@@ -304,28 +304,23 @@ bool isKdenliveData(const QByteArray &data)
     return data.contains("<mlt");
 }
 
-std::optional<Project> readProject(const QString &filePath, QString *error, drift::interchange::InterchangeReport *report)
+Expected<Project> readProject(const QString &filePath, drift::interchange::InterchangeReport *report)
 {
     QFile file(filePath);
     if (!file.open(QIODevice::ReadOnly)) {
-        if (error)
-            *error = QObject::tr("Could not open file: %1").arg(filePath);
-        return std::nullopt;
+        return std::unexpected(QObject::tr("Could not open file: %1").arg(filePath));
     }
 
     const QByteArray data = file.readAll();
     const QString sourceDir = QFileInfo(filePath).canonicalPath();
-    return readProjectData(data, sourceDir, error, report);
+    return readProjectData(data, sourceDir, report);
 }
 
-std::optional<Project> readProjectData(const QByteArray &data, const QString &sourceDir, QString *error,
-                                      drift::interchange::InterchangeReport *report)
+Expected<Project> readProjectData(const QByteArray &data, const QString &sourceDir, drift::interchange::InterchangeReport *report)
 {
     const QByteArray xmlData = isGzip(data) ? decompressGzip(data) : data;
     if (xmlData.isEmpty()) {
-        if (error)
-            *error = QObject::tr("Invalid or corrupt MLT / Kdenlive project");
-        return std::nullopt;
+        return std::unexpected(QObject::tr("Invalid or corrupt MLT / Kdenlive project"));
     }
 
     QDomDocument doc;
@@ -334,16 +329,12 @@ std::optional<Project> readProjectData(const QByteArray &data, const QString &so
 #else
     if (!doc.setContent(xmlData, nullptr)) {
 #endif
-        if (error)
-            *error = QObject::tr("Failed to parse MLT XML document");
-        return std::nullopt;
+        return std::unexpected(QObject::tr("Failed to parse MLT XML document"));
     }
 
     const QDomElement root = doc.documentElement();
     if (root.tagName() != QLatin1String("mlt")) {
-        if (error)
-            *error = QObject::tr("Root element is not <mlt>");
-        return std::nullopt;
+        return std::unexpected(QObject::tr("Root element is not <mlt>"));
     }
 
     Project project;

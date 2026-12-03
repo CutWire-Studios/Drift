@@ -194,10 +194,13 @@ void CommunityInstaller::finishDownload(const std::shared_ptr<Install> &install,
     const Handler handler = m_handlers.value(install->kind);
     QString error;
     QString installedId;
-    if (!handler)
+    if (!handler) {
         error = tr("This build cannot install that kind of item.");
-    else
-        installedId = handler(path, &error);
+    } else if (const auto installedResult = handler(path)) {
+        installedId = *installedResult;
+    } else {
+        error = installedResult.error();
+    }
     QDir(install->dir).removeRecursively();
     if (!error.isEmpty()) {
         fail(install, QStringLiteral("install_failed"), error, false);

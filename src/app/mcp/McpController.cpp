@@ -1167,8 +1167,8 @@ QVariantMap McpController::lastExportSettings() const
     return out;
 }
 
-bool McpController::setClipCanvas(int trackIndex, int clipIndex, const QVariantMap &requested, double atSeconds,
-                                  QString *error)
+Expected<> McpController::setClipCanvas(int trackIndex, int clipIndex, const QVariantMap &requested,
+                                        double atSeconds)
 {
     // `scale` is the uniform shorthand; an explicit scaleX/scaleY wins over it.
     QVariantMap patch = requested;
@@ -1180,12 +1180,12 @@ bool McpController::setClipCanvas(int trackIndex, int clipIndex, const QVariantM
             patch.insert(QStringLiteral("scaleY"), uniform);
     }
     if (!m_app->isValidClipIndex(trackIndex, clipIndex))
-        return false;
+        return std::unexpected(QString());
 
     drift::Track &track = m_app->m_project.tracks()[trackIndex];
     drift::Clip &clip = track.clips[clipIndex];
     if (clip.type == drift::ClipType::Audio)
-        return false;
+        return std::unexpected(QString());
 
     static const QList<QPair<QString, QString>> kProps{
         {QStringLiteral("positionX"), QStringLiteral("positionX")},
@@ -1216,15 +1216,13 @@ bool McpController::setClipCanvas(int trackIndex, int clipIndex, const QVariantM
     }
     const drift::TimeUs atUs = atSeconds >= 0.0 ? drift::secondsToUs(atSeconds) : m_app->m_playheadUs;
     if (keyed && (atUs < clip.timelineStart || atUs > clip.timelineEnd())) {
-        if (error) {
-            *error = QStringLiteral("this write sets keyframes, and %1 (%2 s) is outside the clip (%3-%4 s); "
-                                    "seek into it or pass at")
-                         .arg(atSeconds >= 0.0 ? QStringLiteral("at") : QStringLiteral("the playhead"))
-                         .arg(drift::usToSeconds(atUs))
-                         .arg(drift::usToSeconds(clip.timelineStart))
-                         .arg(drift::usToSeconds(clip.timelineEnd()));
-        }
-        return false;
+        return std::unexpected(
+            QStringLiteral("this write sets keyframes, and %1 (%2 s) is outside the clip (%3-%4 s); "
+                           "seek into it or pass at")
+                .arg(atSeconds >= 0.0 ? QStringLiteral("at") : QStringLiteral("the playhead"))
+                .arg(drift::usToSeconds(atUs))
+                .arg(drift::usToSeconds(clip.timelineStart))
+                .arg(drift::usToSeconds(clip.timelineEnd())));
     }
 
     if (patch.value(QStringLiteral("depthOcclude")).toBool()) {
@@ -1239,10 +1237,8 @@ bool McpController::setClipCanvas(int trackIndex, int clipIndex, const QVariantM
                                     || patch.contains(QStringLiteral("z"))
                                     || patch.contains(QStringLiteral("perspective"));
         if (!to3d || clip.blendMode != drift::BlendMode::Normal) {
-            if (error)
-                *error = to3d ? QStringLiteral("depth_occlude needs blend mode Normal")
-                              : QStringLiteral("depth_occlude needs a 3D layer (layer3d:true)");
-            return false;
+            return std::unexpected(to3d ? QStringLiteral("depth_occlude needs blend mode Normal")
+                                        : QStringLiteral("depth_occlude needs a 3D layer (layer3d:true)"));
         }
     }
 
@@ -1278,7 +1274,7 @@ bool McpController::setClipCanvas(int trackIndex, int clipIndex, const QVariantM
         clip.depthOcclude = enable && clip.layer3d;
     }
     if (!any)
-        return false;
+        return std::unexpected(QString());
 
     if (!m_undoSuspended) {
         m_app->pushProjectEdit(before, QStringLiteral("MCP canvas"));
@@ -1286,7 +1282,7 @@ bool McpController::setClipCanvas(int trackIndex, int clipIndex, const QVariantM
     } else {
         m_app->emitPreviewFrame();
     }
-    return true;
+    return {};
 }
 
 namespace {
@@ -1549,18 +1545,20 @@ QJsonObject McpController::changesSince(int since, int limit)
     return ok(out);
 }
 
-std::optional<drift::Project> McpController::projectForState(const QString &state, QString *error) const
+Expected<drift::Project> McpController::projectForState(const QString &state) const
 {
     const QString needle = state.trimmed();
     if (needle.isEmpty() || needle.compare(QLatin1String("head"), Qt::CaseInsensitive) == 0)
         return m_app->m_project;
     if (needle.size() < 8) {
-        *error = QStringLiteral("%1: give a hash of 8+ characters or \"head\"").arg(needle);
-        return std::nullopt;
+        return std::unexpected(QStringLiteral("%1: give a hash of 8+ characters or \"head\"").arg(needle));
     }
     const int onStack = m_app->historyIndexForHash(needle);
-    if (onStack >= 0)
-        return m_app->historyProjectAt(onStack);
+    if (onStack >= 0) {
+        if (auto project = m_app->historyProjectAt(onStack))
+            return *project;
+        return std::unexpected(QString());
+    }
     QDir dir(m_app->historySnapshotDir());
     QString path;
     int matches = 0;
@@ -1571,35 +1569,26 @@ std::optional<drift::Project> McpController::projectForState(const QString &stat
         }
     }
     if (matches != 1) {
-        *error = matches == 0 ? QStringLiteral("No history version or snapshot matches %1").arg(needle)
-                              : QStringLiteral("%1 matches several snapshots; give more characters").arg(needle);
-        return std::nullopt;
+        return std::unexpected(matches == 0 ? QStringLiteral("No history version or snapshot matches %1").arg(needle)
+                                            : QStringLiteral("%1 matches several snapshots; give more characters").arg(needle));
     }
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) {
-        *error = QStringLiteral("Could not read snapshot %1").arg(needle);
-        return std::nullopt;
+        return std::unexpected(QStringLiteral("Could not read snapshot %1").arg(needle));
     }
-    QString parseError;
-    drift::Project project = drift::Project::fromJson(QJsonDocument::fromJson(file.readAll()).object(), &parseError);
-    if (!parseError.isEmpty()) {
-        *error = parseError;
-        return std::nullopt;
-    }
-    return project;
+    return drift::Project::fromJson(QJsonDocument::fromJson(file.readAll()).object());
 }
 
 QJsonObject McpController::diffStates(const QString &from, const QString &to) const
 {
     using namespace drift::mcp;
     m_app->flushUndoHistoryTrim();
-    QString error;
-    const std::optional<drift::Project> a = projectForState(from, &error);
+    const Expected<drift::Project> a = projectForState(from);
     if (!a)
-        return err("not_found", error);
-    const std::optional<drift::Project> b = projectForState(to, &error);
+        return err("not_found", a.error());
+    const Expected<drift::Project> b = projectForState(to);
     if (!b)
-        return err("not_found", error);
+        return err("not_found", b.error());
     QJsonObject out = drift::projectDiffToJson(drift::diffProjects(*a, *b));
     out.insert(QStringLiteral("same"), out.isEmpty());
     return ok(out);
@@ -3838,13 +3827,12 @@ QJsonObject McpController::removeSilence(int trackIndex, int clipIndex, double t
             clipRemoved.append(QJsonObject{{QStringLiteral("start"), drift::usToSeconds(cursor)},
                                            {QStringLiteral("end"), drift::usToSeconds(clip.timelineEnd())}});
 
-        QString error;
         if (!m_app->replaceClipGroupWithSegments(
                 tr, cl,
                 [&kept, declickUs](const drift::Clip &member) {
                     return drift::packedSegments(member, kept, declickUs);
                 },
-                true, nullptr, &error))
+                true, nullptr))
             continue;
         changed = true;
         for (int r = clipRemoved.size() - 1; r >= 0; --r)
@@ -5587,10 +5575,10 @@ QJsonObject McpController::transcribe(const QStringList &assetIds, const QJsonOb
                         return;
                     if (pcm.empty())
                         return ctx.fail(QStringLiteral("no_audio"), QStringLiteral("No audio decoded"));
-                    QString error;
-                    const QString flac = drift::writeTempFlac16k(pcm, &error);
-                    if (flac.isEmpty())
-                        return ctx.fail(QStringLiteral("internal"), error);
+                    const auto flacResult = drift::writeTempFlac16k(pcm);
+                    if (!flacResult)
+                        return ctx.fail(QStringLiteral("internal"), flacResult.error());
+                    const QString flac = *flacResult;
                     ctx.progress(0.15, QStringLiteral("Uploading to ElevenLabs…"));
                     drift::cloud::CloudError cloudError;
                     auto transcript = drift::cloud::elevenlabs::speechToText(
@@ -6315,17 +6303,22 @@ QJsonObject McpController::keepRanges(int trackIndex, int clipIndex, const QJson
     QString buildError;
     const drift::Project before = m_app->m_project;
     AppController::SegmentReplaceResult replaced;
-    QString error;
-    if (!m_app->replaceClipGroupWithSegments(
-            trackIndex, clipIndex,
-            [&](const drift::Clip &member) {
-                return drift::segmentsFromSourceRanges(member, source, mediaDur, padUs, declickUs, &buildError);
-            },
-            ripple, &replaced, &error))
-        return err(error == QLatin1String("would_overlap") ? "would_overlap" : "bad_args",
-                   error == QLatin1String("would_overlap")
+    const auto replacedResult = m_app->replaceClipGroupWithSegments(
+        trackIndex, clipIndex,
+        [&](const drift::Clip &member) {
+            auto segments = drift::segmentsFromSourceRanges(member, source, mediaDur, padUs, declickUs);
+            if (!segments) {
+                buildError = segments.error();
+                return QList<drift::Clip>();
+            }
+            return *segments;
+        },
+        ripple, &replaced);
+    if (!replacedResult)
+        return err(replacedResult.error() == QLatin1String("would_overlap") ? "would_overlap" : "bad_args",
+                   replacedResult.error() == QLatin1String("would_overlap")
                        ? QStringLiteral("The result is longer and would run into the next clip; pass ripple:true")
-                       : error);
+                       : replacedResult.error());
     if (replaced.ids.isEmpty())
         return err("bad_args", buildError.isEmpty() ? QStringLiteral("Nothing left to keep") : buildError);
     m_app->pushProjectEdit(before, AppController::tr("Keep ranges"));
@@ -6608,12 +6601,12 @@ QJsonObject McpController::cutWords(int trackIndex, int clipIndex, const QJsonOb
         drift::keptTimelineIntervals(clip, removedTimeline, qMax<drift::TimeUs>(drift::kCutMinEdgeUs, 2 * declickUs));
     const drift::Project before = m_app->m_project;
     AppController::SegmentReplaceResult replaced;
-    QString error;
-    if (!m_app->replaceClipGroupWithSegments(
+    if (const auto replacedResult = m_app->replaceClipGroupWithSegments(
             trackIndex, clipIndex,
             [&kept, declickUs](const drift::Clip &member) { return drift::packedSegments(member, kept, declickUs); },
-            true, &replaced, &error))
-        return err("bad_args", error);
+            true, &replaced);
+        !replacedResult)
+        return err("bad_args", replacedResult.error());
     m_app->pushProjectEdit(before, AppController::tr("Cut words"));
     m_app->finishEdit(AppController::tr("Cut words"));
     result.insert(QStringLiteral("clips"), QJsonArray::fromStringList(replaced.ids));

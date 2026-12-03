@@ -139,18 +139,20 @@ QString RestoreController::run(const QString &targetId, const QString &decompres
             notify();
 
             QList<std::shared_ptr<drift::Restorer>> chain;
-            QString error;
-            if (!drift::Restorer::loadChain({decompressModel, upscaleModel}, &chain, scale.get(), &error))
-                return ctx.fail(QStringLiteral("model_error"), error);
+            if (const auto loaded = drift::Restorer::loadChain({decompressModel, upscaleModel}, &chain, scale.get()); !loaded)
+                return ctx.fail(QStringLiteral("model_error"), loaded.error());
 
             const auto cancelled = [&ctx](double) { return !ctx.cancelled(); };
-            spec.frameHook = [&](QImage &frame, QString *frameError) {
-                return drift::Restorer::processChain(chain, frame, cancelled, frameError);
+            spec.frameHook = [&](QImage &frame) -> Expected<> {
+                const auto processed = drift::Restorer::processChain(chain, frame, cancelled);
+                if (!processed)
+                    return std::unexpected(processed.error());
+                return {};
             };
             int lastPermille = -1;
             QElapsedTimer timer;
             timer.start();
-            const bool ok = drift::editMedia(spec, &error, [&](double fraction) {
+            const auto edited = drift::editMedia(spec, [&](double fraction) {
                 const int permille = int(fraction * 1000);
                 if (permille != lastPermille) {
                     lastPermille = permille;
@@ -175,8 +177,8 @@ QString RestoreController::run(const QString &targetId, const QString &decompres
             });
             if (ctx.cancelled())
                 return;
-            if (!ok)
-                return ctx.fail(QStringLiteral("render_error"), error);
+            if (!edited)
+                return ctx.fail(QStringLiteral("render_error"), edited.error());
             *info = MediaProbe::probe(spec.outputPath);
             ctx.succeed({{QStringLiteral("path"), spec.outputPath}});
         },
@@ -310,26 +312,24 @@ QString RestoreController::preview(const QString &targetId, const QString &decom
             notify();
 
             QList<std::shared_ptr<drift::Restorer>> chain;
-            QString loadError;
-            if (!drift::Restorer::loadChain({decompressModel, upscaleModel}, &chain, nullptr, &loadError))
-                return ctx.fail(QStringLiteral("model_error"), loadError);
+            if (const auto loaded = drift::Restorer::loadChain({decompressModel, upscaleModel}, &chain, nullptr); !loaded)
+                return ctx.fail(QStringLiteral("model_error"), loaded.error());
 
             QImage frame = original;
             QElapsedTimer timer;
             timer.start();
             for (int i = 0; i < chain.size(); ++i) {
-                QString error;
-                const bool ok = chain.at(i)->process(frame, [&](double fraction) {
+                const auto processed = chain.at(i)->process(frame, [&](double fraction) {
                     ctx.progress((i + fraction) / chain.size(),
                                  QObject::tr("Enhancing this frame… %1%")
                                      .arg(int((i + fraction) / chain.size() * 100)));
                     notify();
                     return !ctx.cancelled();
-                }, &error);
+                });
                 if (ctx.cancelled())
                     return;
-                if (!ok)
-                    return ctx.fail(QStringLiteral("model_error"), error);
+                if (!processed)
+                    return ctx.fail(QStringLiteral("model_error"), processed.error());
             }
             *elapsed = timer.elapsed() / 1000.0;
             *result = frame;

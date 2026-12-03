@@ -100,9 +100,8 @@ QString mediaSrcUrl(const QString &path)
 
 } // namespace
 
-QByteArray exportToFcpxml(const Project &project, QString *error)
+QByteArray exportToFcpxml(const Project &project)
 {
-    Q_UNUSED(error)
     const double fps = projectFpsOrDefault(project);
     const QString projName = project.name().isEmpty() ? QStringLiteral("Drift Project") : project.name();
 
@@ -334,9 +333,8 @@ QByteArray exportToFcpxml(const Project &project, QString *error)
     return out;
 }
 
-QByteArray exportToEdl(const Project &project, QString *error)
+QByteArray exportToEdl(const Project &project)
 {
-    Q_UNUSED(error)
     const double fps = projectFpsOrDefault(project);
     const QString projName = project.name().isEmpty() ? QStringLiteral("DRIFT_PROJECT") : project.name();
 
@@ -401,9 +399,8 @@ QByteArray exportToEdl(const Project &project, QString *error)
     return lines.join(QLatin1Char('\n')).toUtf8() + '\n';
 }
 
-QByteArray exportToOtio(const Project &project, QString *error)
+QByteArray exportToOtio(const Project &project)
 {
-    Q_UNUSED(error)
     const double fps = projectFpsOrDefault(project);
 
     QJsonArray markerArr;
@@ -483,9 +480,8 @@ QByteArray exportToOtio(const Project &project, QString *error)
     return QJsonDocument(root).toJson(QJsonDocument::Indented);
 }
 
-QByteArray exportToVegasMarkersTsv(const Project &project, QString *error)
+QByteArray exportToVegasMarkersTsv(const Project &project)
 {
-    Q_UNUSED(error)
     QStringList lines;
     lines << QStringLiteral("ID\tPosition\tLength\tName\tType");
 
@@ -500,13 +496,10 @@ QByteArray exportToVegasMarkersTsv(const Project &project, QString *error)
     return lines.join(QLatin1Char('\n')).toUtf8() + '\n';
 }
 
-bool exportProjectInterchange(const Project &project, const QString &filePath,
-                              const QString &format, QString *error)
+Expected<> exportProjectInterchange(const Project &project, const QString &filePath, const QString &format)
 {
     if (filePath.trimmed().isEmpty()) {
-        if (error)
-            *error = QStringLiteral("Output path is empty");
-        return false;
+        return std::unexpected(QStringLiteral("Output path is empty"));
     }
 
     QString fmt = format.trimmed().toLower();
@@ -524,38 +517,30 @@ bool exportProjectInterchange(const Project &project, const QString &filePath,
 
     QByteArray payload;
     if (fmt == QLatin1String("fcpxml")) {
-        payload = exportToFcpxml(project, error);
+        payload = exportToFcpxml(project);
     } else if (fmt == QLatin1String("edl")) {
-        payload = exportToEdl(project, error);
+        payload = exportToEdl(project);
     } else if (fmt == QLatin1String("otio")) {
-        payload = exportToOtio(project, error);
+        payload = exportToOtio(project);
     } else if (fmt == QLatin1String("txt") || fmt == QLatin1String("vegas_tsv")) {
-        payload = exportToVegasMarkersTsv(project, error);
+        payload = exportToVegasMarkersTsv(project);
     } else {
-        if (error)
-            *error = QStringLiteral("Unsupported timeline interchange format: %1").arg(fmt);
-        return false;
+        return std::unexpected(QStringLiteral("Unsupported timeline interchange format: %1").arg(fmt));
     }
 
     if (payload.isEmpty()) {
-        if (error && error->isEmpty())
-            *error = QStringLiteral("Failed to serialize timeline interchange data");
-        return false;
+        return std::unexpected(QStringLiteral("Failed to serialize timeline interchange data"));
     }
 
     QFile file(filePath);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-        if (error)
-            *error = QStringLiteral("Could not write file: %1").arg(file.errorString());
-        return false;
+        return std::unexpected(QStringLiteral("Could not write file: %1").arg(file.errorString()));
     }
     if (file.write(payload) != payload.size()) {
-        if (error)
-            *error = QStringLiteral("Incomplete write to %1").arg(filePath);
-        return false;
+        return std::unexpected(QStringLiteral("Incomplete write to %1").arg(filePath));
     }
     file.close();
-    return true;
+    return {};
 }
 
 } // namespace drift::interchange

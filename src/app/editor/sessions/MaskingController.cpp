@@ -696,9 +696,8 @@ QString MaskingController::moveMaskToEffectLayer(const QString &maskAdjustmentId
         m_app->setLastMessage(tr("Cutouts can't be moved yet"), QStringLiteral("warning"));
         return {};
     }
-    QString why;
-    if (!m_app->effectFitsTrack(-1, effectId, &why)) {
-        m_app->setLastMessage(why, QStringLiteral("warning"));
+    if (const auto fits = m_app->effectFitsTrack(-1, effectId); !fits) {
+        m_app->setLastMessage(fits.error(), QStringLiteral("warning"));
         return {};
     }
     const drift::Clip host = project.tracks().at(hostTrack).clips.at(hostIndex);

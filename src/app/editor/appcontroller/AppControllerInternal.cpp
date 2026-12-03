@@ -1392,8 +1392,8 @@ void probeModel3dSource(drift::Model3dSource &source)
     if (isSplatSourcePath(source.path)) {
         source.animation = 0;
         if (const auto splat = drift::model3d::loadSplatSceneCached(source.path)) {
-            source.aabbMin = splat->fitMin;
-            source.aabbMax = splat->fitMax;
+            source.aabbMin = (*splat)->fitMin;
+            source.aabbMax = (*splat)->fitMax;
         }
         return;
     }
@@ -1912,7 +1912,7 @@ void applyShapeStylePatch(drift::ShapeStyle &s, const QVariantMap &m)
     // A path replaces the outline, so the keys that animated the old one go.
     if (m.contains(QStringLiteral("path"))) {
         QVector<drift::ShapeContour> contours;
-        if (drift::contoursFromSvgPath(m.value(QStringLiteral("path")).toString(), &contours, nullptr, nullptr)) {
+        if (drift::contoursFromSvgPath(m.value(QStringLiteral("path")).toString(), &contours, nullptr)) {
             s.kind = drift::ShapeKind::Path;
             s.contours = contours;
             s.pathKeys.clear();

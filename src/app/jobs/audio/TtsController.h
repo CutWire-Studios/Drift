@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/base/Expected.h"
 #include "engine/ml/speech/tts/ChatterboxTts.h"
 
 #include <QObject>
@@ -80,7 +81,7 @@ public:
                                                const QString &lang, double exaggeration);
 
     // Model-lane workers only: loads on first use, then reuses the session.
-    bool ensureLoaded(QString *err);
+    [[nodiscard]] Expected<> ensureLoaded();
     drift::ChatterboxTts &engine() { return m_engine; }
 
 public slots:

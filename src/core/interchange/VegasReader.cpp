@@ -831,8 +831,7 @@ struct ImportContext
     drift::interchange::InterchangeReport *report = nullptr;
 };
 
-std::optional<Project> readDataImpl(const QByteArray &data, const QString &sourceDir, QString *error,
-                                    ImportContext &ctx);
+Expected<Project> readDataImpl(const QByteArray &data, const QString &sourceDir, ImportContext &ctx);
 
 } // namespace
 
@@ -856,20 +855,18 @@ bool isVegasProject(const QString &filePath)
 
 namespace {
 
-std::optional<Project> readFileImpl(const QString &filePath, QString *error, ImportContext &ctx)
+Expected<Project> readFileImpl(const QString &filePath, ImportContext &ctx)
 {
     QFile file(filePath);
     if (!file.open(QIODevice::ReadOnly)) {
-        if (error)
-            *error = QObject::tr("Could not open file: %1").arg(filePath);
-        return std::nullopt;
+        return std::unexpected(QObject::tr("Could not open file: %1").arg(filePath));
     }
     const QByteArray data = file.readAll();
     const QFileInfo info(filePath);
     const QString canon = info.canonicalFilePath();
     if (!canon.isEmpty())
         ctx.stack.insert(canon);
-    auto result = readDataImpl(data, info.canonicalPath(), error, ctx);
+    auto result = readDataImpl(data, info.canonicalPath(), ctx);
     ctx.stack.remove(canon);
     return result;
 }
@@ -883,8 +880,7 @@ std::shared_ptr<const Project> loadNestedProject(ImportContext &ctx, const QStri
         return cached.value();
 
     ++ctx.depth;
-    QString nestedError;
-    auto parsed = readFileImpl(path, &nestedError, ctx);
+    auto parsed = readFileImpl(path, ctx);
     --ctx.depth;
     std::shared_ptr<const Project> result;
     if (parsed)
@@ -893,13 +889,10 @@ std::shared_ptr<const Project> loadNestedProject(ImportContext &ctx, const QStri
     return result;
 }
 
-std::optional<Project> readDataImpl(const QByteArray &data, const QString &sourceDir, QString *error,
-                                    ImportContext &ctx)
+Expected<Project> readDataImpl(const QByteArray &data, const QString &sourceDir, ImportContext &ctx)
 {
     if (data.size() < 64 || !isVegasData(data)) {
-        if (error)
-            *error = QObject::tr("Not a valid VEGAS Pro project file");
-        return std::nullopt;
+        return std::unexpected(QObject::tr("Not a valid VEGAS Pro project file"));
     }
 
     const auto *bytes = reinterpret_cast<const uint8_t *>(data.constData());
@@ -908,9 +901,7 @@ std::optional<Project> readDataImpl(const QByteArray &data, const QString &sourc
     // Chunk 0: Project settings (starts at offset 40)
     const quint64 c0Size = readU64LE(bytes + 56);
     if (c0Size < 24 || c0Size > quint64(totalSize - 40)) {
-        if (error)
-            *error = QObject::tr("The VEGAS Pro project header is corrupted");
-        return std::nullopt;
+        return std::unexpected(QObject::tr("The VEGAS Pro project header is corrupted"));
     }
 
     const uint8_t *c0Payload = bytes + 64;
@@ -1507,9 +1498,7 @@ std::optional<Project> readDataImpl(const QByteArray &data, const QString &sourc
     }
 
     if (project.tracks().isEmpty()) {
-        if (error)
-            *error = QObject::tr("No timeline tracks found in the VEGAS Pro project");
-        return std::nullopt;
+        return std::unexpected(QObject::tr("No timeline tracks found in the VEGAS Pro project"));
     }
 
     // Link clips via native VEGAS event groups (kTypeEventGroupList)
@@ -1705,20 +1694,19 @@ std::optional<Project> readDataImpl(const QByteArray &data, const QString &sourc
 
 } // namespace
 
-std::optional<Project> readProject(const QString &filePath, QString *error, drift::interchange::InterchangeReport *report)
+Expected<Project> readProject(const QString &filePath, drift::interchange::InterchangeReport *report)
 {
     ImportContext ctx;
     ctx.report = report;
-    auto result = readFileImpl(filePath, error, ctx);
+    auto result = readFileImpl(filePath, ctx);
     return result;
 }
 
-std::optional<Project> readProjectData(const QByteArray &data, const QString &sourceDir, QString *error,
-                                       drift::interchange::InterchangeReport *report)
+Expected<Project> readProjectData(const QByteArray &data, const QString &sourceDir, drift::interchange::InterchangeReport *report)
 {
     ImportContext ctx;
     ctx.report = report;
-    auto result = readDataImpl(data, sourceDir, error, ctx);
+    auto result = readDataImpl(data, sourceDir, ctx);
     return result;
 }
 

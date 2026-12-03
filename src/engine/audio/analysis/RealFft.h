@@ -1,11 +1,8 @@
 #pragma once
 
-#include <cstddef>
+#include "engine/media/FfmpegPtr.h"
 
-extern "C" {
-#include <libavutil/mem.h>
-#include <libavutil/tx.h>
-}
+#include <cstddef>
 
 namespace drift {
 
@@ -16,34 +13,30 @@ class RealFft
 public:
     explicit RealFft(int size) : m_size(size)
     {
-        m_in = static_cast<float *>(av_malloc(sizeof(float) * size));
-        m_out = static_cast<float *>(av_malloc(sizeof(float) * 2 * (size / 2 + 1 + 1)));
+        m_in.reset(static_cast<float *>(av_malloc(sizeof(float) * size)));
+        m_out.reset(static_cast<float *>(av_malloc(sizeof(float) * 2 * (size / 2 + 1 + 1))));
         float scale = 1.0f;
-        if (!m_in || !m_out || av_tx_init(&m_tx, &m_fn, AV_TX_FLOAT_RDFT, 0, size, &scale, 0) < 0)
+        AVTXContext *tx = nullptr;
+        const int rc = av_tx_init(&tx, &m_fn, AV_TX_FLOAT_RDFT, 0, size, &scale, 0);
+        m_tx.reset(tx);
+        if (!m_in || !m_out || rc < 0)
             m_fn = nullptr;
-    }
-    ~RealFft()
-    {
-        if (m_tx)
-            av_tx_uninit(&m_tx);
-        av_free(m_in);
-        av_free(m_out);
     }
     RealFft(const RealFft &) = delete;
     RealFft &operator=(const RealFft &) = delete;
 
     bool ok() const { return m_fn != nullptr; }
     int size() const { return m_size; }
-    float *in() { return m_in; }
-    const float *out() const { return m_out; }
-    void run() { m_fn(m_tx, m_out, m_in, sizeof(float)); }
+    float *in() { return m_in.get(); }
+    const float *out() const { return m_out.get(); }
+    void run() { m_fn(m_tx.get(), m_out.get(), m_in.get(), sizeof(float)); }
 
 private:
     int m_size;
-    AVTXContext *m_tx = nullptr;
+    AvTxContextPtr m_tx;
     av_tx_fn m_fn = nullptr;
-    float *m_in = nullptr;
-    float *m_out = nullptr;
+    AvMallocPtr<float> m_in;
+    AvMallocPtr<float> m_out;
 };
 
 } // namespace drift

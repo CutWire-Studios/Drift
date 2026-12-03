@@ -127,8 +127,7 @@ void SceneDetectController::detectSource(
     m_app->setPlaying(false);
     QPointer<SceneDetectController> self(this);
     (void)QtConcurrent::run([self, request, cancel, progress, done]() {
-        QString error;
-        const drift::SceneAnalysis analysis = drift::detectScenes(
+        const auto detected = drift::detectScenes(
             request,
             [&](double fraction, const QString &status) {
                 if (cancel->loadRelaxed() != 0)
@@ -141,8 +140,9 @@ void SceneDetectController::detectSource(
                     },
                     Qt::QueuedConnection);
                 return true;
-            },
-            &error);
+            });
+        const drift::SceneAnalysis analysis = detected ? *detected : drift::SceneAnalysis{};
+        const QString error = detected ? QString() : detected.error();
         const bool cancelled = cancel->loadRelaxed() != 0;
         if (!analysis.isEmpty() && !cancelled)
             drift::storeCachedAnalysis(request, analysis);
@@ -258,16 +258,16 @@ void SceneDetectController::detect(int trackIndex, int clipIndex, bool withObjec
                 Qt::QueuedConnection);
         };
 
-        QString error;
-        const drift::SceneAnalysis analysis = drift::detectScenes(
+        const auto detected = drift::detectScenes(
             request,
             [&](double fraction, const QString &status) {
                 if (m_sceneDetectCancel.loadRelaxed() != 0)
                     return false;
                 setProgress(fraction, status);
                 return true;
-            },
-            &error);
+            });
+        const drift::SceneAnalysis analysis = detected ? *detected : drift::SceneAnalysis{};
+        const QString error = detected ? QString() : detected.error();
 
         if (analysis.isEmpty()) {
             const bool cancelled = m_sceneDetectCancel.loadRelaxed() != 0;

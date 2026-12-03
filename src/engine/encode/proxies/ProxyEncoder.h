@@ -1,5 +1,8 @@
 #pragma once
 
+#include "core/base/Expected.h"
+#include "engine/media/FfmpegPtr.h"
+
 #include <QSize>
 #include <QString>
 
@@ -9,12 +12,7 @@ extern "C" {
 #include <libavutil/rational.h>
 }
 
-struct AVCodecContext;
-struct AVFormatContext;
 struct AVStream;
-struct AVFrame;
-struct AVPacket;
-struct SwsContext;
 
 namespace drift {
 
@@ -41,23 +39,23 @@ public:
 
     ~ProxyEncoder() { abort(); }
 
-    bool open(const QString &path, const AVCodecContext *dec, AVRational timeBase,
-              AVRational frameRate, int rotationDegrees, const Options &options,
-              QString *errorOut);
-    bool writeFrame(const AVFrame *src, int64_t pts, QString *errorOut);
-    bool finish(QString *errorOut);
+    [[nodiscard]] Expected<> open(const QString &path, const AVCodecContext *dec,
+                                  AVRational timeBase, AVRational frameRate, int rotationDegrees,
+                                  const Options &options);
+    [[nodiscard]] Expected<> writeFrame(const AVFrame *src, int64_t pts);
+    [[nodiscard]] Expected<> finish();
     void abort();
 
 private:
-    bool drainPackets(QString *errorOut);
+    Expected<> drainPackets();
     void teardown();
 
-    AVFormatContext *m_fmt = nullptr;
-    AVCodecContext *m_ctx = nullptr;
+    AvFormatOutputPtr m_fmt;
+    AvCodecContextPtr m_ctx;
     AVStream *m_stream = nullptr;
-    AVFrame *m_frame = nullptr;
-    AVPacket *m_pkt = nullptr;
-    SwsContext *m_sws = nullptr;
+    AvFramePtr m_frame;
+    AvPacketPtr m_pkt;
+    SwsContextPtr m_sws;
     QString m_path;
     QString m_tmpPath;
     int64_t m_lastPts = INT64_MIN;
@@ -68,14 +66,13 @@ private:
 // preview playback keeps running off the live path while a render is going.
 struct ProxySource
 {
-    AVFormatContext *fmt = nullptr;
-    AVCodecContext *dec = nullptr;
+    AvFormatInputPtr fmt;
+    AvCodecContextPtr dec;
     int stream = -1;
 
-    ~ProxySource();
     // Opens the best video stream of path with a batch-job decoder (all threads). On failure
-    // errorOut says why; the caller adds any context of its own.
-    bool open(const QString &path, QString *errorOut);
+    // the error says why; the caller adds any context of its own.
+    [[nodiscard]] Expected<> open(const QString &path);
     // avg_frame_rate, else r_frame_rate, else 30.
     AVRational frameRate() const;
 };

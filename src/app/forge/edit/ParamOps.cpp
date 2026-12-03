@@ -4,6 +4,7 @@
 #include "app/forge/doc/ParamTypes.h"
 #include "app/forge/doc/Util.h"
 #include "app/forge/nodes/Registry.h"
+#include "core/base/Expected.h"
 
 #include <QRegularExpression>
 
@@ -192,7 +193,7 @@ void releaseParam(ForgeDoc &d, const QString &identifier)
 }
 
 // The slider an input becomes, shaped by its type and widget.
-bool inputSlider(const InputDef &input, const QJsonValue &cur, const QStringList &labels, ParamDef &p, QString *error)
+[[nodiscard]] Expected<> inputSlider(const InputDef &input, const QJsonValue &cur, const QStringList &labels, ParamDef &p)
 {
     const QJsonObject ui = uiFor(input);
     p.min = input.min.value_or(0);
@@ -201,8 +202,7 @@ bool inputSlider(const InputDef &input, const QJsonValue &cur, const QStringList
     const double num = firstNumber(cur);
     if (input.type == SocketType::Color) {
         if (input.widget != QLatin1String("swatch")) {
-            *error = QStringLiteral("Image inputs can't be sliders; connect an image instead.");
-            return false;
+            return std::unexpected(QStringLiteral("Image inputs can't be sliders; connect an image instead."));
         }
         const QJsonArray c = cur.isArray() && cur.toArray().size() == 4 ? cur.toArray() : QJsonArray{1, 1, 1, 1};
         p.type = ParamType::Color;
@@ -210,13 +210,13 @@ bool inputSlider(const InputDef &input, const QJsonValue &cur, const QStringList
         p.max = 1;
         p.ui = {};
         p.defaultValue = rgbToHex(c);
-        return true;
+        return {};
     }
     if (input.type == SocketType::Vec2) {
         const QJsonArray v = cur.isArray() ? cur.toArray() : QJsonArray{num, num};
         p.type = ParamType::Point;
         p.defaultValue = QJsonArray{v.at(0), v.at(1)};
-        return true;
+        return {};
     }
     p.ui = {};
     if (input.widget == QLatin1String("toggle")) {
@@ -224,7 +224,7 @@ bool inputSlider(const InputDef &input, const QJsonValue &cur, const QStringList
         p.min = 0;
         p.max = 1;
         p.defaultValue = num > 0.5;
-        return true;
+        return {};
     }
     if (input.widget == QLatin1String("choice")) {
         p.type = ParamType::Choice;
@@ -232,7 +232,7 @@ bool inputSlider(const InputDef &input, const QJsonValue &cur, const QStringList
         p.max = std::max<double>(labels.size() - 1, 1);
         p.options = labels;
         p.defaultValue = jsRound(num);
-        return true;
+        return {};
     }
     p.ui = ui;
     if (input.widget == QLatin1String("seed")) {
@@ -245,7 +245,7 @@ bool inputSlider(const InputDef &input, const QJsonValue &cur, const QStringList
         p.type = ParamType::Float;
         p.defaultValue = num;
     }
-    return true;
+    return {};
 }
 
 bool truthy(const QJsonValue &v)
@@ -323,9 +323,8 @@ OpResult expose(const ForgeDoc &doc, const QString &nodeId, const QString &input
     for (const QJsonValue &l : node->data.value("labels").toArray())
         labels << l.toString();
     ParamDef param;
-    QString error;
-    if (!inputSlider(*input, cur, labels, param, &error))
-        return OpResult::fail(error);
+    if (const auto slider = inputSlider(*input, cur, labels, param); !slider)
+        return OpResult::fail(slider.error());
     static const QRegularExpression parens(QStringLiteral("\\s*\\(.*?\\)"));
     QString label = labelOverride.isNull() ? input->label : labelOverride;
     label.replace(parens, QString());

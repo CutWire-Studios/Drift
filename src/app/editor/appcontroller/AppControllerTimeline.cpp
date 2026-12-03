@@ -85,7 +85,7 @@ void attachAssetSource(drift::Clip &clip)
         return;
     clip.vector.path = clip.path;
     clip.vector.kind = drift::vec::detectVectorKind(drift::vec::vectorSourceBytes(clip.vector));
-    drift::vec::probeVectorSource(clip.vector);
+    (void)drift::vec::probeVectorSource(clip.vector);
 }
 
 static QMap<QString, QPair<QJsonValue, bool>> trackContentById(const drift::Project &project)
@@ -1252,13 +1252,12 @@ void AppController::addClipFromAssetAt(int assetIndex, int trackIndex, double at
     selectClip(trackIndex, newClipIndex);
 }
 
-bool AppController::buildClipFromAsset(int assetIndex, int trackIndex, drift::TimeUs srcInUs, drift::TimeUs srcOutUs,
-                                       drift::Clip *out, QString *errorCode, QString *error)
+Expected<> AppController::buildClipFromAsset(int assetIndex, int trackIndex, drift::TimeUs srcInUs,
+                                              drift::TimeUs srcOutUs, drift::Clip *out, QString *errorCode)
 {
     const auto fail = [&](const char *code, const QString &message) {
         *errorCode = QString::fromLatin1(code);
-        *error = message;
-        return false;
+        return std::unexpected(message);
     };
     if (!m_assetLibrary)
         return fail("not_found", QStringLiteral("No media bin"));
@@ -1315,7 +1314,7 @@ bool AppController::buildClipFromAsset(int assetIndex, int trackIndex, drift::Ti
     clip.timelineDuration = lengthUs;
     clip.srcIn = inUs;
     clip.srcOut = outUs;
-    return true;
+    return {};
 }
 
 AppController::InsertResult AppController::insertClipFromAsset(int assetIndex, int trackIndex, drift::TimeUs atUs,
@@ -1331,9 +1330,8 @@ AppController::InsertResult AppController::insertClipFromAsset(int assetIndex, i
     drift::Clip clip;
     {
         QString code;
-        QString message;
-        if (!buildClipFromAsset(assetIndex, trackIndex, srcInUs, srcOutUs, &clip, &code, &message))
-            return fail(code.toLatin1().constData(), message);
+        if (const auto built = buildClipFromAsset(assetIndex, trackIndex, srcInUs, srcOutUs, &clip, &code); !built)
+            return fail(code.toLatin1().constData(), built.error());
     }
     if (atUs < 0)
         return fail("bad_args", QStringLiteral("The time is before the start of the timeline"));
@@ -1704,12 +1702,12 @@ void AppController::clearSelection()
 
 void AppController::deleteSelectedClip()
 {
-    deleteSelection(/*withPinnedAdjustments=*/false);
+    (void)deleteSelection(/*withPinnedAdjustments=*/false);
 }
 
 void AppController::deleteSelectedClipWithEffects()
 {
-    deleteSelection(/*withPinnedAdjustments=*/true);
+    (void)deleteSelection(/*withPinnedAdjustments=*/true);
 }
 
 bool AppController::selectionHasPinnedAdjustments() const
@@ -1736,7 +1734,7 @@ bool AppController::selectionHasPinnedAdjustments() const
     return false;
 }
 
-int AppController::deleteClipsById(const QStringList &ids, bool withEffects, bool ripple, QString *error)
+Expected<int> AppController::deleteClipsById(const QStringList &ids, bool withEffects, bool ripple)
 {
     QList<QPair<int, int>> pairs;
     for (const QString &id : ids) {
@@ -1754,21 +1752,21 @@ int AppController::deleteClipsById(const QStringList &ids, bool withEffects, boo
     m_selection = pairs;
     m_selectedTrack = pairs.constFirst().first;
     m_selectedClip = pairs.constFirst().second;
-    if (!deleteSelection(withEffects, ripple, error)) {
+    if (const auto deleted = deleteSelection(withEffects, ripple); !deleted) {
         m_selection = previousSelection;
         m_selectedTrack = previousTrack;
         m_selectedClip = previousClip;
-        return -1;
+        return std::unexpected(deleted.error());
     }
     return int(pairs.size());
 }
 
-bool AppController::deleteSelection(bool withPinnedAdjustments, std::optional<bool> ripple, QString *error)
+Expected<> AppController::deleteSelection(bool withPinnedAdjustments, std::optional<bool> ripple)
 {
     if (m_selection.isEmpty() && m_selectedTrack >= 0 && m_selectedClip >= 0)
         m_selection = {qMakePair(m_selectedTrack, m_selectedClip)};
     if (m_selection.isEmpty())
-        return false;
+        return std::unexpected(QString());
 
     const drift::Project before = m_project;
     QList<QPair<int, int>> pairs = m_selection;
@@ -1847,9 +1845,7 @@ bool AppController::deleteSelection(bool withPinnedAdjustments, std::optional<bo
         }
         if (!problem.isEmpty()) {
             m_project = before;
-            if (error)
-                *error = problem;
-            return false;
+            return std::unexpected(problem);
         }
     } else if (m_rippleEnabled) {
         // The same ripple core as the agent ops: tracks joined by linked clips close together, each
@@ -1979,7 +1975,7 @@ bool AppController::deleteSelection(bool withPinnedAdjustments, std::optional<bo
     // After finishEdit, which clears the status line for a routine edit.
     if (!gapWarning.isEmpty() && !refusedByLock)
         setLastMessage(gapWarning, QStringLiteral("warning"));
-    return true;
+    return {};
 }
 
 // Overlaps the edit just applied created: physically overlapping pairs with no transition yet,
@@ -2389,15 +2385,12 @@ void AppController::trimClipGroupAt(int trackIndex, int clipIndex, drift::TimeUs
     selectClip(trackIndex, clipIndex);
 }
 
-bool AppController::replaceClipGroupWithSegments(
+Expected<> AppController::replaceClipGroupWithSegments(
     int trackIndex, int clipIndex, const std::function<QList<drift::Clip>(const drift::Clip &)> &build,
-    bool ripple, SegmentReplaceResult *out, QString *error)
+    bool ripple, SegmentReplaceResult *out)
 {
-    if (!isValidClipIndex(trackIndex, clipIndex)) {
-        if (error)
-            *error = QStringLiteral("Unknown clip");
-        return false;
-    }
+    if (!isValidClipIndex(trackIndex, clipIndex))
+        return std::unexpected(QStringLiteral("Unknown clip"));
 
     struct Member
     {
@@ -2455,9 +2448,7 @@ bool AppController::replaceClipGroupWithSegments(
             for (const drift::Clip &clip : m_project.tracks().at(t).clips) {
                 if (!groupIds.contains(clip.id) && clip.timelineStart >= oldEnd
                     && clip.timelineStart < newEnd) {
-                    if (error)
-                        *error = QStringLiteral("would_overlap");
-                    return false;
+                    return std::unexpected(QStringLiteral("would_overlap"));
                 }
             }
         }
@@ -2540,7 +2531,7 @@ bool AppController::replaceClipGroupWithSegments(
             out->ids.append(seg.id);
         out->deltaUs = delta;
     }
-    return true;
+    return {};
 }
 
 const QList<drift::TimeUs> &AppController::extraSnapTargetsCached() const
@@ -3259,15 +3250,11 @@ AppController::SlipResult AppController::slipClip(int trackIndex, int clipIndex,
     return out;
 }
 
-QStringList AppController::setClipTrimRippled(int trackIndex, int clipIndex, double inPoint, double outPoint,
-                                              QString *error)
+Expected<QStringList> AppController::setClipTrimRippled(int trackIndex, int clipIndex, double inPoint,
+                                                        double outPoint)
 {
-    QStringList moved;
-    if (!isValidClipIndex(trackIndex, clipIndex)) {
-        if (error)
-            *error = QStringLiteral("No such clip");
-        return moved;
-    }
+    if (!isValidClipIndex(trackIndex, clipIndex))
+        return std::unexpected(QStringLiteral("No such clip"));
     const drift::Clip &original = m_project.tracks().at(trackIndex).clips.at(clipIndex);
     const QString id = original.id;
     const drift::TimeUs oldEnd = original.timelineEnd();
@@ -3280,19 +3267,16 @@ QStringList AppController::setClipTrimRippled(int trackIndex, int clipIndex, dou
     QSet<int> lockChecked = tracks;
     lockChecked.insert(trackIndex);
     for (const int t : std::as_const(lockChecked)) {
-        if (m_project.tracks().at(t).locked) {
-            if (error)
-                *error = QStringLiteral("Track %1 is locked").arg(t);
-            return moved;
-        }
+        if (m_project.tracks().at(t).locked)
+            return std::unexpected(QStringLiteral("Track %1 is locked").arg(t));
     }
 
     const drift::Project before = m_project;
     drift::Clip &target = m_project.tracks()[trackIndex].clips[clipIndex];
     applyClipTrim(target, inPoint, outPoint);
     syncLinkedPartnersFrom(m_project, target);
-    if (!rippleResizedClip(before, trackIndex, id, oldEnd, true, QStringLiteral("trim"), error))
-        return moved;
+    if (const auto rippled = rippleResizedClip(before, trackIndex, id, oldEnd, true, QStringLiteral("trim")); !rippled)
+        return std::unexpected(rippled.error());
     syncOverlapTransitions(m_project);
     pushProjectEdit(before, tr("Ripple trim"));
     finishEdit(tr("Ripple trim"));
@@ -3313,13 +3297,13 @@ QStringList AppController::movedClipIds(const drift::Project &before, const drif
     return moved;
 }
 
-bool AppController::rippleResizedClip(const drift::Project &before, int trackIndex, const QString &id,
-                                      drift::TimeUs oldEnd, bool ripple, const QString &verb, QString *error)
+Expected<> AppController::rippleResizedClip(const drift::Project &before, int trackIndex, const QString &id,
+                                            drift::TimeUs oldEnd, bool ripple, const QString &verb)
 {
     int t = -1;
     int c = -1;
     if (!findClipById(m_project, id, &t, &c))
-        return true;
+        return {};
     const drift::Clip resized = m_project.tracks().at(t).clips.at(c);
     const QSet<int> tracks = drift::rippleTrackGroup(before, trackIndex);
     const drift::TimeUs delta = resized.timelineEnd() - oldEnd;
@@ -3344,10 +3328,9 @@ bool AppController::rippleResizedClip(const drift::Project &before, int trackInd
                     // Copied first: restoring the project frees the clip this reference points into.
                     const QString blockerId = clip.id;
                     m_project = before;
-                    if (error)
-                        *error = QStringLiteral("Clip %1 sits in the space this would close; %2 without ripple, or move it")
-                                     .arg(blockerId, verb);
-                    return false;
+                    return std::unexpected(
+                        QStringLiteral("Clip %1 sits in the space this would close; %2 without ripple, or move it")
+                            .arg(blockerId, verb));
                 }
             }
         }
@@ -3355,9 +3338,7 @@ bool AppController::rippleResizedClip(const drift::Project &before, int trackInd
         drift::rippleTracks(m_project, tracks, oldEnd, delta, skip, &clamped);
         if (clamped) {
             m_project = before;
-            if (error)
-                *error = QStringLiteral("The ripple would move a clip before the start of the timeline");
-            return false;
+            return std::unexpected(QStringLiteral("The ripple would move a clip before the start of the timeline"));
         }
     }
     // An earlier linked clip moved with its partner can land on a clip that stayed, and a longer
@@ -3367,14 +3348,13 @@ bool AppController::rippleResizedClip(const drift::Project &before, int trackInd
     const QString collision = drift::rippleCollision(before, m_project, checked);
     if (!collision.isEmpty()) {
         m_project = before;
-        if (error)
-            *error = ripple ? QStringLiteral("The ripple would push clip %1 onto another; move it first, or %2 "
-                                             "without ripple")
-                                  .arg(collision, verb)
-                            : QStringLiteral("Clip %1 would overlap another; use ripple, or make room first").arg(collision);
-        return false;
+        return std::unexpected(
+            ripple ? QStringLiteral("The ripple would push clip %1 onto another; move it first, or %2 "
+                                    "without ripple")
+                         .arg(collision, verb)
+                   : QStringLiteral("Clip %1 would overlap another; use ripple, or make room first").arg(collision));
     }
-    return true;
+    return {};
 }
 
 AppController::GapCloseResult AppController::closeGapsRippled(int trackIndex, drift::TimeUs fromUs, drift::TimeUs toUs,
@@ -3918,9 +3898,8 @@ AppController::SequenceResult AppController::setTrackSequence(int trackIndex, co
             continue;
         drift::Clip clip;
         QString code;
-        QString message;
-        if (!buildClipFromAsset(entry.assetIndex, trackIndex, entry.srcInUs, entry.srcOutUs, &clip, &code, &message))
-            return fail(code.toLatin1().constData(), QStringLiteral("Entry %1: %2").arg(i).arg(message));
+        if (const auto built = buildClipFromAsset(entry.assetIndex, trackIndex, entry.srcInUs, entry.srcOutUs, &clip, &code); !built)
+            return fail(code.toLatin1().constData(), QStringLiteral("Entry %1: %2").arg(i).arg(built.error()));
         built.insert(i, clip);
     }
 
@@ -3956,9 +3935,8 @@ AppController::SequenceResult AppController::setTrackSequence(int trackIndex, co
     // The batch makes the delete and the layout one undo step.
     m_mcpController->beginBatch();
     if (!removeIds.isEmpty()) {
-        QString error;
-        if (deleteClipsById(removeIds, true, false, &error) < 0)
-            return refuse(error);
+        if (const auto deleted = deleteClipsById(removeIds, true, false); !deleted)
+            return refuse(deleted.error());
     }
     // The delete can drop an emptied effect lane, which renumbers the tracks after it: the target
     // is found again by id, and the collision check compares against this state, with the group
@@ -4337,9 +4315,9 @@ AppController::ReplaceResult AppController::replaceClipRippled(int trackIndex, i
         applyClipTrim(target, drift::usToSeconds(inUs), drift::usToSeconds(outUs));
     // Tight partners take the clip's new timing (a loose one, as when the new file is silent, keeps its own).
     syncLinkedPartnersFrom(m_project, target);
-    QString error;
-    if (!rippleResizedClip(before, trackIndex, original.id, oldEnd, ripple, QStringLiteral("replace"), &error))
-        return fail("bad_args", error);
+    if (const auto rippled = rippleResizedClip(before, trackIndex, original.id, oldEnd, ripple, QStringLiteral("replace"));
+        !rippled)
+        return fail("bad_args", rippled.error());
     syncOverlapTransitions(m_project);
     pushProjectEdit(before, tr("Replace clip"));
     finishEdit(tr("Replace clip"));

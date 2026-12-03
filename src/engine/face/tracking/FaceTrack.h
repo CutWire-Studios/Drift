@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/face/tracking/FaceLandmarker.h"
+#include "core/base/Expected.h"
 #include "core/base/Time.h"
 
 #include <QList>
@@ -92,8 +93,8 @@ QString faceSwapSourcePath(const QString &photoPath);
 
 // Writes via a ".part" file and renames, so a cancelled or crashed bake never leaves a file that
 // looks complete.
-bool writeFaceTrack(const QString &path, const FaceTrack &track, QString *errorOut);
-bool readFaceTrack(const QString &path, FaceTrack *out, QString *errorOut);
+[[nodiscard]] Expected<> writeFaceTrack(const QString &path, const FaceTrack &track);
+[[nodiscard]] Expected<> readFaceTrack(const QString &path, FaceTrack *out);
 
 // Parsed once and kept, keyed by path and modification time. This is what the compositor calls on
 // every frame, so it must not touch the disk in the steady state. Null when the file is missing or
