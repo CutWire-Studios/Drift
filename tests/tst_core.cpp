@@ -293,6 +293,7 @@ private slots:
     void analyzeExportTsvDropsClips();
     void timelineExporterRoundTripsFcpxmlEdlOtioAndTsv();
     void mogrtAnalyzeReadsWithoutWritingFiles();
+    void kdenliveIgnoresOutOfRangeTimes();
 };
 
 void CoreTest::timeConversion()
@@ -2966,6 +2967,40 @@ void CoreTest::mogrtAnalyzeReadsWithoutWritingFiles()
     const auto junkAnalyzed = drift::mogrt::analyzeTemplate(junk.fileName(), &tmpl, &report);
     QVERIFY(!junkAnalyzed.has_value());
     QVERIFY(!junkAnalyzed.error().isEmpty());
+}
+
+namespace {
+
+QByteArray fuzzRegression(const char *name)
+{
+    QFile f(QStringLiteral(DRIFT_TEST_DATA_DIR "/fuzz-regressions/") + QLatin1String(name));
+    return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+}
+
+} // namespace
+
+void CoreTest::kdenliveIgnoresOutOfRangeTimes()
+{
+    // Fuzzer find: in="00:00:999...902.000" made parseMltTime return INT64_MIN and out - in overflow.
+    const QByteArray data = fuzzRegression("kdenlive-huge-in-point.mlt");
+    QVERIFY(!data.isEmpty());
+    const auto proj = drift::kdenlive::readProjectData(data, QString(), nullptr);
+    QVERIFY2(proj.has_value(), proj ? "" : qPrintable(proj.error()));
+
+    // The bad in-point counts as unparseable (0), so the entry spans in=0..out=5.96 s plus a frame.
+    bool found = false;
+    for (const drift::Track &track : proj->tracks()) {
+        for (const drift::Clip &clip : track.clips) {
+            QVERIFY(clip.srcIn >= 0);
+            QVERIFY(clip.timelineDuration > 0);
+            if (track.name == QStringLiteral("V1") && clip.timelineStart == 0) {
+                QCOMPARE(clip.srcIn, drift::TimeUs(0));
+                QCOMPARE(clip.timelineDuration, drift::TimeUs(6000000));
+                found = true;
+            }
+        }
+    }
+    QVERIFY(found);
 }
 
 void CoreTest::vectorClipIsSyntheticOnGraphicTracks()

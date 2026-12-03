@@ -78,6 +78,13 @@ TimeUs parseMltTime(const QString &rawStr, double fps)
     const double effectiveFps = fps > 0.01 ? fps : 30.0;
     QString s = rawStr.trimmed();
 
+    // A time beyond ~115 days (VegasReader's bound) or not finite is garbage like any other
+    // unparseable string; llround would turn it into INT64_MIN and overflow the in/out sums.
+    const auto toUs = [](double us) -> TimeUs {
+        constexpr double kMaxUs = 1e13;
+        return std::abs(us) <= kMaxUs ? static_cast<TimeUs>(llround(us)) : 0;
+    };
+
     // Timecode format: hh:mm:ss.ms or hh:mm:ss:ff or hh:mm:ss,ms
     if (s.contains(QLatin1Char(':'))) {
         const QStringList parts = s.split(QLatin1Char(':'));
@@ -88,7 +95,7 @@ TimeUs parseMltTime(const QString &rawStr, double fps)
             const double sec = parts[2].toDouble();
             const double f = parts[3].toDouble();
             const double totalSec = h * 3600.0 + m * 60.0 + sec + (f / effectiveFps);
-            return static_cast<TimeUs>(llround(totalSec * 1000000.0));
+            return toUs(totalSec * 1000000.0);
         } else if (parts.size() == 3) {
             // hh:mm:ss.ms or hh:mm:ss,ms
             const double h = parts[0].toDouble();
@@ -97,34 +104,34 @@ TimeUs parseMltTime(const QString &rawStr, double fps)
             secStr.replace(QLatin1Char(','), QLatin1Char('.'));
             const double sec = secStr.toDouble();
             const double totalSec = h * 3600.0 + m * 60.0 + sec;
-            return static_cast<TimeUs>(llround(totalSec * 1000000.0));
+            return toUs(totalSec * 1000000.0);
         } else if (parts.size() == 2) {
             // mm:ss
             const double m = parts[0].toDouble();
             QString secStr = parts[1];
             secStr.replace(QLatin1Char(','), QLatin1Char('.'));
             const double sec = secStr.toDouble();
-            return static_cast<TimeUs>(llround((m * 60.0 + sec) * 1000000.0));
+            return toUs((m * 60.0 + sec) * 1000000.0);
         }
     }
 
     // Seconds with suffix: "12.5s"
     if (s.endsWith(QLatin1Char('s'), Qt::CaseInsensitive)) {
         s.chop(1);
-        return static_cast<TimeUs>(llround(s.toDouble() * 1000000.0));
+        return toUs(s.toDouble() * 1000000.0);
     }
 
     // Floating-point seconds: contains decimal separator
     if (s.contains(QLatin1Char('.')) || s.contains(QLatin1Char(','))) {
         s.replace(QLatin1Char(','), QLatin1Char('.'));
-        return static_cast<TimeUs>(llround(s.toDouble() * 1000000.0));
+        return toUs(s.toDouble() * 1000000.0);
     }
 
     // Integer frames
     bool ok = false;
     const qint64 frames = s.toLongLong(&ok);
     if (ok && frames >= 0) {
-        return static_cast<TimeUs>(llround((static_cast<double>(frames) * 1000000.0) / effectiveFps));
+        return toUs((static_cast<double>(frames) * 1000000.0) / effectiveFps);
     }
 
     return 0;
