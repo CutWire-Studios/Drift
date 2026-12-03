@@ -180,6 +180,8 @@ skips all of that, e.g. `QT_QPA_PLATFORM=xcb xvfb-run -a drift --headless`. Star
 context Drift still serves MCP and still edits projects — it says so on stderr, and only render,
 capture and export fail.
 
+A ready-made container image runs headless Drift as an HTTP MCP server: see [DOCKER.md](DOCKER.md).
+
 ## Rendering from the command line
 
 ```bash

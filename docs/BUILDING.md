@@ -313,6 +313,8 @@ This is local process control of the editor, not a sandbox. Any process on the m
 
 `drift --headless` instead runs the editor with no window and serves MCP itself — no editor, no token, no display needed for project edits. Rendering and export still want an OpenGL 3.3 context; on Linux headless mode makes one straight from EGL, so no xvfb is needed (`--gpu` picks the device). See [MCP.md](MCP.md#headless) for the transports and flags.
 
+[DOCKER.md](DOCKER.md) covers the headless Docker image and building it from the Arch package.
+
 Agents should call `catalog`, then `toolbox`, then `apply` with a list of ops. `inspect({clips:true})` returns clip ids. `capture` returns a JPEG of the composition. See [MCP.md](MCP.md) for the full agent guide. The `project` toolbox encodes the timeline (`export_video({path})`).
 
 **Flatpak:** importing host files may fail unless you grant filesystem access:
