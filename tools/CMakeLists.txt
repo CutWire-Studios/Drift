@@ -80,3 +80,5 @@ drift_bundle_onnxruntime(facedetect)
 add_executable(audiograph_render audiograph_render.cpp)
 target_include_directories(audiograph_render PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(audiograph_render PRIVATE Qt6::Core driftaudiodsp)
+
+drift_directory_warnings()

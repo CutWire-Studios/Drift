@@ -325,6 +325,182 @@ jobs:
           key-prefix: ccache-tests-linux-noble-
           max-size: 1G
 
+  # ASan + UBSan on every pull request: the same asan-ubsan preset, toolchain (clang-20, lld) and
+  # caches as nightly.yml's sanitize job, which still runs TSan, nightly only because it is slow and
+  # needs everything instrumented. Shares that job's ccache prefix and Skia cache so a PR starts warm.
+  sanitize:
+    name: ASan + UBSan
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      actions: write
+    env:
+      QT_VERSION: "6.11.1"
+      FETCHCONTENT_BASE_DIR: ${{ github.workspace }}/.deps
+      FFMPEG_REPO: "CutWire-Studios/FFmpeg-Builds"
+      FFMPEG_TAG: "n7.1"
+      FFMPEG_SHA256_LINUX64: "070941690b8fd63b085281bc6857102ffba59c1bf8930e0814bec58f551b6356"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Check out addon content
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: CutWire-Studios/Drift-Addons
+          path: drift-addons
+          sparse-checkout: |
+            staging/fonts-essentials/fonts
+            staging/stickers-harmonyos/emoji-font
+            staging/stickers-harmonyos/stickers
+            staging/effects-core/effects
+
+      - name: Stage addon content where the tests expect it
+        run: |
+          cp -r drift-addons/staging/fonts-essentials/fonts "${GITHUB_WORKSPACE}/fonts"
+          cp -r drift-addons/staging/stickers-harmonyos/emoji-font "${GITHUB_WORKSPACE}/emoji-fonts"
+          ln -s "${GITHUB_WORKSPACE}/drift-addons" "${GITHUB_WORKSPACE}/../drift-addons"
+          test -f "${GITHUB_WORKSPACE}/fonts/anton/family.json"
+          test -f "${GITHUB_WORKSPACE}/emoji-fonts/HarmonyOS_4.0.ttf"
+
+      - name: Fetch test models and ONNX Runtime
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dl="${RUNNER_TEMP}/driftpkg"
+          mkdir -p "$dl"
+          gh release download packages -R CutWire-Studios/Drift-Addons -D "$dl" \
+            -p deepfilternet.v3-1.0.0.driftpkg -p silero.vad-1.0.0.driftpkg -p onnxruntime.cpu.linux-x64-1.0.0.driftpkg
+          python3 scripts/unpack-driftpkg.py "$dl/deepfilternet.v3-1.0.0.driftpkg" "${GITHUB_WORKSPACE}"
+          python3 scripts/unpack-driftpkg.py "$dl/silero.vad-1.0.0.driftpkg" "${GITHUB_WORKSPACE}/drift-addons/staging/silero-vad"
+          python3 scripts/unpack-driftpkg.py "$dl/onnxruntime.cpu.linux-x64-1.0.0.driftpkg" "${GITHUB_WORKSPACE}/.ort"
+
+      - name: Install native build dependencies
+        timeout-minutes: 10
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/*microsoft* /etc/apt/sources.list.d/*azure-cli*
+          sudo apt-get update -o Acquire::Retries=3
+          sudo apt-get install -y -o Acquire::Retries=3 \
+            build-essential ninja-build pkg-config git xvfb ccache fonts-noto-core \
+            libgl1-mesa-dev libegl1-mesa-dev libglib2.0-dev libdbus-1-dev \
+            libzstd-dev libssl-dev libsoundtouch-dev zlib1g-dev \
+            libpulse-dev libasound2-dev \
+            libva2 libva-drm2 libva-x11-2 \
+            libfontconfig1-dev libfreetype6-dev libxkbcommon-dev libxkbcommon-x11-dev \
+            clang-20 libclang-rt-20-dev lld-20 libharfbuzz-dev libicu-dev libexpat1-dev libpng-dev \
+            libx11-dev libx11-xcb-dev libxext-dev libxfixes-dev libxi-dev libxrender-dev \
+            libxcb1-dev libxcb-glx0-dev libxcb-keysyms1-dev libxcb-image0-dev libxcb-shm0-dev \
+            libxcb-icccm4-dev libxcb-sync-dev libxcb-xfixes0-dev libxcb-shape0-dev \
+            libxcb-randr0-dev libxcb-render-util0-dev libxcb-xinerama0-dev libxcb-cursor-dev
+
+      # Sanitizer runtimes map shadow memory at fixed addresses; the runner kernel's default 32 ASLR
+      # bits can collide with it ("unexpected memory mapping" and an immediate exit).
+      - name: Lower ASLR entropy for the sanitizer runtime
+        run: sudo sysctl -w vm.mmap_rnd_bits=28
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: linux
+          target: desktop
+          arch: linux_gcc_64
+          modules: qtmultimedia qtimageformats
+          cache: true
+          add-tools-to-path: true
+
+      - name: Cache FetchContent dependencies
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: .deps
+          key: v2-deps-linux-${{ hashFiles('CMakeLists.txt') }}
+
+      - name: Restore ccache
+        uses: ./.github/actions/ccache
+        with:
+          phase: restore
+          key-prefix: ccache-sanitize-noble-asan-ubsan-
+          max-size: 1G
+
+      # ASan changes Skia's class layouts, so the ASan job needs its own Skia (FindSkia looks for
+      # linux-x64-asan when DRIFT_SANITIZE includes address).
+      - name: Restore Skia
+        id: skia-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: third_party/prebuilt/skia/linux-x64-asan
+          key: v3-skia-tests-linux-x64-asan-${{ hashFiles('third_party/build-skia.sh') }}
+
+      - name: Build Skia
+        if: steps.skia-cache.outputs.cache-hit != 'true'
+        run: |
+          SKIA_ASAN=1 JOBS="$(nproc)" CC=clang-20 CXX=clang++-20 \
+            third_party/build-skia.sh linux-x64
+          rm -rf third_party/src
+
+      - name: Fetch pinned FFmpeg
+        run: |
+          rm -rf "${GITHUB_WORKSPACE}/.deps/ffmpeg"
+          mkdir -p "${GITHUB_WORKSPACE}/.deps/ffmpeg"
+          curl -fsSL -o ffmpeg.tar.xz "https://github.com/${FFMPEG_REPO}/releases/download/${FFMPEG_TAG}/ffmpeg-${FFMPEG_TAG}-linux64-gpl-shared.tar.xz"
+          echo "${FFMPEG_SHA256_LINUX64}  ffmpeg.tar.xz" | sha256sum -c -
+          tar -xJf ffmpeg.tar.xz --strip-components=1 -C "${GITHUB_WORKSPACE}/.deps/ffmpeg"
+          rm ffmpeg.tar.xz
+          echo "${GITHUB_WORKSPACE}/.deps/ffmpeg/bin" >> "${GITHUB_PATH}"
+
+      - name: Configure
+        run: |
+          export PKG_CONFIG_PATH="${GITHUB_WORKSPACE}/.deps/ffmpeg/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+          cmake --preset asan-ubsan \
+            -DCMAKE_C_COMPILER=clang-20 \
+            -DCMAKE_CXX_COMPILER=clang++-20 \
+            -DCMAKE_PREFIX_PATH="${QT_ROOT_DIR};${GITHUB_WORKSPACE}/.deps/ffmpeg" \
+            -DFETCHCONTENT_BASE_DIR="${FETCHCONTENT_BASE_DIR}" \
+            -DDRIFT_BUNDLE_ONNXRUNTIME=OFF \
+            -DDRIFT_WITH_SKIA=ON \
+            -DDRIFT_LINKER=lld \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+
+      - name: Build
+        id: build
+        run: cmake --build --preset asan-ubsan --parallel
+
+      # Serial, as in the CTest job. A sanitizer report aborts the test binary (ASan abort_on_error,
+      # UBSan halt_on_error), so findings show up as ordinary ctest failures. The test preset
+      # carries the *SAN_OPTIONS.
+      - name: Test
+        id: test
+        env:
+          DRIFT_ONNXRUNTIME_DIR: ${{ github.workspace }}/.ort/runtime
+          DRIFT_STICKERS_DIR: ${{ github.workspace }}/drift-addons/staging/stickers-harmonyos/stickers
+        run: |
+          export LD_LIBRARY_PATH="${GITHUB_WORKSPACE}/.deps/ffmpeg/lib:${LD_LIBRARY_PATH:-}"
+          QT_QPA_PLATFORM=xcb xvfb-run -a -s "-screen 0 1280x1024x24" \
+            ctest --preset asan-ubsan --output-log ctest.log \
+            --test-output-size-passed 2000000 --test-output-size-failed 20000000
+
+      - name: Upload sanitizer logs
+        if: failure() && steps.test.outcome == 'failure'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sanitize-pr-asan-ubsan-ctest-log
+          path: |
+            ctest.log
+            build-*/ctest.log
+            build-*/Testing/Temporary/LastTest.log
+
+      - name: Save ccache
+        if: always() && steps.build.outcome == 'success'
+        uses: ./.github/actions/ccache
+        with:
+          phase: save
+          key-prefix: ccache-sanitize-noble-asan-ubsan-
+          max-size: 1G
+
   # clang-tidy, clazy and qmllint on the files this change touches (scripts/dev/lint.py). Errors
   # are the bug-finding groups in .clang-tidy, the clazy list in cmake/clazy-checks.txt and the
   # "error" categories in .qmllint.ini; anything else is printed but does not fail the job.

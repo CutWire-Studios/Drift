@@ -18,6 +18,7 @@ include(DriftBuildSpeed)
 include(DriftPinned)
 include(DriftSanitizers)
 include(DriftLint)
+include(DriftWarnings)
 
 option(DRIFT_PCH "Use a precompiled header for the core, engine and app targets" ON)
 option(DRIFT_QML_CACHEGEN "Compile QML to bytecode/C++ (slow); OFF for fast dev builds" ON)
@@ -3681,6 +3682,17 @@ if(NOT ANDROID AND NOT EMSCRIPTEN)
     endif()
     drift_bundle_onnxruntime(drift)
 endif()
+
+# Strict warnings and hardening, on the targets this tree owns only (not JUCE, libremidi, SDL3, Lua).
+drift_mark_third_party_system()
+drift_target_warnings(driftcore CONVERSION)
+drift_target_warnings(driftengine CONVERSION)
+drift_target_warnings(driftprocedural CONVERSION)
+drift_target_warnings(driftaudiodsp CONVERSION OWN_SOURCES)
+drift_target_warnings(driftforge)
+drift_target_warnings(driftsurfaces)
+drift_target_warnings(driftapp)
+drift_target_warnings(drift)
 
 # Desktop packaging, the headless CLI tools and the QTest binaries. None of it applies to an
 # APK or a browser tab, so the Android and wasm configures skip it wholesale.
