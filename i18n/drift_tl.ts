@@ -20222,21 +20222,6 @@
     </message>
 </context>
 <context>
-    <name>PortalScreenCapture</name>
-    <message>
-        <source>The desktop refused to share the screen.</source>
-        <translation>Tinanggihan ng desktop na ibahagi ang screen.</translation>
-    </message>
-    <message>
-        <source>The desktop shared nothing to record.</source>
-        <translation>Walang ibinahagi ang desktop upang i-record.</translation>
-    </message>
-    <message>
-        <source>The desktop would not open the screen-sharing stream.</source>
-        <translation>Hindi binuksan ng desktop ang stream ng pagbabahagi ng screen.</translation>
-    </message>
-</context>
-<context>
     <name>PreferencesController</name>
     <message>
         <source>Choosing a folder isn’t supported on this device.</source>
@@ -36418,21 +36403,6 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
     <message>
         <source>Phone: %1</source>
         <translation>Telepono: %1</translation>
-    </message>
-</context>
-<context>
-    <name>drift::PortalScreenCapture</name>
-    <message>
-        <source>A screen recording is already starting.</source>
-        <translation>Nagsisimula na ang isang screen recording.</translation>
-    </message>
-    <message>
-        <source>This desktop has no screen-sharing portal, so Drift cannot record the screen. Install xdg-desktop-portal and a backend for your desktop.</source>
-        <translation>Walang screen-sharing portal ang desktop na ito, kaya hindi ma-record ng Drift ang screen. I-install ang xdg-desktop-portal at isang backend para sa iyong desktop.</translation>
-    </message>
-    <message>
-        <source>The screen-sharing portal returned no session.</source>
-        <translation>Walang ibinalik na sesyon ang screen-sharing portal.</translation>
     </message>
 </context>
 <context>

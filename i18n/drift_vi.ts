@@ -20131,21 +20131,6 @@
     </message>
 </context>
 <context>
-    <name>PortalScreenCapture</name>
-    <message>
-        <source>The desktop refused to share the screen.</source>
-        <translation>Máy tính đã từ chối chia sẻ màn hình.</translation>
-    </message>
-    <message>
-        <source>The desktop shared nothing to record.</source>
-        <translation>Máy tính không chia sẻ nội dung nào để ghi.</translation>
-    </message>
-    <message>
-        <source>The desktop would not open the screen-sharing stream.</source>
-        <translation>Máy tính không mở luồng chia sẻ màn hình.</translation>
-    </message>
-</context>
-<context>
     <name>PreferencesController</name>
     <message>
         <source>Choosing a folder isn’t supported on this device.</source>
@@ -36288,21 +36273,6 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
     <message>
         <source>Phone: %1</source>
         <translation>Điện thoại: %1</translation>
-    </message>
-</context>
-<context>
-    <name>drift::PortalScreenCapture</name>
-    <message>
-        <source>A screen recording is already starting.</source>
-        <translation>Quá trình quay màn hình đang được khởi động.</translation>
-    </message>
-    <message>
-        <source>This desktop has no screen-sharing portal, so Drift cannot record the screen. Install xdg-desktop-portal and a backend for your desktop.</source>
-        <translation>Môi trường máy tính này không có cổng chia sẻ màn hình, nên Drift không thể quay màn hình. Hãy cài đặt xdg-desktop-portal và một trình phụ trợ cho giao diện máy tính của bạn.</translation>
-    </message>
-    <message>
-        <source>The screen-sharing portal returned no session.</source>
-        <translation>Cổng chia sẻ màn hình không trả về phiên nào.</translation>
     </message>
 </context>
 <context>

@@ -20222,21 +20222,6 @@
     </message>
 </context>
 <context>
-    <name>PortalScreenCapture</name>
-    <message>
-        <source>The desktop refused to share the screen.</source>
-        <translation>O ambiente de trabalho recusou partilhar o ecrã.</translation>
-    </message>
-    <message>
-        <source>The desktop shared nothing to record.</source>
-        <translation>O ambiente de trabalho não partilhou nada para gravar.</translation>
-    </message>
-    <message>
-        <source>The desktop would not open the screen-sharing stream.</source>
-        <translation>O ambiente de trabalho não abriu o fluxo de partilha de ecrã.</translation>
-    </message>
-</context>
-<context>
     <name>PreferencesController</name>
     <message>
         <source>Choosing a folder isn’t supported on this device.</source>
@@ -36418,21 +36403,6 @@ Se a reprodução engasgar, experimente outro.</translation>
     <message>
         <source>Phone: %1</source>
         <translation>Telemóvel: %1</translation>
-    </message>
-</context>
-<context>
-    <name>drift::PortalScreenCapture</name>
-    <message>
-        <source>A screen recording is already starting.</source>
-        <translation>Já está a ser iniciada uma gravação de ecrã.</translation>
-    </message>
-    <message>
-        <source>This desktop has no screen-sharing portal, so Drift cannot record the screen. Install xdg-desktop-portal and a backend for your desktop.</source>
-        <translation>Este ambiente de trabalho não tem portal de partilha de ecrã, pelo que o Drift não consegue gravar o ecrã. Instale xdg-desktop-portal e um backend para o seu ambiente de trabalho.</translation>
-    </message>
-    <message>
-        <source>The screen-sharing portal returned no session.</source>
-        <translation>O portal de partilha de ecrã não devolveu nenhuma sessão.</translation>
     </message>
 </context>
 <context>

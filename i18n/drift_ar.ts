@@ -20586,21 +20586,6 @@
     </message>
 </context>
 <context>
-    <name>PortalScreenCapture</name>
-    <message>
-        <source>The desktop refused to share the screen.</source>
-        <translation>رفض سطح المكتب مشاركة الشاشة.</translation>
-    </message>
-    <message>
-        <source>The desktop shared nothing to record.</source>
-        <translation>لم يشارك سطح المكتب شيئًا لتسجيله.</translation>
-    </message>
-    <message>
-        <source>The desktop would not open the screen-sharing stream.</source>
-        <translation>لم يفتح سطح المكتب بث مشاركة الشاشة.</translation>
-    </message>
-</context>
-<context>
     <name>PreferencesController</name>
     <message>
         <source>Choosing a folder isn’t supported on this device.</source>
@@ -36937,21 +36922,6 @@ If playback stutters, try another.</source>
     <message>
         <source>Phone: %1</source>
         <translation>الهاتف: %1</translation>
-    </message>
-</context>
-<context>
-    <name>drift::PortalScreenCapture</name>
-    <message>
-        <source>A screen recording is already starting.</source>
-        <translation>هناك تسجيل شاشة قيد البدء بالفعل.</translation>
-    </message>
-    <message>
-        <source>This desktop has no screen-sharing portal, so Drift cannot record the screen. Install xdg-desktop-portal and a backend for your desktop.</source>
-        <translation>لا يحتوي سطح المكتب هذا على بوابة مشاركة شاشة، لذا لا يستطيع Drift تسجيل الشاشة. ثبّت xdg-desktop-portal وواجهة خلفية لسطح مكتبك.</translation>
-    </message>
-    <message>
-        <source>The screen-sharing portal returned no session.</source>
-        <translation>لم تُرجع بوابة مشاركة الشاشة أي جلسة.</translation>
     </message>
 </context>
 <context>

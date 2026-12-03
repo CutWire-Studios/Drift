@@ -20222,21 +20222,6 @@
     </message>
 </context>
 <context>
-    <name>PortalScreenCapture</name>
-    <message>
-        <source>The desktop refused to share the screen.</source>
-        <translation>ඩෙස්ක්ටොප් එක තිරය බෙදා ගැනීම ප්‍රතික්ෂේප කළේය.</translation>
-    </message>
-    <message>
-        <source>The desktop shared nothing to record.</source>
-        <translation>ඩෙස්ක්ටොප් එක පටිගත කිරීමට කිසිවක් බෙදා ගත්තේ නැත.</translation>
-    </message>
-    <message>
-        <source>The desktop would not open the screen-sharing stream.</source>
-        <translation>ඩෙස්ක්ටොප් එක තිර-බෙදාගැනීමේ ප්‍රවාහය විවෘත නොකරනු ඇත.</translation>
-    </message>
-</context>
-<context>
     <name>PreferencesController</name>
     <message>
         <source>Choosing a folder isn’t supported on this device.</source>
@@ -36417,21 +36402,6 @@ If playback stutters, try another.</source>
     <message>
         <source>Phone: %1</source>
         <translation>දුරකථනය: %1</translation>
-    </message>
-</context>
-<context>
-    <name>drift::PortalScreenCapture</name>
-    <message>
-        <source>A screen recording is already starting.</source>
-        <translation>තිර පටිගත කිරීමක් දැනටමත් ආරම්භ වෙමින් පවතී.</translation>
-    </message>
-    <message>
-        <source>This desktop has no screen-sharing portal, so Drift cannot record the screen. Install xdg-desktop-portal and a backend for your desktop.</source>
-        <translation>මෙම ඩෙස්ක්ටොප් එකට තිර-බෙදාගැනීමේ ද්වාරයක් නොමැති බැවින් Drift හට තිරය පටිගත කළ නොහැක. ඔබේ ඩෙස්ක්ටොප් එක සඳහා xdg-desktop-portal සහ පසුබිම් මෘදුකාංගයක් ස්ථාපනය කරන්න.</translation>
-    </message>
-    <message>
-        <source>The screen-sharing portal returned no session.</source>
-        <translation>තිර-බෙදාගැනීමේ ද්වාරය කිසිදු සැසියක් ආපසු ලබා නොදුන්නේය.</translation>
     </message>
 </context>
 <context>
