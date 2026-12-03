@@ -65,9 +65,12 @@ QByteArray decompressRawDeflate(const QByteArray &compressed, quint32 uncompress
     strm.next_in = reinterpret_cast<Bytef *>(const_cast<char *>(compressed.constData()));
     strm.avail_in = static_cast<uInt>(compressed.size());
 
+    // The declared size is only a hint from the archive: deflate expands at most 1032:1, so a
+    // larger claim is a lie and must not size the buffer (a 100-byte file could ask for 4 GiB).
     QByteArray out;
-    const int initialCapacity = uncompressedSize > 0 ? static_cast<int>(uncompressedSize)
-                                                     : static_cast<int>(compressed.size() * 3);
+    const qint64 initialCapacity = uncompressedSize > 0
+        ? qMin(qint64(uncompressedSize), qint64(compressed.size()) * 1032)
+        : qint64(compressed.size()) * 3;
     out.resize(initialCapacity);
     strm.next_out = reinterpret_cast<Bytef *>(out.data());
     strm.avail_out = static_cast<uInt>(out.size());
@@ -188,8 +191,11 @@ bool extractEntry(QFile &file, const Entry &entry, QByteArray &outData)
     if (!file.seek(dataOffset))
         return false;
 
+    // The size comes from the archive; check it against the file before read() allocates it.
+    if (qint64(entry.compressedSize) > file.size() - dataOffset)
+        return false;
     const QByteArray rawData = file.read(entry.compressedSize);
-    if (rawData.size() != static_cast<int>(entry.compressedSize))
+    if (rawData.size() != qint64(entry.compressedSize))
         return false;
 
     if (entry.method == 0) {
