@@ -10,8 +10,17 @@ Needs a build directory configured with -DCMAKE_EXPORT_COMPILE_COMMANDS=ON (cpp 
 generated sources, so build first. qmllint reuses the arguments of the drift_qmllint target
 (<build>/.rcc/qmllint/drift.rsp). Prints findings as file:line: check: message and exits 1 on any
 error-level finding. clang-tidy errors are the WarningsAsErrors groups in .clang-tidy, qmllint errors
-are the "error" categories in .qmllint.ini, exit 2 means the tools could not run, and every clazy finding is an error (the check list in
-cmake/clazy-checks.txt is bug-finding only). See AGENTS.md, "Linting".
+are the "error" categories in .qmllint.ini, and clazy errors are findings of the bug-finding checks in
+cmake/clazy-checks.txt; the performance and style checks in cmake/clazy-warn-checks.txt are printed
+as warnings and do not fail the run. See AGENTS.md, "Linting".
+
+Exit codes:
+  0  no error-level findings
+  1  error-level findings
+  2  the tools could not do their job: missing build directory or tool, a tool older than the minimum
+     (clang-tidy >= LLVM 18, clazy built against LLVM >= 18, Qt 6 qmllint >= 6.11), a clang-tidy or clazy
+     configuration error, a finding in a file that is not C++ source (such as .clang-tidy itself), or a
+     clang-tidy/clazy run that failed without reporting any finding
 """
 
 from __future__ import annotations
@@ -32,6 +41,12 @@ sys.dont_write_bytecode = True
 CPP_EXT = (".cpp", ".cc", ".cxx")
 HEADER_EXT = (".h", ".hpp", ".hh")
 MAX_INCLUDERS = 3
+MIN_CLANG_TIDY_LLVM = 18
+MIN_CLAZY_LLVM = 18
+MIN_QMLLINT = (6, 11)
+CPP_LIKE_EXT = CPP_EXT + HEADER_EXT + (".c", ".mm", ".m", ".inc", ".ipp", ".tpp", ".tcc")
+CONFIG_ERROR = re.compile(r"unknown key|Error parsing|invalid configuration|unknown check|Invalid check|"
+                          r"No checks were requested|no checks enabled|Could not find closing", re.I)
 FINDING = re.compile(r"^(?P<file>/[^:]+|[A-Za-z]:[^:]+):(?P<line>\d+):(?:\d+:)? (?P<sev>warning|error): "
                      r"(?P<msg>.*?)(?: \[(?P<check>[^\]]+)\])?$")
 
@@ -40,6 +55,23 @@ def die(message: str) -> None:
     """Setup problem (exit 2), as opposed to lint findings (exit 1)."""
     print(message, file=sys.stderr)
     sys.exit(2)
+
+
+class ToolError(Exception):
+    pass
+
+
+def tool_version(exe: str, pattern: str) -> tuple[int, ...] | None:
+    out = subprocess.run([exe, "--version"], capture_output=True, text=True)
+    m = re.search(pattern, out.stdout + out.stderr)
+    return tuple(int(x) for x in m[1].split(".")) if m else None
+
+
+def require_llvm(exe: str, name: str, minimum: int) -> None:
+    v = tool_version(exe, r"LLVM version (\d+(?:\.\d+)*)")
+    if not v or v[0] < minimum:
+        die(f"error: {name} ({exe}) is built against LLVM {'.'.join(map(str, v)) if v else 'unknown'}, "
+            f"need LLVM >= {minimum}")
 
 
 def git(*args: str, check: bool = True) -> str:
@@ -135,27 +167,56 @@ def parse_findings(output: str, tool: str, all_errors: bool) -> list[tuple[Path,
     return found
 
 
-def run_tool(cmd: list[str], tool: str, all_errors: bool):
+def read_checks(name: str) -> list[str]:
+    return [c for c in (ROOT / "cmake" / name).read_text().strip().split(",") if c]
+
+
+def run_tool(cmd: list[str], tool: str, all_errors: bool, error_checks: set[str] | None = None):
     out = subprocess.run(cmd, capture_output=True, text=True, cwd=ROOT)
-    return parse_findings(out.stdout + "\n" + out.stderr, tool, all_errors)
+    text = out.stdout + "\n" + out.stderr
+    if CONFIG_ERROR.search(text):
+        raise ToolError(f"error: {tool} configuration error running {' '.join(cmd)}:\n{text.strip()}")
+    found = parse_findings(text, tool, all_errors)
+    if error_checks is not None:
+        found = [(p, ln, c, m, c.removeprefix("clazy-") in error_checks) for p, ln, c, m, _ in found]
+    for path, line, _, msg, _ in found:
+        if ROOT in path.parents and path.suffix.lower() not in CPP_LIKE_EXT:
+            raise ToolError(f"error: {tool} reported a finding in a non-C++ file, {path}:{line}: {msg}\n"
+                            "This is usually a configuration problem, not a lint finding.")
+    if out.returncode != 0 and not found:
+        raise ToolError(f"error: {tool} failed (exit {out.returncode}) without findings: {' '.join(cmd)}\n"
+                        f"{text.strip()}")
+    return found
 
 
-def run_parallel(cmds: list[list[str]], tool: str, all_errors: bool, n: int):
+def run_parallel(cmds: list[list[str]], tool: str, all_errors: bool, n: int, error_checks: set[str] | None = None):
     results = []
-    with ThreadPoolExecutor(max_workers=n) as pool:
-        for i, res in enumerate(pool.map(lambda c: run_tool(c, tool, all_errors), cmds), 1):
-            print(f"\r{tool}: {i}/{len(cmds)}", end="", file=sys.stderr, flush=True)
-            results.extend(res)
+    try:
+        with ThreadPoolExecutor(max_workers=n) as pool:
+            for i, res in enumerate(pool.map(lambda c: run_tool(c, tool, all_errors, error_checks), cmds), 1):
+                print(f"\r{tool}: {i}/{len(cmds)}", end="", file=sys.stderr, flush=True)
+                results.extend(res)
+    except ToolError as e:
+        print(file=sys.stderr)
+        die(str(e))
     print(file=sys.stderr)
     return results
 
 
 def qmllint_exe() -> str | None:
-    cands = [os.environ.get("QMLLINT"), "qmllint6", "qmllint", "/usr/lib/qt6/bin/qmllint"]
+    cands = [os.environ.get("QMLLINT"), "qmllint6", "/usr/lib/qt6/bin/qmllint", "qmllint"]
+    seen = []
     for c in filter(None, cands):
         exe = shutil.which(c)
-        if exe and "qmllint 6" in subprocess.run([exe, "--version"], capture_output=True, text=True).stdout:
+        if not exe:
+            continue
+        v = tool_version(exe, r"qmllint (\d+(?:\.\d+)*)")
+        if v and v >= MIN_QMLLINT:
             return exe
+        seen.append(f"{exe} ({'.'.join(map(str, v)) if v else 'unknown version'})")
+    if seen:
+        die(f"error: qmllint must be Qt {'.'.join(map(str, MIN_QMLLINT))} or newer, found only: {', '.join(seen)}. "
+            "Put the Qt 6 one (for example /usr/lib/qt6/bin/qmllint) on PATH or set QMLLINT")
     return None
 
 
@@ -221,15 +282,20 @@ def main() -> int:
             tools.discard("clazy")
         if "cpp" in tools and not tidy:
             die("error: clang-tidy is not installed")
+        if "cpp" in tools:
+            require_llvm(tidy, "clang-tidy", MIN_CLANG_TIDY_LLVM)
+        if "clazy" in tools:
+            require_llvm(clazy, "clazy-standalone", MIN_CLAZY_LLVM)
         targets = cpp_targets(files, load_compile_db(build), args.all)
         scanned += len(targets)
         if "cpp" in tools and targets:
             findings += run_parallel([[tidy, "-p", str(build), "--quiet", str(t)] for t in targets],
                                      "clang-tidy", False, n)
         if "clazy" in tools and targets:
-            checks = (ROOT / "cmake" / "clazy-checks.txt").read_text().strip()
+            error_checks = read_checks("clazy-checks.txt")
+            checks = ",".join(error_checks + read_checks("clazy-warn-checks.txt"))
             findings += run_parallel([[clazy, "-p", str(build), f"--checks={checks}", str(t)] for t in targets],
-                                     "clazy", True, n)
+                                     "clazy", True, n, set(error_checks))
 
     if "qml" in tools:
         qml_found, count = run_qml(files, build, args.all)
