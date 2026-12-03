@@ -121,6 +121,10 @@
         <translation>WebGPU (beliebige Grafikkarte)</translation>
     </message>
     <message>
+        <source>%1 is part of this Drift installation and cannot be removed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Could not open that file.</source>
         <translation>Diese Datei konnte nicht geöffnet werden.</translation>
     </message>
@@ -623,6 +627,10 @@
         <translation>Text bearbeiten</translation>
     </message>
     <message>
+        <source>Captions</source>
+        <translation type="unfinished">Untertitel</translation>
+    </message>
+    <message>
         <source>Text style</source>
         <translation>Textstil</translation>
     </message>
@@ -959,6 +967,10 @@
     <message>
         <source>Subtitles</source>
         <translation>Untertitel</translation>
+    </message>
+    <message>
+        <source>Captions</source>
+        <translation type="unfinished">Untertitel</translation>
     </message>
     <message>
         <source>Details</source>
@@ -1302,6 +1314,21 @@
     <message>
         <source>Export finished.</source>
         <translation>Export abgeschlossen.</translation>
+    </message>
+    <message>
+        <source>This project uses a font that isn&apos;t installed: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>This project uses %n font(s) that aren&apos;t installed</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation type="unfinished">Details</translation>
     </message>
     <message>
         <source>Couldn&apos;t create the shareable copy: %1</source>
@@ -2404,6 +2431,10 @@
         <translation>Effekt-Preset speichern</translation>
     </message>
     <message>
+        <source>Save as title template</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Convert to subtitle?</source>
         <translation>In Untertitel umwandeln?</translation>
     </message>
@@ -2446,6 +2477,10 @@
     <message>
         <source>Bookmark</source>
         <translation>Lesezeichen</translation>
+    </message>
+    <message>
+        <source>My lower third</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>My look</source>
@@ -3206,6 +3241,22 @@
     <message>
         <source>Find in cues</source>
         <translation>In Einträgen suchen</translation>
+    </message>
+    <message>
+        <source>Add a line after the selected cue</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Merge the selected cue with the next</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Split the selected cue at the playhead word</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Toggle a line break at the playhead word</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Stop shuttle</source>
@@ -4460,6 +4511,10 @@
         <translation>Dauer aktualisiert</translation>
     </message>
     <message>
+        <source>Word styles updated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Text updated</source>
         <translation>Text aktualisiert</translation>
     </message>
@@ -5422,6 +5477,14 @@
         <translation>Effekt hinzugefügt</translation>
     </message>
     <message>
+        <source>This style uses “%1”, which isn’t installed — it won’t show. Open Extras to install it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This style uses %1 effects that aren’t installed — they won’t show. Open Extras to install them.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Apply effect template</source>
         <translation>Effektvorlage anwenden</translation>
     </message>
@@ -6043,6 +6106,10 @@
         <translation>Importiert</translation>
     </message>
     <message>
+        <source>Shader</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Apply text look</source>
         <translation>Text-Look anwenden</translation>
     </message>
@@ -6329,6 +6396,38 @@
     <message>
         <source>Insert %1</source>
         <translation>%1 einfügen</translation>
+    </message>
+    <message>
+        <source>A template needs a name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No folder to save templates in</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select text or shape clips to save as a template</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not write %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Saved template %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Duration</source>
+        <translation type="unfinished">Dauer</translation>
+    </message>
+    <message>
+        <source>Period</source>
+        <translation type="unfinished">Periode</translation>
+    </message>
+    <message>
+        <source>Ease</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -6665,6 +6764,10 @@
         <translation>Untertitel</translation>
     </message>
     <message>
+        <source>Captions</source>
+        <translation type="unfinished">Untertitel</translation>
+    </message>
+    <message>
         <source>Speech</source>
         <translation>Sprache</translation>
     </message>
@@ -6715,6 +6818,10 @@
     <message>
         <source>Generate captions from speech, or import a subtitle file.</source>
         <translation>Untertitel aus Sprache generieren oder eine Untertiteldatei importieren.</translation>
+    </message>
+    <message>
+        <source>Animated caption styles for the selected subtitle clip.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Turn text into a voiceover, or clone a voice.</source>
@@ -8470,6 +8577,29 @@
     </message>
 </context>
 <context>
+    <name>BinAssetPicker</name>
+    <message>
+        <source>Import Media</source>
+        <translation type="unfinished">Medien importieren</translation>
+    </message>
+    <message>
+        <source>Media in the project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Missing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No video or image in the bin yet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Import file…</source>
+        <translation type="unfinished">Datei importieren…</translation>
+    </message>
+</context>
+<context>
     <name>BinBreadcrumb</name>
     <message>
         <source>Media</source>
@@ -8769,6 +8899,285 @@
     <message>
         <source>Camera position</source>
         <translation>Kameraposition</translation>
+    </message>
+</context>
+<context>
+    <name>CaptionCustomizePanel</name>
+    <message>
+        <source>As transcribed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Page</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Words build up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>One word at a time</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Karaoke line</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>As typed</source>
+        <translation type="unfinished">Wie eingegeben</translation>
+    </message>
+    <message>
+        <source>UPPERCASE</source>
+        <translation type="unfinished">GROSSBUCHSTABEN</translation>
+    </message>
+    <message>
+        <source>lowercase</source>
+        <translation type="unfinished">kleinbuchstaben</translation>
+    </message>
+    <message>
+        <source>Title Case</source>
+        <translation type="unfinished">Wortanfänge Groß</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation type="unfinished">Aus</translation>
+    </message>
+    <message>
+        <source>Above the line</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Inline</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Back to styles</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Customize %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save as style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save caption style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Colours</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation type="unfinished">Text</translation>
+    </message>
+    <message>
+        <source>Active word</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Active word background</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Background</source>
+        <translation type="unfinished">Hintergrund</translation>
+    </message>
+    <message>
+        <source>Emphasis 1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Emphasis 2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Emphasis 3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Words and lines</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paging</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Words per line</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lines per page</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Max characters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Letter case</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hide punctuation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Font</source>
+        <translation type="unfinished">Schriftart</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation type="unfinished">Größe</translation>
+    </message>
+    <message>
+        <source>Weight</source>
+        <translation type="unfinished">Schriftschnitt</translation>
+    </message>
+    <message>
+        <source>Animation</source>
+        <translation type="unfinished">Animation</translation>
+    </message>
+    <message>
+        <source>Entrance</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Emphasis and emoji</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Emoji</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Automatic emphasis</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Re-run emphasis</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Emphasis updated. Words you set by hand were kept.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Position</source>
+        <translation type="unfinished">Position</translation>
+    </message>
+    <message>
+        <source>Place captions vertically</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation type="unfinished">Höhe</translation>
+    </message>
+    <message>
+        <source>Style saved under Mine.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CaptionStyleCell</name>
+    <message>
+        <source>No style</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CaptionStyleCell_Preview</name>
+    <message>
+        <source>No style</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CaptionStyleController</name>
+    <message>
+        <source>All</source>
+        <translation type="unfinished">Alle</translation>
+    </message>
+    <message>
+        <source>Trending</source>
+        <translation type="unfinished">Im Trend</translation>
+    </message>
+    <message>
+        <source>Word pop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Karaoke</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Box / Pill</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Minimal</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Emoji</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cinematic</source>
+        <translation type="unfinished">Kinoreif</translation>
+    </message>
+    <message>
+        <source>Mine</source>
+        <translation type="unfinished">Meine</translation>
+    </message>
+    <message>
+        <source>Addons</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set caption style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Emphasise captions</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Customize captions</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CaptionStyleGallery</name>
+    <message>
+        <source>No style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Custom</source>
+        <translation type="unfinished">Benutzerdefiniert</translation>
+    </message>
+    <message>
+        <source>Customize</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No subtitle clip selected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select a subtitle clip, or generate captions from a clip&apos;s audio, to pick a style.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -11182,6 +11591,10 @@
         <translation>Hintergrund</translation>
     </message>
     <message>
+        <source>Text &amp; Titles</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Other</source>
         <translation>Sonstiges</translation>
     </message>
@@ -12997,6 +13410,14 @@
         <translation>Systemschriftarten</translation>
     </message>
     <message>
+        <source>Favourites</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Recent</source>
+        <translation type="unfinished">Zuletzt verwendet</translation>
+    </message>
+    <message>
         <source>Search fonts</source>
         <translation>Schriftarten durchsuchen</translation>
     </message>
@@ -13010,6 +13431,14 @@
 </context>
 <context>
     <name>FontPickerFamilyRow</name>
+    <message>
+        <source>Remove from favourites</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add to favourites</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message>
         <source>Remove font</source>
         <translation>Schriftart entfernen</translation>
@@ -15966,6 +16395,21 @@
     <message>
         <source>Review captions</source>
         <translation>Untertitel überprüfen</translation>
+    </message>
+    <message>
+        <source>This project uses a font that isn&apos;t installed: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>This project uses %n font(s) that aren&apos;t installed</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation type="unfinished">Details</translation>
     </message>
     <message>
         <source>Couldn&apos;t create the shareable copy: %1</source>
@@ -19064,6 +19508,29 @@
     </message>
 </context>
 <context>
+    <name>MissingFontsDialog</name>
+    <message>
+        <source>Missing fonts</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation type="unfinished">OK</translation>
+    </message>
+    <message>
+        <source>This project uses fonts that are not installed on this device. They show in a fallback font until you install them or import them from the font picker.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Provides: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Used by %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>MixerChannelName</name>
     <message>
         <source> (recording)</source>
@@ -19684,12 +20151,20 @@
 <context>
     <name>PaintEditor</name>
     <message>
+        <source>Missing media</source>
+        <translation type="unfinished">Fehlende Medien</translation>
+    </message>
+    <message>
         <source>Texture Image</source>
         <translation>Texturbild</translation>
     </message>
     <message>
         <source>Images (*.png *.jpg *.jpeg *.webp)</source>
         <translation>Bilder (*.png *.jpg *.jpeg *.webp)</translation>
+    </message>
+    <message>
+        <source>Texture Video</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Paint</source>
@@ -19720,6 +20195,30 @@
         <translation>Füllfarbe auswählen</translation>
     </message>
     <message>
+        <source>Image</source>
+        <translation type="unfinished">Bild</translation>
+    </message>
+    <message>
+        <source>Fill from a still image</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Video</source>
+        <translation type="unfinished">Video</translation>
+    </message>
+    <message>
+        <source>Show a playing video through the text</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Change video…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose video…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Change image…</source>
         <translation>Bild ändern…</translation>
     </message>
@@ -19730,6 +20229,10 @@
     <message>
         <source>No image</source>
         <translation>Kein Bild</translation>
+    </message>
+    <message>
+        <source>No video</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Fit</source>
@@ -19748,8 +20251,8 @@
         <translation>Ausfüllen</translation>
     </message>
     <message>
-        <source>Stretch one copy of the image over the layer</source>
-        <translation>Eine Kopie des Bildes über die Ebene strecken</translation>
+        <source>Stretch one copy of the image, or fit the video, over the layer</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Scale</source>
@@ -19758,6 +20261,22 @@
     <message>
         <source>Angle</source>
         <translation>Winkel</translation>
+    </message>
+    <message>
+        <source>Start at</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Speed</source>
+        <translation type="unfinished">Geschwindigkeit</translation>
+    </message>
+    <message>
+        <source>Loop</source>
+        <translation type="unfinished">Schleife</translation>
+    </message>
+    <message>
+        <source>Restart the video when it ends, otherwise hold its last frame</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Adjust paint effect</source>
@@ -20219,6 +20738,21 @@
     <message>
         <source>Samples</source>
         <translation>Messwerte</translation>
+    </message>
+</context>
+<context>
+    <name>PortalScreenCapture</name>
+    <message>
+        <source>The desktop refused to share the screen.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The desktop shared nothing to record.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The desktop would not open the screen-sharing stream.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -21018,6 +21552,13 @@ Wenn die Wiedergabe ruckelt, probiere eine andere Option.</translation>
     </message>
 </context>
 <context>
+    <name>ProjectDependencies</name>
+    <message>
+        <source>Captions</source>
+        <translation type="unfinished">Untertitel</translation>
+    </message>
+</context>
+<context>
     <name>ProjectFileController</name>
     <message>
         <source>New project</source>
@@ -21196,6 +21737,14 @@ Wenn die Wiedergabe ruckelt, probiere eine andere Option.</translation>
             <numerusform>%n Mediendatei konnte nicht gefunden werden.</numerusform>
             <numerusform>%n Mediendateien konnten nicht gefunden werden.</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Added fonts from the project: %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not embedded: %1. The font&apos;s licence forbids it, so it has to be installed where the project is opened.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>%1 isn’t a project folder (there is no project.json in it)</source>
@@ -21677,6 +22226,14 @@ Wenn die Wiedergabe ruckelt, probiere eine andere Option.</translation>
     <message>
         <source>Edit caption lines and their timing.</source>
         <translation>Untertitelzeilen und ihr Timing bearbeiten.</translation>
+    </message>
+    <message>
+        <source>Captions</source>
+        <translation type="unfinished">Untertitel</translation>
+    </message>
+    <message>
+        <source>Pick an animated caption style.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Transform</source>
@@ -26305,6 +26862,14 @@ Wenn die Wiedergabe ruckelt, probiere eine andere Option.</translation>
         <translation>Mischmodus</translation>
     </message>
     <message>
+        <source>Knockout</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cut the text out of everything beneath it, such as a background box, instead of painting it</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Width</source>
         <translation>Breite</translation>
     </message>
@@ -26409,8 +26974,28 @@ Wenn die Wiedergabe ruckelt, probiere eine andere Option.</translation>
         <translation>Ausbreitung</translation>
     </message>
     <message>
+        <source>Mode</source>
+        <translation type="unfinished">Modus</translation>
+    </message>
+    <message>
+        <source>Stacked</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Long shadow</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stack darkening copies, or sweep one long shadow that can fade out</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Depth</source>
         <translation>Tiefe</translation>
+    </message>
+    <message>
+        <source>Length</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Angle</source>
@@ -26423,6 +27008,22 @@ Wenn die Wiedergabe ruckelt, probiere eine andere Option.</translation>
     <message>
         <source>Adjust extrude</source>
         <translation>Extrusion anpassen</translation>
+    </message>
+    <message>
+        <source>Tail colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The colour the shadow ramps to at its tail; lower its alpha to fade out</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fade</source>
+        <translation type="unfinished">Blende</translation>
+    </message>
+    <message>
+        <source>Adjust long shadow</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -29186,6 +29787,30 @@ Wenn die Wiedergabe ruckelt, probiere eine andere Option.</translation>
         <translation>Untertiteltext bearbeiten</translation>
     </message>
     <message>
+        <source>Edit caption word</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Toggle caption line break</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Split subtitle</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Merge subtitles</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove caption word</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add subtitle</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Shift subtitles</source>
         <translation>Untertitel verschieben</translation>
     </message>
@@ -29247,8 +29872,12 @@ Wenn die Wiedergabe ruckelt, probiere eine andere Option.</translation>
         <translation>Diesen Untertitel löschen</translation>
     </message>
     <message>
-        <source>Add a subtitle after this one</source>
-        <translation>Untertitel danach hinzufügen</translation>
+        <source>Add line</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Merge</source>
+        <translation type="unfinished">Zusammenführen</translation>
     </message>
 </context>
 <context>
@@ -29290,6 +29919,17 @@ Wenn die Wiedergabe ruckelt, probiere eine andere Option.</translation>
     <message>
         <source>Text</source>
         <translation>Text</translation>
+    </message>
+</context>
+<context>
+    <name>SubtitleCueGridRow</name>
+    <message>
+        <source>Add line</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Merge</source>
+        <translation type="unfinished">Zusammenführen</translation>
     </message>
 </context>
 <context>
@@ -29952,6 +30592,85 @@ Wenn die Wiedergabe ruckelt, probiere eine andere Option.</translation>
     </message>
 </context>
 <context>
+    <name>SubtitleWordPopover</name>
+    <message>
+        <source>Start</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>End</source>
+        <translation type="unfinished">Ende</translation>
+    </message>
+    <message>
+        <source>Emphasis</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Base</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>E1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>E2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>E3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Look</source>
+        <translation type="unfinished">Look</translation>
+    </message>
+    <message>
+        <source>B</source>
+        <translation type="unfinished">B</translation>
+    </message>
+    <message>
+        <source>I</source>
+        <translation type="unfinished">I</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation type="unfinished">Zurücksetzen</translation>
+    </message>
+    <message>
+        <source>Emoji</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show word</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hide word</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Line break here</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Split cue here</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Merge with next</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove word</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>SubtitlesPanel</name>
     <message>
         <source>Captions</source>
@@ -30023,6 +30742,14 @@ Wenn die Wiedergabe ruckelt, probiere eine andere Option.</translation>
     <message>
         <source>Shorter captions are timed by splitting each phrase evenly, so they can drift slightly out of sync with the speech.</source>
         <translation>Kürzere Untertitel werden durch gleichmäßiges Aufteilen jeder Phrase getimt und können daher leicht asynchron zur Sprache werden.</translation>
+    </message>
+    <message>
+        <source>Highlight key words</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add emoji</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Auto captions</source>
@@ -30303,6 +31030,10 @@ Wenn die Wiedergabe ruckelt, probiere eine andere Option.</translation>
 <context>
     <name>TextAnimPresetFrame</name>
     <message>
+        <source>Shader</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>None</source>
         <translation>Keine</translation>
     </message>
@@ -30312,6 +31043,17 @@ Wenn die Wiedergabe ruckelt, probiere eine andere Option.</translation>
     <message>
         <source>None</source>
         <translation>Keine</translation>
+    </message>
+</context>
+<context>
+    <name>TextAnimPresetTile_Preview</name>
+    <message>
+        <source>Fade</source>
+        <translation type="unfinished">Blende</translation>
+    </message>
+    <message>
+        <source>Glyph Rise</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -30351,6 +31093,70 @@ Wenn die Wiedergabe ruckelt, probiere eine andere Option.</translation>
     <message>
         <source>Import a text style…</source>
         <translation>Textstil importieren…</translation>
+    </message>
+    <message>
+        <source>Lower thirds</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Titles</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Chapters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Calls to action</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Quotes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Credits</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Callouts</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>End cards</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Search title templates</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save the selected text and shapes as a template…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select text or shape clips on the timeline to save them as a template</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>My templates</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No templates found</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No title template matches “%1”.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save as title template</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>My lower third</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Style some text, then use “Save style…” in the properties Text tab to keep it here.</source>
@@ -30601,6 +31407,14 @@ Wenn die Wiedergabe ruckelt, probiere eine andere Option.</translation>
         <source>Choose accent highlight colour</source>
         <translation>Akzent-Hervorhebungsfarbe wählen</translation>
     </message>
+    <message>
+        <source>Glide</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>With a karaoke accent, slide the pill from the previous word to the next over this time. 0 snaps</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>TextInspectorAnimAdvanced</name>
@@ -30764,6 +31578,14 @@ Wenn die Wiedergabe ruckelt, probiere eine andere Option.</translation>
     <message>
         <source>Choose background colour</source>
         <translation>Hintergrundfarbe wählen</translation>
+    </message>
+    <message>
+        <source>Whole frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Make the background cover the clip&apos;s whole frame, not just the text. Pair it with a knockout fill to cut the text out of it</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Padding</source>
@@ -31044,6 +31866,133 @@ Wenn die Wiedergabe ruckelt, probiere eine andere Option.</translation>
     </message>
 </context>
 <context>
+    <name>TextInspectorRolesSection</name>
+    <message>
+        <source>Active</source>
+        <translation type="unfinished">Aktiv</translation>
+    </message>
+    <message>
+        <source>Emphasis 1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Emphasis 2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Emphasis 3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Word roles</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose how each word role looks: the spoken word and the emphasis levels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Active only shows when the word rule is Spoken word (karaoke).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Colour</source>
+        <translation type="unfinished">Farbe</translation>
+    </message>
+    <message>
+        <source>Choose role colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scale</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Weight</source>
+        <translation type="unfinished">Schriftschnitt</translation>
+    </message>
+    <message>
+        <source>Same as text</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Italic</source>
+        <translation type="unfinished">Kursiv</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation type="unfinished">Aus</translation>
+    </message>
+    <message>
+        <source>On</source>
+        <translation type="unfinished">Ein</translation>
+    </message>
+    <message>
+        <source>Font</source>
+        <translation type="unfinished">Schriftart</translation>
+    </message>
+    <message>
+        <source>Use the text&apos;s font</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Outline</source>
+        <translation type="unfinished">Kontur</translation>
+    </message>
+    <message>
+        <source>Choose role outline colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Width</source>
+        <translation type="unfinished">Breite</translation>
+    </message>
+    <message>
+        <source>Pill</source>
+        <translation type="unfinished">Kapsel</translation>
+    </message>
+    <message>
+        <source>Choose role pill colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Padding</source>
+        <translation type="unfinished">Innenabstand</translation>
+    </message>
+    <message>
+        <source>Radius</source>
+        <translation type="unfinished">Radius</translation>
+    </message>
+    <message>
+        <source>Glide</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Underline</source>
+        <translation type="unfinished">Unterstreichen</translation>
+    </message>
+    <message>
+        <source>Choose role underline colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Offset</source>
+        <translation type="unfinished">Versatz</translation>
+    </message>
+    <message>
+        <source>Sweep across the word</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Animation</source>
+        <translation type="unfinished">Animation</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>TextInspectorScriptSection</name>
     <message>
         <source>Script</source>
@@ -31123,6 +32072,140 @@ Wenn die Wiedergabe ruckelt, probiere eine andere Option.</translation>
     <message>
         <source>End with the text fully outside the frame; off, it settles where the box lays it out</source>
         <translation>Mit dem Text vollständig außerhalb des Bilds enden; ausgeschaltet bleibt er dort stehen, wo das Textfeld ihn platziert</translation>
+    </message>
+</context>
+<context>
+    <name>TextInspectorSolidSection</name>
+    <message>
+        <source>3D text</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Extrude the letters into a real bevelled solid, lit and shaded in 3D</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Draw the text as a solid instead of flat</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Drawn flat: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adjust 3D text</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Derive this colour from the text colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Depth</source>
+        <translation type="unfinished">Tiefe</translation>
+    </message>
+    <message>
+        <source>How far the letters extrude, as a share of the font size</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bevel size</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Width of the rounded or cut edge, as a share of the font size</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bevel smoothness</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Segments in a round bevel; 0 reads as a chamfer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bevel profile</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Chamfer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Round</source>
+        <translation type="unfinished">Abgerundet</translation>
+    </message>
+    <message>
+        <source>Side colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose side colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bevel colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose bevel colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Metallic</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>How much the surface reflects like metal</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Roughness</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Low is glossy, high is matte</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Light direction</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Which side the light comes from; positive is from the right</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Light height</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>How high the light sits; positive is from above</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Light intensity</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ambient light</source>
+        <translation type="unfinished">Umgebungslicht</translation>
+    </message>
+    <message>
+        <source>Base light that reaches every face, including those turned from the key light</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>TextInspectorSolidSection_Preview</name>
+    <message>
+        <source>Emoji have no outline to extrude.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -31250,6 +32333,13 @@ Wenn die Wiedergabe ruckelt, probiere eine andere Option.</translation>
     <message>
         <source>Percentage loader</source>
         <translation>Prozentanzeige</translation>
+    </message>
+</context>
+<context>
+    <name>TextSolid</name>
+    <message>
+        <source>Emoji have no outline to extrude.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -31381,6 +32471,10 @@ Wenn die Wiedergabe ruckelt, probiere eine andere Option.</translation>
     <message>
         <source>Bend</source>
         <translation>Krümmung</translation>
+    </message>
+    <message>
+        <source>Font weight</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -31668,6 +32762,10 @@ Wenn die Wiedergabe ruckelt, probiere eine andere Option.</translation>
     <message>
         <source>Freeze frame</source>
         <translation>Standbild</translation>
+    </message>
+    <message>
+        <source>Save as title template…</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Detach audio</source>
@@ -32099,6 +33197,10 @@ Wenn die Wiedergabe ruckelt, probiere eine andere Option.</translation>
         <translation>Effektvoreinstellung speichern</translation>
     </message>
     <message>
+        <source>Save as title template</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Add new track</source>
         <translation>Neue Spur hinzufügen</translation>
     </message>
@@ -32229,6 +33331,10 @@ Wenn die Wiedergabe ruckelt, probiere eine andere Option.</translation>
     <message>
         <source>Clip name</source>
         <translation>Clipname</translation>
+    </message>
+    <message>
+        <source>My lower third</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>My look</source>
@@ -32695,8 +33801,32 @@ Wenn die Wiedergabe ruckelt, probiere eine andere Option.</translation>
 <context>
     <name>TitleTemplateCard</name>
     <message>
+        <source>Add at playhead</source>
+        <translation type="unfinished">Am Abspielkopf hinzufügen</translation>
+    </message>
+    <message>
         <source>%1 — click to add at the playhead, then type over the text.</source>
         <translation>%1 — klicken, um am Abspielkopf hinzuzufügen, dann den Text überschreiben.</translation>
+    </message>
+    <message>
+        <source>Remove from favorites</source>
+        <translation type="unfinished">Aus Favoriten entfernen</translation>
+    </message>
+    <message>
+        <source>Add to favorites</source>
+        <translation type="unfinished">Zu Favoriten hinzufügen</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation type="unfinished">Löschen</translation>
+    </message>
+    <message>
+        <source>Delete title template</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove “%1” from your saved templates? Titles already on the timeline are not affected.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -36056,6 +37186,10 @@ Wenn die Wiedergabe ruckelt, probiere eine andere Option.</translation>
         <translation>Text</translation>
     </message>
     <message>
+        <source>Captions</source>
+        <translation type="unfinished">Untertitel</translation>
+    </message>
+    <message>
         <source>Speech</source>
         <translation>Sprache</translation>
     </message>
@@ -36403,6 +37537,21 @@ Wenn die Wiedergabe ruckelt, probiere eine andere Option.</translation>
     <message>
         <source>Phone: %1</source>
         <translation>Telefon: %1</translation>
+    </message>
+</context>
+<context>
+    <name>drift::PortalScreenCapture</name>
+    <message>
+        <source>A screen recording is already starting.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This desktop has no screen-sharing portal, so Drift cannot record the screen. Install xdg-desktop-portal and a backend for your desktop.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The screen-sharing portal returned no session.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
