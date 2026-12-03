@@ -3256,6 +3256,9 @@ if(NOT ANDROID AND NOT EMSCRIPTEN)
             set(SDL_VIDEO OFF CACHE BOOL "" FORCE)
             set(SDL_RENDER OFF CACHE BOOL "" FORCE)
             set(SDL_GPU OFF CACHE BOOL "" FORCE)
+            # Without this, SDL's configure still demands X11 or Wayland dev libraries even
+            # though video is off, which breaks configure on headless CI images.
+            set(SDL_UNIX_CONSOLE_BUILD ON CACHE BOOL "" FORCE)
             set(SDL_AUDIO OFF CACHE BOOL "" FORCE)
             set(SDL_CAMERA OFF CACHE BOOL "" FORCE)
             set(SDL_DIALOG OFF CACHE BOOL "" FORCE)
