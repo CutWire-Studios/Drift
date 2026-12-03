@@ -1,4 +1,5 @@
 #include "app/HeadlessApp.h"
+#include "app/AddonInstallCli.h"
 #include "app/ProjectDirCli.h"
 #include "engine/projdir/ProjectTemplate.h"
 #include "app/editor/PreferencesController.h"
@@ -183,6 +184,11 @@ int runHeadless(int argc, char *argv[])
 
     QApplication app(argc, argv);
     PreferencesController::installUiTranslators();
+
+    // Fills an addon root and exits, before anything reads the registry: no GL, project or MCP
+    // server is needed, and its flag values never reach the project path below.
+    if (drift::addon::wantsAddonInstall(argc, argv))
+        return drift::addon::runAddonInstall(argc, argv);
 
     // Text and caption clips resolve their faces through these, so they are needed even
     // with nothing on screen.

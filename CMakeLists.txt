@@ -1791,6 +1791,8 @@ if(NOT ANDROID AND NOT EMSCRIPTEN)
     target_sources(drift PRIVATE
         src/app/HeadlessApp.h
         src/app/HeadlessApp.cpp
+        src/app/AddonInstallCli.h
+        src/app/AddonInstallCli.cpp
         src/app/ProjectDirCli.h
         src/app/ProjectDirCli.cpp
     )

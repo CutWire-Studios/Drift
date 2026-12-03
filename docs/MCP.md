@@ -129,6 +129,29 @@ headless instance serving only stdio stays out of the registry.
 
 Both forms shut down on SIGINT (Ctrl-C) and SIGTERM.
 
+### Preinstalled add-ons
+
+```bash
+drift --headless --install-addons fonts.essentials,stickers.harmonyos [--addons-root DIR]
+```
+
+Installs the add-ons (and what the store catalog says they need) and exits: progress on stderr,
+non-zero if any id is unknown, needs a newer Drift or fails to download or verify. Packages are
+checked against the Drift signing key exactly as in the editor. It needs no GL context and starts no
+MCP server; with no display, run it with `QT_QPA_PLATFORM=offscreen`.
+
+`--addons-root DIR` installs into `DIR` instead of the user's add-ons folder. On Linux Drift also
+reads installed add-ons from `<prefix>/share/drift/addons` (for `/usr/bin/drift`,
+`/usr/share/drift/addons`), so an image build fills that read-only root once:
+
+```bash
+drift --headless --install-addons onnxruntime.cpu.linux-x64,whisper.small,silero.vad --addons-root /usr/share/drift/addons
+```
+
+Add-ons there show as installed (`list_addons` marks them `system:true`) and cannot be removed. An
+update installs into the user's folder and takes precedence; removing that copy brings the system
+one back. Windows, macOS and Android have no system root.
+
 **Rendering needs a GL context, which is not the same as needing a window.** On Linux,
 `--headless` brings up its own EGL platform (`driftheadless`): contexts with no surface on a
 GPU's EGL device (NVIDIA's `EGL_EXT_platform_device`, Mesa's DRM and software devices), so it
