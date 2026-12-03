@@ -294,6 +294,7 @@ private slots:
     void timelineExporterRoundTripsFcpxmlEdlOtioAndTsv();
     void mogrtAnalyzeReadsWithoutWritingFiles();
     void kdenliveIgnoresOutOfRangeTimes();
+    void otioIgnoresOutOfRangeFrameRate();
 };
 
 void CoreTest::timeConversion()
@@ -3001,6 +3002,23 @@ void CoreTest::kdenliveIgnoresOutOfRangeTimes()
         }
     }
     QVERIFY(found);
+}
+
+void CoreTest::otioIgnoresOutOfRangeFrameRate()
+{
+    // Fuzzer find: a global_start_time rate of 3.1e102 reached qRound(), which overflowed int.
+    using drift::interchange::InterchangeIssue;
+    const QByteArray data = fuzzRegression("otio-huge-rate.otio");
+    QVERIFY(!data.isEmpty());
+    drift::interchange::InterchangeReport report;
+    const auto proj = drift::otio::readProjectData(data, QString(), &report);
+    QVERIFY2(proj.has_value(), proj ? "" : qPrintable(proj.error()));
+    QCOMPARE(proj->fps(), 24);
+    bool assumed = false;
+    for (const InterchangeIssue &issue : report.issues)
+        assumed = assumed || (issue.severity == InterchangeIssue::Severity::Degraded && issue.category == QStringLiteral("format")
+                              && issue.message.contains(QStringLiteral("24 fps")));
+    QVERIFY(assumed);
 }
 
 void CoreTest::vectorClipIsSyntheticOnGraphicTracks()

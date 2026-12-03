@@ -170,12 +170,13 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
     if (!projName.isEmpty())
         project.setName(projName);
 
-    // Frame rate detection
+    // Frame rate detection. Same 1-240 range VegasReader accepts; anything else counts as unstated.
+    const auto usableFps = [](double r) { return r >= 1.0 && r <= 240.0; };
     double projectFps = 24.0;
     const QJsonObject globalStart = root.value(QStringLiteral("global_start_time")).toObject();
     if (globalStart.contains(QStringLiteral("rate"))) {
         const double r = globalStart.value(QStringLiteral("rate")).toDouble();
-        if (r > 0.0)
+        if (usableFps(r))
             projectFps = r;
     }
 
@@ -190,19 +191,19 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
                 width = sub.value(QStringLiteral("width")).toInt();
             if (sub.contains(QStringLiteral("height")) && sub.value(QStringLiteral("height")).toInt() > 0)
                 height = sub.value(QStringLiteral("height")).toInt();
-            if (sub.contains(QStringLiteral("rate")) && sub.value(QStringLiteral("rate")).toDouble() > 0.0)
+            if (sub.contains(QStringLiteral("rate")) && usableFps(sub.value(QStringLiteral("rate")).toDouble()))
                 projectFps = sub.value(QStringLiteral("rate")).toDouble();
         }
     }
 
-    bool fpsFound = globalStart.value(QStringLiteral("rate")).toDouble() > 0.0;
+    bool fpsFound = usableFps(globalStart.value(QStringLiteral("rate")).toDouble());
     bool sizeFound = false;
     for (auto it = meta.constBegin(); it != meta.constEnd(); ++it) {
         if (!it.value().isObject())
             continue;
         const QJsonObject sub = it.value().toObject();
         sizeFound = sizeFound || sub.value(QStringLiteral("width")).toInt() > 0;
-        fpsFound = fpsFound || sub.value(QStringLiteral("rate")).toDouble() > 0.0;
+        fpsFound = fpsFound || usableFps(sub.value(QStringLiteral("rate")).toDouble());
     }
     if (!fpsFound)
         note(Severity::Degraded, "format", tr("The file does not state a frame rate; 24 fps was assumed."));
