@@ -213,7 +213,8 @@ Rectangle {
                     }
 
                     ThemedButton {
-                        visible: root.installed && !root.busy
+                        // A system addon is baked into a read-only install (a container image).
+                        visible: root.installed && !root.busy && !root.row.system
                         variant: "ghost"
                         text: qsTr("Remove")
                         tooltip: qsTr("Delete this pack's downloaded data")

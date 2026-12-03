@@ -1,5 +1,6 @@
 #include "engine/addons/AddonRegistry.h"
 
+#include <QCoreApplication>
 #include <QDebug>
 #include <QDir>
 #include <QFileInfo>
@@ -20,13 +21,16 @@ QMutex g_mutex;
 QList<InstalledAddon> g_addons;
 bool g_initialized = false;
 bool g_safeMode = false;
+QString g_addonsDirOverride;
+QString g_systemDirOverride;
 
-QString registryFilePath()
+QString registryFilePath(const QString &root)
 {
-    return QDir(addonsDir()).filePath(QStringLiteral("installed.json"));
+    return QDir(root).filePath(QStringLiteral("installed.json"));
 }
 
-InstalledAddon parseEntry(const QJsonObject &object)
+// `root` is the addons directory the entry was recorded in: the user's or the system one.
+InstalledAddon parseEntry(const QJsonObject &object, const QString &root)
 {
     InstalledAddon addon;
     addon.id = object.value(QStringLiteral("id")).toString();
@@ -36,7 +40,7 @@ InstalledAddon parseEntry(const QJsonObject &object)
         QDateTime::fromString(object.value(QStringLiteral("installedAt")).toString(), Qt::ISODate);
     addon.sizeBytes = quint64(object.value(QStringLiteral("sizeBytes")).toDouble());
     addon.unofficial = object.value(QStringLiteral("unofficial")).toBool();
-    addon.dir = addonInstallDir(addon.id);
+    addon.dir = QDir(root).filePath(addon.id);
 
     const QDir installDir(addon.dir);
     const QJsonArray provides = object.value(QStringLiteral("provides")).toArray();
@@ -117,9 +121,9 @@ void scanCustomLocked()
     }
 }
 
-void readRegistryLocked()
+void readRegistryLocked(const QString &addonsRoot, bool system)
 {
-    QFile file(registryFilePath());
+    QFile file(registryFilePath(addonsRoot));
     if (!file.open(QIODevice::ReadOnly))
         return; // no addons installed yet — a normal state
 
@@ -129,10 +133,19 @@ void readRegistryLocked()
 
     const QJsonArray addons = root.value(QStringLiteral("addons")).toArray();
     for (const QJsonValue &value : addons) {
-        const InstalledAddon addon = parseEntry(value.toObject());
+        InstalledAddon addon = parseEntry(value.toObject(), addonsRoot);
         // An entry whose directory was deleted behind our back is stale, not fatal.
-        if (!addon.id.isEmpty() && QDir(addonInstallDir(addon.id)).exists())
-            g_addons.append(addon);
+        if (addon.id.isEmpty() || !QDir(addon.dir).exists())
+            continue;
+        // Read last, so an id the user installed or updated themselves shadows the baked-in copy.
+        if (system) {
+            const bool taken = std::any_of(g_addons.cbegin(), g_addons.cend(),
+                                           [&](const InstalledAddon &a) { return a.id == addon.id; });
+            if (taken)
+                continue;
+            addon.system = true;
+        }
+        g_addons.append(addon);
     }
 }
 
@@ -142,8 +155,15 @@ void rebuildLocked()
     g_initialized = true;
     if (g_safeMode)
         return;
-    readRegistryLocked();
+    readRegistryLocked(addonsDir(), false);
     scanCustomLocked();
+    // While addonsDir() is redirected the system root is usually what is being filled; reading it
+    // as well would list every addon twice and make the install think it already had them.
+    if (g_addonsDirOverride.isEmpty()) {
+        const QString system = systemAddonsDir();
+        if (!system.isEmpty() && QDir::cleanPath(system) != QDir::cleanPath(addonsDir()))
+            readRegistryLocked(system, true);
+    }
 }
 
 void ensureLoadedLocked()
@@ -162,7 +182,7 @@ bool writeRegistryLocked(QString *error)
 
     QJsonArray addons;
     for (const InstalledAddon &addon : std::as_const(g_addons)) {
-        if (!addon.custom)
+        if (!addon.custom && !addon.system)
             addons.append(serializeEntry(addon));
     }
 
@@ -171,7 +191,7 @@ bool writeRegistryLocked(QString *error)
         {QStringLiteral("addons"), addons},
     });
 
-    QSaveFile file(registryFilePath());
+    QSaveFile file(registryFilePath(addonsDir()));
     if (!file.open(QIODevice::WriteOnly) || file.write(doc.toJson(QJsonDocument::Indented)) < 0
         || !file.commit()) {
         if (error)
@@ -185,6 +205,8 @@ bool writeRegistryLocked(QString *error)
 
 QString addonsDir()
 {
+    if (!g_addonsDirOverride.isEmpty())
+        return g_addonsDirOverride;
     const QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     return QDir(base).filePath(QStringLiteral("addons"));
 }
@@ -202,6 +224,38 @@ QString addonDownloadCacheDir()
 QString customAddonsDir()
 {
     return QDir(addonsDir()).filePath(QStringLiteral("custom"));
+}
+
+QString systemAddonsDir()
+{
+    if (!g_systemDirOverride.isEmpty())
+        return g_systemDirOverride;
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+    // A Linux install has a prefix with share/ beside bin/ (/usr, /opt/drift), and a container
+    // image built from one is read-only for the user who runs it: the place to bake addons in so a
+    // fresh container needs no download. Windows and macOS installs are self-contained bundles
+    // with no shared data prefix anyone fills, and an Android APK has nothing beside its binary.
+    const QString appDir = QCoreApplication::applicationDirPath();
+    if (appDir.isEmpty())
+        return {};
+    return QDir::cleanPath(QDir(appDir).filePath(QStringLiteral("../share/drift/addons")));
+#else
+    return {};
+#endif
+}
+
+void setAddonsDir(const QString &dir)
+{
+    QMutexLocker lock(&g_mutex);
+    g_addonsDirOverride = dir.isEmpty() ? QString() : QDir(dir).absolutePath();
+    g_initialized = false;
+}
+
+void setSystemAddonsDir(const QString &dir)
+{
+    QMutexLocker lock(&g_mutex);
+    g_systemDirOverride = dir.isEmpty() ? QString() : QDir(dir).absolutePath();
+    g_initialized = false;
 }
 
 const QList<InstalledAddon> &installedAddons()
@@ -311,7 +365,8 @@ bool forgetInstalledAddon(const QString &id, QString *error)
     }
     ensureLoadedLocked();
 
-    g_addons.removeIf([&](const InstalledAddon &addon) { return addon.id == id; });
+    // A system copy is not ours to forget; it shows again once the registry is reloaded.
+    g_addons.removeIf([&](const InstalledAddon &addon) { return addon.id == id && !addon.system; });
     return writeRegistryLocked(error);
 }
 

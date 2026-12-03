@@ -340,6 +340,7 @@ QVariantList AddonManager::catalog() const
         QVariantMap row{
             {QStringLiteral("id"), id},
             {QStringLiteral("unofficial"), installed && installed->unofficial},
+            {QStringLiteral("system"), installed && installed->system},
             {QStringLiteral("name"), addon.value(QStringLiteral("name")).toString()},
             {QStringLiteral("description"), addon.value(QStringLiteral("description")).toString()},
             {QStringLiteral("details"), addon.value(QStringLiteral("details")).toString()},
@@ -375,7 +376,9 @@ QVariantList AddonManager::catalog() const
             kinds.append(provide.kind);
         QVariantMap row{
             {QStringLiteral("id"), installed.id},
-            {QStringLiteral("custom"), true},
+            // Baked into the install rather than added from a file by the user.
+            {QStringLiteral("custom"), !installed.system},
+            {QStringLiteral("system"), installed.system},
             {QStringLiteral("unofficial"), installed.unofficial},
             {QStringLiteral("name"), installed.name},
             {QStringLiteral("description"), QString()},
@@ -1315,6 +1318,14 @@ void AddonManager::uninstall(const QString &id)
     const InstalledAddon *installed = installedAddon(id);
     if (!installed)
         return;
+    // The system root is read-only and shared by every user of the install (a container image,
+    // a distro package): the files cannot be deleted from here, and dropping the registry entry
+    // alone would not remove anything either.
+    if (installed->system) {
+        setStatus(tr("%1 is part of this Drift installation and cannot be removed.")
+                      .arg(installed->name.isEmpty() ? id : installed->name));
+        return;
+    }
 
     QStringList kinds;
     for (const InstalledProvide &provide : installed->provides)
@@ -1759,7 +1770,9 @@ void AddonManager::installAddonFile(bool acceptUnverified)
     bool previousCustom = false;
     QStringList kinds;
     if (const InstalledAddon *existing = installedAddon(id)) {
-        previousDir = existing->dir;
+        // A system copy stays where it is: the new one goes in the user root and shadows it.
+        if (!existing->system)
+            previousDir = existing->dir;
         previousCustom = existing->custom;
         for (const InstalledProvide &provide : existing->provides)
             kinds.append(provide.kind);

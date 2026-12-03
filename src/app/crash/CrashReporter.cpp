@@ -66,9 +66,16 @@ QString readText(const QString &path)
     return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()) : QString();
 }
 
+// The addons root holding the faulting module: the user's, or the read-only system one.
+QString addonsRootFor(const CrashInfo &crash)
+{
+    const drift::addon::InstalledAddon *addon = drift::addon::addonForPath(crash.modulePath);
+    return addon && addon->system ? drift::addon::systemAddonsDir() : drift::addon::addonsDir();
+}
+
 Reason reasonFor(const CrashInfo &crash)
 {
-    Reason reason = mapReason(crash.code, crash.module, crash.modulePath, drift::addon::addonsDir());
+    Reason reason = mapReason(crash.code, crash.module, crash.modulePath, addonsRootFor(crash));
     if (!reason.addonId.isEmpty()) {
         if (const auto *addon = drift::addon::installedAddon(reason.addonId); addon && !addon->name.isEmpty())
             reason.text.replace(reason.addonId, addon->name);
@@ -171,7 +178,7 @@ void CrashReporter::uploadNext()
     const CrashInfo crash = m_queue.takeFirst();
     m_store.recordAttempt(crash);
 
-    const Reason reason = mapReason(crash.code, crash.module, crash.modulePath, drift::addon::addonsDir());
+    const Reason reason = mapReason(crash.code, crash.module, crash.modulePath, addonsRootFor(crash));
     const QJsonObject meta = buildMeta(crash, reason.key, m_system, crash.uptimeSeconds);
 
     auto *multi = new QHttpMultiPart(QHttpMultiPart::FormDataType);

@@ -55,7 +55,8 @@ public:
     // row). Store fields from the catalog: categories, tagline, summary, useCases, howTo, unlocks,
     // requires [{id, name, installed, reason, kind?}], recommends [{id, name, reason, installed}],
     // images [{src, caption, width, height}] with absolute URLs, icon, accent, keywords, links,
-    // family, order. Entries marked hidden produce no row.
+    // family, order. Entries marked hidden produce no row. system is true for an addon read from
+    // the read-only system root (drift::addon::systemAddonsDir()), which cannot be removed.
     QVariantList catalog() const;
     QVariantList categories() const;
     QVariantList collections() const;
@@ -82,6 +83,7 @@ public:
     // The catalog() row for this id, or an empty map.
     Q_INVOKABLE QVariantMap entry(const QString &id) const;
     Q_INVOKABLE void cancel(const QString &id);
+    // Refuses a system addon, saying so in status.
     Q_INVOKABLE void uninstall(const QString &id);
 
     // True when an addon providing this kind is installed — drives the empty states in

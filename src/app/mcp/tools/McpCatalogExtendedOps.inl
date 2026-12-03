@@ -2098,8 +2098,9 @@
         { "list_addons", "ai", "What add-ons exist",
           "Returns {addons:[{id, name, kind, version, state, installed, categories, tagline, requires}]}. "
           "state is available, queued, downloading, installing, installed, update-available, failed or "
-          "needs-newer-app. requires lists the add-on ids it needs. Use id with install_addon; "
-          "addon_details has the full store entry.",
+          "needs-newer-app. requires lists the add-on ids it needs. system:true marks one baked into a "
+          "read-only install (a container image), which an install_addon update shadows but nothing removes. "
+          "Use id with install_addon; addon_details has the full store entry.",
           objectSchema({}), true, false, true },
         { "install_addon", "ai", "Install a model or pack",
           "Queue an add-on from list_addons for download and install, after whatever it requires "

@@ -5370,7 +5370,7 @@ QJsonObject McpController::listAddons() const
                 if (!requiredId.isEmpty())
                     requiredIds.append(requiredId);
             }
-            addons.append(QJsonObject{
+            QJsonObject addon{
                 {QStringLiteral("id"), id},
                 {QStringLiteral("name"), row.value(QStringLiteral("name")).toString()},
                 {QStringLiteral("kind"), row.value(QStringLiteral("kind")).toString()},
@@ -5381,19 +5381,25 @@ QJsonObject McpController::listAddons() const
                 {QStringLiteral("categories"), QJsonArray::fromStringList(row.value(QStringLiteral("categories")).toStringList())},
                 {QStringLiteral("tagline"), row.value(QStringLiteral("tagline")).toString()},
                 {QStringLiteral("requires"), requiredIds},
-            });
+            };
+            if (row.value(QStringLiteral("system")).toBool())
+                addon.insert(QStringLiteral("system"), true);
+            addons.append(addon);
         }
     }
     for (const drift::addon::InstalledAddon &inst : drift::addon::installedAddons()) {
         if (seen.contains(inst.id))
             continue;
-        addons.append(QJsonObject{
+        QJsonObject addon{
             {QStringLiteral("id"), inst.id},
             {QStringLiteral("name"), inst.name},
             {QStringLiteral("version"), inst.version},
             {QStringLiteral("state"), QStringLiteral("installed")},
             {QStringLiteral("installed"), true},
-        });
+        };
+        if (inst.system)
+            addon.insert(QStringLiteral("system"), true);
+        addons.append(addon);
     }
     return ok({{QStringLiteral("addons"), addons}});
 }
