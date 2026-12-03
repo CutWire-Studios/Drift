@@ -620,6 +620,8 @@ add_library(driftcore STATIC
     src/core/text/TextLook.cpp
     src/core/text/TextShading.h
     src/core/text/TextShading.cpp
+    src/core/text/TextSolid.h
+    src/core/text/TextSolid.cpp
     src/core/text/animation/TextAnimationPreset.h
     src/core/text/animation/TextAnimationPreset.cpp
     src/core/text/animation/TextAnimator.h
@@ -1294,6 +1296,8 @@ if(DRIFT_WITH_SKIA)
         src/engine/render2d/text/TextPieceMatrices.h
         src/engine/render3d/text/TextMesh.h
         src/engine/render3d/text/TextMesh.cpp
+        src/engine/render3d/text/TextSolidDraw.h
+        src/engine/render3d/text/TextSolidDraw.cpp
         src/engine/render2d/text/SkiaTextEffects.h
         src/engine/render2d/text/SkiaTextEffects.cpp
     )

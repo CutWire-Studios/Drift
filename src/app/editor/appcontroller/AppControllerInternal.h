@@ -212,6 +212,10 @@ bool parseProceduralProp(const drift::Clip &clip, const QString &prop, QString *
 QList<drift::EffectParamSpec> proceduralSpecsFor(const drift::Clip &clip);
 
 void clearClipPose3d(drift::Clip &clip);
+// Extruded text only reads as solid when it is turned a little. When a style has just become solid
+// (`wasSolid` was the state before) on a flat clip, makes the clip a 3D layer with a slight tilt, unless
+// it already is one. Part of the edit that turned the solid on, never run when a project loads.
+void tiltNewSolidText(drift::Clip &clip, bool wasSolid);
 
 drift::KeyframeTrack<double> *transformTrackForProp(drift::Clip &clip, const QString &prop);
 

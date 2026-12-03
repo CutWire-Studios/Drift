@@ -91,6 +91,10 @@ GlModelGpu *acquireGlModel(GlRuntime &rt, QOpenGLExtraFunctions *gl, const QStri
 // Same, from an asset the caller already resolved so the upload matches its parse exactly.
 GlModelGpu *acquireGlModel(GlRuntime &rt, QOpenGLExtraFunctions *gl, const QString &path,
                            std::shared_ptr<const ModelAsset> cpu);
+// Same, for an asset that is not a file (extruded text): `key` names it in the cache, and must change
+// whenever the asset does.
+GlModelGpu *acquireGlModelKeyed(GlRuntime &rt, QOpenGLExtraFunctions *gl, const QString &key,
+                                std::shared_ptr<const ModelAsset> cpu);
 
 // Draw a Model3d clip into a new pooled, straight-alpha layer target the size of the canvas,
 // placed in the world by the request and seen through `viewProjection` (world -> homogeneous

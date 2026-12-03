@@ -34,9 +34,18 @@ struct RenderRequest
     QSizeF canvas; // the canvas `rect` is laid out on
 };
 
+// How the draw places the model in the world: fitted into the clip's rect as a model clip is, or as a
+// block of extruded text (see textClipWorld), where one mesh px is one world px.
+enum class ModelPlacement { Model, TextBlock };
+
 struct ModelDrawRequest
 {
     QString path;
+    ModelPlacement placement = ModelPlacement::Model;
+    // Names an in-memory asset (text) in the GPU's model cache, which `path` does so for a file.
+    QString assetKey;
+    // TextBlock: the block's own scale about the rect's centre (the animation's and the clip's).
+    double blockScale = 1.0;
     std::shared_ptr<const ModelAsset> asset;
     // A Gaussian splat scene instead of a mesh: exactly one of asset and splat is set. It has no
     // animation or lights, so only the params' scale applies.

@@ -3,6 +3,7 @@
 #include "core/animation/Keyframe.h"
 #include "core/text/animation/TextAnimator.h"
 #include "core/text/TextShading.h"
+#include "core/text/TextSolid.h"
 #include "core/base/Time.h"
 
 #include <QColor>
@@ -169,6 +170,10 @@ struct TextStyle
     QList<TextShadingLayer> layers = {solidFillLayer(Qt::white)};
     QString lookId;
     QMap<QString, VectorSlotValue> lookParams;
+
+    // Extruded, bevelled glyphs drawn as a lit model. Off, the block is painted flat; on, the
+    // painter's strokes, shadows, glows and per-piece colours do not apply (docs/text.md).
+    TextSolid solid3d;
 
     // Bends a single-line block along an arc: -100..100, the rise at the middle as a fraction of
     // two em (positive arches upward). Multi-line blocks ignore it.

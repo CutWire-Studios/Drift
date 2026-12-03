@@ -7,6 +7,7 @@
 
 #include <QColor>
 #include <QList>
+#include <QMatrix4x4>
 #include <QRectF>
 #include <QString>
 
@@ -95,6 +96,13 @@ struct TextPaintRequest
 };
 
 TextPainterResult makeTextPainter(const TextPaintRequest &request);
+
+// Where the painter puts each piece, as rows for the extruded text's palette: out[i] is piece i's
+// block-local 2D matrix M conjugated into the model's axes (F * M * F, F = diag(1, -1, 1); y up there,
+// down in the block). `out` holds request.set->frags.size() rows. A hidden piece gets a zero-scale row.
+// Works from the same request the painter takes, so the two cannot disagree; nothing allocates once
+// the thread's scratch has grown.
+void textPieceRows(const TextPaintRequest &request, QMatrix4x4 *out);
 
 // The inline editor's decorations for a text block, drawn apart from the glyphs so the clip's
 // effects never touch them: the selection, the preedit underline and the caret. Offsets are

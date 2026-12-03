@@ -598,7 +598,8 @@ void addPiece(Mesh &m, const SkPath &path, const TextSolidParams &params, double
 bool sameParams(const TextSolidParams &a, const TextSolidParams &b)
 {
     return a.depth == b.depth && a.bevelSize == b.bevelSize && a.bevelSegments == b.bevelSegments
-           && a.bevelProfile == b.bevelProfile && a.front == b.front && a.side == b.side && a.bevel == b.bevel;
+           && a.bevelProfile == b.bevelProfile && a.front == b.front && a.side == b.side && a.bevel == b.bevel
+           && a.metallic == b.metallic && a.roughness == b.roughness;
 }
 
 struct CacheEntry
@@ -623,12 +624,12 @@ size_t estimateBytes(const TextMeshResult *mesh)
            + size_t(a.indices.size() + a.rig->indices.size()) * sizeof(uint32_t);
 }
 
-ModelMaterial materialFor(const QColor &c)
+ModelMaterial materialFor(const QColor &c, const TextSolidParams &p)
 {
     ModelMaterial m;
     m.baseColorFactor = QVector4D(float(c.redF()), float(c.greenF()), float(c.blueF()), 1.f);
-    m.metallicFactor = 0.f;
-    m.roughnessFactor = 0.5f;
+    m.metallicFactor = float(p.metallic);
+    m.roughnessFactor = float(p.roughness);
     return m;
 }
 
@@ -689,9 +690,11 @@ std::shared_ptr<const TextMeshResult> build(const FragmentSet &set, const TextSo
 
     asset->vertices.reserve(int(vertexTotal) * 8);
     rig->vertices.reserve(int(vertexTotal) * kRigVertStride);
+    std::vector<uint32_t> firstVertex(static_cast<size_t>(pieceCount));
     uint32_t base = 0;
     for (int piece = 0; piece < pieceCount; ++piece) {
         const Mesh &m = meshes[size_t(piece)];
+        firstVertex[size_t(piece)] = base;
         for (size_t i = 0; i + 5 < m.v.size(); i += 6) {
             const QVector3D pos(m.v[i], m.v[i + 1], m.v[i + 2]);
             const QVector3D baked = (pos - rig->restCentre) * rig->restInvScale;
@@ -699,30 +702,35 @@ std::shared_ptr<const TextMeshResult> build(const FragmentSet &set, const TextSo
             rig->vertices << pos.x() << pos.y() << pos.z() << m.v[i + 3] << m.v[i + 4] << m.v[i + 5] << 0.f << 0.f
                           << float(piece) << 0.f << 0.f << 0.f << 1.f << 0.f << 0.f << 0.f;
         }
-        for (int material = 0; material < 3; ++material) {
-            const std::vector<uint32_t> &idx = m.idx[material];
-            if (idx.empty())
-                continue;
-            ModelPrimitive prim;
-            prim.firstIndex = int(asset->indices.size());
-            prim.indexCount = int(idx.size());
-            prim.material = material;
-            for (const uint32_t i : idx)
-                asset->indices << base + i;
-            asset->primitives.append(prim);
-            prim.node = piece;
-            rig->primitives.append(prim);
-        }
         base += uint32_t(m.v.size() / 6);
     }
+    // One primitive per material: every vertex names its piece's palette row in joints[0], so the
+    // pieces need not be drawn apart.
+    for (int material = 0; material < 3; ++material) {
+        ModelPrimitive prim;
+        prim.firstIndex = int(asset->indices.size());
+        prim.material = material;
+        for (int piece = 0; piece < pieceCount; ++piece)
+            for (const uint32_t i : meshes[size_t(piece)].idx[material])
+                asset->indices << firstVertex[size_t(piece)] + i;
+        prim.indexCount = int(asset->indices.size()) - prim.firstIndex;
+        if (prim.indexCount == 0)
+            continue;
+        asset->primitives.append(prim);
+        rig->primitives.append(prim);
+    }
     rig->indices = asset->indices;
-    asset->materials = {materialFor(p.front), materialFor(p.side), materialFor(p.bevel)};
+    asset->materials = {materialFor(p.front, p), materialFor(p.side, p), materialFor(p.bevel, p)};
     asset->rig = rig;
 
     result->pieceCount = pieceCount;
     result->triangleCount = int(asset->indices.size() / 3);
     result->bevelFallbacks = fallbacks;
     result->asset = asset;
+    result->gpuKey = QStringLiteral("text:%1")
+                         .arg(qHashMulti(set.key, p.depth, p.bevelSize, p.bevelSegments, int(p.bevelProfile),
+                                         p.front.rgba(), p.side.rgba(), p.bevel.rgba(), p.metallic, p.roughness),
+                              0, 16);
     return result;
 }
 

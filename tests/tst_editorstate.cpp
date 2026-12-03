@@ -219,6 +219,7 @@ private slots:
     void addTextClipWithTextDoesNotRequestEdit();
     void addTextClipWithPresetAppliesStyle();
     void textStyleEffectsAreSwappedNotStacked();
+    void solidTextTurnsFlatClipInOneUndoStep();
     void undoRedoClipAdd();
     void sourceFramingPreservesOriginalAndUndoes();
     void undoLibraryClipDropOntoExistingTrack();
@@ -980,6 +981,67 @@ void EditorStateTest::textStyleEffectsAreSwappedNotStacked()
     QCOMPARE(stack().at(1).catalogId, QStringLiteral("no.such_effect"));
     QVERIFY(stack().at(1).fromStyle);
     QVERIFY2(state.lastMessage().contains(QStringLiteral("no.such_effect")), qPrintable(state.lastMessage()));
+}
+
+// Turning extruded text on makes a flat clip a slightly tilted 3D layer in the same undo step, by
+// style edit or by pack; a clip that is already 3D keeps its pose, and later edits do not retilt.
+void EditorStateTest::solidTextTurnsFlatClipInOneUndoStep()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    const auto restore = qScopeGuard([] {
+        QFile::remove(drift::TextPresetStore::storePath());
+        drift::TextPresetStore::instance().reload();
+        QStandardPaths::setTestModeEnabled(false);
+    });
+    QFile::remove(drift::TextPresetStore::storePath());
+    drift::TextPresetStore &store = drift::TextPresetStore::instance();
+    store.reload();
+    drift::TextStyle solidStyle;
+    solidStyle.solid3d.enabled = true;
+    const QString packId = store.add(QStringLiteral("Solid"), solidStyle, QStringLiteral("x"));
+
+    AssetLibrary library;
+    AppController state(&library);
+    state.addTextClip(QStringLiteral("Solid"), 0.0);
+    const int track = state.selectedTrack();
+    const int index = state.selectedClip();
+    const auto clip = [&]() -> const drift::Clip & { return state.m_project.tracks().at(track).clips.at(index); };
+    QVERIFY(!clip().layer3d);
+
+    const QVariantMap on{{QStringLiteral("solid3d"), QVariantMap{{QStringLiteral("enabled"), true}}}};
+    state.setTextStyle(track, index, on);
+    QVERIFY(clip().textStyle.solid3d.enabled);
+    QVERIFY(clip().layer3d);
+    QCOMPARE(clip().rotationY.evaluateAt(0), -20.0);
+    QCOMPARE(clip().rotationX.evaluateAt(0), 10.0);
+    state.undo();
+    QVERIFY(!clip().textStyle.solid3d.enabled);
+    QVERIFY(!clip().layer3d);
+    QVERIFY(clip().rotationX.isEmpty() && clip().rotationY.isEmpty());
+    state.redo();
+    QVERIFY(clip().textStyle.solid3d.enabled && clip().layer3d);
+
+    // The user's own tilt stays, and further solid edits never retilt.
+    state.setClipLayer3d(track, index, true);
+    state.setTextStyle(track, index, {{QStringLiteral("solid3d"), QVariantMap{{QStringLiteral("depth"), 0.5}}}});
+    QCOMPARE(clip().textStyle.solid3d.depth, 0.5);
+    QVERIFY(clip().textStyle.solid3d.enabled);
+    QCOMPARE(clip().rotationY.evaluateAt(0), -20.0);
+    state.setTextStyle(track, index, {{QStringLiteral("solid3d"), QVariantMap{{QStringLiteral("enabled"), false}}}});
+    state.setClipLayer3d(track, index, false);
+    QVERIFY(!clip().layer3d);
+    state.setTextStyle(track, index, {{QStringLiteral("fontWeight"), 500}});
+    QVERIFY(!clip().layer3d);
+
+    // A pack with solid text does the same on a flat clip.
+    state.applyTextPreset(track, index, packId);
+    QVERIFY(clip().textStyle.solid3d.enabled);
+    QVERIFY(clip().layer3d);
+    QCOMPARE(clip().rotationY.evaluateAt(0), -20.0);
+    state.undo();
+    QVERIFY(!clip().textStyle.solid3d.enabled);
+    QVERIFY(!clip().layer3d);
+    QVERIFY(clip().rotationY.isEmpty());
 }
 
 void EditorStateTest::undoRedoClipAdd()

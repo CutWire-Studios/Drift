@@ -671,6 +671,8 @@ QVariantMap textStyleToMap(const drift::TextStyle &s, drift::TimeUs timelineStar
         map.insert(QStringLiteral("roles"), drift::wordRolesToJson(s.roles).toVariantList());
     if (!s.caption.isDefault())
         map.insert(QStringLiteral("caption"), drift::captionLayoutToJson(s.caption).toVariantMap());
+    if (s.solid3d != drift::TextSolid{})
+        map.insert(QStringLiteral("solid3d"), drift::textSolidToJson(s.solid3d).toVariantMap());
 
     // Only scrolling styles carry the keys, which keeps agent-facing clip rows small.
     if (s.scroll != drift::TextScroll::None) {
@@ -1102,6 +1104,19 @@ bool parseProceduralProp(const drift::Clip &clip, const QString &prop, QString *
         return true;
     }
     return false;
+}
+
+void tiltNewSolidText(drift::Clip &clip, bool wasSolid)
+{
+    constexpr double kTiltY = -20.0;
+    constexpr double kTiltX = 10.0;
+    if (wasSolid || !clip.textStyle.solid3d.enabled || clip.layer3d)
+        return;
+    clip.layer3d = true;
+    if (clip.rotationY.isEmpty())
+        clip.rotationY.setKeyframe(0, kTiltY);
+    if (clip.rotationX.isEmpty())
+        clip.rotationX.setKeyframe(0, kTiltX);
 }
 
 void clearClipPose3d(drift::Clip &clip)

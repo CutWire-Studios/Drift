@@ -186,6 +186,8 @@ private slots:
     void animationBoundsCoverTheEnvelope();
     void textStyleMigratesFromV6();
     void textStyleV7RoundTrip();
+    void textSolid3dRoundTrip();
+    void textSolid3dFormat45Loads();
     void textAnimationPresetsAreWellFormed();
     void shaderTextSlotRoundTripsAndTimes();
     void legacyTextAnimationParity();
@@ -1486,7 +1488,7 @@ void CoreTest::subtitleCueSerialization()
 
 void CoreTest::subtitleCueWordsRoundTripAndLegacy()
 {
-    QCOMPARE(drift::Project::kCurrentVersion, 45);
+    QCOMPARE(drift::Project::kCurrentVersion, 46);
     drift::Project project;
     project.tracks().clear();
     project.tracks().append(drift::Track{.type = drift::TrackType::Subtitle});
@@ -1507,7 +1509,7 @@ void CoreTest::subtitleCueWordsRoundTripAndLegacy()
     project.tracks()[0].clips.append(clip);
 
     QJsonObject json = project.toJson();
-    QCOMPARE(json.value(QStringLiteral("version")).toInt(), 45);
+    QCOMPARE(json.value(QStringLiteral("version")).toInt(), 46);
     QString error;
     drift::Project loaded = drift::Project::fromJson(json, &error);
     QVERIFY2(error.isEmpty(), qPrintable(error));
@@ -2865,7 +2867,7 @@ void CoreTest::sourceLabAnnotationsRoundTrip()
 
     const QJsonObject json = project.toJson();
     QCOMPARE(json.value(QStringLiteral("version")).toInt(), drift::Project::kCurrentVersion);
-    QCOMPARE(drift::Project::kCurrentVersion, 45);
+    QCOMPARE(drift::Project::kCurrentVersion, 46);
 
     QString error;
     const drift::Project loaded = drift::Project::fromJson(json, &error);
@@ -8687,6 +8689,85 @@ void CoreTest::textStyleMigratesFromV6()
     QCOMPARE(bare.layers.size(), 4);
     QCOMPARE(bare.primaryColor(), QColor(Qt::white));
     QVERIFY(!bare.animation.isActive());
+}
+
+void CoreTest::textSolid3dRoundTrip()
+{
+    // Flat text carries no key, so projects without solid text stay byte-identical.
+    drift::TextStyle flat;
+    QVERIFY(!drift::textStyleToJson(flat).contains(QStringLiteral("solid3d")));
+    QVERIFY(!drift::textStyleFromJson(drift::textStyleToJson(flat)).solid3d.enabled);
+
+    drift::TextStyle s;
+    s.solid3d.enabled = true;
+    s.solid3d.depth = 0.4;
+    s.solid3d.bevelSize = 0.05;
+    s.solid3d.bevelSegments = 5;
+    s.solid3d.bevelProfile = drift::TextBevelProfile::Chamfer;
+    s.solid3d.sideColor = QColor(10, 20, 30);
+    s.solid3d.metallic = 0.7;
+    s.solid3d.roughness = 0.2;
+    s.solid3d.lightYaw = -40.0;
+    s.solid3d.lightPitch = 35.0;
+    s.solid3d.lightIntensity = 1.5;
+    s.solid3d.ambient = 0.2;
+    const QJsonObject json = drift::textStyleToJson(s);
+    QVERIFY(json.contains(QStringLiteral("solid3d")));
+    const drift::TextStyle back = drift::textStyleFromJson(json);
+    QCOMPARE(back.solid3d, s.solid3d);
+    // An unset colour stays unset (the darkened front colour), it does not come back black.
+    QVERIFY(!back.solid3d.bevelColor.isValid());
+    QCOMPARE(back.solid3d.bevelFor(QColor(200, 100, 50)), QColor(200, 100, 50).darker(125));
+    QCOMPARE(back.solid3d.sideFor(QColor(200, 100, 50)), QColor(10, 20, 30));
+
+    // Out-of-range values are clamped on read.
+    QJsonObject wild = json;
+    QJsonObject solid = wild.value(QStringLiteral("solid3d")).toObject();
+    solid.insert(QStringLiteral("bevelSegments"), 99);
+    solid.insert(QStringLiteral("depth"), -3.0);
+    wild.insert(QStringLiteral("solid3d"), solid);
+    const drift::TextStyle clamped = drift::textStyleFromJson(wild);
+    QCOMPARE(clamped.solid3d.bevelSegments, 8);
+    QCOMPARE(clamped.solid3d.depth, 0.0);
+
+    // Through a project: written, read, and a flat clip stays flat (loading never turns 3D on).
+    drift::Project project;
+    drift::Clip clip;
+    clip.id = QStringLiteral("t");
+    clip.type = drift::ClipType::Text;
+    clip.textStyle = s;
+    drift::Track track{.type = drift::TrackType::Text};
+    track.clips.append(clip);
+    project.tracks() = {track};
+    const drift::Project loaded = drift::Project::fromJson(project.toJson());
+    const drift::Clip &read = loaded.tracks().at(0).clips.at(0);
+    QCOMPARE(read.textStyle.solid3d, s.solid3d);
+    QVERIFY(!read.layer3d);
+    QVERIFY(read.rotationX.isEmpty() && read.rotationY.isEmpty());
+}
+
+// A project saved by the previous format has no solid3d key anywhere and loads as flat text.
+void CoreTest::textSolid3dFormat45Loads()
+{
+    drift::Project project;
+    drift::Clip clip;
+    clip.id = QStringLiteral("t");
+    clip.type = drift::ClipType::Text;
+    clip.textContent = QStringLiteral("Hello");
+    drift::Track track{.type = drift::TrackType::Text};
+    track.clips.append(clip);
+    project.tracks() = {track};
+    QJsonObject json = project.toJson();
+    json.insert(QStringLiteral("version"), 45);
+    QVERIFY(!QJsonDocument(json).toJson().contains("solid3d"));
+    QString error;
+    const drift::Project loaded = drift::Project::fromJson(json, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const drift::Clip &read = loaded.tracks().at(0).clips.at(0);
+    QCOMPARE(read.textContent, QStringLiteral("Hello"));
+    QCOMPARE(read.textStyle.solid3d, drift::TextSolid{});
+    QVERIFY(!read.textStyle.solid3d.enabled);
+    QCOMPARE(loaded.toJson().value(QStringLiteral("version")).toInt(), 46);
 }
 
 void CoreTest::textStyleV7RoundTrip()

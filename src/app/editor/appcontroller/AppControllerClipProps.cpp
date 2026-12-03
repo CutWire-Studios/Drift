@@ -1254,7 +1254,9 @@ void AppController::setTextStyle(int trackIndex, int clipIndex, const QVariantMa
 
     const drift::Project before = m_project;
     drift::TextStyle &s = clip->textStyle;
+    const bool wasSolid = s.solid3d.enabled;
     applyTextStylePatch(s, m);
+    tiltNewSolidText(*clip, wasSolid);
     pushProjectEdit(before, tr("Edit text style"));
     finishEdit(tr("Text style updated"));
 }
@@ -1358,6 +1360,13 @@ void AppController::applyTextStylePatch(drift::TextStyle &s, const QVariantMap &
         for (auto it = patch.constBegin(); it != patch.constEnd(); ++it)
             caption.insert(it.key(), it.value());
         s.caption = drift::captionLayoutFromJson(caption);
+    }
+    if (m.contains(QStringLiteral("solid3d"))) {
+        QJsonObject solid = drift::textSolidToJson(s.solid3d);
+        const QJsonObject patch = QJsonObject::fromVariantMap(m.value(QStringLiteral("solid3d")).toMap());
+        for (auto it = patch.constBegin(); it != patch.constEnd(); ++it)
+            solid.insert(it.key(), it.value());
+        s.solid3d = drift::textSolidFromJson(solid);
     }
     if (m.contains(QStringLiteral("roles")))
         s.roles = drift::wordRolesFromJson(QJsonArray::fromVariantList(m.value(QStringLiteral("roles")).toList()));
@@ -1512,6 +1521,7 @@ void AppController::applyTextPreset(int trackIndex, int clipIndex, const QString
     clip.textStyle.scroll = old.scroll;
     clip.textStyle.scrollEnterOffscreen = old.scrollEnterOffscreen;
     clip.textStyle.scrollExitOffscreen = old.scrollExitOffscreen;
+    tiltNewSolidText(clip, old.solid3d.enabled);
     // May insert a lane, which invalidates `clip`.
     const QStringList missing = replaceStyleEffects(clip.id, preset->effects);
     pushProjectEdit(before, tr("Apply text preset"));

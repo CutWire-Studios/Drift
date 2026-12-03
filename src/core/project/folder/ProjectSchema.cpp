@@ -96,7 +96,7 @@ QList<FieldDesc> clipFields()
         f("audioStreamIndex", "integer", "Which audio stream of the source to play."),
         e("adjustmentKind", adjustmentKinds(), "For adjustment clips: what the clip applies."),
         f("textContent", "string", "Text of a text clip."),
-        f("textStyle", "object", "Font, size, colour, layout and outline of a text clip."),
+        f("textStyle", "object", "Font, size, colour, layout and outline of a text clip; solid3d extrudes and bevels the glyphs into lit 3D text."),
         f("textScript", "string", "Lua that builds per-frame text; see docs/text.md."),
         f("subtitleCues", "array", "Cues of a subtitle clip: {startUs, endUs, text}.", "object"),
         f("shapeStyle", "object", "Fill, stroke and geometry of a shape clip."),

@@ -16,6 +16,7 @@
 #include "engine/compositor/GpuCompositor.h"
 #include "engine/gpu/effects/GpuEffectExecutor.h"
 #include "engine/render3d/splats/GlSplatRenderer.h"
+#include "engine/render3d/models/ModelAnimation.h"
 #include "engine/render3d/models/ModelClipRenderer.h"
 #include "engine/render3d/splats/SplatAsset.h"
 #include "engine/packages/assets/EmojiCatalog.h"
@@ -30,7 +31,9 @@
 #include "engine/render2d/text/SkiaTextPainter.h"
 #include "engine/render2d/text/SkiaTextEffects.h"
 #include "engine/render2d/text/TextLayout.h"
+#include "engine/render2d/text/TextPieceMatrices.h"
 #include "engine/render3d/text/TextMesh.h"
+#include "engine/render3d/text/TextSolidDraw.h"
 #include "core/text/animation/TextAnimationPreset.h"
 #include "engine/render2d/generators/ParticleSim.h"
 #include "core/text/TextLook.h"
@@ -372,6 +375,13 @@ private slots:
     void textMeshOverlappingGlyphs();
     void textMeshThinBevelStaysValid();
     void textMeshCapAndCache();
+    void solidTextRowsMatchPainterMatrices();
+    void solidTextReusesMeshAndPose();
+    void solidTextStyleHashSeesSolid();
+    void solidTextMatchesFlatBounds();
+    void solidTextTiltShowsSide();
+    void solidTextDepthOccludesAgainstModel();
+    void solidTextEmojiFallsBackToFlat();
 };
 
 void SkiaTest::grContextAttaches()
@@ -3354,9 +3364,12 @@ QList<MeshTri> meshTriangles(const text::TextMeshResult &mesh, int piece, int ma
     QList<MeshTri> out;
     const ModelRig &rig = *mesh.asset->rig;
     for (const ModelPrimitive &prim : rig.primitives) {
-        if (prim.node != piece || (material >= 0 && prim.material != material))
+        if (material >= 0 && prim.material != material)
             continue;
         for (int i = 0; i < prim.indexCount; i += 3) {
+            // The primitives hold every piece; a vertex names its own in joints[0].
+            if (int(rig.vertices[rig.indices[prim.firstIndex + i] * kRigVertStride + 8]) != piece)
+                continue;
             MeshTri t;
             for (int k = 0; k < 3; ++k) {
                 const float *v = rig.vertices.constData() + rig.indices[prim.firstIndex + i + k] * kRigVertStride;
@@ -3476,12 +3489,14 @@ void SkiaTest::textMeshCountsAndTopology()
             for (int piece = 0; piece < 2; ++piece)
                 QVERIFY2(meshProblems(*mesh, piece).isEmpty(), qPrintable(meshProblems(*mesh, piece)));
 
-            // Each rig vertex names its own piece's palette row.
+            // One primitive per material, each rig vertex weighted wholly onto its piece's palette row.
             const ModelRig &rig = *mesh->asset->rig;
-            for (const ModelPrimitive &prim : rig.primitives) {
-                const float *v = rig.vertices.constData() + rig.indices[prim.firstIndex] * kRigVertStride;
-                QCOMPARE(int(v[8]), prim.node);
-                QCOMPARE(v[12], 1.f);
+            QCOMPARE(int(rig.primitives.size()), bevel > 0.0 ? 3 : 2);
+            QCOMPARE(mesh->asset->primitives.size(), rig.primitives.size());
+            for (int v = 0; v < rig.vertexCount(); ++v) {
+                const float *vert = rig.vertices.constData() + v * kRigVertStride;
+                QVERIFY(int(vert[8]) == 0 || int(vert[8]) == 1);
+                QCOMPARE(vert[12], 1.f);
             }
 
             // The front face is at z = 0, facing +z; the back is at -depth, facing away.
@@ -3562,6 +3577,312 @@ void SkiaTest::textMeshCapAndCache()
     QVERIFY(text::buildTextMesh(*set, meshParams(10.0, 2.0)).get() != a.get());
     const auto other = meshSet(QStringLiteral("Drifts"), 600, 80.0);
     QVERIFY(text::buildTextMesh(*other, meshParams(10.0, 1.0)).get() != a.get());
+}
+
+namespace {
+
+QRect colourBounds(const QImage &img, const std::function<bool(QRgb)> &match, int *count = nullptr)
+{
+    int minX = img.width(), minY = img.height(), maxX = -1, maxY = -1, n = 0;
+    for (int y = 0; y < img.height(); ++y)
+        for (int x = 0; x < img.width(); ++x) {
+            if (!match(img.pixel(x, y)))
+                continue;
+            minX = qMin(minX, x);
+            maxX = qMax(maxX, x);
+            minY = qMin(minY, y);
+            maxY = qMax(maxY, y);
+            ++n;
+        }
+    if (count)
+        *count = n;
+    return maxX < 0 ? QRect() : QRect(QPoint(minX, minY), QPoint(maxX, maxY));
+}
+
+bool isRed(QRgb p) { return qRed(p) > 40 && qGreen(p) < 40 && qBlue(p) < 40; }
+bool isGreen(QRgb p) { return qGreen(p) > 60 && qRed(p) < 40 && qBlue(p) < 40; }
+
+// A red text clip over the whole canvas; `solid` extrudes it with a green side.
+Clip solidTextClip(const QString &id, const QString &text, int pixelSize, bool solid, const QRectF &rect)
+{
+    Clip clip;
+    clip.id = id;
+    clip.type = ClipType::Text;
+    clip.textContent = text;
+    clip.textStyle.pixelSize = pixelSize;
+    clip.textStyle.fontFamily = QStringLiteral("Inter");
+    clip.textStyle.fontWeight = 900;
+    clip.textStyle.wordWrap = false;
+    setSolidFill(clip.textStyle, QColor(255, 0, 0));
+    clip.textStyle.solid3d.enabled = solid;
+    clip.textStyle.solid3d.sideColor = QColor(0, 255, 0);
+    clip.timelineStart = 0;
+    clip.timelineDuration = secondsToUs(2.0);
+    setTestRect(clip, rect.x(), rect.y(), rect.width(), rect.height());
+    return clip;
+}
+
+Project projectWith(int w, int h, const QList<Clip> &clipsTopFirst)
+{
+    Project project;
+    project.setResolution(w, h);
+    project.tracks().clear();
+    for (const Clip &clip : clipsTopFirst) {
+        Track track{.type = clip.type == ClipType::Model3d ? TrackType::Shape : TrackType::Text};
+        track.clips.append(clip);
+        project.tracks().append(track);
+    }
+    return project;
+}
+
+} // namespace
+
+// The extruded text moves each piece with the painter's own matrices: a point of piece i, taken
+// through the palette row, lands where the 2D matrix puts it (y flipped for the model's axes).
+void SkiaTest::solidTextRowsMatchPainterMatrices()
+{
+    reloadFontCatalog({QString::fromUtf8(DRIFT_TEST_FONTS_DIR)});
+    SKIP_WITHOUT_FONTS();
+    TextStyle style;
+    style.pixelSize = 60;
+    style.wordWrap = false;
+    style.solid3d.enabled = true;
+    skia::TextPaintRequest request;
+    request.style = style;
+    request.set = text::fragmentsFor(QStringLiteral("Drift"), style, 600, 200, 1.0, text::WordSplit::Characters);
+    QVERIFY(request.set && request.set->frags.size() == 5);
+    for (int i = 0; i < request.set->frags.size(); ++i) {
+        textanim::FragmentProps p;
+        p.rotation = 12.0 * (i - 2);
+        p.scaleX = 0.8 + 0.1 * i;
+        p.scaleY = 1.2 - 0.05 * i;
+        p.skew = 7.0 * (i - 1);
+        p.dx = 3.0 * i;
+        p.dy = -2.0 * i;
+        p.hidden = i == 3;
+        request.frame.props.append(p);
+    }
+    request.layoutRect = QRectF(0, 0, 600, 200);
+    request.renderScale = 1.0;
+
+    skia::PieceMotion motion;
+    motion.props = &request.frame.props;
+    motion.ink = request.set->ink;
+    const auto &frags = request.set->frags;
+    std::vector<SkMatrix> expected(size_t(frags.size()));
+    skia::computePieceMatrices(
+        int(frags.size()),
+        [&](int i) {
+            const text::StyledWord &w = frags.at(i);
+            return skia::PieceBox{w.cellRect, w.baselineY, w.line, w.index, w.role, w.colour};
+        },
+        motion, expected.data());
+
+    std::vector<QMatrix4x4> rows(size_t(frags.size()));
+    skia::textPieceRows(request, rows.data());
+    for (int i = 0; i < frags.size(); ++i) {
+        const QVector3D probe(37.f, -11.f, 5.f); // block (37, 11), 5 toward the viewer
+        const QVector3D got = rows[size_t(i)].map(probe);
+        if (i == 3) {
+            QCOMPARE(got, QVector3D());
+            continue;
+        }
+        const SkPoint at = expected[size_t(i)].mapPoint(SkPoint::Make(37.f, 11.f));
+        QVERIFY2(qAbs(got.x() - at.x()) < 1e-3f && qAbs(got.y() + at.y()) < 1e-3f, qPrintable(QString::number(i)));
+        QCOMPARE(got.z(), 5.f);
+    }
+}
+
+// Only motion changes between frames: the mesh and its GPU name stay, and the pose's storage is
+// reused once the GPU thread has let go of it.
+void SkiaTest::solidTextReusesMeshAndPose()
+{
+    reloadFontCatalog({QString::fromUtf8(DRIFT_TEST_FONTS_DIR)});
+    SKIP_WITHOUT_FONTS();
+    text::clearTextMeshCache();
+    TextStyle style;
+    style.pixelSize = 60;
+    style.wordWrap = false;
+    style.solid3d.enabled = true;
+    skia::TextPaintRequest request;
+    request.style = style;
+    request.set = text::fragmentsFor(QStringLiteral("Drift"), style, 600, 200, 1.0, text::WordSplit::Characters);
+    QVERIFY(request.set);
+    request.layoutRect = QRectF(0, 0, 600, 200);
+    QString reason;
+    const ClipPose3d pose;
+    auto first = text::makeSolidTextRequest(request, request.layoutRect, 0.0, 1.0, pose, QSizeF(600, 200), &reason);
+    QVERIFY2(first, qPrintable(reason));
+    QCOMPARE(first->placement, model3d::ModelPlacement::TextBlock);
+    QVERIFY(!first->assetKey.isEmpty());
+    QCOMPARE(int(first->pose->palette.size()), int(first->asset->rig->paletteSize));
+
+    for (int i = 0; i < request.set->frags.size(); ++i) {
+        textanim::FragmentProps p;
+        p.dy = -4.0 * i;
+        p.rotation = 5.0 * i;
+        request.frame.props.append(p);
+    }
+    const void *firstPose = first->pose.get();
+    auto held = first;
+    auto moved = text::makeSolidTextRequest(request, request.layoutRect, 0.0, 1.0, pose, QSizeF(600, 200), &reason);
+    QVERIFY(moved);
+    QCOMPARE(moved->asset.get(), first->asset.get());
+    QCOMPARE(moved->assetKey, first->assetKey);
+    QVERIFY2(moved->pose.get() != firstPose, "a pose still held by the GPU thread was overwritten");
+    QVERIFY(moved->pose->palette.at(2) != first->pose->palette.at(2));
+
+    first.reset();
+    moved.reset();
+    held.reset();
+    const void *oldest = nullptr;
+    {
+        auto a = text::makeSolidTextRequest(request, request.layoutRect, 0.0, 1.0, pose, QSizeF(600, 200), &reason);
+        oldest = a->pose.get();
+    }
+    auto b = text::makeSolidTextRequest(request, request.layoutRect, 0.0, 1.0, pose, QSizeF(600, 200), &reason);
+    QCOMPARE(b->pose.get(), oldest);
+
+    // A different solid is a different mesh.
+    request.style.solid3d.depth = 0.5;
+    auto deeper = text::makeSolidTextRequest(request, request.layoutRect, 0.0, 1.0, pose, QSizeF(600, 200), &reason);
+    QVERIFY(deeper && deeper->asset.get() != b->asset.get() && deeper->assetKey != b->assetKey);
+}
+
+void SkiaTest::solidTextStyleHashSeesSolid()
+{
+    TextStyle a;
+    TextStyle b = a;
+    QCOMPARE(text::styleHash(a), text::styleHash(b));
+    b.solid3d.enabled = true;
+    QVERIFY(text::styleHash(a) != text::styleHash(b));
+    a = b;
+    b.solid3d.bevelColor = Qt::black;
+    QVERIFY(text::styleHash(a) != text::styleHash(b));
+    a = b;
+    b.solid3d.lightYaw += 1.0;
+    QVERIFY(text::styleHash(a) != text::styleHash(b));
+}
+
+// Untilted, extruded text covers the pixels the flat painter does.
+void SkiaTest::solidTextMatchesFlatBounds()
+{
+    reloadFontCatalog({QString::fromUtf8(DRIFT_TEST_FONTS_DIR)});
+    SKIP_WITHOUT_FONTS();
+    if (!GpuCompositor::isAvailable())
+        QSKIP("GL unavailable");
+    const QRectF rect(0, 20, 400, 120);
+    QRect bounds[2];
+    int counts[2] = {};
+    for (const bool solid : {false, true}) {
+        Project project = projectWith(400, 160, {solidTextClip(QStringLiteral("t"), QStringLiteral("HIM"), 90, solid, rect)});
+        FrameCompositor compositor;
+        compositor.setProject(&project);
+        const QImage frame = compositor.compositeAt(0).convertToFormat(QImage::Format_RGBA8888);
+        bounds[solid] = colourBounds(frame, isRed, &counts[solid]);
+        QVERIFY2(counts[solid] > 500, qPrintable(QStringLiteral("solid %1: %2 red px").arg(solid).arg(counts[solid])));
+    }
+    QVERIFY2(qAbs(bounds[0].left() - bounds[1].left()) <= 4 && qAbs(bounds[0].right() - bounds[1].right()) <= 4
+                 && qAbs(bounds[0].top() - bounds[1].top()) <= 4 && qAbs(bounds[0].bottom() - bounds[1].bottom()) <= 4,
+             qPrintable(QStringLiteral("flat %1,%2 %3x%4 solid %5,%6 %7x%8")
+                            .arg(bounds[0].x()).arg(bounds[0].y()).arg(bounds[0].width()).arg(bounds[0].height())
+                            .arg(bounds[1].x()).arg(bounds[1].y()).arg(bounds[1].width()).arg(bounds[1].height())));
+    QVERIFY(FrameCompositor::solid3dFallbackReason(QStringLiteral("t")).isEmpty());
+}
+
+// Turned, the extrusion's walls show in their own colour.
+void SkiaTest::solidTextTiltShowsSide()
+{
+    reloadFontCatalog({QString::fromUtf8(DRIFT_TEST_FONTS_DIR)});
+    SKIP_WITHOUT_FONTS();
+    if (!GpuCompositor::isAvailable())
+        QSKIP("GL unavailable");
+    const QRectF rect(0, 20, 400, 120);
+    int sideCounts[2] = {};
+    for (const bool tilted : {false, true}) {
+        Clip clip = solidTextClip(QStringLiteral("t"), QStringLiteral("HIM"), 90, true, rect);
+        clip.textStyle.solid3d.depth = 0.6;
+        if (tilted) {
+            clip.layer3d = true;
+            clip.rotationY.setKeyframe(0, -40.0);
+        }
+        Project project = projectWith(400, 160, {clip});
+        FrameCompositor compositor;
+        compositor.setProject(&project);
+        const QImage frame = compositor.compositeAt(0).convertToFormat(QImage::Format_RGBA8888);
+        colourBounds(frame, isGreen, &sideCounts[tilted]);
+    }
+    // Off the eye's axis, perspective shows some wall even face-on; turning the text shows far more.
+    QVERIFY2(sideCounts[1] > 300 && sideCounts[1] > 2 * sideCounts[0],
+             qPrintable(QStringLiteral("side px: flat %1, tilted %2").arg(sideCounts[0]).arg(sideCounts[1])));
+}
+
+// The text takes part in the depth test like a model clip: behind a cube it is hidden by it, in
+// front of it it covers it, whatever order the layers are drawn in.
+void SkiaTest::solidTextDepthOccludesAgainstModel()
+{
+    reloadFontCatalog({QString::fromUtf8(DRIFT_TEST_FONTS_DIR)});
+    SKIP_WITHOUT_FONTS();
+    if (!GpuCompositor::isAvailable())
+        QSKIP("GL unavailable");
+    Clip cube;
+    cube.id = QStringLiteral("cube");
+    cube.type = ClipType::Model3d;
+    cube.path = QStringLiteral(DRIFT_TEST_DATA_DIR "/cube.glb");
+    cube.model3d.path = cube.path;
+    cube.layer3d = true;
+    cube.depthOcclude = true;
+    cube.timelineDuration = secondsToUs(2.0);
+    cube.srcOut = cube.timelineDuration;
+    setTestRect(cube, 110.0, 40.0, 60.0, 60.0);
+
+    int redInside[2] = {};
+    int index = 0;
+    for (const double z : {-60.0, 150.0}) {
+        Clip text = solidTextClip(QStringLiteral("t"), QStringLiteral("WWW"), 120, true, QRectF(0, 20, 280, 100));
+        text.layer3d = true;
+        text.depthOcclude = true;
+        text.positionZ.setKeyframe(0, z);
+        // The text is the top track, drawn after the cube whichever side of it it is on.
+        Project project = projectWith(280, 140, {text, cube});
+        FrameCompositor compositor;
+        compositor.setProject(&project);
+        const QImage frame = compositor.compositeAt(0).convertToFormat(QImage::Format_RGBA8888);
+        const QImage inside = frame.copy(QRect(125, 55, 30, 30));
+        colourBounds(inside, isRed, &redInside[index++]);
+    }
+    QVERIFY2(redInside[0] > 200 && redInside[1] < redInside[0] / 8,
+             qPrintable(QStringLiteral("red over the cube: in front %1, behind %2").arg(redInside[0]).arg(redInside[1])));
+}
+
+// Colour glyphs have no outline to extrude, so a block of nothing else is painted flat, and says why.
+void SkiaTest::solidTextEmojiFallsBackToFlat()
+{
+    reloadFontCatalog({QString::fromUtf8(DRIFT_TEST_FONTS_DIR)});
+    SKIP_WITHOUT_FONTS();
+    reloadEmojiCatalog({QString::fromUtf8(DRIFT_TEST_EMOJI_FONT_DIR)});
+    const QString emoji = QString::fromUtf8("\xF0\x9F\x98\x80");
+    Clip clip = solidTextClip(QStringLiteral("e"), emoji, 90, true, QRectF(0, 0, 200, 120));
+    const text::TextLayoutResult laid =
+        text::layoutStyledText(emoji, clip.textStyle, 1.0, 200.0, 120.0, text::WordSplit::Whole);
+    if (laid.words.isEmpty() || !laid.words.first().colour)
+        QSKIP("No colour emoji font");
+
+    Project project = projectWith(200, 120, {clip});
+    FrameCompositor compositor;
+    compositor.setProject(&project);
+    GpuScene scene;
+    QVERIFY(compositor.buildSceneAt(0, FrameCompositor::RenderOptions{}, &scene));
+    QCOMPARE(scene.items.size(), 1);
+    QVERIFY(!scene.items.first().layer.model3d);
+    QVERIFY(scene.items.first().layer.vector);
+    QVERIFY(!FrameCompositor::solid3dFallbackReason(QStringLiteral("e")).isEmpty());
+
+    // The same clip with words in it is solid again, and the reason is gone.
+    project.tracks()[0].clips[0].textContent = QStringLiteral("Hi");
+    QVERIFY(compositor.buildSceneAt(0, FrameCompositor::RenderOptions{}, &scene));
+    QVERIFY(scene.items.first().layer.model3d);
+    QVERIFY(FrameCompositor::solid3dFallbackReason(QStringLiteral("e")).isEmpty());
 }
 
 QTEST_MAIN(SkiaTest)

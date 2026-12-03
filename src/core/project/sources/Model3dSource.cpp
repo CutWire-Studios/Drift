@@ -149,6 +149,20 @@ void migrateKeyLight(Model3dSource &m, const QJsonObject &o, double aspect)
 
 } // namespace
 
+ModelLight modelKeyLight(double yawDeg, double pitchDeg, double intensity, double aspect)
+{
+    const QVector3D at = sunPosition(yawDeg, pitchDeg, aspect);
+    ModelLight light;
+    light.enabled = true;
+    light.color = QColor(Qt::white);
+    light.radius = kSunReach;
+    light.x = clampLightScalar(QStringLiteral("x"), at.x());
+    light.y = clampLightScalar(QStringLiteral("y"), at.y());
+    light.z = clampLightScalar(QStringLiteral("z"), at.z());
+    light.intensity = clampLightScalar(QStringLiteral("intensity"), intensity * kSunGain);
+    return light;
+}
+
 std::array<ModelLight, kModelLightCount> defaultModelLights()
 {
     std::array<ModelLight, kModelLightCount> lights;

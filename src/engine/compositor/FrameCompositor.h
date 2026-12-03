@@ -168,6 +168,11 @@ public:
     // application-state handler. Safe from any thread.
     static void clearStillImageCache();
 
+    // Why the clip's extruded text is drawn flat at its last built frame (emoji only, over the mesh
+    // caps), or empty when it is drawn as a solid or is not solid text. For the inspector to show.
+    // Safe from any thread.
+    static QString solid3dFallbackReason(const QString &clipId);
+
     QImage compositeAt(drift::TimeUs timelineUs) const;
     QImage compositeAt(drift::TimeUs timelineUs, const RenderOptions &options) const;
 

@@ -55,7 +55,12 @@ quint64 styleHash(const drift::TextStyle &s)
                            rs.underline.enabled, rs.underline.color.rgba(), rs.underline.width, rs.underline.offset,
                            rs.underline.sweep);
     }
-    return qHashMulti(0, s.fontFamily, s.pixelSize, s.fontWeight, s.italic, drift::textLayersHash(s.layers), roles,
+    const drift::TextSolid &solid = s.solid3d;
+    const quint64 solidHash =
+        qHashMulti(0, solid.enabled, solid.depth, solid.bevelSize, solid.bevelSegments, static_cast<int>(solid.bevelProfile),
+                   solid.sideColor.isValid(), solid.sideColor.rgba(), solid.bevelColor.isValid(), solid.bevelColor.rgba(), solid.metallic, solid.roughness, solid.lightYaw,
+                   solid.lightPitch, solid.lightIntensity, solid.ambient);
+    return qHashMulti(0, s.fontFamily, s.pixelSize, s.fontWeight, s.italic, drift::textLayersHash(s.layers), roles, solidHash,
                       s.pathBend, static_cast<int>(s.align), static_cast<int>(s.valign), s.wraps(),
                       s.lineHeight, s.letterSpacing, static_cast<int>(s.textCase), s.boxEnabled,
                       s.boxColor.rgba(), s.boxPadding, s.boxRadius, s.boxFrame, highlightHash(s.wordHighlight), s.underlineEnabled,

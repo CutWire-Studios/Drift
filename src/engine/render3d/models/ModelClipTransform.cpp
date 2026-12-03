@@ -80,6 +80,27 @@ QMatrix4x4 modelClipWorld(const QRectF &rect, double rotation, const ClipPose3d 
     return m;
 }
 
+QMatrix4x4 textClipWorld(const QRectF &rect, double rotation, const ClipPose3d &pose,
+                         const QVector3D &restCentre, float restInvScale, double scale)
+{
+    const QVector3D anchor = pose.anchorIn(rect);
+    const QVector3D centre(float(rect.width() * 0.5), float(rect.height() * 0.5), 0.f);
+    QMatrix4x4 m;
+    m.translate(pose.pivot(rect));
+    m.rotate(float(pose.rotationX), 1.f, 0.f, 0.f);
+    m.rotate(float(pose.rotationY), 0.f, 1.f, 0.f);
+    m.rotate(float(rotation), 0.f, 0.f, 1.f);
+    m.translate(centre - anchor);
+    if (scale != 1.0)
+        m.scale(float(scale));
+    m.translate(-centre);
+    // Mesh axes are y up and z toward the viewer; the block is y down and the world's z is away.
+    m.scale(1.f, -1.f, -1.f);
+    m.translate(restCentre);
+    m.scale(1.f / restInvScale);
+    return m;
+}
+
 QSizeF modelClipFaceSize(const QVector3D &aabbMin, const QVector3D &aabbMax, double span)
 {
     const QVector3D extent = flooredExtent(aabbMin, aabbMax);

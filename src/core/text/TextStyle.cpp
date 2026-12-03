@@ -708,6 +708,8 @@ QJsonObject textStyleToJson(const TextStyle &s)
         json.insert(QStringLiteral("roles"), wordRolesToJson(s.roles));
     if (!s.caption.isDefault())
         json.insert(QStringLiteral("caption"), captionLayoutToJson(s.caption));
+    if (s.solid3d != TextSolid{})
+        json.insert(QStringLiteral("solid3d"), textSolidToJson(s.solid3d));
     // Only scrolling styles carry the keys: projects without a scroll stay byte-identical.
     if (s.scroll != TextScroll::None) {
         json.insert(QStringLiteral("scroll"), textScrollToString(s.scroll));
@@ -826,6 +828,7 @@ TextStyle textStyleFromJson(const QJsonObject &o)
     s.accent =wordAccentFromJson(o.value(QStringLiteral("accent")).toObject());
     s.roles = wordRolesFromJson(o.value(QStringLiteral("roles")).toArray());
     s.caption = captionLayoutFromJson(o.value(QStringLiteral("caption")).toObject());
+    s.solid3d = textSolidFromJson(o.value(QStringLiteral("solid3d")).toObject());
 
     if (o.contains(QStringLiteral("layers"))) {
         s.layers.clear();

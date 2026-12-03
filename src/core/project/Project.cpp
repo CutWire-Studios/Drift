@@ -1875,6 +1875,8 @@ Project Project::fromJson(const QJsonObject &object, QString *errorOut)
     // Version 23 added the teleprompter script. Nothing to migrate; the bump is a gate so an older
     // build does not silently drop the script on save.
     // Version 22 moved the 3D world to After Effects' convention (migrateWorldTo22 above).
+    // Version 46 added TextStyle::solid3d (extruded, bevelled text). Absent means flat text; the bump exists so
+    // an older build refuses the file instead of dropping the key on save.
     // Version 44 added Effect::fromStyle (an effect a text style pack attached, swapped when another pack
     // is applied). Absent means false; nothing to migrate. The bump is a gate: an older build would drop
     // the marker on save, and the next style change would then leave the pack's effects stacked.

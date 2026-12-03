@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 #include "include/core/SkBitmap.h"
 #include "include/core/SkBlendMode.h"
@@ -1435,6 +1436,46 @@ TextPainterResult makeTextPainter(const TextPaintRequest &request)
         }
     }
     return result;
+}
+
+void textPieceRows(const TextPaintRequest &request, QMatrix4x4 *out)
+{
+    const QList<text::StyledWord> &frags = request.set->frags;
+    const int count = int(frags.size());
+    thread_local std::vector<SkMatrix> scratch;
+    scratch.resize(size_t(count));
+
+    const TextStyle &style = request.style;
+    const bool followsSpeech = style.accent.rule == WordAccentRule::Karaoke && request.activeWordIndex >= 0;
+    const Bend bend = bendFor(frags, style, request.renderScale);
+    PieceMotion motion;
+    motion.props = &request.frame.props;
+    motion.grouping = request.anchorGrouping;
+    motion.alignment = request.anchorAlignment;
+    motion.ink = request.set->ink;
+    motion.bend = &bend;
+    motion.activeWord = followsSpeech ? request.activeWordIndex : -1;
+    motion.activeScale = textRoleStyle(style, kRoleActive).scale;
+    computePieceMatrices(
+        count,
+        [&frags](int i) {
+            const text::StyledWord &w = frags.at(i);
+            return PieceBox{w.cellRect, w.baselineY, w.line, w.index, w.role, w.colour};
+        },
+        motion, scratch.data());
+
+    for (int i = 0; i < count; ++i) {
+        const textanim::FragmentProps *p = i < request.frame.props.size() ? &request.frame.props.at(i) : nullptr;
+        if (p && (p->hidden || p->opacity <= 0.001)) {
+            out[i] = QMatrix4x4(0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 1.f);
+            continue;
+        }
+        const SkMatrix &m = scratch[size_t(i)];
+        out[i] = QMatrix4x4(m.getScaleX(), -m.getSkewX(), 0.f, m.getTranslateX(),
+                            -m.getSkewY(), m.getScaleY(), 0.f, -m.getTranslateY(),
+                            0.f, 0.f, 1.f, 0.f,
+                            0.f, 0.f, 0.f, 1.f);
+    }
 }
 
 TextPainterResult makeTextPainter(const Clip &clip, const QString &text, const QRectF &layoutRect,

@@ -19,7 +19,8 @@
 //
 // The rig has one node per input piece, in order, so palette row i is piece i's matrix; a piece with
 // no outline (a colour glyph, an empty cell) owns a row and no primitives. Primitives are one per
-// piece and material, in ModelAsset's three materials below.
+// material (all pieces merged), in ModelAsset's three materials below; every vertex carries its
+// piece's palette row in joints[0].
 
 namespace drift::text {
 
@@ -35,6 +36,8 @@ struct TextSolidParams
     QColor front;            // the front and back caps
     QColor side;
     QColor bevel;
+    double metallic = 0.0;
+    double roughness = 0.5;
 };
 
 enum TextMeshMaterial { kTextMeshFront = 0, kTextMeshSide = 1, kTextMeshBevel = 2 };
@@ -44,6 +47,7 @@ struct TextMeshResult
     std::shared_ptr<const ModelAsset> asset; // asset->rig is always set
     int pieceCount = 0;                      // palette rows
     int triangleCount = 0;
+    QString gpuKey;                          // names this exact mesh in the GPU's model cache
     int bevelFallbacks = 0;                  // outlines drawn without a bevel because the inset failed
 };
 
