@@ -91,7 +91,9 @@ QByteArray decompressRawDeflate(const QByteArray &compressed, quint32 uncompress
     out.clear();
     char buffer[32768];
     ret = Z_OK;
-    while (ret == Z_OK || ret == Z_BUF_ERROR) {
+    // Each pass offers a fresh output buffer, so Z_BUF_ERROR means the input ran out before the
+    // end of the stream (a truncated entry); inflate would return it forever.
+    while (ret == Z_OK) {
         strm.next_out = reinterpret_cast<Bytef *>(buffer);
         strm.avail_out = sizeof(buffer);
         ret = inflate(&strm, Z_NO_FLUSH);

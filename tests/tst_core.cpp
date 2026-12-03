@@ -295,6 +295,7 @@ private slots:
     void mogrtAnalyzeReadsWithoutWritingFiles();
     void kdenliveIgnoresOutOfRangeTimes();
     void otioIgnoresOutOfRangeFrameRate();
+    void zipTruncatedDeflateTerminates();
 };
 
 void CoreTest::timeConversion()
@@ -3019,6 +3020,33 @@ void CoreTest::otioIgnoresOutOfRangeFrameRate()
         assumed = assumed || (issue.severity == InterchangeIssue::Severity::Degraded && issue.category == QStringLiteral("format")
                               && issue.message.contains(QStringLiteral("24 fps")));
     QVERIFY(assumed);
+}
+
+void CoreTest::zipTruncatedDeflateTerminates()
+{
+    // Fuzzer find: a .mogrt whose deflated definition.json ends early; inflate kept returning
+    // Z_BUF_ERROR and decompressRawDeflate looped forever.
+    const QByteArray bytes = QByteArray::fromHex(
+        "504b0304140000000800e7a2835d731b4c50520000005a0000000f000000646566696e6974696f6e2e6a736f6e"
+        "ab564a4e2c282ecd49f54bcc4d55b2522a4e4d4d51d2512ace2f2d4a4ef5cc4bcbf7c94f4eccc9ac028a5a282e"
+        "cd49f54bcc4d55b2522a4e4d4d51d2512ace2f2d4a4ef5cc4bcbf7c94f4eccc9ac028a5a552ba5e6c58706831879"
+        "f5cc4bcbf7c94f4eccc9ac028a5a552ba5e6c5870683187910d5c120d5b5b53a4ac93899a97925cef9792545f939"
+        "c54a56d1b1b500b1d107336df4e17200504b01021403140000000800e7a2835d731b4c50520000005a0000000f00"
+        "00000000000000000000800100000000646566696e6974699191d1958c9091b84b01021403140000000800e7a283"
+        "5d91a9246a1d000000260000000c000000000000000000000080017f0000006d616e69666573742e786d6c504b05"
+        "0600005b000200020077000000c60000000000");
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath(QStringLiteral("truncated.mogrt"));
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    QCOMPARE(file.write(bytes), bytes.size());
+    file.close();
+
+    // Reaching the checks at all is the regression test; the reader stays lenient about the bad entry.
+    const auto tmpl = drift::mogrt::readTemplate(path, dir.filePath(QStringLiteral("out")));
+    QVERIFY2(tmpl.has_value(), tmpl ? "" : qPrintable(tmpl.error()));
+    QCOMPARE(tmpl->title, QStringLiteral("truncated"));
 }
 
 void CoreTest::vectorClipIsSyntheticOnGraphicTracks()
