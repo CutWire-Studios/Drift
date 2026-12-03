@@ -27,8 +27,9 @@ client.
 
 ### Several instances
 
-Any number of editors (and headless instances) can run at once. The first takes port 4731;
-the rest bind a free port. Each one with Agent access on registers itself with a file in
+Any number of editors (and headless instances) can run at once. The first editor takes port
+4731; the rest bind a free port. A headless instance takes exactly the `--mcp-port` it was
+given. Each one with Agent access on registers itself with a file in
 `$XDG_RUNTIME_DIR/drift/mcp-sessions/<pid>.json` (the temp directory where there is no
 runtime directory; `DRIFT_MCP_SESSION_DIR` moves it) holding its port, token, pid, start
 time, whether it is headless, and the open project's path and name. The file is
@@ -43,7 +44,7 @@ The stdio bridge adds four tools of its own to the homepage, and answers `initia
 | --- | --- |
 | `instances()` | Lists running instances: `id` (pid), `name` (project name), `project` (path, when saved), `headless`, `isolated` (started by `launch_instance`), `url`, `started`, `attached`. Never the token |
 | `use_instance({id})` | Attaches to that instance; every later call goes to it |
-| `launch_instance({project?, headless?, wait?})` | Starts a new Drift with Agent access on and attaches to it once it is up **and** the requested project has finished opening (up to `wait` seconds, default 60). A failed open comes back as `load_failed` with the reason, still attached to the instance. A window by default; `headless:true` runs `--headless --mcp-port 4731` instead, which keeps running until `close_instance` or a signal stops it |
+| `launch_instance({project?, headless?, wait?})` | Starts a new Drift with Agent access on and attaches to it once it is up **and** the requested project has finished opening (up to `wait` seconds, default 60). A failed open comes back as `load_failed` with the reason, still attached to the instance. A window by default; `headless:true` runs `--headless --mcp-port 0` (any free port) instead, which keeps running until `close_instance` or a signal stops it |
 | `close_instance({id, discard?})` | Quits an instance that `launch_instance` started (`isolated:true` in `instances()`) and waits for it to exit; its registry record and instance marker go with it. Never the user's own editor (`not_isolated`). Refuses `busy` during a save or load, and `unsaved_changes` when the project is dirty unless `discard:true`. The instance-side op is `quit_instance`, which applies the same checks |
 
 Launched instances run with `--isolated-session` (the GUI also gets `--agent-access`, which
@@ -88,6 +89,34 @@ unattended automation. It needs no running editor, no session token and no open 
 | `drift --headless [project.json]` | MCP on stdin/stdout; quits when stdin closes |
 | `drift --headless --mcp-port 4731 [--mcp-token T]` | MCP over HTTP; runs until SIGINT/SIGTERM |
 | `drift --headless --mcp-stdio --mcp-port 4731` | both |
+| `drift --headless --mcp-port 4731 --mcp-host 0.0.0.0` | MCP over HTTP on every interface (a container, a render box) |
+
+`--mcp-port` is exact: if the port is taken, startup fails with the reason on stderr instead
+of quietly binding another one that a port mapping or script could not know about.
+`--mcp-port 0` binds any free port; the banner and the session file say which.
+
+The HTTP server listens on loopback (`127.0.0.1`) unless `--mcp-host <ip>` (or
+`$DRIFT_MCP_HOST`; the flag wins) names another address: a literal IPv4 or IPv6 address,
+not a host name. `0.0.0.0` is what a Docker container needs for `-p 4731:4731` to reach it.
+The banner then prints the address as given and notes that the port is reachable from
+outside the host. The token is required either way; see [Security](#security). Bound to one
+specific address other than loopback or a wildcard, the instance is out of reach of
+`drift --mcp-stdio` on the same machine, which connects to `127.0.0.1`.
+
+`GET /health` needs no token, so a container health check or load balancer can call it:
+
+```json
+{"ok": true, "opengl": "4.6 (NVIDIA RTX A4000/PCIe/SSE2)", "headless": true}
+```
+
+It answers 200 when `ok` is true and 503 when it is false, which on a headless instance
+means the GL context is unavailable or below 3.3: it would accept work and then fail to
+render or export. The editor answers `{"ok": true, "headless": false}`, with no `opengl`.
+
+Requests are capped: headers at 64 KiB and the body (`Content-Length`) at 256 MiB. Over
+either, the server answers 413 and closes the connection without reading the rest. A
+`Content-Length` that is not a non-negative number gets 400 and a close. A POST without one
+has an empty body, which is refused as invalid JSON.
 
 On startup it prints what is running — platform plugin, OpenGL, project, transports, and
 the HTTP URL, token and session-file path. That banner goes to **stdout**, except when
@@ -1058,8 +1087,15 @@ list. Run it after touching the MCP layer to see what an agent will pay.
 
 ## Security
 
-- Binds to `127.0.0.1` only.
-- Any local process with the session token has full editor access.
+- The editor binds to `127.0.0.1` only. A headless instance does too, unless `--mcp-host`
+  (or `$DRIFT_MCP_HOST`) binds it to another address, where anyone who can reach the port
+  can try it.
+- Every MCP request needs the bearer token, on any address; only `/`, `/health` and CORS
+  preflights answer without one. Anyone with the token has full editor access, including
+  reading and writing files as the user Drift runs as.
+- The server speaks plain HTTP, so the token crosses the network in the clear. Beyond a
+  trusted network, put a TLS-terminating reverse proxy in front, or keep the port on
+  loopback and reach it through an SSH tunnel.
 - Turn Agent access off when finished.
 
 **Flatpak:** host file import may need `flatpak override --filesystem=home org.cutwire.Drift`.
