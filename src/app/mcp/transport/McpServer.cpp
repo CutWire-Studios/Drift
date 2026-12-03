@@ -57,7 +57,12 @@ QString McpServer::url() const
 {
     if (!m_running || m_port == 0)
         return {};
-    return QStringLiteral("http://127.0.0.1:%1/mcp").arg(m_port);
+    // The bound address as-is, wildcards included: it says where this listens, and the
+    // banner says what reaching it from elsewhere takes.
+    QString host = m_host.toString();
+    if (m_host.protocol() == QAbstractSocket::IPv6Protocol)
+        host = QLatin1Char('[') + host + QLatin1Char(']');
+    return QStringLiteral("http://%1:%2/mcp").arg(host).arg(m_port);
 }
 
 QString McpServer::cursorSnippet() const
@@ -137,6 +142,10 @@ bool McpServer::start()
     m_thread = new QThread(this);
     m_http = new McpHttp;
     m_http->setToken(m_token);
+    QJsonObject health{{QStringLiteral("ok"), m_openGlUsable}, {QStringLiteral("headless"), m_headless}};
+    if (!m_openGlDescription.isEmpty())
+        health.insert(QStringLiteral("opengl"), m_openGlDescription);
+    m_http->setHealth(health);
     m_stopping->storeRelease(0);
     // The request runs on this (the main) thread while the HTTP thread waits for it. Not a
     // blocking connection: stop() waits for the HTTP thread, so a request it is still waiting on
@@ -206,14 +215,22 @@ bool McpServer::start()
         });
     QTimer::singleShot(3000, &loop, &QEventLoop::quit);
     QMetaObject::invokeMethod(
-        m_http, [this]() { m_http->listen(m_requestedPort); }, Qt::QueuedConnection);
+        m_http,
+        [http = m_http, host = m_host, port = m_requestedPort, exact = m_exactPort]() {
+            http->listen(host, port, exact);
+        },
+        Qt::QueuedConnection);
     loop.exec();
     QObject::disconnect(listeningConn);
     QObject::disconnect(failedConn);
 
     if (!ok) {
-        if (m_error.isEmpty())
-            m_error = QStringLiteral("Could not bind 127.0.0.1");
+        if (m_error.isEmpty()) {
+            m_error = QStringLiteral("Could not bind %1").arg(m_host.toString());
+        } else if (m_exactPort) {
+            // Qt's "The bound address is already in use" names neither.
+            m_error = QStringLiteral("%1 port %2: %3").arg(m_host.toString()).arg(m_requestedPort).arg(m_error);
+        }
         emit errorChanged();
         stop();
         return false;

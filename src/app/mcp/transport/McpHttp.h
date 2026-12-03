@@ -3,6 +3,7 @@
 #include <QHash>
 #include <QMutex>
 #include <QHostAddress>
+#include <QJsonObject>
 #include <QJsonValue>
 #include <QObject>
 #include <QString>
@@ -30,11 +31,15 @@ public:
         m_token = token;
     }
     void setRpcHandler(RpcHandler handler) { m_handler = std::move(handler); }
+    // What GET /health answers; set before listen(). A false "ok" is served as 503 so a
+    // container health check fails on the status alone.
+    void setHealth(const QJsonObject &health) { m_health = health; }
 
     quint16 port() const { return m_port; }
 
 public slots:
-    bool listen(quint16 preferredPort);
+    // exactPort: fail when the port is taken instead of falling back to a free one.
+    bool listen(const QHostAddress &address, quint16 preferredPort, bool exactPort);
     void close();
 
 signals:
@@ -51,6 +56,7 @@ private:
     mutable QMutex m_tokenMutex;
     QString m_token;
     RpcHandler m_handler;
+    QJsonObject m_health{{QStringLiteral("ok"), true}};
     quint16 m_port = 0;
     QHash<QTcpSocket *, QByteArray> m_buffers;
 };

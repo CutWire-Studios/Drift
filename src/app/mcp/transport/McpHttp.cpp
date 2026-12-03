@@ -127,7 +127,7 @@ McpHttp::McpHttp(QObject *parent)
 {
 }
 
-bool McpHttp::listen(quint16 preferredPort)
+bool McpHttp::listen(const QHostAddress &address, quint16 preferredPort, bool exactPort)
 {
     if (m_server)
         close();
@@ -135,13 +135,10 @@ bool McpHttp::listen(quint16 preferredPort)
     m_server = new QTcpServer(this);
     connect(m_server, &QTcpServer::newConnection, this, &McpHttp::onNewConnection);
 
-    const QHostAddress loopback(QHostAddress::LocalHost);
-    quint16 port = preferredPort;
-    if (!m_server->listen(loopback, port)) {
-        if (!m_server->listen(loopback, 0)) {
-            emit failed(m_server->errorString());
-            return false;
-        }
+    if (!m_server->listen(address, preferredPort)
+        && (exactPort || !m_server->listen(address, 0))) {
+        emit failed(m_server->errorString());
+        return false;
     }
     m_port = m_server->serverPort();
     emit listening(m_port);
@@ -232,8 +229,11 @@ void McpHttp::handleRequest(QTcpSocket *socket, const QByteArray &header, const 
         return;
     }
 
+    // No token: container health checks and load balancers have none to send.
     if (method == "GET" && path == "/health") {
-        writeResponse(socket, 200, "OK", "application/json", "{\"ok\":true}\n", keepAlive);
+        const bool ok = m_health.value(QStringLiteral("ok")).toBool();
+        writeResponse(socket, ok ? 200 : 503, ok ? "OK" : "Service Unavailable", "application/json",
+                      QJsonDocument(m_health).toJson(QJsonDocument::Compact) + '\n', keepAlive);
         return;
     }
 
