@@ -52,6 +52,7 @@ flatpak/dist/
 packaging/arch/src/
 packaging/arch/pkg/
 packaging/arch/*.pkg.tar.zst
+docker/pkg/
 installer/windows/output/
 
 # Nightly channel packaging, derived from the stable definitions by
