@@ -1,4 +1,5 @@
 #include "ui/theme/ThemeManager.h"
+#include "ui/theme/ThemeComponents.h"
 
 #include "core/base/ZipArchive.h"
 #include "engine/platform/AndroidUri.h"
@@ -760,6 +761,7 @@ ThemeManager::ThemeManager(QObject *parent)
     , m_typography(makeMap(this))
     , m_motion(makeMap(this))
     , m_window(makeMap(this))
+    , m_componentTokens(new ThemeComponents(m_components, this))
     , m_watcher(this)
 {
     connect(&m_watcher, &QFileSystemWatcher::fileChanged, this, &ThemeManager::onThemeFileChanged);
@@ -1361,6 +1363,7 @@ void ThemeManager::apply(const Loaded &loaded)
     };
     for (int i = 0; i < kGroups.size(); ++i)
         syncMap(maps[i], loaded.document.value(kGroups.at(i)).toMap());
+    m_componentTokens->load(loaded.document.value(QStringLiteral("components")).toMap());
 
     refreshFonts();
     updateWatch();

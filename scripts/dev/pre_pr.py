@@ -82,15 +82,17 @@ def check_theme_tokens() -> tuple[str, list[str]]:
     spec = importlib.util.spec_from_file_location("gen_theme_tokens", ROOT / "scripts" / "gen-theme-tokens.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    current = ROOT / "docs" / "theming-tokens.md"
+    outputs = {"OUT_PATH": module.OUT_PATH, "HEADER_PATH": module.HEADER_PATH, "SOURCE_PATH": module.SOURCE_PATH}
+    stale = []
     with tempfile.TemporaryDirectory() as tmp:
-        module.OUT_PATH = Path(tmp) / "theming-tokens.md"
+        for name, current in outputs.items():
+            setattr(module, name, Path(tmp) / current.name)
         with contextlib.redirect_stdout(io.StringIO()):
             module.main()
-        fresh = module.OUT_PATH.read_text(encoding="utf-8")
-    if current.read_text(encoding="utf-8") != fresh:
-        return "FAIL", ["docs/theming-tokens.md is stale (run python3 scripts/gen-theme-tokens.py)"]
-    return "PASS", []
+        for name, current in outputs.items():
+            if current.read_text(encoding="utf-8") != getattr(module, name).read_text(encoding="utf-8"):
+                stale.append(f"{current.relative_to(ROOT)} is stale (run python3 scripts/gen-theme-tokens.py)")
+    return ("FAIL", stale) if stale else ("PASS", [])
 
 
 def added_lines(base: str, pathspec: str) -> list[tuple[str, str]]:

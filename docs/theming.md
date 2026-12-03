@@ -154,7 +154,7 @@ Slots (the `slot` string on each `ThemeSlot`):
 
 ## Finding a component's tokens
 
-Group name = lowerCamel of the QML basename (`SettingsAppearanceSection.qml` → `components.settingsAppearanceSection`). Export the current theme (Appearance → Export current theme…) and search that JSON for the group. The full built-in tables are in [theming-tokens.md](theming-tokens.md), regenerated with:
+Group name = lowerCamel of the QML basename (`SettingsAppearanceSection.qml` → `components.settingsAppearanceSection`). Export the current theme (Appearance → Export current theme…) and search that JSON for the group. The full built-in tables are in [theming-tokens.md](theming-tokens.md). The same script generates `src/ui/theme/ThemeComponents.{h,cpp}`: one QObject per group with a typed, read-only property per token, which is what `Theme.c` is, so qmlsc can compile the bindings and qmllint flags an unknown token. A theme cannot add tokens to `Theme.c`; tokens outside the built-ins stay readable through `ThemeManager.components`. Regenerate both with:
 
 ```sh
 python3 scripts/gen-theme-tokens.py

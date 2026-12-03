@@ -18,6 +18,7 @@ reuse of `Theme.destructive`-style semantics for a new meaning). See [UI and QML
    (see `Theme.plainMap()`) rather than reading theme JSON in C++.
 4. Don't bump `ThemeManager::kSchemaVersion` (`src/ui/theme/ThemeManager.h`) for new tokens. Bump
    it only when an existing key changes meaning.
-5. Regenerate the docs table: `python3 scripts/gen-theme-tokens.py`. It rewrites `docs/theming-tokens.md`.
+5. Regenerate: `python3 scripts/gen-theme-tokens.py`. It rewrites `docs/theming-tokens.md` and the
+   typed `Theme.c` classes in `src/ui/theme/ThemeComponents.{h,cpp}`.
 6. Check both themes: `/qml-preview <Component>`, then again with `DRIFT_THEME=light`. Check that
    text contrast is readable in both, then run `/test` with filter `ThemeManager`.

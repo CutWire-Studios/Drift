@@ -2107,6 +2107,8 @@ qt_add_qml_module(drift
         src/app/QmlForeignTypes.h
         src/ui/theme/ThemeManager.h
         src/ui/theme/ThemeManager.cpp
+        src/ui/theme/ThemeComponents.h
+        src/ui/theme/ThemeComponents.cpp
         src/ui/theme/backdrop/WindowBackdrop.h
         src/ui/theme/backdrop/WindowBackdrop.cpp
         src/ui/nodes/NodeGridItem.h

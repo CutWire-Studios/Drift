@@ -150,8 +150,8 @@ QtObject {
     onDarkModeChanged: Qt.callLater(syncVariant)
 
     // Per-component tokens. Each group is lowerCamel of the QML type name.
-    readonly property var c: ThemeManager.components
-    readonly property var tokens: ThemeManager
+    readonly property ThemeComponents c: ThemeManager.componentTokens
+    readonly property ThemeManager tokens: ThemeManager
 
     // Shell palettes for both variants, not just the one currently applied.
     readonly property var _dark: ({
