@@ -175,6 +175,10 @@ private slots:
     void serverRequiresBearerToken();
     void serverInitializeWithToken();
     void serverNotificationReturns202();
+    void serverBindsChosenHost();
+    void serverRefusesTakenExactPort();
+    void serverRefusesOversizedRequests();
+    void serverHealthReportsOpenGl();
     void mcpStartOnLaunchAppliesOnlyWhenInvoked();
     void mcpDisablingResetsStartOnLaunch();
     void applyUnknownOp();
@@ -4470,6 +4474,154 @@ void McpTest::serverNotificationReturns202()
     QCOMPARE(status, 202);
     state.mcp()->setEnabled(false);
     qunsetenv("DRIFT_MCP_SESSION_PATH");
+}
+
+// Sends one raw request and reads until the server closes (send Connection: close). Blocking is
+// fine here: what these tests ask for is answered on the HTTP thread, not this one.
+static QByteArray httpRaw(quint16 port, const QByteArray &request, int *statusOut)
+{
+    QTcpSocket socket;
+    socket.connectToHost(QStringLiteral("127.0.0.1"), port);
+    if (!socket.waitForConnected(2000))
+        return {};
+    socket.write(request);
+    socket.waitForBytesWritten(2000);
+    QByteArray response;
+    QElapsedTimer timer;
+    timer.start();
+    while (socket.state() == QAbstractSocket::ConnectedState && timer.elapsed() < 5000) {
+        if (socket.waitForReadyRead(100))
+            response += socket.readAll();
+    }
+    response += socket.readAll();
+    const QByteArray line = response.left(response.indexOf('\n'));
+    const auto parts = line.split(' ');
+    *statusOut = parts.size() >= 2 ? parts.at(1).toInt() : 0;
+    const qsizetype sep = response.indexOf("\r\n\r\n");
+    return sep < 0 ? QByteArray() : response.mid(sep + 4);
+}
+
+// --mcp-host: the server listens where it was told and says so in its URL; the default
+// (the editor's) stays loopback.
+void McpTest::serverBindsChosenHost()
+{
+    QTemporaryDir dir;
+    qputenv("DRIFT_MCP_SESSION_PATH", dir.filePath(QStringLiteral("s.json")).toUtf8());
+    const auto unset = qScopeGuard([] { qunsetenv("DRIFT_MCP_SESSION_PATH"); });
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpServer server(&state);
+    QVERIFY(server.host().isLoopback());
+    server.setToken(QStringLiteral("t"));
+    server.setPort(0);
+    server.setHost(QHostAddress(QHostAddress::AnyIPv4));
+    QVERIFY2(server.start(), qPrintable(server.error()));
+    QVERIFY(server.port() != 0);
+    QVERIFY(!server.host().isLoopback());
+    QCOMPARE(server.url(), QStringLiteral("http://0.0.0.0:%1/mcp").arg(server.port()));
+    // The wildcard includes loopback.
+    int status = 0;
+    httpPost(server.port(), "Bearer t", QJsonDocument(rpc(QStringLiteral("ping"))).toJson(QJsonDocument::Compact),
+             &status);
+    QCOMPARE(status, 200);
+}
+
+// A port asked for by name (headless --mcp-port) is that port or a failed start, never a
+// different one the caller cannot know about.
+void McpTest::serverRefusesTakenExactPort()
+{
+    QTemporaryDir dir;
+    qputenv("DRIFT_MCP_SESSION_PATH", dir.filePath(QStringLiteral("s.json")).toUtf8());
+    const auto unset = qScopeGuard([] { qunsetenv("DRIFT_MCP_SESSION_PATH"); });
+    QTcpServer squatter;
+    QVERIFY(squatter.listen(QHostAddress::LocalHost, 0));
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpServer server(&state);
+    server.setToken(QStringLiteral("t"));
+    server.setPort(squatter.serverPort());
+    QVERIFY(!server.start());
+    QVERIFY(!server.running());
+    QVERIFY2(server.error().contains(QString::number(squatter.serverPort())), qPrintable(server.error()));
+}
+
+// The size is refused from the header alone, before any of the body is buffered, and the
+// connection closes since the rest of that request cannot be skipped.
+void McpTest::serverRefusesOversizedRequests()
+{
+    QTemporaryDir dir;
+    qputenv("DRIFT_MCP_SESSION_PATH", dir.filePath(QStringLiteral("s.json")).toUtf8());
+    const auto unset = qScopeGuard([] { qunsetenv("DRIFT_MCP_SESSION_PATH"); });
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpServer server(&state);
+    server.setToken(QStringLiteral("t"));
+    server.setPort(0);
+    QVERIFY2(server.start(), qPrintable(server.error()));
+
+    int status = 0;
+    // One byte over 256 MiB, then a length that no longer fits in an int.
+    for (const QByteArray &length : {QByteArray("268435457"), QByteArray("99999999999")}) {
+        const QByteArray body = httpRaw(server.port(),
+                                        "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer t\r\n"
+                                        "Content-Length: " + length + "\r\n\r\n",
+                                        &status);
+        QCOMPARE(status, 413);
+        QVERIFY2(body.contains("body_too_large"), body.constData());
+    }
+    httpRaw(server.port(), "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: ten\r\n\r\n", &status);
+    QCOMPARE(status, 400);
+    httpRaw(server.port(), "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: -5\r\n\r\n", &status);
+    QCOMPARE(status, 400);
+    // A POST with no Content-Length has no body, which is not JSON.
+    httpRaw(server.port(), "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer t\r\nConnection: close\r\n\r\n",
+            &status);
+    QCOMPARE(status, 400);
+
+    // Still serving afterwards.
+    httpPost(server.port(), "Bearer t", QJsonDocument(rpc(QStringLiteral("ping"))).toJson(QJsonDocument::Compact),
+             &status);
+    QCOMPARE(status, 200);
+}
+
+// GET /health needs no token and fails (503) when a headless instance has no usable GL.
+void McpTest::serverHealthReportsOpenGl()
+{
+    QTemporaryDir dir;
+    qputenv("DRIFT_MCP_SESSION_PATH", dir.filePath(QStringLiteral("s.json")).toUtf8());
+    const auto unset = qScopeGuard([] { qunsetenv("DRIFT_MCP_SESSION_PATH"); });
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpServer server(&state);
+    server.setToken(QStringLiteral("t"));
+    server.setPort(0);
+    const QByteArray get = "GET /health HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n";
+    int status = 0;
+
+    // The editor: no GL line, always ok.
+    QVERIFY2(server.start(), qPrintable(server.error()));
+    QJsonObject health = QJsonDocument::fromJson(httpRaw(server.port(), get, &status)).object();
+    QCOMPARE(status, 200);
+    QCOMPARE(health, (QJsonObject{{QStringLiteral("ok"), true}, {QStringLiteral("headless"), false}}));
+    server.stop();
+
+    server.setHeadless(true);
+    server.setOpenGl(true, QStringLiteral("4.6 (test renderer)"));
+    QVERIFY2(server.start(), qPrintable(server.error()));
+    health = QJsonDocument::fromJson(httpRaw(server.port(), get, &status)).object();
+    QCOMPARE(status, 200);
+    QCOMPARE(health, (QJsonObject{{QStringLiteral("ok"), true},
+                                  {QStringLiteral("opengl"), QStringLiteral("4.6 (test renderer)")},
+                                  {QStringLiteral("headless"), true}}));
+    server.stop();
+
+    server.setOpenGl(false, QStringLiteral("unavailable"));
+    QVERIFY2(server.start(), qPrintable(server.error()));
+    health = QJsonDocument::fromJson(httpRaw(server.port(), get, &status)).object();
+    QCOMPARE(status, 503);
+    QCOMPARE(health, (QJsonObject{{QStringLiteral("ok"), false},
+                                  {QStringLiteral("opengl"), QStringLiteral("unavailable")},
+                                  {QStringLiteral("headless"), true}}));
 }
 
 // Regression for the constructor starting the server itself: that raced headless mode's
