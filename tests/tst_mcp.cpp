@@ -332,6 +332,7 @@ private slots:
     void sceneCameraTools();
     void lottieBatchUndoesAsOneStep();
     void setTextStyleAcceptsAnimation();
+    void setTextStyleSolid3dMerges();
     void setFadeCurveTakesAnEdge();
     void textKeyframesThroughSetKeyframe();
     void importMediaTakesLottieBundles();
@@ -9616,6 +9617,42 @@ void McpTest::setTextStyleAcceptsAnimation()
     QCOMPARE(style.value(QStringLiteral("fillKind")).toString(), QStringLiteral("linearGradient"));
     QCOMPARE(style.value(QStringLiteral("colorSecondary")).toString(), QStringLiteral("#ff0000ff"));
     QCOMPARE(style.value(QStringLiteral("pathBend")).toDouble(), 25.0);
+}
+
+void McpTest::setTextStyleSolid3dMerges()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    state.addTextClip(QStringLiteral("Solid"), 0.0);
+    const int track = state.selectedTrack();
+    const int clip = state.selectedClip();
+    const QString id = state.mcp()->compactClip(track, clip).value(QStringLiteral("id")).toString();
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const auto set = [&](const QJsonObject &solid) {
+        return dispatcher.applyOne(QStringLiteral("set_text"),
+                                   {{QStringLiteral("clip"), id},
+                                    {QStringLiteral("style"), QJsonObject{{QStringLiteral("solid3d"), solid}}}});
+    };
+    QJsonObject r = set({{QStringLiteral("enabled"), true}, {QStringLiteral("depth"), 0.5},
+                         {QStringLiteral("sideColor"), QStringLiteral("#ff0000")}});
+    QVERIFY2(r.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(r).toJson(QJsonDocument::Compact)));
+    QVERIFY(!r.contains(QStringLiteral("ignored")));
+    r = set({{QStringLiteral("bevelProfile"), QStringLiteral("chamfer")}, {QStringLiteral("metallic"), 0.8}});
+    QVERIFY2(r.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(r).toJson(QJsonDocument::Compact)));
+    const drift::TextSolid &solid = state.project()->tracks().at(track).clips.at(clip).textStyle.solid3d;
+    QVERIFY(solid.enabled);
+    QCOMPARE(solid.depth, 0.5);
+    QCOMPARE(solid.sideColor, QColor(QStringLiteral("#ff0000")));
+    QCOMPARE(solid.bevelProfile, drift::TextBevelProfile::Chamfer);
+    QCOMPARE(solid.metallic, 0.8);
+    QVERIFY(state.project()->tracks().at(track).clips.at(clip).layer3d);
+
+    r = set({{QStringLiteral("sideColor"), QString()}});
+    QVERIFY(r.value(QStringLiteral("ok")).toBool());
+    QVERIFY(!state.project()->tracks().at(track).clips.at(clip).textStyle.solid3d.sideColor.isValid());
+    const QVariantMap style = state.clipAt(track, clip).value(QStringLiteral("textStyle")).toMap();
+    QCOMPARE(style.value(QStringLiteral("solid3d")).toMap().value(QStringLiteral("depth")).toDouble(), 0.5);
+    QVERIFY(!style.value(QStringLiteral("solid3d")).toMap().contains(QStringLiteral("sideColor")));
 }
 
 void McpTest::textKeyframesThroughSetKeyframe()

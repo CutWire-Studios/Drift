@@ -1,3 +1,4 @@
+#include "engine/compositor/FrameCompositor.h"
 #include "engine/platform/AndroidUri.h"
 #include "app/editor/appcontroller/AppControllerInternal.h"
 #include "engine/packages/effects/EffectCatalog.h"
@@ -1259,6 +1260,16 @@ void AppController::setTextStyle(int trackIndex, int clipIndex, const QVariantMa
     tiltNewSolidText(*clip, wasSolid);
     pushProjectEdit(before, tr("Edit text style"));
     finishEdit(tr("Text style updated"));
+}
+
+QString AppController::solid3dFallbackReason(int trackIndex, int clipIndex) const
+{
+    if (trackIndex < 0 || trackIndex >= m_project.tracks().size())
+        return {};
+    const drift::Track &track = m_project.tracks().at(trackIndex);
+    if (clipIndex < 0 || clipIndex >= track.clips.size())
+        return {};
+    return FrameCompositor::solid3dFallbackReason(track.clips.at(clipIndex).id);
 }
 
 void AppController::setTextRoleKey(int trackIndex, int clipIndex, int role, const QVariantMap &patch)

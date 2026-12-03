@@ -1,3 +1,4 @@
+#include "engine/compositor/FrameCompositor.h"
 #include "app/surfaces/EditorSurfaceTargets.h"
 #include "engine/platform/AndroidUri.h"
 #include "engine/encode/proxies/ProxyLocation.h"
@@ -47,6 +48,7 @@
 #include "app/online/CloudProviders.h"
 
 #include <QGuiApplication>
+#include <QPointer>
 #ifdef Q_OS_MACOS
 #include <sys/mount.h>
 #endif
@@ -526,6 +528,7 @@ QString materializeContentUrl(const QUrl &url)
 
 AppController::~AppController()
 {
+    FrameCompositor::setSolid3dFallbackListener({});
     // Tile decode captures `this` and posts back to the GUI thread. Finish that
     // work, and point playback at m_project, before members start disappearing.
     // Otherwise a worker that outlives the controller — typical in the
@@ -607,6 +610,15 @@ AppController::AppController(AssetLibrary *assetLibrary, QObject *parent)
     // First listener, so it runs before any reader reacting to the same emission.
     connect(this, &AppController::selectedClipDataChanged, this,
             [this] { m_selectedClipDataCache.valid = false; });
+    // The renderer notes the reason on its own thread; the inspector reads it on the GUI thread.
+    FrameCompositor::setSolid3dFallbackListener([self = QPointer<AppController>(this)](const QString &clipId) {
+        QMetaObject::invokeMethod(
+            qApp, [self, clipId] {
+                if (self)
+                    emit self->solid3dFallbackChanged(clipId);
+            },
+            Qt::QueuedConnection);
+    });
     m_jobs = new JobRegistry(this);
     m_cloud = new CloudProviders(this);
     m_project.resetToDefaultTimeline();

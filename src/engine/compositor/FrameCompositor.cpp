@@ -1823,19 +1823,29 @@ void rasterAtDrawnSize(GpuLayer &layer, const QSize &canvas)
 
 QMutex g_solidReasonMutex;
 QHash<QString, QString> g_solidReasons;
+std::function<void(const QString &)> g_solidReasonListener;
 
 // Why a clip's solid text is drawn flat this frame, or nothing when it is not. Written only when it
 // changes, so a steady frame takes the lock and compares.
 void noteSolidFallback(const QString &clipId, const QString &reason)
 {
-    QMutexLocker lock(&g_solidReasonMutex);
-    const auto it = g_solidReasons.find(clipId);
-    if (reason.isEmpty()) {
-        if (it != g_solidReasons.end())
+    std::function<void(const QString &)> listener;
+    {
+        QMutexLocker lock(&g_solidReasonMutex);
+        const auto it = g_solidReasons.find(clipId);
+        if (reason.isEmpty()) {
+            if (it == g_solidReasons.end())
+                return;
             g_solidReasons.erase(it);
-    } else if (it == g_solidReasons.end() || *it != reason) {
-        g_solidReasons.insert(clipId, reason);
+        } else if (it == g_solidReasons.end() || *it != reason) {
+            g_solidReasons.insert(clipId, reason);
+        } else {
+            return;
+        }
+        listener = g_solidReasonListener;
     }
+    if (listener)
+        listener(clipId);
 }
 
 GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
@@ -2957,6 +2967,12 @@ QString FrameCompositor::solid3dFallbackReason(const QString &clipId)
 {
     QMutexLocker lock(&g_solidReasonMutex);
     return g_solidReasons.value(clipId);
+}
+
+void FrameCompositor::setSolid3dFallbackListener(std::function<void(const QString &clipId)> listener)
+{
+    QMutexLocker lock(&g_solidReasonMutex);
+    g_solidReasonListener = std::move(listener);
 }
 
 void FrameCompositor::clearStillImageCache()

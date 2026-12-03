@@ -10,6 +10,7 @@
 #include <QHash>
 #include <QImage>
 #include <QString>
+#include <functional>
 
 #include <memory>
 
@@ -172,6 +173,9 @@ public:
     // caps), or empty when it is drawn as a solid or is not solid text. For the inspector to show.
     // Safe from any thread.
     static QString solid3dFallbackReason(const QString &clipId);
+    // Called with the clip id, from the render thread, whenever that reason changes. The owner
+    // posts it to the GUI thread. Pass an empty function to clear it.
+    static void setSolid3dFallbackListener(std::function<void(const QString &clipId)> listener);
 
     QImage compositeAt(drift::TimeUs timelineUs) const;
     QImage compositeAt(drift::TimeUs timelineUs, const RenderOptions &options) const;

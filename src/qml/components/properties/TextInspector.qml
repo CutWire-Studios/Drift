@@ -11,6 +11,13 @@ Item {
     }
     readonly property bool hasSelection: !!clipData && Object.keys(clipData).length > 0
     readonly property string clipKind: hasSelection ? (clipData.kind || "") : ""
+    // Bumped when the renderer starts or stops drawing a clip's solid text flat.
+    property int solidFallbackTick: 0
+    readonly property string solid3dFallbackReason: {
+        void solidFallbackTick
+        return hasTextStyle && textStyle.solid3d && textStyle.solid3d.enabled === true
+                ? EditorState.solid3dFallbackReason(EditorState.selectedTrack, EditorState.selectedClip) : ""
+    }
     readonly property bool hasTextStyle: hasSelection
                                          && (clipKind === "text" || clipKind === "subtitle" || clipKind === "generator")
                                          && !!clipData.textStyle
@@ -404,6 +411,7 @@ Item {
         function onSelectedClipDataChanged() { root.clipDataRevision++; root.refreshFields() }
         function onTracksChanged() { root.clipDataRevision++; root.refreshFields() }
         function onAssetFavoritesChanged() { root.favoritesTick++ }
+        function onSolid3dFallbackChanged() { root.solidFallbackTick++ }
     }
 
     Component.onCompleted: refreshFields()

@@ -2855,6 +2855,11 @@
     "textInspectorRolesSection": {
       "foregroundMuted": "$semantic.mutedForeground"
     },
+    "textInspectorSolidSection": {
+      "foreground": "$semantic.panel.foreground",
+      "foregroundMuted": "$semantic.mutedForeground",
+      "warning": "$semantic.warning"
+    },
     "textInspectorSpacingSection": {
       "foregroundMuted": "$semantic.mutedForeground"
     },

@@ -1286,6 +1286,9 @@ public:
     Q_INVOKABLE void previewSetTextRoleKey(int trackIndex, int clipIndex, int role, const QVariantMap &patch);
     Q_INVOKABLE QVariantList textRoleStyles(int trackIndex, int clipIndex) const;
     Q_INVOKABLE void previewSetTextStyle(int trackIndex, int clipIndex, const QVariantMap &style);
+    // Why the clip's solid (3D) text is drawn flat at its last rendered frame, or empty when it is
+    // solid or not solid text. solid3dFallbackChanged fires when that changes for a clip.
+    Q_INVOKABLE QString solid3dFallbackReason(int trackIndex, int clipIndex) const;
     // The shading stack of a text, subtitle or shape clip: layers[0] is drawn first. Each call
     // is one undo step; the preview variants coalesce into one through begin/commitPreviewDrag.
     Q_INVOKABLE QString addStyleLayer(int trackIndex, int clipIndex, const QString &kind, int atIndex = -1);
@@ -2167,6 +2170,7 @@ public:
                                          int rotationCorrection = 0) const;
 
 signals:
+    void solid3dFallbackChanged(const QString &clipId);
     void userTextAnimationPresetsChanged();
     void easingPresetsChanged();
 

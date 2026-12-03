@@ -1,3 +1,4 @@
+#include "engine/compositor/FrameCompositor.h"
 #include "core/project/media/SourceFrameFit.h"
 #include "core/shapes/ShapePath.h"
 #include "app/editor/appcontroller/AppControllerInternal.h"
@@ -1021,6 +1022,8 @@ QVariantMap AppController::clipToMap(const drift::Clip &clip, const drift::Clip 
         {QStringLiteral("filmstripPath"), clip.filmstripPath},
         {QStringLiteral("textContent"), clip.textContent},
         {QStringLiteral("textStyle"), textStyleToMap(clip.textStyle, clip.timelineStart)},
+        {QStringLiteral("solid3dFallback"),
+         clip.textStyle.solid3d.enabled ? FrameCompositor::solid3dFallbackReason(clip.id) : QString()},
         {QStringLiteral("subtitleCues"), subtitleCuesToMap(clip.subtitleCues)},
         {QStringLiteral("shapeStyle"), shapeStyleToMap(clip.shapeStyle, clip.timelineStart)},
         {QStringLiteral("blendMode"), drift::blendModeToString(clip.blendMode)},

@@ -29,6 +29,11 @@ Column {
         width: parent.width
         inspector: root.inspector
     }
+    TextInspectorSolidSection {
+        visible: inspector.showLook && inspector.hasTextStyle
+        width: parent.width
+        inspector: root.inspector
+    }
     TextInspectorAccentSection {
         id: accentSection
         visible: inspector.showLook && inspector.hasTextStyle

@@ -110,7 +110,14 @@ glyph outlines into an extruded, bevelled solid drawn by the model renderer inst
   target like a model clip, so the clip's effect chain, masks, opacity, 3D pose, scene camera and depth
   occlusion all apply. One key light (`lightYaw`, `lightPitch`, `lightIntensity`, `ambient`) lights it.
 - `FrameCompositor::solid3dFallbackReason(clipId)` says why a clip is flat at its last built frame
-  (empty when it is solid), for the inspector.
+  (empty when it is solid), for the inspector. The renderer reports a change through
+  `FrameCompositor::setSolid3dFallbackListener`; `AppController` posts it to the GUI thread as
+  `solid3dFallbackChanged(clipId)`, and `solid3dFallbackReason(track, clip)` reads it. The clip map
+  carries it as `solid3dFallback` for MCP.
+- UI: the "3D text" section (`TextInspectorSolidSection`) sits in the Text tab's Style page under the
+  Effect section, and in the phone's Effects tab (same `showLook` slices). It sets the keys through
+  `setTextStyle({solid3d:{...}})` (sliders preview through `previewSetTextStyle` inside one preview drag)
+  and shows the fallback reason. MCP: `set_text({style:{solid3d:{...}}})`.
 - Turning solid text on from a style edit (`setTextStyle`) or a style pack on a flat clip also makes the
   clip a 3D layer tilted -20 deg about Y and 10 deg about X, in the same undo step
   (`tiltNewSolidText`). Loading a project never does.

@@ -2341,6 +2341,7 @@ qt_add_qml_module(drift
         src/qml/components/properties/TextInspectorAnimCategoryStrip.qml
         src/qml/components/properties/TextInspectorAnimAdvanced.qml
         src/qml/components/properties/TextInspectorAccentSection.qml
+        src/qml/components/properties/TextInspectorSolidSection.qml
         src/qml/components/properties/TextContentResizeGrip.qml
         src/qml/components/properties/TextAnimPresetFrame.qml
         src/qml/components/properties/TextAlignDivider.qml
