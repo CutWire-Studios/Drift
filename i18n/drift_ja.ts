@@ -55,39 +55,39 @@
     <name>AccentSwatches</name>
     <message>
         <source>Amber</source>
-        <translation type="unfinished"></translation>
+        <translation>アンバー</translation>
     </message>
     <message>
         <source>Orange</source>
-        <translation type="unfinished">オレンジ</translation>
+        <translation>オレンジ</translation>
     </message>
     <message>
         <source>Red</source>
-        <translation type="unfinished">赤</translation>
+        <translation>赤</translation>
     </message>
     <message>
         <source>Pink</source>
-        <translation type="unfinished"></translation>
+        <translation>ピンク</translation>
     </message>
     <message>
         <source>Purple</source>
-        <translation type="unfinished">パープル</translation>
+        <translation>パープル</translation>
     </message>
     <message>
         <source>Blue</source>
-        <translation type="unfinished">青</translation>
+        <translation>青</translation>
     </message>
     <message>
         <source>Teal</source>
-        <translation type="unfinished"></translation>
+        <translation>ティール</translation>
     </message>
     <message>
         <source>Green</source>
-        <translation type="unfinished">緑</translation>
+        <translation>緑</translation>
     </message>
     <message>
         <source>Theme default</source>
-        <translation type="unfinished"></translation>
+        <translation>テーマのデフォルト</translation>
     </message>
 </context>
 <context>
@@ -514,7 +514,7 @@
     </message>
     <message>
         <source>Curve</source>
-        <translation type="unfinished">カーブ</translation>
+        <translation>カーブ</translation>
     </message>
     <message>
         <source>Animation</source>
@@ -793,7 +793,7 @@
     <name>AndroidCropOverlay</name>
     <message>
         <source>Crop canvas</source>
-        <translation type="unfinished">キャンバスをクロップ</translation>
+        <translation>キャンバスをクロップ</translation>
     </message>
     <message>
         <source>Reset</source>
@@ -820,7 +820,7 @@
     </message>
     <message>
         <source>Straighten</source>
-        <translation type="unfinished">水平補正</translation>
+        <translation>水平補正</translation>
     </message>
     <message>
         <source>Rotate</source>
@@ -997,15 +997,15 @@
     </message>
     <message>
         <source>Clips you add appear here as layers.</source>
-        <translation type="unfinished"></translation>
+        <translation>追加したクリップはここにレイヤーとして表示されます。</translation>
     </message>
     <message>
         <source>Create a new folder here</source>
-        <translation type="unfinished">ここに新しいフォルダーを作成</translation>
+        <translation>ここに新しいフォルダーを作成</translation>
     </message>
     <message>
         <source>Create an empty timeline and open it</source>
-        <translation type="unfinished">空のタイムラインを作成して開く</translation>
+        <translation></translation>
     </message>
 </context>
 <context>
@@ -1135,7 +1135,7 @@
     <name>AndroidInfoButton</name>
     <message>
         <source>Information</source>
-        <translation type="unfinished"></translation>
+        <translation>情報</translation>
     </message>
 </context>
 <context>
@@ -1346,35 +1346,35 @@
     <name>AndroidMaskPage</name>
     <message>
         <source>Rectangle</source>
-        <translation type="unfinished">矩形</translation>
+        <translation>矩形</translation>
     </message>
     <message>
         <source>Ellipse</source>
-        <translation type="unfinished">楕円</translation>
+        <translation>楕円</translation>
     </message>
     <message>
         <source>Polygon</source>
-        <translation type="unfinished">多角形</translation>
+        <translation>多角形</translation>
     </message>
     <message>
         <source>Brush</source>
-        <translation type="unfinished">ブラシ</translation>
+        <translation>ブラシ</translation>
     </message>
     <message>
         <source>AI select</source>
-        <translation type="unfinished"></translation>
+        <translation>AI の選択</translation>
     </message>
     <message>
         <source>Track</source>
-        <translation type="unfinished">トラッキング</translation>
+        <translation>トラッキング</translation>
     </message>
     <message>
         <source>Edit</source>
-        <translation type="unfinished">編集</translation>
+        <translation>編集</translation>
     </message>
     <message>
         <source>Needs AI Engine</source>
-        <translation type="unfinished"></translation>
+        <translation>AI エンジンが必要です</translation>
     </message>
 </context>
 <context>
@@ -1846,22 +1846,22 @@
     </message>
     <message>
         <source>Close gap on all tracks</source>
-        <translation type="unfinished"></translation>
+        <translation>すべてのトラックの隙間を詰める</translation>
     </message>
     <message>
         <source>Close the gap after the clip on every free track</source>
-        <translation type="unfinished"></translation>
+        <translation>すべての空きトラックでクリップ後の隙間を詰める</translation>
     </message>
 </context>
 <context>
     <name>AndroidMotionPage</name>
     <message>
         <source>Not an animation</source>
-        <translation type="unfinished"></translation>
+        <translation>アニメーションではありません</translation>
     </message>
     <message>
         <source>Motion settings apply to Lottie and SVG clips.</source>
-        <translation type="unfinished"></translation>
+        <translation>モーション設定は Lottie および SVG クリップに適用されます。</translation>
     </message>
 </context>
 <context>
@@ -1898,15 +1898,15 @@
     <name>AndroidPreview</name>
     <message>
         <source>No media yet</source>
-        <translation type="unfinished">メディアはまだありません</translation>
+        <translation>メディアはまだありません</translation>
     </message>
     <message>
         <source>Add a video, photo or audio file to start.</source>
-        <translation type="unfinished"></translation>
+        <translation>開始するには、動画、写真、または音声ファイルを追加してください。</translation>
     </message>
     <message>
         <source>Add media</source>
-        <translation type="unfinished"></translation>
+        <translation>メディアを追加</translation>
     </message>
     <message>
         <source>Seek</source>
@@ -1941,11 +1941,11 @@
     </message>
     <message>
         <source>Hardware</source>
-        <translation type="unfinished"></translation>
+        <translation>ハードウェア</translation>
     </message>
     <message>
         <source>3D view</source>
-        <translation type="unfinished"></translation>
+        <translation>3D ビュー</translation>
     </message>
     <message>
         <source>Guides</source>
@@ -2051,7 +2051,7 @@
     </message>
     <message>
         <source>Trim the frame to a smaller area</source>
-        <translation type="unfinished"></translation>
+        <translation>フレームをより小さな領域にトリミング</translation>
     </message>
     <message>
         <source>Project properties</source>
@@ -2071,11 +2071,11 @@
     </message>
     <message>
         <source>Notifications</source>
-        <translation type="unfinished">通知</translation>
+        <translation>通知</translation>
     </message>
     <message>
         <source>Recent messages and finished jobs</source>
-        <translation type="unfinished"></translation>
+        <translation>最近のメッセージと完了したジョブ</translation>
     </message>
     <message>
         <source>Extras</source>
@@ -2184,87 +2184,87 @@
     <name>AndroidRemotePage</name>
     <message>
         <source>Remote</source>
-        <translation type="unfinished"></translation>
+        <translation>リモート</translation>
     </message>
     <message>
         <source>Reconnect to your desktop, or pair again with a new code.</source>
-        <translation type="unfinished"></translation>
+        <translation>デスクトップに再接続するか、新しいコードで再度ペアリングしてください。</translation>
     </message>
     <message>
         <source>On your desktop open Settings, Control surfaces, then Pair phone. Type the code shown there, in the form 192.168.1.20:47890/ABCD2345.</source>
-        <translation type="unfinished"></translation>
+        <translation>デスクトップで設定、コントロールサーフェス、スマートフォンのペアリングを開きます。表示されたコードを 192.168.1.20:47890/ABCD2345 の形式で入力してください。</translation>
     </message>
     <message>
         <source>Pairing code</source>
-        <translation type="unfinished"></translation>
+        <translation>ペアリングコード</translation>
     </message>
     <message>
         <source>Connecting…</source>
-        <translation type="unfinished"></translation>
+        <translation>接続中…</translation>
     </message>
     <message>
         <source>Connect</source>
-        <translation type="unfinished"></translation>
+        <translation>接続</translation>
     </message>
     <message>
         <source>That is not a pairing code.</source>
-        <translation type="unfinished"></translation>
+        <translation>それはペアリングコードではありません。</translation>
     </message>
     <message>
         <source>Reconnect</source>
-        <translation type="unfinished"></translation>
+        <translation>再接続</translation>
     </message>
     <message>
         <source>Forget desktop</source>
-        <translation type="unfinished"></translation>
+        <translation>デスクトップを忘れる</translation>
     </message>
     <message>
         <source>Connected to %1</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 に接続しました</translation>
     </message>
     <message>
         <source>Disconnect</source>
-        <translation type="unfinished"></translation>
+        <translation>切断</translation>
     </message>
     <message>
         <source>Back</source>
-        <translation type="unfinished">戻る</translation>
+        <translation>戻る</translation>
     </message>
     <message>
         <source>Pause</source>
-        <translation type="unfinished">一時停止</translation>
+        <translation>一時停止</translation>
     </message>
     <message>
         <source>Play</source>
-        <translation type="unfinished">再生</translation>
+        <translation>再生</translation>
     </message>
     <message>
         <source>Stop</source>
-        <translation type="unfinished">停止</translation>
+        <translation>停止</translation>
     </message>
     <message>
         <source>Next</source>
-        <translation type="unfinished">次へ</translation>
+        <translation>次へ</translation>
     </message>
     <message>
         <source>Shadows</source>
-        <translation type="unfinished">シャドウ</translation>
+        <translation>シャドウ</translation>
     </message>
     <message>
         <source>Midtones</source>
-        <translation type="unfinished">ミッドトーン</translation>
+        <translation>ミッドトーン</translation>
     </message>
     <message>
         <source>Highlights</source>
-        <translation type="unfinished">ハイライト</translation>
+        <translation>ハイライト</translation>
     </message>
     <message>
         <source>Look pad: drag to turn the 3D view</source>
-        <translation type="unfinished"></translation>
+        <translation>ルックパッド: ドラッグして 3D ビューを回転</translation>
     </message>
     <message>
         <source>Steer with the gyroscope</source>
-        <translation type="unfinished"></translation>
+        <translation>ジャイロスコープで操作</translation>
     </message>
 </context>
 <context>
@@ -2305,7 +2305,7 @@
     <name>AndroidSliderRow</name>
     <message>
         <source>Reset</source>
-        <translation type="unfinished">リセット</translation>
+        <translation>リセット</translation>
     </message>
 </context>
 <context>
@@ -2373,27 +2373,27 @@
     <name>AndroidTextTabs</name>
     <message>
         <source>Font</source>
-        <translation type="unfinished">フォント</translation>
+        <translation>フォント</translation>
     </message>
     <message>
         <source>Style</source>
-        <translation type="unfinished">スタイル</translation>
+        <translation>スタイル</translation>
     </message>
     <message>
         <source>Effects</source>
-        <translation type="unfinished">エフェクト</translation>
+        <translation>エフェクト</translation>
     </message>
     <message>
         <source>Animation</source>
-        <translation type="unfinished">アニメーション</translation>
+        <translation>アニメーション</translation>
     </message>
     <message>
         <source>Layout</source>
-        <translation type="unfinished">レイアウト</translation>
+        <translation>レイアウト</translation>
     </message>
     <message>
         <source>Tap to type text</source>
-        <translation type="unfinished"></translation>
+        <translation>タップしてテキストを入力</translation>
     </message>
 </context>
 <context>
@@ -2472,7 +2472,7 @@
     </message>
     <message>
         <source>Media file not found. Use Replace media… on this item to point it at the file again.</source>
-        <translation type="unfinished">メディアファイルが見つかりません。このアイテムの「メディアを置換…」を使用してファイルを再指定してください。</translation>
+        <translation>メディアファイルが見つかりません。このアイテムの「メディアを置換…」を使用してファイルを再指定してください。</translation>
     </message>
     <message>
         <source>Transform layer: moves, scales and turns every track its bracket covers</source>
@@ -2504,7 +2504,7 @@
     </message>
     <message>
         <source>Close gap on all tracks</source>
-        <translation type="unfinished"></translation>
+        <translation>すべてのトラックの隙間を詰める</translation>
     </message>
 </context>
 <context>
@@ -2558,7 +2558,7 @@
     </message>
     <message>
         <source>Trim start</source>
-        <translation type="unfinished">トリム開始</translation>
+        <translation>トリム開始</translation>
     </message>
     <message>
         <source>Out</source>
@@ -2566,15 +2566,15 @@
     </message>
     <message>
         <source>Trim end</source>
-        <translation type="unfinished">トリム終了</translation>
+        <translation>トリム終了</translation>
     </message>
     <message>
         <source>%1 one frame earlier</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 を 1 フレーム前に</translation>
     </message>
     <message>
         <source>%1 one frame later</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 を 1 フレーム後に</translation>
     </message>
 </context>
 <context>
@@ -2668,11 +2668,11 @@
     </message>
     <message>
         <source>Edit this animation in Forge</source>
-        <translation type="unfinished"></translation>
+        <translation>このアニメーションを Forge で編集</translation>
     </message>
     <message>
         <source>Create a new animation in Forge</source>
-        <translation type="unfinished"></translation>
+        <translation>Forge で新しいアニメーションを作成</translation>
     </message>
     <message>
         <source>Fade and motion combine — fade also ramps the volume.</source>
@@ -2863,7 +2863,7 @@
     </message>
     <message>
         <source>Render queue…</source>
-        <translation type="unfinished"></translation>
+        <translation>レンダーキュー…</translation>
     </message>
     <message>
         <source>Mark work area out</source>
@@ -2887,135 +2887,135 @@
     </message>
     <message>
         <source>Rename bookmark at playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>再生ヘッドのブックマーク名を変更</translation>
     </message>
     <message>
         <source>Delete bookmark at playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>再生ヘッドのブックマークを削除</translation>
     </message>
     <message>
         <source>Delete all bookmarks</source>
-        <translation type="unfinished"></translation>
+        <translation>すべてのブックマークを削除</translation>
     </message>
     <message>
         <source>Move selection left one second</source>
-        <translation type="unfinished"></translation>
+        <translation>選択範囲を 1 秒左へ移動</translation>
     </message>
     <message>
         <source>Move selection right one second</source>
-        <translation type="unfinished"></translation>
+        <translation>選択範囲を 1 秒右へ移動</translation>
     </message>
     <message>
         <source>Trim start tool</source>
-        <translation type="unfinished"></translation>
+        <translation>開始トリムツール</translation>
     </message>
     <message>
         <source>Trim end tool</source>
-        <translation type="unfinished"></translation>
+        <translation>終了トリムツール</translation>
     </message>
     <message>
         <source>Freeze frame at playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>再生ヘッドでフリーズフレーム</translation>
     </message>
     <message>
         <source>Split selected clip on beats</source>
-        <translation type="unfinished"></translation>
+        <translation>選択したクリップをビートで分割</translation>
     </message>
     <message>
         <source>Swap with previous clip</source>
-        <translation type="unfinished"></translation>
+        <translation>前のクリップと入れ替え</translation>
     </message>
     <message>
         <source>Swap with next clip</source>
-        <translation type="unfinished"></translation>
+        <translation>次のクリップと入れ替え</translation>
     </message>
     <message>
         <source>Add text at playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>再生ヘッドにテキストを追加</translation>
     </message>
     <message>
         <source>Replace clip with…</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップを置き換え…</translation>
     </message>
     <message>
         <source>Move adjustment to its own track</source>
-        <translation type="unfinished"></translation>
+        <translation>調整を専用トラックへ移動</translation>
     </message>
     <message>
         <source>Make composite from selection</source>
-        <translation type="unfinished"></translation>
+        <translation>選択範囲からコンポジットを作成</translation>
     </message>
     <message>
         <source>Open composite</source>
-        <translation type="unfinished">コンポジットを開く</translation>
+        <translation>コンポジットを開く</translation>
     </message>
     <message>
         <source>Flatten composite</source>
-        <translation type="unfinished">コンポジットをフラット化</translation>
+        <translation>コンポジットをフラット化</translation>
     </message>
     <message>
         <source>Clip speed</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップ速度</translation>
     </message>
     <message>
         <source>Reverse clip</source>
-        <translation type="unfinished">クリップをリバース</translation>
+        <translation>クリップをリバース</translation>
     </message>
     <message>
         <source>Crop…</source>
-        <translation type="unfinished">切り抜き…</translation>
+        <translation>切り抜き…</translation>
     </message>
     <message>
         <source>Color grade</source>
-        <translation type="unfinished">カラーグレーディング</translation>
+        <translation>カラーグレーディング</translation>
     </message>
     <message>
         <source>Edit keyframes</source>
-        <translation type="unfinished"></translation>
+        <translation>キーフレームを編集</translation>
     </message>
     <message>
         <source>Mask &amp; track</source>
-        <translation type="unfinished"></translation>
+        <translation>マスクとトラック</translation>
     </message>
     <message>
         <source>Clip properties</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップのプロパティ</translation>
     </message>
     <message>
         <source>Auto duck</source>
-        <translation type="unfinished"></translation>
+        <translation>自動ダッキング</translation>
     </message>
     <message>
         <source>Sync by audio</source>
-        <translation type="unfinished">オーディオで同期</translation>
+        <translation>オーディオで同期</translation>
     </message>
     <message>
         <source>Mute/unmute selected clip&apos;s track</source>
-        <translation type="unfinished"></translation>
+        <translation>選択したクリップのトラックをミュート/ミュート解除</translation>
     </message>
     <message>
         <source>Solo/unsolo selected clip&apos;s track</source>
-        <translation type="unfinished"></translation>
+        <translation>選択したクリップのトラックをソロ/ソロ解除</translation>
     </message>
     <message>
         <source>Add video track</source>
-        <translation type="unfinished"></translation>
+        <translation>ビデオトラックを追加</translation>
     </message>
     <message>
         <source>Add audio track</source>
-        <translation type="unfinished">オーディオトラックを追加</translation>
+        <translation>オーディオトラックを追加</translation>
     </message>
     <message>
         <source>Make selected track taller</source>
-        <translation type="unfinished"></translation>
+        <translation>選択したトラックを高くする</translation>
     </message>
     <message>
         <source>Make selected track shorter</source>
-        <translation type="unfinished"></translation>
+        <translation>選択したトラックを低くする</translation>
     </message>
     <message>
         <source>Start/stop voiceover recording</source>
-        <translation type="unfinished"></translation>
+        <translation>ナレーション録音の開始/停止</translation>
     </message>
     <message>
         <source>Select tool</source>
@@ -3023,99 +3023,99 @@
     </message>
     <message>
         <source>Zoom timeline to fit project</source>
-        <translation type="unfinished"></translation>
+        <translation>タイムラインをプロジェクト全体に合わせる</translation>
     </message>
     <message>
         <source>Toggle snapping</source>
-        <translation type="unfinished"></translation>
+        <translation>スナップの切り替え</translation>
     </message>
     <message>
         <source>Toggle ripple editing</source>
-        <translation type="unfinished"></translation>
+        <translation>リップル編集の切り替え</translation>
     </message>
     <message>
         <source>Toggle clip overlap</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップの重なりの切り替え</translation>
     </message>
     <message>
         <source>Toggle auto-select under playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>再生ヘッド下の自動選択の切り替え</translation>
     </message>
     <message>
         <source>Toggle audio mixer strip</source>
-        <translation type="unfinished">オーディオミキサーストリップの切り替え</translation>
+        <translation>オーディオミキサーストリップの切り替え</translation>
     </message>
     <message>
         <source>Toggle keyframe strip</source>
-        <translation type="unfinished">キーフレームストリップを切り替え</translation>
+        <translation>キーフレームストリップを切り替え</translation>
     </message>
     <message>
         <source>Toggle timeline overview</source>
-        <translation type="unfinished"></translation>
+        <translation>タイムライン概要の切り替え</translation>
     </message>
     <message>
         <source>Toggle preview fullscreen</source>
-        <translation type="unfinished"></translation>
+        <translation>プレビューのフルスクリーン切り替え</translation>
     </message>
     <message>
         <source>Add or remove keyframe at playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>再生ヘッドでキーフレームを追加または削除</translation>
     </message>
     <message>
         <source>Fit view to the selected keys, or all</source>
-        <translation type="unfinished"></translation>
+        <translation>選択したキー、またはすべてにビューを合わせる</translation>
     </message>
     <message>
         <source>Fit view to the whole clip</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップ全体にビューを合わせる</translation>
     </message>
     <message>
         <source>Go to previous keyframe</source>
-        <translation type="unfinished"></translation>
+        <translation>前のキーフレームへ移動</translation>
     </message>
     <message>
         <source>Go to next keyframe</source>
-        <translation type="unfinished"></translation>
+        <translation>次のキーフレームへ移動</translation>
     </message>
     <message>
         <source>Nudge selected keys one frame earlier</source>
-        <translation type="unfinished"></translation>
+        <translation>選択したキーを 1 フレーム前へナッジ</translation>
     </message>
     <message>
         <source>Nudge selected keys one frame later</source>
-        <translation type="unfinished"></translation>
+        <translation>選択したキーを 1 フレーム後へナッジ</translation>
     </message>
     <message>
         <source>Nudge selected keys ten frames earlier</source>
-        <translation type="unfinished"></translation>
+        <translation>選択したキーを 10 フレーム前へナッジ</translation>
     </message>
     <message>
         <source>Nudge selected keys ten frames later</source>
-        <translation type="unfinished"></translation>
+        <translation>選択したキーを 10 フレーム後へナッジ</translation>
     </message>
     <message>
         <source>Nudge selected keys up in the curves</source>
-        <translation type="unfinished"></translation>
+        <translation>カーブ内で選択したキーを上へナッジ</translation>
     </message>
     <message>
         <source>Nudge selected keys down in the curves</source>
-        <translation type="unfinished"></translation>
+        <translation>カーブ内で選択したキーを下へナッジ</translation>
     </message>
     <message>
         <source>Nudge selected keys ten steps up in the curves</source>
-        <translation type="unfinished"></translation>
+        <translation>カーブ内で選択したキーを 10 ステップ上へナッジ</translation>
     </message>
     <message>
         <source>Nudge selected keys ten steps down in the curves</source>
-        <translation type="unfinished"></translation>
+        <translation>カーブ内で選択したキーを 10 ステップ下へナッジ</translation>
     </message>
     <message>
         <source>Rectangle mask tool</source>
-        <translation type="unfinished"></translation>
+        <translation>矩形マスクツール</translation>
     </message>
     <message>
         <source>Ellipse mask tool</source>
-        <translation type="unfinished"></translation>
+        <translation>楕円マスクツール</translation>
     </message>
     <message>
         <source>Polygon mask tool</source>
@@ -3123,7 +3123,7 @@
     </message>
     <message>
         <source>Brush mask tool</source>
-        <translation type="unfinished"></translation>
+        <translation>ブラシマスクツール</translation>
     </message>
     <message>
         <source>AI object mask tool</source>
@@ -3139,255 +3139,255 @@
     </message>
     <message>
         <source>Decrease brush hardness</source>
-        <translation type="unfinished"></translation>
+        <translation>ブラシの硬さを下げる</translation>
     </message>
     <message>
         <source>Increase brush hardness</source>
-        <translation type="unfinished"></translation>
+        <translation>ブラシの硬さを上げる</translation>
     </message>
     <message>
         <source>Brush: switch between paint and erase</source>
-        <translation type="unfinished"></translation>
+        <translation>ブラシ: ペイントと消去を切り替え</translation>
     </message>
     <message>
         <source>Pen tool: add points to a path</source>
-        <translation type="unfinished"></translation>
+        <translation>ペンツール: パスにポイントを追加</translation>
     </message>
     <message>
         <source>Convert point between corner and smooth</source>
-        <translation type="unfinished"></translation>
+        <translation>ポイントをコーナーとスムーズの間で変換</translation>
     </message>
     <message>
         <source>Delete point without keeping the curve</source>
-        <translation type="unfinished"></translation>
+        <translation>カーブを保持せずにポイントを削除</translation>
     </message>
     <message>
         <source>Nudge selected cues earlier</source>
-        <translation type="unfinished"></translation>
+        <translation>選択したキューを前へナッジ</translation>
     </message>
     <message>
         <source>Nudge selected cues later</source>
-        <translation type="unfinished"></translation>
+        <translation>選択したキューを後へナッジ</translation>
     </message>
     <message>
         <source>Nudge selected cues 0.1 s earlier</source>
-        <translation type="unfinished"></translation>
+        <translation>選択したキューを 0.1 秒前へナッジ</translation>
     </message>
     <message>
         <source>Nudge selected cues 0.1 s later</source>
-        <translation type="unfinished"></translation>
+        <translation>選択したキューを 0.1 秒後へナッジ</translation>
     </message>
     <message>
         <source>Find in cues</source>
-        <translation type="unfinished"></translation>
+        <translation>キュー内で検索</translation>
     </message>
     <message>
         <source>Stop shuttle</source>
-        <translation type="unfinished"></translation>
+        <translation>シャトルを停止</translation>
     </message>
     <message>
         <source>Toggle before/after compare</source>
-        <translation type="unfinished"></translation>
+        <translation>ビフォー/アフター比較の切り替え</translation>
     </message>
     <message>
         <source>Favorite the selected ranges</source>
-        <translation type="unfinished"></translation>
+        <translation>選択範囲をお気に入りに登録</translation>
     </message>
     <message>
         <source>Reject the selected ranges</source>
-        <translation type="unfinished"></translation>
+        <translation>選択範囲を却下</translation>
     </message>
     <message>
         <source>Remove the selected ranges</source>
-        <translation type="unfinished"></translation>
+        <translation>選択範囲を削除</translation>
     </message>
     <message>
         <source>Bypass color grade</source>
-        <translation type="unfinished"></translation>
+        <translation>カラーグレードをバイパス</translation>
     </message>
     <message>
         <source>Gizmo: move</source>
-        <translation type="unfinished"></translation>
+        <translation>ギズモ: 移動</translation>
     </message>
     <message>
         <source>Gizmo: rotate</source>
-        <translation type="unfinished"></translation>
+        <translation>ギズモ: 回転</translation>
     </message>
     <message>
         <source>Gizmo: scale</source>
-        <translation type="unfinished"></translation>
+        <translation>ギズモ: スケール</translation>
     </message>
     <message>
         <source>Gizmo: cycle world/local/view axes</source>
-        <translation type="unfinished"></translation>
+        <translation>ギズモ: ワールド/ローカル/ビュー軸を循環</translation>
     </message>
     <message>
         <source>Frame the selection</source>
-        <translation type="unfinished">選択対象をフレームに収める</translation>
+        <translation>選択対象をフレームに収める</translation>
     </message>
     <message>
         <source>Frame everything</source>
-        <translation type="unfinished">すべてをフレームに収める</translation>
+        <translation>すべてをフレームに収める</translation>
     </message>
     <message>
         <source>Reset the view</source>
-        <translation type="unfinished">ビューをリセット</translation>
+        <translation>ビューをリセット</translation>
     </message>
     <message>
         <source>Fly mode</source>
-        <translation type="unfinished"></translation>
+        <translation>フライモード</translation>
     </message>
     <message>
         <source>Toggle orthographic projection</source>
-        <translation type="unfinished"></translation>
+        <translation>正投影の切り替え</translation>
     </message>
     <message>
         <source>Record camera or motion on play</source>
-        <translation type="unfinished"></translation>
+        <translation>再生時にカメラまたはモーションを記録</translation>
     </message>
     <message>
         <source>Look through the scene camera</source>
-        <translation type="unfinished">シーンカメラ越しに見る</translation>
+        <translation>シーンカメラ越しに見る</translation>
     </message>
     <message>
         <source>Front view</source>
-        <translation type="unfinished"></translation>
+        <translation>正面ビュー</translation>
     </message>
     <message>
         <source>Back view</source>
-        <translation type="unfinished"></translation>
+        <translation>背面ビュー</translation>
     </message>
     <message>
         <source>Right view</source>
-        <translation type="unfinished"></translation>
+        <translation>右面ビュー</translation>
     </message>
     <message>
         <source>Left view</source>
-        <translation type="unfinished"></translation>
+        <translation>左面ビュー</translation>
     </message>
     <message>
         <source>Top view</source>
-        <translation type="unfinished"></translation>
+        <translation>上面ビュー</translation>
     </message>
     <message>
         <source>Bottom view</source>
-        <translation type="unfinished"></translation>
+        <translation>下面ビュー</translation>
     </message>
     <message>
         <source>Orbit up</source>
-        <translation type="unfinished"></translation>
+        <translation>上へオービット</translation>
     </message>
     <message>
         <source>Orbit down</source>
-        <translation type="unfinished"></translation>
+        <translation>下へオービット</translation>
     </message>
     <message>
         <source>Fly forward</source>
-        <translation type="unfinished"></translation>
+        <translation>前へフライ</translation>
     </message>
     <message>
         <source>Fly backward</source>
-        <translation type="unfinished"></translation>
+        <translation>後ろへフライ</translation>
     </message>
     <message>
         <source>Fly left</source>
-        <translation type="unfinished"></translation>
+        <translation>左へフライ</translation>
     </message>
     <message>
         <source>Fly right</source>
-        <translation type="unfinished"></translation>
+        <translation>右へフライ</translation>
     </message>
     <message>
         <source>Fly down</source>
-        <translation type="unfinished"></translation>
+        <translation>下へフライ</translation>
     </message>
     <message>
         <source>Fly up</source>
-        <translation type="unfinished"></translation>
+        <translation>上へフライ</translation>
     </message>
     <message>
         <source>Land (finish flying)</source>
-        <translation type="unfinished"></translation>
+        <translation>着陸 (フライトを終了)</translation>
     </message>
     <message>
         <source>Redo (alternate)</source>
-        <translation type="unfinished"></translation>
+        <translation>やり直し (代替)</translation>
     </message>
     <message>
         <source>Select all nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>すべてのノードを選択</translation>
     </message>
     <message>
         <source>Copy nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>ノードをコピー</translation>
     </message>
     <message>
         <source>Paste nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>ノードを貼り付け</translation>
     </message>
     <message>
         <source>Duplicate nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>ノードを複製</translation>
     </message>
     <message>
         <source>Cancel the pending connection</source>
-        <translation type="unfinished"></translation>
+        <translation>保留中の接続をキャンセル</translation>
     </message>
     <message>
         <source>Fit all nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>すべてのノードに合わせる</translation>
     </message>
     <message>
         <source>Zoom in (alternate)</source>
-        <translation type="unfinished"></translation>
+        <translation>ズームイン (代替)</translation>
     </message>
     <message>
         <source>Hold to pan, tap for quick add</source>
-        <translation type="unfinished"></translation>
+        <translation>長押しでパン、タップでクイック追加</translation>
     </message>
     <message>
         <source>Switch to angle 1</source>
-        <translation type="unfinished"></translation>
+        <translation>アングル 1 に切り替え</translation>
     </message>
     <message>
         <source>Switch to angle 2</source>
-        <translation type="unfinished"></translation>
+        <translation>アングル 2 に切り替え</translation>
     </message>
     <message>
         <source>Switch to angle 3</source>
-        <translation type="unfinished"></translation>
+        <translation>アングル 3 に切り替え</translation>
     </message>
     <message>
         <source>Switch to angle 4</source>
-        <translation type="unfinished"></translation>
+        <translation>アングル 4 に切り替え</translation>
     </message>
     <message>
         <source>Switch to angle 5</source>
-        <translation type="unfinished"></translation>
+        <translation>アングル 5 に切り替え</translation>
     </message>
     <message>
         <source>Switch to angle 6</source>
-        <translation type="unfinished"></translation>
+        <translation>アングル 6 に切り替え</translation>
     </message>
     <message>
         <source>Switch to angle 7</source>
-        <translation type="unfinished"></translation>
+        <translation>アングル 7 に切り替え</translation>
     </message>
     <message>
         <source>Switch to angle 8</source>
-        <translation type="unfinished"></translation>
+        <translation>アングル 8 に切り替え</translation>
     </message>
     <message>
         <source>Switch to angle 9</source>
-        <translation type="unfinished"></translation>
+        <translation>アングル 9 に切り替え</translation>
     </message>
     <message>
         <source>Set in point</source>
-        <translation type="unfinished"></translation>
+        <translation>イン点を設定</translation>
     </message>
     <message>
         <source>Set out point</source>
-        <translation type="unfinished"></translation>
+        <translation>アウト点を設定</translation>
     </message>
     <message>
         <source>System default</source>
@@ -3403,7 +3403,7 @@
     </message>
     <message>
         <source>Microphone access is denied. Allow it in system settings to record audio.</source>
-        <translation type="unfinished"></translation>
+        <translation>マイクへのアクセスが拒否されました。音声を録音するには、システム設定で許可してください。</translation>
     </message>
     <message>
         <source>Clip added</source>
@@ -3463,62 +3463,62 @@
     </message>
     <message>
         <source>Detect beats first</source>
-        <translation type="unfinished"></translation>
+        <translation>先にビートを検出</translation>
     </message>
     <message>
         <source>Split on beats</source>
-        <translation type="unfinished"></translation>
+        <translation>ビートで分割</translation>
     </message>
     <message>
         <source>No beats fall inside the clip</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップ内にビートがありません</translation>
     </message>
     <message numerus="yes">
         <source>Split on %n beat(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n 個のビートで分割</numerusform>
         </translation>
     </message>
     <message>
         <source>No cuts were made</source>
-        <translation type="unfinished"></translation>
+        <translation>カットは行われませんでした</translation>
     </message>
     <message numerus="yes">
         <source>Snapped %n clip(s) to the beat</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n 個のクリップをビートにスナップしました</numerusform>
         </translation>
     </message>
     <message>
         <source>No clips were close enough to a beat</source>
-        <translation type="unfinished"></translation>
+        <translation>ビートに十分近いクリップはありませんでした</translation>
     </message>
     <message>
         <source>Beat</source>
-        <translation type="unfinished"></translation>
+        <translation>ビート</translation>
     </message>
     <message numerus="yes">
         <source>Added %n marker(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n 個のマーカーを追加しました</numerusform>
         </translation>
     </message>
     <message>
         <source>No new markers to add</source>
-        <translation type="unfinished"></translation>
+        <translation>追加する新しいマーカーはありません</translation>
     </message>
     <message>
         <source>No gaps to close</source>
-        <translation type="unfinished"></translation>
+        <translation>詰める隙間はありません</translation>
     </message>
     <message>
         <source>Gaps are blocked by linked clips</source>
-        <translation type="unfinished"></translation>
+        <translation>隙間はリンクされたクリップによって塞がれています</translation>
     </message>
     <message numerus="yes">
         <source>Closed %n gap(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n 個の隙間を詰めました</numerusform>
         </translation>
     </message>
     <message>
@@ -3531,11 +3531,11 @@
     </message>
     <message>
         <source>Edit text script</source>
-        <translation type="unfinished"></translation>
+        <translation>テキストスクリプトを編集</translation>
     </message>
     <message>
         <source>Text script updated</source>
-        <translation type="unfinished"></translation>
+        <translation>テキストスクリプトを更新しました</translation>
     </message>
     <message>
         <source>Subtitle clip added</source>
@@ -3787,7 +3787,7 @@
     </message>
     <message>
         <source>A locked track would be changed or deleted. Unlock it first</source>
-        <translation type="unfinished"></translation>
+        <translation>ロックされたトラックが変更または削除されます。先にロックを解除してください</translation>
     </message>
     <message>
         <source>Media and referenced clips removed</source>
@@ -3817,7 +3817,7 @@
     </message>
     <message>
         <source>Split selection, or every track, at current time</source>
-        <translation type="unfinished"></translation>
+        <translation>現在の時間で選択範囲、またはすべてのトラックを分割</translation>
     </message>
     <message>
         <source>Split selected clip at current time</source>
@@ -3825,7 +3825,7 @@
     </message>
     <message>
         <source>Split every track at current time</source>
-        <translation type="unfinished"></translation>
+        <translation>現在の時間ですべてのトラックを分割</translation>
     </message>
     <message>
         <source>Add transition at playhead</source>
@@ -3897,23 +3897,23 @@
     </message>
     <message>
         <source>Add speed point at playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>再生ヘッドに速度ポイントを追加</translation>
     </message>
     <message>
         <source>Lasso mask tool</source>
-        <translation type="unfinished"></translation>
+        <translation>投げ縄マスクツール</translation>
     </message>
     <message>
         <source>Intelligent scissors mask tool</source>
-        <translation type="unfinished"></translation>
+        <translation>インテリジェントはさみマスクツール</translation>
     </message>
     <message>
         <source>Magic wand mask tool</source>
-        <translation type="unfinished"></translation>
+        <translation>マジックワンドマスクツール</translation>
     </message>
     <message>
         <source>Tracker tool</source>
-        <translation type="unfinished"></translation>
+        <translation>トラッカーツール</translation>
     </message>
     <message>
         <source>Track forward</source>
@@ -3949,75 +3949,75 @@
     </message>
     <message>
         <source>Import media to timeline…</source>
-        <translation type="unfinished"></translation>
+        <translation>メディアをタイムラインにインポート…</translation>
     </message>
     <message>
         <source>Export…</source>
-        <translation type="unfinished">エクスポート…</translation>
+        <translation>エクスポート…</translation>
     </message>
     <message>
         <source>Open settings</source>
-        <translation type="unfinished"></translation>
+        <translation>設定を開く</translation>
     </message>
     <message>
         <source>Open keyboard shortcuts</source>
-        <translation type="unfinished"></translation>
+        <translation>キーボードショートカットを開く</translation>
     </message>
     <message>
         <source>Ask (editing command)…</source>
-        <translation type="unfinished"></translation>
+        <translation>質問 (編集コマンド)…</translation>
     </message>
     <message>
         <source>Deselect all</source>
-        <translation type="unfinished"></translation>
+        <translation>すべて選択解除</translation>
     </message>
     <message>
         <source>Select clip at playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>再生ヘッドのクリップを選択</translation>
     </message>
     <message>
         <source>Select next clip</source>
-        <translation type="unfinished"></translation>
+        <translation>次のクリップを選択</translation>
     </message>
     <message>
         <source>Select previous clip</source>
-        <translation type="unfinished"></translation>
+        <translation>前のクリップを選択</translation>
     </message>
     <message>
         <source>Ripple delete selection</source>
-        <translation type="unfinished"></translation>
+        <translation>選択範囲をリップル削除</translation>
     </message>
     <message>
         <source>Remove all effects from clip</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップからすべてのエフェクトを削除</translation>
     </message>
     <message>
         <source>Rename clip…</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップ名を変更…</translation>
     </message>
     <message>
         <source>Stop and reset speed</source>
-        <translation type="unfinished"></translation>
+        <translation>停止して速度をリセット</translation>
     </message>
     <message>
         <source>Step back five frames</source>
-        <translation type="unfinished"></translation>
+        <translation>5 フレーム戻る</translation>
     </message>
     <message>
         <source>Step forward five frames</source>
-        <translation type="unfinished"></translation>
+        <translation>5 フレーム進む</translation>
     </message>
     <message>
         <source>Mark work area to selected clip</source>
-        <translation type="unfinished"></translation>
+        <translation>作業領域を選択したクリップにマーク</translation>
     </message>
     <message>
         <source>Lock selected clip&apos;s track</source>
-        <translation type="unfinished"></translation>
+        <translation>選択したクリップのトラックをロック</translation>
     </message>
     <message>
         <source>Cut tool</source>
-        <translation type="unfinished"></translation>
+        <translation>カットツール</translation>
     </message>
     <message>
         <source>Restore Workspace Windows</source>
@@ -4149,7 +4149,7 @@
     </message>
     <message>
         <source>Slip clip</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップをスリップ</translation>
     </message>
     <message>
         <source>Clips swapped</source>
@@ -4189,7 +4189,7 @@
     </message>
     <message>
         <source>Speed point added</source>
-        <translation type="unfinished"></translation>
+        <translation>速度ポイントを追加しました</translation>
     </message>
     <message>
         <source>Transition curve</source>
@@ -4201,17 +4201,17 @@
     </message>
     <message numerus="yes">
         <source>Imported “%1” (%n sticker(s))</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>「%1」をインポートしました (%n 個のステッカー)</numerusform>
         </translation>
     </message>
     <message>
         <source>Sticker pack removed</source>
-        <translation type="unfinished"></translation>
+        <translation>ステッカーパックを削除しました</translation>
     </message>
     <message>
         <source>My shapes</source>
-        <translation type="unfinished"></translation>
+        <translation>マイシェイプ</translation>
     </message>
     <message>
         <source>Shape added</source>
@@ -4295,75 +4295,75 @@
     </message>
     <message>
         <source>Dolly in</source>
-        <translation type="unfinished"></translation>
+        <translation>ドリーイン</translation>
     </message>
     <message>
         <source>Dolly out</source>
-        <translation type="unfinished"></translation>
+        <translation>ドリーアウト</translation>
     </message>
     <message>
         <source>Push in (zoom)</source>
-        <translation type="unfinished"></translation>
+        <translation>プッシュイン (ズーム)</translation>
     </message>
     <message>
         <source>Pull out (zoom)</source>
-        <translation type="unfinished"></translation>
+        <translation>プルアウト (ズーム)</translation>
     </message>
     <message>
         <source>Pan left</source>
-        <translation type="unfinished"></translation>
+        <translation>左へパン</translation>
     </message>
     <message>
         <source>Pan right</source>
-        <translation type="unfinished"></translation>
+        <translation>右へパン</translation>
     </message>
     <message>
         <source>Tilt up</source>
-        <translation type="unfinished"></translation>
+        <translation>上へチルト</translation>
     </message>
     <message>
         <source>Tilt down</source>
-        <translation type="unfinished"></translation>
+        <translation>下へチルト</translation>
     </message>
     <message>
         <source>Truck left</source>
-        <translation type="unfinished"></translation>
+        <translation>左へトラック</translation>
     </message>
     <message>
         <source>Truck right</source>
-        <translation type="unfinished"></translation>
+        <translation>右へトラック</translation>
     </message>
     <message>
         <source>Crane up</source>
-        <translation type="unfinished"></translation>
+        <translation>上へクレーン</translation>
     </message>
     <message>
         <source>Crane down</source>
-        <translation type="unfinished"></translation>
+        <translation>下へクレーン</translation>
     </message>
     <message>
         <source>Orbit left</source>
-        <translation type="unfinished"></translation>
+        <translation>左へオービット</translation>
     </message>
     <message>
         <source>Orbit right</source>
-        <translation type="unfinished"></translation>
+        <translation>右へオービット</translation>
     </message>
     <message>
         <source>Camera move</source>
-        <translation type="unfinished"></translation>
+        <translation>カメラ移動</translation>
     </message>
     <message>
         <source>That move changes nothing</source>
-        <translation type="unfinished"></translation>
+        <translation>その移動では何も変わりません</translation>
     </message>
     <message>
         <source>Select a camera clip first</source>
-        <translation type="unfinished"></translation>
+        <translation>先にカメラクリップを選択してください</translation>
     </message>
     <message>
         <source>The camera clip does not cover that span</source>
-        <translation type="unfinished"></translation>
+        <translation>カメラクリップはその範囲をカバーしていません</translation>
     </message>
     <message>
         <source>Edit clip</source>
@@ -4403,7 +4403,7 @@
     </message>
     <message>
         <source>Move anchor</source>
-        <translation type="unfinished"></translation>
+        <translation>アンカーを移動</translation>
     </message>
     <message>
         <source>Turn on Auto keyframes to edit this</source>
@@ -4947,35 +4947,35 @@
     </message>
     <message>
         <source>unknown generator &quot;%1&quot;</source>
-        <translation type="unfinished"></translation>
+        <translation>不明なジェネレーター「%1」</translation>
     </message>
     <message>
         <source>Generator added</source>
-        <translation type="unfinished"></translation>
+        <translation>ジェネレーターを追加しました</translation>
     </message>
     <message>
         <source>Backgrounds</source>
-        <translation type="unfinished"></translation>
+        <translation>背景</translation>
     </message>
     <message>
         <source>Test patterns</source>
-        <translation type="unfinished"></translation>
+        <translation>テストパターン</translation>
     </message>
     <message>
         <source>Leaders</source>
-        <translation type="unfinished"></translation>
+        <translation>リーダー</translation>
     </message>
     <message>
         <source>Particles</source>
-        <translation type="unfinished"></translation>
+        <translation>パーティクル</translation>
     </message>
     <message>
         <source>Edit generator</source>
-        <translation type="unfinished"></translation>
+        <translation>ジェネレーターを編集</translation>
     </message>
     <message>
         <source>Generator updated</source>
-        <translation type="unfinished"></translation>
+        <translation>ジェネレーターを更新しました</translation>
     </message>
     <message>
         <source>Edit curve</source>
@@ -5103,11 +5103,11 @@
     </message>
     <message>
         <source>Record camera</source>
-        <translation type="unfinished"></translation>
+        <translation>カメラを記録</translation>
     </message>
     <message>
         <source>Record motion</source>
-        <translation type="unfinished"></translation>
+        <translation>モーションを記録</translation>
     </message>
     <message>
         <source>Audio effects go on the timeline.</source>
@@ -5351,11 +5351,11 @@
     </message>
     <message>
         <source>Reframed, but the crop enlarges the source %1x</source>
-        <translation type="unfinished"></translation>
+        <translation>リフレームしましたが、クロップによりソースが %1 倍に拡大されます</translation>
     </message>
     <message>
         <source>Reframed the clip</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップをリフレームしました</translation>
     </message>
     <message>
         <source>Reset camera</source>
@@ -5777,11 +5777,11 @@
     </message>
     <message>
         <source>Colour bookmark</source>
-        <translation type="unfinished"></translation>
+        <translation>ブックマークの色</translation>
     </message>
     <message>
         <source>Bookmark colour changed</source>
-        <translation type="unfinished"></translation>
+        <translation>ブックマークの色を変更しました</translation>
     </message>
     <message>
         <source>No video at the current time</source>
@@ -5811,96 +5811,96 @@
     </message>
     <message>
         <source>Not a valid key combination</source>
-        <translation type="unfinished"></translation>
+        <translation>有効なキーの組み合わせではありません</translation>
     </message>
     <message>
         <source>Mark work area to clip</source>
-        <translation type="unfinished"></translation>
+        <translation>作業領域をクリップにマーク</translation>
     </message>
     <message>
         <source>Work area set to clip</source>
-        <translation type="unfinished"></translation>
+        <translation>作業領域をクリップに設定しました</translation>
     </message>
     <message>
         <source>Clear work area in</source>
-        <translation type="unfinished"></translation>
+        <translation>作業領域のインをクリア</translation>
     </message>
     <message>
         <source>Work area in cleared</source>
-        <translation type="unfinished"></translation>
+        <translation>作業領域のインをクリアしました</translation>
     </message>
     <message>
         <source>Clear work area out</source>
-        <translation type="unfinished"></translation>
+        <translation>作業領域のアウトをクリア</translation>
     </message>
     <message>
         <source>Work area out cleared</source>
-        <translation type="unfinished"></translation>
+        <translation>作業領域のアウトをクリアしました</translation>
     </message>
     <message>
         <source>Remove all bookmarks</source>
-        <translation type="unfinished"></translation>
+        <translation>すべてのブックマークを削除</translation>
     </message>
     <message>
         <source>Bookmarks removed</source>
-        <translation type="unfinished"></translation>
+        <translation>ブックマークを削除しました</translation>
     </message>
     <message>
         <source>Unknown clip</source>
-        <translation type="unfinished"></translation>
+        <translation>不明なクリップ</translation>
     </message>
     <message>
         <source>Beats come from an audio or video clip</source>
-        <translation type="unfinished"></translation>
+        <translation>ビートはオーディオまたはビデオクリップから取得されます</translation>
     </message>
     <message>
         <source>The clip is too short to find a tempo</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップが短すぎてテンポを検出できません</translation>
     </message>
     <message>
         <source>No steady beat found in that clip</source>
-        <translation type="unfinished"></translation>
+        <translation>そのクリップに安定したビートは見つかりませんでした</translation>
     </message>
     <message>
         <source>Add beat markers</source>
-        <translation type="unfinished"></translation>
+        <translation>ビートマーカーを追加</translation>
     </message>
     <message>
         <source>Select the video or image clips to cut together</source>
-        <translation type="unfinished"></translation>
+        <translation>結合するビデオまたは画像クリップを選択してください</translation>
     </message>
     <message>
         <source>The music clip is gone</source>
-        <translation type="unfinished"></translation>
+        <translation>音楽クリップがありません</translation>
     </message>
     <message>
         <source>No beat to cut on between the start point and the end of the music</source>
-        <translation type="unfinished"></translation>
+        <translation>開始点と音楽の終端の間にカットするビートがありません</translation>
     </message>
     <message>
         <source>Auto-cut to beat</source>
-        <translation type="unfinished"></translation>
+        <translation>ビートに合わせて自動カット</translation>
     </message>
     <message>
         <source>Could not add a track</source>
-        <translation type="unfinished"></translation>
+        <translation>トラックを追加できませんでした</translation>
     </message>
     <message numerus="yes">
         <source>Added %n beat marker(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n 個のビートマーカーを追加しました</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>Cut %n clip(s) to the beat; %1 did not fit the music</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n 個のクリップをビートに合わせてカットしました。%1 は音楽に適合しませんでした</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>Cut %n clip(s) to the beat</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n 個のクリップをビートに合わせてカットしました</numerusform>
         </translation>
     </message>
     <message>
@@ -6137,190 +6137,190 @@
     </message>
     <message>
         <source>%1 is an adjustment track; its clips follow the clips they apply to</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 は調整トラックです。そのクリップは適用先のクリップに追従します</translation>
     </message>
     <message>
         <source>No gap at %1 s</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 秒に隙間はありません</translation>
     </message>
     <message>
         <source>a clip</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップ</translation>
     </message>
     <message>
         <source>Track %1 is locked</source>
-        <translation type="unfinished"></translation>
+        <translation>トラック %1 はロックされています</translation>
     </message>
     <message>
         <source>%1 is locked</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 はロックされています</translation>
     </message>
     <message>
         <source>Clip %1 sits in the gap on track %2</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップ %1 はトラック %2 の隙間にあります</translation>
     </message>
     <message>
         <source>%1 sits in the gap on %2</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 は %2 の隙間にあります</translation>
     </message>
     <message>
         <source>Closing would push clip %1 onto another</source>
-        <translation type="unfinished"></translation>
+        <translation>詰めるとクリップ %1 が別のクリップに重なります</translation>
     </message>
     <message>
         <source>Closing would push %1 onto another clip</source>
-        <translation type="unfinished"></translation>
+        <translation>詰めると %1 が別のクリップに重なります</translation>
     </message>
     <message>
         <source>Close gap on all tracks</source>
-        <translation type="unfinished"></translation>
+        <translation>すべてのトラックの隙間を詰める</translation>
     </message>
     <message>
         <source>Camera</source>
-        <translation type="unfinished">カメラ</translation>
+        <translation>カメラ</translation>
     </message>
     <message>
         <source>Audio FX</source>
-        <translation type="unfinished">オーディオ FX</translation>
+        <translation>オーディオ FX</translation>
     </message>
     <message>
         <source>Mask</source>
-        <translation type="unfinished">マスク</translation>
+        <translation>マスク</translation>
     </message>
     <message>
         <source>Effects</source>
-        <translation type="unfinished">エフェクト</translation>
+        <translation>エフェクト</translation>
     </message>
     <message>
         <source>Transform %1</source>
-        <translation type="unfinished"></translation>
+        <translation>トランスフォーム %1</translation>
     </message>
     <message>
         <source>Video %1</source>
-        <translation type="unfinished"></translation>
+        <translation>ビデオ %1</translation>
     </message>
     <message>
         <source>Audio %1</source>
-        <translation type="unfinished"></translation>
+        <translation>オーディオ %1</translation>
     </message>
     <message>
         <source>Text %1</source>
-        <translation type="unfinished"></translation>
+        <translation>テキスト %1</translation>
     </message>
     <message>
         <source>Subtitle %1</source>
-        <translation type="unfinished"></translation>
+        <translation>字幕 %1</translation>
     </message>
     <message>
         <source>Graphic %1</source>
-        <translation type="unfinished"></translation>
+        <translation>グラフィック %1</translation>
     </message>
     <message>
         <source>Adjustment %1</source>
-        <translation type="unfinished"></translation>
+        <translation>調整 %1</translation>
     </message>
     <message numerus="yes">
         <source>Gap closed on %n track(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n 個のトラックで隙間を詰めました</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>Gap closed on %n track(s). Not moved: %1</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n 個のトラックで隙間を詰めました。移動しなかったもの: %1</numerusform>
         </translation>
     </message>
     <message>
         <source>Edit shape path</source>
-        <translation type="unfinished"></translation>
+        <translation>シェイプパスを編集</translation>
     </message>
     <message>
         <source>Shape path changed</source>
-        <translation type="unfinished"></translation>
+        <translation>シェイプパスを変更しました</translation>
     </message>
     <message>
         <source>Animate shape path</source>
-        <translation type="unfinished"></translation>
+        <translation>シェイプパスをアニメート</translation>
     </message>
     <message>
         <source>Stop animating shape path</source>
-        <translation type="unfinished"></translation>
+        <translation>シェイプパスのアニメートを停止</translation>
     </message>
     <message>
         <source>Shape path animated</source>
-        <translation type="unfinished"></translation>
+        <translation>シェイプパスをアニメートしました</translation>
     </message>
     <message>
         <source>Shape path static</source>
-        <translation type="unfinished"></translation>
+        <translation>シェイプパスは静的です</translation>
     </message>
     <message>
         <source>Delete shape key</source>
-        <translation type="unfinished">シェイプキーを削除</translation>
+        <translation>シェイプキーを削除</translation>
     </message>
     <message>
         <source>Shape path key removed</source>
-        <translation type="unfinished"></translation>
+        <translation>シェイプパスのキーを削除しました</translation>
     </message>
     <message>
         <source>This shape has no outline to edit</source>
-        <translation type="unfinished"></translation>
+        <translation>このシェイプには編集するアウトラインがありません</translation>
     </message>
     <message>
         <source>Make shape editable</source>
-        <translation type="unfinished"></translation>
+        <translation>シェイプを編集可能にする</translation>
     </message>
     <message>
         <source>Shape is now editable</source>
-        <translation type="unfinished"></translation>
+        <translation>シェイプが編集可能になりました</translation>
     </message>
     <message>
         <source>Path</source>
-        <translation type="unfinished"></translation>
+        <translation>パス</translation>
     </message>
     <message>
         <source>This shape has no outline to save</source>
-        <translation type="unfinished"></translation>
+        <translation>このシェイプには保存するアウトラインがありません</translation>
     </message>
     <message>
         <source>Could not save the shape</source>
-        <translation type="unfinished"></translation>
+        <translation>シェイプを保存できませんでした</translation>
     </message>
     <message>
         <source>Saved to My shapes</source>
-        <translation type="unfinished"></translation>
+        <translation>マイシェイプに保存しました</translation>
     </message>
     <message>
         <source>Could not import the SVG: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>SVG をインポートできませんでした: %1</translation>
     </message>
     <message>
         <source>Added to My shapes</source>
-        <translation type="unfinished"></translation>
+        <translation>マイシェイプに追加しました</translation>
     </message>
     <message>
         <source>Unknown title template</source>
-        <translation type="unfinished"></translation>
+        <translation>不明なタイトルテンプレート</translation>
     </message>
     <message>
         <source>Insert %1</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 を挿入</translation>
     </message>
 </context>
 <context>
     <name>AppSettingsMenu</name>
     <message>
         <source>Help</source>
-        <translation type="unfinished">ヘルプ</translation>
+        <translation>ヘルプ</translation>
     </message>
     <message>
         <source>Keyboard shortcuts</source>
-        <translation type="unfinished">キーボードショートカット</translation>
+        <translation>キーボードショートカット</translation>
     </message>
     <message>
         <source>Check for updates…</source>
-        <translation type="unfinished"></translation>
+        <translation>更新の確認…</translation>
     </message>
     <message>
         <source>Save diagnostics…</source>
@@ -6328,11 +6328,11 @@
     </message>
     <message>
         <source>Debug info…</source>
-        <translation type="unfinished">デバッグ情報…</translation>
+        <translation>デバッグ情報…</translation>
     </message>
     <message>
         <source>About Drift</source>
-        <translation type="unfinished">Drift について</translation>
+        <translation>Drift について</translation>
     </message>
 </context>
 <context>
@@ -6399,11 +6399,11 @@
     </message>
     <message>
         <source>Search</source>
-        <translation type="unfinished">検索</translation>
+        <translation>検索</translation>
     </message>
     <message>
         <source>Close search</source>
-        <translation type="unfinished"></translation>
+        <translation>検索を閉じる</translation>
     </message>
 </context>
 <context>
@@ -6570,11 +6570,11 @@
     </message>
     <message>
         <source>Couldn’t save to the proxy folder</source>
-        <translation type="unfinished"></translation>
+        <translation>プロキシヲルダに保存できませんでした</translation>
     </message>
     <message>
         <source>Drift can’t write to the proxy folder below. It may be unplugged or read-only. New proxies and reversed clips go to Drift’s cache until it’s back.</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift は以下のプロキシヲルダに書き込めません。ドライブが外れているか、読み取り専用になっている可能性があります。復旧するまで、新しいプロキシと反転クリップは Drift のキャッシュに保存されます。</translation>
     </message>
     <message>
         <source>OK</source>
@@ -6616,11 +6616,11 @@
     </message>
     <message>
         <source>Choose what to share in the dialog your desktop shows.</source>
-        <translation type="unfinished"></translation>
+        <translation>デスクトップに表示されるダイアログで共有する内容を選択してください。</translation>
     </message>
     <message>
         <source>%1:%2</source>
-        <translation type="unfinished"></translation>
+        <translation>%1:%2</translation>
     </message>
     <message>
         <source>Collect Media to Folder</source>
@@ -6648,7 +6648,7 @@
     </message>
     <message>
         <source>Generators</source>
-        <translation type="unfinished"></translation>
+        <translation>ジェネレーター</translation>
     </message>
     <message>
         <source>Scenes</source>
@@ -6676,67 +6676,67 @@
     </message>
     <message>
         <source>Your imported video, audio and images. Drag them onto the timeline.</source>
-        <translation type="unfinished"></translation>
+        <translation>インポートした動画、音声、画像です。タイムラインにドラッグしてください。</translation>
     </message>
     <message>
         <source>Titles and captions with ready-made styles.</source>
-        <translation type="unfinished"></translation>
+        <translation>既製のスタイルを備えたタイトルとキャプションです。</translation>
     </message>
     <message>
         <source>Generate captions from speech, or import a subtitle file.</source>
-        <translation type="unfinished"></translation>
+        <translation>音声からキャプションを生成するか、字幕ファイルをインポートします。</translation>
     </message>
     <message>
         <source>Turn text into a voiceover, or clone a voice.</source>
-        <translation type="unfinished"></translation>
+        <translation>テキストをナレーションに変換するか、音声をクローンします。</translation>
     </message>
     <message>
         <source>Emoji and stickers to place over your video.</source>
-        <translation type="unfinished"></translation>
+        <translation>動画に重ねる絵文字とステッカーです。</translation>
     </message>
     <message>
         <source>Shapes and arrows for callouts and backgrounds.</source>
-        <translation type="unfinished"></translation>
+        <translation>注釈や背景用のシェイプと矢印です。</translation>
     </message>
     <message>
         <source>Solid colours, gradients, noise, test patterns, countdowns and particle effects.</source>
-        <translation type="unfinished"></translation>
+        <translation>単色、グラデーション、ノイズ、テストパターン、カウントダウン、パーティクルエフェクトです。</translation>
     </message>
     <message>
         <source>Find the cuts in a long clip so you can jump to each scene.</source>
-        <translation type="unfinished"></translation>
+        <translation>長いクリップのカットを検出し、各シーンへジャンプできるようにします。</translation>
     </message>
     <message>
         <source>Show only part of a clip, or cut a subject out of its background.</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップの一部だけを表示するか、被写体を背景から切り抜きます。</translation>
     </message>
     <message>
         <source>Looks, glitches, blurs and more. Click one to apply it.</source>
-        <translation type="unfinished"></translation>
+        <translation>ルックス、グリッチ、ブラーなど。クリックすると適用されます。</translation>
     </message>
     <message>
         <source>Ready-made effect combinations you can apply in one click.</source>
-        <translation type="unfinished"></translation>
+        <translation>ワンクリックで適用できる既製のエフェクトの組み合わせです。</translation>
     </message>
     <message>
         <source>Fades, wipes and zooms between two clips.</source>
-        <translation type="unfinished"></translation>
+        <translation>2 つのクリップ間のフェード、ワイプ、ズームです。</translation>
     </message>
     <message>
         <source>Audio effects like echo, EQ and noise gate.</source>
-        <translation type="unfinished"></translation>
+        <translation>エコー、EQ、ノイズゲートなどのオーディオエフェクトです。</translation>
     </message>
     <message>
         <source>%1 — %2</source>
-        <translation type="unfinished">%1 — %2</translation>
+        <translation>%1 — %2</translation>
     </message>
     <message>
         <source>Stop</source>
-        <translation type="unfinished">停止</translation>
+        <translation>停止</translation>
     </message>
     <message>
         <source>Discard</source>
-        <translation type="unfinished">破棄</translation>
+        <translation>破棄</translation>
     </message>
     <message>
         <source>New folder</source>
@@ -6817,15 +6817,15 @@
     </message>
     <message>
         <source>Record Screen…</source>
-        <translation type="unfinished"></translation>
+        <translation>画面を録画…</translation>
     </message>
     <message>
         <source>Record Screen with Computer Sound…</source>
-        <translation type="unfinished"></translation>
+        <translation>コンピューターの音声付きで画面を録画…</translation>
     </message>
     <message>
         <source>Record Camera…</source>
-        <translation type="unfinished"></translation>
+        <translation>カメラを録画…</translation>
     </message>
     <message>
         <source>Browse Marketplace…</source>
@@ -6902,41 +6902,41 @@
     </message>
     <message>
         <source>No audio on the other tracks under this clip</source>
-        <translation type="unfinished"></translation>
+        <translation>このクリップの下にある他のトラックに音声がありません</translation>
     </message>
     <message>
         <source>Voice detection needs the Voice activity (silero.vad) addon. Install it from the addon store, or use level detection.</source>
-        <translation type="unfinished"></translation>
+        <translation>音声検出には Voice activity (silero.vad) アドオンが必要です。アドオンストアからインストールするか、レベル検出を使用してください。</translation>
     </message>
     <message>
         <source>Voice detection could not run: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>音声検出を実行できませんでした: %1</translation>
     </message>
     <message>
         <source>Finding speech…</source>
-        <translation type="unfinished"></translation>
+        <translation>発話を検出中…</translation>
     </message>
     <message>
         <source>Auto duck cancelled</source>
-        <translation type="unfinished"></translation>
+        <translation>自動ダッキングをキャンセルしました</translation>
     </message>
     <message>
         <source>Cancelled</source>
-        <translation type="unfinished">キャンセルされました</translation>
+        <translation>キャンセルされました</translation>
     </message>
     <message>
         <source>Auto duck</source>
-        <translation type="unfinished"></translation>
+        <translation>自動ダッキング</translation>
     </message>
     <message numerus="yes">
         <source>Ducked music under %n passage(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n 個の発話区間で音楽をダッキングしました</numerusform>
         </translation>
     </message>
     <message>
         <source>No speech found</source>
-        <translation type="unfinished"></translation>
+        <translation>発話が見つかりませんでした</translation>
     </message>
     <message>
         <source>Select exactly two clips with audio to sync</source>
@@ -7019,7 +7019,7 @@
     </message>
     <message>
         <source>Create a new audio effect in Audio Forge</source>
-        <translation type="unfinished"></translation>
+        <translation>Audio Forge で新しいオーディオエフェクトを作成</translation>
     </message>
     <message>
         <source>My Audio Effects</source>
@@ -7057,31 +7057,31 @@
     <name>AudioEffectHeader</name>
     <message>
         <source>Disable effect</source>
-        <translation type="unfinished">エフェクトを無効化</translation>
+        <translation>エフェクトを無効化</translation>
     </message>
     <message>
         <source>Enable effect</source>
-        <translation type="unfinished">エフェクトを有効化</translation>
+        <translation>エフェクトを有効化</translation>
     </message>
     <message>
         <source>Move up</source>
-        <translation type="unfinished">上に移動</translation>
+        <translation>上に移動</translation>
     </message>
     <message>
         <source>Move down</source>
-        <translation type="unfinished">下に移動</translation>
+        <translation>下に移動</translation>
     </message>
     <message>
         <source>Copy effect</source>
-        <translation type="unfinished"></translation>
+        <translation>エフェクトをコピー</translation>
     </message>
     <message>
         <source>Edit in Forge</source>
-        <translation type="unfinished"></translation>
+        <translation>Forge で編集</translation>
     </message>
     <message>
         <source>Remove effect</source>
-        <translation type="unfinished">エフェクトを削除</translation>
+        <translation>エフェクトを削除</translation>
     </message>
     <message>
         <source>%1 (not installed)</source>
@@ -7113,7 +7113,7 @@
     </message>
     <message>
         <source>More</source>
-        <translation type="unfinished">その他</translation>
+        <translation>その他</translation>
     </message>
 </context>
 <context>
@@ -7140,7 +7140,7 @@
     </message>
     <message>
         <source>Edit in Forge</source>
-        <translation type="unfinished"></translation>
+        <translation>Forge で編集</translation>
     </message>
 </context>
 <context>
@@ -7167,7 +7167,7 @@
     </message>
     <message>
         <source>Tap Browse audio effects and pick a preset.</source>
-        <translation type="unfinished"></translation>
+        <translation>オーディオエフェクトを参照をタップしてプリセットを選択してください。</translation>
     </message>
     <message>
         <source>Drag a preset from Audio FX onto this clip, or click a preset card.</source>
@@ -7179,7 +7179,7 @@
     </message>
     <message>
         <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation type="unfinished"></translation>
+        <translation>時間に移動し、値を設定してからダイヤモンドをタップしてキーフレームを追加します。自動キーフレームがオンの場合、スライダーをドラッグしてもキーフレームが作成されます。</translation>
     </message>
     <message>
         <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
@@ -7191,7 +7191,7 @@
     </message>
     <message>
         <source>Tap a diamond to keyframe a value, or let Auto add one as you drag.</source>
-        <translation type="unfinished"></translation>
+        <translation>ダイヤモンドをタップして値をキーフレーム化するか、ドラッグ時に自動で追加させます。</translation>
     </message>
     <message>
         <source>Audio effect settings</source>
@@ -7202,420 +7202,420 @@
     <name>AudioForgeAuditionBar</name>
     <message>
         <source>Valid</source>
-        <translation type="unfinished"></translation>
+        <translation>有効</translation>
     </message>
     <message numerus="yes">
         <source>%n problem(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n 個の問題</numerusform>
         </translation>
     </message>
     <message>
         <source>Use selection</source>
-        <translation type="unfinished"></translation>
+        <translation>選択範囲を使用</translation>
     </message>
     <message>
         <source>Stop</source>
-        <translation type="unfinished">停止</translation>
+        <translation>停止</translation>
     </message>
     <message>
         <source>Loop play</source>
-        <translation type="unfinished"></translation>
+        <translation>ループ再生</translation>
     </message>
     <message>
         <source>Follow selection</source>
-        <translation type="unfinished"></translation>
+        <translation>選択範囲に追従</translation>
     </message>
     <message>
         <source>Pick an audio or video clip on the timeline to hear the pedalboard on it. Loop play repeats its first four seconds.</source>
-        <translation type="unfinished"></translation>
+        <translation>タイムライン上のオーディオまたはビデオクリップを選択すると、そのクリップにペダルボードを適用して試聴できます。ループ再生は最初の 4 秒を繰り返します。</translation>
     </message>
 </context>
 <context>
     <name>AudioForgeController</name>
     <message>
         <source>Move nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>ノードを移動</translation>
     </message>
     <message>
         <source>Connect</source>
-        <translation type="unfinished"></translation>
+        <translation>接続</translation>
     </message>
     <message>
         <source>Audio wiring follows pedal order. Drag a pedal to a new place or delete it.</source>
-        <translation type="unfinished"></translation>
+        <translation>オーディオの配線はペダルの順序に従います。ペダルを新しい位置にドラッグするか、削除してください。</translation>
     </message>
     <message>
         <source>Disconnect</source>
-        <translation type="unfinished"></translation>
+        <translation>切断</translation>
     </message>
     <message>
         <source>Delete nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>ノードを削除</translation>
     </message>
     <message>
         <source>Duplicate nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>ノードを複製</translation>
     </message>
     <message>
         <source>Paste nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>ノードを貼り付け</translation>
     </message>
     <message>
         <source>Add node</source>
-        <translation type="unfinished"></translation>
+        <translation>ノードを追加</translation>
     </message>
     <message>
         <source>Edit value</source>
-        <translation type="unfinished">値を編集</translation>
+        <translation>値を編集</translation>
     </message>
     <message>
         <source>Switch on</source>
-        <translation type="unfinished"></translation>
+        <translation>オンにする</translation>
     </message>
     <message>
         <source>Bypass</source>
-        <translation type="unfinished"></translation>
+        <translation>バイパス</translation>
     </message>
     <message>
         <source>Unexpose %1</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 の公開を解除</translation>
     </message>
     <message>
         <source>Expose %1 as slider</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 をスライダーとして公開</translation>
     </message>
     <message>
         <source>Add lane</source>
-        <translation type="unfinished"></translation>
+        <translation>レーンを追加</translation>
     </message>
     <message>
         <source>Remove last lane</source>
-        <translation type="unfinished"></translation>
+        <translation>最後のレーンを削除</translation>
     </message>
     <message>
         <source>Remove modulation</source>
-        <translation type="unfinished"></translation>
+        <translation>モジュレーションを削除</translation>
     </message>
     <message>
         <source>Lane %1</source>
-        <translation type="unfinished"></translation>
+        <translation>レーン %1</translation>
     </message>
     <message>
         <source>Expose as slider</source>
-        <translation type="unfinished"></translation>
+        <translation>スライダーとして公開</translation>
     </message>
     <message>
         <source>Unexpose slider</source>
-        <translation type="unfinished"></translation>
+        <translation>スライダーの公開を解除</translation>
     </message>
     <message>
         <source>Remove lane</source>
-        <translation type="unfinished"></translation>
+        <translation>レーンを削除</translation>
     </message>
     <message>
         <source>Edit lane</source>
-        <translation type="unfinished"></translation>
+        <translation>レーンを編集</translation>
     </message>
     <message>
         <source>Edit steps</source>
-        <translation type="unfinished"></translation>
+        <translation>ステップを編集</translation>
     </message>
     <message>
         <source>Edit depth</source>
-        <translation type="unfinished"></translation>
+        <translation>深さを編集</translation>
     </message>
     <message>
         <source>Cannot open %1</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 を開けません</translation>
     </message>
     <message>
         <source>That recording is larger than 16 MB.</source>
-        <translation type="unfinished"></translation>
+        <translation>その録音は 16 MB を超えています。</translation>
     </message>
     <message>
         <source>Impulse responses must be WAV files.</source>
-        <translation type="unfinished"></translation>
+        <translation>インパルス応答は WAV ファイルである必要があります。</translation>
     </message>
     <message>
         <source>Select a convolution reverb first.</source>
-        <translation type="unfinished"></translation>
+        <translation>先にコンボリューションリバーブを選択してください。</translation>
     </message>
     <message>
         <source>Import impulse response</source>
-        <translation type="unfinished"></translation>
+        <translation>インパルス応答をインポート</translation>
     </message>
     <message>
         <source>Edit slider</source>
-        <translation type="unfinished"></translation>
+        <translation>スライダーを編集</translation>
     </message>
     <message>
         <source>Reorder sliders</source>
-        <translation type="unfinished"></translation>
+        <translation>スライダーを並べ替え</translation>
     </message>
     <message>
         <source>Remove slider</source>
-        <translation type="unfinished"></translation>
+        <translation>スライダーを削除</translation>
     </message>
     <message>
         <source>Save preset</source>
-        <translation type="unfinished"></translation>
+        <translation>プリセットを保存</translation>
     </message>
     <message>
         <source>Delete preset</source>
-        <translation type="unfinished"></translation>
+        <translation>プリセットを削除</translation>
     </message>
     <message>
         <source>Use lowercase letters, digits, underscores and dots, starting with a letter or digit.</source>
-        <translation type="unfinished"></translation>
+        <translation>小文字、数字、アンダースコア、ドットを使用し、先頭は文字または数字にしてください。</translation>
     </message>
     <message>
         <source>Unknown field.</source>
-        <translation type="unfinished"></translation>
+        <translation>不明なフィールドです。</translation>
     </message>
     <message>
         <source>Edit details</source>
-        <translation type="unfinished"></translation>
+        <translation>詳細を編集</translation>
     </message>
     <message>
         <source>This package was not made in Forge.</source>
-        <translation type="unfinished"></translation>
+        <translation>このパッケージは Forge で作成されたものではありません。</translation>
     </message>
     <message>
         <source>Name the package</source>
-        <translation type="unfinished"></translation>
+        <translation>パッケージに名前を付ける</translation>
     </message>
     <message>
         <source>%1 is already installed.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 はすでにインストールされています。</translation>
     </message>
     <message>
         <source>%1 already exists and is not a package folder.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 はすでに存在し、パッケージフォルダではありません。</translation>
     </message>
     <message>
         <source>That project is not an audio effect.</source>
-        <translation type="unfinished"></translation>
+        <translation>そのプロジェクトはオーディオエフェクトではありません。</translation>
     </message>
     <message>
         <source>Clip: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップ: %1</translation>
     </message>
     <message>
         <source>Select an audio clip</source>
-        <translation type="unfinished"></translation>
+        <translation>オーディオクリップを選択</translation>
     </message>
     <message>
         <source>Select an audio clip first.</source>
-        <translation type="unfinished"></translation>
+        <translation>先にオーディオクリップを選択してください。</translation>
     </message>
 </context>
 <context>
     <name>AudioForgeGraphPanel</name>
     <message>
         <source>Audio Forge graph</source>
-        <translation type="unfinished"></translation>
+        <translation>Audio Forge グラフ</translation>
     </message>
     <message>
         <source>New audio effect</source>
-        <translation type="unfinished"></translation>
+        <translation>新しいオーディオエフェクト</translation>
     </message>
     <message>
         <source>Open a saved audio effect</source>
-        <translation type="unfinished"></translation>
+        <translation>保存したオーディオエフェクトを開く</translation>
     </message>
     <message>
         <source>Undo</source>
-        <translation type="unfinished">元に戻す</translation>
+        <translation>元に戻す</translation>
     </message>
     <message>
         <source>Redo</source>
-        <translation type="unfinished">やり直し</translation>
+        <translation>やり直し</translation>
     </message>
     <message>
         <source>Install</source>
-        <translation type="unfinished">インストール</translation>
+        <translation>インストール</translation>
     </message>
     <message>
         <source>Install it into the audio effects browser</source>
-        <translation type="unfinished"></translation>
+        <translation>オーディオエフェクトブラウザにインストール</translation>
     </message>
     <message>
         <source>Export</source>
-        <translation type="unfinished">エクスポート</translation>
+        <translation>エクスポート</translation>
     </message>
     <message>
         <source>Installed “%1”</source>
-        <translation type="unfinished">「%1」をインストールしました</translation>
+        <translation>「%1」をインストールしました</translation>
     </message>
     <message>
         <source>Replace existing?</source>
-        <translation type="unfinished"></translation>
+        <translation>既存のものを置き換えますか?</translation>
     </message>
     <message>
         <source>Replace</source>
-        <translation type="unfinished">置き換え</translation>
+        <translation>置き換え</translation>
     </message>
     <message>
         <source>“%1” is already installed. Replace it with this version?</source>
-        <translation type="unfinished"></translation>
+        <translation>「%1」はすでにインストールされています。このバージョンで置き換えますか?</translation>
     </message>
     <message>
         <source>Export .driftfx…</source>
-        <translation type="unfinished"></translation>
+        <translation>.driftfx をエクスポート…</translation>
     </message>
     <message>
         <source>Export .driftfx</source>
-        <translation type="unfinished"></translation>
+        <translation>.driftfx をエクスポート</translation>
     </message>
     <message>
         <source>Drift package (*.driftfx)</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift パッケージ (*.driftfx)</translation>
     </message>
     <message>
         <source>Exported to %1</source>
-        <translation type="unfinished">%1 にエクスポートしました</translation>
+        <translation>%1 にエクスポートしました</translation>
     </message>
     <message>
         <source>Export folder…</source>
-        <translation type="unfinished"></translation>
+        <translation>フォルダをエクスポート…</translation>
     </message>
     <message>
         <source>Export folder</source>
-        <translation type="unfinished"></translation>
+        <translation>フォルダをエクスポート</translation>
     </message>
     <message>
         <source>No saved projects yet</source>
-        <translation type="unfinished"></translation>
+        <translation>保存されたプロジェクトはまだありません</translation>
     </message>
 </context>
 <context>
     <name>AudioForgeInspectorPanel</name>
     <message>
         <source>Audio Forge inspector</source>
-        <translation type="unfinished"></translation>
+        <translation>Audio Forge インスペクター</translation>
     </message>
     <message>
         <source>Node</source>
-        <translation type="unfinished"></translation>
+        <translation>ノード</translation>
     </message>
     <message>
         <source>Sliders</source>
-        <translation type="unfinished"></translation>
+        <translation>スライダー</translation>
     </message>
     <message>
         <source>Details</source>
-        <translation type="unfinished">詳細</translation>
+        <translation>詳細</translation>
     </message>
 </context>
 <context>
     <name>AudioForgeNodeTab</name>
     <message>
         <source>Select a single node in the graph to edit its settings.</source>
-        <translation type="unfinished"></translation>
+        <translation>グラフ内のノードを 1 つ選択して設定を編集してください。</translation>
     </message>
     <message>
         <source>Delete</source>
-        <translation type="unfinished">削除</translation>
+        <translation>削除</translation>
     </message>
     <message>
         <source>The clip&apos;s sound enters the board here.</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップの音はここからボードに入ります。</translation>
     </message>
     <message>
         <source>Whatever reaches this node is what you hear.</source>
-        <translation type="unfinished"></translation>
+        <translation>このノードに到達したものがそのまま聞こえます。</translation>
     </message>
     <message>
         <source>Mixes the lanes of its split back into one sound. It follows the split.</source>
-        <translation type="unfinished"></translation>
+        <translation>スプリットの各レーンを 1 つの音にミックスして戻します。スプリットに追従します。</translation>
     </message>
     <message>
         <source>Bypass</source>
-        <translation type="unfinished"></translation>
+        <translation>バイパス</translation>
     </message>
     <message>
         <source>Slider: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>スライダー: %1</translation>
     </message>
     <message>
         <source>Expose</source>
-        <translation type="unfinished"></translation>
+        <translation>公開</translation>
     </message>
     <message>
         <source>Unexpose</source>
-        <translation type="unfinished"></translation>
+        <translation>公開を解除</translation>
     </message>
     <message>
         <source>Modulated</source>
-        <translation type="unfinished"></translation>
+        <translation>モジュレーション済み</translation>
     </message>
     <message>
         <source>Import recording…</source>
-        <translation type="unfinished"></translation>
+        <translation>録音をインポート…</translation>
     </message>
     <message>
         <source>Import impulse response</source>
-        <translation type="unfinished"></translation>
+        <translation>インパルス応答をインポート</translation>
     </message>
     <message>
         <source>WAV audio (*.wav)</source>
-        <translation type="unfinished"></translation>
+        <translation>WAV オーディオ (*.wav)</translation>
     </message>
     <message>
         <source>A short WAV recording of a room, spring or plate. Its length sets the reverb tail.</source>
-        <translation type="unfinished"></translation>
+        <translation>部屋、スプリング、プレートの短い WAV 録音です。その長さがリバーブの余韻を決めます。</translation>
     </message>
     <message>
         <source>Lane levels</source>
-        <translation type="unfinished"></translation>
+        <translation>レーンレベル</translation>
     </message>
     <message>
         <source>Add lane</source>
-        <translation type="unfinished"></translation>
+        <translation>レーンを追加</translation>
     </message>
     <message>
         <source>Remove last lane</source>
-        <translation type="unfinished"></translation>
+        <translation>最後のレーンを削除</translation>
     </message>
     <message>
         <source>Steps</source>
-        <translation type="unfinished"></translation>
+        <translation>ステップ</translation>
     </message>
     <message>
         <source>Fewer steps</source>
-        <translation type="unfinished"></translation>
+        <translation>ステップを減らす</translation>
     </message>
     <message>
         <source>More steps</source>
-        <translation type="unfinished"></translation>
+        <translation>ステップを増やす</translation>
     </message>
     <message>
         <source>Moves</source>
-        <translation type="unfinished">移動</translation>
+        <translation>移動</translation>
     </message>
     <message>
         <source>Moved by</source>
-        <translation type="unfinished"></translation>
+        <translation>移動量</translation>
     </message>
     <message>
         <source>Remove</source>
-        <translation type="unfinished">削除</translation>
+        <translation>削除</translation>
     </message>
     <message>
         <source>Depth</source>
-        <translation type="unfinished">深さ</translation>
+        <translation>深さ</translation>
     </message>
 </context>
 <context>
     <name>AudioForgePalettePanel</name>
     <message>
         <source>Audio Forge pedals</source>
-        <translation type="unfinished"></translation>
+        <translation>Audio Forge ペダル</translation>
     </message>
     <message>
         <source>Search pedals</source>
-        <translation type="unfinished"></translation>
+        <translation>ペダルを検索</translation>
     </message>
 </context>
 <context>
@@ -7638,7 +7638,7 @@
     </message>
     <message>
         <source>Mixer ↗</source>
-        <translation type="unfinished"></translation>
+        <translation>ミキサー ↗</translation>
     </message>
     <message>
         <source>Pan</source>
@@ -7682,11 +7682,11 @@
     </message>
     <message>
         <source>Remove noise</source>
-        <translation type="unfinished">ノイズ除去</translation>
+        <translation>ノイズ除去</translation>
     </message>
     <message>
         <source>Cleans hiss, hum and background noise from speech.</source>
-        <translation type="unfinished"></translation>
+        <translation>発話からヒス、ハム、背景ノイズを除去します。</translation>
     </message>
     <message>
         <source>Download noise removal (about 9 MB)</source>
@@ -7698,11 +7698,11 @@
     </message>
     <message>
         <source>Needs noise model</source>
-        <translation type="unfinished"></translation>
+        <translation>ノイズモデルが必要です</translation>
     </message>
     <message>
         <source>Needs AI Engine</source>
-        <translation type="unfinished"></translation>
+        <translation>AI エンジンが必要です</translation>
     </message>
     <message>
         <source>Auto subtitles</source>
@@ -7753,19 +7753,19 @@
     </message>
     <message>
         <source>%1 dB</source>
-        <translation type="unfinished">%1 dB</translation>
+        <translation>%1 dB</translation>
     </message>
     <message>
         <source>%1%</source>
-        <translation type="unfinished">%1%</translation>
+        <translation>%1%</translation>
     </message>
     <message>
         <source>%1 ms</source>
-        <translation type="unfinished">%1 ms</translation>
+        <translation>%1 ms</translation>
     </message>
     <message>
         <source>Ducked</source>
-        <translation type="unfinished"></translation>
+        <translation>ダッキング済み</translation>
     </message>
     <message>
         <source>Audio Mixer</source>
@@ -7773,103 +7773,103 @@
     </message>
     <message>
         <source>Ducking</source>
-        <translation type="unfinished"></translation>
+        <translation>ダッキング中</translation>
     </message>
     <message>
         <source>Lower the selected music clip while other tracks are speaking</source>
-        <translation type="unfinished"></translation>
+        <translation>他のトラックが発話している間、選択した音楽クリップの音量を下げます</translation>
     </message>
     <message>
         <source>Duck against</source>
-        <translation type="unfinished"></translation>
+        <translation>ダッキング対象</translation>
     </message>
     <message>
         <source>All other tracks</source>
-        <translation type="unfinished"></translation>
+        <translation>他のすべてのトラック</translation>
     </message>
     <message>
         <source>The tracks whose audio lowers the music</source>
-        <translation type="unfinished"></translation>
+        <translation>音楽の音量を下げるトリガーとなるトラック</translation>
     </message>
     <message>
         <source>Detect</source>
-        <translation type="unfinished"></translation>
+        <translation>検出</translation>
     </message>
     <message>
         <source>Auto</source>
-        <translation type="unfinished">自動</translation>
+        <translation>自動</translation>
     </message>
     <message>
         <source>Level</source>
-        <translation type="unfinished"></translation>
+        <translation>レベル</translation>
     </message>
     <message>
         <source>Voice</source>
-        <translation type="unfinished">ボイス</translation>
+        <translation>ボイス</translation>
     </message>
     <message>
         <source>Auto uses voice detection when installed, otherwise loudness. Voice ignores music and noise.</source>
-        <translation type="unfinished"></translation>
+        <translation>自動は、インストールされていれば音声検出を、なければラウドネスを使用します。音声検出は音楽やノイズを無視します。</translation>
     </message>
     <message>
         <source>Auto uses loudness only. Install the Voice activity (silero.vad) addon to enable Voice detection.</source>
-        <translation type="unfinished"></translation>
+        <translation>自動はラウドネスのみを使用します。音声検出を有効にするには Voice activity (silero.vad) アドオンをインストールしてください。</translation>
     </message>
     <message>
         <source>Preset</source>
-        <translation type="unfinished">プリセット</translation>
+        <translation>プリセット</translation>
     </message>
     <message>
         <source>Gentle</source>
-        <translation type="unfinished"></translation>
+        <translation>弱め</translation>
     </message>
     <message>
         <source>Standard</source>
-        <translation type="unfinished">標準</translation>
+        <translation>標準</translation>
     </message>
     <message>
         <source>Voiceover</source>
-        <translation type="unfinished">ボイスオーバー</translation>
+        <translation>ボイスオーバー</translation>
     </message>
     <message>
         <source>Silence</source>
-        <translation type="unfinished"></translation>
+        <translation>無音</translation>
     </message>
     <message>
         <source>Custom</source>
-        <translation type="unfinished">カスタム</translation>
+        <translation>カスタム</translation>
     </message>
     <message>
         <source>Reduce by</source>
-        <translation type="unfinished"></translation>
+        <translation>減音量</translation>
     </message>
     <message>
         <source>Sensitivity</source>
-        <translation type="unfinished">感度</translation>
+        <translation>感度</translation>
     </message>
     <message>
         <source>Fade down</source>
-        <translation type="unfinished"></translation>
+        <translation>フェードダウン</translation>
     </message>
     <message>
         <source>Fade up</source>
-        <translation type="unfinished"></translation>
+        <translation>フェードアップ</translation>
     </message>
     <message>
         <source>Duck music</source>
-        <translation type="unfinished"></translation>
+        <translation>音楽をダッキング</translation>
     </message>
     <message>
         <source>Lower the selected clip under the other tracks&apos; audio</source>
-        <translation type="unfinished"></translation>
+        <translation>他のトラックの音声に合わせて選択したクリップの音量を下げます</translation>
     </message>
     <message>
         <source>Select a music clip with other audio overlapping it</source>
-        <translation type="unfinished"></translation>
+        <translation>他の音声が重なっている音楽クリップを選択してください</translation>
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">キャンセル</translation>
+        <translation>キャンセル</translation>
     </message>
     <message>
         <source>Measuring… %1%</source>
@@ -7936,7 +7936,7 @@
     </message>
     <message>
         <source>Open in Audio workspace</source>
-        <translation type="unfinished"></translation>
+        <translation>オーディオワークスペースで開く</translation>
     </message>
     <message>
         <source>Resume recording</source>
@@ -8142,7 +8142,7 @@
     </message>
     <message>
         <source>Bands</source>
-        <translation type="unfinished"></translation>
+        <translation>バンド</translation>
     </message>
     <message>
         <source>Add speech &amp; music</source>
@@ -8205,15 +8205,15 @@
     <name>BakeController</name>
     <message>
         <source>Pre-rendered sections are of the main timeline. Switch to it to pre-render.</source>
-        <translation type="unfinished"></translation>
+        <translation>プリレンダー済みセクションはメインタイムラインのものです。プリレンダーするにはメインタイムラインに切り替えてください。</translation>
     </message>
     <message>
         <source>Set a work area to pre-render</source>
-        <translation type="unfinished"></translation>
+        <translation>プリレンダーする作業領域を設定してください</translation>
     </message>
     <message>
         <source>Could not open the pre-render cache</source>
-        <translation type="unfinished"></translation>
+        <translation>プリレンダーキャッシュを開けませんでした</translation>
     </message>
     <message>
         <source>Baking…</source>
@@ -8221,19 +8221,19 @@
     </message>
     <message>
         <source>Pre-render cancelled</source>
-        <translation type="unfinished"></translation>
+        <translation>プリレンダーをキャンセルしました</translation>
     </message>
     <message>
         <source>Pre-render failed</source>
-        <translation type="unfinished"></translation>
+        <translation>プリレンダーに失敗しました</translation>
     </message>
     <message>
         <source>Pre-render complete</source>
-        <translation type="unfinished"></translation>
+        <translation>プリレンダーが完了しました</translation>
     </message>
     <message>
         <source>Set work area to pre-render</source>
-        <translation type="unfinished"></translation>
+        <translation>プリレンダーする作業領域を設定</translation>
     </message>
     <message>
         <source>Work area set</source>
@@ -8244,7 +8244,7 @@
     <name>BakesDialog</name>
     <message>
         <source>Pre-rendered sections</source>
-        <translation type="unfinished"></translation>
+        <translation>プリレンダー済みセクション</translation>
     </message>
     <message>
         <source>Close</source>
@@ -8272,57 +8272,57 @@
     </message>
     <message>
         <source>Pre-rendering %1%</source>
-        <translation type="unfinished"></translation>
+        <translation>プリレンダー中 %1%</translation>
     </message>
     <message>
         <source>Delete all pre-rendered sections?</source>
-        <translation type="unfinished"></translation>
+        <translation>すべてのプリレンダー済みセクションを削除しますか?</translation>
     </message>
     <message>
         <source>Re-render at current quality</source>
-        <translation type="unfinished"></translation>
+        <translation>現在の品質で再レンダー</translation>
     </message>
     <message>
         <source>Set work area to pre-render</source>
-        <translation type="unfinished"></translation>
+        <translation>プリレンダーする作業領域を設定</translation>
     </message>
     <message>
         <source>Quality for new pre-rendered sections</source>
-        <translation type="unfinished"></translation>
+        <translation>新しいプリレンダー済みセクションの品質</translation>
     </message>
     <message>
         <source>Pre-render work area</source>
-        <translation type="unfinished"></translation>
+        <translation>作業領域をプリレンダー</translation>
     </message>
     <message>
         <source>Pre-rendered sections are of the main timeline. Switch to it to pre-render.</source>
-        <translation type="unfinished"></translation>
+        <translation>プリレンダー済みセクションはメインタイムラインのものです。プリレンダーするにはメインタイムラインに切り替えてください。</translation>
     </message>
     <message>
         <source>Pre-render a finished part of your timeline to play and export it smoothly. Set a work area with %1 and %2, then press Pre-render.</source>
-        <translation type="unfinished"></translation>
+        <translation>タイムラインの完成した部分をプリレンダーすると、スムーズに再生・書き出しできます。%1 と %2 で作業領域を設定し、プリレンダーを押してください。</translation>
     </message>
     <message>
         <source>Re-render</source>
-        <translation type="unfinished"></translation>
+        <translation>再レンダー</translation>
     </message>
     <message>
         <source>Delete pre-rendered section</source>
-        <translation type="unfinished"></translation>
+        <translation>プリレンダー済みセクションを削除</translation>
     </message>
     <message numerus="yes">
         <source>%n pre-rendered section(s) · %1</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n 個のプリレンダー済みセクション · %1</numerusform>
         </translation>
     </message>
     <message>
         <source>Re-render all stale</source>
-        <translation type="unfinished"></translation>
+        <translation>古くなったものをすべて再レンダー</translation>
     </message>
     <message>
         <source>Delete all pre-rendered sections</source>
-        <translation type="unfinished"></translation>
+        <translation>すべてのプリレンダー済みセクションを削除</translation>
     </message>
     <message>
         <source>Stale</source>
@@ -8393,43 +8393,43 @@
     <name>BeatCutDialog</name>
     <message>
         <source>Auto-cut to beat</source>
-        <translation type="unfinished"></translation>
+        <translation>ビートに合わせて自動カット</translation>
     </message>
     <message>
         <source>Cut</source>
-        <translation type="unfinished">切り取り</translation>
+        <translation>切り取り</translation>
     </message>
     <message numerus="yes">
         <source>%n selected clip(s) will be placed on a new track, one per cut.</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>選択した %n 個のクリップが、カットごとに 1 つずつ新しいトラックに配置されます。</numerusform>
         </translation>
     </message>
     <message>
         <source>Cut every</source>
-        <translation type="unfinished"></translation>
+        <translation>カット間隔</translation>
     </message>
     <message numerus="yes">
         <source>%n beat(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n ビート</numerusform>
         </translation>
     </message>
     <message>
         <source>Start at the playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>再生ヘッドから開始</translation>
     </message>
     <message>
         <source>Otherwise the first clip starts where the music starts</source>
-        <translation type="unfinished"></translation>
+        <translation>オフの場合、最初のクリップは音楽の開始位置から始まります</translation>
     </message>
     <message>
         <source>Cut on bar lines only</source>
-        <translation type="unfinished"></translation>
+        <translation>小節線のみでカット</translation>
     </message>
     <message>
         <source>Start on the first downbeat and keep every cut on the music&apos;s strong beats</source>
-        <translation type="unfinished"></translation>
+        <translation>最初のダウンビートから開始し、すべてのカットを音楽の強拍に合わせます</translation>
     </message>
 </context>
 <context>
@@ -8577,23 +8577,23 @@
     <name>BrushSideSliders</name>
     <message>
         <source>Size</source>
-        <translation type="unfinished">サイズ</translation>
+        <translation>サイズ</translation>
     </message>
     <message>
         <source>Opacity</source>
-        <translation type="unfinished">不透明度</translation>
+        <translation>不透明度</translation>
     </message>
     <message>
         <source>Brush size</source>
-        <translation type="unfinished">ブラシサイズ</translation>
+        <translation>ブラシサイズ</translation>
     </message>
     <message>
         <source>Brush opacity</source>
-        <translation type="unfinished">ブラシの不透明度</translation>
+        <translation>ブラシの不透明度</translation>
     </message>
     <message>
         <source>%1 %</source>
-        <translation type="unfinished">%1 %</translation>
+        <translation>%1 %</translation>
     </message>
 </context>
 <context>
@@ -8715,11 +8715,11 @@
     </message>
     <message>
         <source>Add camera move</source>
-        <translation type="unfinished"></translation>
+        <translation>カメラ移動を追加</translation>
     </message>
     <message>
         <source>Keys a named move (dolly, pan, crane, orbit…) over the work area, else this clip, from the camera&apos;s current framing.</source>
-        <translation type="unfinished"></translation>
+        <translation>カメラの現在のフレーミングから、作業領域 (なければこのクリップ) にわたって名前付きの移動 (ドリー、パン、クレーン、オービットなど) をキーフレーム化します。</translation>
     </message>
     <message>
         <source>Reset camera</source>
@@ -8738,104 +8738,104 @@
     <name>CaptureController</name>
     <message>
         <source>The folder for recordings isn&apos;t available, so this one goes to your Movies folder.</source>
-        <translation type="unfinished"></translation>
+        <translation>録画用フォルダが利用できないため、これはムービーフォルダに保存されます。</translation>
     </message>
     <message>
         <source>Save the project to keep recordings beside it. This one goes to your Movies folder.</source>
-        <translation type="unfinished"></translation>
+        <translation>プロジェクトを保存すると、その横に録画が保存されます。今回はムービーフォルダに保存されます。</translation>
     </message>
     <message>
         <source>The computer&apos;s sound could not be recorded, so this recording has no audio.</source>
-        <translation type="unfinished"></translation>
+        <translation>コンピューターの音声を録音できなかったため、この録画には音声がありません。</translation>
     </message>
     <message>
         <source>The recording did not produce a file.</source>
-        <translation type="unfinished"></translation>
+        <translation>録画からファイルが生成されませんでした。</translation>
     </message>
     <message>
         <source>Recording saved and added to the bin</source>
-        <translation type="unfinished"></translation>
+        <translation>録画を保存し、ビンに追加しました</translation>
     </message>
     <message>
         <source>A recording is already running.</source>
-        <translation type="unfinished"></translation>
+        <translation>録画はすでに実行中です。</translation>
     </message>
     <message>
         <source>Drift cannot record the screen on this system. On Linux this needs xdg-desktop-portal and PipeWire.</source>
-        <translation type="unfinished"></translation>
+        <translation>このシステムでは Drift は画面を録画できません。Linux では xdg-desktop-portal と PipeWire が必要です。</translation>
     </message>
     <message>
         <source>Screen</source>
-        <translation type="unfinished">スクリーン</translation>
+        <translation>スクリーン</translation>
     </message>
     <message>
         <source>There is nowhere to save the recording.</source>
-        <translation type="unfinished"></translation>
+        <translation>録画を保存する場所がありません。</translation>
     </message>
     <message>
         <source>This clip has no recorded mouse activity to zoom to. Only screen recordings Drift made carry it.</source>
-        <translation type="unfinished"></translation>
+        <translation>このクリップにはズーム対象となる記録済みのマウス操作がありません。Drift が作成した画面録画のみがそれを含みます。</translation>
     </message>
     <message>
         <source>This clip&apos;s recorded mouse activity is empty.</source>
-        <translation type="unfinished"></translation>
+        <translation>このクリップの記録済みマウス操作は空です。</translation>
     </message>
     <message>
         <source>Nothing to zoom to in this part of the recording.</source>
-        <translation type="unfinished"></translation>
+        <translation>録画のこの部分にはズームする対象がありません。</translation>
     </message>
     <message>
         <source>Zoom to clicks</source>
-        <translation type="unfinished"></translation>
+        <translation>クリックにズーム</translation>
     </message>
     <message numerus="yes">
         <source>Added %n zoom keyframe(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n 個のズームキーフレームを追加しました</numerusform>
         </translation>
     </message>
     <message>
         <source>The clip&apos;s own position and scale keyframes were replaced. Undo brings them back.</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップ自体の位置とスケールのキーフレームが置き換えられました。元に戻すと復元されます。</translation>
     </message>
     <message>
         <source>That microphone could not be opened, so this recording has no sound.</source>
-        <translation type="unfinished"></translation>
+        <translation>そのマイクを開けなかったため、この録画には音声がありません。</translation>
     </message>
     <message>
         <source>Recording</source>
-        <translation type="unfinished">録音中</translation>
+        <translation>録音中</translation>
     </message>
     <message>
         <source>Waiting for you to choose what to share…</source>
-        <translation type="unfinished"></translation>
+        <translation>共有する内容の選択を待っています…</translation>
     </message>
     <message>
         <source>Starting…</source>
-        <translation type="unfinished">開始中…</translation>
+        <translation>開始中…</translation>
     </message>
     <message>
         <source>No camera is connected.</source>
-        <translation type="unfinished"></translation>
+        <translation>カメラが接続されていません。</translation>
     </message>
     <message>
         <source>Camera</source>
-        <translation type="unfinished">カメラ</translation>
+        <translation>カメラ</translation>
     </message>
 </context>
 <context>
     <name>CaptureRequest</name>
     <message>
         <source>There is nowhere to save this recording.</source>
-        <translation type="unfinished"></translation>
+        <translation>この録画を保存する場所がありません。</translation>
     </message>
     <message>
         <source>Pick a window to record.</source>
-        <translation type="unfinished"></translation>
+        <translation>録画するウィンドウを選択してください。</translation>
     </message>
     <message>
         <source>Drag out the area to record first.</source>
-        <translation type="unfinished"></translation>
+        <translation>先に録画する領域をドラッグして指定してください。</translation>
     </message>
 </context>
 <context>
@@ -8896,38 +8896,38 @@
     <name>ClipCropOverlay</name>
     <message>
         <source>Crop clip</source>
-        <translation type="unfinished">クリップを切り抜き</translation>
+        <translation>クリップを切り抜き</translation>
     </message>
     <message>
         <source>Reset</source>
-        <translation type="unfinished">リセット</translation>
+        <translation>リセット</translation>
     </message>
     <message>
         <source>Show the whole source again</source>
-        <translation type="unfinished"></translation>
+        <translation>ソース全体を再表示</translation>
     </message>
     <message>
         <source>Done</source>
-        <translation type="unfinished">完了</translation>
+        <translation>完了</translation>
     </message>
     <message>
         <source>Leave the crop tool (Enter)</source>
-        <translation type="unfinished"></translation>
+        <translation>クロップツールを終了 (Enter)</translation>
     </message>
 </context>
 <context>
     <name>ClipSuggestions</name>
     <message>
         <source>Generate captions</source>
-        <translation type="unfinished"></translation>
+        <translation>キャプションを生成</translation>
     </message>
     <message>
         <source>Auto reframe…</source>
-        <translation type="unfinished"></translation>
+        <translation>自動リフレーム…</translation>
     </message>
     <message>
         <source>Stabilize this shaky clip</source>
-        <translation type="unfinished"></translation>
+        <translation>この手ぶれクリップを安定化</translation>
     </message>
 </context>
 <context>
@@ -9176,47 +9176,47 @@
     </message>
     <message>
         <source>Hue Centre</source>
-        <translation type="unfinished"></translation>
+        <translation>色相センター</translation>
     </message>
     <message>
         <source>Hue Width</source>
-        <translation type="unfinished"></translation>
+        <translation>色相の幅</translation>
     </message>
     <message>
         <source>Hue Softness</source>
-        <translation type="unfinished"></translation>
+        <translation>色相の柔らかさ</translation>
     </message>
     <message>
         <source>Saturation Low</source>
-        <translation type="unfinished"></translation>
+        <translation>彩度の下限</translation>
     </message>
     <message>
         <source>Saturation High</source>
-        <translation type="unfinished"></translation>
+        <translation>彩度の上限</translation>
     </message>
     <message>
         <source>Saturation Softness</source>
-        <translation type="unfinished"></translation>
+        <translation>彩度の柔らかさ</translation>
     </message>
     <message>
         <source>Luminance Low</source>
-        <translation type="unfinished"></translation>
+        <translation>輝度の下限</translation>
     </message>
     <message>
         <source>Luminance High</source>
-        <translation type="unfinished"></translation>
+        <translation>輝度の上限</translation>
     </message>
     <message>
         <source>Luminance Softness</source>
-        <translation type="unfinished"></translation>
+        <translation>輝度の柔らかさ</translation>
     </message>
     <message>
         <source>Invert</source>
-        <translation type="unfinished">反転</translation>
+        <translation>反転</translation>
     </message>
     <message>
         <source>Show matte</source>
-        <translation type="unfinished"></translation>
+        <translation>マットを表示</translation>
     </message>
     <message>
         <source>Film Grain</source>
@@ -9344,7 +9344,7 @@
     </message>
     <message>
         <source>None. Choose one in the Looks panel.</source>
-        <translation type="unfinished"></translation>
+        <translation>なし。ルックスパネルで選択してください。</translation>
     </message>
     <message>
         <source>Color wheels</source>
@@ -9368,11 +9368,11 @@
     </message>
     <message>
         <source>Qualifier</source>
-        <translation type="unfinished"></translation>
+        <translation>クオリファイア</translation>
     </message>
     <message>
         <source>Limit the grade to a range of colours</source>
-        <translation type="unfinished"></translation>
+        <translation>グレードを色の範囲に限定します</translation>
     </message>
     <message>
         <source>Remove</source>
@@ -9466,35 +9466,35 @@
     <name>CommandBarController</name>
     <message>
         <source>The command model took too long to answer.</source>
-        <translation type="unfinished"></translation>
+        <translation>コマンドモデルの応答に時間がかかりすぎました。</translation>
     </message>
     <message>
         <source>The Command Bar Model add-on is not installed.</source>
-        <translation type="unfinished"></translation>
+        <translation>コマンドバーモデルのアドオンがインストールされていません。</translation>
     </message>
     <message>
         <source>The command model failed: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>コマンドモデルが失敗しました: %1</translation>
     </message>
     <message>
         <source>No matching command for “%1”</source>
-        <translation type="unfinished"></translation>
+        <translation>「%1」に一致するコマンドはありません</translation>
     </message>
     <message>
         <source>Couldn&apos;t run “%1”: %2</source>
-        <translation type="unfinished"></translation>
+        <translation>「%1」を実行できませんでした: %2</translation>
     </message>
     <message>
         <source>%1 can&apos;t be undone, so it was not run.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 は元に戻せないため、実行されませんでした。</translation>
     </message>
     <message>
         <source>Done: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>完了: %1</translation>
     </message>
     <message>
         <source>Couldn&apos;t run: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>実行できませんでした: %1</translation>
     </message>
 </context>
 <context>
@@ -9528,7 +9528,7 @@
     <name>ControllerTestView</name>
     <message>
         <source>No buttons held</source>
-        <translation type="unfinished"></translation>
+        <translation>押されているボタンはありません</translation>
     </message>
 </context>
 <context>
@@ -9581,22 +9581,22 @@
     <name>CropFrame</name>
     <message>
         <source>Crop</source>
-        <translation type="unfinished">切り抜き</translation>
+        <translation>切り抜き</translation>
     </message>
     <message>
         <source>Nudge crop</source>
-        <translation type="unfinished"></translation>
+        <translation>クロップをナッジ</translation>
     </message>
     <message>
         <source>Thirds</source>
-        <translation type="unfinished"></translation>
+        <translation>三分割</translation>
     </message>
 </context>
 <context>
     <name>CropOverlay</name>
     <message>
         <source>Crop canvas</source>
-        <translation type="unfinished">キャンバスをクロップ</translation>
+        <translation>キャンバスをクロップ</translation>
     </message>
     <message>
         <source>Fit view</source>
@@ -9638,15 +9638,15 @@
     <name>CropPresets</name>
     <message>
         <source>Free</source>
-        <translation type="unfinished">自由</translation>
+        <translation>自由</translation>
     </message>
     <message>
         <source>Original</source>
-        <translation type="unfinished">オリジナル</translation>
+        <translation>オリジナル</translation>
     </message>
     <message>
         <source>Thirds</source>
-        <translation type="unfinished"></translation>
+        <translation>三分割</translation>
     </message>
 </context>
 <context>
@@ -9693,11 +9693,11 @@
     </message>
     <message>
         <source>Tap to add a point. Drag to move it. Hold a point for more, or drag it off the plot to remove.</source>
-        <translation type="unfinished"></translation>
+        <translation>タップしてポイントを追加します。ドラッグで移動します。ポイントを長押しすると詳細操作、プロットの外へドラッグすると削除します。</translation>
     </message>
     <message>
         <source>Click to add a point. Drag to move it. Double-click, Delete or drag it off to remove. Esc cancels a drag.</source>
-        <translation type="unfinished"></translation>
+        <translation>クリックしてポイントを追加します。ドラッグで移動します。ダブルクリック、Delete、または外へドラッグで削除します。Esc でドラッグをキャンセルします。</translation>
     </message>
 </context>
 <context>
@@ -9742,34 +9742,34 @@
     <name>CurveGraphPointBar</name>
     <message>
         <source>Delete</source>
-        <translation type="unfinished">削除</translation>
+        <translation>削除</translation>
     </message>
     <message>
         <source>Smooth</source>
-        <translation type="unfinished">スムーズ</translation>
+        <translation>スムーズ</translation>
     </message>
     <message>
         <source>Corner</source>
-        <translation type="unfinished"></translation>
+        <translation>コーナー</translation>
     </message>
     <message>
         <source>Reset</source>
-        <translation type="unfinished">リセット</translation>
+        <translation>リセット</translation>
     </message>
     <message>
         <source>Done</source>
-        <translation type="unfinished">完了</translation>
+        <translation>完了</translation>
     </message>
 </context>
 <context>
     <name>CurveGraphView</name>
     <message>
         <source>Edit curve</source>
-        <translation type="unfinished">カーブを編集</translation>
+        <translation>カーブを編集</translation>
     </message>
     <message>
         <source>Reset view</source>
-        <translation type="unfinished"></translation>
+        <translation>ビューをリセット</translation>
     </message>
 </context>
 <context>
@@ -10048,7 +10048,7 @@
     <name>DenoisePanel</name>
     <message>
         <source>Remove noise</source>
-        <translation type="unfinished">ノイズ除去</translation>
+        <translation>ノイズ除去</translation>
     </message>
     <message>
         <source>Noise Removal</source>
@@ -10507,7 +10507,7 @@
     </message>
     <message>
         <source>Edit curve in graph ↗</source>
-        <translation type="unfinished"></translation>
+        <translation>グラフでカーブを編集 ↗</translation>
     </message>
     <message>
         <source>Rename…</source>
@@ -10697,31 +10697,31 @@
     </message>
     <message>
         <source>Open Project Folder</source>
-        <translation type="unfinished"></translation>
+        <translation>プロジェクトフォルダを開く</translation>
     </message>
     <message>
         <source>Choose where to create the project folder</source>
-        <translation type="unfinished"></translation>
+        <translation>プロジェクトフォルダを作成する場所を選択</translation>
     </message>
     <message>
         <source>Export .drift Bundle</source>
-        <translation type="unfinished"></translation>
+        <translation>.drift バンドルをエクスポート</translation>
     </message>
     <message>
         <source>Save with media</source>
-        <translation type="unfinished"></translation>
+        <translation>メディアと一緒に保存</translation>
     </message>
     <message>
         <source>Project not saved</source>
-        <translation type="unfinished"></translation>
+        <translation>プロジェクトは保存されていません</translation>
     </message>
     <message>
         <source>The project couldn&apos;t be saved, and your changes are not on disk yet: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>プロジェクトを保存できず、変更はまだディスクに書き込まれていません: %1</translation>
     </message>
     <message>
         <source>The project couldn&apos;t be saved, and your changes are not on disk yet.</source>
-        <translation type="unfinished"></translation>
+        <translation>プロジェクトを保存できず、変更はまだディスクに書き込まれていません。</translation>
     </message>
     <message>
         <source>Untitled Project</source>
@@ -10762,7 +10762,7 @@
     </message>
     <message>
         <source>Effects, transitions, sound effects and stock media to add to projects</source>
-        <translation type="unfinished"></translation>
+        <translation>プロジェクトに追加するエフェクト、トランジション、効果音、ストックメディア</translation>
     </message>
     <message>
         <source>Marketplace</source>
@@ -10803,22 +10803,22 @@
     </message>
     <message>
         <source>Optional AI engines, models and add-ons that unlock more features</source>
-        <translation type="unfinished"></translation>
+        <translation>より多くの機能を解放するオプションの AI エンジン、モデル、アドオン</translation>
     </message>
 </context>
 <context>
     <name>EditorHeaderHelpButton</name>
     <message>
         <source>Help</source>
-        <translation type="unfinished">ヘルプ</translation>
+        <translation>ヘルプ</translation>
     </message>
     <message>
         <source>Help and support</source>
-        <translation type="unfinished"></translation>
+        <translation>ヘルプとサポート</translation>
     </message>
     <message>
         <source>Guides, keyboard shortcuts, updates and diagnostics</source>
-        <translation type="unfinished"></translation>
+        <translation>ガイド、キーボードショートカット、アップデート、診断</translation>
     </message>
 </context>
 <context>
@@ -10859,7 +10859,7 @@
     <name>EditorHeaderSearchField</name>
     <message>
         <source>Describe an edit, e.g. “fade in over half a second”</source>
-        <translation type="unfinished"></translation>
+        <translation>編集内容を説明してください。例:「0.5 秒かけてフェードイン」</translation>
     </message>
     <message>
         <source>Search  %1</source>
@@ -10871,15 +10871,15 @@
     </message>
     <message>
         <source>Ask</source>
-        <translation type="unfinished">確認する</translation>
+        <translation>確認する</translation>
     </message>
     <message>
         <source>Describe an edit in plain words and Drift does it, e.g. “fade in over half a second”.</source>
-        <translation type="unfinished"></translation>
+        <translation>編集内容を普通の言葉で説明すると Drift が実行します。例:「0.5 秒かけてフェードイン」。</translation>
     </message>
     <message>
         <source>Thinking…</source>
-        <translation type="unfinished"></translation>
+        <translation>考え中…</translation>
     </message>
 </context>
 <context>
@@ -10890,7 +10890,7 @@
     </message>
     <message>
         <source>Preferences, appearance, shortcuts and workspaces</source>
-        <translation type="unfinished"></translation>
+        <translation>環境設定、外観、ショートカット、ワークスペース</translation>
     </message>
 </context>
 <context>
@@ -10901,105 +10901,105 @@
     </message>
     <message>
         <source>Video size, crop, multicam and pre-rendered sections</source>
-        <translation type="unfinished"></translation>
+        <translation>動画サイズ、クロップ、マルチカム、プリレンダー済みセクション</translation>
     </message>
 </context>
 <context>
     <name>EditorHeaderWorkspaceButton</name>
     <message>
         <source>Workspace: %1</source>
-        <translation type="unfinished">ワークスペース: %1</translation>
+        <translation>ワークスペース: %1</translation>
     </message>
     <message>
         <source>Switch workspace</source>
-        <translation type="unfinished">ワークスペースを切り替え</translation>
+        <translation>ワークスペースを切り替え</translation>
     </message>
     <message>
         <source>Each workspace arranges the panels for one kind of task</source>
-        <translation type="unfinished"></translation>
+        <translation>各ワークスペースは、作業の種類に合わせてパネルを配置します</translation>
     </message>
     <message>
         <source>Everyday</source>
-        <translation type="unfinished"></translation>
+        <translation>日常</translation>
     </message>
     <message>
         <source>Studio</source>
-        <translation type="unfinished"></translation>
+        <translation>スタジオ</translation>
     </message>
     <message>
         <source>Customize layouts in Settings…</source>
-        <translation type="unfinished">設定でレイアウトをカスタマイズ…</translation>
+        <translation>設定でレイアウトをカスタマイズ…</translation>
     </message>
 </context>
 <context>
     <name>EditorSurfaceTargets</name>
     <message>
         <source>Exposure</source>
-        <translation type="unfinished">露光量</translation>
+        <translation>露光量</translation>
     </message>
     <message>
         <source>Contrast</source>
-        <translation type="unfinished">コントラスト</translation>
+        <translation>コントラスト</translation>
     </message>
     <message>
         <source>Highlights</source>
-        <translation type="unfinished">ハイライト</translation>
+        <translation>ハイライト</translation>
     </message>
     <message>
         <source>Shadows</source>
-        <translation type="unfinished">シャドウ</translation>
+        <translation>シャドウ</translation>
     </message>
     <message>
         <source>Whites</source>
-        <translation type="unfinished">白レベル</translation>
+        <translation>白レベル</translation>
     </message>
     <message>
         <source>Blacks</source>
-        <translation type="unfinished">黒レベル</translation>
+        <translation>黒レベル</translation>
     </message>
     <message>
         <source>Temperature</source>
-        <translation type="unfinished">色温度</translation>
+        <translation>色温度</translation>
     </message>
     <message>
         <source>Tint</source>
-        <translation type="unfinished">色合い</translation>
+        <translation>色合い</translation>
     </message>
     <message>
         <source>Saturation</source>
-        <translation type="unfinished">彩度</translation>
+        <translation>彩度</translation>
     </message>
     <message>
         <source>Vibrance</source>
-        <translation type="unfinished">自然な彩度</translation>
+        <translation>自然な彩度</translation>
     </message>
     <message>
         <source>Shadows wheel</source>
-        <translation type="unfinished"></translation>
+        <translation>シャドウホイール</translation>
     </message>
     <message>
         <source>Midtones wheel</source>
-        <translation type="unfinished"></translation>
+        <translation>ミッドトーンホイール</translation>
     </message>
     <message>
         <source>Highlights wheel</source>
-        <translation type="unfinished"></translation>
+        <translation>ハイライトホイール</translation>
     </message>
     <message>
         <source>Clip volume</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップの音量</translation>
     </message>
     <message>
         <source>Clip opacity</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップの不透明度</translation>
     </message>
     <message>
         <source>Clip scale</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップのスケール</translation>
     </message>
     <message>
         <source>Clip rotation</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップの回転</translation>
     </message>
 </context>
 <context>
@@ -11022,15 +11022,15 @@
     </message>
     <message>
         <source>More</source>
-        <translation type="unfinished">その他</translation>
+        <translation>その他</translation>
     </message>
     <message>
         <source>Add adjustment layer</source>
-        <translation type="unfinished">調整レイヤーを追加</translation>
+        <translation>調整レイヤーを追加</translation>
     </message>
     <message>
         <source>Import effect…</source>
-        <translation type="unfinished"></translation>
+        <translation>エフェクトをインポート…</translation>
     </message>
     <message>
         <source>Adjustment layer</source>
@@ -11054,7 +11054,7 @@
     </message>
     <message>
         <source>Create a new effect in Forge</source>
-        <translation type="unfinished"></translation>
+        <translation>Forge で新しいエフェクトを作成</translation>
     </message>
     <message>
         <source>Delete effect</source>
@@ -11123,15 +11123,15 @@
     </message>
     <message>
         <source>Fix</source>
-        <translation type="unfinished"></translation>
+        <translation>修正</translation>
     </message>
     <message>
         <source>Privacy</source>
-        <translation type="unfinished">プライバシー</translation>
+        <translation>プライバシー</translation>
     </message>
     <message>
         <source>Background</source>
-        <translation type="unfinished">背景</translation>
+        <translation>背景</translation>
     </message>
     <message>
         <source>Other</source>
@@ -11142,11 +11142,11 @@
     <name>EffectPresetCard</name>
     <message>
         <source>Click to apply to the selection, or drag onto a clip</source>
-        <translation type="unfinished">クリックして選択範囲に適用するか、クリップ上にドラッグしてください</translation>
+        <translation>クリックして選択範囲に適用するか、クリップ上にドラッグしてください</translation>
     </message>
     <message>
         <source>Click to add as an adjustment layer, or drag onto a clip</source>
-        <translation type="unfinished"></translation>
+        <translation>クリックで調整レイヤーとして追加、またはクリップにドラッグ</translation>
     </message>
     <message>
         <source>Apply to selected clip</source>
@@ -11162,7 +11162,7 @@
     </message>
     <message>
         <source>Edit in Forge</source>
-        <translation type="unfinished"></translation>
+        <translation>Forge で編集</translation>
     </message>
     <message>
         <source>Delete from My Effects</source>
@@ -11352,7 +11352,7 @@
     <name>EffectsAutoKeyHint</name>
     <message>
         <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation type="unfinished"></translation>
+        <translation>時間に移動し、値を設定してからダイヤモンドをタップしてキーフレームを追加します。自動キーフレームがオンの場合、スライダーをドラッグしてもキーフレームが作成されます。</translation>
     </message>
     <message>
         <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
@@ -11364,7 +11364,7 @@
     </message>
     <message>
         <source>Tap a diamond to keyframe a value, or let Auto add one as you drag.</source>
-        <translation type="unfinished"></translation>
+        <translation>ダイヤモンドをタップして値をキーフレーム化するか、ドラッグ時に自動で追加させます。</translation>
     </message>
 </context>
 <context>
@@ -11473,23 +11473,23 @@
     </message>
     <message>
         <source>Move up</source>
-        <translation type="unfinished">上に移動</translation>
+        <translation>上に移動</translation>
     </message>
     <message>
         <source>Move down</source>
-        <translation type="unfinished">下に移動</translation>
+        <translation>下に移動</translation>
     </message>
     <message>
         <source>Copy effect</source>
-        <translation type="unfinished"></translation>
+        <translation>エフェクトをコピー</translation>
     </message>
     <message>
         <source>Open in Color</source>
-        <translation type="unfinished"></translation>
+        <translation>カラーで開く</translation>
     </message>
     <message>
         <source>Edit in Forge</source>
-        <translation type="unfinished"></translation>
+        <translation>Forge で編集</translation>
     </message>
     <message>
         <source>%1 (not installed)</source>
@@ -11505,7 +11505,7 @@
     </message>
     <message>
         <source>More</source>
-        <translation type="unfinished">その他</translation>
+        <translation>その他</translation>
     </message>
     <message>
         <source>Disable effect</source>
@@ -11616,7 +11616,7 @@
     </message>
     <message>
         <source>Tap Browse effects and pick a preset.</source>
-        <translation type="unfinished"></translation>
+        <translation>エフェクトを参照をタップしてプリセットを選択してください。</translation>
     </message>
     <message>
         <source>Drag a preset from the Effects library onto this clip, or click a preset card.</source>
@@ -11632,15 +11632,15 @@
     </message>
     <message>
         <source>Blurring something that moves?</source>
-        <translation type="unfinished"></translation>
+        <translation>動くものをぼかしますか?</translation>
     </message>
     <message>
         <source>Track it in Mask &amp; track</source>
-        <translation type="unfinished"></translation>
+        <translation>マスクとトラックで追跡してください</translation>
     </message>
     <message>
         <source>This clip already has a frame for every project frame, so Motion Smoothing adds nothing here. It helps footage with a lower frame rate than the project, or slowed down.</source>
-        <translation type="unfinished"></translation>
+        <translation>このクリップはすでにプロジェクトの各フレームに対応するフレームを持っているため、モーションスムージングはここでは効果がありません。プロジェクトより低いフレームレートの映像や、スローダウンした映像に有効です。</translation>
     </message>
 </context>
 <context>
@@ -11678,15 +11678,15 @@
     </message>
     <message>
         <source>Remove background</source>
-        <translation type="unfinished"></translation>
+        <translation>背景を除去</translation>
     </message>
     <message>
         <source>Blur faces</source>
-        <translation type="unfinished"></translation>
+        <translation>顔をぼかす</translation>
     </message>
     <message>
         <source>Find and blur faces</source>
-        <translation type="unfinished"></translation>
+        <translation>顔を検出してぼかす</translation>
     </message>
 </context>
 <context>
@@ -11720,7 +11720,7 @@
     </message>
     <message>
         <source>Remove all</source>
-        <translation type="unfinished"></translation>
+        <translation>すべて削除</translation>
     </message>
 </context>
 <context>
@@ -11809,41 +11809,41 @@
     </message>
     <message>
         <source>Sent to the render farm</source>
-        <translation type="unfinished"></translation>
+        <translation>レンダーファームに送信しました</translation>
     </message>
     <message>
         <source>Added to the render queue</source>
-        <translation type="unfinished"></translation>
+        <translation>レンダーキューに追加しました</translation>
     </message>
     <message>
         <source>Added to the render queue. Press Start there to render it.</source>
-        <translation type="unfinished"></translation>
+        <translation>レンダーキューに追加しました。レンダーするにはそこで開始を押してください。</translation>
     </message>
     <message>
         <source>Add to queue</source>
-        <translation type="unfinished"></translation>
+        <translation>キューに追加</translation>
     </message>
     <message>
         <source>Send to farm</source>
-        <translation type="unfinished"></translation>
+        <translation>ファームに送信</translation>
     </message>
     <message>
         <source>Some pre-rendered sections are out of date</source>
-        <translation type="unfinished"></translation>
+        <translation>一部のプリレンダー済みセクションが古くなっています</translation>
     </message>
     <message numerus="yes">
         <source>%n pre-rendered section(s) no longer match your edits. Exporting them as is uses the old pictures.</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n 個のプリレンダー済みセクションが編集内容と一致しなくなりました。そのまま書き出すと古い映像が使用されます。</numerusform>
         </translation>
     </message>
     <message>
         <source>Re-render first</source>
-        <translation type="unfinished"></translation>
+        <translation>先に再レンダー</translation>
     </message>
     <message>
         <source>Use pre-rendered sections</source>
-        <translation type="unfinished"></translation>
+        <translation>プリレンダー済みセクションを使用</translation>
     </message>
     <message>
         <source>Re-baking. Export again when it finishes.</source>
@@ -11959,27 +11959,27 @@
     <name>ExportDialogSizeEstimate</name>
     <message>
         <source>%1 KB</source>
-        <translation type="unfinished">%1 KB</translation>
+        <translation>%1 KB</translation>
     </message>
     <message>
         <source>%1 MB</source>
-        <translation type="unfinished">%1 MB</translation>
+        <translation>%1 MB</translation>
     </message>
     <message>
         <source>%1 GB</source>
-        <translation type="unfinished">%1 GB</translation>
+        <translation>%1 GB</translation>
     </message>
     <message>
         <source>Estimated size</source>
-        <translation type="unfinished"></translation>
+        <translation>推定サイズ</translation>
     </message>
     <message>
         <source>≈ %1</source>
-        <translation type="unfinished"></translation>
+        <translation>≈ %1</translation>
     </message>
     <message>
         <source>Estimate — varies with content</source>
-        <translation type="unfinished"></translation>
+        <translation>推定値 — 内容によって変動します</translation>
     </message>
 </context>
 <context>
@@ -11990,35 +11990,35 @@
     </message>
     <message>
         <source>Format</source>
-        <translation type="unfinished"></translation>
+        <translation>フォーマット</translation>
     </message>
     <message>
         <source>%1×%2. Vertical for TikTok, Reels and Shorts, wide for YouTube.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1×%2。TikTok、Reels、Shorts には縦向き、YouTube には横向き。</translation>
     </message>
     <message>
         <source>%1×%2</source>
-        <translation type="unfinished">%1×%2</translation>
+        <translation>%1×%2</translation>
     </message>
     <message>
         <source>Choose layout…</source>
-        <translation type="unfinished">レイアウトを選択…</translation>
+        <translation>レイアウトを選択…</translation>
     </message>
     <message>
         <source>Pick a platform template (YouTube, Instagram, TikTok, …) and quality</source>
-        <translation type="unfinished">プラットフォームテンプレート (YouTube, Instagram, TikTok, …) と品質を選択</translation>
+        <translation>プラットフォームテンプレート (YouTube, Instagram, TikTok, …) と品質を選択</translation>
     </message>
     <message>
         <source>Auto reframe…</source>
-        <translation type="unfinished"></translation>
+        <translation>自動リフレーム…</translation>
     </message>
     <message>
         <source>Crop the selected clip to follow its subject in a new shape</source>
-        <translation type="unfinished"></translation>
+        <translation>選択したクリップを新しい形状で被写体に追従するようクロップします</translation>
     </message>
     <message>
         <source>Select a video clip on the timeline first</source>
-        <translation type="unfinished"></translation>
+        <translation>先にタイムライン上のビデオクリップを選択してください</translation>
     </message>
     <message>
         <source>Downscale</source>
@@ -12038,7 +12038,7 @@
     </message>
     <message>
         <source>Above the project rate, extra frames come from the source footage, which keeps slowed clips smooth.</source>
-        <translation type="unfinished"></translation>
+        <translation>プロジェクトのレートを超える場合、追加フレームはソース映像から生成され、スローダウンしたクリップが滑らかになります。</translation>
     </message>
     <message>
         <source>Exporting above the project rate pulls extra frames from the source footage where it has them — this is what makes slowed clips look smooth. Where it doesn&apos;t, frames repeat.</source>
@@ -12066,7 +12066,7 @@
     </message>
     <message>
         <source>Quality</source>
-        <translation type="unfinished">品質</translation>
+        <translation>品質</translation>
     </message>
     <message>
         <source>Bitrate</source>
@@ -12748,28 +12748,28 @@
     </message>
     <message>
         <source>Scan this clip for faces first</source>
-        <translation type="unfinished"></translation>
+        <translation>先にこのクリップの顔をスキャンしてください</translation>
     </message>
     <message>
         <source>This clip&apos;s face track could not be read — re-detect faces</source>
-        <translation type="unfinished"></translation>
+        <translation>このクリップの顔トラックを読み取れませんでした — 顔を再検出してください</translation>
     </message>
     <message>
         <source>Face %1</source>
-        <translation type="unfinished">顔 %1</translation>
+        <translation>顔 %1</translation>
     </message>
     <message>
         <source>Face</source>
-        <translation type="unfinished"></translation>
+        <translation>顔</translation>
     </message>
     <message>
         <source>Mask faces</source>
-        <translation type="unfinished"></translation>
+        <translation>顔をマスク</translation>
     </message>
     <message numerus="yes">
         <source>Masked %n face(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n 個の顔をマスクしました</numerusform>
         </translation>
     </message>
     <message>
@@ -12857,15 +12857,15 @@
     </message>
     <message>
         <source>Drag the two handles to shape the cubic. The ends stay pinned, and handles are held inside the box so the curve cannot fold back on itself. Shift keeps a handle flat, Ctrl suspends snapping, Esc cancels a drag.</source>
-        <translation type="unfinished"></translation>
+        <translation>2 つのハンドルをドラッグして 3 次カーブを調整します。両端は固定され、ハンドルはボックス内に保持されるため、カーブが折り返すことはありません。Shift でハンドルを水平に保ち、Ctrl でスナップを一時停止、Esc でドラッグをキャンセルします。</translation>
     </message>
     <message>
         <source>Click the curve to add a point and drag the points to shape the ramp (ends stay pinned). Delete or double-click removes, drag an empty spot to select several, Esc cancels a drag.</source>
-        <translation type="unfinished"></translation>
+        <translation>カーブをクリックしてポイントを追加し、ポイントをドラッグしてランプを調整します (両端は固定)。Delete またはダブルクリックで削除、空いている場所をドラッグして複数選択、Esc でドラッグをキャンセルします。</translation>
     </message>
     <message>
         <source>Edit curve</source>
-        <translation type="unfinished">カーブを編集</translation>
+        <translation>カーブを編集</translation>
     </message>
     <message>
         <source>Apply</source>
@@ -12974,493 +12974,493 @@
     <name>ForgeCodeTab</name>
     <message>
         <source>Copy</source>
-        <translation type="unfinished">コピー</translation>
+        <translation>コピー</translation>
     </message>
     <message>
         <source>Nothing compiled yet.</source>
-        <translation type="unfinished"></translation>
+        <translation>まだ何もコンパイルされていません。</translation>
     </message>
 </context>
 <context>
     <name>ForgeController</name>
     <message>
         <source>Move nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>ノードを移動</translation>
     </message>
     <message>
         <source>Connect</source>
-        <translation type="unfinished"></translation>
+        <translation>接続</translation>
     </message>
     <message>
         <source>Disconnect</source>
-        <translation type="unfinished"></translation>
+        <translation>切断</translation>
     </message>
     <message>
         <source>Delete nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>ノードを削除</translation>
     </message>
     <message>
         <source>Duplicate nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>ノードを複製</translation>
     </message>
     <message>
         <source>Paste nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>ノードを貼り付け</translation>
     </message>
     <message>
         <source>Add node</source>
-        <translation type="unfinished"></translation>
+        <translation>ノードを追加</translation>
     </message>
     <message>
         <source>Edit value</source>
-        <translation type="unfinished">値を編集</translation>
+        <translation>値を編集</translation>
     </message>
     <message>
         <source>Unexpose %1</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 の公開を解除</translation>
     </message>
     <message>
         <source>Expose %1 as slider</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 をスライダーとして公開</translation>
     </message>
     <message>
         <source>Disconnect all</source>
-        <translation type="unfinished"></translation>
+        <translation>すべて切断</translation>
     </message>
     <message>
         <source>Preview %1</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 をプレビュー</translation>
     </message>
     <message>
         <source>Preview this node</source>
-        <translation type="unfinished"></translation>
+        <translation>このノードをプレビュー</translation>
     </message>
     <message>
         <source>Preview output</source>
-        <translation type="unfinished"></translation>
+        <translation>出力をプレビュー</translation>
     </message>
     <message>
         <source>Edit option</source>
-        <translation type="unfinished"></translation>
+        <translation>オプションを編集</translation>
     </message>
     <message>
         <source>Expose as slider</source>
-        <translation type="unfinished"></translation>
+        <translation>スライダーとして公開</translation>
     </message>
     <message>
         <source>Unexpose slider</source>
-        <translation type="unfinished"></translation>
+        <translation>スライダーの公開を解除</translation>
     </message>
     <message>
         <source>Edit slider</source>
-        <translation type="unfinished"></translation>
+        <translation>スライダーを編集</translation>
     </message>
     <message>
         <source>Reorder sliders</source>
-        <translation type="unfinished"></translation>
+        <translation>スライダーを並べ替え</translation>
     </message>
     <message>
         <source>Remove slider</source>
-        <translation type="unfinished"></translation>
+        <translation>スライダーを削除</translation>
     </message>
     <message>
         <source>Save preset</source>
-        <translation type="unfinished"></translation>
+        <translation>プリセットを保存</translation>
     </message>
     <message>
         <source>Delete preset</source>
-        <translation type="unfinished"></translation>
+        <translation>プリセットを削除</translation>
     </message>
     <message>
         <source>Use lowercase letters, digits, underscores and dots, starting with a letter or digit.</source>
-        <translation type="unfinished"></translation>
+        <translation>小文字、数字、アンダースコア、ドットを使用し、先頭は文字または数字にしてください。</translation>
     </message>
     <message>
         <source>Unknown field.</source>
-        <translation type="unfinished"></translation>
+        <translation>不明なフィールドです。</translation>
     </message>
     <message>
         <source>Edit details</source>
-        <translation type="unfinished"></translation>
+        <translation>詳細を編集</translation>
     </message>
     <message>
         <source>This package was not made in Forge.</source>
-        <translation type="unfinished"></translation>
+        <translation>このパッケージは Forge で作成されたものではありません。</translation>
     </message>
     <message>
         <source>Name the package</source>
-        <translation type="unfinished"></translation>
+        <translation>パッケージに名前を付ける</translation>
     </message>
     <message>
         <source>%1 is already installed.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 はすでにインストールされています。</translation>
     </message>
     <message>
         <source>%1 already exists and is not a package folder.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 はすでに存在し、パッケージフォルダではありません。</translation>
     </message>
     <message>
         <source>Cannot open %1</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 を開けません</translation>
     </message>
     <message>
         <source>Audio effects are not supported yet.</source>
-        <translation type="unfinished"></translation>
+        <translation>オーディオエフェクトはまだサポートされていません。</translation>
     </message>
     <message>
         <source>Built-in sample</source>
-        <translation type="unfinished"></translation>
+        <translation>内蔵サンプル</translation>
     </message>
     <message>
         <source>Cut: %1 to %2</source>
-        <translation type="unfinished"></translation>
+        <translation>カット: %1 から %2</translation>
     </message>
     <message>
         <source>Clip: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップ: %1</translation>
     </message>
 </context>
 <context>
     <name>ForgeDetailsTab</name>
     <message>
         <source>Name</source>
-        <translation type="unfinished">名前</translation>
+        <translation>名前</translation>
     </message>
     <message>
         <source>Identifier</source>
-        <translation type="unfinished"></translation>
+        <translation>識別子</translation>
     </message>
     <message>
         <source>Category</source>
-        <translation type="unfinished"></translation>
+        <translation>カテゴリ</translation>
     </message>
     <message>
         <source>Description</source>
-        <translation type="unfinished">説明</translation>
+        <translation>説明</translation>
     </message>
     <message>
         <source>Author</source>
-        <translation type="unfinished">作者</translation>
+        <translation>作者</translation>
     </message>
     <message>
         <source>Version</source>
-        <translation type="unfinished"></translation>
+        <translation>バージョン</translation>
     </message>
     <message>
         <source>Plays as</source>
-        <translation type="unfinished"></translation>
+        <translation>再生形式</translation>
     </message>
     <message>
         <source>In</source>
-        <translation type="unfinished">イン</translation>
+        <translation>イン</translation>
     </message>
     <message>
         <source>Out</source>
-        <translation type="unfinished">アウト</translation>
+        <translation>アウト</translation>
     </message>
     <message>
         <source>Default duration</source>
-        <translation type="unfinished"></translation>
+        <translation>デフォルトの長さ</translation>
     </message>
     <message>
         <source>ms</source>
-        <translation type="unfinished">ms</translation>
+        <translation>ms</translation>
     </message>
 </context>
 <context>
     <name>ForgeGraphPanel</name>
     <message>
         <source>Forge node graph</source>
-        <translation type="unfinished"></translation>
+        <translation>Forge ノードグラフ</translation>
     </message>
     <message>
         <source>Effect</source>
-        <translation type="unfinished">エフェクト</translation>
+        <translation>エフェクト</translation>
     </message>
     <message>
         <source>Transition</source>
-        <translation type="unfinished">トランジション</translation>
+        <translation>トランジション</translation>
     </message>
     <message>
         <source>Animation</source>
-        <translation type="unfinished">アニメーション</translation>
+        <translation>アニメーション</translation>
     </message>
     <message>
         <source>New %1</source>
-        <translation type="unfinished"></translation>
+        <translation>新しい %1</translation>
     </message>
     <message>
         <source>Open a saved Forge project</source>
-        <translation type="unfinished"></translation>
+        <translation>保存した Forge プロジェクトを開く</translation>
     </message>
     <message>
         <source>Undo</source>
-        <translation type="unfinished">元に戻す</translation>
+        <translation>元に戻す</translation>
     </message>
     <message>
         <source>Redo</source>
-        <translation type="unfinished">やり直し</translation>
+        <translation>やり直し</translation>
     </message>
     <message>
         <source>Install</source>
-        <translation type="unfinished">インストール</translation>
+        <translation>インストール</translation>
     </message>
     <message>
         <source>Install it into the effect, transition or animation browsers</source>
-        <translation type="unfinished"></translation>
+        <translation>エフェクト、トランジション、アニメーションブラウザにインストール</translation>
     </message>
     <message>
         <source>Export</source>
-        <translation type="unfinished">エクスポート</translation>
+        <translation>エクスポート</translation>
     </message>
     <message>
         <source>Installed “%1”</source>
-        <translation type="unfinished">「%1」をインストールしました</translation>
+        <translation>「%1」をインストールしました</translation>
     </message>
     <message>
         <source>Replace existing?</source>
-        <translation type="unfinished"></translation>
+        <translation>既存のものを置き換えますか?</translation>
     </message>
     <message>
         <source>Replace</source>
-        <translation type="unfinished">置き換え</translation>
+        <translation>置き換え</translation>
     </message>
     <message>
         <source>“%1” is already installed. Replace it with this version?</source>
-        <translation type="unfinished"></translation>
+        <translation>「%1」はすでにインストールされています。このバージョンで置き換えますか?</translation>
     </message>
     <message>
         <source>Export .driftfx…</source>
-        <translation type="unfinished"></translation>
+        <translation>.driftfx をエクスポート…</translation>
     </message>
     <message>
         <source>Export .driftfx</source>
-        <translation type="unfinished"></translation>
+        <translation>.driftfx をエクスポート</translation>
     </message>
     <message>
         <source>Drift package (*.driftfx)</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift パッケージ (*.driftfx)</translation>
     </message>
     <message>
         <source>Exported to %1</source>
-        <translation type="unfinished">%1 にエクスポートしました</translation>
+        <translation>%1 にエクスポートしました</translation>
     </message>
     <message>
         <source>Export folder…</source>
-        <translation type="unfinished"></translation>
+        <translation>フォルダをエクスポート…</translation>
     </message>
     <message>
         <source>Export folder</source>
-        <translation type="unfinished"></translation>
+        <translation>フォルダをエクスポート</translation>
     </message>
     <message>
         <source>No saved projects yet</source>
-        <translation type="unfinished"></translation>
+        <translation>保存されたプロジェクトはまだありません</translation>
     </message>
 </context>
 <context>
     <name>ForgeInspectorPanel</name>
     <message>
         <source>Forge inspector</source>
-        <translation type="unfinished"></translation>
+        <translation>Forge インスペクター</translation>
     </message>
     <message>
         <source>Node</source>
-        <translation type="unfinished"></translation>
+        <translation>ノード</translation>
     </message>
     <message>
         <source>Sliders</source>
-        <translation type="unfinished"></translation>
+        <translation>スライダー</translation>
     </message>
     <message>
         <source>Details</source>
-        <translation type="unfinished">詳細</translation>
+        <translation>詳細</translation>
     </message>
     <message>
         <source>Code</source>
-        <translation type="unfinished"></translation>
+        <translation>コード</translation>
     </message>
 </context>
 <context>
     <name>ForgeNodeTab</name>
     <message>
         <source>Slider: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>スライダー: %1</translation>
     </message>
     <message>
         <source>Select a single node in the graph to edit its settings.</source>
-        <translation type="unfinished"></translation>
+        <translation>グラフ内のノードを 1 つ選択して設定を編集してください。</translation>
     </message>
     <message>
         <source>Connected</source>
-        <translation type="unfinished"></translation>
+        <translation>接続済み</translation>
     </message>
     <message>
         <source>Expose</source>
-        <translation type="unfinished"></translation>
+        <translation>公開</translation>
     </message>
     <message>
         <source>Unexpose</source>
-        <translation type="unfinished"></translation>
+        <translation>公開を解除</translation>
     </message>
     <message>
         <source>Comma-separated choices</source>
-        <translation type="unfinished"></translation>
+        <translation>カンマ区切りの選択肢</translation>
     </message>
     <message>
         <source>Not exposed</source>
-        <translation type="unfinished"></translation>
+        <translation>公開されていません</translation>
     </message>
 </context>
 <context>
     <name>ForgePalettePanel</name>
     <message>
         <source>Forge node palette</source>
-        <translation type="unfinished"></translation>
+        <translation>Forge ノードパレット</translation>
     </message>
     <message>
         <source>Search nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>ノードを検索</translation>
     </message>
 </context>
 <context>
     <name>ForgePreviewBar</name>
     <message>
         <source>Plays across the cut; Loop repeats the transition window.</source>
-        <translation type="unfinished"></translation>
+        <translation>カットをまたいで再生します。ループはトランジション区間を繰り返します。</translation>
     </message>
     <message>
         <source>Loop repeats the in or out window of the clip.</source>
-        <translation type="unfinished"></translation>
+        <translation>ループはクリップのインまたはアウト区間を繰り返します。</translation>
     </message>
     <message>
         <source>Shown on the target clip with the current slider values.</source>
-        <translation type="unfinished"></translation>
+        <translation>現在のスライダー値で対象クリップに表示されます。</translation>
     </message>
     <message>
         <source>Previewing a single node</source>
-        <translation type="unfinished"></translation>
+        <translation>単一ノードをプレビュー中</translation>
     </message>
     <message>
         <source>Compiles</source>
-        <translation type="unfinished"></translation>
+        <translation>コンパイル</translation>
     </message>
     <message numerus="yes">
         <source>%n error(s)</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>%n 個のエラー</numerusform>
         </translation>
     </message>
     <message>
         <source>Use selection</source>
-        <translation type="unfinished"></translation>
+        <translation>選択範囲を使用</translation>
     </message>
     <message>
         <source>Stop</source>
-        <translation type="unfinished">停止</translation>
+        <translation>停止</translation>
     </message>
     <message>
         <source>Loop play</source>
-        <translation type="unfinished"></translation>
+        <translation>ループ再生</translation>
     </message>
     <message>
         <source>Preview output</source>
-        <translation type="unfinished"></translation>
+        <translation>出力をプレビュー</translation>
     </message>
     <message>
         <source>Follow selection</source>
-        <translation type="unfinished"></translation>
+        <translation>選択範囲に追従</translation>
     </message>
     <message>
         <source>In</source>
-        <translation type="unfinished">イン</translation>
+        <translation>イン</translation>
     </message>
     <message>
         <source>Out</source>
-        <translation type="unfinished">アウト</translation>
+        <translation>アウト</translation>
     </message>
     <message>
         <source>ms</source>
-        <translation type="unfinished">ms</translation>
+        <translation>ms</translation>
     </message>
 </context>
 <context>
     <name>ForgeSlidersTab</name>
     <message>
         <source>Reset values</source>
-        <translation type="unfinished"></translation>
+        <translation>値をリセット</translation>
     </message>
     <message>
         <source>Preset name</source>
-        <translation type="unfinished"></translation>
+        <translation>プリセット名</translation>
     </message>
     <message>
         <source>Save preset</source>
-        <translation type="unfinished"></translation>
+        <translation>プリセットを保存</translation>
     </message>
     <message>
         <source>Delete preset</source>
-        <translation type="unfinished"></translation>
+        <translation>プリセットを削除</translation>
     </message>
     <message>
         <source>No sliders yet. Right-click a node and choose Expose as slider, or use Expose in the Node tab.</source>
-        <translation type="unfinished"></translation>
+        <translation>スライダーはまだありません。ノードを右クリックしてスライダーとして公開を選択するか、ノードタブの公開を使用してください。</translation>
     </message>
     <message>
         <source>Label</source>
-        <translation type="unfinished">ラベル</translation>
+        <translation>ラベル</translation>
     </message>
     <message>
         <source>Move up</source>
-        <translation type="unfinished">上に移動</translation>
+        <translation>上に移動</translation>
     </message>
     <message>
         <source>Move down</source>
-        <translation type="unfinished">下に移動</translation>
+        <translation>下に移動</translation>
     </message>
     <message>
         <source>Remove slider</source>
-        <translation type="unfinished"></translation>
+        <translation>スライダーを削除</translation>
     </message>
     <message>
         <source>identifier</source>
-        <translation type="unfinished"></translation>
+        <translation>識別子</translation>
     </message>
     <message>
         <source>Min</source>
-        <translation type="unfinished"></translation>
+        <translation>最小</translation>
     </message>
     <message>
         <source>Max</source>
-        <translation type="unfinished"></translation>
+        <translation>最大</translation>
     </message>
     <message>
         <source>Default</source>
-        <translation type="unfinished">デフォルト</translation>
+        <translation>デフォルト</translation>
     </message>
     <message>
         <source>On by default</source>
-        <translation type="unfinished"></translation>
+        <translation>デフォルトでオン</translation>
     </message>
     <message>
         <source>Default color</source>
-        <translation type="unfinished"></translation>
+        <translation>デフォルトの色</translation>
     </message>
     <message>
         <source>Comma-separated options</source>
-        <translation type="unfinished"></translation>
+        <translation>カンマ区切りのオプション</translation>
     </message>
     <message>
         <source>Group</source>
-        <translation type="unfinished"></translation>
+        <translation>グループ</translation>
     </message>
     <message>
         <source>Preview</source>
-        <translation type="unfinished">プレビュー</translation>
+        <translation>プレビュー</translation>
     </message>
     <message>
         <source>Nothing uses this slider.</source>
-        <translation type="unfinished"></translation>
+        <translation>このスライダーを使用しているものはありません。</translation>
     </message>
 </context>
 <context>
@@ -13535,7 +13535,7 @@
     </message>
     <message>
         <source>Crop on canvas</source>
-        <translation type="unfinished"></translation>
+        <translation>キャンバス上でクロップ</translation>
     </message>
     <message>
         <source>Starts at</source>
@@ -13630,53 +13630,53 @@
     <name>GeneratorCard</name>
     <message>
         <source>Couldn’t add the generator.</source>
-        <translation type="unfinished"></translation>
+        <translation>ジェネレーターを追加できませんでした。</translation>
     </message>
     <message>
         <source>%1 — click to add at the playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 — クリックで再生ヘッドに追加</translation>
     </message>
     <message>
         <source>Add at playhead</source>
-        <translation type="unfinished">再生ヘッド位置に追加</translation>
+        <translation>再生ヘッド位置に追加</translation>
     </message>
 </context>
 <context>
     <name>GeneratorInspector</name>
     <message>
         <source>Generator</source>
-        <translation type="unfinished"></translation>
+        <translation>ジェネレーター</translation>
     </message>
     <message>
         <source>Seed</source>
-        <translation type="unfinished">シード</translation>
+        <translation>シード</translation>
     </message>
     <message>
         <source>Generator seed</source>
-        <translation type="unfinished"></translation>
+        <translation>ジェネレーターのシード</translation>
     </message>
     <message>
         <source>Parameters</source>
-        <translation type="unfinished">パラメーター</translation>
+        <translation>パラメーター</translation>
     </message>
     <message>
         <source>Generator parameters</source>
-        <translation type="unfinished"></translation>
+        <translation>ジェネレーターのパラメーター</translation>
     </message>
     <message>
         <source>Emoji or path to an image</source>
-        <translation type="unfinished"></translation>
+        <translation>絵文字または画像へのパス</translation>
     </message>
 </context>
 <context>
     <name>GeneratorsTab</name>
     <message>
         <source>Search generators</source>
-        <translation type="unfinished"></translation>
+        <translation>ジェネレーターを検索</translation>
     </message>
     <message>
         <source>No generators match “%1”.</source>
-        <translation type="unfinished"></translation>
+        <translation>「%1」に一致するジェネレーターはありません。</translation>
     </message>
 </context>
 <context>
@@ -13739,11 +13739,11 @@
     </message>
     <message>
         <source>Ask</source>
-        <translation type="unfinished">確認する</translation>
+        <translation>確認する</translation>
     </message>
     <message>
         <source>Suggestion</source>
-        <translation type="unfinished"></translation>
+        <translation>候補</translation>
     </message>
     <message>
         <source>No matches</source>
@@ -13751,35 +13751,35 @@
     </message>
     <message>
         <source>No matches for “%1”</source>
-        <translation type="unfinished"></translation>
+        <translation>「%1」に一致するものはありません</translation>
     </message>
     <message>
         <source>Popular searches</source>
-        <translation type="unfinished"></translation>
+        <translation>よく検索される項目</translation>
     </message>
     <message>
         <source>Captions</source>
-        <translation type="unfinished"></translation>
+        <translation>キャプション</translation>
     </message>
     <message>
         <source>Remove background</source>
-        <translation type="unfinished"></translation>
+        <translation>背景を除去</translation>
     </message>
     <message>
         <source>Speed</source>
-        <translation type="unfinished">速度</translation>
+        <translation>速度</translation>
     </message>
     <message>
         <source>Crop</source>
-        <translation type="unfinished">切り抜き</translation>
+        <translation>切り抜き</translation>
     </message>
     <message>
         <source>Stabilize</source>
-        <translation type="unfinished">手ぶれ補正</translation>
+        <translation>手ぶれ補正</translation>
     </message>
     <message>
         <source>Export</source>
-        <translation type="unfinished">エクスポート</translation>
+        <translation>エクスポート</translation>
     </message>
 </context>
 <context>
@@ -13926,7 +13926,7 @@
     </message>
     <message>
         <source>Move guide</source>
-        <translation type="unfinished"></translation>
+        <translation>ガイドを移動</translation>
     </message>
 </context>
 <context>
@@ -14148,14 +14148,14 @@
     </message>
     <message numerus="yes">
         <source>%n step(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n ステップ</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%n state(s) in memory</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>メモリ内に %n 個の状態</numerusform>
         </translation>
     </message>
     <message>
@@ -14164,95 +14164,95 @@
     </message>
     <message>
         <source>Clear history…</source>
-        <translation type="unfinished"></translation>
+        <translation>履歴を消去…</translation>
     </message>
     <message>
         <source>Clear history</source>
-        <translation type="unfinished"></translation>
+        <translation>履歴を消去</translation>
     </message>
     <message>
         <source>Clear</source>
-        <translation type="unfinished">クリア</translation>
+        <translation>クリア</translation>
     </message>
     <message>
         <source>Frees undo memory. Undone steps (redo) are dropped too, and cleared steps can&apos;t be restored.</source>
-        <translation type="unfinished"></translation>
+        <translation>元に戻す用のメモリを解放します。元に戻したステップ (やり直し) も破棄され、消去されたステップは復元できません。</translation>
     </message>
     <message>
         <source>Keep last steps</source>
-        <translation type="unfinished"></translation>
+        <translation>保持する直近ステップ数</translation>
     </message>
     <message>
         <source>Snapshots</source>
-        <translation type="unfinished"></translation>
+        <translation>スナップショット</translation>
     </message>
     <message>
         <source>Named copies of the project at this step, kept outside the undo stack</source>
-        <translation type="unfinished"></translation>
+        <translation>このステップでのプロジェクトの名前付きコピーで、元に戻すスタックの外に保持されます</translation>
     </message>
     <message>
         <source>Save snapshot…</source>
-        <translation type="unfinished"></translation>
+        <translation>スナップショットを保存…</translation>
     </message>
     <message>
         <source>Save snapshot</source>
-        <translation type="unfinished"></translation>
+        <translation>スナップショットを保存</translation>
     </message>
     <message>
         <source>This project…</source>
-        <translation type="unfinished"></translation>
+        <translation>このプロジェクト…</translation>
     </message>
     <message>
         <source>Undo history settings for this project</source>
-        <translation type="unfinished"></translation>
+        <translation>このプロジェクトの元に戻す履歴設定</translation>
     </message>
     <message>
         <source>No snapshots yet.</source>
-        <translation type="unfinished"></translation>
+        <translation>スナップショットはまだありません。</translation>
     </message>
     <message>
         <source>Restore</source>
-        <translation type="unfinished">復元</translation>
+        <translation>復元</translation>
     </message>
     <message>
         <source>Before colour pass</source>
-        <translation type="unfinished"></translation>
+        <translation>カラーパス前</translation>
     </message>
     <message>
         <source>Restore snapshot</source>
-        <translation type="unfinished"></translation>
+        <translation>スナップショットを復元</translation>
     </message>
     <message>
         <source>Replaces the project with this snapshot. A snapshot that is no longer in the undo history starts a new history, so steps after it can&apos;t be restored.</source>
-        <translation type="unfinished"></translation>
+        <translation>プロジェクトをこのスナップショットで置き換えます。元に戻す履歴にないスナップショットは新しい履歴を開始するため、それ以降のステップは復元できません。</translation>
     </message>
     <message>
         <source>History settings for this project</source>
-        <translation type="unfinished"></translation>
+        <translation>このプロジェクトの履歴設定</translation>
     </message>
     <message>
         <source>Apply</source>
-        <translation type="unfinished">適用</translation>
+        <translation>適用</translation>
     </message>
     <message>
         <source>This project overrides the app&apos;s undo history settings.</source>
-        <translation type="unfinished"></translation>
+        <translation>このプロジェクトはアプリの元に戻す履歴設定を上書きします。</translation>
     </message>
     <message>
         <source>Following the app&apos;s undo history settings (Settings, General).</source>
-        <translation type="unfinished"></translation>
+        <translation>アプリの元に戻す履歴設定 (設定、一般) に従っています。</translation>
     </message>
     <message>
         <source>Undo steps kept (-1 unlimited, 0 off)</source>
-        <translation type="unfinished"></translation>
+        <translation>保持する元に戻すステップ数 (-1 で無制限、0 でオフ)</translation>
     </message>
     <message>
         <source>Save history with the project</source>
-        <translation type="unfinished"></translation>
+        <translation>履歴をプロジェクトと一緒に保存</translation>
     </message>
     <message>
         <source>Use app settings</source>
-        <translation type="unfinished"></translation>
+        <translation>アプリ設定を使用</translation>
     </message>
     <message>
         <source>Nothing to undo yet. Your edits will be listed here.</source>
@@ -14370,453 +14370,453 @@
     <name>InlineTip</name>
     <message>
         <source>Hide this tip</source>
-        <translation type="unfinished"></translation>
+        <translation>このヒントを非表示</translation>
     </message>
 </context>
 <context>
     <name>Interchange</name>
     <message>
         <source>Sony/MAGIX VEGAS Pro</source>
-        <translation type="unfinished"></translation>
+        <translation>Sony/MAGIX VEGAS Pro</translation>
     </message>
     <message>
         <source>Effects other than Levels, Color Corrector and Sharpen are dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>レベル、カラーコレクター、シャープ以外のエフェクトは破棄されます。</translation>
     </message>
     <message>
         <source>Envelopes and keyframes are not read.</source>
-        <translation type="unfinished"></translation>
+        <translation>エンベロープとキーフレームは読み込まれません。</translation>
     </message>
     <message>
         <source>Nested projects that cannot be opened are left out.</source>
-        <translation type="unfinished"></translation>
+        <translation>開けないネストされたプロジェクトは除外されます。</translation>
     </message>
     <message>
         <source>Adobe Premiere Pro</source>
-        <translation type="unfinished"></translation>
+        <translation>Adobe Premiere Pro</translation>
     </message>
     <message>
         <source>Transitions are dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>トランジションは破棄されます。</translation>
     </message>
     <message>
         <source>Effects and keyframes are dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>エフェクトとキーフレームは破棄されます。</translation>
     </message>
     <message>
         <source>Audio levels and opacity are not read.</source>
-        <translation type="unfinished"></translation>
+        <translation>オーディオレベルと不透明度は読み込まれません。</translation>
     </message>
     <message>
         <source>Only the first sequence is imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>最初のシーケンスのみがインポートされます。</translation>
     </message>
     <message>
         <source>DaVinci Resolve / FCPXML</source>
-        <translation type="unfinished"></translation>
+        <translation>DaVinci Resolve / FCPXML</translation>
     </message>
     <message>
         <source>The timeline is flattened to one video track and one audio track.</source>
-        <translation type="unfinished"></translation>
+        <translation>タイムラインは 1 つのビデオトラックと 1 つのオーディオトラックに平坦化されます。</translation>
     </message>
     <message>
         <source>Effects, transitions, keyframes, retiming and audio levels are dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>エフェクト、トランジション、キーフレーム、リタイミング、オーディオレベルは破棄されます。</translation>
     </message>
     <message>
         <source>Markers and compound or multicam clips are dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>マーカーとコンパウンドまたはマルチカムクリップは破棄されます。</translation>
     </message>
     <message>
         <source>A .drp project is always opened at 1080p 24 fps.</source>
-        <translation type="unfinished"></translation>
+        <translation>.drp プロジェクトは常に 1080p 24 fps で開かれます。</translation>
     </message>
     <message>
         <source>When the chosen timeline is not found, the default timeline is used.</source>
-        <translation type="unfinished"></translation>
+        <translation>選択したタイムラインが見つからない場合、デフォルトのタイムラインが使用されます。</translation>
     </message>
     <message>
         <source>Kdenlive / Shotcut (MLT)</source>
-        <translation type="unfinished"></translation>
+        <translation>Kdenlive / Shotcut (MLT)</translation>
     </message>
     <message>
         <source>Guides and markers are not read.</source>
-        <translation type="unfinished"></translation>
+        <translation>ガイドとマーカーは読み込まれません。</translation>
     </message>
     <message>
         <source>Only the last sequence is imported; earlier ones are ignored.</source>
-        <translation type="unfinished"></translation>
+        <translation>最後のシーケンスのみがインポートされ、それ以前のものは無視されます。</translation>
     </message>
     <message>
         <source>Filters and transitions are dropped, including their keyframes.</source>
-        <translation type="unfinished"></translation>
+        <translation>フィルターとトランジションは、そのキーフレームも含めて破棄されます。</translation>
     </message>
     <message>
         <source>Colour, noise and count generators are left as gaps.</source>
-        <translation type="unfinished"></translation>
+        <translation>カラー、ノイズ、カウントのジェネレーターは隙間として残されます。</translation>
     </message>
     <message>
         <source>Volume and pan are not read.</source>
-        <translation type="unfinished"></translation>
+        <translation>音量とパンは読み込まれません。</translation>
     </message>
     <message>
         <source>Motion Graphics Template</source>
-        <translation type="unfinished"></translation>
+        <translation>モーショングラフィックステンプレート</translation>
     </message>
     <message>
         <source>Imported as a single clip inserted into the current project.</source>
-        <translation type="unfinished"></translation>
+        <translation>現在のプロジェクトに挿入される単一のクリップとしてインポートされます。</translation>
     </message>
     <message>
         <source>Only the properties the template exposes are carried over.</source>
-        <translation type="unfinished"></translation>
+        <translation>テンプレートが公開しているプロパティのみが引き継がれます。</translation>
     </message>
     <message>
         <source>CMX 3600 EDL</source>
-        <translation type="unfinished"></translation>
+        <translation>CMX 3600 EDL</translation>
     </message>
     <message>
         <source>Speed changes (M2) and retiming are dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>速度変更 (M2) とリタイミングは破棄されます。</translation>
     </message>
     <message>
         <source>Clips and tracks are not written; only markers are exported.</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップとトラックは書き出されず、マーカーのみがエクスポートされます。</translation>
     </message>
     <message>
         <source>Adjustment tracks are not written.</source>
-        <translation type="unfinished"></translation>
+        <translation>調整トラックは書き出されません。</translation>
     </message>
     <message>
         <source>Hidden tracks are not written.</source>
-        <translation type="unfinished"></translation>
+        <translation>非表示のトラックは書き出されません。</translation>
     </message>
     <message>
         <source>Disabled clips are not written.</source>
-        <translation type="unfinished"></translation>
+        <translation>無効なクリップは書き出されません。</translation>
     </message>
     <message>
         <source>Text clips are not written with their text.</source>
-        <translation type="unfinished"></translation>
+        <translation>テキストクリップはそのテキストとともに書き出されません。</translation>
     </message>
     <message>
         <source>Nested sequence clips are not written.</source>
-        <translation type="unfinished"></translation>
+        <translation>ネストされたシーケンスクリップは書き出されません。</translation>
     </message>
     <message>
         <source>Effects are not written.</source>
-        <translation type="unfinished"></translation>
+        <translation>エフェクトは書き出されません。</translation>
     </message>
     <message>
         <source>Speed changes are not written; the clip plays at normal speed.</source>
-        <translation type="unfinished"></translation>
+        <translation>速度変更は書き出されず、クリップは通常速度で再生されます。</translation>
     </message>
     <message>
         <source>Keyframes are not written.</source>
-        <translation type="unfinished"></translation>
+        <translation>キーフレームは書き出されません。</translation>
     </message>
     <message>
         <source>Transitions are not written.</source>
-        <translation type="unfinished"></translation>
+        <translation>トランジションは書き出されません。</translation>
     </message>
     <message>
         <source>Only the open timeline is written; other sequences are left out.</source>
-        <translation type="unfinished"></translation>
+        <translation>開いているタイムラインのみが書き出され、他のシーケンスは除外されます。</translation>
     </message>
     <message>
         <source>OpenTimelineIO</source>
-        <translation type="unfinished"></translation>
+        <translation>OpenTimelineIO</translation>
     </message>
     <message>
         <source>Marker colours are dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>マーカーの色は破棄されます。</translation>
     </message>
     <message>
         <source>Effects other than a constant speed change are dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>一定速度変更以外のエフェクトは破棄されます。</translation>
     </message>
     <message>
         <source>Nested stacks and generator references are left as gaps.</source>
-        <translation type="unfinished"></translation>
+        <translation>ネストされたスタックとジェネレーター参照は隙間として残されます。</translation>
     </message>
     <message>
         <source>Only the first stack is read.</source>
-        <translation type="unfinished"></translation>
+        <translation>最初のスタックのみが読み込まれます。</translation>
     </message>
     <message>
         <source>Resolution and frame rate are guessed when the file does not say.</source>
-        <translation type="unfinished"></translation>
+        <translation>ファイルに記載がない場合、解像度とフレームレートは推測されます。</translation>
     </message>
     <message>
         <source>Effects, transitions and keyframes are not written.</source>
-        <translation type="unfinished"></translation>
+        <translation>エフェクト、トランジション、キーフレームは書き出されません。</translation>
     </message>
     <message>
         <source>Speed changes and text clips are not written.</source>
-        <translation type="unfinished"></translation>
+        <translation>速度変更とテキストクリップは書き出されません。</translation>
     </message>
     <message>
         <source>Nested sequences and other sequences are not written.</source>
-        <translation type="unfinished"></translation>
+        <translation>ネストされたシーケンスおよび他のシーケンスは書き出されません。</translation>
     </message>
     <message>
         <source>Final Cut Pro XML</source>
-        <translation type="unfinished"></translation>
+        <translation>Final Cut Pro XML</translation>
     </message>
     <message>
         <source>Disabled clips are dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>無効なクリップは破棄されます。</translation>
     </message>
     <message>
         <source>VEGAS markers (TSV)</source>
-        <translation type="unfinished"></translation>
+        <translation>VEGAS マーカー (TSV)</translation>
     </message>
     <message>
         <source>Only markers and regions are written; clips are not exported.</source>
-        <translation type="unfinished"></translation>
+        <translation>マーカーとリージョンのみが書き出され、クリップはエクスポートされません。</translation>
     </message>
     <message>
         <source>This VEGAS plugin is not supported and was dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>この VEGAS プラグインはサポートされていないため破棄されました。</translation>
     </message>
     <message>
         <source>A nested VEGAS project could not be imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>ネストされた VEGAS プロジェクトをインポートできませんでした。</translation>
     </message>
 </context>
 <context>
     <name>InterchangeController</name>
     <message>
         <source>That file location isn’t valid</source>
-        <translation type="unfinished"></translation>
+        <translation>そのファイルの場所は無効です</translation>
     </message>
     <message>
         <source>Drift doesn’t recognise this file as an importable format.</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift はこのファイルをインポート可能な形式として認識できません。</translation>
     </message>
     <message>
         <source>Failed to read the Motion Graphics Template</source>
-        <translation type="unfinished"></translation>
+        <translation>モーショングラフィックステンプレートの読み込みに失敗しました</translation>
     </message>
     <message>
         <source>Failed to read this file</source>
-        <translation type="unfinished"></translation>
+        <translation>このファイルの読み込みに失敗しました</translation>
     </message>
     <message>
         <source>Failed to unpack Motion Graphics Template</source>
-        <translation type="unfinished">モーショングラフィックス テンプレートの展開に失敗しました</translation>
+        <translation>モーショングラフィックス テンプレートの展開に失敗しました</translation>
     </message>
     <message>
         <source>Failed to apply template to project</source>
-        <translation type="unfinished">プロジェクトへのテンプレートの適用に失敗しました</translation>
+        <translation>プロジェクトへのテンプレートの適用に失敗しました</translation>
     </message>
     <message>
         <source>Import template: %1</source>
-        <translation type="unfinished">テンプレートをインポート : %1</translation>
+        <translation>テンプレートをインポート : %1</translation>
     </message>
     <message>
         <source>Template imported: %1</source>
-        <translation type="unfinished">テンプレートをインポートしました : %1</translation>
+        <translation>テンプレートをインポートしました : %1</translation>
     </message>
     <message>
         <source>That export location isn’t valid</source>
-        <translation type="unfinished"></translation>
+        <translation>そのエクスポート先は無効です</translation>
     </message>
     <message>
         <source>Export failed</source>
-        <translation type="unfinished">書き出しに失敗しました</translation>
+        <translation>書き出しに失敗しました</translation>
     </message>
     <message>
         <source>Exported %1</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 をエクスポートしました</translation>
     </message>
 </context>
 <context>
     <name>InterchangeGapList</name>
     <message>
         <source>Known limitations</source>
-        <translation type="unfinished"></translation>
+        <translation>既知の制限</translation>
     </message>
 </context>
 <context>
     <name>InterchangeReportView</name>
     <message>
         <source>Nothing is lost.</source>
-        <translation type="unfinished"></translation>
+        <translation>失われるものはありません。</translation>
     </message>
     <message>
         <source>Error</source>
-        <translation type="unfinished"></translation>
+        <translation>エラー</translation>
     </message>
     <message>
         <source>Dropped</source>
-        <translation type="unfinished"></translation>
+        <translation>破棄</translation>
     </message>
     <message>
         <source>Degraded</source>
-        <translation type="unfinished"></translation>
+        <translation>劣化</translation>
     </message>
     <message>
         <source>Info</source>
-        <translation type="unfinished"></translation>
+        <translation>情報</translation>
     </message>
     <message>
         <source>Transitions</source>
-        <translation type="unfinished">トランジション</translation>
+        <translation>トランジション</translation>
     </message>
     <message>
         <source>Effects</source>
-        <translation type="unfinished">エフェクト</translation>
+        <translation>エフェクト</translation>
     </message>
     <message>
         <source>Speed changes</source>
-        <translation type="unfinished"></translation>
+        <translation>速度変更</translation>
     </message>
     <message>
         <source>Keyframes</source>
-        <translation type="unfinished">キーフレーム</translation>
+        <translation>キーフレーム</translation>
     </message>
     <message>
         <source>Text</source>
-        <translation type="unfinished">テキスト</translation>
+        <translation>テキスト</translation>
     </message>
     <message>
         <source>Nested sequences</source>
-        <translation type="unfinished"></translation>
+        <translation>ネストされたシーケンス</translation>
     </message>
     <message>
         <source>Sequences</source>
-        <translation type="unfinished"></translation>
+        <translation>シーケンス</translation>
     </message>
     <message>
         <source>Markers</source>
-        <translation type="unfinished">マーカー</translation>
+        <translation>マーカー</translation>
     </message>
     <message>
         <source>Audio</source>
-        <translation type="unfinished">オーディオ</translation>
+        <translation>オーディオ</translation>
     </message>
     <message>
         <source>Generators</source>
-        <translation type="unfinished"></translation>
+        <translation>ジェネレーター</translation>
     </message>
     <message>
         <source>Media</source>
-        <translation type="unfinished">メディア</translation>
+        <translation>メディア</translation>
     </message>
     <message>
         <source>Format</source>
-        <translation type="unfinished"></translation>
+        <translation>フォーマット</translation>
     </message>
     <message>
         <source>Tracks</source>
-        <translation type="unfinished"></translation>
+        <translation>トラック</translation>
     </message>
     <message>
         <source>Disabled clips</source>
-        <translation type="unfinished"></translation>
+        <translation>無効なクリップ</translation>
     </message>
     <message>
         <source>Clips</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップ</translation>
     </message>
     <message>
         <source>Assets</source>
-        <translation type="unfinished">アセット</translation>
+        <translation>アセット</translation>
     </message>
     <message>
         <source>Missing assets</source>
-        <translation type="unfinished"></translation>
+        <translation>見つからないアセット</translation>
     </message>
 </context>
 <context>
     <name>InterchangeStabilityChip</name>
     <message>
         <source>Stable</source>
-        <translation type="unfinished"></translation>
+        <translation>安定</translation>
     </message>
     <message>
         <source>Beta</source>
-        <translation type="unfinished"></translation>
+        <translation>ベータ</translation>
     </message>
     <message>
         <source>Experimental</source>
-        <translation type="unfinished"></translation>
+        <translation>実験的</translation>
     </message>
 </context>
 <context>
     <name>InterchangeWindow</name>
     <message>
         <source>Import / Export</source>
-        <translation type="unfinished"></translation>
+        <translation>インポート / エクスポート</translation>
     </message>
     <message>
         <source>%1 (%2)</source>
-        <translation type="unfinished">%1 (%2)</translation>
+        <translation>%1 (%2)</translation>
     </message>
     <message>
         <source>All supported (%1)</source>
-        <translation type="unfinished"></translation>
+        <translation>すべての対応形式 (%1)</translation>
     </message>
     <message>
         <source>Choose a file to import</source>
-        <translation type="unfinished"></translation>
+        <translation>インポートするファイルを選択</translation>
     </message>
     <message>
         <source>Export %1</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 をエクスポート</translation>
     </message>
     <message>
         <source>Import a project from another editor</source>
-        <translation type="unfinished"></translation>
+        <translation>他のエディターからプロジェクトをインポート</translation>
     </message>
     <message>
         <source>Export the timeline for another editor</source>
-        <translation type="unfinished"></translation>
+        <translation>他のエディター用にタイムラインをエクスポート</translation>
     </message>
     <message>
         <source>Import</source>
-        <translation type="unfinished">インポート</translation>
+        <translation>インポート</translation>
     </message>
     <message>
         <source>Export</source>
-        <translation type="unfinished">エクスポート</translation>
+        <translation>エクスポート</translation>
     </message>
     <message>
         <source>Choose file…</source>
-        <translation type="unfinished"></translation>
+        <translation>ファイルを選択…</translation>
     </message>
     <message>
         <source>Choose another file…</source>
-        <translation type="unfinished"></translation>
+        <translation>別のファイルを選択…</translation>
     </message>
     <message>
         <source>Nothing is lost in this import.</source>
-        <translation type="unfinished"></translation>
+        <translation>このインポートで失われるものはありません。</translation>
     </message>
     <message>
         <source>Imported. The report stays here for reference.</source>
-        <translation type="unfinished"></translation>
+        <translation>インポートしました。レポートは参照用にここに残ります。</translation>
     </message>
     <message>
         <source>Adds to the current project</source>
-        <translation type="unfinished"></translation>
+        <translation>現在のプロジェクトに追加します</translation>
     </message>
     <message>
         <source>Opens as a new untitled project</source>
-        <translation type="unfinished"></translation>
+        <translation>新しい無題のプロジェクトとして開きます</translation>
     </message>
     <message>
         <source>Insert at playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>再生ヘッドに挿入</translation>
     </message>
     <message>
         <source>Nothing is lost in this export.</source>
-        <translation type="unfinished"></translation>
+        <translation>このエクスポートで失われるものはありません。</translation>
     </message>
     <message>
         <source>Export…</source>
-        <translation type="unfinished">エクスポート…</translation>
+        <translation>エクスポート…</translation>
     </message>
 </context>
 <context>
@@ -15143,11 +15143,11 @@
     </message>
     <message>
         <source>Auto-smooth keyframes</source>
-        <translation type="unfinished"></translation>
+        <translation>キーフレームを自動スムーズ</translation>
     </message>
     <message>
         <source>No keyframes on this clip</source>
-        <translation type="unfinished"></translation>
+        <translation>このクリップにキーフレームはありません</translation>
     </message>
     <message>
         <source>%1 (keyframes off)</source>
@@ -15167,11 +15167,11 @@
     </message>
     <message>
         <source>Interpolation</source>
-        <translation type="unfinished"></translation>
+        <translation>補間</translation>
     </message>
     <message>
         <source>Smooth</source>
-        <translation type="unfinished">スムーズ</translation>
+        <translation>スムーズ</translation>
     </message>
     <message>
         <source>Straight</source>
@@ -15179,7 +15179,7 @@
     </message>
     <message>
         <source>Hold</source>
-        <translation type="unfinished">ホールド</translation>
+        <translation>ホールド</translation>
     </message>
     <message>
         <source>Easing…</source>
@@ -15234,15 +15234,15 @@
     </message>
     <message>
         <source>Add timeline markers at the detected beats</source>
-        <translation type="unfinished"></translation>
+        <translation>検出されたビートにタイムラインマーカーを追加</translation>
     </message>
     <message>
         <source>Auto-smooth the focused curve</source>
-        <translation type="unfinished"></translation>
+        <translation>フォーカス中のカーブを自動スムーズ</translation>
     </message>
     <message>
         <source>Auto-smooth every shown curve</source>
-        <translation type="unfinished"></translation>
+        <translation>表示中のすべてのカーブを自動スムーズ</translation>
     </message>
     <message>
         <source>More keyframe tools</source>
@@ -15278,25 +15278,25 @@
     <name>KeyframeInteraction</name>
     <message numerus="yes">
         <source>%n key(s)</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>%n キー</numerusform>
         </translation>
     </message>
     <message>
         <source>Move keyframes</source>
-        <translation type="unfinished">キーフレームを移動</translation>
+        <translation>キーフレームを移動</translation>
     </message>
     <message>
         <source>Edit keyframe curve</source>
-        <translation type="unfinished">キーフレームカーブを編集</translation>
+        <translation>キーフレームカーブを編集</translation>
     </message>
     <message>
         <source>Stretch keyframes</source>
-        <translation type="unfinished">キーフレームを伸縮</translation>
+        <translation>キーフレームを伸縮</translation>
     </message>
     <message>
         <source>Nudge keyframes</source>
-        <translation type="unfinished">キーフレームを微調整</translation>
+        <translation>キーフレームを微調整</translation>
     </message>
 </context>
 <context>
@@ -15307,15 +15307,15 @@
     </message>
     <message>
         <source>Interpolation</source>
-        <translation type="unfinished"></translation>
+        <translation>補間</translation>
     </message>
     <message>
         <source>Smooth</source>
-        <translation type="unfinished">スムーズ</translation>
+        <translation>スムーズ</translation>
     </message>
     <message>
         <source>Hold</source>
-        <translation type="unfinished">ホールド</translation>
+        <translation>ホールド</translation>
     </message>
     <message>
         <source>Easing…</source>
@@ -15350,7 +15350,7 @@
     </message>
     <message>
         <source>Auto-smooth keyframes</source>
-        <translation type="unfinished"></translation>
+        <translation>キーフレームを自動スムーズ</translation>
     </message>
     <message>
         <source>Scale</source>
@@ -15397,7 +15397,7 @@
     </message>
     <message>
         <source>Auto-smooth the selected keyframes, or every key of the selected properties</source>
-        <translation type="unfinished"></translation>
+        <translation>選択したキーフレーム、または選択したプロパティのすべてのキーを自動スムーズします</translation>
     </message>
     <message>
         <source>Lanes</source>
@@ -15494,107 +15494,107 @@
     <name>Keymap</name>
     <message>
         <source>File &amp; app</source>
-        <translation type="unfinished"></translation>
+        <translation>ファイルとアプリ</translation>
     </message>
     <message>
         <source>Edit</source>
-        <translation type="unfinished">編集</translation>
+        <translation>編集</translation>
     </message>
     <message>
         <source>Playback</source>
-        <translation type="unfinished">再生</translation>
+        <translation>再生</translation>
     </message>
     <message>
         <source>Navigation</source>
-        <translation type="unfinished">ナビゲーション</translation>
+        <translation>ナビゲーション</translation>
     </message>
     <message>
         <source>Marking &amp; work area</source>
-        <translation type="unfinished"></translation>
+        <translation>マーキングと作業領域</translation>
     </message>
     <message>
         <source>Markers</source>
-        <translation type="unfinished">マーカー</translation>
+        <translation>マーカー</translation>
     </message>
     <message>
         <source>Timeline editing</source>
-        <translation type="unfinished"></translation>
+        <translation>タイムライン編集</translation>
     </message>
     <message>
         <source>Clips</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップ</translation>
     </message>
     <message>
         <source>Tracks &amp; audio</source>
-        <translation type="unfinished"></translation>
+        <translation>トラックとオーディオ</translation>
     </message>
     <message>
         <source>Tools</source>
-        <translation type="unfinished"></translation>
+        <translation>ツール</translation>
     </message>
     <message>
         <source>Preview &amp; view</source>
-        <translation type="unfinished"></translation>
+        <translation>プレビューとビュー</translation>
     </message>
     <message>
         <source>Workspaces</source>
-        <translation type="unfinished">ワークスペース</translation>
+        <translation>ワークスペース</translation>
     </message>
     <message>
         <source>Keyframes panel</source>
-        <translation type="unfinished"></translation>
+        <translation>キーフレームパネル</translation>
     </message>
     <message>
         <source>Masking</source>
-        <translation type="unfinished">マスキング</translation>
+        <translation>マスキング</translation>
     </message>
     <message>
         <source>Path editing</source>
-        <translation type="unfinished"></translation>
+        <translation>パス編集</translation>
     </message>
     <message>
         <source>Tracking</source>
-        <translation type="unfinished">トラッキング</translation>
+        <translation>トラッキング</translation>
     </message>
     <message>
         <source>Subtitles</source>
-        <translation type="unfinished">字幕</translation>
+        <translation>字幕</translation>
     </message>
     <message>
         <source>Source Lab viewer</source>
-        <translation type="unfinished"></translation>
+        <translation>ソースラボ ビューアー</translation>
     </message>
     <message>
         <source>Source Lab ranges</source>
-        <translation type="unfinished"></translation>
+        <translation>Source Lab 範囲</translation>
     </message>
     <message>
         <source>Color panel</source>
-        <translation type="unfinished"></translation>
+        <translation>カラーパネル</translation>
     </message>
     <message>
         <source>3D viewport</source>
-        <translation type="unfinished"></translation>
+        <translation>3D ビューポート</translation>
     </message>
     <message>
         <source>3D fly mode</source>
-        <translation type="unfinished"></translation>
+        <translation>3D フライモード</translation>
     </message>
     <message>
         <source>Node editor</source>
-        <translation type="unfinished"></translation>
+        <translation>ノードエディター</translation>
     </message>
     <message>
         <source>Multicam window</source>
-        <translation type="unfinished">マルチカムウィンドウ</translation>
+        <translation>マルチカムウィンドウ</translation>
     </message>
     <message>
         <source>Media preview</source>
-        <translation type="unfinished"></translation>
+        <translation>メディアプレビュー</translation>
     </message>
     <message>
         <source>Drift</source>
-        <translation type="unfinished">Drift</translation>
+        <translation>Drift</translation>
     </message>
 </context>
 <context>
@@ -15648,7 +15648,7 @@
     </message>
     <message>
         <source>Pick a category, then a template and quality. You can change this anytime from Video → Size, aspect &amp; frame rate….</source>
-        <translation type="unfinished"></translation>
+        <translation>カテゴリを選び、次にテンプレートと品質を選択します。これはビデオ → サイズ、アスペクト、フレームレート… からいつでも変更できます。</translation>
     </message>
     <message>
         <source>Favorites</source>
@@ -15822,7 +15822,7 @@
     </message>
     <message>
         <source>Looks</source>
-        <translation type="unfinished"></translation>
+        <translation>ルックス</translation>
     </message>
     <message>
         <source>LUT Intensity</source>
@@ -15903,7 +15903,7 @@
     </message>
     <message>
         <source>Review captions</source>
-        <translation type="unfinished"></translation>
+        <translation>キャプションを確認</translation>
     </message>
     <message>
         <source>Couldn&apos;t create the shareable copy: %1</source>
@@ -15970,7 +15970,7 @@
     </message>
     <message>
         <source>Save with &amp;Media…</source>
-        <translation type="unfinished"></translation>
+        <translation>メディアと一緒に保存(&amp;M)…</translation>
     </message>
     <message>
         <source>&amp;Close Project</source>
@@ -16146,7 +16146,7 @@
     </message>
     <message>
         <source>Drift Help</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift ヘルプ</translation>
     </message>
     <message>
         <source>Keyboard Shortcuts</source>
@@ -16705,19 +16705,19 @@
     <name>MaskAiOverlay</name>
     <message>
         <source>Tap the object to select it. Switch to Exclude to mark what to leave out.</source>
-        <translation type="unfinished"></translation>
+        <translation>オブジェクトをタップして選択します。除外に切り替えると、除外するものを指定できます。</translation>
     </message>
     <message>
         <source>Click the object to select it. Right-click, Alt-click or X to exclude.</source>
-        <translation type="unfinished"></translation>
+        <translation>オブジェクトをクリックして選択します。右クリック、Alt+クリック、または X で除外できます。</translation>
     </message>
     <message>
         <source>Add points to refine, then press “Cut out through whole clip” in the Masking panel</source>
-        <translation type="unfinished"></translation>
+        <translation>ポイントを追加して調整し、マスキングパネルの「クリップ全体を通して切り抜く」を押してください</translation>
     </message>
     <message>
         <source>People are found automatically. Press “Cut out people” in the Masking panel</source>
-        <translation type="unfinished"></translation>
+        <translation>人物は自動的に検出されます。マスキングパネルの「人物を切り抜く」を押してください</translation>
     </message>
     <message>
         <source>Tracking object… %1%</source>
@@ -16748,47 +16748,47 @@
     </message>
     <message>
         <source>Drag to draw an outline, release to fill it. Right-drag or Alt to subtract.</source>
-        <translation type="unfinished"></translation>
+        <translation>ドラッグして輪郭を描き、離すと塗りつぶします。右ドラッグまたは Alt で減算します。</translation>
     </message>
     <message>
         <source>Click along an edge to place points. Right-click or Alt to subtract.</source>
-        <translation type="unfinished"></translation>
+        <translation>エッジに沿ってクリックしてポイントを配置します。右クリックまたは Alt で減算します。</translation>
     </message>
     <message>
         <source>%1 points. Click the first point or Enter to close, Backspace to undo, Esc to cancel.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 ポイント。最初のポイントをクリックするか Enter で閉じ、Backspace で元に戻し、Esc でキャンセルします。</translation>
     </message>
     <message>
         <source>Click to select a region of similar colour. Shift adds, Alt or right-click subtracts.</source>
-        <translation type="unfinished"></translation>
+        <translation>クリックして類似色の領域を選択します。Shift で追加、Alt または右クリックで減算します。</translation>
     </message>
     <message>
         <source>Paint with one finger, or switch to Navigate to pan. Two fingers always zoom and pan.</source>
-        <translation type="unfinished"></translation>
+        <translation>1 本指でペイントするか、ナビゲートに切り替えてパンします。2 本指では常にズームとパンができます。</translation>
     </message>
     <message>
         <source>Paint to add. Right-drag, Alt or %1 to subtract. [ ] sizes, Shift+[ ] sets hardness. Shift-drag or Alt+right-drag resizes.</source>
-        <translation type="unfinished"></translation>
+        <translation>ペイントして追加します。右ドラッグ、Alt、または %1 で減算します。[ ] でサイズ、Shift+[ ] で硬さを設定します。Shift+ドラッグまたは Alt+右ドラッグでサイズを変更します。</translation>
     </message>
     <message>
         <source>Size %1 %   Hardness %2 %</source>
-        <translation type="unfinished"></translation>
+        <translation>サイズ %1 %   硬さ %2 %</translation>
     </message>
     <message>
         <source>Paint</source>
-        <translation type="unfinished">ペイント</translation>
+        <translation>ペイント</translation>
     </message>
     <message>
         <source>One finger paints. Two fingers always zoom and pan</source>
-        <translation type="unfinished"></translation>
+        <translation>1 本指でペイントします。2 本指では常にズームとパンができます</translation>
     </message>
     <message>
         <source>Navigate</source>
-        <translation type="unfinished"></translation>
+        <translation>ナビゲート</translation>
     </message>
     <message>
         <source>One finger pans the preview. A stylus still paints</source>
-        <translation type="unfinished"></translation>
+        <translation>1 本指でプレビューをパンします。スタイラスでは引き続きペイントできます</translation>
     </message>
     <message>
         <source>Select a video or image clip to paint a mask</source>
@@ -16811,7 +16811,7 @@
     </message>
     <message>
         <source>Drag on the picture to draw</source>
-        <translation type="unfinished"></translation>
+        <translation>画像上でドラッグして描画します</translation>
     </message>
     <message>
         <source>Drag to draw · Shift for square/circle · Alt from centre</source>
@@ -16829,19 +16829,19 @@
     <name>MaskModeChips</name>
     <message>
         <source>Include</source>
-        <translation type="unfinished"></translation>
+        <translation>含める</translation>
     </message>
     <message>
         <source>Add to the mask</source>
-        <translation type="unfinished"></translation>
+        <translation>マスクに追加</translation>
     </message>
     <message>
         <source>Exclude</source>
-        <translation type="unfinished"></translation>
+        <translation>除外</translation>
     </message>
     <message>
         <source>Take away from the mask. Alt or right-drag does this for one stroke</source>
-        <translation type="unfinished"></translation>
+        <translation>マスクから取り除きます。Alt または右ドラッグで 1 ストロークだけこれを行えます</translation>
     </message>
 </context>
 <context>
@@ -16885,22 +16885,22 @@
     <name>MaskOverlayResizeGrip</name>
     <message>
         <source>Edit %1</source>
-        <translation type="unfinished">%1 を編集</translation>
+        <translation>%1 を編集</translation>
     </message>
     <message>
         <source>Mask</source>
-        <translation type="unfinished">マスク</translation>
+        <translation>マスク</translation>
     </message>
 </context>
 <context>
     <name>MaskOverlayRotateHandle</name>
     <message>
         <source>Edit %1</source>
-        <translation type="unfinished">%1 を編集</translation>
+        <translation>%1 を編集</translation>
     </message>
     <message>
         <source>Mask</source>
-        <translation type="unfinished">マスク</translation>
+        <translation>マスク</translation>
     </message>
 </context>
 <context>
@@ -16937,15 +16937,15 @@
     <name>MaskingController</name>
     <message>
         <source>Hard</source>
-        <translation type="unfinished"></translation>
+        <translation>ハード</translation>
     </message>
     <message>
         <source>Soft</source>
-        <translation type="unfinished"></translation>
+        <translation>ソフト</translation>
     </message>
     <message>
         <source>Detail</source>
-        <translation type="unfinished"></translation>
+        <translation>ディテール</translation>
     </message>
     <message>
         <source>Use as mask</source>
@@ -17041,23 +17041,23 @@
     </message>
     <message>
         <source>Lasso selection</source>
-        <translation type="unfinished"></translation>
+        <translation>投げ縄選択</translation>
     </message>
     <message>
         <source>Scissors selection</source>
-        <translation type="unfinished"></translation>
+        <translation>はさみ選択</translation>
     </message>
     <message>
         <source>This clip has no picture to follow edges on</source>
-        <translation type="unfinished"></translation>
+        <translation>このクリップにはエッジを追跡する画像がありません</translation>
     </message>
     <message>
         <source>This clip has no picture to select from</source>
-        <translation type="unfinished"></translation>
+        <translation>このクリップには選択できる画像がありません</translation>
     </message>
     <message>
         <source>Magic wand</source>
-        <translation type="unfinished"></translation>
+        <translation>マジックワンド</translation>
     </message>
     <message>
         <source>Could not save the brush mask. The next stroke will try again</source>
@@ -17093,11 +17093,11 @@
     </message>
     <message>
         <source>Reset mask</source>
-        <translation type="unfinished"></translation>
+        <translation>マスクをリセット</translation>
     </message>
     <message>
         <source>Mask reset</source>
-        <translation type="unfinished"></translation>
+        <translation>マスクをリセットしました</translation>
     </message>
     <message>
         <source>Draw polygon mask</source>
@@ -17224,15 +17224,15 @@
     </message>
     <message>
         <source>Lasso</source>
-        <translation type="unfinished"></translation>
+        <translation>投げ縄</translation>
     </message>
     <message>
         <source>Scissors</source>
-        <translation type="unfinished"></translation>
+        <translation>はさみ</translation>
     </message>
     <message>
         <source>Magic wand</source>
-        <translation type="unfinished"></translation>
+        <translation>マジックワンド</translation>
     </message>
     <message>
         <source>AI object</source>
@@ -17248,39 +17248,39 @@
     </message>
     <message>
         <source>Click to select the region of similar colour. It is added to the same still mask the Brush paints.</source>
-        <translation type="unfinished"></translation>
+        <translation>クリックして類似色の領域を選択します。ブラシが描くのと同じ静止マスクに追加されます。</translation>
     </message>
     <message>
         <source>Drag around an area to fill it into the same still mask the Brush paints.</source>
-        <translation type="unfinished"></translation>
+        <translation>領域の周りをドラッグして、ブラシが描くのと同じ静止マスクに塗りつぶします。</translation>
     </message>
     <message>
         <source>Click along an object&apos;s edge; the outline snaps to it. Close the outline to fill it into the same still mask the Brush paints.</source>
-        <translation type="unfinished"></translation>
+        <translation>オブジェクトのエッジに沿ってクリックすると、輪郭がスナップします。輪郭を閉じると、ブラシが描くのと同じ静止マスクに塗りつぶされます。</translation>
     </message>
     <message>
         <source>Tolerance</source>
-        <translation type="unfinished"></translation>
+        <translation>許容値</translation>
     </message>
     <message>
         <source>Wand tolerance</source>
-        <translation type="unfinished"></translation>
+        <translation>ワンドの許容値</translation>
     </message>
     <message>
         <source>Contiguous</source>
-        <translation type="unfinished"></translation>
+        <translation>連続</translation>
     </message>
     <message>
         <source>Click adds to the mask. Shift also adds</source>
-        <translation type="unfinished"></translation>
+        <translation>クリックでマスクに追加します。Shift でも追加できます</translation>
     </message>
     <message>
         <source>Click removes from the mask. Alt or right-click also subtracts</source>
-        <translation type="unfinished"></translation>
+        <translation>クリックでマスクから削除します。Alt または右クリックでも減算できます</translation>
     </message>
     <message>
         <source>%1 brush: %2 % size, %3 % hardness</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 ブラシ: サイズ %2 %、硬さ %3 %</translation>
     </message>
     <message>
         <source>Size</source>
@@ -17308,11 +17308,11 @@
     </message>
     <message>
         <source>Smoothing</source>
-        <translation type="unfinished">滑らかさ</translation>
+        <translation>滑らかさ</translation>
     </message>
     <message>
         <source>Brush smoothing</source>
-        <translation type="unfinished"></translation>
+        <translation>ブラシのスムージング</translation>
     </message>
     <message>
         <source>Paint</source>
@@ -17332,7 +17332,7 @@
     </message>
     <message>
         <source>Fill closed loops</source>
-        <translation type="unfinished"></translation>
+        <translation>閉じたループを塗りつぶす</translation>
     </message>
     <message>
         <source>Pressure changes size</source>
@@ -17436,7 +17436,7 @@
     </message>
     <message>
         <source>Needs AI Engine</source>
-        <translation type="unfinished"></translation>
+        <translation>AI エンジンが必要です</translation>
     </message>
     <message>
         <source>Invert</source>
@@ -17560,47 +17560,47 @@
     </message>
     <message>
         <source>Remove background</source>
-        <translation type="unfinished"></translation>
+        <translation>背景を除去</translation>
     </message>
     <message>
         <source>Move and reshape masks you have already drawn.</source>
-        <translation type="unfinished"></translation>
+        <translation>すでに描いたマスクを移動・変形します。</translation>
     </message>
     <message>
         <source>Draw a rectangular mask to keep or hide a box-shaped area.</source>
-        <translation type="unfinished"></translation>
+        <translation>長方形のマスクを描いて、ボックス状の領域を保持または非表示にします。</translation>
     </message>
     <message>
         <source>Draw an oval mask, such as a spotlight or a vignette.</source>
-        <translation type="unfinished"></translation>
+        <translation>スポットライトやビネットなどの楕円マスクを描きます。</translation>
     </message>
     <message>
         <source>Click out a shape point by point for precise edges.</source>
-        <translation type="unfinished"></translation>
+        <translation>ポイントごとにシェイプをクリックして、正確なエッジを作成します。</translation>
     </message>
     <message>
         <source>Paint the mask by hand and fix the edges.</source>
-        <translation type="unfinished"></translation>
+        <translation>手作業でマスクをペイントし、エッジを修正します。</translation>
     </message>
     <message>
         <source>Draw around an object freehand to select it.</source>
-        <translation type="unfinished"></translation>
+        <translation>オブジェクトの周りをフリーハンドで描いて選択します。</translation>
     </message>
     <message>
         <source>Click along an edge and it snaps to the outline.</source>
-        <translation type="unfinished"></translation>
+        <translation>エッジに沿ってクリックすると、輪郭にスナップします。</translation>
     </message>
     <message>
         <source>Click a colour to select all similar pixels next to it.</source>
-        <translation type="unfinished"></translation>
+        <translation>色をクリックすると、隣接する類似ピクセルがすべて選択されます。</translation>
     </message>
     <message>
         <source>Click what you want and AI finds its outline. Use it to remove a background.</source>
-        <translation type="unfinished"></translation>
+        <translation>対象をクリックすると AI が輪郭を検出します。背景の除去に使用できます。</translation>
     </message>
     <message>
         <source>Pin a point to something moving so a mask or object can follow it.</source>
-        <translation type="unfinished"></translation>
+        <translation>動くものにポイントを固定すると、マスクやオブジェクトがそれを追従できます。</translation>
     </message>
     <message>
         <source>Subtract</source>
@@ -17757,7 +17757,7 @@
     </message>
     <message>
         <source>Draw &amp; track ↗</source>
-        <translation type="unfinished"></translation>
+        <translation>描画とトラック ↗</translation>
     </message>
     <message>
         <source>Rectangle</source>
@@ -17801,11 +17801,11 @@
     </message>
     <message>
         <source>Reset mask</source>
-        <translation type="unfinished"></translation>
+        <translation>マスクをリセット</translation>
     </message>
     <message>
         <source>Restore the default mask settings without deleting the mask</source>
-        <translation type="unfinished"></translation>
+        <translation>マスクを削除せずにデフォルトのマスク設定に戻します</translation>
     </message>
     <message>
         <source>Remove cutout layer</source>
@@ -17900,7 +17900,7 @@
     </message>
     <message>
         <source>Remove background…</source>
-        <translation type="unfinished"></translation>
+        <translation>背景を除去…</translation>
     </message>
     <message>
         <source>Trace the subject and pin the result as a mask layer</source>
@@ -17908,7 +17908,7 @@
     </message>
     <message>
         <source>Select a video or image clip first</source>
-        <translation type="unfinished"></translation>
+        <translation>先にビデオまたは画像クリップを選択してください</translation>
     </message>
     <message>
         <source>Download people cutout (about 20 MB)</source>
@@ -18096,7 +18096,7 @@
     </message>
     <message>
         <source>Preview and trim…</source>
-        <translation type="unfinished"></translation>
+        <translation>プレビューとトリム…</translation>
     </message>
     <message>
         <source>Rename…</source>
@@ -18108,28 +18108,28 @@
     </message>
     <message>
         <source>Reload from disk</source>
-        <translation type="unfinished"></translation>
+        <translation>ディスクから再読み込み</translation>
     </message>
     <message>
         <source>Couldn’t reload this media. It may not be a file on disk, or is already being read.</source>
-        <translation type="unfinished"></translation>
+        <translation>このメディアを再読み込みできませんでした。ディスク上のファイルではないか、すでに読み取り中である可能性があります。</translation>
     </message>
     <message>
         <source>Prepare in Source Lab…</source>
-        <translation type="unfinished"></translation>
+        <translation>Source Lab で準備…</translation>
     </message>
     <message>
         <source>Save a copy…</source>
-        <translation type="unfinished"></translation>
+        <translation>コピーを保存…</translation>
     </message>
     <message>
         <source>Playback</source>
-        <translation type="unfinished">再生</translation>
+        <translation>再生</translation>
     </message>
     <message numerus="yes">
         <source>Convert %n clips to Apple ProRes 422…</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n 個のクリップを Apple ProRes 422 に変換…</numerusform>
         </translation>
     </message>
     <message>
@@ -18184,7 +18184,7 @@
     </message>
     <message>
         <source>Convert to Apple ProRes 422…</source>
-        <translation type="unfinished"></translation>
+        <translation>Apple ProRes 422 に変換…</translation>
     </message>
     <message>
         <source>Convert to edit-friendly format</source>
@@ -18274,19 +18274,19 @@
     </message>
     <message>
         <source>Search by sound, e.g. heavy rain</source>
-        <translation type="unfinished"></translation>
+        <translation>音で検索。例: 激しい雨</translation>
     </message>
     <message>
         <source>Search by sound</source>
-        <translation type="unfinished"></translation>
+        <translation>音で検索</translation>
     </message>
     <message>
         <source>Search by sound needs the audio tagging add-on. Click to get it.</source>
-        <translation type="unfinished"></translation>
+        <translation>音による検索にはオーディオタグ付けアドオンが必要です。クリックして入手してください。</translation>
     </message>
     <message>
         <source>Clear search</source>
-        <translation type="unfinished">検索をクリア</translation>
+        <translation>検索をクリア</translation>
     </message>
     <message>
         <source>Expand all</source>
@@ -18330,19 +18330,19 @@
     </message>
     <message>
         <source>Listening to the bin…</source>
-        <translation type="unfinished"></translation>
+        <translation>ビンを解析中…</translation>
     </message>
     <message>
         <source>Type a sound, like heavy rain or applause, and press Enter.</source>
-        <translation type="unfinished"></translation>
+        <translation>激しい雨や拍手などの音を入力して Enter を押してください。</translation>
     </message>
     <message>
         <source>Not a sound Drift knows. Closest: %1</source>
-        <translation type="unfinished">Drift が認識しないサウンドです。最も近い候補: %1</translation>
+        <translation>Drift が認識しないサウンドです。最も近い候補: %1</translation>
     </message>
     <message>
         <source>Nothing in the bin sounds like that.</source>
-        <translation type="unfinished"></translation>
+        <translation>ビン内にそのような音はありませんでした。</translation>
     </message>
     <message>
         <source>Drag media here, or import more.</source>
@@ -18353,15 +18353,15 @@
     <name>MediaAssetsViewToolbar</name>
     <message>
         <source>Switch to list view</source>
-        <translation type="unfinished"></translation>
+        <translation>リストビューに切り替え</translation>
     </message>
     <message>
         <source>Switch to tree view</source>
-        <translation type="unfinished"></translation>
+        <translation>ツリービューに切り替え</translation>
     </message>
     <message>
         <source>Switch to grid view</source>
-        <translation type="unfinished"></translation>
+        <translation>グリッドビューに切り替え</translation>
     </message>
     <message>
         <source>Grid view</source>
@@ -18474,29 +18474,29 @@
     </message>
     <message>
         <source>Another conversion or media edit is currently running</source>
-        <translation type="unfinished"></translation>
+        <translation>別の変換またはメディア編集が実行中です</translation>
     </message>
     <message>
         <source>Could not create the folder %1</source>
-        <translation type="unfinished"></translation>
+        <translation>フォルダ %1 を作成できませんでした</translation>
     </message>
     <message>
         <source>Those clips are already Apple ProRes</source>
-        <translation type="unfinished"></translation>
+        <translation>それらのクリップはすでに Apple ProRes です</translation>
     </message>
     <message>
         <source>No valid video files to transcode</source>
-        <translation type="unfinished"></translation>
+        <translation>トランスコードする有効なビデオファイルがありません</translation>
     </message>
     <message numerus="yes">
         <source>Transcoded %n clip(s) to Apple ProRes 422 and relinked</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n 個のクリップを Apple ProRes 422 にトランスコードして再リンクしました</numerusform>
         </translation>
     </message>
     <message>
         <source>ProRes transcoding failed</source>
-        <translation type="unfinished"></translation>
+        <translation>ProRes トランスコードに失敗しました</translation>
     </message>
     <message>
         <source>The project was closed before the replace landed</source>
@@ -18550,23 +18550,23 @@
     </message>
     <message>
         <source>Transcoding to Apple ProRes 422 (%1/%2)…</source>
-        <translation type="unfinished"></translation>
+        <translation>Apple ProRes 422 にトランスコード中 (%1/%2)…</translation>
     </message>
     <message numerus="yes">
         <source>ProRes transcoding cancelled after %n clip(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n 個のクリップの後で ProRes トランスコードをキャンセルしました</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>Transcoded %n clip(s) to Apple ProRes 422, %1 failed</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n 個のクリップを Apple ProRes 422 にトランスコードしました。%1 個失敗</numerusform>
         </translation>
     </message>
     <message>
         <source>ProRes transcoding failed: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>ProRes トランスコードに失敗しました: %1</translation>
     </message>
     <message>
         <source>Could not refresh “%1”: %2</source>
@@ -18703,11 +18703,11 @@
     </message>
     <message>
         <source>Auto-fit</source>
-        <translation type="unfinished"></translation>
+        <translation>自動フィット</translation>
     </message>
     <message>
         <source>The crop box shrinks to stay inside the straightened picture</source>
-        <translation type="unfinished"></translation>
+        <translation>クロップボックスは、まっすぐにした画像の内側に収まるよう縮小されます</translation>
     </message>
     <message>
         <source>Pause</source>
@@ -18857,87 +18857,87 @@
     <name>MidiProtocol</name>
     <message>
         <source>Mackie Control</source>
-        <translation type="unfinished"></translation>
+        <translation>Mackie Control</translation>
     </message>
     <message>
         <source>HUI</source>
-        <translation type="unfinished"></translation>
+        <translation>HUI</translation>
     </message>
     <message>
         <source>Generic MIDI</source>
-        <translation type="unfinished"></translation>
+        <translation>汎用 MIDI</translation>
     </message>
     <message>
         <source>Bank left</source>
-        <translation type="unfinished"></translation>
+        <translation>バンク左</translation>
     </message>
     <message>
         <source>Bank right</source>
-        <translation type="unfinished"></translation>
+        <translation>バンク右</translation>
     </message>
     <message>
         <source>Rewind</source>
-        <translation type="unfinished"></translation>
+        <translation>巻き戻し</translation>
     </message>
     <message>
         <source>Fast forward</source>
-        <translation type="unfinished"></translation>
+        <translation>早送り</translation>
     </message>
     <message>
         <source>Stop</source>
-        <translation type="unfinished">停止</translation>
+        <translation>停止</translation>
     </message>
     <message>
         <source>Play</source>
-        <translation type="unfinished">再生</translation>
+        <translation>再生</translation>
     </message>
     <message>
         <source>Record</source>
-        <translation type="unfinished"></translation>
+        <translation>録画/録音</translation>
     </message>
     <message>
         <source>Cursor up</source>
-        <translation type="unfinished"></translation>
+        <translation>カーソル上</translation>
     </message>
     <message>
         <source>Cursor down</source>
-        <translation type="unfinished"></translation>
+        <translation>カーソル下</translation>
     </message>
     <message>
         <source>Cursor left</source>
-        <translation type="unfinished"></translation>
+        <translation>カーソル左</translation>
     </message>
     <message>
         <source>Cursor right</source>
-        <translation type="unfinished"></translation>
+        <translation>カーソル右</translation>
     </message>
     <message>
         <source>Zoom</source>
-        <translation type="unfinished">ズーム</translation>
+        <translation>ズーム</translation>
     </message>
     <message>
         <source>Scrub</source>
-        <translation type="unfinished"></translation>
+        <translation>スクラブ</translation>
     </message>
     <message>
         <source>Rec %1</source>
-        <translation type="unfinished"></translation>
+        <translation>録画 %1</translation>
     </message>
     <message>
         <source>Solo %1</source>
-        <translation type="unfinished"></translation>
+        <translation>ソロ %1</translation>
     </message>
     <message>
         <source>Mute %1</source>
-        <translation type="unfinished"></translation>
+        <translation>ミュート %1</translation>
     </message>
     <message>
         <source>Select %1</source>
-        <translation type="unfinished">%1 を選択</translation>
+        <translation>%1 を選択</translation>
     </message>
     <message>
         <source>V-pot press %1</source>
-        <translation type="unfinished"></translation>
+        <translation>V-pot 押下 %1</translation>
     </message>
 </context>
 <context>
@@ -19025,7 +19025,7 @@
     </message>
     <message>
         <source>%1 volume</source>
-        <translation type="unfinished">%1 の音量</translation>
+        <translation>%1 の音量</translation>
     </message>
 </context>
 <context>
@@ -19427,73 +19427,73 @@
     <name>NodeGraphEditor</name>
     <message>
         <source>Zoom out</source>
-        <translation type="unfinished">ズームアウト</translation>
+        <translation>ズームアウト</translation>
     </message>
     <message>
         <source>Zoom in</source>
-        <translation type="unfinished">ズームイン</translation>
+        <translation>ズームイン</translation>
     </message>
     <message>
         <source>Fit all</source>
-        <translation type="unfinished"></translation>
+        <translation>すべてフィット</translation>
     </message>
     <message>
         <source>Minimap</source>
-        <translation type="unfinished"></translation>
+        <translation>ミニマップ</translation>
     </message>
     <message>
         <source>Add node…</source>
-        <translation type="unfinished"></translation>
+        <translation>ノードを追加…</translation>
     </message>
     <message>
         <source>Paste</source>
-        <translation type="unfinished">貼り付け</translation>
+        <translation>貼り付け</translation>
     </message>
     <message>
         <source>Disconnect</source>
-        <translation type="unfinished"></translation>
+        <translation>切断</translation>
     </message>
     <message>
         <source>Select all</source>
-        <translation type="unfinished">すべて選択</translation>
+        <translation>すべて選択</translation>
     </message>
     <message>
         <source>Undo</source>
-        <translation type="unfinished">元に戻す</translation>
+        <translation>元に戻す</translation>
     </message>
     <message>
         <source>Redo</source>
-        <translation type="unfinished">やり直し</translation>
+        <translation>やり直し</translation>
     </message>
     <message>
         <source>Open inspector</source>
-        <translation type="unfinished"></translation>
+        <translation>インスペクターを開く</translation>
     </message>
     <message>
         <source>Copy</source>
-        <translation type="unfinished">コピー</translation>
+        <translation>コピー</translation>
     </message>
     <message>
         <source>Duplicate</source>
-        <translation type="unfinished">複製</translation>
+        <translation>複製</translation>
     </message>
     <message>
         <source>Delete</source>
-        <translation type="unfinished">削除</translation>
+        <translation>削除</translation>
     </message>
 </context>
 <context>
     <name>NodeInputControl</name>
     <message>
         <source>Randomize</source>
-        <translation type="unfinished"></translation>
+        <translation>ランダム化</translation>
     </message>
 </context>
 <context>
     <name>NodeMinimap</name>
     <message>
         <source>Empty</source>
-        <translation type="unfinished"></translation>
+        <translation>空</translation>
     </message>
 </context>
 <context>
@@ -19504,11 +19504,11 @@
     </message>
     <message>
         <source>Copied</source>
-        <translation type="unfinished">コピーしました</translation>
+        <translation>コピーしました</translation>
     </message>
     <message>
         <source>Copy message</source>
-        <translation type="unfinished"></translation>
+        <translation>メッセージをコピー</translation>
     </message>
 </context>
 <context>
@@ -19527,11 +19527,11 @@
     </message>
     <message>
         <source>No notifications yet</source>
-        <translation type="unfinished"></translation>
+        <translation>通知はまだありません</translation>
     </message>
     <message>
         <source>Messages about exports, downloads and errors show up here.</source>
-        <translation type="unfinished"></translation>
+        <translation>エクスポート、ダウンロード、エラーに関するメッセージがここに表示されます。</translation>
     </message>
 </context>
 <context>
@@ -19790,151 +19790,151 @@
     <name>PathActionChips</name>
     <message>
         <source>Pen</source>
-        <translation type="unfinished"></translation>
+        <translation>ペン</translation>
     </message>
     <message>
         <source>Open path</source>
-        <translation type="unfinished"></translation>
+        <translation>パスを開く</translation>
     </message>
     <message>
         <source>Close path</source>
-        <translation type="unfinished"></translation>
+        <translation>パスを閉じる</translation>
     </message>
     <message>
         <source>Done</source>
-        <translation type="unfinished">完了</translation>
+        <translation>完了</translation>
     </message>
 </context>
 <context>
     <name>PathEditSession</name>
     <message>
         <source>Close path</source>
-        <translation type="unfinished"></translation>
+        <translation>パスを閉じる</translation>
     </message>
     <message>
         <source>Move point</source>
-        <translation type="unfinished"></translation>
+        <translation>ポイントを移動</translation>
     </message>
     <message>
         <source>Edit handle</source>
-        <translation type="unfinished"></translation>
+        <translation>ハンドルを編集</translation>
     </message>
     <message>
         <source>Bend segment</source>
-        <translation type="unfinished"></translation>
+        <translation>セグメントを曲げる</translation>
     </message>
     <message>
         <source>Move path</source>
-        <translation type="unfinished"></translation>
+        <translation>パスを移動</translation>
     </message>
     <message>
         <source>Add point</source>
-        <translation type="unfinished">ポイントを追加</translation>
+        <translation>ポイントを追加</translation>
     </message>
     <message>
         <source>Convert point</source>
-        <translation type="unfinished"></translation>
+        <translation>ポイントを変換</translation>
     </message>
     <message>
         <source>Delete point</source>
-        <translation type="unfinished">ポイントを削除</translation>
+        <translation>ポイントを削除</translation>
     </message>
     <message>
         <source>Change point type</source>
-        <translation type="unfinished"></translation>
+        <translation>ポイントタイプを変更</translation>
     </message>
     <message>
         <source>Change path</source>
-        <translation type="unfinished"></translation>
+        <translation>パスを変更</translation>
     </message>
     <message>
         <source>Remove point</source>
-        <translation type="unfinished"></translation>
+        <translation>ポイントを削除</translation>
     </message>
 </context>
 <context>
     <name>PathEditor</name>
     <message>
         <source>Nudge points</source>
-        <translation type="unfinished"></translation>
+        <translation>ポイントをナッジ</translation>
     </message>
     <message>
         <source>Tap for a corner point, drag for a smooth one. Tap the first point to close.</source>
-        <translation type="unfinished"></translation>
+        <translation>タップでコーナーポイント、ドラッグでスムーズポイントを作成します。最初のポイントをタップして閉じます。</translation>
     </message>
     <message>
         <source>Click for a corner point, drag for a smooth one. Shift snaps to 45 degrees. Click the first point to close, Enter to finish, Esc to cancel.</source>
-        <translation type="unfinished"></translation>
+        <translation>クリックでコーナーポイント、ドラッグでスムーズポイントを作成します。Shift で 45 度にスナップします。最初のポイントをクリックして閉じ、Enter で完了、Esc でキャンセルします。</translation>
     </message>
     <message>
         <source>Click or drag to extend the path. Enter or Esc ends it, Backspace removes the last point.</source>
-        <translation type="unfinished"></translation>
+        <translation>クリックまたはドラッグしてパスを延長します。Enter または Esc で終了し、Backspace で最後のポイントを削除します。</translation>
     </message>
     <message>
         <source>Drag points and handles. Tap an edge to add a point, hold a point for more.</source>
-        <translation type="unfinished"></translation>
+        <translation>ポイントとハンドルをドラッグします。エッジをタップしてポイントを追加、ポイントを長押しすると詳細操作ができます。</translation>
     </message>
     <message>
         <source>Drag points and handles. Click an edge to add a point, Alt-click a point to switch corner and smooth, Alt-drag a handle to break it, Delete heals.</source>
-        <translation type="unfinished"></translation>
+        <translation>ポイントとハンドルをドラッグします。エッジをクリックしてポイントを追加、ポイントを Alt+クリックしてコーナーとスムーズを切り替え、ハンドルを Alt+ドラッグして分割、Delete で修復します。</translation>
     </message>
     <message>
         <source>This path is keyframed: edits are stored as a key at the playhead.</source>
-        <translation type="unfinished"></translation>
+        <translation>このパスはキーフレーム化されています: 編集は再生ヘッドのキーとして保存されます。</translation>
     </message>
     <message>
         <source>Move the playhead over the selected clip</source>
-        <translation type="unfinished">再生ヘッドを選択したクリップの上に移動してください</translation>
+        <translation>再生ヘッドを選択したクリップの上に移動してください</translation>
     </message>
 </context>
 <context>
     <name>PathPointBar</name>
     <message>
         <source>Delete</source>
-        <translation type="unfinished">削除</translation>
+        <translation>削除</translation>
     </message>
     <message>
         <source>Smooth</source>
-        <translation type="unfinished">スムーズ</translation>
+        <translation>スムーズ</translation>
     </message>
     <message>
         <source>Corner</source>
-        <translation type="unfinished"></translation>
+        <translation>コーナー</translation>
     </message>
     <message>
         <source>Break handles</source>
-        <translation type="unfinished"></translation>
+        <translation>ハンドルを分割</translation>
     </message>
     <message>
         <source>Heal</source>
-        <translation type="unfinished"></translation>
+        <translation>修復</translation>
     </message>
 </context>
 <context>
     <name>PathPointModeRow</name>
     <message>
         <source>Point type</source>
-        <translation type="unfinished"></translation>
+        <translation>ポイントタイプ</translation>
     </message>
     <message>
         <source>Corner</source>
-        <translation type="unfinished"></translation>
+        <translation>コーナー</translation>
     </message>
     <message>
         <source>Mirrored</source>
-        <translation type="unfinished"></translation>
+        <translation>ミラー</translation>
     </message>
     <message>
         <source>Aligned</source>
-        <translation type="unfinished"></translation>
+        <translation>整列</translation>
     </message>
     <message>
         <source>Free</source>
-        <translation type="unfinished">自由</translation>
+        <translation>自由</translation>
     </message>
     <message>
         <source>Smooth</source>
-        <translation type="unfinished">スムーズ</translation>
+        <translation>スムーズ</translation>
     </message>
 </context>
 <context>
@@ -20134,23 +20134,23 @@
     <name>PreferencesController</name>
     <message>
         <source>Choosing a folder isn’t supported on this device.</source>
-        <translation type="unfinished"></translation>
+        <translation>このデバイスではフォルダの選択はサポートされていません。</translation>
     </message>
     <message>
         <source>Choose a folder by its full path.</source>
-        <translation type="unfinished"></translation>
+        <translation>フルパスでフォルダを指定してください。</translation>
     </message>
     <message>
         <source>That folder doesn’t exist.</source>
-        <translation type="unfinished"></translation>
+        <translation>そのフォルダは存在しません。</translation>
     </message>
     <message>
         <source>That is Drift’s own cache. Choose another folder, or pick “In Drift’s cache”.</source>
-        <translation type="unfinished"></translation>
+        <translation>それは Drift 自身のキャッシュです。別のフォルダを選択するか、「Drift のキャッシュ内」を選んでください。</translation>
     </message>
     <message>
         <source>Drift can’t write to that folder.</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift はそのフォルダに書き込めません。</translation>
     </message>
     <message>
         <source>Faster preview takes effect after you restart Drift.</source>
@@ -20189,7 +20189,7 @@
     <name>Preview3DMode</name>
     <message>
         <source>Mouse looks · W/A/S/D move · Q/E down/up · Shift faster · Wheel speed (%1×) · Esc or click to finish</source>
-        <translation type="unfinished"></translation>
+        <translation>マウスで視点操作 · W/A/S/D で移動 · Q/E で下降/上昇 · Shift で高速 · ホイールで速度 (%1×) · Esc またはクリックで終了</translation>
     </message>
     <message>
         <source>W/A/S/D move · Q/E down/up · Shift faster · Wheel speed (%1×) · Esc or click to finish</source>
@@ -20318,11 +20318,11 @@ If playback stutters, try another.</source>
     <name>PreviewOsdGuidesButton</name>
     <message>
         <source>Guides</source>
-        <translation type="unfinished">ガイド</translation>
+        <translation>ガイド</translation>
     </message>
     <message>
         <source>Overlay safe areas and grids so titles and subjects stay framed.</source>
-        <translation type="unfinished"></translation>
+        <translation>セーフエリアとグリッドを重ねて、タイトルや被写体がフレーム内に収まるようにします。</translation>
     </message>
 </context>
 <context>
@@ -20348,7 +20348,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Fit and centre</source>
-        <translation type="unfinished"></translation>
+        <translation>フィットして中央揃え</translation>
     </message>
 </context>
 <context>
@@ -20366,11 +20366,11 @@ If playback stutters, try another.</source>
     <name>PreviewStatusLayer</name>
     <message>
         <source>Stale pre-render</source>
-        <translation type="unfinished"></translation>
+        <translation>古いプリレンダー</translation>
     </message>
     <message>
         <source>Pre-rendered</source>
-        <translation type="unfinished"></translation>
+        <translation>プリレンダー済み</translation>
     </message>
     <message>
         <source>Nothing to preview yet</source>
@@ -20730,7 +20730,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Edit package ↗</source>
-        <translation type="unfinished"></translation>
+        <translation>パッケージを編集 ↗</translation>
     </message>
     <message>
         <source>Package</source>
@@ -20978,8 +20978,8 @@ If playback stutters, try another.</source>
     </message>
     <message numerus="yes">
         <source>Relinked %n clip(s) to ProRes transcodes</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n 個のクリップを ProRes トランスコードに再リンクしました</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -20994,23 +20994,23 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>This project uses %1 effects, transitions or animations that aren’t installed (%2%3) — they won’t show. Open Extras to install them.</source>
-        <translation type="unfinished"></translation>
+        <translation>このプロジェクトはインストールされていない %1 個のエフェクト、トランジション、アニメーションを使用しています (%2%3) — これらは表示されません。インストールするには Extras を開いてください。</translation>
     </message>
     <message>
         <source>Not enough memory to save the project</source>
-        <translation type="unfinished"></translation>
+        <translation>プロジェクトを保存するのに十分なメモリがありません</translation>
     </message>
     <message>
         <source>Couldn’t save the project: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>プロジェクトを保存できませんでした: %1</translation>
     </message>
     <message>
         <source>Couldn’t save the project</source>
-        <translation type="unfinished"></translation>
+        <translation>プロジェクトを保存できませんでした</translation>
     </message>
     <message>
         <source>Project saved without its undo history: the history was too large to save</source>
-        <translation type="unfinished"></translation>
+        <translation>プロジェクトは元に戻す履歴なしで保存されました: 履歴が大きすぎて保存できませんでした</translation>
     </message>
     <message>
         <source>Couldn’t write %1</source>
@@ -21082,49 +21082,49 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>%1 files open from File › Import/Export…</source>
-        <translation type="unfinished"></translation>
+        <translation>ファイル › インポート/エクスポートから %1 個のファイルが開かれています…</translation>
     </message>
     <message numerus="yes">
         <source>Imported %1 — %n item(s) left out. See Import/Export for details.</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%1 をインポートしました — %n 個の項目が除外されました。詳細はインポート/エクスポートを参照してください。</numerusform>
         </translation>
     </message>
     <message>
         <source>Imported %1</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 をインポートしました</translation>
     </message>
     <message numerus="yes">
         <source>%n media file(s) could not be found.</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n 個のメディアファイルが見つかりませんでした。</numerusform>
         </translation>
     </message>
     <message>
         <source>%1 isn’t a project folder (there is no project.json in it)</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 はプロジェクトフォルダではありません (project.json がありません)</translation>
     </message>
     <message numerus="yes">
         <source>Project folder loaded, but %n media file(s) could not be found</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>プロジェクトフォルダを読み込みましたが、%n 個のメディアファイルが見つかりませんでした</numerusform>
         </translation>
     </message>
     <message>
         <source>Project folder loaded</source>
-        <translation type="unfinished"></translation>
+        <translation>プロジェクトフォルダを読み込みました</translation>
     </message>
     <message>
         <source>Detach generated items</source>
-        <translation type="unfinished"></translation>
+        <translation>生成項目を切り離す</translation>
     </message>
     <message>
         <source>Detach clip</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップを切り離す</translation>
     </message>
     <message>
         <source>Exported %1</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 をエクスポートしました</translation>
     </message>
     <message>
         <source>No recovery file found</source>
@@ -21143,197 +21143,197 @@ If playback stutters, try another.</source>
     <name>ProjectFolderBanner</name>
     <message>
         <source>Project folder — %1</source>
-        <translation type="unfinished"></translation>
+        <translation>プロジェクトフォルダ — %1</translation>
     </message>
     <message>
         <source>Dismiss</source>
-        <translation type="unfinished">閉じる</translation>
+        <translation>閉じる</translation>
     </message>
 </context>
 <context>
     <name>ProjectFolderController</name>
     <message>
         <source>%1 was changed on disk while you edited it; the version on disk was kept and yours is in .drift/conflicts</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 は編集中にディスク上で変更されました。ディスク上のバージョンが保持され、あなたの変更は .drift/conflicts に保存されています</translation>
     </message>
     <message numerus="yes">
         <source> and %n more</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform> および他 %n 件</numerusform>
         </translation>
     </message>
     <message>
         <source>The project folder has no project.json (moved or deleted?)</source>
-        <translation type="unfinished"></translation>
+        <translation>プロジェクトフォルダに project.json がありません (移動または削除された可能性があります)</translation>
     </message>
     <message>
         <source>External edit: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>外部編集: %1</translation>
     </message>
     <message>
         <source>Template render finished</source>
-        <translation type="unfinished"></translation>
+        <translation>テンプレートのレンダーが完了しました</translation>
     </message>
     <message>
         <source>Template render failed</source>
-        <translation type="unfinished"></translation>
+        <translation>テンプレートのレンダーに失敗しました</translation>
     </message>
     <message>
         <source>Could not start the renderer</source>
-        <translation type="unfinished"></translation>
+        <translation>レンダラーを起動できませんでした</translation>
     </message>
     <message>
         <source>Rendering a template needs a desktop build</source>
-        <translation type="unfinished"></translation>
+        <translation>テンプレートのレンダーにはデスクトップ版が必要です</translation>
     </message>
     <message>
         <source>%1 already exists and isn’t empty</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 はすでに存在し、空ではありません</translation>
     </message>
     <message>
         <source>Saved as project folder %1</source>
-        <translation type="unfinished"></translation>
+        <translation>プロジェクトフォルダ %1 として保存しました</translation>
     </message>
 </context>
 <context>
     <name>ProjectHealthDialog</name>
     <message>
         <source>Missing media</source>
-        <translation type="unfinished"></translation>
+        <translation>見つからないメディア</translation>
     </message>
     <message>
         <source>Missing asset</source>
-        <translation type="unfinished"></translation>
+        <translation>見つからないアセット</translation>
     </message>
     <message>
         <source>Asset mismatch</source>
-        <translation type="unfinished"></translation>
+        <translation>アセットの不一致</translation>
     </message>
     <message>
         <source>Past end of media</source>
-        <translation type="unfinished"></translation>
+        <translation>メディアの終端を超過</translation>
     </message>
     <message>
         <source>Orphaned effect</source>
-        <translation type="unfinished"></translation>
+        <translation>孤立したエフェクト</translation>
     </message>
     <message>
         <source>Broken link</source>
-        <translation type="unfinished"></translation>
+        <translation>壊れたリンク</translation>
     </message>
     <message>
         <source>Dangling transition</source>
-        <translation type="unfinished"></translation>
+        <translation>ぶら下がったトランジション</translation>
     </message>
     <message>
         <source>Empty lane</source>
-        <translation type="unfinished"></translation>
+        <translation>空のレーン</translation>
     </message>
     <message>
         <source>Overlap</source>
-        <translation type="unfinished">オーバーラップ</translation>
+        <translation>オーバーラップ</translation>
     </message>
     <message>
         <source>Unused asset</source>
-        <translation type="unfinished"></translation>
+        <translation>未使用のアセット</translation>
     </message>
     <message>
         <source>Project health</source>
-        <translation type="unfinished"></translation>
+        <translation>プロジェクトの健全性</translation>
     </message>
     <message>
         <source>Close</source>
-        <translation type="unfinished">閉じる</translation>
+        <translation>閉じる</translation>
     </message>
     <message numerus="yes">
         <source>Relinked %n file(s), %1 still missing</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n 個のファイルを再リンクしました。%1 個はまだ見つかりません</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>Relinked %n file(s)</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>%n 個のファイルを再リンクしました</numerusform>
         </translation>
     </message>
     <message>
         <source>Search folder for missing media</source>
-        <translation type="unfinished"></translation>
+        <translation>見つからないメディアをフォルダで検索</translation>
     </message>
     <message>
         <source>Remove unused assets</source>
-        <translation type="unfinished"></translation>
+        <translation>未使用のアセットを削除</translation>
     </message>
     <message>
         <source>Remove</source>
-        <translation type="unfinished">削除</translation>
+        <translation>削除</translation>
     </message>
     <message numerus="yes">
         <source>Removed %n asset(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n 個のアセットを削除しました</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>These %n asset(s) are not used by any clip. Removing them can be undone.</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>これらの %n 個のアセットはどのクリップでも使用されていません。削除は元に戻せます。</numerusform>
         </translation>
     </message>
     <message>
         <source>Relink folder</source>
-        <translation type="unfinished"></translation>
+        <translation>フォルダを再リンク</translation>
     </message>
     <message>
         <source>Relink</source>
-        <translation type="unfinished">再リンク</translation>
+        <translation>再リンク</translation>
     </message>
     <message>
         <source>Missing files under the old folder are pointed at the same place under the new one.</source>
-        <translation type="unfinished"></translation>
+        <translation>古いフォルダ内の見つからないファイルは、新しいフォルダ内の同じ場所を指すようになります。</translation>
     </message>
     <message>
         <source>Old folder</source>
-        <translation type="unfinished"></translation>
+        <translation>古いフォルダ</translation>
     </message>
     <message>
         <source>D:/footage</source>
-        <translation type="unfinished"></translation>
+        <translation>D:/footage</translation>
     </message>
     <message>
         <source>New folder</source>
-        <translation type="unfinished">新しいフォルダー</translation>
+        <translation>新しいフォルダー</translation>
     </message>
     <message>
         <source>Browse…</source>
-        <translation type="unfinished"></translation>
+        <translation>参照…</translation>
     </message>
     <message>
         <source>No problems found.</source>
-        <translation type="unfinished"></translation>
+        <translation>問題は見つかりませんでした。</translation>
     </message>
     <message numerus="yes">
         <source>%n finding(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n 件の検出結果</numerusform>
         </translation>
     </message>
     <message>
         <source>(first %1 listed)</source>
-        <translation type="unfinished"></translation>
+        <translation>(最初の %1 件を表示)</translation>
     </message>
     <message>
         <source>Remove unused assets…</source>
-        <translation type="unfinished"></translation>
+        <translation>未使用のアセットを削除…</translation>
     </message>
     <message>
         <source>Relink folder…</source>
-        <translation type="unfinished"></translation>
+        <translation>フォルダを再リンク…</translation>
     </message>
     <message>
         <source>Search folder for missing media…</source>
-        <translation type="unfinished"></translation>
+        <translation>見つからないメディアをフォルダで検索…</translation>
     </message>
 </context>
 <context>
@@ -21457,47 +21457,47 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Select a clip to…</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップを選択して…</translation>
     </message>
     <message>
         <source>Captions</source>
-        <translation type="unfinished"></translation>
+        <translation>キャプション</translation>
     </message>
     <message>
         <source>Open the subtitle cues to generate or edit captions</source>
-        <translation type="unfinished"></translation>
+        <translation>字幕キューを開いてキャプションを生成または編集します</translation>
     </message>
     <message>
         <source>Speed</source>
-        <translation type="unfinished">速度</translation>
+        <translation>速度</translation>
     </message>
     <message>
         <source>Select the clip at the playhead and open its Speed tab</source>
-        <translation type="unfinished"></translation>
+        <translation>再生ヘッドのクリップを選択し、速度タブを開きます</translation>
     </message>
     <message>
         <source>Look</source>
-        <translation type="unfinished"></translation>
+        <translation>ルック</translation>
     </message>
     <message>
         <source>Select the clip at the playhead and open its Effects tab</source>
-        <translation type="unfinished"></translation>
+        <translation>再生ヘッドのクリップを選択し、エフェクトタブを開きます</translation>
     </message>
     <message>
         <source>Text</source>
-        <translation type="unfinished">テキスト</translation>
+        <translation>テキスト</translation>
     </message>
     <message>
         <source>Select the clip at the playhead and open its Text tab</source>
-        <translation type="unfinished"></translation>
+        <translation>再生ヘッドのクリップを選択し、テキストタブを開きます</translation>
     </message>
     <message>
         <source>Background</source>
-        <translation type="unfinished">背景</translation>
+        <translation>背景</translation>
     </message>
     <message>
         <source>Open Masking to remove or replace the background</source>
-        <translation type="unfinished"></translation>
+        <translation>マスキングを開いて背景を除去または置き換えます</translation>
     </message>
 </context>
 <context>
@@ -21508,7 +21508,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Name, notes and basic details of the clip.</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップの名前、メモ、基本情報です。</translation>
     </message>
     <message>
         <source>Text</source>
@@ -21516,7 +21516,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Edit the words, font, colour and animation.</source>
-        <translation type="unfinished"></translation>
+        <translation>テキスト、フォント、色、アニメーションを編集します。</translation>
     </message>
     <message>
         <source>Shape</source>
@@ -21524,7 +21524,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Fill, outline and corners of the shape.</source>
-        <translation type="unfinished"></translation>
+        <translation>シェイプの塗り、アウトライン、コーナーです。</translation>
     </message>
     <message>
         <source>Motion</source>
@@ -21532,7 +21532,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Edit the animated vector graphic.</source>
-        <translation type="unfinished"></translation>
+        <translation>アニメーション付きベクターグラフィックを編集します。</translation>
     </message>
     <message>
         <source>3D Model</source>
@@ -21540,7 +21540,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Position and light the 3D model.</source>
-        <translation type="unfinished"></translation>
+        <translation>3D モデルの配置とライティングを行います。</translation>
     </message>
     <message>
         <source>PDF</source>
@@ -21548,7 +21548,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Choose the pages to show.</source>
-        <translation type="unfinished"></translation>
+        <translation>表示するページを選択します。</translation>
     </message>
     <message>
         <source>Procedural</source>
@@ -21556,15 +21556,15 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Adjust the generated visual.</source>
-        <translation type="unfinished"></translation>
+        <translation>生成されたビジュアルを調整します。</translation>
     </message>
     <message>
         <source>Generator</source>
-        <translation type="unfinished"></translation>
+        <translation>ジェネレーター</translation>
     </message>
     <message>
         <source>Adjust the generated picture.</source>
-        <translation type="unfinished"></translation>
+        <translation>生成された画像を調整します。</translation>
     </message>
     <message>
         <source>Subtitles</source>
@@ -21572,7 +21572,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Edit caption lines and their timing.</source>
-        <translation type="unfinished"></translation>
+        <translation>キャプションの行とタイミングを編集します。</translation>
     </message>
     <message>
         <source>Transform</source>
@@ -21580,7 +21580,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Move, scale, rotate and crop the clip on the canvas.</source>
-        <translation type="unfinished"></translation>
+        <translation>キャンバス上でクリップを移動、拡大縮小、回転、クロップします。</translation>
     </message>
     <message>
         <source>Camera</source>
@@ -21588,7 +21588,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Pan, zoom and move the viewpoint.</source>
-        <translation type="unfinished"></translation>
+        <translation>視点をパン、ズーム、移動します。</translation>
     </message>
     <message>
         <source>Stabilization</source>
@@ -21596,7 +21596,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Smooth out shaky handheld footage.</source>
-        <translation type="unfinished"></translation>
+        <translation>手ぶれした手持ち映像を滑らかにします。</translation>
     </message>
     <message>
         <source>Animation</source>
@@ -21604,7 +21604,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Add intro, outro and looping motion.</source>
-        <translation type="unfinished"></translation>
+        <translation>イントロ、アウトロ、ループモーションを追加します。</translation>
     </message>
     <message>
         <source>Audio</source>
@@ -21612,7 +21612,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Volume, fades, noise removal and ducking.</source>
-        <translation type="unfinished"></translation>
+        <translation>音量、フェード、ノイズ除去、ダッキングです。</translation>
     </message>
     <message>
         <source>Speed</source>
@@ -21620,7 +21620,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Slow down, speed up, reverse or ramp the speed.</source>
-        <translation type="unfinished"></translation>
+        <translation>スローダウン、スピードアップ、逆再生、速度変化を行います。</translation>
     </message>
     <message>
         <source>Blending</source>
@@ -21628,7 +21628,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Opacity and how the clip mixes with layers below.</source>
-        <translation type="unfinished"></translation>
+        <translation>不透明度と、下のレイヤーとの合成方法です。</translation>
     </message>
     <message>
         <source>Masks</source>
@@ -21636,7 +21636,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Show only part of the clip, or remove its background.</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップの一部だけを表示するか、背景を除去します。</translation>
     </message>
     <message>
         <source>Effects</source>
@@ -21644,7 +21644,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Filters, blurs and colour looks on this clip.</source>
-        <translation type="unfinished"></translation>
+        <translation>このクリップのフィルター、ブラー、カラールックスです。</translation>
     </message>
     <message>
         <source>Audio FX</source>
@@ -21652,7 +21652,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Echo, EQ and other sound effects.</source>
-        <translation type="unfinished"></translation>
+        <translation>エコー、EQ、その他のサウンドエフェクトです。</translation>
     </message>
     <message>
         <source>Transition</source>
@@ -21660,15 +21660,15 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>How this clip blends into the next one.</source>
-        <translation type="unfinished"></translation>
+        <translation>このクリップが次のクリップへどのようにブレンドされるかです。</translation>
     </message>
     <message>
         <source>Move the playhead over a clip first</source>
-        <translation type="unfinished"></translation>
+        <translation>先に再生ヘッドをクリップ上に移動してください</translation>
     </message>
     <message>
         <source>The clip at the playhead has no %1 tab</source>
-        <translation type="unfinished"></translation>
+        <translation>再生ヘッドのクリップには %1 タブがありません</translation>
     </message>
     <message>
         <source>Select a clip to edit its %1</source>
@@ -21695,11 +21695,11 @@ If playback stutters, try another.</source>
     <name>PropertiesSuggestionStrip</name>
     <message>
         <source>Do it</source>
-        <translation type="unfinished"></translation>
+        <translation>実行</translation>
     </message>
     <message>
         <source>Not now</source>
-        <translation type="unfinished">後で</translation>
+        <translation>後で</translation>
     </message>
 </context>
 <context>
@@ -21722,7 +21722,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Reset %1</source>
-        <translation type="unfinished">%1 をリセット</translation>
+        <translation>%1 をリセット</translation>
     </message>
     <message>
         <source>Easing: %1 — click to change</source>
@@ -21988,51 +21988,51 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>The archive has no definition.json or manifest.xml, so it is not a Premiere motion graphics template.</source>
-        <translation type="unfinished"></translation>
+        <translation>アーカイブに definition.json または manifest.xml がないため、Premiere のモーショングラフィックステンプレートではありません。</translation>
     </message>
     <message>
         <source>The template size was not found; 1920x1080 was assumed.</source>
-        <translation type="unfinished"></translation>
+        <translation>テンプレートのサイズが見つからなかったため、1920x1080 と仮定しました。</translation>
     </message>
     <message>
         <source>The template frame rate was not found; 30 fps was assumed.</source>
-        <translation type="unfinished"></translation>
+        <translation>テンプレートのフレームレートが見つからなかったため、30 fps と仮定しました。</translation>
     </message>
     <message>
         <source>The template duration was not found; 5 seconds was assumed.</source>
-        <translation type="unfinished"></translation>
+        <translation>テンプレートの長さが見つからなかったため、5 秒と仮定しました。</translation>
     </message>
     <message>
         <source>The bundled Premiere project is imported as tracks. Its effects, transitions and keyframes are not reproduced.</source>
-        <translation type="unfinished"></translation>
+        <translation>同梱の Premiere プロジェクトはトラックとしてインポートされます。そのエフェクト、トランジション、キーフレームは再現されません。</translation>
     </message>
     <message>
         <source>Text properties are not applied when the template bundles a Premiere project.</source>
-        <translation type="unfinished"></translation>
+        <translation>テンプレートが Premiere プロジェクトを同梱している場合、テキストプロパティは適用されません。</translation>
     </message>
     <message>
         <source>Media files are added to the bin only, not placed on the timeline.</source>
-        <translation type="unfinished"></translation>
+        <translation>メディアファイルはビンに追加されるだけで、タイムラインには配置されません。</translation>
     </message>
     <message>
         <source>Text is placed at a guessed position and size. The template&apos;s layout, font weight and animation are not reproduced.</source>
-        <translation type="unfinished"></translation>
+        <translation>テキストは推測された位置とサイズで配置されます。テンプレートのレイアウト、フォントの太さ、アニメーションは再現されません。</translation>
     </message>
     <message>
         <source>Image controls are not applied.</source>
-        <translation type="unfinished"></translation>
+        <translation>画像コントロールは適用されません。</translation>
     </message>
     <message>
         <source>Controls of type &quot;%1&quot; are not applied.</source>
-        <translation type="unfinished"></translation>
+        <translation>タイプ「%1」のコントロールは適用されません。</translation>
     </message>
     <message>
         <source>The template size and frame rate are applied only to an empty project.</source>
-        <translation type="unfinished"></translation>
+        <translation>テンプレートのサイズとフレームレートは、空のプロジェクトにのみ適用されます。</translation>
     </message>
     <message>
         <source>The template has no text or media that this import can use.</source>
-        <translation type="unfinished"></translation>
+        <translation>テンプレートには、このインポートで使用できるテキストやメディアがありません。</translation>
     </message>
     <message>
         <source>Could not open file: %1</source>
@@ -22124,138 +22124,138 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Release to delete</source>
-        <translation type="unfinished"></translation>
+        <translation>離して削除</translation>
     </message>
     <message>
         <source>In %1 → Out %2</source>
-        <translation type="unfinished">入力 %1 → 出力 %2</translation>
+        <translation>入力 %1 → 出力 %2</translation>
     </message>
     <message>
         <source>Note %1 (ch %2)</source>
-        <translation type="unfinished"></translation>
+        <translation>ノート %1 (ch %2)</translation>
     </message>
     <message>
         <source>Pitch bend (ch %1)</source>
-        <translation type="unfinished"></translation>
+        <translation>ピッチベンド (ch %1)</translation>
     </message>
     <message>
         <source>NRPN %1 (ch %2)</source>
-        <translation type="unfinished"></translation>
+        <translation>NRPN %1 (ch %2)</translation>
     </message>
     <message>
         <source>CC %1 fine (ch %2)</source>
-        <translation type="unfinished"></translation>
+        <translation>CC %1 ファイン (ch %2)</translation>
     </message>
     <message>
         <source>CC %1 (ch %2)</source>
-        <translation type="unfinished"></translation>
+        <translation>CC %1 (ch %2)</translation>
     </message>
     <message>
         <source>Fader %1</source>
-        <translation type="unfinished"></translation>
+        <translation>フェーダー %1</translation>
     </message>
     <message>
         <source>V-pot %1</source>
-        <translation type="unfinished"></translation>
+        <translation>V-pot %1</translation>
     </message>
     <message>
         <source>Master fader</source>
-        <translation type="unfinished"></translation>
+        <translation>マスターフェーダー</translation>
     </message>
     <message>
         <source>Jog wheel</source>
-        <translation type="unfinished"></translation>
+        <translation>ジョグホイール</translation>
     </message>
     <message>
         <source>Select %1</source>
-        <translation type="unfinished">%1 を選択</translation>
+        <translation>%1 を選択</translation>
     </message>
     <message>
         <source>Mute %1</source>
-        <translation type="unfinished"></translation>
+        <translation>ミュート %1</translation>
     </message>
     <message>
         <source>Solo %1</source>
-        <translation type="unfinished"></translation>
+        <translation>ソロ %1</translation>
     </message>
     <message>
         <source>Rec %1</source>
-        <translation type="unfinished"></translation>
+        <translation>録画 %1</translation>
     </message>
     <message>
         <source>Play</source>
-        <translation type="unfinished">再生</translation>
+        <translation>再生</translation>
     </message>
     <message>
         <source>Stop</source>
-        <translation type="unfinished">停止</translation>
+        <translation>停止</translation>
     </message>
     <message>
         <source>Step back</source>
-        <translation type="unfinished"></translation>
+        <translation>ステップバック</translation>
     </message>
     <message>
         <source>Step forward</source>
-        <translation type="unfinished"></translation>
+        <translation>ステップフォワード</translation>
     </message>
     <message>
         <source>%1 trackball X</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 トラックボール X</translation>
     </message>
     <message>
         <source>%1 trackball Y</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 トラックボール Y</translation>
     </message>
     <message>
         <source>%1 ring</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 リング</translation>
     </message>
     <message>
         <source>Look pad X</source>
-        <translation type="unfinished"></translation>
+        <translation>ルックパッド X</translation>
     </message>
     <message>
         <source>Look pad Y</source>
-        <translation type="unfinished"></translation>
+        <translation>ルックパッド Y</translation>
     </message>
     <message>
         <source>Gyro yaw</source>
-        <translation type="unfinished"></translation>
+        <translation>ジャイロヨー</translation>
     </message>
     <message>
         <source>Gyro pitch</source>
-        <translation type="unfinished"></translation>
+        <translation>ジャイロピッチ</translation>
     </message>
     <message>
         <source>Not a valid VEGAS Pro project file</source>
-        <translation type="unfinished"></translation>
+        <translation>有効な VEGAS Pro プロジェクトファイルではありません</translation>
     </message>
     <message>
         <source>The VEGAS Pro project header is corrupted</source>
-        <translation type="unfinished"></translation>
+        <translation>VEGAS Pro プロジェクトのヘッダーが破損しています</translation>
     </message>
     <message>
         <source>No timeline tracks found in the VEGAS Pro project</source>
-        <translation type="unfinished"></translation>
+        <translation>VEGAS Pro プロジェクトにタイムライントラックが見つかりません</translation>
     </message>
     <message>
         <source>ZIP archive is empty</source>
-        <translation type="unfinished"></translation>
+        <translation>ZIP アーカイブが空です</translation>
     </message>
 </context>
 <context>
     <name>QuickAddPopup</name>
     <message>
         <source>Add and connect…</source>
-        <translation type="unfinished"></translation>
+        <translation>追加して接続…</translation>
     </message>
     <message>
         <source>Search nodes…</source>
-        <translation type="unfinished"></translation>
+        <translation>ノードを検索…</translation>
     </message>
     <message>
         <source>No matching nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>一致するノードはありません</translation>
     </message>
 </context>
 <context>
@@ -22308,267 +22308,267 @@ If playback stutters, try another.</source>
     <name>QuickSetupAgenticPage</name>
     <message>
         <source>None</source>
-        <translation type="unfinished">なし</translation>
+        <translation>なし</translation>
     </message>
     <message>
         <source>Hide the AI workspaces and the Ask button</source>
-        <translation type="unfinished"></translation>
+        <translation>AI ワークスペースと Ask ボタンを非表示にする</translation>
     </message>
     <message>
         <source>Some</source>
-        <translation type="unfinished"></translation>
+        <translation>少し</translation>
     </message>
     <message>
         <source>Keep AI tools and Ask within reach</source>
-        <translation type="unfinished"></translation>
+        <translation>AI ツールと Ask を使いやすい位置に保つ</translation>
     </message>
     <message>
         <source>Lots</source>
-        <translation type="unfinished"></translation>
+        <translation>多く</translation>
     </message>
     <message>
         <source>AI agents are part of how I edit</source>
-        <translation type="unfinished"></translation>
+        <translation>AI エージェントは編集作業の一部です</translation>
     </message>
     <message>
         <source>Will you work with AI agents?</source>
-        <translation type="unfinished"></translation>
+        <translation>AI エージェントと一緒に作業しますか?</translation>
     </message>
     <message>
         <source>Drift can be driven by assistants such as Claude through MCP. Choose how much of that to show.</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift は MCP を通じて Claude などのアシスタントから操作できます。どこまで表示するかを選択してください。</translation>
     </message>
 </context>
 <context>
     <name>QuickSetupDownloads</name>
     <message>
         <source>Needs a newer version of Drift.</source>
-        <translation type="unfinished">より新しいバージョンの Drift が必要です。</translation>
+        <translation>より新しいバージョンの Drift が必要です。</translation>
     </message>
     <message>
         <source>Not available in the download store.</source>
-        <translation type="unfinished">ダウンロードストアでは利用できません。</translation>
+        <translation>ダウンロードストアでは利用できません。</translation>
     </message>
     <message>
         <source>The download failed.</source>
-        <translation type="unfinished">ダウンロードに失敗しました。</translation>
+        <translation>ダウンロードに失敗しました。</translation>
     </message>
 </context>
 <context>
     <name>QuickSetupExperiencePage</name>
     <message>
         <source>First time</source>
-        <translation type="unfinished"></translation>
+        <translation>初めて</translation>
     </message>
     <message>
         <source>Fewer workspaces, labelled tabs and hints as you go</source>
-        <translation type="unfinished"></translation>
+        <translation>ワークスペースを減らし、タブにラベルを付け、操作のヒントを表示します</translation>
     </message>
     <message>
         <source>Some experience</source>
-        <translation type="unfinished"></translation>
+        <translation>多少の経験あり</translation>
     </message>
     <message>
         <source>All the usual tools, labels and hints</source>
-        <translation type="unfinished"></translation>
+        <translation>通常のツール、ラベル、ヒントをすべて表示します</translation>
     </message>
     <message>
         <source>Pro</source>
-        <translation type="unfinished"></translation>
+        <translation>プロ</translation>
     </message>
     <message>
         <source>Every workspace, compact tabs and no hints</source>
-        <translation type="unfinished"></translation>
+        <translation>すべてのワークスペース、コンパクトなタブ、ヒントなし</translation>
     </message>
     <message>
         <source>How much editing have you done?</source>
-        <translation type="unfinished"></translation>
+        <translation>これまでどのくらい編集をしてきましたか?</translation>
     </message>
     <message>
         <source>This decides how much Drift shows at first. Anything hidden stays reachable from search (Ctrl+K) and in Settings.</source>
-        <translation type="unfinished"></translation>
+        <translation>これは最初に Drift がどこまで表示するかを決めます。非表示にしたものも検索 (Ctrl+K) と設定からアクセスできます。</translation>
     </message>
 </context>
 <context>
     <name>QuickSetupFinishPage</name>
     <message>
         <source>YouTube</source>
-        <translation type="unfinished">YouTube</translation>
+        <translation>YouTube</translation>
     </message>
     <message>
         <source>Shorts</source>
-        <translation type="unfinished"></translation>
+        <translation>ショート</translation>
     </message>
     <message>
         <source>Films</source>
-        <translation type="unfinished"></translation>
+        <translation>映画</translation>
     </message>
     <message>
         <source>Podcasts</source>
-        <translation type="unfinished"></translation>
+        <translation>ポッドキャスト</translation>
     </message>
     <message>
         <source>Tutorials</source>
-        <translation type="unfinished"></translation>
+        <translation>チュートリアル</translation>
     </message>
     <message>
         <source>First time</source>
-        <translation type="unfinished"></translation>
+        <translation>初めて</translation>
     </message>
     <message>
         <source>Some experience</source>
-        <translation type="unfinished"></translation>
+        <translation>多少の経験あり</translation>
     </message>
     <message>
         <source>Pro</source>
-        <translation type="unfinished"></translation>
+        <translation>プロ</translation>
     </message>
     <message>
         <source>Start a YouTube project</source>
-        <translation type="unfinished"></translation>
+        <translation>YouTube プロジェクトを開始</translation>
     </message>
     <message>
         <source>Start a vertical project</source>
-        <translation type="unfinished"></translation>
+        <translation>縦向きプロジェクトを開始</translation>
     </message>
     <message>
         <source>Start a widescreen project</source>
-        <translation type="unfinished"></translation>
+        <translation>ワイドスクリーンプロジェクトを開始</translation>
     </message>
     <message>
         <source>Start a podcast project</source>
-        <translation type="unfinished"></translation>
+        <translation>ポッドキャストプロジェクトを開始</translation>
     </message>
     <message>
         <source>Start a tutorial project</source>
-        <translation type="unfinished"></translation>
+        <translation>チュートリアルプロジェクトを開始</translation>
     </message>
     <message>
         <source>You&apos;re all set</source>
-        <translation type="unfinished">準備が整いました</translation>
+        <translation>準備が整いました</translation>
     </message>
     <message>
         <source>Your Drift: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>あなたの Drift: %1</translation>
     </message>
     <message>
         <source>Open the editor</source>
-        <translation type="unfinished"></translation>
+        <translation>エディターを開く</translation>
     </message>
     <message>
         <source>Add-ons installed</source>
-        <translation type="unfinished"></translation>
+        <translation>アドオンのインストール完了</translation>
     </message>
     <message>
         <source>Installing add-ons: %1 of %2</source>
-        <translation type="unfinished"></translation>
+        <translation>アドオンをインストール中: %2 中 %1</translation>
     </message>
     <message>
         <source>You can continue now. Downloads carry on in the editor.</source>
-        <translation type="unfinished"></translation>
+        <translation>今すぐ続行できます。ダウンロードはエディター内で継続されます。</translation>
     </message>
     <message>
         <source>Couldn&apos;t reach the download store. Until the essentials are installed the editor will be missing basic effects, transitions and fonts. You can install them later from Extras.</source>
-        <translation type="unfinished">ダウンロードストアに接続できませんでした。必須アドオンがインストールされるまで、エディターでは基本エフェクト、トランジション、フォントが欠けます。後で「エクストラ」からインストールできます。</translation>
+        <translation>ダウンロードストアに接続できませんでした。必須アドオンがインストールされるまで、エディターでは基本エフェクト、トランジション、フォントが欠けます。後で「エクストラ」からインストールできます。</translation>
     </message>
     <message>
         <source>Some packs didn&apos;t install. Until they are, the editor will be missing basic effects, transitions and fonts. You can install them later from Extras.</source>
-        <translation type="unfinished">一部のパックがインストールされませんでした。インストールされるまで、エディターでは基本エフェクト、トランジション、フォントが欠けます。後で「エクストラ」からインストールできます。</translation>
+        <translation>一部のパックがインストールされませんでした。インストールされるまで、エディターでは基本エフェクト、トランジション、フォントが欠けます。後で「エクストラ」からインストールできます。</translation>
     </message>
     <message>
         <source>Retry</source>
-        <translation type="unfinished">再試行</translation>
+        <translation>再試行</translation>
     </message>
     <message>
         <source>Hide details</source>
-        <translation type="unfinished"></translation>
+        <translation>詳細を非表示</translation>
     </message>
     <message>
         <source>Show details</source>
-        <translation type="unfinished"></translation>
+        <translation>詳細を表示</translation>
     </message>
     <message>
         <source>Optional</source>
-        <translation type="unfinished">オプション</translation>
+        <translation>オプション</translation>
     </message>
     <message>
         <source>Drift will restart to apply the interface size. Downloads still running will stop and can be resumed from Extras.</source>
-        <translation type="unfinished"></translation>
+        <translation>インターフェースサイズを適用するため Drift を再起動します。実行中のダウンロードは停止し、Extras から再開できます。</translation>
     </message>
     <message>
         <source>Drift will restart to apply the interface size.</source>
-        <translation type="unfinished"></translation>
+        <translation>インターフェースサイズを適用するため Drift を再起動します。</translation>
     </message>
     <message>
         <source>Just open the editor</source>
-        <translation type="unfinished"></translation>
+        <translation>エディターを開くだけ</translation>
     </message>
     <message>
         <source>Questions or ideas?</source>
-        <translation type="unfinished"></translation>
+        <translation>質問やアイデアはありますか?</translation>
     </message>
     <message>
         <source>Join our Discord</source>
-        <translation type="unfinished">Discord に参加</translation>
+        <translation>Discord に参加</translation>
     </message>
     <message>
         <source>If Drift crashes, it sends an error report to help fix it. No project files or media are included. You can turn this off in Settings.</source>
-        <translation type="unfinished">Drift がクラッシュした場合、問題の修正に役立てるためエラーレポートを送信します。プロジェクトファイルやメディアは含まれません。この設定は「設定」でオフにできます。</translation>
+        <translation>Drift がクラッシュした場合、問題の修正に役立てるためエラーレポートを送信します。プロジェクトファイルやメディアは含まれません。この設定は「設定」でオフにできます。</translation>
     </message>
 </context>
 <context>
     <name>QuickSetupMakePage</name>
     <message>
         <source>YouTube videos</source>
-        <translation type="unfinished"></translation>
+        <translation>YouTube 動画</translation>
     </message>
     <message>
         <source>Long videos in widescreen</source>
-        <translation type="unfinished"></translation>
+        <translation>ワイドスクリーンの長尺動画</translation>
     </message>
     <message>
         <source>Shorts and Reels</source>
-        <translation type="unfinished"></translation>
+        <translation>ショートとリール</translation>
     </message>
     <message>
         <source>Vertical videos for phones</source>
-        <translation type="unfinished"></translation>
+        <translation>スマートフォン向けの縦向き動画</translation>
     </message>
     <message>
         <source>Films</source>
-        <translation type="unfinished"></translation>
+        <translation>映画</translation>
     </message>
     <message>
         <source>Cinematic edits and color grading</source>
-        <translation type="unfinished"></translation>
+        <translation>映画的な編集とカラーグレーディング</translation>
     </message>
     <message>
         <source>Podcasts</source>
-        <translation type="unfinished"></translation>
+        <translation>ポッドキャスト</translation>
     </message>
     <message>
         <source>Talking heads, captions and clean audio</source>
-        <translation type="unfinished"></translation>
+        <translation>トーキングヘッド、キャプション、クリーンな音声</translation>
     </message>
     <message>
         <source>Tutorials</source>
-        <translation type="unfinished"></translation>
+        <translation>チュートリアル</translation>
     </message>
     <message>
         <source>Screen recordings and walkthroughs</source>
-        <translation type="unfinished"></translation>
+        <translation>画面録画とウォークスルー</translation>
     </message>
     <message>
         <source>What do you make?</source>
-        <translation type="unfinished"></translation>
+        <translation>何を作りますか?</translation>
     </message>
     <message>
         <source>Drift sets up new projects, the workspace and suggested add-ons to match. You can skip this and change it later in Settings.</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift はそれに合わせて新しいプロジェクト、ワークスペース、推奨アドオンを設定します。これをスキップして後で設定から変更することもできます。</translation>
     </message>
     <message>
         <source>Skip</source>
-        <translation type="unfinished">スキップ</translation>
+        <translation>スキップ</translation>
     </message>
 </context>
 <context>
@@ -22590,7 +22590,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Drift looks cramped or oversized at this screen resolution. We picked a size that fits; change it if you like.</source>
-        <translation type="unfinished"></translation>
+        <translation>この画面解像度では Drift が窮屈または大きすぎるように見えます。合うサイズを選びました。必要に応じて変更してください。</translation>
     </message>
     <message>
         <source>Windows</source>
@@ -22620,7 +22620,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Choose how Drift looks, and an accent colour. You can change both any time in Settings.</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift の見た目とアクセントカラーを選択してください。どちらも設定からいつでも変更できます。</translation>
     </message>
     <message>
         <source>Match system</source>
@@ -22644,7 +22644,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Accent colour</source>
-        <translation type="unfinished">アクセントの色</translation>
+        <translation>アクセントの色</translation>
     </message>
 </context>
 <context>
@@ -22688,55 +22688,55 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>New project</source>
-        <translation type="unfinished">新規プロジェクト</translation>
+        <translation>新規プロジェクト</translation>
     </message>
     <message>
         <source>Open…</source>
-        <translation type="unfinished"></translation>
+        <translation>開く…</translation>
     </message>
     <message>
         <source>Export video…</source>
-        <translation type="unfinished"></translation>
+        <translation>ビデオをエクスポート…</translation>
     </message>
     <message>
         <source>Render queue…</source>
-        <translation type="unfinished"></translation>
+        <translation>レンダーキュー…</translation>
     </message>
     <message>
         <source>Import / Export</source>
-        <translation type="unfinished"></translation>
+        <translation>インポート / エクスポート</translation>
     </message>
     <message>
         <source>Save project as JSON…</source>
-        <translation type="unfinished"></translation>
+        <translation>プロジェクトを JSON として保存…</translation>
     </message>
     <message>
         <source>Open project from JSON…</source>
-        <translation type="unfinished"></translation>
+        <translation>JSON からプロジェクトを開く…</translation>
     </message>
     <message>
         <source>Open project folder…</source>
-        <translation type="unfinished"></translation>
+        <translation>プロジェクトフォルダを開く…</translation>
     </message>
     <message>
         <source>Save as project folder…</source>
-        <translation type="unfinished"></translation>
+        <translation>プロジェクトフォルダとして保存…</translation>
     </message>
     <message>
         <source>Export .drift bundle…</source>
-        <translation type="unfinished"></translation>
+        <translation>.drift バンドルをエクスポート…</translation>
     </message>
     <message>
         <source>Render with data…</source>
-        <translation type="unfinished"></translation>
+        <translation>データ付きでレンダー…</translation>
     </message>
     <message>
         <source>Import/Export…</source>
-        <translation type="unfinished"></translation>
+        <translation>インポート/エクスポート…</translation>
     </message>
     <message>
         <source>Check for missing media…</source>
-        <translation type="unfinished"></translation>
+        <translation>見つからないメディアを確認…</translation>
     </message>
     <message>
         <source>Save as…</source>
@@ -22744,7 +22744,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Save with media…</source>
-        <translation>メディアと共に保存…</translation>
+        <translation>メディアと一緒に保存…</translation>
     </message>
     <message>
         <source>Project properties…</source>
@@ -22844,152 +22844,152 @@ If playback stutters, try another.</source>
     <name>RenderQueueDialog</name>
     <message>
         <source>Render queue</source>
-        <translation type="unfinished"></translation>
+        <translation>レンダーキュー</translation>
     </message>
     <message>
         <source>Close</source>
-        <translation type="unfinished">閉じる</translation>
+        <translation>閉じる</translation>
     </message>
     <message>
         <source>Waiting</source>
-        <translation type="unfinished"></translation>
+        <translation>待機中</translation>
     </message>
     <message>
         <source>Queued</source>
-        <translation type="unfinished">待機中</translation>
+        <translation>待機中</translation>
     </message>
     <message>
         <source>Rendering</source>
-        <translation type="unfinished"></translation>
+        <translation>レンダー中</translation>
     </message>
     <message>
         <source>Done</source>
-        <translation type="unfinished">完了</translation>
+        <translation>完了</translation>
     </message>
     <message>
         <source>Failed</source>
-        <translation type="unfinished">失敗</translation>
+        <translation>失敗</translation>
     </message>
     <message>
         <source>Cancelled</source>
-        <translation type="unfinished">キャンセルされました</translation>
+        <translation>キャンセルされました</translation>
     </message>
     <message>
         <source>Queue</source>
-        <translation type="unfinished"></translation>
+        <translation>キュー</translation>
     </message>
     <message>
         <source>Farm</source>
-        <translation type="unfinished"></translation>
+        <translation>ファーム</translation>
     </message>
     <message>
         <source>Start all</source>
-        <translation type="unfinished"></translation>
+        <translation>すべて開始</translation>
     </message>
     <message>
         <source>Resume</source>
-        <translation type="unfinished"></translation>
+        <translation>再開</translation>
     </message>
     <message>
         <source>Pause</source>
-        <translation type="unfinished">一時停止</translation>
+        <translation>一時停止</translation>
     </message>
     <message>
         <source>Finish the current render, then hold the rest</source>
-        <translation type="unfinished"></translation>
+        <translation>現在のレンダーを完了し、残りを保留します</translation>
     </message>
     <message>
         <source>Clear finished</source>
-        <translation type="unfinished">完了したものをクリア</translation>
+        <translation>完了したものをクリア</translation>
     </message>
     <message>
         <source>Start immediately</source>
-        <translation type="unfinished"></translation>
+        <translation>すぐに開始</translation>
     </message>
     <message>
         <source>Render in a separate process</source>
-        <translation type="unfinished"></translation>
+        <translation>別プロセスでレンダー</translation>
     </message>
     <message>
         <source>Nothing queued. Choose Add to queue in the Export dialog to render in the background.</source>
-        <translation type="unfinished"></translation>
+        <translation>キューは空です。バックグラウンドでレンダーするには、エクスポートダイアログでキューに追加を選択してください。</translation>
     </message>
     <message>
         <source>%1 %2%</source>
-        <translation type="unfinished">%1 %2%</translation>
+        <translation>%1 %2%</translation>
     </message>
     <message>
         <source>Farm %1/%2</source>
-        <translation type="unfinished"></translation>
+        <translation>ファーム %1/%2</translation>
     </message>
     <message>
         <source>Start</source>
-        <translation type="unfinished">開始</translation>
+        <translation>開始</translation>
     </message>
     <message>
         <source>Hold</source>
-        <translation type="unfinished">ホールド</translation>
+        <translation>ホールド</translation>
     </message>
     <message>
         <source>Retry</source>
-        <translation type="unfinished">再試行</translation>
+        <translation>再試行</translation>
     </message>
     <message>
         <source>Show the file</source>
-        <translation type="unfinished"></translation>
+        <translation>ファイルを表示</translation>
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">キャンセル</translation>
+        <translation>キャンセル</translation>
     </message>
     <message>
         <source>Move up</source>
-        <translation type="unfinished">上に移動</translation>
+        <translation>上に移動</translation>
     </message>
     <message>
         <source>Move down</source>
-        <translation type="unfinished">下に移動</translation>
+        <translation>下に移動</translation>
     </message>
     <message>
         <source>Remove</source>
-        <translation type="unfinished">削除</translation>
+        <translation>削除</translation>
     </message>
     <message>
         <source>Coordinator listening on %1</source>
-        <translation type="unfinished"></translation>
+        <translation>コーディネーターが %1 で待機中</translation>
     </message>
     <message>
         <source>The render farm is off. Turn it on in Settings, Render farm.</source>
-        <translation type="unfinished"></translation>
+        <translation>レンダーファームはオフです。設定のレンダーファームでオンにしてください。</translation>
     </message>
     <message>
         <source>Token: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>トークン: %1</translation>
     </message>
     <message>
         <source>Copy token</source>
-        <translation type="unfinished"></translation>
+        <translation>トークンをコピー</translation>
     </message>
     <message>
         <source>No workers yet. On another computer run: drift --headless --farm-worker %1 --token &lt;token&gt;</source>
-        <translation type="unfinished"></translation>
+        <translation>ワーカーはまだありません。別のコンピューターで実行してください: drift --headless --farm-worker %1 --token &lt;token&gt;</translation>
     </message>
     <message>
         <source>%1 · %2%</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 · %2%</translation>
     </message>
     <message>
         <source>Idle</source>
-        <translation type="unfinished"></translation>
+        <translation>アイドル</translation>
     </message>
     <message>
         <source>%1 fps</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 fps</translation>
     </message>
     <message numerus="yes">
         <source>%n done</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n 件完了</numerusform>
         </translation>
     </message>
 </context>
@@ -23312,27 +23312,27 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>No scene cuts fall inside this clip</source>
-        <translation type="unfinished"></translation>
+        <translation>このクリップ内にシーンカットはありません</translation>
     </message>
     <message numerus="yes">
         <source>Split into %n scene(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n 個のシーンに分割</numerusform>
         </translation>
     </message>
     <message>
         <source>Scene</source>
-        <translation type="unfinished"></translation>
+        <translation>シーン</translation>
     </message>
     <message numerus="yes">
         <source>Added %n marker(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n 個のマーカーを追加しました</numerusform>
         </translation>
     </message>
     <message>
         <source>No new markers to add</source>
-        <translation type="unfinished"></translation>
+        <translation>追加する新しいマーカーはありません</translation>
     </message>
 </context>
 <context>
@@ -23370,19 +23370,19 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Split at scenes</source>
-        <translation type="unfinished"></translation>
+        <translation>シーンで分割</translation>
     </message>
     <message>
         <source>Cut the selected clip at every detected shot boundary</source>
-        <translation type="unfinished"></translation>
+        <translation>検出されたすべてのショット境界で選択したクリップをカットします</translation>
     </message>
     <message>
         <source>Add markers at scenes</source>
-        <translation type="unfinished"></translation>
+        <translation>シーンにマーカーを追加</translation>
     </message>
     <message>
         <source>Drop a timeline marker at every detected shot boundary</source>
-        <translation type="unfinished"></translation>
+        <translation>検出されたすべてのショット境界にタイムラインマーカーを配置します</translation>
     </message>
     <message>
         <source>Identify objects</source>
@@ -23492,63 +23492,63 @@ If playback stutters, try another.</source>
     <name>SearchIndex</name>
     <message>
         <source>Ask: “%1”</source>
-        <translation type="unfinished"></translation>
+        <translation>質問: 「%1」</translation>
     </message>
     <message>
         <source>Run as an editing command</source>
-        <translation type="unfinished"></translation>
+        <translation>編集コマンドとして実行</translation>
     </message>
     <message>
         <source>Install the Command Bar Model to run commands like this</source>
-        <translation type="unfinished"></translation>
+        <translation>このようなコマンドを実行するにはコマンドバーモデルをインストールしてください</translation>
     </message>
     <message>
         <source>Install the Command Bar Model to run editing commands</source>
-        <translation type="unfinished"></translation>
+        <translation>編集コマンドを実行するにはコマンドバーモデルをインストールしてください</translation>
     </message>
     <message>
         <source>A small local model, about 490 MB</source>
-        <translation type="unfinished"></translation>
+        <translation>約 490 MB の小型ローカルモデル</translation>
     </message>
     <message>
         <source>Split it at the playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>再生ヘッドで分割</translation>
     </message>
     <message>
         <source>Fade in over half a second</source>
-        <translation type="unfinished"></translation>
+        <translation>0.5 秒かけてフェードイン</translation>
     </message>
     <message>
         <source>Fade out for 1.5 seconds</source>
-        <translation type="unfinished"></translation>
+        <translation>1.5 秒かけてフェードアウト</translation>
     </message>
     <message>
         <source>Make it black and white</source>
-        <translation type="unfinished"></translation>
+        <translation>白黒にする</translation>
     </message>
     <message>
         <source>Speed this up to 1.5x</source>
-        <translation type="unfinished"></translation>
+        <translation>1.5 倍に高速化</translation>
     </message>
     <message>
         <source>Set the volume to 50%</source>
-        <translation type="unfinished"></translation>
+        <translation>音量を 50% に設定</translation>
     </message>
     <message>
         <source>Mute this clip</source>
-        <translation type="unfinished"></translation>
+        <translation>このクリップをミュート</translation>
     </message>
     <message>
         <source>Add a title that says Hello</source>
-        <translation type="unfinished"></translation>
+        <translation>「Hello」というタイトルを追加</translation>
     </message>
     <message>
         <source>Go to 10 seconds</source>
-        <translation type="unfinished"></translation>
+        <translation>10 秒へ移動</translation>
     </message>
     <message>
         <source>Jump to the start</source>
-        <translation type="unfinished"></translation>
+        <translation>先頭へジャンプ</translation>
     </message>
     <message>
         <source>Not available now</source>
@@ -23576,11 +23576,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Pre-rendered sections</source>
-        <translation type="unfinished"></translation>
+        <translation>プリレンダー済みセクション</translation>
     </message>
     <message>
         <source>Install</source>
-        <translation type="unfinished">インストール</translation>
+        <translation>インストール</translation>
     </message>
     <message>
         <source>Crop video</source>
@@ -23734,7 +23734,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Remove background</source>
-        <translation type="unfinished"></translation>
+        <translation>背景を除去</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -23785,7 +23785,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Remove background</source>
-        <translation type="unfinished"></translation>
+        <translation>背景を除去</translation>
     </message>
     <message>
         <source>Could not create a cutout file</source>
@@ -23817,7 +23817,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Select a video or image clip to cut out</source>
-        <translation type="unfinished"></translation>
+        <translation>切り抜くビデオまたは画像クリップを選択してください</translation>
     </message>
     <message>
         <source>That object mask changed while it was being refined</source>
@@ -23859,7 +23859,7 @@ If playback stutters, try another.</source>
     <name>SegmentationWindow</name>
     <message>
         <source>Remove background</source>
-        <translation type="unfinished"></translation>
+        <translation>背景を除去</translation>
     </message>
     <message>
         <source>Anything (click to pick)</source>
@@ -24009,11 +24009,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Commands in search (Ctrl+K)</source>
-        <translation type="unfinished"></translation>
+        <translation>検索内のコマンド (Ctrl+K)</translation>
     </message>
     <message>
         <source>Type a sentence such as &quot;split at 12 seconds&quot; in search and run it as an editing command. Needs the Command Bar Model and llama.cpp runtime add-ons; runs on this device.</source>
-        <translation type="unfinished"></translation>
+        <translation>検索に「12 秒で分割」のような文章を入力し、編集コマンドとして実行します。コマンドバーモデルと llama.cpp ランタイムのアドオンが必要です。このデバイス上で実行されます。</translation>
     </message>
     <message>
         <source>Cloud</source>
@@ -24167,7 +24167,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>This theme has a dark and a light variant, and follows your system’s light or dark setting.</source>
-        <translation type="unfinished"></translation>
+        <translation>このテーマにはダークとライトのバリエーションがあり、システムのライト/ダーク設定に従います。</translation>
     </message>
     <message>
         <source>Translucent windows</source>
@@ -24359,115 +24359,115 @@ If playback stutters, try another.</source>
     <name>SettingsControllersPage</name>
     <message>
         <source>Controllers</source>
-        <translation type="unfinished"></translation>
+        <translation>コントローラー</translation>
     </message>
     <message>
         <source>Devices</source>
-        <translation type="unfinished">デバイス</translation>
+        <translation>デバイス</translation>
     </message>
     <message>
         <source>Use game controllers</source>
-        <translation type="unfinished"></translation>
+        <translation>ゲームコントローラーを使用</translation>
     </message>
     <message>
         <source>Fly the 3D view and drive the timeline from a gamepad.</source>
-        <translation type="unfinished"></translation>
+        <translation>ゲームパッドで 3D ビューを飛び回り、タイムラインを操作します。</translation>
     </message>
     <message>
         <source>This build has no game controller support.</source>
-        <translation type="unfinished"></translation>
+        <translation>このビルドにはゲームコントローラーのサポートがありません。</translation>
     </message>
     <message>
         <source>Connected controllers</source>
-        <translation type="unfinished"></translation>
+        <translation>接続中のコントローラー</translation>
     </message>
     <message>
         <source>None found. Plug one in or pair it over Bluetooth.</source>
-        <translation type="unfinished"></translation>
+        <translation>見つかりません。接続するか、Bluetooth でペアリングしてください。</translation>
     </message>
     <message>
         <source> · gyro</source>
-        <translation type="unfinished"></translation>
+        <translation> · ジャイロ</translation>
     </message>
     <message>
         <source> · rumble</source>
-        <translation type="unfinished"></translation>
+        <translation> · 振動</translation>
     </message>
     <message>
         <source>Test</source>
-        <translation type="unfinished">テスト</translation>
+        <translation>テスト</translation>
     </message>
     <message>
         <source>Move the sticks and press buttons to see what the editor receives.</source>
-        <translation type="unfinished"></translation>
+        <translation>スティックを動かし、ボタンを押してエディターが受け取る内容を確認します。</translation>
     </message>
     <message>
         <source>Sticks</source>
-        <translation type="unfinished"></translation>
+        <translation>スティック</translation>
     </message>
     <message>
         <source>Dead zone</source>
-        <translation type="unfinished"></translation>
+        <translation>デッドゾーン</translation>
     </message>
     <message>
         <source>How far a stick must move before it counts. Raise it if the view drifts on its own.</source>
-        <translation type="unfinished"></translation>
+        <translation>スティックが反応するまでの移動量です。ビューが勝手に動く場合は値を上げてください。</translation>
     </message>
     <message>
         <source>Response curve</source>
-        <translation type="unfinished"></translation>
+        <translation>応答カーブ</translation>
     </message>
     <message>
         <source>1 is linear. Higher values give finer control near the centre.</source>
-        <translation type="unfinished"></translation>
+        <translation>1 はリニアです。値を大きくすると中央付近でより細かく操作できます。</translation>
     </message>
     <message>
         <source>Look speed</source>
-        <translation type="unfinished"></translation>
+        <translation>視点速度</translation>
     </message>
     <message>
         <source>Degrees per second at full right-stick deflection in 3D fly mode.</source>
-        <translation type="unfinished"></translation>
+        <translation>3D フライモードで右スティックを最大まで倒したときの 1 秒あたりの角度です。</translation>
     </message>
     <message>
         <source>Motion and feedback</source>
-        <translation type="unfinished"></translation>
+        <translation>モーションとフィードバック</translation>
     </message>
     <message>
         <source>Gyro aiming</source>
-        <translation type="unfinished"></translation>
+        <translation>ジャイロエイミング</translation>
     </message>
     <message>
         <source>Tilt the controller to aim the camera in 3D fly mode.</source>
-        <translation type="unfinished"></translation>
+        <translation>3D フライモードでコントローラーを傾けてカメラを操作します。</translation>
     </message>
     <message>
         <source>Gyro sensitivity</source>
-        <translation type="unfinished"></translation>
+        <translation>ジャイロ感度</translation>
     </message>
     <message>
         <source>Scales how far the view turns for a given tilt.</source>
-        <translation type="unfinished"></translation>
+        <translation>傾きに対する視点の回転量を調整します。</translation>
     </message>
     <message>
         <source>Rumble feedback</source>
-        <translation type="unfinished"></translation>
+        <translation>振動フィードバック</translation>
     </message>
     <message>
         <source>A short pulse when scrubbing crosses a cut or marker and when a gizmo snaps.</source>
-        <translation type="unfinished"></translation>
+        <translation>スクラブでカットやマーカーを越えたとき、またはギズモがスナップしたときに短く振動します。</translation>
     </message>
     <message>
         <source>Button bindings</source>
-        <translation type="unfinished"></translation>
+        <translation>ボタンの割り当て</translation>
     </message>
     <message>
         <source>Gamepad buttons are bound like keys, in the Keyboard shortcuts page: add a binding and press a controller button.</source>
-        <translation type="unfinished"></translation>
+        <translation>ゲームパッドのボタンはキーと同様にキーボードショートカットページで割り当てます。割り当てを追加してコントローラーのボタンを押してください。</translation>
     </message>
     <message>
         <source>Open shortcuts</source>
-        <translation type="unfinished"></translation>
+        <translation>ショートカットを開く</translation>
     </message>
 </context>
 <context>
@@ -24485,86 +24485,86 @@ If playback stutters, try another.</source>
     <name>SettingsExportPage</name>
     <message>
         <source>Export</source>
-        <translation type="unfinished">エクスポート</translation>
+        <translation>エクスポート</translation>
     </message>
     <message>
         <source>Encoding</source>
-        <translation type="unfinished"></translation>
+        <translation>エンコード</translation>
     </message>
     <message>
         <source>Prefer hardware encoder for new exports</source>
-        <translation type="unfinished">新規エクスポートでハードウェアエンコーダーを優先</translation>
+        <translation>新規エクスポートでハードウェアエンコーダーを優先</translation>
     </message>
     <message>
         <source>Start new exports on a GPU H.264 encoder when one is available. Faster, but quality per bitrate is usually lower than the default software encoder.</source>
-        <translation type="unfinished">利用可能な場合は GPU H.264 エンコーダーで新しいエクスポートを開始します。高速ですが、ビットレートあたりの画質は通常デフォルトのソフトウェアエンコーダーより低くなります。</translation>
+        <translation>利用可能な場合は GPU H.264 エンコーダーで新しいエクスポートを開始します。高速ですが、ビットレートあたりの画質は通常デフォルトのソフトウェアエンコーダーより低くなります。</translation>
     </message>
 </context>
 <context>
     <name>SettingsFarmPage</name>
     <message>
         <source>Render farm</source>
-        <translation type="unfinished"></translation>
+        <translation>レンダーファーム</translation>
     </message>
     <message>
         <source>Coordinator</source>
-        <translation type="unfinished"></translation>
+        <translation>コーディネーター</translation>
     </message>
     <message>
         <source>Let other computers render for this one</source>
-        <translation type="unfinished"></translation>
+        <translation>他のコンピューターにこのコンピューターのレンダーをさせる</translation>
     </message>
     <message>
         <source>Listens for render workers on your network. Jobs sent to the farm from the Export dialog are split up between them. Only turn this on in a network you trust.</source>
-        <translation type="unfinished"></translation>
+        <translation>ネットワーク上のレンダーワーカーを待ち受けます。エクスポートダイアログからファームに送られたジョブは、それらの間で分割されます。信頼できるネットワークでのみオンにしてください。</translation>
     </message>
     <message>
         <source>Port</source>
-        <translation type="unfinished">ポート</translation>
+        <translation>ポート</translation>
     </message>
     <message>
         <source>The TCP port workers connect to.</source>
-        <translation type="unfinished"></translation>
+        <translation>ワーカーが接続する TCP ポートです。</translation>
     </message>
     <message>
         <source>Token</source>
-        <translation type="unfinished"></translation>
+        <translation>トークン</translation>
     </message>
     <message>
         <source>Workers need this to join %1. Paste it on the worker with --token.</source>
-        <translation type="unfinished"></translation>
+        <translation>ワーカーが %1 に参加するために必要です。ワーカー側で --token とともに貼り付けてください。</translation>
     </message>
     <message>
         <source>Workers need this to join. Paste it on the worker with --token.</source>
-        <translation type="unfinished"></translation>
+        <translation>ワーカーが参加するために必要です。ワーカー側で --token とともに貼り付けてください。</translation>
     </message>
     <message>
         <source>Copy</source>
-        <translation type="unfinished">コピー</translation>
+        <translation>コピー</translation>
     </message>
     <message>
         <source>New token</source>
-        <translation type="unfinished"></translation>
+        <translation>新しいトークン</translation>
     </message>
     <message>
         <source>Workers using the old token are turned away the next time they connect</source>
-        <translation type="unfinished"></translation>
+        <translation>古いトークンを使用しているワーカーは、次回接続時に拒否されます</translation>
     </message>
     <message>
         <source>Worker</source>
-        <translation type="unfinished"></translation>
+        <translation>ワーカー</translation>
     </message>
     <message>
         <source>Media cache size</source>
-        <translation type="unfinished"></translation>
+        <translation>メディアキャッシュサイズ</translation>
     </message>
     <message>
         <source>How much of a coordinator&apos;s media a worker started on this computer keeps for the next job, in GB. The least recently used files go first.</source>
-        <translation type="unfinished"></translation>
+        <translation>このコンピューターで起動したワーカーが、次のジョブのためにコーディネーターのメディアをどれだけ保持するか (GB)。最も長く使われていないファイルから削除されます。</translation>
     </message>
     <message>
         <source>GB</source>
-        <translation type="unfinished"></translation>
+        <translation>GB</translation>
     </message>
 </context>
 <context>
@@ -24742,63 +24742,63 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>%1 — only while it is in focus</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 — フォーカス中のみ</translation>
     </message>
     <message>
         <source>Click + to add a shortcut, × to remove. Esc cancels.</source>
-        <translation type="unfinished"></translation>
+        <translation>+ をクリックしてショートカットを追加、× で削除します。Esc でキャンセルします。</translation>
     </message>
     <message>
         <source>Shortcut preset</source>
-        <translation type="unfinished"></translation>
+        <translation>ショートカットプリセット</translation>
     </message>
     <message>
         <source>The set of keys your changes are applied on top of.</source>
-        <translation type="unfinished"></translation>
+        <translation>変更を適用するベースとなるキーのセットです。</translation>
     </message>
     <message>
         <source>Reset to preset</source>
-        <translation type="unfinished"></translation>
+        <translation>プリセットにリセット</translation>
     </message>
     <message>
         <source>Removes every change you made and restores the preset&apos;s keys.</source>
-        <translation type="unfinished"></translation>
+        <translation>行ったすべての変更を削除し、プリセットのキーに戻します。</translation>
     </message>
     <message>
         <source>Shortcuts reset to the preset.</source>
-        <translation type="unfinished"></translation>
+        <translation>ショートカットをプリセットにリセットしました。</translation>
     </message>
     <message>
         <source>Modified</source>
-        <translation type="unfinished">更新日</translation>
+        <translation>更新日</translation>
     </message>
     <message>
         <source>Reset this shortcut</source>
-        <translation type="unfinished"></translation>
+        <translation>このショートカットをリセット</translation>
     </message>
     <message>
         <source>Reset shortcut for %1</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 のショートカットをリセット</translation>
     </message>
     <message>
         <source>Switch preset</source>
-        <translation type="unfinished"></translation>
+        <translation>プリセットを切り替え</translation>
     </message>
     <message>
         <source>You have changed some shortcuts. Keep those changes on top of the new preset, or discard them?</source>
-        <translation type="unfinished"></translation>
+        <translation>一部のショートカットを変更しています。その変更を新しいプリセットの上に保持しますか、それとも破棄しますか?</translation>
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">キャンセル</translation>
+        <translation>キャンセル</translation>
     </message>
     <message>
         <source>Discard my changes</source>
-        <translation type="unfinished"></translation>
+        <translation>変更を破棄</translation>
     </message>
     <message>
         <source>Keep my changes</source>
-        <translation type="unfinished"></translation>
+        <translation>変更を保持</translation>
     </message>
 </context>
 <context>
@@ -24809,11 +24809,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Network &amp; internet</source>
-        <translation type="unfinished"></translation>
+        <translation>ネットワークとインターネット</translation>
     </message>
     <message>
         <source>Internet proxy server</source>
-        <translation type="unfinished"></translation>
+        <translation>インターネットプロキシサーバー</translation>
     </message>
     <message>
         <source>How Drift reaches the internet for downloads, updates, and online services. Applies immediately.</source>
@@ -24837,7 +24837,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Proxy server details</source>
-        <translation type="unfinished"></translation>
+        <translation>プロキシサーバーの詳細</translation>
     </message>
     <message>
         <source>Host and port of the proxy. The username and password are optional.</source>
@@ -24864,51 +24864,51 @@ If playback stutters, try another.</source>
     <name>SettingsNotificationsPage</name>
     <message>
         <source>Notifications</source>
-        <translation type="unfinished">通知</translation>
+        <translation>通知</translation>
     </message>
     <message>
         <source>Extras</source>
-        <translation type="unfinished">拡張機能</translation>
+        <translation>拡張機能</translation>
     </message>
     <message>
         <source>Remind about essential packs</source>
-        <translation type="unfinished">必須パックの通知</translation>
+        <translation>必須パックの通知</translation>
     </message>
     <message>
         <source>Pulse the Extras icon when the video, transitions, and audio packs are not installed.</source>
-        <translation type="unfinished">動画、トランジション、オーディオの各パックがインストールされていない場合に「拡張機能」アイコンを点滅させます。</translation>
+        <translation>動画、トランジション、オーディオの各パックがインストールされていない場合に「拡張機能」アイコンを点滅させます。</translation>
     </message>
     <message>
         <source>Remind about pack updates</source>
-        <translation type="unfinished">パックアップデートの通知</translation>
+        <translation>パックアップデートの通知</translation>
     </message>
     <message>
         <source>Pulse the Extras icon when updates are available for packs you already have installed.</source>
-        <translation type="unfinished">インストール済みパックのアップデートがある場合に「拡張機能」アイコンを点滅させます。</translation>
+        <translation>インストール済みパックのアップデートがある場合に「拡張機能」アイコンを点滅させます。</translation>
     </message>
     <message>
         <source>Agents</source>
-        <translation type="unfinished">エージェント</translation>
+        <translation>エージェント</translation>
     </message>
     <message>
         <source>Notifications for agent actions</source>
-        <translation type="unfinished">エージェント操作の通知</translation>
+        <translation>エージェント操作の通知</translation>
     </message>
     <message>
         <source>Which pop-ups an agent&apos;s own edits show you. Errors always show.</source>
-        <translation type="unfinished">エージェント自身の編集時に表示するポップアップを選択します。エラーは常に表示されます。</translation>
+        <translation>エージェント自身の編集時に表示するポップアップを選択します。エラーは常に表示されます。</translation>
     </message>
     <message>
         <source>All</source>
-        <translation type="unfinished">すべて</translation>
+        <translation>すべて</translation>
     </message>
     <message>
         <source>Problems only</source>
-        <translation type="unfinished">問題のみ</translation>
+        <translation>問題のみ</translation>
     </message>
     <message>
         <source>None (errors still show)</source>
-        <translation type="unfinished">なし (エラーは引き続き表示)</translation>
+        <translation>なし (エラーは引き続き表示)</translation>
     </message>
 </context>
 <context>
@@ -24919,7 +24919,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Personalize</source>
-        <translation type="unfinished"></translation>
+        <translation>パーソナライズ</translation>
     </message>
     <message>
         <source>Appearance</source>
@@ -24939,7 +24939,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Control surfaces</source>
-        <translation type="unfinished"></translation>
+        <translation>コントロールサーフェス</translation>
     </message>
     <message>
         <source>Preview</source>
@@ -24947,7 +24947,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Controllers</source>
-        <translation type="unfinished"></translation>
+        <translation>コントローラー</translation>
     </message>
     <message>
         <source>Performance</source>
@@ -24955,15 +24955,15 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Storage &amp; media</source>
-        <translation type="unfinished"></translation>
+        <translation>ストレージとメディア</translation>
     </message>
     <message>
         <source>Export</source>
-        <translation type="unfinished">エクスポート</translation>
+        <translation>エクスポート</translation>
     </message>
     <message>
         <source>Render farm</source>
-        <translation type="unfinished"></translation>
+        <translation>レンダーファーム</translation>
     </message>
     <message>
         <source>Audio</source>
@@ -24975,11 +24975,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Notifications</source>
-        <translation type="unfinished">通知</translation>
+        <translation>通知</translation>
     </message>
     <message>
         <source>Network &amp; internet</source>
-        <translation type="unfinished"></translation>
+        <translation>ネットワークとインターネット</translation>
     </message>
     <message>
         <source>About</source>
@@ -25034,59 +25034,59 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Graphics</source>
-        <translation type="unfinished"></translation>
+        <translation>グラフィックス</translation>
     </message>
     <message>
         <source>Faster preview (experimental)</source>
-        <translation type="unfinished">高速プレビュー (実験的)</translation>
+        <translation>高速プレビュー (実験的)</translation>
     </message>
     <message>
         <source>Can make playback smoother by keeping video on the graphics card. Turn it off if the picture looks wrong. Takes effect after restart.</source>
-        <translation type="unfinished">ビデオをグラフィックスカード上に保持することで再生を滑らかにできます。画像がおかしくなる場合はオフにしてください。再起動後に有効になります。</translation>
+        <translation>ビデオをグラフィックスカード上に保持することで再生を滑らかにできます。画像がおかしくなる場合はオフにしてください。再起動後に有効になります。</translation>
     </message>
     <message>
         <source>Graphics card</source>
-        <translation type="unfinished">グラフィックスカード</translation>
+        <translation>グラフィックスカード</translation>
     </message>
     <message>
         <source>Which graphics card Drift runs on. High performance keeps video decoded on an NVIDIA card on that card; power saving uses less battery. Takes effect after restart.</source>
-        <translation type="unfinished">Driftがどのグラフィックスカードで動作するかを設定します。ハイパフォーマンスにすると、NVIDIA カード上での動画デコード処理がそのカード内で行われます。省電力にすると、バッテリー消費が抑えられます。設定は再起動後に反映されます。</translation>
+        <translation>Driftがどのグラフィックスカードで動作するかを設定します。ハイパフォーマンスにすると、NVIDIA カード上での動画デコード処理がそのカード内で行われます。省電力にすると、バッテリー消費が抑えられます。設定は再起動後に反映されます。</translation>
     </message>
     <message>
         <source>Windows default</source>
-        <translation type="unfinished">Windows デフォルト</translation>
+        <translation>Windows デフォルト</translation>
     </message>
     <message>
         <source>Power saving (integrated GPU)</source>
-        <translation type="unfinished">省電力 (内蔵GPU)</translation>
+        <translation>省電力 (内蔵GPU)</translation>
     </message>
     <message>
         <source>High performance (discrete GPU)</source>
-        <translation type="unfinished">ハイパフォーマンス (discrete GPU)</translation>
+        <translation>ハイパフォーマンス (discrete GPU)</translation>
     </message>
     <message>
         <source>Choose which graphics card Drift runs on in Windows Settings, under Display &gt; Graphics. Takes effect after restart.</source>
-        <translation type="unfinished">Windows の設定の ディスプレイ &gt; グラフィックス で、Drift がどのグラフィックスカードで動作するかを選択します。再起動後に有効になります。</translation>
+        <translation>Windows の設定の ディスプレイ &gt; グラフィックス で、Drift がどのグラフィックスカードで動作するかを選択します。再起動後に有効になります。</translation>
     </message>
     <message>
         <source>Open graphics settings</source>
-        <translation type="unfinished">グラフィック設定を開く</translation>
+        <translation>グラフィック設定を開く</translation>
     </message>
     <message>
         <source>Advanced tuning</source>
-        <translation type="unfinished"></translation>
+        <translation>詳細チューニング</translation>
     </message>
     <message>
         <source>Memory use and playback behaviour. The defaults suit most machines; changing them can make playback stutter or use far more memory. Most changes apply immediately.</source>
-        <translation type="unfinished"></translation>
+        <translation>メモリ使用量と再生動作です。デフォルトはほとんどのマシンに適していますが、変更すると再生がカクついたり、メモリを大幅に消費したりする可能性があります。ほとんどの変更は即座に適用されます。</translation>
     </message>
     <message>
         <source>Hide</source>
-        <translation type="unfinished">非表示</translation>
+        <translation>非表示</translation>
     </message>
     <message>
         <source>Show</source>
-        <translation type="unfinished"></translation>
+        <translation>表示</translation>
     </message>
     <message>
         <source>Playback</source>
@@ -25094,43 +25094,43 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Skip frames when playback falls behind</source>
-        <translation type="unfinished"></translation>
+        <translation>再生が遅れたときにフレームをスキップ</translation>
     </message>
     <message>
         <source>Skip frames that are late by more than</source>
-        <translation type="unfinished"></translation>
+        <translation>次の値以上に遅れたフレームをスキップ</translation>
     </message>
     <message>
         <source>Playback buffer</source>
-        <translation type="unfinished"></translation>
+        <translation>再生バッファー</translation>
     </message>
     <message>
         <source>Keep the playback buffer full</source>
-        <translation type="unfinished"></translation>
+        <translation>再生バッファーを満杯に保つ</translation>
     </message>
     <message>
         <source>Preview memory</source>
-        <translation type="unfinished"></translation>
+        <translation>プレビューメモリ</translation>
     </message>
     <message>
         <source>Scrubbing memory per clip</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップあたりのスクラブメモリ</translation>
     </message>
     <message>
         <source>Effects workspace: buffer count</source>
-        <translation type="unfinished"></translation>
+        <translation>エフェクトワークスペース: バッファー数</translation>
     </message>
     <message>
         <source>Effects workspace: video memory limit</source>
-        <translation type="unfinished"></translation>
+        <translation>エフェクトワークスペース: ビデオメモリ上限</translation>
     </message>
     <message>
         <source>Graphics card image cache: image count</source>
-        <translation type="unfinished"></translation>
+        <translation>グラフィックスカードの画像キャッシュ: 画像数</translation>
     </message>
     <message>
         <source>Graphics card image cache: video memory limit</source>
-        <translation type="unfinished"></translation>
+        <translation>グラフィックスカードの画像キャッシュ: ビデオメモリ上限</translation>
     </message>
     <message>
         <source>Skip preview frames that finish this far behind the playhead, instead of showing them late. Can reduce slow-motion at clip cuts on slow machines. Off never drops a frame for being late.</source>
@@ -25205,143 +25205,143 @@ If playback stutters, try another.</source>
     <name>SettingsPersonalizePage</name>
     <message>
         <source>Personalize</source>
-        <translation type="unfinished"></translation>
+        <translation>パーソナライズ</translation>
     </message>
     <message>
         <source>About you</source>
-        <translation type="unfinished"></translation>
+        <translation>あなたについて</translation>
     </message>
     <message>
         <source>What you make</source>
-        <translation type="unfinished"></translation>
+        <translation>制作するもの</translation>
     </message>
     <message>
         <source>Used to suggest sensible defaults for new projects.</source>
-        <translation type="unfinished"></translation>
+        <translation>新しいプロジェクトに適切なデフォルトを提案するために使用されます。</translation>
     </message>
     <message>
         <source>Not set</source>
-        <translation type="unfinished"></translation>
+        <translation>未設定</translation>
     </message>
     <message>
         <source>YouTube videos</source>
-        <translation type="unfinished"></translation>
+        <translation>YouTube 動画</translation>
     </message>
     <message>
         <source>Shorts and Reels</source>
-        <translation type="unfinished"></translation>
+        <translation>ショートとリール</translation>
     </message>
     <message>
         <source>Films</source>
-        <translation type="unfinished"></translation>
+        <translation>映画</translation>
     </message>
     <message>
         <source>Podcasts</source>
-        <translation type="unfinished"></translation>
+        <translation>ポッドキャスト</translation>
     </message>
     <message>
         <source>Tutorials</source>
-        <translation type="unfinished"></translation>
+        <translation>チュートリアル</translation>
     </message>
     <message>
         <source>Experience with video editing</source>
-        <translation type="unfinished"></translation>
+        <translation>動画編集の経験</translation>
     </message>
     <message>
         <source>First time hides the Studio workspaces. You can show any of them again below.</source>
-        <translation type="unfinished"></translation>
+        <translation>初めてを選ぶとスタジオワークスペースが非表示になります。以下からいつでも再表示できます。</translation>
     </message>
     <message>
         <source>First time</source>
-        <translation type="unfinished"></translation>
+        <translation>初めて</translation>
     </message>
     <message>
         <source>Some experience</source>
-        <translation type="unfinished"></translation>
+        <translation>多少の経験あり</translation>
     </message>
     <message>
         <source>Pro</source>
-        <translation type="unfinished"></translation>
+        <translation>プロ</translation>
     </message>
     <message>
         <source>Working with AI agents</source>
-        <translation type="unfinished"></translation>
+        <translation>AI エージェントとの作業</translation>
     </message>
     <message>
         <source>None hides the AI and Procedural workspaces and the Ask button in the header.</source>
-        <translation type="unfinished"></translation>
+        <translation>なしを選ぶと AI ワークスペースとプロシージャルワークスペース、ヘッダーの Ask ボタンが非表示になります。</translation>
     </message>
     <message>
         <source>None</source>
-        <translation type="unfinished">なし</translation>
+        <translation>なし</translation>
     </message>
     <message>
         <source>Some</source>
-        <translation type="unfinished"></translation>
+        <translation>少し</translation>
     </message>
     <message>
         <source>Lots</source>
-        <translation type="unfinished"></translation>
+        <translation>多く</translation>
     </message>
     <message>
         <source>Look</source>
-        <translation type="unfinished"></translation>
+        <translation>ルック</translation>
     </message>
     <message>
         <source>Accent colour</source>
-        <translation type="unfinished">アクセントの色</translation>
+        <translation>アクセントの色</translation>
     </message>
     <message>
         <source>Colours buttons, selections and highlights on top of the current theme.</source>
-        <translation type="unfinished"></translation>
+        <translation>現在のテーマの上にボタン、選択範囲、ハイライトの色を適用します。</translation>
     </message>
     <message>
         <source>Labels under panel tabs</source>
-        <translation type="unfinished"></translation>
+        <translation>パネルタブ下のラベル</translation>
     </message>
     <message>
         <source>Show a name under each icon on the side tab rails.</source>
-        <translation type="unfinished"></translation>
+        <translation>サイドタブレールの各アイコンの下に名前を表示します。</translation>
     </message>
     <message>
         <source>Hints</source>
-        <translation type="unfinished"></translation>
+        <translation>ヒント</translation>
     </message>
     <message>
         <source>Show hints</source>
-        <translation type="unfinished"></translation>
+        <translation>ヒントを表示</translation>
     </message>
     <message>
         <source>Short tips and suggestions that appear as you work.</source>
-        <translation type="unfinished"></translation>
+        <translation>作業中に表示される短いヒントと提案です。</translation>
     </message>
     <message>
         <source>Reset dismissed tips</source>
-        <translation type="unfinished"></translation>
+        <translation>閉じたヒントをリセット</translation>
     </message>
     <message>
         <source>Bring back every tip and suggestion you closed. They reappear the next time you open the panel they belong to.</source>
-        <translation type="unfinished"></translation>
+        <translation>閉じたすべてのヒントと提案を復元します。次回それらが属するパネルを開いたときに再表示されます。</translation>
     </message>
     <message>
         <source>Reset tips</source>
-        <translation type="unfinished"></translation>
+        <translation>ヒントをリセット</translation>
     </message>
     <message>
         <source>Tips will show again</source>
-        <translation type="unfinished"></translation>
+        <translation>ヒントが再び表示されます</translation>
     </message>
     <message>
         <source>Workspaces</source>
-        <translation type="unfinished">ワークスペース</translation>
+        <translation>ワークスペース</translation>
     </message>
     <message>
         <source>Workspaces in the switcher</source>
-        <translation type="unfinished"></translation>
+        <translation>切り替えツールのワークスペース</translation>
     </message>
     <message>
         <source>Hidden workspaces stay reachable from search (Ctrl+K) and their Alt+number shortcuts. Edit is always shown.</source>
-        <translation type="unfinished"></translation>
+        <translation>非表示のワークスペースも検索 (Ctrl+K) と Alt+数字のショートカットからアクセスできます。編集は常に表示されます。</translation>
     </message>
 </context>
 <context>
@@ -25448,365 +25448,365 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>3D view</source>
-        <translation type="unfinished"></translation>
+        <translation>3D ビュー</translation>
     </message>
     <message>
         <source>Fly look</source>
-        <translation type="unfinished"></translation>
+        <translation>フライ視点</translation>
     </message>
     <message>
         <source>How the mouse turns the view in fly mode. Mouse look locks the pointer; steering turns toward the pointer and suits touchpads.</source>
-        <translation type="unfinished"></translation>
+        <translation>フライモードでマウスが視点をどのように回すかです。マウスルックはポインターを固定します。ステアリングはポインターの方向へ回転し、タッチパッドに適しています。</translation>
     </message>
     <message>
         <source>Mouse look (locked pointer)</source>
-        <translation type="unfinished"></translation>
+        <translation>マウスルック (ポインター固定)</translation>
     </message>
     <message>
         <source>Steer toward pointer</source>
-        <translation type="unfinished"></translation>
+        <translation>ポインター方向へステアリング</translation>
     </message>
     <message>
         <source>Recording smoothing</source>
-        <translation type="unfinished"></translation>
+        <translation>記録のスムージング</translation>
     </message>
     <message>
         <source>How much a recorded camera flight or clip motion is thinned into keyframes. Higher gives fewer, smoother keys.</source>
-        <translation type="unfinished"></translation>
+        <translation>記録したカメラフライトやクリップモーションをどの程度キーフレームに間引くかです。値が高いほどキーが少なく滑らかになります。</translation>
     </message>
     <message>
         <source>Smoothing</source>
-        <translation type="unfinished">滑らかさ</translation>
+        <translation>滑らかさ</translation>
     </message>
 </context>
 <context>
     <name>SettingsStoragePage</name>
     <message>
         <source>Storage &amp; media</source>
-        <translation type="unfinished"></translation>
+        <translation>ストレージとメディア</translation>
     </message>
     <message>
         <source>%1 GB</source>
-        <translation type="unfinished">%1 GB</translation>
+        <translation>%1 GB</translation>
     </message>
     <message>
         <source>%1 MB</source>
-        <translation type="unfinished">%1 MB</translation>
+        <translation>%1 MB</translation>
     </message>
     <message>
         <source>Cache</source>
-        <translation type="unfinished">キャッシュ</translation>
+        <translation>キャッシュ</translation>
     </message>
     <message>
         <source>%1 used</source>
-        <translation type="unfinished">%1 使用中</translation>
+        <translation>%1 使用中</translation>
     </message>
     <message>
         <source>Clear cache</source>
-        <translation type="unfinished">キャッシュを消去</translation>
+        <translation>キャッシュを消去</translation>
     </message>
     <message>
         <source>Cache location</source>
-        <translation type="unfinished">キャッシュの場所</translation>
+        <translation>キャッシュの場所</translation>
     </message>
     <message>
         <source>%1. Takes effect after restart.</source>
-        <translation type="unfinished">%1。再起動後に反映されます。</translation>
+        <translation>%1。再起動後に反映されます。</translation>
     </message>
     <message>
         <source>Reset</source>
-        <translation type="unfinished">リセット</translation>
+        <translation>リセット</translation>
     </message>
     <message>
         <source>Change…</source>
-        <translation type="unfinished">変更…</translation>
+        <translation>変更…</translation>
     </message>
     <message>
         <source>Preview copies (proxies)</source>
-        <translation type="unfinished"></translation>
+        <translation>プレビューコピー (プロキシ)</translation>
     </message>
     <message>
         <source>Use preview copies for playback</source>
-        <translation type="unfinished"></translation>
+        <translation>再生にプレビューコピーを使用</translation>
     </message>
     <message>
         <source>Play clips from their low-resolution preview copies (proxies) where one exists. Export always uses the original media.</source>
-        <translation type="unfinished"></translation>
+        <translation>低解像度のプレビューコピー (プロキシ) が存在する場合はそこからクリップを再生します。エクスポートは常に元のメディアを使用します。</translation>
     </message>
     <message>
         <source>Suggest preview copies on import</source>
-        <translation type="unfinished"></translation>
+        <translation>インポート時にプレビューコピーを提案</translation>
     </message>
     <message>
         <source>What to do when imported footage may preview slowly.</source>
-        <translation type="unfinished">インポートした素材のプレビューが遅くなる可能性がある場合の動作。</translation>
+        <translation>インポートした素材のプレビューが遅くなる可能性がある場合の動作。</translation>
     </message>
     <message>
         <source>Ask</source>
-        <translation type="unfinished">確認する</translation>
+        <translation>確認する</translation>
     </message>
     <message>
         <source>Always create preview copies</source>
-        <translation type="unfinished"></translation>
+        <translation>常にプレビューコピーを作成</translation>
     </message>
     <message>
         <source>Never ask</source>
-        <translation type="unfinished">確認しない</translation>
+        <translation>確認しない</translation>
     </message>
     <message>
         <source>Preview copy resolution</source>
-        <translation type="unfinished"></translation>
+        <translation>プレビューコピーの解像度</translation>
     </message>
     <message>
         <source>Size of new preview copies. Copies made at another size are not used until you create them again.</source>
-        <translation type="unfinished"></translation>
+        <translation>新しいプレビューコピーのサイズです。別のサイズで作成されたコピーは、再度作成するまで使用されません。</translation>
     </message>
     <message>
         <source>360p</source>
-        <translation type="unfinished">360p</translation>
+        <translation>360p</translation>
     </message>
     <message>
         <source>540p</source>
-        <translation type="unfinished">540p</translation>
+        <translation>540p</translation>
     </message>
     <message>
         <source>720p</source>
-        <translation type="unfinished">720p</translation>
+        <translation>720p</translation>
     </message>
     <message>
         <source>1080p</source>
-        <translation type="unfinished">1080p</translation>
+        <translation>1080p</translation>
     </message>
     <message>
         <source>Save screen and camera recordings</source>
-        <translation type="unfinished"></translation>
+        <translation>画面とカメラの録画を保存</translation>
     </message>
     <message>
         <source>Where Drift puts the recordings it makes. A recording is the only copy of what it caught, so Drift’s cache is not an option here — it gets cleared. Changing this doesn’t move recordings you already made.</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift が作成する録画の保存先です。録画は撮影した内容の唯一のコピーであるため、Drift のキャッシュはここでは選択できません — キャッシュは消去されます。この設定を変更しても、すでに作成した録画は移動しません。</translation>
     </message>
     <message>
         <source>Folder for recordings</source>
-        <translation type="unfinished"></translation>
+        <translation>録画用フォルダ</translation>
     </message>
     <message>
         <source>In my Movies folder</source>
-        <translation type="unfinished"></translation>
+        <translation>ムービーフォルダ内</translation>
     </message>
     <message>
         <source>Beside the project</source>
-        <translation type="unfinished"></translation>
+        <translation>プロジェクトの横</translation>
     </message>
     <message>
         <source>Until the project is saved, recordings go to your Movies folder.</source>
-        <translation type="unfinished"></translation>
+        <translation>プロジェクトが保存されるまで、録画はムービーフォルダに保存されます。</translation>
     </message>
     <message>
         <source>Save preview copies and reversed clips</source>
-        <translation type="unfinished"></translation>
+        <translation>プレビューコピーと反転クリップを保存</translation>
     </message>
     <message>
         <source>Where Drift saves the files it makes from your media. Changing the folder doesn’t move or delete anything. Proxies in the previous folder are no longer found; choosing that folder again finds them.</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift がメディアから作成するファイルの保存先です。フォルダを変更しても何も移動・削除されません。以前のフォルダ内のプロキシは見つからなくなりますが、そのフォルダを再度選択すると見つかります。</translation>
     </message>
     <message>
         <source>Folder for proxies</source>
-        <translation type="unfinished"></translation>
+        <translation>プロキシ用フォルダ</translation>
     </message>
     <message>
         <source>Beside the original</source>
-        <translation type="unfinished"></translation>
+        <translation>元ファイルの横</translation>
     </message>
     <message>
         <source>In Drift’s cache</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift のキャッシュ内</translation>
     </message>
     <message>
         <source>In this folder…</source>
-        <translation type="unfinished"></translation>
+        <translation>このフォルダ内…</translation>
     </message>
     <message>
         <source>No folder chosen</source>
-        <translation type="unfinished"></translation>
+        <translation>フォルダが選択されていません</translation>
     </message>
     <message>
         <source>Choose…</source>
-        <translation type="unfinished"></translation>
+        <translation>選択…</translation>
     </message>
     <message>
         <source>Drift’s files in this folder: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>このフォルダ内の Drift のファイル: %1</translation>
     </message>
     <message>
         <source>0 B</source>
-        <translation type="unfinished">0 B</translation>
+        <translation>0 B</translation>
     </message>
     <message>
         <source>Drift’s cache is pruned when it passes its size limit.</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift のキャッシュはサイズ上限を超えると整理されます。</translation>
     </message>
     <message>
         <source>Preview copy name patterns</source>
-        <translation type="unfinished"></translation>
+        <translation>プレビューコピーの名前パターン</translation>
     </message>
     <message>
         <source>Linking a proxy teaches Drift its name pattern. Proxies next to your media that match a pattern below link automatically.</source>
-        <translation type="unfinished">プロキシをリンクすると、Drift がその名前パターンを学習します。メディアの隣にあるプロキシが以下のパターンに一致すると、自動的にリンクされます。</translation>
+        <translation>プロキシをリンクすると、Drift がその名前パターンを学習します。メディアの隣にあるプロキシが以下のパターンに一致すると、自動的にリンクされます。</translation>
     </message>
     <message>
         <source>Remove pattern</source>
-        <translation type="unfinished">パターンを削除</translation>
+        <translation>パターンを削除</translation>
     </message>
     <message>
         <source>Reset to defaults</source>
-        <translation type="unfinished">デフォルトにリセット</translation>
+        <translation>デフォルトにリセット</translation>
     </message>
 </context>
 <context>
     <name>SettingsSurfacesPage</name>
     <message>
         <source>Control surfaces</source>
-        <translation type="unfinished"></translation>
+        <translation>コントロールサーフェス</translation>
     </message>
     <message>
         <source>Learn</source>
-        <translation type="unfinished"></translation>
+        <translation>学習</translation>
     </message>
     <message>
         <source>Learn mode</source>
-        <translation type="unfinished"></translation>
+        <translation>学習モード</translation>
     </message>
     <message>
         <source>Click a parameter in the editor, such as a slider, a colour wheel or a mixer fader, then move a knob, fader or button on your device to bind it.</source>
-        <translation type="unfinished"></translation>
+        <translation>エディター内のパラメーター (スライダー、カラーホイール、ミキサーフェーダーなど) をクリックし、デバイスのノブ、フェーダー、ボタンを動かして割り当てます。</translation>
     </message>
     <message>
         <source>Waiting for a control. Move a fader or knob, or press a button, on a connected device.</source>
-        <translation type="unfinished"></translation>
+        <translation>コントロールを待っています。接続されたデバイスのフェーダーやノブを動かすか、ボタンを押してください。</translation>
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">キャンセル</translation>
+        <translation>キャンセル</translation>
     </message>
     <message>
         <source>MIDI</source>
-        <translation type="unfinished"></translation>
+        <translation>MIDI</translation>
     </message>
     <message>
         <source>MIDI controllers</source>
-        <translation type="unfinished"></translation>
+        <translation>MIDI コントローラー</translation>
     </message>
     <message>
         <source>Open every MIDI controller that is plugged in, including ones that appear later.</source>
-        <translation type="unfinished"></translation>
+        <translation>接続されているすべての MIDI コントローラーを開きます。後から接続されたものも含みます。</translation>
     </message>
     <message>
         <source>Protocol: Mackie Control and HUI faders and buttons drive the mixer and transport, and follow the editor.</source>
-        <translation type="unfinished"></translation>
+        <translation>プロトコル: Mackie Control と HUI のフェーダーとボタンがミキサーとトランスポートを操作し、エディターに追従します。</translation>
     </message>
     <message>
         <source>OSC</source>
-        <translation type="unfinished"></translation>
+        <translation>OSC</translation>
     </message>
     <message>
         <source>OSC control</source>
-        <translation type="unfinished"></translation>
+        <translation>OSC コントロール</translation>
     </message>
     <message>
         <source>Listen for OSC messages over UDP, for TouchOSC, Open Stage Control and scripts. Anything else a sender transmits shows up as a control to bind.</source>
-        <translation type="unfinished"></translation>
+        <translation>TouchOSC、Open Stage Control、スクリプト用に UDP 経由の OSC メッセージを待ち受けます。送信者が送るその他のものは、割り当て可能なコントロールとして表示されます。</translation>
     </message>
     <message>
         <source>Listen port</source>
-        <translation type="unfinished"></translation>
+        <translation>待ち受けポート</translation>
     </message>
     <message>
         <source>The UDP port Drift receives on.</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift が受信する UDP ポートです。</translation>
     </message>
     <message>
         <source>Feedback port</source>
-        <translation type="unfinished"></translation>
+        <translation>フィードバックポート</translation>
     </message>
     <message>
         <source>The UDP port on the sender&apos;s machine that Drift answers to.</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift が応答する送信側マシンの UDP ポートです。</translation>
     </message>
     <message>
         <source>Allowed hosts</source>
-        <translation type="unfinished"></translation>
+        <translation>許可するホスト</translation>
     </message>
     <message>
         <source>One address or range per line, such as 192.168.1.40 or 10.0.0.0/24. Empty allows the local network only.</source>
-        <translation type="unfinished"></translation>
+        <translation>1 行に 1 つのアドレスまたは範囲 (例: 192.168.1.40 や 10.0.0.0/24)。空の場合はローカルネットワークのみ許可されます。</translation>
     </message>
     <message>
         <source>OSC problem</source>
-        <translation type="unfinished"></translation>
+        <translation>OSC の問題</translation>
     </message>
     <message>
         <source>Phone remote</source>
-        <translation type="unfinished"></translation>
+        <translation>スマートフォンリモート</translation>
     </message>
     <message>
         <source>Let a phone running Drift act as a jog wheel, fader bank and colour trackballs for this editor over your local network.</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift を実行しているスマートフォンを、ローカルネットワーク経由でこのエディターのジョグホイール、フェーダーバンク、カラートラックボールとして使用できるようにします。</translation>
     </message>
     <message>
         <source>Pair a phone</source>
-        <translation type="unfinished"></translation>
+        <translation>スマートフォンをペアリング</translation>
     </message>
     <message>
         <source>Scan the code from the Drift app on your phone, or type the code into its Remote page. It works for a few minutes.</source>
-        <translation type="unfinished"></translation>
+        <translation>スマートフォンの Drift アプリでコードをスキャンするか、アプリのリモートページにコードを入力します。コードは数分間有効です。</translation>
     </message>
     <message>
         <source>Stop pairing</source>
-        <translation type="unfinished"></translation>
+        <translation>ペアリングを停止</translation>
     </message>
     <message>
         <source>Pair phone</source>
-        <translation type="unfinished"></translation>
+        <translation>スマートフォンをペアリング</translation>
     </message>
     <message>
         <source>Connected</source>
-        <translation type="unfinished"></translation>
+        <translation>接続済み</translation>
     </message>
     <message>
         <source>Paired, not connected</source>
-        <translation type="unfinished"></translation>
+        <translation>ペアリング済み、未接続</translation>
     </message>
     <message>
         <source>Forget</source>
-        <translation type="unfinished"></translation>
+        <translation>登録解除</translation>
     </message>
     <message>
         <source>Use this phone as a remote</source>
-        <translation type="unfinished"></translation>
+        <translation>このスマートフォンをリモートとして使用</translation>
     </message>
     <message>
         <source>Pair with Drift on your computer to jog, fly the 3D view and set colours from here.</source>
-        <translation type="unfinished"></translation>
+        <translation>コンピューターの Drift とペアリングして、ここからジョグ、3D ビューのフライト、色の設定を行います。</translation>
     </message>
     <message>
         <source>Open remote</source>
-        <translation type="unfinished"></translation>
+        <translation>リモートを開く</translation>
     </message>
     <message>
         <source>Devices</source>
-        <translation type="unfinished">デバイス</translation>
+        <translation>デバイス</translation>
     </message>
     <message>
         <source>No control surfaces</source>
-        <translation type="unfinished"></translation>
+        <translation>コントロールサーフェスがありません</translation>
     </message>
     <message>
         <source>Plug in a MIDI controller, or enable OSC or the phone remote, and it appears here.</source>
-        <translation type="unfinished"></translation>
+        <translation>MIDI コントローラーを接続するか、OSC またはスマートフォンリモートを有効にすると、ここに表示されます。</translation>
     </message>
     <message>
         <source>Not connected</source>
-        <translation type="unfinished"></translation>
+        <translation>未接続</translation>
     </message>
 </context>
 <context>
@@ -25875,7 +25875,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Tracks, or time when they fit</source>
-        <translation type="unfinished"></translation>
+        <translation>トラック、収まる場合は時間</translation>
     </message>
     <message>
         <source>Time (left and right)</source>
@@ -25903,7 +25903,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Animation</source>
-        <translation type="unfinished">アニメーション</translation>
+        <translation>アニメーション</translation>
     </message>
     <message>
         <source>Auto keyframes</source>
@@ -25915,15 +25915,15 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Toolbar</source>
-        <translation type="unfinished"></translation>
+        <translation>ツールバー</translation>
     </message>
     <message>
         <source>Toolbar layout</source>
-        <translation type="unfinished">ツールバーのレイアウト</translation>
+        <translation>ツールバーのレイアウト</translation>
     </message>
     <message>
         <source>Choose which actions appear on the toolbar above the timeline and which go in its overflow menu.</source>
-        <translation type="unfinished">タイムライン上部のツールバーに表示するアクションと、オーバーフローメニューに含めるアクションを選択します。</translation>
+        <translation>タイムライン上部のツールバーに表示するアクションと、オーバーフローメニューに含めるアクションを選択します。</translation>
     </message>
     <message>
         <source>Defaults</source>
@@ -25978,31 +25978,31 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Orientation</source>
-        <translation type="unfinished"></translation>
+        <translation>向き</translation>
     </message>
     <message>
         <source>Workspace orientation</source>
-        <translation type="unfinished">ワークスペースの向き</translation>
+        <translation>ワークスペースの向き</translation>
     </message>
     <message>
         <source>Landscape or portrait workspace. Auto follows the shape of the canvas.</source>
-        <translation type="unfinished">横向きまたは縦向きのワークスペース。「自動」はキャンバスの縦横比に追従します。</translation>
+        <translation>横向きまたは縦向きのワークスペース。「自動」はキャンバスの縦横比に追従します。</translation>
     </message>
     <message>
         <source>Auto (follow canvas)</source>
-        <translation type="unfinished">自動 (キャンバスに追従)</translation>
+        <translation>自動 (キャンバスに追従)</translation>
     </message>
     <message>
         <source>Landscape</source>
-        <translation type="unfinished">横向き</translation>
+        <translation>横向き</translation>
     </message>
     <message>
         <source>Portrait</source>
-        <translation type="unfinished">縦向き</translation>
+        <translation>縦向き</translation>
     </message>
     <message>
         <source>Layouts</source>
-        <translation type="unfinished"></translation>
+        <translation>レイアウト</translation>
     </message>
     <message>
         <source>Layout designer</source>
@@ -26091,7 +26091,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>More</source>
-        <translation type="unfinished">その他</translation>
+        <translation>その他</translation>
     </message>
     <message>
         <source>Duplicate layer</source>
@@ -26182,11 +26182,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Butt</source>
-        <translation type="unfinished"></translation>
+        <translation>バット</translation>
     </message>
     <message>
         <source>Square</source>
-        <translation type="unfinished">正方形</translation>
+        <translation>正方形</translation>
     </message>
     <message>
         <source>Opacity</source>
@@ -26226,11 +26226,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Cap</source>
-        <translation type="unfinished"></translation>
+        <translation>キャップ</translation>
     </message>
     <message>
         <source>How the stroke ends on open paths and dashes: flat, rounded or squared off</source>
-        <translation type="unfinished"></translation>
+        <translation>開いたパスと破線でストロークの端をどのように終えるか: フラット、ラウンド、スクエア</translation>
     </message>
     <message>
         <source>Miter limit</source>
@@ -26262,15 +26262,15 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Boil</source>
-        <translation type="unfinished"></translation>
+        <translation>ボイル</translation>
     </message>
     <message>
         <source>every</source>
-        <translation type="unfinished"></translation>
+        <translation>間隔</translation>
     </message>
     <message>
         <source>frames</source>
-        <translation type="unfinished">フレーム</translation>
+        <translation>フレーム</translation>
     </message>
     <message>
         <source>Colour</source>
@@ -26452,15 +26452,15 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Sides</source>
-        <translation type="unfinished"></translation>
+        <translation>辺の数</translation>
     </message>
     <message>
         <source>Teeth</source>
-        <translation type="unfinished"></translation>
+        <translation>歯の数</translation>
     </message>
     <message>
         <source>Custom path</source>
-        <translation type="unfinished"></translation>
+        <translation>カスタムパス</translation>
     </message>
     <message>
         <source>Shape style</source>
@@ -26468,101 +26468,101 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Make editable</source>
-        <translation type="unfinished"></translation>
+        <translation>編集可能にする</translation>
     </message>
     <message>
         <source>Turn this shape into a path you can reshape point by point</source>
-        <translation type="unfinished"></translation>
+        <translation>このシェイプをポイントごとに変形できるパスに変換します</translation>
     </message>
     <message>
         <source>Make shape editable</source>
-        <translation type="unfinished"></translation>
+        <translation>シェイプを編集可能にする</translation>
     </message>
     <message>
         <source>Its size, style and effects stay; knob animation on the shape is dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>サイズ、スタイル、エフェクトは維持されますが、シェイプのノブアニメーションは失われます。</translation>
     </message>
     <message>
         <source>Edit path</source>
-        <translation type="unfinished"></translation>
+        <translation>パスを編集</translation>
     </message>
     <message>
         <source>Edit this path&apos;s points and handles in the preview</source>
-        <translation type="unfinished"></translation>
+        <translation>プレビューでこのパスのポイントとハンドルを編集します</translation>
     </message>
     <message>
         <source>Fill rule</source>
-        <translation type="unfinished"></translation>
+        <translation>塗りルール</translation>
     </message>
     <message>
         <source>Non-zero</source>
-        <translation type="unfinished"></translation>
+        <translation>非ゼロ</translation>
     </message>
     <message>
         <source>Even-odd</source>
-        <translation type="unfinished"></translation>
+        <translation>偶奇</translation>
     </message>
     <message>
         <source>How overlapping or nested contours are filled</source>
-        <translation type="unfinished"></translation>
+        <translation>重なり合うまたはネストした輪郭をどのように塗りつぶすか</translation>
     </message>
     <message numerus="yes">
         <source>Path animation: %n key(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>パスアニメーション: %n 個のキー</numerusform>
         </translation>
     </message>
     <message>
         <source>Path animation</source>
-        <translation type="unfinished"></translation>
+        <translation>パスアニメーション</translation>
     </message>
     <message>
         <source>Stop</source>
-        <translation type="unfinished">停止</translation>
+        <translation>停止</translation>
     </message>
     <message>
         <source>Animate</source>
-        <translation type="unfinished">アニメーション</translation>
+        <translation>アニメーション</translation>
     </message>
     <message>
         <source>Remove all path keys and keep the current outline</source>
-        <translation type="unfinished"></translation>
+        <translation>すべてのパスキーを削除し、現在の輪郭を維持します</translation>
     </message>
     <message>
         <source>Key the whole outline at the playhead, then edit it at other times</source>
-        <translation type="unfinished"></translation>
+        <translation>再生ヘッドで輪郭全体をキーし、他の時間で編集します</translation>
     </message>
     <message>
         <source>Animate path</source>
-        <translation type="unfinished"></translation>
+        <translation>パスをアニメート</translation>
     </message>
     <message>
         <source>Key at %1 s</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 秒にキー</translation>
     </message>
     <message>
         <source>Move the playhead to this key</source>
-        <translation type="unfinished"></translation>
+        <translation>再生ヘッドをこのキーへ移動</translation>
     </message>
     <message>
         <source>Remove this key</source>
-        <translation type="unfinished"></translation>
+        <translation>このキーを削除</translation>
     </message>
     <message>
         <source>Save to My shapes</source>
-        <translation type="unfinished"></translation>
+        <translation>マイシェイプに保存</translation>
     </message>
     <message>
         <source>Keep this shape&apos;s outline in the Shapes tab to reuse it</source>
-        <translation type="unfinished"></translation>
+        <translation>このシェイプの輪郭をシェイプタブに保存して再利用します</translation>
     </message>
     <message>
         <source>My shape</source>
-        <translation type="unfinished"></translation>
+        <translation>マイシェイプ</translation>
     </message>
     <message>
         <source>Save shape to My shapes</source>
-        <translation type="unfinished"></translation>
+        <translation>シェイプをマイシェイプに保存</translation>
     </message>
     <message>
         <source>Layers</source>
@@ -26610,7 +26610,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Sweep</source>
-        <translation type="unfinished">スイープ</translation>
+        <translation>スイープ</translation>
     </message>
     <message>
         <source>Head size</source>
@@ -26649,23 +26649,23 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Rename</source>
-        <translation type="unfinished">名前の変更</translation>
+        <translation>名前の変更</translation>
     </message>
     <message>
         <source>Rename shape</source>
-        <translation type="unfinished"></translation>
+        <translation>シェイプ名を変更</translation>
     </message>
     <message>
         <source>Delete</source>
-        <translation type="unfinished">削除</translation>
+        <translation>削除</translation>
     </message>
     <message>
         <source>Delete shape</source>
-        <translation type="unfinished"></translation>
+        <translation>シェイプを削除</translation>
     </message>
     <message>
         <source>Remove “%1” from My shapes? Clips already using it keep their outline.</source>
-        <translation type="unfinished"></translation>
+        <translation>「%1」をマイシェイプから削除しますか? すでに使用しているクリップは輪郭を維持します。</translation>
     </message>
 </context>
 <context>
@@ -26724,47 +26724,47 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Pill</source>
-        <translation type="unfinished"></translation>
+        <translation>ピル</translation>
     </message>
     <message>
         <source>Polygon</source>
-        <translation type="unfinished">多角形</translation>
+        <translation>多角形</translation>
     </message>
     <message>
         <source>Ring</source>
-        <translation type="unfinished"></translation>
+        <translation>リング</translation>
     </message>
     <message>
         <source>Frame</source>
-        <translation type="unfinished">フレーム</translation>
+        <translation>フレーム</translation>
     </message>
     <message>
         <source>Pie</source>
-        <translation type="unfinished"></translation>
+        <translation>パイ</translation>
     </message>
     <message>
         <source>Arc</source>
-        <translation type="unfinished"></translation>
+        <translation>アーク</translation>
     </message>
     <message>
         <source>Crescent</source>
-        <translation type="unfinished"></translation>
+        <translation>三日月</translation>
     </message>
     <message>
         <source>Line</source>
-        <translation type="unfinished">行</translation>
+        <translation>行</translation>
     </message>
     <message>
         <source>Curve</source>
-        <translation type="unfinished">カーブ</translation>
+        <translation>カーブ</translation>
     </message>
     <message>
         <source>Wave</source>
-        <translation type="unfinished">波形</translation>
+        <translation>波形</translation>
     </message>
     <message>
         <source>Zigzag</source>
-        <translation type="unfinished"></translation>
+        <translation>ジグザグ</translation>
     </message>
     <message>
         <source>Arrow</source>
@@ -26832,39 +26832,39 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Gear</source>
-        <translation type="unfinished"></translation>
+        <translation>ギア</translation>
     </message>
     <message>
         <source>Badge</source>
-        <translation type="unfinished"></translation>
+        <translation>バッジ</translation>
     </message>
     <message>
         <source>Shield</source>
-        <translation type="unfinished"></translation>
+        <translation>シールド</translation>
     </message>
     <message>
         <source>Teardrop</source>
-        <translation type="unfinished"></translation>
+        <translation>しずく</translation>
     </message>
     <message>
         <source>Location pin</source>
-        <translation type="unfinished"></translation>
+        <translation>ロケーションピン</translation>
     </message>
     <message>
         <source>Tag</source>
-        <translation type="unfinished"></translation>
+        <translation>タグ</translation>
     </message>
     <message>
         <source>Bookmark</source>
-        <translation type="unfinished">ブックマーク</translation>
+        <translation>ブックマーク</translation>
     </message>
     <message>
         <source>Checkmark</source>
-        <translation type="unfinished"></translation>
+        <translation>チェックマーク</translation>
     </message>
     <message>
         <source>X mark</source>
-        <translation type="unfinished"></translation>
+        <translation>X マーク</translation>
     </message>
     <message>
         <source>Basic</source>
@@ -26872,7 +26872,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Lines</source>
-        <translation type="unfinished"></translation>
+        <translation>ライン</translation>
     </message>
     <message>
         <source>Arrows</source>
@@ -26912,7 +26912,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Sweep</source>
-        <translation type="unfinished">スイープ</translation>
+        <translation>スイープ</translation>
     </message>
     <message>
         <source>Points</source>
@@ -26923,11 +26923,11 @@ If playback stutters, try another.</source>
     <name>ShapesTab</name>
     <message>
         <source>Import SVG</source>
-        <translation type="unfinished"></translation>
+        <translation>SVG をインポート</translation>
     </message>
     <message>
         <source>SVG images (*.svg)</source>
-        <translation type="unfinished"></translation>
+        <translation>SVG 画像 (*.svg)</translation>
     </message>
     <message>
         <source>Search shapes</source>
@@ -26935,19 +26935,19 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Draw</source>
-        <translation type="unfinished"></translation>
+        <translation>描画</translation>
     </message>
     <message>
         <source>Draw a line or custom shape</source>
-        <translation type="unfinished"></translation>
+        <translation>線またはカスタムシェイプを描画</translation>
     </message>
     <message>
         <source>Add an SVG file to My shapes</source>
-        <translation type="unfinished"></translation>
+        <translation>SVG ファイルをマイシェイプに追加</translation>
     </message>
     <message>
         <source>My shapes: draw or import a shape, then Save to My shapes.</source>
-        <translation type="unfinished"></translation>
+        <translation>マイシェイプ: シェイプを描画またはインポートしてから、マイシェイプに保存します。</translation>
     </message>
     <message>
         <source>No shapes match “%1”.</source>
@@ -26955,7 +26955,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>My shapes</source>
-        <translation type="unfinished"></translation>
+        <translation>マイシェイプ</translation>
     </message>
 </context>
 <context>
@@ -26966,11 +26966,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Undo</source>
-        <translation type="unfinished">元に戻す</translation>
+        <translation>元に戻す</translation>
     </message>
     <message>
         <source>Run</source>
-        <translation type="unfinished"></translation>
+        <translation>実行</translation>
     </message>
 </context>
 <context>
@@ -27020,7 +27020,7 @@ If playback stutters, try another.</source>
     <name>ShortcutCaptureField</name>
     <message>
         <source>Add shortcut for %1</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 のショートカットを追加</translation>
     </message>
     <message>
         <source>Press keys…</source>
@@ -27028,7 +27028,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Press keys or a button…</source>
-        <translation type="unfinished"></translation>
+        <translation>キーまたはボタンを押してください…</translation>
     </message>
     <message>
         <source>“%1” is already used by %2.</source>
@@ -27039,74 +27039,74 @@ If playback stutters, try another.</source>
     <name>ShortcutChip</name>
     <message>
         <source>Remove this shortcut</source>
-        <translation type="unfinished"></translation>
+        <translation>このショートカットを削除</translation>
     </message>
     <message>
         <source>Remove shortcut %1 from %2</source>
-        <translation type="unfinished"></translation>
+        <translation>%2 からショートカット %1 を削除</translation>
     </message>
 </context>
 <context>
     <name>SoundEffectDialog</name>
     <message>
         <source>Sound effect</source>
-        <translation type="unfinished"></translation>
+        <translation>サウンドエフェクト</translation>
     </message>
     <message>
         <source>Sound effects come from ElevenLabs. Add your API key in Settings to use them.</source>
-        <translation type="unfinished"></translation>
+        <translation>サウンドエフェクトは ElevenLabs から提供されます。使用するには設定で API キーを追加してください。</translation>
     </message>
     <message>
         <source>Allow sending prompts to ElevenLabs in Settings to use sound effects.</source>
-        <translation type="unfinished"></translation>
+        <translation>サウンドエフェクトを使用するには、設定で ElevenLabs へのプロンプト送信を許可してください。</translation>
     </message>
     <message>
         <source>Open settings</source>
-        <translation type="unfinished"></translation>
+        <translation>設定を開く</translation>
     </message>
     <message>
         <source>Describe the sound</source>
-        <translation type="unfinished"></translation>
+        <translation>サウンドを説明</translation>
     </message>
     <message>
         <source>Heavy wooden door creaking open</source>
-        <translation type="unfinished"></translation>
+        <translation>重い木製のドアがきしみながら開く</translation>
     </message>
     <message>
         <source>Let the model pick the length</source>
-        <translation type="unfinished"></translation>
+        <translation>長さはモデルに任せる</translation>
     </message>
     <message>
         <source>Prompt influence</source>
-        <translation type="unfinished"></translation>
+        <translation>プロンプトの影響度</translation>
     </message>
     <message>
         <source>Higher values follow the prompt more literally and vary less</source>
-        <translation type="unfinished"></translation>
+        <translation>値を大きくするとプロンプトに忠実になり、ばらつきが少なくなります</translation>
     </message>
     <message>
         <source>Make it loop seamlessly</source>
-        <translation type="unfinished"></translation>
+        <translation>シームレスにループさせる</translation>
     </message>
     <message>
         <source>Place at the playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>再生ヘッドに配置</translation>
     </message>
     <message>
         <source>Generate</source>
-        <translation type="unfinished">生成</translation>
+        <translation>生成</translation>
     </message>
     <message>
         <source>Billed by ElevenLabs to your account</source>
-        <translation type="unfinished"></translation>
+        <translation>ElevenLabs によりあなたのアカウントに課金されます</translation>
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">キャンセル</translation>
+        <translation>キャンセル</translation>
     </message>
     <message>
         <source>Close</source>
-        <translation type="unfinished">閉じる</translation>
+        <translation>閉じる</translation>
     </message>
 </context>
 <context>
@@ -27499,7 +27499,7 @@ If playback stutters, try another.</source>
     <name>SourceLabCropOverlay</name>
     <message>
         <source>Crop</source>
-        <translation type="unfinished">切り抜き</translation>
+        <translation>切り抜き</translation>
     </message>
 </context>
 <context>
@@ -28282,11 +28282,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Sound effect…</source>
-        <translation type="unfinished"></translation>
+        <translation>サウンドエフェクト…</translation>
     </message>
     <message>
         <source>Generate a sound effect from a text prompt (ElevenLabs)</source>
-        <translation type="unfinished"></translation>
+        <translation>テキストプロンプトからサウンドエフェクトを生成 (ElevenLabs)</translation>
     </message>
     <message>
         <source>Record a voice</source>
@@ -28365,7 +28365,7 @@ If playback stutters, try another.</source>
     <name>SpeedCurveController</name>
     <message>
         <source>Speed ramp works on video and audio clips</source>
-        <translation type="unfinished"></translation>
+        <translation>スピードランプはビデオクリップとオーディオクリップで使用できます</translation>
     </message>
     <message>
         <source>This clip has no media to speed up or slow down</source>
@@ -28373,11 +28373,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>That clip moved — open Speed ramp again</source>
-        <translation type="unfinished"></translation>
+        <translation>そのクリップは移動しました — スピードランプを再度開いてください</translation>
     </message>
     <message>
         <source>Speed ramp applied</source>
-        <translation type="unfinished"></translation>
+        <translation>スピードランプを適用しました</translation>
     </message>
 </context>
 <context>
@@ -28391,7 +28391,7 @@ If playback stutters, try another.</source>
     <name>SpeedCurveWindow</name>
     <message>
         <source>Speed ramp</source>
-        <translation type="unfinished"></translation>
+        <translation>スピードランプ</translation>
     </message>
     <message>
         <source>Pause</source>
@@ -28435,7 +28435,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Edit speed curve</source>
-        <translation type="unfinished"></translation>
+        <translation>速度カーブを編集</translation>
     </message>
     <message>
         <source>Applied as a copy on a new track — the original clip is left alone.</source>
@@ -28466,27 +28466,27 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Speed ramp…</source>
-        <translation type="unfinished"></translation>
+        <translation>スピードランプ…</translation>
     </message>
     <message>
         <source>Speed ramp active — remove</source>
-        <translation type="unfinished"></translation>
+        <translation>スピードランプ有効 — 削除</translation>
     </message>
     <message>
         <source>Split (%1) to speed up only part of a clip</source>
-        <translation type="unfinished"></translation>
+        <translation>分割 (%1) してクリップの一部だけを高速化</translation>
     </message>
     <message>
         <source>Split the clip to speed up only part of it</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップを分割して一部だけを高速化します</translation>
     </message>
     <message>
         <source>Ramp</source>
-        <translation type="unfinished"></translation>
+        <translation>ランプ</translation>
     </message>
     <message>
         <source>Speed ramp</source>
-        <translation type="unfinished"></translation>
+        <translation>スピードランプ</translation>
     </message>
     <message>
         <source> (reversed)</source>
@@ -28695,11 +28695,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Smooths camera shake with position keyframes. Apply to update the preview.</source>
-        <translation type="unfinished"></translation>
+        <translation>位置キーフレームでカメラの手ぶれを滑らかにします。適用してプレビューを更新してください。</translation>
     </message>
     <message>
         <source>Smooths camera shake by rendering a stabilized copy of the clip. Apply to update the preview.</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップの安定化コピーをレンダーしてカメラの手ぶれを滑らかにします。適用してプレビューを更新してください。</translation>
     </message>
     <message>
         <source>Stabilize</source>
@@ -28707,7 +28707,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Stabilization isn&apos;t available in this build of Drift (its FFmpeg has no vid.stab).</source>
-        <translation type="unfinished"></translation>
+        <translation>この Drift のビルドでは安定化は利用できません (FFmpeg に vid.stab がありません)。</translation>
     </message>
     <message>
         <source>Render a stabilized copy, or animate the clip with sparse transform keys</source>
@@ -28715,11 +28715,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Smoothing is how many frames the smoother looks ahead and behind; higher values hide more shake but crop more.</source>
-        <translation type="unfinished"></translation>
+        <translation>スムージングは、スムーザーが前後何フレームを見るかです。値を大きくすると手ぶれをより隠せますが、クロップが増えます。</translation>
     </message>
     <message>
         <source>Tripod mode locks the framing and crops more aggressively.</source>
-        <translation type="unfinished"></translation>
+        <translation>三脚モードはフレーミングを固定し、より積極的にクロップします。</translation>
     </message>
     <message>
         <source>Smoothing</source>
@@ -28766,11 +28766,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Help</source>
-        <translation type="unfinished">ヘルプ</translation>
+        <translation>ヘルプ</translation>
     </message>
     <message>
         <source>Help and support</source>
-        <translation type="unfinished"></translation>
+        <translation>ヘルプとサポート</translation>
     </message>
     <message>
         <source>Debug info</source>
@@ -28805,7 +28805,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Import/Export…</source>
-        <translation type="unfinished"></translation>
+        <translation>インポート/エクスポート…</translation>
     </message>
 </context>
 <context>
@@ -28886,51 +28886,51 @@ If playback stutters, try another.</source>
     <name>StickerPackImport</name>
     <message>
         <source>The pack has too many images</source>
-        <translation type="unfinished"></translation>
+        <translation>パックの画像が多すぎます</translation>
     </message>
     <message>
         <source>No .png or .webp images found</source>
-        <translation type="unfinished"></translation>
+        <translation>.png または .webp 画像が見つかりません</translation>
     </message>
     <message>
         <source>Could not create the sticker folder</source>
-        <translation type="unfinished"></translation>
+        <translation>ステッカーフォルダを作成できませんでした</translation>
     </message>
     <message>
         <source>The pack is too large</source>
-        <translation type="unfinished"></translation>
+        <translation>パックが大きすぎます</translation>
     </message>
     <message>
         <source>Could not write the sticker files</source>
-        <translation type="unfinished"></translation>
+        <translation>ステッカーファイルを書き込めませんでした</translation>
     </message>
     <message>
         <source>Could not install the sticker pack</source>
-        <translation type="unfinished"></translation>
+        <translation>ステッカーパックをインストールできませんでした</translation>
     </message>
     <message>
         <source>Custom stickers</source>
-        <translation type="unfinished"></translation>
+        <translation>カスタムステッカー</translation>
     </message>
     <message>
         <source>Could not open %1</source>
-        <translation type="unfinished">%1 を開けませんでした</translation>
+        <translation>%1 を開けませんでした</translation>
     </message>
     <message>
         <source>%1 is not a .zip archive</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 は .zip アーカイブではありません</translation>
     </message>
     <message>
         <source>%1 has too many files</source>
-        <translation type="unfinished">%1 のファイル数が多すぎます</translation>
+        <translation>%1 のファイル数が多すぎます</translation>
     </message>
     <message>
         <source>“%1” is not an imported sticker pack</source>
-        <translation type="unfinished"></translation>
+        <translation>「%1」はインポートされたステッカーパックではありません</translation>
     </message>
     <message>
         <source>Could not delete “%1”</source>
-        <translation type="unfinished">“%1” を削除できませんでした</translation>
+        <translation>“%1” を削除できませんでした</translation>
     </message>
 </context>
 <context>
@@ -28956,11 +28956,11 @@ If playback stutters, try another.</source>
     <name>StickersTab</name>
     <message>
         <source>Import sticker pack</source>
-        <translation type="unfinished"></translation>
+        <translation>ステッカーパックをインポート</translation>
     </message>
     <message>
         <source>Zip archives (*.zip)</source>
-        <translation type="unfinished">Zip アーカイブ (*.zip)</translation>
+        <translation>Zip アーカイブ (*.zip)</translation>
     </message>
     <message>
         <source>Search stickers</source>
@@ -28972,19 +28972,19 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Import or manage sticker packs</source>
-        <translation type="unfinished"></translation>
+        <translation>ステッカーパックをインポートまたは管理</translation>
     </message>
     <message>
         <source>Import sticker pack (.zip)…</source>
-        <translation type="unfinished"></translation>
+        <translation>ステッカーパックをインポート (.zip)…</translation>
     </message>
     <message>
         <source>Import sticker folder…</source>
-        <translation type="unfinished"></translation>
+        <translation>ステッカーフォルダをインポート…</translation>
     </message>
     <message>
         <source>Remove “%1”</source>
-        <translation type="unfinished"></translation>
+        <translation>「%1」を削除</translation>
     </message>
     <message>
         <source>No sticker packs installed</source>
@@ -28992,7 +28992,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Install the emoji pack, or import your own images with the upload button.</source>
-        <translation type="unfinished"></translation>
+        <translation>絵文字パックをインストールするか、アップロードボタンで自分の画像をインポートしてください。</translation>
     </message>
     <message>
         <source>Install the emoji pack to add stickers.</source>
@@ -29144,11 +29144,11 @@ If playback stutters, try another.</source>
     <name>SubtitleCueEdgeGrip</name>
     <message>
         <source>Adjust subtitle timing</source>
-        <translation type="unfinished">字幕のタイミングを調整</translation>
+        <translation>字幕のタイミングを調整</translation>
     </message>
     <message>
         <source>  →  </source>
-        <translation type="unfinished"></translation>
+        <translation>  →  </translation>
     </message>
 </context>
 <context>
@@ -29291,15 +29291,15 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Import and export</source>
-        <translation type="unfinished"></translation>
+        <translation>インポートとエクスポート</translation>
     </message>
     <message>
         <source>Import subtitles…</source>
-        <translation type="unfinished"></translation>
+        <translation>字幕をインポート…</translation>
     </message>
     <message>
         <source>Export subtitles…</source>
-        <translation type="unfinished"></translation>
+        <translation>字幕をエクスポート…</translation>
     </message>
     <message>
         <source>Timestamps from the start of the video</source>
@@ -29350,11 +29350,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Add subtitle at %1</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 に字幕を追加</translation>
     </message>
     <message>
         <source>Move the playhead into this clip to add</source>
-        <translation type="unfinished"></translation>
+        <translation>追加するには再生ヘッドをこのクリップ内に移動してください</translation>
     </message>
     <message>
         <source>Add subtitle at current time</source>
@@ -29838,7 +29838,7 @@ If playback stutters, try another.</source>
     <name>SubtitlesPanel</name>
     <message>
         <source>Captions</source>
-        <translation type="unfinished"></translation>
+        <translation>キャプション</translation>
     </message>
     <message>
         <source>No cues yet</source>
@@ -29909,27 +29909,27 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Auto captions</source>
-        <translation type="unfinished"></translation>
+        <translation>自動キャプション</translation>
     </message>
     <message>
         <source>Writes captions from the selected clips&apos; speech.</source>
-        <translation type="unfinished"></translation>
+        <translation>選択したクリップの発話からキャプションを書き起こします。</translation>
     </message>
     <message>
         <source>Select a video or audio clip first.</source>
-        <translation type="unfinished"></translation>
+        <translation>先にビデオまたはオーディオクリップを選択してください。</translation>
     </message>
     <message>
         <source>Writes captions from the speech in your clips, on your computer.</source>
-        <translation type="unfinished"></translation>
+        <translation>コンピューター上で、クリップ内の発話からキャプションを書き起こします。</translation>
     </message>
     <message>
         <source>Needs speech model</source>
-        <translation type="unfinished"></translation>
+        <translation>音声モデルが必要です</translation>
     </message>
     <message>
         <source>Needs AI Engine</source>
-        <translation type="unfinished"></translation>
+        <translation>AI エンジンが必要です</translation>
     </message>
     <message>
         <source>Creating captions… %1%</source>
@@ -29968,75 +29968,75 @@ If playback stutters, try another.</source>
     <name>SurfaceDeviceBindings</name>
     <message>
         <source>Nothing is bound yet. Turn on learn mode, click a parameter in the editor, then move a control.</source>
-        <translation type="unfinished"></translation>
+        <translation>まだ何も割り当てられていません。学習モードをオンにし、エディター内のパラメーターをクリックしてからコントロールを動かしてください。</translation>
     </message>
     <message>
         <source>Position</source>
-        <translation type="unfinished">位置</translation>
+        <translation>位置</translation>
     </message>
     <message>
         <source>Counter, 2&apos;s complement</source>
-        <translation type="unfinished"></translation>
+        <translation>カウンター、2 の補数</translation>
     </message>
     <message>
         <source>Counter, sign and size</source>
-        <translation type="unfinished"></translation>
+        <translation>カウンター、符号とサイズ</translation>
     </message>
     <message>
         <source>Counter around 64</source>
-        <translation type="unfinished"></translation>
+        <translation>64 中心のカウンター</translation>
     </message>
     <message>
         <source>Invert</source>
-        <translation type="unfinished">反転</translation>
+        <translation>反転</translation>
     </message>
     <message>
         <source>Speed</source>
-        <translation type="unfinished">速度</translation>
+        <translation>速度</translation>
     </message>
     <message>
         <source>Remove</source>
-        <translation type="unfinished">削除</translation>
+        <translation>削除</translation>
     </message>
     <message>
         <source>Bind</source>
-        <translation type="unfinished"></translation>
+        <translation>割り当て</translation>
     </message>
     <message>
         <source>Learn</source>
-        <translation type="unfinished"></translation>
+        <translation>学習</translation>
     </message>
     <message>
         <source>Export…</source>
-        <translation type="unfinished">エクスポート…</translation>
+        <translation>エクスポート…</translation>
     </message>
     <message>
         <source>Export bindings</source>
-        <translation type="unfinished"></translation>
+        <translation>割り当てをエクスポート</translation>
     </message>
     <message>
         <source>Bindings (*.json)</source>
-        <translation type="unfinished"></translation>
+        <translation>割り当て (*.json)</translation>
     </message>
     <message>
         <source>Import…</source>
-        <translation type="unfinished">インポート…</translation>
+        <translation>インポート…</translation>
     </message>
     <message>
         <source>Import bindings</source>
-        <translation type="unfinished"></translation>
+        <translation>割り当てをインポート</translation>
     </message>
     <message>
         <source>That file is not a bindings file.</source>
-        <translation type="unfinished"></translation>
+        <translation>そのファイルは割り当てファイルではありません。</translation>
     </message>
     <message>
         <source>Clear</source>
-        <translation type="unfinished">クリア</translation>
+        <translation>クリア</translation>
     </message>
     <message>
         <source>Forget device</source>
-        <translation type="unfinished"></translation>
+        <translation>デバイスを登録解除</translation>
     </message>
 </context>
 <context>
@@ -30098,87 +30098,87 @@ If playback stutters, try another.</source>
     <name>TemplateRenderDialog</name>
     <message>
         <source>Render now</source>
-        <translation type="unfinished"></translation>
+        <translation>今すぐレンダー</translation>
     </message>
     <message>
         <source>Add to render queue</source>
-        <translation type="unfinished"></translation>
+        <translation>レンダーキューに追加</translation>
     </message>
     <message>
         <source>Send to render farm</source>
-        <translation type="unfinished"></translation>
+        <translation>レンダーファームに送信</translation>
     </message>
     <message>
         <source>Render with data</source>
-        <translation type="unfinished"></translation>
+        <translation>データ付きでレンダー</translation>
     </message>
     <message>
         <source>Rendering…</source>
-        <translation type="unfinished">レンダリング中…</translation>
+        <translation>レンダリング中…</translation>
     </message>
     <message>
         <source>Render</source>
-        <translation type="unfinished">レンダリング</translation>
+        <translation>レンダリング</translation>
     </message>
     <message>
         <source>Add</source>
-        <translation type="unfinished">加算</translation>
+        <translation>加算</translation>
     </message>
     <message numerus="yes">
         <source>%n row(s) could not be queued: %1</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n 行をキューに追加できませんでした: %1</numerusform>
         </translation>
     </message>
     <message>
         <source>Sent to the render farm</source>
-        <translation type="unfinished"></translation>
+        <translation>レンダーファームに送信しました</translation>
     </message>
     <message>
         <source>Added to the render queue</source>
-        <translation type="unfinished"></translation>
+        <translation>レンダーキューに追加しました</translation>
     </message>
     <message numerus="yes">
         <source>%n row(s) of data: one video per row.</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n 行のデータ: 1 行につき 1 本の動画。</numerusform>
         </translation>
     </message>
     <message>
         <source>No data file: the template renders once with its default parameters.</source>
-        <translation type="unfinished"></translation>
+        <translation>データファイルなし: テンプレートはデフォルトのパラメーターで 1 回レンダーされます。</translation>
     </message>
     <message>
         <source>Choose data file…</source>
-        <translation type="unfinished"></translation>
+        <translation>データファイルを選択…</translation>
     </message>
     <message>
         <source>Data file</source>
-        <translation type="unfinished"></translation>
+        <translation>データファイル</translation>
     </message>
     <message>
         <source>CSV or JSON (*.csv *.json)</source>
-        <translation type="unfinished"></translation>
+        <translation>CSV または JSON (*.csv *.json)</translation>
     </message>
     <message>
         <source>Every row</source>
-        <translation type="unfinished"></translation>
+        <translation>すべての行</translation>
     </message>
     <message>
         <source>Row</source>
-        <translation type="unfinished">行</translation>
+        <translation>行</translation>
     </message>
     <message>
         <source>Output file</source>
-        <translation type="unfinished"></translation>
+        <translation>出力ファイル</translation>
     </message>
     <message>
         <source>/path/to/renders/{row}.mp4</source>
-        <translation type="unfinished"></translation>
+        <translation>/path/to/renders/{row}.mp4</translation>
     </message>
     <message>
         <source>{row} is the row number; {name} is any template parameter.</source>
-        <translation type="unfinished"></translation>
+        <translation>{row} は行番号、{name} は任意のテンプレートパラメーターです。</translation>
     </message>
 </context>
 <context>
@@ -30211,19 +30211,19 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Show built-in styles</source>
-        <translation type="unfinished"></translation>
+        <translation>内蔵スタイルを表示</translation>
     </message>
     <message>
         <source>Show title templates</source>
-        <translation type="unfinished"></translation>
+        <translation>タイトルテンプレートを表示</translation>
     </message>
     <message>
         <source>Show my styles</source>
-        <translation type="unfinished"></translation>
+        <translation>マイスタイルを表示</translation>
     </message>
     <message>
         <source>Templates</source>
-        <translation type="unfinished">テンプレート</translation>
+        <translation>テンプレート</translation>
     </message>
     <message>
         <source>My styles</source>
@@ -30369,59 +30369,59 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Import animation</source>
-        <translation type="unfinished"></translation>
+        <translation>アニメーションをインポート</translation>
     </message>
     <message>
         <source>Animation presets (*.json *.lottie)</source>
-        <translation type="unfinished"></translation>
+        <translation>アニメーションプリセット (*.json *.lottie)</translation>
     </message>
     <message>
         <source>Couldn’t import that animation.</source>
-        <translation type="unfinished"></translation>
+        <translation>そのアニメーションをインポートできませんでした。</translation>
     </message>
     <message>
         <source>Imported, but some features aren’t supported: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>インポートしましたが、一部の機能はサポートされていません: %1</translation>
     </message>
     <message>
         <source>Animation imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>アニメーションをインポートしました。</translation>
     </message>
     <message>
         <source>Export animation</source>
-        <translation type="unfinished"></translation>
+        <translation>アニメーションをエクスポート</translation>
     </message>
     <message>
         <source>Animation preset (*.json)</source>
-        <translation type="unfinished"></translation>
+        <translation>アニメーションプリセット (*.json)</translation>
     </message>
     <message>
         <source>Animation exported.</source>
-        <translation type="unfinished"></translation>
+        <translation>アニメーションをエクスポートしました。</translation>
     </message>
     <message>
         <source>Couldn’t export the animation.</source>
-        <translation type="unfinished"></translation>
+        <translation>アニメーションをエクスポートできませんでした。</translation>
     </message>
     <message>
         <source>Rename animation</source>
-        <translation type="unfinished"></translation>
+        <translation>アニメーション名を変更</translation>
     </message>
     <message>
         <source>Rename</source>
-        <translation type="unfinished">名前の変更</translation>
+        <translation>名前の変更</translation>
     </message>
     <message>
         <source>Delete animation</source>
-        <translation type="unfinished"></translation>
+        <translation>アニメーションを削除</translation>
     </message>
     <message>
         <source>Delete</source>
-        <translation type="unfinished">削除</translation>
+        <translation>削除</translation>
     </message>
     <message>
         <source>Remove “%1” from your imported animations? It is also cleared from the selected clip.</source>
-        <translation type="unfinished"></translation>
+        <translation>インポートしたアニメーションから「%1」を削除しますか? 選択したクリップからもクリアされます。</translation>
     </message>
 </context>
 <context>
@@ -30586,23 +30586,23 @@ If playback stutters, try another.</source>
     <name>TextInspectorAnimatePage</name>
     <message>
         <source>Import…</source>
-        <translation type="unfinished">インポート…</translation>
+        <translation>インポート…</translation>
     </message>
     <message>
         <source>Import an animation from a Lottie or exported preset file</source>
-        <translation type="unfinished"></translation>
+        <translation>Lottie またはエクスポートしたプリセットファイルからアニメーションをインポートします</translation>
     </message>
     <message>
         <source>Rename…</source>
-        <translation type="unfinished">名前の変更…</translation>
+        <translation>名前の変更…</translation>
     </message>
     <message>
         <source>Export…</source>
-        <translation type="unfinished">エクスポート…</translation>
+        <translation>エクスポート…</translation>
     </message>
     <message>
         <source>Delete</source>
-        <translation type="unfinished">削除</translation>
+        <translation>削除</translation>
     </message>
 </context>
 <context>
@@ -30928,82 +30928,82 @@ If playback stutters, try another.</source>
     <name>TextInspectorScriptSection</name>
     <message>
         <source>Script</source>
-        <translation type="unfinished"></translation>
+        <translation>スクリプト</translation>
     </message>
     <message>
         <source>Make this text the result of a Lua script, evaluated for every frame.</source>
-        <translation type="unfinished"></translation>
+        <translation>このテキストを、フレームごとに評価される Lua スクリプトの結果にします。</translation>
     </message>
     <message>
         <source>Generate the text with a script instead of typing it</source>
-        <translation type="unfinished"></translation>
+        <translation>入力する代わりにスクリプトでテキストを生成します</translation>
     </message>
     <message>
         <source>Scripted text</source>
-        <translation type="unfinished"></translation>
+        <translation>スクリプトテキスト</translation>
     </message>
     <message>
         <source>Start from a preset…</source>
-        <translation type="unfinished"></translation>
+        <translation>プリセットから開始…</translation>
     </message>
     <message>
         <source>Replace the script with a ready-made one</source>
-        <translation type="unfinished"></translation>
+        <translation>スクリプトを既製のものに置き換えます</translation>
     </message>
     <message>
         <source>Now: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>現在: %1</translation>
     </message>
     <message>
         <source>Return a string. Read ctx.time, ctx.timeline, ctx.progress, ctx.frame, ctx.fps, ctx.source and ctx.now; helpers: timecode, lerp, ease, pad, commas.</source>
-        <translation type="unfinished"></translation>
+        <translation>文字列を返してください。ctx.time、ctx.timeline、ctx.progress、ctx.frame、ctx.fps、ctx.source、ctx.now を読み取れます。ヘルパー: timecode、lerp、ease、pad、commas。</translation>
     </message>
 </context>
 <context>
     <name>TextInspectorScrollSection</name>
     <message>
         <source>Scroll</source>
-        <translation type="unfinished"></translation>
+        <translation>スクロール</translation>
     </message>
     <message>
         <source>Roll the text up the screen like end credits, or crawl it sideways like a ticker</source>
-        <translation type="unfinished"></translation>
+        <translation>エンドクレジットのようにテキストを画面上へ流すか、ティッカーのように横へ流します</translation>
     </message>
     <message>
         <source>None</source>
-        <translation type="unfinished">なし</translation>
+        <translation>なし</translation>
     </message>
     <message>
         <source>Roll up</source>
-        <translation type="unfinished"></translation>
+        <translation>上へロール</translation>
     </message>
     <message>
         <source>Crawl left</source>
-        <translation type="unfinished"></translation>
+        <translation>左へクロール</translation>
     </message>
     <message>
         <source>Crawl right</source>
-        <translation type="unfinished"></translation>
+        <translation>右へクロール</translation>
     </message>
     <message>
         <source>The text crosses the screen over the clip&apos;s length: a longer clip scrolls slower.</source>
-        <translation type="unfinished"></translation>
+        <translation>テキストはクリップの長さにわたって画面を横切ります。クリップが長いほどスクロールは遅くなります。</translation>
     </message>
     <message>
         <source>Enter off-screen</source>
-        <translation type="unfinished"></translation>
+        <translation>画面外から入る</translation>
     </message>
     <message>
         <source>Start with the text fully outside the frame; off, it starts where the box lays it out</source>
-        <translation type="unfinished"></translation>
+        <translation>テキストを完全にフレーム外から開始します。オフの場合、ボックスのレイアウト位置から始まります</translation>
     </message>
     <message>
         <source>Exit off-screen</source>
-        <translation type="unfinished"></translation>
+        <translation>画面外へ出る</translation>
     </message>
     <message>
         <source>End with the text fully outside the frame; off, it settles where the box lays it out</source>
-        <translation type="unfinished"></translation>
+        <translation>テキストを完全にフレーム外で終了します。オフの場合、ボックスのレイアウト位置に落ち着きます</translation>
     </message>
 </context>
 <context>
@@ -31106,31 +31106,31 @@ If playback stutters, try another.</source>
     <name>TextScriptPresets</name>
     <message>
         <source>Timecode burn-in (timeline)</source>
-        <translation type="unfinished"></translation>
+        <translation>タイムコード焼き込み (タイムライン)</translation>
     </message>
     <message>
         <source>Timecode burn-in (source)</source>
-        <translation type="unfinished"></translation>
+        <translation>タイムコード焼き込み (ソース)</translation>
     </message>
     <message>
         <source>Frame counter</source>
-        <translation type="unfinished"></translation>
+        <translation>フレームカウンター</translation>
     </message>
     <message>
         <source>Number ticker</source>
-        <translation type="unfinished"></translation>
+        <translation>数値ティッカー</translation>
     </message>
     <message>
         <source>Stopwatch</source>
-        <translation type="unfinished"></translation>
+        <translation>ストップウォッチ</translation>
     </message>
     <message>
         <source>Date and clock (at render)</source>
-        <translation type="unfinished"></translation>
+        <translation>日付と時計 (レンダー時)</translation>
     </message>
     <message>
         <source>Percentage loader</source>
-        <translation type="unfinished"></translation>
+        <translation>パーセントローダー</translation>
     </message>
 </context>
 <context>
@@ -31181,7 +31181,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Sketch seed</source>
-        <translation type="unfinished"></translation>
+        <translation>スケッチシード</translation>
     </message>
     <message>
         <source>Red</source>
@@ -31412,73 +31412,73 @@ If playback stutters, try another.</source>
     <name>TimelineAutoReframeDialog</name>
     <message>
         <source>Auto reframe</source>
-        <translation type="unfinished"></translation>
+        <translation>自動リフレーム</translation>
     </message>
     <message>
         <source>Reframe</source>
-        <translation type="unfinished"></translation>
+        <translation>リフレーム</translation>
     </message>
     <message>
         <source>Track</source>
-        <translation type="unfinished">トラッキング</translation>
+        <translation>トラッキング</translation>
     </message>
     <message>
         <source>Follow face</source>
-        <translation type="unfinished"></translation>
+        <translation>顔を追従</translation>
     </message>
     <message>
         <source>Keep centred</source>
-        <translation type="unfinished"></translation>
+        <translation>中央を維持</translation>
     </message>
     <message>
         <source>Follows the clip&apos;s face track. Without one, the crop stays centred.</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップの顔トラックに追従します。顔トラックがない場合はクロップは中央のままです。</translation>
     </message>
     <message>
         <source>Shape</source>
-        <translation type="unfinished">シェイプ</translation>
+        <translation>シェイプ</translation>
     </message>
     <message>
         <source>Vertical 9:16</source>
-        <translation type="unfinished"></translation>
+        <translation>縦 9:16</translation>
     </message>
     <message>
         <source>Square 1:1</source>
-        <translation type="unfinished"></translation>
+        <translation>正方形 1:1</translation>
     </message>
     <message>
         <source>Portrait 4:5</source>
-        <translation type="unfinished"></translation>
+        <translation>ポートレート 4:5</translation>
     </message>
     <message>
         <source>Wide 16:9</source>
-        <translation type="unfinished"></translation>
+        <translation>ワイド 16:9</translation>
     </message>
 </context>
 <context>
     <name>TimelineBakeContextMenu</name>
     <message>
         <source>Re-render</source>
-        <translation type="unfinished"></translation>
+        <translation>再レンダー</translation>
     </message>
     <message>
         <source>Set work area to pre-render</source>
-        <translation type="unfinished"></translation>
+        <translation>プリレンダーする作業領域を設定</translation>
     </message>
     <message>
         <source>Delete pre-rendered section</source>
-        <translation type="unfinished"></translation>
+        <translation>プリレンダー済みセクションを削除</translation>
     </message>
     <message>
         <source>Manage pre-rendered sections…</source>
-        <translation type="unfinished"></translation>
+        <translation>プリレンダー済みセクションを管理…</translation>
     </message>
 </context>
 <context>
     <name>TimelineBakeStrip</name>
     <message>
         <source>Pre-rendering %1%</source>
-        <translation type="unfinished"></translation>
+        <translation>プリレンダー中 %1%</translation>
     </message>
     <message>
         <source>Stale</source>
@@ -31509,7 +31509,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Default colour</source>
-        <translation type="unfinished"></translation>
+        <translation>デフォルトの色</translation>
     </message>
     <message>
         <source>Delete</source>
@@ -31524,11 +31524,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Paste at current time</source>
-        <translation type="unfinished">現在の時間に貼り付け</translation>
+        <translation>現在の時間に貼り付け</translation>
     </message>
     <message>
         <source>Detach from %1</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 から切り離す</translation>
     </message>
     <message>
         <source>Properties</source>
@@ -31540,75 +31540,75 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Speed and reverse…</source>
-        <translation type="unfinished"></translation>
+        <translation>速度と逆再生…</translation>
     </message>
     <message>
         <source>Volume…</source>
-        <translation type="unfinished"></translation>
+        <translation>音量…</translation>
     </message>
     <message>
         <source>Freeze frame</source>
-        <translation type="unfinished">フリーズフレーム</translation>
+        <translation>フリーズフレーム</translation>
     </message>
     <message>
         <source>Detach audio</source>
-        <translation type="unfinished"></translation>
+        <translation>音声を切り離す</translation>
     </message>
     <message>
         <source>Detach all audio tracks</source>
-        <translation type="unfinished"></translation>
+        <translation>すべてのオーディオトラックを切り離す</translation>
     </message>
     <message>
         <source>Unlink video and audio</source>
-        <translation type="unfinished">ビデオとオーディオのリンクを解除</translation>
+        <translation>ビデオとオーディオのリンクを解除</translation>
     </message>
     <message>
         <source>Effects</source>
-        <translation type="unfinished">エフェクト</translation>
+        <translation>エフェクト</translation>
     </message>
     <message>
         <source>Blur area</source>
-        <translation type="unfinished">ブラー領域</translation>
+        <translation>ブラー領域</translation>
     </message>
     <message>
         <source>Audio</source>
-        <translation type="unfinished">オーディオ</translation>
+        <translation>オーディオ</translation>
     </message>
     <message>
         <source>Generate captions</source>
-        <translation type="unfinished"></translation>
+        <translation>キャプションを生成</translation>
     </message>
     <message>
         <source>Add beat markers: every beat</source>
-        <translation type="unfinished"></translation>
+        <translation>ビートマーカーを追加: 毎ビート</translation>
     </message>
     <message>
         <source>Add beat markers: every 2 beats</source>
-        <translation type="unfinished"></translation>
+        <translation>ビートマーカーを追加: 2 ビートごと</translation>
     </message>
     <message>
         <source>Add beat markers: every bar</source>
-        <translation type="unfinished"></translation>
+        <translation>ビートマーカーを追加: 毎小節</translation>
     </message>
     <message>
         <source>Auto-cut to beat…</source>
-        <translation type="unfinished"></translation>
+        <translation>ビートに合わせて自動カット…</translation>
     </message>
     <message>
         <source>Transform</source>
-        <translation type="unfinished">変形</translation>
+        <translation>変形</translation>
     </message>
     <message>
         <source>Crop on canvas</source>
-        <translation type="unfinished"></translation>
+        <translation>キャンバス上でクロップ</translation>
     </message>
     <message>
         <source>Stabilize…</source>
-        <translation type="unfinished"></translation>
+        <translation>安定化…</translation>
     </message>
     <message>
         <source>More</source>
-        <translation type="unfinished">その他</translation>
+        <translation>その他</translation>
     </message>
     <message>
         <source>Open composite</source>
@@ -31652,19 +31652,19 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Split on beats</source>
-        <translation type="unfinished"></translation>
+        <translation>ビートで分割</translation>
     </message>
     <message>
         <source>Snap clips to beats</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップをビートにスナップ</translation>
     </message>
     <message>
         <source>Swap with previous clip</source>
-        <translation type="unfinished"></translation>
+        <translation>前のクリップと入れ替え</translation>
     </message>
     <message>
         <source>Swap with next clip</source>
-        <translation type="unfinished"></translation>
+        <translation>次のクリップと入れ替え</translation>
     </message>
     <message>
         <source>Enable clip</source>
@@ -31688,7 +31688,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Auto duck…</source>
-        <translation type="unfinished"></translation>
+        <translation>自動ダッキング…</translation>
     </message>
     <message>
         <source>Sync by audio</source>
@@ -31712,7 +31712,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Convert to Apple ProRes 422…</source>
-        <translation type="unfinished"></translation>
+        <translation>Apple ProRes 422 に変換…</translation>
     </message>
     <message>
         <source>Convert to edit-friendly format</source>
@@ -31724,7 +31724,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Auto reframe…</source>
-        <translation type="unfinished"></translation>
+        <translation>自動リフレーム…</translation>
     </message>
     <message>
         <source>Enhance video…</source>
@@ -31784,7 +31784,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Remove all effects</source>
-        <translation type="unfinished">すべてのエフェクトを削除</translation>
+        <translation>すべてのエフェクトを削除</translation>
     </message>
     <message>
         <source>Save effects as preset…</source>
@@ -31841,11 +31841,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Drag media here from the library, or import a file to start.</source>
-        <translation type="unfinished"></translation>
+        <translation>ライブラリからここにメディアをドラッグするか、ファイルをインポートして開始してください。</translation>
     </message>
     <message>
         <source>Import media</source>
-        <translation type="unfinished">メディアをインポート</translation>
+        <translation>メディアをインポート</translation>
     </message>
     <message>
         <source>New track</source>
@@ -31864,7 +31864,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>%1 s</source>
-        <translation type="unfinished">%1 秒</translation>
+        <translation>%1 秒</translation>
     </message>
     <message>
         <source>Fade out %1s</source>
@@ -31879,21 +31879,21 @@ If playback stutters, try another.</source>
     <name>TimelineKeyframeMenu</name>
     <message>
         <source>Easing…</source>
-        <translation type="unfinished">イージング…</translation>
+        <translation>イージング…</translation>
     </message>
     <message numerus="yes">
         <source>Delete %n keyframe(s) here</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>ここで %n 個のキーフレームを削除</numerusform>
         </translation>
     </message>
     <message>
         <source>Set playhead here</source>
-        <translation type="unfinished">再生ヘッドをここに設定</translation>
+        <translation>再生ヘッドをここに設定</translation>
     </message>
     <message>
         <source>Edit keyframes…</source>
-        <translation type="unfinished">キーフレームを編集…</translation>
+        <translation>キーフレームを編集…</translation>
     </message>
 </context>
 <context>
@@ -31972,7 +31972,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Keyframe. Right-click for easing presets, or to open the Keyframes tab.</source>
-        <translation type="unfinished"></translation>
+        <translation>キーフレーム。右クリックでイージングプリセット、またはキーフレームタブを開きます。</translation>
     </message>
     <message>
         <source>Save effect preset</source>
@@ -32000,55 +32000,55 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Close gap</source>
-        <translation type="unfinished">ギャップを埋める</translation>
+        <translation>ギャップを埋める</translation>
     </message>
     <message>
         <source>Close gap on all tracks</source>
-        <translation type="unfinished"></translation>
+        <translation>すべてのトラックの隙間を詰める</translation>
     </message>
     <message>
         <source>Close gaps in work area</source>
-        <translation type="unfinished"></translation>
+        <translation>作業領域の隙間を詰める</translation>
     </message>
     <message>
         <source>Close all gaps on track</source>
-        <translation type="unfinished"></translation>
+        <translation>トラック上のすべての隙間を詰める</translation>
     </message>
     <message>
         <source>Add track</source>
-        <translation type="unfinished">トラックを追加</translation>
+        <translation>トラックを追加</translation>
     </message>
     <message>
         <source>Video</source>
-        <translation type="unfinished">ビデオ</translation>
+        <translation>ビデオ</translation>
     </message>
     <message>
         <source>Audio</source>
-        <translation type="unfinished">オーディオ</translation>
+        <translation>オーディオ</translation>
     </message>
     <message>
         <source>Text</source>
-        <translation type="unfinished">テキスト</translation>
+        <translation>テキスト</translation>
     </message>
     <message>
         <source>Subtitle</source>
-        <translation type="unfinished">字幕</translation>
+        <translation>字幕</translation>
     </message>
     <message>
         <source>Graphic</source>
-        <translation type="unfinished">グラフィック</translation>
+        <translation>グラフィック</translation>
     </message>
     <message>
         <source>Adjustment</source>
-        <translation type="unfinished">調整</translation>
+        <translation>調整</translation>
     </message>
     <message>
         <source>Split all tracks here</source>
-        <translation type="unfinished"></translation>
+        <translation>ここですべてのトラックを分割</translation>
     </message>
     <message>
         <source>Delete all empty tracks</source>
-        <translation type="unfinished"></translation>
+        <translation>すべての空トラックを削除</translation>
     </message>
     <message>
         <source>Add bookmark here</source>
@@ -32181,31 +32181,31 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Let clips sit on top of each other on one track instead of pushing apart.</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップ同士が押しのけ合うのではなく、1 つのトラック上で重なり合うことを許可します。</translation>
     </message>
     <message>
         <source>Auto-select</source>
-        <translation type="unfinished"></translation>
+        <translation>自動選択</translation>
     </message>
     <message>
         <source>Selects the clip under the playhead as you move it, so the inspector follows.</source>
-        <translation type="unfinished"></translation>
+        <translation>再生ヘッドを移動するとその下のクリップを選択し、インスペクターが追従します。</translation>
     </message>
     <message>
         <source>Snapping</source>
-        <translation type="unfinished">スナッピング</translation>
+        <translation>スナッピング</translation>
     </message>
     <message>
         <source>Clips and the playhead snap to neighbouring edges so cuts line up exactly.</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップと再生ヘッドが隣接する端にスナップし、カットが正確に揃います。</translation>
     </message>
     <message>
         <source>Ripple editing</source>
-        <translation type="unfinished"></translation>
+        <translation>リップル編集</translation>
     </message>
     <message>
         <source>When you trim or delete, later clips shift to close or open the gap.</source>
-        <translation type="unfinished"></translation>
+        <translation>トリムや削除をすると、後続のクリップが隙間を詰めるか開けるように移動します。</translation>
     </message>
     <message>
         <source>Toggle audio mixer strip</source>
@@ -32256,31 +32256,31 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Click, drag and trim clips as normal. Switch back here after using Cut.</source>
-        <translation type="unfinished"></translation>
+        <translation>通常どおりクリップをクリック、ドラッグ、トリムします。カットを使用した後はここに戻してください。</translation>
     </message>
     <message>
         <source>Click a clip to split it there. Fast for chopping out the parts you do not need.</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップをクリックするとその位置で分割します。不要な部分をすばやく切り落とすのに便利です。</translation>
     </message>
     <message>
         <source>Pull the sound out of a video onto its own track to edit it separately.</source>
-        <translation type="unfinished"></translation>
+        <translation>動画から音声を独立したトラックに引き出して個別に編集します。</translation>
     </message>
     <message>
         <source>Move or trim the picture and its sound separately.</source>
-        <translation type="unfinished"></translation>
+        <translation>映像とその音声を個別に移動またはトリムします。</translation>
     </message>
     <message>
         <source>Keep the selected clips moving, trimming and deleting together.</source>
-        <translation type="unfinished"></translation>
+        <translation>選択したクリップをまとめて移動、トリム、削除します。</translation>
     </message>
     <message>
         <source>Click a clip to drop everything before that point.</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップをクリックすると、その位置より前をすべて削除します。</translation>
     </message>
     <message>
         <source>Click a clip to drop everything after that point.</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップをクリックすると、その位置より後をすべて削除します。</translation>
     </message>
     <message>
         <source>Trim start to playhead</source>
@@ -32288,7 +32288,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Drop everything before the playhead from the selected clip.</source>
-        <translation type="unfinished"></translation>
+        <translation>選択したクリップから再生ヘッドより前をすべて削除します。</translation>
     </message>
     <message>
         <source>Trim end to playhead</source>
@@ -32296,7 +32296,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Drop everything after the playhead from the selected clip.</source>
-        <translation type="unfinished"></translation>
+        <translation>選択したクリップから再生ヘッドより後をすべて削除します。</translation>
     </message>
     <message>
         <source>Undo</source>
@@ -32352,7 +32352,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Hold the current frame as a still. Good for emphasis or a title card.</source>
-        <translation type="unfinished"></translation>
+        <translation>現在のフレームを静止画として保持します。強調やタイトルカードに適しています。</translation>
     </message>
     <message>
         <source>Add adjustment layer</source>
@@ -32360,7 +32360,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>An empty layer whose effects apply to everything under it.</source>
-        <translation type="unfinished"></translation>
+        <translation>下にあるすべてにエフェクトを適用する空のレイヤーです。</translation>
     </message>
     <message>
         <source>Add transform layer</source>
@@ -32368,11 +32368,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Move, scale and rotate the selected clips together as one.</source>
-        <translation type="unfinished"></translation>
+        <translation>選択したクリップを 1 つとしてまとめて移動、拡大縮小、回転します。</translation>
     </message>
     <message>
         <source>One viewpoint the whole timeline is seen through. Use it for pans and zooms.</source>
-        <translation type="unfinished"></translation>
+        <translation>タイムライン全体を貫く 1 つの視点です。パンやズームに使用します。</translation>
     </message>
     <message>
         <source>Add camera</source>
@@ -32518,11 +32518,11 @@ If playback stutters, try another.</source>
     <name>TimelineTransitionToffee</name>
     <message>
         <source>Resize transition</source>
-        <translation type="unfinished"></translation>
+        <translation>トランジションのサイズを変更</translation>
     </message>
     <message>
         <source>  →  </source>
-        <translation type="unfinished"></translation>
+        <translation>  →  </translation>
     </message>
 </context>
 <context>
@@ -32541,7 +32541,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>  →  </source>
-        <translation type="unfinished"></translation>
+        <translation>  →  </translation>
     </message>
     <message>
         <source>Trim clip</source>
@@ -32552,11 +32552,11 @@ If playback stutters, try another.</source>
     <name>TimelineWorkAreaBakeChip</name>
     <message>
         <source>Pre-rendering %1%</source>
-        <translation type="unfinished"></translation>
+        <translation>プリレンダー中 %1%</translation>
     </message>
     <message>
         <source>Pre-render</source>
-        <translation type="unfinished"></translation>
+        <translation>プリレンダー</translation>
     </message>
     <message>
         <source>Cancel baking</source>
@@ -32564,7 +32564,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Pre-rendered sections are of the main timeline. Switch to it to pre-render.</source>
-        <translation type="unfinished"></translation>
+        <translation>プリレンダー済みセクションはメインタイムラインのものです。プリレンダーするにはメインタイムラインに切り替えてください。</translation>
     </message>
     <message>
         <source>Pre-render the work area for smooth playback and export</source>
@@ -32575,7 +32575,7 @@ If playback stutters, try another.</source>
     <name>TitleTemplateCard</name>
     <message>
         <source>%1 — click to add at the playhead, then type over the text.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 — クリックで再生ヘッドに追加し、テキストを上書き入力します。</translation>
     </message>
 </context>
 <context>
@@ -32596,11 +32596,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Copied</source>
-        <translation type="unfinished">コピーしました</translation>
+        <translation>コピーしました</translation>
     </message>
     <message>
         <source>Copy message</source>
-        <translation type="unfinished"></translation>
+        <translation>メッセージをコピー</translation>
     </message>
     <message>
         <source>Dismiss</source>
@@ -32611,38 +32611,38 @@ If playback stutters, try another.</source>
     <name>TouchContextBar</name>
     <message>
         <source>Lock ratio</source>
-        <translation type="unfinished"></translation>
+        <translation>比率を固定</translation>
     </message>
     <message>
         <source>Constrain</source>
-        <translation type="unfinished"></translation>
+        <translation>制約</translation>
     </message>
     <message>
         <source>From centre</source>
-        <translation type="unfinished"></translation>
+        <translation>中心から</translation>
     </message>
     <message>
         <source>Snap</source>
-        <translation type="unfinished"></translation>
+        <translation>スナップ</translation>
     </message>
     <message>
         <source>Break handle</source>
-        <translation type="unfinished"></translation>
+        <translation>ハンドルを分割</translation>
     </message>
     <message>
         <source>Exclude</source>
-        <translation type="unfinished"></translation>
+        <translation>除外</translation>
     </message>
 </context>
 <context>
     <name>TrackHeaderBottomResize</name>
     <message>
         <source>Resize track</source>
-        <translation type="unfinished"></translation>
+        <translation>トラックのサイズを変更</translation>
     </message>
     <message>
         <source>%1 px</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 px</translation>
     </message>
 </context>
 <context>
@@ -32802,7 +32802,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Show in clips</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップ内で表示</translation>
     </message>
     <message>
         <source>Hide track</source>
@@ -32826,7 +32826,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Recording setup (teleprompter, noise)…</source>
-        <translation type="unfinished"></translation>
+        <translation>録画設定 (プロンプター、ノイズ)…</translation>
     </message>
     <message>
         <source>Add camera clip at playhead</source>
@@ -32874,23 +32874,23 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Add track above</source>
-        <translation type="unfinished"></translation>
+        <translation>上にトラックを追加</translation>
     </message>
     <message>
         <source>Add track below</source>
-        <translation type="unfinished"></translation>
+        <translation>下にトラックを追加</translation>
     </message>
     <message>
         <source>Move up</source>
-        <translation type="unfinished">上に移動</translation>
+        <translation>上に移動</translation>
     </message>
     <message>
         <source>Move down</source>
-        <translation type="unfinished">下に移動</translation>
+        <translation>下に移動</translation>
     </message>
     <message>
         <source>Select clips on track</source>
-        <translation type="unfinished">トラック上のクリップを選択</translation>
+        <translation>トラック上のクリップを選択</translation>
     </message>
     <message>
         <source>Delete track</source>
@@ -33051,11 +33051,11 @@ If playback stutters, try another.</source>
     <name>TrackHeaderResizeHandle</name>
     <message>
         <source>Resize track labels</source>
-        <translation type="unfinished"></translation>
+        <translation>トラックラベルのサイズを変更</translation>
     </message>
     <message>
         <source>%1 px</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 px</translation>
     </message>
 </context>
 <context>
@@ -33104,7 +33104,7 @@ If playback stutters, try another.</source>
     <name>TrackerOverlay</name>
     <message>
         <source>Nudge tracker</source>
-        <translation type="unfinished"></translation>
+        <translation>トラッカーをナッジ</translation>
     </message>
     <message>
         <source>Trackers need a video clip</source>
@@ -33112,43 +33112,43 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Move tracking outline corner</source>
-        <translation type="unfinished"></translation>
+        <translation>追跡輪郭のコーナーを移動</translation>
     </message>
     <message>
         <source>Resize pattern box</source>
-        <translation type="unfinished"></translation>
+        <translation>パターンボックスのサイズを変更</translation>
     </message>
     <message>
         <source>Resize search box</source>
-        <translation type="unfinished"></translation>
+        <translation>サーチボックスのサイズを変更</translation>
     </message>
     <message>
         <source>Move tracking point</source>
-        <translation type="unfinished">トラッキングポイントを移動</translation>
+        <translation>トラッキングポイントを移動</translation>
     </message>
     <message>
         <source>Corner %1   X %2 %   Y %3 %</source>
-        <translation type="unfinished"></translation>
+        <translation>コーナー %1   X %2 %   Y %3 %</translation>
     </message>
     <message>
         <source>Pattern %1 %</source>
-        <translation type="unfinished"></translation>
+        <translation>パターン %1 %</translation>
     </message>
     <message>
         <source>Search %1 %</source>
-        <translation type="unfinished"></translation>
+        <translation>サーチ %1 %</translation>
     </message>
     <message>
         <source>X %1 %   Y %2 %   Box %3 %</source>
-        <translation type="unfinished"></translation>
+        <translation>X %1 %   Y %2 %   ボックス %3 %</translation>
     </message>
     <message>
         <source>Confidence %1 %</source>
-        <translation type="unfinished"></translation>
+        <translation>信頼度 %1 %</translation>
     </message>
     <message>
         <source>This tracker drives other clips. Remove it from the Tracking panel to choose what happens to their keys.</source>
-        <translation type="unfinished"></translation>
+        <translation>このトラッカーは他のクリップを動かしています。それらのキーの扱いを選ぶにはトラッキングパネルから削除してください。</translation>
     </message>
     <message>
         <source>Select a clip on the timeline to track motion in it</source>
@@ -33164,7 +33164,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Tap the feature to track on the preview.</source>
-        <translation type="unfinished"></translation>
+        <translation>プレビュー上で追跡する特徴をタップしてください。</translation>
     </message>
     <message>
         <source>Click the feature to add to this tracker.</source>
@@ -33172,7 +33172,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Tap the feature to add to this tracker.</source>
-        <translation type="unfinished"></translation>
+        <translation>このトラッカーに追加する特徴をタップしてください。</translation>
     </message>
     <message>
         <source>Click the object the clip should follow.</source>
@@ -33180,11 +33180,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Tap the object the clip should follow.</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップが追従するオブジェクトをタップしてください。</translation>
     </message>
     <message>
         <source>%1 corners · tap Done when you have four</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 コーナー · 4 つになったら完了をタップ</translation>
     </message>
     <message>
         <source>Click the corners of a flat surface, Enter to finish.</source>
@@ -33196,11 +33196,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Pick Point or Planar, then tap the feature to track</source>
-        <translation type="unfinished"></translation>
+        <translation>ポイントまたは平面を選び、追跡する特徴をタップしてください</translation>
     </message>
     <message>
         <source>Drag a marker to correct it, then track from this frame</source>
-        <translation type="unfinished"></translation>
+        <translation>マーカーをドラッグして修正し、このフレームから追跡してください</translation>
     </message>
     <message>
         <source>Use Point or Planar in the Tracking panel to start a track</source>
@@ -33208,55 +33208,55 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Drag a marker to correct it · Right-click to re-track from here · ◀ ▶ in the Tracking panel to track</source>
-        <translation type="unfinished"></translation>
+        <translation>マーカーをドラッグして修正 · 右クリックでここから再追跡 · トラッキングパネルの ◀ ▶ で追跡</translation>
     </message>
     <message>
         <source>Re-track forward from here</source>
-        <translation type="unfinished"></translation>
+        <translation>ここから前方へ再追跡</translation>
     </message>
     <message>
         <source>Re-track backward from here</source>
-        <translation type="unfinished"></translation>
+        <translation>ここから後方へ再追跡</translation>
     </message>
     <message>
         <source>Delete tracker</source>
-        <translation type="unfinished">トラッカーを削除</translation>
+        <translation>トラッカーを削除</translation>
     </message>
     <message>
         <source>Point</source>
-        <translation type="unfinished">ポイント</translation>
+        <translation>ポイント</translation>
     </message>
     <message>
         <source>Tap the feature to follow</source>
-        <translation type="unfinished"></translation>
+        <translation>追従する特徴をタップ</translation>
     </message>
     <message>
         <source>Planar</source>
-        <translation type="unfinished">プラナー</translation>
+        <translation>プラナー</translation>
     </message>
     <message>
         <source>Tap the corners of a flat surface</source>
-        <translation type="unfinished"></translation>
+        <translation>平面のコーナーをタップしてください</translation>
     </message>
     <message>
         <source>Done</source>
-        <translation type="unfinished">完了</translation>
+        <translation>完了</translation>
     </message>
     <message>
         <source>Track back to the start</source>
-        <translation type="unfinished">先頭まで逆方向にトラッキング</translation>
+        <translation>先頭まで逆方向にトラッキング</translation>
     </message>
     <message>
         <source>Track one frame back</source>
-        <translation type="unfinished">1フレーム前にトラッキング</translation>
+        <translation>1フレーム前にトラッキング</translation>
     </message>
     <message>
         <source>Track one frame forward</source>
-        <translation type="unfinished">1フレーム先にトラッキング</translation>
+        <translation>1フレーム先にトラッキング</translation>
     </message>
     <message>
         <source>Track to the end</source>
-        <translation type="unfinished">末尾までトラッキング</translation>
+        <translation>末尾までトラッキング</translation>
     </message>
     <message>
         <source>Tracking… %1%</source>
@@ -33650,7 +33650,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Motion tracking</source>
-        <translation type="unfinished"></translation>
+        <translation>モーショントラッキング</translation>
     </message>
     <message>
         <source>Position + rotation</source>
@@ -33662,27 +33662,27 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Click something in the preview and this clip follows it, such as a label on a moving car.</source>
-        <translation type="unfinished"></translation>
+        <translation>プレビュー内の何かをクリックするとこのクリップがそれに追従します。動く車のラベルなどに使えます。</translation>
     </message>
     <message>
         <source>Point tracker</source>
-        <translation type="unfinished"></translation>
+        <translation>ポイントトラッカー</translation>
     </message>
     <message>
         <source>Follows one spot, such as a corner or a face, for position-only following.</source>
-        <translation type="unfinished"></translation>
+        <translation>コーナーや顔などの 1 点を追従し、位置のみを追跡します。</translation>
     </message>
     <message>
         <source>Planar tracker</source>
-        <translation type="unfinished"></translation>
+        <translation>平面トラッカー</translation>
     </message>
     <message>
         <source>Follows a flat surface, such as a screen or sign, including its rotation and scale.</source>
-        <translation type="unfinished"></translation>
+        <translation>スクリーンや看板などの平面を、回転やスケールも含めて追従します。</translation>
     </message>
     <message>
         <source>Follows the feature backward and forward from here through the whole clip.</source>
-        <translation type="unfinished"></translation>
+        <translation>ここからクリップ全体にわたって特徴を前後に追従します。</translation>
     </message>
     <message>
         <source>Track one frame forward</source>
@@ -33953,87 +33953,87 @@ If playback stutters, try another.</source>
     <name>TransformClipBox</name>
     <message>
         <source>Move clip</source>
-        <translation type="unfinished">クリップを移動</translation>
+        <translation>クリップを移動</translation>
     </message>
     <message>
         <source>X %1   Y %2</source>
-        <translation type="unfinished"></translation>
+        <translation>X %1   Y %2</translation>
     </message>
     <message>
         <source>Resize clip</source>
-        <translation type="unfinished">クリップをリサイズ</translation>
+        <translation>クリップをリサイズ</translation>
     </message>
     <message>
         <source>Rotate clip</source>
-        <translation type="unfinished">クリップを回転</translation>
+        <translation>クリップを回転</translation>
     </message>
     <message>
         <source>Move anchor</source>
-        <translation type="unfinished"></translation>
+        <translation>アンカーを移動</translation>
     </message>
     <message>
         <source>Anchor %1, %2</source>
-        <translation type="unfinished"></translation>
+        <translation>アンカー %1, %2</translation>
     </message>
     <message numerus="yes">
         <source>%1 · %n clip(s)</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>%1 · %n 個のクリップ</numerusform>
         </translation>
     </message>
     <message>
         <source>Transform</source>
-        <translation type="unfinished">変形</translation>
+        <translation>変形</translation>
     </message>
 </context>
 <context>
     <name>TransformGizmo</name>
     <message>
         <source>%1 %2 / %3</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 %2 / %3</translation>
     </message>
     <message>
         <source>%1 %2</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 %2</translation>
     </message>
     <message>
         <source>Rot %1 %2°</source>
-        <translation type="unfinished"></translation>
+        <translation>回転 %1 %2°</translation>
     </message>
     <message>
         <source>Scale %1 %2×</source>
-        <translation type="unfinished"></translation>
+        <translation>スケール %1 %2×</translation>
     </message>
     <message>
         <source>Scale %1×</source>
-        <translation type="unfinished"></translation>
+        <translation>スケール %1×</translation>
     </message>
     <message>
         <source>Local</source>
-        <translation type="unfinished">ローカル</translation>
+        <translation>ローカル</translation>
     </message>
     <message>
         <source>World</source>
-        <translation type="unfinished">ワールド</translation>
+        <translation>ワールド</translation>
     </message>
 </context>
 <context>
     <name>TransformGroupBox</name>
     <message>
         <source>Δ %1, %2</source>
-        <translation type="unfinished"></translation>
+        <translation>Δ %1, %2</translation>
     </message>
     <message>
         <source>Rotate clips</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップを回転</translation>
     </message>
     <message>
         <source>Move clips</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップを移動</translation>
     </message>
     <message>
         <source>Resize clips</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップのサイズを変更</translation>
     </message>
 </context>
 <context>
@@ -34060,7 +34060,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Move the playhead, set a value, then tap the diamond to keyframe it. Auto keyframes does this as you drag.</source>
-        <translation type="unfinished"></translation>
+        <translation>再生ヘッドを移動し、値を設定してからダイヤモンドをタップしてキーフレーム化します。自動キーフレームはドラッグ時にこれを行います。</translation>
     </message>
     <message>
         <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider or the preview also creates them.</source>
@@ -34112,7 +34112,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Follow an object…</source>
-        <translation type="unfinished"></translation>
+        <translation>オブジェクトを追従…</translation>
     </message>
     <message>
         <source>Reset size</source>
@@ -34128,11 +34128,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>To animate Scale, move to a time and change it. Auto keyframes adds the keyframes for you.</source>
-        <translation type="unfinished"></translation>
+        <translation>スケールをアニメートするには、時間に移動して値を変更します。自動キーフレームがキーフレームを追加します。</translation>
     </message>
     <message>
         <source>Turn on Auto keyframes</source>
-        <translation type="unfinished"></translation>
+        <translation>自動キーフレームをオンにする</translation>
     </message>
     <message>
         <source>Previous scale keyframe</source>
@@ -34192,7 +34192,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Open 3D workspace ↗</source>
-        <translation type="unfinished"></translation>
+        <translation>3D ワークスペースを開く ↗</translation>
     </message>
     <message>
         <source>Corrects the source&apos;s own rotation losslessly — unlike Rotation above, this changes decoding, not just the on-screen box.</source>
@@ -34300,70 +34300,70 @@ If playback stutters, try another.</source>
     <name>TransformManip</name>
     <message>
         <source>Nudge clip</source>
-        <translation type="unfinished"></translation>
+        <translation>クリップをナッジ</translation>
     </message>
     <message>
         <source>Multi-select</source>
-        <translation type="unfinished"></translation>
+        <translation>複数選択</translation>
     </message>
     <message>
         <source>Move</source>
-        <translation type="unfinished">移動</translation>
+        <translation>移動</translation>
     </message>
     <message>
         <source>Rotate</source>
-        <translation type="unfinished">回転</translation>
+        <translation>回転</translation>
     </message>
     <message>
         <source>Scale</source>
-        <translation type="unfinished">スケール</translation>
+        <translation>スケール</translation>
     </message>
     <message>
         <source>Local</source>
-        <translation type="unfinished">ローカル</translation>
+        <translation>ローカル</translation>
     </message>
     <message>
         <source>X</source>
-        <translation type="unfinished">X</translation>
+        <translation>X</translation>
     </message>
     <message>
         <source>Y</source>
-        <translation type="unfinished">Y</translation>
+        <translation>Y</translation>
     </message>
     <message>
         <source>Z</source>
-        <translation type="unfinished"></translation>
+        <translation>Z</translation>
     </message>
     <message>
         <source>Free</source>
-        <translation type="unfinished">自由</translation>
+        <translation>自由</translation>
     </message>
     <message>
         <source>Move clip in 3D</source>
-        <translation type="unfinished">3D でクリップを移動</translation>
+        <translation>3D でクリップを移動</translation>
     </message>
     <message>
         <source>Rotate clip in 3D</source>
-        <translation type="unfinished">3D でクリップを回転</translation>
+        <translation>3D でクリップを回転</translation>
     </message>
     <message>
         <source>Scale clip</source>
-        <translation type="unfinished">クリップを拡大縮小</translation>
+        <translation>クリップを拡大縮小</translation>
     </message>
 </context>
 <context>
     <name>TransformParentFrame</name>
     <message>
         <source>Select %1</source>
-        <translation type="unfinished">%1 を選択</translation>
+        <translation>%1 を選択</translation>
     </message>
     <message>
         <source>Transform</source>
-        <translation type="unfinished">変形</translation>
+        <translation>変形</translation>
     </message>
     <message>
         <source>Select the transform layer moving this clip (%1)</source>
-        <translation type="unfinished">このクリップを移動している変形レイヤー (%1) を選択</translation>
+        <translation>このクリップを移動している変形レイヤー (%1) を選択</translation>
     </message>
 </context>
 <context>
@@ -34380,7 +34380,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Change transform span</source>
-        <translation type="unfinished">変形スパンを変更</translation>
+        <translation>変形スパンを変更</translation>
     </message>
 </context>
 <context>
@@ -34414,7 +34414,7 @@ If playback stutters, try another.</source>
     <name>TransitionInspector</name>
     <message>
         <source>Tap the + on the cut between two clips to add a transition.</source>
-        <translation type="unfinished"></translation>
+        <translation>2 つのクリップ間のカットにある + をタップしてトランジションを追加します。</translation>
     </message>
     <message>
         <source>Hover the cut between two clips and click + to add a transition.</source>
@@ -34434,7 +34434,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Overlap transition. Tap the type to replace it.</source>
-        <translation type="unfinished"></translation>
+        <translation>オーバーラップトランジション。タイプをタップして置き換えます。</translation>
     </message>
     <message>
         <source>Overlap transition. Drag another kind from Transitions to replace it.</source>
@@ -34442,7 +34442,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Transition to the next clip. Scrub across the cut to preview it.</source>
-        <translation type="unfinished"></translation>
+        <translation>次のクリップへのトランジション。カットをまたいでスクラブしてプレビューします。</translation>
     </message>
     <message>
         <source>Transition to the next clip. Move across the cut to preview it.</source>
@@ -34458,7 +34458,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>A transition needs two clips next to each other on one track.</source>
-        <translation type="unfinished"></translation>
+        <translation>トランジションには 1 つのトラック上で隣り合う 2 つのクリップが必要です。</translation>
     </message>
     <message>
         <source>Duration</source>
@@ -34538,11 +34538,11 @@ If playback stutters, try another.</source>
     <name>TransitionPresetCard</name>
     <message>
         <source>Drag onto where two clips meet. On touch, hold then drag.</source>
-        <translation type="unfinished"></translation>
+        <translation>2 つのクリップが接する位置にドラッグします。タッチの場合は長押ししてからドラッグします。</translation>
     </message>
     <message>
         <source>Click to use this transition</source>
-        <translation type="unfinished"></translation>
+        <translation>クリックしてこのトランジションを使用</translation>
     </message>
     <message>
         <source>Remove from favorites</source>
@@ -34554,7 +34554,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Edit in Forge</source>
-        <translation type="unfinished"></translation>
+        <translation>Forge で編集</translation>
     </message>
 </context>
 <context>
@@ -34565,7 +34565,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Create a new transition in Forge</source>
-        <translation type="unfinished"></translation>
+        <translation>Forge で新しいトランジションを作成</translation>
     </message>
 </context>
 <context>
@@ -34584,11 +34584,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Sound effect added to the timeline</source>
-        <translation type="unfinished"></translation>
+        <translation>サウンドエフェクトをタイムラインに追加しました</translation>
     </message>
     <message>
         <source>Sound effect added to the media bin</source>
-        <translation type="unfinished"></translation>
+        <translation>サウンドエフェクトをメディアビンに追加しました</translation>
     </message>
     <message>
         <source>Speech added to the timeline</source>
@@ -35160,7 +35160,7 @@ If playback stutters, try another.</source>
     <name>VideoMenu</name>
     <message>
         <source>Size, aspect &amp; frame rate…</source>
-        <translation type="unfinished"></translation>
+        <translation>サイズ、アスペクト、フレームレート…</translation>
     </message>
     <message>
         <source>Cancel crop</source>
@@ -35168,15 +35168,15 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Crop canvas</source>
-        <translation type="unfinished">キャンバスをクロップ</translation>
+        <translation>キャンバスをクロップ</translation>
     </message>
     <message>
         <source>Multicam…</source>
-        <translation type="unfinished"></translation>
+        <translation>マルチカム…</translation>
     </message>
     <message>
         <source>Pre-rendered sections…</source>
-        <translation type="unfinished"></translation>
+        <translation>プリレンダー済みセクション…</translation>
     </message>
 </context>
 <context>
@@ -35277,11 +35277,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Scale step</source>
-        <translation type="unfinished"></translation>
+        <translation>スケールステップ</translation>
     </message>
     <message>
         <source>Gizmo drags are free; hold Ctrl to move, turn and scale in these steps, and Shift for fine control. 0 turns a step off.</source>
-        <translation type="unfinished"></translation>
+        <translation>ギズモのドラッグは自由に行えます。Ctrl を押すとこれらのステップで移動・回転・スケールし、Shift で微調整できます。0 でステップをオフにします。</translation>
     </message>
     <message>
         <source>Navigation</source>
@@ -35376,7 +35376,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>3D viewport</source>
-        <translation type="unfinished"></translation>
+        <translation>3D ビューポート</translation>
     </message>
     <message>
         <source>View</source>
@@ -35424,7 +35424,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Record: the next play keys the scene camera&apos;s flight, or the selected clip&apos;s stick-driven motion, as one undo step</source>
-        <translation type="unfinished"></translation>
+        <translation>記録: 次の再生でシーンカメラのフライト、または選択したクリップのスティック操作によるモーションを 1 つの元に戻すステップとしてキーします</translation>
     </message>
     <message>
         <source>Look through the scene camera</source>
@@ -35475,7 +35475,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Microphone access is denied. Allow it in system settings to record audio.</source>
-        <translation type="unfinished"></translation>
+        <translation>マイクへのアクセスが拒否されました。音声を録音するには、システム設定で許可してください。</translation>
     </message>
     <message>
         <source>Failed to start audio recording</source>
@@ -35631,7 +35631,7 @@ If playback stutters, try another.</source>
     <name>WorkspaceBackPill</name>
     <message>
         <source>← Back to %1</source>
-        <translation type="unfinished"></translation>
+        <translation>← %1 に戻る</translation>
     </message>
 </context>
 <context>
@@ -35737,7 +35737,7 @@ If playback stutters, try another.</source>
     <name>WorkspaceLink</name>
     <message>
         <source>Open in %1 ↗</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 で開く ↗</translation>
     </message>
 </context>
 <context>
@@ -35851,7 +35851,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Looks</source>
-        <translation type="unfinished"></translation>
+        <translation>ルックス</translation>
     </message>
     <message>
         <source>Scopes</source>
@@ -35899,27 +35899,27 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Forge Graph</source>
-        <translation type="unfinished"></translation>
+        <translation>Forge グラフ</translation>
     </message>
     <message>
         <source>Forge Nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>Forge ノード</translation>
     </message>
     <message>
         <source>Forge Inspector</source>
-        <translation type="unfinished"></translation>
+        <translation>Forge インスペクター</translation>
     </message>
     <message>
         <source>Audio Forge Graph</source>
-        <translation type="unfinished"></translation>
+        <translation>Audio Forge グラフ</translation>
     </message>
     <message>
         <source>Audio Forge Pedals</source>
-        <translation type="unfinished"></translation>
+        <translation>Audio Forge ペダル</translation>
     </message>
     <message>
         <source>Audio Forge Inspector</source>
-        <translation type="unfinished"></translation>
+        <translation>Audio Forge インスペクター</translation>
     </message>
     <message>
         <source>Media</source>
@@ -36140,139 +36140,139 @@ If playback stutters, try another.</source>
     <name>drift::CameraCaptureSource</name>
     <message>
         <source>A camera recording is already running.</source>
-        <translation type="unfinished"></translation>
+        <translation>カメラ録画はすでに実行中です。</translation>
     </message>
     <message>
         <source>No camera is connected.</source>
-        <translation type="unfinished"></translation>
+        <translation>カメラが接続されていません。</translation>
     </message>
     <message>
         <source>The camera stopped working.</source>
-        <translation type="unfinished"></translation>
+        <translation>カメラが動作を停止しました。</translation>
     </message>
 </context>
 <context>
     <name>drift::EditorSurfaceTargets</name>
     <message>
         <source>Playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>再生ヘッド</translation>
     </message>
     <message>
         <source>Jog (frames)</source>
-        <translation type="unfinished"></translation>
+        <translation>ジョグ (フレーム)</translation>
     </message>
     <message>
         <source>Shuttle (spring fader)</source>
-        <translation type="unfinished"></translation>
+        <translation>シャトル (スプリングフェーダー)</translation>
     </message>
     <message>
         <source>Playhead position</source>
-        <translation type="unfinished"></translation>
+        <translation>再生ヘッド位置</translation>
     </message>
     <message>
         <source>Timeline zoom</source>
-        <translation type="unfinished">タイムラインズーム</translation>
+        <translation>タイムラインズーム</translation>
     </message>
     <message>
         <source>3D view</source>
-        <translation type="unfinished"></translation>
+        <translation>3D ビュー</translation>
     </message>
     <message>
         <source>Turn left and right</source>
-        <translation type="unfinished"></translation>
+        <translation>左右に旋回</translation>
     </message>
     <message>
         <source>Look up and down</source>
-        <translation type="unfinished"></translation>
+        <translation>上下に見る</translation>
     </message>
     <message>
         <source>Fly forward and back</source>
-        <translation type="unfinished"></translation>
+        <translation>前後にフライ</translation>
     </message>
     <message>
         <source>Fly left and right</source>
-        <translation type="unfinished"></translation>
+        <translation>左右にフライ</translation>
     </message>
     <message>
         <source>Mixer</source>
-        <translation type="unfinished"></translation>
+        <translation>ミキサー</translation>
     </message>
     <message>
         <source>Strip %1 volume</source>
-        <translation type="unfinished"></translation>
+        <translation>ストリップ %1 の音量</translation>
     </message>
     <message>
         <source>Strip %1 pan</source>
-        <translation type="unfinished"></translation>
+        <translation>ストリップ %1 のパン</translation>
     </message>
     <message>
         <source>Strip %1 mute</source>
-        <translation type="unfinished"></translation>
+        <translation>ストリップ %1 のミュート</translation>
     </message>
     <message>
         <source>Strip %1 solo</source>
-        <translation type="unfinished"></translation>
+        <translation>ストリップ %1 のソロ</translation>
     </message>
     <message>
         <source>Previous strip bank</source>
-        <translation type="unfinished"></translation>
+        <translation>前のストリップバンク</translation>
     </message>
     <message>
         <source>Next strip bank</source>
-        <translation type="unfinished"></translation>
+        <translation>次のストリップバンク</translation>
     </message>
     <message>
         <source>Selected clip</source>
-        <translation type="unfinished">選択中のクリップ</translation>
+        <translation>選択中のクリップ</translation>
     </message>
     <message>
         <source>Color</source>
-        <translation type="unfinished">カラー</translation>
+        <translation>カラー</translation>
     </message>
     <message>
         <source>%1 hue X</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 色相 X</translation>
     </message>
     <message>
         <source>%1 hue Y</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 色相 Y</translation>
     </message>
     <message>
         <source>%1 brightness</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 の明るさ</translation>
     </message>
     <message>
         <source>Actions</source>
-        <translation type="unfinished"></translation>
+        <translation>アクション</translation>
     </message>
     <message>
         <source>Adjust with control surface</source>
-        <translation type="unfinished"></translation>
+        <translation>コントロールサーフェスで調整</translation>
     </message>
 </context>
 <context>
     <name>drift::OscSurfaceService</name>
     <message>
         <source>OSC (port %1)</source>
-        <translation type="unfinished"></translation>
+        <translation>OSC (ポート %1)</translation>
     </message>
 </context>
 <context>
     <name>drift::PhoneRemoteClient</name>
     <message>
         <source>The desktop did not accept this code. Pair again from Settings &gt; Control surfaces.</source>
-        <translation type="unfinished"></translation>
+        <translation>デスクトップがこのコードを受け付けませんでした。設定 &gt; コントロールサーフェスから再度ペアリングしてください。</translation>
     </message>
 </context>
 <context>
     <name>drift::PhoneRemoteServer</name>
     <message>
         <source>Phone</source>
-        <translation type="unfinished"></translation>
+        <translation>スマートフォン</translation>
     </message>
     <message>
         <source>Phone: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>スマートフォン: %1</translation>
     </message>
 </context>
 <context>
@@ -36310,170 +36310,170 @@ If playback stutters, try another.</source>
     <name>drift::edl</name>
     <message>
         <source>Speed changes (M2) are not imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>速度変更 (M2) はインポートされません。</translation>
     </message>
     <message>
         <source>Transitions (dissolves and wipes) are not imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>トランジション (ディゾルブとワイプ) はインポートされません。</translation>
     </message>
     <message>
         <source>Retimed clips play at normal speed.</source>
-        <translation type="unfinished"></translation>
+        <translation>リタイミングされたクリップは通常速度で再生されます。</translation>
     </message>
 </context>
 <context>
     <name>drift::farm::RenderQueue</name>
     <message>
         <source>Couldn’t copy the project into the render queue</source>
-        <translation type="unfinished"></translation>
+        <translation>プロジェクトをレンダーキューにコピーできませんでした</translation>
     </message>
     <message>
         <source>There is no project to queue</source>
-        <translation type="unfinished"></translation>
+        <translation>キューに追加するプロジェクトがありません</translation>
     </message>
     <message>
         <source>That save location isn’t valid</source>
-        <translation type="unfinished">その保存先は無効です</translation>
+        <translation>その保存先は無効です</translation>
     </message>
     <message>
         <source>Couldn’t write the render queue</source>
-        <translation type="unfinished"></translation>
+        <translation>レンダーキューを書き込めませんでした</translation>
     </message>
     <message>
         <source>This computer (worker process)</source>
-        <translation type="unfinished"></translation>
+        <translation>このコンピューター (ワーカープロセス)</translation>
     </message>
     <message>
         <source>This computer (editor)</source>
-        <translation type="unfinished"></translation>
+        <translation>このコンピューター (エディター)</translation>
     </message>
 </context>
 <context>
     <name>drift::interchange</name>
     <message>
         <source>Motion graphics templates are not opened as projects.</source>
-        <translation type="unfinished"></translation>
+        <translation>モーショングラフィックステンプレートはプロジェクトとして開かれません。</translation>
     </message>
     <message>
         <source>Unknown import format.</source>
-        <translation type="unfinished"></translation>
+        <translation>不明なインポート形式です。</translation>
     </message>
 </context>
 <context>
     <name>drift::kdenlive</name>
     <message>
         <source>Filters are not imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>フィルターはインポートされません。</translation>
     </message>
     <message>
         <source>Filter keyframes are not imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>フィルターのキーフレームはインポートされません。</translation>
     </message>
     <message>
         <source>Transitions are not imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>トランジションはインポートされません。</translation>
     </message>
     <message>
         <source>Only the last sequence is imported; other sequences are ignored.</source>
-        <translation type="unfinished"></translation>
+        <translation>最後のシーケンスのみがインポートされ、他のシーケンスは無視されます。</translation>
     </message>
     <message>
         <source>Guides and markers are not imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>ガイドとマーカーはインポートされません。</translation>
     </message>
     <message>
         <source>Generated clips (colour, noise, counters) are left as a gap.</source>
-        <translation type="unfinished"></translation>
+        <translation>生成クリップ (カラー、ノイズ、カウンター) は隙間として残されます。</translation>
     </message>
     <message>
         <source>Clips that point at another sequence or an unknown source are left as a gap.</source>
-        <translation type="unfinished"></translation>
+        <translation>別のシーケンスや不明なソースを指すクリップは隙間として残されます。</translation>
     </message>
 </context>
 <context>
     <name>drift::llm::LlamaServer</name>
     <message>
         <source>The llama.cpp runtime is not installed.</source>
-        <translation type="unfinished"></translation>
+        <translation>llama.cpp ランタイムがインストールされていません。</translation>
     </message>
     <message>
         <source>The command model file is missing.</source>
-        <translation type="unfinished"></translation>
+        <translation>コマンドモデルファイルがありません。</translation>
     </message>
     <message>
         <source>Local language models are not supported on this platform.</source>
-        <translation type="unfinished"></translation>
+        <translation>このプラットフォームではローカル言語モデルはサポートされていません。</translation>
     </message>
     <message>
         <source>No free local port for the language model.</source>
-        <translation type="unfinished"></translation>
+        <translation>言語モデル用の空きローカルポートがありません。</translation>
     </message>
     <message>
         <source>Could not start llama-server: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>llama-server を起動できませんでした: %1</translation>
     </message>
     <message>
         <source>llama-server exited (code %1).</source>
-        <translation type="unfinished"></translation>
+        <translation>llama-server が終了しました (コード %1)。</translation>
     </message>
     <message>
         <source>llama-server did not become ready within 60 seconds.</source>
-        <translation type="unfinished"></translation>
+        <translation>llama-server が 60 秒以内に準備完了になりませんでした。</translation>
     </message>
     <message>
         <source>The language model was stopped.</source>
-        <translation type="unfinished"></translation>
+        <translation>言語モデルが停止しました。</translation>
     </message>
     <message>
         <source>Unexpected reply from llama-server.</source>
-        <translation type="unfinished"></translation>
+        <translation>llama-server から予期しない応答がありました。</translation>
     </message>
 </context>
 <context>
     <name>drift::manip::CurveGraphModel</name>
     <message>
         <source>Release to delete</source>
-        <translation type="unfinished"></translation>
+        <translation>離して削除</translation>
     </message>
     <message>
         <source>Hue %1° → %2</source>
-        <translation type="unfinished">色相 %1° → %2</translation>
+        <translation>色相 %1° → %2</translation>
     </message>
     <message>
         <source>In %1 → Out %2</source>
-        <translation type="unfinished">入力 %1 → 出力 %2</translation>
+        <translation>入力 %1 → 出力 %2</translation>
     </message>
     <message>
         <source>Add point</source>
-        <translation type="unfinished">ポイントを追加</translation>
+        <translation>ポイントを追加</translation>
     </message>
     <message>
         <source>Delete point</source>
-        <translation type="unfinished">ポイントを削除</translation>
+        <translation>ポイントを削除</translation>
     </message>
     <message>
         <source>Smooth point</source>
-        <translation type="unfinished"></translation>
+        <translation>スムーズポイント</translation>
     </message>
     <message>
         <source>Corner point</source>
-        <translation type="unfinished"></translation>
+        <translation>コーナーポイント</translation>
     </message>
     <message>
         <source>Reset point</source>
-        <translation type="unfinished"></translation>
+        <translation>ポイントをリセット</translation>
     </message>
     <message>
         <source>Reset curve</source>
-        <translation type="unfinished"></translation>
+        <translation>カーブをリセット</translation>
     </message>
     <message>
         <source>Nudge points</source>
-        <translation type="unfinished"></translation>
+        <translation>ポイントをナッジ</translation>
     </message>
     <message>
         <source>Edit curve</source>
-        <translation type="unfinished">カーブを編集</translation>
+        <translation>カーブを編集</translation>
     </message>
 </context>
 <context>
@@ -36533,39 +36533,39 @@ If playback stutters, try another.</source>
     <name>drift::otio</name>
     <message>
         <source>The file does not state a frame rate; 24 fps was assumed.</source>
-        <translation type="unfinished"></translation>
+        <translation>ファイルにフレームレートの記載がないため、24 fps と仮定しました。</translation>
     </message>
     <message>
         <source>The file does not state a resolution; 1920x1080 was assumed.</source>
-        <translation type="unfinished"></translation>
+        <translation>ファイルに解像度の記載がないため、1920x1080 と仮定しました。</translation>
     </message>
     <message>
         <source>Marker colours are not kept.</source>
-        <translation type="unfinished"></translation>
+        <translation>マーカーの色は保持されません。</translation>
     </message>
     <message>
         <source>Track effects are not imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>トラックエフェクトはインポートされません。</translation>
     </message>
     <message>
         <source>Transitions are not imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>トランジションはインポートされません。</translation>
     </message>
     <message>
         <source>Nested stacks and tracks are left as a gap.</source>
-        <translation type="unfinished"></translation>
+        <translation>ネストされたスタックとトラックは隙間として残されます。</translation>
     </message>
     <message>
         <source>Generated media (such as solid colours) is left as a gap.</source>
-        <translation type="unfinished"></translation>
+        <translation>生成メディア (単色など) は隙間として残されます。</translation>
     </message>
     <message>
         <source>The clip has no media file and is left as a gap.</source>
-        <translation type="unfinished"></translation>
+        <translation>そのクリップにはメディアファイルがなく、隙間として残されます。</translation>
     </message>
     <message>
         <source>Effects other than a constant speed change are not imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>一定速度変更以外のエフェクトはインポートされません。</translation>
     </message>
 </context>
 <context>
