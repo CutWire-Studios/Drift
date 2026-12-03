@@ -6,6 +6,7 @@
 #include <QQuickPaintedItem>
 
 #include <algorithm>
+#include <QtQml/qqmlregistration.h>
 
 // A colour wheel's disc, crosshair, vector and puck, and its drag: relative to where the offset was,
 // Shift for fine control, clamped to the unit circle, arrows nudge, double-click and Delete ask for
@@ -14,6 +15,7 @@
 class ColorWheelPad : public QQuickPaintedItem
 {
     Q_OBJECT
+    QML_ELEMENT
 
     Q_PROPERTY(QPointF offset READ offset WRITE setOffset NOTIFY offsetChanged)
     Q_PROPERTY(bool pressed READ pressed NOTIFY pressedChanged)

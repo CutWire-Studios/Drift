@@ -155,6 +155,8 @@ bool timeDrivenPaint(const TextStyle &style)
     for (const TextShadingLayer &layer : style.layers) {
         if (!layer.enabled)
             continue;
+        if (layer.sketchBoilFrames > 0)
+            return true;
         if (layer.paint.kind == TextPaintKind::Gradient && !qFuzzyIsNull(layer.paint.gradient.offsetSpeed))
             return true;
         if (layer.paint.kind == TextPaintKind::Effect && textEffectIsAnimated(layer.paint.effect))
@@ -739,7 +741,7 @@ private:
             if (piece.emoji) {
                 drawEmoji(canvas, piece, paint.getMaskFilter() ? &paint : nullptr);
             } else {
-                paint.setPathEffect(fillPathEffectFor(layer, m_scale));
+                paint.setPathEffect(fillPathEffectFor(layer, m_scale, m_timeSec, m_frameRate));
                 canvas.drawPath(piece.glyphs, paint);
             }
             break;
@@ -769,7 +771,7 @@ private:
             paint.setStrokeWidth(float(layer.strokeAlign != StrokeAlign::Center ? width * 2.0 : width));
             applyStrokeJoin(paint, layer.join, layer.miterLimit);
             applyStrokeCap(paint, layer.cap);
-            paint.setPathEffect(strokePathEffectFor(layer, width, m_scale));
+            paint.setPathEffect(strokePathEffectFor(layer, width, m_scale, m_timeSec, m_frameRate));
             if (layer.strokeAlign == StrokeAlign::Inside) {
                 canvas.save();
                 canvas.clipPath(piece.glyphs, SkClipOp::kIntersect, true);

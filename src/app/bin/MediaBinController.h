@@ -10,6 +10,7 @@
 #include <QSet>
 #include <QString>
 #include <QStringList>
+#include <QThreadPool>
 #include <QUrl>
 
 #include <functional>
@@ -51,6 +52,7 @@ class MediaBinController : public QObject
 
 public:
     explicit MediaBinController(AppController *app, QObject *parent = nullptr);
+    ~MediaBinController() override;
 
     BinFolderListModel *folderModel() { return &m_folderModel; }
     QString currentFolderId() const { return m_currentFolderId; }
@@ -279,4 +281,7 @@ private:
     int m_folderBatchFiles = 0;
     int m_folderBatchSkipped = 0;
     bool m_folderBatchTruncated = false;
+    // Workers that capture `this`; the destructor cancels and waits for them, because the
+    // controller dies before QApplication, and the global pool would outlive it.
+    QThreadPool m_workers;
 };

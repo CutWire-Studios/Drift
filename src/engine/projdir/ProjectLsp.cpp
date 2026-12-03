@@ -138,9 +138,9 @@ bool ProjectLsp::keyAt(const QByteArray &text, int line, int character, KeyAt *o
     for (int i = 0; i < text.size(); ++i) {
         const char c = text.at(i);
         if (c == '{') {
-            stack.append({true, true, {}});
+            stack.append(Frame{true, true, {}});
         } else if (c == '[') {
-            stack.append({false, false, {}});
+            stack.append(Frame{false, false, {}});
         } else if (c == '}' || c == ']') {
             if (!stack.isEmpty())
                 stack.removeLast();

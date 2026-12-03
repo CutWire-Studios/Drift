@@ -36,6 +36,8 @@
     <false/>
     <key>NSSupportsAutomaticGraphicsSwitching</key>
     <true/>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Drift uses the microphone to record voiceovers.</string>
     <key>NSHumanReadableCopyright</key>
     <string>Copyright © CutWire Studios. GPL-3.0-or-later.</string>
     <key>CFBundleDocumentTypes</key>

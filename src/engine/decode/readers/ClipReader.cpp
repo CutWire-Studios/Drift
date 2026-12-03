@@ -460,13 +460,15 @@ void installRecordingLogCallback()
 //
 // Never released. Tearing a CUDA context down once the driver has begun its own exit teardown
 // aborts the process (see FaceLandmarker), and the OS reclaims all of them anyway. A failed
-// creation is not remembered, so the next reader tries again exactly as it did unshared.
+// creation is not remembered, so the next reader tries again exactly as it did unshared. The map
+// is never destroyed either: a static one would drop the last pointers at exit, and LeakSanitizer
+// reports the devices as leaked.
 AVBufferRef *sharedHwDevice(AVHWDeviceType type, const QByteArray &deviceString)
 {
     static QMutex mutex;
-    static QHash<QPair<int, QByteArray>, AVBufferRef *> devices;
+    static auto *devices = new QHash<QPair<int, QByteArray>, AVBufferRef *>;
     QMutexLocker lock(&mutex);
-    AVBufferRef *&device = devices[{int(type), deviceString}];
+    AVBufferRef *&device = (*devices)[{int(type), deviceString}];
     if (!device
         && av_hwdevice_ctx_create(&device, type,
                                   deviceString.isEmpty() ? nullptr : deviceString.constData(),

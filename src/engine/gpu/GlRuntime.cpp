@@ -1,3 +1,4 @@
+#include <atomic>
 #include "engine/gpu/GlRuntime.h"
 #include "engine/EngineTuning.h"
 #include "engine/gpu/effects/FrameHistory.h"
@@ -1574,9 +1575,16 @@ bool GlRuntime::available()
     return ensureReady();
 }
 
+static std::atomic<bool> g_guiSceneGraphIsOpenGL{true};
+
+void GlRuntime::setGuiSceneGraphIsOpenGL(bool isOpenGL)
+{
+    g_guiSceneGraphIsOpenGL.store(isOpenGL);
+}
+
 bool GlRuntime::sharesWithGuiContext()
 {
-    return ensureReady() && m_sharesWithGui;
+    return ensureReady() && m_sharesWithGui && g_guiSceneGraphIsOpenGL.load();
 }
 
 bool GlRuntime::exec(const std::function<void()> &fn)
@@ -1651,6 +1659,10 @@ void GlRuntime::shutdown()
     QMetaObject::invokeMethod(
         m_glOwner,
         [this] {
+            // On this thread: the context's QOpenGLContextGroup lives here, and a context destroyed
+            // on another thread hands its group to deleteLater() on this one, which has stopped by
+            // then, so the group and its shared resources were never freed.
+            const auto releaseContext = qScopeGuard([this] { context.reset(); });
             if (!context->makeCurrent(surface.get()))
                 return;
 #ifdef DRIFT_WITH_SKIA
@@ -1746,7 +1758,6 @@ void GlRuntime::shutdown()
     delete m_glThread;
     m_glThread = nullptr;
 
-    context.reset();
     surface.reset();
     m_ok = false;
     setGlStatus(drift::gl::GlStatus::NotAttempted);

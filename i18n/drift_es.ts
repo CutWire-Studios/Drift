@@ -3552,6 +3552,10 @@
         <translation>Selecciona un clip para normalizar</translation>
     </message>
     <message>
+        <source>Microphone access is denied. Allow it in system settings to record audio.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Clip added</source>
         <translation>Clip añadido</translation>
     </message>
@@ -20218,21 +20222,6 @@
     </message>
 </context>
 <context>
-    <name>PortalScreenCapture</name>
-    <message>
-        <source>The desktop refused to share the screen.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The desktop shared nothing to record.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The desktop would not open the screen-sharing stream.</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
     <name>PreferencesController</name>
     <message>
         <source>Choosing a folder isn’t supported on this device.</source>
@@ -20446,6 +20435,10 @@ Si la reproducción se corta, prueba con otra opción.</translation>
     <message>
         <source>Zoom in</source>
         <translation>Acercar zoom</translation>
+    </message>
+    <message>
+        <source>Fit and centre</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -26375,6 +26368,18 @@ Si la reproducción se corta, prueba con otra opción.</translation>
         <translation>Semilla</translation>
     </message>
     <message>
+        <source>Boil</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>every</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>frames</source>
+        <translation type="unfinished">fotogramas</translation>
+    </message>
+    <message>
         <source>Colour</source>
         <translation>Color</translation>
     </message>
@@ -28809,6 +28814,10 @@ Si la reproducción se corta, prueba con otra opción.</translation>
     <message>
         <source>Stabilize</source>
         <translation>Estabilizar</translation>
+    </message>
+    <message>
+        <source>Stabilization isn&apos;t available in this build of Drift (its FFmpeg has no vid.stab).</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Render a stabilized copy, or animate the clip with sparse transform keys</source>
@@ -31287,6 +31296,10 @@ Si la reproducción se corta, prueba con otra opción.</translation>
     <message>
         <source>Sketch deviation</source>
         <translation>Desviación del boceto</translation>
+    </message>
+    <message>
+        <source>Sketch seed</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Red</source>
@@ -35590,6 +35603,10 @@ Si la reproducción se corta, prueba con otra opción.</translation>
         <translation>Ya hay una grabación en curso</translation>
     </message>
     <message>
+        <source>Microphone access is denied. Allow it in system settings to record audio.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Failed to start audio recording</source>
         <translation>No se pudo iniciar la grabación de audio</translation>
     </message>
@@ -36384,21 +36401,6 @@ Si la reproducción se corta, prueba con otra opción.</translation>
     </message>
     <message>
         <source>Phone: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
-    <name>drift::PortalScreenCapture</name>
-    <message>
-        <source>A screen recording is already starting.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>This desktop has no screen-sharing portal, so Drift cannot record the screen. Install xdg-desktop-portal and a backend for your desktop.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The screen-sharing portal returned no session.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

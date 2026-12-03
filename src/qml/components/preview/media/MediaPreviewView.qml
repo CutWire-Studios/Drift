@@ -617,7 +617,6 @@ Item {
             ThemedLabel {
                 id: timeLabel
                 visible: !root.isImage
-                width: visible ? implicitWidth : 0
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.formatTime(Math.max(0, root.position - root.mediaRangeStart))
                       + "  /  " + root.formatTime(root.mediaRangeDuration)
@@ -710,7 +709,7 @@ Item {
             // Keep source information and frame controls at the far end of the transport row.
             Item {
                 height: 1
-                width: Math.max(0, parent.width - playButton.width - timeLabel.width
+                width: Math.max(0, parent.width - playButton.width - (timeLabel.visible ? timeLabel.width : 0)
                                 - setInButton.width - setOutButton.width - addSubclipButton.width
                                 - rotateButton.width - clipOrientRow.width
                                 - frameSizeLabel.implicitWidth - frameRatioLock.width

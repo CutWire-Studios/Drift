@@ -55,39 +55,39 @@
     <name>AccentSwatches</name>
     <message>
         <source>Amber</source>
-        <translation type="unfinished"></translation>
+        <translation>Янтарный</translation>
     </message>
     <message>
         <source>Orange</source>
-        <translation type="unfinished">Оранжевый</translation>
+        <translation>Оранжевый</translation>
     </message>
     <message>
         <source>Red</source>
-        <translation type="unfinished">Красный</translation>
+        <translation>Красный</translation>
     </message>
     <message>
         <source>Pink</source>
-        <translation type="unfinished"></translation>
+        <translation>Розовый</translation>
     </message>
     <message>
         <source>Purple</source>
-        <translation type="unfinished">Фиолетовый</translation>
+        <translation>Фиолетовый</translation>
     </message>
     <message>
         <source>Blue</source>
-        <translation type="unfinished">Синий</translation>
+        <translation>Синий</translation>
     </message>
     <message>
         <source>Teal</source>
-        <translation type="unfinished"></translation>
+        <translation>Бирюзовый</translation>
     </message>
     <message>
         <source>Green</source>
-        <translation type="unfinished">Зелёный</translation>
+        <translation>Зелёный</translation>
     </message>
     <message>
         <source>Theme default</source>
-        <translation type="unfinished"></translation>
+        <translation>По умолчанию темы</translation>
     </message>
 </context>
 <context>
@@ -514,7 +514,7 @@
     </message>
     <message>
         <source>Curve</source>
-        <translation type="unfinished"></translation>
+        <translation>Кривая</translation>
     </message>
     <message>
         <source>Animation</source>
@@ -795,7 +795,7 @@
     <name>AndroidCropOverlay</name>
     <message>
         <source>Crop canvas</source>
-        <translation type="unfinished">Кадрировать холст</translation>
+        <translation>Кадрировать холст</translation>
     </message>
     <message>
         <source>Reset</source>
@@ -822,7 +822,7 @@
     </message>
     <message>
         <source>Straighten</source>
-        <translation type="unfinished">Выровнять</translation>
+        <translation>Выровнять</translation>
     </message>
     <message>
         <source>Rotate</source>
@@ -999,15 +999,15 @@
     </message>
     <message>
         <source>Clips you add appear here as layers.</source>
-        <translation type="unfinished"></translation>
+        <translation>Добавленные клипы отображаются здесь как слои.</translation>
     </message>
     <message>
         <source>Create a new folder here</source>
-        <translation type="unfinished">Создать здесь новую папку</translation>
+        <translation>Создать здесь новую папку</translation>
     </message>
     <message>
         <source>Create an empty timeline and open it</source>
-        <translation type="unfinished">Создать пустой таймлайн и открыть его</translation>
+        <translation>Создать пустой таймлайн и открыть его</translation>
     </message>
 </context>
 <context>
@@ -1137,7 +1137,7 @@
     <name>AndroidInfoButton</name>
     <message>
         <source>Information</source>
-        <translation type="unfinished"></translation>
+        <translation>Информация</translation>
     </message>
 </context>
 <context>
@@ -1348,35 +1348,35 @@
     <name>AndroidMaskPage</name>
     <message>
         <source>Rectangle</source>
-        <translation type="unfinished">Прямоугольник</translation>
+        <translation>Прямоугольник</translation>
     </message>
     <message>
         <source>Ellipse</source>
-        <translation type="unfinished">Эллипс</translation>
+        <translation>Эллипс</translation>
     </message>
     <message>
         <source>Polygon</source>
-        <translation type="unfinished">Многоугольник</translation>
+        <translation>Многоугольник</translation>
     </message>
     <message>
         <source>Brush</source>
-        <translation type="unfinished">Кисть</translation>
+        <translation>Кисть</translation>
     </message>
     <message>
         <source>AI select</source>
-        <translation type="unfinished"></translation>
+        <translation>ИИ-выделение</translation>
     </message>
     <message>
         <source>Track</source>
-        <translation type="unfinished">Отследить</translation>
+        <translation>Отследить</translation>
     </message>
     <message>
         <source>Edit</source>
-        <translation type="unfinished">Монтаж</translation>
+        <translation>Монтаж</translation>
     </message>
     <message>
         <source>Needs AI Engine</source>
-        <translation type="unfinished"></translation>
+        <translation>Требуется ИИ-движок</translation>
     </message>
 </context>
 <context>
@@ -1848,22 +1848,22 @@
     </message>
     <message>
         <source>Close gap on all tracks</source>
-        <translation type="unfinished"></translation>
+        <translation>Закрыть пустоты на всех дорожках</translation>
     </message>
     <message>
         <source>Close the gap after the clip on every free track</source>
-        <translation type="unfinished"></translation>
+        <translation>Закрыть пустоту после клипа на каждой свободной дорожке</translation>
     </message>
 </context>
 <context>
     <name>AndroidMotionPage</name>
     <message>
         <source>Not an animation</source>
-        <translation type="unfinished"></translation>
+        <translation>Не является анимацией</translation>
     </message>
     <message>
         <source>Motion settings apply to Lottie and SVG clips.</source>
-        <translation type="unfinished"></translation>
+        <translation>Настройки движения применяются к клипам Lottie и SVG.</translation>
     </message>
 </context>
 <context>
@@ -1900,15 +1900,15 @@
     <name>AndroidPreview</name>
     <message>
         <source>No media yet</source>
-        <translation type="unfinished">Медиафайлов пока нет</translation>
+        <translation>Медиафайлов пока нет</translation>
     </message>
     <message>
         <source>Add a video, photo or audio file to start.</source>
-        <translation type="unfinished"></translation>
+        <translation>Добавьте видео, фото или аудиофайл, чтобы начать.</translation>
     </message>
     <message>
         <source>Add media</source>
-        <translation type="unfinished"></translation>
+        <translation>Добавить медиа</translation>
     </message>
     <message>
         <source>Seek</source>
@@ -1943,11 +1943,11 @@
     </message>
     <message>
         <source>Hardware</source>
-        <translation type="unfinished"></translation>
+        <translation>Аппаратное</translation>
     </message>
     <message>
         <source>3D view</source>
-        <translation type="unfinished"></translation>
+        <translation>3D-вид</translation>
     </message>
     <message>
         <source>Guides</source>
@@ -2053,7 +2053,7 @@
     </message>
     <message>
         <source>Trim the frame to a smaller area</source>
-        <translation type="unfinished"></translation>
+        <translation>Обрезать кадр до меньшей области</translation>
     </message>
     <message>
         <source>Project properties</source>
@@ -2073,11 +2073,11 @@
     </message>
     <message>
         <source>Notifications</source>
-        <translation type="unfinished">Уведомления</translation>
+        <translation>Уведомления</translation>
     </message>
     <message>
         <source>Recent messages and finished jobs</source>
-        <translation type="unfinished"></translation>
+        <translation>Недавние сообщения и завершённые задачи</translation>
     </message>
     <message>
         <source>Extras</source>
@@ -2186,87 +2186,87 @@
     <name>AndroidRemotePage</name>
     <message>
         <source>Remote</source>
-        <translation type="unfinished"></translation>
+        <translation>Пульт</translation>
     </message>
     <message>
         <source>Reconnect to your desktop, or pair again with a new code.</source>
-        <translation type="unfinished"></translation>
+        <translation>Переподключитесь к компьютеру или выполните сопряжение снова с новым кодом.</translation>
     </message>
     <message>
         <source>On your desktop open Settings, Control surfaces, then Pair phone. Type the code shown there, in the form 192.168.1.20:47890/ABCD2345.</source>
-        <translation type="unfinished"></translation>
+        <translation>На компьютере откройте «Настройки», «Поверхности управления», затем «Привязать телефон». Введите показанный там код в формате 192.168.1.20:47890/ABCD2345.</translation>
     </message>
     <message>
         <source>Pairing code</source>
-        <translation type="unfinished"></translation>
+        <translation>Код сопряжения</translation>
     </message>
     <message>
         <source>Connecting…</source>
-        <translation type="unfinished"></translation>
+        <translation>Подключение…</translation>
     </message>
     <message>
         <source>Connect</source>
-        <translation type="unfinished"></translation>
+        <translation>Подключить</translation>
     </message>
     <message>
         <source>That is not a pairing code.</source>
-        <translation type="unfinished"></translation>
+        <translation>Это не код сопряжения.</translation>
     </message>
     <message>
         <source>Reconnect</source>
-        <translation type="unfinished"></translation>
+        <translation>Переподключить</translation>
     </message>
     <message>
         <source>Forget desktop</source>
-        <translation type="unfinished"></translation>
+        <translation>Забыть компьютер</translation>
     </message>
     <message>
         <source>Connected to %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Подключено к %1</translation>
     </message>
     <message>
         <source>Disconnect</source>
-        <translation type="unfinished"></translation>
+        <translation>Отключить</translation>
     </message>
     <message>
         <source>Back</source>
-        <translation type="unfinished">Назад</translation>
+        <translation>Назад</translation>
     </message>
     <message>
         <source>Pause</source>
-        <translation type="unfinished">Пауза</translation>
+        <translation>Пауза</translation>
     </message>
     <message>
         <source>Play</source>
-        <translation type="unfinished">Воспроизвести</translation>
+        <translation>Воспроизвести</translation>
     </message>
     <message>
         <source>Stop</source>
-        <translation type="unfinished">Остановить</translation>
+        <translation>Остановить</translation>
     </message>
     <message>
         <source>Next</source>
-        <translation type="unfinished">Далее</translation>
+        <translation>Далее</translation>
     </message>
     <message>
         <source>Shadows</source>
-        <translation type="unfinished">Тени</translation>
+        <translation>Тени</translation>
     </message>
     <message>
         <source>Midtones</source>
-        <translation type="unfinished">Средние тона</translation>
+        <translation>Средние тона</translation>
     </message>
     <message>
         <source>Highlights</source>
-        <translation type="unfinished">Светлые участки</translation>
+        <translation>Светлые участки</translation>
     </message>
     <message>
         <source>Look pad: drag to turn the 3D view</source>
-        <translation type="unfinished"></translation>
+        <translation>Панель обзора: перетащите, чтобы повернуть 3D-вид</translation>
     </message>
     <message>
         <source>Steer with the gyroscope</source>
-        <translation type="unfinished"></translation>
+        <translation>Управление гироскопом</translation>
     </message>
 </context>
 <context>
@@ -2307,7 +2307,7 @@
     <name>AndroidSliderRow</name>
     <message>
         <source>Reset</source>
-        <translation type="unfinished">Сбросить</translation>
+        <translation>Сбросить</translation>
     </message>
 </context>
 <context>
@@ -2375,27 +2375,27 @@
     <name>AndroidTextTabs</name>
     <message>
         <source>Font</source>
-        <translation type="unfinished">Шрифт</translation>
+        <translation>Шрифт</translation>
     </message>
     <message>
         <source>Style</source>
-        <translation type="unfinished">Стиль</translation>
+        <translation>Стиль</translation>
     </message>
     <message>
         <source>Effects</source>
-        <translation type="unfinished">Эффекты</translation>
+        <translation>Эффекты</translation>
     </message>
     <message>
         <source>Animation</source>
-        <translation type="unfinished">Анимация</translation>
+        <translation>Анимация</translation>
     </message>
     <message>
         <source>Layout</source>
-        <translation type="unfinished"></translation>
+        <translation>Макет</translation>
     </message>
     <message>
         <source>Tap to type text</source>
-        <translation type="unfinished"></translation>
+        <translation>Нажмите, чтобы ввести текст</translation>
     </message>
 </context>
 <context>
@@ -2474,7 +2474,7 @@
     </message>
     <message>
         <source>Media file not found. Use Replace media… on this item to point it at the file again.</source>
-        <translation type="unfinished">Медиафайл не найден. Используйте «Заменить медиафайл…» для этого элемента, чтобы указать путь к файлу.</translation>
+        <translation>Медиафайл не найден. Используйте «Заменить медиафайл…» для этого элемента, чтобы указать путь к файлу.</translation>
     </message>
     <message>
         <source>Transform layer: moves, scales and turns every track its bracket covers</source>
@@ -2506,7 +2506,7 @@
     </message>
     <message>
         <source>Close gap on all tracks</source>
-        <translation type="unfinished"></translation>
+        <translation>Закрыть пустоты на всех дорожках</translation>
     </message>
 </context>
 <context>
@@ -2562,7 +2562,7 @@
     </message>
     <message>
         <source>Trim start</source>
-        <translation type="unfinished">Обрезать начало</translation>
+        <translation>Обрезать начало</translation>
     </message>
     <message>
         <source>Out</source>
@@ -2570,15 +2570,15 @@
     </message>
     <message>
         <source>Trim end</source>
-        <translation type="unfinished">Обрезать конец</translation>
+        <translation>Обрезать конец</translation>
     </message>
     <message>
         <source>%1 one frame earlier</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 на один кадр раньше</translation>
     </message>
     <message>
         <source>%1 one frame later</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 на один кадр позже</translation>
     </message>
 </context>
 <context>
@@ -2672,11 +2672,11 @@
     </message>
     <message>
         <source>Edit this animation in Forge</source>
-        <translation type="unfinished"></translation>
+        <translation>Редактировать эту анимацию в Forge</translation>
     </message>
     <message>
         <source>Create a new animation in Forge</source>
-        <translation type="unfinished"></translation>
+        <translation>Создать новую анимацию в Forge</translation>
     </message>
     <message>
         <source>Fade and motion combine — fade also ramps the volume.</source>
@@ -2819,7 +2819,7 @@
     </message>
     <message>
         <source>Split every track at current time</source>
-        <translation type="unfinished"></translation>
+        <translation>Разделить все дорожки в текущей точке</translation>
     </message>
     <message>
         <source>Add transition at playhead</source>
@@ -2875,7 +2875,7 @@
     </message>
     <message>
         <source>Add speed point at playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>Добавить точку скорости в позиции курсора</translation>
     </message>
     <message>
         <source>Add/remove bookmark at current time</source>
@@ -2895,7 +2895,7 @@
     </message>
     <message>
         <source>Render queue…</source>
-        <translation type="unfinished"></translation>
+        <translation>Очередь рендеринга…</translation>
     </message>
     <message>
         <source>Mark work area out</source>
@@ -2919,135 +2919,135 @@
     </message>
     <message>
         <source>Rename bookmark at playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>Переименовать закладку в позиции курсора</translation>
     </message>
     <message>
         <source>Delete bookmark at playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить закладку в позиции курсора</translation>
     </message>
     <message>
         <source>Delete all bookmarks</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить все закладки</translation>
     </message>
     <message>
         <source>Move selection left one second</source>
-        <translation type="unfinished"></translation>
+        <translation>Сдвинуть выделение на 1 секунду влево</translation>
     </message>
     <message>
         <source>Move selection right one second</source>
-        <translation type="unfinished"></translation>
+        <translation>Сдвинуть выделение на 1 секунду вправо</translation>
     </message>
     <message>
         <source>Trim start tool</source>
-        <translation type="unfinished"></translation>
+        <translation>Инструмент обрезки начала</translation>
     </message>
     <message>
         <source>Trim end tool</source>
-        <translation type="unfinished"></translation>
+        <translation>Инструмент обрезки конца</translation>
     </message>
     <message>
         <source>Freeze frame at playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>Стоп-кадр в позиции курсора</translation>
     </message>
     <message>
         <source>Split selected clip on beats</source>
-        <translation type="unfinished"></translation>
+        <translation>Разделить выбранный клип по ритму</translation>
     </message>
     <message>
         <source>Swap with previous clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Поменять местами с предыдущим клипом</translation>
     </message>
     <message>
         <source>Swap with next clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Поменять местами со следующим клипом</translation>
     </message>
     <message>
         <source>Add text at playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>Добавить текст в позиции курсора</translation>
     </message>
     <message>
         <source>Replace clip with…</source>
-        <translation type="unfinished"></translation>
+        <translation>Заменить клип на…</translation>
     </message>
     <message>
         <source>Move adjustment to its own track</source>
-        <translation type="unfinished"></translation>
+        <translation>Перенести коррекцию на отдельную дорожку</translation>
     </message>
     <message>
         <source>Make composite from selection</source>
-        <translation type="unfinished"></translation>
+        <translation>Создать композицию из выделенного</translation>
     </message>
     <message>
         <source>Open composite</source>
-        <translation type="unfinished">Открыть композицию</translation>
+        <translation>Открыть композицию</translation>
     </message>
     <message>
         <source>Flatten composite</source>
-        <translation type="unfinished">Объединить композицию</translation>
+        <translation>Объединить композицию</translation>
     </message>
     <message>
         <source>Clip speed</source>
-        <translation type="unfinished"></translation>
+        <translation>Скорость клипа</translation>
     </message>
     <message>
         <source>Reverse clip</source>
-        <translation type="unfinished">Обратить клип</translation>
+        <translation>Обратить клип</translation>
     </message>
     <message>
         <source>Crop…</source>
-        <translation type="unfinished">Кадрировать…</translation>
+        <translation>Кадрировать…</translation>
     </message>
     <message>
         <source>Color grade</source>
-        <translation type="unfinished">Цветокоррекция</translation>
+        <translation>Цветокоррекция</translation>
     </message>
     <message>
         <source>Edit keyframes</source>
-        <translation type="unfinished"></translation>
+        <translation>Редактировать ключевые кадры</translation>
     </message>
     <message>
         <source>Mask &amp; track</source>
-        <translation type="unfinished"></translation>
+        <translation>Маска и трекинг</translation>
     </message>
     <message>
         <source>Clip properties</source>
-        <translation type="unfinished"></translation>
+        <translation>Свойства клипа</translation>
     </message>
     <message>
         <source>Auto duck</source>
-        <translation type="unfinished"></translation>
+        <translation>Автоприглушение</translation>
     </message>
     <message>
         <source>Sync by audio</source>
-        <translation type="unfinished">Синхронизировать по звуку</translation>
+        <translation>Синхронизировать по звуку</translation>
     </message>
     <message>
         <source>Mute/unmute selected clip&apos;s track</source>
-        <translation type="unfinished"></translation>
+        <translation>Выключить/включить звук дорожки выбранного клипа</translation>
     </message>
     <message>
         <source>Solo/unsolo selected clip&apos;s track</source>
-        <translation type="unfinished"></translation>
+        <translation>Включить/выключить соло дорожки выбранного клипа</translation>
     </message>
     <message>
         <source>Add video track</source>
-        <translation type="unfinished"></translation>
+        <translation>Добавить видеодорожку</translation>
     </message>
     <message>
         <source>Add audio track</source>
-        <translation type="unfinished">Добавить звуковую дорожку</translation>
+        <translation>Добавить звуковую дорожку</translation>
     </message>
     <message>
         <source>Make selected track taller</source>
-        <translation type="unfinished"></translation>
+        <translation>Увеличить высоту выбранной дорожки</translation>
     </message>
     <message>
         <source>Make selected track shorter</source>
-        <translation type="unfinished"></translation>
+        <translation>Уменьшить высоту выбранной дорожки</translation>
     </message>
     <message>
         <source>Start/stop voiceover recording</source>
-        <translation type="unfinished"></translation>
+        <translation>Начать/остановить запись закадрового голоса</translation>
     </message>
     <message>
         <source>Select tool</source>
@@ -3055,367 +3055,367 @@
     </message>
     <message>
         <source>Zoom timeline to fit project</source>
-        <translation type="unfinished"></translation>
+        <translation>Масштабировать таймлайн по размеру проекта</translation>
     </message>
     <message>
         <source>Toggle snapping</source>
-        <translation type="unfinished"></translation>
+        <translation>Включить/выключить привязку</translation>
     </message>
     <message>
         <source>Toggle ripple editing</source>
-        <translation type="unfinished"></translation>
+        <translation>Включить/выключить редактирование со сдвигом</translation>
     </message>
     <message>
         <source>Toggle clip overlap</source>
-        <translation type="unfinished"></translation>
+        <translation>Включить/выключить перекрытие клипов</translation>
     </message>
     <message>
         <source>Toggle auto-select under playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>Включить/выключить автовыбор под указателем воспроизведения</translation>
     </message>
     <message>
         <source>Toggle audio mixer strip</source>
-        <translation type="unfinished">Показать или скрыть аудиомикшер</translation>
+        <translation>Показать или скрыть аудиомикшер</translation>
     </message>
     <message>
         <source>Toggle keyframe strip</source>
-        <translation type="unfinished">Показать или скрыть полосу ключевых кадров</translation>
+        <translation>Показать или скрыть полосу ключевых кадров</translation>
     </message>
     <message>
         <source>Toggle timeline overview</source>
-        <translation type="unfinished"></translation>
+        <translation>Показать/скрыть обзор таймлайна</translation>
     </message>
     <message>
         <source>Toggle preview fullscreen</source>
-        <translation type="unfinished"></translation>
+        <translation>Полноэкранный режим предпросмотра</translation>
     </message>
     <message>
         <source>Add or remove keyframe at playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>Добавить или удалить ключевой кадр в позиции курсора</translation>
     </message>
     <message>
         <source>Fit view to the selected keys, or all</source>
-        <translation type="unfinished"></translation>
+        <translation>Вписать в окно выбранные ключи или все</translation>
     </message>
     <message>
         <source>Fit view to the whole clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Вписать в окно весь клип</translation>
     </message>
     <message>
         <source>Go to previous keyframe</source>
-        <translation type="unfinished"></translation>
+        <translation>Перейти к предыдущему ключевому кадру</translation>
     </message>
     <message>
         <source>Go to next keyframe</source>
-        <translation type="unfinished"></translation>
+        <translation>Перейти к следующему ключевому кадру</translation>
     </message>
     <message>
         <source>Nudge selected keys one frame earlier</source>
-        <translation type="unfinished"></translation>
+        <translation>Сдвинуть выбранные ключи на один кадр раньше</translation>
     </message>
     <message>
         <source>Nudge selected keys one frame later</source>
-        <translation type="unfinished"></translation>
+        <translation>Сдвинуть выбранные ключи на один кадр позже</translation>
     </message>
     <message>
         <source>Nudge selected keys ten frames earlier</source>
-        <translation type="unfinished"></translation>
+        <translation>Сдвинуть выбранные ключи на десять кадров раньше</translation>
     </message>
     <message>
         <source>Nudge selected keys ten frames later</source>
-        <translation type="unfinished"></translation>
+        <translation>Сдвинуть выбранные ключи на десять кадров позже</translation>
     </message>
     <message>
         <source>Nudge selected keys up in the curves</source>
-        <translation type="unfinished"></translation>
+        <translation>Сдвинуть выбранные ключи вверх на кривых</translation>
     </message>
     <message>
         <source>Nudge selected keys down in the curves</source>
-        <translation type="unfinished"></translation>
+        <translation>Сдвинуть выбранные ключи вниз на кривых</translation>
     </message>
     <message>
         <source>Nudge selected keys ten steps up in the curves</source>
-        <translation type="unfinished"></translation>
+        <translation>Сдвинуть выбранные ключи на десять шагов вверх на кривых</translation>
     </message>
     <message>
         <source>Nudge selected keys ten steps down in the curves</source>
-        <translation type="unfinished"></translation>
+        <translation>Сдвинуть выбранные ключи на десять шагов вниз на кривых</translation>
     </message>
     <message>
         <source>Rectangle mask tool</source>
-        <translation type="unfinished"></translation>
+        <translation>Инструмент прямоугольной маски</translation>
     </message>
     <message>
         <source>Ellipse mask tool</source>
-        <translation type="unfinished"></translation>
+        <translation>Инструмент эллиптической маски</translation>
     </message>
     <message>
         <source>Brush mask tool</source>
-        <translation type="unfinished"></translation>
+        <translation>Инструмент кисти маски</translation>
     </message>
     <message>
         <source>Lasso mask tool</source>
-        <translation type="unfinished"></translation>
+        <translation>Инструмент лассо маски</translation>
     </message>
     <message>
         <source>Intelligent scissors mask tool</source>
-        <translation type="unfinished"></translation>
+        <translation>Инструмент «Умные ножницы» для маски</translation>
     </message>
     <message>
         <source>Magic wand mask tool</source>
-        <translation type="unfinished"></translation>
+        <translation>Инструмент «Волшебная палочка» для маски</translation>
     </message>
     <message>
         <source>Decrease brush hardness</source>
-        <translation type="unfinished"></translation>
+        <translation>Уменьшить жёсткость кисти</translation>
     </message>
     <message>
         <source>Increase brush hardness</source>
-        <translation type="unfinished"></translation>
+        <translation>Увеличить жёсткость кисти</translation>
     </message>
     <message>
         <source>Brush: switch between paint and erase</source>
-        <translation type="unfinished"></translation>
+        <translation>Кисть: переключение между рисованием и стиранием</translation>
     </message>
     <message>
         <source>Pen tool: add points to a path</source>
-        <translation type="unfinished"></translation>
+        <translation>Перо: добавить точки к контуру</translation>
     </message>
     <message>
         <source>Convert point between corner and smooth</source>
-        <translation type="unfinished"></translation>
+        <translation>Преобразовать точку между угловой и сглаженной</translation>
     </message>
     <message>
         <source>Delete point without keeping the curve</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить точку без сохранения кривой</translation>
     </message>
     <message>
         <source>Nudge selected cues earlier</source>
-        <translation type="unfinished"></translation>
+        <translation>Сдвинуть выбранные реплики раньше</translation>
     </message>
     <message>
         <source>Nudge selected cues later</source>
-        <translation type="unfinished"></translation>
+        <translation>Сдвинуть выбранные реплики позже</translation>
     </message>
     <message>
         <source>Nudge selected cues 0.1 s earlier</source>
-        <translation type="unfinished"></translation>
+        <translation>Сдвинуть выбранные реплики на 0,1 с раньше</translation>
     </message>
     <message>
         <source>Nudge selected cues 0.1 s later</source>
-        <translation type="unfinished"></translation>
+        <translation>Сдвинуть выбранные реплики на 0,1 с позже</translation>
     </message>
     <message>
         <source>Find in cues</source>
-        <translation type="unfinished"></translation>
+        <translation>Найти в репликах</translation>
     </message>
     <message>
         <source>Stop shuttle</source>
-        <translation type="unfinished"></translation>
+        <translation>Остановить ускоренную перемотку</translation>
     </message>
     <message>
         <source>Toggle before/after compare</source>
-        <translation type="unfinished"></translation>
+        <translation>Включить/выключить сравнение до/после</translation>
     </message>
     <message>
         <source>Favorite the selected ranges</source>
-        <translation type="unfinished"></translation>
+        <translation>Добавить выбранные диапазоны в избранное</translation>
     </message>
     <message>
         <source>Reject the selected ranges</source>
-        <translation type="unfinished"></translation>
+        <translation>Отклонить выбранные диапазоны</translation>
     </message>
     <message>
         <source>Remove the selected ranges</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить выбранные диапазоны</translation>
     </message>
     <message>
         <source>Bypass color grade</source>
-        <translation type="unfinished"></translation>
+        <translation>Отключить цветокоррекцию</translation>
     </message>
     <message>
         <source>Gizmo: move</source>
-        <translation type="unfinished"></translation>
+        <translation>Манипулятор: перемещение</translation>
     </message>
     <message>
         <source>Gizmo: rotate</source>
-        <translation type="unfinished"></translation>
+        <translation>Манипулятор: поворот</translation>
     </message>
     <message>
         <source>Gizmo: scale</source>
-        <translation type="unfinished"></translation>
+        <translation>Манипулятор: масштаб</translation>
     </message>
     <message>
         <source>Gizmo: cycle world/local/view axes</source>
-        <translation type="unfinished"></translation>
+        <translation>Манипулятор: переключение осей (мир/локальные/вид)</translation>
     </message>
     <message>
         <source>Frame the selection</source>
-        <translation type="unfinished">По размеру выделенного</translation>
+        <translation>По размеру выделенного</translation>
     </message>
     <message>
         <source>Frame everything</source>
-        <translation type="unfinished">Вместить всё</translation>
+        <translation>Вместить всё</translation>
     </message>
     <message>
         <source>Reset the view</source>
-        <translation type="unfinished">Сбросить вид</translation>
+        <translation>Сбросить вид</translation>
     </message>
     <message>
         <source>Fly mode</source>
-        <translation type="unfinished"></translation>
+        <translation>Режим полёта</translation>
     </message>
     <message>
         <source>Toggle orthographic projection</source>
-        <translation type="unfinished"></translation>
+        <translation>Переключить ортографическую проекцию</translation>
     </message>
     <message>
         <source>Record camera or motion on play</source>
-        <translation type="unfinished"></translation>
+        <translation>Записывать камеру или движение при воспроизведении</translation>
     </message>
     <message>
         <source>Look through the scene camera</source>
-        <translation type="unfinished">Вид из камеры сцены</translation>
+        <translation>Вид из камеры сцены</translation>
     </message>
     <message>
         <source>Front view</source>
-        <translation type="unfinished"></translation>
+        <translation>Вид спереди</translation>
     </message>
     <message>
         <source>Back view</source>
-        <translation type="unfinished"></translation>
+        <translation>Вид сзади</translation>
     </message>
     <message>
         <source>Right view</source>
-        <translation type="unfinished"></translation>
+        <translation>Вид справа</translation>
     </message>
     <message>
         <source>Left view</source>
-        <translation type="unfinished"></translation>
+        <translation>Вид слева</translation>
     </message>
     <message>
         <source>Top view</source>
-        <translation type="unfinished"></translation>
+        <translation>Вид сверху</translation>
     </message>
     <message>
         <source>Bottom view</source>
-        <translation type="unfinished"></translation>
+        <translation>Вид снизу</translation>
     </message>
     <message>
         <source>Orbit up</source>
-        <translation type="unfinished"></translation>
+        <translation>Повернуть орбиту вверх</translation>
     </message>
     <message>
         <source>Orbit down</source>
-        <translation type="unfinished"></translation>
+        <translation>Повернуть орбиту вниз</translation>
     </message>
     <message>
         <source>Fly forward</source>
-        <translation type="unfinished"></translation>
+        <translation>Полёт вперёд</translation>
     </message>
     <message>
         <source>Fly backward</source>
-        <translation type="unfinished"></translation>
+        <translation>Полёт назад</translation>
     </message>
     <message>
         <source>Fly left</source>
-        <translation type="unfinished"></translation>
+        <translation>Полёт влево</translation>
     </message>
     <message>
         <source>Fly right</source>
-        <translation type="unfinished"></translation>
+        <translation>Полёт вправо</translation>
     </message>
     <message>
         <source>Fly down</source>
-        <translation type="unfinished"></translation>
+        <translation>Полёт вниз</translation>
     </message>
     <message>
         <source>Fly up</source>
-        <translation type="unfinished"></translation>
+        <translation>Полёт вверх</translation>
     </message>
     <message>
         <source>Land (finish flying)</source>
-        <translation type="unfinished"></translation>
+        <translation>Приземлиться (завершить полёт)</translation>
     </message>
     <message>
         <source>Redo (alternate)</source>
-        <translation type="unfinished"></translation>
+        <translation>Повторить (альтернатива)</translation>
     </message>
     <message>
         <source>Select all nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>Выбрать все узлы</translation>
     </message>
     <message>
         <source>Copy nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>Копировать узлы</translation>
     </message>
     <message>
         <source>Paste nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>Вставить узлы</translation>
     </message>
     <message>
         <source>Duplicate nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>Дублировать узлы</translation>
     </message>
     <message>
         <source>Cancel the pending connection</source>
-        <translation type="unfinished"></translation>
+        <translation>Отменить незавершённое соединение</translation>
     </message>
     <message>
         <source>Fit all nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>Вписать все узлы</translation>
     </message>
     <message>
         <source>Zoom in (alternate)</source>
-        <translation type="unfinished"></translation>
+        <translation>Увеличить масштаб (альтернатива)</translation>
     </message>
     <message>
         <source>Hold to pan, tap for quick add</source>
-        <translation type="unfinished"></translation>
+        <translation>Удерживайте для панорамирования, нажмите для быстрого добавления</translation>
     </message>
     <message>
         <source>Switch to angle 1</source>
-        <translation type="unfinished"></translation>
+        <translation>Переключиться на ракурс 1</translation>
     </message>
     <message>
         <source>Switch to angle 2</source>
-        <translation type="unfinished"></translation>
+        <translation>Переключиться на ракурс 2</translation>
     </message>
     <message>
         <source>Switch to angle 3</source>
-        <translation type="unfinished"></translation>
+        <translation>Переключиться на ракурс 3</translation>
     </message>
     <message>
         <source>Switch to angle 4</source>
-        <translation type="unfinished"></translation>
+        <translation>Переключиться на ракурс 4</translation>
     </message>
     <message>
         <source>Switch to angle 5</source>
-        <translation type="unfinished"></translation>
+        <translation>Переключиться на ракурс 5</translation>
     </message>
     <message>
         <source>Switch to angle 6</source>
-        <translation type="unfinished"></translation>
+        <translation>Переключиться на ракурс 6</translation>
     </message>
     <message>
         <source>Switch to angle 7</source>
-        <translation type="unfinished"></translation>
+        <translation>Переключиться на ракурс 7</translation>
     </message>
     <message>
         <source>Switch to angle 8</source>
-        <translation type="unfinished"></translation>
+        <translation>Переключиться на ракурс 8</translation>
     </message>
     <message>
         <source>Switch to angle 9</source>
-        <translation type="unfinished"></translation>
+        <translation>Переключиться на ракурс 9</translation>
     </message>
     <message>
         <source>Set in point</source>
-        <translation type="unfinished"></translation>
+        <translation>Задать точку входа</translation>
     </message>
     <message>
         <source>Set out point</source>
-        <translation type="unfinished"></translation>
+        <translation>Задать точку выхода</translation>
     </message>
     <message>
         <source>Search…</source>
@@ -3423,75 +3423,75 @@
     </message>
     <message>
         <source>Import media to timeline…</source>
-        <translation type="unfinished"></translation>
+        <translation>Импортировать медиа на таймлайн…</translation>
     </message>
     <message>
         <source>Export…</source>
-        <translation type="unfinished">Экспортировать…</translation>
+        <translation>Экспортировать…</translation>
     </message>
     <message>
         <source>Open settings</source>
-        <translation type="unfinished"></translation>
+        <translation>Открыть настройки</translation>
     </message>
     <message>
         <source>Open keyboard shortcuts</source>
-        <translation type="unfinished"></translation>
+        <translation>Открыть горячие клавиши</translation>
     </message>
     <message>
         <source>Ask (editing command)…</source>
-        <translation type="unfinished"></translation>
+        <translation>Спросить (команда редактирования)…</translation>
     </message>
     <message>
         <source>Deselect all</source>
-        <translation type="unfinished"></translation>
+        <translation>Снять выделение со всего</translation>
     </message>
     <message>
         <source>Select clip at playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>Выбрать клип в позиции курсора</translation>
     </message>
     <message>
         <source>Select next clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Выбрать следующий клип</translation>
     </message>
     <message>
         <source>Select previous clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Выбрать предыдущий клип</translation>
     </message>
     <message>
         <source>Ripple delete selection</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить выделенное со сдвигом</translation>
     </message>
     <message>
         <source>Remove all effects from clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить все эффекты с клипа</translation>
     </message>
     <message>
         <source>Rename clip…</source>
-        <translation type="unfinished"></translation>
+        <translation>Переименовать клип…</translation>
     </message>
     <message>
         <source>Stop and reset speed</source>
-        <translation type="unfinished"></translation>
+        <translation>Остановить и сбросить скорость</translation>
     </message>
     <message>
         <source>Step back five frames</source>
-        <translation type="unfinished"></translation>
+        <translation>Шаг назад на пять кадров</translation>
     </message>
     <message>
         <source>Step forward five frames</source>
-        <translation type="unfinished"></translation>
+        <translation>Шаг вперёд на пять кадров</translation>
     </message>
     <message>
         <source>Mark work area to selected clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Отметить рабочую область по выбранному клипу</translation>
     </message>
     <message>
         <source>Lock selected clip&apos;s track</source>
-        <translation type="unfinished"></translation>
+        <translation>Заблокировать дорожку выбранного клипа</translation>
     </message>
     <message>
         <source>Cut tool</source>
-        <translation type="unfinished"></translation>
+        <translation>Инструмент «Лезвие»</translation>
     </message>
     <message>
         <source>Restore Workspace Windows</source>
@@ -3552,6 +3552,10 @@
     <message>
         <source>Select a clip to normalize</source>
         <translation>Выберите клип для нормализации</translation>
+    </message>
+    <message>
+        <source>Microphone access is denied. Allow it in system settings to record audio.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Clip added</source>
@@ -3615,70 +3619,70 @@
     </message>
     <message>
         <source>Detect beats first</source>
-        <translation type="unfinished"></translation>
+        <translation>Сначала определите ритм</translation>
     </message>
     <message>
         <source>Split on beats</source>
-        <translation type="unfinished"></translation>
+        <translation>Разделить по ритму</translation>
     </message>
     <message>
         <source>No beats fall inside the clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Внутри клипа нет долей ритма</translation>
     </message>
     <message numerus="yes">
         <source>Split on %n beat(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Разделено по %n доле ритма</numerusform>
+            <numerusform>Разделено по %n долям ритма</numerusform>
+            <numerusform>Разделено по %n долям ритма</numerusform>
         </translation>
     </message>
     <message>
         <source>No cuts were made</source>
-        <translation type="unfinished"></translation>
+        <translation>Разрезы не были выполнены</translation>
     </message>
     <message numerus="yes">
         <source>Snapped %n clip(s) to the beat</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n клип привязан к ритму</numerusform>
+            <numerusform>%n клипа привязано к ритму</numerusform>
+            <numerusform>%n клипов привязано к ритму</numerusform>
         </translation>
     </message>
     <message>
         <source>No clips were close enough to a beat</source>
-        <translation type="unfinished"></translation>
+        <translation>Ни один клип не находился достаточно близко к доле ритма</translation>
     </message>
     <message>
         <source>Beat</source>
-        <translation type="unfinished"></translation>
+        <translation>Ритм</translation>
     </message>
     <message numerus="yes">
         <source>Added %n marker(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Добавлен %n маркер</numerusform>
+            <numerusform>Добавлено %n маркера</numerusform>
+            <numerusform>Добавлено %n маркеров</numerusform>
         </translation>
     </message>
     <message>
         <source>No new markers to add</source>
-        <translation type="unfinished"></translation>
+        <translation>Нет новых маркеров для добавления</translation>
     </message>
     <message>
         <source>No gaps to close</source>
-        <translation type="unfinished"></translation>
+        <translation>Нет пустот для закрытия</translation>
     </message>
     <message>
         <source>Gaps are blocked by linked clips</source>
-        <translation type="unfinished"></translation>
+        <translation>Пустоты заблокированы связанными клипами</translation>
     </message>
     <message numerus="yes">
         <source>Closed %n gap(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Закрыта %n пустота</numerusform>
+            <numerusform>Закрыто %n пустоты</numerusform>
+            <numerusform>Закрыто %n пустот</numerusform>
         </translation>
     </message>
     <message>
@@ -3691,11 +3695,11 @@
     </message>
     <message>
         <source>Edit text script</source>
-        <translation type="unfinished"></translation>
+        <translation>Редактировать сценарий текста</translation>
     </message>
     <message>
         <source>Text script updated</source>
-        <translation type="unfinished"></translation>
+        <translation>Сценарий текста обновлён</translation>
     </message>
     <message>
         <source>Subtitle clip added</source>
@@ -3967,7 +3971,7 @@
     </message>
     <message>
         <source>A locked track would be changed or deleted. Unlock it first</source>
-        <translation type="unfinished"></translation>
+        <translation>Заблокированная дорожка была бы изменена или удалена. Сначала разблокируйте её</translation>
     </message>
     <message>
         <source>Media rotated</source>
@@ -3983,7 +3987,7 @@
     </message>
     <message>
         <source>Split selection, or every track, at current time</source>
-        <translation type="unfinished"></translation>
+        <translation>Разделить выделение или все дорожки в текущей точке</translation>
     </message>
     <message>
         <source>Go to previous cut point</source>
@@ -4055,7 +4059,7 @@
     </message>
     <message>
         <source>Tracker tool</source>
-        <translation type="unfinished"></translation>
+        <translation>Инструмент трекинга</translation>
     </message>
     <message>
         <source>Track forward</source>
@@ -4163,7 +4167,7 @@
     </message>
     <message>
         <source>Slip clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Прокрутка клипа (Slip)</translation>
     </message>
     <message>
         <source>Clips swapped</source>
@@ -4203,7 +4207,7 @@
     </message>
     <message>
         <source>Speed point added</source>
-        <translation type="unfinished"></translation>
+        <translation>Точка скорости добавлена</translation>
     </message>
     <message>
         <source>Transition curve</source>
@@ -4215,19 +4219,19 @@
     </message>
     <message numerus="yes">
         <source>Imported “%1” (%n sticker(s))</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Импортирован «%1» (%n стикер)</numerusform>
+            <numerusform>Импортирован «%1» (%n стикера)</numerusform>
+            <numerusform>Импортирован «%1» (%n стикеров)</numerusform>
         </translation>
     </message>
     <message>
         <source>Sticker pack removed</source>
-        <translation type="unfinished"></translation>
+        <translation>Набор стикеров удалён</translation>
     </message>
     <message>
         <source>My shapes</source>
-        <translation type="unfinished"></translation>
+        <translation>Мои фигуры</translation>
     </message>
     <message>
         <source>Shape added</source>
@@ -4311,75 +4315,75 @@
     </message>
     <message>
         <source>Dolly in</source>
-        <translation type="unfinished"></translation>
+        <translation>Наезд камеры (Dolly in)</translation>
     </message>
     <message>
         <source>Dolly out</source>
-        <translation type="unfinished"></translation>
+        <translation>Отъезд камеры (Dolly out)</translation>
     </message>
     <message>
         <source>Push in (zoom)</source>
-        <translation type="unfinished"></translation>
+        <translation>Наезд (зум)</translation>
     </message>
     <message>
         <source>Pull out (zoom)</source>
-        <translation type="unfinished"></translation>
+        <translation>Отъезд (зум)</translation>
     </message>
     <message>
         <source>Pan left</source>
-        <translation type="unfinished"></translation>
+        <translation>Панорама влево</translation>
     </message>
     <message>
         <source>Pan right</source>
-        <translation type="unfinished"></translation>
+        <translation>Панорама вправо</translation>
     </message>
     <message>
         <source>Tilt up</source>
-        <translation type="unfinished"></translation>
+        <translation>Наклон вверх</translation>
     </message>
     <message>
         <source>Tilt down</source>
-        <translation type="unfinished"></translation>
+        <translation>Наклон вниз</translation>
     </message>
     <message>
         <source>Truck left</source>
-        <translation type="unfinished"></translation>
+        <translation>Движение камеры влево (Truck left)</translation>
     </message>
     <message>
         <source>Truck right</source>
-        <translation type="unfinished"></translation>
+        <translation>Движение камеры вправо (Truck right)</translation>
     </message>
     <message>
         <source>Crane up</source>
-        <translation type="unfinished"></translation>
+        <translation>Подъём крана вверх</translation>
     </message>
     <message>
         <source>Crane down</source>
-        <translation type="unfinished"></translation>
+        <translation>Опускание крана вниз</translation>
     </message>
     <message>
         <source>Orbit left</source>
-        <translation type="unfinished"></translation>
+        <translation>Орбита влево</translation>
     </message>
     <message>
         <source>Orbit right</source>
-        <translation type="unfinished"></translation>
+        <translation>Орбита вправо</translation>
     </message>
     <message>
         <source>Camera move</source>
-        <translation type="unfinished"></translation>
+        <translation>Движение камеры</translation>
     </message>
     <message>
         <source>That move changes nothing</source>
-        <translation type="unfinished"></translation>
+        <translation>Это движение ничего не меняет</translation>
     </message>
     <message>
         <source>Select a camera clip first</source>
-        <translation type="unfinished"></translation>
+        <translation>Сначала выберите клип камеры</translation>
     </message>
     <message>
         <source>The camera clip does not cover that span</source>
-        <translation type="unfinished"></translation>
+        <translation>Клип камеры не покрывает этот интервал</translation>
     </message>
     <message>
         <source>Edit clip</source>
@@ -4419,7 +4423,7 @@
     </message>
     <message>
         <source>Move anchor</source>
-        <translation type="unfinished"></translation>
+        <translation>Переместить опорную точку</translation>
     </message>
     <message>
         <source>Turn on Auto keyframes to edit this</source>
@@ -4963,35 +4967,35 @@
     </message>
     <message>
         <source>unknown generator &quot;%1&quot;</source>
-        <translation type="unfinished"></translation>
+        <translation>неизвестный генератор «%1»</translation>
     </message>
     <message>
         <source>Generator added</source>
-        <translation type="unfinished"></translation>
+        <translation>Генератор добавлен</translation>
     </message>
     <message>
         <source>Backgrounds</source>
-        <translation type="unfinished"></translation>
+        <translation>Фоны</translation>
     </message>
     <message>
         <source>Test patterns</source>
-        <translation type="unfinished"></translation>
+        <translation>Тестовые таблицы</translation>
     </message>
     <message>
         <source>Leaders</source>
-        <translation type="unfinished"></translation>
+        <translation>Заставки-лидеры</translation>
     </message>
     <message>
         <source>Particles</source>
-        <translation type="unfinished"></translation>
+        <translation>Частицы</translation>
     </message>
     <message>
         <source>Edit generator</source>
-        <translation type="unfinished"></translation>
+        <translation>Редактировать генератор</translation>
     </message>
     <message>
         <source>Generator updated</source>
-        <translation type="unfinished"></translation>
+        <translation>Генератор обновлён</translation>
     </message>
     <message>
         <source>Edit curve</source>
@@ -5119,11 +5123,11 @@
     </message>
     <message>
         <source>Record camera</source>
-        <translation type="unfinished"></translation>
+        <translation>Запись камеры</translation>
     </message>
     <message>
         <source>Record motion</source>
-        <translation type="unfinished"></translation>
+        <translation>Запись движения</translation>
     </message>
     <message>
         <source>Audio effects go on the timeline.</source>
@@ -5371,11 +5375,11 @@
     </message>
     <message>
         <source>Reframed, but the crop enlarges the source %1x</source>
-        <translation type="unfinished"></translation>
+        <translation>Кадрировано, но обрезка увеличивает исходник в %1x</translation>
     </message>
     <message>
         <source>Reframed the clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Клип откадрирован</translation>
     </message>
     <message>
         <source>Reset camera</source>
@@ -5803,11 +5807,11 @@
     </message>
     <message>
         <source>Colour bookmark</source>
-        <translation type="unfinished"></translation>
+        <translation>Цвет закладки</translation>
     </message>
     <message>
         <source>Bookmark colour changed</source>
-        <translation type="unfinished"></translation>
+        <translation>Цвет закладки изменён</translation>
     </message>
     <message>
         <source>No video at the current time</source>
@@ -5839,102 +5843,102 @@
     </message>
     <message>
         <source>Not a valid key combination</source>
-        <translation type="unfinished"></translation>
+        <translation>Недопустимое сочетание клавиш</translation>
     </message>
     <message>
         <source>Mark work area to clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Отметить рабочую область по клипу</translation>
     </message>
     <message>
         <source>Work area set to clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Рабочая область задана по клипу</translation>
     </message>
     <message>
         <source>Clear work area in</source>
-        <translation type="unfinished"></translation>
+        <translation>Сбросить начало рабочей области</translation>
     </message>
     <message>
         <source>Work area in cleared</source>
-        <translation type="unfinished"></translation>
+        <translation>Начало рабочей области сброшено</translation>
     </message>
     <message>
         <source>Clear work area out</source>
-        <translation type="unfinished"></translation>
+        <translation>Сбросить конец рабочей области</translation>
     </message>
     <message>
         <source>Work area out cleared</source>
-        <translation type="unfinished"></translation>
+        <translation>Конец рабочей области сброшен</translation>
     </message>
     <message>
         <source>Remove all bookmarks</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить все закладки</translation>
     </message>
     <message>
         <source>Bookmarks removed</source>
-        <translation type="unfinished"></translation>
+        <translation>Закладки удалены</translation>
     </message>
     <message>
         <source>Unknown clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Неизвестный клип</translation>
     </message>
     <message>
         <source>Beats come from an audio or video clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Ритм определяется по аудио- или видеоклипу</translation>
     </message>
     <message>
         <source>The clip is too short to find a tempo</source>
-        <translation type="unfinished"></translation>
+        <translation>Клип слишком короткий для определения темпа</translation>
     </message>
     <message>
         <source>No steady beat found in that clip</source>
-        <translation type="unfinished"></translation>
+        <translation>В этом клипе не найден устойчивый ритм</translation>
     </message>
     <message>
         <source>Add beat markers</source>
-        <translation type="unfinished"></translation>
+        <translation>Добавить маркеры ритма</translation>
     </message>
     <message>
         <source>Select the video or image clips to cut together</source>
-        <translation type="unfinished"></translation>
+        <translation>Выберите видео- или фотоклипы для нарезки</translation>
     </message>
     <message>
         <source>The music clip is gone</source>
-        <translation type="unfinished"></translation>
+        <translation>Музыкальный клип отсутствует</translation>
     </message>
     <message>
         <source>No beat to cut on between the start point and the end of the music</source>
-        <translation type="unfinished"></translation>
+        <translation>Нет долей ритма между начальной точкой и концом музыки</translation>
     </message>
     <message>
         <source>Auto-cut to beat</source>
-        <translation type="unfinished"></translation>
+        <translation>Автонарезка по ритму</translation>
     </message>
     <message>
         <source>Could not add a track</source>
-        <translation type="unfinished"></translation>
+        <translation>Не удалось добавить дорожку</translation>
     </message>
     <message numerus="yes">
         <source>Added %n beat marker(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Добавлен %n маркер ритма</numerusform>
+            <numerusform>Добавлено %n маркера ритма</numerusform>
+            <numerusform>Добавлено %n маркеров ритма</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>Cut %n clip(s) to the beat; %1 did not fit the music</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Нарезан %n клип под ритм; не уместилось в музыку: %1</numerusform>
+            <numerusform>Нарезано %n клипа под ритм; не уместилось в музыку: %1</numerusform>
+            <numerusform>Нарезано %n клипов под ритм; не уместилось в музыку: %1</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>Cut %n clip(s) to the beat</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Нарезан %n клип под ритм</numerusform>
+            <numerusform>Нарезано %n клипа под ритм</numerusform>
+            <numerusform>Нарезано %n клипов под ритм</numerusform>
         </translation>
     </message>
     <message>
@@ -6175,194 +6179,194 @@
     </message>
     <message>
         <source>%1 is an adjustment track; its clips follow the clips they apply to</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 — корректирующая дорожка; её клипы следуют за клипами, к которым они применяются</translation>
     </message>
     <message>
         <source>No gap at %1 s</source>
-        <translation type="unfinished"></translation>
+        <translation>Нет пустоты в точке %1 с</translation>
     </message>
     <message>
         <source>a clip</source>
-        <translation type="unfinished"></translation>
+        <translation>клип</translation>
     </message>
     <message>
         <source>Track %1 is locked</source>
-        <translation type="unfinished"></translation>
+        <translation>Дорожка %1 заблокирована</translation>
     </message>
     <message>
         <source>%1 is locked</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 заблокирована</translation>
     </message>
     <message>
         <source>Clip %1 sits in the gap on track %2</source>
-        <translation type="unfinished"></translation>
+        <translation>Клип %1 находится в пустоте на дорожке %2</translation>
     </message>
     <message>
         <source>%1 sits in the gap on %2</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 находится в пустоте на %2</translation>
     </message>
     <message>
         <source>Closing would push clip %1 onto another</source>
-        <translation type="unfinished"></translation>
+        <translation>Закрытие пустоты сдвинет клип %1 на другой</translation>
     </message>
     <message>
         <source>Closing would push %1 onto another clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Закрытие пустоты сдвинет %1 на другой клип</translation>
     </message>
     <message>
         <source>Close gap on all tracks</source>
-        <translation type="unfinished"></translation>
+        <translation>Закрыть пустоты на всех дорожках</translation>
     </message>
     <message>
         <source>Camera</source>
-        <translation type="unfinished">Камера</translation>
+        <translation>Камера</translation>
     </message>
     <message>
         <source>Audio FX</source>
-        <translation type="unfinished">Аудиоэффекты</translation>
+        <translation>Аудиоэффекты</translation>
     </message>
     <message>
         <source>Mask</source>
-        <translation type="unfinished">Маска</translation>
+        <translation>Маска</translation>
     </message>
     <message>
         <source>Effects</source>
-        <translation type="unfinished">Эффекты</translation>
+        <translation>Эффекты</translation>
     </message>
     <message>
         <source>Transform %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Трансформация %1</translation>
     </message>
     <message>
         <source>Video %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Видео %1</translation>
     </message>
     <message>
         <source>Audio %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Аудио %1</translation>
     </message>
     <message>
         <source>Text %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Текст %1</translation>
     </message>
     <message>
         <source>Subtitle %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Субтитры %1</translation>
     </message>
     <message>
         <source>Graphic %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Графика %1</translation>
     </message>
     <message>
         <source>Adjustment %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Коррекция %1</translation>
     </message>
     <message numerus="yes">
         <source>Gap closed on %n track(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Пустоты закрыты на %n дорожке</numerusform>
+            <numerusform>Пустоты закрыты на %n дорожках</numerusform>
+            <numerusform>Пустоты закрыты на %n дорожках</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>Gap closed on %n track(s). Not moved: %1</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Пустоты закрыты на %n дорожке. Не сдвинуто: %1</numerusform>
+            <numerusform>Пустоты закрыты на %n дорожках. Не сдвинуто: %1</numerusform>
+            <numerusform>Пустоты закрыты на %n дорожках. Не сдвинуто: %1</numerusform>
         </translation>
     </message>
     <message>
         <source>Edit shape path</source>
-        <translation type="unfinished"></translation>
+        <translation>Редактировать контур фигуры</translation>
     </message>
     <message>
         <source>Shape path changed</source>
-        <translation type="unfinished"></translation>
+        <translation>Контур фигуры изменён</translation>
     </message>
     <message>
         <source>Animate shape path</source>
-        <translation type="unfinished"></translation>
+        <translation>Анимировать контур фигуры</translation>
     </message>
     <message>
         <source>Stop animating shape path</source>
-        <translation type="unfinished"></translation>
+        <translation>Остановить анимацию контура фигуры</translation>
     </message>
     <message>
         <source>Shape path animated</source>
-        <translation type="unfinished"></translation>
+        <translation>Контур фигуры анимирован</translation>
     </message>
     <message>
         <source>Shape path static</source>
-        <translation type="unfinished"></translation>
+        <translation>Контур фигуры статичен</translation>
     </message>
     <message>
         <source>Delete shape key</source>
-        <translation type="unfinished">Удалить ключ формы</translation>
+        <translation>Удалить ключ формы</translation>
     </message>
     <message>
         <source>Shape path key removed</source>
-        <translation type="unfinished"></translation>
+        <translation>Ключ контура фигуры удалён</translation>
     </message>
     <message>
         <source>This shape has no outline to edit</source>
-        <translation type="unfinished"></translation>
+        <translation>У этой фигуры нет контура для редактирования</translation>
     </message>
     <message>
         <source>Make shape editable</source>
-        <translation type="unfinished"></translation>
+        <translation>Сделать фигуру редактируемой</translation>
     </message>
     <message>
         <source>Shape is now editable</source>
-        <translation type="unfinished"></translation>
+        <translation>Фигура теперь редактируема</translation>
     </message>
     <message>
         <source>Path</source>
-        <translation type="unfinished"></translation>
+        <translation>Контур</translation>
     </message>
     <message>
         <source>This shape has no outline to save</source>
-        <translation type="unfinished"></translation>
+        <translation>У этой фигуры нет контура для сохранения</translation>
     </message>
     <message>
         <source>Could not save the shape</source>
-        <translation type="unfinished"></translation>
+        <translation>Не удалось сохранить фигуру</translation>
     </message>
     <message>
         <source>Saved to My shapes</source>
-        <translation type="unfinished"></translation>
+        <translation>Сохранено в «Мои фигуры»</translation>
     </message>
     <message>
         <source>Could not import the SVG: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Не удалось импортировать SVG: %1</translation>
     </message>
     <message>
         <source>Added to My shapes</source>
-        <translation type="unfinished"></translation>
+        <translation>Добавлено в «Мои фигуры»</translation>
     </message>
     <message>
         <source>Unknown title template</source>
-        <translation type="unfinished"></translation>
+        <translation>Неизвестный шаблон заголовка</translation>
     </message>
     <message>
         <source>Insert %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Вставить %1</translation>
     </message>
 </context>
 <context>
     <name>AppSettingsMenu</name>
     <message>
         <source>Help</source>
-        <translation type="unfinished">Справка</translation>
+        <translation>Справка</translation>
     </message>
     <message>
         <source>Keyboard shortcuts</source>
-        <translation type="unfinished">Горячие клавиши</translation>
+        <translation>Горячие клавиши</translation>
     </message>
     <message>
         <source>Check for updates…</source>
-        <translation type="unfinished"></translation>
+        <translation>Проверить обновления…</translation>
     </message>
     <message>
         <source>Save diagnostics…</source>
@@ -6370,11 +6374,11 @@
     </message>
     <message>
         <source>Debug info…</source>
-        <translation type="unfinished">Отладочная информация…</translation>
+        <translation>Отладочная информация…</translation>
     </message>
     <message>
         <source>About Drift</source>
-        <translation type="unfinished"></translation>
+        <translation>О программе Drift</translation>
     </message>
 </context>
 <context>
@@ -6441,11 +6445,11 @@
     </message>
     <message>
         <source>Search</source>
-        <translation type="unfinished">Поиск</translation>
+        <translation>Поиск</translation>
     </message>
     <message>
         <source>Close search</source>
-        <translation type="unfinished"></translation>
+        <translation>Закрыть поиск</translation>
     </message>
 </context>
 <context>
@@ -6620,11 +6624,11 @@
     </message>
     <message>
         <source>Couldn’t save to the proxy folder</source>
-        <translation type="unfinished"></translation>
+        <translation>Не удалось сохранить в папку прокси</translation>
     </message>
     <message>
         <source>Drift can’t write to the proxy folder below. It may be unplugged or read-only. New proxies and reversed clips go to Drift’s cache until it’s back.</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift не может записать данные в указанную ниже папку прокси. Возможно, диск отключён или доступен только для чтения. Новые прокси и реверсивные клипы будут сохраняться в кэш Drift, пока папка не станет доступной.</translation>
     </message>
     <message>
         <source>OK</source>
@@ -6672,11 +6676,11 @@
     </message>
     <message>
         <source>Choose what to share in the dialog your desktop shows.</source>
-        <translation type="unfinished"></translation>
+        <translation>Выберите, что показывать, в диалоговом окне вашей системы.</translation>
     </message>
     <message>
         <source>%1:%2</source>
-        <translation type="unfinished"></translation>
+        <translation>%1:%2</translation>
     </message>
     <message>
         <source>Collect Media to Folder</source>
@@ -6704,7 +6708,7 @@
     </message>
     <message>
         <source>Generators</source>
-        <translation type="unfinished"></translation>
+        <translation>Генераторы</translation>
     </message>
     <message>
         <source>Scenes</source>
@@ -6732,67 +6736,67 @@
     </message>
     <message>
         <source>Your imported video, audio and images. Drag them onto the timeline.</source>
-        <translation type="unfinished"></translation>
+        <translation>Ваши импортированные видео, аудио и изображения. Перетащите их на таймлайн.</translation>
     </message>
     <message>
         <source>Titles and captions with ready-made styles.</source>
-        <translation type="unfinished"></translation>
+        <translation>Заголовки и титры с готовыми стилями.</translation>
     </message>
     <message>
         <source>Generate captions from speech, or import a subtitle file.</source>
-        <translation type="unfinished"></translation>
+        <translation>Создайте субтитры из речи или импортируйте файл субтитров.</translation>
     </message>
     <message>
         <source>Turn text into a voiceover, or clone a voice.</source>
-        <translation type="unfinished"></translation>
+        <translation>Превратите текст в закадровый голос или клонируйте голос.</translation>
     </message>
     <message>
         <source>Emoji and stickers to place over your video.</source>
-        <translation type="unfinished"></translation>
+        <translation>Эмодзи и стикеры для наложения на видео.</translation>
     </message>
     <message>
         <source>Shapes and arrows for callouts and backgrounds.</source>
-        <translation type="unfinished"></translation>
+        <translation>Фигуры и стрелки для выносок и фонов.</translation>
     </message>
     <message>
         <source>Solid colours, gradients, noise, test patterns, countdowns and particle effects.</source>
-        <translation type="unfinished"></translation>
+        <translation>Сплошные цвета, градиенты, шум, тестовые таблицы, отсчёты и эффекты частиц.</translation>
     </message>
     <message>
         <source>Find the cuts in a long clip so you can jump to each scene.</source>
-        <translation type="unfinished"></translation>
+        <translation>Найдите склейки в длинном клипе, чтобы переходить к каждой сцене.</translation>
     </message>
     <message>
         <source>Show only part of a clip, or cut a subject out of its background.</source>
-        <translation type="unfinished"></translation>
+        <translation>Покажите только часть клипа или вырежьте объект из фона.</translation>
     </message>
     <message>
         <source>Looks, glitches, blurs and more. Click one to apply it.</source>
-        <translation type="unfinished"></translation>
+        <translation>Стили, глитчи, размытия и многое другое. Нажмите, чтобы применить.</translation>
     </message>
     <message>
         <source>Ready-made effect combinations you can apply in one click.</source>
-        <translation type="unfinished"></translation>
+        <translation>Готовые комбинации эффектов, которые можно применить в один клик.</translation>
     </message>
     <message>
         <source>Fades, wipes and zooms between two clips.</source>
-        <translation type="unfinished"></translation>
+        <translation>Затухания, шторки и приближения между двумя клипами.</translation>
     </message>
     <message>
         <source>Audio effects like echo, EQ and noise gate.</source>
-        <translation type="unfinished"></translation>
+        <translation>Аудиоэффекты, такие как эхо, эквалайзер и шумоподавитель.</translation>
     </message>
     <message>
         <source>%1 — %2</source>
-        <translation type="unfinished">%1 — %2</translation>
+        <translation>%1 — %2</translation>
     </message>
     <message>
         <source>Stop</source>
-        <translation type="unfinished">Остановить</translation>
+        <translation>Остановить</translation>
     </message>
     <message>
         <source>Discard</source>
-        <translation type="unfinished">Сбросить</translation>
+        <translation>Сбросить</translation>
     </message>
     <message>
         <source>New folder</source>
@@ -6877,15 +6881,15 @@
     </message>
     <message>
         <source>Record Screen…</source>
-        <translation type="unfinished"></translation>
+        <translation>Запись экрана…</translation>
     </message>
     <message>
         <source>Record Screen with Computer Sound…</source>
-        <translation type="unfinished"></translation>
+        <translation>Запись экрана со звуком компьютера…</translation>
     </message>
     <message>
         <source>Record Camera…</source>
-        <translation type="unfinished"></translation>
+        <translation>Запись с камеры…</translation>
     </message>
     <message>
         <source>Browse Marketplace…</source>
@@ -6962,43 +6966,43 @@
     </message>
     <message>
         <source>No audio on the other tracks under this clip</source>
-        <translation type="unfinished"></translation>
+        <translation>На других дорожках под этим клипом нет звука</translation>
     </message>
     <message>
         <source>Voice detection needs the Voice activity (silero.vad) addon. Install it from the addon store, or use level detection.</source>
-        <translation type="unfinished"></translation>
+        <translation>Для обнаружения голоса требуется дополнение Voice activity (silero.vad). Установите его из магазина дополнений или используйте определение по уровню.</translation>
     </message>
     <message>
         <source>Voice detection could not run: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Не удалось запустить обнаружение голоса: %1</translation>
     </message>
     <message>
         <source>Finding speech…</source>
-        <translation type="unfinished"></translation>
+        <translation>Поиск речи…</translation>
     </message>
     <message>
         <source>Auto duck cancelled</source>
-        <translation type="unfinished"></translation>
+        <translation>Автоприглушение отменено</translation>
     </message>
     <message>
         <source>Cancelled</source>
-        <translation type="unfinished">Отменено</translation>
+        <translation>Отменено</translation>
     </message>
     <message>
         <source>Auto duck</source>
-        <translation type="unfinished"></translation>
+        <translation>Автоприглушение</translation>
     </message>
     <message numerus="yes">
         <source>Ducked music under %n passage(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Музыка приглушена под %n фрагментом</numerusform>
+            <numerusform>Музыка приглушена под %n фрагментами</numerusform>
+            <numerusform>Музыка приглушена под %n фрагментами</numerusform>
         </translation>
     </message>
     <message>
         <source>No speech found</source>
-        <translation type="unfinished"></translation>
+        <translation>Речь не найдена</translation>
     </message>
     <message>
         <source>Select exactly two clips with audio to sync</source>
@@ -7081,7 +7085,7 @@
     </message>
     <message>
         <source>Create a new audio effect in Audio Forge</source>
-        <translation type="unfinished"></translation>
+        <translation>Создать новый аудиоэффект в Audio Forge</translation>
     </message>
     <message>
         <source>My Audio Effects</source>
@@ -7119,31 +7123,31 @@
     <name>AudioEffectHeader</name>
     <message>
         <source>Disable effect</source>
-        <translation type="unfinished">Выключить эффект</translation>
+        <translation>Выключить эффект</translation>
     </message>
     <message>
         <source>Enable effect</source>
-        <translation type="unfinished">Включить эффект</translation>
+        <translation>Включить эффект</translation>
     </message>
     <message>
         <source>Move up</source>
-        <translation type="unfinished">Переместить вверх</translation>
+        <translation>Переместить вверх</translation>
     </message>
     <message>
         <source>Move down</source>
-        <translation type="unfinished">Переместить вниз</translation>
+        <translation>Переместить вниз</translation>
     </message>
     <message>
         <source>Copy effect</source>
-        <translation type="unfinished"></translation>
+        <translation>Копировать эффект</translation>
     </message>
     <message>
         <source>Edit in Forge</source>
-        <translation type="unfinished"></translation>
+        <translation>Редактировать в Forge</translation>
     </message>
     <message>
         <source>Remove effect</source>
-        <translation type="unfinished">Удалить эффект</translation>
+        <translation>Удалить эффект</translation>
     </message>
     <message>
         <source>%1 (not installed)</source>
@@ -7175,7 +7179,7 @@
     </message>
     <message>
         <source>More</source>
-        <translation type="unfinished">Ещё</translation>
+        <translation>Ещё</translation>
     </message>
 </context>
 <context>
@@ -7202,7 +7206,7 @@
     </message>
     <message>
         <source>Edit in Forge</source>
-        <translation type="unfinished"></translation>
+        <translation>Редактировать в Forge</translation>
     </message>
 </context>
 <context>
@@ -7229,7 +7233,7 @@
     </message>
     <message>
         <source>Tap Browse audio effects and pick a preset.</source>
-        <translation type="unfinished"></translation>
+        <translation>Нажмите «Обзор аудиоэффектов» и выберите пресет.</translation>
     </message>
     <message>
         <source>Drag a preset from Audio FX onto this clip, or click a preset card.</source>
@@ -7241,7 +7245,7 @@
     </message>
     <message>
         <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation type="unfinished"></translation>
+        <translation>Перейдите к нужному времени, задайте значение, затем нажмите ромб, чтобы добавить ключевой кадр. При включённых автоключах перетаскивание ползунка тоже создаёт ключевые кадры.</translation>
     </message>
     <message>
         <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
@@ -7253,7 +7257,7 @@
     </message>
     <message>
         <source>Tap a diamond to keyframe a value, or let Auto add one as you drag.</source>
-        <translation type="unfinished"></translation>
+        <translation>Нажмите на ромб, чтобы задать ключевой кадр, или включите «Авто» для создания при перетаскивании.</translation>
     </message>
     <message>
         <source>Audio effect settings</source>
@@ -7264,422 +7268,422 @@
     <name>AudioForgeAuditionBar</name>
     <message>
         <source>Valid</source>
-        <translation type="unfinished"></translation>
+        <translation>Корректно</translation>
     </message>
     <message numerus="yes">
         <source>%n problem(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n проблема</numerusform>
+            <numerusform>%n проблемы</numerusform>
+            <numerusform>%n проблем</numerusform>
         </translation>
     </message>
     <message>
         <source>Use selection</source>
-        <translation type="unfinished"></translation>
+        <translation>Использовать выделение</translation>
     </message>
     <message>
         <source>Stop</source>
-        <translation type="unfinished">Остановить</translation>
+        <translation>Остановить</translation>
     </message>
     <message>
         <source>Loop play</source>
-        <translation type="unfinished"></translation>
+        <translation>Зациклить</translation>
     </message>
     <message>
         <source>Follow selection</source>
-        <translation type="unfinished"></translation>
+        <translation>Следовать за выделением</translation>
     </message>
     <message>
         <source>Pick an audio or video clip on the timeline to hear the pedalboard on it. Loop play repeats its first four seconds.</source>
-        <translation type="unfinished"></translation>
+        <translation>Выберите аудио- или видеоклип на таймлайне, чтобы прослушать педалборд на нём. Зацикливание повторяет первые четыре секунды.</translation>
     </message>
 </context>
 <context>
     <name>AudioForgeController</name>
     <message>
         <source>Move nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>Переместить узлы</translation>
     </message>
     <message>
         <source>Connect</source>
-        <translation type="unfinished"></translation>
+        <translation>Соединить</translation>
     </message>
     <message>
         <source>Audio wiring follows pedal order. Drag a pedal to a new place or delete it.</source>
-        <translation type="unfinished"></translation>
+        <translation>Маршрутизация звука следует порядку педалей. Перетащите педаль на новое место или удалите её.</translation>
     </message>
     <message>
         <source>Disconnect</source>
-        <translation type="unfinished"></translation>
+        <translation>Разъединить</translation>
     </message>
     <message>
         <source>Delete nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить узлы</translation>
     </message>
     <message>
         <source>Duplicate nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>Дублировать узлы</translation>
     </message>
     <message>
         <source>Paste nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>Вставить узлы</translation>
     </message>
     <message>
         <source>Add node</source>
-        <translation type="unfinished"></translation>
+        <translation>Добавить узел</translation>
     </message>
     <message>
         <source>Edit value</source>
-        <translation type="unfinished">Изменить значение</translation>
+        <translation>Изменить значение</translation>
     </message>
     <message>
         <source>Switch on</source>
-        <translation type="unfinished"></translation>
+        <translation>Включить</translation>
     </message>
     <message>
         <source>Bypass</source>
-        <translation type="unfinished"></translation>
+        <translation>Обход</translation>
     </message>
     <message>
         <source>Unexpose %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Скрыть %1</translation>
     </message>
     <message>
         <source>Expose %1 as slider</source>
-        <translation type="unfinished"></translation>
+        <translation>Вывести %1 как ползунок</translation>
     </message>
     <message>
         <source>Add lane</source>
-        <translation type="unfinished"></translation>
+        <translation>Добавить линию</translation>
     </message>
     <message>
         <source>Remove last lane</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить последнюю линию</translation>
     </message>
     <message>
         <source>Remove modulation</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить модуляцию</translation>
     </message>
     <message>
         <source>Lane %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Линия %1</translation>
     </message>
     <message>
         <source>Expose as slider</source>
-        <translation type="unfinished"></translation>
+        <translation>Вывести как ползунок</translation>
     </message>
     <message>
         <source>Unexpose slider</source>
-        <translation type="unfinished"></translation>
+        <translation>Скрыть ползунок</translation>
     </message>
     <message>
         <source>Remove lane</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить линию</translation>
     </message>
     <message>
         <source>Edit lane</source>
-        <translation type="unfinished"></translation>
+        <translation>Редактировать линию</translation>
     </message>
     <message>
         <source>Edit steps</source>
-        <translation type="unfinished"></translation>
+        <translation>Редактировать шаги</translation>
     </message>
     <message>
         <source>Edit depth</source>
-        <translation type="unfinished"></translation>
+        <translation>Редактировать глубину</translation>
     </message>
     <message>
         <source>Cannot open %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Не удалось открыть %1</translation>
     </message>
     <message>
         <source>That recording is larger than 16 MB.</source>
-        <translation type="unfinished"></translation>
+        <translation>Эта запись больше 16 МБ.</translation>
     </message>
     <message>
         <source>Impulse responses must be WAV files.</source>
-        <translation type="unfinished"></translation>
+        <translation>Импульсные отклики должны быть в формате WAV.</translation>
     </message>
     <message>
         <source>Select a convolution reverb first.</source>
-        <translation type="unfinished"></translation>
+        <translation>Сначала выберите свёрточный ревербератор.</translation>
     </message>
     <message>
         <source>Import impulse response</source>
-        <translation type="unfinished"></translation>
+        <translation>Импортировать импульсный отклик</translation>
     </message>
     <message>
         <source>Edit slider</source>
-        <translation type="unfinished"></translation>
+        <translation>Редактировать ползунок</translation>
     </message>
     <message>
         <source>Reorder sliders</source>
-        <translation type="unfinished"></translation>
+        <translation>Изменить порядок ползунков</translation>
     </message>
     <message>
         <source>Remove slider</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить ползунок</translation>
     </message>
     <message>
         <source>Save preset</source>
-        <translation type="unfinished"></translation>
+        <translation>Сохранить пресет</translation>
     </message>
     <message>
         <source>Delete preset</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить пресет</translation>
     </message>
     <message>
         <source>Use lowercase letters, digits, underscores and dots, starting with a letter or digit.</source>
-        <translation type="unfinished"></translation>
+        <translation>Используйте строчные латинские буквы, цифры, подчёркивания и точки, начиная с буквы или цифры.</translation>
     </message>
     <message>
         <source>Unknown field.</source>
-        <translation type="unfinished"></translation>
+        <translation>Неизвестное поле.</translation>
     </message>
     <message>
         <source>Edit details</source>
-        <translation type="unfinished"></translation>
+        <translation>Изменить сведения</translation>
     </message>
     <message>
         <source>This package was not made in Forge.</source>
-        <translation type="unfinished"></translation>
+        <translation>Этот пакет не был создан в Forge.</translation>
     </message>
     <message>
         <source>Name the package</source>
-        <translation type="unfinished"></translation>
+        <translation>Назовите пакет</translation>
     </message>
     <message>
         <source>%1 is already installed.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 уже установлен.</translation>
     </message>
     <message>
         <source>%1 already exists and is not a package folder.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 уже существует и не является папкой пакета.</translation>
     </message>
     <message>
         <source>That project is not an audio effect.</source>
-        <translation type="unfinished"></translation>
+        <translation>Этот проект не является аудиоэффектом.</translation>
     </message>
     <message>
         <source>Clip: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Клип: %1</translation>
     </message>
     <message>
         <source>Select an audio clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Выберите аудиоклип</translation>
     </message>
     <message>
         <source>Select an audio clip first.</source>
-        <translation type="unfinished"></translation>
+        <translation>Сначала выберите аудиоклип.</translation>
     </message>
 </context>
 <context>
     <name>AudioForgeGraphPanel</name>
     <message>
         <source>Audio Forge graph</source>
-        <translation type="unfinished"></translation>
+        <translation>Граф Audio Forge</translation>
     </message>
     <message>
         <source>New audio effect</source>
-        <translation type="unfinished"></translation>
+        <translation>Новый аудиоэффект</translation>
     </message>
     <message>
         <source>Open a saved audio effect</source>
-        <translation type="unfinished"></translation>
+        <translation>Открыть сохранённый аудиоэффект</translation>
     </message>
     <message>
         <source>Undo</source>
-        <translation type="unfinished">Отменить</translation>
+        <translation>Отменить</translation>
     </message>
     <message>
         <source>Redo</source>
-        <translation type="unfinished">Повторить</translation>
+        <translation>Повторить</translation>
     </message>
     <message>
         <source>Install</source>
-        <translation type="unfinished">Установить</translation>
+        <translation>Установить</translation>
     </message>
     <message>
         <source>Install it into the audio effects browser</source>
-        <translation type="unfinished"></translation>
+        <translation>Установить в браузер аудиоэффектов</translation>
     </message>
     <message>
         <source>Export</source>
-        <translation type="unfinished">Экспорт</translation>
+        <translation>Экспорт</translation>
     </message>
     <message>
         <source>Installed “%1”</source>
-        <translation type="unfinished">Установлено «%1»</translation>
+        <translation>Установлено «%1»</translation>
     </message>
     <message>
         <source>Replace existing?</source>
-        <translation type="unfinished"></translation>
+        <translation>Заменить существующий?</translation>
     </message>
     <message>
         <source>Replace</source>
-        <translation type="unfinished">Заменить</translation>
+        <translation>Заменить</translation>
     </message>
     <message>
         <source>“%1” is already installed. Replace it with this version?</source>
-        <translation type="unfinished"></translation>
+        <translation>«%1» уже установлен. Заменить его этой версией?</translation>
     </message>
     <message>
         <source>Export .driftfx…</source>
-        <translation type="unfinished"></translation>
+        <translation>Экспорт .driftfx…</translation>
     </message>
     <message>
         <source>Export .driftfx</source>
-        <translation type="unfinished"></translation>
+        <translation>Экспорт .driftfx</translation>
     </message>
     <message>
         <source>Drift package (*.driftfx)</source>
-        <translation type="unfinished"></translation>
+        <translation>Пакет Drift (*.driftfx)</translation>
     </message>
     <message>
         <source>Exported to %1</source>
-        <translation type="unfinished">Экспортировано в %1</translation>
+        <translation>Экспортировано в %1</translation>
     </message>
     <message>
         <source>Export folder…</source>
-        <translation type="unfinished"></translation>
+        <translation>Экспортировать папку…</translation>
     </message>
     <message>
         <source>Export folder</source>
-        <translation type="unfinished"></translation>
+        <translation>Экспортировать папку</translation>
     </message>
     <message>
         <source>No saved projects yet</source>
-        <translation type="unfinished"></translation>
+        <translation>Пока нет сохранённых проектов</translation>
     </message>
 </context>
 <context>
     <name>AudioForgeInspectorPanel</name>
     <message>
         <source>Audio Forge inspector</source>
-        <translation type="unfinished"></translation>
+        <translation>Инспектор Audio Forge</translation>
     </message>
     <message>
         <source>Node</source>
-        <translation type="unfinished"></translation>
+        <translation>Узел</translation>
     </message>
     <message>
         <source>Sliders</source>
-        <translation type="unfinished"></translation>
+        <translation>Ползунки</translation>
     </message>
     <message>
         <source>Details</source>
-        <translation type="unfinished">Подробности</translation>
+        <translation>Подробности</translation>
     </message>
 </context>
 <context>
     <name>AudioForgeNodeTab</name>
     <message>
         <source>Select a single node in the graph to edit its settings.</source>
-        <translation type="unfinished"></translation>
+        <translation>Выберите один узел на графе, чтобы изменить его настройки.</translation>
     </message>
     <message>
         <source>Delete</source>
-        <translation type="unfinished">Удалить</translation>
+        <translation>Удалить</translation>
     </message>
     <message>
         <source>The clip&apos;s sound enters the board here.</source>
-        <translation type="unfinished"></translation>
+        <translation>Звук клипа поступает на панель здесь.</translation>
     </message>
     <message>
         <source>Whatever reaches this node is what you hear.</source>
-        <translation type="unfinished"></translation>
+        <translation>То, что доходит до этого узла, вы и слышите.</translation>
     </message>
     <message>
         <source>Mixes the lanes of its split back into one sound. It follows the split.</source>
-        <translation type="unfinished"></translation>
+        <translation>Смешивает линии разветвления обратно в один звук. Следует за разветвлением.</translation>
     </message>
     <message>
         <source>Bypass</source>
-        <translation type="unfinished"></translation>
+        <translation>Обход</translation>
     </message>
     <message>
         <source>Slider: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Ползунок: %1</translation>
     </message>
     <message>
         <source>Expose</source>
-        <translation type="unfinished"></translation>
+        <translation>Вывести</translation>
     </message>
     <message>
         <source>Unexpose</source>
-        <translation type="unfinished"></translation>
+        <translation>Скрыть</translation>
     </message>
     <message>
         <source>Modulated</source>
-        <translation type="unfinished"></translation>
+        <translation>Модулируется</translation>
     </message>
     <message>
         <source>Import recording…</source>
-        <translation type="unfinished"></translation>
+        <translation>Импортировать запись…</translation>
     </message>
     <message>
         <source>Import impulse response</source>
-        <translation type="unfinished"></translation>
+        <translation>Импортировать импульсный отклик</translation>
     </message>
     <message>
         <source>WAV audio (*.wav)</source>
-        <translation type="unfinished"></translation>
+        <translation>Аудио WAV (*.wav)</translation>
     </message>
     <message>
         <source>A short WAV recording of a room, spring or plate. Its length sets the reverb tail.</source>
-        <translation type="unfinished"></translation>
+        <translation>Короткая WAV-запись помещения, пружины или пластины. Её длина задаёт хвост реверберации.</translation>
     </message>
     <message>
         <source>Lane levels</source>
-        <translation type="unfinished"></translation>
+        <translation>Уровни линий</translation>
     </message>
     <message>
         <source>Add lane</source>
-        <translation type="unfinished"></translation>
+        <translation>Добавить линию</translation>
     </message>
     <message>
         <source>Remove last lane</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить последнюю линию</translation>
     </message>
     <message>
         <source>Steps</source>
-        <translation type="unfinished"></translation>
+        <translation>Шаги</translation>
     </message>
     <message>
         <source>Fewer steps</source>
-        <translation type="unfinished"></translation>
+        <translation>Меньше шагов</translation>
     </message>
     <message>
         <source>More steps</source>
-        <translation type="unfinished"></translation>
+        <translation>Больше шагов</translation>
     </message>
     <message>
         <source>Moves</source>
-        <translation type="unfinished">Перемещение</translation>
+        <translation>Перемещение</translation>
     </message>
     <message>
         <source>Moved by</source>
-        <translation type="unfinished"></translation>
+        <translation>Управляется</translation>
     </message>
     <message>
         <source>Remove</source>
-        <translation type="unfinished">Удалить</translation>
+        <translation>Удалить</translation>
     </message>
     <message>
         <source>Depth</source>
-        <translation type="unfinished">Глубина</translation>
+        <translation>Глубина</translation>
     </message>
 </context>
 <context>
     <name>AudioForgePalettePanel</name>
     <message>
         <source>Audio Forge pedals</source>
-        <translation type="unfinished"></translation>
+        <translation>Педали Audio Forge</translation>
     </message>
     <message>
         <source>Search pedals</source>
-        <translation type="unfinished"></translation>
+        <translation>Поиск педалей</translation>
     </message>
 </context>
 <context>
@@ -7702,7 +7706,7 @@
     </message>
     <message>
         <source>Mixer ↗</source>
-        <translation type="unfinished"></translation>
+        <translation>Микшер ↗</translation>
     </message>
     <message>
         <source>Pan</source>
@@ -7746,11 +7750,11 @@
     </message>
     <message>
         <source>Remove noise</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить шум</translation>
     </message>
     <message>
         <source>Cleans hiss, hum and background noise from speech.</source>
-        <translation type="unfinished"></translation>
+        <translation>Убирает шипение, гул и фоновый шум из речи.</translation>
     </message>
     <message>
         <source>Download noise removal (about 9 MB)</source>
@@ -7762,11 +7766,11 @@
     </message>
     <message>
         <source>Needs noise model</source>
-        <translation type="unfinished"></translation>
+        <translation>Требуется модель шумоподавления</translation>
     </message>
     <message>
         <source>Needs AI Engine</source>
-        <translation type="unfinished"></translation>
+        <translation>Требуется ИИ-движок</translation>
     </message>
     <message>
         <source>Auto subtitles</source>
@@ -7817,19 +7821,19 @@
     </message>
     <message>
         <source>%1 dB</source>
-        <translation type="unfinished">%1 дБ</translation>
+        <translation>%1 дБ</translation>
     </message>
     <message>
         <source>%1%</source>
-        <translation type="unfinished">%1%</translation>
+        <translation>%1%</translation>
     </message>
     <message>
         <source>%1 ms</source>
-        <translation type="unfinished">%1 мс</translation>
+        <translation>%1 мс</translation>
     </message>
     <message>
         <source>Ducked</source>
-        <translation type="unfinished"></translation>
+        <translation>Приглушено</translation>
     </message>
     <message>
         <source>Audio Mixer</source>
@@ -7837,103 +7841,103 @@
     </message>
     <message>
         <source>Ducking</source>
-        <translation type="unfinished"></translation>
+        <translation>Приглушение</translation>
     </message>
     <message>
         <source>Lower the selected music clip while other tracks are speaking</source>
-        <translation type="unfinished"></translation>
+        <translation>Приглушать выбранный музыкальный клип во время речи на других дорожках</translation>
     </message>
     <message>
         <source>Duck against</source>
-        <translation type="unfinished"></translation>
+        <translation>Приглушать относительно</translation>
     </message>
     <message>
         <source>All other tracks</source>
-        <translation type="unfinished"></translation>
+        <translation>Все остальные дорожки</translation>
     </message>
     <message>
         <source>The tracks whose audio lowers the music</source>
-        <translation type="unfinished"></translation>
+        <translation>Дорожки, звук которых приглушает музыку</translation>
     </message>
     <message>
         <source>Detect</source>
-        <translation type="unfinished"></translation>
+        <translation>Определение</translation>
     </message>
     <message>
         <source>Auto</source>
-        <translation type="unfinished">Авто</translation>
+        <translation>Авто</translation>
     </message>
     <message>
         <source>Level</source>
-        <translation type="unfinished"></translation>
+        <translation>Уровень</translation>
     </message>
     <message>
         <source>Voice</source>
-        <translation type="unfinished">Голос</translation>
+        <translation>Голос</translation>
     </message>
     <message>
         <source>Auto uses voice detection when installed, otherwise loudness. Voice ignores music and noise.</source>
-        <translation type="unfinished"></translation>
+        <translation>«Авто» использует обнаружение голоса (если установлено), иначе — громкость. Режим «Голос» игнорирует музыку и шум.</translation>
     </message>
     <message>
         <source>Auto uses loudness only. Install the Voice activity (silero.vad) addon to enable Voice detection.</source>
-        <translation type="unfinished"></translation>
+        <translation>«Авто» использует только громкость. Установите дополнение Voice activity (silero.vad), чтобы включить обнаружение голоса.</translation>
     </message>
     <message>
         <source>Preset</source>
-        <translation type="unfinished">Предустановка</translation>
+        <translation>Предустановка</translation>
     </message>
     <message>
         <source>Gentle</source>
-        <translation type="unfinished"></translation>
+        <translation>Мягко</translation>
     </message>
     <message>
         <source>Standard</source>
-        <translation type="unfinished">Стандартное</translation>
+        <translation>Стандартное</translation>
     </message>
     <message>
         <source>Voiceover</source>
-        <translation type="unfinished">Озвучка</translation>
+        <translation>Озвучка</translation>
     </message>
     <message>
         <source>Silence</source>
-        <translation type="unfinished"></translation>
+        <translation>Тишина</translation>
     </message>
     <message>
         <source>Custom</source>
-        <translation type="unfinished"></translation>
+        <translation>Пользовательский</translation>
     </message>
     <message>
         <source>Reduce by</source>
-        <translation type="unfinished"></translation>
+        <translation>Уменьшить на</translation>
     </message>
     <message>
         <source>Sensitivity</source>
-        <translation type="unfinished">Чувствительность</translation>
+        <translation>Чувствительность</translation>
     </message>
     <message>
         <source>Fade down</source>
-        <translation type="unfinished"></translation>
+        <translation>Затухание вниз</translation>
     </message>
     <message>
         <source>Fade up</source>
-        <translation type="unfinished"></translation>
+        <translation>Нарастание вверх</translation>
     </message>
     <message>
         <source>Duck music</source>
-        <translation type="unfinished"></translation>
+        <translation>Приглушить музыку</translation>
     </message>
     <message>
         <source>Lower the selected clip under the other tracks&apos; audio</source>
-        <translation type="unfinished"></translation>
+        <translation>Приглушить выбранный клип под звуком других дорожек</translation>
     </message>
     <message>
         <source>Select a music clip with other audio overlapping it</source>
-        <translation type="unfinished"></translation>
+        <translation>Выберите музыкальный клип, перекрывающийся другим аудио</translation>
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">Отмена</translation>
+        <translation>Отмена</translation>
     </message>
     <message>
         <source>Measuring… %1%</source>
@@ -8000,7 +8004,7 @@
     </message>
     <message>
         <source>Open in Audio workspace</source>
-        <translation type="unfinished"></translation>
+        <translation>Открыть в рабочей области Аудио</translation>
     </message>
     <message>
         <source>Resume recording</source>
@@ -8206,7 +8210,7 @@
     </message>
     <message>
         <source>Bands</source>
-        <translation type="unfinished"></translation>
+        <translation>Полосы</translation>
     </message>
     <message>
         <source>Add speech &amp; music</source>
@@ -8269,15 +8273,15 @@
     <name>BakeController</name>
     <message>
         <source>Pre-rendered sections are of the main timeline. Switch to it to pre-render.</source>
-        <translation type="unfinished"></translation>
+        <translation>Предварительно отрендеренные участки относятся к главному таймлайну. Переключитесь на него для предрендера.</translation>
     </message>
     <message>
         <source>Set a work area to pre-render</source>
-        <translation type="unfinished"></translation>
+        <translation>Задайте рабочую область для предрендера</translation>
     </message>
     <message>
         <source>Could not open the pre-render cache</source>
-        <translation type="unfinished"></translation>
+        <translation>Не удалось открыть кэш предрендера</translation>
     </message>
     <message>
         <source>Baking…</source>
@@ -8285,19 +8289,19 @@
     </message>
     <message>
         <source>Pre-render cancelled</source>
-        <translation type="unfinished"></translation>
+        <translation>Предрендер отменён</translation>
     </message>
     <message>
         <source>Pre-render failed</source>
-        <translation type="unfinished"></translation>
+        <translation>Ошибка предрендера</translation>
     </message>
     <message>
         <source>Pre-render complete</source>
-        <translation type="unfinished"></translation>
+        <translation>Предрендер завершён</translation>
     </message>
     <message>
         <source>Set work area to pre-render</source>
-        <translation type="unfinished"></translation>
+        <translation>Задать рабочую область для предрендера</translation>
     </message>
     <message>
         <source>Work area set</source>
@@ -8308,7 +8312,7 @@
     <name>BakesDialog</name>
     <message>
         <source>Pre-rendered sections</source>
-        <translation type="unfinished"></translation>
+        <translation>Предварительно отрендеренные участки</translation>
     </message>
     <message>
         <source>Close</source>
@@ -8336,59 +8340,59 @@
     </message>
     <message>
         <source>Pre-rendering %1%</source>
-        <translation type="unfinished"></translation>
+        <translation>Предрендер %1%</translation>
     </message>
     <message>
         <source>Delete all pre-rendered sections?</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить все предварительно отрендеренные участки?</translation>
     </message>
     <message>
         <source>Re-render at current quality</source>
-        <translation type="unfinished"></translation>
+        <translation>Перерендерить с текущим качеством</translation>
     </message>
     <message>
         <source>Set work area to pre-render</source>
-        <translation type="unfinished"></translation>
+        <translation>Задать рабочую область для предрендера</translation>
     </message>
     <message>
         <source>Quality for new pre-rendered sections</source>
-        <translation type="unfinished"></translation>
+        <translation>Качество новых предрендеров</translation>
     </message>
     <message>
         <source>Pre-render work area</source>
-        <translation type="unfinished"></translation>
+        <translation>Предрендер рабочей области</translation>
     </message>
     <message>
         <source>Pre-rendered sections are of the main timeline. Switch to it to pre-render.</source>
-        <translation type="unfinished"></translation>
+        <translation>Предварительно отрендеренные участки относятся к главному таймлайну. Переключитесь на него для предрендера.</translation>
     </message>
     <message>
         <source>Pre-render a finished part of your timeline to play and export it smoothly. Set a work area with %1 and %2, then press Pre-render.</source>
-        <translation type="unfinished"></translation>
+        <translation>Выполните предрендер готовой части таймлайна для плавного воспроизведения и экспорта. Задайте рабочую область с помощью %1 и %2, затем нажмите «Предрендер».</translation>
     </message>
     <message>
         <source>Re-render</source>
-        <translation type="unfinished"></translation>
+        <translation>Перерендерить</translation>
     </message>
     <message>
         <source>Delete pre-rendered section</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить предварительно отрендеренный участок</translation>
     </message>
     <message numerus="yes">
         <source>%n pre-rendered section(s) · %1</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n предварительно отрендеренный участок · %1</numerusform>
+            <numerusform>%n предварительно отрендеренных участка · %1</numerusform>
+            <numerusform>%n предварительно отрендеренных участков · %1</numerusform>
         </translation>
     </message>
     <message>
         <source>Re-render all stale</source>
-        <translation type="unfinished"></translation>
+        <translation>Перерендерить все устаревшие</translation>
     </message>
     <message>
         <source>Delete all pre-rendered sections</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить все предварительно отрендеренные участки</translation>
     </message>
     <message>
         <source>Stale</source>
@@ -8459,47 +8463,47 @@
     <name>BeatCutDialog</name>
     <message>
         <source>Auto-cut to beat</source>
-        <translation type="unfinished"></translation>
+        <translation>Автонарезка по ритму</translation>
     </message>
     <message>
         <source>Cut</source>
-        <translation type="unfinished">Вырезать</translation>
+        <translation>Вырезать</translation>
     </message>
     <message numerus="yes">
         <source>%n selected clip(s) will be placed on a new track, one per cut.</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n выбранный клип будет размещён на новой дорожке, по одному на разрез.</numerusform>
+            <numerusform>%n выбранных клипа будут размещены на новой дорожке, по одному на разрез.</numerusform>
+            <numerusform>%n выбранных клипов будут размещены на новой дорожке, по одному на разрез.</numerusform>
         </translation>
     </message>
     <message>
         <source>Cut every</source>
-        <translation type="unfinished"></translation>
+        <translation>Резать каждые</translation>
     </message>
     <message numerus="yes">
         <source>%n beat(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n доля</numerusform>
+            <numerusform>%n доли</numerusform>
+            <numerusform>%n долей</numerusform>
         </translation>
     </message>
     <message>
         <source>Start at the playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>Начинать с позиции курсора</translation>
     </message>
     <message>
         <source>Otherwise the first clip starts where the music starts</source>
-        <translation type="unfinished"></translation>
+        <translation>Иначе первый клип начинается там, где начинается музыка</translation>
     </message>
     <message>
         <source>Cut on bar lines only</source>
-        <translation type="unfinished"></translation>
+        <translation>Резать только по тактовым чертам</translation>
     </message>
     <message>
         <source>Start on the first downbeat and keep every cut on the music&apos;s strong beats</source>
-        <translation type="unfinished"></translation>
+        <translation>Начинать с первой сильной доли и делать каждый разрез по сильным долям музыки</translation>
     </message>
 </context>
 <context>
@@ -8647,23 +8651,23 @@
     <name>BrushSideSliders</name>
     <message>
         <source>Size</source>
-        <translation type="unfinished">Размер</translation>
+        <translation>Размер</translation>
     </message>
     <message>
         <source>Opacity</source>
-        <translation type="unfinished">Непрозрачность</translation>
+        <translation>Непрозрачность</translation>
     </message>
     <message>
         <source>Brush size</source>
-        <translation type="unfinished">Размер кисти</translation>
+        <translation>Размер кисти</translation>
     </message>
     <message>
         <source>Brush opacity</source>
-        <translation type="unfinished">Непрозрачность кисти</translation>
+        <translation>Непрозрачность кисти</translation>
     </message>
     <message>
         <source>%1 %</source>
-        <translation type="unfinished">%1 %</translation>
+        <translation>%1 %</translation>
     </message>
 </context>
 <context>
@@ -8785,11 +8789,11 @@
     </message>
     <message>
         <source>Add camera move</source>
-        <translation type="unfinished"></translation>
+        <translation>Добавить движение камеры</translation>
     </message>
     <message>
         <source>Keys a named move (dolly, pan, crane, orbit…) over the work area, else this clip, from the camera&apos;s current framing.</source>
-        <translation type="unfinished"></translation>
+        <translation>Создаёт ключевые кадры выбранного движения (наезд, панорама, кран, орбита…) для рабочей области или этого клипа, начиная с текущего кадра камеры.</translation>
     </message>
     <message>
         <source>Reset camera</source>
@@ -8808,106 +8812,106 @@
     <name>CaptureController</name>
     <message>
         <source>The folder for recordings isn&apos;t available, so this one goes to your Movies folder.</source>
-        <translation type="unfinished"></translation>
+        <translation>Папка для записей недоступна, поэтому эта запись сохранена в вашу папку «Видео».</translation>
     </message>
     <message>
         <source>Save the project to keep recordings beside it. This one goes to your Movies folder.</source>
-        <translation type="unfinished"></translation>
+        <translation>Сохраните проект, чтобы хранить записи рядом с ним. Эта запись сохранена в вашу папку «Видео».</translation>
     </message>
     <message>
         <source>The computer&apos;s sound could not be recorded, so this recording has no audio.</source>
-        <translation type="unfinished"></translation>
+        <translation>Не удалось записать звук компьютера, поэтому эта запись без звука.</translation>
     </message>
     <message>
         <source>The recording did not produce a file.</source>
-        <translation type="unfinished"></translation>
+        <translation>Запись не создала файл.</translation>
     </message>
     <message>
         <source>Recording saved and added to the bin</source>
-        <translation type="unfinished"></translation>
+        <translation>Запись сохранена и добавлена в медиатеку</translation>
     </message>
     <message>
         <source>A recording is already running.</source>
-        <translation type="unfinished"></translation>
+        <translation>Запись уже выполняется.</translation>
     </message>
     <message>
         <source>Drift cannot record the screen on this system. On Linux this needs xdg-desktop-portal and PipeWire.</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift не может записывать экран в этой системе. В Linux для этого требуются xdg-desktop-portal и PipeWire.</translation>
     </message>
     <message>
         <source>Screen</source>
-        <translation type="unfinished">Экран</translation>
+        <translation>Экран</translation>
     </message>
     <message>
         <source>There is nowhere to save the recording.</source>
-        <translation type="unfinished"></translation>
+        <translation>Некуда сохранить запись.</translation>
     </message>
     <message>
         <source>This clip has no recorded mouse activity to zoom to. Only screen recordings Drift made carry it.</source>
-        <translation type="unfinished"></translation>
+        <translation>В этом клипе нет записанной активности мыши для приближения. Она есть только в записях экрана, сделанных в Drift.</translation>
     </message>
     <message>
         <source>This clip&apos;s recorded mouse activity is empty.</source>
-        <translation type="unfinished"></translation>
+        <translation>Записанная активность мыши в этом клипе пуста.</translation>
     </message>
     <message>
         <source>Nothing to zoom to in this part of the recording.</source>
-        <translation type="unfinished"></translation>
+        <translation>В этой части записи не к чему приближать.</translation>
     </message>
     <message>
         <source>Zoom to clicks</source>
-        <translation type="unfinished"></translation>
+        <translation>Приближать к кликам</translation>
     </message>
     <message numerus="yes">
         <source>Added %n zoom keyframe(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Добавлен %n ключевой кадр масштабирования</numerusform>
+            <numerusform>Добавлено %n ключевых кадра масштабирования</numerusform>
+            <numerusform>Добавлено %n ключевых кадров масштабирования</numerusform>
         </translation>
     </message>
     <message>
         <source>The clip&apos;s own position and scale keyframes were replaced. Undo brings them back.</source>
-        <translation type="unfinished"></translation>
+        <translation>Собственные ключевые кадры позиции и масштаба клипа были заменены. Отмена вернёт их.</translation>
     </message>
     <message>
         <source>That microphone could not be opened, so this recording has no sound.</source>
-        <translation type="unfinished"></translation>
+        <translation>Не удалось открыть этот микрофон, поэтому запись без звука.</translation>
     </message>
     <message>
         <source>Recording</source>
-        <translation type="unfinished">Запись</translation>
+        <translation>Запись</translation>
     </message>
     <message>
         <source>Waiting for you to choose what to share…</source>
-        <translation type="unfinished"></translation>
+        <translation>Ожидание выбора экрана или окна…</translation>
     </message>
     <message>
         <source>Starting…</source>
-        <translation type="unfinished">Запуск…</translation>
+        <translation>Запуск…</translation>
     </message>
     <message>
         <source>No camera is connected.</source>
-        <translation type="unfinished"></translation>
+        <translation>Камера не подключена.</translation>
     </message>
     <message>
         <source>Camera</source>
-        <translation type="unfinished">Камера</translation>
+        <translation>Камера</translation>
     </message>
 </context>
 <context>
     <name>CaptureRequest</name>
     <message>
         <source>There is nowhere to save this recording.</source>
-        <translation type="unfinished"></translation>
+        <translation>Некуда сохранить эту запись.</translation>
     </message>
     <message>
         <source>Pick a window to record.</source>
-        <translation type="unfinished"></translation>
+        <translation>Выберите окно для записи.</translation>
     </message>
     <message>
         <source>Drag out the area to record first.</source>
-        <translation type="unfinished"></translation>
+        <translation>Сначала выделите область для записи.</translation>
     </message>
 </context>
 <context>
@@ -8968,38 +8972,38 @@
     <name>ClipCropOverlay</name>
     <message>
         <source>Crop clip</source>
-        <translation type="unfinished">Кадрировать клип</translation>
+        <translation>Кадрировать клип</translation>
     </message>
     <message>
         <source>Reset</source>
-        <translation type="unfinished">Сбросить</translation>
+        <translation>Сбросить</translation>
     </message>
     <message>
         <source>Show the whole source again</source>
-        <translation type="unfinished"></translation>
+        <translation>Показать весь исходник снова</translation>
     </message>
     <message>
         <source>Done</source>
-        <translation type="unfinished">Готово</translation>
+        <translation>Готово</translation>
     </message>
     <message>
         <source>Leave the crop tool (Enter)</source>
-        <translation type="unfinished"></translation>
+        <translation>Выйти из инструмента обрезки (Enter)</translation>
     </message>
 </context>
 <context>
     <name>ClipSuggestions</name>
     <message>
         <source>Generate captions</source>
-        <translation type="unfinished"></translation>
+        <translation>Создать субтитры</translation>
     </message>
     <message>
         <source>Auto reframe…</source>
-        <translation type="unfinished"></translation>
+        <translation>Автокадрирование…</translation>
     </message>
     <message>
         <source>Stabilize this shaky clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Стабилизировать этот трясущийся клип</translation>
     </message>
 </context>
 <context>
@@ -9254,47 +9258,47 @@
     </message>
     <message>
         <source>Hue Centre</source>
-        <translation type="unfinished"></translation>
+        <translation>Центр оттенка</translation>
     </message>
     <message>
         <source>Hue Width</source>
-        <translation type="unfinished"></translation>
+        <translation>Ширина оттенка</translation>
     </message>
     <message>
         <source>Hue Softness</source>
-        <translation type="unfinished"></translation>
+        <translation>Мягкость оттенка</translation>
     </message>
     <message>
         <source>Saturation Low</source>
-        <translation type="unfinished"></translation>
+        <translation>Мин. насыщенность</translation>
     </message>
     <message>
         <source>Saturation High</source>
-        <translation type="unfinished"></translation>
+        <translation>Макс. насыщенность</translation>
     </message>
     <message>
         <source>Saturation Softness</source>
-        <translation type="unfinished"></translation>
+        <translation>Мягкость насыщенности</translation>
     </message>
     <message>
         <source>Luminance Low</source>
-        <translation type="unfinished"></translation>
+        <translation>Мин. яркость</translation>
     </message>
     <message>
         <source>Luminance High</source>
-        <translation type="unfinished"></translation>
+        <translation>Макс. яркость</translation>
     </message>
     <message>
         <source>Luminance Softness</source>
-        <translation type="unfinished"></translation>
+        <translation>Мягкость яркости</translation>
     </message>
     <message>
         <source>Invert</source>
-        <translation type="unfinished">Инвертировать</translation>
+        <translation>Инвертировать</translation>
     </message>
     <message>
         <source>Show matte</source>
-        <translation type="unfinished"></translation>
+        <translation>Показать маску</translation>
     </message>
     <message>
         <source>Film Grain</source>
@@ -9422,7 +9426,7 @@
     </message>
     <message>
         <source>None. Choose one in the Looks panel.</source>
-        <translation type="unfinished"></translation>
+        <translation>Нет. Выберите на панели «Стили».</translation>
     </message>
     <message>
         <source>Color wheels</source>
@@ -9446,11 +9450,11 @@
     </message>
     <message>
         <source>Qualifier</source>
-        <translation type="unfinished"></translation>
+        <translation>Квалификатор</translation>
     </message>
     <message>
         <source>Limit the grade to a range of colours</source>
-        <translation type="unfinished"></translation>
+        <translation>Ограничить цветокоррекцию выбранным диапазоном цветов</translation>
     </message>
     <message>
         <source>Remove</source>
@@ -9546,35 +9550,35 @@
     <name>CommandBarController</name>
     <message>
         <source>The command model took too long to answer.</source>
-        <translation type="unfinished"></translation>
+        <translation>Модель команд отвечала слишком долго.</translation>
     </message>
     <message>
         <source>The Command Bar Model add-on is not installed.</source>
-        <translation type="unfinished"></translation>
+        <translation>Дополнение модели командной строки не установлено.</translation>
     </message>
     <message>
         <source>The command model failed: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Ошибка модели команд: %1</translation>
     </message>
     <message>
         <source>No matching command for “%1”</source>
-        <translation type="unfinished"></translation>
+        <translation>Нет подходящей команды для «%1»</translation>
     </message>
     <message>
         <source>Couldn&apos;t run “%1”: %2</source>
-        <translation type="unfinished"></translation>
+        <translation>Не удалось выполнить «%1»: %2</translation>
     </message>
     <message>
         <source>%1 can&apos;t be undone, so it was not run.</source>
-        <translation type="unfinished"></translation>
+        <translation>Команду «%1» нельзя отменить, поэтому она не была выполнена.</translation>
     </message>
     <message>
         <source>Done: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Готово: %1</translation>
     </message>
     <message>
         <source>Couldn&apos;t run: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Не удалось выполнить: %1</translation>
     </message>
 </context>
 <context>
@@ -9608,7 +9612,7 @@
     <name>ControllerTestView</name>
     <message>
         <source>No buttons held</source>
-        <translation type="unfinished"></translation>
+        <translation>Кнопки не нажаты</translation>
     </message>
 </context>
 <context>
@@ -9661,22 +9665,22 @@
     <name>CropFrame</name>
     <message>
         <source>Crop</source>
-        <translation type="unfinished">Кадрировать</translation>
+        <translation>Кадрировать</translation>
     </message>
     <message>
         <source>Nudge crop</source>
-        <translation type="unfinished"></translation>
+        <translation>Сдвинуть рамку обрезки</translation>
     </message>
     <message>
         <source>Thirds</source>
-        <translation type="unfinished"></translation>
+        <translation>Трети</translation>
     </message>
 </context>
 <context>
     <name>CropOverlay</name>
     <message>
         <source>Crop canvas</source>
-        <translation type="unfinished">Кадрировать холст</translation>
+        <translation>Кадрировать холст</translation>
     </message>
     <message>
         <source>Fit view</source>
@@ -9718,15 +9722,15 @@
     <name>CropPresets</name>
     <message>
         <source>Free</source>
-        <translation type="unfinished">Произвольно</translation>
+        <translation>Произвольно</translation>
     </message>
     <message>
         <source>Original</source>
-        <translation type="unfinished">Оригинал</translation>
+        <translation>Оригинал</translation>
     </message>
     <message>
         <source>Thirds</source>
-        <translation type="unfinished"></translation>
+        <translation>Трети</translation>
     </message>
 </context>
 <context>
@@ -9773,11 +9777,11 @@
     </message>
     <message>
         <source>Tap to add a point. Drag to move it. Hold a point for more, or drag it off the plot to remove.</source>
-        <translation type="unfinished"></translation>
+        <translation>Нажмите, чтобы добавить точку. Перетащите, чтобы переместить. Удерживайте точку для доп. действий или перетащите за пределы графика для удаления.</translation>
     </message>
     <message>
         <source>Click to add a point. Drag to move it. Double-click, Delete or drag it off to remove. Esc cancels a drag.</source>
-        <translation type="unfinished"></translation>
+        <translation>Нажмите, чтобы добавить точку. Перетащите для перемещения. Двойной клик, Delete или перетаскивание за пределы удаляют точку. Esc отменяет перетаскивание.</translation>
     </message>
 </context>
 <context>
@@ -9822,34 +9826,34 @@
     <name>CurveGraphPointBar</name>
     <message>
         <source>Delete</source>
-        <translation type="unfinished">Удалить</translation>
+        <translation>Удалить</translation>
     </message>
     <message>
         <source>Smooth</source>
-        <translation type="unfinished"></translation>
+        <translation>Сглаженная</translation>
     </message>
     <message>
         <source>Corner</source>
-        <translation type="unfinished"></translation>
+        <translation>Угловая</translation>
     </message>
     <message>
         <source>Reset</source>
-        <translation type="unfinished">Сбросить</translation>
+        <translation>Сбросить</translation>
     </message>
     <message>
         <source>Done</source>
-        <translation type="unfinished">Готово</translation>
+        <translation>Готово</translation>
     </message>
 </context>
 <context>
     <name>CurveGraphView</name>
     <message>
         <source>Edit curve</source>
-        <translation type="unfinished">Редактировать кривую</translation>
+        <translation>Редактировать кривую</translation>
     </message>
     <message>
         <source>Reset view</source>
-        <translation type="unfinished"></translation>
+        <translation>Сбросить вид</translation>
     </message>
 </context>
 <context>
@@ -10128,7 +10132,7 @@
     <name>DenoisePanel</name>
     <message>
         <source>Remove noise</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить шум</translation>
     </message>
     <message>
         <source>Noise Removal</source>
@@ -10595,7 +10599,7 @@
     </message>
     <message>
         <source>Edit curve in graph ↗</source>
-        <translation type="unfinished"></translation>
+        <translation>Редактировать кривую на графике ↗</translation>
     </message>
     <message>
         <source>Rename…</source>
@@ -10785,31 +10789,31 @@
     </message>
     <message>
         <source>Open Project Folder</source>
-        <translation type="unfinished"></translation>
+        <translation>Открыть папку проекта</translation>
     </message>
     <message>
         <source>Choose where to create the project folder</source>
-        <translation type="unfinished"></translation>
+        <translation>Выберите, где создать папку проекта</translation>
     </message>
     <message>
         <source>Export .drift Bundle</source>
-        <translation type="unfinished"></translation>
+        <translation>Экспортировать пакет .drift</translation>
     </message>
     <message>
         <source>Save with media</source>
-        <translation type="unfinished"></translation>
+        <translation>Сохранить с медиафайлами</translation>
     </message>
     <message>
         <source>Project not saved</source>
-        <translation type="unfinished"></translation>
+        <translation>Проект не сохранён</translation>
     </message>
     <message>
         <source>The project couldn&apos;t be saved, and your changes are not on disk yet: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Не удалось сохранить проект, ваши изменения ещё не записаны на диск: %1</translation>
     </message>
     <message>
         <source>The project couldn&apos;t be saved, and your changes are not on disk yet.</source>
-        <translation type="unfinished"></translation>
+        <translation>Не удалось сохранить проект, ваши изменения ещё не записаны на диск.</translation>
     </message>
     <message>
         <source>Untitled Project</source>
@@ -10852,7 +10856,7 @@
     </message>
     <message>
         <source>Effects, transitions, sound effects and stock media to add to projects</source>
-        <translation type="unfinished"></translation>
+        <translation>Эффекты, переходы, звуковые эффекты и стоковые медиа для проектов</translation>
     </message>
     <message>
         <source>Marketplace</source>
@@ -10893,22 +10897,22 @@
     </message>
     <message>
         <source>Optional AI engines, models and add-ons that unlock more features</source>
-        <translation type="unfinished"></translation>
+        <translation>Дополнительные ИИ-движки, модели и дополнения для расширения возможностей</translation>
     </message>
 </context>
 <context>
     <name>EditorHeaderHelpButton</name>
     <message>
         <source>Help</source>
-        <translation type="unfinished">Справка</translation>
+        <translation>Справка</translation>
     </message>
     <message>
         <source>Help and support</source>
-        <translation type="unfinished"></translation>
+        <translation>Справка и поддержка</translation>
     </message>
     <message>
         <source>Guides, keyboard shortcuts, updates and diagnostics</source>
-        <translation type="unfinished"></translation>
+        <translation>Руководства, горячие клавиши, обновления и диагностика</translation>
     </message>
 </context>
 <context>
@@ -10949,7 +10953,7 @@
     <name>EditorHeaderSearchField</name>
     <message>
         <source>Describe an edit, e.g. “fade in over half a second”</source>
-        <translation type="unfinished"></translation>
+        <translation>Опишите правку, напр. «плавное появление за полсекунды»</translation>
     </message>
     <message>
         <source>Search  %1</source>
@@ -10961,15 +10965,15 @@
     </message>
     <message>
         <source>Ask</source>
-        <translation type="unfinished">Спрашивать</translation>
+        <translation>Спрашивать</translation>
     </message>
     <message>
         <source>Describe an edit in plain words and Drift does it, e.g. “fade in over half a second”.</source>
-        <translation type="unfinished"></translation>
+        <translation>Опишите правку простыми словами, и Drift её выполнит, напр. «плавное появление за полсекунды».</translation>
     </message>
     <message>
         <source>Thinking…</source>
-        <translation type="unfinished"></translation>
+        <translation>Думаю…</translation>
     </message>
 </context>
 <context>
@@ -10980,7 +10984,7 @@
     </message>
     <message>
         <source>Preferences, appearance, shortcuts and workspaces</source>
-        <translation type="unfinished"></translation>
+        <translation>Настройки, внешний вид, горячие клавиши и рабочие области</translation>
     </message>
 </context>
 <context>
@@ -10991,105 +10995,105 @@
     </message>
     <message>
         <source>Video size, crop, multicam and pre-rendered sections</source>
-        <translation type="unfinished"></translation>
+        <translation>Размер видео, обрезка, мультикам и предварительно отрендеренные участки</translation>
     </message>
 </context>
 <context>
     <name>EditorHeaderWorkspaceButton</name>
     <message>
         <source>Workspace: %1</source>
-        <translation type="unfinished">Рабочая область: %1</translation>
+        <translation>Рабочая область: %1</translation>
     </message>
     <message>
         <source>Switch workspace</source>
-        <translation type="unfinished">Переключить рабочую область</translation>
+        <translation>Переключить рабочую область</translation>
     </message>
     <message>
         <source>Each workspace arranges the panels for one kind of task</source>
-        <translation type="unfinished"></translation>
+        <translation>Каждая рабочая область организует панели под определённую задачу</translation>
     </message>
     <message>
         <source>Everyday</source>
-        <translation type="unfinished"></translation>
+        <translation>Базовая</translation>
     </message>
     <message>
         <source>Studio</source>
-        <translation type="unfinished"></translation>
+        <translation>Студия</translation>
     </message>
     <message>
         <source>Customize layouts in Settings…</source>
-        <translation type="unfinished">Настройка макетов в «Настройках»…</translation>
+        <translation>Настройка макетов в «Настройках»…</translation>
     </message>
 </context>
 <context>
     <name>EditorSurfaceTargets</name>
     <message>
         <source>Exposure</source>
-        <translation type="unfinished">Экспозиция</translation>
+        <translation>Экспозиция</translation>
     </message>
     <message>
         <source>Contrast</source>
-        <translation type="unfinished">Контраст</translation>
+        <translation>Контраст</translation>
     </message>
     <message>
         <source>Highlights</source>
-        <translation type="unfinished">Светлые участки</translation>
+        <translation>Светлые участки</translation>
     </message>
     <message>
         <source>Shadows</source>
-        <translation type="unfinished">Тени</translation>
+        <translation>Тени</translation>
     </message>
     <message>
         <source>Whites</source>
-        <translation type="unfinished">Белые</translation>
+        <translation>Белые</translation>
     </message>
     <message>
         <source>Blacks</source>
-        <translation type="unfinished">Чёрные</translation>
+        <translation>Чёрные</translation>
     </message>
     <message>
         <source>Temperature</source>
-        <translation type="unfinished">Температура</translation>
+        <translation>Температура</translation>
     </message>
     <message>
         <source>Tint</source>
-        <translation type="unfinished">Оттенок</translation>
+        <translation>Оттенок</translation>
     </message>
     <message>
         <source>Saturation</source>
-        <translation type="unfinished">Насыщенность</translation>
+        <translation>Насыщенность</translation>
     </message>
     <message>
         <source>Vibrance</source>
-        <translation type="unfinished">Красочность</translation>
+        <translation>Красочность</translation>
     </message>
     <message>
         <source>Shadows wheel</source>
-        <translation type="unfinished"></translation>
+        <translation>Колесо теней</translation>
     </message>
     <message>
         <source>Midtones wheel</source>
-        <translation type="unfinished"></translation>
+        <translation>Колесо средних тонов</translation>
     </message>
     <message>
         <source>Highlights wheel</source>
-        <translation type="unfinished"></translation>
+        <translation>Колесо светов</translation>
     </message>
     <message>
         <source>Clip volume</source>
-        <translation type="unfinished"></translation>
+        <translation>Громкость клипа</translation>
     </message>
     <message>
         <source>Clip opacity</source>
-        <translation type="unfinished"></translation>
+        <translation>Непрозрачность клипа</translation>
     </message>
     <message>
         <source>Clip scale</source>
-        <translation type="unfinished"></translation>
+        <translation>Масштаб клипа</translation>
     </message>
     <message>
         <source>Clip rotation</source>
-        <translation type="unfinished"></translation>
+        <translation>Поворот клипа</translation>
     </message>
 </context>
 <context>
@@ -11112,15 +11116,15 @@
     </message>
     <message>
         <source>More</source>
-        <translation type="unfinished">Ещё</translation>
+        <translation>Ещё</translation>
     </message>
     <message>
         <source>Add adjustment layer</source>
-        <translation type="unfinished">Добавить корректирующий слой</translation>
+        <translation>Добавить корректирующий слой</translation>
     </message>
     <message>
         <source>Import effect…</source>
-        <translation type="unfinished"></translation>
+        <translation>Импортировать эффект…</translation>
     </message>
     <message>
         <source>Adjustment layer</source>
@@ -11144,7 +11148,7 @@
     </message>
     <message>
         <source>Create a new effect in Forge</source>
-        <translation type="unfinished"></translation>
+        <translation>Создать новый эффект в Forge</translation>
     </message>
     <message>
         <source>Delete effect</source>
@@ -11215,15 +11219,15 @@
     </message>
     <message>
         <source>Fix</source>
-        <translation type="unfinished"></translation>
+        <translation>Исправление</translation>
     </message>
     <message>
         <source>Privacy</source>
-        <translation type="unfinished">Конфиденциальность</translation>
+        <translation>Конфиденциальность</translation>
     </message>
     <message>
         <source>Background</source>
-        <translation type="unfinished">Фон</translation>
+        <translation>Фон</translation>
     </message>
     <message>
         <source>Other</source>
@@ -11234,11 +11238,11 @@
     <name>EffectPresetCard</name>
     <message>
         <source>Click to apply to the selection, or drag onto a clip</source>
-        <translation type="unfinished">Нажмите, чтобы применить к выделенному, или перетащите на клип</translation>
+        <translation>Нажмите, чтобы применить к выделенному, или перетащите на клип</translation>
     </message>
     <message>
         <source>Click to add as an adjustment layer, or drag onto a clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Нажмите, чтобы добавить как корректирующий слой, или перетащите на клип</translation>
     </message>
     <message>
         <source>Apply to selected clip</source>
@@ -11254,7 +11258,7 @@
     </message>
     <message>
         <source>Edit in Forge</source>
-        <translation type="unfinished"></translation>
+        <translation>Редактировать в Forge</translation>
     </message>
     <message>
         <source>Delete from My Effects</source>
@@ -11444,7 +11448,7 @@
     <name>EffectsAutoKeyHint</name>
     <message>
         <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation type="unfinished"></translation>
+        <translation>Перейдите к нужному времени, задайте значение, затем нажмите ромб, чтобы добавить ключевой кадр. При включённых автоключах перетаскивание ползунка тоже создаёт ключевые кадры.</translation>
     </message>
     <message>
         <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
@@ -11456,7 +11460,7 @@
     </message>
     <message>
         <source>Tap a diamond to keyframe a value, or let Auto add one as you drag.</source>
-        <translation type="unfinished"></translation>
+        <translation>Нажмите на ромб, чтобы задать ключевой кадр, или включите «Авто» для создания при перетаскивании.</translation>
     </message>
 </context>
 <context>
@@ -11565,23 +11569,23 @@
     </message>
     <message>
         <source>Move up</source>
-        <translation type="unfinished">Переместить вверх</translation>
+        <translation>Переместить вверх</translation>
     </message>
     <message>
         <source>Move down</source>
-        <translation type="unfinished">Переместить вниз</translation>
+        <translation>Переместить вниз</translation>
     </message>
     <message>
         <source>Copy effect</source>
-        <translation type="unfinished"></translation>
+        <translation>Копировать эффект</translation>
     </message>
     <message>
         <source>Open in Color</source>
-        <translation type="unfinished"></translation>
+        <translation>Открыть в «Цвете»</translation>
     </message>
     <message>
         <source>Edit in Forge</source>
-        <translation type="unfinished"></translation>
+        <translation>Редактировать в Forge</translation>
     </message>
     <message>
         <source>%1 (not installed)</source>
@@ -11597,7 +11601,7 @@
     </message>
     <message>
         <source>More</source>
-        <translation type="unfinished">Ещё</translation>
+        <translation>Ещё</translation>
     </message>
     <message>
         <source>Disable effect</source>
@@ -11708,7 +11712,7 @@
     </message>
     <message>
         <source>Tap Browse effects and pick a preset.</source>
-        <translation type="unfinished"></translation>
+        <translation>Нажмите «Обзор эффектов» и выберите пресет.</translation>
     </message>
     <message>
         <source>Drag a preset from the Effects library onto this clip, or click a preset card.</source>
@@ -11724,15 +11728,15 @@
     </message>
     <message>
         <source>Blurring something that moves?</source>
-        <translation type="unfinished"></translation>
+        <translation>Размываете движущийся объект?</translation>
     </message>
     <message>
         <source>Track it in Mask &amp; track</source>
-        <translation type="unfinished"></translation>
+        <translation>Отследите его в разделе «Маска и трекинг»</translation>
     </message>
     <message>
         <source>This clip already has a frame for every project frame, so Motion Smoothing adds nothing here. It helps footage with a lower frame rate than the project, or slowed down.</source>
-        <translation type="unfinished"></translation>
+        <translation>В этом клипе уже есть кадр на каждый кадр проекта, поэтому сглаживание движения ничего не добавит. Оно помогает для видео с частотой кадров ниже проектной или при замедлении.</translation>
     </message>
 </context>
 <context>
@@ -11770,15 +11774,15 @@
     </message>
     <message>
         <source>Remove background</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить фон</translation>
     </message>
     <message>
         <source>Blur faces</source>
-        <translation type="unfinished"></translation>
+        <translation>Размыть лица</translation>
     </message>
     <message>
         <source>Find and blur faces</source>
-        <translation type="unfinished"></translation>
+        <translation>Найти и размыть лица</translation>
     </message>
 </context>
 <context>
@@ -11812,7 +11816,7 @@
     </message>
     <message>
         <source>Remove all</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить все</translation>
     </message>
 </context>
 <context>
@@ -11901,43 +11905,43 @@
     </message>
     <message>
         <source>Sent to the render farm</source>
-        <translation type="unfinished"></translation>
+        <translation>Отправлено на рендер-ферму</translation>
     </message>
     <message>
         <source>Added to the render queue</source>
-        <translation type="unfinished"></translation>
+        <translation>Добавлено в очередь рендеринга</translation>
     </message>
     <message>
         <source>Added to the render queue. Press Start there to render it.</source>
-        <translation type="unfinished"></translation>
+        <translation>Добавлено в очередь рендеринга. Нажмите «Старт» там, чтобы начать рендер.</translation>
     </message>
     <message>
         <source>Add to queue</source>
-        <translation type="unfinished"></translation>
+        <translation>В очередь</translation>
     </message>
     <message>
         <source>Send to farm</source>
-        <translation type="unfinished"></translation>
+        <translation>На ферму</translation>
     </message>
     <message>
         <source>Some pre-rendered sections are out of date</source>
-        <translation type="unfinished"></translation>
+        <translation>Некоторые предрендеры устарели</translation>
     </message>
     <message numerus="yes">
         <source>%n pre-rendered section(s) no longer match your edits. Exporting them as is uses the old pictures.</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n предварительно отрендеренный участок больше не соответствует вашим правкам. При экспорте как есть будут использованы старые кадры.</numerusform>
+            <numerusform>%n предварительно отрендеренных участка больше не соответствуют вашим правкам. При экспорте как есть будут использованы старые кадры.</numerusform>
+            <numerusform>%n предварительно отрендеренных участков больше не соответствуют вашим правкам. При экспорте как есть будут использованы старые кадры.</numerusform>
         </translation>
     </message>
     <message>
         <source>Re-render first</source>
-        <translation type="unfinished"></translation>
+        <translation>Сначала перерендерить</translation>
     </message>
     <message>
         <source>Use pre-rendered sections</source>
-        <translation type="unfinished"></translation>
+        <translation>Использовать предрендеры</translation>
     </message>
     <message>
         <source>Re-baking. Export again when it finishes.</source>
@@ -12053,27 +12057,27 @@
     <name>ExportDialogSizeEstimate</name>
     <message>
         <source>%1 KB</source>
-        <translation type="unfinished">%1 КБ</translation>
+        <translation>%1 КБ</translation>
     </message>
     <message>
         <source>%1 MB</source>
-        <translation type="unfinished">%1 МБ</translation>
+        <translation>%1 МБ</translation>
     </message>
     <message>
         <source>%1 GB</source>
-        <translation type="unfinished">%1 ГБ</translation>
+        <translation>%1 ГБ</translation>
     </message>
     <message>
         <source>Estimated size</source>
-        <translation type="unfinished"></translation>
+        <translation>Ожидаемый размер</translation>
     </message>
     <message>
         <source>≈ %1</source>
-        <translation type="unfinished"></translation>
+        <translation>≈ %1</translation>
     </message>
     <message>
         <source>Estimate — varies with content</source>
-        <translation type="unfinished"></translation>
+        <translation>Оценка — зависит от содержимого</translation>
     </message>
 </context>
 <context>
@@ -12084,35 +12088,35 @@
     </message>
     <message>
         <source>Format</source>
-        <translation type="unfinished"></translation>
+        <translation>Формат</translation>
     </message>
     <message>
         <source>%1×%2. Vertical for TikTok, Reels and Shorts, wide for YouTube.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1×%2. Вертикальное для TikTok, Reels и Shorts, широкое для YouTube.</translation>
     </message>
     <message>
         <source>%1×%2</source>
-        <translation type="unfinished">%1×%2</translation>
+        <translation>%1×%2</translation>
     </message>
     <message>
         <source>Choose layout…</source>
-        <translation type="unfinished">Выбрать формат…</translation>
+        <translation>Выбрать формат…</translation>
     </message>
     <message>
         <source>Pick a platform template (YouTube, Instagram, TikTok, …) and quality</source>
-        <translation type="unfinished">Выберите шаблон платформы (YouTube, Instagram, TikTok и др.) и качество</translation>
+        <translation>Выберите шаблон платформы (YouTube, Instagram, TikTok и др.) и качество</translation>
     </message>
     <message>
         <source>Auto reframe…</source>
-        <translation type="unfinished"></translation>
+        <translation>Автокадрирование…</translation>
     </message>
     <message>
         <source>Crop the selected clip to follow its subject in a new shape</source>
-        <translation type="unfinished"></translation>
+        <translation>Обрезать выбранный клип с отслеживанием объекта под новый формат</translation>
     </message>
     <message>
         <source>Select a video clip on the timeline first</source>
-        <translation type="unfinished"></translation>
+        <translation>Сначала выберите видеоклип на таймлайне</translation>
     </message>
     <message>
         <source>Downscale</source>
@@ -12132,7 +12136,7 @@
     </message>
     <message>
         <source>Above the project rate, extra frames come from the source footage, which keeps slowed clips smooth.</source>
-        <translation type="unfinished"></translation>
+        <translation>При частоте выше частоты проекта дополнительные кадры берутся из исходника, что делает замедленные клипы плавнее.</translation>
     </message>
     <message>
         <source>Exporting above the project rate pulls extra frames from the source footage where it has them — this is what makes slowed clips look smooth. Where it doesn&apos;t, frames repeat.</source>
@@ -12160,7 +12164,7 @@
     </message>
     <message>
         <source>Quality</source>
-        <translation type="unfinished">Качество</translation>
+        <translation>Качество</translation>
     </message>
     <message>
         <source>Bitrate</source>
@@ -12846,30 +12850,30 @@
     </message>
     <message>
         <source>Scan this clip for faces first</source>
-        <translation type="unfinished"></translation>
+        <translation>Сначала просканируйте этот клип на наличие лиц</translation>
     </message>
     <message>
         <source>This clip&apos;s face track could not be read — re-detect faces</source>
-        <translation type="unfinished"></translation>
+        <translation>Не удалось прочитать трек лиц этого клипа — повторите распознавание лиц</translation>
     </message>
     <message>
         <source>Face %1</source>
-        <translation type="unfinished">Лицо %1</translation>
+        <translation>Лицо %1</translation>
     </message>
     <message>
         <source>Face</source>
-        <translation type="unfinished"></translation>
+        <translation>Лицо</translation>
     </message>
     <message>
         <source>Mask faces</source>
-        <translation type="unfinished"></translation>
+        <translation>Скрыть лица маской</translation>
     </message>
     <message numerus="yes">
         <source>Masked %n face(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Закрыто маской %n лицо</numerusform>
+            <numerusform>Закрыто маской %n лица</numerusform>
+            <numerusform>Закрыто маской %n лиц</numerusform>
         </translation>
     </message>
     <message>
@@ -12957,15 +12961,15 @@
     </message>
     <message>
         <source>Drag the two handles to shape the cubic. The ends stay pinned, and handles are held inside the box so the curve cannot fold back on itself. Shift keeps a handle flat, Ctrl suspends snapping, Esc cancels a drag.</source>
-        <translation type="unfinished"></translation>
+        <translation>Перетаскивайте два маркера для настройки кубической кривой. Концы закреплены, а маркеры удерживаются внутри области, чтобы кривая не складывалась сама на себя. Shift удерживает маркер горизонтально, Ctrl отключает привязку, Esc отменяет перетаскивание.</translation>
     </message>
     <message>
         <source>Click the curve to add a point and drag the points to shape the ramp (ends stay pinned). Delete or double-click removes, drag an empty spot to select several, Esc cancels a drag.</source>
-        <translation type="unfinished"></translation>
+        <translation>Нажмите на кривую, чтобы добавить точку, и перетаскивайте точки для настройки (концы закреплены). Delete или двойной клик удаляют точку, перетаскивание по пустому месту выделяет несколько точек, Esc отменяет перетаскивание.</translation>
     </message>
     <message>
         <source>Edit curve</source>
-        <translation type="unfinished">Редактировать кривую</translation>
+        <translation>Редактировать кривую</translation>
     </message>
     <message>
         <source>Apply</source>
@@ -13074,380 +13078,380 @@
     <name>ForgeCodeTab</name>
     <message>
         <source>Copy</source>
-        <translation type="unfinished">Копировать</translation>
+        <translation>Копировать</translation>
     </message>
     <message>
         <source>Nothing compiled yet.</source>
-        <translation type="unfinished"></translation>
+        <translation>Пока ничего не скомпилировано.</translation>
     </message>
 </context>
 <context>
     <name>ForgeController</name>
     <message>
         <source>Move nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>Переместить узлы</translation>
     </message>
     <message>
         <source>Connect</source>
-        <translation type="unfinished"></translation>
+        <translation>Соединить</translation>
     </message>
     <message>
         <source>Disconnect</source>
-        <translation type="unfinished"></translation>
+        <translation>Разъединить</translation>
     </message>
     <message>
         <source>Delete nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить узлы</translation>
     </message>
     <message>
         <source>Duplicate nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>Дублировать узлы</translation>
     </message>
     <message>
         <source>Paste nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>Вставить узлы</translation>
     </message>
     <message>
         <source>Add node</source>
-        <translation type="unfinished"></translation>
+        <translation>Добавить узел</translation>
     </message>
     <message>
         <source>Edit value</source>
-        <translation type="unfinished">Изменить значение</translation>
+        <translation>Изменить значение</translation>
     </message>
     <message>
         <source>Unexpose %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Скрыть %1</translation>
     </message>
     <message>
         <source>Expose %1 as slider</source>
-        <translation type="unfinished"></translation>
+        <translation>Вывести %1 как ползунок</translation>
     </message>
     <message>
         <source>Disconnect all</source>
-        <translation type="unfinished"></translation>
+        <translation>Отключить все</translation>
     </message>
     <message>
         <source>Preview %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Предпросмотр %1</translation>
     </message>
     <message>
         <source>Preview this node</source>
-        <translation type="unfinished"></translation>
+        <translation>Предпросмотр этого узла</translation>
     </message>
     <message>
         <source>Preview output</source>
-        <translation type="unfinished"></translation>
+        <translation>Предпросмотр выхода</translation>
     </message>
     <message>
         <source>Edit option</source>
-        <translation type="unfinished"></translation>
+        <translation>Изменить параметр</translation>
     </message>
     <message>
         <source>Expose as slider</source>
-        <translation type="unfinished"></translation>
+        <translation>Вывести как ползунок</translation>
     </message>
     <message>
         <source>Unexpose slider</source>
-        <translation type="unfinished"></translation>
+        <translation>Скрыть ползунок</translation>
     </message>
     <message>
         <source>Edit slider</source>
-        <translation type="unfinished"></translation>
+        <translation>Редактировать ползунок</translation>
     </message>
     <message>
         <source>Reorder sliders</source>
-        <translation type="unfinished"></translation>
+        <translation>Изменить порядок ползунков</translation>
     </message>
     <message>
         <source>Remove slider</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить ползунок</translation>
     </message>
     <message>
         <source>Save preset</source>
-        <translation type="unfinished"></translation>
+        <translation>Сохранить пресет</translation>
     </message>
     <message>
         <source>Delete preset</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить пресет</translation>
     </message>
     <message>
         <source>Use lowercase letters, digits, underscores and dots, starting with a letter or digit.</source>
-        <translation type="unfinished"></translation>
+        <translation>Используйте строчные латинские буквы, цифры, подчёркивания и точки, начиная с буквы или цифры.</translation>
     </message>
     <message>
         <source>Unknown field.</source>
-        <translation type="unfinished"></translation>
+        <translation>Неизвестное поле.</translation>
     </message>
     <message>
         <source>Edit details</source>
-        <translation type="unfinished"></translation>
+        <translation>Изменить сведения</translation>
     </message>
     <message>
         <source>This package was not made in Forge.</source>
-        <translation type="unfinished"></translation>
+        <translation>Этот пакет не был создан в Forge.</translation>
     </message>
     <message>
         <source>Name the package</source>
-        <translation type="unfinished"></translation>
+        <translation>Назовите пакет</translation>
     </message>
     <message>
         <source>%1 is already installed.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 уже установлен.</translation>
     </message>
     <message>
         <source>%1 already exists and is not a package folder.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 уже существует и не является папкой пакета.</translation>
     </message>
     <message>
         <source>Cannot open %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Не удалось открыть %1</translation>
     </message>
     <message>
         <source>Audio effects are not supported yet.</source>
-        <translation type="unfinished"></translation>
+        <translation>Аудиоэффекты пока не поддерживаются.</translation>
     </message>
     <message>
         <source>Built-in sample</source>
-        <translation type="unfinished"></translation>
+        <translation>Встроенный образец</translation>
     </message>
     <message>
         <source>Cut: %1 to %2</source>
-        <translation type="unfinished"></translation>
+        <translation>Разрез: с %1 по %2</translation>
     </message>
     <message>
         <source>Clip: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Клип: %1</translation>
     </message>
 </context>
 <context>
     <name>ForgeDetailsTab</name>
     <message>
         <source>Name</source>
-        <translation type="unfinished">Название</translation>
+        <translation>Название</translation>
     </message>
     <message>
         <source>Identifier</source>
-        <translation type="unfinished"></translation>
+        <translation>Идентификатор</translation>
     </message>
     <message>
         <source>Category</source>
-        <translation type="unfinished"></translation>
+        <translation>Категория</translation>
     </message>
     <message>
         <source>Description</source>
-        <translation type="unfinished">Описание</translation>
+        <translation>Описание</translation>
     </message>
     <message>
         <source>Author</source>
-        <translation type="unfinished">Автор</translation>
+        <translation>Автор</translation>
     </message>
     <message>
         <source>Version</source>
-        <translation type="unfinished"></translation>
+        <translation>Версия</translation>
     </message>
     <message>
         <source>Plays as</source>
-        <translation type="unfinished"></translation>
+        <translation>Воспроизводится как</translation>
     </message>
     <message>
         <source>In</source>
-        <translation type="unfinished">Начало</translation>
+        <translation>Начало</translation>
     </message>
     <message>
         <source>Out</source>
-        <translation type="unfinished">Конец</translation>
+        <translation>Конец</translation>
     </message>
     <message>
         <source>Default duration</source>
-        <translation type="unfinished"></translation>
+        <translation>Длительность по умолчанию</translation>
     </message>
     <message>
         <source>ms</source>
-        <translation type="unfinished">мс</translation>
+        <translation>мс</translation>
     </message>
 </context>
 <context>
     <name>ForgeGraphPanel</name>
     <message>
         <source>Forge node graph</source>
-        <translation type="unfinished"></translation>
+        <translation>Граф узлов Forge</translation>
     </message>
     <message>
         <source>Effect</source>
-        <translation type="unfinished">Эффект</translation>
+        <translation>Эффект</translation>
     </message>
     <message>
         <source>Transition</source>
-        <translation type="unfinished">Переход</translation>
+        <translation>Переход</translation>
     </message>
     <message>
         <source>Animation</source>
-        <translation type="unfinished">Анимация</translation>
+        <translation>Анимация</translation>
     </message>
     <message>
         <source>New %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Новый %1</translation>
     </message>
     <message>
         <source>Open a saved Forge project</source>
-        <translation type="unfinished"></translation>
+        <translation>Открыть сохранённый проект Forge</translation>
     </message>
     <message>
         <source>Undo</source>
-        <translation type="unfinished">Отменить</translation>
+        <translation>Отменить</translation>
     </message>
     <message>
         <source>Redo</source>
-        <translation type="unfinished">Повторить</translation>
+        <translation>Повторить</translation>
     </message>
     <message>
         <source>Install</source>
-        <translation type="unfinished">Установить</translation>
+        <translation>Установить</translation>
     </message>
     <message>
         <source>Install it into the effect, transition or animation browsers</source>
-        <translation type="unfinished"></translation>
+        <translation>Установить в браузеры эффектов, переходов и анимаций</translation>
     </message>
     <message>
         <source>Export</source>
-        <translation type="unfinished">Экспорт</translation>
+        <translation>Экспорт</translation>
     </message>
     <message>
         <source>Installed “%1”</source>
-        <translation type="unfinished">Установлено «%1»</translation>
+        <translation>Установлено «%1»</translation>
     </message>
     <message>
         <source>Replace existing?</source>
-        <translation type="unfinished"></translation>
+        <translation>Заменить существующий?</translation>
     </message>
     <message>
         <source>Replace</source>
-        <translation type="unfinished">Заменить</translation>
+        <translation>Заменить</translation>
     </message>
     <message>
         <source>“%1” is already installed. Replace it with this version?</source>
-        <translation type="unfinished"></translation>
+        <translation>«%1» уже установлен. Заменить его этой версией?</translation>
     </message>
     <message>
         <source>Export .driftfx…</source>
-        <translation type="unfinished"></translation>
+        <translation>Экспорт .driftfx…</translation>
     </message>
     <message>
         <source>Export .driftfx</source>
-        <translation type="unfinished"></translation>
+        <translation>Экспорт .driftfx</translation>
     </message>
     <message>
         <source>Drift package (*.driftfx)</source>
-        <translation type="unfinished"></translation>
+        <translation>Пакет Drift (*.driftfx)</translation>
     </message>
     <message>
         <source>Exported to %1</source>
-        <translation type="unfinished">Экспортировано в %1</translation>
+        <translation>Экспортировано в %1</translation>
     </message>
     <message>
         <source>Export folder…</source>
-        <translation type="unfinished"></translation>
+        <translation>Экспортировать папку…</translation>
     </message>
     <message>
         <source>Export folder</source>
-        <translation type="unfinished"></translation>
+        <translation>Экспортировать папку</translation>
     </message>
     <message>
         <source>No saved projects yet</source>
-        <translation type="unfinished"></translation>
+        <translation>Пока нет сохранённых проектов</translation>
     </message>
 </context>
 <context>
     <name>ForgeInspectorPanel</name>
     <message>
         <source>Forge inspector</source>
-        <translation type="unfinished"></translation>
+        <translation>Инспектор Forge</translation>
     </message>
     <message>
         <source>Node</source>
-        <translation type="unfinished"></translation>
+        <translation>Узел</translation>
     </message>
     <message>
         <source>Sliders</source>
-        <translation type="unfinished"></translation>
+        <translation>Ползунки</translation>
     </message>
     <message>
         <source>Details</source>
-        <translation type="unfinished">Подробности</translation>
+        <translation>Подробности</translation>
     </message>
     <message>
         <source>Code</source>
-        <translation type="unfinished"></translation>
+        <translation>Код</translation>
     </message>
 </context>
 <context>
     <name>ForgeNodeTab</name>
     <message>
         <source>Slider: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Ползунок: %1</translation>
     </message>
     <message>
         <source>Select a single node in the graph to edit its settings.</source>
-        <translation type="unfinished"></translation>
+        <translation>Выберите один узел на графе, чтобы изменить его настройки.</translation>
     </message>
     <message>
         <source>Connected</source>
-        <translation type="unfinished"></translation>
+        <translation>Подключён</translation>
     </message>
     <message>
         <source>Expose</source>
-        <translation type="unfinished"></translation>
+        <translation>Вывести</translation>
     </message>
     <message>
         <source>Unexpose</source>
-        <translation type="unfinished"></translation>
+        <translation>Скрыть</translation>
     </message>
     <message>
         <source>Comma-separated choices</source>
-        <translation type="unfinished"></translation>
+        <translation>Варианты через запятую</translation>
     </message>
     <message>
         <source>Not exposed</source>
-        <translation type="unfinished"></translation>
+        <translation>Не выведен</translation>
     </message>
 </context>
 <context>
     <name>ForgePalettePanel</name>
     <message>
         <source>Forge node palette</source>
-        <translation type="unfinished"></translation>
+        <translation>Палитра узлов Forge</translation>
     </message>
     <message>
         <source>Search nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>Поиск узлов</translation>
     </message>
 </context>
 <context>
     <name>ForgePreviewBar</name>
     <message>
         <source>Plays across the cut; Loop repeats the transition window.</source>
-        <translation type="unfinished"></translation>
+        <translation>Воспроизводит через склейку; «Повтор» зацикливает окно перехода.</translation>
     </message>
     <message>
         <source>Loop repeats the in or out window of the clip.</source>
-        <translation type="unfinished"></translation>
+        <translation>«Повтор» зацикливает окно входа или выхода клипа.</translation>
     </message>
     <message>
         <source>Shown on the target clip with the current slider values.</source>
-        <translation type="unfinished"></translation>
+        <translation>Показано на целевом клипе с текущими значениями ползунков.</translation>
     </message>
     <message>
         <source>Previewing a single node</source>
-        <translation type="unfinished"></translation>
+        <translation>Предпросмотр одного узла</translation>
     </message>
     <message>
         <source>Compiles</source>
-        <translation type="unfinished"></translation>
+        <translation>Компилируется</translation>
     </message>
     <message numerus="yes">
         <source>%n error(s)</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>%n ошибка</numerusform>
             <numerusform>%n ошибки</numerusform>
             <numerusform>%n ошибок</numerusform>
@@ -13455,114 +13459,114 @@
     </message>
     <message>
         <source>Use selection</source>
-        <translation type="unfinished"></translation>
+        <translation>Использовать выделение</translation>
     </message>
     <message>
         <source>Stop</source>
-        <translation type="unfinished">Остановить</translation>
+        <translation>Остановить</translation>
     </message>
     <message>
         <source>Loop play</source>
-        <translation type="unfinished"></translation>
+        <translation>Зациклить</translation>
     </message>
     <message>
         <source>Preview output</source>
-        <translation type="unfinished"></translation>
+        <translation>Предпросмотр выхода</translation>
     </message>
     <message>
         <source>Follow selection</source>
-        <translation type="unfinished"></translation>
+        <translation>Следовать за выделением</translation>
     </message>
     <message>
         <source>In</source>
-        <translation type="unfinished">Начало</translation>
+        <translation>Начало</translation>
     </message>
     <message>
         <source>Out</source>
-        <translation type="unfinished">Конец</translation>
+        <translation>Конец</translation>
     </message>
     <message>
         <source>ms</source>
-        <translation type="unfinished">мс</translation>
+        <translation>мс</translation>
     </message>
 </context>
 <context>
     <name>ForgeSlidersTab</name>
     <message>
         <source>Reset values</source>
-        <translation type="unfinished"></translation>
+        <translation>Сбросить значения</translation>
     </message>
     <message>
         <source>Preset name</source>
-        <translation type="unfinished"></translation>
+        <translation>Название пресета</translation>
     </message>
     <message>
         <source>Save preset</source>
-        <translation type="unfinished"></translation>
+        <translation>Сохранить пресет</translation>
     </message>
     <message>
         <source>Delete preset</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить пресет</translation>
     </message>
     <message>
         <source>No sliders yet. Right-click a node and choose Expose as slider, or use Expose in the Node tab.</source>
-        <translation type="unfinished"></translation>
+        <translation>Ползунков пока нет. Нажмите правой кнопкой мыши по узлу и выберите «Вывести как ползунок» или нажмите «Вывести» на вкладке «Узел».</translation>
     </message>
     <message>
         <source>Label</source>
-        <translation type="unfinished"></translation>
+        <translation>Подпись</translation>
     </message>
     <message>
         <source>Move up</source>
-        <translation type="unfinished">Переместить вверх</translation>
+        <translation>Переместить вверх</translation>
     </message>
     <message>
         <source>Move down</source>
-        <translation type="unfinished">Переместить вниз</translation>
+        <translation>Переместить вниз</translation>
     </message>
     <message>
         <source>Remove slider</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить ползунок</translation>
     </message>
     <message>
         <source>identifier</source>
-        <translation type="unfinished"></translation>
+        <translation>идентификатор</translation>
     </message>
     <message>
         <source>Min</source>
-        <translation type="unfinished"></translation>
+        <translation>Мин.</translation>
     </message>
     <message>
         <source>Max</source>
-        <translation type="unfinished"></translation>
+        <translation>Макс.</translation>
     </message>
     <message>
         <source>Default</source>
-        <translation type="unfinished">По умолчанию</translation>
+        <translation>По умолчанию</translation>
     </message>
     <message>
         <source>On by default</source>
-        <translation type="unfinished"></translation>
+        <translation>Включено по умолчанию</translation>
     </message>
     <message>
         <source>Default color</source>
-        <translation type="unfinished"></translation>
+        <translation>Цвет по умолчанию</translation>
     </message>
     <message>
         <source>Comma-separated options</source>
-        <translation type="unfinished"></translation>
+        <translation>Варианты через запятую</translation>
     </message>
     <message>
         <source>Group</source>
-        <translation type="unfinished"></translation>
+        <translation>Группа</translation>
     </message>
     <message>
         <source>Preview</source>
-        <translation type="unfinished">Предпросмотр</translation>
+        <translation>Предпросмотр</translation>
     </message>
     <message>
         <source>Nothing uses this slider.</source>
-        <translation type="unfinished"></translation>
+        <translation>Ничто не использует этот ползунок.</translation>
     </message>
 </context>
 <context>
@@ -13637,7 +13641,7 @@
     </message>
     <message>
         <source>Crop on canvas</source>
-        <translation type="unfinished"></translation>
+        <translation>Обрезать на холсте</translation>
     </message>
     <message>
         <source>Starts at</source>
@@ -13732,53 +13736,53 @@
     <name>GeneratorCard</name>
     <message>
         <source>Couldn’t add the generator.</source>
-        <translation type="unfinished"></translation>
+        <translation>Не удалось добавить генератор.</translation>
     </message>
     <message>
         <source>%1 — click to add at the playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 — нажмите, чтобы добавить в позиции курсора</translation>
     </message>
     <message>
         <source>Add at playhead</source>
-        <translation type="unfinished">Добавить на позицию курсора воспроизведения</translation>
+        <translation>Добавить на позицию курсора воспроизведения</translation>
     </message>
 </context>
 <context>
     <name>GeneratorInspector</name>
     <message>
         <source>Generator</source>
-        <translation type="unfinished"></translation>
+        <translation>Генератор</translation>
     </message>
     <message>
         <source>Seed</source>
-        <translation type="unfinished">Начальное значение</translation>
+        <translation>Начальное значение</translation>
     </message>
     <message>
         <source>Generator seed</source>
-        <translation type="unfinished"></translation>
+        <translation>Начальное число генератора</translation>
     </message>
     <message>
         <source>Parameters</source>
-        <translation type="unfinished">Параметры</translation>
+        <translation>Параметры</translation>
     </message>
     <message>
         <source>Generator parameters</source>
-        <translation type="unfinished"></translation>
+        <translation>Параметры генератора</translation>
     </message>
     <message>
         <source>Emoji or path to an image</source>
-        <translation type="unfinished"></translation>
+        <translation>Эмодзи или путь к изображению</translation>
     </message>
 </context>
 <context>
     <name>GeneratorsTab</name>
     <message>
         <source>Search generators</source>
-        <translation type="unfinished"></translation>
+        <translation>Поиск генераторов</translation>
     </message>
     <message>
         <source>No generators match “%1”.</source>
-        <translation type="unfinished"></translation>
+        <translation>Нет генераторов по запросу «%1».</translation>
     </message>
 </context>
 <context>
@@ -13841,11 +13845,11 @@
     </message>
     <message>
         <source>Ask</source>
-        <translation type="unfinished">Спрашивать</translation>
+        <translation>Спрашивать</translation>
     </message>
     <message>
         <source>Suggestion</source>
-        <translation type="unfinished"></translation>
+        <translation>Предложение</translation>
     </message>
     <message>
         <source>No matches</source>
@@ -13853,35 +13857,35 @@
     </message>
     <message>
         <source>No matches for “%1”</source>
-        <translation type="unfinished"></translation>
+        <translation>Нет совпадений для «%1»</translation>
     </message>
     <message>
         <source>Popular searches</source>
-        <translation type="unfinished"></translation>
+        <translation>Популярные запросы</translation>
     </message>
     <message>
         <source>Captions</source>
-        <translation type="unfinished"></translation>
+        <translation>Субтитры</translation>
     </message>
     <message>
         <source>Remove background</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить фон</translation>
     </message>
     <message>
         <source>Speed</source>
-        <translation type="unfinished">Скорость</translation>
+        <translation>Скорость</translation>
     </message>
     <message>
         <source>Crop</source>
-        <translation type="unfinished">Кадрировать</translation>
+        <translation>Кадрировать</translation>
     </message>
     <message>
         <source>Stabilize</source>
-        <translation type="unfinished">Стабилизировать</translation>
+        <translation>Стабилизировать</translation>
     </message>
     <message>
         <source>Export</source>
-        <translation type="unfinished">Экспорт</translation>
+        <translation>Экспорт</translation>
     </message>
 </context>
 <context>
@@ -14028,7 +14032,7 @@
     </message>
     <message>
         <source>Move guide</source>
-        <translation type="unfinished"></translation>
+        <translation>Переместить направляющую</translation>
     </message>
 </context>
 <context>
@@ -14250,18 +14254,18 @@
     </message>
     <message numerus="yes">
         <source>%n step(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n шаг</numerusform>
+            <numerusform>%n шага</numerusform>
+            <numerusform>%n шагов</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%n state(s) in memory</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n состояние в памяти</numerusform>
+            <numerusform>%n состояния в памяти</numerusform>
+            <numerusform>%n состояний в памяти</numerusform>
         </translation>
     </message>
     <message>
@@ -14270,95 +14274,95 @@
     </message>
     <message>
         <source>Clear history…</source>
-        <translation type="unfinished"></translation>
+        <translation>Очистить историю…</translation>
     </message>
     <message>
         <source>Clear history</source>
-        <translation type="unfinished"></translation>
+        <translation>Очистить историю</translation>
     </message>
     <message>
         <source>Clear</source>
-        <translation type="unfinished">Очистить</translation>
+        <translation>Очистить</translation>
     </message>
     <message>
         <source>Frees undo memory. Undone steps (redo) are dropped too, and cleared steps can&apos;t be restored.</source>
-        <translation type="unfinished"></translation>
+        <translation>Освобождает память отмены действий. Отменённые шаги (повтор) также удаляются, и очищенные шаги нельзя восстановить.</translation>
     </message>
     <message>
         <source>Keep last steps</source>
-        <translation type="unfinished"></translation>
+        <translation>Сохранить последние шаги</translation>
     </message>
     <message>
         <source>Snapshots</source>
-        <translation type="unfinished"></translation>
+        <translation>Снимки состояния</translation>
     </message>
     <message>
         <source>Named copies of the project at this step, kept outside the undo stack</source>
-        <translation type="unfinished"></translation>
+        <translation>Именованные копии проекта на этом шаге, хранящиеся вне стека отмены</translation>
     </message>
     <message>
         <source>Save snapshot…</source>
-        <translation type="unfinished"></translation>
+        <translation>Сохранить снимок…</translation>
     </message>
     <message>
         <source>Save snapshot</source>
-        <translation type="unfinished"></translation>
+        <translation>Сохранить снимок</translation>
     </message>
     <message>
         <source>This project…</source>
-        <translation type="unfinished"></translation>
+        <translation>Этот проект…</translation>
     </message>
     <message>
         <source>Undo history settings for this project</source>
-        <translation type="unfinished"></translation>
+        <translation>Настройки истории отмены для этого проекта</translation>
     </message>
     <message>
         <source>No snapshots yet.</source>
-        <translation type="unfinished"></translation>
+        <translation>Снимков пока нет.</translation>
     </message>
     <message>
         <source>Restore</source>
-        <translation type="unfinished">Восстановить</translation>
+        <translation>Восстановить</translation>
     </message>
     <message>
         <source>Before colour pass</source>
-        <translation type="unfinished"></translation>
+        <translation>До цветокоррекции</translation>
     </message>
     <message>
         <source>Restore snapshot</source>
-        <translation type="unfinished"></translation>
+        <translation>Восстановить снимок</translation>
     </message>
     <message>
         <source>Replaces the project with this snapshot. A snapshot that is no longer in the undo history starts a new history, so steps after it can&apos;t be restored.</source>
-        <translation type="unfinished"></translation>
+        <translation>Заменяет проект этим снимком. Снимок, которого уже нет в истории отмены, начинает новую историю, поэтому шаги после него восстановить нельзя.</translation>
     </message>
     <message>
         <source>History settings for this project</source>
-        <translation type="unfinished"></translation>
+        <translation>Настройки истории для этого проекта</translation>
     </message>
     <message>
         <source>Apply</source>
-        <translation type="unfinished">Применить</translation>
+        <translation>Применить</translation>
     </message>
     <message>
         <source>This project overrides the app&apos;s undo history settings.</source>
-        <translation type="unfinished"></translation>
+        <translation>Этот проект переопределяет настройки истории отмены приложения.</translation>
     </message>
     <message>
         <source>Following the app&apos;s undo history settings (Settings, General).</source>
-        <translation type="unfinished"></translation>
+        <translation>Используются настройки истории отмены приложения (Настройки → Общие).</translation>
     </message>
     <message>
         <source>Undo steps kept (-1 unlimited, 0 off)</source>
-        <translation type="unfinished"></translation>
+        <translation>Хранимые шаги отмены (-1 — без ограничений, 0 — выкл.)</translation>
     </message>
     <message>
         <source>Save history with the project</source>
-        <translation type="unfinished"></translation>
+        <translation>Сохранять историю вместе с проектом</translation>
     </message>
     <message>
         <source>Use app settings</source>
-        <translation type="unfinished"></translation>
+        <translation>Использовать настройки приложения</translation>
     </message>
     <message>
         <source>Nothing to undo yet. Your edits will be listed here.</source>
@@ -14482,453 +14486,453 @@
     <name>InlineTip</name>
     <message>
         <source>Hide this tip</source>
-        <translation type="unfinished"></translation>
+        <translation>Скрыть эту подсказку</translation>
     </message>
 </context>
 <context>
     <name>Interchange</name>
     <message>
         <source>Sony/MAGIX VEGAS Pro</source>
-        <translation type="unfinished"></translation>
+        <translation>Sony/MAGIX VEGAS Pro</translation>
     </message>
     <message>
         <source>Effects other than Levels, Color Corrector and Sharpen are dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>Эффекты, кроме Levels, Color Corrector и Sharpen, отбрасываются.</translation>
     </message>
     <message>
         <source>Envelopes and keyframes are not read.</source>
-        <translation type="unfinished"></translation>
+        <translation>Огибающие и ключевые кадры не считываются.</translation>
     </message>
     <message>
         <source>Nested projects that cannot be opened are left out.</source>
-        <translation type="unfinished"></translation>
+        <translation>Вложенные проекты, которые не удаётся открыть, пропускаются.</translation>
     </message>
     <message>
         <source>Adobe Premiere Pro</source>
-        <translation type="unfinished"></translation>
+        <translation>Adobe Premiere Pro</translation>
     </message>
     <message>
         <source>Transitions are dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>Переходы отбрасываются.</translation>
     </message>
     <message>
         <source>Effects and keyframes are dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>Эффекты и ключевые кадры отбрасываются.</translation>
     </message>
     <message>
         <source>Audio levels and opacity are not read.</source>
-        <translation type="unfinished"></translation>
+        <translation>Уровни громкости и непрозрачность не считываются.</translation>
     </message>
     <message>
         <source>Only the first sequence is imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>Импортируется только первая секвенция.</translation>
     </message>
     <message>
         <source>DaVinci Resolve / FCPXML</source>
-        <translation type="unfinished"></translation>
+        <translation>DaVinci Resolve / FCPXML</translation>
     </message>
     <message>
         <source>The timeline is flattened to one video track and one audio track.</source>
-        <translation type="unfinished"></translation>
+        <translation>Таймлайн сводится к одной видеодорожке и одной аудиодорожке.</translation>
     </message>
     <message>
         <source>Effects, transitions, keyframes, retiming and audio levels are dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>Эффекты, переходы, ключевые кадры, ретайминг и уровни звука отбрасываются.</translation>
     </message>
     <message>
         <source>Markers and compound or multicam clips are dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>Маркеры, составные и мультикамерные клипы отбрасываются.</translation>
     </message>
     <message>
         <source>A .drp project is always opened at 1080p 24 fps.</source>
-        <translation type="unfinished"></translation>
+        <translation>Проект .drp всегда открывается в 1080p 24 кадр/с.</translation>
     </message>
     <message>
         <source>When the chosen timeline is not found, the default timeline is used.</source>
-        <translation type="unfinished"></translation>
+        <translation>Если выбранный таймлайн не найден, используется таймлайн по умолчанию.</translation>
     </message>
     <message>
         <source>Kdenlive / Shotcut (MLT)</source>
-        <translation type="unfinished"></translation>
+        <translation>Kdenlive / Shotcut (MLT)</translation>
     </message>
     <message>
         <source>Guides and markers are not read.</source>
-        <translation type="unfinished"></translation>
+        <translation>Направляющие и маркеры не считываются.</translation>
     </message>
     <message>
         <source>Only the last sequence is imported; earlier ones are ignored.</source>
-        <translation type="unfinished"></translation>
+        <translation>Импортируется только последняя секвенция; более ранние игнорируются.</translation>
     </message>
     <message>
         <source>Filters and transitions are dropped, including their keyframes.</source>
-        <translation type="unfinished"></translation>
+        <translation>Фильтры и переходы, включая их ключевые кадры, отбрасываются.</translation>
     </message>
     <message>
         <source>Colour, noise and count generators are left as gaps.</source>
-        <translation type="unfinished"></translation>
+        <translation>Генераторы цвета, шума и счёта оставляются в виде пустот.</translation>
     </message>
     <message>
         <source>Volume and pan are not read.</source>
-        <translation type="unfinished"></translation>
+        <translation>Громкость и панорама не считываются.</translation>
     </message>
     <message>
         <source>Motion Graphics Template</source>
-        <translation type="unfinished"></translation>
+        <translation>Шаблон Motion Graphics</translation>
     </message>
     <message>
         <source>Imported as a single clip inserted into the current project.</source>
-        <translation type="unfinished"></translation>
+        <translation>Импортируется как один клип, вставляемый в текущий проект.</translation>
     </message>
     <message>
         <source>Only the properties the template exposes are carried over.</source>
-        <translation type="unfinished"></translation>
+        <translation>Переносятся только свойства, открытые в шаблоне.</translation>
     </message>
     <message>
         <source>CMX 3600 EDL</source>
-        <translation type="unfinished"></translation>
+        <translation>CMX 3600 EDL</translation>
     </message>
     <message>
         <source>Speed changes (M2) and retiming are dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>Изменения скорости (M2) и ретайминг отбрасываются.</translation>
     </message>
     <message>
         <source>Clips and tracks are not written; only markers are exported.</source>
-        <translation type="unfinished"></translation>
+        <translation>Клипы и дорожки не записываются; экспортируются только маркеры.</translation>
     </message>
     <message>
         <source>Adjustment tracks are not written.</source>
-        <translation type="unfinished"></translation>
+        <translation>Корректирующие дорожки не записываются.</translation>
     </message>
     <message>
         <source>Hidden tracks are not written.</source>
-        <translation type="unfinished"></translation>
+        <translation>Скрытые дорожки не записываются.</translation>
     </message>
     <message>
         <source>Disabled clips are not written.</source>
-        <translation type="unfinished"></translation>
+        <translation>Отключённые клипы не записываются.</translation>
     </message>
     <message>
         <source>Text clips are not written with their text.</source>
-        <translation type="unfinished"></translation>
+        <translation>Текстовые клипы записываются без их текста.</translation>
     </message>
     <message>
         <source>Nested sequence clips are not written.</source>
-        <translation type="unfinished"></translation>
+        <translation>Вложенные клипы секвенций не записываются.</translation>
     </message>
     <message>
         <source>Effects are not written.</source>
-        <translation type="unfinished"></translation>
+        <translation>Эффекты не записываются.</translation>
     </message>
     <message>
         <source>Speed changes are not written; the clip plays at normal speed.</source>
-        <translation type="unfinished"></translation>
+        <translation>Изменения скорости не записываются; клип воспроизводится с обычной скоростью.</translation>
     </message>
     <message>
         <source>Keyframes are not written.</source>
-        <translation type="unfinished"></translation>
+        <translation>Ключевые кадры не записываются.</translation>
     </message>
     <message>
         <source>Transitions are not written.</source>
-        <translation type="unfinished"></translation>
+        <translation>Переходы не записываются.</translation>
     </message>
     <message>
         <source>Only the open timeline is written; other sequences are left out.</source>
-        <translation type="unfinished"></translation>
+        <translation>Записывается только открытый таймлайн; остальные секвенции пропускаются.</translation>
     </message>
     <message>
         <source>OpenTimelineIO</source>
-        <translation type="unfinished"></translation>
+        <translation>OpenTimelineIO</translation>
     </message>
     <message>
         <source>Marker colours are dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>Цвета маркеров отбрасываются.</translation>
     </message>
     <message>
         <source>Effects other than a constant speed change are dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>Эффекты, кроме постоянного изменения скорости, отбрасываются.</translation>
     </message>
     <message>
         <source>Nested stacks and generator references are left as gaps.</source>
-        <translation type="unfinished"></translation>
+        <translation>Вложенные стеки и ссылки на генераторы оставляются в виде пустот.</translation>
     </message>
     <message>
         <source>Only the first stack is read.</source>
-        <translation type="unfinished"></translation>
+        <translation>Считывается только первый стек.</translation>
     </message>
     <message>
         <source>Resolution and frame rate are guessed when the file does not say.</source>
-        <translation type="unfinished"></translation>
+        <translation>Разрешение и частота кадров определяются приблизительно, если они не указаны в файле.</translation>
     </message>
     <message>
         <source>Effects, transitions and keyframes are not written.</source>
-        <translation type="unfinished"></translation>
+        <translation>Эффекты, переходы и ключевые кадры не записываются.</translation>
     </message>
     <message>
         <source>Speed changes and text clips are not written.</source>
-        <translation type="unfinished"></translation>
+        <translation>Изменения скорости и текстовые клипы не записываются.</translation>
     </message>
     <message>
         <source>Nested sequences and other sequences are not written.</source>
-        <translation type="unfinished"></translation>
+        <translation>Вложенные и другие секвенции не записываются.</translation>
     </message>
     <message>
         <source>Final Cut Pro XML</source>
-        <translation type="unfinished"></translation>
+        <translation>Final Cut Pro XML</translation>
     </message>
     <message>
         <source>Disabled clips are dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>Отключённые клипы отбрасываются.</translation>
     </message>
     <message>
         <source>VEGAS markers (TSV)</source>
-        <translation type="unfinished"></translation>
+        <translation>Маркеры VEGAS (TSV)</translation>
     </message>
     <message>
         <source>Only markers and regions are written; clips are not exported.</source>
-        <translation type="unfinished"></translation>
+        <translation>Записываются только маркеры и регионы; клипы не экспортируются.</translation>
     </message>
     <message>
         <source>This VEGAS plugin is not supported and was dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>Этот плагин VEGAS не поддерживается и был отброшен.</translation>
     </message>
     <message>
         <source>A nested VEGAS project could not be imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>Не удалось импортировать вложенный проект VEGAS.</translation>
     </message>
 </context>
 <context>
     <name>InterchangeController</name>
     <message>
         <source>That file location isn’t valid</source>
-        <translation type="unfinished"></translation>
+        <translation>Недопустимое расположение файла</translation>
     </message>
     <message>
         <source>Drift doesn’t recognise this file as an importable format.</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift не распознаёт этот файл как формат для импорта.</translation>
     </message>
     <message>
         <source>Failed to read the Motion Graphics Template</source>
-        <translation type="unfinished"></translation>
+        <translation>Не удалось прочитать шаблон Motion Graphics</translation>
     </message>
     <message>
         <source>Failed to read this file</source>
-        <translation type="unfinished"></translation>
+        <translation>Не удалось прочитать этот файл</translation>
     </message>
     <message>
         <source>Failed to unpack Motion Graphics Template</source>
-        <translation type="unfinished">Не удалось распаковать шаблон Motion Graphics</translation>
+        <translation>Не удалось распаковать шаблон Motion Graphics</translation>
     </message>
     <message>
         <source>Failed to apply template to project</source>
-        <translation type="unfinished">Не удалось применить шаблон к проекту</translation>
+        <translation>Не удалось применить шаблон к проекту</translation>
     </message>
     <message>
         <source>Import template: %1</source>
-        <translation type="unfinished">Импорт шаблона: %1</translation>
+        <translation>Импорт шаблона: %1</translation>
     </message>
     <message>
         <source>Template imported: %1</source>
-        <translation type="unfinished">Шаблон импортирован: %1</translation>
+        <translation>Шаблон импортирован: %1</translation>
     </message>
     <message>
         <source>That export location isn’t valid</source>
-        <translation type="unfinished"></translation>
+        <translation>Недопустимое расположение для экспорта</translation>
     </message>
     <message>
         <source>Export failed</source>
-        <translation type="unfinished">Ошибка экспорта</translation>
+        <translation>Ошибка экспорта</translation>
     </message>
     <message>
         <source>Exported %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Экспортировано: %1</translation>
     </message>
 </context>
 <context>
     <name>InterchangeGapList</name>
     <message>
         <source>Known limitations</source>
-        <translation type="unfinished"></translation>
+        <translation>Известные ограничения</translation>
     </message>
 </context>
 <context>
     <name>InterchangeReportView</name>
     <message>
         <source>Nothing is lost.</source>
-        <translation type="unfinished"></translation>
+        <translation>Ничего не потеряно.</translation>
     </message>
     <message>
         <source>Error</source>
-        <translation type="unfinished"></translation>
+        <translation>Ошибка</translation>
     </message>
     <message>
         <source>Dropped</source>
-        <translation type="unfinished"></translation>
+        <translation>Отброшено</translation>
     </message>
     <message>
         <source>Degraded</source>
-        <translation type="unfinished"></translation>
+        <translation>Упрощено</translation>
     </message>
     <message>
         <source>Info</source>
-        <translation type="unfinished"></translation>
+        <translation>Сведения</translation>
     </message>
     <message>
         <source>Transitions</source>
-        <translation type="unfinished">Переходы</translation>
+        <translation>Переходы</translation>
     </message>
     <message>
         <source>Effects</source>
-        <translation type="unfinished">Эффекты</translation>
+        <translation>Эффекты</translation>
     </message>
     <message>
         <source>Speed changes</source>
-        <translation type="unfinished"></translation>
+        <translation>Изменения скорости</translation>
     </message>
     <message>
         <source>Keyframes</source>
-        <translation type="unfinished">Ключевые кадры</translation>
+        <translation>Ключевые кадры</translation>
     </message>
     <message>
         <source>Text</source>
-        <translation type="unfinished">Текст</translation>
+        <translation>Текст</translation>
     </message>
     <message>
         <source>Nested sequences</source>
-        <translation type="unfinished"></translation>
+        <translation>Вложенные секвенции</translation>
     </message>
     <message>
         <source>Sequences</source>
-        <translation type="unfinished"></translation>
+        <translation>Секвенции</translation>
     </message>
     <message>
         <source>Markers</source>
-        <translation type="unfinished">Маркеры</translation>
+        <translation>Маркеры</translation>
     </message>
     <message>
         <source>Audio</source>
-        <translation type="unfinished">Аудио</translation>
+        <translation>Аудио</translation>
     </message>
     <message>
         <source>Generators</source>
-        <translation type="unfinished"></translation>
+        <translation>Генераторы</translation>
     </message>
     <message>
         <source>Media</source>
-        <translation type="unfinished">Медиафайлы</translation>
+        <translation>Медиафайлы</translation>
     </message>
     <message>
         <source>Format</source>
-        <translation type="unfinished"></translation>
+        <translation>Формат</translation>
     </message>
     <message>
         <source>Tracks</source>
-        <translation type="unfinished"></translation>
+        <translation>Дорожки</translation>
     </message>
     <message>
         <source>Disabled clips</source>
-        <translation type="unfinished"></translation>
+        <translation>Отключённые клипы</translation>
     </message>
     <message>
         <source>Clips</source>
-        <translation type="unfinished"></translation>
+        <translation>Клипы</translation>
     </message>
     <message>
         <source>Assets</source>
-        <translation type="unfinished">Ресурсы</translation>
+        <translation>Ресурсы</translation>
     </message>
     <message>
         <source>Missing assets</source>
-        <translation type="unfinished"></translation>
+        <translation>Отсутствующие медиафайлы</translation>
     </message>
 </context>
 <context>
     <name>InterchangeStabilityChip</name>
     <message>
         <source>Stable</source>
-        <translation type="unfinished"></translation>
+        <translation>Стабильный</translation>
     </message>
     <message>
         <source>Beta</source>
-        <translation type="unfinished"></translation>
+        <translation>Бета</translation>
     </message>
     <message>
         <source>Experimental</source>
-        <translation type="unfinished"></translation>
+        <translation>Экспериментальный</translation>
     </message>
 </context>
 <context>
     <name>InterchangeWindow</name>
     <message>
         <source>Import / Export</source>
-        <translation type="unfinished"></translation>
+        <translation>Импорт / Экспорт</translation>
     </message>
     <message>
         <source>%1 (%2)</source>
-        <translation type="unfinished">%1 (%2)</translation>
+        <translation>%1 (%2)</translation>
     </message>
     <message>
         <source>All supported (%1)</source>
-        <translation type="unfinished"></translation>
+        <translation>Все поддерживаемые (%1)</translation>
     </message>
     <message>
         <source>Choose a file to import</source>
-        <translation type="unfinished"></translation>
+        <translation>Выберите файл для импорта</translation>
     </message>
     <message>
         <source>Export %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Экспортировать %1</translation>
     </message>
     <message>
         <source>Import a project from another editor</source>
-        <translation type="unfinished"></translation>
+        <translation>Импортировать проект из другого видеоредактора</translation>
     </message>
     <message>
         <source>Export the timeline for another editor</source>
-        <translation type="unfinished"></translation>
+        <translation>Экспортировать таймлайн для другого видеоредактора</translation>
     </message>
     <message>
         <source>Import</source>
-        <translation type="unfinished">Импорт</translation>
+        <translation>Импорт</translation>
     </message>
     <message>
         <source>Export</source>
-        <translation type="unfinished">Экспорт</translation>
+        <translation>Экспорт</translation>
     </message>
     <message>
         <source>Choose file…</source>
-        <translation type="unfinished"></translation>
+        <translation>Выбрать файл…</translation>
     </message>
     <message>
         <source>Choose another file…</source>
-        <translation type="unfinished"></translation>
+        <translation>Выбрать другой файл…</translation>
     </message>
     <message>
         <source>Nothing is lost in this import.</source>
-        <translation type="unfinished"></translation>
+        <translation>При этом импорте ничего не потеряно.</translation>
     </message>
     <message>
         <source>Imported. The report stays here for reference.</source>
-        <translation type="unfinished"></translation>
+        <translation>Импортировано. Отчёт остаётся здесь для справки.</translation>
     </message>
     <message>
         <source>Adds to the current project</source>
-        <translation type="unfinished"></translation>
+        <translation>Добавляет в текущий проект</translation>
     </message>
     <message>
         <source>Opens as a new untitled project</source>
-        <translation type="unfinished"></translation>
+        <translation>Открывает как новый безымянный проект</translation>
     </message>
     <message>
         <source>Insert at playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>Вставить в позиции курсора</translation>
     </message>
     <message>
         <source>Nothing is lost in this export.</source>
-        <translation type="unfinished"></translation>
+        <translation>При этом экспорте ничего не потеряно.</translation>
     </message>
     <message>
         <source>Export…</source>
-        <translation type="unfinished">Экспортировать…</translation>
+        <translation>Экспортировать…</translation>
     </message>
 </context>
 <context>
@@ -15257,11 +15261,11 @@
     </message>
     <message>
         <source>Auto-smooth keyframes</source>
-        <translation type="unfinished"></translation>
+        <translation>Автосглаживание ключевых кадров</translation>
     </message>
     <message>
         <source>No keyframes on this clip</source>
-        <translation type="unfinished"></translation>
+        <translation>На этом клипе нет ключевых кадров</translation>
     </message>
     <message>
         <source>%1 (keyframes off)</source>
@@ -15281,11 +15285,11 @@
     </message>
     <message>
         <source>Interpolation</source>
-        <translation type="unfinished"></translation>
+        <translation>Интерполяция</translation>
     </message>
     <message>
         <source>Smooth</source>
-        <translation type="unfinished"></translation>
+        <translation>Плавная</translation>
     </message>
     <message>
         <source>Straight</source>
@@ -15293,7 +15297,7 @@
     </message>
     <message>
         <source>Hold</source>
-        <translation type="unfinished">Удержание</translation>
+        <translation>Удержание</translation>
     </message>
     <message>
         <source>Easing…</source>
@@ -15348,15 +15352,15 @@
     </message>
     <message>
         <source>Add timeline markers at the detected beats</source>
-        <translation type="unfinished"></translation>
+        <translation>Добавить маркеры таймлайна на обнаруженных долях ритма</translation>
     </message>
     <message>
         <source>Auto-smooth the focused curve</source>
-        <translation type="unfinished"></translation>
+        <translation>Автосглаживание активной кривой</translation>
     </message>
     <message>
         <source>Auto-smooth every shown curve</source>
-        <translation type="unfinished"></translation>
+        <translation>Автосглаживание всех отображаемых кривых</translation>
     </message>
     <message>
         <source>More keyframe tools</source>
@@ -15394,7 +15398,7 @@
     <name>KeyframeInteraction</name>
     <message numerus="yes">
         <source>%n key(s)</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>%n ключ</numerusform>
             <numerusform>%n ключа</numerusform>
             <numerusform>%n ключей</numerusform>
@@ -15402,19 +15406,19 @@
     </message>
     <message>
         <source>Move keyframes</source>
-        <translation type="unfinished">Переместить ключевые кадры</translation>
+        <translation>Переместить ключевые кадры</translation>
     </message>
     <message>
         <source>Edit keyframe curve</source>
-        <translation type="unfinished">Изменить кривую ключевого кадра</translation>
+        <translation>Изменить кривую ключевого кадра</translation>
     </message>
     <message>
         <source>Stretch keyframes</source>
-        <translation type="unfinished">Растянуть ключевые кадры</translation>
+        <translation>Растянуть ключевые кадры</translation>
     </message>
     <message>
         <source>Nudge keyframes</source>
-        <translation type="unfinished">Сдвинуть ключевые кадры</translation>
+        <translation>Сдвинуть ключевые кадры</translation>
     </message>
 </context>
 <context>
@@ -15425,15 +15429,15 @@
     </message>
     <message>
         <source>Interpolation</source>
-        <translation type="unfinished"></translation>
+        <translation>Интерполяция</translation>
     </message>
     <message>
         <source>Smooth</source>
-        <translation type="unfinished"></translation>
+        <translation>Плавная</translation>
     </message>
     <message>
         <source>Hold</source>
-        <translation type="unfinished">Удержание</translation>
+        <translation>Удержание</translation>
     </message>
     <message>
         <source>Easing…</source>
@@ -15468,7 +15472,7 @@
     </message>
     <message>
         <source>Auto-smooth keyframes</source>
-        <translation type="unfinished"></translation>
+        <translation>Автосглаживание ключевых кадров</translation>
     </message>
     <message>
         <source>Scale</source>
@@ -15515,7 +15519,7 @@
     </message>
     <message>
         <source>Auto-smooth the selected keyframes, or every key of the selected properties</source>
-        <translation type="unfinished"></translation>
+        <translation>Автосглаживание выбранных ключевых кадров или всех ключей выбранных свойств</translation>
     </message>
     <message>
         <source>Lanes</source>
@@ -15612,107 +15616,107 @@
     <name>Keymap</name>
     <message>
         <source>File &amp; app</source>
-        <translation type="unfinished"></translation>
+        <translation>Файл и приложение</translation>
     </message>
     <message>
         <source>Edit</source>
-        <translation type="unfinished">Монтаж</translation>
+        <translation>Монтаж</translation>
     </message>
     <message>
         <source>Playback</source>
-        <translation type="unfinished">Воспроизведение</translation>
+        <translation>Воспроизведение</translation>
     </message>
     <message>
         <source>Navigation</source>
-        <translation type="unfinished">Навигация</translation>
+        <translation>Навигация</translation>
     </message>
     <message>
         <source>Marking &amp; work area</source>
-        <translation type="unfinished"></translation>
+        <translation>Разметка и рабочая область</translation>
     </message>
     <message>
         <source>Markers</source>
-        <translation type="unfinished">Маркеры</translation>
+        <translation>Маркеры</translation>
     </message>
     <message>
         <source>Timeline editing</source>
-        <translation type="unfinished"></translation>
+        <translation>Монтаж на таймлайне</translation>
     </message>
     <message>
         <source>Clips</source>
-        <translation type="unfinished"></translation>
+        <translation>Клипы</translation>
     </message>
     <message>
         <source>Tracks &amp; audio</source>
-        <translation type="unfinished"></translation>
+        <translation>Дорожки и аудио</translation>
     </message>
     <message>
         <source>Tools</source>
-        <translation type="unfinished"></translation>
+        <translation>Инструменты</translation>
     </message>
     <message>
         <source>Preview &amp; view</source>
-        <translation type="unfinished"></translation>
+        <translation>Предпросмотр и вид</translation>
     </message>
     <message>
         <source>Workspaces</source>
-        <translation type="unfinished">Рабочие области</translation>
+        <translation>Рабочие области</translation>
     </message>
     <message>
         <source>Keyframes panel</source>
-        <translation type="unfinished"></translation>
+        <translation>Панель ключевых кадров</translation>
     </message>
     <message>
         <source>Masking</source>
-        <translation type="unfinished">Маскирование</translation>
+        <translation>Маскирование</translation>
     </message>
     <message>
         <source>Path editing</source>
-        <translation type="unfinished"></translation>
+        <translation>Редактирование контура</translation>
     </message>
     <message>
         <source>Tracking</source>
-        <translation type="unfinished">Трекинг</translation>
+        <translation>Трекинг</translation>
     </message>
     <message>
         <source>Subtitles</source>
-        <translation type="unfinished">Субтитры</translation>
+        <translation>Субтитры</translation>
     </message>
     <message>
         <source>Source Lab viewer</source>
-        <translation type="unfinished"></translation>
+        <translation>Просмотр Source Lab</translation>
     </message>
     <message>
         <source>Source Lab ranges</source>
-        <translation type="unfinished"></translation>
+        <translation>Диапазоны Source Lab</translation>
     </message>
     <message>
         <source>Color panel</source>
-        <translation type="unfinished"></translation>
+        <translation>Панель цвета</translation>
     </message>
     <message>
         <source>3D viewport</source>
-        <translation type="unfinished"></translation>
+        <translation>3D-окно</translation>
     </message>
     <message>
         <source>3D fly mode</source>
-        <translation type="unfinished"></translation>
+        <translation>Режим 3D-полёта</translation>
     </message>
     <message>
         <source>Node editor</source>
-        <translation type="unfinished"></translation>
+        <translation>Редактор узлов</translation>
     </message>
     <message>
         <source>Multicam window</source>
-        <translation type="unfinished">Окно мультикамерного монтажа</translation>
+        <translation>Окно мультикамерного монтажа</translation>
     </message>
     <message>
         <source>Media preview</source>
-        <translation type="unfinished"></translation>
+        <translation>Предпросмотр медиа</translation>
     </message>
     <message>
         <source>Drift</source>
-        <translation type="unfinished">Drift</translation>
+        <translation>Drift</translation>
     </message>
 </context>
 <context>
@@ -15766,7 +15770,7 @@
     </message>
     <message>
         <source>Pick a category, then a template and quality. You can change this anytime from Video → Size, aspect &amp; frame rate….</source>
-        <translation type="unfinished"></translation>
+        <translation>Выберите категорию, затем шаблон и качество. Вы можете изменить это в любой момент в меню «Видео» → «Размер, пропорции и частота кадров…».</translation>
     </message>
     <message>
         <source>Favorites</source>
@@ -15940,7 +15944,7 @@
     </message>
     <message>
         <source>Looks</source>
-        <translation type="unfinished"></translation>
+        <translation>Стили</translation>
     </message>
     <message>
         <source>LUT Intensity</source>
@@ -16023,7 +16027,7 @@
     </message>
     <message>
         <source>Review captions</source>
-        <translation type="unfinished"></translation>
+        <translation>Проверить субтитры</translation>
     </message>
     <message>
         <source>Couldn&apos;t create the shareable copy: %1</source>
@@ -16090,7 +16094,7 @@
     </message>
     <message>
         <source>Save with &amp;Media…</source>
-        <translation type="unfinished"></translation>
+        <translation>Сохранить с &amp;медиафайлами…</translation>
     </message>
     <message>
         <source>&amp;Close Project</source>
@@ -16266,7 +16270,7 @@
     </message>
     <message>
         <source>Drift Help</source>
-        <translation type="unfinished"></translation>
+        <translation>Справка Drift</translation>
     </message>
     <message>
         <source>Keyboard Shortcuts</source>
@@ -16835,19 +16839,19 @@
     <name>MaskAiOverlay</name>
     <message>
         <source>Tap the object to select it. Switch to Exclude to mark what to leave out.</source>
-        <translation type="unfinished"></translation>
+        <translation>Нажмите на объект, чтобы выделить его. Переключитесь в режим «Исключить», чтобы отметить то, что нужно убрать.</translation>
     </message>
     <message>
         <source>Click the object to select it. Right-click, Alt-click or X to exclude.</source>
-        <translation type="unfinished"></translation>
+        <translation>Нажмите на объект, чтобы выделить его. Правый клик, Alt+клик или X для исключения.</translation>
     </message>
     <message>
         <source>Add points to refine, then press “Cut out through whole clip” in the Masking panel</source>
-        <translation type="unfinished"></translation>
+        <translation>Добавьте точки для уточнения, затем нажмите «Вырезать на всём клипе» на панели «Маски»</translation>
     </message>
     <message>
         <source>People are found automatically. Press “Cut out people” in the Masking panel</source>
-        <translation type="unfinished"></translation>
+        <translation>Люди находятся автоматически. Нажмите «Вырезать людей» на панели «Маски»</translation>
     </message>
     <message>
         <source>Tracking object… %1%</source>
@@ -16878,47 +16882,47 @@
     </message>
     <message>
         <source>Drag to draw an outline, release to fill it. Right-drag or Alt to subtract.</source>
-        <translation type="unfinished"></translation>
+        <translation>Проведите для рисования контура, отпустите для заливки. Перетаскивание правой кнопкой или с Alt вычитает область.</translation>
     </message>
     <message>
         <source>Click along an edge to place points. Right-click or Alt to subtract.</source>
-        <translation type="unfinished"></translation>
+        <translation>Щёлкайте вдоль края, чтобы расставить точки. Правый клик или Alt вычитает область.</translation>
     </message>
     <message>
         <source>%1 points. Click the first point or Enter to close, Backspace to undo, Esc to cancel.</source>
-        <translation type="unfinished"></translation>
+        <translation>Точек: %1. Нажмите на первую точку или Enter для замыкания, Backspace для отмены точки, Esc для отмены.</translation>
     </message>
     <message>
         <source>Click to select a region of similar colour. Shift adds, Alt or right-click subtracts.</source>
-        <translation type="unfinished"></translation>
+        <translation>Нажмите, чтобы выделить область схожего цвета. Shift добавляет, Alt или правый клик вычитает.</translation>
     </message>
     <message>
         <source>Paint with one finger, or switch to Navigate to pan. Two fingers always zoom and pan.</source>
-        <translation type="unfinished"></translation>
+        <translation>Рисуйте одним пальцем или переключитесь на «Навигация» для панорамирования. Два пальца всегда масштабируют и перемещают вид.</translation>
     </message>
     <message>
         <source>Paint to add. Right-drag, Alt or %1 to subtract. [ ] sizes, Shift+[ ] sets hardness. Shift-drag or Alt+right-drag resizes.</source>
-        <translation type="unfinished"></translation>
+        <translation>Рисуйте для добавления. Правая кнопка, Alt или %1 вычитают. [ ] меняет размер, Shift+[ ] — жёсткость. Shift+перетаскивание или Alt+правая кнопка меняют размер.</translation>
     </message>
     <message>
         <source>Size %1 %   Hardness %2 %</source>
-        <translation type="unfinished"></translation>
+        <translation>Размер %1 %   Жёсткость %2 %</translation>
     </message>
     <message>
         <source>Paint</source>
-        <translation type="unfinished">Заливка</translation>
+        <translation>Заливка</translation>
     </message>
     <message>
         <source>One finger paints. Two fingers always zoom and pan</source>
-        <translation type="unfinished"></translation>
+        <translation>Один палец рисует. Два пальца всегда масштабируют и перемещают вид</translation>
     </message>
     <message>
         <source>Navigate</source>
-        <translation type="unfinished"></translation>
+        <translation>Навигация</translation>
     </message>
     <message>
         <source>One finger pans the preview. A stylus still paints</source>
-        <translation type="unfinished"></translation>
+        <translation>Один палец панорамирует предпросмотр. Стилус по-прежнему рисует</translation>
     </message>
     <message>
         <source>Select a video or image clip to paint a mask</source>
@@ -16941,7 +16945,7 @@
     </message>
     <message>
         <source>Drag on the picture to draw</source>
-        <translation type="unfinished"></translation>
+        <translation>Проведите по изображению, чтобы нарисовать</translation>
     </message>
     <message>
         <source>Drag to draw · Shift for square/circle · Alt from centre</source>
@@ -16959,19 +16963,19 @@
     <name>MaskModeChips</name>
     <message>
         <source>Include</source>
-        <translation type="unfinished"></translation>
+        <translation>Включить</translation>
     </message>
     <message>
         <source>Add to the mask</source>
-        <translation type="unfinished"></translation>
+        <translation>Добавить к маске</translation>
     </message>
     <message>
         <source>Exclude</source>
-        <translation type="unfinished"></translation>
+        <translation>Исключить</translation>
     </message>
     <message>
         <source>Take away from the mask. Alt or right-drag does this for one stroke</source>
-        <translation type="unfinished"></translation>
+        <translation>Убрать из маски. Alt или перетаскивание правой кнопкой делает это для одного штриха</translation>
     </message>
 </context>
 <context>
@@ -17015,22 +17019,22 @@
     <name>MaskOverlayResizeGrip</name>
     <message>
         <source>Edit %1</source>
-        <translation type="unfinished">Изменить %1</translation>
+        <translation>Изменить %1</translation>
     </message>
     <message>
         <source>Mask</source>
-        <translation type="unfinished">Маска</translation>
+        <translation>Маска</translation>
     </message>
 </context>
 <context>
     <name>MaskOverlayRotateHandle</name>
     <message>
         <source>Edit %1</source>
-        <translation type="unfinished">Изменить %1</translation>
+        <translation>Изменить %1</translation>
     </message>
     <message>
         <source>Mask</source>
-        <translation type="unfinished">Маска</translation>
+        <translation>Маска</translation>
     </message>
 </context>
 <context>
@@ -17067,15 +17071,15 @@
     <name>MaskingController</name>
     <message>
         <source>Hard</source>
-        <translation type="unfinished"></translation>
+        <translation>Жёсткая</translation>
     </message>
     <message>
         <source>Soft</source>
-        <translation type="unfinished"></translation>
+        <translation>Мягкая</translation>
     </message>
     <message>
         <source>Detail</source>
-        <translation type="unfinished"></translation>
+        <translation>Детальная</translation>
     </message>
     <message>
         <source>Use as mask</source>
@@ -17171,23 +17175,23 @@
     </message>
     <message>
         <source>Lasso selection</source>
-        <translation type="unfinished"></translation>
+        <translation>Выделение лассо</translation>
     </message>
     <message>
         <source>Scissors selection</source>
-        <translation type="unfinished"></translation>
+        <translation>Выделение ножницами</translation>
     </message>
     <message>
         <source>This clip has no picture to follow edges on</source>
-        <translation type="unfinished"></translation>
+        <translation>В этом клипе нет изображения для отслеживания краёв</translation>
     </message>
     <message>
         <source>This clip has no picture to select from</source>
-        <translation type="unfinished"></translation>
+        <translation>В этом клипе нет изображения для выделения</translation>
     </message>
     <message>
         <source>Magic wand</source>
-        <translation type="unfinished"></translation>
+        <translation>Волшебная палочка</translation>
     </message>
     <message>
         <source>Could not save the brush mask. The next stroke will try again</source>
@@ -17223,11 +17227,11 @@
     </message>
     <message>
         <source>Reset mask</source>
-        <translation type="unfinished"></translation>
+        <translation>Сбросить маску</translation>
     </message>
     <message>
         <source>Mask reset</source>
-        <translation type="unfinished"></translation>
+        <translation>Маска сброшена</translation>
     </message>
     <message>
         <source>Draw polygon mask</source>
@@ -17354,15 +17358,15 @@
     </message>
     <message>
         <source>Lasso</source>
-        <translation type="unfinished"></translation>
+        <translation>Лассо</translation>
     </message>
     <message>
         <source>Scissors</source>
-        <translation type="unfinished"></translation>
+        <translation>Ножницы</translation>
     </message>
     <message>
         <source>Magic wand</source>
-        <translation type="unfinished"></translation>
+        <translation>Волшебная палочка</translation>
     </message>
     <message>
         <source>AI object</source>
@@ -17378,39 +17382,39 @@
     </message>
     <message>
         <source>Click to select the region of similar colour. It is added to the same still mask the Brush paints.</source>
-        <translation type="unfinished"></translation>
+        <translation>Нажмите, чтобы выделить область схожего цвета. Она добавляется в ту же статичную маску, что и кисть.</translation>
     </message>
     <message>
         <source>Drag around an area to fill it into the same still mask the Brush paints.</source>
-        <translation type="unfinished"></translation>
+        <translation>Обведите область, чтобы залить её в ту же статичную маску, что и кисть.</translation>
     </message>
     <message>
         <source>Click along an object&apos;s edge; the outline snaps to it. Close the outline to fill it into the same still mask the Brush paints.</source>
-        <translation type="unfinished"></translation>
+        <translation>Щёлкайте вдоль края объекта; контур прилипнет к нему. Замкните контур, чтобы залить его в ту же статичную маску, что и кисть.</translation>
     </message>
     <message>
         <source>Tolerance</source>
-        <translation type="unfinished"></translation>
+        <translation>Допуск</translation>
     </message>
     <message>
         <source>Wand tolerance</source>
-        <translation type="unfinished"></translation>
+        <translation>Допуск палочки</translation>
     </message>
     <message>
         <source>Contiguous</source>
-        <translation type="unfinished"></translation>
+        <translation>Смежные пиксели</translation>
     </message>
     <message>
         <source>Click adds to the mask. Shift also adds</source>
-        <translation type="unfinished"></translation>
+        <translation>Клик добавляет к маске. Shift также добавляет</translation>
     </message>
     <message>
         <source>Click removes from the mask. Alt or right-click also subtracts</source>
-        <translation type="unfinished"></translation>
+        <translation>Клик убирает из маски. Alt или правый клик также вычитает</translation>
     </message>
     <message>
         <source>%1 brush: %2 % size, %3 % hardness</source>
-        <translation type="unfinished"></translation>
+        <translation>Кисть «%1»: размер %2 %, жёсткость %3 %</translation>
     </message>
     <message>
         <source>Size</source>
@@ -17438,11 +17442,11 @@
     </message>
     <message>
         <source>Smoothing</source>
-        <translation type="unfinished">Сглаживание</translation>
+        <translation>Сглаживание</translation>
     </message>
     <message>
         <source>Brush smoothing</source>
-        <translation type="unfinished"></translation>
+        <translation>Сглаживание кисти</translation>
     </message>
     <message>
         <source>Paint</source>
@@ -17462,7 +17466,7 @@
     </message>
     <message>
         <source>Fill closed loops</source>
-        <translation type="unfinished"></translation>
+        <translation>Заливать замкнутые контуры</translation>
     </message>
     <message>
         <source>Pressure changes size</source>
@@ -17570,7 +17574,7 @@
     </message>
     <message>
         <source>Needs AI Engine</source>
-        <translation type="unfinished"></translation>
+        <translation>Требуется ИИ-движок</translation>
     </message>
     <message>
         <source>Invert</source>
@@ -17694,47 +17698,47 @@
     </message>
     <message>
         <source>Remove background</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить фон</translation>
     </message>
     <message>
         <source>Move and reshape masks you have already drawn.</source>
-        <translation type="unfinished"></translation>
+        <translation>Перемещайте и изменяйте форму уже нарисованных масок.</translation>
     </message>
     <message>
         <source>Draw a rectangular mask to keep or hide a box-shaped area.</source>
-        <translation type="unfinished"></translation>
+        <translation>Нарисуйте прямоугольную маску, чтобы оставить или скрыть прямоугольную область.</translation>
     </message>
     <message>
         <source>Draw an oval mask, such as a spotlight or a vignette.</source>
-        <translation type="unfinished"></translation>
+        <translation>Нарисуйте овальную маску, например для прожектора или виньетки.</translation>
     </message>
     <message>
         <source>Click out a shape point by point for precise edges.</source>
-        <translation type="unfinished"></translation>
+        <translation>Расставьте фигуру по точкам для точных контуров.</translation>
     </message>
     <message>
         <source>Paint the mask by hand and fix the edges.</source>
-        <translation type="unfinished"></translation>
+        <translation>Нарисуйте маску вручную и подправьте края.</translation>
     </message>
     <message>
         <source>Draw around an object freehand to select it.</source>
-        <translation type="unfinished"></translation>
+        <translation>Обведите объект от руки, чтобы выделить его.</translation>
     </message>
     <message>
         <source>Click along an edge and it snaps to the outline.</source>
-        <translation type="unfinished"></translation>
+        <translation>Щёлкайте вдоль края — линия прилипнет к контуру.</translation>
     </message>
     <message>
         <source>Click a colour to select all similar pixels next to it.</source>
-        <translation type="unfinished"></translation>
+        <translation>Нажмите на цвет, чтобы выделить все похожие пиксели рядом с ним.</translation>
     </message>
     <message>
         <source>Click what you want and AI finds its outline. Use it to remove a background.</source>
-        <translation type="unfinished"></translation>
+        <translation>Нажмите на нужный объект, и ИИ найдёт его контур. Используйте для удаления фона.</translation>
     </message>
     <message>
         <source>Pin a point to something moving so a mask or object can follow it.</source>
-        <translation type="unfinished"></translation>
+        <translation>Прикрепите точку к движущемуся объекту, чтобы маска или объект следовали за ним.</translation>
     </message>
     <message>
         <source>Subtract</source>
@@ -17893,7 +17897,7 @@
     </message>
     <message>
         <source>Draw &amp; track ↗</source>
-        <translation type="unfinished"></translation>
+        <translation>Рисование и трекинг ↗</translation>
     </message>
     <message>
         <source>Rectangle</source>
@@ -17937,11 +17941,11 @@
     </message>
     <message>
         <source>Reset mask</source>
-        <translation type="unfinished"></translation>
+        <translation>Сбросить маску</translation>
     </message>
     <message>
         <source>Restore the default mask settings without deleting the mask</source>
-        <translation type="unfinished"></translation>
+        <translation>Восстановить настройки маски по умолчанию без удаления маски</translation>
     </message>
     <message>
         <source>Remove cutout layer</source>
@@ -18036,7 +18040,7 @@
     </message>
     <message>
         <source>Remove background…</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить фон…</translation>
     </message>
     <message>
         <source>Trace the subject and pin the result as a mask layer</source>
@@ -18044,7 +18048,7 @@
     </message>
     <message>
         <source>Select a video or image clip first</source>
-        <translation type="unfinished"></translation>
+        <translation>Сначала выберите видео- или фотоклип</translation>
     </message>
     <message>
         <source>Download people cutout (about 20 MB)</source>
@@ -18234,7 +18238,7 @@
     </message>
     <message>
         <source>Preview and trim…</source>
-        <translation type="unfinished"></translation>
+        <translation>Предпросмотр и обрезка…</translation>
     </message>
     <message>
         <source>Rename…</source>
@@ -18246,30 +18250,30 @@
     </message>
     <message>
         <source>Reload from disk</source>
-        <translation type="unfinished"></translation>
+        <translation>Перезагрузить с диска</translation>
     </message>
     <message>
         <source>Couldn’t reload this media. It may not be a file on disk, or is already being read.</source>
-        <translation type="unfinished"></translation>
+        <translation>Не удалось перезагрузить этот медиафайл. Возможно, это не файл на диске, или он уже считывается.</translation>
     </message>
     <message>
         <source>Prepare in Source Lab…</source>
-        <translation type="unfinished"></translation>
+        <translation>Подготовить в Source Lab…</translation>
     </message>
     <message>
         <source>Save a copy…</source>
-        <translation type="unfinished"></translation>
+        <translation>Сохранить копию…</translation>
     </message>
     <message>
         <source>Playback</source>
-        <translation type="unfinished">Воспроизведение</translation>
+        <translation>Воспроизведение</translation>
     </message>
     <message numerus="yes">
         <source>Convert %n clips to Apple ProRes 422…</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Преобразовать %n клип в Apple ProRes 422…</numerusform>
+            <numerusform>Преобразовать %n клипа в Apple ProRes 422…</numerusform>
+            <numerusform>Преобразовать %n клипов в Apple ProRes 422…</numerusform>
         </translation>
     </message>
     <message>
@@ -18330,7 +18334,7 @@
     </message>
     <message>
         <source>Convert to Apple ProRes 422…</source>
-        <translation type="unfinished"></translation>
+        <translation>Преобразовать в Apple ProRes 422…</translation>
     </message>
     <message>
         <source>Convert to edit-friendly format</source>
@@ -18422,19 +18426,19 @@
     </message>
     <message>
         <source>Search by sound, e.g. heavy rain</source>
-        <translation type="unfinished"></translation>
+        <translation>Поиск по звуку, напр. сильный дождь</translation>
     </message>
     <message>
         <source>Search by sound</source>
-        <translation type="unfinished"></translation>
+        <translation>Поиск по звуку</translation>
     </message>
     <message>
         <source>Search by sound needs the audio tagging add-on. Click to get it.</source>
-        <translation type="unfinished"></translation>
+        <translation>Для поиска по звуку требуется дополнение тегирования аудио. Нажмите, чтобы установить.</translation>
     </message>
     <message>
         <source>Clear search</source>
-        <translation type="unfinished">Очистить поиск</translation>
+        <translation>Очистить поиск</translation>
     </message>
     <message>
         <source>Expand all</source>
@@ -18478,19 +18482,19 @@
     </message>
     <message>
         <source>Listening to the bin…</source>
-        <translation type="unfinished"></translation>
+        <translation>Прослушивание медиатеки…</translation>
     </message>
     <message>
         <source>Type a sound, like heavy rain or applause, and press Enter.</source>
-        <translation type="unfinished"></translation>
+        <translation>Введите звук, например «сильный дождь» или «аплодисменты», и нажмите Enter.</translation>
     </message>
     <message>
         <source>Not a sound Drift knows. Closest: %1</source>
-        <translation type="unfinished">Неизвестный звук для Drift. Ближайший: %1</translation>
+        <translation>Неизвестный звук для Drift. Ближайший: %1</translation>
     </message>
     <message>
         <source>Nothing in the bin sounds like that.</source>
-        <translation type="unfinished"></translation>
+        <translation>В медиатеке нет ничего с таким звучанием.</translation>
     </message>
     <message>
         <source>Drag media here, or import more.</source>
@@ -18501,15 +18505,15 @@
     <name>MediaAssetsViewToolbar</name>
     <message>
         <source>Switch to list view</source>
-        <translation type="unfinished"></translation>
+        <translation>Переключить на вид списком</translation>
     </message>
     <message>
         <source>Switch to tree view</source>
-        <translation type="unfinished"></translation>
+        <translation>Переключить на вид деревом</translation>
     </message>
     <message>
         <source>Switch to grid view</source>
-        <translation type="unfinished"></translation>
+        <translation>Переключить на вид сеткой</translation>
     </message>
     <message>
         <source>Grid view</source>
@@ -18624,31 +18628,31 @@
     </message>
     <message>
         <source>Another conversion or media edit is currently running</source>
-        <translation type="unfinished"></translation>
+        <translation>Сейчас выполняется другая конвертация или редактирование медиа</translation>
     </message>
     <message>
         <source>Could not create the folder %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Не удалось создать папку %1</translation>
     </message>
     <message>
         <source>Those clips are already Apple ProRes</source>
-        <translation type="unfinished"></translation>
+        <translation>Эти клипы уже в формате Apple ProRes</translation>
     </message>
     <message>
         <source>No valid video files to transcode</source>
-        <translation type="unfinished"></translation>
+        <translation>Нет подходящих видеофайлов для перекодирования</translation>
     </message>
     <message numerus="yes">
         <source>Transcoded %n clip(s) to Apple ProRes 422 and relinked</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n клип перекодирован в Apple ProRes 422 и переподключён</numerusform>
+            <numerusform>%n клипа перекодированы в Apple ProRes 422 и переподключены</numerusform>
+            <numerusform>%n клипов перекодированы в Apple ProRes 422 и переподключены</numerusform>
         </translation>
     </message>
     <message>
         <source>ProRes transcoding failed</source>
-        <translation type="unfinished"></translation>
+        <translation>Ошибка перекодирования в ProRes</translation>
     </message>
     <message>
         <source>The project was closed before the replace landed</source>
@@ -18704,27 +18708,27 @@
     </message>
     <message>
         <source>Transcoding to Apple ProRes 422 (%1/%2)…</source>
-        <translation type="unfinished"></translation>
+        <translation>Перекодирование в Apple ProRes 422 (%1/%2)…</translation>
     </message>
     <message numerus="yes">
         <source>ProRes transcoding cancelled after %n clip(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Перекодирование в ProRes отменено после %n клипа</numerusform>
+            <numerusform>Перекодирование в ProRes отменено после %n клипов</numerusform>
+            <numerusform>Перекодирование в ProRes отменено после %n клипов</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>Transcoded %n clip(s) to Apple ProRes 422, %1 failed</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Перекодирован %n клип в Apple ProRes 422, с ошибкой: %1</numerusform>
+            <numerusform>Перекодировано %n клипа в Apple ProRes 422, с ошибкой: %1</numerusform>
+            <numerusform>Перекодировано %n клипов в Apple ProRes 422, с ошибкой: %1</numerusform>
         </translation>
     </message>
     <message>
         <source>ProRes transcoding failed: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Ошибка перекодирования в ProRes: %1</translation>
     </message>
     <message>
         <source>Could not refresh “%1”: %2</source>
@@ -18869,11 +18873,11 @@
     </message>
     <message>
         <source>Auto-fit</source>
-        <translation type="unfinished"></translation>
+        <translation>Автовписывание</translation>
     </message>
     <message>
         <source>The crop box shrinks to stay inside the straightened picture</source>
-        <translation type="unfinished"></translation>
+        <translation>Рамка обрезки сжимается, чтобы оставаться внутри выровненного изображения</translation>
     </message>
     <message>
         <source>Pause</source>
@@ -19023,87 +19027,87 @@
     <name>MidiProtocol</name>
     <message>
         <source>Mackie Control</source>
-        <translation type="unfinished"></translation>
+        <translation>Mackie Control</translation>
     </message>
     <message>
         <source>HUI</source>
-        <translation type="unfinished"></translation>
+        <translation>HUI</translation>
     </message>
     <message>
         <source>Generic MIDI</source>
-        <translation type="unfinished"></translation>
+        <translation>Обычный MIDI</translation>
     </message>
     <message>
         <source>Bank left</source>
-        <translation type="unfinished"></translation>
+        <translation>Банк влево</translation>
     </message>
     <message>
         <source>Bank right</source>
-        <translation type="unfinished"></translation>
+        <translation>Банк вправо</translation>
     </message>
     <message>
         <source>Rewind</source>
-        <translation type="unfinished"></translation>
+        <translation>Перемотка назад</translation>
     </message>
     <message>
         <source>Fast forward</source>
-        <translation type="unfinished"></translation>
+        <translation>Перемотка вперёд</translation>
     </message>
     <message>
         <source>Stop</source>
-        <translation type="unfinished">Остановить</translation>
+        <translation>Остановить</translation>
     </message>
     <message>
         <source>Play</source>
-        <translation type="unfinished">Воспроизвести</translation>
+        <translation>Воспроизвести</translation>
     </message>
     <message>
         <source>Record</source>
-        <translation type="unfinished"></translation>
+        <translation>Запись</translation>
     </message>
     <message>
         <source>Cursor up</source>
-        <translation type="unfinished"></translation>
+        <translation>Курсор вверх</translation>
     </message>
     <message>
         <source>Cursor down</source>
-        <translation type="unfinished"></translation>
+        <translation>Курсор вниз</translation>
     </message>
     <message>
         <source>Cursor left</source>
-        <translation type="unfinished"></translation>
+        <translation>Курсор влево</translation>
     </message>
     <message>
         <source>Cursor right</source>
-        <translation type="unfinished"></translation>
+        <translation>Курсор вправо</translation>
     </message>
     <message>
         <source>Zoom</source>
-        <translation type="unfinished">Масштаб</translation>
+        <translation>Масштаб</translation>
     </message>
     <message>
         <source>Scrub</source>
-        <translation type="unfinished"></translation>
+        <translation>Скраббинг</translation>
     </message>
     <message>
         <source>Rec %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Зап. %1</translation>
     </message>
     <message>
         <source>Solo %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Соло %1</translation>
     </message>
     <message>
         <source>Mute %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Без зв. %1</translation>
     </message>
     <message>
         <source>Select %1</source>
-        <translation type="unfinished">Выбрать %1</translation>
+        <translation>Выбрать %1</translation>
     </message>
     <message>
         <source>V-pot press %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Нажатие V-pot %1</translation>
     </message>
 </context>
 <context>
@@ -19191,7 +19195,7 @@
     </message>
     <message>
         <source>%1 volume</source>
-        <translation type="unfinished">Громкость: %1</translation>
+        <translation>Громкость: %1</translation>
     </message>
 </context>
 <context>
@@ -19595,73 +19599,73 @@
     <name>NodeGraphEditor</name>
     <message>
         <source>Zoom out</source>
-        <translation type="unfinished"></translation>
+        <translation>Уменьшить</translation>
     </message>
     <message>
         <source>Zoom in</source>
-        <translation type="unfinished"></translation>
+        <translation>Увеличить</translation>
     </message>
     <message>
         <source>Fit all</source>
-        <translation type="unfinished"></translation>
+        <translation>Вписать всё</translation>
     </message>
     <message>
         <source>Minimap</source>
-        <translation type="unfinished"></translation>
+        <translation>Миникарта</translation>
     </message>
     <message>
         <source>Add node…</source>
-        <translation type="unfinished"></translation>
+        <translation>Добавить узел…</translation>
     </message>
     <message>
         <source>Paste</source>
-        <translation type="unfinished">Вставить</translation>
+        <translation>Вставить</translation>
     </message>
     <message>
         <source>Disconnect</source>
-        <translation type="unfinished"></translation>
+        <translation>Разъединить</translation>
     </message>
     <message>
         <source>Select all</source>
-        <translation type="unfinished">Выбрать все</translation>
+        <translation>Выбрать все</translation>
     </message>
     <message>
         <source>Undo</source>
-        <translation type="unfinished">Отменить</translation>
+        <translation>Отменить</translation>
     </message>
     <message>
         <source>Redo</source>
-        <translation type="unfinished">Повторить</translation>
+        <translation>Повторить</translation>
     </message>
     <message>
         <source>Open inspector</source>
-        <translation type="unfinished"></translation>
+        <translation>Открыть инспектор</translation>
     </message>
     <message>
         <source>Copy</source>
-        <translation type="unfinished">Копировать</translation>
+        <translation>Копировать</translation>
     </message>
     <message>
         <source>Duplicate</source>
-        <translation type="unfinished">Дублировать</translation>
+        <translation>Дублировать</translation>
     </message>
     <message>
         <source>Delete</source>
-        <translation type="unfinished">Удалить</translation>
+        <translation>Удалить</translation>
     </message>
 </context>
 <context>
     <name>NodeInputControl</name>
     <message>
         <source>Randomize</source>
-        <translation type="unfinished"></translation>
+        <translation>Случайно</translation>
     </message>
 </context>
 <context>
     <name>NodeMinimap</name>
     <message>
         <source>Empty</source>
-        <translation type="unfinished"></translation>
+        <translation>Пусто</translation>
     </message>
 </context>
 <context>
@@ -19672,11 +19676,11 @@
     </message>
     <message>
         <source>Copied</source>
-        <translation type="unfinished">Скопировано</translation>
+        <translation>Скопировано</translation>
     </message>
     <message>
         <source>Copy message</source>
-        <translation type="unfinished"></translation>
+        <translation>Копировать сообщение</translation>
     </message>
 </context>
 <context>
@@ -19695,11 +19699,11 @@
     </message>
     <message>
         <source>No notifications yet</source>
-        <translation type="unfinished"></translation>
+        <translation>Уведомлений пока нет</translation>
     </message>
     <message>
         <source>Messages about exports, downloads and errors show up here.</source>
-        <translation type="unfinished"></translation>
+        <translation>Здесь появляются сообщения об экспорте, загрузках и ошибках.</translation>
     </message>
 </context>
 <context>
@@ -19966,151 +19970,151 @@
     <name>PathActionChips</name>
     <message>
         <source>Pen</source>
-        <translation type="unfinished"></translation>
+        <translation>Перо</translation>
     </message>
     <message>
         <source>Open path</source>
-        <translation type="unfinished"></translation>
+        <translation>Разомкнуть контур</translation>
     </message>
     <message>
         <source>Close path</source>
-        <translation type="unfinished"></translation>
+        <translation>Замкнуть контур</translation>
     </message>
     <message>
         <source>Done</source>
-        <translation type="unfinished">Готово</translation>
+        <translation>Готово</translation>
     </message>
 </context>
 <context>
     <name>PathEditSession</name>
     <message>
         <source>Close path</source>
-        <translation type="unfinished"></translation>
+        <translation>Замкнуть контур</translation>
     </message>
     <message>
         <source>Move point</source>
-        <translation type="unfinished"></translation>
+        <translation>Переместить точку</translation>
     </message>
     <message>
         <source>Edit handle</source>
-        <translation type="unfinished"></translation>
+        <translation>Изменить маркер</translation>
     </message>
     <message>
         <source>Bend segment</source>
-        <translation type="unfinished"></translation>
+        <translation>Изогнуть сегмент</translation>
     </message>
     <message>
         <source>Move path</source>
-        <translation type="unfinished"></translation>
+        <translation>Переместить контур</translation>
     </message>
     <message>
         <source>Add point</source>
-        <translation type="unfinished">Добавить точку</translation>
+        <translation>Добавить точку</translation>
     </message>
     <message>
         <source>Convert point</source>
-        <translation type="unfinished"></translation>
+        <translation>Преобразовать точку</translation>
     </message>
     <message>
         <source>Delete point</source>
-        <translation type="unfinished">Удалить точку</translation>
+        <translation>Удалить точку</translation>
     </message>
     <message>
         <source>Change point type</source>
-        <translation type="unfinished"></translation>
+        <translation>Изменить тип точки</translation>
     </message>
     <message>
         <source>Change path</source>
-        <translation type="unfinished"></translation>
+        <translation>Изменить контур</translation>
     </message>
     <message>
         <source>Remove point</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить точку</translation>
     </message>
 </context>
 <context>
     <name>PathEditor</name>
     <message>
         <source>Nudge points</source>
-        <translation type="unfinished"></translation>
+        <translation>Сдвинуть точки</translation>
     </message>
     <message>
         <source>Tap for a corner point, drag for a smooth one. Tap the first point to close.</source>
-        <translation type="unfinished"></translation>
+        <translation>Нажмите для угловой точки, потяните для плавной. Нажмите на первую точку, чтобы замкнуть.</translation>
     </message>
     <message>
         <source>Click for a corner point, drag for a smooth one. Shift snaps to 45 degrees. Click the first point to close, Enter to finish, Esc to cancel.</source>
-        <translation type="unfinished"></translation>
+        <translation>Щёлкните для угловой точки, потяните для плавной. Shift привязывает к 45°. Щёлкните по первой точке для замыкания, Enter для завершения, Esc для отмены.</translation>
     </message>
     <message>
         <source>Click or drag to extend the path. Enter or Esc ends it, Backspace removes the last point.</source>
-        <translation type="unfinished"></translation>
+        <translation>Щёлкните или потяните, чтобы продлить контур. Enter или Esc завершают, Backspace удаляет последнюю точку.</translation>
     </message>
     <message>
         <source>Drag points and handles. Tap an edge to add a point, hold a point for more.</source>
-        <translation type="unfinished"></translation>
+        <translation>Перетаскивайте точки и маркеры. Нажмите на край, чтобы добавить точку, удерживайте точку для доп. действий.</translation>
     </message>
     <message>
         <source>Drag points and handles. Click an edge to add a point, Alt-click a point to switch corner and smooth, Alt-drag a handle to break it, Delete heals.</source>
-        <translation type="unfinished"></translation>
+        <translation>Перетаскивайте точки и маркеры. Щёлкните по краю для добавления точки, Alt+клик переключает угловую и плавную, Alt+перетаскивание ломает маркер, Delete лечит.</translation>
     </message>
     <message>
         <source>This path is keyframed: edits are stored as a key at the playhead.</source>
-        <translation type="unfinished"></translation>
+        <translation>Этот контур с ключевыми кадрами: правки сохраняются как ключ в позиции курсора.</translation>
     </message>
     <message>
         <source>Move the playhead over the selected clip</source>
-        <translation type="unfinished">Переместите курсор на выбранный клип</translation>
+        <translation>Переместите курсор на выбранный клип</translation>
     </message>
 </context>
 <context>
     <name>PathPointBar</name>
     <message>
         <source>Delete</source>
-        <translation type="unfinished">Удалить</translation>
+        <translation>Удалить</translation>
     </message>
     <message>
         <source>Smooth</source>
-        <translation type="unfinished"></translation>
+        <translation>Плавная</translation>
     </message>
     <message>
         <source>Corner</source>
-        <translation type="unfinished"></translation>
+        <translation>Угловая</translation>
     </message>
     <message>
         <source>Break handles</source>
-        <translation type="unfinished"></translation>
+        <translation>Сломать маркеры</translation>
     </message>
     <message>
         <source>Heal</source>
-        <translation type="unfinished"></translation>
+        <translation>Восстановить</translation>
     </message>
 </context>
 <context>
     <name>PathPointModeRow</name>
     <message>
         <source>Point type</source>
-        <translation type="unfinished"></translation>
+        <translation>Тип точки</translation>
     </message>
     <message>
         <source>Corner</source>
-        <translation type="unfinished"></translation>
+        <translation>Угловая</translation>
     </message>
     <message>
         <source>Mirrored</source>
-        <translation type="unfinished"></translation>
+        <translation>Зеркальная</translation>
     </message>
     <message>
         <source>Aligned</source>
-        <translation type="unfinished"></translation>
+        <translation>Выровненная</translation>
     </message>
     <message>
         <source>Free</source>
-        <translation type="unfinished">Произвольно</translation>
+        <translation>Произвольно</translation>
     </message>
     <message>
         <source>Smooth</source>
-        <translation type="unfinished"></translation>
+        <translation>Плавная</translation>
     </message>
 </context>
 <context>
@@ -20309,41 +20313,26 @@
     </message>
 </context>
 <context>
-    <name>PortalScreenCapture</name>
-    <message>
-        <source>The desktop refused to share the screen.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The desktop shared nothing to record.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The desktop would not open the screen-sharing stream.</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
     <name>PreferencesController</name>
     <message>
         <source>Choosing a folder isn’t supported on this device.</source>
-        <translation type="unfinished"></translation>
+        <translation>Выбор папки не поддерживается на этом устройстве.</translation>
     </message>
     <message>
         <source>Choose a folder by its full path.</source>
-        <translation type="unfinished"></translation>
+        <translation>Выберите папку по её полному пути.</translation>
     </message>
     <message>
         <source>That folder doesn’t exist.</source>
-        <translation type="unfinished"></translation>
+        <translation>Эта папка не существует.</translation>
     </message>
     <message>
         <source>That is Drift’s own cache. Choose another folder, or pick “In Drift’s cache”.</source>
-        <translation type="unfinished"></translation>
+        <translation>Это собственный кэш Drift. Выберите другую папку или вариант «В кэше Drift».</translation>
     </message>
     <message>
         <source>Drift can’t write to that folder.</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift не может записывать в эту папку.</translation>
     </message>
     <message>
         <source>Faster preview takes effect after you restart Drift.</source>
@@ -20382,7 +20371,7 @@
     <name>Preview3DMode</name>
     <message>
         <source>Mouse looks · W/A/S/D move · Q/E down/up · Shift faster · Wheel speed (%1×) · Esc or click to finish</source>
-        <translation type="unfinished"></translation>
+        <translation>Мышь — обзор · W/A/S/D — движение · Q/E — вниз/вверх · Shift — быстрее · Колесо — скорость (%1×) · Esc или клик — выход</translation>
     </message>
     <message>
         <source>W/A/S/D move · Q/E down/up · Shift faster · Wheel speed (%1×) · Esc or click to finish</source>
@@ -20510,11 +20499,11 @@ If playback stutters, try another.</source>
     <name>PreviewOsdGuidesButton</name>
     <message>
         <source>Guides</source>
-        <translation type="unfinished">Направляющие</translation>
+        <translation>Направляющие</translation>
     </message>
     <message>
         <source>Overlay safe areas and grids so titles and subjects stay framed.</source>
-        <translation type="unfinished"></translation>
+        <translation>Накладывать безопасные зоны и сетки, чтобы заголовки и объекты оставались в кадре.</translation>
     </message>
 </context>
 <context>
@@ -20538,6 +20527,10 @@ If playback stutters, try another.</source>
         <source>Zoom in</source>
         <translation>Увеличить</translation>
     </message>
+    <message>
+        <source>Fit and centre</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>PreviewPanel</name>
@@ -20554,11 +20547,11 @@ If playback stutters, try another.</source>
     <name>PreviewStatusLayer</name>
     <message>
         <source>Stale pre-render</source>
-        <translation type="unfinished"></translation>
+        <translation>Устаревший предрендер</translation>
     </message>
     <message>
         <source>Pre-rendered</source>
-        <translation type="unfinished"></translation>
+        <translation>Предрендерено</translation>
     </message>
     <message>
         <source>Nothing to preview yet</source>
@@ -20918,7 +20911,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Edit package ↗</source>
-        <translation type="unfinished"></translation>
+        <translation>Редактировать пакет ↗</translation>
     </message>
     <message>
         <source>Package</source>
@@ -21166,10 +21159,10 @@ If playback stutters, try another.</source>
     </message>
     <message numerus="yes">
         <source>Relinked %n clip(s) to ProRes transcodes</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n клип переподключён к ProRes-версиям</numerusform>
+            <numerusform>%n клипа переподключены к ProRes-версиям</numerusform>
+            <numerusform>%n клипов переподключены к ProRes-версиям</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -21186,23 +21179,23 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>This project uses %1 effects, transitions or animations that aren’t installed (%2%3) — they won’t show. Open Extras to install them.</source>
-        <translation type="unfinished"></translation>
+        <translation>В этом проекте используются неустановленные эффекты, переходы или анимации (%1: %2%3) — они не будут отображаться. Откройте «Дополнения», чтобы установить их.</translation>
     </message>
     <message>
         <source>Not enough memory to save the project</source>
-        <translation type="unfinished"></translation>
+        <translation>Недостаточно памяти для сохранения проекта</translation>
     </message>
     <message>
         <source>Couldn’t save the project: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Не удалось сохранить проект: %1</translation>
     </message>
     <message>
         <source>Couldn’t save the project</source>
-        <translation type="unfinished"></translation>
+        <translation>Не удалось сохранить проект</translation>
     </message>
     <message>
         <source>Project saved without its undo history: the history was too large to save</source>
-        <translation type="unfinished"></translation>
+        <translation>Проект сохранён без истории отмены: история оказалась слишком большой для сохранения</translation>
     </message>
     <message>
         <source>Couldn’t write %1</source>
@@ -21278,55 +21271,55 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>%1 files open from File › Import/Export…</source>
-        <translation type="unfinished"></translation>
+        <translation>Файлы %1 открываются через Файл › Импорт/Экспорт…</translation>
     </message>
     <message numerus="yes">
         <source>Imported %1 — %n item(s) left out. See Import/Export for details.</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Импортирован %1 — пропущен %n элемент. Подробнее см. в разделе «Импорт/Экспорт».</numerusform>
+            <numerusform>Импортирован %1 — пропущено %n элемента. Подробнее см. в разделе «Импорт/Экспорт».</numerusform>
+            <numerusform>Импортирован %1 — пропущено %n элементов. Подробнее см. в разделе «Импорт/Экспорт».</numerusform>
         </translation>
     </message>
     <message>
         <source>Imported %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Импортирован %1</translation>
     </message>
     <message numerus="yes">
         <source>%n media file(s) could not be found.</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Не удалось найти %n медиафайл.</numerusform>
+            <numerusform>Не удалось найти %n медиафайла.</numerusform>
+            <numerusform>Не удалось найти %n медиафайлов.</numerusform>
         </translation>
     </message>
     <message>
         <source>%1 isn’t a project folder (there is no project.json in it)</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 не является папкой проекта (в ней отсутствует project.json)</translation>
     </message>
     <message numerus="yes">
         <source>Project folder loaded, but %n media file(s) could not be found</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Папка проекта загружена, но не удалось найти %n медиафайл</numerusform>
+            <numerusform>Папка проекта загружена, но не удалось найти %n медиафайла</numerusform>
+            <numerusform>Папка проекта загружена, но не удалось найти %n медиафайлов</numerusform>
         </translation>
     </message>
     <message>
         <source>Project folder loaded</source>
-        <translation type="unfinished"></translation>
+        <translation>Папка проекта загружена</translation>
     </message>
     <message>
         <source>Detach generated items</source>
-        <translation type="unfinished"></translation>
+        <translation>Отсоединить сгенерированные элементы</translation>
     </message>
     <message>
         <source>Detach clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Отсоединить клип</translation>
     </message>
     <message>
         <source>Exported %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Экспортировано: %1</translation>
     </message>
     <message>
         <source>No recovery file found</source>
@@ -21345,121 +21338,121 @@ If playback stutters, try another.</source>
     <name>ProjectFolderBanner</name>
     <message>
         <source>Project folder — %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Папка проекта — %1</translation>
     </message>
     <message>
         <source>Dismiss</source>
-        <translation type="unfinished">Закрыть</translation>
+        <translation>Закрыть</translation>
     </message>
 </context>
 <context>
     <name>ProjectFolderController</name>
     <message>
         <source>%1 was changed on disk while you edited it; the version on disk was kept and yours is in .drift/conflicts</source>
-        <translation type="unfinished"></translation>
+        <translation>Файл %1 был изменён на диске во время вашего редактирования; версия с диска сохранена, а ваша помещена в .drift/conflicts</translation>
     </message>
     <message numerus="yes">
         <source> and %n more</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform> и ещё %n</numerusform>
+            <numerusform> и ещё %n</numerusform>
+            <numerusform> и ещё %n</numerusform>
         </translation>
     </message>
     <message>
         <source>The project folder has no project.json (moved or deleted?)</source>
-        <translation type="unfinished"></translation>
+        <translation>В папке проекта отсутствует project.json (перемещена или удалена?)</translation>
     </message>
     <message>
         <source>External edit: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Внешняя правка: %1</translation>
     </message>
     <message>
         <source>Template render finished</source>
-        <translation type="unfinished"></translation>
+        <translation>Рендеринг шаблона завершён</translation>
     </message>
     <message>
         <source>Template render failed</source>
-        <translation type="unfinished"></translation>
+        <translation>Ошибка рендеринга шаблона</translation>
     </message>
     <message>
         <source>Could not start the renderer</source>
-        <translation type="unfinished"></translation>
+        <translation>Не удалось запустить рендерер</translation>
     </message>
     <message>
         <source>Rendering a template needs a desktop build</source>
-        <translation type="unfinished"></translation>
+        <translation>Для рендеринга шаблона требуется настольная сборка</translation>
     </message>
     <message>
         <source>%1 already exists and isn’t empty</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 уже существует и не пуста</translation>
     </message>
     <message>
         <source>Saved as project folder %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Сохранено как папка проекта %1</translation>
     </message>
 </context>
 <context>
     <name>ProjectHealthDialog</name>
     <message>
         <source>Missing media</source>
-        <translation type="unfinished"></translation>
+        <translation>Отсутствующий медиафайл</translation>
     </message>
     <message>
         <source>Missing asset</source>
-        <translation type="unfinished"></translation>
+        <translation>Отсутствующий ресурс</translation>
     </message>
     <message>
         <source>Asset mismatch</source>
-        <translation type="unfinished"></translation>
+        <translation>Несоответствие ресурса</translation>
     </message>
     <message>
         <source>Past end of media</source>
-        <translation type="unfinished"></translation>
+        <translation>За пределами медиафайла</translation>
     </message>
     <message>
         <source>Orphaned effect</source>
-        <translation type="unfinished"></translation>
+        <translation>Потерянный эффект</translation>
     </message>
     <message>
         <source>Broken link</source>
-        <translation type="unfinished"></translation>
+        <translation>Разорванная ссылка</translation>
     </message>
     <message>
         <source>Dangling transition</source>
-        <translation type="unfinished"></translation>
+        <translation>Висячий переход</translation>
     </message>
     <message>
         <source>Empty lane</source>
-        <translation type="unfinished"></translation>
+        <translation>Пустая полоса</translation>
     </message>
     <message>
         <source>Overlap</source>
-        <translation type="unfinished">Наложение</translation>
+        <translation>Наложение</translation>
     </message>
     <message>
         <source>Unused asset</source>
-        <translation type="unfinished"></translation>
+        <translation>Неиспользуемый ресурс</translation>
     </message>
     <message>
         <source>Project health</source>
-        <translation type="unfinished"></translation>
+        <translation>Состояние проекта</translation>
     </message>
     <message>
         <source>Close</source>
-        <translation type="unfinished">Закрыть</translation>
+        <translation>Закрыть</translation>
     </message>
     <message numerus="yes">
         <source>Relinked %n file(s), %1 still missing</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Переподключён %n файл, всё ещё отсутствует: %1</numerusform>
+            <numerusform>Переподключено %n файла, всё ещё отсутствует: %1</numerusform>
+            <numerusform>Переподключено %n файлов, всё ещё отсутствует: %1</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>Relinked %n file(s)</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>Перепривязан %n файл</numerusform>
             <numerusform>Перепривязано %n файла</numerusform>
             <numerusform>Перепривязано %n файлов</numerusform>
@@ -21467,87 +21460,87 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Search folder for missing media</source>
-        <translation type="unfinished"></translation>
+        <translation>Искать отсутствующие медиафайлы в папке</translation>
     </message>
     <message>
         <source>Remove unused assets</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить неиспользуемые ресурсы</translation>
     </message>
     <message>
         <source>Remove</source>
-        <translation type="unfinished">Удалить</translation>
+        <translation>Удалить</translation>
     </message>
     <message numerus="yes">
         <source>Removed %n asset(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Удалён %n ресурс</numerusform>
+            <numerusform>Удалено %n ресурса</numerusform>
+            <numerusform>Удалено %n ресурсов</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>These %n asset(s) are not used by any clip. Removing them can be undone.</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Этот %n ресурс не используется ни в одном клипе. Удаление можно отменить.</numerusform>
+            <numerusform>Эти %n ресурса не используются ни в одном клипе. Удаление можно отменить.</numerusform>
+            <numerusform>Эти %n ресурсов не используются ни в одном клипе. Удаление можно отменить.</numerusform>
         </translation>
     </message>
     <message>
         <source>Relink folder</source>
-        <translation type="unfinished"></translation>
+        <translation>Переподключить папку</translation>
     </message>
     <message>
         <source>Relink</source>
-        <translation type="unfinished">Перепривязать</translation>
+        <translation>Перепривязать</translation>
     </message>
     <message>
         <source>Missing files under the old folder are pointed at the same place under the new one.</source>
-        <translation type="unfinished"></translation>
+        <translation>Отсутствующие файлы в старой папке перенаправляются по тому же пути в новой папке.</translation>
     </message>
     <message>
         <source>Old folder</source>
-        <translation type="unfinished"></translation>
+        <translation>Старая папка</translation>
     </message>
     <message>
         <source>D:/footage</source>
-        <translation type="unfinished"></translation>
+        <translation>D:/footage</translation>
     </message>
     <message>
         <source>New folder</source>
-        <translation type="unfinished">Новая папка</translation>
+        <translation>Новая папка</translation>
     </message>
     <message>
         <source>Browse…</source>
-        <translation type="unfinished"></translation>
+        <translation>Обзор…</translation>
     </message>
     <message>
         <source>No problems found.</source>
-        <translation type="unfinished"></translation>
+        <translation>Проблем не обнаружено.</translation>
     </message>
     <message numerus="yes">
         <source>%n finding(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n проблема</numerusform>
+            <numerusform>%n проблемы</numerusform>
+            <numerusform>%n проблем</numerusform>
         </translation>
     </message>
     <message>
         <source>(first %1 listed)</source>
-        <translation type="unfinished"></translation>
+        <translation>(показаны первые %1)</translation>
     </message>
     <message>
         <source>Remove unused assets…</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить неиспользуемые ресурсы…</translation>
     </message>
     <message>
         <source>Relink folder…</source>
-        <translation type="unfinished"></translation>
+        <translation>Переподключить папку…</translation>
     </message>
     <message>
         <source>Search folder for missing media…</source>
-        <translation type="unfinished"></translation>
+        <translation>Искать отсутствующие медиафайлы в папке…</translation>
     </message>
 </context>
 <context>
@@ -21671,47 +21664,47 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Select a clip to…</source>
-        <translation type="unfinished"></translation>
+        <translation>Выберите клип, чтобы…</translation>
     </message>
     <message>
         <source>Captions</source>
-        <translation type="unfinished"></translation>
+        <translation>Субтитры</translation>
     </message>
     <message>
         <source>Open the subtitle cues to generate or edit captions</source>
-        <translation type="unfinished"></translation>
+        <translation>Откройте реплики субтитров для создания или редактирования титров</translation>
     </message>
     <message>
         <source>Speed</source>
-        <translation type="unfinished">Скорость</translation>
+        <translation>Скорость</translation>
     </message>
     <message>
         <source>Select the clip at the playhead and open its Speed tab</source>
-        <translation type="unfinished"></translation>
+        <translation>Выбрать клип в позиции курсора и открыть его вкладку «Скорость»</translation>
     </message>
     <message>
         <source>Look</source>
-        <translation type="unfinished"></translation>
+        <translation>Стиль</translation>
     </message>
     <message>
         <source>Select the clip at the playhead and open its Effects tab</source>
-        <translation type="unfinished"></translation>
+        <translation>Выбрать клип в позиции курсора и открыть его вкладку «Эффекты»</translation>
     </message>
     <message>
         <source>Text</source>
-        <translation type="unfinished">Текст</translation>
+        <translation>Текст</translation>
     </message>
     <message>
         <source>Select the clip at the playhead and open its Text tab</source>
-        <translation type="unfinished"></translation>
+        <translation>Выбрать клип в позиции курсора и открыть его вкладку «Текст»</translation>
     </message>
     <message>
         <source>Background</source>
-        <translation type="unfinished">Фон</translation>
+        <translation>Фон</translation>
     </message>
     <message>
         <source>Open Masking to remove or replace the background</source>
-        <translation type="unfinished"></translation>
+        <translation>Открыть «Маски» для удаления или замены фона</translation>
     </message>
 </context>
 <context>
@@ -21722,7 +21715,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Name, notes and basic details of the clip.</source>
-        <translation type="unfinished"></translation>
+        <translation>Название, заметки и основные сведения о клипе.</translation>
     </message>
     <message>
         <source>Text</source>
@@ -21730,7 +21723,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Edit the words, font, colour and animation.</source>
-        <translation type="unfinished"></translation>
+        <translation>Редактируйте текст, шрифт, цвет и анимацию.</translation>
     </message>
     <message>
         <source>Shape</source>
@@ -21738,7 +21731,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Fill, outline and corners of the shape.</source>
-        <translation type="unfinished"></translation>
+        <translation>Заливка, контур и углы фигуры.</translation>
     </message>
     <message>
         <source>Motion</source>
@@ -21746,7 +21739,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Edit the animated vector graphic.</source>
-        <translation type="unfinished"></translation>
+        <translation>Редактируйте анимированную векторную графику.</translation>
     </message>
     <message>
         <source>3D Model</source>
@@ -21754,7 +21747,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Position and light the 3D model.</source>
-        <translation type="unfinished"></translation>
+        <translation>Расположение и освещение 3D-модели.</translation>
     </message>
     <message>
         <source>PDF</source>
@@ -21762,7 +21755,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Choose the pages to show.</source>
-        <translation type="unfinished"></translation>
+        <translation>Выберите страницы для показа.</translation>
     </message>
     <message>
         <source>Procedural</source>
@@ -21770,15 +21763,15 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Adjust the generated visual.</source>
-        <translation type="unfinished"></translation>
+        <translation>Настройте сгенерированный визуал.</translation>
     </message>
     <message>
         <source>Generator</source>
-        <translation type="unfinished"></translation>
+        <translation>Генератор</translation>
     </message>
     <message>
         <source>Adjust the generated picture.</source>
-        <translation type="unfinished"></translation>
+        <translation>Настройте сгенерированное изображение.</translation>
     </message>
     <message>
         <source>Subtitles</source>
@@ -21786,7 +21779,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Edit caption lines and their timing.</source>
-        <translation type="unfinished"></translation>
+        <translation>Редактируйте строки субтитров и их тайминг.</translation>
     </message>
     <message>
         <source>Transform</source>
@@ -21794,7 +21787,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Move, scale, rotate and crop the clip on the canvas.</source>
-        <translation type="unfinished"></translation>
+        <translation>Перемещайте, масштабируйте, поворачивайте и обрезайте клип на холсте.</translation>
     </message>
     <message>
         <source>Camera</source>
@@ -21802,7 +21795,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Pan, zoom and move the viewpoint.</source>
-        <translation type="unfinished"></translation>
+        <translation>Панорамируйте, масштабируйте и перемещайте точку обзора.</translation>
     </message>
     <message>
         <source>Stabilization</source>
@@ -21810,7 +21803,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Smooth out shaky handheld footage.</source>
-        <translation type="unfinished"></translation>
+        <translation>Сгладьте тряску при съёмке с рук.</translation>
     </message>
     <message>
         <source>Animation</source>
@@ -21818,7 +21811,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Add intro, outro and looping motion.</source>
-        <translation type="unfinished"></translation>
+        <translation>Добавьте появление, исчезновение и зацикленное движение.</translation>
     </message>
     <message>
         <source>Audio</source>
@@ -21826,7 +21819,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Volume, fades, noise removal and ducking.</source>
-        <translation type="unfinished"></translation>
+        <translation>Громкость, затухания, шумоподавление и приглушение.</translation>
     </message>
     <message>
         <source>Speed</source>
@@ -21834,7 +21827,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Slow down, speed up, reverse or ramp the speed.</source>
-        <translation type="unfinished"></translation>
+        <translation>Замедляйте, ускоряйте, разворачивайте или настраивайте кривую скорости.</translation>
     </message>
     <message>
         <source>Blending</source>
@@ -21842,7 +21835,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Opacity and how the clip mixes with layers below.</source>
-        <translation type="unfinished"></translation>
+        <translation>Непрозрачность и режим наложения клипа на нижележащие слои.</translation>
     </message>
     <message>
         <source>Masks</source>
@@ -21850,7 +21843,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Show only part of the clip, or remove its background.</source>
-        <translation type="unfinished"></translation>
+        <translation>Покажите только часть клипа или удалите фон.</translation>
     </message>
     <message>
         <source>Effects</source>
@@ -21858,7 +21851,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Filters, blurs and colour looks on this clip.</source>
-        <translation type="unfinished"></translation>
+        <translation>Фильтры, размытия и цветовые стили этого клипа.</translation>
     </message>
     <message>
         <source>Audio FX</source>
@@ -21866,7 +21859,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Echo, EQ and other sound effects.</source>
-        <translation type="unfinished"></translation>
+        <translation>Эхо, эквалайзер и другие звуковые эффекты.</translation>
     </message>
     <message>
         <source>Transition</source>
@@ -21874,15 +21867,15 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>How this clip blends into the next one.</source>
-        <translation type="unfinished"></translation>
+        <translation>Как этот клип переходит в следующий.</translation>
     </message>
     <message>
         <source>Move the playhead over a clip first</source>
-        <translation type="unfinished"></translation>
+        <translation>Сначала переместите указатель воспроизведения на клип</translation>
     </message>
     <message>
         <source>The clip at the playhead has no %1 tab</source>
-        <translation type="unfinished"></translation>
+        <translation>У клипа в позиции курсора нет вкладки «%1»</translation>
     </message>
     <message>
         <source>Select a clip to edit its %1</source>
@@ -21909,11 +21902,11 @@ If playback stutters, try another.</source>
     <name>PropertiesSuggestionStrip</name>
     <message>
         <source>Do it</source>
-        <translation type="unfinished"></translation>
+        <translation>Выполнить</translation>
     </message>
     <message>
         <source>Not now</source>
-        <translation type="unfinished">Не сейчас</translation>
+        <translation>Не сейчас</translation>
     </message>
 </context>
 <context>
@@ -21936,7 +21929,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Reset %1</source>
-        <translation type="unfinished">Сбросить %1</translation>
+        <translation>Сбросить %1</translation>
     </message>
     <message>
         <source>Easing: %1 — click to change</source>
@@ -22202,51 +22195,51 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>The archive has no definition.json or manifest.xml, so it is not a Premiere motion graphics template.</source>
-        <translation type="unfinished"></translation>
+        <translation>В архиве нет definition.json или manifest.xml, поэтому это не шаблон Motion Graphics Premiere.</translation>
     </message>
     <message>
         <source>The template size was not found; 1920x1080 was assumed.</source>
-        <translation type="unfinished"></translation>
+        <translation>Размер шаблона не найден; принято 1920x1080.</translation>
     </message>
     <message>
         <source>The template frame rate was not found; 30 fps was assumed.</source>
-        <translation type="unfinished"></translation>
+        <translation>Частота кадров шаблона не найдена; принято 30 кадр/с.</translation>
     </message>
     <message>
         <source>The template duration was not found; 5 seconds was assumed.</source>
-        <translation type="unfinished"></translation>
+        <translation>Длительность шаблона не найдена; принято 5 секунд.</translation>
     </message>
     <message>
         <source>The bundled Premiere project is imported as tracks. Its effects, transitions and keyframes are not reproduced.</source>
-        <translation type="unfinished"></translation>
+        <translation>Встроенный проект Premiere импортируется в виде дорожек. Его эффекты, переходы и ключевые кадры не переносятся.</translation>
     </message>
     <message>
         <source>Text properties are not applied when the template bundles a Premiere project.</source>
-        <translation type="unfinished"></translation>
+        <translation>Свойства текста не применяются, если шаблон содержит встроенный проект Premiere.</translation>
     </message>
     <message>
         <source>Media files are added to the bin only, not placed on the timeline.</source>
-        <translation type="unfinished"></translation>
+        <translation>Медиафайлы добавляются только в медиатеку и не размещаются на таймлайне.</translation>
     </message>
     <message>
         <source>Text is placed at a guessed position and size. The template&apos;s layout, font weight and animation are not reproduced.</source>
-        <translation type="unfinished"></translation>
+        <translation>Текст размещается в приблизительной позиции и размере. Макет, насыщенность шрифта и анимация шаблона не переносятся.</translation>
     </message>
     <message>
         <source>Image controls are not applied.</source>
-        <translation type="unfinished"></translation>
+        <translation>Элементы управления изображениями не применяются.</translation>
     </message>
     <message>
         <source>Controls of type &quot;%1&quot; are not applied.</source>
-        <translation type="unfinished"></translation>
+        <translation>Элементы управления типа «%1» не применяются.</translation>
     </message>
     <message>
         <source>The template size and frame rate are applied only to an empty project.</source>
-        <translation type="unfinished"></translation>
+        <translation>Размер и частота кадров шаблона применяются только к пустому проекту.</translation>
     </message>
     <message>
         <source>The template has no text or media that this import can use.</source>
-        <translation type="unfinished"></translation>
+        <translation>В шаблоне нет текста или медиафайлов, которые можно использовать при импорте.</translation>
     </message>
     <message>
         <source>Could not open file: %1</source>
@@ -22338,138 +22331,138 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Release to delete</source>
-        <translation type="unfinished"></translation>
+        <translation>Отпустите для удаления</translation>
     </message>
     <message>
         <source>In %1 → Out %2</source>
-        <translation type="unfinished">Вход %1 → Выход %2</translation>
+        <translation>Вход %1 → Выход %2</translation>
     </message>
     <message>
         <source>Note %1 (ch %2)</source>
-        <translation type="unfinished"></translation>
+        <translation>Нота %1 (кан. %2)</translation>
     </message>
     <message>
         <source>Pitch bend (ch %1)</source>
-        <translation type="unfinished"></translation>
+        <translation>Колесо высоты тона (кан. %1)</translation>
     </message>
     <message>
         <source>NRPN %1 (ch %2)</source>
-        <translation type="unfinished"></translation>
+        <translation>NRPN %1 (кан. %2)</translation>
     </message>
     <message>
         <source>CC %1 fine (ch %2)</source>
-        <translation type="unfinished"></translation>
+        <translation>CC %1 точн. (кан. %2)</translation>
     </message>
     <message>
         <source>CC %1 (ch %2)</source>
-        <translation type="unfinished"></translation>
+        <translation>CC %1 (кан. %2)</translation>
     </message>
     <message>
         <source>Fader %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Фейдер %1</translation>
     </message>
     <message>
         <source>V-pot %1</source>
-        <translation type="unfinished"></translation>
+        <translation>V-pot %1</translation>
     </message>
     <message>
         <source>Master fader</source>
-        <translation type="unfinished"></translation>
+        <translation>Мастер-фейдер</translation>
     </message>
     <message>
         <source>Jog wheel</source>
-        <translation type="unfinished"></translation>
+        <translation>Колесо прокрутки</translation>
     </message>
     <message>
         <source>Select %1</source>
-        <translation type="unfinished">Выбрать %1</translation>
+        <translation>Выбрать %1</translation>
     </message>
     <message>
         <source>Mute %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Без зв. %1</translation>
     </message>
     <message>
         <source>Solo %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Соло %1</translation>
     </message>
     <message>
         <source>Rec %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Зап. %1</translation>
     </message>
     <message>
         <source>Play</source>
-        <translation type="unfinished">Воспроизвести</translation>
+        <translation>Воспроизвести</translation>
     </message>
     <message>
         <source>Stop</source>
-        <translation type="unfinished">Остановить</translation>
+        <translation>Остановить</translation>
     </message>
     <message>
         <source>Step back</source>
-        <translation type="unfinished"></translation>
+        <translation>Шаг назад</translation>
     </message>
     <message>
         <source>Step forward</source>
-        <translation type="unfinished"></translation>
+        <translation>Шаг вперёд</translation>
     </message>
     <message>
         <source>%1 trackball X</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 трекбол X</translation>
     </message>
     <message>
         <source>%1 trackball Y</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 трекбол Y</translation>
     </message>
     <message>
         <source>%1 ring</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 кольцо</translation>
     </message>
     <message>
         <source>Look pad X</source>
-        <translation type="unfinished"></translation>
+        <translation>Панель обзора X</translation>
     </message>
     <message>
         <source>Look pad Y</source>
-        <translation type="unfinished"></translation>
+        <translation>Панель обзора Y</translation>
     </message>
     <message>
         <source>Gyro yaw</source>
-        <translation type="unfinished"></translation>
+        <translation>Гироскоп — рыскание</translation>
     </message>
     <message>
         <source>Gyro pitch</source>
-        <translation type="unfinished"></translation>
+        <translation>Гироскоп — тангаж</translation>
     </message>
     <message>
         <source>Not a valid VEGAS Pro project file</source>
-        <translation type="unfinished"></translation>
+        <translation>Недопустимый файл проекта VEGAS Pro</translation>
     </message>
     <message>
         <source>The VEGAS Pro project header is corrupted</source>
-        <translation type="unfinished"></translation>
+        <translation>Заголовок проекта VEGAS Pro повреждён</translation>
     </message>
     <message>
         <source>No timeline tracks found in the VEGAS Pro project</source>
-        <translation type="unfinished"></translation>
+        <translation>В проекте VEGAS Pro не найдены дорожки таймлайна</translation>
     </message>
     <message>
         <source>ZIP archive is empty</source>
-        <translation type="unfinished"></translation>
+        <translation>ZIP-архив пуст</translation>
     </message>
 </context>
 <context>
     <name>QuickAddPopup</name>
     <message>
         <source>Add and connect…</source>
-        <translation type="unfinished"></translation>
+        <translation>Добавить и соединить…</translation>
     </message>
     <message>
         <source>Search nodes…</source>
-        <translation type="unfinished"></translation>
+        <translation>Поиск узлов…</translation>
     </message>
     <message>
         <source>No matching nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>Нет подходящих узлов</translation>
     </message>
 </context>
 <context>
@@ -22522,267 +22515,267 @@ If playback stutters, try another.</source>
     <name>QuickSetupAgenticPage</name>
     <message>
         <source>None</source>
-        <translation type="unfinished">Нет</translation>
+        <translation>Нет</translation>
     </message>
     <message>
         <source>Hide the AI workspaces and the Ask button</source>
-        <translation type="unfinished"></translation>
+        <translation>Скрыть ИИ-рабочие области и кнопку «Спросить»</translation>
     </message>
     <message>
         <source>Some</source>
-        <translation type="unfinished"></translation>
+        <translation>Немного</translation>
     </message>
     <message>
         <source>Keep AI tools and Ask within reach</source>
-        <translation type="unfinished"></translation>
+        <translation>Держать ИИ-инструменты и «Спросить» под рукой</translation>
     </message>
     <message>
         <source>Lots</source>
-        <translation type="unfinished"></translation>
+        <translation>Много</translation>
     </message>
     <message>
         <source>AI agents are part of how I edit</source>
-        <translation type="unfinished"></translation>
+        <translation>ИИ-агенты — часть моего рабочего процесса</translation>
     </message>
     <message>
         <source>Will you work with AI agents?</source>
-        <translation type="unfinished"></translation>
+        <translation>Будете ли вы работать с ИИ-агентами?</translation>
     </message>
     <message>
         <source>Drift can be driven by assistants such as Claude through MCP. Choose how much of that to show.</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift может управляться ассистентами, такими как Claude, через MCP. Выберите, какую часть этого интерфейса показывать.</translation>
     </message>
 </context>
 <context>
     <name>QuickSetupDownloads</name>
     <message>
         <source>Needs a newer version of Drift.</source>
-        <translation type="unfinished">Требуется более новая версия Drift.</translation>
+        <translation>Требуется более новая версия Drift.</translation>
     </message>
     <message>
         <source>Not available in the download store.</source>
-        <translation type="unfinished">Недоступно в магазине загрузок.</translation>
+        <translation>Недоступно в магазине загрузок.</translation>
     </message>
     <message>
         <source>The download failed.</source>
-        <translation type="unfinished">Не удалось выполнить загрузку.</translation>
+        <translation>Не удалось выполнить загрузку.</translation>
     </message>
 </context>
 <context>
     <name>QuickSetupExperiencePage</name>
     <message>
         <source>First time</source>
-        <translation type="unfinished"></translation>
+        <translation>В первый раз</translation>
     </message>
     <message>
         <source>Fewer workspaces, labelled tabs and hints as you go</source>
-        <translation type="unfinished"></translation>
+        <translation>Меньше рабочих областей, подписанные вкладки и подсказки по ходу работы</translation>
     </message>
     <message>
         <source>Some experience</source>
-        <translation type="unfinished"></translation>
+        <translation>Есть опыт</translation>
     </message>
     <message>
         <source>All the usual tools, labels and hints</source>
-        <translation type="unfinished"></translation>
+        <translation>Все основные инструменты, подписи и подсказки</translation>
     </message>
     <message>
         <source>Pro</source>
-        <translation type="unfinished"></translation>
+        <translation>Профи</translation>
     </message>
     <message>
         <source>Every workspace, compact tabs and no hints</source>
-        <translation type="unfinished"></translation>
+        <translation>Все рабочие области, компактные вкладки и без подсказок</translation>
     </message>
     <message>
         <source>How much editing have you done?</source>
-        <translation type="unfinished"></translation>
+        <translation>Какой у вас опыт монтажа?</translation>
     </message>
     <message>
         <source>This decides how much Drift shows at first. Anything hidden stays reachable from search (Ctrl+K) and in Settings.</source>
-        <translation type="unfinished"></translation>
+        <translation>От этого зависит, сколько элементов Drift покажет сначала. Всё скрытое остаётся доступным через поиск (Ctrl+K) и в Настройках.</translation>
     </message>
 </context>
 <context>
     <name>QuickSetupFinishPage</name>
     <message>
         <source>YouTube</source>
-        <translation type="unfinished">YouTube</translation>
+        <translation>YouTube</translation>
     </message>
     <message>
         <source>Shorts</source>
-        <translation type="unfinished"></translation>
+        <translation>Короткие видео</translation>
     </message>
     <message>
         <source>Films</source>
-        <translation type="unfinished"></translation>
+        <translation>Фильмы</translation>
     </message>
     <message>
         <source>Podcasts</source>
-        <translation type="unfinished"></translation>
+        <translation>Подкасты</translation>
     </message>
     <message>
         <source>Tutorials</source>
-        <translation type="unfinished"></translation>
+        <translation>Обучающие видео</translation>
     </message>
     <message>
         <source>First time</source>
-        <translation type="unfinished"></translation>
+        <translation>В первый раз</translation>
     </message>
     <message>
         <source>Some experience</source>
-        <translation type="unfinished"></translation>
+        <translation>Есть опыт</translation>
     </message>
     <message>
         <source>Pro</source>
-        <translation type="unfinished"></translation>
+        <translation>Профи</translation>
     </message>
     <message>
         <source>Start a YouTube project</source>
-        <translation type="unfinished"></translation>
+        <translation>Начать проект для YouTube</translation>
     </message>
     <message>
         <source>Start a vertical project</source>
-        <translation type="unfinished"></translation>
+        <translation>Начать вертикальный проект</translation>
     </message>
     <message>
         <source>Start a widescreen project</source>
-        <translation type="unfinished"></translation>
+        <translation>Начать широкоэкранный проект</translation>
     </message>
     <message>
         <source>Start a podcast project</source>
-        <translation type="unfinished"></translation>
+        <translation>Начать проект подкаста</translation>
     </message>
     <message>
         <source>Start a tutorial project</source>
-        <translation type="unfinished"></translation>
+        <translation>Начать обучающий проект</translation>
     </message>
     <message>
         <source>You&apos;re all set</source>
-        <translation type="unfinished">Всё готово</translation>
+        <translation>Всё готово</translation>
     </message>
     <message>
         <source>Your Drift: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Ваш Drift: %1</translation>
     </message>
     <message>
         <source>Open the editor</source>
-        <translation type="unfinished"></translation>
+        <translation>Открыть редактор</translation>
     </message>
     <message>
         <source>Add-ons installed</source>
-        <translation type="unfinished"></translation>
+        <translation>Дополнения установлены</translation>
     </message>
     <message>
         <source>Installing add-ons: %1 of %2</source>
-        <translation type="unfinished"></translation>
+        <translation>Установка дополнений: %1 из %2</translation>
     </message>
     <message>
         <source>You can continue now. Downloads carry on in the editor.</source>
-        <translation type="unfinished"></translation>
+        <translation>Можно продолжать прямо сейчас. Загрузки продолжатся в редакторе.</translation>
     </message>
     <message>
         <source>Couldn&apos;t reach the download store. Until the essentials are installed the editor will be missing basic effects, transitions and fonts. You can install them later from Extras.</source>
-        <translation type="unfinished">Не удалось связаться с магазином загрузок. Пока основные компоненты не установлены, в редакторе будут отсутствовать базовые эффекты, переходы и шрифты. Вы можете установить их позже в разделе «Дополнения».</translation>
+        <translation>Не удалось связаться с магазином загрузок. Пока основные компоненты не установлены, в редакторе будут отсутствовать базовые эффекты, переходы и шрифты. Вы можете установить их позже в разделе «Дополнения».</translation>
     </message>
     <message>
         <source>Some packs didn&apos;t install. Until they are, the editor will be missing basic effects, transitions and fonts. You can install them later from Extras.</source>
-        <translation type="unfinished">Некоторые пакеты не установились. Пока они не установлены, в редакторе будут отсутствовать базовые эффекты, переходы и шрифты. Вы можете установить их позже в разделе «Дополнения».</translation>
+        <translation>Некоторые пакеты не установились. Пока они не установлены, в редакторе будут отсутствовать базовые эффекты, переходы и шрифты. Вы можете установить их позже в разделе «Дополнения».</translation>
     </message>
     <message>
         <source>Retry</source>
-        <translation type="unfinished">Повторить</translation>
+        <translation>Повторить</translation>
     </message>
     <message>
         <source>Hide details</source>
-        <translation type="unfinished"></translation>
+        <translation>Скрыть подробности</translation>
     </message>
     <message>
         <source>Show details</source>
-        <translation type="unfinished"></translation>
+        <translation>Показать подробности</translation>
     </message>
     <message>
         <source>Optional</source>
-        <translation type="unfinished">Необязательно</translation>
+        <translation>Необязательно</translation>
     </message>
     <message>
         <source>Drift will restart to apply the interface size. Downloads still running will stop and can be resumed from Extras.</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift перезапустится, чтобы применить масштаб интерфейса. Текущие загрузки остановятся, их можно возобновить в разделе «Дополнения».</translation>
     </message>
     <message>
         <source>Drift will restart to apply the interface size.</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift перезапустится, чтобы применить масштаб интерфейса.</translation>
     </message>
     <message>
         <source>Just open the editor</source>
-        <translation type="unfinished"></translation>
+        <translation>Просто открыть редактор</translation>
     </message>
     <message>
         <source>Questions or ideas?</source>
-        <translation type="unfinished"></translation>
+        <translation>Есть вопросы или идеи?</translation>
     </message>
     <message>
         <source>Join our Discord</source>
-        <translation type="unfinished">Присоединиться к нашему Discord</translation>
+        <translation>Присоединиться к нашему Discord</translation>
     </message>
     <message>
         <source>If Drift crashes, it sends an error report to help fix it. No project files or media are included. You can turn this off in Settings.</source>
-        <translation type="unfinished">В случае сбоя Drift отправляет отчёт об ошибке, помогающий её исправить. Файлы проекта и медиафайлы не передаются. Вы можете отключить это в настройках.</translation>
+        <translation>В случае сбоя Drift отправляет отчёт об ошибке, помогающий её исправить. Файлы проекта и медиафайлы не передаются. Вы можете отключить это в настройках.</translation>
     </message>
 </context>
 <context>
     <name>QuickSetupMakePage</name>
     <message>
         <source>YouTube videos</source>
-        <translation type="unfinished"></translation>
+        <translation>Видео для YouTube</translation>
     </message>
     <message>
         <source>Long videos in widescreen</source>
-        <translation type="unfinished"></translation>
+        <translation>Длинные видео в широком формате</translation>
     </message>
     <message>
         <source>Shorts and Reels</source>
-        <translation type="unfinished"></translation>
+        <translation>Shorts и Reels</translation>
     </message>
     <message>
         <source>Vertical videos for phones</source>
-        <translation type="unfinished"></translation>
+        <translation>Вертикальные видео для телефонов</translation>
     </message>
     <message>
         <source>Films</source>
-        <translation type="unfinished"></translation>
+        <translation>Фильмы</translation>
     </message>
     <message>
         <source>Cinematic edits and color grading</source>
-        <translation type="unfinished"></translation>
+        <translation>Кинематографичный монтаж и цветокоррекция</translation>
     </message>
     <message>
         <source>Podcasts</source>
-        <translation type="unfinished"></translation>
+        <translation>Подкасты</translation>
     </message>
     <message>
         <source>Talking heads, captions and clean audio</source>
-        <translation type="unfinished"></translation>
+        <translation>Разговорные видео, субтитры и чистый звук</translation>
     </message>
     <message>
         <source>Tutorials</source>
-        <translation type="unfinished"></translation>
+        <translation>Обучающие видео</translation>
     </message>
     <message>
         <source>Screen recordings and walkthroughs</source>
-        <translation type="unfinished"></translation>
+        <translation>Записи экрана и пошаговые руководства</translation>
     </message>
     <message>
         <source>What do you make?</source>
-        <translation type="unfinished"></translation>
+        <translation>Что вы создаёте?</translation>
     </message>
     <message>
         <source>Drift sets up new projects, the workspace and suggested add-ons to match. You can skip this and change it later in Settings.</source>
-        <translation type="unfinished"></translation>
+        <translation>Drift настроит новые проекты, рабочую область и рекомендуемые дополнения под ваши задачи. Этот шаг можно пропустить и изменить позже в Настройках.</translation>
     </message>
     <message>
         <source>Skip</source>
-        <translation type="unfinished">Пропустить</translation>
+        <translation>Пропустить</translation>
     </message>
 </context>
 <context>
@@ -22804,7 +22797,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Drift looks cramped or oversized at this screen resolution. We picked a size that fits; change it if you like.</source>
-        <translation type="unfinished"></translation>
+        <translation>При таком разрешении экрана интерфейс Drift выглядит слишком мелким или крупным. Мы выбрали подходящий масштаб; при желании измените его.</translation>
     </message>
     <message>
         <source>Windows</source>
@@ -22834,7 +22827,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Choose how Drift looks, and an accent colour. You can change both any time in Settings.</source>
-        <translation type="unfinished"></translation>
+        <translation>Выберите тему оформления Drift и акцентный цвет. Оба параметра можно изменить в любой момент в Настройках.</translation>
     </message>
     <message>
         <source>Match system</source>
@@ -22858,7 +22851,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Accent colour</source>
-        <translation type="unfinished">Цвет акцента</translation>
+        <translation>Цвет акцента</translation>
     </message>
 </context>
 <context>
@@ -22902,55 +22895,55 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>New project</source>
-        <translation type="unfinished">Новый проект</translation>
+        <translation>Новый проект</translation>
     </message>
     <message>
         <source>Open…</source>
-        <translation type="unfinished"></translation>
+        <translation>Открыть…</translation>
     </message>
     <message>
         <source>Export video…</source>
-        <translation type="unfinished"></translation>
+        <translation>Экспортировать видео…</translation>
     </message>
     <message>
         <source>Render queue…</source>
-        <translation type="unfinished"></translation>
+        <translation>Очередь рендеринга…</translation>
     </message>
     <message>
         <source>Import / Export</source>
-        <translation type="unfinished"></translation>
+        <translation>Импорт / Экспорт</translation>
     </message>
     <message>
         <source>Save project as JSON…</source>
-        <translation type="unfinished"></translation>
+        <translation>Сохранить проект как JSON…</translation>
     </message>
     <message>
         <source>Open project from JSON…</source>
-        <translation type="unfinished"></translation>
+        <translation>Открыть проект из JSON…</translation>
     </message>
     <message>
         <source>Open project folder…</source>
-        <translation type="unfinished"></translation>
+        <translation>Открыть папку проекта…</translation>
     </message>
     <message>
         <source>Save as project folder…</source>
-        <translation type="unfinished"></translation>
+        <translation>Сохранить как папку проекта…</translation>
     </message>
     <message>
         <source>Export .drift bundle…</source>
-        <translation type="unfinished"></translation>
+        <translation>Экспортировать пакет .drift…</translation>
     </message>
     <message>
         <source>Render with data…</source>
-        <translation type="unfinished"></translation>
+        <translation>Рендер с данными…</translation>
     </message>
     <message>
         <source>Import/Export…</source>
-        <translation type="unfinished"></translation>
+        <translation>Импорт/Экспорт…</translation>
     </message>
     <message>
         <source>Check for missing media…</source>
-        <translation type="unfinished"></translation>
+        <translation>Проверить отсутствующие медиафайлы…</translation>
     </message>
     <message>
         <source>Save as…</source>
@@ -23058,154 +23051,154 @@ If playback stutters, try another.</source>
     <name>RenderQueueDialog</name>
     <message>
         <source>Render queue</source>
-        <translation type="unfinished"></translation>
+        <translation>Очередь рендеринга</translation>
     </message>
     <message>
         <source>Close</source>
-        <translation type="unfinished">Закрыть</translation>
+        <translation>Закрыть</translation>
     </message>
     <message>
         <source>Waiting</source>
-        <translation type="unfinished"></translation>
+        <translation>Ожидание</translation>
     </message>
     <message>
         <source>Queued</source>
-        <translation type="unfinished">В очереди</translation>
+        <translation>В очереди</translation>
     </message>
     <message>
         <source>Rendering</source>
-        <translation type="unfinished"></translation>
+        <translation>Рендеринг</translation>
     </message>
     <message>
         <source>Done</source>
-        <translation type="unfinished">Готово</translation>
+        <translation>Готово</translation>
     </message>
     <message>
         <source>Failed</source>
-        <translation type="unfinished">Сбой</translation>
+        <translation>Сбой</translation>
     </message>
     <message>
         <source>Cancelled</source>
-        <translation type="unfinished">Отменено</translation>
+        <translation>Отменено</translation>
     </message>
     <message>
         <source>Queue</source>
-        <translation type="unfinished"></translation>
+        <translation>Очередь</translation>
     </message>
     <message>
         <source>Farm</source>
-        <translation type="unfinished"></translation>
+        <translation>Ферма</translation>
     </message>
     <message>
         <source>Start all</source>
-        <translation type="unfinished"></translation>
+        <translation>Запустить все</translation>
     </message>
     <message>
         <source>Resume</source>
-        <translation type="unfinished"></translation>
+        <translation>Продолжить</translation>
     </message>
     <message>
         <source>Pause</source>
-        <translation type="unfinished">Пауза</translation>
+        <translation>Пауза</translation>
     </message>
     <message>
         <source>Finish the current render, then hold the rest</source>
-        <translation type="unfinished"></translation>
+        <translation>Завершить текущий рендер, затем приостановить остальные</translation>
     </message>
     <message>
         <source>Clear finished</source>
-        <translation type="unfinished">Очистить завершённые</translation>
+        <translation>Очистить завершённые</translation>
     </message>
     <message>
         <source>Start immediately</source>
-        <translation type="unfinished"></translation>
+        <translation>Запустить немедленно</translation>
     </message>
     <message>
         <source>Render in a separate process</source>
-        <translation type="unfinished"></translation>
+        <translation>Рендерить в отдельном процессе</translation>
     </message>
     <message>
         <source>Nothing queued. Choose Add to queue in the Export dialog to render in the background.</source>
-        <translation type="unfinished"></translation>
+        <translation>Очередь пуста. Выберите «В очередь» в окне экспорта для фонового рендеринга.</translation>
     </message>
     <message>
         <source>%1 %2%</source>
-        <translation type="unfinished">%1 %2%</translation>
+        <translation>%1 %2%</translation>
     </message>
     <message>
         <source>Farm %1/%2</source>
-        <translation type="unfinished"></translation>
+        <translation>Ферма %1/%2</translation>
     </message>
     <message>
         <source>Start</source>
-        <translation type="unfinished">Начало</translation>
+        <translation>Начало</translation>
     </message>
     <message>
         <source>Hold</source>
-        <translation type="unfinished">Удержание</translation>
+        <translation>Удержание</translation>
     </message>
     <message>
         <source>Retry</source>
-        <translation type="unfinished">Повторить</translation>
+        <translation>Повторить</translation>
     </message>
     <message>
         <source>Show the file</source>
-        <translation type="unfinished"></translation>
+        <translation>Показать файл</translation>
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">Отмена</translation>
+        <translation>Отмена</translation>
     </message>
     <message>
         <source>Move up</source>
-        <translation type="unfinished">Переместить вверх</translation>
+        <translation>Переместить вверх</translation>
     </message>
     <message>
         <source>Move down</source>
-        <translation type="unfinished">Переместить вниз</translation>
+        <translation>Переместить вниз</translation>
     </message>
     <message>
         <source>Remove</source>
-        <translation type="unfinished">Удалить</translation>
+        <translation>Удалить</translation>
     </message>
     <message>
         <source>Coordinator listening on %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Координатор слушает на %1</translation>
     </message>
     <message>
         <source>The render farm is off. Turn it on in Settings, Render farm.</source>
-        <translation type="unfinished"></translation>
+        <translation>Рендер-ферма выключена. Включите её в Настройки → Рендер-ферма.</translation>
     </message>
     <message>
         <source>Token: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Токен: %1</translation>
     </message>
     <message>
         <source>Copy token</source>
-        <translation type="unfinished"></translation>
+        <translation>Копировать токен</translation>
     </message>
     <message>
         <source>No workers yet. On another computer run: drift --headless --farm-worker %1 --token &lt;token&gt;</source>
-        <translation type="unfinished"></translation>
+        <translation>Обработчиков пока нет. На другом компьютере выполните: drift --headless --farm-worker %1 --token &lt;token&gt;</translation>
     </message>
     <message>
         <source>%1 · %2%</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 · %2%</translation>
     </message>
     <message>
         <source>Idle</source>
-        <translation type="unfinished"></translation>
+        <translation>Простой</translation>
     </message>
     <message>
         <source>%1 fps</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 кадр/с</translation>
     </message>
     <message numerus="yes">
         <source>%n done</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n выполнено</numerusform>
+            <numerusform>%n выполнено</numerusform>
+            <numerusform>%n выполнено</numerusform>
         </translation>
     </message>
 </context>
@@ -23530,31 +23523,31 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>No scene cuts fall inside this clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Внутри этого клипа нет смен сцен</translation>
     </message>
     <message numerus="yes">
         <source>Split into %n scene(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Разделено на %n сцену</numerusform>
+            <numerusform>Разделено на %n сцены</numerusform>
+            <numerusform>Разделено на %n сцен</numerusform>
         </translation>
     </message>
     <message>
         <source>Scene</source>
-        <translation type="unfinished"></translation>
+        <translation>Сцена</translation>
     </message>
     <message numerus="yes">
         <source>Added %n marker(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Добавлен %n маркер</numerusform>
+            <numerusform>Добавлено %n маркера</numerusform>
+            <numerusform>Добавлено %n маркеров</numerusform>
         </translation>
     </message>
     <message>
         <source>No new markers to add</source>
-        <translation type="unfinished"></translation>
+        <translation>Нет новых маркеров для добавления</translation>
     </message>
 </context>
 <context>
@@ -23592,19 +23585,19 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Split at scenes</source>
-        <translation type="unfinished"></translation>
+        <translation>Разделить по сценам</translation>
     </message>
     <message>
         <source>Cut the selected clip at every detected shot boundary</source>
-        <translation type="unfinished"></translation>
+        <translation>Разрезать выбранный клип на каждой обнаруженной смене плана</translation>
     </message>
     <message>
         <source>Add markers at scenes</source>
-        <translation type="unfinished"></translation>
+        <translation>Добавить маркеры на сценах</translation>
     </message>
     <message>
         <source>Drop a timeline marker at every detected shot boundary</source>
-        <translation type="unfinished"></translation>
+        <translation>Поставить маркер таймлайна на каждой обнаруженной смене плана</translation>
     </message>
     <message>
         <source>Identify objects</source>
@@ -23714,63 +23707,63 @@ If playback stutters, try another.</source>
     <name>SearchIndex</name>
     <message>
         <source>Ask: “%1”</source>
-        <translation type="unfinished"></translation>
+        <translation>Спросить: «%1»</translation>
     </message>
     <message>
         <source>Run as an editing command</source>
-        <translation type="unfinished"></translation>
+        <translation>Выполнить как команду редактирования</translation>
     </message>
     <message>
         <source>Install the Command Bar Model to run commands like this</source>
-        <translation type="unfinished"></translation>
+        <translation>Установите модель командной строки, чтобы выполнять такие команды</translation>
     </message>
     <message>
         <source>Install the Command Bar Model to run editing commands</source>
-        <translation type="unfinished"></translation>
+        <translation>Установите модель командной строки для выполнения команд редактирования</translation>
     </message>
     <message>
         <source>A small local model, about 490 MB</source>
-        <translation type="unfinished"></translation>
+        <translation>Небольшая локальная модель, около 490 МБ</translation>
     </message>
     <message>
         <source>Split it at the playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>Разделить в позиции курсора</translation>
     </message>
     <message>
         <source>Fade in over half a second</source>
-        <translation type="unfinished"></translation>
+        <translation>Плавное появление за полсекунды</translation>
     </message>
     <message>
         <source>Fade out for 1.5 seconds</source>
-        <translation type="unfinished"></translation>
+        <translation>Плавное затухание за 1,5 секунды</translation>
     </message>
     <message>
         <source>Make it black and white</source>
-        <translation type="unfinished"></translation>
+        <translation>Сделать чёрно-белым</translation>
     </message>
     <message>
         <source>Speed this up to 1.5x</source>
-        <translation type="unfinished"></translation>
+        <translation>Ускорить до 1.5x</translation>
     </message>
     <message>
         <source>Set the volume to 50%</source>
-        <translation type="unfinished"></translation>
+        <translation>Установить громкость 50%</translation>
     </message>
     <message>
         <source>Mute this clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Выключить звук этого клипа</translation>
     </message>
     <message>
         <source>Add a title that says Hello</source>
-        <translation type="unfinished"></translation>
+        <translation>Добавить заголовок с текстом Привет</translation>
     </message>
     <message>
         <source>Go to 10 seconds</source>
-        <translation type="unfinished"></translation>
+        <translation>Перейти на 10 секунд</translation>
     </message>
     <message>
         <source>Jump to the start</source>
-        <translation type="unfinished"></translation>
+        <translation>Перейти в начало</translation>
     </message>
     <message>
         <source>Not available now</source>
@@ -23798,11 +23791,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Pre-rendered sections</source>
-        <translation type="unfinished"></translation>
+        <translation>Предварительно отрендеренные участки</translation>
     </message>
     <message>
         <source>Install</source>
-        <translation type="unfinished">Установить</translation>
+        <translation>Установить</translation>
     </message>
     <message>
         <source>Crop video</source>
@@ -23956,7 +23949,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Remove background</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить фон</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -24007,7 +24000,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Remove background</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить фон</translation>
     </message>
     <message>
         <source>Could not create a cutout file</source>
@@ -24039,7 +24032,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Select a video or image clip to cut out</source>
-        <translation type="unfinished"></translation>
+        <translation>Выберите видео- или фотоклип для вырезания объекта</translation>
     </message>
     <message>
         <source>That object mask changed while it was being refined</source>
@@ -24081,7 +24074,7 @@ If playback stutters, try another.</source>
     <name>SegmentationWindow</name>
     <message>
         <source>Remove background</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить фон</translation>
     </message>
     <message>
         <source>Anything (click to pick)</source>
@@ -24231,11 +24224,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Commands in search (Ctrl+K)</source>
-        <translation type="unfinished"></translation>
+        <translation>Команды в поиске (Ctrl+K)</translation>
     </message>
     <message>
         <source>Type a sentence such as &quot;split at 12 seconds&quot; in search and run it as an editing command. Needs the Command Bar Model and llama.cpp runtime add-ons; runs on this device.</source>
-        <translation type="unfinished"></translation>
+        <translation>Введите фразу, например «разделить на 12 секунде», в поиске и выполните её как команду редактирования. Требуются дополнения Command Bar Model и среды выполнения llama.cpp; работает локально на устройстве.</translation>
     </message>
     <message>
         <source>Cloud</source>
@@ -24389,7 +24382,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>This theme has a dark and a light variant, and follows your system’s light or dark setting.</source>
-        <translation type="unfinished"></translation>
+        <translation>У этой темы есть тёмный и светлый варианты, она следует системной настройке темы.</translation>
     </message>
     <message>
         <source>Translucent windows</source>
@@ -24581,115 +24574,115 @@ If playback stutters, try another.</source>
     <name>SettingsControllersPage</name>
     <message>
         <source>Controllers</source>
-        <translation type="unfinished"></translation>
+        <translation>Контроллеры</translation>
     </message>
     <message>
         <source>Devices</source>
-        <translation type="unfinished">Устройства</translation>
+        <translation>Устройства</translation>
     </message>
     <message>
         <source>Use game controllers</source>
-        <translation type="unfinished"></translation>
+        <translation>Использовать игровые контроллеры</translation>
     </message>
     <message>
         <source>Fly the 3D view and drive the timeline from a gamepad.</source>
-        <translation type="unfinished"></translation>
+        <translation>Управляйте полётом в 3D-окне и таймлайном с геймпада.</translation>
     </message>
     <message>
         <source>This build has no game controller support.</source>
-        <translation type="unfinished"></translation>
+        <translation>В этой сборке нет поддержки игровых контроллеров.</translation>
     </message>
     <message>
         <source>Connected controllers</source>
-        <translation type="unfinished"></translation>
+        <translation>Подключённые контроллеры</translation>
     </message>
     <message>
         <source>None found. Plug one in or pair it over Bluetooth.</source>
-        <translation type="unfinished"></translation>
+        <translation>Не найдены. Подключите контроллер по кабелю или по Bluetooth.</translation>
     </message>
     <message>
         <source> · gyro</source>
-        <translation type="unfinished"></translation>
+        <translation> · гироскоп</translation>
     </message>
     <message>
         <source> · rumble</source>
-        <translation type="unfinished"></translation>
+        <translation> · вибрация</translation>
     </message>
     <message>
         <source>Test</source>
-        <translation type="unfinished">Проверить</translation>
+        <translation>Проверить</translation>
     </message>
     <message>
         <source>Move the sticks and press buttons to see what the editor receives.</source>
-        <translation type="unfinished"></translation>
+        <translation>Двигайте стики и нажимайте кнопки, чтобы увидеть, что получает редактор.</translation>
     </message>
     <message>
         <source>Sticks</source>
-        <translation type="unfinished"></translation>
+        <translation>Стики</translation>
     </message>
     <message>
         <source>Dead zone</source>
-        <translation type="unfinished"></translation>
+        <translation>Мёртвая зона</translation>
     </message>
     <message>
         <source>How far a stick must move before it counts. Raise it if the view drifts on its own.</source>
-        <translation type="unfinished"></translation>
+        <translation>Насколько нужно отклонить стик, чтобы он сработал. Увеличьте, если вид самопроизвольно смещается.</translation>
     </message>
     <message>
         <source>Response curve</source>
-        <translation type="unfinished"></translation>
+        <translation>Кривая отклика</translation>
     </message>
     <message>
         <source>1 is linear. Higher values give finer control near the centre.</source>
-        <translation type="unfinished"></translation>
+        <translation>1 — линейный отклик. Большие значения дают более точное управление вблизи центра.</translation>
     </message>
     <message>
         <source>Look speed</source>
-        <translation type="unfinished"></translation>
+        <translation>Скорость обзора</translation>
     </message>
     <message>
         <source>Degrees per second at full right-stick deflection in 3D fly mode.</source>
-        <translation type="unfinished"></translation>
+        <translation>Градусов в секунду при полном отклонении правого стика в режиме 3D-полёта.</translation>
     </message>
     <message>
         <source>Motion and feedback</source>
-        <translation type="unfinished"></translation>
+        <translation>Движение и отклик</translation>
     </message>
     <message>
         <source>Gyro aiming</source>
-        <translation type="unfinished"></translation>
+        <translation>Прицеливание гироскопом</translation>
     </message>
     <message>
         <source>Tilt the controller to aim the camera in 3D fly mode.</source>
-        <translation type="unfinished"></translation>
+        <translation>Наклоняйте контроллер, чтобы поворачивать камеру в режиме 3D-полёта.</translation>
     </message>
     <message>
         <source>Gyro sensitivity</source>
-        <translation type="unfinished"></translation>
+        <translation>Чувствительность гироскопа</translation>
     </message>
     <message>
         <source>Scales how far the view turns for a given tilt.</source>
-        <translation type="unfinished"></translation>
+        <translation>Определяет, насколько сильно поворачивается вид при заданном наклоне.</translation>
     </message>
     <message>
         <source>Rumble feedback</source>
-        <translation type="unfinished"></translation>
+        <translation>Виброотклик</translation>
     </message>
     <message>
         <source>A short pulse when scrubbing crosses a cut or marker and when a gizmo snaps.</source>
-        <translation type="unfinished"></translation>
+        <translation>Короткий импульс при прохождении скраббинга через склейку или маркер и при привязке манипулятора.</translation>
     </message>
     <message>
         <source>Button bindings</source>
-        <translation type="unfinished"></translation>
+        <translation>Назначение кнопок</translation>
     </message>
     <message>
         <source>Gamepad buttons are bound like keys, in the Keyboard shortcuts page: add a binding and press a controller button.</source>
-        <translation type="unfinished"></translation>
+        <translation>Кнопки геймпада назначаются так же, как клавиши, на странице «Горячие клавиши»: добавьте привязку и нажмите кнопку контроллера.</translation>
     </message>
     <message>
         <source>Open shortcuts</source>
-        <translation type="unfinished"></translation>
+        <translation>Открыть горячие клавиши</translation>
     </message>
 </context>
 <context>
@@ -24707,86 +24700,86 @@ If playback stutters, try another.</source>
     <name>SettingsExportPage</name>
     <message>
         <source>Export</source>
-        <translation type="unfinished">Экспорт</translation>
+        <translation>Экспорт</translation>
     </message>
     <message>
         <source>Encoding</source>
-        <translation type="unfinished"></translation>
+        <translation>Кодирование</translation>
     </message>
     <message>
         <source>Prefer hardware encoder for new exports</source>
-        <translation type="unfinished">Предпочитать аппаратный кодировщик для нового экспорта</translation>
+        <translation>Предпочитать аппаратный кодировщик для нового экспорта</translation>
     </message>
     <message>
         <source>Start new exports on a GPU H.264 encoder when one is available. Faster, but quality per bitrate is usually lower than the default software encoder.</source>
-        <translation type="unfinished">Использовать аппаратный кодировщик H.264 на GPU при экспорте, если он доступен. Это быстрее, но соотношение качества к битрейту обычно ниже, чем у программного кодировщика.</translation>
+        <translation>Использовать аппаратный кодировщик H.264 на GPU при экспорте, если он доступен. Это быстрее, но соотношение качества к битрейту обычно ниже, чем у программного кодировщика.</translation>
     </message>
 </context>
 <context>
     <name>SettingsFarmPage</name>
     <message>
         <source>Render farm</source>
-        <translation type="unfinished"></translation>
+        <translation>Рендер-ферма</translation>
     </message>
     <message>
         <source>Coordinator</source>
-        <translation type="unfinished"></translation>
+        <translation>Координатор</translation>
     </message>
     <message>
         <source>Let other computers render for this one</source>
-        <translation type="unfinished"></translation>
+        <translation>Разрешить другим компьютерам рендерить для этого</translation>
     </message>
     <message>
         <source>Listens for render workers on your network. Jobs sent to the farm from the Export dialog are split up between them. Only turn this on in a network you trust.</source>
-        <translation type="unfinished"></translation>
+        <translation>Принимает подключения от обработчиков рендеринга в вашей сети. Задания, отправленные на ферму из окна экспорта, распределяются между ними. Включайте только в доверенной сети.</translation>
     </message>
     <message>
         <source>Port</source>
-        <translation type="unfinished">Порт</translation>
+        <translation>Порт</translation>
     </message>
     <message>
         <source>The TCP port workers connect to.</source>
-        <translation type="unfinished"></translation>
+        <translation>TCP-порт, к которому подключаются обработчики.</translation>
     </message>
     <message>
         <source>Token</source>
-        <translation type="unfinished"></translation>
+        <translation>Токен</translation>
     </message>
     <message>
         <source>Workers need this to join %1. Paste it on the worker with --token.</source>
-        <translation type="unfinished"></translation>
+        <translation>Требуется обработчикам для подключения к %1. Укажите его на обработчике с помощью --token.</translation>
     </message>
     <message>
         <source>Workers need this to join. Paste it on the worker with --token.</source>
-        <translation type="unfinished"></translation>
+        <translation>Требуется обработчикам для подключения. Укажите его на обработчике с помощью --token.</translation>
     </message>
     <message>
         <source>Copy</source>
-        <translation type="unfinished">Копировать</translation>
+        <translation>Копировать</translation>
     </message>
     <message>
         <source>New token</source>
-        <translation type="unfinished"></translation>
+        <translation>Новый токен</translation>
     </message>
     <message>
         <source>Workers using the old token are turned away the next time they connect</source>
-        <translation type="unfinished"></translation>
+        <translation>Обработчики со старым токеном будут отклонены при следующем подключении</translation>
     </message>
     <message>
         <source>Worker</source>
-        <translation type="unfinished"></translation>
+        <translation>Обработчик</translation>
     </message>
     <message>
         <source>Media cache size</source>
-        <translation type="unfinished"></translation>
+        <translation>Размер кэша медиа</translation>
     </message>
     <message>
         <source>How much of a coordinator&apos;s media a worker started on this computer keeps for the next job, in GB. The least recently used files go first.</source>
-        <translation type="unfinished"></translation>
+        <translation>Сколько медиафайлов координатора хранит запущенный на этом компьютере обработчик для следующего задания, в ГБ. Давно не использовавшиеся файлы удаляются первыми.</translation>
     </message>
     <message>
         <source>GB</source>
-        <translation type="unfinished"></translation>
+        <translation>ГБ</translation>
     </message>
 </context>
 <context>
@@ -24964,63 +24957,63 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>%1 — only while it is in focus</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 — только пока в фокусе</translation>
     </message>
     <message>
         <source>Click + to add a shortcut, × to remove. Esc cancels.</source>
-        <translation type="unfinished"></translation>
+        <translation>Нажмите + чтобы добавить сочетание, × чтобы удалить. Esc отменяет.</translation>
     </message>
     <message>
         <source>Shortcut preset</source>
-        <translation type="unfinished"></translation>
+        <translation>Набор клавиш</translation>
     </message>
     <message>
         <source>The set of keys your changes are applied on top of.</source>
-        <translation type="unfinished"></translation>
+        <translation>Набор клавиш, поверх которого применяются ваши изменения.</translation>
     </message>
     <message>
         <source>Reset to preset</source>
-        <translation type="unfinished"></translation>
+        <translation>Сбросить к набору</translation>
     </message>
     <message>
         <source>Removes every change you made and restores the preset&apos;s keys.</source>
-        <translation type="unfinished"></translation>
+        <translation>Удаляет все внесённые вами изменения и восстанавливает клавиши набора.</translation>
     </message>
     <message>
         <source>Shortcuts reset to the preset.</source>
-        <translation type="unfinished"></translation>
+        <translation>Горячие клавиши сброшены к набору.</translation>
     </message>
     <message>
         <source>Modified</source>
-        <translation type="unfinished">Изменён</translation>
+        <translation>Изменён</translation>
     </message>
     <message>
         <source>Reset this shortcut</source>
-        <translation type="unfinished"></translation>
+        <translation>Сбросить это сочетание</translation>
     </message>
     <message>
         <source>Reset shortcut for %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Сбросить сочетание для %1</translation>
     </message>
     <message>
         <source>Switch preset</source>
-        <translation type="unfinished"></translation>
+        <translation>Сменить набор</translation>
     </message>
     <message>
         <source>You have changed some shortcuts. Keep those changes on top of the new preset, or discard them?</source>
-        <translation type="unfinished"></translation>
+        <translation>Вы изменили некоторые сочетания клавиш. Сохранить эти изменения поверх нового набора или отбросить их?</translation>
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">Отмена</translation>
+        <translation>Отмена</translation>
     </message>
     <message>
         <source>Discard my changes</source>
-        <translation type="unfinished"></translation>
+        <translation>Отбросить изменения</translation>
     </message>
     <message>
         <source>Keep my changes</source>
-        <translation type="unfinished"></translation>
+        <translation>Сохранить изменения</translation>
     </message>
 </context>
 <context>
@@ -25031,11 +25024,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Network &amp; internet</source>
-        <translation type="unfinished"></translation>
+        <translation>Сеть и интернет</translation>
     </message>
     <message>
         <source>Internet proxy server</source>
-        <translation type="unfinished"></translation>
+        <translation>Прокси-сервер интернета</translation>
     </message>
     <message>
         <source>How Drift reaches the internet for downloads, updates, and online services. Applies immediately.</source>
@@ -25059,7 +25052,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Proxy server details</source>
-        <translation type="unfinished"></translation>
+        <translation>Параметры прокси-сервера</translation>
     </message>
     <message>
         <source>Host and port of the proxy. The username and password are optional.</source>
@@ -25086,51 +25079,51 @@ If playback stutters, try another.</source>
     <name>SettingsNotificationsPage</name>
     <message>
         <source>Notifications</source>
-        <translation type="unfinished">Уведомления</translation>
+        <translation>Уведомления</translation>
     </message>
     <message>
         <source>Extras</source>
-        <translation type="unfinished">Дополнения</translation>
+        <translation>Дополнения</translation>
     </message>
     <message>
         <source>Remind about essential packs</source>
-        <translation type="unfinished">Напоминать о важных пакетах</translation>
+        <translation>Напоминать о важных пакетах</translation>
     </message>
     <message>
         <source>Pulse the Extras icon when the video, transitions, and audio packs are not installed.</source>
-        <translation type="unfinished">Пульсировать значок «Дополнительно», если пакеты видео, переходов и аудио не установлены.</translation>
+        <translation>Пульсировать значок «Дополнительно», если пакеты видео, переходов и аудио не установлены.</translation>
     </message>
     <message>
         <source>Remind about pack updates</source>
-        <translation type="unfinished">Напоминать об обновлениях пакетов</translation>
+        <translation>Напоминать об обновлениях пакетов</translation>
     </message>
     <message>
         <source>Pulse the Extras icon when updates are available for packs you already have installed.</source>
-        <translation type="unfinished">Пульсировать значок «Дополнительно», если доступны обновления для установленных пакетов.</translation>
+        <translation>Пульсировать значок «Дополнительно», если доступны обновления для установленных пакетов.</translation>
     </message>
     <message>
         <source>Agents</source>
-        <translation type="unfinished">Агенты</translation>
+        <translation>Агенты</translation>
     </message>
     <message>
         <source>Notifications for agent actions</source>
-        <translation type="unfinished">Уведомления о действиях агента</translation>
+        <translation>Уведомления о действиях агента</translation>
     </message>
     <message>
         <source>Which pop-ups an agent&apos;s own edits show you. Errors always show.</source>
-        <translation type="unfinished">Какие всплывающие уведомления отображаются при изменениях, сделанных агентом. Ошибки отображаются всегда.</translation>
+        <translation>Какие всплывающие уведомления отображаются при изменениях, сделанных агентом. Ошибки отображаются всегда.</translation>
     </message>
     <message>
         <source>All</source>
-        <translation type="unfinished">Все</translation>
+        <translation>Все</translation>
     </message>
     <message>
         <source>Problems only</source>
-        <translation type="unfinished">Только проблемы</translation>
+        <translation>Только проблемы</translation>
     </message>
     <message>
         <source>None (errors still show)</source>
-        <translation type="unfinished">Никаких (ошибки отображаются)</translation>
+        <translation>Никаких (ошибки отображаются)</translation>
     </message>
 </context>
 <context>
@@ -25141,7 +25134,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Personalize</source>
-        <translation type="unfinished"></translation>
+        <translation>Персонализация</translation>
     </message>
     <message>
         <source>Appearance</source>
@@ -25161,7 +25154,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Control surfaces</source>
-        <translation type="unfinished"></translation>
+        <translation>Поверхности управления</translation>
     </message>
     <message>
         <source>Preview</source>
@@ -25169,7 +25162,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Controllers</source>
-        <translation type="unfinished"></translation>
+        <translation>Контроллеры</translation>
     </message>
     <message>
         <source>Performance</source>
@@ -25177,15 +25170,15 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Storage &amp; media</source>
-        <translation type="unfinished"></translation>
+        <translation>Хранилище и медиа</translation>
     </message>
     <message>
         <source>Export</source>
-        <translation type="unfinished">Экспорт</translation>
+        <translation>Экспорт</translation>
     </message>
     <message>
         <source>Render farm</source>
-        <translation type="unfinished"></translation>
+        <translation>Рендер-ферма</translation>
     </message>
     <message>
         <source>Audio</source>
@@ -25197,11 +25190,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Notifications</source>
-        <translation type="unfinished">Уведомления</translation>
+        <translation>Уведомления</translation>
     </message>
     <message>
         <source>Network &amp; internet</source>
-        <translation type="unfinished"></translation>
+        <translation>Сеть и интернет</translation>
     </message>
     <message>
         <source>About</source>
@@ -25256,59 +25249,59 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Graphics</source>
-        <translation type="unfinished"></translation>
+        <translation>Графика</translation>
     </message>
     <message>
         <source>Faster preview (experimental)</source>
-        <translation type="unfinished">Быстрый предпросмотр (экспериментально)</translation>
+        <translation>Быстрый предпросмотр (экспериментально)</translation>
     </message>
     <message>
         <source>Can make playback smoother by keeping video on the graphics card. Turn it off if the picture looks wrong. Takes effect after restart.</source>
-        <translation type="unfinished">Может сделать воспроизведение плавнее, оставляя видео на видеокарте. Отключите, если изображение выглядит неправильно. Вступит в силу после перезапуска.</translation>
+        <translation>Может сделать воспроизведение плавнее, оставляя видео на видеокарте. Отключите, если изображение выглядит неправильно. Вступит в силу после перезапуска.</translation>
     </message>
     <message>
         <source>Graphics card</source>
-        <translation type="unfinished">Видеокарта</translation>
+        <translation>Видеокарта</translation>
     </message>
     <message>
         <source>Which graphics card Drift runs on. High performance keeps video decoded on an NVIDIA card on that card; power saving uses less battery. Takes effect after restart.</source>
-        <translation type="unfinished">Видеокарта, на которой работает Drift. Режим высокой производительности оставляет декодированное видео на видеокарте NVIDIA; энергосбережение снижает расход батареи. Вступит в силу после перезапуска.</translation>
+        <translation>Видеокарта, на которой работает Drift. Режим высокой производительности оставляет декодированное видео на видеокарте NVIDIA; энергосбережение снижает расход батареи. Вступит в силу после перезапуска.</translation>
     </message>
     <message>
         <source>Windows default</source>
-        <translation type="unfinished">Системный выбор Windows</translation>
+        <translation>Системный выбор Windows</translation>
     </message>
     <message>
         <source>Power saving (integrated GPU)</source>
-        <translation type="unfinished">Энергосбережение (встроенная видеокарта)</translation>
+        <translation>Энергосбережение (встроенная видеокарта)</translation>
     </message>
     <message>
         <source>High performance (discrete GPU)</source>
-        <translation type="unfinished">Высокая производительность (дискретная видеокарта)</translation>
+        <translation>Высокая производительность (дискретная видеокарта)</translation>
     </message>
     <message>
         <source>Choose which graphics card Drift runs on in Windows Settings, under Display &gt; Graphics. Takes effect after restart.</source>
-        <translation type="unfinished">Выберите видеокарту для Drift в «Параметрах Windows &gt; Дисплей &gt; Графика». Вступит в силу после перезапуска.</translation>
+        <translation>Выберите видеокарту для Drift в «Параметрах Windows &gt; Дисплей &gt; Графика». Вступит в силу после перезапуска.</translation>
     </message>
     <message>
         <source>Open graphics settings</source>
-        <translation type="unfinished">Открыть настройки графики</translation>
+        <translation>Открыть настройки графики</translation>
     </message>
     <message>
         <source>Advanced tuning</source>
-        <translation type="unfinished"></translation>
+        <translation>Тонкая настройка</translation>
     </message>
     <message>
         <source>Memory use and playback behaviour. The defaults suit most machines; changing them can make playback stutter or use far more memory. Most changes apply immediately.</source>
-        <translation type="unfinished"></translation>
+        <translation>Использование памяти и поведение воспроизведения. Значения по умолчанию подходят для большинства компьютеров; их изменение может вызвать рывки воспроизведения или сильно увеличить расход памяти. Большинство изменений применяются сразу.</translation>
     </message>
     <message>
         <source>Hide</source>
-        <translation type="unfinished">Скрыть</translation>
+        <translation>Скрыть</translation>
     </message>
     <message>
         <source>Show</source>
-        <translation type="unfinished"></translation>
+        <translation>Показать</translation>
     </message>
     <message>
         <source>Playback</source>
@@ -25316,43 +25309,43 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Skip frames when playback falls behind</source>
-        <translation type="unfinished"></translation>
+        <translation>Пропускать кадры при отставании воспроизведения</translation>
     </message>
     <message>
         <source>Skip frames that are late by more than</source>
-        <translation type="unfinished"></translation>
+        <translation>Пропускать кадры с задержкой более</translation>
     </message>
     <message>
         <source>Playback buffer</source>
-        <translation type="unfinished"></translation>
+        <translation>Буфер воспроизведения</translation>
     </message>
     <message>
         <source>Keep the playback buffer full</source>
-        <translation type="unfinished"></translation>
+        <translation>Поддерживать буфер воспроизведения заполненным</translation>
     </message>
     <message>
         <source>Preview memory</source>
-        <translation type="unfinished"></translation>
+        <translation>Память предпросмотра</translation>
     </message>
     <message>
         <source>Scrubbing memory per clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Память скраббинга на клип</translation>
     </message>
     <message>
         <source>Effects workspace: buffer count</source>
-        <translation type="unfinished"></translation>
+        <translation>Рабочая область эффектов: число буферов</translation>
     </message>
     <message>
         <source>Effects workspace: video memory limit</source>
-        <translation type="unfinished"></translation>
+        <translation>Рабочая область эффектов: лимит видеопамяти</translation>
     </message>
     <message>
         <source>Graphics card image cache: image count</source>
-        <translation type="unfinished"></translation>
+        <translation>Кэш изображений видеокарты: число изображений</translation>
     </message>
     <message>
         <source>Graphics card image cache: video memory limit</source>
-        <translation type="unfinished"></translation>
+        <translation>Кэш изображений видеокарты: лимит видеопамяти</translation>
     </message>
     <message>
         <source>Skip preview frames that finish this far behind the playhead, instead of showing them late. Can reduce slow-motion at clip cuts on slow machines. Off never drops a frame for being late.</source>
@@ -25427,143 +25420,143 @@ If playback stutters, try another.</source>
     <name>SettingsPersonalizePage</name>
     <message>
         <source>Personalize</source>
-        <translation type="unfinished"></translation>
+        <translation>Персонализация</translation>
     </message>
     <message>
         <source>About you</source>
-        <translation type="unfinished"></translation>
+        <translation>О вас</translation>
     </message>
     <message>
         <source>What you make</source>
-        <translation type="unfinished"></translation>
+        <translation>Что вы создаёте</translation>
     </message>
     <message>
         <source>Used to suggest sensible defaults for new projects.</source>
-        <translation type="unfinished"></translation>
+        <translation>Используется для подбора удобных настроек по умолчанию для новых проектов.</translation>
     </message>
     <message>
         <source>Not set</source>
-        <translation type="unfinished"></translation>
+        <translation>Не задано</translation>
     </message>
     <message>
         <source>YouTube videos</source>
-        <translation type="unfinished"></translation>
+        <translation>Видео для YouTube</translation>
     </message>
     <message>
         <source>Shorts and Reels</source>
-        <translation type="unfinished"></translation>
+        <translation>Shorts и Reels</translation>
     </message>
     <message>
         <source>Films</source>
-        <translation type="unfinished"></translation>
+        <translation>Фильмы</translation>
     </message>
     <message>
         <source>Podcasts</source>
-        <translation type="unfinished"></translation>
+        <translation>Подкасты</translation>
     </message>
     <message>
         <source>Tutorials</source>
-        <translation type="unfinished"></translation>
+        <translation>Обучающие видео</translation>
     </message>
     <message>
         <source>Experience with video editing</source>
-        <translation type="unfinished"></translation>
+        <translation>Опыт в видеомонтаже</translation>
     </message>
     <message>
         <source>First time hides the Studio workspaces. You can show any of them again below.</source>
-        <translation type="unfinished"></translation>
+        <translation>Режим «В первый раз» скрывает рабочие области «Студия». Вы можете снова включить любую из них ниже.</translation>
     </message>
     <message>
         <source>First time</source>
-        <translation type="unfinished"></translation>
+        <translation>В первый раз</translation>
     </message>
     <message>
         <source>Some experience</source>
-        <translation type="unfinished"></translation>
+        <translation>Есть опыт</translation>
     </message>
     <message>
         <source>Pro</source>
-        <translation type="unfinished"></translation>
+        <translation>Профи</translation>
     </message>
     <message>
         <source>Working with AI agents</source>
-        <translation type="unfinished"></translation>
+        <translation>Работа с ИИ-агентами</translation>
     </message>
     <message>
         <source>None hides the AI and Procedural workspaces and the Ask button in the header.</source>
-        <translation type="unfinished"></translation>
+        <translation>«Нет» скрывает рабочие области «ИИ» и «Процедурный», а также кнопку «Спросить» в заголовке.</translation>
     </message>
     <message>
         <source>None</source>
-        <translation type="unfinished">Нет</translation>
+        <translation>Нет</translation>
     </message>
     <message>
         <source>Some</source>
-        <translation type="unfinished"></translation>
+        <translation>Немного</translation>
     </message>
     <message>
         <source>Lots</source>
-        <translation type="unfinished"></translation>
+        <translation>Много</translation>
     </message>
     <message>
         <source>Look</source>
-        <translation type="unfinished"></translation>
+        <translation>Внешний вид</translation>
     </message>
     <message>
         <source>Accent colour</source>
-        <translation type="unfinished">Цвет акцента</translation>
+        <translation>Цвет акцента</translation>
     </message>
     <message>
         <source>Colours buttons, selections and highlights on top of the current theme.</source>
-        <translation type="unfinished"></translation>
+        <translation>Окрашивает кнопки, выделения и акценты поверх текущей темы.</translation>
     </message>
     <message>
         <source>Labels under panel tabs</source>
-        <translation type="unfinished"></translation>
+        <translation>Подписи под вкладками панелей</translation>
     </message>
     <message>
         <source>Show a name under each icon on the side tab rails.</source>
-        <translation type="unfinished"></translation>
+        <translation>Показывать название под каждым значком на боковых панелях вкладок.</translation>
     </message>
     <message>
         <source>Hints</source>
-        <translation type="unfinished"></translation>
+        <translation>Подсказки</translation>
     </message>
     <message>
         <source>Show hints</source>
-        <translation type="unfinished"></translation>
+        <translation>Показывать подсказки</translation>
     </message>
     <message>
         <source>Short tips and suggestions that appear as you work.</source>
-        <translation type="unfinished"></translation>
+        <translation>Короткие советы и предложения, появляющиеся во время работы.</translation>
     </message>
     <message>
         <source>Reset dismissed tips</source>
-        <translation type="unfinished"></translation>
+        <translation>Сбросить скрытые подсказки</translation>
     </message>
     <message>
         <source>Bring back every tip and suggestion you closed. They reappear the next time you open the panel they belong to.</source>
-        <translation type="unfinished"></translation>
+        <translation>Возвращает все закрытые вами советы и предложения. Они снова появятся при следующем открытии соответствующей панели.</translation>
     </message>
     <message>
         <source>Reset tips</source>
-        <translation type="unfinished"></translation>
+        <translation>Сбросить подсказки</translation>
     </message>
     <message>
         <source>Tips will show again</source>
-        <translation type="unfinished"></translation>
+        <translation>Подсказки снова будут показываться</translation>
     </message>
     <message>
         <source>Workspaces</source>
-        <translation type="unfinished">Рабочие области</translation>
+        <translation>Рабочие области</translation>
     </message>
     <message>
         <source>Workspaces in the switcher</source>
-        <translation type="unfinished"></translation>
+        <translation>Рабочие области в переключателе</translation>
     </message>
     <message>
         <source>Hidden workspaces stay reachable from search (Ctrl+K) and their Alt+number shortcuts. Edit is always shown.</source>
-        <translation type="unfinished"></translation>
+        <translation>Скрытые рабочие области остаются доступными через поиск (Ctrl+K) и их горячие клавиши Alt+цифра. «Монтаж» отображается всегда.</translation>
     </message>
 </context>
 <context>
@@ -25670,365 +25663,365 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>3D view</source>
-        <translation type="unfinished"></translation>
+        <translation>3D-вид</translation>
     </message>
     <message>
         <source>Fly look</source>
-        <translation type="unfinished"></translation>
+        <translation>Управление взглядом в полёте</translation>
     </message>
     <message>
         <source>How the mouse turns the view in fly mode. Mouse look locks the pointer; steering turns toward the pointer and suits touchpads.</source>
-        <translation type="unfinished"></translation>
+        <translation>Как мышь поворачивает камеру в режиме полёта. «Обзор мышью» захватывает курсор; «Следование за курсором» поворачивает камеру в сторону указателя и удобно для тачпадов.</translation>
     </message>
     <message>
         <source>Mouse look (locked pointer)</source>
-        <translation type="unfinished"></translation>
+        <translation>Обзор мышью (захват курсора)</translation>
     </message>
     <message>
         <source>Steer toward pointer</source>
-        <translation type="unfinished"></translation>
+        <translation>Следование за курсором</translation>
     </message>
     <message>
         <source>Recording smoothing</source>
-        <translation type="unfinished"></translation>
+        <translation>Сглаживание записи</translation>
     </message>
     <message>
         <source>How much a recorded camera flight or clip motion is thinned into keyframes. Higher gives fewer, smoother keys.</source>
-        <translation type="unfinished"></translation>
+        <translation>Насколько сильно прореживается записанный пролёт камеры или движение клипа в ключевые кадры. Большее значение даёт меньше ключей и более плавное движение.</translation>
     </message>
     <message>
         <source>Smoothing</source>
-        <translation type="unfinished">Сглаживание</translation>
+        <translation>Сглаживание</translation>
     </message>
 </context>
 <context>
     <name>SettingsStoragePage</name>
     <message>
         <source>Storage &amp; media</source>
-        <translation type="unfinished"></translation>
+        <translation>Хранилище и медиа</translation>
     </message>
     <message>
         <source>%1 GB</source>
-        <translation type="unfinished">%1 ГБ</translation>
+        <translation>%1 ГБ</translation>
     </message>
     <message>
         <source>%1 MB</source>
-        <translation type="unfinished">%1 МБ</translation>
+        <translation>%1 МБ</translation>
     </message>
     <message>
         <source>Cache</source>
-        <translation type="unfinished">Кэш</translation>
+        <translation>Кэш</translation>
     </message>
     <message>
         <source>%1 used</source>
-        <translation type="unfinished">Использовано: %1</translation>
+        <translation>Использовано: %1</translation>
     </message>
     <message>
         <source>Clear cache</source>
-        <translation type="unfinished">Очистить кэш</translation>
+        <translation>Очистить кэш</translation>
     </message>
     <message>
         <source>Cache location</source>
-        <translation type="unfinished">Расположение кэша</translation>
+        <translation>Расположение кэша</translation>
     </message>
     <message>
         <source>%1. Takes effect after restart.</source>
-        <translation type="unfinished">%1. Вступает в силу после перезапуска.</translation>
+        <translation>%1. Вступает в силу после перезапуска.</translation>
     </message>
     <message>
         <source>Reset</source>
-        <translation type="unfinished">Сбросить</translation>
+        <translation>Сбросить</translation>
     </message>
     <message>
         <source>Change…</source>
-        <translation type="unfinished">Изменить…</translation>
+        <translation>Изменить…</translation>
     </message>
     <message>
         <source>Preview copies (proxies)</source>
-        <translation type="unfinished"></translation>
+        <translation>Копии предпросмотра (прокси)</translation>
     </message>
     <message>
         <source>Use preview copies for playback</source>
-        <translation type="unfinished"></translation>
+        <translation>Использовать прокси-копии при воспроизведении</translation>
     </message>
     <message>
         <source>Play clips from their low-resolution preview copies (proxies) where one exists. Export always uses the original media.</source>
-        <translation type="unfinished"></translation>
+        <translation>Воспроизводить клипы из их прокси-копий низкого разрешения, если они существуют. При экспорте всегда используются исходные файлы.</translation>
     </message>
     <message>
         <source>Suggest preview copies on import</source>
-        <translation type="unfinished"></translation>
+        <translation>Предлагать прокси-копии при импорте</translation>
     </message>
     <message>
         <source>What to do when imported footage may preview slowly.</source>
-        <translation type="unfinished">Что делать, если импортированный материал может медленно воспроизводиться при предпросмотре.</translation>
+        <translation>Что делать, если импортированный материал может медленно воспроизводиться при предпросмотре.</translation>
     </message>
     <message>
         <source>Ask</source>
-        <translation type="unfinished">Спрашивать</translation>
+        <translation>Спрашивать</translation>
     </message>
     <message>
         <source>Always create preview copies</source>
-        <translation type="unfinished"></translation>
+        <translation>Всегда создавать прокси-копии</translation>
     </message>
     <message>
         <source>Never ask</source>
-        <translation type="unfinished">Никогда не спрашивать</translation>
+        <translation>Никогда не спрашивать</translation>
     </message>
     <message>
         <source>Preview copy resolution</source>
-        <translation type="unfinished"></translation>
+        <translation>Разрешение прокси-копий</translation>
     </message>
     <message>
         <source>Size of new preview copies. Copies made at another size are not used until you create them again.</source>
-        <translation type="unfinished"></translation>
+        <translation>Размер новых прокси-копий. Копии, созданные с другим размером, не используются, пока вы не создадите их заново.</translation>
     </message>
     <message>
         <source>360p</source>
-        <translation type="unfinished">360p</translation>
+        <translation>360p</translation>
     </message>
     <message>
         <source>540p</source>
-        <translation type="unfinished">540p</translation>
+        <translation>540p</translation>
     </message>
     <message>
         <source>720p</source>
-        <translation type="unfinished">720p</translation>
+        <translation>720p</translation>
     </message>
     <message>
         <source>1080p</source>
-        <translation type="unfinished">1080p</translation>
+        <translation>1080p</translation>
     </message>
     <message>
         <source>Save screen and camera recordings</source>
-        <translation type="unfinished"></translation>
+        <translation>Сохранение записей экрана и камеры</translation>
     </message>
     <message>
         <source>Where Drift puts the recordings it makes. A recording is the only copy of what it caught, so Drift’s cache is not an option here — it gets cleared. Changing this doesn’t move recordings you already made.</source>
-        <translation type="unfinished"></translation>
+        <translation>Куда Drift сохраняет сделанные записи. Запись — единственная копия захваченного материала, поэтому кэш Drift здесь недоступен — он очищается. Изменение этого параметра не перемещает уже сделанные записи.</translation>
     </message>
     <message>
         <source>Folder for recordings</source>
-        <translation type="unfinished"></translation>
+        <translation>Папка для записей</translation>
     </message>
     <message>
         <source>In my Movies folder</source>
-        <translation type="unfinished"></translation>
+        <translation>В папке «Видео»</translation>
     </message>
     <message>
         <source>Beside the project</source>
-        <translation type="unfinished"></translation>
+        <translation>Рядом с проектом</translation>
     </message>
     <message>
         <source>Until the project is saved, recordings go to your Movies folder.</source>
-        <translation type="unfinished"></translation>
+        <translation>Пока проект не сохранён, записи сохраняются в вашу папку «Видео».</translation>
     </message>
     <message>
         <source>Save preview copies and reversed clips</source>
-        <translation type="unfinished"></translation>
+        <translation>Сохранение прокси-копий и реверсивных клипов</translation>
     </message>
     <message>
         <source>Where Drift saves the files it makes from your media. Changing the folder doesn’t move or delete anything. Proxies in the previous folder are no longer found; choosing that folder again finds them.</source>
-        <translation type="unfinished"></translation>
+        <translation>Куда Drift сохраняет файлы, созданные из ваших медиа. Изменение папки ничего не перемещает и не удаляет. Прокси в прежней папке больше не будут находиться; выбор той же папки снова их найдёт.</translation>
     </message>
     <message>
         <source>Folder for proxies</source>
-        <translation type="unfinished"></translation>
+        <translation>Папка для прокси</translation>
     </message>
     <message>
         <source>Beside the original</source>
-        <translation type="unfinished"></translation>
+        <translation>Рядом с оригиналом</translation>
     </message>
     <message>
         <source>In Drift’s cache</source>
-        <translation type="unfinished"></translation>
+        <translation>В кэше Drift</translation>
     </message>
     <message>
         <source>In this folder…</source>
-        <translation type="unfinished"></translation>
+        <translation>В этой папке…</translation>
     </message>
     <message>
         <source>No folder chosen</source>
-        <translation type="unfinished"></translation>
+        <translation>Папка не выбрана</translation>
     </message>
     <message>
         <source>Choose…</source>
-        <translation type="unfinished"></translation>
+        <translation>Выбрать…</translation>
     </message>
     <message>
         <source>Drift’s files in this folder: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Файлов Drift в этой папке: %1</translation>
     </message>
     <message>
         <source>0 B</source>
-        <translation type="unfinished">0 Б</translation>
+        <translation>0 Б</translation>
     </message>
     <message>
         <source>Drift’s cache is pruned when it passes its size limit.</source>
-        <translation type="unfinished"></translation>
+        <translation>Кэш Drift очищается при превышении лимита размера.</translation>
     </message>
     <message>
         <source>Preview copy name patterns</source>
-        <translation type="unfinished"></translation>
+        <translation>Шаблоны имён прокси-копий</translation>
     </message>
     <message>
         <source>Linking a proxy teaches Drift its name pattern. Proxies next to your media that match a pattern below link automatically.</source>
-        <translation type="unfinished">При связывании прокси Drift запоминает шаблон имени. Файлы прокси рядом с медиа, соответствующие шаблону, будут связываться автоматически.</translation>
+        <translation>При связывании прокси Drift запоминает шаблон имени. Файлы прокси рядом с медиа, соответствующие шаблону, будут связываться автоматически.</translation>
     </message>
     <message>
         <source>Remove pattern</source>
-        <translation type="unfinished">Удалить шаблон</translation>
+        <translation>Удалить шаблон</translation>
     </message>
     <message>
         <source>Reset to defaults</source>
-        <translation type="unfinished">Восстановить по умолчанию</translation>
+        <translation>Восстановить по умолчанию</translation>
     </message>
 </context>
 <context>
     <name>SettingsSurfacesPage</name>
     <message>
         <source>Control surfaces</source>
-        <translation type="unfinished"></translation>
+        <translation>Поверхности управления</translation>
     </message>
     <message>
         <source>Learn</source>
-        <translation type="unfinished"></translation>
+        <translation>Обучение</translation>
     </message>
     <message>
         <source>Learn mode</source>
-        <translation type="unfinished"></translation>
+        <translation>Режим обучения</translation>
     </message>
     <message>
         <source>Click a parameter in the editor, such as a slider, a colour wheel or a mixer fader, then move a knob, fader or button on your device to bind it.</source>
-        <translation type="unfinished"></translation>
+        <translation>Нажмите на параметр в редакторе (ползунок, цветовое колесо или фейдер микшера), затем поверните регулятор, фейдер или нажмите кнопку на устройстве, чтобы привязать его.</translation>
     </message>
     <message>
         <source>Waiting for a control. Move a fader or knob, or press a button, on a connected device.</source>
-        <translation type="unfinished"></translation>
+        <translation>Ожидание элемента управления. Подвигайте фейдер или регулятор либо нажмите кнопку на подключённом устройстве.</translation>
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">Отмена</translation>
+        <translation>Отмена</translation>
     </message>
     <message>
         <source>MIDI</source>
-        <translation type="unfinished"></translation>
+        <translation>MIDI</translation>
     </message>
     <message>
         <source>MIDI controllers</source>
-        <translation type="unfinished"></translation>
+        <translation>MIDI-контроллеры</translation>
     </message>
     <message>
         <source>Open every MIDI controller that is plugged in, including ones that appear later.</source>
-        <translation type="unfinished"></translation>
+        <translation>Открывать все подключённые MIDI-контроллеры, включая подключаемые позже.</translation>
     </message>
     <message>
         <source>Protocol: Mackie Control and HUI faders and buttons drive the mixer and transport, and follow the editor.</source>
-        <translation type="unfinished"></translation>
+        <translation>Протокол: фейдеры и кнопки Mackie Control и HUI управляют микшером и транспортом и следуют за редактором.</translation>
     </message>
     <message>
         <source>OSC</source>
-        <translation type="unfinished"></translation>
+        <translation>OSC</translation>
     </message>
     <message>
         <source>OSC control</source>
-        <translation type="unfinished"></translation>
+        <translation>Управление по OSC</translation>
     </message>
     <message>
         <source>Listen for OSC messages over UDP, for TouchOSC, Open Stage Control and scripts. Anything else a sender transmits shows up as a control to bind.</source>
-        <translation type="unfinished"></translation>
+        <translation>Принимать OSC-сообщения по UDP для TouchOSC, Open Stage Control и скриптов. Всё остальное, что передаёт отправитель, отображается как элемент управления для привязки.</translation>
     </message>
     <message>
         <source>Listen port</source>
-        <translation type="unfinished"></translation>
+        <translation>Порт прослушивания</translation>
     </message>
     <message>
         <source>The UDP port Drift receives on.</source>
-        <translation type="unfinished"></translation>
+        <translation>UDP-порт, на котором Drift принимает данные.</translation>
     </message>
     <message>
         <source>Feedback port</source>
-        <translation type="unfinished"></translation>
+        <translation>Порт обратной связи</translation>
     </message>
     <message>
         <source>The UDP port on the sender&apos;s machine that Drift answers to.</source>
-        <translation type="unfinished"></translation>
+        <translation>UDP-порт на устройстве отправителя, на который отвечает Drift.</translation>
     </message>
     <message>
         <source>Allowed hosts</source>
-        <translation type="unfinished"></translation>
+        <translation>Разрешённые хосты</translation>
     </message>
     <message>
         <source>One address or range per line, such as 192.168.1.40 or 10.0.0.0/24. Empty allows the local network only.</source>
-        <translation type="unfinished"></translation>
+        <translation>По одному адресу или подсети на строку, например 192.168.1.40 или 10.0.0.0/24. Пустое поле разрешает только локальную сеть.</translation>
     </message>
     <message>
         <source>OSC problem</source>
-        <translation type="unfinished"></translation>
+        <translation>Проблема с OSC</translation>
     </message>
     <message>
         <source>Phone remote</source>
-        <translation type="unfinished"></translation>
+        <translation>Пульт на телефоне</translation>
     </message>
     <message>
         <source>Let a phone running Drift act as a jog wheel, fader bank and colour trackballs for this editor over your local network.</source>
-        <translation type="unfinished"></translation>
+        <translation>Позволяет телефону с приложением Drift работать как колесо прокрутки, блок фейдеров и цветовые трекболы для этого редактора по локальной сети.</translation>
     </message>
     <message>
         <source>Pair a phone</source>
-        <translation type="unfinished"></translation>
+        <translation>Привязать телефон</translation>
     </message>
     <message>
         <source>Scan the code from the Drift app on your phone, or type the code into its Remote page. It works for a few minutes.</source>
-        <translation type="unfinished"></translation>
+        <translation>Отсканируйте код приложением Drift на телефоне или введите код на его странице «Пульт». Код действует несколько минут.</translation>
     </message>
     <message>
         <source>Stop pairing</source>
-        <translation type="unfinished"></translation>
+        <translation>Остановить сопряжение</translation>
     </message>
     <message>
         <source>Pair phone</source>
-        <translation type="unfinished"></translation>
+        <translation>Привязать телефон</translation>
     </message>
     <message>
         <source>Connected</source>
-        <translation type="unfinished"></translation>
+        <translation>Подключено</translation>
     </message>
     <message>
         <source>Paired, not connected</source>
-        <translation type="unfinished"></translation>
+        <translation>Сопряжено, не подключено</translation>
     </message>
     <message>
         <source>Forget</source>
-        <translation type="unfinished"></translation>
+        <translation>Забыть</translation>
     </message>
     <message>
         <source>Use this phone as a remote</source>
-        <translation type="unfinished"></translation>
+        <translation>Использовать этот телефон как пульт</translation>
     </message>
     <message>
         <source>Pair with Drift on your computer to jog, fly the 3D view and set colours from here.</source>
-        <translation type="unfinished"></translation>
+        <translation>Выполните сопряжение с Drift на компьютере, чтобы управлять прокруткой, полётом в 3D-окне и цветами отсюда.</translation>
     </message>
     <message>
         <source>Open remote</source>
-        <translation type="unfinished"></translation>
+        <translation>Открыть пульт</translation>
     </message>
     <message>
         <source>Devices</source>
-        <translation type="unfinished">Устройства</translation>
+        <translation>Устройства</translation>
     </message>
     <message>
         <source>No control surfaces</source>
-        <translation type="unfinished"></translation>
+        <translation>Нет поверхностей управления</translation>
     </message>
     <message>
         <source>Plug in a MIDI controller, or enable OSC or the phone remote, and it appears here.</source>
-        <translation type="unfinished"></translation>
+        <translation>Подключите MIDI-контроллер или включите OSC либо пульт на телефоне, и устройство появится здесь.</translation>
     </message>
     <message>
         <source>Not connected</source>
-        <translation type="unfinished"></translation>
+        <translation>Не подключено</translation>
     </message>
 </context>
 <context>
@@ -26097,7 +26090,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Tracks, or time when they fit</source>
-        <translation type="unfinished"></translation>
+        <translation>Дорожки или время, когда помещаются</translation>
     </message>
     <message>
         <source>Time (left and right)</source>
@@ -26125,7 +26118,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Animation</source>
-        <translation type="unfinished">Анимация</translation>
+        <translation>Анимация</translation>
     </message>
     <message>
         <source>Auto keyframes</source>
@@ -26137,15 +26130,15 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Toolbar</source>
-        <translation type="unfinished"></translation>
+        <translation>Панель инструментов</translation>
     </message>
     <message>
         <source>Toolbar layout</source>
-        <translation type="unfinished">Расположение панели инструментов</translation>
+        <translation>Расположение панели инструментов</translation>
     </message>
     <message>
         <source>Choose which actions appear on the toolbar above the timeline and which go in its overflow menu.</source>
-        <translation type="unfinished">Выберите, какие действия отображаются на панели над таймлайном, а какие — в меню переполнения.</translation>
+        <translation>Выберите, какие действия отображаются на панели над таймлайном, а какие — в меню переполнения.</translation>
     </message>
     <message>
         <source>Defaults</source>
@@ -26200,31 +26193,31 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Orientation</source>
-        <translation type="unfinished"></translation>
+        <translation>Ориентация</translation>
     </message>
     <message>
         <source>Workspace orientation</source>
-        <translation type="unfinished">Ориентация рабочей области</translation>
+        <translation>Ориентация рабочей области</translation>
     </message>
     <message>
         <source>Landscape or portrait workspace. Auto follows the shape of the canvas.</source>
-        <translation type="unfinished">Альбомная или портретная рабочая область. Автоматический режим следует форме холста.</translation>
+        <translation>Альбомная или портретная рабочая область. Автоматический режим следует форме холста.</translation>
     </message>
     <message>
         <source>Auto (follow canvas)</source>
-        <translation type="unfinished">Авто (по холсту)</translation>
+        <translation>Авто (по холсту)</translation>
     </message>
     <message>
         <source>Landscape</source>
-        <translation type="unfinished">Горизонтальная</translation>
+        <translation>Горизонтальная</translation>
     </message>
     <message>
         <source>Portrait</source>
-        <translation type="unfinished">Вертикальная</translation>
+        <translation>Вертикальная</translation>
     </message>
     <message>
         <source>Layouts</source>
-        <translation type="unfinished"></translation>
+        <translation>Макеты</translation>
     </message>
     <message>
         <source>Layout designer</source>
@@ -26313,7 +26306,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>More</source>
-        <translation type="unfinished">Ещё</translation>
+        <translation>Ещё</translation>
     </message>
     <message>
         <source>Duplicate layer</source>
@@ -26404,11 +26397,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Butt</source>
-        <translation type="unfinished"></translation>
+        <translation>Плоский</translation>
     </message>
     <message>
         <source>Square</source>
-        <translation type="unfinished"></translation>
+        <translation>Квадратный</translation>
     </message>
     <message>
         <source>Opacity</source>
@@ -26448,11 +26441,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Cap</source>
-        <translation type="unfinished"></translation>
+        <translation>Концы линий</translation>
     </message>
     <message>
         <source>How the stroke ends on open paths and dashes: flat, rounded or squared off</source>
-        <translation type="unfinished"></translation>
+        <translation>Как завершается обводка на разомкнутых контурах и штрихах: плоско, скруглённо или квадратно</translation>
     </message>
     <message>
         <source>Miter limit</source>
@@ -26481,6 +26474,18 @@ If playback stutters, try another.</source>
     <message>
         <source>Seed</source>
         <translation>Начальное значение</translation>
+    </message>
+    <message>
+        <source>Boil</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>every</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>frames</source>
+        <translation type="unfinished">кадров</translation>
     </message>
     <message>
         <source>Colour</source>
@@ -26662,15 +26667,15 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Sides</source>
-        <translation type="unfinished"></translation>
+        <translation>Стороны</translation>
     </message>
     <message>
         <source>Teeth</source>
-        <translation type="unfinished"></translation>
+        <translation>Зубцы</translation>
     </message>
     <message>
         <source>Custom path</source>
-        <translation type="unfinished"></translation>
+        <translation>Произвольный контур</translation>
     </message>
     <message>
         <source>Shape style</source>
@@ -26678,103 +26683,103 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Make editable</source>
-        <translation type="unfinished"></translation>
+        <translation>Сделать редактируемой</translation>
     </message>
     <message>
         <source>Turn this shape into a path you can reshape point by point</source>
-        <translation type="unfinished"></translation>
+        <translation>Преобразовать эту фигуру в контур, который можно редактировать по точкам</translation>
     </message>
     <message>
         <source>Make shape editable</source>
-        <translation type="unfinished"></translation>
+        <translation>Сделать фигуру редактируемой</translation>
     </message>
     <message>
         <source>Its size, style and effects stay; knob animation on the shape is dropped.</source>
-        <translation type="unfinished"></translation>
+        <translation>Её размер, стиль и эффекты сохранятся; анимация параметров фигуры будет отброшена.</translation>
     </message>
     <message>
         <source>Edit path</source>
-        <translation type="unfinished"></translation>
+        <translation>Редактировать контур</translation>
     </message>
     <message>
         <source>Edit this path&apos;s points and handles in the preview</source>
-        <translation type="unfinished"></translation>
+        <translation>Редактировать точки и маркеры этого контура на предпросмотре</translation>
     </message>
     <message>
         <source>Fill rule</source>
-        <translation type="unfinished"></translation>
+        <translation>Правило заливки</translation>
     </message>
     <message>
         <source>Non-zero</source>
-        <translation type="unfinished"></translation>
+        <translation>Ненолевой виток (Non-zero)</translation>
     </message>
     <message>
         <source>Even-odd</source>
-        <translation type="unfinished"></translation>
+        <translation>Чётно-нечётное (Even-odd)</translation>
     </message>
     <message>
         <source>How overlapping or nested contours are filled</source>
-        <translation type="unfinished"></translation>
+        <translation>Как заливаются перекрывающиеся или вложенные контуры</translation>
     </message>
     <message numerus="yes">
         <source>Path animation: %n key(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Анимация контура: %n ключ</numerusform>
+            <numerusform>Анимация контура: %n ключа</numerusform>
+            <numerusform>Анимация контура: %n ключей</numerusform>
         </translation>
     </message>
     <message>
         <source>Path animation</source>
-        <translation type="unfinished"></translation>
+        <translation>Анимация контура</translation>
     </message>
     <message>
         <source>Stop</source>
-        <translation type="unfinished">Остановить</translation>
+        <translation>Остановить</translation>
     </message>
     <message>
         <source>Animate</source>
-        <translation type="unfinished">Анимация</translation>
+        <translation>Анимация</translation>
     </message>
     <message>
         <source>Remove all path keys and keep the current outline</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить все ключи контура и сохранить текущий контур</translation>
     </message>
     <message>
         <source>Key the whole outline at the playhead, then edit it at other times</source>
-        <translation type="unfinished"></translation>
+        <translation>Зафиксировать весь контур в позиции курсора, затем редактировать его в других точках времени</translation>
     </message>
     <message>
         <source>Animate path</source>
-        <translation type="unfinished"></translation>
+        <translation>Анимировать контур</translation>
     </message>
     <message>
         <source>Key at %1 s</source>
-        <translation type="unfinished"></translation>
+        <translation>Ключ на %1 с</translation>
     </message>
     <message>
         <source>Move the playhead to this key</source>
-        <translation type="unfinished"></translation>
+        <translation>Переместить указатель воспроизведения к этому ключу</translation>
     </message>
     <message>
         <source>Remove this key</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить этот ключ</translation>
     </message>
     <message>
         <source>Save to My shapes</source>
-        <translation type="unfinished"></translation>
+        <translation>Сохранить в «Мои фигуры»</translation>
     </message>
     <message>
         <source>Keep this shape&apos;s outline in the Shapes tab to reuse it</source>
-        <translation type="unfinished"></translation>
+        <translation>Сохранить контур этой фигуры на вкладке «Фигуры» для повторного использования</translation>
     </message>
     <message>
         <source>My shape</source>
-        <translation type="unfinished"></translation>
+        <translation>Моя фигура</translation>
     </message>
     <message>
         <source>Save shape to My shapes</source>
-        <translation type="unfinished"></translation>
+        <translation>Сохранить фигуру в «Мои фигуры»</translation>
     </message>
     <message>
         <source>Layers</source>
@@ -26822,7 +26827,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Sweep</source>
-        <translation type="unfinished">Круговой</translation>
+        <translation>Круговой</translation>
     </message>
     <message>
         <source>Head size</source>
@@ -26861,23 +26866,23 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Rename</source>
-        <translation type="unfinished">Переименовать</translation>
+        <translation>Переименовать</translation>
     </message>
     <message>
         <source>Rename shape</source>
-        <translation type="unfinished"></translation>
+        <translation>Переименовать фигуру</translation>
     </message>
     <message>
         <source>Delete</source>
-        <translation type="unfinished">Удалить</translation>
+        <translation>Удалить</translation>
     </message>
     <message>
         <source>Delete shape</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить фигуру</translation>
     </message>
     <message>
         <source>Remove “%1” from My shapes? Clips already using it keep their outline.</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить «%1» из «Моих фигур»? Клипы, которые уже используют её, сохранят свой контур.</translation>
     </message>
 </context>
 <context>
@@ -26936,47 +26941,47 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Pill</source>
-        <translation type="unfinished"></translation>
+        <translation>Капсула</translation>
     </message>
     <message>
         <source>Polygon</source>
-        <translation type="unfinished">Многоугольник</translation>
+        <translation>Многоугольник</translation>
     </message>
     <message>
         <source>Ring</source>
-        <translation type="unfinished"></translation>
+        <translation>Кольцо</translation>
     </message>
     <message>
         <source>Frame</source>
-        <translation type="unfinished">Рамка</translation>
+        <translation>Рамка</translation>
     </message>
     <message>
         <source>Pie</source>
-        <translation type="unfinished"></translation>
+        <translation>Сектор</translation>
     </message>
     <message>
         <source>Arc</source>
-        <translation type="unfinished"></translation>
+        <translation>Дуга</translation>
     </message>
     <message>
         <source>Crescent</source>
-        <translation type="unfinished"></translation>
+        <translation>Полумесяц</translation>
     </message>
     <message>
         <source>Line</source>
-        <translation type="unfinished">Строка</translation>
+        <translation>Строка</translation>
     </message>
     <message>
         <source>Curve</source>
-        <translation type="unfinished"></translation>
+        <translation>Кривая</translation>
     </message>
     <message>
         <source>Wave</source>
-        <translation type="unfinished">Волна</translation>
+        <translation>Волна</translation>
     </message>
     <message>
         <source>Zigzag</source>
-        <translation type="unfinished"></translation>
+        <translation>Зигзаг</translation>
     </message>
     <message>
         <source>Arrow</source>
@@ -27044,39 +27049,39 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Gear</source>
-        <translation type="unfinished"></translation>
+        <translation>Шестерёнка</translation>
     </message>
     <message>
         <source>Badge</source>
-        <translation type="unfinished"></translation>
+        <translation>Значок</translation>
     </message>
     <message>
         <source>Shield</source>
-        <translation type="unfinished"></translation>
+        <translation>Щит</translation>
     </message>
     <message>
         <source>Teardrop</source>
-        <translation type="unfinished"></translation>
+        <translation>Капля</translation>
     </message>
     <message>
         <source>Location pin</source>
-        <translation type="unfinished"></translation>
+        <translation>Метка на карте</translation>
     </message>
     <message>
         <source>Tag</source>
-        <translation type="unfinished"></translation>
+        <translation>Бирка</translation>
     </message>
     <message>
         <source>Bookmark</source>
-        <translation type="unfinished">Закладка</translation>
+        <translation>Закладка</translation>
     </message>
     <message>
         <source>Checkmark</source>
-        <translation type="unfinished"></translation>
+        <translation>Галочка</translation>
     </message>
     <message>
         <source>X mark</source>
-        <translation type="unfinished"></translation>
+        <translation>Крестик</translation>
     </message>
     <message>
         <source>Basic</source>
@@ -27084,7 +27089,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Lines</source>
-        <translation type="unfinished"></translation>
+        <translation>Линии</translation>
     </message>
     <message>
         <source>Arrows</source>
@@ -27124,7 +27129,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Sweep</source>
-        <translation type="unfinished">Круговой</translation>
+        <translation>Круговой</translation>
     </message>
     <message>
         <source>Points</source>
@@ -27135,11 +27140,11 @@ If playback stutters, try another.</source>
     <name>ShapesTab</name>
     <message>
         <source>Import SVG</source>
-        <translation type="unfinished"></translation>
+        <translation>Импорт SVG</translation>
     </message>
     <message>
         <source>SVG images (*.svg)</source>
-        <translation type="unfinished"></translation>
+        <translation>Изображения SVG (*.svg)</translation>
     </message>
     <message>
         <source>Search shapes</source>
@@ -27147,19 +27152,19 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Draw</source>
-        <translation type="unfinished"></translation>
+        <translation>Рисовать</translation>
     </message>
     <message>
         <source>Draw a line or custom shape</source>
-        <translation type="unfinished"></translation>
+        <translation>Нарисовать линию или произвольную фигуру</translation>
     </message>
     <message>
         <source>Add an SVG file to My shapes</source>
-        <translation type="unfinished"></translation>
+        <translation>Добавить SVG-файл в «Мои фигуры»</translation>
     </message>
     <message>
         <source>My shapes: draw or import a shape, then Save to My shapes.</source>
-        <translation type="unfinished"></translation>
+        <translation>Мои фигуры: нарисуйте или импортируйте фигуру, затем сохраните в «Мои фигуры».</translation>
     </message>
     <message>
         <source>No shapes match “%1”.</source>
@@ -27167,7 +27172,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>My shapes</source>
-        <translation type="unfinished"></translation>
+        <translation>Мои фигуры</translation>
     </message>
 </context>
 <context>
@@ -27178,11 +27183,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Undo</source>
-        <translation type="unfinished">Отменить</translation>
+        <translation>Отменить</translation>
     </message>
     <message>
         <source>Run</source>
-        <translation type="unfinished"></translation>
+        <translation>Выполнить</translation>
     </message>
 </context>
 <context>
@@ -27232,7 +27237,7 @@ If playback stutters, try another.</source>
     <name>ShortcutCaptureField</name>
     <message>
         <source>Add shortcut for %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Добавить сочетание для %1</translation>
     </message>
     <message>
         <source>Press keys…</source>
@@ -27240,7 +27245,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Press keys or a button…</source>
-        <translation type="unfinished"></translation>
+        <translation>Нажмите клавиши или кнопку…</translation>
     </message>
     <message>
         <source>“%1” is already used by %2.</source>
@@ -27251,74 +27256,74 @@ If playback stutters, try another.</source>
     <name>ShortcutChip</name>
     <message>
         <source>Remove this shortcut</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить это сочетание</translation>
     </message>
     <message>
         <source>Remove shortcut %1 from %2</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить сочетание %1 для %2</translation>
     </message>
 </context>
 <context>
     <name>SoundEffectDialog</name>
     <message>
         <source>Sound effect</source>
-        <translation type="unfinished"></translation>
+        <translation>Звуковой эффект</translation>
     </message>
     <message>
         <source>Sound effects come from ElevenLabs. Add your API key in Settings to use them.</source>
-        <translation type="unfinished"></translation>
+        <translation>Звуковые эффекты предоставляются ElevenLabs. Добавьте свой API-ключ в Настройках, чтобы использовать их.</translation>
     </message>
     <message>
         <source>Allow sending prompts to ElevenLabs in Settings to use sound effects.</source>
-        <translation type="unfinished"></translation>
+        <translation>Разрешите отправку запросов в ElevenLabs в Настройках, чтобы использовать звуковые эффекты.</translation>
     </message>
     <message>
         <source>Open settings</source>
-        <translation type="unfinished"></translation>
+        <translation>Открыть настройки</translation>
     </message>
     <message>
         <source>Describe the sound</source>
-        <translation type="unfinished"></translation>
+        <translation>Опишите звук</translation>
     </message>
     <message>
         <source>Heavy wooden door creaking open</source>
-        <translation type="unfinished"></translation>
+        <translation>Скрип открывающейся тяжёлой деревянной двери</translation>
     </message>
     <message>
         <source>Let the model pick the length</source>
-        <translation type="unfinished"></translation>
+        <translation>Позволить модели выбрать длительность</translation>
     </message>
     <message>
         <source>Prompt influence</source>
-        <translation type="unfinished"></translation>
+        <translation>Влияние промпта</translation>
     </message>
     <message>
         <source>Higher values follow the prompt more literally and vary less</source>
-        <translation type="unfinished"></translation>
+        <translation>Более высокие значения точнее следуют описанию и меньше варьируются</translation>
     </message>
     <message>
         <source>Make it loop seamlessly</source>
-        <translation type="unfinished"></translation>
+        <translation>Сделать бесшовный цикл</translation>
     </message>
     <message>
         <source>Place at the playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>Разместить в позиции курсора</translation>
     </message>
     <message>
         <source>Generate</source>
-        <translation type="unfinished">Сгенерировать</translation>
+        <translation>Сгенерировать</translation>
     </message>
     <message>
         <source>Billed by ElevenLabs to your account</source>
-        <translation type="unfinished"></translation>
+        <translation>Оплачивается через ваш аккаунт ElevenLabs</translation>
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">Отмена</translation>
+        <translation>Отмена</translation>
     </message>
     <message>
         <source>Close</source>
-        <translation type="unfinished">Закрыть</translation>
+        <translation>Закрыть</translation>
     </message>
 </context>
 <context>
@@ -27711,7 +27716,7 @@ If playback stutters, try another.</source>
     <name>SourceLabCropOverlay</name>
     <message>
         <source>Crop</source>
-        <translation type="unfinished">Кадрировать</translation>
+        <translation>Кадрировать</translation>
     </message>
 </context>
 <context>
@@ -28498,11 +28503,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Sound effect…</source>
-        <translation type="unfinished"></translation>
+        <translation>Звуковой эффект…</translation>
     </message>
     <message>
         <source>Generate a sound effect from a text prompt (ElevenLabs)</source>
-        <translation type="unfinished"></translation>
+        <translation>Сгенерировать звуковой эффект по текстовому описанию (ElevenLabs)</translation>
     </message>
     <message>
         <source>Record a voice</source>
@@ -28581,7 +28586,7 @@ If playback stutters, try another.</source>
     <name>SpeedCurveController</name>
     <message>
         <source>Speed ramp works on video and audio clips</source>
-        <translation type="unfinished"></translation>
+        <translation>Кривая скорости работает на видео- и аудиоклипах</translation>
     </message>
     <message>
         <source>This clip has no media to speed up or slow down</source>
@@ -28589,11 +28594,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>That clip moved — open Speed ramp again</source>
-        <translation type="unfinished"></translation>
+        <translation>Этот клип переместился — откройте «Кривую скорости» снова</translation>
     </message>
     <message>
         <source>Speed ramp applied</source>
-        <translation type="unfinished"></translation>
+        <translation>Кривая скорости применена</translation>
     </message>
 </context>
 <context>
@@ -28607,7 +28612,7 @@ If playback stutters, try another.</source>
     <name>SpeedCurveWindow</name>
     <message>
         <source>Speed ramp</source>
-        <translation type="unfinished"></translation>
+        <translation>Кривая скорости</translation>
     </message>
     <message>
         <source>Pause</source>
@@ -28651,7 +28656,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Edit speed curve</source>
-        <translation type="unfinished"></translation>
+        <translation>Редактировать кривую скорости</translation>
     </message>
     <message>
         <source>Applied as a copy on a new track — the original clip is left alone.</source>
@@ -28682,27 +28687,27 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Speed ramp…</source>
-        <translation type="unfinished"></translation>
+        <translation>Кривая скорости…</translation>
     </message>
     <message>
         <source>Speed ramp active — remove</source>
-        <translation type="unfinished"></translation>
+        <translation>Кривая скорости активна — удалить</translation>
     </message>
     <message>
         <source>Split (%1) to speed up only part of a clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Разделите (%1), чтобы ускорить только часть клипа</translation>
     </message>
     <message>
         <source>Split the clip to speed up only part of it</source>
-        <translation type="unfinished"></translation>
+        <translation>Разделите клип, чтобы ускорить только его часть</translation>
     </message>
     <message>
         <source>Ramp</source>
-        <translation type="unfinished"></translation>
+        <translation>Кривая</translation>
     </message>
     <message>
         <source>Speed ramp</source>
-        <translation type="unfinished"></translation>
+        <translation>Кривая скорости</translation>
     </message>
     <message>
         <source> (reversed)</source>
@@ -28911,15 +28916,19 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Smooths camera shake with position keyframes. Apply to update the preview.</source>
-        <translation type="unfinished"></translation>
+        <translation>Сглаживает тряску камеры с помощью ключевых кадров позиции. Нажмите «Применить» для обновления предпросмотра.</translation>
     </message>
     <message>
         <source>Smooths camera shake by rendering a stabilized copy of the clip. Apply to update the preview.</source>
-        <translation type="unfinished"></translation>
+        <translation>Сглаживает тряску камеры путём рендеринга стабилизированной копии клипа. Нажмите «Применить» для обновления предпросмотра.</translation>
     </message>
     <message>
         <source>Stabilize</source>
         <translation>Стабилизировать</translation>
+    </message>
+    <message>
+        <source>Stabilization isn&apos;t available in this build of Drift (its FFmpeg has no vid.stab).</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Render a stabilized copy, or animate the clip with sparse transform keys</source>
@@ -28927,11 +28936,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Smoothing is how many frames the smoother looks ahead and behind; higher values hide more shake but crop more.</source>
-        <translation type="unfinished"></translation>
+        <translation>Сглаживание задаёт, на сколько кадров вперёд и назад анализируется движение; большие значения лучше убирают тряску, но сильнее обрезают кадр.</translation>
     </message>
     <message>
         <source>Tripod mode locks the framing and crops more aggressively.</source>
-        <translation type="unfinished"></translation>
+        <translation>Режим штатива фиксирует кадрирование и обрезает кадр сильнее.</translation>
     </message>
     <message>
         <source>Smoothing</source>
@@ -28978,11 +28987,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Help</source>
-        <translation type="unfinished">Справка</translation>
+        <translation>Справка</translation>
     </message>
     <message>
         <source>Help and support</source>
-        <translation type="unfinished"></translation>
+        <translation>Справка и поддержка</translation>
     </message>
     <message>
         <source>Debug info</source>
@@ -29017,7 +29026,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Import/Export…</source>
-        <translation type="unfinished"></translation>
+        <translation>Импорт/Экспорт…</translation>
     </message>
 </context>
 <context>
@@ -29098,51 +29107,51 @@ If playback stutters, try another.</source>
     <name>StickerPackImport</name>
     <message>
         <source>The pack has too many images</source>
-        <translation type="unfinished"></translation>
+        <translation>В наборе слишком много изображений</translation>
     </message>
     <message>
         <source>No .png or .webp images found</source>
-        <translation type="unfinished"></translation>
+        <translation>Изображения .png или .webp не найдены</translation>
     </message>
     <message>
         <source>Could not create the sticker folder</source>
-        <translation type="unfinished"></translation>
+        <translation>Не удалось создать папку для стикеров</translation>
     </message>
     <message>
         <source>The pack is too large</source>
-        <translation type="unfinished"></translation>
+        <translation>Набор слишком велик</translation>
     </message>
     <message>
         <source>Could not write the sticker files</source>
-        <translation type="unfinished"></translation>
+        <translation>Не удалось записать файлы стикеров</translation>
     </message>
     <message>
         <source>Could not install the sticker pack</source>
-        <translation type="unfinished"></translation>
+        <translation>Не удалось установить набор стикеров</translation>
     </message>
     <message>
         <source>Custom stickers</source>
-        <translation type="unfinished"></translation>
+        <translation>Пользовательские стикеры</translation>
     </message>
     <message>
         <source>Could not open %1</source>
-        <translation type="unfinished">Не удалось открыть %1</translation>
+        <translation>Не удалось открыть %1</translation>
     </message>
     <message>
         <source>%1 is not a .zip archive</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 не является ZIP-архивом</translation>
     </message>
     <message>
         <source>%1 has too many files</source>
-        <translation type="unfinished">В %1 слишком много файлов</translation>
+        <translation>В %1 слишком много файлов</translation>
     </message>
     <message>
         <source>“%1” is not an imported sticker pack</source>
-        <translation type="unfinished"></translation>
+        <translation>«%1» не является импортированным набором стикеров</translation>
     </message>
     <message>
         <source>Could not delete “%1”</source>
-        <translation type="unfinished">Не удалось удалить «%1»</translation>
+        <translation>Не удалось удалить «%1»</translation>
     </message>
 </context>
 <context>
@@ -29168,11 +29177,11 @@ If playback stutters, try another.</source>
     <name>StickersTab</name>
     <message>
         <source>Import sticker pack</source>
-        <translation type="unfinished"></translation>
+        <translation>Импортировать набор стикеров</translation>
     </message>
     <message>
         <source>Zip archives (*.zip)</source>
-        <translation type="unfinished">Архивы ZIP (*.zip)</translation>
+        <translation>Архивы ZIP (*.zip)</translation>
     </message>
     <message>
         <source>Search stickers</source>
@@ -29184,19 +29193,19 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Import or manage sticker packs</source>
-        <translation type="unfinished"></translation>
+        <translation>Импорт или управление наборами стикеров</translation>
     </message>
     <message>
         <source>Import sticker pack (.zip)…</source>
-        <translation type="unfinished"></translation>
+        <translation>Импортировать набор стикеров (.zip)…</translation>
     </message>
     <message>
         <source>Import sticker folder…</source>
-        <translation type="unfinished"></translation>
+        <translation>Импортировать папку стикеров…</translation>
     </message>
     <message>
         <source>Remove “%1”</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить «%1»</translation>
     </message>
     <message>
         <source>No sticker packs installed</source>
@@ -29204,7 +29213,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Install the emoji pack, or import your own images with the upload button.</source>
-        <translation type="unfinished"></translation>
+        <translation>Установите набор эмодзи или импортируйте собственные изображения с помощью кнопки загрузки.</translation>
     </message>
     <message>
         <source>Install the emoji pack to add stickers.</source>
@@ -29356,11 +29365,11 @@ If playback stutters, try another.</source>
     <name>SubtitleCueEdgeGrip</name>
     <message>
         <source>Adjust subtitle timing</source>
-        <translation type="unfinished">Настроить время субтитров</translation>
+        <translation>Настроить время субтитров</translation>
     </message>
     <message>
         <source>  →  </source>
-        <translation type="unfinished"></translation>
+        <translation>  →  </translation>
     </message>
 </context>
 <context>
@@ -29507,15 +29516,15 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Import and export</source>
-        <translation type="unfinished"></translation>
+        <translation>Импорт и экспорт</translation>
     </message>
     <message>
         <source>Import subtitles…</source>
-        <translation type="unfinished"></translation>
+        <translation>Импортировать субтитры…</translation>
     </message>
     <message>
         <source>Export subtitles…</source>
-        <translation type="unfinished"></translation>
+        <translation>Экспортировать субтитры…</translation>
     </message>
     <message>
         <source>Timestamps from the start of the video</source>
@@ -29566,11 +29575,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Add subtitle at %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Добавить субтитры на %1</translation>
     </message>
     <message>
         <source>Move the playhead into this clip to add</source>
-        <translation type="unfinished"></translation>
+        <translation>Переместите указатель воспроизведения внутрь этого клипа, чтобы добавить</translation>
     </message>
     <message>
         <source>Add subtitle at current time</source>
@@ -30062,7 +30071,7 @@ If playback stutters, try another.</source>
     <name>SubtitlesPanel</name>
     <message>
         <source>Captions</source>
-        <translation type="unfinished"></translation>
+        <translation>Субтитры</translation>
     </message>
     <message>
         <source>No cues yet</source>
@@ -30133,27 +30142,27 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Auto captions</source>
-        <translation type="unfinished"></translation>
+        <translation>Автосубтитры</translation>
     </message>
     <message>
         <source>Writes captions from the selected clips&apos; speech.</source>
-        <translation type="unfinished"></translation>
+        <translation>Создаёт субтитры из речи в выбранных клипах.</translation>
     </message>
     <message>
         <source>Select a video or audio clip first.</source>
-        <translation type="unfinished"></translation>
+        <translation>Сначала выберите видео- или аудиоклип.</translation>
     </message>
     <message>
         <source>Writes captions from the speech in your clips, on your computer.</source>
-        <translation type="unfinished"></translation>
+        <translation>Создаёт субтитры из речи в ваших клипах локально на компьютере.</translation>
     </message>
     <message>
         <source>Needs speech model</source>
-        <translation type="unfinished"></translation>
+        <translation>Требуется модель распознавания речи</translation>
     </message>
     <message>
         <source>Needs AI Engine</source>
-        <translation type="unfinished"></translation>
+        <translation>Требуется ИИ-движок</translation>
     </message>
     <message>
         <source>Creating captions… %1%</source>
@@ -30192,75 +30201,75 @@ If playback stutters, try another.</source>
     <name>SurfaceDeviceBindings</name>
     <message>
         <source>Nothing is bound yet. Turn on learn mode, click a parameter in the editor, then move a control.</source>
-        <translation type="unfinished"></translation>
+        <translation>Ничего не привязано. Включите режим обучения, нажмите на параметр в редакторе, затем подвигайте элемент управления.</translation>
     </message>
     <message>
         <source>Position</source>
-        <translation type="unfinished">Положение</translation>
+        <translation>Положение</translation>
     </message>
     <message>
         <source>Counter, 2&apos;s complement</source>
-        <translation type="unfinished"></translation>
+        <translation>Счётчик, дополнительный код</translation>
     </message>
     <message>
         <source>Counter, sign and size</source>
-        <translation type="unfinished"></translation>
+        <translation>Счётчик, знак и величина</translation>
     </message>
     <message>
         <source>Counter around 64</source>
-        <translation type="unfinished"></translation>
+        <translation>Счётчик вокруг 64</translation>
     </message>
     <message>
         <source>Invert</source>
-        <translation type="unfinished">Инвертировать</translation>
+        <translation>Инвертировать</translation>
     </message>
     <message>
         <source>Speed</source>
-        <translation type="unfinished">Скорость</translation>
+        <translation>Скорость</translation>
     </message>
     <message>
         <source>Remove</source>
-        <translation type="unfinished">Удалить</translation>
+        <translation>Удалить</translation>
     </message>
     <message>
         <source>Bind</source>
-        <translation type="unfinished"></translation>
+        <translation>Привязать</translation>
     </message>
     <message>
         <source>Learn</source>
-        <translation type="unfinished"></translation>
+        <translation>Обучение</translation>
     </message>
     <message>
         <source>Export…</source>
-        <translation type="unfinished">Экспортировать…</translation>
+        <translation>Экспортировать…</translation>
     </message>
     <message>
         <source>Export bindings</source>
-        <translation type="unfinished"></translation>
+        <translation>Экспортировать привязки</translation>
     </message>
     <message>
         <source>Bindings (*.json)</source>
-        <translation type="unfinished"></translation>
+        <translation>Привязки (*.json)</translation>
     </message>
     <message>
         <source>Import…</source>
-        <translation type="unfinished">Импорт…</translation>
+        <translation>Импорт…</translation>
     </message>
     <message>
         <source>Import bindings</source>
-        <translation type="unfinished"></translation>
+        <translation>Импортировать привязки</translation>
     </message>
     <message>
         <source>That file is not a bindings file.</source>
-        <translation type="unfinished"></translation>
+        <translation>Этот файл не является файлом привязок.</translation>
     </message>
     <message>
         <source>Clear</source>
-        <translation type="unfinished">Очистить</translation>
+        <translation>Очистить</translation>
     </message>
     <message>
         <source>Forget device</source>
-        <translation type="unfinished"></translation>
+        <translation>Забыть устройство</translation>
     </message>
 </context>
 <context>
@@ -30322,91 +30331,91 @@ If playback stutters, try another.</source>
     <name>TemplateRenderDialog</name>
     <message>
         <source>Render now</source>
-        <translation type="unfinished"></translation>
+        <translation>Рендерить сейчас</translation>
     </message>
     <message>
         <source>Add to render queue</source>
-        <translation type="unfinished"></translation>
+        <translation>Добавить в очередь рендеринга</translation>
     </message>
     <message>
         <source>Send to render farm</source>
-        <translation type="unfinished"></translation>
+        <translation>Отправить на рендер-ферму</translation>
     </message>
     <message>
         <source>Render with data</source>
-        <translation type="unfinished"></translation>
+        <translation>Рендер с данными</translation>
     </message>
     <message>
         <source>Rendering…</source>
-        <translation type="unfinished">Рендеринг…</translation>
+        <translation>Рендеринг…</translation>
     </message>
     <message>
         <source>Render</source>
-        <translation type="unfinished">Обработать</translation>
+        <translation>Обработать</translation>
     </message>
     <message>
         <source>Add</source>
-        <translation type="unfinished"></translation>
+        <translation>Добавить</translation>
     </message>
     <message numerus="yes">
         <source>%n row(s) could not be queued: %1</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Не удалось поставить в очередь %n строку: %1</numerusform>
+            <numerusform>Не удалось поставить в очередь %n строки: %1</numerusform>
+            <numerusform>Не удалось поставить в очередь %n строк: %1</numerusform>
         </translation>
     </message>
     <message>
         <source>Sent to the render farm</source>
-        <translation type="unfinished"></translation>
+        <translation>Отправлено на рендер-ферму</translation>
     </message>
     <message>
         <source>Added to the render queue</source>
-        <translation type="unfinished"></translation>
+        <translation>Добавлено в очередь рендеринга</translation>
     </message>
     <message numerus="yes">
         <source>%n row(s) of data: one video per row.</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n строка данных: одно видео на строку.</numerusform>
+            <numerusform>%n строки данных: одно видео на строку.</numerusform>
+            <numerusform>%n строк данных: одно видео на строку.</numerusform>
         </translation>
     </message>
     <message>
         <source>No data file: the template renders once with its default parameters.</source>
-        <translation type="unfinished"></translation>
+        <translation>Файл данных не выбран: шаблон рендерится один раз с параметрами по умолчанию.</translation>
     </message>
     <message>
         <source>Choose data file…</source>
-        <translation type="unfinished"></translation>
+        <translation>Выбрать файл данных…</translation>
     </message>
     <message>
         <source>Data file</source>
-        <translation type="unfinished"></translation>
+        <translation>Файл данных</translation>
     </message>
     <message>
         <source>CSV or JSON (*.csv *.json)</source>
-        <translation type="unfinished"></translation>
+        <translation>CSV или JSON (*.csv *.json)</translation>
     </message>
     <message>
         <source>Every row</source>
-        <translation type="unfinished"></translation>
+        <translation>Каждая строка</translation>
     </message>
     <message>
         <source>Row</source>
-        <translation type="unfinished">Строка</translation>
+        <translation>Строка</translation>
     </message>
     <message>
         <source>Output file</source>
-        <translation type="unfinished"></translation>
+        <translation>Выходной файл</translation>
     </message>
     <message>
         <source>/path/to/renders/{row}.mp4</source>
-        <translation type="unfinished"></translation>
+        <translation>/path/to/renders/{row}.mp4</translation>
     </message>
     <message>
         <source>{row} is the row number; {name} is any template parameter.</source>
-        <translation type="unfinished"></translation>
+        <translation>{row} — номер строки; {name} — любой параметр шаблона.</translation>
     </message>
 </context>
 <context>
@@ -30439,19 +30448,19 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Show built-in styles</source>
-        <translation type="unfinished"></translation>
+        <translation>Показать встроенные стили</translation>
     </message>
     <message>
         <source>Show title templates</source>
-        <translation type="unfinished"></translation>
+        <translation>Показать шаблоны заголовков</translation>
     </message>
     <message>
         <source>Show my styles</source>
-        <translation type="unfinished"></translation>
+        <translation>Показать мои стили</translation>
     </message>
     <message>
         <source>Templates</source>
-        <translation type="unfinished">Шаблоны</translation>
+        <translation>Шаблоны</translation>
     </message>
     <message>
         <source>My styles</source>
@@ -30597,59 +30606,59 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Import animation</source>
-        <translation type="unfinished"></translation>
+        <translation>Импорт анимации</translation>
     </message>
     <message>
         <source>Animation presets (*.json *.lottie)</source>
-        <translation type="unfinished"></translation>
+        <translation>Пресеты анимации (*.json *.lottie)</translation>
     </message>
     <message>
         <source>Couldn’t import that animation.</source>
-        <translation type="unfinished"></translation>
+        <translation>Не удалось импортировать эту анимацию.</translation>
     </message>
     <message>
         <source>Imported, but some features aren’t supported: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Импортировано, но некоторые функции не поддерживаются: %1</translation>
     </message>
     <message>
         <source>Animation imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>Анимация импортирована.</translation>
     </message>
     <message>
         <source>Export animation</source>
-        <translation type="unfinished"></translation>
+        <translation>Экспорт анимации</translation>
     </message>
     <message>
         <source>Animation preset (*.json)</source>
-        <translation type="unfinished"></translation>
+        <translation>Пресет анимации (*.json)</translation>
     </message>
     <message>
         <source>Animation exported.</source>
-        <translation type="unfinished"></translation>
+        <translation>Анимация экспортирована.</translation>
     </message>
     <message>
         <source>Couldn’t export the animation.</source>
-        <translation type="unfinished"></translation>
+        <translation>Не удалось экспортировать анимацию.</translation>
     </message>
     <message>
         <source>Rename animation</source>
-        <translation type="unfinished"></translation>
+        <translation>Переименовать анимацию</translation>
     </message>
     <message>
         <source>Rename</source>
-        <translation type="unfinished">Переименовать</translation>
+        <translation>Переименовать</translation>
     </message>
     <message>
         <source>Delete animation</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить анимацию</translation>
     </message>
     <message>
         <source>Delete</source>
-        <translation type="unfinished">Удалить</translation>
+        <translation>Удалить</translation>
     </message>
     <message>
         <source>Remove “%1” from your imported animations? It is also cleared from the selected clip.</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить «%1» из импортированных анимаций? Она также будет убрана с выбранного клипа.</translation>
     </message>
 </context>
 <context>
@@ -30814,23 +30823,23 @@ If playback stutters, try another.</source>
     <name>TextInspectorAnimatePage</name>
     <message>
         <source>Import…</source>
-        <translation type="unfinished">Импорт…</translation>
+        <translation>Импорт…</translation>
     </message>
     <message>
         <source>Import an animation from a Lottie or exported preset file</source>
-        <translation type="unfinished"></translation>
+        <translation>Импортировать анимацию из файла Lottie или экспортированного пресета</translation>
     </message>
     <message>
         <source>Rename…</source>
-        <translation type="unfinished">Переименовать…</translation>
+        <translation>Переименовать…</translation>
     </message>
     <message>
         <source>Export…</source>
-        <translation type="unfinished">Экспортировать…</translation>
+        <translation>Экспортировать…</translation>
     </message>
     <message>
         <source>Delete</source>
-        <translation type="unfinished">Удалить</translation>
+        <translation>Удалить</translation>
     </message>
 </context>
 <context>
@@ -31156,82 +31165,82 @@ If playback stutters, try another.</source>
     <name>TextInspectorScriptSection</name>
     <message>
         <source>Script</source>
-        <translation type="unfinished"></translation>
+        <translation>Скрипт</translation>
     </message>
     <message>
         <source>Make this text the result of a Lua script, evaluated for every frame.</source>
-        <translation type="unfinished"></translation>
+        <translation>Сделать этот текст результатом Lua-скрипта, вычисляемого для каждого кадра.</translation>
     </message>
     <message>
         <source>Generate the text with a script instead of typing it</source>
-        <translation type="unfinished"></translation>
+        <translation>Генерировать текст скриптом вместо ручного ввода</translation>
     </message>
     <message>
         <source>Scripted text</source>
-        <translation type="unfinished"></translation>
+        <translation>Текст из скрипта</translation>
     </message>
     <message>
         <source>Start from a preset…</source>
-        <translation type="unfinished"></translation>
+        <translation>Начать с пресета…</translation>
     </message>
     <message>
         <source>Replace the script with a ready-made one</source>
-        <translation type="unfinished"></translation>
+        <translation>Заменить скрипт готовым вариантом</translation>
     </message>
     <message>
         <source>Now: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Сейчас: %1</translation>
     </message>
     <message>
         <source>Return a string. Read ctx.time, ctx.timeline, ctx.progress, ctx.frame, ctx.fps, ctx.source and ctx.now; helpers: timecode, lerp, ease, pad, commas.</source>
-        <translation type="unfinished"></translation>
+        <translation>Возвращает строку. Доступны ctx.time, ctx.timeline, ctx.progress, ctx.frame, ctx.fps, ctx.source и ctx.now; вспомогательные функции: timecode, lerp, ease, pad, commas.</translation>
     </message>
 </context>
 <context>
     <name>TextInspectorScrollSection</name>
     <message>
         <source>Scroll</source>
-        <translation type="unfinished"></translation>
+        <translation>Прокрутка</translation>
     </message>
     <message>
         <source>Roll the text up the screen like end credits, or crawl it sideways like a ticker</source>
-        <translation type="unfinished"></translation>
+        <translation>Прокручивать текст вверх как финальные титры или пустить бегущей строкой вбок</translation>
     </message>
     <message>
         <source>None</source>
-        <translation type="unfinished">Нет</translation>
+        <translation>Нет</translation>
     </message>
     <message>
         <source>Roll up</source>
-        <translation type="unfinished"></translation>
+        <translation>Прокрутка вверх</translation>
     </message>
     <message>
         <source>Crawl left</source>
-        <translation type="unfinished"></translation>
+        <translation>Бегущая строка влево</translation>
     </message>
     <message>
         <source>Crawl right</source>
-        <translation type="unfinished"></translation>
+        <translation>Бегущая строка вправо</translation>
     </message>
     <message>
         <source>The text crosses the screen over the clip&apos;s length: a longer clip scrolls slower.</source>
-        <translation type="unfinished"></translation>
+        <translation>Текст проходит через экран за время длительности клипа: более длинный клип прокручивается медленнее.</translation>
     </message>
     <message>
         <source>Enter off-screen</source>
-        <translation type="unfinished"></translation>
+        <translation>Появление из-за экрана</translation>
     </message>
     <message>
         <source>Start with the text fully outside the frame; off, it starts where the box lays it out</source>
-        <translation type="unfinished"></translation>
+        <translation>Начинать с текста полностью за пределами кадра; если выключено, начинается там, где расположен блок</translation>
     </message>
     <message>
         <source>Exit off-screen</source>
-        <translation type="unfinished"></translation>
+        <translation>Уход за экран</translation>
     </message>
     <message>
         <source>End with the text fully outside the frame; off, it settles where the box lays it out</source>
-        <translation type="unfinished"></translation>
+        <translation>Заканчивать с текстом полностью за пределами кадра; если выключено, останавливается там, где расположен блок</translation>
     </message>
 </context>
 <context>
@@ -31334,31 +31343,31 @@ If playback stutters, try another.</source>
     <name>TextScriptPresets</name>
     <message>
         <source>Timecode burn-in (timeline)</source>
-        <translation type="unfinished"></translation>
+        <translation>Таймкод поверх видео (таймлайн)</translation>
     </message>
     <message>
         <source>Timecode burn-in (source)</source>
-        <translation type="unfinished"></translation>
+        <translation>Таймкод поверх видео (исходник)</translation>
     </message>
     <message>
         <source>Frame counter</source>
-        <translation type="unfinished"></translation>
+        <translation>Счётчик кадров</translation>
     </message>
     <message>
         <source>Number ticker</source>
-        <translation type="unfinished"></translation>
+        <translation>Бегущий счётчик чисел</translation>
     </message>
     <message>
         <source>Stopwatch</source>
-        <translation type="unfinished"></translation>
+        <translation>Секундомер</translation>
     </message>
     <message>
         <source>Date and clock (at render)</source>
-        <translation type="unfinished"></translation>
+        <translation>Дата и время (при рендеринге)</translation>
     </message>
     <message>
         <source>Percentage loader</source>
-        <translation type="unfinished"></translation>
+        <translation>Индикатор процентов</translation>
     </message>
 </context>
 <context>
@@ -31406,6 +31415,10 @@ If playback stutters, try another.</source>
     <message>
         <source>Sketch deviation</source>
         <translation>Отклонение наброска</translation>
+    </message>
+    <message>
+        <source>Sketch seed</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Red</source>
@@ -31636,73 +31649,73 @@ If playback stutters, try another.</source>
     <name>TimelineAutoReframeDialog</name>
     <message>
         <source>Auto reframe</source>
-        <translation type="unfinished"></translation>
+        <translation>Автокадрирование</translation>
     </message>
     <message>
         <source>Reframe</source>
-        <translation type="unfinished"></translation>
+        <translation>Кадрировать</translation>
     </message>
     <message>
         <source>Track</source>
-        <translation type="unfinished">Отследить</translation>
+        <translation>Отследить</translation>
     </message>
     <message>
         <source>Follow face</source>
-        <translation type="unfinished"></translation>
+        <translation>Следить за лицом</translation>
     </message>
     <message>
         <source>Keep centred</source>
-        <translation type="unfinished"></translation>
+        <translation>Держать по центру</translation>
     </message>
     <message>
         <source>Follows the clip&apos;s face track. Without one, the crop stays centred.</source>
-        <translation type="unfinished"></translation>
+        <translation>Следует за треком лица клипа. Без него рамка обрезки остаётся по центру.</translation>
     </message>
     <message>
         <source>Shape</source>
-        <translation type="unfinished">Фигура</translation>
+        <translation>Фигура</translation>
     </message>
     <message>
         <source>Vertical 9:16</source>
-        <translation type="unfinished"></translation>
+        <translation>Вертикальный 9:16</translation>
     </message>
     <message>
         <source>Square 1:1</source>
-        <translation type="unfinished"></translation>
+        <translation>Квадратный 1:1</translation>
     </message>
     <message>
         <source>Portrait 4:5</source>
-        <translation type="unfinished"></translation>
+        <translation>Портретный 4:5</translation>
     </message>
     <message>
         <source>Wide 16:9</source>
-        <translation type="unfinished"></translation>
+        <translation>Широкий 16:9</translation>
     </message>
 </context>
 <context>
     <name>TimelineBakeContextMenu</name>
     <message>
         <source>Re-render</source>
-        <translation type="unfinished"></translation>
+        <translation>Перерендерить</translation>
     </message>
     <message>
         <source>Set work area to pre-render</source>
-        <translation type="unfinished"></translation>
+        <translation>Задать рабочую область для предрендера</translation>
     </message>
     <message>
         <source>Delete pre-rendered section</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить предварительно отрендеренный участок</translation>
     </message>
     <message>
         <source>Manage pre-rendered sections…</source>
-        <translation type="unfinished"></translation>
+        <translation>Управление предрендерами…</translation>
     </message>
 </context>
 <context>
     <name>TimelineBakeStrip</name>
     <message>
         <source>Pre-rendering %1%</source>
-        <translation type="unfinished"></translation>
+        <translation>Предрендер %1%</translation>
     </message>
     <message>
         <source>Stale</source>
@@ -31733,7 +31746,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Default colour</source>
-        <translation type="unfinished"></translation>
+        <translation>Цвет по умолчанию</translation>
     </message>
     <message>
         <source>Delete</source>
@@ -31748,11 +31761,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Paste at current time</source>
-        <translation type="unfinished">Вставить в текущую точку</translation>
+        <translation>Вставить в текущую точку</translation>
     </message>
     <message>
         <source>Detach from %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Отвязать от %1</translation>
     </message>
     <message>
         <source>Properties</source>
@@ -31764,75 +31777,75 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Speed and reverse…</source>
-        <translation type="unfinished"></translation>
+        <translation>Скорость и реверс…</translation>
     </message>
     <message>
         <source>Volume…</source>
-        <translation type="unfinished"></translation>
+        <translation>Громкость…</translation>
     </message>
     <message>
         <source>Freeze frame</source>
-        <translation type="unfinished">Стоп-кадр</translation>
+        <translation>Стоп-кадр</translation>
     </message>
     <message>
         <source>Detach audio</source>
-        <translation type="unfinished"></translation>
+        <translation>Отделить аудио</translation>
     </message>
     <message>
         <source>Detach all audio tracks</source>
-        <translation type="unfinished"></translation>
+        <translation>Отделить все аудиодорожки</translation>
     </message>
     <message>
         <source>Unlink video and audio</source>
-        <translation type="unfinished">Разъединить видео и аудио</translation>
+        <translation>Разъединить видео и аудио</translation>
     </message>
     <message>
         <source>Effects</source>
-        <translation type="unfinished">Эффекты</translation>
+        <translation>Эффекты</translation>
     </message>
     <message>
         <source>Blur area</source>
-        <translation type="unfinished">Область размытия</translation>
+        <translation>Область размытия</translation>
     </message>
     <message>
         <source>Audio</source>
-        <translation type="unfinished">Аудио</translation>
+        <translation>Аудио</translation>
     </message>
     <message>
         <source>Generate captions</source>
-        <translation type="unfinished"></translation>
+        <translation>Создать субтитры</translation>
     </message>
     <message>
         <source>Add beat markers: every beat</source>
-        <translation type="unfinished"></translation>
+        <translation>Добавить маркеры ритма: на каждую долю</translation>
     </message>
     <message>
         <source>Add beat markers: every 2 beats</source>
-        <translation type="unfinished"></translation>
+        <translation>Добавить маркеры ритма: каждые 2 доли</translation>
     </message>
     <message>
         <source>Add beat markers: every bar</source>
-        <translation type="unfinished"></translation>
+        <translation>Добавить маркеры ритма: каждый такт</translation>
     </message>
     <message>
         <source>Auto-cut to beat…</source>
-        <translation type="unfinished"></translation>
+        <translation>Автонарезка по ритму…</translation>
     </message>
     <message>
         <source>Transform</source>
-        <translation type="unfinished">Трансформация</translation>
+        <translation>Трансформация</translation>
     </message>
     <message>
         <source>Crop on canvas</source>
-        <translation type="unfinished"></translation>
+        <translation>Обрезать на холсте</translation>
     </message>
     <message>
         <source>Stabilize…</source>
-        <translation type="unfinished"></translation>
+        <translation>Стабилизировать…</translation>
     </message>
     <message>
         <source>More</source>
-        <translation type="unfinished">Ещё</translation>
+        <translation>Ещё</translation>
     </message>
     <message>
         <source>Open composite</source>
@@ -31876,19 +31889,19 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Split on beats</source>
-        <translation type="unfinished"></translation>
+        <translation>Разделить по ритму</translation>
     </message>
     <message>
         <source>Snap clips to beats</source>
-        <translation type="unfinished"></translation>
+        <translation>Привязать клипы к ритму</translation>
     </message>
     <message>
         <source>Swap with previous clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Поменять местами с предыдущим клипом</translation>
     </message>
     <message>
         <source>Swap with next clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Поменять местами со следующим клипом</translation>
     </message>
     <message>
         <source>Enable clip</source>
@@ -31912,7 +31925,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Auto duck…</source>
-        <translation type="unfinished"></translation>
+        <translation>Автоприглушение…</translation>
     </message>
     <message>
         <source>Sync by audio</source>
@@ -31936,7 +31949,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Convert to Apple ProRes 422…</source>
-        <translation type="unfinished"></translation>
+        <translation>Преобразовать в Apple ProRes 422…</translation>
     </message>
     <message>
         <source>Convert to edit-friendly format</source>
@@ -31948,7 +31961,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Auto reframe…</source>
-        <translation type="unfinished"></translation>
+        <translation>Автокадрирование…</translation>
     </message>
     <message>
         <source>Enhance video…</source>
@@ -32008,7 +32021,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Remove all effects</source>
-        <translation type="unfinished">Удалить все эффекты</translation>
+        <translation>Удалить все эффекты</translation>
     </message>
     <message>
         <source>Save effects as preset…</source>
@@ -32065,11 +32078,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Drag media here from the library, or import a file to start.</source>
-        <translation type="unfinished"></translation>
+        <translation>Перетащите сюда медиа из библиотеки или импортируйте файл, чтобы начать.</translation>
     </message>
     <message>
         <source>Import media</source>
-        <translation type="unfinished">Импортировать медиафайлы</translation>
+        <translation>Импортировать медиафайлы</translation>
     </message>
     <message>
         <source>New track</source>
@@ -32088,7 +32101,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>%1 s</source>
-        <translation type="unfinished">%1 с</translation>
+        <translation>%1 с</translation>
     </message>
     <message>
         <source>Fade out %1s</source>
@@ -32103,23 +32116,23 @@ If playback stutters, try another.</source>
     <name>TimelineKeyframeMenu</name>
     <message>
         <source>Easing…</source>
-        <translation type="unfinished">Сглаживание…</translation>
+        <translation>Сглаживание…</translation>
     </message>
     <message numerus="yes">
         <source>Delete %n keyframe(s) here</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Удалить %n ключевой кадр здесь</numerusform>
+            <numerusform>Удалить %n ключевых кадра здесь</numerusform>
+            <numerusform>Удалить %n ключевых кадров здесь</numerusform>
         </translation>
     </message>
     <message>
         <source>Set playhead here</source>
-        <translation type="unfinished">Установить курсор сюда</translation>
+        <translation>Установить курсор сюда</translation>
     </message>
     <message>
         <source>Edit keyframes…</source>
-        <translation type="unfinished">Редактировать ключевые кадры…</translation>
+        <translation>Редактировать ключевые кадры…</translation>
     </message>
 </context>
 <context>
@@ -32198,7 +32211,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Keyframe. Right-click for easing presets, or to open the Keyframes tab.</source>
-        <translation type="unfinished"></translation>
+        <translation>Ключевой кадр. Нажмите правой кнопкой для пресетов плавности или чтобы открыть вкладку «Ключевые кадры».</translation>
     </message>
     <message>
         <source>Save effect preset</source>
@@ -32226,55 +32239,55 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Close gap</source>
-        <translation type="unfinished">Убрать промежуток</translation>
+        <translation>Убрать промежуток</translation>
     </message>
     <message>
         <source>Close gap on all tracks</source>
-        <translation type="unfinished"></translation>
+        <translation>Закрыть пустоты на всех дорожках</translation>
     </message>
     <message>
         <source>Close gaps in work area</source>
-        <translation type="unfinished"></translation>
+        <translation>Закрыть пустоты в рабочей области</translation>
     </message>
     <message>
         <source>Close all gaps on track</source>
-        <translation type="unfinished"></translation>
+        <translation>Закрыть все пустоты на дорожке</translation>
     </message>
     <message>
         <source>Add track</source>
-        <translation type="unfinished">Добавить дорожку</translation>
+        <translation>Добавить дорожку</translation>
     </message>
     <message>
         <source>Video</source>
-        <translation type="unfinished">Видео</translation>
+        <translation>Видео</translation>
     </message>
     <message>
         <source>Audio</source>
-        <translation type="unfinished">Аудио</translation>
+        <translation>Аудио</translation>
     </message>
     <message>
         <source>Text</source>
-        <translation type="unfinished">Текст</translation>
+        <translation>Текст</translation>
     </message>
     <message>
         <source>Subtitle</source>
-        <translation type="unfinished">Субтитры</translation>
+        <translation>Субтитры</translation>
     </message>
     <message>
         <source>Graphic</source>
-        <translation type="unfinished">Графика</translation>
+        <translation>Графика</translation>
     </message>
     <message>
         <source>Adjustment</source>
-        <translation type="unfinished">Коррекция</translation>
+        <translation>Коррекция</translation>
     </message>
     <message>
         <source>Split all tracks here</source>
-        <translation type="unfinished"></translation>
+        <translation>Разделить все дорожки здесь</translation>
     </message>
     <message>
         <source>Delete all empty tracks</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить все пустые дорожки</translation>
     </message>
     <message>
         <source>Add bookmark here</source>
@@ -32409,31 +32422,31 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Let clips sit on top of each other on one track instead of pushing apart.</source>
-        <translation type="unfinished"></translation>
+        <translation>Позволяет клипам располагаться друг на друге на одной дорожке вместо расталкивания.</translation>
     </message>
     <message>
         <source>Auto-select</source>
-        <translation type="unfinished"></translation>
+        <translation>Автовыбор</translation>
     </message>
     <message>
         <source>Selects the clip under the playhead as you move it, so the inspector follows.</source>
-        <translation type="unfinished"></translation>
+        <translation>Выбирает клип под указателем воспроизведения при его перемещении, чтобы инспектор следовал за ним.</translation>
     </message>
     <message>
         <source>Snapping</source>
-        <translation type="unfinished">Привязка</translation>
+        <translation>Привязка</translation>
     </message>
     <message>
         <source>Clips and the playhead snap to neighbouring edges so cuts line up exactly.</source>
-        <translation type="unfinished"></translation>
+        <translation>Клипы и указатель воспроизведения прилипают к соседним краям для точной стыковки склеек.</translation>
     </message>
     <message>
         <source>Ripple editing</source>
-        <translation type="unfinished"></translation>
+        <translation>Редактирование со сдвигом</translation>
     </message>
     <message>
         <source>When you trim or delete, later clips shift to close or open the gap.</source>
-        <translation type="unfinished"></translation>
+        <translation>При обрезке или удалении последующие клипы сдвигаются, чтобы закрыть или освободить пустоту.</translation>
     </message>
     <message>
         <source>Toggle audio mixer strip</source>
@@ -32484,31 +32497,31 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Click, drag and trim clips as normal. Switch back here after using Cut.</source>
-        <translation type="unfinished"></translation>
+        <translation>Нажимайте, перетаскивайте и обрезайте клипы как обычно. Возвращайтесь сюда после использования «Лезвия».</translation>
     </message>
     <message>
         <source>Click a clip to split it there. Fast for chopping out the parts you do not need.</source>
-        <translation type="unfinished"></translation>
+        <translation>Нажмите на клип, чтобы разрезать его в этом месте. Удобно для быстрого вырезания ненужных фрагментов.</translation>
     </message>
     <message>
         <source>Pull the sound out of a video onto its own track to edit it separately.</source>
-        <translation type="unfinished"></translation>
+        <translation>Вынести звук из видео на отдельную дорожку для раздельного редактирования.</translation>
     </message>
     <message>
         <source>Move or trim the picture and its sound separately.</source>
-        <translation type="unfinished"></translation>
+        <translation>Перемещайте или обрезайте изображение и звук отдельно друг от друга.</translation>
     </message>
     <message>
         <source>Keep the selected clips moving, trimming and deleting together.</source>
-        <translation type="unfinished"></translation>
+        <translation>Перемещайте, обрезайте и удаляйте выбранные клипы вместе как единое целое.</translation>
     </message>
     <message>
         <source>Click a clip to drop everything before that point.</source>
-        <translation type="unfinished"></translation>
+        <translation>Нажмите на клип, чтобы удалить всё до этой точки.</translation>
     </message>
     <message>
         <source>Click a clip to drop everything after that point.</source>
-        <translation type="unfinished"></translation>
+        <translation>Нажмите на клип, чтобы удалить всё после этой точки.</translation>
     </message>
     <message>
         <source>Trim start to playhead</source>
@@ -32516,7 +32529,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Drop everything before the playhead from the selected clip.</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить из выбранного клипа всё до указателя воспроизведения.</translation>
     </message>
     <message>
         <source>Trim end to playhead</source>
@@ -32524,7 +32537,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Drop everything after the playhead from the selected clip.</source>
-        <translation type="unfinished"></translation>
+        <translation>Удалить из выбранного клипа всё после указателя воспроизведения.</translation>
     </message>
     <message>
         <source>Undo</source>
@@ -32580,7 +32593,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Hold the current frame as a still. Good for emphasis or a title card.</source>
-        <translation type="unfinished"></translation>
+        <translation>Заморозить текущий кадр как стоп-кадр. Хорошо подходит для акцента или заставки.</translation>
     </message>
     <message>
         <source>Add adjustment layer</source>
@@ -32588,7 +32601,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>An empty layer whose effects apply to everything under it.</source>
-        <translation type="unfinished"></translation>
+        <translation>Пустой слой, эффекты которого применяются ко всему, что находится под ним.</translation>
     </message>
     <message>
         <source>Add transform layer</source>
@@ -32596,11 +32609,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Move, scale and rotate the selected clips together as one.</source>
-        <translation type="unfinished"></translation>
+        <translation>Перемещайте, масштабируйте и поворачивайте выбранные клипы вместе как один.</translation>
     </message>
     <message>
         <source>One viewpoint the whole timeline is seen through. Use it for pans and zooms.</source>
-        <translation type="unfinished"></translation>
+        <translation>Единая точка обзора для всего таймлайна. Используйте для панорамирования и приближения.</translation>
     </message>
     <message>
         <source>Add camera</source>
@@ -32746,11 +32759,11 @@ If playback stutters, try another.</source>
     <name>TimelineTransitionToffee</name>
     <message>
         <source>Resize transition</source>
-        <translation type="unfinished"></translation>
+        <translation>Изменить длительность перехода</translation>
     </message>
     <message>
         <source>  →  </source>
-        <translation type="unfinished"></translation>
+        <translation>  →  </translation>
     </message>
 </context>
 <context>
@@ -32769,7 +32782,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>  →  </source>
-        <translation type="unfinished"></translation>
+        <translation>  →  </translation>
     </message>
     <message>
         <source>Trim clip</source>
@@ -32780,11 +32793,11 @@ If playback stutters, try another.</source>
     <name>TimelineWorkAreaBakeChip</name>
     <message>
         <source>Pre-rendering %1%</source>
-        <translation type="unfinished"></translation>
+        <translation>Предрендер %1%</translation>
     </message>
     <message>
         <source>Pre-render</source>
-        <translation type="unfinished"></translation>
+        <translation>Предрендер</translation>
     </message>
     <message>
         <source>Cancel baking</source>
@@ -32792,7 +32805,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Pre-rendered sections are of the main timeline. Switch to it to pre-render.</source>
-        <translation type="unfinished"></translation>
+        <translation>Предварительно отрендеренные участки относятся к главному таймлайну. Переключитесь на него для предрендера.</translation>
     </message>
     <message>
         <source>Pre-render the work area for smooth playback and export</source>
@@ -32803,7 +32816,7 @@ If playback stutters, try another.</source>
     <name>TitleTemplateCard</name>
     <message>
         <source>%1 — click to add at the playhead, then type over the text.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 — нажмите, чтобы добавить в позиции курсора, затем введите текст.</translation>
     </message>
 </context>
 <context>
@@ -32826,11 +32839,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Copied</source>
-        <translation type="unfinished">Скопировано</translation>
+        <translation>Скопировано</translation>
     </message>
     <message>
         <source>Copy message</source>
-        <translation type="unfinished"></translation>
+        <translation>Копировать сообщение</translation>
     </message>
     <message>
         <source>Dismiss</source>
@@ -32841,38 +32854,38 @@ If playback stutters, try another.</source>
     <name>TouchContextBar</name>
     <message>
         <source>Lock ratio</source>
-        <translation type="unfinished"></translation>
+        <translation>Сохранять пропорции</translation>
     </message>
     <message>
         <source>Constrain</source>
-        <translation type="unfinished"></translation>
+        <translation>Ограничить</translation>
     </message>
     <message>
         <source>From centre</source>
-        <translation type="unfinished"></translation>
+        <translation>От центра</translation>
     </message>
     <message>
         <source>Snap</source>
-        <translation type="unfinished"></translation>
+        <translation>Привязка</translation>
     </message>
     <message>
         <source>Break handle</source>
-        <translation type="unfinished"></translation>
+        <translation>Сломать маркер</translation>
     </message>
     <message>
         <source>Exclude</source>
-        <translation type="unfinished"></translation>
+        <translation>Исключить</translation>
     </message>
 </context>
 <context>
     <name>TrackHeaderBottomResize</name>
     <message>
         <source>Resize track</source>
-        <translation type="unfinished"></translation>
+        <translation>Изменить высоту дорожки</translation>
     </message>
     <message>
         <source>%1 px</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 пикс.</translation>
     </message>
 </context>
 <context>
@@ -33032,7 +33045,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Show in clips</source>
-        <translation type="unfinished"></translation>
+        <translation>Показать в клипах</translation>
     </message>
     <message>
         <source>Hide track</source>
@@ -33056,7 +33069,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Recording setup (teleprompter, noise)…</source>
-        <translation type="unfinished"></translation>
+        <translation>Настройка записи (телесуфлёр, шум)…</translation>
     </message>
     <message>
         <source>Add camera clip at playhead</source>
@@ -33104,23 +33117,23 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Add track above</source>
-        <translation type="unfinished"></translation>
+        <translation>Добавить дорожку выше</translation>
     </message>
     <message>
         <source>Add track below</source>
-        <translation type="unfinished"></translation>
+        <translation>Добавить дорожку ниже</translation>
     </message>
     <message>
         <source>Move up</source>
-        <translation type="unfinished">Переместить вверх</translation>
+        <translation>Переместить вверх</translation>
     </message>
     <message>
         <source>Move down</source>
-        <translation type="unfinished">Переместить вниз</translation>
+        <translation>Переместить вниз</translation>
     </message>
     <message>
         <source>Select clips on track</source>
-        <translation type="unfinished">Выбрать клипы на дорожке</translation>
+        <translation>Выбрать клипы на дорожке</translation>
     </message>
     <message>
         <source>Delete track</source>
@@ -33283,11 +33296,11 @@ If playback stutters, try another.</source>
     <name>TrackHeaderResizeHandle</name>
     <message>
         <source>Resize track labels</source>
-        <translation type="unfinished"></translation>
+        <translation>Изменить ширину подписей дорожек</translation>
     </message>
     <message>
         <source>%1 px</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 пикс.</translation>
     </message>
 </context>
 <context>
@@ -33336,7 +33349,7 @@ If playback stutters, try another.</source>
     <name>TrackerOverlay</name>
     <message>
         <source>Nudge tracker</source>
-        <translation type="unfinished"></translation>
+        <translation>Сдвинуть трекер</translation>
     </message>
     <message>
         <source>Trackers need a video clip</source>
@@ -33344,43 +33357,43 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Move tracking outline corner</source>
-        <translation type="unfinished"></translation>
+        <translation>Переместить угол контура трекинга</translation>
     </message>
     <message>
         <source>Resize pattern box</source>
-        <translation type="unfinished"></translation>
+        <translation>Изменить рамку образца</translation>
     </message>
     <message>
         <source>Resize search box</source>
-        <translation type="unfinished"></translation>
+        <translation>Изменить область поиска</translation>
     </message>
     <message>
         <source>Move tracking point</source>
-        <translation type="unfinished">Переместить точку трекинга</translation>
+        <translation>Переместить точку трекинга</translation>
     </message>
     <message>
         <source>Corner %1   X %2 %   Y %3 %</source>
-        <translation type="unfinished"></translation>
+        <translation>Угол %1   X %2 %   Y %3 %</translation>
     </message>
     <message>
         <source>Pattern %1 %</source>
-        <translation type="unfinished"></translation>
+        <translation>Образец %1 %</translation>
     </message>
     <message>
         <source>Search %1 %</source>
-        <translation type="unfinished"></translation>
+        <translation>Поиск %1 %</translation>
     </message>
     <message>
         <source>X %1 %   Y %2 %   Box %3 %</source>
-        <translation type="unfinished"></translation>
+        <translation>X %1 %   Y %2 %   Рамка %3 %</translation>
     </message>
     <message>
         <source>Confidence %1 %</source>
-        <translation type="unfinished"></translation>
+        <translation>Уверенность %1 %</translation>
     </message>
     <message>
         <source>This tracker drives other clips. Remove it from the Tracking panel to choose what happens to their keys.</source>
-        <translation type="unfinished"></translation>
+        <translation>Этот трекер управляет другими клипами. Удалите его на панели «Трекинг», чтобы выбрать, что сделать с их ключевыми кадрами.</translation>
     </message>
     <message>
         <source>Select a clip on the timeline to track motion in it</source>
@@ -33396,7 +33409,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Tap the feature to track on the preview.</source>
-        <translation type="unfinished"></translation>
+        <translation>Нажмите на элемент на предпросмотре для отслеживания.</translation>
     </message>
     <message>
         <source>Click the feature to add to this tracker.</source>
@@ -33404,7 +33417,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Tap the feature to add to this tracker.</source>
-        <translation type="unfinished"></translation>
+        <translation>Нажмите на элемент, чтобы добавить его в этот трекер.</translation>
     </message>
     <message>
         <source>Click the object the clip should follow.</source>
@@ -33412,11 +33425,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Tap the object the clip should follow.</source>
-        <translation type="unfinished"></translation>
+        <translation>Нажмите на объект, за которым должен следовать клип.</translation>
     </message>
     <message>
         <source>%1 corners · tap Done when you have four</source>
-        <translation type="unfinished"></translation>
+        <translation>Углов: %1 · нажмите «Готово», когда будет четыре</translation>
     </message>
     <message>
         <source>Click the corners of a flat surface, Enter to finish.</source>
@@ -33428,11 +33441,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Pick Point or Planar, then tap the feature to track</source>
-        <translation type="unfinished"></translation>
+        <translation>Выберите «Точка» или «Плоскость», затем нажмите на отслеживаемый элемент</translation>
     </message>
     <message>
         <source>Drag a marker to correct it, then track from this frame</source>
-        <translation type="unfinished"></translation>
+        <translation>Перетащите маркер для корректировки, затем отследите с этого кадра</translation>
     </message>
     <message>
         <source>Use Point or Planar in the Tracking panel to start a track</source>
@@ -33440,55 +33453,55 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Drag a marker to correct it · Right-click to re-track from here · ◀ ▶ in the Tracking panel to track</source>
-        <translation type="unfinished"></translation>
+        <translation>Перетащите маркер для корректировки · Правый клик — пересчитать отсюда · ◀ ▶ на панели «Трекинг» для запуска</translation>
     </message>
     <message>
         <source>Re-track forward from here</source>
-        <translation type="unfinished"></translation>
+        <translation>Пересчитать вперёд отсюда</translation>
     </message>
     <message>
         <source>Re-track backward from here</source>
-        <translation type="unfinished"></translation>
+        <translation>Пересчитать назад отсюда</translation>
     </message>
     <message>
         <source>Delete tracker</source>
-        <translation type="unfinished">Удалить трекер</translation>
+        <translation>Удалить трекер</translation>
     </message>
     <message>
         <source>Point</source>
-        <translation type="unfinished">Точечный</translation>
+        <translation>Точечный</translation>
     </message>
     <message>
         <source>Tap the feature to follow</source>
-        <translation type="unfinished"></translation>
+        <translation>Нажмите на элемент для отслеживания</translation>
     </message>
     <message>
         <source>Planar</source>
-        <translation type="unfinished">Планарный</translation>
+        <translation>Планарный</translation>
     </message>
     <message>
         <source>Tap the corners of a flat surface</source>
-        <translation type="unfinished"></translation>
+        <translation>Нажмите на углы плоской поверхности</translation>
     </message>
     <message>
         <source>Done</source>
-        <translation type="unfinished">Готово</translation>
+        <translation>Готово</translation>
     </message>
     <message>
         <source>Track back to the start</source>
-        <translation type="unfinished">Трекинг назад до начала</translation>
+        <translation>Трекинг назад до начала</translation>
     </message>
     <message>
         <source>Track one frame back</source>
-        <translation type="unfinished">Трекинг на один кадр назад</translation>
+        <translation>Трекинг на один кадр назад</translation>
     </message>
     <message>
         <source>Track one frame forward</source>
-        <translation type="unfinished">Трекинг на один кадр вперёд</translation>
+        <translation>Трекинг на один кадр вперёд</translation>
     </message>
     <message>
         <source>Track to the end</source>
-        <translation type="unfinished">Трекинг вперёд до конца</translation>
+        <translation>Трекинг вперёд до конца</translation>
     </message>
     <message>
         <source>Tracking… %1%</source>
@@ -33882,7 +33895,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Motion tracking</source>
-        <translation type="unfinished"></translation>
+        <translation>Трекинг движения</translation>
     </message>
     <message>
         <source>Position + rotation</source>
@@ -33894,27 +33907,27 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Click something in the preview and this clip follows it, such as a label on a moving car.</source>
-        <translation type="unfinished"></translation>
+        <translation>Нажмите на объект на предпросмотре, и этот клип будет следовать за ним — например, надпись на движущейся машине.</translation>
     </message>
     <message>
         <source>Point tracker</source>
-        <translation type="unfinished"></translation>
+        <translation>Точечный трекер</translation>
     </message>
     <message>
         <source>Follows one spot, such as a corner or a face, for position-only following.</source>
-        <translation type="unfinished"></translation>
+        <translation>Отслеживает одну точку, например угол или лицо, только для перемещения по позиции.</translation>
     </message>
     <message>
         <source>Planar tracker</source>
-        <translation type="unfinished"></translation>
+        <translation>Плоскостной трекер</translation>
     </message>
     <message>
         <source>Follows a flat surface, such as a screen or sign, including its rotation and scale.</source>
-        <translation type="unfinished"></translation>
+        <translation>Отслеживает плоскую поверхность, например экран или вывеску, включая её поворот и масштаб.</translation>
     </message>
     <message>
         <source>Follows the feature backward and forward from here through the whole clip.</source>
-        <translation type="unfinished"></translation>
+        <translation>Отслеживает объект назад и вперёд от текущей точки по всему клипу.</translation>
     </message>
     <message>
         <source>Track one frame forward</source>
@@ -34187,31 +34200,31 @@ If playback stutters, try another.</source>
     <name>TransformClipBox</name>
     <message>
         <source>Move clip</source>
-        <translation type="unfinished">Переместить клип</translation>
+        <translation>Переместить клип</translation>
     </message>
     <message>
         <source>X %1   Y %2</source>
-        <translation type="unfinished"></translation>
+        <translation>X %1   Y %2</translation>
     </message>
     <message>
         <source>Resize clip</source>
-        <translation type="unfinished">Изменить размер клипа</translation>
+        <translation>Изменить размер клипа</translation>
     </message>
     <message>
         <source>Rotate clip</source>
-        <translation type="unfinished">Повернуть клип</translation>
+        <translation>Повернуть клип</translation>
     </message>
     <message>
         <source>Move anchor</source>
-        <translation type="unfinished"></translation>
+        <translation>Переместить опорную точку</translation>
     </message>
     <message>
         <source>Anchor %1, %2</source>
-        <translation type="unfinished"></translation>
+        <translation>Опорная точка %1, %2</translation>
     </message>
     <message numerus="yes">
         <source>%1 · %n clip(s)</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>%1 · %n клип</numerusform>
             <numerusform>%1 · %n клипа</numerusform>
             <numerusform>%1 · %n клипов</numerusform>
@@ -34219,57 +34232,57 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Transform</source>
-        <translation type="unfinished">Трансформация</translation>
+        <translation>Трансформация</translation>
     </message>
 </context>
 <context>
     <name>TransformGizmo</name>
     <message>
         <source>%1 %2 / %3</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 %2 / %3</translation>
     </message>
     <message>
         <source>%1 %2</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 %2</translation>
     </message>
     <message>
         <source>Rot %1 %2°</source>
-        <translation type="unfinished"></translation>
+        <translation>Пов. %1 %2°</translation>
     </message>
     <message>
         <source>Scale %1 %2×</source>
-        <translation type="unfinished"></translation>
+        <translation>Масшт. %1 %2×</translation>
     </message>
     <message>
         <source>Scale %1×</source>
-        <translation type="unfinished"></translation>
+        <translation>Масшт. %1×</translation>
     </message>
     <message>
         <source>Local</source>
-        <translation type="unfinished">Локальная</translation>
+        <translation>Локальная</translation>
     </message>
     <message>
         <source>World</source>
-        <translation type="unfinished">Глобальная</translation>
+        <translation>Глобальная</translation>
     </message>
 </context>
 <context>
     <name>TransformGroupBox</name>
     <message>
         <source>Δ %1, %2</source>
-        <translation type="unfinished"></translation>
+        <translation>Δ %1, %2</translation>
     </message>
     <message>
         <source>Rotate clips</source>
-        <translation type="unfinished"></translation>
+        <translation>Повернуть клипы</translation>
     </message>
     <message>
         <source>Move clips</source>
-        <translation type="unfinished"></translation>
+        <translation>Переместить клипы</translation>
     </message>
     <message>
         <source>Resize clips</source>
-        <translation type="unfinished"></translation>
+        <translation>Изменить размер клипов</translation>
     </message>
 </context>
 <context>
@@ -34296,7 +34309,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Move the playhead, set a value, then tap the diamond to keyframe it. Auto keyframes does this as you drag.</source>
-        <translation type="unfinished"></translation>
+        <translation>Переместите указатель воспроизведения, задайте значение, затем нажмите на ромб, чтобы создать ключевой кадр. При включённых автоключах это происходит при перетаскивании.</translation>
     </message>
     <message>
         <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider or the preview also creates them.</source>
@@ -34348,7 +34361,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Follow an object…</source>
-        <translation type="unfinished"></translation>
+        <translation>Следовать за объектом…</translation>
     </message>
     <message>
         <source>Reset size</source>
@@ -34364,11 +34377,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>To animate Scale, move to a time and change it. Auto keyframes adds the keyframes for you.</source>
-        <translation type="unfinished"></translation>
+        <translation>Чтобы анимировать масштаб, перейдите ко времени и измените его. Автоключи добавят ключевые кадры автоматически.</translation>
     </message>
     <message>
         <source>Turn on Auto keyframes</source>
-        <translation type="unfinished"></translation>
+        <translation>Включить автоключи</translation>
     </message>
     <message>
         <source>Previous scale keyframe</source>
@@ -34428,7 +34441,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Open 3D workspace ↗</source>
-        <translation type="unfinished"></translation>
+        <translation>Открыть 3D-пространство ↗</translation>
     </message>
     <message>
         <source>Corrects the source&apos;s own rotation losslessly — unlike Rotation above, this changes decoding, not just the on-screen box.</source>
@@ -34538,70 +34551,70 @@ If playback stutters, try another.</source>
     <name>TransformManip</name>
     <message>
         <source>Nudge clip</source>
-        <translation type="unfinished"></translation>
+        <translation>Сдвинуть клип</translation>
     </message>
     <message>
         <source>Multi-select</source>
-        <translation type="unfinished"></translation>
+        <translation>Множественный выбор</translation>
     </message>
     <message>
         <source>Move</source>
-        <translation type="unfinished">Перемещение</translation>
+        <translation>Перемещение</translation>
     </message>
     <message>
         <source>Rotate</source>
-        <translation type="unfinished"></translation>
+        <translation>Поворот</translation>
     </message>
     <message>
         <source>Scale</source>
-        <translation type="unfinished">Масштаб</translation>
+        <translation>Масштаб</translation>
     </message>
     <message>
         <source>Local</source>
-        <translation type="unfinished">Локальная</translation>
+        <translation>Локальная</translation>
     </message>
     <message>
         <source>X</source>
-        <translation type="unfinished">X</translation>
+        <translation>X</translation>
     </message>
     <message>
         <source>Y</source>
-        <translation type="unfinished">Y</translation>
+        <translation>Y</translation>
     </message>
     <message>
         <source>Z</source>
-        <translation type="unfinished"></translation>
+        <translation>Z</translation>
     </message>
     <message>
         <source>Free</source>
-        <translation type="unfinished">Произвольно</translation>
+        <translation>Произвольно</translation>
     </message>
     <message>
         <source>Move clip in 3D</source>
-        <translation type="unfinished">Переместить клип в 3D</translation>
+        <translation>Переместить клип в 3D</translation>
     </message>
     <message>
         <source>Rotate clip in 3D</source>
-        <translation type="unfinished">Повернуть клип в 3D</translation>
+        <translation>Повернуть клип в 3D</translation>
     </message>
     <message>
         <source>Scale clip</source>
-        <translation type="unfinished">Масштабировать клип</translation>
+        <translation>Масштабировать клип</translation>
     </message>
 </context>
 <context>
     <name>TransformParentFrame</name>
     <message>
         <source>Select %1</source>
-        <translation type="unfinished">Выбрать %1</translation>
+        <translation>Выбрать %1</translation>
     </message>
     <message>
         <source>Transform</source>
-        <translation type="unfinished">Трансформация</translation>
+        <translation>Трансформация</translation>
     </message>
     <message>
         <source>Select the transform layer moving this clip (%1)</source>
-        <translation type="unfinished">Выбрать слой трансформации, который перемещает этот клип (%1)</translation>
+        <translation>Выбрать слой трансформации, который перемещает этот клип (%1)</translation>
     </message>
 </context>
 <context>
@@ -34620,7 +34633,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Change transform span</source>
-        <translation type="unfinished">Изменить охват трансформации</translation>
+        <translation>Изменить охват трансформации</translation>
     </message>
 </context>
 <context>
@@ -34654,7 +34667,7 @@ If playback stutters, try another.</source>
     <name>TransitionInspector</name>
     <message>
         <source>Tap the + on the cut between two clips to add a transition.</source>
-        <translation type="unfinished"></translation>
+        <translation>Нажмите + на стыке между двумя клипами, чтобы добавить переход.</translation>
     </message>
     <message>
         <source>Hover the cut between two clips and click + to add a transition.</source>
@@ -34674,7 +34687,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Overlap transition. Tap the type to replace it.</source>
-        <translation type="unfinished"></translation>
+        <translation>Переход с перекрытием. Нажмите на тип, чтобы заменить его.</translation>
     </message>
     <message>
         <source>Overlap transition. Drag another kind from Transitions to replace it.</source>
@@ -34682,7 +34695,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Transition to the next clip. Scrub across the cut to preview it.</source>
-        <translation type="unfinished"></translation>
+        <translation>Переход к следующему клипу. Проведите по стыку для предпросмотра.</translation>
     </message>
     <message>
         <source>Transition to the next clip. Move across the cut to preview it.</source>
@@ -34698,7 +34711,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>A transition needs two clips next to each other on one track.</source>
-        <translation type="unfinished"></translation>
+        <translation>Для перехода нужны два клипа, стоящие рядом на одной дорожке.</translation>
     </message>
     <message>
         <source>Duration</source>
@@ -34780,11 +34793,11 @@ If playback stutters, try another.</source>
     <name>TransitionPresetCard</name>
     <message>
         <source>Drag onto where two clips meet. On touch, hold then drag.</source>
-        <translation type="unfinished"></translation>
+        <translation>Перетащите на место стыка двух клипов. На сенсорном экране удерживайте, затем перетащите.</translation>
     </message>
     <message>
         <source>Click to use this transition</source>
-        <translation type="unfinished"></translation>
+        <translation>Нажмите, чтобы применить этот переход</translation>
     </message>
     <message>
         <source>Remove from favorites</source>
@@ -34796,7 +34809,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Edit in Forge</source>
-        <translation type="unfinished"></translation>
+        <translation>Редактировать в Forge</translation>
     </message>
 </context>
 <context>
@@ -34807,7 +34820,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Create a new transition in Forge</source>
-        <translation type="unfinished"></translation>
+        <translation>Создать новый переход в Forge</translation>
     </message>
 </context>
 <context>
@@ -34826,11 +34839,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Sound effect added to the timeline</source>
-        <translation type="unfinished"></translation>
+        <translation>Звуковой эффект добавлен на таймлайн</translation>
     </message>
     <message>
         <source>Sound effect added to the media bin</source>
-        <translation type="unfinished"></translation>
+        <translation>Звуковой эффект добавлен в медиатеку</translation>
     </message>
     <message>
         <source>Speech added to the timeline</source>
@@ -35406,7 +35419,7 @@ If playback stutters, try another.</source>
     <name>VideoMenu</name>
     <message>
         <source>Size, aspect &amp; frame rate…</source>
-        <translation type="unfinished"></translation>
+        <translation>Размер, пропорции и частота кадров…</translation>
     </message>
     <message>
         <source>Cancel crop</source>
@@ -35414,15 +35427,15 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Crop canvas</source>
-        <translation type="unfinished">Кадрировать холст</translation>
+        <translation>Кадрировать холст</translation>
     </message>
     <message>
         <source>Multicam…</source>
-        <translation type="unfinished"></translation>
+        <translation>Мультикам…</translation>
     </message>
     <message>
         <source>Pre-rendered sections…</source>
-        <translation type="unfinished"></translation>
+        <translation>Предварительно отрендеренные участки…</translation>
     </message>
 </context>
 <context>
@@ -35523,11 +35536,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Scale step</source>
-        <translation type="unfinished"></translation>
+        <translation>Шаг масштабирования</translation>
     </message>
     <message>
         <source>Gizmo drags are free; hold Ctrl to move, turn and scale in these steps, and Shift for fine control. 0 turns a step off.</source>
-        <translation type="unfinished"></translation>
+        <translation>Перетаскивание манипулятора свободное; удерживайте Ctrl для перемещения, поворота и масштабирования с этими шагами, и Shift для точного управления. 0 отключает шаг.</translation>
     </message>
     <message>
         <source>Navigation</source>
@@ -35622,7 +35635,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>3D viewport</source>
-        <translation type="unfinished"></translation>
+        <translation>3D-окно</translation>
     </message>
     <message>
         <source>View</source>
@@ -35670,7 +35683,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Record: the next play keys the scene camera&apos;s flight, or the selected clip&apos;s stick-driven motion, as one undo step</source>
-        <translation type="unfinished"></translation>
+        <translation>Запись: следующее воспроизведение запишет пролёт камеры сцены или управляемое стиком движение выбранного клипа как один шаг отмены</translation>
     </message>
     <message>
         <source>Look through the scene camera</source>
@@ -35718,6 +35731,10 @@ If playback stutters, try another.</source>
     <message>
         <source>A recording is already in progress</source>
         <translation>Запись уже выполняется</translation>
+    </message>
+    <message>
+        <source>Microphone access is denied. Allow it in system settings to record audio.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Failed to start audio recording</source>
@@ -35873,7 +35890,7 @@ If playback stutters, try another.</source>
     <name>WorkspaceBackPill</name>
     <message>
         <source>← Back to %1</source>
-        <translation type="unfinished"></translation>
+        <translation>← Назад в %1</translation>
     </message>
 </context>
 <context>
@@ -35979,7 +35996,7 @@ If playback stutters, try another.</source>
     <name>WorkspaceLink</name>
     <message>
         <source>Open in %1 ↗</source>
-        <translation type="unfinished"></translation>
+        <translation>Открыть в «%1» ↗</translation>
     </message>
 </context>
 <context>
@@ -36093,7 +36110,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Looks</source>
-        <translation type="unfinished"></translation>
+        <translation>Стили</translation>
     </message>
     <message>
         <source>Scopes</source>
@@ -36141,27 +36158,27 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Forge Graph</source>
-        <translation type="unfinished"></translation>
+        <translation>Граф Forge</translation>
     </message>
     <message>
         <source>Forge Nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>Узлы Forge</translation>
     </message>
     <message>
         <source>Forge Inspector</source>
-        <translation type="unfinished"></translation>
+        <translation>Инспектор Forge</translation>
     </message>
     <message>
         <source>Audio Forge Graph</source>
-        <translation type="unfinished"></translation>
+        <translation>Граф Audio Forge</translation>
     </message>
     <message>
         <source>Audio Forge Pedals</source>
-        <translation type="unfinished"></translation>
+        <translation>Педали Audio Forge</translation>
     </message>
     <message>
         <source>Audio Forge Inspector</source>
-        <translation type="unfinished"></translation>
+        <translation>Инспектор Audio Forge</translation>
     </message>
     <message>
         <source>Media</source>
@@ -36382,154 +36399,139 @@ If playback stutters, try another.</source>
     <name>drift::CameraCaptureSource</name>
     <message>
         <source>A camera recording is already running.</source>
-        <translation type="unfinished"></translation>
+        <translation>Запись с камеры уже выполняется.</translation>
     </message>
     <message>
         <source>No camera is connected.</source>
-        <translation type="unfinished"></translation>
+        <translation>Камера не подключена.</translation>
     </message>
     <message>
         <source>The camera stopped working.</source>
-        <translation type="unfinished"></translation>
+        <translation>Камера перестала работать.</translation>
     </message>
 </context>
 <context>
     <name>drift::EditorSurfaceTargets</name>
     <message>
         <source>Playhead</source>
-        <translation type="unfinished"></translation>
+        <translation>Указатель воспроизведения</translation>
     </message>
     <message>
         <source>Jog (frames)</source>
-        <translation type="unfinished"></translation>
+        <translation>Прокрутка (по кадрам)</translation>
     </message>
     <message>
         <source>Shuttle (spring fader)</source>
-        <translation type="unfinished"></translation>
+        <translation>Шаттл (пружинный фейдер)</translation>
     </message>
     <message>
         <source>Playhead position</source>
-        <translation type="unfinished"></translation>
+        <translation>Позиция указателя воспроизведения</translation>
     </message>
     <message>
         <source>Timeline zoom</source>
-        <translation type="unfinished">Масштаб таймлайна</translation>
+        <translation>Масштаб таймлайна</translation>
     </message>
     <message>
         <source>3D view</source>
-        <translation type="unfinished"></translation>
+        <translation>3D-вид</translation>
     </message>
     <message>
         <source>Turn left and right</source>
-        <translation type="unfinished"></translation>
+        <translation>Поворот влево и вправо</translation>
     </message>
     <message>
         <source>Look up and down</source>
-        <translation type="unfinished"></translation>
+        <translation>Взгляд вверх и вниз</translation>
     </message>
     <message>
         <source>Fly forward and back</source>
-        <translation type="unfinished"></translation>
+        <translation>Полёт вперёд и назад</translation>
     </message>
     <message>
         <source>Fly left and right</source>
-        <translation type="unfinished"></translation>
+        <translation>Полёт влево и вправо</translation>
     </message>
     <message>
         <source>Mixer</source>
-        <translation type="unfinished"></translation>
+        <translation>Микшер</translation>
     </message>
     <message>
         <source>Strip %1 volume</source>
-        <translation type="unfinished"></translation>
+        <translation>Громкость канала %1</translation>
     </message>
     <message>
         <source>Strip %1 pan</source>
-        <translation type="unfinished"></translation>
+        <translation>Панорама канала %1</translation>
     </message>
     <message>
         <source>Strip %1 mute</source>
-        <translation type="unfinished"></translation>
+        <translation>Без звука канала %1</translation>
     </message>
     <message>
         <source>Strip %1 solo</source>
-        <translation type="unfinished"></translation>
+        <translation>Соло канала %1</translation>
     </message>
     <message>
         <source>Previous strip bank</source>
-        <translation type="unfinished"></translation>
+        <translation>Предыдущий банк каналов</translation>
     </message>
     <message>
         <source>Next strip bank</source>
-        <translation type="unfinished"></translation>
+        <translation>Следующий банк каналов</translation>
     </message>
     <message>
         <source>Selected clip</source>
-        <translation type="unfinished">Выбранный клип</translation>
+        <translation>Выбранный клип</translation>
     </message>
     <message>
         <source>Color</source>
-        <translation type="unfinished">Цвет</translation>
+        <translation>Цвет</translation>
     </message>
     <message>
         <source>%1 hue X</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 оттенок X</translation>
     </message>
     <message>
         <source>%1 hue Y</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 оттенок Y</translation>
     </message>
     <message>
         <source>%1 brightness</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 яркость</translation>
     </message>
     <message>
         <source>Actions</source>
-        <translation type="unfinished"></translation>
+        <translation>Действия</translation>
     </message>
     <message>
         <source>Adjust with control surface</source>
-        <translation type="unfinished"></translation>
+        <translation>Настройка с поверхности управления</translation>
     </message>
 </context>
 <context>
     <name>drift::OscSurfaceService</name>
     <message>
         <source>OSC (port %1)</source>
-        <translation type="unfinished"></translation>
+        <translation>OSC (порт %1)</translation>
     </message>
 </context>
 <context>
     <name>drift::PhoneRemoteClient</name>
     <message>
         <source>The desktop did not accept this code. Pair again from Settings &gt; Control surfaces.</source>
-        <translation type="unfinished"></translation>
+        <translation>Компьютер не принял этот код. Выполните сопряжение снова в Настройки &gt; Поверхности управления.</translation>
     </message>
 </context>
 <context>
     <name>drift::PhoneRemoteServer</name>
     <message>
         <source>Phone</source>
-        <translation type="unfinished"></translation>
+        <translation>Телефон</translation>
     </message>
     <message>
         <source>Phone: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
-    <name>drift::PortalScreenCapture</name>
-    <message>
-        <source>A screen recording is already starting.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>This desktop has no screen-sharing portal, so Drift cannot record the screen. Install xdg-desktop-portal and a backend for your desktop.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The screen-sharing portal returned no session.</source>
-        <translation type="unfinished"></translation>
+        <translation>Телефон: %1</translation>
     </message>
 </context>
 <context>
@@ -36567,170 +36569,170 @@ If playback stutters, try another.</source>
     <name>drift::edl</name>
     <message>
         <source>Speed changes (M2) are not imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>Изменения скорости (M2) не импортируются.</translation>
     </message>
     <message>
         <source>Transitions (dissolves and wipes) are not imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>Переходы (наплывы и шторки) не импортируются.</translation>
     </message>
     <message>
         <source>Retimed clips play at normal speed.</source>
-        <translation type="unfinished"></translation>
+        <translation>Клипы с изменённой скоростью воспроизводятся с обычной скоростью.</translation>
     </message>
 </context>
 <context>
     <name>drift::farm::RenderQueue</name>
     <message>
         <source>Couldn’t copy the project into the render queue</source>
-        <translation type="unfinished"></translation>
+        <translation>Не удалось скопировать проект в очередь рендеринга</translation>
     </message>
     <message>
         <source>There is no project to queue</source>
-        <translation type="unfinished"></translation>
+        <translation>Нет проекта для добавления в очередь</translation>
     </message>
     <message>
         <source>That save location isn’t valid</source>
-        <translation type="unfinished">Недопустимое место сохранения</translation>
+        <translation>Недопустимое место сохранения</translation>
     </message>
     <message>
         <source>Couldn’t write the render queue</source>
-        <translation type="unfinished"></translation>
+        <translation>Не удалось записать очередь рендеринга</translation>
     </message>
     <message>
         <source>This computer (worker process)</source>
-        <translation type="unfinished"></translation>
+        <translation>Этот компьютер (процесс обработчика)</translation>
     </message>
     <message>
         <source>This computer (editor)</source>
-        <translation type="unfinished"></translation>
+        <translation>Этот компьютер (редактор)</translation>
     </message>
 </context>
 <context>
     <name>drift::interchange</name>
     <message>
         <source>Motion graphics templates are not opened as projects.</source>
-        <translation type="unfinished"></translation>
+        <translation>Шаблоны Motion Graphics не открываются как проекты.</translation>
     </message>
     <message>
         <source>Unknown import format.</source>
-        <translation type="unfinished"></translation>
+        <translation>Неизвестный формат импорта.</translation>
     </message>
 </context>
 <context>
     <name>drift::kdenlive</name>
     <message>
         <source>Filters are not imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>Фильтры не импортируются.</translation>
     </message>
     <message>
         <source>Filter keyframes are not imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>Ключевые кадры фильтров не импортируются.</translation>
     </message>
     <message>
         <source>Transitions are not imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>Переходы не импортируются.</translation>
     </message>
     <message>
         <source>Only the last sequence is imported; other sequences are ignored.</source>
-        <translation type="unfinished"></translation>
+        <translation>Импортируется только последняя секвенция; остальные секвенции игнорируются.</translation>
     </message>
     <message>
         <source>Guides and markers are not imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>Направляющие и маркеры не импортируются.</translation>
     </message>
     <message>
         <source>Generated clips (colour, noise, counters) are left as a gap.</source>
-        <translation type="unfinished"></translation>
+        <translation>Сгенерированные клипы (цвет, шум, счётчики) оставляются в виде пустоты.</translation>
     </message>
     <message>
         <source>Clips that point at another sequence or an unknown source are left as a gap.</source>
-        <translation type="unfinished"></translation>
+        <translation>Клипы, ссылающиеся на другую секвенцию или неизвестный источник, оставляются в виде пустоты.</translation>
     </message>
 </context>
 <context>
     <name>drift::llm::LlamaServer</name>
     <message>
         <source>The llama.cpp runtime is not installed.</source>
-        <translation type="unfinished"></translation>
+        <translation>Среда выполнения llama.cpp не установлена.</translation>
     </message>
     <message>
         <source>The command model file is missing.</source>
-        <translation type="unfinished"></translation>
+        <translation>Файл модели командной строки отсутствует.</translation>
     </message>
     <message>
         <source>Local language models are not supported on this platform.</source>
-        <translation type="unfinished"></translation>
+        <translation>Локальные языковые модели не поддерживаются на этой платформе.</translation>
     </message>
     <message>
         <source>No free local port for the language model.</source>
-        <translation type="unfinished"></translation>
+        <translation>Нет свободного локального порта для языковой модели.</translation>
     </message>
     <message>
         <source>Could not start llama-server: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Не удалось запустить llama-server: %1</translation>
     </message>
     <message>
         <source>llama-server exited (code %1).</source>
-        <translation type="unfinished"></translation>
+        <translation>llama-server завершился (код %1).</translation>
     </message>
     <message>
         <source>llama-server did not become ready within 60 seconds.</source>
-        <translation type="unfinished"></translation>
+        <translation>llama-server не стал готов в течение 60 секунд.</translation>
     </message>
     <message>
         <source>The language model was stopped.</source>
-        <translation type="unfinished"></translation>
+        <translation>Языковая модель остановлена.</translation>
     </message>
     <message>
         <source>Unexpected reply from llama-server.</source>
-        <translation type="unfinished"></translation>
+        <translation>Неожиданный ответ от llama-server.</translation>
     </message>
 </context>
 <context>
     <name>drift::manip::CurveGraphModel</name>
     <message>
         <source>Release to delete</source>
-        <translation type="unfinished"></translation>
+        <translation>Отпустите для удаления</translation>
     </message>
     <message>
         <source>Hue %1° → %2</source>
-        <translation type="unfinished">Тон %1° → %2</translation>
+        <translation>Тон %1° → %2</translation>
     </message>
     <message>
         <source>In %1 → Out %2</source>
-        <translation type="unfinished">Вход %1 → Выход %2</translation>
+        <translation>Вход %1 → Выход %2</translation>
     </message>
     <message>
         <source>Add point</source>
-        <translation type="unfinished">Добавить точку</translation>
+        <translation>Добавить точку</translation>
     </message>
     <message>
         <source>Delete point</source>
-        <translation type="unfinished">Удалить точку</translation>
+        <translation>Удалить точку</translation>
     </message>
     <message>
         <source>Smooth point</source>
-        <translation type="unfinished"></translation>
+        <translation>Плавная точка</translation>
     </message>
     <message>
         <source>Corner point</source>
-        <translation type="unfinished"></translation>
+        <translation>Угловая точка</translation>
     </message>
     <message>
         <source>Reset point</source>
-        <translation type="unfinished"></translation>
+        <translation>Сбросить точку</translation>
     </message>
     <message>
         <source>Reset curve</source>
-        <translation type="unfinished"></translation>
+        <translation>Сбросить кривую</translation>
     </message>
     <message>
         <source>Nudge points</source>
-        <translation type="unfinished"></translation>
+        <translation>Сдвинуть точки</translation>
     </message>
     <message>
         <source>Edit curve</source>
-        <translation type="unfinished">Редактировать кривую</translation>
+        <translation>Редактировать кривую</translation>
     </message>
 </context>
 <context>
@@ -36790,39 +36792,39 @@ If playback stutters, try another.</source>
     <name>drift::otio</name>
     <message>
         <source>The file does not state a frame rate; 24 fps was assumed.</source>
-        <translation type="unfinished"></translation>
+        <translation>В файле не указана частота кадров; принято 24 кадр/с.</translation>
     </message>
     <message>
         <source>The file does not state a resolution; 1920x1080 was assumed.</source>
-        <translation type="unfinished"></translation>
+        <translation>В файле не указано разрешение; принято 1920x1080.</translation>
     </message>
     <message>
         <source>Marker colours are not kept.</source>
-        <translation type="unfinished"></translation>
+        <translation>Цвета маркеров не сохраняются.</translation>
     </message>
     <message>
         <source>Track effects are not imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>Эффекты дорожек не импортируются.</translation>
     </message>
     <message>
         <source>Transitions are not imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>Переходы не импортируются.</translation>
     </message>
     <message>
         <source>Nested stacks and tracks are left as a gap.</source>
-        <translation type="unfinished"></translation>
+        <translation>Вложенные стеки и дорожки оставляются в виде пустоты.</translation>
     </message>
     <message>
         <source>Generated media (such as solid colours) is left as a gap.</source>
-        <translation type="unfinished"></translation>
+        <translation>Сгенерированные медиа (например, сплошные цвета) оставляются в виде пустоты.</translation>
     </message>
     <message>
         <source>The clip has no media file and is left as a gap.</source>
-        <translation type="unfinished"></translation>
+        <translation>У клипа нет медиафайла, поэтому он оставлен в виде пустоты.</translation>
     </message>
     <message>
         <source>Effects other than a constant speed change are not imported.</source>
-        <translation type="unfinished"></translation>
+        <translation>Эффекты, кроме постоянного изменения скорости, не импортируются.</translation>
     </message>
 </context>
 <context>

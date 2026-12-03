@@ -6,7 +6,10 @@
       "name": "base",
       "hidden": true,
       "generator": "Ninja",
-      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" }
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" },
+      "cacheVariables": {
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+      }
     },
     {
       "name": "dev",
@@ -32,6 +35,26 @@
       }
     },
     {
+      "name": "asan-ubsan",
+      "displayName": "Dev (clang, RelWithDebInfo, ASan + UBSan)",
+      "inherits": "dev",
+      "binaryDir": "${sourceDir}/build-asan",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "DRIFT_SANITIZE": "address;undefined"
+      }
+    },
+    {
+      "name": "tsan",
+      "displayName": "Dev (clang, RelWithDebInfo, TSan)",
+      "inherits": "dev",
+      "binaryDir": "${sourceDir}/build-tsan",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "DRIFT_SANITIZE": "thread"
+      }
+    },
+    {
       "name": "ci-linux",
       "displayName": "CI Linux (Release, lld)",
       "inherits": "base",
@@ -45,6 +68,33 @@
   "buildPresets": [
     { "name": "dev", "configurePreset": "dev", "targets": ["drift"] },
     { "name": "dev-gcc", "configurePreset": "dev-gcc", "targets": ["drift"] },
+    { "name": "asan-ubsan", "configurePreset": "asan-ubsan" },
+    { "name": "tsan", "configurePreset": "tsan" },
     { "name": "ci-linux", "configurePreset": "ci-linux" }
+  ],
+  "testPresets": [
+    {
+      "name": "asan-ubsan",
+      "configurePreset": "asan-ubsan",
+      "output": {
+        "outputOnFailure": true
+      },
+      "environment": {
+        "ASAN_OPTIONS": "detect_leaks=1:abort_on_error=1:detect_stack_use_after_return=1:check_initialization_order=1",
+        "LSAN_OPTIONS": "suppressions=${sourceDir}/tools/sanitizers/lsan.supp:print_suppressions=0",
+        "UBSAN_OPTIONS": "print_stacktrace=1:halt_on_error=1:suppressions=${sourceDir}/tools/sanitizers/ubsan.supp",
+        "QT_AUDIO_BACKEND": "pulseaudio"
+      }
+    },
+    {
+      "name": "tsan",
+      "configurePreset": "tsan",
+      "output": {
+        "outputOnFailure": true
+      },
+      "environment": {
+        "TSAN_OPTIONS": "suppressions=${sourceDir}/tools/sanitizers/tsan.supp:second_deadlock_stack=1:halt_on_error=0"
+      }
+    }
   ]
 }

@@ -1,6 +1,8 @@
 # Contributing to Drift
 
-Thanks for taking the time to help. This is a short guide — the rules that matter are all here.
+Thanks for taking the time to help. This is a short guide to the process. The engineering rules,
+design decisions and gotchas live in **[AGENTS.md](AGENTS.md)**. Read it before writing code,
+whether you are a person or a coding agent.
 
 ## Before you start
 
@@ -12,62 +14,22 @@ Thanks for taking the time to help. This is a short guide — the rules that mat
 
 ## Building and testing
 
-Setup, dependencies, and platform notes live in [docs/BUILDING.md](docs/BUILDING.md).
+Setup, dependencies and platform notes are in [docs/BUILDING.md](docs/BUILDING.md). Presets, test
+commands (including headless runs) and QML smoke loads are in [AGENTS.md](AGENTS.md#build-and-test).
 
-```bash
-cmake -B build -DCMAKE_BUILD_TYPE=Debug
-cmake --build build -j$(nproc)
-ctest --test-dir build --output-on-failure
-```
+## Pull requests
 
-**Before opening a pull request, make sure the full test suite passes.** Suites are `Core`,
-`EditorState`, `Playback`, `Engine`, `MediaProbe`, `AddonPackage`, and `Translations`.
-
-On a machine with no display, run the suite under Xvfb — not `QT_QPA_PLATFORM=offscreen`, which
-cannot create an OpenGL context and makes the compositor tests compare against a null frame:
-
-```bash
-QT_QPA_PLATFORM=xcb xvfb-run -a -s "-screen 0 1280x1024x24" ctest --test-dir build --output-on-failure
-```
-
-If a test is already broken on `main`, say so in the PR rather than working around it.
-
-## Effects and transitions
-
-**Changes to effects and transitions are not accepted in this repository.** Although they are
-bundled here so the editor works out of the box, they are maintained as addons — submit new or
-updated effects, transitions, templates, and audio effects to
-[CutWire-Studios/Drift-Addons](https://github.com/CutWire-Studios/Drift-Addons) instead.
-
-This applies to the `effects/`, `transitions/`, `effect-templates/`, and `audio-effects/` trees.
-Changes to the *engine* that runs them — `src/engine/`, the shader host, the catalog loader — do
-belong here.
-
-## Code style
-
-- **Commenting is highly encouraged.** Explain why the code does what it does, especially where a
-  workaround exists for a driver bug, a platform quirk, or a Qt/FFmpeg behaviour that is not
-  obvious from reading the lines. The existing source and CI files are commented in this style;
-  match them.
-- Match the formatting of the file you are editing. There is no enforced formatter.
-- C++20, Qt 6, QML. Keep UI logic in QML and heavy work off the GUI thread.
-- User-visible strings must be translatable: `qsTr()` in QML, `tr()` or
-  `QCoreApplication::translate()` in C++. After adding or changing them, run
-  `cmake --build build --target update_translations` and commit the updated `i18n/*.ts` files.
-  Do not commit `.qm` files.
-
-## Commits
-
-Use [Conventional Commits](https://www.conventionalcommits.org/) — the prefixes already in use are
-`feat:`, `fix:`, `perf:`, `docs:`, `chore:`, and `ci:`. Reference the issue in the subject when the
-commit closes one:
-
-```
-feat: add timeline close-gap and per-clip split actions (#73)
-fix: shared video decode cursors causing performance degradation in overlapping clips
-```
-
-Do not update `CHANGELOG.md` — maintainers write it at release time.
+- Read [AGENTS.md](AGENTS.md) first. Its rules, code style and [commit style](AGENTS.md#commits)
+  apply to every PR.
+- The full test suite must pass. If a test is already broken on `main`, say so in the PR rather
+  than working around it.
+- **Effect or transition PRs must say whether the effect needs an engine change**, and if so, which
+  change. Effects that don't need one belong in
+  [Drift-Addons](https://github.com/CutWire-Studios/Drift-Addons)
+  ([details](AGENTS.md#rules-you-must-follow)).
+- New UI components come with a QML preview fixture
+  ([details](AGENTS.md#qml-previews-and-smoke-tests)). If one is not possible, say why.
+- Don't update `CHANGELOG.md`. Maintainers write it at release time.
 
 ## Use of AI
 

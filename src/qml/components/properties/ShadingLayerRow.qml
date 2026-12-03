@@ -343,29 +343,58 @@ Column {
                         sliderTo: 30
                         unit: "px"
                     }
+                    PropertyKeyframeRow {
+                        width: Theme.touchInput && Theme.compact ? parent.width : (parent.width - parent.spacing) / 2
+                        propDef: row.prop("sketchSeed", qsTr("Seed"), 0)
+                        keyframeList: row.keyframes("sketchSeed")
+                    }
                 }
 
-                Column {
-                    width: (parent.width - 8) / 2
-                    spacing: 4
+                Row {
+                    spacing: 8
+                    readonly property int boilFrames: Number(row.layerData.sketchBoilFrames) || 0
                     Text {
-                        text: qsTr("Seed")
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: qsTr("Boil")
+                        color: Theme.c.shadingLayerRow.foregroundMuted
+                        font.pixelSize: Theme.touchInput && Theme.compact ? Theme.fontSizeSm : Theme.fontSizeXs
+                        font.family: Theme.fontFamily
+                    }
+                    ThemedSwitch {
+                        anchors.verticalCenter: parent.verticalCenter
+                        checked: parent.boilFrames > 0
+                        onToggled: row.setLayer({ "sketchBoilFrames": checked ? 2 : 0 })
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: parent.boilFrames > 0
+                        text: qsTr("every")
                         color: Theme.c.shadingLayerRow.foregroundMuted
                         font.pixelSize: Theme.touchInput && Theme.compact ? Theme.fontSizeSm : Theme.fontSizeXs
                         font.family: Theme.fontFamily
                     }
                     ThemedNumberField {
-                        id: sketchSeedField
-                        width: parent.width
+                        id: boilFramesField
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: parent.boilFrames > 0
+                        width: 72
                         decimals: 0
                         step: 1
-                        from: 0
-                        to: 9999
+                        from: 1
+                        to: 24
                         Binding on value {
-                            when: !sketchSeedField.activeFocus
-                            value: Number(row.layerData.sketchSeed) || 0
+                            when: !boilFramesField.activeFocus
+                            value: parent.boilFrames || 2
                         }
-                        onEdited: v => row.setLayer({ "sketchSeed": Math.round(v) })
+                        onEdited: v => row.setLayer({ "sketchBoilFrames": Math.max(1, Math.min(24, Math.round(v))) })
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: parent.boilFrames > 0
+                        text: qsTr("frames")
+                        color: Theme.c.shadingLayerRow.foregroundMuted
+                        font.pixelSize: Theme.touchInput && Theme.compact ? Theme.fontSizeSm : Theme.fontSizeXs
+                        font.family: Theme.fontFamily
                     }
                 }
             }

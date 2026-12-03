@@ -9,6 +9,11 @@ CMakeLists.txt.user
 .vscode/
 .idea/
 *.swp
+
+# Claude Code: share skills and rules, keep personal files (settings.local.json, ...) local
+.claude/*
+!.claude/skills/
+!.claude/rules/
 /icons/
 
 # Fonts, stickers and Whisper models are addons now — built and published from the drift-addons
@@ -47,6 +52,7 @@ flatpak/dist/
 packaging/arch/src/
 packaging/arch/pkg/
 packaging/arch/*.pkg.tar.zst
+docker/pkg/
 installer/windows/output/
 
 # Nightly channel packaging, derived from the stable definitions by

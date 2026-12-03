@@ -17,6 +17,7 @@
 #include <QJsonObject>
 #include <QJsonParseError>
 #include <QJsonValue>
+#include <QJSEngine>
 #include <QQmlEngine>
 #include <QtQml/qqml.h>
 #include <QRegularExpression>
@@ -748,15 +749,11 @@ QVariantMap ThemeManager::builtinComponent(const QString &variant, const QString
     return coerceTree(resolved, at, path).toMap();
 }
 
-void ThemeManager::registerSingleton()
+ThemeManager *ThemeManager::create(QQmlEngine *, QJSEngine *)
 {
-    // qmlRegisterSingletonInstance warns and no-ops if called twice. Tests and
-    // main() share this entry point, so the second call must stay quiet.
-    static bool registered = false;
-    if (registered)
-        return;
-    registered = true;
-    qmlRegisterSingletonInstance("Drift", 1, 0, "ThemeManager", shared());
+    // shared() is a function-local static, so the engine must never delete it.
+    QJSEngine::setObjectOwnership(shared(), QJSEngine::CppOwnership);
+    return shared();
 }
 
 ThemeManager::ThemeManager(QObject *parent)

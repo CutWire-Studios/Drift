@@ -31,9 +31,11 @@ Item {
         slot: "KeyframeDiamond"
         control: root
         fallback: Component {
+            // Implicit, not explicit: ThemeSlot sizes itself from the loaded item's implicit size and then
+            // fills it, so an explicit size collapses the slot (and the diamond) to 0x0.
             Rectangle {
-                width: 9
-                height: 9
+                implicitWidth: 9
+                implicitHeight: 9
                 rotation: 45
                 radius: Theme.c.keyframeDiamond.radius
                 color: root.live ? root.accentColor : "transparent"

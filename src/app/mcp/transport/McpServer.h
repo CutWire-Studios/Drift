@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QAtomicInt>
+#include <QHostAddress>
 #include <QJsonObject>
 #include <QJsonValue>
 #include <QObject>
@@ -24,6 +25,7 @@ public:
 
     bool running() const { return m_running; }
     quint16 port() const { return m_port; }
+    QHostAddress host() const { return m_host; }
     QString token() const { return m_token; }
     QString url() const;
     QString error() const { return m_error; }
@@ -31,12 +33,27 @@ public:
     QString cursorSnippet() const;
     QString claudeCommand() const;
 
-    // Headless overrides, applied by the next start(). The editor sets neither and keeps
-    // the defaults: the token persisted in QSettings (generated on first start) on port 4731.
+    // Headless overrides, applied by the next start(). The editor sets none and keeps the
+    // defaults: the token persisted in QSettings (generated on first start), on loopback,
+    // port 4731 or any free one when that is taken.
     void setToken(const QString &token) { m_fixedToken = token; }
-    void setPort(quint16 port) { m_requestedPort = port; }
+    // A port asked for by name is that port or nothing: whoever asked (a container's port
+    // mapping, a script) has no way to discover a substitute. 0 lets the system pick.
+    void setPort(quint16 port)
+    {
+        m_requestedPort = port;
+        m_exactPort = true;
+    }
+    void setHost(const QHostAddress &host) { m_host = host; }
     // Recorded in the session registry so a bridge can tell a headless worker from an editor.
     void setHeadless(bool headless) { m_headless = headless; }
+    // Reported by GET /health; a headless instance whose GL context is unusable cannot
+    // render, so the check fails rather than accepting work it will get wrong.
+    void setOpenGl(bool usable, const QString &description)
+    {
+        m_openGlUsable = usable;
+        m_openGlDescription = description;
+    }
 
     // Replaces the persisted token, live if the server is running. Every assistant set up
     // with the old one has to be re-pointed; that is the point.
@@ -71,8 +88,12 @@ private:
     QString m_error;
     quint16 m_port = 0;
     quint16 m_requestedPort = 4731;
+    bool m_exactPort = false;
+    QHostAddress m_host{QHostAddress::LocalHost};
     qint64 m_startedAt = 0;
     bool m_headless = false;
+    bool m_openGlUsable = true;
+    QString m_openGlDescription;
     // The last project load to finish, for the session record (launch_instance waits on it).
     bool m_hasLoaded = false;
     bool m_loadOk = false;

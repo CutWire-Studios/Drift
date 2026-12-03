@@ -25,9 +25,16 @@
 #   JOBS              ninja parallelism (default 3 — unbounded OOMs a 15 GB machine)
 #   SKIA_SRC_DIR      an already-extracted Skia tree at the pinned commit; skips the download
 #                     (Flatpak and PKGBUILD hand the tarball over as a declared source)
-#   SKIA_OUT_DIR      install prefix (default third_party/prebuilt/skia/<target>)
+#   SKIA_OUT_DIR      install prefix (default third_party/prebuilt/skia/<target>, or
+#                     <target>-asan with SKIA_ASAN=1)
 #   SKIA_SYSTEM_ICU   linux only, default 1. 0 compiles Skia's own ICU with embedded data, for
 #                     the AppImage: bundling the distro's libicudata costs ~30 MB, Skia's ~10 MB.
+#   SKIA_ASAN         linux/mac only, default 0. 1 compiles Skia with -fsanitize=address for the
+#                     asan-ubsan preset. SkTArray grows a member under ASan (SK_SANITIZE_ADDRESS
+#                     comes from __has_feature, no opt-out), so an ASan Drift against a plain Skia
+#                     disagrees on class sizes and reports false overflows and new/delete
+#                     mismatches. Skia's own `sanitize` GN arg is not used: on Linux it forces
+#                     libc++, which cannot link with Qt's libstdc++.
 #   WASM_EH_FLAGS     wasm only, default -fexceptions. Must match how the installed Qt for
 #                     wasm was built (-fwasm-exceptions for a Qt built with them).
 set -euo pipefail
@@ -36,7 +43,10 @@ TARGET="${1:-linux-x64}"
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC="$HERE/src"
-OUT="${SKIA_OUT_DIR:-$HERE/prebuilt/skia/$TARGET}"
+SKIA_ASAN="${SKIA_ASAN:-0}"
+VARIANT="$TARGET"
+[ "$SKIA_ASAN" = "1" ] && VARIANT="$TARGET-asan"
+OUT="${SKIA_OUT_DIR:-$HERE/prebuilt/skia/$VARIANT}"
 
 # Milestone 148 — the same commit vcpkg's `skia` port pins, so a vcpkg build stays a drop-in
 # alternative on Windows. Bump one milestone at a time; headers move between them.
@@ -160,6 +170,11 @@ COMMON_ARGS=(
   extra_cflags_cc=[\"-frtti\"]
 )
 
+if [ "$SKIA_ASAN" = "1" ]; then
+  case "$TARGET" in linux-*|mac-*) ;; *) echo "SKIA_ASAN=1 is for linux/mac targets only" >&2; exit 1 ;; esac
+  COMMON_ARGS=("${COMMON_ARGS[@]/#extra_cflags=*/extra_cflags=[\"-fPIC\",\"-fsanitize=address\",\"-fno-omit-frame-pointer\"]}")
+fi
+
 HOST_CC="${CC:-clang}"
 HOST_CXX="${CXX:-clang++}"
 
@@ -258,7 +273,7 @@ case "$TARGET" in
   *) echo "unsupported target: $TARGET" >&2; exit 1 ;;
 esac
 
-BUILD="${SKIA_BUILD_DIR:-$SKIA_SRC/out/$TARGET}"
+BUILD="${SKIA_BUILD_DIR:-$SKIA_SRC/out/$VARIANT}"
 # A platform value replaces the common one rather than following it, so each key is assigned once.
 # A space-delimited list rather than an associative array: macOS still ships bash 3.2.
 PLATFORM_KEYS=" "
@@ -323,6 +338,7 @@ FRAMEWORKS="$(cd "$SKIA_SRC" && for t in "${SKIA_TARGETS[@]}"; do "$GN" desc "$B
   echo "set(SKIA_MILESTONE \"$SKIA_MILESTONE\")"
   echo "set(SKIA_COMMIT \"$SKIA_COMMIT\")"
   echo "set(SKIA_TARGET \"$TARGET\")"
+  [ "$SKIA_ASAN" = "1" ] && echo "set(SKIA_ASAN ON)" || echo "set(SKIA_ASAN OFF)"
   echo "set(SKIA_DEFINES"
   echo "$DEFINES" | sed 's/^/    "/; s/$/"/'
   echo ")"

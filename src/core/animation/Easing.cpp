@@ -315,7 +315,7 @@ const QList<EasingPreset> &builtinEasingPresets()
     static const QList<EasingPreset> presets = [] {
         const QString basic = QStringLiteral("basic");
         QList<EasingPreset> out;
-        out.append({QStringLiteral("linear"), QString::fromLatin1(QT_TRANSLATE_NOOP("EasingPresets", "Straight")), basic, EasingSpec{}});
+        out.append(EasingPreset{QStringLiteral("linear"), QString::fromLatin1(QT_TRANSLATE_NOOP("EasingPresets", "Straight")), basic, EasingSpec{}});
         EasingSpec hold;
         hold.kind = EasingSpec::Kind::Hold;
         out.append({QStringLiteral("hold"), QString::fromLatin1(QT_TRANSLATE_NOOP("EasingPresets", "Jump")), basic, hold});

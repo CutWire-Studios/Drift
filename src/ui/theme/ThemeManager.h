@@ -10,6 +10,9 @@
 
 #include <optional>
 
+class QJSEngine;
+class QQmlEngine;
+
 // One JSON theme document, exposed as a fixed set of QQmlPropertyMaps.
 //
 // The map objects themselves stay put across loadTheme() / setVariant(). Values
@@ -66,10 +69,9 @@ public:
 
     explicit ThemeManager(QObject *parent = nullptr);
 
-    // Process-wide instance QML binds to. main() publishes it with
-    // registerSingleton(); a ThemeManager constructed anywhere else stays private.
+    // Process-wide instance QML binds to; a ThemeManager constructed anywhere else stays private.
     static ThemeManager *shared();
-    static void registerSingleton();
+    static ThemeManager *create(QQmlEngine *, QJSEngine *);
     // One component block of the built-in "dark" or "light" theme, resolved, without building
     // a ThemeManager. For UI shown before the theme system is up (the startup splash).
     static QVariantMap builtinComponent(const QString &variant, const QString &component);

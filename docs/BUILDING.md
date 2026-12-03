@@ -224,7 +224,7 @@ Then, for notarisation, **either** an App Store Connect API key:
 
 Encode the two files with `base64 -i cert.p12 | pbcopy`. Setting only the certificate secrets signs without notarising. All of them require a paid Apple Developer account.
 
-Homebrew ships single-architecture bottles, so the image is Apple Silicon only and Intel Macs build from source. Its deployment floor also follows Homebrew's rather than the macOS 12 a source build targets — build against Qt from qt.io to reach 12.
+Homebrew ships single-architecture bottles and no longer bottles anything for Intel, so a Homebrew image is Apple Silicon only. Its deployment floor also follows Homebrew's rather than the macOS 12 a source build targets — build against Qt from qt.io to reach 12. That is how CI builds the Intel image: `OUT_DIR=.deps/ffmpeg third_party/build-ffmpeg-macos.sh` builds the pinned shared FFmpeg, and the package step takes `--qt-prefix ~/Qt/6.11.1/macos --ffmpeg-dir .deps/ffmpeg`.
 
 ## Addons
 
@@ -312,6 +312,8 @@ This is local process control of the editor, not a sandbox. Any process on the m
 `drift --mcp-stdio` attaches to a running editor, speaking newline-delimited JSON-RPC as the MCP stdio transport specifies. If Agent access is off it says so on stderr and answers each call with a JSON-RPC error rather than quitting, so switching Agent access on is enough to bring it to life.
 
 `drift --headless` instead runs the editor with no window and serves MCP itself — no editor, no token, no display needed for project edits. Rendering and export still want an OpenGL 3.3 context; on Linux headless mode makes one straight from EGL, so no xvfb is needed (`--gpu` picks the device). See [MCP.md](MCP.md#headless) for the transports and flags.
+
+[DOCKER.md](DOCKER.md) covers the headless Docker image and building it from the Arch package.
 
 Agents should call `catalog`, then `toolbox`, then `apply` with a list of ops. `inspect({clips:true})` returns clip ids. `capture` returns a JPEG of the composition. See [MCP.md](MCP.md) for the full agent guide. The `project` toolbox encodes the timeline (`export_video({path})`).
 

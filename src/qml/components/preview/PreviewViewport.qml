@@ -70,6 +70,10 @@ Item {
         userZoom = next
         panX = (mx - fx * nw) - (width - nw) / 2
         panY = (my - fy * nh) - (fitAreaHeight - nh) / 2
+        if (next <= 1.0) {
+            panX = 0
+            panY = 0
+        }
     }
 
     Behavior on cropZoom {

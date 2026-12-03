@@ -489,6 +489,12 @@ void AppController::startAudioRecording(int trackIndex)
         return;
     }
 
+    const QString denied = tr("Microphone access is denied. Allow it in system settings to record audio.");
+    if (!drift::AudioRecorder::ensureMicrophonePermission(
+            this, [this, trackIndex] { startAudioRecording(trackIndex); },
+            [this, denied] { setLastMessage(denied, QStringLiteral("error")); }))
+        return;
+
     int targetTrack = trackIndex;
     if (targetTrack < 0 || targetTrack >= m_project.tracks().size()
         || m_project.tracks().at(targetTrack).type != drift::TrackType::Audio) {

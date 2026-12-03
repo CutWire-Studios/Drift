@@ -48,6 +48,7 @@ jobs:
       should_build: ${{ steps.decide.outputs.should_build }}
       version: ${{ steps.decide.outputs.version }}
       build_id: ${{ steps.decide.outputs.build_id }}
+      date: ${{ steps.decide.outputs.date }}
     steps:
       - uses: actions/checkout@v4
 
@@ -79,18 +80,23 @@ jobs:
 
           # Computed once here rather than per job: six jobs each calling date(1) can straddle
           # midnight and stamp one release with two dates.
-          build_id="$(date -u +%Y%m%d).${GITHUB_SHA::7}"
+          date="$(date -u +%Y%m%d)"
+          build_id="${date}.${GITHUB_SHA::7}"
           project_version="$(grep -oP '^project\(Drift VERSION \K[0-9]+\.[0-9]+\.[0-9]+' CMakeLists.txt)"
 
           echo "should_build=true" >> "$GITHUB_OUTPUT"
           echo "build_id=${build_id}" >> "$GITHUB_OUTPUT"
+          echo "date=${date}" >> "$GITHUB_OUTPUT"
           echo "version=${project_version}-nightly.${build_id}" >> "$GITHUB_OUTPUT"
 
   package:
     name: Package
+    # packages: write is for the Docker image push to ghcr.io; a called workflow's jobs get no
+    # more than this job grants.
     permissions:
       contents: write
       actions: write
+      packages: write
     needs: check
     if: needs.check.outputs.should_build == 'true'
     uses: ./.github/workflows/package.yml
@@ -101,6 +107,7 @@ jobs:
       build_id: ${{ needs.check.outputs.build_id }}
       android_identity: nightly
       upload_symbols: true
+      docker_tags: nightly,nightly-${{ needs.check.outputs.date }}
     secrets: inherit
 
   publish:
@@ -337,3 +344,181 @@ jobs:
 
           print(f"Posted Discord message {msg.get('id')} in channel {msg.get('channel_id')}")
           PY
+
+  # Not part of the release chain: `publish` does not wait for it, because a sanitizer finding
+  # should turn this job red, not stop a nightly from shipping. Mirrors tests.yml's Linux job, but
+  # clang with DRIFT_SANITIZE (see tools/sanitizers/ for the suppressions).
+  sanitize:
+    name: sanitize-${{ matrix.preset }}
+    if: github.event_name != 'schedule' || github.repository == 'CutWire-Studios/Drift'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 150
+    permissions:
+      contents: read
+      actions: write
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [asan-ubsan, tsan]
+    env:
+      QT_VERSION: "6.11.1"
+      FETCHCONTENT_BASE_DIR: ${{ github.workspace }}/.deps
+      FFMPEG_REPO: "CutWire-Studios/FFmpeg-Builds"
+      FFMPEG_TAG: "n7.1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check out addon content
+        uses: actions/checkout@v4
+        with:
+          repository: CutWire-Studios/Drift-Addons
+          path: drift-addons
+          sparse-checkout: |
+            staging/fonts-essentials/fonts
+            staging/stickers-harmonyos/emoji-font
+            staging/stickers-harmonyos/stickers
+            staging/effects-core/effects
+
+      - name: Stage addon content where the tests expect it
+        run: |
+          cp -r drift-addons/staging/fonts-essentials/fonts "${GITHUB_WORKSPACE}/fonts"
+          cp -r drift-addons/staging/stickers-harmonyos/emoji-font "${GITHUB_WORKSPACE}/emoji-fonts"
+          ln -s "${GITHUB_WORKSPACE}/drift-addons" "${GITHUB_WORKSPACE}/../drift-addons"
+          test -f "${GITHUB_WORKSPACE}/fonts/anton/family.json"
+          test -f "${GITHUB_WORKSPACE}/emoji-fonts/HarmonyOS_4.0.ttf"
+
+      - name: Fetch test models and ONNX Runtime
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dl="${RUNNER_TEMP}/driftpkg"
+          mkdir -p "$dl"
+          gh release download packages -R CutWire-Studios/Drift-Addons -D "$dl" \
+            -p deepfilternet.v3-1.0.0.driftpkg -p silero.vad-1.0.0.driftpkg -p onnxruntime.cpu.linux-x64-1.0.0.driftpkg
+          python3 scripts/unpack-driftpkg.py "$dl/deepfilternet.v3-1.0.0.driftpkg" "${GITHUB_WORKSPACE}"
+          python3 scripts/unpack-driftpkg.py "$dl/silero.vad-1.0.0.driftpkg" "${GITHUB_WORKSPACE}/drift-addons/staging/silero-vad"
+          python3 scripts/unpack-driftpkg.py "$dl/onnxruntime.cpu.linux-x64-1.0.0.driftpkg" "${GITHUB_WORKSPACE}/.ort"
+
+      - name: Install native build dependencies
+        timeout-minutes: 10
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/*microsoft* /etc/apt/sources.list.d/*azure-cli*
+          sudo apt-get update -o Acquire::Retries=3
+          sudo apt-get install -y -o Acquire::Retries=3 \
+            build-essential ninja-build pkg-config git xvfb ccache fonts-noto-core \
+            libgl1-mesa-dev libegl1-mesa-dev libglib2.0-dev libdbus-1-dev \
+            libzstd-dev libssl-dev libsoundtouch-dev zlib1g-dev \
+            libpulse-dev libasound2-dev \
+            libva2 libva-drm2 libva-x11-2 \
+            libfontconfig1-dev libfreetype6-dev libxkbcommon-dev libxkbcommon-x11-dev \
+            clang-15 lld libharfbuzz-dev libicu-dev libexpat1-dev libpng-dev \
+            libx11-dev libx11-xcb-dev libxext-dev libxfixes-dev libxi-dev libxrender-dev \
+            libxcb1-dev libxcb-glx0-dev libxcb-keysyms1-dev libxcb-image0-dev libxcb-shm0-dev \
+            libxcb-icccm4-dev libxcb-sync-dev libxcb-xfixes0-dev libxcb-shape0-dev \
+            libxcb-randr0-dev libxcb-render-util0-dev libxcb-xinerama0-dev libxcb-cursor-dev
+
+      # TSan maps shadow memory at fixed addresses; the runner kernel's default 32 ASLR bits make
+      # that collide ("unexpected memory mapping" and an immediate exit).
+      - name: Lower ASLR entropy for the sanitizer runtime
+        run: sudo sysctl -w vm.mmap_rnd_bits=28
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: linux
+          target: desktop
+          arch: linux_gcc_64
+          modules: qtmultimedia qtimageformats
+          cache: true
+          add-tools-to-path: true
+
+      - name: Cache FetchContent dependencies
+        uses: actions/cache@v4
+        with:
+          path: .deps
+          key: v2-deps-linux-${{ hashFiles('CMakeLists.txt') }}
+
+      - name: Restore ccache
+        uses: ./.github/actions/ccache
+        with:
+          phase: restore
+          key-prefix: ccache-sanitize-${{ matrix.preset }}-
+          max-size: 1G
+
+      # ASan changes Skia's class layouts, so the ASan job needs its own Skia (FindSkia looks for
+      # linux-x64-asan when DRIFT_SANITIZE includes address).
+      - name: Restore Skia
+        id: skia-cache
+        uses: actions/cache@v4
+        with:
+          path: third_party/prebuilt/skia/${{ matrix.preset == 'asan-ubsan' && 'linux-x64-asan' || 'linux-x64' }}
+          key: v2-skia-tests-${{ matrix.preset == 'asan-ubsan' && 'linux-x64-asan' || 'linux-x64' }}-${{ hashFiles('third_party/build-skia.sh') }}
+
+      - name: Build Skia
+        if: steps.skia-cache.outputs.cache-hit != 'true'
+        run: |
+          SKIA_ASAN=${{ matrix.preset == 'asan-ubsan' && '1' || '0' }} JOBS="$(nproc)" CC=clang-15 CXX=clang++-15 \
+            third_party/build-skia.sh linux-x64
+          rm -rf third_party/src
+
+      - name: Fetch pinned FFmpeg
+        run: |
+          rm -rf "${GITHUB_WORKSPACE}/.deps/ffmpeg"
+          mkdir -p "${GITHUB_WORKSPACE}/.deps/ffmpeg"
+          curl -fsSL "https://github.com/${FFMPEG_REPO}/releases/download/${FFMPEG_TAG}/ffmpeg-${FFMPEG_TAG}-linux64-gpl-shared.tar.xz" \
+            | tar -xJf - --strip-components=1 -C "${GITHUB_WORKSPACE}/.deps/ffmpeg"
+          echo "${GITHUB_WORKSPACE}/.deps/ffmpeg/bin" >> "${GITHUB_PATH}"
+
+      - name: Configure
+        run: |
+          export PKG_CONFIG_PATH="${GITHUB_WORKSPACE}/.deps/ffmpeg/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+          cmake --preset ${{ matrix.preset }} \
+            -DCMAKE_C_COMPILER=clang-15 \
+            -DCMAKE_CXX_COMPILER=clang++-15 \
+            -DCMAKE_PREFIX_PATH="${QT_ROOT_DIR};${GITHUB_WORKSPACE}/.deps/ffmpeg" \
+            -DFETCHCONTENT_BASE_DIR="${FETCHCONTENT_BASE_DIR}" \
+            -DDRIFT_BUNDLE_ONNXRUNTIME=OFF \
+            -DDRIFT_WITH_SKIA=ON \
+            -DDRIFT_LINKER=lld \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+
+      - name: Build
+        id: build
+        run: cmake --build --preset ${{ matrix.preset }} --parallel
+
+      # Serial, as in tests.yml. A sanitizer report aborts the test binary (ASan abort_on_error,
+      # UBSan halt_on_error), so findings show up as ordinary ctest failures. The test preset
+      # carries the *SAN_OPTIONS; TSan runs with halt_on_error=0 so one race does not hide the rest,
+      # and ctest still fails because TSan exits non-zero at process end.
+      - name: Test
+        id: test
+        env:
+          DRIFT_ONNXRUNTIME_DIR: ${{ github.workspace }}/.ort/runtime
+          DRIFT_STICKERS_DIR: ${{ github.workspace }}/drift-addons/staging/stickers-harmonyos/stickers
+        run: |
+          export LD_LIBRARY_PATH="${GITHUB_WORKSPACE}/.deps/ffmpeg/lib:${LD_LIBRARY_PATH:-}"
+          QT_QPA_PLATFORM=xcb xvfb-run -a -s "-screen 0 1280x1024x24" \
+            ctest --preset ${{ matrix.preset }} --output-log ctest.log \
+            --test-output-size-passed 2000000 --test-output-size-failed 20000000
+
+      - name: Upload sanitizer logs
+        if: failure() && steps.test.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sanitize-${{ matrix.preset }}-ctest-log
+          path: |
+            ctest.log
+            build-*/ctest.log
+            build-*/Testing/Temporary/LastTest.log
+
+      - name: Save ccache
+        if: always() && steps.build.outcome == 'success'
+        uses: ./.github/actions/ccache
+        with:
+          phase: save
+          key-prefix: ccache-sanitize-${{ matrix.preset }}-
+          max-size: 1G

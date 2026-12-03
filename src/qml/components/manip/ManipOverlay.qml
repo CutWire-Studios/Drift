@@ -165,8 +165,8 @@ Item {
 
     Loader {
         id: hudLoader
-        anchors.fill: parent
         sourceComponent: overlay.hud
+        onLoaded: if (item && item.bounds !== undefined) item.bounds = overlay
     }
 
     Rectangle {

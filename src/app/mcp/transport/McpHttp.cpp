@@ -13,6 +13,10 @@
 namespace drift::mcp {
 namespace {
 
+constexpr qsizetype kMaxHeaderBytes = 64 * 1024;
+// Far above an ordinary call, but import_media_bytes carries whole media files as base64.
+constexpr qint64 kMaxBodyBytes = qint64(256) * 1024 * 1024;
+
 QByteArray headerValue(const QByteArray &header, const QByteArray &name)
 {
     const QByteArray lower = header.toLower();
@@ -127,7 +131,7 @@ McpHttp::McpHttp(QObject *parent)
 {
 }
 
-bool McpHttp::listen(quint16 preferredPort)
+bool McpHttp::listen(const QHostAddress &address, quint16 preferredPort, bool exactPort)
 {
     if (m_server)
         close();
@@ -135,13 +139,10 @@ bool McpHttp::listen(quint16 preferredPort)
     m_server = new QTcpServer(this);
     connect(m_server, &QTcpServer::newConnection, this, &McpHttp::onNewConnection);
 
-    const QHostAddress loopback(QHostAddress::LocalHost);
-    quint16 port = preferredPort;
-    if (!m_server->listen(loopback, port)) {
-        if (!m_server->listen(loopback, 0)) {
-            emit failed(m_server->errorString());
-            return false;
-        }
+    if (!m_server->listen(address, preferredPort)
+        && (exactPort || !m_server->listen(address, 0))) {
+        emit failed(m_server->errorString());
+        return false;
     }
     m_port = m_server->serverPort();
     emit listening(m_port);
@@ -188,17 +189,46 @@ void McpHttp::onReadyRead(QTcpSocket *socket)
     m_buffers[socket] += socket->readAll();
     QByteArray &buf = m_buffers[socket];
 
+    // With --mcp-host the port can be reachable from outside the machine, and this buffers
+    // whatever arrives before the token is ever checked. Refuse sizes no real client sends
+    // rather than hold them, and close: the rest of such a request cannot be skipped safely.
+    const auto refuse = [this, socket](int status, const char *reason, const QByteArray &body) {
+        m_buffers.remove(socket);
+        writeResponse(socket, status, reason, "application/json", body, false);
+    };
+
     while (true) {
-        const int headerEnd = buf.indexOf("\r\n\r\n");
+        const qsizetype headerEnd = buf.indexOf("\r\n\r\n");
+        if ((headerEnd < 0 ? buf.size() : headerEnd) > kMaxHeaderBytes) {
+            refuse(413, "Content Too Large", "{\"error\":\"headers_too_large\"}\n");
+            return;
+        }
         if (headerEnd < 0)
             return;
         const QByteArray header = buf.left(headerEnd);
-        const int contentLength = headerValue(header, "Content-Length").toInt();
-        const int bodyStart = headerEnd + 4;
-        if (buf.size() < bodyStart + contentLength)
+        // Absent means no body (GET, OPTIONS; a bodyless POST then fails as invalid JSON).
+        // Present but not a plain non-negative number leaves no way to find where the next
+        // request starts.
+        const QByteArray lengthValue = headerValue(header, "Content-Length").trimmed();
+        qint64 contentLength = 0;
+        if (!lengthValue.isEmpty()) {
+            bool ok = false;
+            contentLength = lengthValue.toLongLong(&ok);
+            if (!ok || contentLength < 0) {
+                refuse(400, "Bad Request", "{\"error\":\"invalid_content_length\"}\n");
+                return;
+            }
+        }
+        if (contentLength > kMaxBodyBytes) {
+            refuse(413, "Content Too Large", "{\"error\":\"body_too_large\"}\n");
             return;
-        const QByteArray body = buf.mid(bodyStart, contentLength);
-        buf.remove(0, bodyStart + contentLength);
+        }
+        const qsizetype bodyLength = qsizetype(contentLength);
+        const qsizetype bodyStart = headerEnd + 4;
+        if (buf.size() < bodyStart + bodyLength)
+            return;
+        const QByteArray body = buf.mid(bodyStart, bodyLength);
+        buf.remove(0, bodyStart + bodyLength);
         handleRequest(socket, header, body);
         if (buf.isEmpty())
             return;
@@ -232,8 +262,11 @@ void McpHttp::handleRequest(QTcpSocket *socket, const QByteArray &header, const 
         return;
     }
 
+    // No token: container health checks and load balancers have none to send.
     if (method == "GET" && path == "/health") {
-        writeResponse(socket, 200, "OK", "application/json", "{\"ok\":true}\n", keepAlive);
+        const bool ok = m_health.value(QStringLiteral("ok")).toBool();
+        writeResponse(socket, ok ? 200 : 503, ok ? "OK" : "Service Unavailable", "application/json",
+                      QJsonDocument(m_health).toJson(QJsonDocument::Compact) + '\n', keepAlive);
         return;
     }
 

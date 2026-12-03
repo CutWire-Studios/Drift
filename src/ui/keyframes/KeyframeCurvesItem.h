@@ -9,6 +9,7 @@
 #include <QQuickPaintedItem>
 #include <QVariantList>
 #include <QVariantMap>
+#include <QtQml/qqmlregistration.h>
 
 class KeyframeController;
 
@@ -19,6 +20,7 @@ class KeyframeController;
 class KeyframeCurvesItem : public QQuickPaintedItem
 {
     Q_OBJECT
+    QML_ELEMENT
 
     Q_PROPERTY(KeyframeCurvesModel *model READ model WRITE setModel NOTIFY modelChanged)
     Q_PROPERTY(bool curveEditing MEMBER m_curveEditing NOTIFY viewChanged)

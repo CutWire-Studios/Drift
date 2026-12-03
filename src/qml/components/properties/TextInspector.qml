@@ -49,6 +49,7 @@ Item {
                                                                        "underlineColor": "#ffe62828",
                                                                        "underlineWidth": 6,
                                                                        "underlineOffset": 4,
+                                                                       "strikethroughEnabled": false,
                                                                        "accent": { "rule": "none", "n": 2, "phase": 0,
                                                                                    "colorEnabled": false, "color": "#ffffd640",
                                                                                    "sizeScale": 1, "outlineEnabled": false,

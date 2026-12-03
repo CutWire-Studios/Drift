@@ -172,7 +172,7 @@ Popup {
                     id: title
                     x: Theme.spacingLg + 8
                     y: row.modelData.header ? (parent.height - height) / 2 : Theme.spacingXs
-                    width: parent.width - 2 * Theme.spacingLg - 8 - categoryLabel.width - Theme.spacingSm
+                    width: parent.width - 2 * Theme.spacingLg - 8 - (categoryLabel.visible ? categoryLabel.width : 0) - Theme.spacingSm
                     text: row.modelData.label
                     elide: Text.ElideRight
                     font.family: Theme.fontFamily
@@ -188,7 +188,6 @@ Popup {
                     anchors.right: parent.right
                     anchors.rightMargin: Theme.spacingLg
                     visible: !row.modelData.header
-                    width: visible ? implicitWidth : 0
                     text: row.modelData.category || ""
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeXs

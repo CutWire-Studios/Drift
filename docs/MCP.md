@@ -27,8 +27,9 @@ client.
 
 ### Several instances
 
-Any number of editors (and headless instances) can run at once. The first takes port 4731;
-the rest bind a free port. Each one with Agent access on registers itself with a file in
+Any number of editors (and headless instances) can run at once. The first editor takes port
+4731; the rest bind a free port. A headless instance takes exactly the `--mcp-port` it was
+given. Each one with Agent access on registers itself with a file in
 `$XDG_RUNTIME_DIR/drift/mcp-sessions/<pid>.json` (the temp directory where there is no
 runtime directory; `DRIFT_MCP_SESSION_DIR` moves it) holding its port, token, pid, start
 time, whether it is headless, and the open project's path and name. The file is
@@ -43,7 +44,7 @@ The stdio bridge adds four tools of its own to the homepage, and answers `initia
 | --- | --- |
 | `instances()` | Lists running instances: `id` (pid), `name` (project name), `project` (path, when saved), `headless`, `isolated` (started by `launch_instance`), `url`, `started`, `attached`. Never the token |
 | `use_instance({id})` | Attaches to that instance; every later call goes to it |
-| `launch_instance({project?, headless?, wait?})` | Starts a new Drift with Agent access on and attaches to it once it is up **and** the requested project has finished opening (up to `wait` seconds, default 60). A failed open comes back as `load_failed` with the reason, still attached to the instance. A window by default; `headless:true` runs `--headless --mcp-port 4731` instead, which keeps running until `close_instance` or a signal stops it |
+| `launch_instance({project?, headless?, wait?})` | Starts a new Drift with Agent access on and attaches to it once it is up **and** the requested project has finished opening (up to `wait` seconds, default 60). A failed open comes back as `load_failed` with the reason, still attached to the instance. A window by default; `headless:true` runs `--headless --mcp-port 0` (any free port) instead, which keeps running until `close_instance` or a signal stops it |
 | `close_instance({id, discard?})` | Quits an instance that `launch_instance` started (`isolated:true` in `instances()`) and waits for it to exit; its registry record and instance marker go with it. Never the user's own editor (`not_isolated`). Refuses `busy` during a save or load, and `unsaved_changes` when the project is dirty unless `discard:true`. The instance-side op is `quit_instance`, which applies the same checks |
 
 Launched instances run with `--isolated-session` (the GUI also gets `--agent-access`, which
@@ -88,6 +89,34 @@ unattended automation. It needs no running editor, no session token and no open 
 | `drift --headless [project.json]` | MCP on stdin/stdout; quits when stdin closes |
 | `drift --headless --mcp-port 4731 [--mcp-token T]` | MCP over HTTP; runs until SIGINT/SIGTERM |
 | `drift --headless --mcp-stdio --mcp-port 4731` | both |
+| `drift --headless --mcp-port 4731 --mcp-host 0.0.0.0` | MCP over HTTP on every interface (a container, a render box) |
+
+`--mcp-port` is exact: if the port is taken, startup fails with the reason on stderr instead
+of quietly binding another one that a port mapping or script could not know about.
+`--mcp-port 0` binds any free port; the banner and the session file say which.
+
+The HTTP server listens on loopback (`127.0.0.1`) unless `--mcp-host <ip>` (or
+`$DRIFT_MCP_HOST`; the flag wins) names another address: a literal IPv4 or IPv6 address,
+not a host name. `0.0.0.0` is what a Docker container needs for `-p 4731:4731` to reach it.
+The banner then prints the address as given and notes that the port is reachable from
+outside the host. The token is required either way; see [Security](#security). Bound to one
+specific address other than loopback or a wildcard, the instance is out of reach of
+`drift --mcp-stdio` on the same machine, which connects to `127.0.0.1`.
+
+`GET /health` needs no token, so a container health check or load balancer can call it:
+
+```json
+{"ok": true, "opengl": "4.6 (NVIDIA RTX A4000/PCIe/SSE2)", "headless": true}
+```
+
+It answers 200 when `ok` is true and 503 when it is false, which on a headless instance
+means the GL context is unavailable or below 3.3: it would accept work and then fail to
+render or export. The editor answers `{"ok": true, "headless": false}`, with no `opengl`.
+
+Requests are capped: headers at 64 KiB and the body (`Content-Length`) at 256 MiB. Over
+either, the server answers 413 and closes the connection without reading the rest. A
+`Content-Length` that is not a non-negative number gets 400 and a close. A POST without one
+has an empty body, which is refused as invalid JSON.
 
 On startup it prints what is running — platform plugin, OpenGL, project, transports, and
 the HTTP URL, token and session-file path. That banner goes to **stdout**, except when
@@ -100,6 +129,46 @@ headless instance serving only stdio stays out of the registry.
 
 Both forms shut down on SIGINT (Ctrl-C) and SIGTERM.
 
+### Workspace files
+
+An agent that reaches a headless Drift only through MCP (a container, a remote host) has no file
+tools of its own, so a headless instance adds two `media` ops. A window never lists or accepts them:
+the editor has native file dialogs and the agent beside it has its own filesystem.
+
+| Op | What it does |
+| --- | --- |
+| `list_files({dir?, glob?})` | One folder of the workspace: `{root, dir, entries:[{name, path, size, isDir, mtime}], truncated?}`. `dir` is relative to the workspace (absolute paths must lie inside it); `..` and symlinks leading out are refused with `bad_args`, and links out are left out of a listing. `glob` filters file names; folders are always listed. At most 1000 entries |
+| `import_url({url, name?, import?})` | Downloads an `http(s)` URL into `<workspace>/downloads/` (a hidden `.part` file, renamed when complete; an existing file is never replaced) and imports it into the bin like `import_media` unless `import:false`. Returns `{job_id}` at once: poll `get_job`, stop with `cancel_job`, or `wait_idle`. The job result is `{path, name, bytes, url?, assets?}` |
+
+The workspace is `$DRIFT_WORKSPACE`, or the directory Drift was started in. When
+`$DRIFT_FILES_URL` is set (say `http://host:8081`, a file server publishing the workspace), results
+of `export_video`, `capture` (`full` or `path`), `export_asset_image` and `import_url` whose file is
+inside the workspace also carry `url`: that base plus the path relative to the workspace, each
+segment percent-encoded.
+
+### Preinstalled add-ons
+
+```bash
+drift --headless --install-addons fonts.essentials,stickers.harmonyos [--addons-root DIR]
+```
+
+Installs the add-ons (and what the store catalog says they need) and exits: progress on stderr,
+non-zero if any id is unknown, needs a newer Drift or fails to download or verify. Packages are
+checked against the Drift signing key exactly as in the editor. It needs no GL context and starts no
+MCP server; with no display, run it with `QT_QPA_PLATFORM=offscreen`.
+
+`--addons-root DIR` installs into `DIR` instead of the user's add-ons folder. On Linux Drift also
+reads installed add-ons from `<prefix>/share/drift/addons` (for `/usr/bin/drift`,
+`/usr/share/drift/addons`), so an image build fills that read-only root once:
+
+```bash
+drift --headless --install-addons onnxruntime.cpu.linux-x64,whisper.small,silero.vad --addons-root /usr/share/drift/addons
+```
+
+Add-ons there show as installed (`list_addons` marks them `system:true`) and cannot be removed. An
+update installs into the user's folder and takes precedence; removing that copy brings the system
+one back. Windows, macOS and Android have no system root.
+
 **Rendering needs a GL context, which is not the same as needing a window.** On Linux,
 `--headless` brings up its own EGL platform (`driftheadless`): contexts with no surface on a
 GPU's EGL device (NVIDIA's `EGL_EXT_platform_device`, Mesa's DRM and software devices), so it
@@ -110,6 +179,8 @@ it falls through to `xcb`, `wayland` and `offscreen`, and setting `QT_QPA_PLATFO
 skips all of that, e.g. `QT_QPA_PLATFORM=xcb xvfb-run -a drift --headless`. Started without a usable
 context Drift still serves MCP and still edits projects — it says so on stderr, and only render,
 capture and export fail.
+
+A ready-made container image runs headless Drift as an HTTP MCP server: see [DOCKER.md](DOCKER.md).
 
 ## Rendering from the command line
 
@@ -189,7 +260,7 @@ The served guide (`catalog({guide:true})`) has the same advice, and the `initial
 | Export | `export_video` is async — poll `inspect().export` or `export_status`. The output path is normalised, so use the `path` echoed back. Named sizes: `list_export_presets` + `export_with_preset`. A review track — `set_track({track, exclude_from_export:true})`, or Exclude from export in the track header menu — is still shown and heard while editing but left out of `export_video` and `flatten_composite`, including any time it covers past the rest, and `export_video` doesn't reuse a bake wherever its clips show (the preview still plays it). `bakes` picks which range bakes an export reuses: `fresh` (default) renders a stale one's range live, `all` reuses stale ones too (the old picture), `none` renders everything live. The reply adds `bakes` and `bakes_reused:{n, stale, stale_skipped}`; GIF and audio-only exports read no bakes. `bakes` is never inherited from an earlier export. A transform or camera layer can't be excluded (everything under it would export reframed). `inspect` marks it `exclude_from_export:true` |
 | Atomicity | By default `apply` is **not** atomic: on failure the ops before it stay applied. The failure reply is `{ok:false, error:"apply_failed", stopped:<index>, tool, failed:<that op's error>, done:[results of the ops that ran]}` — `done` never contains the failed op. With **`atomic:true`**, a failure puts the project back as it was before the batch, with no undo step, and the reply adds `rolled_back:true`. The selection, the playhead (unless playing), the unsaved flag and the beat analysis are restored too. Transcripts and the teleprompter script are kept, as undo keeps them. Anything else that landed in the project while the batch ran (a finished probe, a user edit) is discarded. Ops whose effects reach outside the project are refused up front, running nothing: only project edits are allowed, so imports, saves, exports, files written, clipboards, presets, settings, history, playback, background analyses and renders, sessions and other projects are refused. While another batch, edit, preview drag or multicam session is open, atomic is refused with `conflict`. An ops array cannot reference an id produced earlier in the same batch — end the batch after `set_speed_curve` |
 | Dry run | `apply({ops, dry_run:true})` runs nothing. It checks each op as `apply` would before running it (known op, args against its schema), plus the clips, assets and tracks its args name (`clip`, `clips`, `before`, `after`, `asset`, `track`, `sequence`, a `track`+`index` clip). The reply is `{ok:true, dry_run:true, n}`, or `{ok:false, error:"dry_run_failed", dry_run:true, n, problems:[{i, tool, error, detail}]}`. Keys an op would ignore are listed as `ignored:[{i, tool, keys}]`. With `atomic:true` it also flags the ops atomic refuses, and it flags the ops a batch can't hold. Checks run against the current timeline: an id or track that an earlier op would create reads as `not_found`, and a clip it would delete still passes. A clip left out isn't flagged, since some ops take none. Rules particular to one op (`move_clip` needs exactly one of `at`/`before`/`after`, `slip_clip` one of `by`/`in`, `set_duration` a positive `duration`) are checked only when it runs, so a dry run that passes can still fail there |
-| Undo | One batch = one undo step; a batch that changed nothing (renaming a clip to its own name, repeating a value) adds none. Linear history (no branches): `list_history({limit})` returns the newest `limit` (default 20) versions as `{index, label, short}` plus the HEAD `hash`/`short` and `total` (index 0 = Origin). `undo_to({index})` or `undo_to({hash})` jumps (a ≥8-char prefix such as `short` works); the next edit drops redo. `take_snapshot` writes compact project JSON named `<hash>.json` (file SHA-256 = history hash). Ops outside the stack (and all read-only ops): `import_media`, `import_media_bytes`, `seek`, `play`, `pause`, `open_composite`, `close_timeline`, `undo`, `redo`, `undo_to`, `take_snapshot`, `restore_snapshot`, `set_overlap`, `set_ripple`, `set_snap`, `set_loop_work_area`, `export_video`, `save_project`, `quit_instance`, `set_theme`, `export_theme`, `import_theme`, `select_theme`, `set_preview_view`, `set_shortcut`, `reset_shortcuts`, `set_beat_layers`, `detect_beats`, `list_speed_curve`, `list_fade_curve`, `install_addon`, `install_addons`, `cancel_addon_install`, `set_acceleration`, `switch_angle`, `end_multicam`, `set_teleprompter` (as in the panel), `market_install` (alias `market_download`), `market_cancel_download`, `market_retry_download`, `market_open`, the bake ops `bake_range`, `rebake`, `delete_bake`, `cancel_bake`, and the preset-store ops `rename/delete/export/import_user_text_preset`, `rename/delete/export_text_animation_preset`, `import_effect`, `rename/delete/export/import_effect_preset`. **`set_beat_layers` changes the user's own snapping and cannot be undone** |
+| Undo | One batch = one undo step; a batch that changed nothing (renaming a clip to its own name, repeating a value) adds none. Linear history (no branches): `list_history({limit})` returns the newest `limit` (default 20) versions as `{index, label, short}` plus the HEAD `hash`/`short` and `total` (index 0 = Origin). `undo_to({index})` or `undo_to({hash})` jumps (a ≥8-char prefix such as `short` works); the next edit drops redo. `take_snapshot` writes compact project JSON named `<hash>.json` (file SHA-256 = history hash). Ops outside the stack (and all read-only ops): `import_media`, `import_media_bytes`, `import_url`, `seek`, `play`, `pause`, `open_composite`, `close_timeline`, `undo`, `redo`, `undo_to`, `take_snapshot`, `restore_snapshot`, `set_overlap`, `set_ripple`, `set_snap`, `set_loop_work_area`, `export_video`, `save_project`, `quit_instance`, `set_theme`, `export_theme`, `import_theme`, `select_theme`, `set_preview_view`, `set_shortcut`, `reset_shortcuts`, `set_beat_layers`, `detect_beats`, `list_speed_curve`, `list_fade_curve`, `install_addon`, `install_addons`, `cancel_addon_install`, `set_acceleration`, `switch_angle`, `end_multicam`, `set_teleprompter` (as in the panel), `market_install` (alias `market_download`), `market_cancel_download`, `market_retry_download`, `market_open`, the bake ops `bake_range`, `rebake`, `delete_bake`, `cancel_bake`, and the preset-store ops `rename/delete/export/import_user_text_preset`, `rename/delete/export_text_animation_preset`, `import_effect`, `rename/delete/export/import_effect_preset`. **`set_beat_layers` changes the user's own snapping and cannot be undone** |
 | Errors | `{ok:false, error:<code>, detail:<text>}` — `bad_args`, `not_found`, `type_mismatch`, `unknown_op` (the detail suggests the nearest op names and their toolbox), `unknown_toolbox`, `wrong_endpoint`, `wrong_toolbox`, `apply_failed`, `dry_run_failed`, `import_failed`, `import_timeout`, `export_busy`, `export_failed`, `export_timeout`, `capture_failed`, `conflict`, `io_error`, `locked` (the edit would change or delete a locked track, in any timeline; nothing changed), `in_use` (an asset that clips still use, or a folder holding one), `unsupported` (a build without the vector renderer), and from the market toolbox `market_unavailable`, `consent_required`, `market_error`, `rate_limited`, `app_too_old`, `quota_exceeded`, `install_timeout`, `download_failed`. `type_mismatch` is also the answer when an op gets the wrong **kind** of clip (a shape to `apply_text_preset`, a title to `set_shape_style`, an image to `set_clip_orientation`) |
 | UI themes | No op edits theme tokens. `export_theme({path, name, theme?, mode?})` writes a copy (`copy`: every resolved token; `starter`: `extends` + core palette, metrics, typography, motion, window) to a file; edit it with your own file tools, then `import_theme({path, replace:true, select:true})`. Import errors name the bad key; fix and re-import. `list_themes` / `select_theme` switch between installed themes. Built-in ids (`dark`, `light`, `graphite`, `frost`) and `system` are reserved and cannot be imported or removed. Format: `docs/theming.md` |
 | Notifications | Your own calls raise pop-ups on the user's screen while they run. `set_ui_preferences({agentNotifications})` picks which: `all` or `problems` (warnings and errors; default). The user can also pick `none` (errors only) in Settings › AI; an agent cannot, so it can't hide its own warnings. It is global and kept across sessions, and the user can change it in Settings › AI. Error details still come back in your replies, and results that finish after the call returns (an export) still notify |
@@ -229,13 +300,13 @@ To wait for all of it instead of polling, call **`wait_idle({timeout?, kinds?})`
 | `detect_scenes` | `jobs.sceneDetect.{active, progress, status, clip, scenes}` (also present, inactive, while a scan result is loaded) |
 | `run_segmentation`, `segment_clip`, `apply_denoise`, `detect_faces` | No progress field — re-read `inspect({clips:true, detail:true})` and compare |
 | `stabilize_clip` | Per-clip `stabilizing` / `stabilizeProgress` / `stabilizeStatus` on the detail clip row |
-| `transcribe`, `diarize`, `tts_generate`, `sfx_generate`, `add_voice`, `voiceover_from_subtitles`, `estimate_depth` | Return `{job_id}` instead: poll `get_job({id})` until `active` is false, then read `ok` plus `result` or `error`. `cancel_job({id})` stops one. `inspect({detail:true}).jobs.list` keeps recent jobs, finished ones included |
+| `transcribe`, `diarize`, `tts_generate`, `sfx_generate`, `add_voice`, `voiceover_from_subtitles`, `estimate_depth`, `import_url` (headless) | Return `{job_id}` instead: poll `get_job({id})` until `active` is false, then read `ok` plus `result` or `error`. `cancel_job({id})` stops one. `inspect({detail:true}).jobs.list` keeps recent jobs, finished ones included |
 
 ## Toolbox reference
 
 | Toolbox | When to use |
 |---------|-------------|
-| `media` | Import (paths/bytes, optionally into a bin `folder`), list, rename, remove, replace, export still, bin folders (`list_folders`, `create_folder`, `move_asset_to_folder`, `rename_folder`, `delete_folder`), `set_asset_rotation` (lossless orientation override for a sideways video), PDF clips (`inspect_pdf`, `set_pdf_options`) — see [PDF documents](#pdf-documents) |
+| `media` | Import (paths/bytes, optionally into a bin `folder`; headless also `list_files` and `import_url`, see [Workspace files](#workspace-files)), list, rename, remove, replace, export still, bin folders (`list_folders`, `create_folder`, `move_asset_to_folder`, `rename_folder`, `delete_folder`), `set_asset_rotation` (lossless orientation override for a sideways video), PDF clips (`inspect_pdf`, `set_pdf_options`) — see [PDF documents](#pdf-documents) |
 | `timeline` | Tracks, clips, selection, ripple/gap, bookmarks, copy/paste, A/V link, timelines (`new_timeline`, `open_composite`, `close_timeline`, `list_composites`) |
 | `canvas` | Transform (including 3D rotation, position Z, anchor point and perspective), flip, `set_clip_crop` (crop and straighten; a bare `angle` refits the window inside the turned picture, `fit:false` keeps it), blend, mask (`set_mask`; `use_as_mask` and `convert_clip_to_mask` turn clips into masks — see [Masks](#masks)), fade, speed, reverse, animation, stabilisation, `set_clip_orientation` (lossless 0/90/180/270 for a video clip), shape styling (`set_shape_style`: the same shading-layer stack captions have — `layers` / `layer` patches, `add_shape_layer` … — plus geometry knobs; the legacy flat `fill`/`stroke` keys still land on the `fill`/`stroke` layers) — see [Shapes](#shapes) |
 | `playback` | Seek, play, pause, In/Out work area, range bakes (`list_bakes`, `bake_range`, `rebake`, `delete_bake`, `cancel_bake`) |
@@ -1062,8 +1133,15 @@ list. Run it after touching the MCP layer to see what an agent will pay.
 
 ## Security
 
-- Binds to `127.0.0.1` only.
-- Any local process with the session token has full editor access.
+- The editor binds to `127.0.0.1` only. A headless instance does too, unless `--mcp-host`
+  (or `$DRIFT_MCP_HOST`) binds it to another address, where anyone who can reach the port
+  can try it.
+- Every MCP request needs the bearer token, on any address; only `/`, `/health` and CORS
+  preflights answer without one. Anyone with the token has full editor access, including
+  reading and writing files as the user Drift runs as.
+- The server speaks plain HTTP, so the token crosses the network in the clear. Beyond a
+  trusted network, put a TLS-terminating reverse proxy in front, or keep the port on
+  loopback and reach it through an SSH tunnel.
 - Turn Agent access off when finished.
 
 **Flatpak:** host file import may need `flatpak override --filesystem=home org.cutwire.Drift`.

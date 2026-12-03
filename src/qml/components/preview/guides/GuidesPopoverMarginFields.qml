@@ -11,7 +11,6 @@ Grid {
     columnSpacing: Theme.spacingSm
     rowSpacing: Theme.spacingXs
     verticalItemAlignment: Grid.AlignVCenter
-    visible: margins.item.kind === "rect"
 
     Repeater {
         model: [

@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 namespace drift::projdir {
 
@@ -116,60 +117,146 @@ function param(name) return paramGet(name) end
 __data, __param, __script, __slug = nil, nil, nil, nil
 )LUA";
 
+// Lua is built as C, so a Lua error (a script error, or the memory cap hit inside any lua_push*)
+// longjmps: no C++ object with a destructor may be alive in a frame it unwinds. JSON therefore goes
+// to Lua in two steps. stageJson flattens it into RunState, which outlives every Lua call, without
+// touching Lua; pushStaged then builds the tables from that with plain locals only.
+struct JsonToken
+{
+    enum Kind : quint8 { Nil, Bool, Integer, Number, String, Array, Object };
+    Kind kind = Nil;
+    qint64 integer = 0; // Bool, Integer; String: offset into RunState::strings
+    double number = 0;
+    int count = 0;      // String: length; Array/Object: entries (an Object entry is a String key then a value)
+};
+
 struct RunState
 {
     const ScriptInput *input = nullptr;
     int dataBytes = 0;
+    std::vector<JsonToken> tokens;
+    QByteArray strings;
+    QByteArray error;
 };
 
 constexpr int kMaxDepth = 24;
 constexpr int kMaxDataBytes = 8 * 1024 * 1024;
 
-void pushJson(lua_State *L, const QJsonValue &v, int depth = 0)
+void stageString(RunState *s, const QString &text)
 {
+    const QByteArray utf8 = text.toUtf8();
+    JsonToken t;
+    t.kind = JsonToken::String;
+    t.integer = s->strings.size();
+    t.count = int(utf8.size());
+    s->strings.append(utf8);
+    s->tokens.push_back(t);
+}
+
+void stageValue(RunState *s, const QJsonValue &v, int depth)
+{
+    JsonToken t;
     if (depth > kMaxDepth) {
-        lua_pushnil(L);
+        s->tokens.push_back(t);
         return;
     }
     switch (v.type()) {
     case QJsonValue::Bool:
-        lua_pushboolean(L, v.toBool());
+        t.kind = JsonToken::Bool;
+        t.integer = v.toBool();
+        s->tokens.push_back(t);
         break;
     case QJsonValue::Double: {
         const double d = v.toDouble();
-        if (d == std::floor(d) && std::fabs(d) < 9e15)
-            lua_pushinteger(L, static_cast<lua_Integer>(d));
-        else
-            lua_pushnumber(L, d);
+        if (d == std::floor(d) && std::fabs(d) < 9e15) {
+            t.kind = JsonToken::Integer;
+            t.integer = static_cast<qint64>(d);
+        } else {
+            t.kind = JsonToken::Number;
+            t.number = d;
+        }
+        s->tokens.push_back(t);
         break;
     }
-    case QJsonValue::String: {
-        const QByteArray s = v.toString().toUtf8();
-        lua_pushlstring(L, s.constData(), static_cast<size_t>(s.size()));
+    case QJsonValue::String:
+        stageString(s, v.toString());
         break;
-    }
     case QJsonValue::Array: {
         const QJsonArray array = v.toArray();
-        lua_createtable(L, int(array.size()), 0);
-        for (int i = 0; i < array.size(); ++i) {
-            pushJson(L, array.at(i), depth + 1);
-            lua_rawseti(L, -2, i + 1);
-        }
+        t.kind = JsonToken::Array;
+        t.count = int(array.size());
+        s->tokens.push_back(t);
+        for (const QJsonValue &item : array)
+            stageValue(s, item, depth + 1);
         break;
     }
     case QJsonValue::Object: {
         const QJsonObject object = v.toObject();
-        lua_createtable(L, 0, int(object.size()));
+        t.kind = JsonToken::Object;
+        t.count = int(object.size());
+        s->tokens.push_back(t);
         for (auto it = object.constBegin(); it != object.constEnd(); ++it) {
-            pushJson(L, it.value(), depth + 1);
-            const QByteArray key = it.key().toUtf8();
-            lua_setfield(L, -2, key.constData());
+            stageString(s, it.key());
+            stageValue(s, it.value(), depth + 1);
         }
         break;
     }
     default:
-        lua_pushnil(L);
+        s->tokens.push_back(t);
     }
+}
+
+void stageJson(RunState *s, const QJsonValue &v)
+{
+    s->tokens.clear();
+    s->strings.clear();
+    stageValue(s, v, 0);
+}
+
+// Pushes the value starting at tokens[*at] and advances *at past it. May raise a Lua error.
+void pushTokens(lua_State *L, const RunState *s, std::size_t *at)
+{
+    // Key, value and table per nesting level; a C function is only guaranteed LUA_MINSTACK slots.
+    luaL_checkstack(L, 3, "JSON nested too deeply");
+    const JsonToken &t = s->tokens[(*at)++];
+    switch (t.kind) {
+    case JsonToken::Nil:
+        lua_pushnil(L);
+        break;
+    case JsonToken::Bool:
+        lua_pushboolean(L, int(t.integer));
+        break;
+    case JsonToken::Integer:
+        lua_pushinteger(L, static_cast<lua_Integer>(t.integer));
+        break;
+    case JsonToken::Number:
+        lua_pushnumber(L, t.number);
+        break;
+    case JsonToken::String:
+        lua_pushlstring(L, s->strings.constData() + t.integer, static_cast<size_t>(t.count));
+        break;
+    case JsonToken::Array:
+        lua_createtable(L, t.count, 0);
+        for (int i = 0; i < t.count; ++i) {
+            pushTokens(L, s, at);
+            lua_rawseti(L, -2, i + 1);
+        }
+        break;
+    case JsonToken::Object:
+        lua_createtable(L, 0, t.count);
+        for (int i = 0; i < t.count; ++i) {
+            pushTokens(L, s, at); // key
+            pushTokens(L, s, at); // value
+            lua_rawset(L, -3);
+        }
+        break;
+    }
+}
+
+void pushStaged(lua_State *L, const RunState *s)
+{
+    std::size_t at = 0;
+    pushTokens(L, s, &at);
 }
 
 QJsonValue toJson(lua_State *L, int index, int depth = 0)
@@ -231,32 +318,64 @@ RunState *state(lua_State *L)
     return s;
 }
 
+// Stages the rows, or sets s->error and returns false.
+bool stageData(RunState *s, const char *file)
+{
+    const QString name = QString::fromUtf8(file);
+    const QString path = QStringLiteral("data/") + name;
+    QString error;
+    if (name.contains(QLatin1String("..")) || name.startsWith(QLatin1Char('/'))) {
+        error = QStringLiteral("data file names stay inside data/");
+    } else if (!s->input->data.contains(path)) {
+        error = QStringLiteral("no such data file: ") + path;
+    } else {
+        const QByteArray bytes = s->input->data.value(path);
+        s->dataBytes += int(bytes.size());
+        if (s->dataBytes > kMaxDataBytes) {
+            error = QStringLiteral("data files are too large to load");
+        } else {
+            const QJsonArray rows = parseDataRows(name, bytes, &error);
+            if (error.isEmpty()) {
+                stageJson(s, rows);
+                return true;
+            }
+            error = path + QStringLiteral(": ") + error;
+        }
+    }
+    s->error = error.toUtf8();
+    return false;
+}
+
+// No C++ objects in this frame or in luaParam: see JsonToken.
 int luaData(lua_State *L)
 {
     RunState *s = state(L);
-    const QString name = QString::fromUtf8(luaL_checkstring(L, 1));
-    if (name.contains(QLatin1String("..")) || name.startsWith(QLatin1Char('/')))
-        return luaL_error(L, "data file names stay inside data/");
-    const QString path = QStringLiteral("data/") + name;
-    if (!s->input->data.contains(path))
-        return luaL_error(L, "no such data file: %s", qPrintable(path));
-    const QByteArray bytes = s->input->data.value(path);
-    s->dataBytes += int(bytes.size());
-    if (s->dataBytes > kMaxDataBytes)
-        return luaL_error(L, "data files are too large to load");
-    QString error;
-    const QJsonArray rows = parseDataRows(name, bytes, &error);
-    if (!error.isEmpty())
-        return luaL_error(L, "%s: %s", qPrintable(path), qPrintable(error));
-    pushJson(L, rows);
+    if (!stageData(s, luaL_checkstring(L, 1))) {
+        luaL_where(L, 1);
+        lua_pushlstring(L, s->error.constData(), static_cast<size_t>(s->error.size()));
+        lua_concat(L, 2);
+        return lua_error(L);
+    }
+    pushStaged(L, s);
     return 1;
+}
+
+void stageParam(RunState *s, const char *name)
+{
+    stageJson(s, s->input->params.value(QString::fromUtf8(name)));
 }
 
 int luaParam(lua_State *L)
 {
     RunState *s = state(L);
-    const QString name = QString::fromUtf8(luaL_checkstring(L, 1));
-    pushJson(L, s->input->params.value(name));
+    stageParam(s, luaL_checkstring(L, 1));
+    pushStaged(L, s);
+    return 1;
+}
+
+int luaPushStaged(lua_State *L)
+{
+    pushStaged(L, static_cast<const RunState *>(lua_touserdata(L, 1)));
     return 1;
 }
 
@@ -394,7 +513,14 @@ ScriptOutcome runScripts(const QJsonObject &startDoc, const ScriptInput &input)
         lua_setglobal(L, "__data");
         lua_pushcfunction(L, luaParam);
         lua_setglobal(L, "__param");
-        pushJson(L, projectView(before));
+        // Protected: outside a pcall a memory error here would reach Lua's panic handler and abort.
+        stageJson(&runState, projectView(before));
+        lua_pushcfunction(L, luaPushStaged);
+        lua_pushlightuserdata(L, &runState);
+        if (lua_pcall(L, 1, 1, 0) != LUA_OK) {
+            outcome.problems.append(scriptProblem(script, QString::fromUtf8(lua_tostring(L, -1))));
+            continue;
+        }
         lua_setglobal(L, "project");
         const QByteArray scriptName = script.toUtf8();
         lua_pushlstring(L, scriptName.constData(), size_t(scriptName.size()));

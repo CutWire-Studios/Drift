@@ -10,6 +10,8 @@ Rectangle {
     property string text
     // Where the pointer is, in the parent's coordinates.
     property point pointer
+    // What the readout stays inside; a Loader hosting it is unsized, so the parent is not it.
+    property Item bounds: parent
     property bool touch: EditorState.drag.device !== DragSession.Mouse
     property bool editable: false
     property string unit
@@ -40,9 +42,9 @@ Rectangle {
     }
 
     readonly property real liftPx: Theme.androidMinTouchTarget * 1.25
-    x: Math.max(0, Math.min(parent ? parent.width - width : 0, touch ? pointer.x - width / 2 : pointer.x + Theme.spacingLg))
+    x: Math.max(0, Math.min(bounds ? bounds.width - width : 0, touch ? pointer.x - width / 2 : pointer.x + Theme.spacingLg))
     y: {
-        const maxY = parent ? parent.height - height : 0
+        const maxY = bounds ? bounds.height - height : 0
         if (!touch)
             return Math.max(0, Math.min(maxY, pointer.y + Theme.spacingLg))
         const above = pointer.y - liftPx - height

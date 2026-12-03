@@ -527,7 +527,7 @@ ForgeDoc savePreset(const ForgeDoc &doc, const QString &name, const QJsonObject 
     ForgeDoc d = doc;
     QList<Preset> list = d.presets.value_or(QList<Preset>());
     list.removeIf([&](const Preset &p) { return p.name == name; });
-    list.append({name, kept, {}});
+    list.append(Preset{name, kept, {}});
     d.presets = list;
     return d;
 }

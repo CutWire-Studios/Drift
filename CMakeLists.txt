@@ -15,6 +15,8 @@ set(CMAKE_AUTORCC ON)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/cmake")
 include(DriftBuildSpeed)
+include(DriftSanitizers)
+include(DriftLint)
 
 option(DRIFT_PCH "Use a precompiled header for the core, engine and app targets" ON)
 option(DRIFT_QML_CACHEGEN "Compile QML to bytecode/C++ (slow); OFF for fast dev builds" ON)
@@ -1419,6 +1421,10 @@ endif()
 # test with its own defines.
 add_library(driftapp STATIC)
 target_include_directories(driftapp PUBLIC src)
+# qmltyperegistrar reads the metatypes of linked libraries for the QML_FOREIGN wrappers in
+# src/app/QmlForeignTypes.h.
+qt_extract_metatypes(driftsurfaces)
+qt_extract_metatypes(driftapp)
 target_link_libraries(driftapp PUBLIC
     Qt6::Quick
     Qt6::Multimedia
@@ -1786,6 +1792,8 @@ target_sources(driftapp PRIVATE
     src/app/mcp/tools/McpProceduralAuthoring.cpp
     src/app/mcp/tools/McpProjectFolder.h
     src/app/mcp/tools/McpProjectFolder.cpp
+    src/app/mcp/tools/McpWorkspace.h
+    src/app/mcp/tools/McpWorkspace.cpp
     src/app/procedural/ProceduralAuthoringService.h
     src/app/procedural/ProceduralAuthoringService.cpp
     src/app/procedural/ProceduralEditorController.h
@@ -1816,6 +1824,8 @@ if(NOT ANDROID AND NOT EMSCRIPTEN)
     target_sources(drift PRIVATE
         src/app/HeadlessApp.h
         src/app/HeadlessApp.cpp
+        src/app/AddonInstallCli.h
+        src/app/AddonInstallCli.cpp
         src/app/ProjectDirCli.h
         src/app/ProjectDirCli.cpp
     )
@@ -2129,6 +2139,7 @@ qt_add_qml_module(drift
     VERSION 1.0
     ${_drift_qml_cachegen_args}
     SOURCES
+        src/app/QmlForeignTypes.h
         src/ui/theme/ThemeManager.h
         src/ui/theme/ThemeManager.cpp
         src/ui/theme/backdrop/WindowBackdrop.h
@@ -3315,7 +3326,8 @@ if(NOT ANDROID AND NOT EMSCRIPTEN)
 endif()
 target_include_directories(drift PRIVATE src)
 # qmltyperegistrar emits bare-basename includes (<ThemeManager.h>) for the qml module's headers.
-target_include_directories(drift PRIVATE src/ui/theme src/ui/theme/backdrop src/app/online/marketplace src/ui/nodes)
+target_include_directories(drift PRIVATE src/app src/app/editor/sessions src/app/online/marketplace
+    src/ui/color src/ui/keyframes src/ui/nodes src/ui/preview src/ui/theme src/ui/theme/backdrop)
 if(DRIFT_BACKDROP_PLATFORM_LIBS)
     target_link_libraries(drift PRIVATE ${DRIFT_BACKDROP_PLATFORM_LIBS})
 endif()

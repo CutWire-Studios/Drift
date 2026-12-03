@@ -1,0 +1,76 @@
+# Used by scripts/dev/lint.py, the lint_cpp target and CI (see AGENTS.md, "Linting").
+# Suppress a single finding with `// NOLINT(check-name): reason` or NOLINTNEXTLINE.
+#
+# Goal: catch bugs, leaks, crash-prone and sloppy code. Not a formatter. Names follow the code:
+# camelBack functions and variables, m_camelBack private members, kCamelCase constants.
+#
+# Left out on purpose:
+#  clang-analyzer-webkit.*, optin.performance.Padding: WebKit-specific rules and struct-padding noise.
+#  bugprone-easily-swappable-parameters, bugprone-signed-bitwise, bugprone-macro-parentheses,
+#    bugprone-narrowing-conversions: fire on almost every Qt call (int/qsizetype/double mixes, Qt macros).
+#  bugprone-exception-escape: the code base does not use exceptions.
+#  bugprone-derived-method-shadowing-base-method: Qt subclasses legitimately hide base members.
+#  performance-enum-size, performance-no-int-to-ptr: churn (Qt enums, GL handles) with no real gain.
+#  cppcoreguidelines-owning-memory: Qt parent ownership (new Foo(parent)) is not an owning-raw-pointer bug.
+#  clang-format / cppcheck: not used here.
+Checks: >
+  -*,
+  clang-analyzer-*,
+  -clang-analyzer-webkit.*,
+  -clang-analyzer-optin.performance.Padding,
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-exception-escape,
+  -bugprone-narrowing-conversions,
+  -bugprone-macro-parentheses,
+  -bugprone-signed-bitwise,
+  -bugprone-derived-method-shadowing-base-method,
+  concurrency-*,
+  performance-*,
+  -performance-enum-size,
+  -performance-no-int-to-ptr,
+  misc-unused-using-decls,
+  misc-uniqueptr-reset-release,
+  misc-throw-by-value-catch-by-reference,
+  cppcoreguidelines-pro-type-member-init,
+  cppcoreguidelines-prefer-member-initializer,
+  cppcoreguidelines-no-malloc,
+  cppcoreguidelines-slicing,
+  cppcoreguidelines-virtual-class-destructor,
+  modernize-use-nullptr,
+  modernize-use-override,
+  modernize-make-unique,
+  readability-identifier-naming
+# Bug-finding groups fail the run (and CI). Performance, naming and member-init stay warnings.
+# bugprone-dangling-handle replaces the old misc-dangling-handle and is covered by bugprone-*.
+WarningsAsErrors: >
+  clang-analyzer-*,
+  bugprone-*,
+  concurrency-*,
+  cppcoreguidelines-slicing,
+  cppcoreguidelines-virtual-class-destructor,
+  cppcoreguidelines-no-malloc,
+  modernize-use-override
+HeaderFilterRegex: '.*/src/.*'
+SystemHeaders: false
+FormatStyle: none
+CheckOptions:
+  readability-identifier-naming.ClassCase: CamelCase
+  readability-identifier-naming.StructCase: CamelCase
+  readability-identifier-naming.EnumCase: CamelCase
+  readability-identifier-naming.FunctionCase: camelBack
+  readability-identifier-naming.MethodCase: camelBack
+  readability-identifier-naming.VariableCase: camelBack
+  readability-identifier-naming.ParameterCase: camelBack
+  readability-identifier-naming.PrivateMemberPrefix: m_
+  readability-identifier-naming.PrivateMemberCase: camelBack
+  readability-identifier-naming.ProtectedMemberPrefix: m_
+  readability-identifier-naming.ProtectedMemberCase: camelBack
+  readability-identifier-naming.ConstexprVariablePrefix: k
+  readability-identifier-naming.ConstexprVariableCase: CamelCase
+  readability-identifier-naming.GlobalConstantPrefix: k
+  readability-identifier-naming.GlobalConstantCase: CamelCase
+  readability-identifier-naming.ClassConstantPrefix: k
+  readability-identifier-naming.ClassConstantCase: CamelCase
+  readability-identifier-naming.IgnoreMainLikeFunctions: true
+  bugprone-unused-return-value.AllowCastToVoid: true

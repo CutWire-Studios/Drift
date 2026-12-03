@@ -10,6 +10,8 @@
 // What is installed, and where. Addons unpack under <AppDataLocation>/addons/<id>/ and are
 // recorded in addons/installed.json; the catalogs then pick them up through
 // PackageSearchPaths::defaultSearchPaths(), which appends addonRootsForKind() to its usual roots.
+// On Linux a read-only system root (systemAddonsDir()) is read as well, laid out the same way;
+// installs, updates and removals only ever touch the user root, which wins on a shared id.
 //
 // This lives in driftengine deliberately: reading the registry must work in tools/ and tests/
 // with no network stack. Downloading is the app layer's job (src/app/online/addons/AddonManager).
@@ -35,6 +37,8 @@ struct InstalledAddon
     bool unofficial = false;
     // Found in customAddonsDir() rather than recorded in installed.json. Always unofficial.
     bool custom = false;
+    // Recorded in systemAddonsDir()'s installed.json: read-only, so it cannot be removed.
+    bool system = false;
 };
 
 QString addonsDir();                              // <AppDataLocation>/addons
@@ -43,6 +47,17 @@ QString addonDownloadCacheDir();                  // <addonsDir>/cache
 // <addonsDir>/custom: one folder per addon, each with a manifest.json (see parseFolderManifest).
 // Scanned on every registry rebuild, so dropping a folder in and rebuilding is the whole install.
 QString customAddonsDir();
+// <prefix>/share/drift/addons beside a Linux install (prefix = the binary's parent directory),
+// filled at image build time by `drift --headless --install-addons --addons-root`. Empty where
+// there is no such root.
+QString systemAddonsDir();
+
+// Point addonsDir() somewhere else for this process; `--install-addons --addons-root` uses it to
+// fill a system root. The system root is not read while set, since it is usually the target.
+// Call before the first lookup.
+void setAddonsDir(const QString &dir);
+// Tests only: read the system root from `dir` instead.
+void setSystemAddonsDir(const QString &dir);
 
 const QList<InstalledAddon> &installedAddons();
 const InstalledAddon *installedAddon(const QString &id);

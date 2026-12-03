@@ -523,8 +523,10 @@ ClapTagger::~ClapTagger() = default;
 
 ClapTagger &ClapTagger::instance()
 {
-    static ClapTagger inst;
-    return inst;
+    // Deliberately leaked, for the same reason as Sam2Segmenter: freeing the sessions during exit
+    // runs after the CUDA driver's teardown and aborts the process.
+    static ClapTagger *inst = new ClapTagger;
+    return *inst;
 }
 
 bool ClapTagger::modelPresent()

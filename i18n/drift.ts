@@ -3552,6 +3552,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Microphone access is denied. Allow it in system settings to record audio.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Clip added</source>
         <translation type="unfinished"></translation>
     </message>
@@ -20218,21 +20222,6 @@
     </message>
 </context>
 <context>
-    <name>PortalScreenCapture</name>
-    <message>
-        <source>The desktop refused to share the screen.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The desktop shared nothing to record.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The desktop would not open the screen-sharing stream.</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
     <name>PreferencesController</name>
     <message>
         <source>Choosing a folder isn’t supported on this device.</source>
@@ -20439,6 +20428,10 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Zoom in</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fit and centre</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -26368,6 +26361,18 @@ If playback stutters, try another.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Boil</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>every</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>frames</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Colour</source>
         <translation type="unfinished"></translation>
     </message>
@@ -28801,6 +28806,10 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Stabilize</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stabilization isn&apos;t available in this build of Drift (its FFmpeg has no vid.stab).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -31278,6 +31287,10 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Sketch deviation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sketch seed</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -35582,6 +35595,10 @@ If playback stutters, try another.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Microphone access is denied. Allow it in system settings to record audio.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Failed to start audio recording</source>
         <translation type="unfinished"></translation>
     </message>
@@ -36376,21 +36393,6 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Phone: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
-    <name>drift::PortalScreenCapture</name>
-    <message>
-        <source>A screen recording is already starting.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>This desktop has no screen-sharing portal, so Drift cannot record the screen. Install xdg-desktop-portal and a backend for your desktop.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The screen-sharing portal returned no session.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

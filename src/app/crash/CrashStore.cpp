@@ -47,6 +47,7 @@ CrashInfo readCrashInfo(const QString &crashDir)
     info.modulePath = json.value(QStringLiteral("modulePath")).toString();
     info.moduleVersion = json.value(QStringLiteral("moduleVersion")).toString();
     info.offset = json.value(QStringLiteral("offset")).toString();
+    info.appVersion = json.value(QStringLiteral("appVersion")).toString();
     info.crashedAt = QDateTime::fromString(json.value(QStringLiteral("crashedAt")).toString(), Qt::ISODate);
     info.uptimeSeconds = json.value(QStringLiteral("uptimeSeconds")).toInt();
     return info;

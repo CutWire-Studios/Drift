@@ -1,9 +1,11 @@
 #include "app/HeadlessApp.h"
+#include "app/AddonInstallCli.h"
 #include "app/ProjectDirCli.h"
 #include "engine/projdir/ProjectTemplate.h"
 #include "app/editor/PreferencesController.h"
 #include "app/editor/ProjectFileController.h"
 #include "app/mcp/McpController.h"
+#include "app/mcp/tools/McpCatalog.h"
 
 #include "engine/encode/writers/AudioFileWriter.h"
 #include "engine/packages/assets/EmojiCatalog.h"
@@ -26,6 +28,7 @@ Q_IMPORT_PLUGIN(EglIntegrationPlugin)
 // QApplication rather than QGuiApplication: the model layer is shared with the GUI build
 // and this keeps the two paths on one application type. Nothing here opens a window.
 #include <QApplication>
+#include <QHostAddress>
 #include <QOffscreenSurface>
 #include <QOpenGLContext>
 #include <QOpenGLFunctions>
@@ -50,8 +53,9 @@ void onTerminate(int)
 // the request to whatever the driver can do rather than failing it, so a machine that
 // tops out lower hands back a valid context and only the version reveals it. Report it at
 // startup rather than letting the first export fail with nothing to go on.
-QString describeOpenGl()
+QString describeOpenGl(bool *usable)
 {
+    *usable = false;
     QSurfaceFormat format;
     format.setRenderableType(QSurfaceFormat::OpenGL);
     format.setVersion(3, 3);
@@ -82,6 +86,8 @@ QString describeOpenGl()
         || (obtained.majorVersion() == 3 && obtained.minorVersion() < 3)) {
         line += QStringLiteral(" — below the compositor's 3.3 floor; rendering and export "
                                "will fail");
+    } else {
+        *usable = true;
     }
     return line;
 }
@@ -103,6 +109,9 @@ void printBanner(std::FILE *out, const QString &glLine, bool stdioServing,
         text += QStringLiteral("  mcp stdio serving on stdin/stdout\n");
     if (http) {
         text += QStringLiteral("  mcp http  %1\n").arg(http->url());
+        if (!http->host().isLoopback())
+            text += QStringLiteral("            reachable from outside this host; anyone with the "
+                                   "token can drive it\n");
         text += QStringLiteral("  token     %1\n").arg(http->token());
         text += QStringLiteral("  session   %1\n").arg(drift::mcp::sessionFilePath());
     }
@@ -119,6 +128,9 @@ void printBanner(std::FILE *out, const QString &glLine, bool stdioServing,
 int runHeadless(int argc, char *argv[])
 {
     quint16 httpPort = 0;
+    bool httpRequested = false;
+    bool httpPortValid = true;
+    QString httpHost;
     QString httpToken;
     bool stdioRequested = false;
     bool isolated = false;
@@ -128,7 +140,10 @@ int runHeadless(int argc, char *argv[])
         if (arg == "--mcp-stdio") {
             stdioRequested = true;
         } else if (arg == "--mcp-port" && i + 1 < argc) {
-            httpPort = QByteArray(argv[++i]).toUShort();
+            httpPort = QByteArray(argv[++i]).toUShort(&httpPortValid);
+            httpRequested = true;
+        } else if (arg == "--mcp-host" && i + 1 < argc) {
+            httpHost = QString::fromLocal8Bit(argv[++i]);
         } else if (arg == "--mcp-token" && i + 1 < argc) {
             httpToken = QString::fromLocal8Bit(argv[++i]);
         } else if (arg == "--isolated-session") {
@@ -155,9 +170,11 @@ int runHeadless(int argc, char *argv[])
 
     // stdio is the default transport. --mcp-port on its own means HTTP only, so a daemon
     // started with stdin on /dev/null does not quit the instant it reads EOF.
-    const bool serveStdio = stdioRequested || httpPort == 0;
+    const bool serveStdio = stdioRequested || !httpRequested;
     if (httpToken.isEmpty())
         httpToken = qEnvironmentVariable("DRIFT_MCP_TOKEN");
+    if (httpHost.isEmpty())
+        httpHost = qEnvironmentVariable("DRIFT_MCP_HOST");
 
     // Deliberately not QQuickWindow::setGraphicsApi / AA_ShareOpenGLContexts, which the
     // GUI path sets here: with the attribute on and no QQuickWindow to build a share
@@ -169,6 +186,11 @@ int runHeadless(int argc, char *argv[])
     QApplication app(argc, argv);
     PreferencesController::installUiTranslators();
 
+    // Fills an addon root and exits, before anything reads the registry: no GL, project or MCP
+    // server is needed, and its flag values never reach the project path below.
+    if (drift::addon::wantsAddonInstall(argc, argv))
+        return drift::addon::runAddonInstall(argc, argv);
+
     // Text and caption clips resolve their faces through these, so they are needed even
     // with nothing on screen.
     reloadFontCatalog();
@@ -178,7 +200,8 @@ int runHeadless(int argc, char *argv[])
     drift::ReverseProxyCache::instance().load();
     drift::ReverseProxyCache::instance().sweep(drift::ReverseProxyCache::kDefaultMaxBytes);
 
-    const QString glLine = describeOpenGl();
+    bool glUsable = false;
+    const QString glLine = describeOpenGl(&glUsable);
     // Farm and templates share `--render`; a template folder goes to the template path below.
     const bool isTemplateRender = farmCommand.mode == drift::farm::FarmCommand::Mode::Render
         && drift::projdir::isTemplateFolder(farmCommand.project);
@@ -209,7 +232,7 @@ int runHeadless(int argc, char *argv[])
 
     // consumeStartupProject() is the hook the QML window normally calls once it is up;
     // here there is no window to wait for. Only positional arguments are considered, so
-    // the value of --mcp-port is not mistaken for a project path.
+    // the values of --mcp-port and --mcp-host are not mistaken for a project path.
     editorState.projectFile()->setIsolatedSession(isolated);
     positional.prepend(app.arguments().value(0));
     editorState.projectFile()->queueExternalProject(ProjectFileController::startupProjectUrlFromArguments(positional));
@@ -217,7 +240,22 @@ int runHeadless(int argc, char *argv[])
 
     drift::mcp::McpServer *server = editorState.mcp()->server();
     server->setHeadless(true);
-    if (httpPort > 0) {
+    // list_files and import_url: an agent here may have no filesystem but MCP.
+    drift::mcp::setHeadlessOps(true);
+    server->setOpenGl(glUsable, glLine);
+    if (httpRequested) {
+        if (!httpPortValid) {
+            std::fprintf(stderr, "--mcp-port expects a port number, or 0 for any free port\n");
+            return 1;
+        }
+        // A literal address only: a host name can resolve to several, or to another later.
+        QHostAddress httpAddress(QHostAddress::LocalHost);
+        if (!httpHost.isEmpty() && !httpAddress.setAddress(httpHost)) {
+            std::fprintf(stderr, "--mcp-host / DRIFT_MCP_HOST: \"%s\" is not an IP address\n",
+                         qPrintable(httpHost));
+            return 1;
+        }
+        server->setHost(httpAddress);
         if (!httpToken.isEmpty())
             server->setToken(httpToken);
         server->setPort(httpPort);
@@ -232,7 +270,7 @@ int runHeadless(int argc, char *argv[])
     if (serveStdio) {
         // Closing stdin is how a client says it is done. With HTTP also serving, the
         // process is a daemon that outlives any one client, so it keeps running.
-        if (httpPort == 0) {
+        if (!httpRequested) {
             QObject::connect(&stdioServer, &drift::mcp::McpStdioServer::finished, &app,
                              &QCoreApplication::quit);
         }
@@ -241,7 +279,7 @@ int runHeadless(int argc, char *argv[])
 
     // Whatever is not carrying MCP gets the banner. When stdio is a transport, stdout may
     // hold nothing but MCP messages — a banner there is precisely what breaks clients.
-    printBanner(serveStdio ? stderr : stdout, glLine, serveStdio, httpPort > 0 ? server : nullptr,
+    printBanner(serveStdio ? stderr : stdout, glLine, serveStdio, httpRequested ? server : nullptr,
                 editorState.projectFile()->currentProjectPath());
 
     // Not async-signal-safe in the strictest reading, but quit() only posts an event and

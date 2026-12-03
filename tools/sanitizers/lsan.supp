@@ -1,0 +1,21 @@
+# Qt's QML engine (QV4) is not torn down at process exit by the test binaries that create a
+# QQmlEngine/QQuickWindow; the leaked blocks are rooted entirely inside libQt6Qml.
+leak:libQt6Qml.so
+
+# Skia's SkFontMgr_fontconfig caches FcPattern renders that fontconfig never frees.
+leak:libfontconfig.so
+
+# libvidstab (used through FFmpeg's vidstabdetect/transform) leaks its motion-detection buffers.
+leak:vsMotionDetection
+leak:vsPreprocessTransforms
+leak:vsLocalmotions2Transforms
+leak:vsReadLocalMotionsFile
+
+# Intel media driver (VA-API, loaded by Qt Multimedia's FFmpeg backend) keeps buffer-object lists
+# alive past process exit.
+leak:iHD_drv_video.so
+
+# Not a Qt or ThemeManager leak: tst_thememanager's shared QQmlEngine is deliberately never
+# deleted, and the theme strings it bound (built by QJsonObject::toVariantMap) stay referenced
+# only from that engine. The engine's own blocks are covered by libQt6Qml.so above.
+leak:QCborValue::toVariant

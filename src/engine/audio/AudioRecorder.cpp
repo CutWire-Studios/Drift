@@ -1,7 +1,9 @@
 #include "engine/audio/AudioRecorder.h"
 
+#include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QMetaObject>
+#include <QPermissions>
 #include <QThread>
 
 #include <algorithm>
@@ -413,6 +415,30 @@ QAudioFormat AudioRecorder::negotiateFormat(const QAudioDevice &device)
 
     // Fallback to preferredFormat
     return device.preferredFormat();
+}
+
+bool AudioRecorder::ensureMicrophonePermission(QObject *context, std::function<void()> onGranted,
+                                               std::function<void()> onDenied)
+{
+    const QMicrophonePermission permission;
+    switch (qApp->checkPermission(permission)) {
+    case Qt::PermissionStatus::Granted:
+        return true;
+    case Qt::PermissionStatus::Denied:
+        onDenied();
+        return false;
+    case Qt::PermissionStatus::Undetermined:
+        qApp->requestPermission(permission, context,
+                                [onGranted = std::move(onGranted), onDenied = std::move(onDenied)](
+                                    const QPermission &result) {
+                                    if (result.status() == Qt::PermissionStatus::Granted)
+                                        onGranted();
+                                    else
+                                        onDenied();
+                                });
+        return false;
+    }
+    return false;
 }
 
 bool AudioRecorder::startRecording(int trackIndex, const QString &outputPath, QString *errorOut)

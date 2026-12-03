@@ -8,7 +8,6 @@ Row {
     signal edited(real fraction)
 
     spacing: Theme.spacingSm
-    visible: line.item.kind === "v" || line.item.kind === "h"
 
     ThemedLabel {
         anchors.verticalCenter: parent.verticalCenter

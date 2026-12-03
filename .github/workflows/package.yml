@@ -11,7 +11,7 @@ on:
         required: true
         type: string
       platforms:
-        description: "all, flatpak, linux, windows, macos, arch or android"
+        description: "all, flatpak, linux, windows, macos, arch, android or docker (which builds arch too)"
         required: false
         default: all
         type: string
@@ -35,6 +35,11 @@ on:
         required: false
         default: false
         type: boolean
+      docker_tags:
+        description: "Comma-separated tags to push the Docker image to ghcr.io under; empty builds and smoke-tests without pushing"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -1074,13 +1079,11 @@ jobs:
           # Homebrew no longer bottles anything for Intel macOS, so its Qt would be built from
           # source (past the 6 h job limit). Intel takes the official Qt and the pinned FFmpeg
           # instead, the way the Windows job does.
-          # Disabled: the FFmpeg-Builds n7.1 release has no macos64 asset yet.
-          # - arch: x86_64
-          #   runner: macos-15-intel
-          #   skia_target: mac-x64
-          #   ort_pkg: onnxruntime.cpu.osx-x64-1.0.0.driftpkg
-          #   homebrew_qt: false
-          #   ffmpeg_platform: macos64
+          - arch: x86_64
+            runner: macos-15-intel
+            skia_target: mac-x64
+            ort_pkg: onnxruntime.cpu.osx-x64-1.0.0.driftpkg
+            homebrew_qt: false
     steps:
       - uses: actions/checkout@v4
 
@@ -1099,7 +1102,7 @@ jobs:
         env:
           HOMEBREW_NO_AUTO_UPDATE: 1
           HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1
-        run: brew install zstd openssl@3 sound-touch ninja ccache
+        run: brew install zstd openssl@3 sound-touch ninja ccache nasm pkgconf
 
       - name: Install Qt
         if: ${{ !matrix.homebrew_qt }}
@@ -1112,16 +1115,25 @@ jobs:
           modules: ${{ env.QT_MODULES }}
           cache: true
 
-      # Built by CutWire-Studios/CI-Builder's ffmpeg-macos64 workflow and mirrored to the n7.1
-      # release. Same pin and reason as the Linux and Windows jobs (see FFMPEG_TAG): Qt's FFmpeg
-      # backend brings its own libavcodec under the same names.
-      - name: Fetch pinned FFmpeg
+      # Same pin and reason as the Linux and Windows jobs (see FFMPEG_TAG): Qt's FFmpeg backend
+      # brings its own libavcodec under the same names. Built from source because FFmpeg-Builds
+      # has no macos64 asset; cached by tag and script revision.
+      - name: Restore pinned FFmpeg
         if: ${{ !matrix.homebrew_qt }}
+        id: ffmpeg-cache
+        uses: actions/cache@v4
+        with:
+          path: .deps/ffmpeg
+          key: v1-ffmpeg-macos-${{ matrix.arch }}-${{ env.FFMPEG_TAG }}-${{ hashFiles('third_party/build-ffmpeg-macos.sh') }}
+
+      # meson is dav1d's only build system; it goes in a virtualenv like the other Python tools.
+      - name: Build pinned FFmpeg
+        if: ${{ !matrix.homebrew_qt && steps.ffmpeg-cache.outputs.cache-hit != 'true' }}
         run: |
-          rm -rf "${GITHUB_WORKSPACE}/.deps/ffmpeg"
-          mkdir -p "${GITHUB_WORKSPACE}/.deps/ffmpeg"
-          curl -fsSL "https://github.com/${FFMPEG_REPO}/releases/download/${FFMPEG_TAG}/ffmpeg-${FFMPEG_TAG}-${{ matrix.ffmpeg_platform }}-gpl-shared.tar.xz" \
-            | tar -xJf - --strip-components=1 -C "${GITHUB_WORKSPACE}/.deps/ffmpeg"
+          python3 -m venv "${RUNNER_TEMP}/meson-venv"
+          "${RUNNER_TEMP}/meson-venv/bin/pip" install --quiet meson
+          PATH="${RUNNER_TEMP}/meson-venv/bin:${PATH}" OUT_DIR="${GITHUB_WORKSPACE}/.deps/ffmpeg" \
+            third_party/build-ffmpeg-macos.sh
           test -x "${GITHUB_WORKSPACE}/.deps/ffmpeg/bin/ffmpeg"
 
       # Same content, same reason, same layout as the tests.yml macOS job.
@@ -1381,7 +1393,8 @@ jobs:
     permissions:
       contents: read
       actions: write
-    if: inputs.platforms == 'all' || inputs.platforms == 'arch'
+    # The Docker image is built from this job's package, so a docker-only run needs it too.
+    if: inputs.platforms == 'all' || inputs.platforms == 'arch' || inputs.platforms == 'docker'
     strategy:
       # Each arch reports its own result: a failing aarch64 build should not hide x86_64's.
       fail-fast: false
@@ -1574,6 +1587,78 @@ jobs:
         if: always() && matrix.arch == 'aarch64'
         shell: bash
         run: docker exec "${CI_CONTAINER}" chown -R "$(id -u):$(id -g)" "$(dirname "${RUNNER_WORKSPACE}")"
+
+  # Headless Drift as an MCP server (docker/, docs/DOCKER.md), built from the x86_64 Arch package
+  # above. Every run smoke-tests the image; only a run given docker_tags pushes it, and only after
+  # the smoke test passed. amd64 only, like the package it installs.
+  docker:
+    name: Docker image (x86_64)
+    runs-on: ubuntu-24.04
+    needs: arch
+    permissions:
+      contents: read
+      packages: write
+    if: inputs.platforms == 'all' || inputs.platforms == 'docker'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the Arch package
+        uses: actions/download-artifact@v4
+        with:
+          name: arch-package-x86_64
+          path: docker/pkg
+
+      # ghcr.io refuses upper-case repository names, and the owner is CutWire-Studios.
+      - name: Compute image tags
+        id: tags
+        env:
+          DOCKER_TAGS: ${{ inputs.docker_tags }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/drift"
+          {
+            echo "tags<<EOF"
+            IFS=',' read -ra list <<< "${DOCKER_TAGS}"
+            for tag in "${list[@]}"; do
+              tag="$(echo "${tag}" | tr -d '[:space:]')"
+              if [ -n "${tag}" ]; then echo "${image}:${tag}"; fi
+            done
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+          ls -l docker/pkg
+
+      - uses: docker/setup-buildx-action@v4
+
+      # Loaded into the runner's daemon for the smoke test. The push below rebuilds from the
+      # builder's cache, so it publishes the same layers that were tested.
+      - name: Build image
+        uses: docker/build-push-action@v7
+        with:
+          context: docker
+          load: true
+          tags: drift:smoke
+          build-args: VERSION=${{ inputs.version }}
+
+      - name: Smoke test
+        run: scripts/ci/docker-smoke.sh drift:smoke
+
+      - name: Log in to ghcr.io
+        if: inputs.docker_tags != ''
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Push image
+        if: inputs.docker_tags != ''
+        uses: docker/build-push-action@v7
+        with:
+          context: docker
+          push: true
+          tags: ${{ steps.tags.outputs.tags }}
+          build-args: VERSION=${{ inputs.version }}
+          provenance: mode=max
+          sbom: true
 
   # Multi-ABI APKs. Push-time compile coverage is android.yml (arm64, no packaging); this job is
   # what build.yml and release.yml call for installable artifacts.

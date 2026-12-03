@@ -11,6 +11,7 @@
 #include <QStringList>
 #include <QTimer>
 #include <QVariantMap>
+#include <QtQml/qqmlregistration.h>
 
 // The curve editor's plot: grid, every channel's curve and the selected channel's handles, drawn from
 // the same evaluator the grade bakes (so a hue curve wraps at red and per-point eases show). The
@@ -21,6 +22,7 @@
 class CurvePlot : public QQuickPaintedItem
 {
     Q_OBJECT
+    QML_ELEMENT
 
     Q_PROPERTY(QVariantMap curves READ curves WRITE setCurves NOTIFY curvesChanged)
     Q_PROPERTY(QString channel READ channel WRITE setChannel NOTIFY channelChanged)

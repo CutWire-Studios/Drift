@@ -322,9 +322,10 @@ QJsonObject StdioBridge::launchInstance(const QJsonObject &args)
     QStringList arguments{QStringLiteral("--isolated-session")};
     const bool headless = args.value(QStringLiteral("headless")).toBool(false);
     if (headless) {
-        // 4731 is only a preference: once it is taken the server binds a free port.
+        // Any free port: a headless --mcp-port is exact, and the bridge finds the instance
+        // through the session registry rather than by port.
         arguments << QStringLiteral("--headless") << QStringLiteral("--mcp-port")
-                  << QStringLiteral("4731");
+                  << QStringLiteral("0");
     } else {
         arguments << QStringLiteral("--agent-access");
     }

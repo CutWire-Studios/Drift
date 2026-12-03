@@ -20,6 +20,16 @@ Item {
     property bool resettable: false
     property bool resetEnabled: true
     property string resetTooltip: qsTr("Reset")
+    // Tapping the value types an exact one. The editor works in display units, which differ from
+    // the slider's when it is scaled (e.g. log), so the range and current value are separate.
+    property bool valueEditable: false
+    property real editValue: value
+    property real editFrom: from
+    property real editTo: to
+    property int editDecimals: 2
+    property real editStep: 0.1
+    property string editUnit: ""
+    property bool editing: false
     readonly property alias pressed: slider.pressed
     readonly property real liveValue: slider.value
     readonly property string shownValue: valueText.length > 0 ? valueText
@@ -30,6 +40,7 @@ Item {
     signal dragBegan()
     signal dragEnded()
     signal resetRequested()
+    signal valueEdited(real value)
 
     width: parent ? parent.width : implicitWidth
     implicitHeight: Theme.phone ? Theme.androidControlHeight
@@ -63,9 +74,44 @@ Item {
         width: Theme.phone ? Math.max(48, implicitWidth) : implicitWidth
         horizontalAlignment: Text.AlignRight
         text: row.shownValue
-        color: Theme.c.androidSliderRow.foregroundMuted
+        visible: !row.editing
+        color: row.valueEditable ? Theme.c.androidSliderRow.foreground : Theme.c.androidSliderRow.foregroundMuted
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeSm
+        font.underline: row.valueEditable
+
+        MouseArea {
+            enabled: row.valueEditable && row.enabled
+            anchors.centerIn: parent
+            width: Math.max(parent.width, Theme.androidMinTouchTarget)
+            height: Theme.androidMinTouchTarget
+            onClicked: {
+                row.editing = true
+                valueEditor.text = valueEditor.format(row.editValue)
+                valueEditor.forceActiveFocus()
+                valueEditor.selectAll()
+            }
+        }
+    }
+
+    ThemedNumberField {
+        id: valueEditor
+        visible: row.editing
+        anchors.right: valueLabel.right
+        y: (row.height - height) / 2
+        width: Math.max(valueLabel.width, 88)
+        value: row.editValue
+        from: row.editFrom
+        to: row.editTo
+        step: row.editStep
+        decimals: row.editDecimals
+        unit: row.editUnit
+        onEdited: v => row.valueEdited(v)
+        Connections {
+            target: valueEditor
+            function onEditingFinished() { row.editing = false }
+            function onActiveFocusChanged() { if (!valueEditor.activeFocus) row.editing = false }
+        }
     }
 
     IconButton {

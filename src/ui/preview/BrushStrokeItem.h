@@ -3,6 +3,7 @@
 #include <QColor>
 #include <QPointer>
 #include <QQuickItem>
+#include <QtQml/qqmlregistration.h>
 
 class MaskingController;
 
@@ -13,6 +14,7 @@ class MaskingController;
 class BrushStrokeItem : public QQuickItem
 {
     Q_OBJECT
+    QML_ELEMENT
 
     Q_PROPERTY(QObject *masking READ masking WRITE setMasking NOTIFY maskingChanged)
     Q_PROPERTY(int strokeIndex READ strokeIndex WRITE setStrokeIndex NOTIFY strokeIndexChanged)

@@ -165,7 +165,7 @@ OpResult connect(const ForgeDoc &doc, const QString &from, const QString &fromSo
         return OpResult::fail(QStringLiteral("That connection would make a loop."));
     ForgeDoc d = doc;
     d.edges.removeIf([&](const ForgeEdge &e) { return e.to == to && e.toSocket == toSocket; });
-    d.edges.append({uid(QStringLiteral("e")), from, fromSocket, to, toSocket, {}});
+    d.edges.append(ForgeEdge{uid(QStringLiteral("e")), from, fromSocket, to, toSocket, {}});
     return {d, {}, {}};
 }
 

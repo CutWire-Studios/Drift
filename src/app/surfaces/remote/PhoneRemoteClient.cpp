@@ -73,6 +73,13 @@ PhoneRemoteClient::PhoneRemoteClient(QObject *parent)
 #endif
 }
 
+PhoneRemoteClient::~PhoneRemoteClient()
+{
+    // ~QTcpSocket closes a live connection and emits disconnected. m_socket is the first member, so
+    // by then m_retry and the rest are already destroyed, and onClosed() would start a dead timer.
+    m_socket.disconnect(this);
+}
+
 QString PhoneRemoteClient::state() const
 {
     if (m_welcomed)

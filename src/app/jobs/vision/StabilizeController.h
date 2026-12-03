@@ -6,6 +6,7 @@
 #include <QSet>
 #include <QSharedPointer>
 #include <QString>
+#include <QThreadPool>
 
 #include <functional>
 
@@ -17,9 +18,11 @@ class AppController;
 class StabilizeController : public QObject
 {
     Q_OBJECT
+    Q_PROPERTY(bool available READ available CONSTANT)
 
 public:
     explicit StabilizeController(AppController *app, QObject *parent = nullptr);
+    ~StabilizeController() override;
 
     Q_INVOKABLE void run(int trackIndex, int clipIndex);
     Q_INVOKABLE void cancel(int trackIndex, int clipIndex);
@@ -29,6 +32,8 @@ public:
     Q_INVOKABLE void setMode(int trackIndex, int clipIndex, const QString &mode);
     // Whether a motion analysis for this clip's source range is already cached. Scans nothing.
     Q_INVOKABLE bool hasAnalysis(int trackIndex, int clipIndex) const;
+    // Whether this build's FFmpeg has vid.stab's two filters (absent from some Flatpak runtimes).
+    static bool available();
 
     // The two vid.stab passes' filter chains and the cached motion-analysis file for a source
     // range, shared with the clip stabilizer so a range analysed by one is not scanned again by
@@ -64,4 +69,6 @@ private:
     QMap<QString, QString> m_status;
     QMap<QString, qint64> m_lastProgressEmit;
     QSet<QString> m_cancelRequested;
+    // Workers that capture `this`; the destructor cancels and waits for them.
+    QThreadPool m_workers;
 };

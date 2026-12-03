@@ -113,12 +113,15 @@ Window {
                                      .arg(root.componentName)
             }
             onLoaded: {
-                // ToolWindow is hidden until shown; a preview is meant to be seen.
+                // ToolWindow is hidden until shown; a preview is meant to be seen. Popups go through open():
+                // ToolTip also has a show(text), which fails without arguments.
                 const tool = root.toolWindowOf(item)
-                if (tool && typeof tool.show === "function")
+                if (tool && tool._host !== undefined && typeof tool.show === "function")
                     tool.show()
                 else if (tool && typeof tool.open === "function")
                     tool.open()
+                else if (tool && typeof tool.show === "function")
+                    tool.show()
                 if (item && item.implicitWidth > 0 && item.implicitHeight > 0) {
                     root.width = item.implicitWidth
                     root.height = item.implicitHeight

@@ -1,8 +1,6 @@
 package org.cutwire.drift;
 
-import android.app.Activity;
 import android.content.Context;
-import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 
@@ -19,14 +17,6 @@ public final class DesktopMode {
                 || pm.hasSystemFeature("org.chromium.arc.device_management"))
             return true;
         return isSamsungDex(context.getResources().getConfiguration());
-    }
-
-    // The desktop layout has no portrait arrangement. DeX and ChromeOS windows ignore the request.
-    public static void lockLandscape(Context context) {
-        if (!(context instanceof Activity))
-            return;
-        final Activity activity = (Activity) context;
-        activity.runOnUiThread(() -> activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE));
     }
 
     // Samsung exposes DeX only through these non-SDK Configuration fields.

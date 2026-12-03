@@ -4,6 +4,7 @@
 #include <QPointer>
 #include <QQuickItem>
 #include <QString>
+#include <QtQml/qqmlregistration.h>
 
 // Gives a QQuickItem a drawn cursor (crosshair plus a small badge for the tool) in place of a
 // Qt::CursorShape ("busy" is the wait cursor). An empty shape restores the item's default cursor. Shapes: rect, ellipse,
@@ -13,6 +14,7 @@
 class ToolCursor : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
 
     Q_PROPERTY(QQuickItem *target READ target WRITE setTarget NOTIFY targetChanged)
     Q_PROPERTY(QString shape READ shape WRITE setShape NOTIFY shapeChanged)

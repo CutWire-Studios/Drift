@@ -8,6 +8,7 @@
 #include "app/jobs/vision/SceneDetectController.h"
 
 #include "app/mcp/tools/McpCatalog.h"
+#include "app/mcp/tools/McpWorkspace.h"
 #ifndef Q_OS_WASM
 #include "app/mcp/transport/McpServer.h"
 #endif
@@ -1392,6 +1393,8 @@ QJsonObject McpController::captureFrame(double atSeconds, bool full, bool editor
             return textResult(err("capture_failed", QStringLiteral("Could not write PNG")), true);
         QJsonObject withPath = meta;
         withPath.insert(QStringLiteral("path"), target);
+        if (const QString url = drift::mcp::workspace::fileUrl(target); !url.isEmpty())
+            withPath.insert(QStringLiteral("url"), url);
         return textResult(withPath);
     }
 
@@ -5370,7 +5373,7 @@ QJsonObject McpController::listAddons() const
                 if (!requiredId.isEmpty())
                     requiredIds.append(requiredId);
             }
-            addons.append(QJsonObject{
+            QJsonObject addon{
                 {QStringLiteral("id"), id},
                 {QStringLiteral("name"), row.value(QStringLiteral("name")).toString()},
                 {QStringLiteral("kind"), row.value(QStringLiteral("kind")).toString()},
@@ -5381,19 +5384,25 @@ QJsonObject McpController::listAddons() const
                 {QStringLiteral("categories"), QJsonArray::fromStringList(row.value(QStringLiteral("categories")).toStringList())},
                 {QStringLiteral("tagline"), row.value(QStringLiteral("tagline")).toString()},
                 {QStringLiteral("requires"), requiredIds},
-            });
+            };
+            if (row.value(QStringLiteral("system")).toBool())
+                addon.insert(QStringLiteral("system"), true);
+            addons.append(addon);
         }
     }
     for (const drift::addon::InstalledAddon &inst : drift::addon::installedAddons()) {
         if (seen.contains(inst.id))
             continue;
-        addons.append(QJsonObject{
+        QJsonObject addon{
             {QStringLiteral("id"), inst.id},
             {QStringLiteral("name"), inst.name},
             {QStringLiteral("version"), inst.version},
             {QStringLiteral("state"), QStringLiteral("installed")},
             {QStringLiteral("installed"), true},
-        });
+        };
+        if (inst.system)
+            addon.insert(QStringLiteral("system"), true);
+        addons.append(addon);
     }
     return ok({{QStringLiteral("addons"), addons}});
 }
@@ -6359,7 +6368,7 @@ QJsonObject McpController::assemble(const QJsonArray &edl, int trackIndex, bool 
         const QJsonObject range{{QStringLiteral("start"), e.value(QStringLiteral("start"))},
                                 {QStringLiteral("end"), e.value(QStringLiteral("end"))}};
         if (runs.isEmpty() || runs.last().asset != asset)
-            runs.append({asset, {}});
+            runs.append(Run{asset, {}});
         runs.last().ranges.append(range);
     }
     if (runs.isEmpty())

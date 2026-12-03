@@ -20,7 +20,7 @@ private slots:
     void backdropResolution();
     void windowBackgroundAlpha();
     void translucentWindowsPersistsAndRequestsRestart();
-    void mainRequestsAlphaAndRegistersSingleton();
+    void mainRequestsAlpha();
     void attachIgnoresNull();
 
 private:
@@ -156,12 +156,11 @@ void WindowBackdropTest::translucentWindowsPersistsAndRequestsRestart()
     QCOMPARE(again.value(QStringLiteral("translucentWindows")).toBool(), false);
 }
 
-void WindowBackdropTest::mainRequestsAlphaAndRegistersSingleton()
+void WindowBackdropTest::mainRequestsAlpha()
 {
     QFile mainFile(QStringLiteral(DRIFT_MAIN_CPP));
     QVERIFY2(mainFile.open(QIODevice::ReadOnly | QIODevice::Text), qPrintable(mainFile.errorString()));
     const QString source = QString::fromUtf8(mainFile.readAll());
-    QVERIFY(source.contains(QStringLiteral("WindowBackdrop::registerSingleton()")));
     QVERIFY(source.contains(QStringLiteral("WindowBackdrop::startupWantsAlphaBuffer()")));
     QVERIFY(source.contains(QStringLiteral("WindowBackdrop::noteProcessTranslucency")));
     QVERIFY(source.contains(QStringLiteral("setAlphaBufferSize(8)")));

@@ -1,0 +1,266 @@
+#!/usr/bin/env python3
+"""Run clang-tidy, clazy and qmllint on the files changed on this branch.
+
+Changed means: differs from the merge-base with --base (default origin/main, else main), including
+uncommitted and untracked files. --all lints the whole tree. A changed header is linted through its
+matching .cpp (or, without one, a few .cpp files that include it); only findings in changed files
+are reported unless --all is given.
+
+Needs a build directory configured with -DCMAKE_EXPORT_COMPILE_COMMANDS=ON (cpp and clazy) and
+generated sources, so build first. qmllint reuses the arguments of the drift_qmllint target
+(<build>/.rcc/qmllint/drift.rsp). Prints findings as file:line: check: message and exits 1 on any
+error-level finding. clang-tidy errors are the WarningsAsErrors groups in .clang-tidy, qmllint errors
+are the "error" categories in .qmllint.ini, exit 2 means the tools could not run, and every clazy finding is an error (the check list in
+cmake/clazy-checks.txt is bug-finding only). See AGENTS.md, "Linting".
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.dont_write_bytecode = True
+CPP_EXT = (".cpp", ".cc", ".cxx")
+HEADER_EXT = (".h", ".hpp", ".hh")
+MAX_INCLUDERS = 3
+FINDING = re.compile(r"^(?P<file>/[^:]+|[A-Za-z]:[^:]+):(?P<line>\d+):(?:\d+:)? (?P<sev>warning|error): "
+                     r"(?P<msg>.*?)(?: \[(?P<check>[^\]]+)\])?$")
+
+
+def die(message: str) -> None:
+    """Setup problem (exit 2), as opposed to lint findings (exit 1)."""
+    print(message, file=sys.stderr)
+    sys.exit(2)
+
+
+def git(*args: str, check: bool = True) -> str:
+    out = subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True)
+    if check and out.returncode != 0:
+        die(f"error: git {' '.join(args)}: {out.stderr.strip()}")
+    return out.stdout
+
+
+def default_base() -> str:
+    has_origin = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--verify", "-q", "origin/main"],
+                                capture_output=True).returncode == 0
+    return "origin/main" if has_origin else "main"
+
+
+def changed_files(base: str) -> list[Path]:
+    merge_base = git("merge-base", base, "HEAD").strip()
+    names = git("diff", "--name-only", "--diff-filter=d", merge_base).splitlines()
+    names += git("ls-files", "--others", "--exclude-standard").splitlines()
+    return sorted({ROOT / n for n in names if (ROOT / n).is_file()})
+
+
+def all_files() -> list[Path]:
+    return sorted(ROOT / n for n in git("ls-files", "src").splitlines())
+
+
+def jobs() -> int:
+    cpus = os.cpu_count() or 1
+    try:
+        with open("/proc/meminfo") as f:
+            for line in f:
+                if line.startswith("MemAvailable:"):
+                    return max(1, min(cpus, int(int(line.split()[1]) / 1024 / 1024 / 2)))
+    except OSError:
+        pass
+    return cpus
+
+
+def load_compile_db(build: Path) -> set[Path]:
+    db = build / "compile_commands.json"
+    if not db.is_file():
+        die(f"error: {db} not found. Configure with -DCMAKE_EXPORT_COMPILE_COMMANDS=ON "
+                 f"(cmake -B {build.name} -DCMAKE_EXPORT_COMPILE_COMMANDS=ON ...) and build first so the "
+                 "generated sources exist")
+    return {Path(e["file"]).resolve() for e in json.loads(db.read_text())}
+
+
+def cpp_targets(files: list[Path], in_db: set[Path], everything: bool) -> list[Path]:
+    src = ROOT / "src"
+    sources = sorted(f for f in in_db if src in f.parents and f.suffix in CPP_EXT)
+    if everything:
+        return sources
+    targets: set[Path] = set()
+    sourceset = set(sources)
+    pending_headers = []
+    for f in files:
+        if src not in f.parents:
+            continue
+        if f.suffix in CPP_EXT:
+            if f in sourceset:
+                targets.add(f)
+            else:
+                print(f"note: {f.relative_to(ROOT)} is not in the compile database, skipped")
+        elif f.suffix in HEADER_EXT:
+            twin = next((s for s in (f.with_suffix(e) for e in CPP_EXT) if s in sourceset), None)
+            if twin:
+                targets.add(twin)
+            else:
+                pending_headers.append(f)
+    if pending_headers:
+        texts = {s: s.read_text(errors="replace") for s in sources}
+        for h in pending_headers:
+            rel = h.relative_to(src).as_posix()
+            includers = [s for s, t in texts.items() if f'"{rel}"' in t or f'"{h.name}"' in t][:MAX_INCLUDERS]
+            if not includers:
+                print(f"note: no .cpp includes {h.relative_to(ROOT)}, skipped")
+            targets.update(includers)
+    return sorted(targets)
+
+
+def parse_findings(output: str, tool: str, all_errors: bool) -> list[tuple[Path, int, str, str, bool]]:
+    found = []
+    for line in output.splitlines():
+        m = FINDING.match(line)
+        if not m:
+            continue
+        check = (m["check"] or "compiler").split(",")[0]
+        if check.startswith("-Wclazy-"):
+            check = "clazy-" + check[len("-Wclazy-"):]
+        # Compiler diagnostics on a file that does not build are not lint findings, but are never silent.
+        found.append((Path(m["file"]).resolve(), int(m["line"]), check, m["msg"],
+                      all_errors or m["sev"] == "error"))
+    return found
+
+
+def run_tool(cmd: list[str], tool: str, all_errors: bool):
+    out = subprocess.run(cmd, capture_output=True, text=True, cwd=ROOT)
+    return parse_findings(out.stdout + "\n" + out.stderr, tool, all_errors)
+
+
+def run_parallel(cmds: list[list[str]], tool: str, all_errors: bool, n: int):
+    results = []
+    with ThreadPoolExecutor(max_workers=n) as pool:
+        for i, res in enumerate(pool.map(lambda c: run_tool(c, tool, all_errors), cmds), 1):
+            print(f"\r{tool}: {i}/{len(cmds)}", end="", file=sys.stderr, flush=True)
+            results.extend(res)
+    print(file=sys.stderr)
+    return results
+
+
+def qmllint_exe() -> str | None:
+    cands = [os.environ.get("QMLLINT"), "qmllint6", "qmllint", "/usr/lib/qt6/bin/qmllint"]
+    for c in filter(None, cands):
+        exe = shutil.which(c)
+        if exe and "qmllint 6" in subprocess.run([exe, "--version"], capture_output=True, text=True).stdout:
+            return exe
+    return None
+
+
+def run_qml(files: list[Path], build: Path, everything: bool):
+    rsp = build / ".rcc" / "qmllint" / "drift.rsp"
+    if not rsp.is_file():
+        die(f"error: {rsp} not found. Configure the build directory ({build.name}) first; "
+                 "it is written for the drift_qmllint target")
+    exe = qmllint_exe()
+    if not exe:
+        die("error: Qt 6 qmllint not found; put it on PATH or set QMLLINT")
+    # The response file ends with the QML files of the whole module; the options come before them.
+    args = [a for a in rsp.read_text().splitlines() if a and not a.endswith((".qml", ".js"))]
+    targets = [f for f in files if f.suffix == ".qml" and (ROOT / "src") in f.parents] if not everything else \
+        sorted(f for f in files if f.suffix == ".qml")
+    if not targets:
+        return [], 0
+    out = subprocess.run([exe, *args, "--json", "-", *map(str, targets)], capture_output=True, text=True, cwd=ROOT)
+    try:
+        report = json.loads(out.stdout)
+    except json.JSONDecodeError:
+        die(f"error: qmllint gave no JSON (exit {out.returncode}):\n{out.stdout}{out.stderr}")
+    found = []
+    for entry in report["files"]:
+        for w in entry["warnings"]:
+            found.append((Path(entry["filename"]).resolve(), w.get("line", 0), w.get("id") or "qmllint",
+                          w["message"], w["type"] in ("critical", "error", "fatal")))
+    return found, len(targets)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("paths", nargs="*", help="lint these files instead of the changed ones")
+    ap.add_argument("--base", help="base ref (default origin/main, else main)")
+    ap.add_argument("--all", action="store_true", help="lint the whole tree instead of the changed files")
+    ap.add_argument("--build-dir", default="build", help="build directory (default build)")
+    ap.add_argument("--only", action="append", choices=["cpp", "clazy", "qml"],
+                    help="run only this tool (repeatable)")
+    ap.add_argument("--require-clazy", action="store_true", help="fail when clazy-standalone is not installed")
+    ap.add_argument("-j", "--jobs", type=int, default=0, help="parallel jobs (default: from free memory)")
+    args = ap.parse_args()
+
+    tools = set(args.only or ["cpp", "clazy", "qml"])
+    build = Path(args.build_dir)
+    build = (build if build.is_absolute() else ROOT / build).resolve()
+    n = args.jobs or jobs()
+    base = args.base or default_base()
+    explicit = [Path(p).resolve() for p in args.paths]
+    files = explicit or (all_files() if args.all else changed_files(base))
+    if not args.all and not explicit:
+        print(f"base: {base}, {len(files)} changed files")
+
+    findings: list[tuple[Path, int, str, str, bool]] = []
+    scanned = 0
+
+    if tools & {"cpp", "clazy"}:
+        tidy = shutil.which("clang-tidy")
+        clazy = shutil.which("clazy-standalone")
+        if "clazy" in tools and not clazy:
+            if args.require_clazy:
+                die("error: clazy-standalone is not installed (install clazy)")
+            print("note: clazy-standalone is not installed, skipping clazy")
+            tools.discard("clazy")
+        if "cpp" in tools and not tidy:
+            die("error: clang-tidy is not installed")
+        targets = cpp_targets(files, load_compile_db(build), args.all)
+        scanned += len(targets)
+        if "cpp" in tools and targets:
+            findings += run_parallel([[tidy, "-p", str(build), "--quiet", str(t)] for t in targets],
+                                     "clang-tidy", False, n)
+        if "clazy" in tools and targets:
+            checks = (ROOT / "cmake" / "clazy-checks.txt").read_text().strip()
+            findings += run_parallel([[clazy, "-p", str(build), f"--checks={checks}", str(t)] for t in targets],
+                                     "clazy", True, n)
+
+    if "qml" in tools:
+        qml_found, count = run_qml(files, build, args.all)
+        findings += qml_found
+        scanned += count
+
+    if not args.all:
+        changed = set(files)
+        findings = [f for f in findings if f[0] in changed]
+
+    seen = set()
+    errors = Counter()
+    others = Counter()
+    for path, line, check, msg, is_error in sorted(findings, key=lambda f: (str(f[0]), f[1], f[2])):
+        key = (path, line, check, msg)
+        if key in seen:
+            continue
+        seen.add(key)
+        try:
+            shown = path.relative_to(ROOT)
+        except ValueError:
+            shown = path
+        print(f"{shown}:{line}: {check}: {msg}{'' if is_error else ' (warning)'}")
+        (errors if is_error else others)[check] += 1
+
+    print(f"\n{scanned} files linted, {sum(errors.values())} errors, {sum(others.values())} warnings")
+    for label, counter in (("errors", errors), ("warnings", others)):
+        for check, count in counter.most_common():
+            print(f"  {label[:-1]:7} {count:5}  {check}")
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

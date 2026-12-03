@@ -214,6 +214,7 @@ private slots:
     void vectorSourceSerialization();
     void dotLottieUnpacks();
     void textStyleKeyframesSerialization();
+    void sketchSeedKeyframable();
     void vectorClipIsSyntheticOnGraphicTracks();
     void model3dSourceSerialization();
     void proceduralSourceSerializationAndSplit();
@@ -2756,6 +2757,21 @@ void CoreTest::karaokeWordIndexTracksTheCue()
     QCOMPARE(drift::activeWordIndexAt(text, start, end, end), 3);
 }
 
+void CoreTest::sketchSeedKeyframable()
+{
+    drift::TextShadingLayer stroke = drift::strokeLayer(4.0, Qt::white);
+    QVERIFY(drift::shadingLayerKeyframeFields(stroke).contains(QStringLiteral("sketchSeed")));
+
+    QVERIFY(drift::setShadingLayerScalar(stroke, QStringLiteral("sketchSeed"), 41.6));
+    QCOMPARE(stroke.sketchSeed, 42);
+    QVERIFY(drift::setShadingLayerScalar(stroke, QStringLiteral("sketchSeed"), -3.0));
+    QCOMPARE(stroke.sketchSeed, 0);
+
+    double seed = -1.0;
+    QVERIFY(drift::shadingLayerScalar(stroke, QStringLiteral("sketchSeed"), &seed));
+    QCOMPARE(seed, 0.0);
+}
+
 void CoreTest::shapeStyleSerialization()
 {
     drift::Project project;
@@ -2783,6 +2799,7 @@ void CoreTest::shapeStyleSerialization()
     stroke.sketchLength = 8.0;
     stroke.sketchDeviation = 2.0;
     stroke.sketchSeed = 7;
+    stroke.sketchBoilFrames = 3;
     clip.shapeStyle.layers.append(drift::shadowLayer(Qt::black, 3.0, 5.0, 10.0, 0.5, QStringLiteral("shadow")));
     clip.shapeStyle.cornerRadius = 18.0;
     clip.shapeStyle.points = 9;
@@ -2829,6 +2846,8 @@ void CoreTest::shapeStyleSerialization()
     QCOMPARE(style.layers[1].sketchLength, 8.0);
     QCOMPARE(style.layers[1].sketchDeviation, 2.0);
     QCOMPARE(style.layers[1].sketchSeed, 7);
+    QCOMPARE(style.layers[1].sketchBoilFrames, 3);
+    QCOMPARE(style.layers[0].sketchBoilFrames, 0);
     QCOMPARE(style.layers[2].kind, drift::TextLayerKind::Shadow);
     QCOMPARE(style.layers[2].offsetY, 5.0);
     QCOMPARE(style.cornerRadius, 18.0);

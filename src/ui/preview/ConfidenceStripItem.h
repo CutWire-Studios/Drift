@@ -5,6 +5,7 @@
 #include <QColor>
 #include <QPointer>
 #include <QQuickItem>
+#include <QtQml/qqmlregistration.h>
 
 // A tracker's confidence over its clip: one colour run per stretch of buckets (none, bad, warn,
 // good), buckets about 3 px wide. Addressed by clip id, so a mask row can show the strip of the
@@ -12,6 +13,7 @@
 class ConfidenceStripItem : public QQuickItem
 {
     Q_OBJECT
+    QML_ELEMENT
 
     Q_PROPERTY(QObject *tracking READ tracking WRITE setTracking NOTIFY trackingChanged)
     Q_PROPERTY(QString clipId READ clipId WRITE setClipId NOTIFY clipIdChanged)

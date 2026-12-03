@@ -6,9 +6,11 @@
 #include <QStringList>
 #include <QtQml/qqmlregistration.h>
 
+class QJSEngine;
+class QQmlEngine;
+
 // Process-wide window translucency and native backdrop (Mica, Acrylic, vibrancy,
-// compositor blur). The singleton QML binds to is the one main() publishes with
-// registerSingleton(); QML_SINGLETON auto-registration does not run in this app.
+// compositor blur). The singleton QML binds to is shared().
 //
 // The alpha channel is a process decision: QSurfaceFormat and
 // QQuickWindow::setDefaultAlphaBuffer() only affect windows created afterwards.
@@ -28,7 +30,7 @@ class WindowBackdrop : public QObject
 
 public:
     static WindowBackdrop *shared();
-    static void registerSingleton();
+    static WindowBackdrop *create(QQmlEngine *, QJSEngine *);
 
     // Desktop only, and only when QSettings Theme/translucentWindows is true.
     // Safe before QApplication; does not create the singleton. main() uses the

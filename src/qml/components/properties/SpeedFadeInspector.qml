@@ -132,6 +132,13 @@ Item {
             value: Math.log(root.clipData.speed || 1.0)
             valueText: speedColumn.hasSpeedCurve ? qsTr("Ramp") : ""
             valueFormatter: function (v) { return Math.exp(v).toFixed(2) + "×" }
+            valueEditable: !speedColumn.hasSpeedCurve
+            editValue: root.clipData.speed || 1
+            editFrom: 0.25
+            editTo: 100
+            editUnit: "x"
+            onValueEdited: (v) => EditorState.setClipSpeed(
+                               EditorState.selectedTrack, EditorState.selectedClip, v)
             onMoved: (v) => EditorState.previewSetClipSpeed(
                          EditorState.selectedTrack, EditorState.selectedClip, Math.exp(v))
             onDragBegan: EditorState.beginPreviewDrag(qsTr("Speed changed"))
@@ -162,15 +169,37 @@ Item {
             }
         }
 
-        Text {
+        Row {
             visible: !Theme.touchInput
-            text: (speedColumn.hasSpeedCurve
-                   ? qsTr("Speed ramp")
-                   : (root.clipData.speed || 1).toFixed(2) + "×")
-                    + (root.clipData.reverse ? qsTr(" (reversed)") : "")
-            color: Theme.c.speedFadeInspector.foregroundMuted
-            font.family: Theme.monoFontFamily
-            font.pixelSize: Theme.fontSizeSm
+            width: parent.width
+            spacing: 8
+
+            ThemedNumberField {
+                id: speedField
+                width: 96
+                decimals: 2
+                from: 0.25
+                to: 100
+                step: 0.1
+                unit: "x"
+                enabled: !speedColumn.hasSpeedCurve && !EditorState.playing
+                Binding on value {
+                    when: !speedField.activeFocus
+                    value: root.clipData.speed || 1
+                }
+                onEdited: v => EditorState.setClipSpeed(
+                              EditorState.selectedTrack, EditorState.selectedClip, v)
+            }
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: !Theme.touchInput
+                text: (speedColumn.hasSpeedCurve ? qsTr("Speed ramp") : "")
+                      + (root.clipData.reverse ? qsTr(" (reversed)") : "")
+                color: Theme.c.speedFadeInspector.foregroundMuted
+                font.family: Theme.monoFontFamily
+                font.pixelSize: Theme.fontSizeSm
+            }
         }
 
         SearchAnchor {

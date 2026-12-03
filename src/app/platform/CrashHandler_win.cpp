@@ -26,6 +26,7 @@ wchar_t g_dir[MAX_PATH];
 wchar_t g_uploadDump[MAX_PATH];
 wchar_t g_fullDump[MAX_PATH];
 wchar_t g_json[MAX_PATH];
+char g_appVersion[64];
 
 LPTOP_LEVEL_EXCEPTION_FILTER g_previousFilter = nullptr;
 HANDLE g_requested = nullptr;
@@ -117,10 +118,10 @@ void writeCrashJson(const ModuleInfo &module, const char *version)
     snprintf(json, sizeof(json),
              "{\"code\":\"0x%08lX\",\"module\":\"%s\",\"modulePath\":\"%s\",\"moduleVersion\":\"%s\","
              "\"offset\":\"0x%llX\",\"crashedAt\":\"%04d-%02d-%02dT%02d:%02d:%02dZ\",\"uptimeSeconds\":%llu,"
-             "\"threadId\":%lu}",
+             "\"threadId\":%lu,\"appVersion\":\"%s\"}",
              g_info->ExceptionRecord->ExceptionCode, name, path, version, module.offset, now.wYear, now.wMonth,
              now.wDay, now.wHour, now.wMinute, now.wSecond,
-             (GetTickCount64() - g_startTick) / 1000ULL, g_faultingThread);
+             (GetTickCount64() - g_startTick) / 1000ULL, g_faultingThread, g_appVersion);
 
     HANDLE file = CreateFileW(g_json, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (file == INVALID_HANDLE_VALUE)
@@ -194,8 +195,9 @@ LONG WINAPI crashFilter(EXCEPTION_POINTERS *info)
 
 } // namespace
 
-void installCrashHandler(const QString &crashesDir)
+void installCrashHandler(const QString &crashesDir, const QString &appVersion)
 {
+    appendJsonString(g_appVersion, sizeof(g_appVersion), appVersion.toUtf8().constData());
     QDir().mkpath(crashesDir);
     const QString dir = crashesDir + QLatin1Char('/') + QUuid::createUuid().toString(QUuid::WithoutBraces);
     copyPath(g_dir, dir);

@@ -3402,6 +3402,10 @@
         <translation>クリップはタイムライン上にもう存在しません</translation>
     </message>
     <message>
+        <source>Microphone access is denied. Allow it in system settings to record audio.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Clip added</source>
         <translation>クリップを追加しました</translation>
     </message>
@@ -20127,21 +20131,6 @@
     </message>
 </context>
 <context>
-    <name>PortalScreenCapture</name>
-    <message>
-        <source>The desktop refused to share the screen.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The desktop shared nothing to record.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The desktop would not open the screen-sharing stream.</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
     <name>PreferencesController</name>
     <message>
         <source>Choosing a folder isn’t supported on this device.</source>
@@ -20356,6 +20345,10 @@ If playback stutters, try another.</source>
     <message>
         <source>Zoom in</source>
         <translation>ズームイン</translation>
+    </message>
+    <message>
+        <source>Fit and centre</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -26268,6 +26261,18 @@ If playback stutters, try another.</source>
         <translation>シード</translation>
     </message>
     <message>
+        <source>Boil</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>every</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>frames</source>
+        <translation type="unfinished">フレーム</translation>
+    </message>
+    <message>
         <source>Colour</source>
         <translation>カラー</translation>
     </message>
@@ -28699,6 +28704,10 @@ If playback stutters, try another.</source>
     <message>
         <source>Stabilize</source>
         <translation>手ぶれ補正</translation>
+    </message>
+    <message>
+        <source>Stabilization isn&apos;t available in this build of Drift (its FFmpeg has no vid.stab).</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Render a stabilized copy, or animate the clip with sparse transform keys</source>
@@ -31169,6 +31178,10 @@ If playback stutters, try another.</source>
     <message>
         <source>Sketch deviation</source>
         <translation>スケッチのずれ</translation>
+    </message>
+    <message>
+        <source>Sketch seed</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Red</source>
@@ -35461,6 +35474,10 @@ If playback stutters, try another.</source>
         <translation>すでに録音が進行中です</translation>
     </message>
     <message>
+        <source>Microphone access is denied. Allow it in system settings to record audio.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Failed to start audio recording</source>
         <translation>オーディオ録音の開始に失敗しました</translation>
     </message>
@@ -36255,21 +36272,6 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Phone: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
-    <name>drift::PortalScreenCapture</name>
-    <message>
-        <source>A screen recording is already starting.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>This desktop has no screen-sharing portal, so Drift cannot record the screen. Install xdg-desktop-portal and a backend for your desktop.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The screen-sharing portal returned no session.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

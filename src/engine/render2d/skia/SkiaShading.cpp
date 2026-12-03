@@ -204,14 +204,23 @@ void applyShadingPaint(SkPaint &paint, const TextPaint &tp, const QRectF &box, d
     }
 }
 
+int effectiveSketchSeed(const TextShadingLayer &layer, double timeSec, double frameRate)
+{
+    if (layer.sketchBoilFrames <= 0)
+        return layer.sketchSeed;
+    const double fps = frameRate > 0.0 ? frameRate : 30.0;
+    const qint64 frame = qint64(std::floor(qMax(0.0, timeSec) * fps + 1e-6));
+    return int((layer.sketchSeed + frame / layer.sketchBoilFrames) & 0x7fffffff);
+}
+
 namespace {
 
-sk_sp<SkPathEffect> sketchEffect(const TextShadingLayer &layer, double scale)
+sk_sp<SkPathEffect> sketchEffect(const TextShadingLayer &layer, double scale, double timeSec, double frameRate)
 {
     if (layer.sketchLength <= 0.0 || layer.sketchDeviation <= 0.0)
         return nullptr;
     return SkDiscretePathEffect::Make(float(layer.sketchLength * scale), float(layer.sketchDeviation * scale),
-                                      uint32_t(qMax(0, layer.sketchSeed)));
+                                      uint32_t(qMax(0, effectiveSketchSeed(layer, timeSec, frameRate))));
 }
 
 } // namespace
@@ -247,7 +256,8 @@ void applyStrokeCap(SkPaint &paint, StrokeCap cap)
     }
 }
 
-sk_sp<SkPathEffect> strokePathEffectFor(const TextShadingLayer &layer, double strokeWidthPx, double scale)
+sk_sp<SkPathEffect> strokePathEffectFor(const TextShadingLayer &layer, double strokeWidthPx, double scale,
+                                        double timeSec, double frameRate)
 {
     sk_sp<SkPathEffect> effect;
     if (!qFuzzyIsNull(layer.trimStart) || !qFuzzyCompare(layer.trimEnd, 1.0))
@@ -262,14 +272,14 @@ sk_sp<SkPathEffect> strokePathEffectFor(const TextShadingLayer &layer, double st
                                                           float(layer.dashOffset * strokeWidthPx));
         effect = effect ? SkPathEffect::MakeCompose(std::move(dash), std::move(effect)) : std::move(dash);
     }
-    if (sk_sp<SkPathEffect> sketch = sketchEffect(layer, scale))
+    if (sk_sp<SkPathEffect> sketch = sketchEffect(layer, scale, timeSec, frameRate))
         effect = effect ? SkPathEffect::MakeCompose(std::move(sketch), std::move(effect)) : std::move(sketch);
     return effect;
 }
 
-sk_sp<SkPathEffect> fillPathEffectFor(const TextShadingLayer &layer, double scale)
+sk_sp<SkPathEffect> fillPathEffectFor(const TextShadingLayer &layer, double scale, double timeSec, double frameRate)
 {
-    return sketchEffect(layer, scale);
+    return sketchEffect(layer, scale, timeSec, frameRate);
 }
 
 ShadingLayerGroup beginShadingLayer(SkCanvas &canvas, const TextShadingLayer &layer, double scale)
