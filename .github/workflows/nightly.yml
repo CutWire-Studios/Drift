@@ -48,6 +48,7 @@ jobs:
       should_build: ${{ steps.decide.outputs.should_build }}
       version: ${{ steps.decide.outputs.version }}
       build_id: ${{ steps.decide.outputs.build_id }}
+      date: ${{ steps.decide.outputs.date }}
     steps:
       - uses: actions/checkout@v4
 
@@ -79,18 +80,23 @@ jobs:
 
           # Computed once here rather than per job: six jobs each calling date(1) can straddle
           # midnight and stamp one release with two dates.
-          build_id="$(date -u +%Y%m%d).${GITHUB_SHA::7}"
+          date="$(date -u +%Y%m%d)"
+          build_id="${date}.${GITHUB_SHA::7}"
           project_version="$(grep -oP '^project\(Drift VERSION \K[0-9]+\.[0-9]+\.[0-9]+' CMakeLists.txt)"
 
           echo "should_build=true" >> "$GITHUB_OUTPUT"
           echo "build_id=${build_id}" >> "$GITHUB_OUTPUT"
+          echo "date=${date}" >> "$GITHUB_OUTPUT"
           echo "version=${project_version}-nightly.${build_id}" >> "$GITHUB_OUTPUT"
 
   package:
     name: Package
+    # packages: write is for the Docker image push to ghcr.io; a called workflow's jobs get no
+    # more than this job grants.
     permissions:
       contents: write
       actions: write
+      packages: write
     needs: check
     if: needs.check.outputs.should_build == 'true'
     uses: ./.github/workflows/package.yml
@@ -101,6 +107,7 @@ jobs:
       build_id: ${{ needs.check.outputs.build_id }}
       android_identity: nightly
       upload_symbols: true
+      docker_tags: nightly,nightly-${{ needs.check.outputs.date }}
     secrets: inherit
 
   publish:

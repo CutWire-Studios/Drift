@@ -53,15 +53,19 @@ jobs:
 
   package:
     name: Package
+    # packages: write is for the Docker image push to ghcr.io; a called workflow's jobs get no
+    # more than this job grants.
     permissions:
       contents: write
       actions: write
+      packages: write
     needs: verify
     uses: ./.github/workflows/package.yml
     with:
       version: ${{ needs.verify.outputs.version }}
       android_identity: release
       upload_symbols: true
+      docker_tags: ${{ needs.verify.outputs.version }},latest
     secrets: inherit
 
   release:

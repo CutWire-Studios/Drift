@@ -19,6 +19,8 @@ on:
           - macos
           - arch
           - android
+          # Builds the Arch package and the image from it, and smoke-tests the image; never pushes.
+          - docker
 
 permissions:
   contents: read
@@ -41,9 +43,13 @@ jobs:
 
   package:
     name: Package
+    # package.yml's docker job declares packages: write for its push, and a called workflow is
+    # refused outright when a job asks for more than the caller grants. This run passes no
+    # docker_tags, so nothing is pushed.
     permissions:
       contents: read
       actions: write
+      packages: write
     needs: meta
     uses: ./.github/workflows/package.yml
     with:
