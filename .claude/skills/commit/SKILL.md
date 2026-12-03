@@ -1,11 +1,12 @@
 ---
+name: commit
 description: Commit the current change in the exact AGENTS.md commit style (never pushes)
 argument-hint: [issue number this closes, or a hint for the subject]
 ---
 Commit the current change. Context: $ARGUMENTS
 
 Only run this when the user asked for a commit. The style is in AGENTS.md
-[Commits](../../AGENTS.md#commits) and [For coding agents](../../AGENTS.md#for-coding-agents);
+[Commits](../../../AGENTS.md#commits) and [For coding agents](../../../AGENTS.md#for-coding-agents);
 follow it exactly.
 
 1. Inspect the change with `git status --short`, `git diff --stat` and `git diff --cached --stat`.
@@ -16,7 +17,7 @@ follow it exactly.
    - Unrelated changes (formatting, a second fix) go in separate commits. Ask if you're unsure
      which files belong together.
    - Never stage `CHANGELOG.md`, `.qm` files, build output or personal files under `.claude/`
-     (except `.claude/commands/`).
+     (except `.claude/skills/`).
 3. Write the subject: `<type>(<optional scope>): <summary>`, with type one of `feat fix perf refactor
    docs test chore ci`. At most 10 words after the prefix, imperative, lowercase, no trailing
    period. Add ` closes #N` for an issue fix, or `(#N)` to only reference it.

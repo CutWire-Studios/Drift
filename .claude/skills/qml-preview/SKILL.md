@@ -1,4 +1,5 @@
 ---
+name: qml-preview
 description: Preview, debug or smoke-test QML components with drift's --preview mechanism
 argument-hint: <QML type names or globs, or --changed>
 ---

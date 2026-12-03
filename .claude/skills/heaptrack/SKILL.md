@@ -1,4 +1,5 @@
 ---
+name: heaptrack
 description: Profile memory leaks or growth in drift with heaptrack
 argument-hint: <scenario, e.g. "reload project", "export", "playback with effects">
 ---

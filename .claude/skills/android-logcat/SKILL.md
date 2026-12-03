@@ -1,4 +1,5 @@
 ---
+name: android-logcat
 description: Find QML and native runtime errors on an Android device with adb logcat
 argument-hint: [what "does nothing" or breaks on the device]
 ---

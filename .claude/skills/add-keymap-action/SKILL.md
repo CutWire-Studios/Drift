@@ -1,4 +1,5 @@
 ---
+name: add-keymap-action
 description: Add a keyboard-bindable action to the keymap and Drift preset
 argument-hint: <action id, label, default chord or none>
 ---

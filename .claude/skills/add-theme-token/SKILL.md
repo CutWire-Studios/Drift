@@ -1,11 +1,12 @@
 ---
+name: add-theme-token
 description: Add theme colour tokens for a component instead of hardcoding colours
 argument-hint: <QML component and what needs colouring>
 ---
 Add theme tokens for: $ARGUMENTS
 
 Never hardcode colours in QML or C++ (no `#rrggbb`, `Qt.rgba`, named colours, and no ad-hoc
-reuse of `Theme.destructive`-style semantics for a new meaning). See [UI and QML](../../AGENTS.md#ui-and-qml).
+reuse of `Theme.destructive`-style semantics for a new meaning). See [UI and QML](../../../AGENTS.md#ui-and-qml).
 
 1. The group name is the lowerCamel QML basename (`ThemedButton.qml` → `themedButton`). Check
    whether it already exists: `python3 -c "import json;print(json.load(open('resources/themes/dark.json'))['components'].get('<group>'))"`.

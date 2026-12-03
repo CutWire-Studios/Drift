@@ -1,4 +1,5 @@
 ---
+name: add-qml-type
 description: Expose a new C++ type (item, model or controller) to QML correctly
 argument-hint: <class name and what it does>
 ---
@@ -8,7 +9,7 @@ Expose this C++ type to QML: $ARGUMENTS
    - Visual item (QQuickItem / QQuickPaintedItem), such as `KeyframeLanesItem`: goes in the
      matching `src/ui/<area>/` folder.
    - Controller for feature state: owned by `AppController` and exposed as a `CONSTANT`
-     `Q_PROPERTY` on `EditorState`. See [Architecture rules](../../AGENTS.md#architecture-rules).
+     `Q_PROPERTY` on `EditorState`. See [Architecture rules](../../../AGENTS.md#architecture-rules).
      Don't register it as a creatable type.
    - List model: a `QAbstractListModel` subclass that QML binds to. Never use JS arrays of objects.
 2. Put the logic and state in C++ (`Q_PROPERTY` with NOTIFY, `Q_INVOKABLE` for actions). Keep

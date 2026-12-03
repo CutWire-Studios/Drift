@@ -1,4 +1,5 @@
 ---
+name: smoke-load
 description: Load the full editor offscreen with a throwaway profile and catch QML errors
 argument-hint: [project file to open]
 ---

@@ -1,4 +1,5 @@
 ---
+name: add-setting
 description: Add a user setting (and optionally a settings page) that is searchable with Ctrl+K
 argument-hint: <setting description, and which page it belongs on>
 ---

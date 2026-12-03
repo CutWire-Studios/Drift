@@ -1,4 +1,5 @@
 ---
+name: new-effect
 description: Add a new effect or transition, deciding first between Drift-Addons and an engine change
 argument-hint: <what the effect should do>
 ---

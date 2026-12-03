@@ -7,25 +7,20 @@ setup.
 
 ## Rules you must follow
 
-1. **New effects go to Drift-Addons unless they need an engine change.** An effect, transition,
-   template or audio effect that works with the existing engine (an `effect.json` plus shaders, see
-   [docs/custom-effects.md](docs/custom-effects.md) and [docs/gpu-effects.md](docs/gpu-effects.md))
-   does **not** belong in this repo. Put it in
-   [CutWire-Studios/Drift-Addons](https://github.com/CutWire-Studios/Drift-Addons) under
-   `content/effects/`, `content/effects-trending/` or `content/transitions/`. Only an effect that
-   needs an engine change belongs here, together with that change. Examples: a new `backend`, a new
-   `requires` input (like `depth`, `face` or `mask`), a new parameter type or uniform, frame history,
-   or drawing past the clip frame. **Every effect PR must say which case applies and why.** For an
-   engine PR, name the engine change and explain why the addon format cannot express the effect.
+1. **New effects go to Drift-Addons unless they need an engine change.** Only an effect that needs
+   an engine change (a new `backend`, `requires` input, parameter type, frame history, ...) belongs
+   in this repo. **Every effect PR must say which case applies and why.** Details:
+   [.claude/rules/effects.md](.claude/rules/effects.md).
 2. **Every new UI component gets a QML preview fixture and is smoke-tested with it.** See
    [QML previews](#qml-previews-and-smoke-tests). If a component truly cannot be previewed, say so
    in the PR.
-3. **No business logic or state in QML JavaScript.** QML JS is view glue only: bindings, small
-   handlers, simple scalar variables. Never keep arrays of objects, caches, selection models or
-   drag/hit-test/curve math in JS. Put logic and state in C++ controllers or models exposed to QML.
-   Panel JS was ported to C++ (`KeyframeLanesItem`, `KeyframeCurvesItem`, `CurveGraphModel`)
-   because JS arrays caused GC pauses that made playback stutter. For example, never loop over
-   `clipData.subtitleCues` in a binding driven by the playhead.
+3. **No business logic or state in QML JavaScript.** QML JS is view glue only; logic and state go
+   in C++ controllers or models. Details: [.claude/rules/qml.md](.claude/rules/qml.md).
+
+Path-specific details live in [`.claude/rules/`](.claude/rules/): one file per area, each listing
+the paths it applies to in its `paths:` front matter. Claude Code loads a rule when it touches a
+matching file; other agents and humans should open the rule file linked below before working in
+that area.
 
 ## How to work in this repo
 
@@ -101,12 +96,8 @@ setup.
 
 ### Releasing (maintainers)
 
-The version is in several places, and `release.yml` ("Verify release readiness") fails if they
-disagree. Bump all of them together, then grep the repo for the old version:
-`CMakeLists.txt` `project(Drift VERSION x.y.z)`, `packaging/arch/PKGBUILD` `pkgver`,
-`flake.nix` `version`, a new `<release>` with notes in `flatpak/org.cutwire.Drift.metainfo.xml`
-(`scripts/extract_release_notes.py` reads it), and "Last released version" in `CHANGELOG.md`.
-The Android `versionCode` comes from the CMake version (major*10000 + minor*100 + patch).
+The version is in several places that must be bumped together. See
+[.claude/rules/release.md](.claude/rules/release.md).
 
 ## Build and test
 
@@ -139,115 +130,48 @@ The Android `versionCode` comes from the CMake version (major*10000 + minor*100 
 - Local builds run lupdate (`DRIFT_AUTO_UPDATE_TRANSLATIONS`), and the `Translations` test
   regenerates catalogues. Both rewrite `i18n/*.ts`. Run `git checkout -- i18n` unless you meant to
   change them.
-- **A green build and ctest do not catch QML errors.** Smoke-load the app after any QML change.
 - Don't prune includes with Linux-only compile trials. Includes used only inside `Q_OS_ANDROID` or
   `Q_OS_MACOS` blocks disappear silently.
-- Qt floor is 6.11 (`find_package(Qt6 6.11 ...)`). QML must not use types newer than the CI Qt pin.
-  0.9.3 shipped broken because CI built with an older Qt than development did.
-- A new FetchContent dependency also needs an entry in `flake.nix`, or `nix build` breaks.
+- Qt floor, FetchContent and `flake.nix`: see [.claude/rules/cmake.md](.claude/rules/cmake.md).
 - A worktree needs `build/_deps` and `third_party/prebuilt` copied from the main checkout.
 
 ## QML previews and smoke tests
 
-The preview mechanism is documented in [docs/qml-previews.md](docs/qml-previews.md). It is compiled
-in when `DRIFT_QML_PREVIEWS` is on, which is the default for Debug builds (desktop only).
-
-- `build/drift --preview=<TypeName>` opens one component in its own window, using the real
-  singletons (`EditorState`, `Theme`, ...). Use comma-separated names for several. Pass a project
-  path for real data. `DRIFT_THEME=light` checks the light theme.
-- A component with `required` properties, or one that needs context, gets a fixture
-  `<Name>_Preview.qml` next to it, which `--preview=<Name>` loads instead. Examples:
-  `src/qml/components/EasingTile_Preview.qml`, `src/qml/TimelinePanel_Preview.qml`. CMake globs
-  `src/qml/**/*_Preview.qml`, so adding one only needs a rebuild. Show several states side by side.
-  For panels that need clips, use `PreviewMockData` and `readonly property bool previewReady: mock.ready`.
-- Headless check: `QT_QPA_PLATFORM=offscreen build/drift --preview=Name --preview-shot=/tmp/shots`.
-  It exits 1 if any preview fails to load. GPU-drawn content (preview viewport, Skia text) comes out
-  blank offscreen, so drop `offscreen` for those. `python3 scripts/dev/previews.py --changed`
-  batch-runs the fixtures you touched, with QML errors per preview and an `index.html` contact sheet.
-  It also takes names, globs, `--theme both` and `--phone-tool`.
-- The phone UI: `build/drift --preview=DemoPhone --phone-tool=<toolSpecs id>[:mode] --preview-shot=<dir>`
-  (options are listed at the top of `src/qml/DemoPhone_Preview.qml`). Don't use `offscreen` here,
-  because the viewport comes out blank.
-- Full-editor smoke load: `python3 scripts/dev/smoke_load.py` runs drift offscreen for 30 s with a
-  throwaway profile (Quick Setup marked done) and reports the QML errors. Plain `timeout` is not
-  enough, because drift does not always exit on SIGTERM. Any `.qml:` error is a bug. Exit code 139 under offscreen is a known crash in
-  `TimelineTrackItem::updatePaintNode`. On Android, QML runtime errors (such as calling a signal
-  with too few arguments) only show up in `adb logcat`.
+Use `build/drift --preview=<TypeName>` (with a `<Name>_Preview.qml` fixture for components that
+need one) and `python3 scripts/dev/smoke_load.py`. **A green build and ctest do not catch QML
+errors**, so smoke-load the app after any QML change. Full reference:
+[docs/qml-previews.md](docs/qml-previews.md) and [.claude/rules/qml.md](.claude/rules/qml.md).
 
 ## Architecture rules
 
 - **Layout:** `src/` is `app/` > `ui/` > `playback/` > `engine/` > `core/`, with nested domain
   folders. `core` and `engine` don't include `app`, `ui` or `playback`. Includes are relative to
   `src/` (`"engine/render2d/skia/SkiaRuntime.h"`). Put new files in the matching folder.
-- **Registering QML types:** C++ types are registered by the `Drift` QML module (`qt_add_qml_module`
-  in `CMakeLists.txt`), never with `qmlRegister*` in `main.cpp`. Put `QML_ELEMENT` (or
-  `QML_NAMED_ELEMENT(Name)`, plus `QML_UNCREATABLE("reason")` for types QML must not create) in the
-  header of a class compiled into the `drift` target, and make sure the header is in the `drift`
-  sources and its directory is in `target_include_directories(drift PRIVATE ...)`, because
-  qmltyperegistrar emits basename-only includes. A class in a static library (`driftapp`,
-  `driftsurfaces`) gets a `QML_FOREIGN` wrapper in `src/app/QmlForeignTypes.h` instead. An object
-  `main()` owns and QML reaches by name is a singleton: add a `DRIFT_QML_INSTANCE_SINGLETON` line
-  there and assign its `instance` in `main()` before the engine loads QML. A default-constructible
-  singleton uses `QML_SINGLETON`; one that wraps an existing object needs `static T *create(QQmlEngine *, QJSEngine *)`
-  returning that object with `QJSEngine::CppOwnership`.
-- **Controllers:** feature state lives in controllers owned by `AppController` and exposed as
-  `CONSTANT` `Q_PROPERTY`s (`EditorState.bin`, `EditorState.subtitles`, ...). Don't add forwarding
-  shims to `AppController`, and keep MCP tool names and schemas stable. A new `src/app` controller
-  must also go into the `tst_mcp` source list in `tests/CMakeLists.txt`.
 - **MCP parity:** an agent can do whatever a user can through MCP (`src/app/mcp/`). Features need
-  both a GUI and an MCP path. The MCP effect guide (`src/app/mcp/tools/McpEffectAuthoring.cpp`)
-  must stay in step with `docs/custom-effects.md`.
-- **Project format:** `Project::kCurrentVersion` in `src/core/project/Project.h`. Bump it (with a
-  migration on load) when a change alters saved data. Parallel branches must agree on who bumps it.
-- **ONNX Runtime is dlopened, never linked** (`src/engine/ml/runtime/`). The code is built with
-  `ORT_API_MANUAL_INIT`, so nothing in `Ort::` may be used before `drift::ort::ensureLoaded()`
-  succeeds. Get the env and memory info from `drift::ort::env()` / `cpuMemory()`. The loaded
-  library is fixed for the life of the process. Some models must stay on the plain CPU provider
-  unless the user picks an EP (RVM matting, restore models, Whisper with `ORT_DISABLE_ALL`). Don't
-  switch them to shared session options without benchmarking, because WebGPU produced silently
-  empty or wrong results.
+  both a GUI and an MCP path.
 - **Optional native libraries and models are addons**, downloaded at runtime as signed `.driftpkg`
   files, never bundled: ONNX runtimes, PDFium, llama-server, models, fonts. When an addon is
   missing, the UI must degrade (for example a placeholder or an "Install ..." prompt) and recover
-  without a restart once it is installed. Packaged builds bundle only the core effects
-  (`DRIFT_BUNDLE_CORE_PACKAGES_ONLY`, `DRIFT_CORE_EFFECTS`).
-- **Masks** are normalized to the clip's own layer frame, not the canvas, and travel with the
-  clip's transform. On-canvas mask UI follows the clip's transformed rect. Masks are Mask-kind
-  adjustment clips linked to the media clip; edit the adjustment clip, not the media clip.
-- **GPU effects:** the scene camera moves every layer, flat ones included. Layers draw in track
-  order, not depth order. Alpha is a frequent source of bugs (`GlTarget::premultiplied`): read the
-  code before assuming straight or premultiplied alpha. Anything sized in pixels must be sized
-  relative to the clip, not the frame, or preview (half resolution) and export will differ.
-- **Proxies** sit next to the source (`<stem>_proxy_<N>.mp4`). Never delete linked external proxy
-  files. `lookupPreview` must not touch the disk.
-- **Android `content://` URIs:** don't trust `QFile` with them, because Qt re-encodes document ids.
-  Use `AndroidUri::openForRead/openForWrite` (`src/engine/platform/AndroidUri.h`).
+  without a restart once it is installed.
+
+| Area | Rule file |
+| :- | :- |
+| Registering C++ types with QML | [qml-types.md](.claude/rules/qml-types.md) |
+| Controllers, MCP | [app-controllers.md](.claude/rules/app-controllers.md) |
+| Project format | [project-format.md](.claude/rules/project-format.md) |
+| ONNX Runtime | [onnx.md](.claude/rules/onnx.md) |
+| Playback, GPU effects, compositor | [rendering.md](.claude/rules/rendering.md) |
+| Masks | [masks.md](.claude/rules/masks.md) |
+| Proxies | [proxies.md](.claude/rules/proxies.md) |
+| Android `content://` URIs | [android-uris.md](.claude/rules/android-uris.md) |
 
 ## UI and QML
 
-- **Theming:** add a component token block to `resources/themes/dark.json` and `light.json`
-  (referencing `$semantic.*`), read it as `Theme.c.<component>.<token>`, then run
-  `scripts/gen-theme-tokens.py` to regenerate `docs/theming-tokens.md`. Bump
-  `ThemeManager::kSchemaVersion` only when an existing key changes meaning.
-- **Settings:** pages are `Settings*Page.qml` built from `SettingsRow`, `SettingsGroupHeader` and
-  `SettingsPage` (`src/qml/components/shell/`). A new row sets `query: page.query` and keywords. A
-  new page needs an entry in the `pages` array, a `PageSlot` and a `searchHasMatches` entry in
-  `SettingsPane.qml`. Use `available:` for platform
-  gating, not `visible:`.
-- **Global search (Ctrl+K):** controls carry a `searchId` or `SearchAnchor`. After you change these
-  annotations, run `scripts/gen-search-index.py` (`--check` fails on a stale index or a duplicate id).
-  Navigation goes through `ShellBridge.navigate`.
-- **Shell:** panels reach main-window functions through the `ShellBridge` singleton, not
-  `Window.window`. Never destroy `PreviewPanel` (use `takeItem`, never `removeItem`). New tool
-  windows use `src/qml/components/shell/ToolWindow.qml`, which becomes an in-scene page on Android.
-- **Keymap:** a new action goes in `KeymapCatalog` and in the Drift preset (`KeymapPresets`), with
-  an empty list if it has no default key. A test checks this. Esc-to-cancel during drags is routed
-  centrally in `Main.qml` (`dispatchAction`). Never add Esc `Shortcut`s on individual items.
-- **Input:** branch on the device of each press, not on `Theme.touchInput` (which only affects
-  sizing). In QML, latch `mouse.source !== Qt.MouseEventNotSynthesized` in `onPressed`. On phones,
-  draw small visuals (chips about 32 px, buttons about 36 px) with an invisible hit area of at least
-  `Theme.androidMinTouchTarget`. Don't inflate the visuals.
-- **Manipulators** (transform, crop, path, masks, gizmo): the logic is C++ in `src/ui/manip/`, with
-  thin QML in `src/qml/components/manip/`. Follow the modifiers convention: Shift constrains, Alt
-  works from the centre or breaks the tangent, Ctrl suspends snapping.
-- **Text on the preview** is drawn by the compositor. Never put a Qt text item over a clip.
+| Area | Rule file |
+| :- | :- |
+| QML (JS, shell, input, search, previews) | [qml.md](.claude/rules/qml.md) |
+| Theming | [theming.md](.claude/rules/theming.md) |
+| Settings pages | [settings.md](.claude/rules/settings.md) |
+| Keymap | [keymap.md](.claude/rules/keymap.md) |
+| Manipulators | [manipulators.md](.claude/rules/manipulators.md) |
+| Effects and transitions | [effects.md](.claude/rules/effects.md) |

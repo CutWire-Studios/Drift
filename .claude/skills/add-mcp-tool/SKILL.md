@@ -1,10 +1,11 @@
 ---
+name: add-mcp-tool
 description: Give a feature an MCP op (agent parity) next to its GUI
 argument-hint: <op name and what it does>
 ---
 Add the MCP op: $ARGUMENTS
 
-Agents must be able to do what a user can (see [Architecture rules](../../AGENTS.md#architecture-rules)).
+Agents must be able to do what a user can (see [Architecture rules](../../../AGENTS.md#architecture-rules)).
 Existing op names and schemas are a public API: never rename them or change their meaning.
 
 1. Find the toolbox it belongs to (`media`, `timeline`, `canvas`, `effects`, `audio`, ...) in the

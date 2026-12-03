@@ -1,4 +1,5 @@
 ---
+name: test
 description: Run the ctest suite the way CI does (Xvfb, never offscreen)
 argument-hint: [ctest -R regex, e.g. EditorState]
 ---

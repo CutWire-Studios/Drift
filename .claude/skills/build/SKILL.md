@@ -1,4 +1,5 @@
 ---
+name: build
 description: Build drift with the dev preset, using a -j chosen from free memory
 argument-hint: [target, default drift]
 ---
@@ -19,4 +20,4 @@ Build target: $ARGUMENTS (if empty, `drift`). Stop once it builds.
 5. Report that it built. Don't launch the app or take screenshots unless asked; use
    `/qml-preview` or `/smoke-load` for QML changes.
 
-See AGENTS.md, [Build and test](../../AGENTS.md#build-and-test).
+See AGENTS.md, [Build and test](../../../AGENTS.md#build-and-test).

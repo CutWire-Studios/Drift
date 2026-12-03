@@ -1,4 +1,5 @@
 ---
+name: bump-project-format
 description: Change the saved project format, with a version bump, a load-time migration and tests
 argument-hint: <what changes in the saved data>
 ---

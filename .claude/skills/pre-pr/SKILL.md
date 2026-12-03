@@ -1,4 +1,5 @@
 ---
+name: pre-pr
 description: Check a branch against the repo rules before opening a PR and draft its description
 argument-hint: [base ref, default origin/main]
 ---
@@ -9,7 +10,7 @@ fix nothing without asking.
    one logical change with no unrelated edits.
 2. Mechanical checks: `python3 scripts/dev/pre_pr.py --base <base>`. It prints a PASS/WARN/FAIL
    checklist and exits 1 on FAIL. It covers:
-   - commit subjects ([Commits](../../AGENTS.md#commits)) and i18n in its own commit
+   - commit subjects ([Commits](../../../AGENTS.md#commits)) and i18n in its own commit
    - a stale search index or `docs/theming-tokens.md`
    - `CHANGELOG.md` or `.qm` files touched
    - new components without a `_Preview.qml`
@@ -17,7 +18,7 @@ fix nothing without asking.
    - arrays or objects held in QML `property var`
    - added effect files
    It doesn't fix anything. Review each WARN by hand: the `property var` check is a heuristic
-   (see [Rules](../../AGENTS.md#rules-you-must-follow)), and a colour literal can be legitimate
+   (see [Rules](../../../AGENTS.md#rules-you-must-follow)), and a colour literal can be legitimate
    data (an effect parameter default).
 3. Tests: run `/test`.
 4. UI: run `python3 scripts/dev/previews.py --changed <base> --theme both`, then `/smoke-load`.

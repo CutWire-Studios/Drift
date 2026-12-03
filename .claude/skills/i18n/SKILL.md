@@ -1,4 +1,5 @@
 ---
+name: i18n
 description: Refresh the translation catalogues after string changes and commit them separately
 argument-hint: [language file to translate, e.g. drift_de.ts]
 ---
@@ -20,5 +21,5 @@ Update translations. Optional language: $ARGUMENTS
    `"translation"` per item and run `apply -t <chunk.json> <file>`, then `finish <file>` to
    validate it and copy it back into `i18n/`.
 5. Commit the catalogues separately from the code, after it: `chore(i18n): <what>`
-   (see [Commits](../../AGENTS.md#commits)). Never commit `.qm` files.
+   (see [Commits](../../../AGENTS.md#commits)). Never commit `.qm` files.
 6. `/test` with filter `Translations` checks that the committed catalogues are current.
