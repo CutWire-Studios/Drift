@@ -5,6 +5,7 @@
 #include "app/editor/PreferencesController.h"
 #include "app/editor/ProjectFileController.h"
 #include "app/mcp/McpController.h"
+#include "app/mcp/tools/McpCatalog.h"
 
 #include "engine/encode/writers/AudioFileWriter.h"
 #include "engine/packages/assets/EmojiCatalog.h"
@@ -239,6 +240,8 @@ int runHeadless(int argc, char *argv[])
 
     drift::mcp::McpServer *server = editorState.mcp()->server();
     server->setHeadless(true);
+    // list_files and import_url: an agent here may have no filesystem but MCP.
+    drift::mcp::setHeadlessOps(true);
     server->setOpenGl(glUsable, glLine);
     if (httpRequested) {
         if (!httpPortValid) {

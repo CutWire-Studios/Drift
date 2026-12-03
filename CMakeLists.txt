@@ -1761,6 +1761,8 @@ target_sources(driftapp PRIVATE
     src/app/mcp/tools/McpProceduralAuthoring.cpp
     src/app/mcp/tools/McpProjectFolder.h
     src/app/mcp/tools/McpProjectFolder.cpp
+    src/app/mcp/tools/McpWorkspace.h
+    src/app/mcp/tools/McpWorkspace.cpp
     src/app/procedural/ProceduralAuthoringService.h
     src/app/procedural/ProceduralAuthoringService.cpp
     src/app/procedural/ProceduralEditorController.h

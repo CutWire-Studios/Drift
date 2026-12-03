@@ -8,6 +8,7 @@
 #include "app/jobs/vision/SceneDetectController.h"
 
 #include "app/mcp/tools/McpCatalog.h"
+#include "app/mcp/tools/McpWorkspace.h"
 #ifndef Q_OS_WASM
 #include "app/mcp/transport/McpServer.h"
 #endif
@@ -1392,6 +1393,8 @@ QJsonObject McpController::captureFrame(double atSeconds, bool full, bool editor
             return textResult(err("capture_failed", QStringLiteral("Could not write PNG")), true);
         QJsonObject withPath = meta;
         withPath.insert(QStringLiteral("path"), target);
+        if (const QString url = drift::mcp::workspace::fileUrl(target); !url.isEmpty())
+            withPath.insert(QStringLiteral("url"), url);
         return textResult(withPath);
     }
 

@@ -9,6 +9,7 @@
 #include "app/editor/sessions/SpeedCurveController.h"
 #include "app/mcp/McpController.h"
 #include "app/mcp/tools/McpCatalog.h"
+#include "app/mcp/tools/McpWorkspace.h"
 #include "app/mcp/protocol/McpJson.h"
 #include "app/mcp/McpDetail.h"
 #include "app/mcp/protocol/McpValidate.h"
@@ -3080,6 +3081,8 @@ QJsonObject McpDispatcher::opExport(const QJsonObject &args)
         QJsonObject started{{QStringLiteral("started"), true},
                             {QStringLiteral("path"), info.absoluteFilePath()},
                             {QStringLiteral("busy"), m_controller->exportInProgress()}};
+        if (const QString url = workspace::fileUrl(info.absoluteFilePath()); !url.isEmpty())
+            started.insert(QStringLiteral("url"), url);
         for (auto it = reuse.begin(); it != reuse.end(); ++it)
             started.insert(it.key(), it.value());
         return ok(started);
@@ -3106,6 +3109,8 @@ QJsonObject McpDispatcher::opExport(const QJsonObject &args)
         extra.insert(it.key(), it.value());
     extra.insert(QStringLiteral("path"), info.absoluteFilePath());
     extra.insert(QStringLiteral("bytes"), QFile(info.absoluteFilePath()).size());
+    if (const QString url = workspace::fileUrl(info.absoluteFilePath()); !url.isEmpty())
+        extra.insert(QStringLiteral("url"), url);
     return ok(extra);
 }
 

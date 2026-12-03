@@ -41,6 +41,30 @@
                         {QStringLiteral("name"), stringProp(QStringLiteral("Filename hint (e.g. clip.mp4). Used only when path is omitted."))},
                         {QStringLiteral("path"), stringProp(QStringLiteral("Absolute write path — strongly recommended; parent folders are created"))}},
                        {QStringLiteral("data")}) },
+        // list_files and import_url: headless only (see headlessOnly() in McpCatalog.cpp).
+        { "list_files", "media", "List files in the workspace",
+          "Headless only. List one directory of the workspace: $DRIFT_WORKSPACE, else the folder "
+          "Drift was started in. dir is relative to the workspace (default its root); absolute "
+          "paths must lie inside it, and `..` or a symlink leading out is refused with bad_args. "
+          "glob filters file names (`*.mp4`, `clip_??.mov`); folders are always listed. Returns "
+          "{root, dir, entries:[{name, path, size, isDir, mtime}], truncated?}: path is absolute "
+          "and goes straight to import_media, mtime is ISO 8601 UTC. At most 1000 entries, "
+          "folders first.",
+          objectSchema({{QStringLiteral("dir"), stringProp(QStringLiteral("Folder relative to the workspace root (default the root)"))},
+                        {QStringLiteral("glob"), stringProp(QStringLiteral("Wildcard on file names, e.g. *.mp4"))}}),
+          true, false, true },
+        { "import_url", "media", "Download a file and import it",
+          "Headless only. Download an http(s) URL into <workspace>/downloads/ and import it into "
+          "the bin like import_media (import:false only downloads). Async: returns {job_id} at "
+          "once; poll get_job({id}) until active is false, or wait_idle. The result is {path, "
+          "name, bytes, url?, assets?:[ids]}; the new assets' probes may still be running, so "
+          "wait_idle({kinds:[\"probe\"]}) before reading their duration. cancel_job stops it. The "
+          "file name comes from name, else the server's Content-Disposition, else the URL path; an "
+          "existing file is never replaced (a -2, -3 suffix is added). Not undoable.",
+          objectSchema({{QStringLiteral("url"), stringProp(QStringLiteral("http:// or https:// URL"))},
+                        {QStringLiteral("name"), stringProp(QStringLiteral("File name to save as; sanitised, folders dropped"))},
+                        {QStringLiteral("import"), propWithDefault(boolProp(QStringLiteral("Import into the bin once downloaded")), true)}},
+                       {QStringLiteral("url")}) },
 
         { "load_project", "project", "Open a project file",
           "Load a .drift bundle or a JSON document from Save as JSON, replacing the open timeline. "

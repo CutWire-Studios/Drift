@@ -1750,10 +1750,28 @@ const QHash<QString, int> &opIndex()
     return k;
 }
 
+bool g_headlessOps = false;
+
+// Workspace file ops for an agent that has no filesystem of its own, only MCP: a container's
+// files are reachable through nothing else. The editor has native file dialogs and the agent
+// beside it has its own file tools, so in a window these stay out of the catalog — an approved
+// exception to GUI and MCP parity.
+bool headlessOnly(const Op &op)
+{
+    return qstrcmp(op.name, "list_files") == 0 || qstrcmp(op.name, "import_url") == 0;
+}
+
+bool opVisible(const Op &op)
+{
+    return g_headlessOps || !headlessOnly(op);
+}
+
 const Op *findOp(const QString &name)
 {
     const int i = opIndex().value(canonicalOp(name), -1);
-    return i < 0 ? nullptr : &ops().at(i);
+    if (i < 0 || !opVisible(ops().at(i)))
+        return nullptr;
+    return &ops().at(i);
 }
 
 QString matchKey(const QString &s)
@@ -1800,6 +1818,7 @@ QStringList undoExemptOps()
 {
     static const QStringList k = {
         QStringLiteral("import_media"),        QStringLiteral("import_media_bytes"),
+        QStringLiteral("import_url"),
         QStringLiteral("market_install"),      QStringLiteral("market_download"),
         QStringLiteral("market_cancel_download"), QStringLiteral("market_retry_download"),
         QStringLiteral("market_open"),
@@ -2114,7 +2133,7 @@ QJsonObject catalogPayload(const QJsonObject &args)
     for (const Box &box : boxes) {
         QJsonArray opEntries;
         for (const Op &op : ops()) {
-            if (qstrcmp(op.toolbox, box.name) != 0)
+            if (qstrcmp(op.toolbox, box.name) != 0 || !opVisible(op))
                 continue;
             if (brief)
                 opEntries.append(QString::fromUtf8(op.name));
@@ -2165,7 +2184,7 @@ QJsonObject toolboxPayload(const QString &name, const QStringList &only)
     QJsonArray unknown;
     if (only.isEmpty()) {
         for (const Op &op : ops()) {
-            if (key == QLatin1String(op.toolbox))
+            if (key == QLatin1String(op.toolbox) && opVisible(op))
                 tools.append(opTool(op));
         }
     } else {
@@ -2399,7 +2418,7 @@ QJsonArray toolboxDirectTools(const QString &name)
     const QString key = name.trimmed().toLower();
     QJsonArray tools;
     for (const Op &op : ops()) {
-        if (key == QLatin1String(op.toolbox))
+        if (key == QLatin1String(op.toolbox) && opVisible(op))
             tools.append(opTool(op));
     }
     return tools;
@@ -2416,7 +2435,17 @@ bool isHomepageTool(const QString &name)
 
 bool isKnownOp(const QString &name)
 {
-    return opIndex().contains(canonicalOp(name));
+    return findOp(name) != nullptr;
+}
+
+void setHeadlessOps(bool enabled)
+{
+    g_headlessOps = enabled;
+}
+
+bool headlessOps()
+{
+    return g_headlessOps;
 }
 
 bool isReadOnlyOp(const QString &name)
@@ -2439,13 +2468,21 @@ QJsonObject opInputSchema(const QString &name)
 
 QStringList opNames()
 {
-    static const QStringList k = [] {
+    static const QStringList all = [] {
         QStringList names;
         for (const Op &op : ops())
             names.append(QString::fromUtf8(op.name));
         return names;
     }();
-    return k;
+    static const QStringList windowed = [] {
+        QStringList names;
+        for (const Op &op : ops()) {
+            if (!headlessOnly(op))
+                names.append(QString::fromUtf8(op.name));
+        }
+        return names;
+    }();
+    return g_headlessOps ? all : windowed;
 }
 
 QStringList nearestStrings(const QString &needle, const QStringList &pool, int max)
@@ -2500,6 +2537,8 @@ QJsonObject searchOps(const QString &q, int limit, bool schema)
 
     QList<QPair<int, const Op *>> scored;
     for (const Op &op : ops()) {
+        if (!opVisible(op))
+            continue;
         const QString name = QString::fromUtf8(op.name);
         const QString toolbox = QString::fromUtf8(op.toolbox);
         const QString when = QString::fromUtf8(op.when).toLower();

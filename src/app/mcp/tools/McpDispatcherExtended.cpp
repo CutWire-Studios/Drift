@@ -30,6 +30,7 @@
 #include "app/mcp/tools/McpEffectAuthoring.h"
 #include "app/mcp/tools/McpProceduralAuthoring.h"
 #include "app/mcp/tools/McpProjectFolder.h"
+#include "app/mcp/tools/McpWorkspace.h"
 #include "core/project/sources/GeneratorKinds.h"
 #include "core/text/TextScriptPresets.h"
 #include "app/mcp/protocol/McpJson.h"
@@ -1310,8 +1311,20 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
             return err("bad_args", QStringLiteral("Could not create parent folder"));
         if (!m_controller->bin()->exportImage(index, QUrl::fromLocalFile(path)))
             return err("bad_args", QStringLiteral("Export refused"));
-        return ok({{QStringLiteral("index"), index}, {QStringLiteral("path"), path}});
+        QJsonObject result{{QStringLiteral("index"), index}, {QStringLiteral("path"), path}};
+        if (const QString url = workspace::fileUrl(path); !url.isEmpty())
+            result.insert(QStringLiteral("url"), url);
+        return ok(result);
     }
+
+    // Listed and reachable only in a headless process; checkOp refuses them elsewhere.
+    if (tool == QLatin1String("list_files"))
+        return workspace::listFiles(argString(args, QStringLiteral("dir")), argString(args, QStringLiteral("glob")));
+
+    if (tool == QLatin1String("import_url"))
+        return workspace::importUrl(m_controller, argString(args, QStringLiteral("url")),
+                                    argString(args, QStringLiteral("name")),
+                                    jsonBool(args.value(QStringLiteral("import")), true));
 
     if (tool == QLatin1String("import_media_bytes")) {
         AssetLibrary *lib = m_controller->assetLibrary();
