@@ -1074,13 +1074,11 @@ jobs:
           # Homebrew no longer bottles anything for Intel macOS, so its Qt would be built from
           # source (past the 6 h job limit). Intel takes the official Qt and the pinned FFmpeg
           # instead, the way the Windows job does.
-          # Disabled: the FFmpeg-Builds n7.1 release has no macos64 asset yet.
-          # - arch: x86_64
-          #   runner: macos-15-intel
-          #   skia_target: mac-x64
-          #   ort_pkg: onnxruntime.cpu.osx-x64-1.0.0.driftpkg
-          #   homebrew_qt: false
-          #   ffmpeg_platform: macos64
+          - arch: x86_64
+            runner: macos-15-intel
+            skia_target: mac-x64
+            ort_pkg: onnxruntime.cpu.osx-x64-1.0.0.driftpkg
+            homebrew_qt: false
     steps:
       - uses: actions/checkout@v4
 
@@ -1099,7 +1097,7 @@ jobs:
         env:
           HOMEBREW_NO_AUTO_UPDATE: 1
           HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1
-        run: brew install zstd openssl@3 sound-touch ninja ccache
+        run: brew install zstd openssl@3 sound-touch ninja ccache nasm pkgconf
 
       - name: Install Qt
         if: ${{ !matrix.homebrew_qt }}
@@ -1112,16 +1110,25 @@ jobs:
           modules: ${{ env.QT_MODULES }}
           cache: true
 
-      # Built by CutWire-Studios/CI-Builder's ffmpeg-macos64 workflow and mirrored to the n7.1
-      # release. Same pin and reason as the Linux and Windows jobs (see FFMPEG_TAG): Qt's FFmpeg
-      # backend brings its own libavcodec under the same names.
-      - name: Fetch pinned FFmpeg
+      # Same pin and reason as the Linux and Windows jobs (see FFMPEG_TAG): Qt's FFmpeg backend
+      # brings its own libavcodec under the same names. Built from source because FFmpeg-Builds
+      # has no macos64 asset; cached by tag and script revision.
+      - name: Restore pinned FFmpeg
         if: ${{ !matrix.homebrew_qt }}
+        id: ffmpeg-cache
+        uses: actions/cache@v4
+        with:
+          path: .deps/ffmpeg
+          key: v1-ffmpeg-macos-${{ matrix.arch }}-${{ env.FFMPEG_TAG }}-${{ hashFiles('third_party/build-ffmpeg-macos.sh') }}
+
+      # meson is dav1d's only build system; it goes in a virtualenv like the other Python tools.
+      - name: Build pinned FFmpeg
+        if: ${{ !matrix.homebrew_qt && steps.ffmpeg-cache.outputs.cache-hit != 'true' }}
         run: |
-          rm -rf "${GITHUB_WORKSPACE}/.deps/ffmpeg"
-          mkdir -p "${GITHUB_WORKSPACE}/.deps/ffmpeg"
-          curl -fsSL "https://github.com/${FFMPEG_REPO}/releases/download/${FFMPEG_TAG}/ffmpeg-${FFMPEG_TAG}-${{ matrix.ffmpeg_platform }}-gpl-shared.tar.xz" \
-            | tar -xJf - --strip-components=1 -C "${GITHUB_WORKSPACE}/.deps/ffmpeg"
+          python3 -m venv "${RUNNER_TEMP}/meson-venv"
+          "${RUNNER_TEMP}/meson-venv/bin/pip" install --quiet meson
+          PATH="${RUNNER_TEMP}/meson-venv/bin:${PATH}" OUT_DIR="${GITHUB_WORKSPACE}/.deps/ffmpeg" \
+            third_party/build-ffmpeg-macos.sh
           test -x "${GITHUB_WORKSPACE}/.deps/ffmpeg/bin/ffmpeg"
 
       # Same content, same reason, same layout as the tests.yml macOS job.

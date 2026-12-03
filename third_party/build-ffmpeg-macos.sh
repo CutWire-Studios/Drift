@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# Builds the shared FFmpeg the Intel macOS package links against official Qt, with the same
+# layout as the FFmpeg-Builds gpl-shared archives the Linux and Windows jobs download
+# ({bin,include,lib} under one prefix), so the rest of the macOS job treats it the same way.
+#
+# Why a source build: Homebrew no longer bottles anything for Intel macOS, and the pinned
+# FFmpeg-Builds release has no macos64 asset. FFmpeg is pinned to the tag official Qt's FFmpeg
+# backend is built against, because the bundle ships one libavcodec under the install names Qt's
+# own copies use (see scripts/package-macos.sh --ffmpeg-dir).
+#
+# x264, dav1d and vid.stab are linked statically into the FFmpeg dylibs, so the bundle gains no
+# extra libraries. They are the same set as the Android build: x264 for the exporter's default
+# H.264 preset, dav1d for software AV1 decode (FFmpeg's native av1 decoder is a hwaccel shell)
+# and vid.stab for clip stabilization. VideoToolbox gives the H.264/HEVC hardware encoders.
+# The exporter probes the other encoders it knows by name, so those are left out of its list.
+#
+# Usage: third_party/build-ffmpeg-macos.sh
+#
+# Environment:
+#   FFMPEG_TAG  FFmpeg tag to build (default n7.1, the FFMPEG_TAG pin in package.yml)
+#   OUT_DIR     install prefix (default third_party/prebuilt/ffmpeg/macos-<arch>)
+#   JOBS        make parallelism (default: hw.ncpu)
+#
+# Needs nasm, meson, ninja, cmake and pkg-config on PATH.
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+FFMPEG_TAG="${FFMPEG_TAG:-n7.1}"
+OUT="${OUT_DIR:-$HERE/prebuilt/ffmpeg/macos-$(uname -m)}"
+JOBS="${JOBS:-$(sysctl -n hw.ncpu)}"
+
+X264_TAG="stable"
+DAV1D_TAG="1.5.4"
+VIDSTAB_TAG="v1.1.1"
+
+# Matches CMAKE_OSX_DEPLOYMENT_TARGET in the root CMakeLists. Without it every object is built for
+# the runner's macOS, and the dylibs refuse to load on the older releases Drift still supports.
+export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-12.0}"
+
+for tool in nasm meson ninja cmake pkg-config; do
+  command -v "$tool" >/dev/null || { echo "$tool is required" >&2; exit 1; }
+done
+
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+SRC="$WORK/src"
+# The static dependencies install here, not into OUT, so OUT holds only what ships.
+DEPS="$WORK/deps"
+mkdir -p "$SRC" "$DEPS"
+
+clone() { # clone <url> <tag> <dir>
+  git clone --depth 1 --branch "$2" "$1" "$SRC/$3"
+}
+
+# --- x264 --------------------------------------------------------------------
+clone https://code.videolan.org/videolan/x264.git "$X264_TAG" x264
+( cd "$SRC/x264"
+  ./configure --prefix="$DEPS" --enable-static --enable-pic --disable-cli --disable-opencl
+  make -j"$JOBS" && make install )
+
+# --- dav1d -------------------------------------------------------------------
+clone https://code.videolan.org/videolan/dav1d.git "$DAV1D_TAG" dav1d
+meson setup "$SRC/dav1d/build" "$SRC/dav1d" \
+  --prefix="$DEPS" --libdir=lib --buildtype=release --default-library=static \
+  -Denable_tools=false -Denable_tests=false
+ninja -C "$SRC/dav1d/build" install
+
+# --- vid.stab ----------------------------------------------------------------
+# OpenMP off: Apple clang has no libomp, and the filter runs on a worker thread anyway.
+# CMAKE_POLICY_VERSION_MINIMUM because its CMakeLists still asks for 2.8, which CMake 4 rejects.
+clone https://github.com/georgmartius/vid.stab.git "$VIDSTAB_TAG" vid.stab
+cmake -S "$SRC/vid.stab" -B "$SRC/vid.stab/build" -G Ninja \
+  -DCMAKE_INSTALL_PREFIX="$DEPS" -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+  -DBUILD_SHARED_LIBS=OFF -DUSE_OMP=OFF
+cmake --build "$SRC/vid.stab/build" --target install
+
+# --- FFmpeg ------------------------------------------------------------------
+# --install-name-dir=@rpath gives the dylibs the install names official Qt's FFmpeg copies have
+# (@rpath/libavcodec.61.dylib), which is what lets package-macos.sh swap them in place. The rpath
+# on the programs is for bin/ffmpeg, which the tests run straight out of OUT.
+# --pkg-config-flags=--static pulls in the static dependencies' private libraries (libc++ for
+# vid.stab, pthread for dav1d) when they are linked into the dylibs.
+clone https://git.ffmpeg.org/ffmpeg.git "$FFMPEG_TAG" ffmpeg
+rm -rf "$OUT"
+( cd "$SRC/ffmpeg"
+  PKG_CONFIG_LIBDIR="$DEPS/lib/pkgconfig" ./configure \
+    --prefix="$OUT" \
+    --install-name-dir='@rpath' \
+    --extra-ldexeflags='-Wl,-rpath,@executable_path/../lib' \
+    --pkg-config-flags=--static \
+    --enable-shared --disable-static \
+    --enable-gpl --enable-version3 --enable-libx264 --enable-libdav1d --enable-libvidstab \
+    --enable-videotoolbox --enable-audiotoolbox \
+    --extra-cflags="-I$DEPS/include" --extra-ldflags="-L$DEPS/lib" \
+    --disable-doc --disable-ffplay --disable-avdevice \
+    --disable-sdl2 --disable-xlib --disable-libxcb \
+    --enable-avfilter --enable-swscale --enable-swresample
+  make -j"$JOBS" && make install )
+
+"$OUT/bin/ffmpeg" -hide_banner -version | head -n 1
