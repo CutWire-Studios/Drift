@@ -22,7 +22,10 @@ void main() {
     }
     float aspect = u_resolution.x / u_resolution.y;
     float t = u_time * speed;
-    float phase = glyphPhase * h21(vec2(driftGlyphSeed(uv), 3.1)) * 6.2831853;
+    // The phase must vary smoothly: a per-glyph jump in the displacement field tears the text
+    // into blocks at glyph edges and between the fallback columns.
+    float letters = u_glyphCounts.w > 0.5 ? max(u_glyphCounts.x, 1.0) : 16.0;
+    float phase = glyphPhase * uv.x * letters * 3.1415927;
     vec2 p = uv * vec2(aspect, 1.0) * frequency;
     vec2 wave = vec2(sin(p.y * 1.7 + t * 1.3 + phase), sin(p.x * 1.1 - t + phase * 0.7));
     vec2 nz = vec2(fbm(p * 0.8 + vec2(t * 0.4, 0.0)), fbm(p * 0.8 + vec2(5.2, -t * 0.4))) * 2.0 - 1.0;
