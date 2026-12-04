@@ -3174,6 +3174,13 @@ qt_add_qml_module(drift
         ${DRIFT_LUCIDE_ICONS}
 )
 
+# qmlcachegen 6.12.0 segfaults in its AOT lookup validation (QQmlJSLookupSignaturesRecorder::cantDesync)
+# when a function reads a FINAL QVariantMap property into a local and tests `!x || !x.field`. The
+# validation code is new in 6.12 and the flag does not exist before it, so this keeps 6.11's output.
+if(Qt6Qml_VERSION VERSION_GREATER_EQUAL 6.12)
+    set_property(TARGET drift APPEND PROPERTY QT_QMLCACHEGEN_ARGUMENTS --no-aot-validation)
+endif()
+
 if(DRIFT_QML_PREVIEWS AND NOT ANDROID AND NOT EMSCRIPTEN)
     file(GLOB_RECURSE DRIFT_QML_PREVIEW_FIXTURES CONFIGURE_DEPENDS
         RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" src/qml/*_Preview.qml)
