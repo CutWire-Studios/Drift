@@ -190,13 +190,14 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
         if (line.startsWith(QLatin1Char('*'))) {
             const QString comment = line.mid(1).trimmed();
 
+            // Same 1-240 range VegasReader accepts; anything else keeps the current rate.
             if (comment.startsWith(QLatin1String("FPS:"), Qt::CaseInsensitive)) {
                 const double parsedFps = comment.mid(4).trimmed().toDouble();
-                if (parsedFps > 0.0)
+                if (parsedFps >= 1.0 && parsedFps <= 240.0)
                     fps = parsedFps;
             } else if (comment.startsWith(QLatin1String("TIMEBASE:"), Qt::CaseInsensitive)) {
                 const double parsedFps = comment.mid(9).trimmed().toDouble();
-                if (parsedFps > 0.0)
+                if (parsedFps >= 1.0 && parsedFps <= 240.0)
                     fps = parsedFps;
             } else if (comment.startsWith(QLatin1String("FROM CLIP NAME:"), Qt::CaseInsensitive)) {
                 if (!events.isEmpty())

@@ -301,6 +301,7 @@ private slots:
     void kdenliveIgnoresOutOfRangeFrameRate();
     void kdenliveIgnoresOutOfRangeWarpSpeed();
     void otioIgnoresOutOfRangeTimes();
+    void edlIgnoresOutOfRangeFrameRate();
     void zipRejectsCentralDirectoryPastEnd();
 };
 
@@ -3151,6 +3152,20 @@ void CoreTest::otioIgnoresOutOfRangeTimes()
         }
     }
     QVERIFY(sawOk);
+}
+
+void CoreTest::edlIgnoresOutOfRangeFrameRate()
+{
+    // "* FPS: 1e300" reached qRound(), which cannot represent it.
+    const QByteArray edl =
+        "TITLE: t\n"
+        "FCM: NON-DROP FRAME\n"
+        "* FPS: 1e300\n"
+        "001  AX  V  C        00:00:00:00 00:00:05:00 00:00:00:00 00:00:05:00\n"
+        "* FROM CLIP NAME: First\n";
+    const auto proj = drift::edl::readProjectData(edl, QString(), nullptr);
+    QVERIFY2(proj.has_value(), proj ? "" : qPrintable(proj.error()));
+    QCOMPARE(proj->fps(), 24);
 }
 
 void CoreTest::zipRejectsCentralDirectoryPastEnd()
