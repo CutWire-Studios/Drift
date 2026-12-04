@@ -83,11 +83,11 @@ void parseDefinitionJson(const QByteArray &jsonData, MogrtTemplate &tmpl)
     if (seqObj.contains(QStringLiteral("height")) && seqObj.value(QStringLiteral("height")).toInt() > 0)
         tmpl.height = seqObj.value(QStringLiteral("height")).toInt();
 
-    // FPS / Timebase
+    // FPS / Timebase. Clamped before the int cast: a double outside int's range is UB.
     if (seqObj.contains(QStringLiteral("fps")) && seqObj.value(QStringLiteral("fps")).toDouble() > 0)
-        tmpl.fps = qBound(1, static_cast<int>(seqObj.value(QStringLiteral("fps")).toDouble()), 120);
+        tmpl.fps = static_cast<int>(qBound(1.0, seqObj.value(QStringLiteral("fps")).toDouble(), 120.0));
     else if (seqObj.contains(QStringLiteral("framerate")) && seqObj.value(QStringLiteral("framerate")).toDouble() > 0)
-        tmpl.fps = qBound(1, static_cast<int>(seqObj.value(QStringLiteral("framerate")).toDouble()), 120);
+        tmpl.fps = static_cast<int>(qBound(1.0, seqObj.value(QStringLiteral("framerate")).toDouble(), 120.0));
 
     // Duration
     if (seqObj.contains(QStringLiteral("duration"))) {

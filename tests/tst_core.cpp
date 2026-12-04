@@ -303,6 +303,7 @@ private slots:
     void otioIgnoresOutOfRangeTimes();
     void edlIgnoresOutOfRangeFrameRate();
     void resolveIgnoresOutOfRangeFrameRates();
+    void mogrtClampsOutOfRangeFrameRate();
     void zipRejectsCentralDirectoryPastEnd();
 };
 
@@ -3196,6 +3197,20 @@ void CoreTest::resolveIgnoresOutOfRangeFrameRates()
     for (const InterchangeIssue &issue : report.issues)
         assumed = assumed || (issue.category == QStringLiteral("format") && issue.message.contains(QStringLiteral("24 fps")));
     QVERIFY(assumed);
+}
+
+void CoreTest::mogrtClampsOutOfRangeFrameRate()
+{
+    // static_cast<int>(1e300) ran before the clamp.
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString mogrt = dir.filePath(QStringLiteral("fast.mogrt"));
+    QVERIFY(writeStoredZip(mogrt, {{QStringLiteral("definition.json"),
+                                    QByteArray("{\"name\":\"Fast\",\"fps\":1e300,\"duration\":3}")}}));
+    drift::mogrt::MogrtTemplate tmpl;
+    const auto analyzed = drift::mogrt::analyzeTemplate(mogrt, &tmpl, nullptr);
+    QVERIFY2(analyzed.has_value(), analyzed ? "" : qPrintable(analyzed.error()));
+    QCOMPARE(tmpl.fps, 120);
 }
 
 void CoreTest::zipRejectsCentralDirectoryPastEnd()
