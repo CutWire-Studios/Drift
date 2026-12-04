@@ -125,17 +125,18 @@ Expected<QList<Entry>> readEntries(QFile &file)
     }
 
     if (!file.seek(eocdPos))
-        return {};
+        return std::unexpected(QObject::tr("Not a valid ZIP archive"));
 
     const QByteArray eocdData = file.read(22);
     if (eocdData.size() < 22)
-        return {};
+        return std::unexpected(QObject::tr("Not a valid ZIP archive"));
 
     const quint16 totalEntries = readU16(eocdData.constData() + 10);
     const quint32 cdOffset = readU32(eocdData.constData() + 16);
 
-    if (!file.seek(cdOffset))
-        return {};
+    // The central directory sits before the end record; QFile::seek() past the end succeeds.
+    if (cdOffset > eocdPos || !file.seek(cdOffset))
+        return std::unexpected(QObject::tr("Not a valid ZIP archive"));
 
     QList<Entry> entries;
     entries.reserve(totalEntries);

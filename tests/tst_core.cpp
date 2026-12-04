@@ -298,6 +298,7 @@ private slots:
     void otioIgnoresOutOfRangeFrameRate();
     void zipRejectsEntryLargerThanFile();
     void zipTruncatedDeflateTerminates();
+    void zipRejectsCentralDirectoryPastEnd();
 };
 
 void CoreTest::timeConversion()
@@ -3072,6 +3073,26 @@ void CoreTest::zipTruncatedDeflateTerminates()
     const auto tmpl = drift::mogrt::readTemplate(path, dir.filePath(QStringLiteral("out")));
     QVERIFY2(tmpl.has_value(), tmpl ? "" : qPrintable(tmpl.error()));
     QCOMPARE(tmpl->title, QStringLiteral("truncated"));
+}
+
+void CoreTest::zipRejectsCentralDirectoryPastEnd()
+{
+    // QFile::seek() past the end succeeds, so a bogus central directory offset read as an empty archive.
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath(QStringLiteral("bad-cd.zip"));
+    QVERIFY(writeStoredZip(path, {{QStringLiteral("a.txt"), QByteArray("hello")}}));
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::ReadWrite));
+    // The end record is the last 22 bytes (no comment); its central directory offset is at +16.
+    QVERIFY(file.seek(file.size() - 22 + 16));
+    QCOMPARE(file.write(QByteArray::fromHex("00000010")), qint64(4));
+    file.close();
+
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const auto entries = drift::zip::readEntries(file);
+    QVERIFY(!entries.has_value());
+    QVERIFY(!entries.error().isEmpty());
 }
 
 void CoreTest::vectorClipIsSyntheticOnGraphicTracks()
