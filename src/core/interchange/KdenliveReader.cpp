@@ -1,5 +1,6 @@
 #include "core/interchange/KdenliveReader.h"
 
+#include "core/animation/SpeedCurve.h"
 #include "core/project/clip/Clip.h"
 #include "core/project/media/MediaAsset.h"
 #include "core/project/Project.h"
@@ -379,9 +380,10 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
         if (profileEl.hasAttribute(QStringLiteral("height")) && profileEl.attribute(QStringLiteral("height")).toInt() > 0)
             height = profileEl.attribute(QStringLiteral("height")).toInt();
 
+        // Same 1-240 range VegasReader accepts; anything else keeps the 30 fps default.
         double num = profileEl.attribute(QStringLiteral("frame_rate_num")).toDouble();
         double den = profileEl.attribute(QStringLiteral("frame_rate_den")).toDouble();
-        if (num > 0 && den > 0) {
+        if (num > 0 && den > 0 && num / den >= 1.0 && num / den <= 240.0) {
             fps = num / den;
         }
     }
@@ -558,7 +560,9 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
             bool ok = false;
             const double prefixSpeed = colon > 0 ? prod.resource.left(colon).toDouble(&ok) : 0.0;
             const double speed = warpSpeed.isEmpty() ? (ok ? prefixSpeed : 1.0) : warpSpeed.toDouble();
-            if (speed != 0.0)
+            // Beyond the speed curve's 100x limit (or not finite) the in/out and duration products
+            // overflow llround, so such a speed is ignored like an unparseable one.
+            if (speed != 0.0 && qAbs(speed) <= kMaxCurveSpeed)
                 prod.speed = speed;
             if (!warpResource.isEmpty())
                 prod.resource = warpResource;

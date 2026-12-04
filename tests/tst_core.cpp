@@ -298,6 +298,8 @@ private slots:
     void otioIgnoresOutOfRangeFrameRate();
     void zipRejectsEntryLargerThanFile();
     void zipTruncatedDeflateTerminates();
+    void kdenliveIgnoresOutOfRangeFrameRate();
+    void kdenliveIgnoresOutOfRangeWarpSpeed();
     void zipRejectsCentralDirectoryPastEnd();
 };
 
@@ -3073,6 +3075,44 @@ void CoreTest::zipTruncatedDeflateTerminates()
     const auto tmpl = drift::mogrt::readTemplate(path, dir.filePath(QStringLiteral("out")));
     QVERIFY2(tmpl.has_value(), tmpl ? "" : qPrintable(tmpl.error()));
     QCOMPARE(tmpl->title, QStringLiteral("truncated"));
+}
+
+void CoreTest::kdenliveIgnoresOutOfRangeFrameRate()
+{
+    // 1e300 / 1e-300 is inf, which qRound() cannot represent.
+    const QByteArray mlt = R"(<mlt LC_NUMERIC="C">
+  <profile width="1920" height="1080" frame_rate_num="1e300" frame_rate_den="1e-300"/>
+  <chain id="chain0" out="49"><property name="resource">/tmp/a.mp4</property></chain>
+  <playlist id="playlist0"><property name="shotcut:video">1</property><entry producer="chain0" in="0" out="49"/></playlist>
+  <tractor id="tractor0"><track producer="playlist0"/></tractor>
+</mlt>)";
+    const auto proj = drift::kdenlive::readProjectData(mlt, QString(), nullptr);
+    QVERIFY2(proj.has_value(), proj ? "" : qPrintable(proj.error()));
+    QCOMPARE(proj->fps(), 30);
+}
+
+void CoreTest::kdenliveIgnoresOutOfRangeWarpSpeed()
+{
+    // A timewarp speed of 1e300 made llround(duration * speed) overflow.
+    const QByteArray mlt = R"(<mlt LC_NUMERIC="C">
+  <profile width="1920" height="1080" frame_rate_num="25" frame_rate_den="1"/>
+  <producer id="producer0" out="49">
+    <property name="resource">1e300:/tmp/a.mp4</property>
+    <property name="mlt_service">timewarp</property>
+    <property name="warp_speed">1e300</property>
+  </producer>
+  <playlist id="playlist0"><property name="shotcut:video">1</property><entry producer="producer0" in="0" out="49"/></playlist>
+  <tractor id="tractor0"><track producer="playlist0"/></tractor>
+</mlt>)";
+    const auto proj = drift::kdenlive::readProjectData(mlt, QString(), nullptr);
+    QVERIFY2(proj.has_value(), proj ? "" : qPrintable(proj.error()));
+    QCOMPARE(proj->tracks().size(), 1);
+    QCOMPARE(proj->tracks()[0].clips.size(), 1);
+    const drift::Clip &clip = proj->tracks()[0].clips[0];
+    QCOMPARE(clip.speed, 1.0);
+    QCOMPARE(clip.srcIn, drift::TimeUs(0));
+    QCOMPARE(clip.srcOut, clip.timelineDuration);
+    QCOMPARE(clip.timelineDuration, drift::TimeUs(2000000));
 }
 
 void CoreTest::zipRejectsCentralDirectoryPastEnd()
