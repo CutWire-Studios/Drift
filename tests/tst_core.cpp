@@ -302,6 +302,7 @@ private slots:
     void kdenliveIgnoresOutOfRangeWarpSpeed();
     void otioIgnoresOutOfRangeTimes();
     void edlIgnoresOutOfRangeFrameRate();
+    void resolveIgnoresOutOfRangeFrameRates();
     void zipRejectsCentralDirectoryPastEnd();
 };
 
@@ -3166,6 +3167,35 @@ void CoreTest::edlIgnoresOutOfRangeFrameRate()
     const auto proj = drift::edl::readProjectData(edl, QString(), nullptr);
     QVERIFY2(proj.has_value(), proj ? "" : qPrintable(proj.error()));
     QCOMPARE(proj->fps(), 24);
+}
+
+void CoreTest::resolveIgnoresOutOfRangeFrameRates()
+{
+    using drift::interchange::InterchangeIssue;
+    // FCPXML: a 1 µs frameDuration means 1,000,000 fps.
+    const QByteArray xml = R"(<?xml version="1.0"?>
+<fcpxml version="1.10">
+  <resources><format id="r1" frameDuration="1/1000000s" width="1920" height="1080"/></resources>
+  <library><event name="e"><project name="p"><sequence format="r1"><spine/></sequence></project></event></library>
+</fcpxml>)";
+    const auto fcpxml = drift::resolve::readFcpxmlData(xml, QString(), nullptr);
+    QVERIFY2(fcpxml.has_value(), fcpxml ? "" : qPrintable(fcpxml.error()));
+    QCOMPARE(fcpxml->fps(), 24);
+
+    // DRP: TimelineFrameRate 1e300 reached qRound(), which cannot represent it.
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString drp = dir.filePath(QStringLiteral("p.drp"));
+    QVERIFY(writeStoredZip(drp, {{QStringLiteral("project.xml"),
+                                  QByteArray("<Project><TimelineFrameRate>1e300</TimelineFrameRate></Project>")}}));
+    drift::interchange::InterchangeReport report;
+    const auto proj = drift::resolve::readDrpArchive(drp, &report);
+    QVERIFY2(proj.has_value(), proj ? "" : qPrintable(proj.error()));
+    QCOMPARE(proj->fps(), 24);
+    bool assumed = false;
+    for (const InterchangeIssue &issue : report.issues)
+        assumed = assumed || (issue.category == QStringLiteral("format") && issue.message.contains(QStringLiteral("24 fps")));
+    QVERIFY(assumed);
 }
 
 void CoreTest::zipRejectsCentralDirectoryPastEnd()
