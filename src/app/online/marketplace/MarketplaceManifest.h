@@ -19,13 +19,13 @@ class MarketTransport;
 class MarketplaceManifest : public QObject
 {
     Q_OBJECT
-    Q_PROPERTY(QVariantList pages READ pages NOTIFY changed)
-    Q_PROPERTY(QVariantMap features READ features NOTIFY changed)
-    Q_PROPERTY(QVariantMap sources READ sources NOTIFY changed)
-    Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged)
-    Q_PROPERTY(QString error READ error NOTIFY errorChanged)
-    Q_PROPERTY(bool offline READ offline NOTIFY errorChanged)
-    Q_PROPERTY(int revision READ revision NOTIFY changed)
+    Q_PROPERTY(QVariantList pages READ pages NOTIFY changed FINAL)
+    Q_PROPERTY(QVariantMap features READ features NOTIFY changed FINAL)
+    Q_PROPERTY(QVariantMap sources READ sources NOTIFY changed FINAL)
+    Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged FINAL)
+    Q_PROPERTY(QString error READ error NOTIFY errorChanged FINAL)
+    Q_PROPERTY(bool offline READ offline NOTIFY errorChanged FINAL)
+    Q_PROPERTY(int revision READ revision NOTIFY changed FINAL)
 
 public:
     static constexpr int kSupportedSchema = 1;

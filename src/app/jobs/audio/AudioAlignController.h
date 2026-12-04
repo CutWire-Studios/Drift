@@ -21,9 +21,9 @@ class AppController;
 class AudioAlignController : public QObject
 {
     Q_OBJECT
-    Q_PROPERTY(bool running READ running NOTIFY runningChanged)
-    Q_PROPERTY(double progress READ progress NOTIFY progressChanged)
-    Q_PROPERTY(QString status READ status NOTIFY statusChanged)
+    Q_PROPERTY(bool running READ running NOTIFY runningChanged FINAL)
+    Q_PROPERTY(double progress READ progress NOTIFY progressChanged FINAL)
+    Q_PROPERTY(QString status READ status NOTIFY statusChanged FINAL)
 
 public:
     // What a ducking pass was asked for. detect is "auto", "level" or "voice".

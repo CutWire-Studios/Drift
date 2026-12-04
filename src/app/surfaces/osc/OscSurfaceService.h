@@ -14,13 +14,13 @@ namespace drift {
 // Control layouts can be bound with learn. Feedback goes back to the last sender.
 class OscSurfaceService : public QObject {
     Q_OBJECT
-    Q_PROPERTY(bool enabled READ enabled WRITE setEnabled NOTIFY changed)
-    Q_PROPERTY(int port READ port WRITE setPort NOTIFY changed)
-    Q_PROPERTY(int feedbackPort READ feedbackPort WRITE setFeedbackPort NOTIFY changed)
+    Q_PROPERTY(bool enabled READ enabled WRITE setEnabled NOTIFY changed FINAL)
+    Q_PROPERTY(int port READ port WRITE setPort NOTIFY changed FINAL)
+    Q_PROPERTY(int feedbackPort READ feedbackPort WRITE setFeedbackPort NOTIFY changed FINAL)
     // One host or CIDR range per line. Empty accepts the local network only.
-    Q_PROPERTY(QString allowedHosts READ allowedHosts WRITE setAllowedHosts NOTIFY changed)
+    Q_PROPERTY(QString allowedHosts READ allowedHosts WRITE setAllowedHosts NOTIFY changed FINAL)
     // Empty while listening, else why it is not.
-    Q_PROPERTY(QString error READ error NOTIFY changed)
+    Q_PROPERTY(QString error READ error NOTIFY changed FINAL)
 
 public:
     static constexpr const char *kDeviceId = "osc";

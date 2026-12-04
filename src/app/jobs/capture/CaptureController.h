@@ -23,9 +23,9 @@ class AppController;
 class CaptureController : public QObject
 {
     Q_OBJECT
-    Q_PROPERTY(bool recording READ recording NOTIFY recordingChanged)
-    Q_PROPERTY(double recordedSeconds READ recordedSeconds NOTIFY recordedSecondsChanged)
-    Q_PROPERTY(QString status READ status NOTIFY statusChanged)
+    Q_PROPERTY(bool recording READ recording NOTIFY recordingChanged FINAL)
+    Q_PROPERTY(double recordedSeconds READ recordedSeconds NOTIFY recordedSecondsChanged FINAL)
+    Q_PROPERTY(QString status READ status NOTIFY statusChanged FINAL)
 
 public:
     explicit CaptureController(AppController *app, QObject *parent = nullptr);

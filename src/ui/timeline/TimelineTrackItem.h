@@ -57,24 +57,24 @@ class TimelineTrackItem : public QQuickItem
 {
     Q_OBJECT
 
-    Q_PROPERTY(TimelineViewState *viewState READ viewState WRITE setViewState NOTIFY viewStateChanged)
-    Q_PROPERTY(QObject *clipsModel READ clipsModel WRITE setClipsModel NOTIFY clipsModelChanged)
-    Q_PROPERTY(int trackIndex READ trackIndex WRITE setTrackIndex NOTIFY trackChanged)
-    Q_PROPERTY(QString trackType READ trackType WRITE setTrackType NOTIFY trackChanged)
-    Q_PROPERTY(int clipDisplay READ clipDisplay WRITE setClipDisplay NOTIFY trackChanged)
-    Q_PROPERTY(bool trackDimmed READ trackDimmed WRITE setTrackDimmed NOTIFY trackChanged)
-    Q_PROPERTY(bool showChannelWaveforms READ showChannelWaveforms WRITE setShowChannelWaveforms NOTIFY trackChanged)
-    Q_PROPERTY(QObject *editor READ editor WRITE setEditor NOTIFY servicesChanged)
-    Q_PROPERTY(QObject *assets READ assets WRITE setAssets NOTIFY servicesChanged)
-    Q_PROPERTY(QObject *haptics READ haptics WRITE setHaptics NOTIFY servicesChanged)
-    Q_PROPERTY(QAbstractItemModel *activeClips READ activeClips CONSTANT)
-    Q_PROPERTY(bool dragging READ dragging NOTIFY draggingChanged)
+    Q_PROPERTY(TimelineViewState *viewState READ viewState WRITE setViewState NOTIFY viewStateChanged FINAL)
+    Q_PROPERTY(QObject *clipsModel READ clipsModel WRITE setClipsModel NOTIFY clipsModelChanged FINAL)
+    Q_PROPERTY(int trackIndex READ trackIndex WRITE setTrackIndex NOTIFY trackChanged FINAL)
+    Q_PROPERTY(QString trackType READ trackType WRITE setTrackType NOTIFY trackChanged FINAL)
+    Q_PROPERTY(int clipDisplay READ clipDisplay WRITE setClipDisplay NOTIFY trackChanged FINAL)
+    Q_PROPERTY(bool trackDimmed READ trackDimmed WRITE setTrackDimmed NOTIFY trackChanged FINAL)
+    Q_PROPERTY(bool showChannelWaveforms READ showChannelWaveforms WRITE setShowChannelWaveforms NOTIFY trackChanged FINAL)
+    Q_PROPERTY(QObject *editor READ editor WRITE setEditor NOTIFY servicesChanged FINAL)
+    Q_PROPERTY(QObject *assets READ assets WRITE setAssets NOTIFY servicesChanged FINAL)
+    Q_PROPERTY(QObject *haptics READ haptics WRITE setHaptics NOTIFY servicesChanged FINAL)
+    Q_PROPERTY(QAbstractItemModel *activeClips READ activeClips CONSTANT FINAL)
+    Q_PROPERTY(bool dragging READ dragging NOTIFY draggingChanged FINAL)
     // Touch only: a clip is picked up (held, or being dragged). The panel stops panning for it.
-    Q_PROPERTY(bool lifted READ lifted NOTIFY draggingChanged)
-    Q_PROPERTY(bool lastPressTouch READ lastPressTouch NOTIFY lastPressTouchChanged)
-    Q_PROPERTY(QPointF dragPointer READ dragPointer NOTIFY dragPointerChanged)
-    Q_PROPERTY(QString hoverToolTip READ hoverToolTip NOTIFY hoverToolTipChanged)
-    Q_PROPERTY(QRectF hoverToolTipRect READ hoverToolTipRect NOTIFY hoverToolTipChanged)
+    Q_PROPERTY(bool lifted READ lifted NOTIFY draggingChanged FINAL)
+    Q_PROPERTY(bool lastPressTouch READ lastPressTouch NOTIFY lastPressTouchChanged FINAL)
+    Q_PROPERTY(QPointF dragPointer READ dragPointer NOTIFY dragPointerChanged FINAL)
+    Q_PROPERTY(QString hoverToolTip READ hoverToolTip NOTIFY hoverToolTipChanged FINAL)
+    Q_PROPERTY(QRectF hoverToolTipRect READ hoverToolTipRect NOTIFY hoverToolTipChanged FINAL)
 
 public:
     explicit TimelineTrackItem(QQuickItem *parent = nullptr);

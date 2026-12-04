@@ -26,7 +26,7 @@ class MarketTransport;
 class CommunityInstaller : public QObject
 {
     Q_OBJECT
-    Q_PROPERTY(int revision READ revision NOTIFY revisionChanged)
+    Q_PROPERTY(int revision READ revision NOTIFY revisionChanged FINAL)
 
 public:
     // Installs the file at `path`. Returns the id the item has in its catalog (empty when the

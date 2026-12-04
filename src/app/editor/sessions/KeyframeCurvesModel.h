@@ -19,28 +19,28 @@ class KeyframeCurvesModel : public QObject
 {
     Q_OBJECT
 
-    Q_PROPERTY(KeyframeRowsModel *rowsModel READ rowsModel WRITE setRowsModel NOTIFY rowsModelChanged)
-    Q_PROPERTY(KeyframeSelection *selection READ selection WRITE setSelection NOTIFY selectionChanged)
+    Q_PROPERTY(KeyframeRowsModel *rowsModel READ rowsModel WRITE setRowsModel NOTIFY rowsModelChanged FINAL)
+    Q_PROPERTY(KeyframeSelection *selection READ selection WRITE setSelection NOTIFY selectionChanged FINAL)
     // Series maps as KeyframeCurves::toMap gives them, each on its own axis (`valueMin`..`valueMax`), in
     // place of the ones the rows produce. Set to a list (even an empty one) to replace the rows.
-    Q_PROPERTY(QVariantList externalSeries READ externalSeries WRITE setExternalSeries NOTIFY externalSeriesChanged)
-    Q_PROPERTY(bool normalize READ normalize WRITE setNormalize NOTIFY inputsChanged)
-    Q_PROPERTY(QVariantMap curveShown READ curveShown WRITE setCurveShown NOTIFY inputsChanged)
-    Q_PROPERTY(QString focusedProp READ focusedProp WRITE setFocusedProp NOTIFY changed)
-    Q_PROPERTY(QString focusedTrack READ focusedTrack WRITE setFocusedTrack NOTIFY changed)
-    Q_PROPERTY(qreal graphMargin READ graphMargin WRITE setGraphMargin NOTIFY layoutChanged)
-    Q_PROPERTY(qreal viewHeight READ viewHeight WRITE setViewHeight NOTIFY layoutChanged)
-    Q_PROPERTY(qreal graphHeight READ graphHeight NOTIFY layoutChanged)
-    Q_PROPERTY(qreal vMin READ vMin NOTIFY changed)
-    Q_PROPERTY(qreal vMax READ vMax NOTIFY changed)
-    Q_PROPERTY(bool frozen READ frozen WRITE setFrozen NOTIFY changed)
-    Q_PROPERTY(QVariantList series READ series NOTIFY changed)
-    Q_PROPERTY(int count READ count NOTIFY changed)
-    Q_PROPERTY(int focusedIndex READ focusedIndex NOTIFY changed)
+    Q_PROPERTY(QVariantList externalSeries READ externalSeries WRITE setExternalSeries NOTIFY externalSeriesChanged FINAL)
+    Q_PROPERTY(bool normalize READ normalize WRITE setNormalize NOTIFY inputsChanged FINAL)
+    Q_PROPERTY(QVariantMap curveShown READ curveShown WRITE setCurveShown NOTIFY inputsChanged FINAL)
+    Q_PROPERTY(QString focusedProp READ focusedProp WRITE setFocusedProp NOTIFY changed FINAL)
+    Q_PROPERTY(QString focusedTrack READ focusedTrack WRITE setFocusedTrack NOTIFY changed FINAL)
+    Q_PROPERTY(qreal graphMargin READ graphMargin WRITE setGraphMargin NOTIFY layoutChanged FINAL)
+    Q_PROPERTY(qreal viewHeight READ viewHeight WRITE setViewHeight NOTIFY layoutChanged FINAL)
+    Q_PROPERTY(qreal graphHeight READ graphHeight NOTIFY layoutChanged FINAL)
+    Q_PROPERTY(qreal vMin READ vMin NOTIFY changed FINAL)
+    Q_PROPERTY(qreal vMax READ vMax NOTIFY changed FINAL)
+    Q_PROPERTY(bool frozen READ frozen WRITE setFrozen NOTIFY changed FINAL)
+    Q_PROPERTY(QVariantList series READ series NOTIFY changed FINAL)
+    Q_PROPERTY(int count READ count NOTIFY changed FINAL)
+    Q_PROPERTY(int focusedIndex READ focusedIndex NOTIFY changed FINAL)
     // The focused curve's bezier handles are drawn and grabbable; off, a curve is shaped by dragging it.
-    Q_PROPERTY(bool showHandles READ showHandles WRITE setShowHandles NOTIFY changed)
-    Q_PROPERTY(QVariantList gridTicks READ gridTicks NOTIFY changed)
-    Q_PROPERTY(QVariantMap labelRange READ labelRange NOTIFY changed)
+    Q_PROPERTY(bool showHandles READ showHandles WRITE setShowHandles NOTIFY changed FINAL)
+    Q_PROPERTY(QVariantList gridTicks READ gridTicks NOTIFY changed FINAL)
+    Q_PROPERTY(QVariantMap labelRange READ labelRange NOTIFY changed FINAL)
 
 public:
     explicit KeyframeCurvesModel(QObject *parent = nullptr);

@@ -36,14 +36,14 @@ class BakeController : public QObject
     // [{id, start, end (seconds), startFrame, endFrame, state: "fresh"|"stale"|"baking",
     //   progress (0..1, baking only), bytes, quality (0..2), qualityLabel, width, height}], by start.
     // The running job shows as a "baking" row with id "pending" until its first commit.
-    Q_PROPERTY(QVariantList bakes READ bakes NOTIFY bakesChanged)
-    Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
-    Q_PROPERTY(double progress READ progress NOTIFY progressChanged)
+    Q_PROPERTY(QVariantList bakes READ bakes NOTIFY bakesChanged FINAL)
+    Q_PROPERTY(bool busy READ busy NOTIFY busyChanged FINAL)
+    Q_PROPERTY(double progress READ progress NOTIFY progressChanged FINAL)
     // Preset for new bakes: 0 compact, 1 balanced, 2 high. Stored in the bake file when there is one,
     // and always as the global default.
-    Q_PROPERTY(int bakeQuality READ bakeQuality WRITE setBakeQuality NOTIFY bakeQualityChanged)
-    Q_PROPERTY(double totalBytes READ totalBytes NOTIFY bakesChanged)
-    Q_PROPERTY(int staleCount READ staleCount NOTIFY bakesChanged)
+    Q_PROPERTY(int bakeQuality READ bakeQuality WRITE setBakeQuality NOTIFY bakeQualityChanged FINAL)
+    Q_PROPERTY(double totalBytes READ totalBytes NOTIFY bakesChanged FINAL)
+    Q_PROPERTY(int staleCount READ staleCount NOTIFY bakesChanged FINAL)
 
 public:
     explicit BakeController(AppController *app, QObject *parent = nullptr);

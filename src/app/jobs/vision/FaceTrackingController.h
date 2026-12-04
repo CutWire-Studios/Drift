@@ -13,9 +13,9 @@ class AppController;
 class FaceTrackingController : public QObject
 {
     Q_OBJECT
-    Q_PROPERTY(bool detecting READ detecting NOTIFY detectingChanged)
-    Q_PROPERTY(double progress READ progress NOTIFY progressChanged)
-    Q_PROPERTY(QString status READ status NOTIFY statusChanged)
+    Q_PROPERTY(bool detecting READ detecting NOTIFY detectingChanged FINAL)
+    Q_PROPERTY(double progress READ progress NOTIFY progressChanged FINAL)
+    Q_PROPERTY(QString status READ status NOTIFY statusChanged FINAL)
 
 public:
     explicit FaceTrackingController(AppController *app, QObject *parent = nullptr);

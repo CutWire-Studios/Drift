@@ -58,30 +58,30 @@ class MaskingController : public QObject
 
     // Brush settings for the session; not saved with the project.
     // Size is the diameter as a fraction of the frame width.
-    Q_PROPERTY(double brushSize READ brushSize WRITE setBrushSize NOTIFY brushSettingsChanged)
-    Q_PROPERTY(double brushHardness READ brushHardness WRITE setBrushHardness NOTIFY brushSettingsChanged)
-    Q_PROPERTY(double brushOpacity READ brushOpacity WRITE setBrushOpacity NOTIFY brushSettingsChanged)
-    Q_PROPERTY(bool brushErase READ brushErase WRITE setBrushErase NOTIFY brushSettingsChanged)
+    Q_PROPERTY(double brushSize READ brushSize WRITE setBrushSize NOTIFY brushSettingsChanged FINAL)
+    Q_PROPERTY(double brushHardness READ brushHardness WRITE setBrushHardness NOTIFY brushSettingsChanged FINAL)
+    Q_PROPERTY(double brushOpacity READ brushOpacity WRITE setBrushOpacity NOTIFY brushSettingsChanged FINAL)
+    Q_PROPERTY(bool brushErase READ brushErase WRITE setBrushErase NOTIFY brushSettingsChanged FINAL)
     // Whether a pen's pressure scales the dab radius (0.3..1 of the brush size).
     // Lazy-string stabiliser strength, 0..1 (0 off); applied by the overlay (StrokeSmoother).
-    Q_PROPERTY(double brushSmoothing READ brushSmoothing WRITE setBrushSmoothing NOTIFY brushSettingsChanged)
+    Q_PROPERTY(double brushSmoothing READ brushSmoothing WRITE setBrushSmoothing NOTIFY brushSettingsChanged FINAL)
     // Id of the preset matching the current size and hardness, empty when they match none.
-    Q_PROPERTY(QString brushPreset READ brushPreset NOTIFY brushSettingsChanged)
-    Q_PROPERTY(bool brushPressureSize READ brushPressureSize WRITE setBrushPressureSize NOTIFY brushSettingsChanged)
+    Q_PROPERTY(QString brushPreset READ brushPreset NOTIFY brushSettingsChanged FINAL)
+    Q_PROPERTY(bool brushPressureSize READ brushPressureSize WRITE setBrushPressureSize NOTIFY brushSettingsChanged FINAL)
     // Whether a stroke that closes on itself also fills what it encloses.
-    Q_PROPERTY(bool brushFillLoops READ brushFillLoops WRITE setBrushFillLoops NOTIFY selectionSettingsChanged)
+    Q_PROPERTY(bool brushFillLoops READ brushFillLoops WRITE setBrushFillLoops NOTIFY selectionSettingsChanged FINAL)
     // Magic wand: colour tolerance (0..100) and whether only the region connected to the click is taken.
-    Q_PROPERTY(double wandTolerance READ wandTolerance WRITE setWandTolerance NOTIFY selectionSettingsChanged)
-    Q_PROPERTY(bool wandContiguous READ wandContiguous WRITE setWandContiguous NOTIFY selectionSettingsChanged)
-    Q_PROPERTY(bool strokeActive READ strokeActive NOTIFY strokePreviewChanged)
+    Q_PROPERTY(double wandTolerance READ wandTolerance WRITE setWandTolerance NOTIFY selectionSettingsChanged FINAL)
+    Q_PROPERTY(bool wandContiguous READ wandContiguous WRITE setWandContiguous NOTIFY selectionSettingsChanged FINAL)
+    Q_PROPERTY(bool strokeActive READ strokeActive NOTIFY strokePreviewChanged FINAL)
     // Strokes released whose matte has not landed yet; BrushStrokeItem index 0.. draws them.
-    Q_PROPERTY(int pendingStrokeCount READ pendingStrokeCount NOTIFY strokePreviewChanged)
+    Q_PROPERTY(int pendingStrokeCount READ pendingStrokeCount NOTIFY strokePreviewChanged FINAL)
     // True while a stroke's matte is still being written; undo waits for it so the stroke cannot land afterwards.
-    Q_PROPERTY(bool brushSaving READ brushSaving NOTIFY brushSavingChanged)
+    Q_PROPERTY(bool brushSaving READ brushSaving NOTIFY brushSavingChanged FINAL)
     // Live state of a handle drag in the mask overlay.
-    Q_PROPERTY(MaskEditSession *editSession READ editSession CONSTANT)
-    Q_PROPERTY(PathEditSession *pathEdit READ pathEdit CONSTANT)
-    Q_PROPERTY(MaskStackModel *stackModel READ stackModel CONSTANT)
+    Q_PROPERTY(MaskEditSession *editSession READ editSession CONSTANT FINAL)
+    Q_PROPERTY(PathEditSession *pathEdit READ pathEdit CONSTANT FINAL)
+    Q_PROPERTY(MaskStackModel *stackModel READ stackModel CONSTANT FINAL)
 
 public:
     explicit MaskingController(AppController *app, QObject *parent = nullptr);

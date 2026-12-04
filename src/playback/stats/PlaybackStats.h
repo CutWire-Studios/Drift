@@ -24,22 +24,22 @@ class PlaybackStats : public QObject
 {
     Q_OBJECT
 
-    Q_PROPERTY(double deliveredFps READ deliveredFps NOTIFY updated)
-    Q_PROPERTY(double displayedFps READ displayedFps NOTIFY updated)
-    Q_PROPERTY(double refreshRate READ refreshRate NOTIFY updated)
-    Q_PROPERTY(double jitterMs READ jitterMs NOTIFY updated)
-    Q_PROPERTY(double compositeMedianMs READ compositeMedianMs NOTIFY updated)
-    Q_PROPERTY(double compositeP95Ms READ compositeP95Ms NOTIFY updated)
-    Q_PROPERTY(double decodeWaitMedianMs READ decodeWaitMedianMs NOTIFY updated)
-    Q_PROPERTY(double adaptiveScale READ adaptiveScale NOTIFY updated)
-    Q_PROPERTY(int droppedFrames READ droppedFrames NOTIFY updated)
-    Q_PROPERTY(int coalescedRequests READ coalescedRequests NOTIFY updated)
-    Q_PROPERTY(int inFlightPeak READ inFlightPeak NOTIFY updated)
-    Q_PROPERTY(QString uploadPath READ uploadPath NOTIFY updated)
-    Q_PROPERTY(double guiTickMedianMs READ guiTickMedianMs NOTIFY updated)
-    Q_PROPERTY(double guiTickP95Ms READ guiTickP95Ms NOTIFY updated)
-    Q_PROPERTY(double audioMixLoadP95 READ audioMixLoadP95 NOTIFY updated)
-    Q_PROPERTY(bool active READ isActive WRITE setActive NOTIFY activeChanged)
+    Q_PROPERTY(double deliveredFps READ deliveredFps NOTIFY updated FINAL)
+    Q_PROPERTY(double displayedFps READ displayedFps NOTIFY updated FINAL)
+    Q_PROPERTY(double refreshRate READ refreshRate NOTIFY updated FINAL)
+    Q_PROPERTY(double jitterMs READ jitterMs NOTIFY updated FINAL)
+    Q_PROPERTY(double compositeMedianMs READ compositeMedianMs NOTIFY updated FINAL)
+    Q_PROPERTY(double compositeP95Ms READ compositeP95Ms NOTIFY updated FINAL)
+    Q_PROPERTY(double decodeWaitMedianMs READ decodeWaitMedianMs NOTIFY updated FINAL)
+    Q_PROPERTY(double adaptiveScale READ adaptiveScale NOTIFY updated FINAL)
+    Q_PROPERTY(int droppedFrames READ droppedFrames NOTIFY updated FINAL)
+    Q_PROPERTY(int coalescedRequests READ coalescedRequests NOTIFY updated FINAL)
+    Q_PROPERTY(int inFlightPeak READ inFlightPeak NOTIFY updated FINAL)
+    Q_PROPERTY(QString uploadPath READ uploadPath NOTIFY updated FINAL)
+    Q_PROPERTY(double guiTickMedianMs READ guiTickMedianMs NOTIFY updated FINAL)
+    Q_PROPERTY(double guiTickP95Ms READ guiTickP95Ms NOTIFY updated FINAL)
+    Q_PROPERTY(double audioMixLoadP95 READ audioMixLoadP95 NOTIFY updated FINAL)
+    Q_PROPERTY(bool active READ isActive WRITE setActive NOTIFY activeChanged FINAL)
 
 public:
     explicit PlaybackStats(QObject *parent = nullptr);

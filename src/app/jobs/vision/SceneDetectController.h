@@ -21,14 +21,14 @@ class SceneDetectController : public QObject
 {
     Q_OBJECT
 
-    Q_PROPERTY(QVariantList list READ list NOTIFY listChanged)
-    Q_PROPERTY(QString clipId READ clipId NOTIFY listChanged)
+    Q_PROPERTY(QVariantList list READ list NOTIFY listChanged FINAL)
+    Q_PROPERTY(QString clipId READ clipId NOTIFY listChanged FINAL)
     // Source file the live analysis describes, so the panel can ask for thumbnails.
-    Q_PROPERTY(QString clipPath READ clipPath NOTIFY listChanged)
-    Q_PROPERTY(int clipRotationCorrection READ clipRotationCorrection NOTIFY listChanged)
-    Q_PROPERTY(bool detecting READ detecting NOTIFY detectingChanged)
-    Q_PROPERTY(double progress READ progress NOTIFY progressChanged)
-    Q_PROPERTY(QString status READ status NOTIFY statusChanged)
+    Q_PROPERTY(QString clipPath READ clipPath NOTIFY listChanged FINAL)
+    Q_PROPERTY(int clipRotationCorrection READ clipRotationCorrection NOTIFY listChanged FINAL)
+    Q_PROPERTY(bool detecting READ detecting NOTIFY detectingChanged FINAL)
+    Q_PROPERTY(double progress READ progress NOTIFY progressChanged FINAL)
+    Q_PROPERTY(QString status READ status NOTIFY statusChanged FINAL)
 
 public:
     explicit SceneDetectController(AppController *app, QObject *parent = nullptr);

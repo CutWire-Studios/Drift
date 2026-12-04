@@ -36,28 +36,28 @@ class McpController : public QObject
 {
     Q_OBJECT
 
-    Q_PROPERTY(bool enabled READ enabled WRITE setEnabled NOTIFY runningChanged)
-    Q_PROPERTY(bool running READ running NOTIFY runningChanged)
-    Q_PROPERTY(QString url READ url NOTIFY runningChanged)
-    Q_PROPERTY(QString token READ token NOTIFY runningChanged)
-    Q_PROPERTY(int port READ port NOTIFY runningChanged)
-    Q_PROPERTY(QString error READ error NOTIFY errorChanged)
-    Q_PROPERTY(QString cursorSnippet READ cursorSnippet NOTIFY runningChanged)
-    Q_PROPERTY(QString claudeCommand READ claudeCommand NOTIFY runningChanged)
-    Q_PROPERTY(QString stdioSnippet READ stdioSnippet NOTIFY runningChanged)
+    Q_PROPERTY(bool enabled READ enabled WRITE setEnabled NOTIFY runningChanged FINAL)
+    Q_PROPERTY(bool running READ running NOTIFY runningChanged FINAL)
+    Q_PROPERTY(QString url READ url NOTIFY runningChanged FINAL)
+    Q_PROPERTY(QString token READ token NOTIFY runningChanged FINAL)
+    Q_PROPERTY(int port READ port NOTIFY runningChanged FINAL)
+    Q_PROPERTY(QString error READ error NOTIFY errorChanged FINAL)
+    Q_PROPERTY(QString cursorSnippet READ cursorSnippet NOTIFY runningChanged FINAL)
+    Q_PROPERTY(QString claudeCommand READ claudeCommand NOTIFY runningChanged FINAL)
+    Q_PROPERTY(QString stdioSnippet READ stdioSnippet NOTIFY runningChanged FINAL)
     // Persisted opt-in: start the MCP server at launch instead of leaving it off.
     // setEnabled(false) — a manual "turn access off" — clears this, so re-enabling
     // access always starts from an explicit, un-opted-in state rather than quietly
     // carrying an old intent to auto-start past the point the user turned access off.
-    Q_PROPERTY(QVariantList toolLog READ toolLog NOTIFY toolLogChanged)
-    Q_PROPERTY(AgentImageLog *imageLog READ imageLog CONSTANT)
-    Q_PROPERTY(bool audioSheetBusy READ audioSheetBusy NOTIFY audioSheetChanged)
-    Q_PROPERTY(QVariantMap audioSheetResult READ audioSheetResult NOTIFY audioSheetChanged)
-    Q_PROPERTY(bool audioSearchBusy READ audioSearchBusy NOTIFY audioSearchChanged)
-    Q_PROPERTY(QVariantMap audioSearchResult READ audioSearchResult NOTIFY audioSearchChanged)
-    Q_PROPERTY(bool assetSoundBusy READ assetSoundBusy NOTIFY assetSoundChanged)
-    Q_PROPERTY(QVariantMap assetSoundResult READ assetSoundResult NOTIFY assetSoundChanged)
-    Q_PROPERTY(bool startOnLaunch READ startOnLaunch WRITE setStartOnLaunch NOTIFY startOnLaunchChanged)
+    Q_PROPERTY(QVariantList toolLog READ toolLog NOTIFY toolLogChanged FINAL)
+    Q_PROPERTY(AgentImageLog *imageLog READ imageLog CONSTANT FINAL)
+    Q_PROPERTY(bool audioSheetBusy READ audioSheetBusy NOTIFY audioSheetChanged FINAL)
+    Q_PROPERTY(QVariantMap audioSheetResult READ audioSheetResult NOTIFY audioSheetChanged FINAL)
+    Q_PROPERTY(bool audioSearchBusy READ audioSearchBusy NOTIFY audioSearchChanged FINAL)
+    Q_PROPERTY(QVariantMap audioSearchResult READ audioSearchResult NOTIFY audioSearchChanged FINAL)
+    Q_PROPERTY(bool assetSoundBusy READ assetSoundBusy NOTIFY assetSoundChanged FINAL)
+    Q_PROPERTY(QVariantMap assetSoundResult READ assetSoundResult NOTIFY assetSoundChanged FINAL)
+    Q_PROPERTY(bool startOnLaunch READ startOnLaunch WRITE setStartOnLaunch NOTIFY startOnLaunchChanged FINAL)
 
 public:
     explicit McpController(AppController *app, QObject *parent = nullptr);

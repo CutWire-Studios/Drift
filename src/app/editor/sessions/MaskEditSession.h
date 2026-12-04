@@ -23,19 +23,19 @@ class MaskEditSession : public QObject
 {
     Q_OBJECT
 
-    Q_PROPERTY(bool active READ active NOTIFY liveChanged)
-    Q_PROPERTY(QString clipId READ clipId NOTIFY liveChanged)
-    Q_PROPERTY(double liveX READ liveX NOTIFY liveChanged)
-    Q_PROPERTY(double liveY READ liveY NOTIFY liveChanged)
-    Q_PROPERTY(double liveW READ liveW NOTIFY liveChanged)
-    Q_PROPERTY(double liveH READ liveH NOTIFY liveChanged)
-    Q_PROPERTY(double liveRotation READ liveRotation NOTIFY liveChanged)
-    Q_PROPERTY(double snapGuideX READ snapGuideX NOTIFY snapGuidesChanged)
-    Q_PROPERTY(double snapGuideY READ snapGuideY NOTIFY snapGuidesChanged)
-    Q_PROPERTY(QList<QPointF> livePoints READ livePoints NOTIFY liveChanged)
-    Q_PROPERTY(QVariantList liveVertices READ liveVertices NOTIFY liveChanged)
-    Q_PROPERTY(QList<int> selectedPoints READ selectedPoints NOTIFY selectionChanged)
-    Q_PROPERTY(QString selectionClipId READ selectionClipId NOTIFY selectionChanged)
+    Q_PROPERTY(bool active READ active NOTIFY liveChanged FINAL)
+    Q_PROPERTY(QString clipId READ clipId NOTIFY liveChanged FINAL)
+    Q_PROPERTY(double liveX READ liveX NOTIFY liveChanged FINAL)
+    Q_PROPERTY(double liveY READ liveY NOTIFY liveChanged FINAL)
+    Q_PROPERTY(double liveW READ liveW NOTIFY liveChanged FINAL)
+    Q_PROPERTY(double liveH READ liveH NOTIFY liveChanged FINAL)
+    Q_PROPERTY(double liveRotation READ liveRotation NOTIFY liveChanged FINAL)
+    Q_PROPERTY(double snapGuideX READ snapGuideX NOTIFY snapGuidesChanged FINAL)
+    Q_PROPERTY(double snapGuideY READ snapGuideY NOTIFY snapGuidesChanged FINAL)
+    Q_PROPERTY(QList<QPointF> livePoints READ livePoints NOTIFY liveChanged FINAL)
+    Q_PROPERTY(QVariantList liveVertices READ liveVertices NOTIFY liveChanged FINAL)
+    Q_PROPERTY(QList<int> selectedPoints READ selectedPoints NOTIFY selectionChanged FINAL)
+    Q_PROPERTY(QString selectionClipId READ selectionClipId NOTIFY selectionChanged FINAL)
 
 public:
     explicit MaskEditSession(AppController *app, MaskingController *owner);

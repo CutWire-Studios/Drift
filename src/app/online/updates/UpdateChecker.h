@@ -31,36 +31,36 @@ class UpdateChecker : public QObject
     Q_OBJECT
     // False when the build was configured with an empty feed URL. The badge and the settings row
     // are both hidden then, rather than showing a control that can never do anything.
-    Q_PROPERTY(bool supported READ supported CONSTANT)
+    Q_PROPERTY(bool supported READ supported CONSTANT FINAL)
     // True for the Windows installer, macOS disk-image and AppImage builds, which can apply an
     // update themselves. The dialog uses this to open on its own the first time a version is found.
-    Q_PROPERTY(bool installSupported READ installSupported CONSTANT)
-    Q_PROPERTY(bool enabled READ enabled WRITE setEnabled NOTIFY enabledChanged)
-    Q_PROPERTY(bool checking READ checking NOTIFY activityChanged)
-    Q_PROPERTY(bool downloading READ downloading NOTIFY activityChanged)
-    Q_PROPERTY(bool preparing READ preparing NOTIFY activityChanged)
-    Q_PROPERTY(bool readyToInstall READ readyToInstall NOTIFY activityChanged)
+    Q_PROPERTY(bool installSupported READ installSupported CONSTANT FINAL)
+    Q_PROPERTY(bool enabled READ enabled WRITE setEnabled NOTIFY enabledChanged FINAL)
+    Q_PROPERTY(bool checking READ checking NOTIFY activityChanged FINAL)
+    Q_PROPERTY(bool downloading READ downloading NOTIFY activityChanged FINAL)
+    Q_PROPERTY(bool preparing READ preparing NOTIFY activityChanged FINAL)
+    Q_PROPERTY(bool readyToInstall READ readyToInstall NOTIFY activityChanged FINAL)
     // The staged update will be installed when Drift is closed.
-    Q_PROPERTY(bool installScheduled READ installScheduled NOTIFY activityChanged)
+    Q_PROPERTY(bool installScheduled READ installScheduled NOTIFY activityChanged FINAL)
     // 0..1 while downloading. Stays at 1 while the disk image is being unpacked.
-    Q_PROPERTY(qreal progress READ progress NOTIFY progressChanged)
-    Q_PROPERTY(bool updateAvailable READ updateAvailable NOTIFY resultChanged)
+    Q_PROPERTY(qreal progress READ progress NOTIFY progressChanged FINAL)
+    Q_PROPERTY(bool updateAvailable READ updateAvailable NOTIFY resultChanged FINAL)
     // A direct installer with a known SHA-256 was found for this platform. False falls back to
     // the release page.
-    Q_PROPERTY(bool canInstall READ canInstall NOTIFY resultChanged)
-    Q_PROPERTY(QString currentVersion READ currentVersion CONSTANT)
-    Q_PROPERTY(QString latestVersion READ latestVersion NOTIFY resultChanged)
+    Q_PROPERTY(bool canInstall READ canInstall NOTIFY resultChanged FINAL)
+    Q_PROPERTY(QString currentVersion READ currentVersion CONSTANT FINAL)
+    Q_PROPERTY(QString latestVersion READ latestVersion NOTIFY resultChanged FINAL)
     // The release's Markdown body, rendered as Markdown by the dialog.
-    Q_PROPERTY(QString releaseNotes READ releaseNotes NOTIFY resultChanged)
-    Q_PROPERTY(QString releaseUrl READ releaseUrl NOTIFY resultChanged)
+    Q_PROPERTY(QString releaseNotes READ releaseNotes NOTIFY resultChanged FINAL)
+    Q_PROPERTY(QString releaseUrl READ releaseUrl NOTIFY resultChanged FINAL)
     // Result of the last check in one line, for the settings row. Empty until something is worth
     // saying; a failed background check says nothing at all.
-    Q_PROPERTY(QString status READ status NOTIFY statusChanged)
+    Q_PROPERTY(QString status READ status NOTIFY statusChanged FINAL)
     // Download or install failure. Empty while a check or transfer is healthy.
-    Q_PROPERTY(QString error READ error NOTIFY statusChanged)
+    Q_PROPERTY(QString error READ error NOTIFY statusChanged FINAL)
     // The update download as a row for the Downloads window, in the same shape as a marketplace
     // job. Empty when there is nothing to show.
-    Q_PROPERTY(QVariantMap downloadJob READ downloadJob NOTIFY downloadJobChanged)
+    Q_PROPERTY(QVariantMap downloadJob READ downloadJob NOTIFY downloadJobChanged FINAL)
 
 public:
     explicit UpdateChecker(QObject *parent = nullptr);

@@ -28,44 +28,44 @@ class ThemeManager : public QObject
     QML_ELEMENT
     QML_SINGLETON
 
-    Q_PROPERTY(QQmlPropertyMap *palette READ palette CONSTANT)
-    Q_PROPERTY(QQmlPropertyMap *semantic READ semantic CONSTANT)
-    Q_PROPERTY(QQmlPropertyMap *components READ components CONSTANT)
-    Q_PROPERTY(QQmlPropertyMap *metrics READ metrics CONSTANT)
-    Q_PROPERTY(QQmlPropertyMap *typography READ typography CONSTANT)
-    Q_PROPERTY(QQmlPropertyMap *motion READ motion CONSTANT)
-    Q_PROPERTY(QQmlPropertyMap *window READ window CONSTANT)
+    Q_PROPERTY(QQmlPropertyMap *palette READ palette CONSTANT FINAL)
+    Q_PROPERTY(QQmlPropertyMap *semantic READ semantic CONSTANT FINAL)
+    Q_PROPERTY(QQmlPropertyMap *components READ components CONSTANT FINAL)
+    Q_PROPERTY(QQmlPropertyMap *metrics READ metrics CONSTANT FINAL)
+    Q_PROPERTY(QQmlPropertyMap *typography READ typography CONSTANT FINAL)
+    Q_PROPERTY(QQmlPropertyMap *motion READ motion CONSTANT FINAL)
+    Q_PROPERTY(QQmlPropertyMap *window READ window CONSTANT FINAL)
     // The same groups (minus palette) as typed objects, so qmlsc compiles the bindings and
     // qmllint knows the token names. Theme.c is tokens.components. Generated from the
     // built-ins by scripts/gen-theme-tokens.py.
     Q_PROPERTY(ThemeTokens *tokens READ tokens CONSTANT FINAL)
     Q_MOC_INCLUDE("ui/theme/ThemeTokens.h")
-    Q_PROPERTY(QString currentTheme READ currentTheme NOTIFY themeChanged)
-    Q_PROPERTY(QStringList availableThemes READ availableThemes NOTIFY availableThemesChanged)
+    Q_PROPERTY(QString currentTheme READ currentTheme NOTIFY themeChanged FINAL)
+    Q_PROPERTY(QStringList availableThemes READ availableThemes NOTIFY availableThemesChanged FINAL)
     // "system" (follow Theme.darkMode), "dark", "light", or a user theme id.
     // Persisted as QSettings Theme/selection. Loaded once, in the constructor.
-    Q_PROPERTY(QString selection READ selection NOTIFY selectionChanged)
+    Q_PROPERTY(QString selection READ selection NOTIFY selectionChanged FINAL)
     // "dark" or "light" of the theme currently on screen. Not themeChanged:
     // a token reload must not invalidate Theme.darkMode, which writes the
     // variant back through setVariant while that binding is evaluating.
-    Q_PROPERTY(QString effectiveVariant READ effectiveVariant NOTIFY effectiveVariantChanged)
+    Q_PROPERTY(QString effectiveVariant READ effectiveVariant NOTIFY effectiveVariantChanged FINAL)
     // True when a single-variant user theme is on screen. Theme.darkMode then
     // follows effectiveVariant, and the light/dark toggle leaves the theme.
-    Q_PROPERTY(bool appearanceFollowsTheme READ appearanceFollowsTheme NOTIFY appearanceFollowsThemeChanged)
-    Q_PROPERTY(QVariantList themes READ themes NOTIFY availableThemesChanged)
-    Q_PROPERTY(QString lastError READ lastError NOTIFY lastErrorChanged)
+    Q_PROPERTY(bool appearanceFollowsTheme READ appearanceFollowsTheme NOTIFY appearanceFollowsThemeChanged FINAL)
+    Q_PROPERTY(QVariantList themes READ themes NOTIFY availableThemesChanged FINAL)
+    Q_PROPERTY(QString lastError READ lastError NOTIFY lastErrorChanged FINAL)
     // Set when the theme on screen declares a newer schemaVersion than this
     // build reads. It still loads; unknown keys are ignored.
-    Q_PROPERTY(QString lastWarning READ lastWarning NOTIFY lastWarningChanged)
+    Q_PROPERTY(QString lastWarning READ lastWarning NOTIFY lastWarningChanged FINAL)
     // typography.fontFamily / monoFontFamily after checking they are installed. fontFamily is
     // empty when the theme leaves it unset or names a missing font: Theme.qml then uses the
     // bundled Inter UI. monoFontFamily falls back to the system fixed-width font.
-    Q_PROPERTY(QString fontFamily READ fontFamily NOTIFY fontsChanged)
-    Q_PROPERTY(QString monoFontFamily READ monoFontFamily NOTIFY fontsChanged)
-    Q_PROPERTY(bool hotReload READ hotReload WRITE setHotReload NOTIFY hotReloadChanged)
+    Q_PROPERTY(QString fontFamily READ fontFamily NOTIFY fontsChanged FINAL)
+    Q_PROPERTY(QString monoFontFamily READ monoFontFamily NOTIFY fontsChanged FINAL)
+    Q_PROPERTY(bool hotReload READ hotReload WRITE setHotReload NOTIFY hotReloadChanged FINAL)
     // "#RRGGBB" replacing semantic.primary (and a matching primaryForeground) on whatever theme is
     // active, or empty for the theme's own. QSettings Theme/accent.
-    Q_PROPERTY(QString accentOverride READ accentOverride WRITE setAccentOverride NOTIFY accentOverrideChanged)
+    Q_PROPERTY(QString accentOverride READ accentOverride WRITE setAccentOverride NOTIFY accentOverrideChanged FINAL)
 
 public:
     // Bump when a release adds tokens a theme author should know about or changes

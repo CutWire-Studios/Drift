@@ -24,15 +24,15 @@ class ProceduralEditorController : public QObject
 {
     Q_OBJECT
 
-    Q_PROPERTY(QString packageId READ packageId NOTIFY packageChanged)
-    Q_PROPERTY(QString packageName READ packageName NOTIFY packageChanged)
+    Q_PROPERTY(QString packageId READ packageId NOTIFY packageChanged FINAL)
+    Q_PROPERTY(QString packageName READ packageName NOTIFY packageChanged FINAL)
     // Bundled and addon packages open for reading only; Duplicate makes an editable copy.
-    Q_PROPERTY(bool readOnly READ readOnly NOTIFY packageChanged)
-    Q_PROPERTY(bool dirty READ dirty NOTIFY dirtyChanged)
+    Q_PROPERTY(bool readOnly READ readOnly NOTIFY packageChanged FINAL)
+    Q_PROPERTY(bool dirty READ dirty NOTIFY dirtyChanged FINAL)
     // procedural.json, main.lua, then the shaders by name.
-    Q_PROPERTY(QStringList fileNames READ fileNames NOTIFY packageChanged)
+    Q_PROPERTY(QStringList fileNames READ fileNames NOTIFY packageChanged FINAL)
     // Output of the last Apply / Check: [{level: "error"|"warning"|"log"|"shader"|"info", text}].
-    Q_PROPERTY(QVariantList consoleLines READ consoleLines NOTIFY consoleChanged)
+    Q_PROPERTY(QVariantList consoleLines READ consoleLines NOTIFY consoleChanged FINAL)
 
 public:
     explicit ProceduralEditorController(AppController *app, QObject *parent = nullptr);

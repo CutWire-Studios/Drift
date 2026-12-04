@@ -26,12 +26,12 @@ class SubtitleController : public QObject
 {
     Q_OBJECT
 
-    Q_PROPERTY(QVariantList selectedCues READ selectedCues NOTIFY selectedCuesChanged)
-    Q_PROPERTY(int anchorCue READ anchorCue NOTIFY selectedCuesChanged)
-    Q_PROPERTY(int activeCue READ activeCue NOTIFY activeCueChanged)
-    Q_PROPERTY(QObject *cueModel READ cueModel CONSTANT)
-    Q_PROPERTY(QObject *filteredCueModel READ filteredCueModel CONSTANT)
-    Q_PROPERTY(int count READ count NOTIFY countChanged)
+    Q_PROPERTY(QVariantList selectedCues READ selectedCues NOTIFY selectedCuesChanged FINAL)
+    Q_PROPERTY(int anchorCue READ anchorCue NOTIFY selectedCuesChanged FINAL)
+    Q_PROPERTY(int activeCue READ activeCue NOTIFY activeCueChanged FINAL)
+    Q_PROPERTY(QObject *cueModel READ cueModel CONSTANT FINAL)
+    Q_PROPERTY(QObject *filteredCueModel READ filteredCueModel CONSTANT FINAL)
+    Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
 
 public:
     explicit SubtitleController(AppController *app, QObject *parent = nullptr);

@@ -15,28 +15,28 @@ class CurveEditorController : public QObject
 {
     Q_OBJECT
 
-    Q_PROPERTY(bool fadeActive READ fadeActive NOTIFY fadeSessionChanged)
-    Q_PROPERTY(QVariantList fadePoints READ fadePoints NOTIFY fadeChanged)
-    Q_PROPERTY(QString fadeClipName READ fadeClipName NOTIFY fadeSessionChanged)
+    Q_PROPERTY(bool fadeActive READ fadeActive NOTIFY fadeSessionChanged FINAL)
+    Q_PROPERTY(QVariantList fadePoints READ fadePoints NOTIFY fadeChanged FINAL)
+    Q_PROPERTY(QString fadeClipName READ fadeClipName NOTIFY fadeSessionChanged FINAL)
     // Cubic handles for FadeCurve::Bezier, as {c1x, c1y, c2x, c2y}. Separate from the point list
     // because the two modes edit different shapes, not two views of one.
-    Q_PROPERTY(QVariantList fadeHandles READ fadeHandles NOTIFY fadeChanged)
+    Q_PROPERTY(QVariantList fadeHandles READ fadeHandles NOTIFY fadeChanged FINAL)
     // What the session edits: target "fade" (the edge's opacity/volume ramp) or "animation" (the
     // edge's motion slot), on edge "in" or "out". Empty-session values are the defaults.
-    Q_PROPERTY(QString fadeTarget READ fadeTarget NOTIFY fadeSessionChanged)
-    Q_PROPERTY(QString fadeEdge READ fadeEdge NOTIFY fadeSessionChanged)
+    Q_PROPERTY(QString fadeTarget READ fadeTarget NOTIFY fadeSessionChanged FINAL)
+    Q_PROPERTY(QString fadeEdge READ fadeEdge NOTIFY fadeSessionChanged FINAL)
     // "points" (polyline) or "bezier" (cubic). The editor opens on whichever the clip already
     // uses, so reopening Custom does not silently convert a bezier fade into a polyline.
-    Q_PROPERTY(QString fadeMode READ fadeMode NOTIFY fadeChanged)
+    Q_PROPERTY(QString fadeMode READ fadeMode NOTIFY fadeChanged FINAL)
 
     // The same editor, scoped to a transition's progress curve rather than a clip's fade. Kept
     // separate from the clip session above because that one also drives the
     // linked-partner sync, none of which a transition has.
-    Q_PROPERTY(bool transitionActive READ transitionActive NOTIFY transitionSessionChanged)
-    Q_PROPERTY(QVariantList transitionPoints READ transitionPoints NOTIFY transitionChanged)
-    Q_PROPERTY(QString transitionName READ transitionName NOTIFY transitionSessionChanged)
-    Q_PROPERTY(QVariantList transitionHandles READ transitionHandles NOTIFY transitionChanged)
-    Q_PROPERTY(QString transitionMode READ transitionMode NOTIFY transitionChanged)
+    Q_PROPERTY(bool transitionActive READ transitionActive NOTIFY transitionSessionChanged FINAL)
+    Q_PROPERTY(QVariantList transitionPoints READ transitionPoints NOTIFY transitionChanged FINAL)
+    Q_PROPERTY(QString transitionName READ transitionName NOTIFY transitionSessionChanged FINAL)
+    Q_PROPERTY(QVariantList transitionHandles READ transitionHandles NOTIFY transitionChanged FINAL)
+    Q_PROPERTY(QString transitionMode READ transitionMode NOTIFY transitionChanged FINAL)
 
 public:
     explicit CurveEditorController(AppController *app, QObject *parent = nullptr);

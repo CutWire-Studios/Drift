@@ -11,14 +11,14 @@ class ControlSurfaceManager;
 // QObject so this header pulls none of them in; QML reaches their members through the meta object.
 class SurfaceHub : public QObject {
     Q_OBJECT
-    Q_PROPERTY(bool hasMidi READ hasMidi CONSTANT)
-    Q_PROPERTY(QObject *midi READ midi CONSTANT)
-    Q_PROPERTY(bool hasOsc READ hasOsc CONSTANT)
-    Q_PROPERTY(QObject *osc READ osc CONSTANT)
-    Q_PROPERTY(bool hasRemoteServer READ hasRemoteServer CONSTANT)
-    Q_PROPERTY(QObject *remoteServer READ remoteServer CONSTANT)
-    Q_PROPERTY(bool hasRemoteClient READ hasRemoteClient CONSTANT)
-    Q_PROPERTY(QObject *remoteClient READ remoteClient CONSTANT)
+    Q_PROPERTY(bool hasMidi READ hasMidi CONSTANT FINAL)
+    Q_PROPERTY(QObject *midi READ midi CONSTANT FINAL)
+    Q_PROPERTY(bool hasOsc READ hasOsc CONSTANT FINAL)
+    Q_PROPERTY(QObject *osc READ osc CONSTANT FINAL)
+    Q_PROPERTY(bool hasRemoteServer READ hasRemoteServer CONSTANT FINAL)
+    Q_PROPERTY(QObject *remoteServer READ remoteServer CONSTANT FINAL)
+    Q_PROPERTY(bool hasRemoteClient READ hasRemoteClient CONSTANT FINAL)
+    Q_PROPERTY(QObject *remoteClient READ remoteClient CONSTANT FINAL)
 
 public:
     explicit SurfaceHub(ControlSurfaceManager *manager, QObject *parent = nullptr);

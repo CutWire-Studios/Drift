@@ -23,19 +23,19 @@ class KeyframeLanesItem : public QQuickPaintedItem
     Q_OBJECT
     QML_ELEMENT
 
-    Q_PROPERTY(KeyframeRowsModel *rows READ rows WRITE setRows NOTIFY rowsSourceChanged)
-    Q_PROPERTY(KeyframeSelection *selection READ selection WRITE setSelection NOTIFY selectionSourceChanged)
-    Q_PROPERTY(KeyframeTimeView *timeView READ timeView WRITE setTimeView NOTIFY timeViewSourceChanged)
-    Q_PROPERTY(QObject *controller READ controller WRITE setController NOTIFY controllerSourceChanged)
-    Q_PROPERTY(qreal contentY MEMBER m_contentY NOTIFY viewChanged)
-    Q_PROPERTY(qreal rowHeight MEMBER m_rowHeight NOTIFY viewChanged)
-    Q_PROPERTY(int hoverRow MEMBER m_hoverRow NOTIFY viewChanged)
-    Q_PROPERTY(int dotHoverRow MEMBER m_dotHoverRow NOTIFY viewChanged)
-    Q_PROPERTY(qreal dotHoverSeconds MEMBER m_dotHoverSeconds NOTIFY viewChanged)
-    Q_PROPERTY(qreal borderWidth MEMBER m_borderWidth NOTIFY viewChanged)
-    Q_PROPERTY(int animationDuration MEMBER m_animationDuration NOTIFY styleChanged)
-    Q_PROPERTY(QVariantMap laneStyle MEMBER m_laneStyle NOTIFY styleChanged)
-    Q_PROPERTY(QVariantMap dotStyle MEMBER m_dotStyleMap NOTIFY styleChanged)
+    Q_PROPERTY(KeyframeRowsModel *rows READ rows WRITE setRows NOTIFY rowsSourceChanged FINAL)
+    Q_PROPERTY(KeyframeSelection *selection READ selection WRITE setSelection NOTIFY selectionSourceChanged FINAL)
+    Q_PROPERTY(KeyframeTimeView *timeView READ timeView WRITE setTimeView NOTIFY timeViewSourceChanged FINAL)
+    Q_PROPERTY(QObject *controller READ controller WRITE setController NOTIFY controllerSourceChanged FINAL)
+    Q_PROPERTY(qreal contentY MEMBER m_contentY NOTIFY viewChanged FINAL)
+    Q_PROPERTY(qreal rowHeight MEMBER m_rowHeight NOTIFY viewChanged FINAL)
+    Q_PROPERTY(int hoverRow MEMBER m_hoverRow NOTIFY viewChanged FINAL)
+    Q_PROPERTY(int dotHoverRow MEMBER m_dotHoverRow NOTIFY viewChanged FINAL)
+    Q_PROPERTY(qreal dotHoverSeconds MEMBER m_dotHoverSeconds NOTIFY viewChanged FINAL)
+    Q_PROPERTY(qreal borderWidth MEMBER m_borderWidth NOTIFY viewChanged FINAL)
+    Q_PROPERTY(int animationDuration MEMBER m_animationDuration NOTIFY styleChanged FINAL)
+    Q_PROPERTY(QVariantMap laneStyle MEMBER m_laneStyle NOTIFY styleChanged FINAL)
+    Q_PROPERTY(QVariantMap dotStyle MEMBER m_dotStyleMap NOTIFY styleChanged FINAL)
 
 public:
     explicit KeyframeLanesItem(QQuickItem *parent = nullptr);

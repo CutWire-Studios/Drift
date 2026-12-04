@@ -16,8 +16,8 @@ class ToolCursor : public QObject
     Q_OBJECT
     QML_ELEMENT
 
-    Q_PROPERTY(QQuickItem *target READ target WRITE setTarget NOTIFY targetChanged)
-    Q_PROPERTY(QString shape READ shape WRITE setShape NOTIFY shapeChanged)
+    Q_PROPERTY(QQuickItem *target READ target WRITE setTarget NOTIFY targetChanged FINAL)
+    Q_PROPERTY(QString shape READ shape WRITE setShape NOTIFY shapeChanged FINAL)
 
 public:
     explicit ToolCursor(QObject *parent = nullptr);

@@ -49,12 +49,12 @@ struct SurfaceDevice {
 // here and reports their movements; bindings turn those into editor actions and parameters.
 class ControlSurfaceManager : public QObject {
     Q_OBJECT
-    Q_PROPERTY(QVariantList devices READ devices NOTIFY devicesChanged)
+    Q_PROPERTY(QVariantList devices READ devices NOTIFY devicesChanged FINAL)
     // While on, parameters in the UI can be clicked to arm them for binding.
-    Q_PROPERTY(bool learnMode READ learnMode WRITE setLearnMode NOTIFY learnChanged)
+    Q_PROPERTY(bool learnMode READ learnMode WRITE setLearnMode NOTIFY learnChanged FINAL)
     // The armed target, waiting for a control to move. Empty when nothing is armed.
-    Q_PROPERTY(QString learnTarget READ learnTarget NOTIFY learnChanged)
-    Q_PROPERTY(QString learnLabel READ learnLabel NOTIFY learnChanged)
+    Q_PROPERTY(QString learnTarget READ learnTarget NOTIFY learnChanged FINAL)
+    Q_PROPERTY(QString learnLabel READ learnLabel NOTIFY learnChanged FINAL)
 
 public:
     explicit ControlSurfaceManager(SurfaceTargets *targets, QObject *parent = nullptr);

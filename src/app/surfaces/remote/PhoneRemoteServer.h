@@ -19,15 +19,15 @@ namespace drift {
 // then registers it as a control surface device and relays its controls and the editor's feedback.
 class PhoneRemoteServer : public QObject {
     Q_OBJECT
-    Q_PROPERTY(bool enabled READ enabled WRITE setEnabled NOTIFY changed)
-    Q_PROPERTY(bool pairing READ pairing NOTIFY changed)
+    Q_PROPERTY(bool enabled READ enabled WRITE setEnabled NOTIFY changed FINAL)
+    Q_PROPERTY(bool pairing READ pairing NOTIFY changed FINAL)
     // host:port/TOKEN, the same text the QR code carries, for typing in by hand.
-    Q_PROPERTY(QString pairingCode READ pairingCode NOTIFY changed)
+    Q_PROPERTY(QString pairingCode READ pairingCode NOTIFY changed FINAL)
     // Rows of "0" and "1" for the QR code of the pairing link.
-    Q_PROPERTY(QStringList pairingQr READ pairingQr NOTIFY changed)
+    Q_PROPERTY(QStringList pairingQr READ pairingQr NOTIFY changed FINAL)
     // [{id, name, connected}]
-    Q_PROPERTY(QVariantList phones READ phones NOTIFY changed)
-    Q_PROPERTY(QString error READ error NOTIFY changed)
+    Q_PROPERTY(QVariantList phones READ phones NOTIFY changed FINAL)
+    Q_PROPERTY(QString error READ error NOTIFY changed FINAL)
 
 public:
     explicit PhoneRemoteServer(ControlSurfaceManager *manager, QObject *parent = nullptr);

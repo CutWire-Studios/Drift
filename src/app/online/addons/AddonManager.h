@@ -27,22 +27,22 @@ using drift::addon::AddonCatalog;
 class AddonManager : public QObject
 {
     Q_OBJECT
-    Q_PROPERTY(QVariantList catalog READ catalog NOTIFY catalogChanged)
+    Q_PROPERTY(QVariantList catalog READ catalog NOTIFY catalogChanged FINAL)
     // Store metadata. `categories` is the catalog's list in order, plus {id:"other", title:"Other"}
     // when some row has no catalog entry; `collections` keeps only addon ids that have a row.
-    Q_PROPERTY(QVariantList categories READ categories NOTIFY catalogChanged)
-    Q_PROPERTY(QVariantList collections READ collections NOTIFY catalogChanged)
+    Q_PROPERTY(QVariantList categories READ categories NOTIFY catalogChanged FINAL)
+    Q_PROPERTY(QVariantList collections READ collections NOTIFY catalogChanged FINAL)
     // {ids, count, downloadSize, active}: everything pending or running, in install order.
-    Q_PROPERTY(QVariantMap queue READ queue NOTIFY queueChanged)
-    Q_PROPERTY(QString status READ status NOTIFY statusChanged)
-    Q_PROPERTY(bool refreshing READ refreshing NOTIFY refreshingChanged)
+    Q_PROPERTY(QVariantMap queue READ queue NOTIFY queueChanged FINAL)
+    Q_PROPERTY(QString status READ status NOTIFY statusChanged FINAL)
+    Q_PROPERTY(bool refreshing READ refreshing NOTIFY refreshingChanged FINAL)
     // Header attention nudge: offer the core video / transitions / audio packs when they are not
     // yet installed as addons (bundled copies still work; installing unlocks the update channel).
     Q_PROPERTY(bool remindEssential READ remindEssential WRITE setRemindEssential
-                   NOTIFY remindEssentialChanged)
+                   NOTIFY remindEssentialChanged FINAL)
     // Header attention nudge: mention installed packs that have a newer version on the store.
     Q_PROPERTY(bool remindUpdates READ remindUpdates WRITE setRemindUpdates
-                   NOTIFY remindUpdatesChanged)
+                   NOTIFY remindUpdatesChanged FINAL)
 
 public:
     explicit AddonManager(QObject *parent = nullptr);

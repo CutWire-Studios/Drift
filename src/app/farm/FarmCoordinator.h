@@ -23,15 +23,15 @@ class RenderQueue;
 class FarmCoordinator : public QObject
 {
     Q_OBJECT
-    Q_PROPERTY(bool enabled READ enabled WRITE setEnabled NOTIFY enabledChanged)
-    Q_PROPERTY(int listenPort READ listenPort WRITE setListenPort NOTIFY enabledChanged)
-    Q_PROPERTY(int cacheGb READ cacheGb WRITE setCacheGb NOTIFY cacheGbChanged)
-    Q_PROPERTY(bool running READ running NOTIFY runningChanged)
-    Q_PROPERTY(int port READ port NOTIFY runningChanged)
-    Q_PROPERTY(QString address READ address NOTIFY runningChanged)
-    Q_PROPERTY(QString token READ token NOTIFY tokenChanged)
-    Q_PROPERTY(QString lastError READ lastError NOTIFY runningChanged)
-    Q_PROPERTY(QVariantList workers READ workers NOTIFY workersChanged)
+    Q_PROPERTY(bool enabled READ enabled WRITE setEnabled NOTIFY enabledChanged FINAL)
+    Q_PROPERTY(int listenPort READ listenPort WRITE setListenPort NOTIFY enabledChanged FINAL)
+    Q_PROPERTY(int cacheGb READ cacheGb WRITE setCacheGb NOTIFY cacheGbChanged FINAL)
+    Q_PROPERTY(bool running READ running NOTIFY runningChanged FINAL)
+    Q_PROPERTY(int port READ port NOTIFY runningChanged FINAL)
+    Q_PROPERTY(QString address READ address NOTIFY runningChanged FINAL)
+    Q_PROPERTY(QString token READ token NOTIFY tokenChanged FINAL)
+    Q_PROPERTY(QString lastError READ lastError NOTIFY runningChanged FINAL)
+    Q_PROPERTY(QVariantList workers READ workers NOTIFY workersChanged FINAL)
 
 public:
     explicit FarmCoordinator(RenderQueue *queue, QObject *parent = nullptr);

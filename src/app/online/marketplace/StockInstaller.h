@@ -27,16 +27,16 @@ class MarketTransport;
 class StockInstaller : public QObject
 {
     Q_OBJECT
-    Q_PROPERTY(bool configured READ configured CONSTANT)
+    Q_PROPERTY(bool configured READ configured CONSTANT FINAL)
     // Where stock downloads are saved. Empty until the user first picks a folder; persisted.
     Q_PROPERTY(QUrl lastDownloadDir READ lastDownloadDir WRITE setLastDownloadDir
-                   NOTIFY lastDownloadDirChanged)
-    Q_PROPERTY(int maxConcurrentDownloads READ maxConcurrentDownloads CONSTANT)
-    Q_PROPERTY(bool resolving READ resolving NOTIFY resolveChanged)
-    Q_PROPERTY(QVariantMap resolvedItem READ resolvedItem NOTIFY resolveChanged)
-    Q_PROPERTY(QString resolveError READ resolveError NOTIFY resolveChanged)
-    Q_PROPERTY(QString resolveErrorCode READ resolveErrorCode NOTIFY resolveChanged)
-    Q_PROPERTY(bool resolveErrorRetryable READ resolveErrorRetryable NOTIFY resolveChanged)
+                   NOTIFY lastDownloadDirChanged FINAL)
+    Q_PROPERTY(int maxConcurrentDownloads READ maxConcurrentDownloads CONSTANT FINAL)
+    Q_PROPERTY(bool resolving READ resolving NOTIFY resolveChanged FINAL)
+    Q_PROPERTY(QVariantMap resolvedItem READ resolvedItem NOTIFY resolveChanged FINAL)
+    Q_PROPERTY(QString resolveError READ resolveError NOTIFY resolveChanged FINAL)
+    Q_PROPERTY(QString resolveErrorCode READ resolveErrorCode NOTIFY resolveChanged FINAL)
+    Q_PROPERTY(bool resolveErrorRetryable READ resolveErrorRetryable NOTIFY resolveChanged FINAL)
 
 public:
     using Importer = std::function<QStringList(const QStringList &)>;

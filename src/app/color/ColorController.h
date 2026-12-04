@@ -19,12 +19,12 @@ class LookThumbnailService;
 class ColorController : public QObject
 {
     Q_OBJECT
-    Q_PROPERTY(QVariantMap target READ target NOTIFY targetChanged)
-    Q_PROPERTY(bool bypass READ bypass WRITE setBypass NOTIFY bypassChanged)
-    Q_PROPERTY(QVariantList looks READ looks NOTIFY looksChanged)
-    Q_PROPERTY(int thumbnailSerial READ thumbnailSerial NOTIFY thumbnailSerialChanged)
-    Q_PROPERTY(bool thumbnailsActive READ thumbnailsActive WRITE setThumbnailsActive NOTIFY thumbnailsActiveChanged)
-    Q_PROPERTY(ScopesController *scopes READ scopes CONSTANT)
+    Q_PROPERTY(QVariantMap target READ target NOTIFY targetChanged FINAL)
+    Q_PROPERTY(bool bypass READ bypass WRITE setBypass NOTIFY bypassChanged FINAL)
+    Q_PROPERTY(QVariantList looks READ looks NOTIFY looksChanged FINAL)
+    Q_PROPERTY(int thumbnailSerial READ thumbnailSerial NOTIFY thumbnailSerialChanged FINAL)
+    Q_PROPERTY(bool thumbnailsActive READ thumbnailsActive WRITE setThumbnailsActive NOTIFY thumbnailsActiveChanged FINAL)
+    Q_PROPERTY(ScopesController *scopes READ scopes CONSTANT FINAL)
 
 public:
     explicit ColorController(AppController *app, QObject *parent = nullptr);

@@ -23,10 +23,10 @@ class VoiceLibrary : public QAbstractListModel
 {
     Q_OBJECT
 
-    Q_PROPERTY(bool recording READ recording NOTIFY recordingChanged)
-    Q_PROPERTY(double recordingSeconds READ recordingSeconds NOTIFY recordingSecondsChanged)
-    Q_PROPERTY(double level READ level NOTIFY levelChanged)
-    Q_PROPERTY(bool encoding READ encoding NOTIFY encodingChanged)
+    Q_PROPERTY(bool recording READ recording NOTIFY recordingChanged FINAL)
+    Q_PROPERTY(double recordingSeconds READ recordingSeconds NOTIFY recordingSecondsChanged FINAL)
+    Q_PROPERTY(double level READ level NOTIFY levelChanged FINAL)
+    Q_PROPERTY(bool encoding READ encoding NOTIFY encodingChanged FINAL)
 
 public:
     enum Roles {

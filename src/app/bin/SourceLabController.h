@@ -34,40 +34,40 @@ class SourceLabController : public QObject
 
     Q_OBJECT
 
-    Q_PROPERTY(QString currentAssetId READ currentAssetId NOTIFY currentAssetIdChanged)
-    Q_PROPERTY(QString name READ name NOTIFY assetChanged)
-    Q_PROPERTY(QString kind READ kind NOTIFY assetChanged)
-    Q_PROPERTY(double durationSeconds READ durationSeconds NOTIFY assetChanged)
-    Q_PROPERTY(double fps READ fps NOTIFY assetChanged)
-    Q_PROPERTY(int width READ width NOTIFY assetChanged)
-    Q_PROPERTY(int height READ height NOTIFY assetChanged)
-    Q_PROPERTY(bool hasAudio READ hasAudio NOTIFY assetChanged)
-    Q_PROPERTY(int rating READ rating NOTIFY assetChanged)
+    Q_PROPERTY(QString currentAssetId READ currentAssetId NOTIFY currentAssetIdChanged FINAL)
+    Q_PROPERTY(QString name READ name NOTIFY assetChanged FINAL)
+    Q_PROPERTY(QString kind READ kind NOTIFY assetChanged FINAL)
+    Q_PROPERTY(double durationSeconds READ durationSeconds NOTIFY assetChanged FINAL)
+    Q_PROPERTY(double fps READ fps NOTIFY assetChanged FINAL)
+    Q_PROPERTY(int width READ width NOTIFY assetChanged FINAL)
+    Q_PROPERTY(int height READ height NOTIFY assetChanged FINAL)
+    Q_PROPERTY(bool hasAudio READ hasAudio NOTIFY assetChanged FINAL)
+    Q_PROPERTY(int rating READ rating NOTIFY assetChanged FINAL)
     // Maps {id, in, out, rating, name, note}, in seconds, sorted by in.
-    Q_PROPERTY(QVariantList ranges READ ranges NOTIFY rangesChanged)
+    Q_PROPERTY(QVariantList ranges READ ranges NOTIFY rangesChanged FINAL)
     // Maps {id, time, name, note}, in seconds, sorted by time.
-    Q_PROPERTY(QVariantList markers READ markers NOTIFY markersChanged)
+    Q_PROPERTY(QVariantList markers READ markers NOTIFY markersChanged FINAL)
     // Keys: trimIn, trimOut (seconds, trimOut -1 = to the end), crop (rect), aspect, speed,
     // keepPitch, gainDb, normalizeLufs (NaN = off), denoise, stabilize, decompressModel,
     // upscaleModel.
-    Q_PROPERTY(QVariantMap recipe READ recipe NOTIFY recipeChanged)
+    Q_PROPERTY(QVariantMap recipe READ recipe NOTIFY recipeChanged FINAL)
     // Only trim and crop can differ from the defaults, so applying needs no re-encode.
-    Q_PROPERTY(bool recipeIsPureTrimCrop READ recipeIsPureTrimCrop NOTIFY recipeChanged)
+    Q_PROPERTY(bool recipeIsPureTrimCrop READ recipeIsPureTrimCrop NOTIFY recipeChanged FINAL)
     // The recipe differs from what the asset already is (its stored trim and crop, defaults elsewhere).
-    Q_PROPERTY(bool recipeDirty READ recipeDirty NOTIFY recipeChanged)
+    Q_PROPERTY(bool recipeDirty READ recipeDirty NOTIFY recipeChanged FINAL)
     // Apply and auto-split run one at a time. progress is 0..1, etaSeconds -1 when unknown (it is
     // only estimated for enhance), lastError empty after a success or a cancel.
-    Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
-    Q_PROPERTY(double progress READ progress NOTIFY progressChanged)
-    Q_PROPERTY(QString status READ status NOTIFY progressChanged)
-    Q_PROPERTY(double etaSeconds READ etaSeconds NOTIFY progressChanged)
-    Q_PROPERTY(QString lastError READ lastError NOTIFY lastErrorChanged)
+    Q_PROPERTY(bool busy READ busy NOTIFY busyChanged FINAL)
+    Q_PROPERTY(double progress READ progress NOTIFY progressChanged FINAL)
+    Q_PROPERTY(QString status READ status NOTIFY progressChanged FINAL)
+    Q_PROPERTY(double etaSeconds READ etaSeconds NOTIFY progressChanged FINAL)
+    Q_PROPERTY(QString lastError READ lastError NOTIFY lastErrorChanged FINAL)
     // A renderPreviewSegment job is running.
-    Q_PROPERTY(bool previewBusy READ previewBusy NOTIFY previewBusyChanged)
+    Q_PROPERTY(bool previewBusy READ previewBusy NOTIFY previewBusyChanged FINAL)
     // What the Output panel can offer: restore models installed, a vid.stab build, the denoise model.
-    Q_PROPERTY(bool enhanceAvailable READ enhanceAvailable NOTIFY availabilityChanged)
-    Q_PROPERTY(bool stabilizeAvailable READ stabilizeAvailable NOTIFY availabilityChanged)
-    Q_PROPERTY(bool denoiseAvailable READ denoiseAvailable NOTIFY availabilityChanged)
+    Q_PROPERTY(bool enhanceAvailable READ enhanceAvailable NOTIFY availabilityChanged FINAL)
+    Q_PROPERTY(bool stabilizeAvailable READ stabilizeAvailable NOTIFY availabilityChanged FINAL)
+    Q_PROPERTY(bool denoiseAvailable READ denoiseAvailable NOTIFY availabilityChanged FINAL)
 
 public:
     explicit SourceLabController(AppController *app, QObject *parent = nullptr);

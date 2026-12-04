@@ -23,28 +23,28 @@ class SegmentationController : public QObject
 {
     Q_OBJECT
 
-    Q_PROPERTY(bool running READ running NOTIFY runningChanged)
-    Q_PROPERTY(double progress READ progress NOTIFY progressChanged)
-    Q_PROPERTY(QString status READ status NOTIFY statusChanged)
-    Q_PROPERTY(bool sessionActive READ sessionActive NOTIFY sessionChanged)
-    Q_PROPERTY(bool forTemplate READ forTemplate NOTIFY sessionChanged)
-    Q_PROPERTY(bool encoding READ encoding NOTIFY sessionChanged)
+    Q_PROPERTY(bool running READ running NOTIFY runningChanged FINAL)
+    Q_PROPERTY(double progress READ progress NOTIFY progressChanged FINAL)
+    Q_PROPERTY(QString status READ status NOTIFY statusChanged FINAL)
+    Q_PROPERTY(bool sessionActive READ sessionActive NOTIFY sessionChanged FINAL)
+    Q_PROPERTY(bool forTemplate READ forTemplate NOTIFY sessionChanged FINAL)
+    Q_PROPERTY(bool encoding READ encoding NOTIFY sessionChanged FINAL)
     // The session clip is an image: one frame, so the cutout applies to the whole clip.
-    Q_PROPERTY(bool sessionStill READ sessionStill NOTIFY sessionChanged)
-    Q_PROPERTY(int revision READ revision NOTIFY sessionChanged)
-    Q_PROPERTY(QVariantList points READ points NOTIFY sessionChanged)
-    Q_PROPERTY(QString backend READ backend NOTIFY sessionChanged)
-    Q_PROPERTY(bool backendUsesPoints READ backendUsesPoints NOTIFY sessionChanged)
-    Q_PROPERTY(QSize frameSize READ frameSize NOTIFY sessionChanged)
+    Q_PROPERTY(bool sessionStill READ sessionStill NOTIFY sessionChanged FINAL)
+    Q_PROPERTY(int revision READ revision NOTIFY sessionChanged FINAL)
+    Q_PROPERTY(QVariantList points READ points NOTIFY sessionChanged FINAL)
+    Q_PROPERTY(QString backend READ backend NOTIFY sessionChanged FINAL)
+    Q_PROPERTY(bool backendUsesPoints READ backendUsesPoints NOTIFY sessionChanged FINAL)
+    Q_PROPERTY(QSize frameSize READ frameSize NOTIFY sessionChanged FINAL)
     // image://segment URL of the live single-frame mask at the session frame, empty when there is
     // none. The revision in it changes on every update so QML reloads.
-    Q_PROPERTY(QString previewMaskUrl READ previewMaskUrl NOTIFY previewMaskChanged)
+    Q_PROPERTY(QString previewMaskUrl READ previewMaskUrl NOTIFY previewMaskChanged FINAL)
     // Prompt points as [{x, y, include}], normalized to the clip frame.
-    Q_PROPERTY(QVariantList sessionPoints READ sessionPoints NOTIFY sessionPointsChanged)
+    Q_PROPERTY(QVariantList sessionPoints READ sessionPoints NOTIFY sessionPointsChanged FINAL)
     // Timeline seconds of the frame the prompt belongs to.
-    Q_PROPERTY(double sessionFrameSeconds READ sessionFrameSeconds NOTIFY sessionFrameChanged)
+    Q_PROPERTY(double sessionFrameSeconds READ sessionFrameSeconds NOTIFY sessionFrameChanged FINAL)
     // A frame encode or single-frame mask inference is running.
-    Q_PROPERTY(bool previewBusy READ previewBusy NOTIFY previewBusyChanged)
+    Q_PROPERTY(bool previewBusy READ previewBusy NOTIFY previewBusyChanged FINAL)
 
 public:
     explicit SegmentationController(AppController *app, QObject *parent = nullptr);

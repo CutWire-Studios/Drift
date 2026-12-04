@@ -24,11 +24,11 @@ class NodeGraphController : public QObject
     QML_ELEMENT
     QML_UNCREATABLE("Subclassed by the graph workspaces")
 
-    Q_PROPERTY(NodeListModel *nodes READ nodes CONSTANT)
-    Q_PROPERTY(EdgeListModel *edges READ edges CONSTANT)
-    Q_PROPERTY(QStringList selection READ selection NOTIFY selectionChanged)
-    Q_PROPERTY(bool canUndo READ canUndo NOTIFY historyChanged)
-    Q_PROPERTY(bool canRedo READ canRedo NOTIFY historyChanged)
+    Q_PROPERTY(NodeListModel *nodes READ nodes CONSTANT FINAL)
+    Q_PROPERTY(EdgeListModel *edges READ edges CONSTANT FINAL)
+    Q_PROPERTY(QStringList selection READ selection NOTIFY selectionChanged FINAL)
+    Q_PROPERTY(bool canUndo READ canUndo NOTIFY historyChanged FINAL)
+    Q_PROPERTY(bool canRedo READ canRedo NOTIFY historyChanged FINAL)
 
 public:
     struct CatalogSocket

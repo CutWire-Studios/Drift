@@ -17,38 +17,38 @@ class TimelineViewState : public QObject
 {
     Q_OBJECT
 
-    Q_PROPERTY(double viewX READ viewX WRITE setViewX NOTIFY viewChanged)
-    Q_PROPERTY(double viewW READ viewW WRITE setViewW NOTIFY viewChanged)
-    Q_PROPERTY(double pxPerSecond READ pxPerSecond WRITE setPxPerSecond NOTIFY viewChanged)
-    Q_PROPERTY(bool touchMode READ touchMode WRITE setTouchMode NOTIFY viewChanged)
-    Q_PROPERTY(bool multiSelectActive MEMBER m_multiSelectActive NOTIFY gestureChanged)
-    Q_PROPERTY(double totalTracksHeight MEMBER m_totalTracksHeight NOTIFY gestureChanged)
+    Q_PROPERTY(double viewX READ viewX WRITE setViewX NOTIFY viewChanged FINAL)
+    Q_PROPERTY(double viewW READ viewW WRITE setViewW NOTIFY viewChanged FINAL)
+    Q_PROPERTY(double pxPerSecond READ pxPerSecond WRITE setPxPerSecond NOTIFY viewChanged FINAL)
+    Q_PROPERTY(bool touchMode READ touchMode WRITE setTouchMode NOTIFY viewChanged FINAL)
+    Q_PROPERTY(bool multiSelectActive MEMBER m_multiSelectActive NOTIFY gestureChanged FINAL)
+    Q_PROPERTY(double totalTracksHeight MEMBER m_totalTracksHeight NOTIFY gestureChanged FINAL)
 
-    Q_PROPERTY(bool moveFollowActive MEMBER m_moveFollowActive NOTIFY gestureChanged)
-    Q_PROPERTY(int moveLeaderTrack MEMBER m_moveLeaderTrack NOTIFY gestureChanged)
-    Q_PROPERTY(int moveLeaderClip MEMBER m_moveLeaderClip NOTIFY gestureChanged)
+    Q_PROPERTY(bool moveFollowActive MEMBER m_moveFollowActive NOTIFY gestureChanged FINAL)
+    Q_PROPERTY(int moveLeaderTrack MEMBER m_moveLeaderTrack NOTIFY gestureChanged FINAL)
+    Q_PROPERTY(int moveLeaderClip MEMBER m_moveLeaderClip NOTIFY gestureChanged FINAL)
     // Written on every move of a drag. Only tracks holding a follower need to redraw for them, so
     // they notify separately from the rest of the gesture state.
-    Q_PROPERTY(double moveFollowDeltaX MEMBER m_moveFollowDeltaX NOTIFY moveFollowChanged)
-    Q_PROPERTY(double moveFollowDeltaY MEMBER m_moveFollowDeltaY NOTIFY moveFollowChanged)
+    Q_PROPERTY(double moveFollowDeltaX MEMBER m_moveFollowDeltaX NOTIFY moveFollowChanged FINAL)
+    Q_PROPERTY(double moveFollowDeltaY MEMBER m_moveFollowDeltaY NOTIFY moveFollowChanged FINAL)
 
-    Q_PROPERTY(bool trimFollowActive MEMBER m_trimFollowActive NOTIFY gestureChanged)
-    Q_PROPERTY(QString trimFollowLinkId MEMBER m_trimFollowLinkId NOTIFY gestureChanged)
-    Q_PROPERTY(QString trimFollowClipId MEMBER m_trimFollowClipId NOTIFY gestureChanged)
+    Q_PROPERTY(bool trimFollowActive MEMBER m_trimFollowActive NOTIFY gestureChanged FINAL)
+    Q_PROPERTY(QString trimFollowLinkId MEMBER m_trimFollowLinkId NOTIFY gestureChanged FINAL)
+    Q_PROPERTY(QString trimFollowClipId MEMBER m_trimFollowClipId NOTIFY gestureChanged FINAL)
     // Same for the linked trim: per move, and only the partner's track cares.
-    Q_PROPERTY(double trimFollowStart MEMBER m_trimFollowStart NOTIFY trimFollowChanged)
-    Q_PROPERTY(double trimFollowDuration MEMBER m_trimFollowDuration NOTIFY trimFollowChanged)
-    Q_PROPERTY(double trimFollowIn MEMBER m_trimFollowIn NOTIFY trimFollowChanged)
-    Q_PROPERTY(double trimFollowOut MEMBER m_trimFollowOut NOTIFY trimFollowChanged)
+    Q_PROPERTY(double trimFollowStart MEMBER m_trimFollowStart NOTIFY trimFollowChanged FINAL)
+    Q_PROPERTY(double trimFollowDuration MEMBER m_trimFollowDuration NOTIFY trimFollowChanged FINAL)
+    Q_PROPERTY(double trimFollowIn MEMBER m_trimFollowIn NOTIFY trimFollowChanged FINAL)
+    Q_PROPERTY(double trimFollowOut MEMBER m_trimFollowOut NOTIFY trimFollowChanged FINAL)
     // The clips a rippling trim will push along, and by how much, while the drag is live.
-    Q_PROPERTY(QStringList rippleShiftIds READ rippleShiftIdList WRITE setRippleShiftIds NOTIFY trimFollowChanged)
-    Q_PROPERTY(double rippleShiftDelta MEMBER m_rippleShiftDelta NOTIFY trimFollowChanged)
+    Q_PROPERTY(QStringList rippleShiftIds READ rippleShiftIdList WRITE setRippleShiftIds NOTIFY trimFollowChanged FINAL)
+    Q_PROPERTY(double rippleShiftDelta MEMBER m_rippleShiftDelta NOTIFY trimFollowChanged FINAL)
 
-    Q_PROPERTY(int effectDropTrack MEMBER m_effectDropTrack NOTIFY gestureChanged)
-    Q_PROPERTY(int effectDropClip MEMBER m_effectDropClip NOTIFY gestureChanged)
+    Q_PROPERTY(int effectDropTrack MEMBER m_effectDropTrack NOTIFY gestureChanged FINAL)
+    Q_PROPERTY(int effectDropClip MEMBER m_effectDropClip NOTIFY gestureChanged FINAL)
 
     // Theme values, as a map so the panel can hand over the lot in one binding.
-    Q_PROPERTY(QVariantMap style READ style WRITE setStyle NOTIFY styleChanged)
+    Q_PROPERTY(QVariantMap style READ style WRITE setStyle NOTIFY styleChanged FINAL)
 
 public:
     struct Style

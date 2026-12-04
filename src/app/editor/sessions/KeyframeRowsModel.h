@@ -19,19 +19,19 @@ class KeyframeRowsModel : public QAbstractListModel
 {
     Q_OBJECT
 
-    Q_PROPERTY(QObject *controller READ controller WRITE setController NOTIFY controllerChanged)
-    Q_PROPERTY(KeyframeTimeView *timeView READ timeView WRITE setTimeView NOTIFY timeViewChanged)
-    Q_PROPERTY(int track MEMBER m_track NOTIFY inputsChanged)
-    Q_PROPERTY(int clip MEMBER m_clip NOTIFY inputsChanged)
-    Q_PROPERTY(int revision MEMBER m_revision NOTIFY inputsChanged)
-    Q_PROPERTY(bool sizeLinked MEMBER m_sizeLinked NOTIFY inputsChanged)
-    Q_PROPERTY(bool animatedOnly MEMBER m_animatedOnly NOTIFY inputsChanged)
-    Q_PROPERTY(QString scaleLabel MEMBER m_scaleLabel NOTIFY inputsChanged)
-    Q_PROPERTY(QVariantMap collapsed MEMBER m_collapsed NOTIFY inputsChanged)
-    Q_PROPERTY(QVariantMap curveColors MEMBER m_curveColors NOTIFY styleChanged)
-    Q_PROPERTY(QVariantList curveRamp MEMBER m_curveRamp NOTIFY styleChanged)
-    Q_PROPERTY(QVariantList rows READ rows NOTIFY rowsChanged)
-    Q_PROPERTY(int count READ rowCount NOTIFY countChanged)
+    Q_PROPERTY(QObject *controller READ controller WRITE setController NOTIFY controllerChanged FINAL)
+    Q_PROPERTY(KeyframeTimeView *timeView READ timeView WRITE setTimeView NOTIFY timeViewChanged FINAL)
+    Q_PROPERTY(int track MEMBER m_track NOTIFY inputsChanged FINAL)
+    Q_PROPERTY(int clip MEMBER m_clip NOTIFY inputsChanged FINAL)
+    Q_PROPERTY(int revision MEMBER m_revision NOTIFY inputsChanged FINAL)
+    Q_PROPERTY(bool sizeLinked MEMBER m_sizeLinked NOTIFY inputsChanged FINAL)
+    Q_PROPERTY(bool animatedOnly MEMBER m_animatedOnly NOTIFY inputsChanged FINAL)
+    Q_PROPERTY(QString scaleLabel MEMBER m_scaleLabel NOTIFY inputsChanged FINAL)
+    Q_PROPERTY(QVariantMap collapsed MEMBER m_collapsed NOTIFY inputsChanged FINAL)
+    Q_PROPERTY(QVariantMap curveColors MEMBER m_curveColors NOTIFY styleChanged FINAL)
+    Q_PROPERTY(QVariantList curveRamp MEMBER m_curveRamp NOTIFY styleChanged FINAL)
+    Q_PROPERTY(QVariantList rows READ rows NOTIFY rowsChanged FINAL)
+    Q_PROPERTY(int count READ rowCount NOTIFY countChanged FINAL)
 
 public:
     enum Role { RowRole = Qt::UserRole + 1, RowKeyRole };

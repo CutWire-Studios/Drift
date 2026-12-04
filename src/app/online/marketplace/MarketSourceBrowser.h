@@ -20,21 +20,21 @@ class MarketSourceBrowser : public QObject
 {
     Q_OBJECT
     QML_ELEMENT
-    Q_PROPERTY(QString source READ source WRITE setSource NOTIFY sourceChanged)
-    Q_PROPERTY(QString category READ category WRITE setCategory NOTIFY categoryChanged)
-    Q_PROPERTY(QString query READ query WRITE setQuery NOTIFY queryChanged)
-    Q_PROPERTY(QString sort READ sort WRITE setSort NOTIFY sortChanged)
-    Q_PROPERTY(QString period READ period WRITE setPeriod NOTIFY periodChanged)
-    Q_PROPERTY(QString provider READ provider WRITE setProvider NOTIFY providerChanged)
-    Q_PROPERTY(QVariantMap filters READ filters WRITE setFilters NOTIFY filtersChanged)
-    Q_PROPERTY(int limit READ limit WRITE setLimit NOTIFY limitChanged)
-    Q_PROPERTY(QVariantList items READ items NOTIFY itemsChanged)
-    Q_PROPERTY(bool hasMore READ hasMore NOTIFY itemsChanged)
-    Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged)
-    Q_PROPERTY(QString error READ error NOTIFY errorChanged)
-    Q_PROPERTY(QString errorCode READ errorCode NOTIFY errorChanged)
-    Q_PROPERTY(QVariantMap quota READ quota NOTIFY itemsChanged)
-    Q_PROPERTY(QStringList warnings READ warnings NOTIFY itemsChanged)
+    Q_PROPERTY(QString source READ source WRITE setSource NOTIFY sourceChanged FINAL)
+    Q_PROPERTY(QString category READ category WRITE setCategory NOTIFY categoryChanged FINAL)
+    Q_PROPERTY(QString query READ query WRITE setQuery NOTIFY queryChanged FINAL)
+    Q_PROPERTY(QString sort READ sort WRITE setSort NOTIFY sortChanged FINAL)
+    Q_PROPERTY(QString period READ period WRITE setPeriod NOTIFY periodChanged FINAL)
+    Q_PROPERTY(QString provider READ provider WRITE setProvider NOTIFY providerChanged FINAL)
+    Q_PROPERTY(QVariantMap filters READ filters WRITE setFilters NOTIFY filtersChanged FINAL)
+    Q_PROPERTY(int limit READ limit WRITE setLimit NOTIFY limitChanged FINAL)
+    Q_PROPERTY(QVariantList items READ items NOTIFY itemsChanged FINAL)
+    Q_PROPERTY(bool hasMore READ hasMore NOTIFY itemsChanged FINAL)
+    Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged FINAL)
+    Q_PROPERTY(QString error READ error NOTIFY errorChanged FINAL)
+    Q_PROPERTY(QString errorCode READ errorCode NOTIFY errorChanged FINAL)
+    Q_PROPERTY(QVariantMap quota READ quota NOTIFY itemsChanged FINAL)
+    Q_PROPERTY(QStringList warnings READ warnings NOTIFY itemsChanged FINAL)
 
 public:
     static constexpr int kDebounceMs = 250;

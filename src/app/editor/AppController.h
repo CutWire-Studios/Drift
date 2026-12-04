@@ -158,238 +158,238 @@ class AppController : public QObject
 
     Q_OBJECT
 
-    Q_PROPERTY(AssetLibrary *assetLibrary READ assetLibrary CONSTANT)
-    Q_PROPERTY(CloudProviders *cloudProviders READ cloudProviders CONSTANT)
-    Q_PROPERTY(MediaBinController *bin READ bin CONSTANT)
+    Q_PROPERTY(AssetLibrary *assetLibrary READ assetLibrary CONSTANT FINAL)
+    Q_PROPERTY(CloudProviders *cloudProviders READ cloudProviders CONSTANT FINAL)
+    Q_PROPERTY(MediaBinController *bin READ bin CONSTANT FINAL)
     // Source Lab: ranges, markers, ratings and the transient edit recipe. QML: EditorState.sourceLab.
-    Q_PROPERTY(SourceLabController *sourceLab READ sourceLab CONSTANT)
+    Q_PROPERTY(SourceLabController *sourceLab READ sourceLab CONSTANT FINAL)
     // Import/Export window: analyse, import and export interchange formats. QML: EditorState.interchange.
-    Q_PROPERTY(InterchangeController *interchange READ interchange CONSTANT)
-    Q_PROPERTY(PlaybackEngine *playback READ playback CONSTANT)
+    Q_PROPERTY(InterchangeController *interchange READ interchange CONSTANT FINAL)
+    Q_PROPERTY(PlaybackEngine *playback READ playback CONSTANT FINAL)
     // The preview area's editor state, tools and overlay maths.
-    Q_PROPERTY(PreviewController *preview READ preview CONSTANT)
+    Q_PROPERTY(PreviewController *preview READ preview CONSTANT FINAL)
     // The one drag/undo/cancel session for on-canvas manipulators. QML: EditorState.drag.
-    Q_PROPERTY(drift::manip::DragSession *drag READ drag CONSTANT)
+    Q_PROPERTY(drift::manip::DragSession *drag READ drag CONSTANT FINAL)
     // App-wide preferences and persisted UI layout. QML: EditorState.preferences.
-    Q_PROPERTY(PreferencesController *preferences READ preferences CONSTANT)
+    Q_PROPERTY(PreferencesController *preferences READ preferences CONSTANT FINAL)
     // Project file lifecycle and project setup. QML: EditorState.projectFile.
-    Q_PROPERTY(ProjectFileController *projectFile READ projectFile CONSTANT)
+    Q_PROPERTY(ProjectFileController *projectFile READ projectFile CONSTANT FINAL)
     // Media-bin preview session. QML: EditorState.assetPreview.
-    Q_PROPERTY(AssetPreviewController *assetPreview READ assetPreview CONSTANT)
+    Q_PROPERTY(AssetPreviewController *assetPreview READ assetPreview CONSTANT FINAL)
     // Speed-curve editing session. QML: EditorState.speedCurve.
-    Q_PROPERTY(SpeedCurveController *speedCurve READ speedCurve CONSTANT)
+    Q_PROPERTY(SpeedCurveController *speedCurve READ speedCurve CONSTANT FINAL)
     // Fade and transition curve sessions. QML: EditorState.curves.
-    Q_PROPERTY(CurveEditorController *curves READ curves CONSTANT)
+    Q_PROPERTY(CurveEditorController *curves READ curves CONSTANT FINAL)
     // Cutout pipeline and prompting session. QML: EditorState.segmentation.
-    Q_PROPERTY(SegmentationController *segmentation READ segmentation CONSTANT)
+    Q_PROPERTY(SegmentationController *segmentation READ segmentation CONSTANT FINAL)
     // Shot detection for a video clip. QML: EditorState.scenes.
-    Q_PROPERTY(SceneDetectController *scenes READ scenes CONSTANT)
+    Q_PROPERTY(SceneDetectController *scenes READ scenes CONSTANT FINAL)
     // Depth estimation for a clip. QML: EditorState.depth.
-    Q_PROPERTY(DepthController *depth READ depth CONSTANT)
+    Q_PROPERTY(DepthController *depth READ depth CONSTANT FINAL)
     // Range bakes: pre-rendered stretches of the timeline. QML: EditorState.bakes.
-    Q_PROPERTY(BakeController *bakes READ bakes CONSTANT)
+    Q_PROPERTY(BakeController *bakes READ bakes CONSTANT FINAL)
     // Noise removal for a clip's audio. QML: EditorState.denoise.
-    Q_PROPERTY(DenoiseController *denoise READ denoise CONSTANT)
-    Q_PROPERTY(CaptureController *capture READ capture CONSTANT)
+    Q_PROPERTY(DenoiseController *denoise READ denoise CONSTANT FINAL)
+    Q_PROPERTY(CaptureController *capture READ capture CONSTANT FINAL)
     // Silence removal and audio sync. QML: EditorState.audioAlign.
-    Q_PROPERTY(AudioAlignController *audioAlign READ audioAlign CONSTANT)
+    Q_PROPERTY(AudioAlignController *audioAlign READ audioAlign CONSTANT FINAL)
     // Colour grade, finishing effects and looks. QML: EditorState.color.
-    Q_PROPERTY(ColorController *color READ color CONSTANT)
+    Q_PROPERTY(ColorController *color READ color CONSTANT FINAL)
     // The selected clip rendered in every blend mode. QML: EditorState.blendPreview.
-    Q_PROPERTY(BlendPreviewController *blendPreview READ blendPreview CONSTANT)
+    Q_PROPERTY(BlendPreviewController *blendPreview READ blendPreview CONSTANT FINAL)
     // Keyframe panel editing and clip property rows. QML: EditorState.keyframes.
-    Q_PROPERTY(KeyframeController *keyframes READ keyframes CONSTANT)
+    Q_PROPERTY(KeyframeController *keyframes READ keyframes CONSTANT FINAL)
     // "Use as mask" on bin assets and timeline clips. QML: EditorState.masking.
-    Q_PROPERTY(MaskingController *masking READ masking CONSTANT)
-    Q_PROPERTY(SubtitleController *subtitles READ subtitles CONSTANT)
-    Q_PROPERTY(TeleprompterController *teleprompter READ teleprompter CONSTANT)
+    Q_PROPERTY(MaskingController *masking READ masking CONSTANT FINAL)
+    Q_PROPERTY(SubtitleController *subtitles READ subtitles CONSTANT FINAL)
+    Q_PROPERTY(TeleprompterController *teleprompter READ teleprompter CONSTANT FINAL)
     // Video restore and enhance (decompression, upscaling). QML: EditorState.restore.
-    Q_PROPERTY(RestoreController *restore READ restore CONSTANT)
+    Q_PROPERTY(RestoreController *restore READ restore CONSTANT FINAL)
     // Face landmark tracking and Face Swap source ingest. QML: EditorState.faces.
-    Q_PROPERTY(FaceTrackingController *faces READ faces CONSTANT)
+    Q_PROPERTY(FaceTrackingController *faces READ faces CONSTANT FINAL)
     // Clip stabilization. QML: EditorState.stabilize.
-    Q_PROPERTY(StabilizeController *stabilize READ stabilize CONSTANT)
+    Q_PROPERTY(StabilizeController *stabilize READ stabilize CONSTANT FINAL)
     // Natural-language commands from Ctrl+K. QML: EditorState.commandBar.
-    Q_PROPERTY(CommandBarController *commandBar READ commandBar CONSTANT)
-    Q_PROPERTY(TrackingController *tracking READ tracking CONSTANT)
+    Q_PROPERTY(CommandBarController *commandBar READ commandBar CONSTANT FINAL)
+    Q_PROPERTY(TrackingController *tracking READ tracking CONSTANT FINAL)
     // Local text-to-speech and the cloned-voice library. QML: EditorState.tts, EditorState.voices.
-    Q_PROPERTY(TtsController *tts READ tts CONSTANT)
-    Q_PROPERTY(VoiceLibrary *voices READ voices CONSTANT)
+    Q_PROPERTY(TtsController *tts READ tts CONSTANT FINAL)
+    Q_PROPERTY(VoiceLibrary *voices READ voices CONSTANT FINAL)
     // Output devices to choose between, each {id, label}; the first entry has an empty id and
     // means "whatever the system default is at the time", which is also the default choice.
-    Q_PROPERTY(QVariantList audioOutputDevices READ audioOutputDevices NOTIFY audioOutputDevicesChanged)
+    Q_PROPERTY(QVariantList audioOutputDevices READ audioOutputDevices NOTIFY audioOutputDevicesChanged FINAL)
     Q_PROPERTY(QString audioOutputDeviceId READ audioOutputDeviceId WRITE setAudioOutputDeviceId
-                   NOTIFY audioOutputDeviceIdChanged)
+                   NOTIFY audioOutputDeviceIdChanged FINAL)
     // Audio recording (voiceover via microphone)
-    Q_PROPERTY(bool isRecordingAudio READ isRecordingAudio NOTIFY audioRecordingStateChanged)
-    Q_PROPERTY(bool isAudioRecordingPaused READ isAudioRecordingPaused NOTIFY audioRecordingPausedChanged)
-    Q_PROPERTY(int recordingTrackIndex READ recordingTrackIndex NOTIFY audioRecordingStateChanged)
-    Q_PROPERTY(float audioRecordLevel READ audioRecordLevel NOTIFY audioRecordLevelChanged)
-    Q_PROPERTY(float audioRecordGain READ audioRecordGain WRITE setAudioRecordGain NOTIFY audioRecordGainChanged)
-    Q_PROPERTY(double audioRecordSeconds READ audioRecordSeconds NOTIFY audioRecordSecondsChanged)
-    Q_PROPERTY(int audioRecordLivePeakCount READ audioRecordLivePeakCount NOTIFY audioRecordLivePeaksChanged)
-    Q_PROPERTY(QVariantList availableMicrophones READ availableMicrophones NOTIFY availableMicrophonesChanged)
-    Q_PROPERTY(QString currentMicrophoneName READ currentMicrophoneName NOTIFY currentMicrophoneChanged)
-    Q_PROPERTY(QVariantList tracks READ tracks NOTIFY tracksChanged)
+    Q_PROPERTY(bool isRecordingAudio READ isRecordingAudio NOTIFY audioRecordingStateChanged FINAL)
+    Q_PROPERTY(bool isAudioRecordingPaused READ isAudioRecordingPaused NOTIFY audioRecordingPausedChanged FINAL)
+    Q_PROPERTY(int recordingTrackIndex READ recordingTrackIndex NOTIFY audioRecordingStateChanged FINAL)
+    Q_PROPERTY(float audioRecordLevel READ audioRecordLevel NOTIFY audioRecordLevelChanged FINAL)
+    Q_PROPERTY(float audioRecordGain READ audioRecordGain WRITE setAudioRecordGain NOTIFY audioRecordGainChanged FINAL)
+    Q_PROPERTY(double audioRecordSeconds READ audioRecordSeconds NOTIFY audioRecordSecondsChanged FINAL)
+    Q_PROPERTY(int audioRecordLivePeakCount READ audioRecordLivePeakCount NOTIFY audioRecordLivePeaksChanged FINAL)
+    Q_PROPERTY(QVariantList availableMicrophones READ availableMicrophones NOTIFY availableMicrophonesChanged FINAL)
+    Q_PROPERTY(QString currentMicrophoneName READ currentMicrophoneName NOTIFY currentMicrophoneChanged FINAL)
+    Q_PROPERTY(QVariantList tracks READ tracks NOTIFY tracksChanged FINAL)
     // A change token for the bindings that read `tracks` only to re-evaluate on an edit. Reading
     // the list for that rebuilt every clip in the project into QVariantMaps, once per binding,
     // per emission — with two dozen such bindings across the desktop and touch shells.
-    Q_PROPERTY(quint32 tracksRevision READ tracksRevision NOTIFY tracksChanged)
+    Q_PROPERTY(quint32 tracksRevision READ tracksRevision NOTIFY tracksChanged FINAL)
     // For the bindings that only ask how many tracks there are, or whether there are any.
-    Q_PROPERTY(int trackCount READ trackCount NOTIFY tracksChanged)
+    Q_PROPERTY(int trackCount READ trackCount NOTIFY tracksChanged FINAL)
     // "Is the timeline empty?" — asked by the empty-state copy in both shells, which used to
     // answer it by serialising the project and looping over every track.
-    Q_PROPERTY(int clipCount READ clipCount NOTIFY tracksChanged)
+    Q_PROPERTY(int clipCount READ clipCount NOTIFY tracksChanged FINAL)
     // Whether the touch shell's grow/shrink-all-lanes buttons have anywhere left to go, for their
     // enabled state. Properties rather than invokables so QML gets real bindings: an invokable
     // would have to be given a dependency to re-evaluate on, and the only one available is
     // `tracks`, which rebuilds a QVariantList of every clip in the project each time it is read.
-    Q_PROPERTY(bool canGrowTrackHeights READ canGrowTrackHeights NOTIFY tracksChanged)
-    Q_PROPERTY(bool canShrinkTrackHeights READ canShrinkTrackHeights NOTIFY tracksChanged)
-    Q_PROPERTY(double playheadSeconds READ playheadSeconds WRITE setPlayheadSeconds NOTIFY playheadSecondsChanged)
+    Q_PROPERTY(bool canGrowTrackHeights READ canGrowTrackHeights NOTIFY tracksChanged FINAL)
+    Q_PROPERTY(bool canShrinkTrackHeights READ canShrinkTrackHeights NOTIFY tracksChanged FINAL)
+    Q_PROPERTY(double playheadSeconds READ playheadSeconds WRITE setPlayheadSeconds NOTIFY playheadSecondsChanged FINAL)
     // The same playhead, announced at most ~10 times a second while playing and on every change
     // otherwise. Inspectors bind this: a value readout does not need frame rate, and ~45 rows
     // re-evaluating per frame is a large share of the GUI thread during playback.
-    Q_PROPERTY(double inspectorPlayheadSeconds READ playheadSeconds NOTIFY inspectorPlayheadChanged)
-    Q_PROPERTY(double durationSeconds READ durationSeconds NOTIFY tracksChanged)
-    Q_PROPERTY(bool playing READ playing WRITE setPlaying NOTIFY playingChanged)
+    Q_PROPERTY(double inspectorPlayheadSeconds READ playheadSeconds NOTIFY inspectorPlayheadChanged FINAL)
+    Q_PROPERTY(double durationSeconds READ durationSeconds NOTIFY tracksChanged FINAL)
+    Q_PROPERTY(bool playing READ playing WRITE setPlaying NOTIFY playingChanged FINAL)
     // Between beginScrub and endScrub. Preview overlays stand aside the way they do for
     // playback: the playhead moves on every scroll event, and re-resolving their clips each
     // time was most of what a scrub step cost on the GUI thread.
-    Q_PROPERTY(bool scrubbing READ scrubbing NOTIFY scrubbingChanged)
-    Q_PROPERTY(bool previewDragActive READ previewDragActive NOTIFY previewDragActiveChanged)
-    Q_PROPERTY(bool snapEnabled READ snapEnabled WRITE setSnapEnabled NOTIFY snapEnabledChanged)
-    Q_PROPERTY(bool rippleEnabled READ rippleEnabled WRITE setRippleEnabled NOTIFY rippleEnabledChanged)
-    Q_PROPERTY(bool allowClipOverlap READ allowClipOverlap WRITE setAllowClipOverlap NOTIFY allowClipOverlapChanged)
+    Q_PROPERTY(bool scrubbing READ scrubbing NOTIFY scrubbingChanged FINAL)
+    Q_PROPERTY(bool previewDragActive READ previewDragActive NOTIFY previewDragActiveChanged FINAL)
+    Q_PROPERTY(bool snapEnabled READ snapEnabled WRITE setSnapEnabled NOTIFY snapEnabledChanged FINAL)
+    Q_PROPERTY(bool rippleEnabled READ rippleEnabled WRITE setRippleEnabled NOTIFY rippleEnabledChanged FINAL)
+    Q_PROPERTY(bool allowClipOverlap READ allowClipOverlap WRITE setAllowClipOverlap NOTIFY allowClipOverlapChanged FINAL)
   // Per-project UI prefs (serialized with the .drift file, not global QSettings).
-    Q_PROPERTY(bool mediaGridMode READ mediaGridMode WRITE setMediaGridMode NOTIFY mediaGridModeChanged)
+    Q_PROPERTY(bool mediaGridMode READ mediaGridMode WRITE setMediaGridMode NOTIFY mediaGridModeChanged FINAL)
     // "grid" | "list" | "tree". mediaGridMode above is the older two-state view of the same
     // setting, kept because MCP and saved projects already speak it.
-    Q_PROPERTY(QString mediaViewMode READ mediaViewMode WRITE setMediaViewMode NOTIFY mediaViewModeChanged)
+    Q_PROPERTY(QString mediaViewMode READ mediaViewMode WRITE setMediaViewMode NOTIFY mediaViewModeChanged FINAL)
     // True when the project canvas is taller than it is wide. The workspace arrangement
     // follows this until the user picks one; that override lives on PreferencesController.
-    Q_PROPERTY(bool projectPortrait READ projectPortrait NOTIFY tracksChanged)
-    Q_PROPERTY(bool autoKeyEnabled READ autoKeyEnabled WRITE setAutoKeyEnabled NOTIFY autoKeyEnabledChanged)
-    Q_PROPERTY(bool positionLinked READ positionLinked WRITE setPositionLinked NOTIFY positionLinkedChanged)
-    Q_PROPERTY(bool sizeLinked READ sizeLinked WRITE setSizeLinked NOTIFY sizeLinkedChanged)
+    Q_PROPERTY(bool projectPortrait READ projectPortrait NOTIFY tracksChanged FINAL)
+    Q_PROPERTY(bool autoKeyEnabled READ autoKeyEnabled WRITE setAutoKeyEnabled NOTIFY autoKeyEnabledChanged FINAL)
+    Q_PROPERTY(bool positionLinked READ positionLinked WRITE setPositionLinked NOTIFY positionLinkedChanged FINAL)
+    Q_PROPERTY(bool sizeLinked READ sizeLinked WRITE setSizeLinked NOTIFY sizeLinkedChanged FINAL)
     Q_PROPERTY(double masterVolume READ masterVolume
-                   WRITE setMasterVolume NOTIFY masterVolumeChanged)
+                   WRITE setMasterVolume NOTIFY masterVolumeChanged FINAL)
     Q_PROPERTY(bool masterMuted READ masterMuted
-                   WRITE setMasterMuted NOTIFY masterMutedChanged)
-    Q_PROPERTY(bool playbackBenchmarkRunning READ playbackBenchmarkRunning NOTIFY playbackBenchmarkRunningChanged)
+                   WRITE setMasterMuted NOTIFY masterMutedChanged FINAL)
+    Q_PROPERTY(bool playbackBenchmarkRunning READ playbackBenchmarkRunning NOTIFY playbackBenchmarkRunningChanged FINAL)
     // Session-only localhost MCP for agents. Off at every launch, unless startOnLaunch
     // opts back in. QML: EditorState.mcp.running, EditorState.mcp.url, and the rest.
-    Q_PROPERTY(McpController *mcp READ mcp CONSTANT)
+    Q_PROPERTY(McpController *mcp READ mcp CONSTANT FINAL)
     // The keyframe strip draws every animated property of the selected clip. This is the subset
     // the user has folded away: a view filter only — hiding a curve never changes what renders.
     Q_PROPERTY(QStringList keyframeGraphHiddenProperties READ keyframeGraphHiddenProperties
-                   NOTIFY keyframeGraphVisibilityChanged)
+                   NOTIFY keyframeGraphVisibilityChanged FINAL)
     // Detected beats / onsets for the keyframe strip. Transient analysis state — never
     // saved with the project, cleared whenever the underlying audio could have moved.
-    Q_PROPERTY(QVariantMap beatAnalysis READ beatAnalysis NOTIFY beatAnalysisChanged)
-    Q_PROPERTY(bool beatAnalysisRunning READ beatAnalysisRunning NOTIFY beatAnalysisChanged)
-    Q_PROPERTY(bool beatsAvailable READ beatsAvailable NOTIFY beatAnalysisChanged)
+    Q_PROPERTY(QVariantMap beatAnalysis READ beatAnalysis NOTIFY beatAnalysisChanged FINAL)
+    Q_PROPERTY(bool beatAnalysisRunning READ beatAnalysisRunning NOTIFY beatAnalysisChanged FINAL)
+    Q_PROPERTY(bool beatsAvailable READ beatsAvailable NOTIFY beatAnalysisChanged FINAL)
     // The grid and the transients are independently shown and snapped to. Both come out of
     // one analysis pass — the tempo is derived from the same onset envelope — so these
     // gate display and snapping, not the DSP.
     Q_PROPERTY(bool beatGridVisible READ beatGridVisible WRITE setBeatGridVisible
-                   NOTIFY beatAnalysisChanged)
+                   NOTIFY beatAnalysisChanged FINAL)
     Q_PROPERTY(bool onsetsVisible READ onsetsVisible WRITE setOnsetsVisible
-                   NOTIFY beatAnalysisChanged)
-    Q_PROPERTY(bool subtitleEditing READ subtitleEditing WRITE setSubtitleEditing NOTIFY subtitleEditingChanged)
+                   NOTIFY beatAnalysisChanged FINAL)
+    Q_PROPERTY(bool subtitleEditing READ subtitleEditing WRITE setSubtitleEditing NOTIFY subtitleEditingChanged FINAL)
     Q_PROPERTY(int selectedSubtitleCue READ selectedSubtitleCue WRITE setSelectedSubtitleCue
-                   NOTIFY selectedSubtitleCueChanged)
-    Q_PROPERTY(bool undoAvailable READ undoAvailable NOTIFY undoStackChanged)
-    Q_PROPERTY(bool redoAvailable READ redoAvailable NOTIFY undoStackChanged)
-    Q_PROPERTY(QStringList undoHistory READ undoHistory NOTIFY undoHistoryChanged)
-    Q_PROPERTY(int undoIndex READ undoIndex NOTIFY undoHistoryChanged)
-    Q_PROPERTY(bool exportInProgress READ exportInProgress NOTIFY exportInProgressChanged)
+                   NOTIFY selectedSubtitleCueChanged FINAL)
+    Q_PROPERTY(bool undoAvailable READ undoAvailable NOTIFY undoStackChanged FINAL)
+    Q_PROPERTY(bool redoAvailable READ redoAvailable NOTIFY undoStackChanged FINAL)
+    Q_PROPERTY(QStringList undoHistory READ undoHistory NOTIFY undoHistoryChanged FINAL)
+    Q_PROPERTY(int undoIndex READ undoIndex NOTIFY undoHistoryChanged FINAL)
+    Q_PROPERTY(bool exportInProgress READ exportInProgress NOTIFY exportInProgressChanged FINAL)
     // True while (and after) an export an MCP agent started, until the next export begins.
     // The progress dialog closes itself when such an export ends: nobody at the desk asked for it.
-    Q_PROPERTY(bool exportByAgent READ exportByAgent NOTIFY exportInProgressChanged)
+    Q_PROPERTY(bool exportByAgent READ exportByAgent NOTIFY exportInProgressChanged FINAL)
     // True while (and after) an audio-only export, until the next export begins, so the progress
     // dialog says "audio" rather than "video".
-    Q_PROPERTY(bool exportAudioOnly READ exportAudioOnly NOTIFY exportInProgressChanged)
-    Q_PROPERTY(double exportProgress READ exportProgress NOTIFY exportProgressChanged)
-    Q_PROPERTY(bool canShareExport READ canShareExport NOTIFY canShareExportChanged)
-    Q_PROPERTY(QVariantList exportHistory READ exportHistory NOTIFY exportHistoryChanged)
-    Q_PROPERTY(bool subtitleGenerating READ subtitleGenerating NOTIFY subtitleGeneratingChanged)
-    Q_PROPERTY(double subtitleGenProgress READ subtitleGenProgress NOTIFY subtitleGenProgressChanged)
-    Q_PROPERTY(QString subtitleGenStatus READ subtitleGenStatus NOTIFY subtitleGenStatusChanged)
-    Q_PROPERTY(bool reverseRendering READ reverseRendering NOTIFY reverseRenderingChanged)
-    Q_PROPERTY(double reverseRenderProgress READ reverseRenderProgress NOTIFY reverseRenderProgressChanged)
-    Q_PROPERTY(QString reverseRenderStatus READ reverseRenderStatus NOTIFY reverseRenderStatusChanged)
-    Q_PROPERTY(bool loudnessBusy READ loudnessBusy NOTIFY loudnessBusyChanged)
-    Q_PROPERTY(double loudnessProgress READ loudnessProgress NOTIFY loudnessProgressChanged)
+    Q_PROPERTY(bool exportAudioOnly READ exportAudioOnly NOTIFY exportInProgressChanged FINAL)
+    Q_PROPERTY(double exportProgress READ exportProgress NOTIFY exportProgressChanged FINAL)
+    Q_PROPERTY(bool canShareExport READ canShareExport NOTIFY canShareExportChanged FINAL)
+    Q_PROPERTY(QVariantList exportHistory READ exportHistory NOTIFY exportHistoryChanged FINAL)
+    Q_PROPERTY(bool subtitleGenerating READ subtitleGenerating NOTIFY subtitleGeneratingChanged FINAL)
+    Q_PROPERTY(double subtitleGenProgress READ subtitleGenProgress NOTIFY subtitleGenProgressChanged FINAL)
+    Q_PROPERTY(QString subtitleGenStatus READ subtitleGenStatus NOTIFY subtitleGenStatusChanged FINAL)
+    Q_PROPERTY(bool reverseRendering READ reverseRendering NOTIFY reverseRenderingChanged FINAL)
+    Q_PROPERTY(double reverseRenderProgress READ reverseRenderProgress NOTIFY reverseRenderProgressChanged FINAL)
+    Q_PROPERTY(QString reverseRenderStatus READ reverseRenderStatus NOTIFY reverseRenderStatusChanged FINAL)
+    Q_PROPERTY(bool loudnessBusy READ loudnessBusy NOTIFY loudnessBusyChanged FINAL)
+    Q_PROPERTY(double loudnessProgress READ loudnessProgress NOTIFY loudnessProgressChanged FINAL)
     // Multicam punching session. The live project is not touched until Save; switches rewrite a
     // staged copy that playback is pointed at so the program monitor shows the mix.
-    Q_PROPERTY(bool multicamActive READ multicamActive NOTIFY multicamChanged)
+    Q_PROPERTY(bool multicamActive READ multicamActive NOTIFY multicamChanged FINAL)
     // One entry per selected camera: {trackIndex, label, clipName, hasClip, active}.
-    Q_PROPERTY(QVariantList multicamAngles READ multicamAngles NOTIFY multicamChanged)
+    Q_PROPERTY(QVariantList multicamAngles READ multicamAngles NOTIFY multicamChanged FINAL)
     // Index into multicamAngles assigned at the playhead; -1 outside the session range.
-    Q_PROPERTY(int multicamActiveAngle READ multicamActiveAngle NOTIFY multicamChanged)
+    Q_PROPERTY(int multicamActiveAngle READ multicamActiveAngle NOTIFY multicamChanged FINAL)
     // Bumped whenever a fresh set of tiles lands; QML appends it as ?rev= to defeat the
     // URL-keyed image cache, the same way the segmentation window does.
-    Q_PROPERTY(int multicamRevision READ multicamRevision NOTIFY multicamFramesChanged)
+    Q_PROPERTY(int multicamRevision READ multicamRevision NOTIFY multicamFramesChanged FINAL)
     // Staged program as a single lane: {start, duration, name, angle}. Empty before a session
     // has cameras.
-    Q_PROPERTY(QVariantList multicamProgramClips READ multicamProgramClips NOTIFY multicamChanged)
+    Q_PROPERTY(QVariantList multicamProgramClips READ multicamProgramClips NOTIFY multicamChanged FINAL)
     // There is enough imported video to build a rig from, and no visual clips that building one
     // would disturb. Drives the window's "set this up for me" offer.
-    Q_PROPERTY(bool multicamCanSetUp READ multicamCanSetUp NOTIFY multicamChanged)
-    Q_PROPERTY(int selectedTrack READ selectedTrack NOTIFY selectionChanged)
-    Q_PROPERTY(int selectedClip READ selectedClip NOTIFY selectionChanged)
-    Q_PROPERTY(QVariantList selection READ selection NOTIFY selectionChanged)
+    Q_PROPERTY(bool multicamCanSetUp READ multicamCanSetUp NOTIFY multicamChanged FINAL)
+    Q_PROPERTY(int selectedTrack READ selectedTrack NOTIFY selectionChanged FINAL)
+    Q_PROPERTY(int selectedClip READ selectedClip NOTIFY selectionChanged FINAL)
+    Q_PROPERTY(QVariantList selection READ selection NOTIFY selectionChanged FINAL)
     // Change token and size for the selection, so a clip delegate can ask "am I selected?" and
     // "is this a multi-selection?" without the whole selection being rebuilt into QVariantMaps
     // once per delegate — which made a marquee over N clips cost O(N^2) per mouse move.
-    Q_PROPERTY(int selectionRevision READ selectionRevision NOTIFY selectionChanged)
-    Q_PROPERTY(int selectionCount READ selectionCount NOTIFY selectionChanged)
-    Q_PROPERTY(QVariantMap selectedClipData READ selectedClipData NOTIFY selectedClipDataChanged)
-    Q_PROPERTY(double selectedClipRotationAtPlayhead READ selectedClipRotationAtPlayhead NOTIFY selectedClipRotationAtPlayheadChanged)
-    Q_PROPERTY(QVariantList selectedClipEffects READ selectedClipEffects NOTIFY selectedClipDataChanged)
-    Q_PROPERTY(QVariantList selectedClipAudioEffects READ selectedClipAudioEffects NOTIFY selectedClipDataChanged)
-    Q_PROPERTY(QVariantMap selectedTransitionData READ selectedTransitionData NOTIFY selectedTransitionDataChanged)
-    Q_PROPERTY(int selectedTransitionTrack READ selectedTransitionTrack NOTIFY selectedTransitionDataChanged)
-    Q_PROPERTY(int selectedTransitionLeftClip READ selectedTransitionLeftClip NOTIFY selectedTransitionDataChanged)
+    Q_PROPERTY(int selectionRevision READ selectionRevision NOTIFY selectionChanged FINAL)
+    Q_PROPERTY(int selectionCount READ selectionCount NOTIFY selectionChanged FINAL)
+    Q_PROPERTY(QVariantMap selectedClipData READ selectedClipData NOTIFY selectedClipDataChanged FINAL)
+    Q_PROPERTY(double selectedClipRotationAtPlayhead READ selectedClipRotationAtPlayhead NOTIFY selectedClipRotationAtPlayheadChanged FINAL)
+    Q_PROPERTY(QVariantList selectedClipEffects READ selectedClipEffects NOTIFY selectedClipDataChanged FINAL)
+    Q_PROPERTY(QVariantList selectedClipAudioEffects READ selectedClipAudioEffects NOTIFY selectedClipDataChanged FINAL)
+    Q_PROPERTY(QVariantMap selectedTransitionData READ selectedTransitionData NOTIFY selectedTransitionDataChanged FINAL)
+    Q_PROPERTY(int selectedTransitionTrack READ selectedTransitionTrack NOTIFY selectedTransitionDataChanged FINAL)
+    Q_PROPERTY(int selectedTransitionLeftClip READ selectedTransitionLeftClip NOTIFY selectedTransitionDataChanged FINAL)
     // Every set the picker offers: built-ins, the app-wide library, then copies carried by the
     // project for sets this machine's library does not have. Each {id, name, builtIn, active,
     // inLibrary, items}.
-    Q_PROPERTY(QVariantList guideSets READ guideSets NOTIFY guidesChanged)
+    Q_PROPERTY(QVariantList guideSets READ guideSets NOTIFY guidesChanged FINAL)
     // The items of every active set, flattened for drawing.
-    Q_PROPERTY(QVariantList guideItems READ guideItems NOTIFY guidesChanged)
-    Q_PROPERTY(bool inlineTextEditing READ inlineTextEditing NOTIFY inlineTextEditingChanged)
-    Q_PROPERTY(QVariantList actions READ actions NOTIFY shortcutsChanged)
-    Q_PROPERTY(drift::Keymap *keymap READ keymap CONSTANT)
-    Q_PROPERTY(drift::ControlSurfaceManager *surfaces READ surfaces CONSTANT)
-    Q_PROPERTY(QVariantList bookmarks READ bookmarks NOTIFY bookmarksChanged)
-    Q_PROPERTY(bool workAreaActive READ workAreaActive NOTIFY workAreaChanged)
-    Q_PROPERTY(double workAreaInSeconds READ workAreaInSeconds NOTIFY workAreaChanged)
-    Q_PROPERTY(double workAreaOutSeconds READ workAreaOutSeconds NOTIFY workAreaChanged)
+    Q_PROPERTY(QVariantList guideItems READ guideItems NOTIFY guidesChanged FINAL)
+    Q_PROPERTY(bool inlineTextEditing READ inlineTextEditing NOTIFY inlineTextEditingChanged FINAL)
+    Q_PROPERTY(QVariantList actions READ actions NOTIFY shortcutsChanged FINAL)
+    Q_PROPERTY(drift::Keymap *keymap READ keymap CONSTANT FINAL)
+    Q_PROPERTY(drift::ControlSurfaceManager *surfaces READ surfaces CONSTANT FINAL)
+    Q_PROPERTY(QVariantList bookmarks READ bookmarks NOTIFY bookmarksChanged FINAL)
+    Q_PROPERTY(bool workAreaActive READ workAreaActive NOTIFY workAreaChanged FINAL)
+    Q_PROPERTY(double workAreaInSeconds READ workAreaInSeconds NOTIFY workAreaChanged FINAL)
+    Q_PROPERTY(double workAreaOutSeconds READ workAreaOutSeconds NOTIFY workAreaChanged FINAL)
     Q_PROPERTY(bool loopWorkAreaEnabled READ loopWorkAreaEnabled WRITE setLoopWorkAreaEnabled
-                   NOTIFY loopWorkAreaEnabledChanged)
-    Q_PROPERTY(QString lastMessage READ lastMessage NOTIFY lastMessageChanged)
+                   NOTIFY loopWorkAreaEnabledChanged FINAL)
+    Q_PROPERTY(QString lastMessage READ lastMessage NOTIFY lastMessageChanged FINAL)
     // Severity of lastMessage: "info" | "success" | "warning" | "error". Exists so
     // the QML toast host does not have to guess from the message wording — it used
     // to regex the prose, and none of the real failure strings matched, so a
     // corrupt-project open rendered as a neutral info toast.
-    Q_PROPERTY(QString lastMessageSeverity READ lastMessageSeverity NOTIFY lastMessageChanged)
+    Q_PROPERTY(QString lastMessageSeverity READ lastMessageSeverity NOTIFY lastMessageChanged FINAL)
     // True when lastMessage came from an agent's own call and the agentNotifications preference
     // says not to show it: the text stays readable (MCP replies use it), only the toast is skipped.
-    Q_PROPERTY(bool lastMessageQuiet READ lastMessageQuiet NOTIFY lastMessageChanged)
-    Q_PROPERTY(int draggingAssetIndex READ draggingAssetIndex WRITE setDraggingAssetIndex NOTIFY draggingAssetIndexChanged)
-    Q_PROPERTY(bool separateAudioAvailable READ canSeparateAudioSelection NOTIFY editCapabilitiesChanged)
-    Q_PROPERTY(bool makeCompositeAvailable READ canMakeCompositeFromSelection NOTIFY editCapabilitiesChanged)
-    Q_PROPERTY(bool transformTogetherAvailable READ canTransformSelectionTogether NOTIFY editCapabilitiesChanged)
+    Q_PROPERTY(bool lastMessageQuiet READ lastMessageQuiet NOTIFY lastMessageChanged FINAL)
+    Q_PROPERTY(int draggingAssetIndex READ draggingAssetIndex WRITE setDraggingAssetIndex NOTIFY draggingAssetIndexChanged FINAL)
+    Q_PROPERTY(bool separateAudioAvailable READ canSeparateAudioSelection NOTIFY editCapabilitiesChanged FINAL)
+    Q_PROPERTY(bool makeCompositeAvailable READ canMakeCompositeFromSelection NOTIFY editCapabilitiesChanged FINAL)
+    Q_PROPERTY(bool transformTogetherAvailable READ canTransformSelectionTogether NOTIFY editCapabilitiesChanged FINAL)
     // Open composite tabs as [{id, name}], main timeline excluded; "" is the main timeline's id.
-    Q_PROPERTY(QVariantList sequenceTabs READ sequenceTabs NOTIFY sequenceTabsChanged)
-    Q_PROPERTY(QString activeSequenceId READ activeSequenceId NOTIFY sequenceTabsChanged)
-    Q_PROPERTY(bool unlinkAvailable READ canUnlinkSelection NOTIFY editCapabilitiesChanged)
-    Q_PROPERTY(bool linkAvailable READ canLinkSelection NOTIFY editCapabilitiesChanged)
-    Q_PROPERTY(bool mergeAvailable READ canMergeSelection NOTIFY editCapabilitiesChanged)
-    Q_PROPERTY(bool textToSubtitleAvailable READ canConvertSelectionToSubtitle NOTIFY editCapabilitiesChanged)
+    Q_PROPERTY(QVariantList sequenceTabs READ sequenceTabs NOTIFY sequenceTabsChanged FINAL)
+    Q_PROPERTY(QString activeSequenceId READ activeSequenceId NOTIFY sequenceTabsChanged FINAL)
+    Q_PROPERTY(bool unlinkAvailable READ canUnlinkSelection NOTIFY editCapabilitiesChanged FINAL)
+    Q_PROPERTY(bool linkAvailable READ canLinkSelection NOTIFY editCapabilitiesChanged FINAL)
+    Q_PROPERTY(bool mergeAvailable READ canMergeSelection NOTIFY editCapabilitiesChanged FINAL)
+    Q_PROPERTY(bool textToSubtitleAvailable READ canConvertSelectionToSubtitle NOTIFY editCapabilitiesChanged FINAL)
     // False until the user picks a launch layout (or decides later via first-clip setup / load).
-    Q_PROPERTY(bool projectLayoutChosen READ projectLayoutChosen NOTIFY projectLayoutChosenChanged)
+    Q_PROPERTY(bool projectLayoutChosen READ projectLayoutChosen NOTIFY projectLayoutChosenChanged FINAL)
 
 public:
     explicit AppController(AssetLibrary *assetLibrary, QObject *parent = nullptr);

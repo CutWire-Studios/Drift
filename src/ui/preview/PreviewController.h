@@ -37,75 +37,75 @@ class PreviewController : public QObject
     Q_OBJECT
 
     // The cameras, models and 3D layers under the playhead, for the 3D Outliner.
-    Q_PROPERTY(Outliner3dModel *outliner READ outliner CONSTANT)
+    Q_PROPERTY(Outliner3dModel *outliner READ outliner CONSTANT FINAL)
 
     // Whether a 3D viewport is showing. The panel sets it while it is visible; MCP can ask for it.
-    Q_PROPERTY(bool viewport3dOpen READ viewport3dOpen WRITE setViewport3dOpen NOTIFY viewport3dOpenChanged)
+    Q_PROPERTY(bool viewport3dOpen READ viewport3dOpen WRITE setViewport3dOpen NOTIFY viewport3dOpenChanged FINAL)
     // In the editor viewport: looking through the scene camera rather than from the free viewpoint.
-    Q_PROPERTY(bool lookThrough READ lookThrough NOTIFY viewChanged)
+    Q_PROPERTY(bool lookThrough READ lookThrough NOTIFY viewChanged FINAL)
     // In the editor viewport: Blender-style fly navigation owns the pointer and the keyboard.
-    Q_PROPERTY(bool flying READ flying WRITE setFlying NOTIFY flyingChanged)
+    Q_PROPERTY(bool flying READ flying WRITE setFlying NOTIFY flyingChanged FINAL)
     // Bumped whenever the 3D viewpoint moves, so overlays drawn through it re-read their geometry.
-    Q_PROPERTY(int viewRevision READ viewRevision NOTIFY viewChanged)
+    Q_PROPERTY(int viewRevision READ viewRevision NOTIFY viewChanged FINAL)
     // The 3D gizmo on a clip that is a 3D layer: which tool ("move", "rotate", "scale") and which axes
     // its handles follow: "world" (the scene's), "local" (the object's own) or "view" (the screen's).
     // Scale always follows the object's own edges whatever this says.
-    Q_PROPERTY(QString gizmoTool READ gizmoTool WRITE setGizmoTool NOTIFY gizmoChanged)
-    Q_PROPERTY(QString gizmoOrientation READ gizmoOrientation WRITE setGizmoOrientation NOTIFY gizmoChanged)
+    Q_PROPERTY(QString gizmoTool READ gizmoTool WRITE setGizmoTool NOTIFY gizmoChanged FINAL)
+    Q_PROPERTY(QString gizmoOrientation READ gizmoOrientation WRITE setGizmoOrientation NOTIFY gizmoChanged FINAL)
     // Editor viewport projection and lens: orthographic (Numpad 5) and the vertical field of view in
     // degrees, 10 to 120 (the default is 32).
-    Q_PROPERTY(bool orthographic READ orthographic WRITE setOrthographic NOTIFY viewChanged)
-    Q_PROPERTY(double editorFov READ editorFov WRITE setEditorFov NOTIFY viewChanged)
+    Q_PROPERTY(bool orthographic READ orthographic WRITE setOrthographic NOTIFY viewChanged FINAL)
+    Q_PROPERTY(double editorFov READ editorFov WRITE setEditorFov NOTIFY viewChanged FINAL)
     // The editor viewport's floor grid (its spacing in px, 0 for automatic) and the gizmo's snap steps:
     // moves by translateSnap px, turns by rotationSnap degrees and scales by scaleSnap (0 for no step).
     // A drag is free unless Ctrl is held (or the phone's Snap chip is on).
-    Q_PROPERTY(bool showGrid READ showGrid WRITE setShowGrid NOTIFY viewChanged)
-    Q_PROPERTY(double gridSize READ gridSize WRITE setGridSize NOTIFY viewChanged)
-    Q_PROPERTY(double translateSnap READ translateSnap WRITE setTranslateSnap NOTIFY gizmoChanged)
-    Q_PROPERTY(double rotationSnap READ rotationSnap WRITE setRotationSnap NOTIFY gizmoChanged)
-    Q_PROPERTY(double scaleSnap READ scaleSnap WRITE setScaleSnap NOTIFY gizmoChanged)
+    Q_PROPERTY(bool showGrid READ showGrid WRITE setShowGrid NOTIFY viewChanged FINAL)
+    Q_PROPERTY(double gridSize READ gridSize WRITE setGridSize NOTIFY viewChanged FINAL)
+    Q_PROPERTY(double translateSnap READ translateSnap WRITE setTranslateSnap NOTIFY gizmoChanged FINAL)
+    Q_PROPERTY(double rotationSnap READ rotationSnap WRITE setRotationSnap NOTIFY gizmoChanged FINAL)
+    Q_PROPERTY(double scaleSnap READ scaleSnap WRITE setScaleSnap NOTIFY gizmoChanged FINAL)
     // Navigation: "blender" (middle-drag orbits, Shift pans, Ctrl dollies) or "maya" (Alt with the
     // left, middle or right button orbits, pans or dollies); the wheel zooms toward the pointer in both.
-    Q_PROPERTY(QString navigationScheme READ navigationScheme WRITE setNavigationScheme NOTIFY navigationChanged)
+    Q_PROPERTY(QString navigationScheme READ navigationScheme WRITE setNavigationScheme NOTIFY navigationChanged FINAL)
     // Fly mode look: "mouse" (locked pointer, raw mouse deltas) or "steer" (the view turns toward
     // the pointer's offset from the centre, for touchpads).
-    Q_PROPERTY(QString flyLook READ flyLook WRITE setFlyLook NOTIFY navigationChanged)
+    Q_PROPERTY(QString flyLook READ flyLook WRITE setFlyLook NOTIFY navigationChanged FINAL)
     // Arms recording: the next play records the scene camera's flight (looking through it), or else
     // the selected clip's stick-driven position, scale and rotation, as keys at the playhead.
-    Q_PROPERTY(bool recordArmed READ recordArmed WRITE setRecordArmed NOTIFY recordingChanged)
-    Q_PROPERTY(bool recording READ recording NOTIFY recordingChanged)
+    Q_PROPERTY(bool recordArmed READ recordArmed WRITE setRecordArmed NOTIFY recordingChanged FINAL)
+    Q_PROPERTY(bool recording READ recording NOTIFY recordingChanged FINAL)
     // 0..1: how far a finished recording is thinned; 0 keeps every frame's key.
-    Q_PROPERTY(double recordSmoothing READ recordSmoothing WRITE setRecordSmoothing NOTIFY recordingChanged)
+    Q_PROPERTY(double recordSmoothing READ recordSmoothing WRITE setRecordSmoothing NOTIFY recordingChanged FINAL)
     // Orbit about the selection's centre when something is selected, else about the view's target.
-    Q_PROPERTY(bool orbitAroundSelection READ orbitAroundSelection WRITE setOrbitAroundSelection NOTIFY navigationChanged)
+    Q_PROPERTY(bool orbitAroundSelection READ orbitAroundSelection WRITE setOrbitAroundSelection NOTIFY navigationChanged FINAL)
     // While looking through the scene camera, orbit/pan/dolly move the camera clip rather than
     // dropping out of look-through.
-    Q_PROPERTY(bool lockCameraToView READ lockCameraToView WRITE setLockCameraToView NOTIFY navigationChanged)
-    Q_PROPERTY(bool guidesEnabled READ guidesEnabled WRITE setGuidesEnabled NOTIFY guidesEnabledChanged)
+    Q_PROPERTY(bool lockCameraToView READ lockCameraToView WRITE setLockCameraToView NOTIFY navigationChanged FINAL)
+    Q_PROPERTY(bool guidesEnabled READ guidesEnabled WRITE setGuidesEnabled NOTIFY guidesEnabledChanged FINAL)
     // Library set whose guides are being dragged on the preview; empty when not editing.
-    Q_PROPERTY(QString guideEditSetId READ guideEditSetId WRITE setGuideEditSetId NOTIFY guideEditSetIdChanged)
-    Q_PROPERTY(bool canvasCropMode READ canvasCropMode WRITE setCanvasCropMode NOTIFY canvasCropModeChanged)
+    Q_PROPERTY(QString guideEditSetId READ guideEditSetId WRITE setGuideEditSetId NOTIFY guideEditSetIdChanged FINAL)
+    Q_PROPERTY(bool canvasCropMode READ canvasCropMode WRITE setCanvasCropMode NOTIFY canvasCropModeChanged FINAL)
     // Phone crop page: the selected clip's source frame is edited on the preview. Exclusive with canvasCropMode.
-    Q_PROPERTY(bool clipCropMode READ clipCropMode WRITE setClipCropMode NOTIFY clipCropModeChanged)
+    Q_PROPERTY(bool clipCropMode READ clipCropMode WRITE setClipCropMode NOTIFY clipCropModeChanged FINAL)
     // Pen/path editing of a custom shape: "" (off), "edit" (the selected Path shape clip's outline) or
     // "draw" (a new path, no clip yet). Exclusive with the other modes; "edit" ends when the selection
     // stops being a Path shape clip.
-    Q_PROPERTY(QString shapePathMode READ shapePathMode WRITE setShapePathMode NOTIFY shapePathModeChanged)
-    Q_PROPERTY(QString maskViewMode READ maskViewMode WRITE setMaskViewMode NOTIFY maskViewModeChanged)
+    Q_PROPERTY(QString shapePathMode READ shapePathMode WRITE setShapePathMode NOTIFY shapePathModeChanged FINAL)
+    Q_PROPERTY(QString maskViewMode READ maskViewMode WRITE setMaskViewMode NOTIFY maskViewModeChanged FINAL)
     // The masking workspace's drawing tool: "" (none), "rect", "ellipse", "polygon", "brush", "ai"
     // or "tracker". Session state, like the rest of this class.
-    Q_PROPERTY(QString maskingTool READ maskingTool WRITE setMaskingTool NOTIFY maskingToolChanged)
-    Q_PROPERTY(bool maskEditMode READ maskEditMode WRITE setMaskEditMode NOTIFY maskEditModeChanged)
+    Q_PROPERTY(QString maskingTool READ maskingTool WRITE setMaskingTool NOTIFY maskingToolChanged FINAL)
+    Q_PROPERTY(bool maskEditMode READ maskEditMode WRITE setMaskEditMode NOTIFY maskEditModeChanged FINAL)
     // Whether the preview should be showing mask handles right now. Selecting a mask clip is
     // itself a request to edit it, so the toggle is only needed to keep the handles up while some
     // *other* clip is selected.
-    Q_PROPERTY(bool maskEditActive READ maskEditActive NOTIFY maskEditActiveChanged)
+    Q_PROPERTY(bool maskEditActive READ maskEditActive NOTIFY maskEditActiveChanged FINAL)
     // The one tool that owns the preview's pointer: "crop", "clipCrop", "shapePath", "guideEdit", "maskDraw", "maskBrush",
     // "maskAi", "tracker", "mask" or "transform", in that order of precedence. The masking tools
     // and the mask editor are 2D tools, so the editor viewport falls through to "transform".
-    Q_PROPERTY(QString activeTool READ activeTool NOTIFY activeToolChanged)
+    Q_PROPERTY(QString activeTool READ activeTool NOTIFY activeToolChanged FINAL)
     // Grips are drawn only while the picture holds still and there is a canvas to put them on.
-    Q_PROPERTY(bool handlesVisible READ handlesVisible NOTIFY handlesVisibleChanged)
+    Q_PROPERTY(bool handlesVisible READ handlesVisible NOTIFY handlesVisibleChanged FINAL)
 
 public:
     explicit PreviewController(AppController &app, QObject *parent = nullptr);

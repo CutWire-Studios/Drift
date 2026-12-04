@@ -34,9 +34,9 @@ class CommandBarController : public QObject
     Q_OBJECT
 
     // Both the llama-runtime and a command-model add-on are installed.
-    Q_PROPERTY(bool available READ available NOTIFY availableChanged)
-    Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
-    Q_PROPERTY(QString lastError READ lastError NOTIFY lastErrorChanged)
+    Q_PROPERTY(bool available READ available NOTIFY availableChanged FINAL)
+    Q_PROPERTY(bool busy READ busy NOTIFY busyChanged FINAL)
+    Q_PROPERTY(QString lastError READ lastError NOTIFY lastErrorChanged FINAL)
 
 public:
     explicit CommandBarController(AppController *app, QObject *parent = nullptr);

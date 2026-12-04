@@ -18,9 +18,9 @@
 class DownloadCenter : public QObject
 {
     Q_OBJECT
-    Q_PROPERTY(QVariantList jobs READ jobs NOTIFY jobsChanged)
-    Q_PROPERTY(int activeCount READ activeCount NOTIFY jobsChanged)
-    Q_PROPERTY(int revision READ revision NOTIFY jobsChanged)
+    Q_PROPERTY(QVariantList jobs READ jobs NOTIFY jobsChanged FINAL)
+    Q_PROPERTY(int activeCount READ activeCount NOTIFY jobsChanged FINAL)
+    Q_PROPERTY(int revision READ revision NOTIFY jobsChanged FINAL)
 
 public:
     // kind: stock | update | community | drift-asset | sfx | addon

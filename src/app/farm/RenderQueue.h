@@ -21,11 +21,11 @@ class WorkerProcess;
 class RenderQueue : public QAbstractListModel
 {
     Q_OBJECT
-    Q_PROPERTY(bool autoStart READ autoStart WRITE setAutoStart NOTIFY autoStartChanged)
-    Q_PROPERTY(bool paused READ paused WRITE setPaused NOTIFY pausedChanged)
-    Q_PROPERTY(bool useWorkerProcess READ useWorkerProcess WRITE setUseWorkerProcess NOTIFY useWorkerProcessChanged)
-    Q_PROPERTY(int activeCount READ activeCount NOTIFY countChanged)
-    Q_PROPERTY(int count READ rowCount NOTIFY countChanged)
+    Q_PROPERTY(bool autoStart READ autoStart WRITE setAutoStart NOTIFY autoStartChanged FINAL)
+    Q_PROPERTY(bool paused READ paused WRITE setPaused NOTIFY pausedChanged FINAL)
+    Q_PROPERTY(bool useWorkerProcess READ useWorkerProcess WRITE setUseWorkerProcess NOTIFY useWorkerProcessChanged FINAL)
+    Q_PROPERTY(int activeCount READ activeCount NOTIFY countChanged FINAL)
+    Q_PROPERTY(int count READ rowCount NOTIFY countChanged FINAL)
 
 public:
     enum Role {

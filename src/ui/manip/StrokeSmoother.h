@@ -10,7 +10,7 @@ namespace drift::manip {
 class StrokeSmoother : public QObject
 {
     Q_OBJECT
-    Q_PROPERTY(QPointF head READ head NOTIFY headChanged)
+    Q_PROPERTY(QPointF head READ head NOTIFY headChanged FINAL)
 
 public:
     // The string length, in the caller's pixels, at full smoothing.

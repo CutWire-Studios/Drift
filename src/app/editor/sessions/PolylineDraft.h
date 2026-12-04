@@ -14,14 +14,14 @@ class PolylineDraft : public QObject
     Q_OBJECT
     QML_ELEMENT
 
-    Q_PROPERTY(QList<QPointF> points READ points NOTIFY pointsChanged)
-    Q_PROPERTY(int count READ count NOTIFY pointsChanged)
-    Q_PROPERTY(QPointF first READ first NOTIFY pointsChanged)
-    Q_PROPERTY(QPointF last READ last NOTIFY pointsChanged)
-    Q_PROPERTY(QPointF hover READ hover NOTIFY hoverChanged)
+    Q_PROPERTY(QList<QPointF> points READ points NOTIFY pointsChanged FINAL)
+    Q_PROPERTY(int count READ count NOTIFY pointsChanged FINAL)
+    Q_PROPERTY(QPointF first READ first NOTIFY pointsChanged FINAL)
+    Q_PROPERTY(QPointF last READ last NOTIFY pointsChanged FINAL)
+    Q_PROPERTY(QPointF hover READ hover NOTIFY hoverChanged FINAL)
     // Vertices needed before a click on the first one closes the shape.
-    Q_PROPERTY(int minPoints READ minPoints WRITE setMinPoints NOTIFY minPointsChanged)
-    Q_PROPERTY(bool hoverNearFirst READ hoverNearFirst NOTIFY hoverChanged)
+    Q_PROPERTY(int minPoints READ minPoints WRITE setMinPoints NOTIFY minPointsChanged FINAL)
+    Q_PROPERTY(bool hoverNearFirst READ hoverNearFirst NOTIFY hoverChanged FINAL)
 
 public:
     explicit PolylineDraft(QObject *parent = nullptr);

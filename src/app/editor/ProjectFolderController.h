@@ -24,16 +24,16 @@ class ProjectFolderController : public QObject
 {
     Q_OBJECT
 
-    Q_PROPERTY(bool active READ active NOTIFY activeChanged)
-    Q_PROPERTY(QString folderPath READ folderPath NOTIFY activeChanged)
+    Q_PROPERTY(bool active READ active NOTIFY activeChanged FINAL)
+    Q_PROPERTY(QString folderPath READ folderPath NOTIFY activeChanged FINAL)
     // "file:line:col: message" of the first problem, empty when the folder reads cleanly.
-    Q_PROPERTY(QString errorText READ errorText NOTIFY problemsChanged)
+    Q_PROPERTY(QString errorText READ errorText NOTIFY problemsChanged FINAL)
     // [{file, line, column, message, severity}]
-    Q_PROPERTY(QVariantList problems READ problems NOTIFY problemsChanged)
+    Q_PROPERTY(QVariantList problems READ problems NOTIFY problemsChanged FINAL)
     // The folder has a template.json: File > Render with data applies.
-    Q_PROPERTY(bool isTemplate READ isTemplate NOTIFY activeChanged)
-    Q_PROPERTY(bool rendering READ rendering NOTIFY renderingChanged)
-    Q_PROPERTY(QString renderLog READ renderLog NOTIFY renderingChanged)
+    Q_PROPERTY(bool isTemplate READ isTemplate NOTIFY activeChanged FINAL)
+    Q_PROPERTY(bool rendering READ rendering NOTIFY renderingChanged FINAL)
+    Q_PROPERTY(QString renderLog READ renderLog NOTIFY renderingChanged FINAL)
 
 public:
     explicit ProjectFolderController(ProjectFileController *file, QObject *parent = nullptr);

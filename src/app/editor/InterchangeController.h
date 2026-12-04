@@ -27,12 +27,12 @@ class InterchangeController : public QObject
 
     // One row per format and direction: {id, name, extensions, canImport, canExport, stability, knownGaps}.
     // Names and gaps are translated; formatsChanged fires when the UI language changes.
-    Q_PROPERTY(QVariantList formats READ formats NOTIFY formatsChanged)
-    Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
+    Q_PROPERTY(QVariantList formats READ formats NOTIFY formatsChanged FINAL)
+    Q_PROPERTY(bool busy READ busy NOTIFY busyChanged FINAL)
     // Empty until a file has been analysed. {ok, error, path, fileName, formatId, formatName, stability,
     // tracks, clips, sequences, assets, missingAssets, isTemplate, issues:[{severity, category, message,
     // itemName, at, count}]}.
-    Q_PROPERTY(QVariantMap analysis READ analysis NOTIFY analysisChanged)
+    Q_PROPERTY(QVariantMap analysis READ analysis NOTIFY analysisChanged FINAL)
 
 public:
     explicit InterchangeController(AppController *app, QObject *parent = nullptr);

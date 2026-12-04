@@ -14,16 +14,16 @@ namespace drift {
 class PhoneRemoteClient : public QObject {
     Q_OBJECT
     // "disconnected", "connecting" or "connected".
-    Q_PROPERTY(QString state READ state NOTIFY stateChanged)
-    Q_PROPERTY(bool paired READ paired NOTIFY stateChanged)
-    Q_PROPERTY(QString hostName READ hostName NOTIFY stateChanged)
-    Q_PROPERTY(QString error READ error NOTIFY stateChanged)
-    Q_PROPERTY(bool playing READ playing NOTIFY transportChanged)
-    Q_PROPERTY(double playhead READ playhead NOTIFY transportChanged)
-    Q_PROPERTY(QVariantMap values READ values NOTIFY valuesChanged)
-    Q_PROPERTY(QStringList labels READ labels NOTIFY labelsChanged)
-    Q_PROPERTY(bool gyroAvailable READ gyroAvailable CONSTANT)
-    Q_PROPERTY(bool gyro READ gyro WRITE setGyro NOTIFY gyroChanged)
+    Q_PROPERTY(QString state READ state NOTIFY stateChanged FINAL)
+    Q_PROPERTY(bool paired READ paired NOTIFY stateChanged FINAL)
+    Q_PROPERTY(QString hostName READ hostName NOTIFY stateChanged FINAL)
+    Q_PROPERTY(QString error READ error NOTIFY stateChanged FINAL)
+    Q_PROPERTY(bool playing READ playing NOTIFY transportChanged FINAL)
+    Q_PROPERTY(double playhead READ playhead NOTIFY transportChanged FINAL)
+    Q_PROPERTY(QVariantMap values READ values NOTIFY valuesChanged FINAL)
+    Q_PROPERTY(QStringList labels READ labels NOTIFY labelsChanged FINAL)
+    Q_PROPERTY(bool gyroAvailable READ gyroAvailable CONSTANT FINAL)
+    Q_PROPERTY(bool gyro READ gyro WRITE setGyro NOTIFY gyroChanged FINAL)
 
 public:
     explicit PhoneRemoteClient(QObject *parent = nullptr);

@@ -39,33 +39,33 @@ class ProjectFileController : public QObject
     friend class EditorStateTest;
     friend class ProjectFolderController;
 
-    Q_PROPERTY(QVariantMap background READ background NOTIFY backgroundChanged)
-    Q_PROPERTY(QString projectName READ projectName WRITE setProjectName NOTIFY projectNameChanged)
-    Q_PROPERTY(QVariantMap projectMetadata READ projectMetadata NOTIFY projectMetadataChanged)
-    Q_PROPERTY(bool packaging READ packaging NOTIFY packagingChanged)
-    Q_PROPERTY(double packageProgress READ packageProgress NOTIFY packageProgressChanged)
-    Q_PROPERTY(bool collectingMedia READ collectingMedia NOTIFY collectingMediaChanged)
-    Q_PROPERTY(double collectMediaProgress READ collectMediaProgress NOTIFY collectMediaProgressChanged)
+    Q_PROPERTY(QVariantMap background READ background NOTIFY backgroundChanged FINAL)
+    Q_PROPERTY(QString projectName READ projectName WRITE setProjectName NOTIFY projectNameChanged FINAL)
+    Q_PROPERTY(QVariantMap projectMetadata READ projectMetadata NOTIFY projectMetadataChanged FINAL)
+    Q_PROPERTY(bool packaging READ packaging NOTIFY packagingChanged FINAL)
+    Q_PROPERTY(double packageProgress READ packageProgress NOTIFY packageProgressChanged FINAL)
+    Q_PROPERTY(bool collectingMedia READ collectingMedia NOTIFY collectingMediaChanged FINAL)
+    Q_PROPERTY(double collectMediaProgress READ collectMediaProgress NOTIFY collectMediaProgressChanged FINAL)
     // True from the moment loadProject()/loadProjectJson()/restoreAutosave() is called — by the header,
     // the start screen, an external open, or a startup restore — until projectLoadFinished
     // fires. Tracked here rather than by each QML call site so a load kicked off from C++
     // (consumeStartupProject, restoreLastSessionIfEnabled) is just as visible as one QML
     // started itself; nothing else may replace the document while this is true.
-    Q_PROPERTY(bool projectLoadPending READ projectLoadPending NOTIFY projectLoadPendingChanged)
+    Q_PROPERTY(bool projectLoadPending READ projectLoadPending NOTIFY projectLoadPendingChanged FINAL)
     // Fraction of embedded media unpacked; 0 while the load has no measurable work.
-    Q_PROPERTY(double projectLoadProgress READ projectLoadProgress NOTIFY projectLoadProgressChanged)
-    Q_PROPERTY(bool hasUnsavedChanges READ hasUnsavedChanges NOTIFY dirtyChanged)
-    Q_PROPERTY(QString currentProjectPath READ currentProjectPath NOTIFY currentProjectPathChanged)
-    Q_PROPERTY(bool recoveryAvailable READ recoveryAvailable NOTIFY recoveryChanged)
-    Q_PROPERTY(QVariantMap recoveryInfo READ recoveryInfo NOTIFY recoveryChanged)
-    Q_PROPERTY(QVariantList recentProjects READ recentProjects NOTIFY recentProjectsChanged)
+    Q_PROPERTY(double projectLoadProgress READ projectLoadProgress NOTIFY projectLoadProgressChanged FINAL)
+    Q_PROPERTY(bool hasUnsavedChanges READ hasUnsavedChanges NOTIFY dirtyChanged FINAL)
+    Q_PROPERTY(QString currentProjectPath READ currentProjectPath NOTIFY currentProjectPathChanged FINAL)
+    Q_PROPERTY(bool recoveryAvailable READ recoveryAvailable NOTIFY recoveryChanged FINAL)
+    Q_PROPERTY(QVariantMap recoveryInfo READ recoveryInfo NOTIFY recoveryChanged FINAL)
+    Q_PROPERTY(QVariantList recentProjects READ recentProjects NOTIFY recentProjectsChanged FINAL)
     // An instance an agent launched next to the user's editor (--isolated-session). It must
     // not restore or prompt for the user's last session, and must leave the per-user state
     // that session relies on alone: the crash-recovery file, lastSessionPath, recents. Set
     // before the QML engine loads and never changed after.
-    Q_PROPERTY(bool isolatedSession READ isolatedSession CONSTANT)
+    Q_PROPERTY(bool isolatedSession READ isolatedSession CONSTANT FINAL)
     // A project kept as a folder of JSON files. EditorState.projectFile.folder.
-    Q_PROPERTY(ProjectFolderController *folder READ folder CONSTANT)
+    Q_PROPERTY(ProjectFolderController *folder READ folder CONSTANT FINAL)
 
 public:
     explicit ProjectFileController(AppController *app, QObject *parent = nullptr);

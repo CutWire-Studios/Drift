@@ -27,10 +27,10 @@ class TrackingController : public QObject
 {
     Q_OBJECT
 
-    Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
-    Q_PROPERTY(double progress READ progress NOTIFY progressChanged)
-    Q_PROPERTY(QString busyTrackerId READ busyTrackerId NOTIFY busyChanged)
-    Q_PROPERTY(TrackerListModel *trackerList READ trackerList CONSTANT)
+    Q_PROPERTY(bool busy READ busy NOTIFY busyChanged FINAL)
+    Q_PROPERTY(double progress READ progress NOTIFY progressChanged FINAL)
+    Q_PROPERTY(QString busyTrackerId READ busyTrackerId NOTIFY busyChanged FINAL)
+    Q_PROPERTY(TrackerListModel *trackerList READ trackerList CONSTANT FINAL)
 
 public:
     explicit TrackingController(AppController *app, QObject *parent = nullptr);

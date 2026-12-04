@@ -22,23 +22,23 @@ class AssetLibrary : public QAbstractListModel
     Q_OBJECT
     // Read-only row count, so QML can tell an empty bin from a populated one
     // (drives the empty state) and can detect imports that produced no asset.
-    Q_PROPERTY(int count READ count NOTIFY countChanged)
+    Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
     // True while importUrlsAsync's copy stage is running. The Android home screen disables its
     // CTAs and raises a progress overlay on it; on desktop it is never true for long enough to
     // see, because nothing has to be copied.
-    Q_PROPERTY(bool importing READ importing NOTIFY importingChanged)
+    Q_PROPERTY(bool importing READ importing NOTIFY importingChanged FINAL)
     // Flatpak (and Snap) hide host paths that the file picker would have granted through the
     // portal. A dropped file:// URL then fails to open — not because the format is unsupported.
-    Q_PROPERTY(bool sandboxed READ sandboxed CONSTANT)
+    Q_PROPERTY(bool sandboxed READ sandboxed CONSTANT FINAL)
     // Preview proxy jobs (ReverseProxyCache preview entries), built one at a time off-thread.
-    Q_PROPERTY(bool proxyBusy READ proxyBusy NOTIFY proxyJobsChanged)
-    Q_PROPERTY(double proxyProgress READ proxyProgress NOTIFY proxyJobsChanged)
-    Q_PROPERTY(QString proxyCurrentName READ proxyCurrentName NOTIFY proxyJobsChanged)
-    Q_PROPERTY(int proxyQueuedCount READ proxyQueuedCount NOTIFY proxyJobsChanged)
+    Q_PROPERTY(bool proxyBusy READ proxyBusy NOTIFY proxyJobsChanged FINAL)
+    Q_PROPERTY(double proxyProgress READ proxyProgress NOTIFY proxyJobsChanged FINAL)
+    Q_PROPERTY(QString proxyCurrentName READ proxyCurrentName NOTIFY proxyJobsChanged FINAL)
+    Q_PROPERTY(int proxyQueuedCount READ proxyQueuedCount NOTIFY proxyJobsChanged FINAL)
     // Bumped whenever anything the bin and timeline badges show changes for any asset: proxy
     // state, the variable-frame-rate check, the edit-friendly mark, the missing-file check. The badge
     // queries are function calls QML can't track, so bindings name this alongside them to re-read.
-    Q_PROPERTY(int badgeRevision READ badgeRevision NOTIFY badgeRevisionChanged)
+    Q_PROPERTY(int badgeRevision READ badgeRevision NOTIFY badgeRevisionChanged FINAL)
 
 public:
     enum Role {

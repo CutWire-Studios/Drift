@@ -19,18 +19,18 @@ namespace drift::manip {
 class ClipFrameMapperItem : public QObject
 {
     Q_OBJECT
-    Q_PROPERTY(QSizeF canvasSize READ canvasSize WRITE setCanvasSize NOTIFY changed)
-    Q_PROPERTY(QRectF viewportRect READ viewportRect WRITE setViewportRect NOTIFY changed)
-    Q_PROPERTY(QRectF layoutRect READ layoutRect WRITE setLayoutRect NOTIFY changed)
-    Q_PROPERTY(double rotation READ rotation WRITE setRotation NOTIFY changed)
-    Q_PROPERTY(QPointF pivot READ pivot WRITE setPivot NOTIFY changed)
-    Q_PROPERTY(bool hasPivot READ hasPivot WRITE setHasPivot NOTIFY changed)
-    Q_PROPERTY(QMatrix4x4 pose READ pose WRITE setPose NOTIFY changed)
-    Q_PROPERTY(bool hasPose READ hasPose WRITE setHasPose NOTIFY changed)
-    Q_PROPERTY(QMatrix4x4 parentMatrix READ parentMatrix WRITE setParentMatrix NOTIFY changed)
-    Q_PROPERTY(bool hasParent READ hasParent WRITE setHasParent NOTIFY changed)
-    Q_PROPERTY(double viewScale READ viewScale NOTIFY changed)
-    Q_PROPERTY(int revision READ revision NOTIFY changed)
+    Q_PROPERTY(QSizeF canvasSize READ canvasSize WRITE setCanvasSize NOTIFY changed FINAL)
+    Q_PROPERTY(QRectF viewportRect READ viewportRect WRITE setViewportRect NOTIFY changed FINAL)
+    Q_PROPERTY(QRectF layoutRect READ layoutRect WRITE setLayoutRect NOTIFY changed FINAL)
+    Q_PROPERTY(double rotation READ rotation WRITE setRotation NOTIFY changed FINAL)
+    Q_PROPERTY(QPointF pivot READ pivot WRITE setPivot NOTIFY changed FINAL)
+    Q_PROPERTY(bool hasPivot READ hasPivot WRITE setHasPivot NOTIFY changed FINAL)
+    Q_PROPERTY(QMatrix4x4 pose READ pose WRITE setPose NOTIFY changed FINAL)
+    Q_PROPERTY(bool hasPose READ hasPose WRITE setHasPose NOTIFY changed FINAL)
+    Q_PROPERTY(QMatrix4x4 parentMatrix READ parentMatrix WRITE setParentMatrix NOTIFY changed FINAL)
+    Q_PROPERTY(bool hasParent READ hasParent WRITE setHasParent NOTIFY changed FINAL)
+    Q_PROPERTY(double viewScale READ viewScale NOTIFY changed FINAL)
+    Q_PROPERTY(int revision READ revision NOTIFY changed FINAL)
 
 public:
     explicit ClipFrameMapperItem(QObject *parent = nullptr);
@@ -93,7 +93,7 @@ private:
 class ManipService : public QObject
 {
     Q_OBJECT
-    Q_PROPERTY(double snapTolerancePx READ snapTolerancePx NOTIFY snapToleranceChanged)
+    Q_PROPERTY(double snapTolerancePx READ snapTolerancePx NOTIFY snapToleranceChanged FINAL)
 
 public:
     explicit ManipService(QObject *parent = nullptr);

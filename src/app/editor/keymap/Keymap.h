@@ -13,13 +13,13 @@ namespace drift {
 // panel can reuse a global chord (the panel wins while it is engaged).
 class Keymap : public QObject {
     Q_OBJECT
-    Q_PROPERTY(QString presetId READ presetId NOTIFY changed)
-    Q_PROPERTY(QVariantList presets READ presets CONSTANT)
-    Q_PROPERTY(QVariantList categories READ categories CONSTANT)
-    Q_PROPERTY(QVariantList actions READ actions NOTIFY changed)
+    Q_PROPERTY(QString presetId READ presetId NOTIFY changed FINAL)
+    Q_PROPERTY(QVariantList presets READ presets CONSTANT FINAL)
+    Q_PROPERTY(QVariantList categories READ categories CONSTANT FINAL)
+    Q_PROPERTY(QVariantList actions READ actions NOTIFY changed FINAL)
     // Distinct non-arrow chords across every scope: one Shortcut item each in QML.
-    Q_PROPERTY(QStringList chords READ chords NOTIFY changed)
-    Q_PROPERTY(bool hasOverrides READ hasOverrides NOTIFY changed)
+    Q_PROPERTY(QStringList chords READ chords NOTIFY changed FINAL)
+    Q_PROPERTY(bool hasOverrides READ hasOverrides NOTIFY changed FINAL)
 
 public:
     explicit Keymap(QObject *parent = nullptr);

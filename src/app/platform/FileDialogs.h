@@ -18,7 +18,7 @@ class FileDialogs : public QObject
     Q_OBJECT
     // True while a blocking picker is up. Its exec() runs a nested event loop, so LazyLoader must
     // not destroy a closed popup whose handler is still waiting on the picker.
-    Q_PROPERTY(bool active READ isActive NOTIFY activeChanged)
+    Q_PROPERTY(bool active READ isActive NOTIFY activeChanged FINAL)
 
 public:
     explicit FileDialogs(QObject *parent = nullptr);

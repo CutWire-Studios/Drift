@@ -29,7 +29,7 @@ class DriftAssetStore : public QObject
 {
     Q_OBJECT
     // Bumped whenever any asset's install state changes; QML bindings on state() read it.
-    Q_PROPERTY(int revision READ revision NOTIFY revisionChanged)
+    Q_PROPERTY(int revision READ revision NOTIFY revisionChanged FINAL)
 
 public:
     using Importer = std::function<QStringList(const QStringList &)>;

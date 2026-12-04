@@ -17,10 +17,10 @@ namespace drift {
 // hot-plugging by rescanning the port list.
 class MidiSurfaceService : public QObject {
     Q_OBJECT
-    Q_PROPERTY(bool enabled READ enabled WRITE setEnabled NOTIFY changed)
+    Q_PROPERTY(bool enabled READ enabled WRITE setEnabled NOTIFY changed FINAL)
     // [{name, protocol, protocolLabel, open}]
-    Q_PROPERTY(QVariantList ports READ ports NOTIFY changed)
-    Q_PROPERTY(QVariantList protocols READ protocols CONSTANT)
+    Q_PROPERTY(QVariantList ports READ ports NOTIFY changed FINAL)
+    Q_PROPERTY(QVariantList protocols READ protocols CONSTANT FINAL)
 
 public:
     MidiSurfaceService(ControlSurfaceManager *manager, MidiIo *io, QObject *parent = nullptr);

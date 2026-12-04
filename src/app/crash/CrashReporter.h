@@ -17,17 +17,17 @@ class CrashReporter : public QObject
 {
     Q_OBJECT
     // Capture and the startup dialog exist on Windows only for now.
-    Q_PROPERTY(bool supported READ supported CONSTANT)
+    Q_PROPERTY(bool supported READ supported CONSTANT FINAL)
     // "none", "crash" or "unclean" (no crash record, the previous run just did not quit).
-    Q_PROPERTY(QString startupKind READ startupKind CONSTANT)
-    Q_PROPERTY(QString reasonText READ reasonText CONSTANT)
-    Q_PROPERTY(QString reasonLinkUrl READ reasonLinkUrl CONSTANT)
-    Q_PROPERTY(QString reasonLinkLabel READ reasonLinkLabel CONSTANT)
-    Q_PROPERTY(bool reportWillBeSent READ reportWillBeSent CONSTANT)
-    Q_PROPERTY(bool automaticReports READ automaticReports WRITE setAutomaticReports NOTIFY automaticReportsChanged)
-    Q_PROPERTY(bool safeMode READ safeMode CONSTANT)
+    Q_PROPERTY(QString startupKind READ startupKind CONSTANT FINAL)
+    Q_PROPERTY(QString reasonText READ reasonText CONSTANT FINAL)
+    Q_PROPERTY(QString reasonLinkUrl READ reasonLinkUrl CONSTANT FINAL)
+    Q_PROPERTY(QString reasonLinkLabel READ reasonLinkLabel CONSTANT FINAL)
+    Q_PROPERTY(bool reportWillBeSent READ reportWillBeSent CONSTANT FINAL)
+    Q_PROPERTY(bool automaticReports READ automaticReports WRITE setAutomaticReports NOTIFY automaticReportsChanged FINAL)
+    Q_PROPERTY(bool safeMode READ safeMode CONSTANT FINAL)
     // Outcome of the last save, ready to show.
-    Q_PROPERTY(QString saveMessage READ saveMessage NOTIFY saveMessageChanged)
+    Q_PROPERTY(QString saveMessage READ saveMessage NOTIFY saveMessageChanged FINAL)
 
 public:
     explicit CrashReporter(QObject *parent = nullptr);

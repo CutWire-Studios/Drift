@@ -21,9 +21,9 @@ class WorkspaceStore : public QObject
 {
     Q_OBJECT
 
-    Q_PROPERTY(QVariantList workspaces READ workspaces NOTIFY workspacesChanged)
-    Q_PROPERTY(QString activeId READ activeId WRITE setActiveId NOTIFY activeIdChanged)
-    Q_PROPERTY(QVariantList panelTypes READ panelTypes CONSTANT)
+    Q_PROPERTY(QVariantList workspaces READ workspaces NOTIFY workspacesChanged FINAL)
+    Q_PROPERTY(QString activeId READ activeId WRITE setActiveId NOTIFY activeIdChanged FINAL)
+    Q_PROPERTY(QVariantList panelTypes READ panelTypes CONSTANT FINAL)
 
 public:
     explicit WorkspaceStore(QObject *parent = nullptr);

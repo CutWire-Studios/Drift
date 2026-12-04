@@ -15,8 +15,8 @@ class KeyframeSelection : public QObject
 {
     Q_OBJECT
 
-    Q_PROPERTY(int count READ count NOTIFY revisionChanged)
-    Q_PROPERTY(int revision READ revision NOTIFY revisionChanged)
+    Q_PROPERTY(int count READ count NOTIFY revisionChanged FINAL)
+    Q_PROPERTY(int revision READ revision NOTIFY revisionChanged FINAL)
 
 public:
     explicit KeyframeSelection(QObject *parent = nullptr);

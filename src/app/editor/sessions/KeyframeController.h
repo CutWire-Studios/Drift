@@ -24,10 +24,10 @@ class KeyframeController : public QObject
 {
     Q_OBJECT
 
-    Q_PROPERTY(int clipboardCount READ clipboardCount NOTIFY clipboardChanged)
+    Q_PROPERTY(int clipboardCount READ clipboardCount NOTIFY clipboardChanged FINAL)
     // Destinations of the last move that land on a key outside the move. Releasing there
     // replaces that key.
-    Q_PROPERTY(QVariantList collisions READ collisions NOTIFY collisionsChanged)
+    Q_PROPERTY(QVariantList collisions READ collisions NOTIFY collisionsChanged FINAL)
 
 public:
     explicit KeyframeController(AppController *app, QObject *parent = nullptr);

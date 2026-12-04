@@ -17,7 +17,7 @@ class StockInstaller;
 class MarketInstallRouter : public QObject
 {
     Q_OBJECT
-    Q_PROPERTY(int revision READ revision NOTIFY revisionChanged)
+    Q_PROPERTY(int revision READ revision NOTIFY revisionChanged FINAL)
 
 public:
     MarketInstallRouter(StockInstaller *stock, DriftAssetStore *assets, SfxLibrary *sfx,

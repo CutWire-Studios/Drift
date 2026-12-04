@@ -25,22 +25,22 @@ class AudioForgeController : public NodeGraphController
 {
     Q_OBJECT
 
-    Q_PROPERTY(QString kind READ kind CONSTANT)
-    Q_PROPERTY(QString docName READ docName NOTIFY metaChanged)
-    Q_PROPERTY(QString docId READ docId NOTIFY metaChanged)
-    Q_PROPERTY(bool dirty READ dirty NOTIFY dirtyChanged)
-    Q_PROPERTY(QVariantMap meta READ meta NOTIFY metaChanged)
-    Q_PROPERTY(QStringList categories READ categories CONSTANT)
-    Q_PROPERTY(QVariantList params READ params NOTIFY paramsChanged)
-    Q_PROPERTY(QVariantMap previewValues READ previewValues NOTIFY previewValuesChanged)
-    Q_PROPERTY(QStringList presetNames READ presetNames NOTIFY paramsChanged)
-    Q_PROPERTY(QStringList validation READ validation NOTIFY validationChanged)
-    Q_PROPERTY(bool valid READ valid NOTIFY validationChanged)
-    Q_PROPERTY(QString targetDescription READ targetDescription NOTIFY targetChanged)
-    Q_PROPERTY(bool hasTarget READ hasTarget NOTIFY targetChanged)
-    Q_PROPERTY(bool followSelection READ followSelection WRITE setFollowSelection NOTIFY targetChanged)
-    Q_PROPERTY(bool looping READ looping NOTIFY loopingChanged)
-    Q_PROPERTY(QVariantList recentProjects READ recentProjects NOTIFY recentChanged)
+    Q_PROPERTY(QString kind READ kind CONSTANT FINAL)
+    Q_PROPERTY(QString docName READ docName NOTIFY metaChanged FINAL)
+    Q_PROPERTY(QString docId READ docId NOTIFY metaChanged FINAL)
+    Q_PROPERTY(bool dirty READ dirty NOTIFY dirtyChanged FINAL)
+    Q_PROPERTY(QVariantMap meta READ meta NOTIFY metaChanged FINAL)
+    Q_PROPERTY(QStringList categories READ categories CONSTANT FINAL)
+    Q_PROPERTY(QVariantList params READ params NOTIFY paramsChanged FINAL)
+    Q_PROPERTY(QVariantMap previewValues READ previewValues NOTIFY previewValuesChanged FINAL)
+    Q_PROPERTY(QStringList presetNames READ presetNames NOTIFY paramsChanged FINAL)
+    Q_PROPERTY(QStringList validation READ validation NOTIFY validationChanged FINAL)
+    Q_PROPERTY(bool valid READ valid NOTIFY validationChanged FINAL)
+    Q_PROPERTY(QString targetDescription READ targetDescription NOTIFY targetChanged FINAL)
+    Q_PROPERTY(bool hasTarget READ hasTarget NOTIFY targetChanged FINAL)
+    Q_PROPERTY(bool followSelection READ followSelection WRITE setFollowSelection NOTIFY targetChanged FINAL)
+    Q_PROPERTY(bool looping READ looping NOTIFY loopingChanged FINAL)
+    Q_PROPERTY(QVariantList recentProjects READ recentProjects NOTIFY recentChanged FINAL)
 
 public:
     AudioForgeController(AppController *app, WorkspaceStore *workspaces, QObject *parent = nullptr);

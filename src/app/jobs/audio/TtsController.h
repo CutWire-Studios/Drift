@@ -23,18 +23,18 @@ class TtsController : public QObject
 {
     Q_OBJECT
 
-    Q_PROPERTY(bool available READ available NOTIFY availableChanged)
-    Q_PROPERTY(bool modelLoaded READ modelLoaded NOTIFY loadStateChanged)
-    Q_PROPERTY(bool loading READ loading NOTIFY loadStateChanged)
-    Q_PROPERTY(bool running READ running NOTIFY runningChanged)
-    Q_PROPERTY(double progress READ progress NOTIFY progressChanged)
-    Q_PROPERTY(QString status READ status NOTIFY statusChanged)
-    Q_PROPERTY(QString lastVoice READ lastVoice NOTIFY lastUsedChanged)
-    Q_PROPERTY(QString lastLanguage READ lastLanguage NOTIFY lastUsedChanged)
-    Q_PROPERTY(double lastExaggeration READ lastExaggeration NOTIFY lastUsedChanged)
-    Q_PROPERTY(bool sfxRunning READ sfxRunning NOTIFY sfxChanged)
-    Q_PROPERTY(double sfxProgress READ sfxProgress NOTIFY sfxChanged)
-    Q_PROPERTY(QString sfxStatus READ sfxStatus NOTIFY sfxChanged)
+    Q_PROPERTY(bool available READ available NOTIFY availableChanged FINAL)
+    Q_PROPERTY(bool modelLoaded READ modelLoaded NOTIFY loadStateChanged FINAL)
+    Q_PROPERTY(bool loading READ loading NOTIFY loadStateChanged FINAL)
+    Q_PROPERTY(bool running READ running NOTIFY runningChanged FINAL)
+    Q_PROPERTY(double progress READ progress NOTIFY progressChanged FINAL)
+    Q_PROPERTY(QString status READ status NOTIFY statusChanged FINAL)
+    Q_PROPERTY(QString lastVoice READ lastVoice NOTIFY lastUsedChanged FINAL)
+    Q_PROPERTY(QString lastLanguage READ lastLanguage NOTIFY lastUsedChanged FINAL)
+    Q_PROPERTY(double lastExaggeration READ lastExaggeration NOTIFY lastUsedChanged FINAL)
+    Q_PROPERTY(bool sfxRunning READ sfxRunning NOTIFY sfxChanged FINAL)
+    Q_PROPERTY(double sfxProgress READ sfxProgress NOTIFY sfxChanged FINAL)
+    Q_PROPERTY(QString sfxStatus READ sfxStatus NOTIFY sfxChanged FINAL)
 
 public:
     TtsController(AppController *app, QObject *parent = nullptr);

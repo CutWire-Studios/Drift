@@ -23,9 +23,9 @@ class TimelineClipsModel : public QAbstractListModel
     // Per-track decorations derived from the clips. Computed in C++ once per edit, and only
     // re-announced when they actually differ, so the Repeaters over them do not rebuild on every
     // edit the way the JS-array models they replace did.
-    Q_PROPERTY(QVariantList gaps READ gaps NOTIFY decorationsChanged)
-    Q_PROPERTY(QVariantList transitionRegions READ transitionRegions NOTIFY decorationsChanged)
-    Q_PROPERTY(QVariantList adjustmentLanes READ adjustmentLanes NOTIFY decorationsChanged)
+    Q_PROPERTY(QVariantList gaps READ gaps NOTIFY decorationsChanged FINAL)
+    Q_PROPERTY(QVariantList transitionRegions READ transitionRegions NOTIFY decorationsChanged FINAL)
+    Q_PROPERTY(QVariantList adjustmentLanes READ adjustmentLanes NOTIFY decorationsChanged FINAL)
 
 public:
     // Role names are the clip-map keys the timeline strip already read, so TimelineClipItem's
