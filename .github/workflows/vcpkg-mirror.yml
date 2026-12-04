@@ -1,0 +1,56 @@
+name: vcpkg mirror
+
+# Fills the R2 asset mirror that the Windows lanes download vcpkg sources and tools from, with the
+# original URLs blocked (x-block-origin). Run it by hand after reviewing a builtin-baseline bump in
+# vcpkg.json, and before merging the bump: until then the lanes cannot find the new archives.
+#
+# It builds the manifest from source with the binary cache off, so every source archive and every
+# tool vcpkg fetches lands in vcpkg/downloads, then uploads that directory under each file's
+# SHA512.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  seed:
+    name: Seed ${{ matrix.triplet }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-2022
+            triplet: x64-windows-drift
+          - runner: windows-11-arm
+            triplet: arm64-windows-drift
+          - runner: ubuntu-24.04
+            triplet: x64-linux
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the manifest from original sources
+        shell: bash
+        run: |
+          baseline=$(python3 -c 'import json; print(json.load(open("vcpkg.json"))["builtin-baseline"])')
+          git init -q vcpkg
+          git -C vcpkg fetch -q --depth 1 https://github.com/microsoft/vcpkg.git "$baseline"
+          git -C vcpkg checkout -q FETCH_HEAD
+          if [ "$RUNNER_OS" = Windows ]; then
+            ./vcpkg/bootstrap-vcpkg.bat -disableMetrics
+          else
+            ./vcpkg/bootstrap-vcpkg.sh -disableMetrics
+          fi
+          ./vcpkg/vcpkg install --triplet ${{ matrix.triplet }} --x-install-root=vcpkg_installed \
+            --binarysource=clear
+
+      - name: Upload downloads to the mirror
+        shell: bash
+        env:
+          R2_ENDPOINT: ${{ vars.R2_ENDPOINT }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: scripts/ci/vcpkg-mirror-upload.sh vcpkg/downloads

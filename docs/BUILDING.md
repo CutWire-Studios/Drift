@@ -125,6 +125,25 @@ baseline commit, and its binary cache key hashes the manifest and triplets. A ne
 `vcpkg.json` still needs its non-vcpkg path to keep working (`find_package` or pkg-config, the
 distro package lists above and `flake.nix`).
 
+### Download mirror
+
+Drift keeps a copy of every source archive and tool that vcpkg downloads in its own R2 bucket, so
+a build does not depend on the original hosts staying up or unchanged. vcpkg already checks each
+download against the SHA512 in its port; the mirror stores the files under that hash, and anyone
+can read it. Windows CI downloads from it, and you can too:
+
+```bash
+export X_VCPKG_ASSET_SOURCES="x-azurl,https://vcpkg.cutwire.org/"
+# add ";x-block-origin" to fail instead of falling back to the original URLs
+```
+
+After a `builtin-baseline` bump, a maintainer reviews the new port versions and then runs the
+**vcpkg mirror** workflow (`.github/workflows/vcpkg-mirror.yml`) before merging. It builds the
+manifest from source on each CI platform and uploads what was downloaded. Two kinds of download
+skip the mirror: ports that fetch with git (`vcpkg_from_git`, such as Skia's googlesource
+dependencies), which are still pinned to a commit, and the `vcpkg` executable that
+`bootstrap-vcpkg` fetches.
+
 ## Nix
 
 `flake.nix` builds Drift and Skia the way the packaging lanes do:

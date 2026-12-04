@@ -673,6 +673,10 @@ jobs:
         shell: pwsh
         env:
           VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\vcpkg_bincache
+          # Source archives and tools come only from the project's R2 mirror (vcpkg-mirror.yml fills
+          # it), named by SHA512; x-block-origin turns a missing file into an error rather than a
+          # download from the original URL.
+          X_VCPKG_ASSET_SOURCES: x-azurl,https://vcpkg.cutwire.org/;x-block-origin
         run: |
           New-Item -ItemType Directory -Force -Path $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
           # vcpkg itself is checked out at the manifest's builtin-baseline, so the port scripts match
