@@ -35,7 +35,7 @@ aqt install-qt all_os android 6.11.1 android_arm64_v8a \
   -m qtmultimedia qtshadertools qtimageformats -O "$HOME/Qt"
 ```
 
-On Debian/Ubuntu install `libzstd-dev`, `libssl-dev`, `libsoundtouch-dev` and `zlib1g-dev`; on Arch, `zstd`, `openssl`, `soundtouch` and `zlib`; on macOS, `brew install qt ffmpeg zstd openssl@3 sound-touch` — zlib comes with the SDK there (see [macOS](#macos)). None of them has a download fallback — configure fails with a pkg-config error if the development headers are missing.
+On Windows, get them through [vcpkg](#dependencies-with-vcpkg). On Debian/Ubuntu install `libzstd-dev`, `libssl-dev`, `libsoundtouch-dev` and `zlib1g-dev`; on Arch, `zstd`, `openssl`, `soundtouch` and `zlib`; on macOS, `brew install qt ffmpeg zstd openssl@3 sound-touch` — zlib comes with the SDK there (see [macOS](#macos)). None of them has a download fallback — configure fails with a pkg-config error if the development headers are missing.
 
 Optional: OpenCV for experimental background-removal builds (`-DWITH_BGREMOVAL=ON`). Only `core`, `imgproc`, and `imgcodecs` are linked.
 
@@ -57,7 +57,7 @@ UI hides the screen-recording action. Camera recording needs neither. On Debian/
 Recording the screen on Wayland always shows the compositor's own share dialog, and nothing is
 captured until the person answers it — that is the security model, not a bug to route around.
 
-Skia draws text, shapes and Lottie/SVG clips on the GPU and is on by default (`-DDRIFT_WITH_SKIA=OFF` builds a video/image/audio-only editor: text, shape and Lottie/SVG clips draw nothing). Skia has no distro package Drift can rely on, so `third_party/build-skia.sh <target>` compiles a pinned milestone into `third_party/prebuilt/skia/<target>/` (linux-x64 by default; also `linux-arm64`, `mac-arm64`, `mac-x64` and `android-<abi>`). It needs `clang`, `ninja`, `python3` and `git`, plus on Linux the development packages for HarfBuzz, ICU, FreeType, fontconfig, expat, libpng and zlib (`gn` is downloaded by the script unless one is on `PATH`). The first build takes 20–40 minutes; the result is picked up by `cmake/FindSkia.cmake` automatically, or point `DRIFT_SKIA_DIR` at any directory holding a generated `SkiaConfig.cmake`. Windows CI uses vcpkg's `skia[gl,harfbuzz,icu,freetype,png]:x64-windows-static-md` instead, which pins the same commit. Every packaging lane builds with the option on.
+Skia draws text, shapes and Lottie/SVG clips on the GPU and is on by default (`-DDRIFT_WITH_SKIA=OFF` builds a video/image/audio-only editor: text, shape and Lottie/SVG clips draw nothing). Skia has no distro package Drift can rely on, so `third_party/build-skia.sh <target>` compiles a pinned milestone into `third_party/prebuilt/skia/<target>/` (linux-x64 by default; also `linux-arm64`, `mac-arm64`, `mac-x64` and `android-<abi>`). It needs `clang`, `ninja`, `python3` and `git`, plus on Linux the development packages for HarfBuzz, ICU, FreeType, fontconfig, expat, libpng and zlib (`gn` is downloaded by the script unless one is on `PATH`). The first build takes 20–40 minutes; the result is picked up by `cmake/FindSkia.cmake` automatically, or point `DRIFT_SKIA_DIR` at any directory holding a generated `SkiaConfig.cmake`. On Windows, the [vcpkg manifest](#dependencies-with-vcpkg) builds vcpkg's `skia[gl,harfbuzz,icu,freetype,png]` port instead, which pins the same commit. Every packaging lane builds with the option on.
 
 **Nothing has to be placed by hand.** Fonts, emoji stickers, and speech models are addons (see below), so a clone builds and runs with no bundled assets.
 
@@ -74,6 +74,56 @@ Optional OpenCV background removal:
 cmake -B build -DCMAKE_BUILD_TYPE=Debug -DWITH_BGREMOVAL=ON
 cmake --build build -j$(nproc)
 ```
+
+## Dependencies with vcpkg
+
+[`vcpkg.json`](../vcpkg.json) lists the libraries Drift can take from
+[vcpkg](https://vcpkg.io): zstd, OpenSSL and SoundTouch on every platform, plus zlib and Skia on
+Windows. Its `builtin-baseline` pins every version to one vcpkg commit. vcpkg is the supported way
+to get these libraries on Windows. On Linux and macOS it is optional, and the distro and Homebrew
+packages above work just as well. The Flatpak, Arch, Nix and Docker builds never use it.
+
+vcpkg does not supply the rest:
+
+- **Qt:** use the Qt online installer or aqtinstall.
+- **FFmpeg:** use the pinned build that CI uses (`FFMPEG_REPO` and `FFMPEG_TAG` in
+  `.github/workflows/package.yml`).
+- **JUCE, libremidi and SDL3:** CMake fetches them itself.
+
+Set vcpkg up once. Use a full clone: a shallow one cannot read the baseline commit's versions.
+
+```bash
+git clone https://github.com/microsoft/vcpkg.git
+./vcpkg/bootstrap-vcpkg.sh -disableMetrics   # .\vcpkg\bootstrap-vcpkg.bat on Windows
+export VCPKG_ROOT="$PWD/vcpkg"               # $env:VCPKG_ROOT = "$PWD\vcpkg" in PowerShell
+```
+
+Then configure with a vcpkg preset. Both presets build into `build-vcpkg/`. Linux and macOS:
+
+```bash
+cmake --preset vcpkg -DCMAKE_PREFIX_PATH="$HOME/Qt/6.11.1/gcc_64"
+cmake --build --preset vcpkg
+```
+
+Windows, from an *x64 Native Tools Command Prompt for VS 2022* (the preset uses Ninja, which needs
+the MSVC environment):
+
+```powershell
+cmake --preset vcpkg-windows -DCMAKE_PREFIX_PATH="C:\Qt\6.11.1\msvc2022_64;C:\deps\ffmpeg"
+cmake --build --preset vcpkg-windows
+```
+
+The first configure builds the packages into `build-vcpkg/vcpkg_installed/`. Skia takes 20–40
+minutes; later configures restore everything from vcpkg's binary cache. On Windows the preset uses
+the `x64-windows-drift` triplet from `cmake/vcpkg-triplets/`. It builds static libraries on the
+dynamic CRT, because Skottie needs a static Skia. The exceptions are zstd, OpenSSL and SoundTouch,
+which stay DLLs, and the vcpkg toolchain copies them next to `drift.exe`.
+
+To update versions, move `builtin-baseline` to a newer vcpkg commit, which moves every package at
+once. To move just one package, add an `overrides` entry for it. Windows CI checks vcpkg out at the
+baseline commit, and its binary cache key hashes the manifest and triplets. A new package in
+`vcpkg.json` still needs its non-vcpkg path to keep working (`find_package` or pkg-config, the
+distro package lists above and `flake.nix`).
 
 ## Nix
 

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "drift",
+  "description": "Native libraries Drift links that vcpkg provides. Qt, FFmpeg and JUCE are not here; see docs/BUILDING.md.",
+  "dependencies": [
+    "openssl",
+    "soundtouch",
+    "zstd",
+    {
+      "name": "zlib",
+      "platform": "windows"
+    },
+    {
+      "name": "skia",
+      "default-features": false,
+      "features": ["freetype", "gl", "harfbuzz", "icu", "png"],
+      "platform": "windows"
+    }
+  ],
+  "builtin-baseline": "ce8bee37fe721f950c78224cda5983aef6626ad5"
+}

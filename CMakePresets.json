@@ -55,6 +55,32 @@
       }
     },
     {
+      "name": "vcpkg-base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build-vcpkg",
+      "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+      }
+    },
+    {
+      "name": "vcpkg",
+      "displayName": "vcpkg (Debug, Linux/macOS)",
+      "inherits": "vcpkg-base",
+      "condition": { "type": "notEquals", "lhs": "${hostSystemName}", "rhs": "Windows" }
+    },
+    {
+      "name": "vcpkg-windows",
+      "displayName": "vcpkg (Debug, Windows x64, MSVC)",
+      "inherits": "vcpkg-base",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" },
+      "cacheVariables": {
+        "VCPKG_TARGET_TRIPLET": "x64-windows-drift"
+      }
+    },
+    {
       "name": "ci-linux",
       "displayName": "CI Linux (Release, lld)",
       "inherits": "base",
@@ -70,6 +96,8 @@
     { "name": "dev-gcc", "configurePreset": "dev-gcc", "targets": ["drift"] },
     { "name": "asan-ubsan", "configurePreset": "asan-ubsan" },
     { "name": "tsan", "configurePreset": "tsan" },
+    { "name": "vcpkg", "configurePreset": "vcpkg", "targets": ["drift"] },
+    { "name": "vcpkg-windows", "configurePreset": "vcpkg-windows", "targets": ["drift"] },
     { "name": "ci-linux", "configurePreset": "ci-linux" }
   ],
   "testPresets": [

@@ -653,46 +653,38 @@ jobs:
           # the fix (miurahr/aqtinstall#1000) is only on master. Drop this once a release has it.
           aqtsource: git+https://github.com/miurahr/aqtinstall.git@4c759852b1108cc801d8e24979136b895b5155d4
 
-      # The key covers this workflow too: the package list lives in the install step below, and
-      # actions/cache never re-saves on a hit, so a key blind to it would keep serving a cache
-      # that predates skia and rebuild it on every run.
+      # The key covers the manifest and triplets: actions/cache never re-saves on a hit, so a key
+      # blind to them would keep serving a cache without the new packages and rebuild them every run.
       - name: Restore vcpkg binary cache
         id: vcpkg-cache
         uses: actions/cache/restore@v4
         with:
           path: ${{ github.workspace }}\vcpkg_bincache
-          key: vcpkg-bincache-win-${{ matrix.arch }}-${{ hashFiles('CMakeLists.txt', '.github/workflows/package.yml') }}
+          key: vcpkg-manifest-win-${{ matrix.arch }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/vcpkg-triplets/**') }}
           restore-keys: |
-            vcpkg-bincache-win-${{ matrix.arch }}-
+            vcpkg-manifest-win-${{ matrix.arch }}-
 
-      # zstd (addon package decompression), openssl (addon signature verification), soundtouch
-      # (voice-effect pitch shifting) and zlib (the project-file importers' inflate) are the
-      # non-Qt, non-FFmpeg libraries Drift links. Windows is the only target with no ambient
-      # zlib — every other platform's SDK, base install or runtime already carries one — so it
-      # has to be named here or find_package(ZLIB REQUIRED) fails at configure.
-      #
-      # zlib is installed static-md alongside Skia, not dynamic with the others: Skia's archives
-      # link the static-md zlib (zs.lib) themselves, and a second, dynamic zlib (z.lib) in the
-      # same executable is a multiply-defined inflate/crc32 (LNK2005). The Configure step hands
-      # find_package(ZLIB) that copy by path: zlib names its static library zs.lib (libzs.lib from 1.4), which
-      # the runner's CMake 3.31 FindZLIB does not know (zs joined its name list in a later
-      # release), so ZLIB_ROOT alone finds the header and not the library.
+      # vcpkg.json lists the packages and pins their versions; cmake/vcpkg-triplets/ says why
+      # Skia and zlib are static-md while zstd, OpenSSL and SoundTouch are DLLs. Windows is the only
+      # target with no ambient zlib, which is why the manifest names it for Windows only. Skia comes
+      # from vcpkg here rather than third_party/build-skia.sh: the port pins the same Skia commit,
+      # and its static build turns Skottie/SVG/SkParagraph on by default.
       - name: Install vcpkg dependencies
         shell: pwsh
         env:
           VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\vcpkg_bincache
         run: |
           New-Item -ItemType Directory -Force -Path $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
+          # vcpkg itself is checked out at the manifest's builtin-baseline, so the port scripts match
+          # the versions database. Depth 1 is enough: every version comes from that commit's tree.
           if (-not (Test-Path vcpkg\vcpkg.exe)) {
-            git clone --depth 1 https://github.com/microsoft/vcpkg.git vcpkg
-            .\vcpkg\bootstrap-vcpkg.bat
+            $baseline = (Get-Content vcpkg.json -Raw | ConvertFrom-Json).'builtin-baseline'
+            git init -q vcpkg
+            git -C vcpkg fetch -q --depth 1 https://github.com/microsoft/vcpkg.git $baseline
+            git -C vcpkg checkout -q FETCH_HEAD
+            .\vcpkg\bootstrap-vcpkg.bat -disableMetrics
           }
-          .\vcpkg\vcpkg.exe install zstd openssl soundtouch --triplet ${{ matrix.arch }}-windows
-          # Skia comes from vcpkg here rather than third_party/build-skia.sh: the port pins the
-          # same Skia commit, and its static build turns Skottie/SVG/SkParagraph on by default.
-          # <arch>-windows-static-md, not <arch>-windows: Skottie needs a static Skia
-          # (skia_enable_skottie = !is_component_build), and -md keeps the dynamic CRT Qt uses.
-          .\vcpkg\vcpkg.exe install zlib "skia[gl,harfbuzz,icu,freetype,png]" --triplet ${{ matrix.arch }}-windows-static-md
+          .\vcpkg\vcpkg.exe install --triplet ${{ matrix.arch }}-windows-drift --x-install-root=vcpkg_installed
 
       # Save even when a later step fails so the vcpkg build is not repeated on
       # the next run (actions/cache only saves on job success).
@@ -701,7 +693,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ github.workspace }}\vcpkg_bincache
-          key: vcpkg-bincache-win-${{ matrix.arch }}-${{ hashFiles('CMakeLists.txt', '.github/workflows/package.yml') }}
+          key: vcpkg-manifest-win-${{ matrix.arch }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/vcpkg-triplets/**') }}
 
       - name: Cache FetchContent dependencies
         uses: actions/cache@v4
@@ -754,18 +746,14 @@ jobs:
       - name: Configure
         shell: pwsh
         run: |
-          # vcpkg's zlib names its static library zs.lib up to 1.3.x and libzs.lib from 1.4.
-          $zlibLib = @('libzs.lib', 'zs.lib') |
-            ForEach-Object { "${{ github.workspace }}\vcpkg\installed\${{ matrix.arch }}-windows-static-md\lib\$_" } |
-            Where-Object { Test-Path $_ } | Select-Object -First 1
-          if (-not $zlibLib) { throw "static-md zlib library not found" }
           cmake -B build -G Ninja `
             -DCMAKE_BUILD_TYPE=Release `
             -DCMAKE_TOOLCHAIN_FILE=${{ github.workspace }}\vcpkg\scripts\buildsystems\vcpkg.cmake `
-            -DCMAKE_PREFIX_PATH="${{ env.QT_ROOT_DIR }};${{ github.workspace }}\.deps\ffmpeg;${{ github.workspace }}\vcpkg\installed\${{ matrix.arch }}-windows-static-md" `
+            -DVCPKG_TARGET_TRIPLET=${{ matrix.arch }}-windows-drift `
+            -DVCPKG_INSTALLED_DIR=${{ github.workspace }}\vcpkg_installed `
+            -DVCPKG_MANIFEST_INSTALL=OFF `
+            -DCMAKE_PREFIX_PATH="${{ env.QT_ROOT_DIR }};${{ github.workspace }}\.deps\ffmpeg" `
             -DFETCHCONTENT_BASE_DIR=${{ env.FETCHCONTENT_BASE_DIR }} `
-            -DZLIB_INCLUDE_DIR=${{ github.workspace }}\vcpkg\installed\${{ matrix.arch }}-windows-static-md\include `
-            -DZLIB_LIBRARY="$zlibLib" `
             -DDRIFT_BUNDLE_ONNXRUNTIME=OFF `
             -DDRIFT_BUNDLE_CORE_PACKAGES_ONLY=ON `
             -DDRIFT_WITH_SKIA=ON `
@@ -943,7 +931,7 @@ jobs:
           # good card in the first place; keep the two together.
           & "${{ env.QT_ROOT_DIR }}\bin\windeployqt.exe" --release --no-translations `
             --no-opengl-sw --qmldir src\qml dist\bin\drift.exe
-          Copy-Item vcpkg\installed\${{ matrix.arch }}-windows\bin\*.dll dist\bin -Force
+          Copy-Item vcpkg_installed\${{ matrix.arch }}-windows-drift\bin\*.dll dist\bin -Force
           Copy-Item .deps\ffmpeg\bin\*.dll dist\bin -Force
           # Bundled effect/transition/template packages: a POST_BUILD step already put them beside
           # the exe, and the app resolves them relative to it.
