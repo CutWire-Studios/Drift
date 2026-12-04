@@ -116,6 +116,19 @@ using drift::mcpdetail::findClipById;
 using drift::mcpdetail::runBeatAnalysis;
 using drift::mcpdetail::sceneRowsFromAnalysis;
 
+// Defined before the constructor: in C++23 unique_ptr's destructor is constexpr, and clang
+// instantiates it there (to unwind m_rollback if the body throws), which needs the complete type.
+// What apply({atomic:true}) puts back besides the project (setRollbackPoint).
+struct McpController::RollbackPoint
+{
+    QStringList selectionIds;
+    QString primaryId;
+    QString transitionLeftClipId;
+    bool dirty = false;
+    drift::TimeUs playheadUs = 0;
+    AppController::BeatState beats;
+};
+
 McpController::McpController(AppController *app, QObject *parent)
     : QObject(parent)
     , m_app(app)
@@ -173,17 +186,6 @@ McpController::McpController(AppController *app, QObject *parent)
     m_mcpStartOnLaunch =
         QSettings().value(QStringLiteral("mcp/startOnLaunch"), false).toBool();
 }
-
-// What apply({atomic:true}) puts back besides the project (setRollbackPoint).
-struct McpController::RollbackPoint
-{
-    QStringList selectionIds;
-    QString primaryId;
-    QString transitionLeftClipId;
-    bool dirty = false;
-    drift::TimeUs playheadUs = 0;
-    AppController::BeatState beats;
-};
 
 McpController::~McpController()
 {
