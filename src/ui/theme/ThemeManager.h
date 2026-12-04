@@ -13,7 +13,7 @@
 
 class QJSEngine;
 class QQmlEngine;
-class ThemeComponents;
+class ThemeTokens;
 
 // One JSON theme document, exposed as a fixed set of QQmlPropertyMaps.
 //
@@ -35,10 +35,11 @@ class ThemeManager : public QObject
     Q_PROPERTY(QQmlPropertyMap *typography READ typography CONSTANT)
     Q_PROPERTY(QQmlPropertyMap *motion READ motion CONSTANT)
     Q_PROPERTY(QQmlPropertyMap *window READ window CONSTANT)
-    // The components group as typed objects (Theme.c), so qmlsc compiles the bindings and
-    // qmllint knows the token names. Generated from the built-ins by scripts/gen-theme-tokens.py.
-    Q_PROPERTY(ThemeComponents *componentTokens READ componentTokens CONSTANT)
-    Q_MOC_INCLUDE("ui/theme/ThemeComponents.h")
+    // The same groups (minus palette) as typed objects, so qmlsc compiles the bindings and
+    // qmllint knows the token names. Theme.c is tokens.components. Generated from the
+    // built-ins by scripts/gen-theme-tokens.py.
+    Q_PROPERTY(ThemeTokens *tokens READ tokens CONSTANT FINAL)
+    Q_MOC_INCLUDE("ui/theme/ThemeTokens.h")
     Q_PROPERTY(QString currentTheme READ currentTheme NOTIFY themeChanged)
     Q_PROPERTY(QStringList availableThemes READ availableThemes NOTIFY availableThemesChanged)
     // "system" (follow Theme.darkMode), "dark", "light", or a user theme id.
@@ -89,7 +90,7 @@ public:
     QQmlPropertyMap *typography() const { return m_typography; }
     QQmlPropertyMap *motion() const { return m_motion; }
     QQmlPropertyMap *window() const { return m_window; }
-    ThemeComponents *componentTokens() const { return m_componentTokens; }
+    ThemeTokens *tokens() const { return m_tokens; }
 
     QString currentTheme() const { return m_currentTheme; }
     QStringList availableThemes() const;
@@ -209,7 +210,7 @@ private:
     QQmlPropertyMap *m_typography = nullptr;
     QQmlPropertyMap *m_motion = nullptr;
     QQmlPropertyMap *m_window = nullptr;
-    ThemeComponents *m_componentTokens = nullptr;
+    ThemeTokens *m_tokens = nullptr;
 
     QFileSystemWatcher m_watcher;
     QString m_currentTheme;

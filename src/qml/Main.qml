@@ -61,7 +61,7 @@ ApplicationWindow {
     // Alpha stays 1 unless this process was started with a translucent surface.
     // backgroundOpacity is read here so the binding follows theme reloads.
     color: {
-        const opacity = ThemeManager.window.backgroundOpacity
+        const opacity = ThemeManager.tokens.window.backgroundOpacity
         const multiplier = (opacity === undefined || opacity === null) ? 1 : opacity
         return WindowBackdrop.windowBackground(Theme.c.appWindow.background, multiplier)
     }

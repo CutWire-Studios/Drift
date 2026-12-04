@@ -55,7 +55,7 @@ QtObject {
         if (kind === "video")
             return Theme.icons.film
         if (kind === "update")
-            return Theme.icons.package
+            return Theme.icons.packageIcon
         return Theme.icons.fileText
     }
 

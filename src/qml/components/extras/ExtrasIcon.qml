@@ -26,5 +26,5 @@ IconGlyph {
         "file": Theme.icons.fileText
     })
 
-    glyph: root._map[root.name] || Theme.icons.package
+    glyph: root._map[root.name] || Theme.icons.packageIcon
 }

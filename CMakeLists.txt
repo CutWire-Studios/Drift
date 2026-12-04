@@ -2099,6 +2099,31 @@ else()
     set(_drift_qml_cachegen_args NO_CACHEGEN)
 endif()
 
+# Typed theme tokens, written by scripts/gen-theme-tokens.py. The test targets that compile
+# ThemeManager.cpp need them too. The component groups are split so they compile in parallel.
+set(DRIFT_THEME_TOKEN_SOURCES
+    ${CMAKE_SOURCE_DIR}/src/ui/theme/ThemeTokens.h
+    ${CMAKE_SOURCE_DIR}/src/ui/theme/ThemeTokens.cpp
+    ${CMAKE_SOURCE_DIR}/src/ui/theme/ThemeComponents.h
+    ${CMAKE_SOURCE_DIR}/src/ui/theme/ThemeComponents.cpp
+    ${CMAKE_SOURCE_DIR}/src/ui/theme/ThemeComponentGroups0.h
+    ${CMAKE_SOURCE_DIR}/src/ui/theme/ThemeComponentGroups0.cpp
+    ${CMAKE_SOURCE_DIR}/src/ui/theme/ThemeComponentGroups1.h
+    ${CMAKE_SOURCE_DIR}/src/ui/theme/ThemeComponentGroups1.cpp
+    ${CMAKE_SOURCE_DIR}/src/ui/theme/ThemeComponentGroups2.h
+    ${CMAKE_SOURCE_DIR}/src/ui/theme/ThemeComponentGroups2.cpp
+    ${CMAKE_SOURCE_DIR}/src/ui/theme/ThemeComponentGroups3.h
+    ${CMAKE_SOURCE_DIR}/src/ui/theme/ThemeComponentGroups3.cpp
+    ${CMAKE_SOURCE_DIR}/src/ui/theme/ThemeComponentGroups4.h
+    ${CMAKE_SOURCE_DIR}/src/ui/theme/ThemeComponentGroups4.cpp
+    ${CMAKE_SOURCE_DIR}/src/ui/theme/ThemeComponentGroups5.h
+    ${CMAKE_SOURCE_DIR}/src/ui/theme/ThemeComponentGroups5.cpp
+    ${CMAKE_SOURCE_DIR}/src/ui/theme/ThemeComponentGroups6.h
+    ${CMAKE_SOURCE_DIR}/src/ui/theme/ThemeComponentGroups6.cpp
+    ${CMAKE_SOURCE_DIR}/src/ui/theme/ThemeComponentGroups7.h
+    ${CMAKE_SOURCE_DIR}/src/ui/theme/ThemeComponentGroups7.cpp
+)
+
 qt_add_qml_module(drift
     URI Drift
     VERSION 1.0
@@ -2107,8 +2132,7 @@ qt_add_qml_module(drift
         src/app/QmlForeignTypes.h
         src/ui/theme/ThemeManager.h
         src/ui/theme/ThemeManager.cpp
-        src/ui/theme/ThemeComponents.h
-        src/ui/theme/ThemeComponents.cpp
+        ${DRIFT_THEME_TOKEN_SOURCES}
         src/ui/theme/backdrop/WindowBackdrop.h
         src/ui/theme/backdrop/WindowBackdrop.cpp
         src/ui/nodes/NodeGridItem.h

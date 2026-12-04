@@ -22,7 +22,7 @@
 
 #include <zlib.h>
 
-#include "ui/theme/ThemeComponents.h"
+#include "ui/theme/ThemeTokens.h"
 #include "ui/theme/ThemeManager.h"
 
 namespace {
@@ -57,7 +57,7 @@ private slots:
     void mainAppliesThemeOverride();
     void liveBindingUpdates();
     void componentTokenUpdatesLive();
-    void typedComponentTokensMatchMaps();
+    void typedTokensMatchMaps();
     void themeSlotOverrideFollowsTrust();
     void untrustedThemeHasNoOverride();
     void trustedThemeOverrideUrl();
@@ -497,7 +497,7 @@ import Drift
 QtObject {
     property color background: ThemeManager.components.themedButton.background
     property color windowBackground: ThemeManager.components.appWindow.background
-    property color typedBackground: ThemeManager.componentTokens.themedButton.background
+    property color typedBackground: ThemeManager.tokens.components.themedButton.background
 })", QUrl());
     QVERIFY2(!component.isError(), qPrintable(component.errorString()));
     QObject *object = component.create();
@@ -531,12 +531,13 @@ namespace {
 // A token added to the JSON without rerunning scripts/gen-theme-tokens.py fails here.
 void compareTypedGroup(const QObject *typed, const QQmlPropertyMap *map, const QString &path)
 {
+    const QStringList untyped = ThemeTokens::untypedPaths();
     for (const QString &key : map->keys()) {
         const QString where = path + QLatin1Char('.') + key;
         const QVariant expected = map->value(key);
         // QQmlPropertyMap::clear() keeps the key with an invalid value: a token an earlier
         // user theme added and the current theme does not have.
-        if (!expected.isValid())
+        if (!expected.isValid() || untyped.contains(where))
             continue;
         const QVariant actual = typed->property(key.toLatin1().constData());
         QVERIFY2(actual.isValid(), qPrintable(where + QStringLiteral(" has no typed property")));
@@ -558,24 +559,20 @@ void compareTypedGroup(const QObject *typed, const QQmlPropertyMap *map, const Q
 }
 } // namespace
 
-void ThemeManagerTest::typedComponentTokensMatchMaps()
+void ThemeManagerTest::typedTokensMatchMaps()
 {
     ThemeManager *manager = ThemeManager::shared();
+    const QList<std::pair<const char *, QQmlPropertyMap *>> groups = {
+        {"components", manager->components()}, {"semantic", manager->semantic()},
+        {"metrics", manager->metrics()},       {"typography", manager->typography()},
+        {"motion", manager->motion()},         {"window", manager->window()},
+    };
     for (const char *theme : {"dark", "light", "graphite", "frost"}) {
         QVERIFY(manager->loadTheme(QString::fromLatin1(theme)));
-        const QQmlPropertyMap *components = manager->components();
-        const ThemeComponents *typed = manager->componentTokens();
-        for (const QString &group : components->keys()) {
-            if (!components->value(group).isValid())
-                continue;
-            const QVariant value = typed->property(group.toLatin1().constData());
-            QVERIFY2(value.isValid(), qPrintable(QStringLiteral("components.%1 has no typed group").arg(group)));
-            const auto *map = qobject_cast<QQmlPropertyMap *>(components->value(group).value<QObject *>());
-            QVERIFY(map);
-            // Groups with C++-keyword keys (portItem) are the map itself.
-            if (value.value<QObject *>() == map)
-                continue;
-            compareTypedGroup(value.value<QObject *>(), map, QStringLiteral("components.") + group);
+        for (const auto &[name, map] : groups) {
+            const auto *typed = manager->tokens()->property(name).value<QObject *>();
+            QVERIFY2(typed, name);
+            compareTypedGroup(typed, map, QString::fromLatin1(name));
             if (QTest::currentTestFailed())
                 return;
         }

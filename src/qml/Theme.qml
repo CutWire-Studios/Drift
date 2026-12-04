@@ -150,8 +150,7 @@ QtObject {
     onDarkModeChanged: Qt.callLater(syncVariant)
 
     // Per-component tokens. Each group is lowerCamel of the QML type name.
-    readonly property ThemeComponents c: ThemeManager.componentTokens
-    readonly property ThemeManager tokens: ThemeManager
+    readonly property ThemeComponents c: ThemeManager.tokens.components
 
     // Shell palettes for both variants, not just the one currently applied.
     readonly property var _dark: ({
@@ -193,96 +192,96 @@ QtObject {
     readonly property var _palette: darkMode ? _dark : _light
 
     // --- Colors: app shell ---------------------------------------------------
-    readonly property color appBackground: ThemeManager.semantic.surface.app
-    readonly property color foreground: ThemeManager.semantic.foreground
-    readonly property color border: ThemeManager.semantic.border
-    readonly property color accent: ThemeManager.semantic.accent
-    readonly property color accentForeground: ThemeManager.semantic.accentForeground
-    readonly property color mutedForeground: ThemeManager.semantic.mutedForeground
-    readonly property color popoverHover: ThemeManager.semantic.popoverHover
+    readonly property color appBackground: ThemeManager.tokens.semantic.surface.app
+    readonly property color foreground: ThemeManager.tokens.semantic.foreground
+    readonly property color border: ThemeManager.tokens.semantic.border
+    readonly property color accent: ThemeManager.tokens.semantic.accent
+    readonly property color accentForeground: ThemeManager.tokens.semantic.accentForeground
+    readonly property color mutedForeground: ThemeManager.tokens.semantic.mutedForeground
+    readonly property color popoverHover: ThemeManager.tokens.semantic.popoverHover
 
     // --- Colors: panel surfaces ------------------------------------------------
-    readonly property color panelBackground: ThemeManager.semantic.surface.panel
-    readonly property color panelForeground: ThemeManager.semantic.panel.foreground
-    readonly property color panelBorder: ThemeManager.semantic.panel.border
-    readonly property color panelAccent: ThemeManager.semantic.panel.accent
-    readonly property color panelAccentForeground: ThemeManager.semantic.panel.accentForeground
-    readonly property color panelMuted: ThemeManager.semantic.panel.muted
+    readonly property color panelBackground: ThemeManager.tokens.semantic.surface.panel
+    readonly property color panelForeground: ThemeManager.tokens.semantic.panel.foreground
+    readonly property color panelBorder: ThemeManager.tokens.semantic.panel.border
+    readonly property color panelAccent: ThemeManager.tokens.semantic.panel.accent
+    readonly property color panelAccentForeground: ThemeManager.tokens.semantic.panel.accentForeground
+    readonly property color panelMuted: ThemeManager.tokens.semantic.panel.muted
     // Slider groove — lighter than panelMuted in dark mode so the track reads at rest.
-    readonly property color sliderTrack: ThemeManager.semantic.panel.sliderTrack
+    readonly property color sliderTrack: ThemeManager.tokens.semantic.panel.sliderTrack
     // Scrollbar track + handle (timeline horizontal bar, panel flickables).
-    readonly property color scrollbarTrack: ThemeManager.semantic.panel.scrollbar.track
-    readonly property color scrollbarHandle: ThemeManager.semantic.panel.scrollbar.handle
-    readonly property color scrollbarHandleHover: ThemeManager.semantic.panel.scrollbar.handleHover
-    readonly property color scrollbarHandlePressed: ThemeManager.semantic.panel.scrollbar.handlePressed
+    readonly property color scrollbarTrack: ThemeManager.tokens.semantic.panel.scrollbar.track
+    readonly property color scrollbarHandle: ThemeManager.tokens.semantic.panel.scrollbar.handle
+    readonly property color scrollbarHandleHover: ThemeManager.tokens.semantic.panel.scrollbar.handleHover
+    readonly property color scrollbarHandlePressed: ThemeManager.tokens.semantic.panel.scrollbar.handlePressed
     // Bottom-sheet drag pill. panelBorder sat under the 3:1 non-text floor in both themes.
-    readonly property color sheetHandle: ThemeManager.semantic.panel.sheetHandle
-    readonly property color panelSecondaryBg: ThemeManager.semantic.panel.secondary.background
-    readonly property color panelSecondaryBorder: ThemeManager.semantic.panel.secondary.border
-    readonly property color panelSecondaryForeground: ThemeManager.semantic.panel.secondary.foreground
+    readonly property color sheetHandle: ThemeManager.tokens.semantic.panel.sheetHandle
+    readonly property color panelSecondaryBg: ThemeManager.tokens.semantic.panel.secondary.background
+    readonly property color panelSecondaryBorder: ThemeManager.tokens.semantic.panel.secondary.border
+    readonly property color panelSecondaryForeground: ThemeManager.tokens.semantic.panel.secondary.foreground
 
     // --- Colors: shared semantic ------------------------------------------------
-    readonly property color primary: ThemeManager.semantic.primary
-    readonly property color primaryForeground: ThemeManager.semantic.primaryForeground
+    readonly property color primary: ThemeManager.tokens.semantic.primary
+    readonly property color primaryForeground: ThemeManager.tokens.semantic.primaryForeground
     // `primary` as a foreground on a panel. The brand amber fails contrast on the
     // light panel; dark mode keeps the amber. Fills still use `primary`.
-    readonly property color accentOnPanel: ThemeManager.semantic.accentOnPanel
-    readonly property color destructive: ThemeManager.semantic.destructive
-    readonly property color constructive: ThemeManager.semantic.constructive
-    readonly property color warning: ThemeManager.semantic.warning
-    readonly property color focusRing: ThemeManager.semantic.focusRing
+    readonly property color accentOnPanel: ThemeManager.tokens.semantic.accentOnPanel
+    readonly property color destructive: ThemeManager.tokens.semantic.destructive
+    readonly property color constructive: ThemeManager.tokens.semantic.constructive
+    readonly property color warning: ThemeManager.tokens.semantic.warning
+    readonly property color focusRing: ThemeManager.tokens.semantic.focusRing
 
     readonly property color exportGradientTop: ThemeManager.semantic.export.gradientTop
     readonly property color exportGradientBottom: ThemeManager.semantic.export.gradientBottom
     readonly property color exportGlow: ThemeManager.semantic.export.glow
 
     // Scrims sit on photographic content, so they do not follow the app theme.
-    readonly property color scrimColor: ThemeManager.semantic.scrim
-    readonly property color scrimStrong: ThemeManager.semantic.scrimStrong
-    readonly property color overlayColor: ThemeManager.semantic.overlay
-    readonly property color guideStrong: ThemeManager.semantic.guide.strong
-    readonly property color guideMedium: ThemeManager.semantic.guide.medium
-    readonly property color guideWeak: ThemeManager.semantic.guide.weak
-    readonly property color onMedia: ThemeManager.semantic.onMedia
-    readonly property color snapGuide: ThemeManager.semantic.timeline.snapGuide
-    readonly property color skeletonColor: ThemeManager.semantic.skeleton
-    readonly property color skeletonHighlight: ThemeManager.semantic.skeletonHighlight
+    readonly property color scrimColor: ThemeManager.tokens.semantic.scrim
+    readonly property color scrimStrong: ThemeManager.tokens.semantic.scrimStrong
+    readonly property color overlayColor: ThemeManager.tokens.semantic.overlay
+    readonly property color guideStrong: ThemeManager.tokens.semantic.guide.strong
+    readonly property color guideMedium: ThemeManager.tokens.semantic.guide.medium
+    readonly property color guideWeak: ThemeManager.tokens.semantic.guide.weak
+    readonly property color onMedia: ThemeManager.tokens.semantic.onMedia
+    readonly property color snapGuide: ThemeManager.tokens.semantic.timeline.snapGuide
+    readonly property color skeletonColor: ThemeManager.tokens.semantic.skeleton
+    readonly property color skeletonHighlight: ThemeManager.tokens.semantic.skeletonHighlight
 
     // --- Colors: timeline clip types -------------------------------------------
-    readonly property color clipText: ThemeManager.semantic.clip.text
-    readonly property color clipSubtitle: ThemeManager.semantic.clip.subtitle
-    readonly property color clipAudio: ThemeManager.semantic.clip.audio
-    readonly property color clipGraphic: ThemeManager.semantic.clip.graphic
-    readonly property color clipEffect: ThemeManager.semantic.clip.effect
-    readonly property color clipComposite: ThemeManager.semantic.clip.composite
-    readonly property color clipProxy: ThemeManager.semantic.clip.proxy
-    readonly property color clipProxyForeground: ThemeManager.semantic.clip.proxyForeground
-    readonly property color clipProxyBand: ThemeManager.semantic.clip.proxyBand
-    readonly property color clipEditFriendly: ThemeManager.semantic.clip.editFriendly
-    readonly property color clipEditFriendlyForeground: ThemeManager.semantic.clip.editFriendlyForeground
-    readonly property color clipAdjustmentVideo: ThemeManager.semantic.clip.adjustment.video
-    readonly property color clipAdjustmentAudio: ThemeManager.semantic.clip.adjustment.audio
-    readonly property color clipAdjustmentMask: ThemeManager.semantic.clip.adjustment.mask
-    readonly property color clipTransform: ThemeManager.semantic.clip.transform
-    readonly property color clipVideoOverview: ThemeManager.semantic.clip.videoOverview
-    readonly property color transitionOverlap: ThemeManager.semantic.clip.transitionOverlap
-    readonly property color waveformColor: ThemeManager.semantic.clip.waveform
-    readonly property color panelWaveformColor: ThemeManager.semantic.clip.panelWaveform
-    readonly property color beatBarColor: ThemeManager.semantic.clip.beat.bar
-    readonly property color beatGridColor: ThemeManager.semantic.clip.beat.grid
-    readonly property color beatOnsetColor: ThemeManager.semantic.clip.beat.onset
-    readonly property color clipVideoPlaceholder: ThemeManager.semantic.clip.videoPlaceholder
+    readonly property color clipText: ThemeManager.tokens.semantic.clip.text
+    readonly property color clipSubtitle: ThemeManager.tokens.semantic.clip.subtitle
+    readonly property color clipAudio: ThemeManager.tokens.semantic.clip.audio
+    readonly property color clipGraphic: ThemeManager.tokens.semantic.clip.graphic
+    readonly property color clipEffect: ThemeManager.tokens.semantic.clip.effect
+    readonly property color clipComposite: ThemeManager.tokens.semantic.clip.composite
+    readonly property color clipProxy: ThemeManager.tokens.semantic.clip.proxy
+    readonly property color clipProxyForeground: ThemeManager.tokens.semantic.clip.proxyForeground
+    readonly property color clipProxyBand: ThemeManager.tokens.semantic.clip.proxyBand
+    readonly property color clipEditFriendly: ThemeManager.tokens.semantic.clip.editFriendly
+    readonly property color clipEditFriendlyForeground: ThemeManager.tokens.semantic.clip.editFriendlyForeground
+    readonly property color clipAdjustmentVideo: ThemeManager.tokens.semantic.clip.adjustment.video
+    readonly property color clipAdjustmentAudio: ThemeManager.tokens.semantic.clip.adjustment.audio
+    readonly property color clipAdjustmentMask: ThemeManager.tokens.semantic.clip.adjustment.mask
+    readonly property color clipTransform: ThemeManager.tokens.semantic.clip.transform
+    readonly property color clipVideoOverview: ThemeManager.tokens.semantic.clip.videoOverview
+    readonly property color transitionOverlap: ThemeManager.tokens.semantic.clip.transitionOverlap
+    readonly property color waveformColor: ThemeManager.tokens.semantic.clip.waveform
+    readonly property color panelWaveformColor: ThemeManager.tokens.semantic.clip.panelWaveform
+    readonly property color beatBarColor: ThemeManager.tokens.semantic.clip.beat.bar
+    readonly property color beatGridColor: ThemeManager.tokens.semantic.clip.beat.grid
+    readonly property color beatOnsetColor: ThemeManager.tokens.semantic.clip.beat.onset
+    readonly property color clipVideoPlaceholder: ThemeManager.tokens.semantic.clip.videoPlaceholder
     // Fixed dark in both themes: a white surround in light mode left the video floating.
-    readonly property color previewLetterbox: ThemeManager.semantic.preview.letterbox
-    readonly property color textStylePreviewBg: ThemeManager.semantic.preview.textStyleBackground
-    readonly property color textStylePreviewBorder: ThemeManager.semantic.preview.textStyleBorder
+    readonly property color previewLetterbox: ThemeManager.tokens.semantic.preview.letterbox
+    readonly property color textStylePreviewBg: ThemeManager.tokens.semantic.preview.textStyleBackground
+    readonly property color textStylePreviewBorder: ThemeManager.tokens.semantic.preview.textStyleBorder
 
     // --- Colors: 3D transform gizmo --------------------------------------------
-    readonly property color gizmoX: ThemeManager.semantic.gizmo.x
-    readonly property color gizmoY: ThemeManager.semantic.gizmo.y
-    readonly property color gizmoZ: ThemeManager.semantic.gizmo.z
-    readonly property color gizmoUniform: ThemeManager.semantic.gizmo.uniform
-    readonly property color gizmoHot: ThemeManager.semantic.gizmo.hot
+    readonly property color gizmoX: ThemeManager.tokens.semantic.gizmo.x
+    readonly property color gizmoY: ThemeManager.tokens.semantic.gizmo.y
+    readonly property color gizmoZ: ThemeManager.tokens.semantic.gizmo.z
+    readonly property color gizmoUniform: ThemeManager.tokens.semantic.gizmo.uniform
+    readonly property color gizmoHot: ThemeManager.tokens.semantic.gizmo.hot
 
     // A token group as a plain object, for C++ items whose style property is a QVariantMap.
     function plainMap(group) {
@@ -293,8 +292,8 @@ QtObject {
     }
 
     // --- Colors: keyframe curves ------------------------------------------------
-    readonly property var keyframeCurveColors: ThemeManager.semantic.keyframe.curves
-    readonly property var keyframeCurveRamp: ThemeManager.semantic.keyframe.ramp
+    readonly property var keyframeCurveColors: ThemeManager.tokens.semantic.keyframe.curves
+    readonly property var keyframeCurveRamp: ThemeManager.tokens.semantic.keyframe.ramp
     function keyframeCurveColor(prop) {
         if (!prop)
             return keyframeCurveRamp[0]
@@ -307,20 +306,20 @@ QtObject {
     }
 
     // --- Radius --------------------------------------------------------------
-    readonly property real radiusSm: ThemeManager.metrics.radius.sm
-    readonly property real radiusMd: ThemeManager.metrics.radius.md
-    readonly property real radiusLg: ThemeManager.metrics.radius.lg
-    readonly property real radiusXs: ThemeManager.metrics.radius.xs
-    readonly property real radiusPill: ThemeManager.metrics.radius.pill
+    readonly property real radiusSm: ThemeManager.tokens.metrics.radius.sm
+    readonly property real radiusMd: ThemeManager.tokens.metrics.radius.md
+    readonly property real radiusLg: ThemeManager.tokens.metrics.radius.lg
+    readonly property real radiusXs: ThemeManager.tokens.metrics.radius.xs
+    readonly property real radiusPill: ThemeManager.tokens.metrics.radius.pill
 
     // --- Spacing scale ---------------------------------------------------------
-    readonly property real spacingXs: ThemeManager.metrics.spacing.xs
-    readonly property real spacingSm: ThemeManager.metrics.spacing.sm
-    readonly property real spacingMd: ThemeManager.metrics.spacing.md
-    readonly property real spacingLg: ThemeManager.metrics.spacing.lg
-    readonly property real spacingXl: ThemeManager.metrics.spacing.xl
-    readonly property real spacing2xl: ThemeManager.metrics.spacing.xxl
-    readonly property real spacing3xl: ThemeManager.metrics.spacing.xxxl
+    readonly property real spacingXs: ThemeManager.tokens.metrics.spacing.xs
+    readonly property real spacingSm: ThemeManager.tokens.metrics.spacing.sm
+    readonly property real spacingMd: ThemeManager.tokens.metrics.spacing.md
+    readonly property real spacingLg: ThemeManager.tokens.metrics.spacing.lg
+    readonly property real spacingXl: ThemeManager.tokens.metrics.spacing.xl
+    readonly property real spacing2xl: ThemeManager.tokens.metrics.spacing.xxl
+    readonly property real spacing3xl: ThemeManager.tokens.metrics.spacing.xxxl
 
     // --- Control metrics -------------------------------------------------------
     // controlHeight is the alignment baseline: text fields, combo boxes and text
@@ -366,18 +365,18 @@ QtObject {
     // The phone layout draws controls small and keeps the finger area at androidMinTouchTarget
     // through an invisible hit region in each control, never by inflating the layout.
     readonly property bool phone: touchInput && compact
-    readonly property real controlHeight: phone ? androidControlHeight : inputMetric(ThemeManager.metrics.controlHeight)
-    readonly property real controlHeightSm: phone ? androidChipHeight : inputMetric(ThemeManager.metrics.controlHeightSm)
-    readonly property real iconButtonSize: phone ? androidIconButtonVisual : inputMetric(ThemeManager.metrics.iconButtonSize)
-    readonly property real borderWidth: ThemeManager.metrics.borderWidth
-    readonly property real borderWidthFocus: ThemeManager.metrics.borderWidthFocus
+    readonly property real controlHeight: phone ? androidControlHeight : inputMetric(ThemeManager.tokens.metrics.controlHeight)
+    readonly property real controlHeightSm: phone ? androidChipHeight : inputMetric(ThemeManager.tokens.metrics.controlHeightSm)
+    readonly property real iconButtonSize: phone ? androidIconButtonVisual : inputMetric(ThemeManager.tokens.metrics.iconButtonSize)
+    readonly property real borderWidth: ThemeManager.tokens.metrics.borderWidth
+    readonly property real borderWidthFocus: ThemeManager.tokens.metrics.borderWidthFocus
 
     // --- Icon sizes ------------------------------------------------------------
-    readonly property real iconSizeSm: ThemeManager.metrics.iconSize.sm
-    readonly property real iconSizeMd: ThemeManager.metrics.iconSize.md
-    readonly property real iconSizeBase: ThemeManager.metrics.iconSize.base
-    readonly property real iconSizeLg: ThemeManager.metrics.iconSize.lg
-    readonly property real iconSizeXl: ThemeManager.metrics.iconSize.xl
+    readonly property real iconSizeSm: ThemeManager.tokens.metrics.iconSize.sm
+    readonly property real iconSizeMd: ThemeManager.tokens.metrics.iconSize.md
+    readonly property real iconSizeBase: ThemeManager.tokens.metrics.iconSize.base
+    readonly property real iconSizeLg: ThemeManager.tokens.metrics.iconSize.lg
+    readonly property real iconSizeXl: ThemeManager.tokens.metrics.iconSize.xl
 
     // --- Motion ----------------------------------------------------------------
     function easingNamed(name) {
@@ -401,42 +400,42 @@ QtObject {
         }
     }
 
-    readonly property int durationFast: ThemeManager.motion.durationFast
-    readonly property int durationBase: ThemeManager.motion.durationBase
-    readonly property int durationSlow: ThemeManager.motion.durationSlow
-    readonly property int durationPress: ThemeManager.motion.durationPress
-    readonly property int easing: easingNamed(ThemeManager.motion.easing)
-    readonly property int easingInOut: easingNamed(ThemeManager.motion.easingInOut)
-    readonly property real pressScale: ThemeManager.motion.pressScale
-    readonly property int tooltipDelay: ThemeManager.motion.tooltipDelay
+    readonly property int durationFast: ThemeManager.tokens.motion.durationFast
+    readonly property int durationBase: ThemeManager.tokens.motion.durationBase
+    readonly property int durationSlow: ThemeManager.tokens.motion.durationSlow
+    readonly property int durationPress: ThemeManager.tokens.motion.durationPress
+    readonly property int easing: easingNamed(ThemeManager.tokens.motion.easing)
+    readonly property int easingInOut: easingNamed(ThemeManager.tokens.motion.easingInOut)
+    readonly property real pressScale: ThemeManager.tokens.motion.pressScale
+    readonly property int tooltipDelay: ThemeManager.tokens.motion.tooltipDelay
 
     // --- Dialog widths ---------------------------------------------------------
-    readonly property real dialogWidthSm: ThemeManager.metrics.dialog.widthSm
-    readonly property real dialogWidthMd: ThemeManager.metrics.dialog.widthMd
-    readonly property real dialogWidthLg: ThemeManager.metrics.dialog.widthLg
-    readonly property real dialogMargin: ThemeManager.metrics.dialog.margin
+    readonly property real dialogWidthSm: ThemeManager.tokens.metrics.dialog.widthSm
+    readonly property real dialogWidthMd: ThemeManager.tokens.metrics.dialog.widthMd
+    readonly property real dialogWidthLg: ThemeManager.tokens.metrics.dialog.widthLg
+    readonly property real dialogMargin: ThemeManager.tokens.metrics.dialog.margin
 
     // --- Typography ------------------------------------------------------------
-    readonly property real fontSizeXs: ThemeManager.typography.fontSize.xs
-    readonly property real fontSizeSm: ThemeManager.typography.fontSize.sm
-    readonly property real fontSizeBase: ThemeManager.typography.fontSize.base
-    readonly property real fontSizeTiny: ThemeManager.typography.fontSize.tiny
-    readonly property real fontSizeTick: ThemeManager.typography.fontSize.tick
-    readonly property real fontSizeCard: ThemeManager.typography.fontSize.card
+    readonly property real fontSizeXs: ThemeManager.tokens.typography.fontSize.xs
+    readonly property real fontSizeSm: ThemeManager.tokens.typography.fontSize.sm
+    readonly property real fontSizeBase: ThemeManager.tokens.typography.fontSize.base
+    readonly property real fontSizeTiny: ThemeManager.tokens.typography.fontSize.tiny
+    readonly property real fontSizeTick: ThemeManager.tokens.typography.fontSize.tick
+    readonly property real fontSizeCard: ThemeManager.tokens.typography.fontSize.card
 
     // --- Layout: chrome ------------------------------------------------------
-    readonly property real headerHeight: ThemeManager.metrics.headerHeight
-    readonly property real panelGap: ThemeManager.metrics.panelGap
-    readonly property real pagePadding: ThemeManager.metrics.pagePadding
+    readonly property real headerHeight: ThemeManager.tokens.metrics.headerHeight
+    readonly property real panelGap: ThemeManager.tokens.metrics.panelGap
+    readonly property real pagePadding: ThemeManager.tokens.metrics.pagePadding
 
     // --- Layout: assets panel -----------------------------------------------
-    readonly property real panelHeaderHeight: inputMetric(ThemeManager.metrics.panelHeaderHeight)
-    readonly property real tabRailWidth: inputMetric(ThemeManager.metrics.tabRailWidth)
+    readonly property real panelHeaderHeight: inputMetric(ThemeManager.tokens.metrics.panelHeaderHeight)
+    readonly property real tabRailWidth: inputMetric(ThemeManager.tokens.metrics.tabRailWidth)
     readonly property real tabRailLabelWidth: Math.round(tabRailWidth * 1.75)
-    readonly property real assetCardWidth: ThemeManager.metrics.assetCardWidth
-    readonly property real assetCardGap: ThemeManager.metrics.assetCardGap
+    readonly property real assetCardWidth: ThemeManager.tokens.metrics.assetCardWidth
+    readonly property real assetCardGap: ThemeManager.tokens.metrics.assetCardGap
 
-    readonly property var categoryColors: ThemeManager.semantic.category
+    readonly property var categoryColors: ThemeManager.tokens.semantic.category
     function categoryColor(index) {
         const colors = categoryColors
         if (!colors || colors.length === 0)
@@ -445,266 +444,270 @@ QtObject {
     }
 
     // --- Layout: preview panel -----------------------------------------------
-    readonly property real previewTransportPadding: ThemeManager.metrics.previewTransportPadding
+    readonly property real previewTransportPadding: ThemeManager.tokens.metrics.previewTransportPadding
 
     // --- Layout: timeline ------------------------------------------------------
-    readonly property real timelineToolbarHeight: ThemeManager.metrics.timeline.toolbarHeight
-    readonly property real timelineOverviewHeight: ThemeManager.metrics.timeline.overviewHeight
-    readonly property real timelineRulerHeight: phone ? ThemeManager.metrics.android.rulerHeight : ThemeManager.metrics.timeline.rulerHeight
-    readonly property real timelineBookmarkRowHeight: ThemeManager.metrics.timeline.bookmarkRowHeight
-    readonly property real trackHeightVideo: phone ? ThemeManager.metrics.android.trackHeightVideo : ThemeManager.metrics.timeline.trackHeightVideo
-    readonly property real trackHeightAudio: phone ? ThemeManager.metrics.android.trackHeightAudio : ThemeManager.metrics.timeline.trackHeightAudio
-    readonly property real trackHeightText: inputMetric(ThemeManager.metrics.timeline.trackHeightText)
-    readonly property real trackHeightSubtitle: inputMetric(ThemeManager.metrics.timeline.trackHeightSubtitle)
-    readonly property real trackHeightShape: ThemeManager.metrics.timeline.trackHeightShape
-    readonly property real trackHeightAdjustment: inputMetric(ThemeManager.metrics.timeline.trackHeightAdjustment)
-    readonly property real adjustmentLaneHeight: inputMetric(ThemeManager.metrics.timeline.adjustmentLaneHeight)
-    readonly property real adjustmentRibbonHeight: ThemeManager.metrics.timeline.adjustmentRibbonHeight
-    readonly property real trackGap: ThemeManager.metrics.timeline.trackGap
-    readonly property real newTrackHitSlop: ThemeManager.metrics.timeline.newTrackHitSlop
-    readonly property real trackLabelsWidth: ThemeManager.metrics.timeline.trackLabelsWidth
-    readonly property real pixelsPerSecondBase: ThemeManager.metrics.timeline.pixelsPerSecondBase
-    readonly property real timelineEndPadFraction: ThemeManager.metrics.timeline.endPadFraction
-    readonly property real timelineEndPadMinPx: ThemeManager.metrics.timeline.endPadMinPx
-    readonly property real playheadLineWidth: ThemeManager.metrics.timeline.playheadLineWidth
-    readonly property real playheadHandleSize: ThemeManager.metrics.timeline.playheadHandleSize
-    readonly property real playheadSeekGrabWidth: ThemeManager.metrics.timeline.playheadSeekGrabWidth
-    readonly property real clipSelectionRingWidth: ThemeManager.metrics.timeline.clipSelectionRingWidth
-    readonly property real clipHeaderBandHeight: ThemeManager.metrics.timeline.clipHeaderBandHeight
-    readonly property real clipTrimHandleWidth: ThemeManager.metrics.timeline.clipTrimHandleWidth
-    readonly property real clipMinInteractiveWidth: ThemeManager.metrics.timeline.clipMinInteractiveWidth
+    readonly property real timelineToolbarHeight: ThemeManager.tokens.metrics.timeline.toolbarHeight
+    readonly property real timelineOverviewHeight: ThemeManager.tokens.metrics.timeline.overviewHeight
+    readonly property real timelineRulerHeight: phone ? ThemeManager.tokens.metrics.android.rulerHeight : ThemeManager.tokens.metrics.timeline.rulerHeight
+    readonly property real timelineBookmarkRowHeight: ThemeManager.tokens.metrics.timeline.bookmarkRowHeight
+    readonly property real trackHeightVideo: phone ? ThemeManager.tokens.metrics.android.trackHeightVideo : ThemeManager.tokens.metrics.timeline.trackHeightVideo
+    readonly property real trackHeightAudio: phone ? ThemeManager.tokens.metrics.android.trackHeightAudio : ThemeManager.tokens.metrics.timeline.trackHeightAudio
+    readonly property real trackHeightText: inputMetric(ThemeManager.tokens.metrics.timeline.trackHeightText)
+    readonly property real trackHeightSubtitle: inputMetric(ThemeManager.tokens.metrics.timeline.trackHeightSubtitle)
+    readonly property real trackHeightShape: ThemeManager.tokens.metrics.timeline.trackHeightShape
+    readonly property real trackHeightAdjustment: inputMetric(ThemeManager.tokens.metrics.timeline.trackHeightAdjustment)
+    readonly property real adjustmentLaneHeight: inputMetric(ThemeManager.tokens.metrics.timeline.adjustmentLaneHeight)
+    readonly property real adjustmentRibbonHeight: ThemeManager.tokens.metrics.timeline.adjustmentRibbonHeight
+    readonly property real trackGap: ThemeManager.tokens.metrics.timeline.trackGap
+    readonly property real newTrackHitSlop: ThemeManager.tokens.metrics.timeline.newTrackHitSlop
+    readonly property real trackLabelsWidth: ThemeManager.tokens.metrics.timeline.trackLabelsWidth
+    readonly property real pixelsPerSecondBase: ThemeManager.tokens.metrics.timeline.pixelsPerSecondBase
+    readonly property real timelineEndPadFraction: ThemeManager.tokens.metrics.timeline.endPadFraction
+    readonly property real timelineEndPadMinPx: ThemeManager.tokens.metrics.timeline.endPadMinPx
+    readonly property real playheadLineWidth: ThemeManager.tokens.metrics.timeline.playheadLineWidth
+    readonly property real playheadHandleSize: ThemeManager.tokens.metrics.timeline.playheadHandleSize
+    readonly property real playheadSeekGrabWidth: ThemeManager.tokens.metrics.timeline.playheadSeekGrabWidth
+    readonly property real clipSelectionRingWidth: ThemeManager.tokens.metrics.timeline.clipSelectionRingWidth
+    readonly property real clipHeaderBandHeight: ThemeManager.tokens.metrics.timeline.clipHeaderBandHeight
+    readonly property real clipTrimHandleWidth: ThemeManager.tokens.metrics.timeline.clipTrimHandleWidth
+    readonly property real clipMinInteractiveWidth: ThemeManager.tokens.metrics.timeline.clipMinInteractiveWidth
     readonly property real clipControlsMinWidth: clipMinInteractiveWidth
     readonly property real clipMinWidth: 2
     readonly property real timelineBakeStripHeight: 4
 
     // --- Layout: Android / touch -----------------------------------------------
-    readonly property real androidIconButtonSize: ThemeManager.metrics.android.iconButtonSize
-    readonly property real androidTimelineToolbarHeight: ThemeManager.metrics.android.timelineToolbarHeight
-    readonly property real androidPreviewTransportHeight: ThemeManager.metrics.android.previewTransportHeight
-    readonly property real androidTopBarHeight: ThemeManager.metrics.android.topBarHeight
-    readonly property real androidBottomRailHeight: ThemeManager.metrics.android.bottomRailHeight
-    readonly property real androidClipToolbarHeight: ThemeManager.metrics.android.clipToolbarHeight
-    readonly property real androidSplitterHeight: ThemeManager.metrics.android.splitterHeight
-    readonly property real androidSheetHeightFraction: ThemeManager.metrics.android.sheetHeightFraction
-    readonly property real androidSheetExpandedFraction: ThemeManager.metrics.android.sheetExpandedFraction
-    readonly property real androidSheetHeaderHeight: ThemeManager.metrics.android.sheetHeaderHeight
-    readonly property real androidSheetDismissFraction: ThemeManager.metrics.android.sheetDismissFraction
-    readonly property int touchLiftInterval: ThemeManager.motion.touchLiftInterval
-    readonly property real touchLiftStepAsideDistance: ThemeManager.metrics.android.liftStepAsideDistance
-    readonly property real androidRailFabSize: ThemeManager.metrics.android.railFabSize
-    readonly property real androidAddRowHeight: ThemeManager.metrics.android.addRowHeight
-    readonly property real androidTrackLabelsWidth: ThemeManager.metrics.android.trackLabelsWidth
-    readonly property real androidPlayheadCentreWidth: ThemeManager.metrics.android.playheadCentreWidth
-    readonly property real androidClipTrimHandleWidth: ThemeManager.metrics.android.clipTrimHandleWidth
-    readonly property real androidClipEdgeMargin: ThemeManager.metrics.android.clipEdgeMargin
-    readonly property real androidTrimHotspotExtra: ThemeManager.metrics.android.trimHotspotExtra
-    readonly property real androidPreviewMaxScreenFraction: ThemeManager.metrics.android.previewMaxScreenFraction
-    readonly property real androidPreviewMinFraction: ThemeManager.metrics.android.previewMinFraction
-    readonly property real androidPagePadding: ThemeManager.metrics.android.pagePadding
-    readonly property real androidChipHeight: ThemeManager.metrics.android.chipHeight
-    readonly property real androidControlHeight: ThemeManager.metrics.android.controlHeight
-    readonly property real androidIconButtonVisual: ThemeManager.metrics.android.iconButtonVisual
-    readonly property real androidRowHeight: ThemeManager.metrics.android.rowHeight
+    readonly property real androidIconButtonSize: ThemeManager.tokens.metrics.android.iconButtonSize
+    readonly property real androidTimelineToolbarHeight: ThemeManager.tokens.metrics.android.timelineToolbarHeight
+    readonly property real androidPreviewTransportHeight: ThemeManager.tokens.metrics.android.previewTransportHeight
+    readonly property real androidTopBarHeight: ThemeManager.tokens.metrics.android.topBarHeight
+    readonly property real androidBottomRailHeight: ThemeManager.tokens.metrics.android.bottomRailHeight
+    readonly property real androidClipToolbarHeight: ThemeManager.tokens.metrics.android.clipToolbarHeight
+    readonly property real androidSplitterHeight: ThemeManager.tokens.metrics.android.splitterHeight
+    readonly property real androidSheetHeightFraction: ThemeManager.tokens.metrics.android.sheetHeightFraction
+    readonly property real androidSheetExpandedFraction: ThemeManager.tokens.metrics.android.sheetExpandedFraction
+    readonly property real androidSheetHeaderHeight: ThemeManager.tokens.metrics.android.sheetHeaderHeight
+    readonly property real androidSheetDismissFraction: ThemeManager.tokens.metrics.android.sheetDismissFraction
+    readonly property int touchLiftInterval: ThemeManager.tokens.motion.touchLiftInterval
+    readonly property real touchLiftStepAsideDistance: ThemeManager.tokens.metrics.android.liftStepAsideDistance
+    readonly property real androidRailFabSize: ThemeManager.tokens.metrics.android.railFabSize
+    readonly property real androidAddRowHeight: ThemeManager.tokens.metrics.android.addRowHeight
+    readonly property real androidTrackLabelsWidth: ThemeManager.tokens.metrics.android.trackLabelsWidth
+    readonly property real androidPlayheadCentreWidth: ThemeManager.tokens.metrics.android.playheadCentreWidth
+    readonly property real androidClipTrimHandleWidth: ThemeManager.tokens.metrics.android.clipTrimHandleWidth
+    readonly property real androidClipEdgeMargin: ThemeManager.tokens.metrics.android.clipEdgeMargin
+    readonly property real androidTrimHotspotExtra: ThemeManager.tokens.metrics.android.trimHotspotExtra
+    readonly property real androidPreviewMaxScreenFraction: ThemeManager.tokens.metrics.android.previewMaxScreenFraction
+    readonly property real androidPreviewMinFraction: ThemeManager.tokens.metrics.android.previewMinFraction
+    readonly property real androidPagePadding: ThemeManager.tokens.metrics.android.pagePadding
+    readonly property real androidChipHeight: ThemeManager.tokens.metrics.android.chipHeight
+    readonly property real androidControlHeight: ThemeManager.tokens.metrics.android.controlHeight
+    readonly property real androidIconButtonVisual: ThemeManager.tokens.metrics.android.iconButtonVisual
+    readonly property real androidRowHeight: ThemeManager.tokens.metrics.android.rowHeight
     // Width of the label column on phone rows that put the label beside the control.
     readonly property real phoneLabelWidth: 88
-    readonly property real androidMinTouchTarget: ThemeManager.metrics.android.minTouchTarget
-    readonly property real androidTouchGap: ThemeManager.metrics.android.touchGap
-    readonly property real androidLayoutCardWidth: ThemeManager.metrics.android.layoutCardWidth
-    readonly property real androidLayoutCardHeight: ThemeManager.metrics.android.layoutCardHeight
-    readonly property real androidHomeTileHeight: ThemeManager.metrics.android.homeTileHeight
-    readonly property real androidHomeRecentCardWidth: ThemeManager.metrics.android.homeRecentCardWidth
-    readonly property real androidHomeRecentCardHeight: ThemeManager.metrics.android.homeRecentCardHeight
+    readonly property real androidMinTouchTarget: ThemeManager.tokens.metrics.android.minTouchTarget
+    readonly property real androidTouchGap: ThemeManager.tokens.metrics.android.touchGap
+    readonly property real androidLayoutCardWidth: ThemeManager.tokens.metrics.android.layoutCardWidth
+    readonly property real androidLayoutCardHeight: ThemeManager.tokens.metrics.android.layoutCardHeight
+    readonly property real androidHomeTileHeight: ThemeManager.tokens.metrics.android.homeTileHeight
+    readonly property real androidHomeRecentCardWidth: ThemeManager.tokens.metrics.android.homeRecentCardWidth
+    readonly property real androidHomeRecentCardHeight: ThemeManager.tokens.metrics.android.homeRecentCardHeight
 
     // --- Layout: window --------------------------------------------------------
-    readonly property real windowMinimumWidth: ThemeManager.metrics.windowMinimumWidth
-    readonly property real windowMinimumHeight: ThemeManager.metrics.windowMinimumHeight
+    readonly property real windowMinimumWidth: ThemeManager.tokens.metrics.windowMinimumWidth
+    readonly property real windowMinimumHeight: ThemeManager.tokens.metrics.windowMinimumHeight
 
     // --- Iconography (Lucide SVGs in resources/icons/; ISC-licensed, see
     // resources/licenses/LICENSE-lucide.txt) ------------------------------------
     // Values are Lucide icon file names (without .svg).
-    readonly property var icons: ({
-        scissors: "scissors",
-        chevronsLeft: "chevrons-left",
-        chevronsRightLeft: "chevrons-right-left",
-        undo: "undo",
-        redo: "redo",
-        clipboardPaste: "clipboard-paste",
-        copyPlus: "copy-plus",
-        copy: "copy",
-        trash: "trash-2",
-        pipette: "pipette",
-        snowflake: "snowflake",
-        bookmark: "bookmark",
-        repeat: "repeat",
-        star: "star",
-        layers: "layers",
-        box: "box",
-        split: "split",
-        magnet: "magnet",
-        link: "link",
-        linkTwo: "link-2",
-        unlink: "unlink-2",
-        foldHorizontal: "fold-horizontal",
-        zoomOut: "zoom-out",
-        zoomIn: "zoom-in",
-        zoomFit: "chevrons-left-right-ellipsis",
-        gauge: "gauge",
-        filePlay: "file-play",
-        rabbit: "rabbit",
-        play: "play",
-        pause: "pause",
-        stepBack: "step-back",
-        stepForward: "step-forward",
-        rewind: "rewind",
-        fastForward: "fast-forward",
-        skipBack: "skip-back",
-        skipForward: "skip-forward",
-        maximize: "maximize",
-        group: "group",
-        locateFixed: "locate-fixed",
-        minimize: "minimize",
-        folder: "folder",
-        folderInput: "folder-input",
-        folderOutput: "folder-output",
-        headphones: "headphones",
-        type: "type",
-        smile: "smile",
-        wand: "wand-sparkles",
-        sparkles: "sparkles",
-        asterism: "asterism",
-        sliders: "sliders-horizontal",
-        slidersVertical: "sliders-vertical",
-        settings: "settings",
-        upload: "upload",
-        plus: "plus",
-        minus: "minus",
-        map: "map",
-        dices: "dices",
-        volumeHigh: "volume-2",
-        volumeOff: "volume-off",
-        eye: "eye",
-        eyeOff: "eye-off",
-        film: "film",
-        panelBottomDashed: "panel-bottom-dashed",
-        panelTop: "panel-top",
-        video: "video",
-        music: "music",
-        audioLines: "audio-lines",
-        mic: "mic",
-        micOff: "mic-off",
-        micVocal: "mic-vocal",
-        image: "image",
-        shapes: "shapes",
-        chevronDown: "chevron-down",
-        chevronUp: "chevron-up",
-        chevronsUpDown: "chevrons-up-down",
-        chevronsRight: "chevrons-right",
-        x: "x",
-        messageSquare: "message-square",
-        messageCircle: "message-circle",
-        mail: "mail",
-        bookOpen: "book-open",
-        help: "circle-help",
-        externalLink: "external-link",
-        moon: "moon",
-        sun: "sun",
-        grid: "grid-3x3",
+    // Typed so qmlsc compiles Theme.icons.<name> and qmllint reports an unknown icon. final:
+    // qmlsc does not compile a lookup of a property a derived type could shadow.
+    component IconSet: QtObject {
+        final readonly property string scissors: "scissors"
+        final readonly property string chevronsLeft: "chevrons-left"
+        final readonly property string chevronsRightLeft: "chevrons-right-left"
+        final readonly property string undo: "undo"
+        final readonly property string redo: "redo"
+        final readonly property string clipboardPaste: "clipboard-paste"
+        final readonly property string copyPlus: "copy-plus"
+        final readonly property string copy: "copy"
+        final readonly property string trash: "trash-2"
+        final readonly property string pipette: "pipette"
+        final readonly property string snowflake: "snowflake"
+        final readonly property string bookmark: "bookmark"
+        final readonly property string repeat: "repeat"
+        final readonly property string star: "star"
+        final readonly property string layers: "layers"
+        final readonly property string box: "box"
+        final readonly property string split: "split"
+        final readonly property string magnet: "magnet"
+        final readonly property string link: "link"
+        final readonly property string linkTwo: "link-2"
+        final readonly property string unlink: "unlink-2"
+        final readonly property string foldHorizontal: "fold-horizontal"
+        final readonly property string zoomOut: "zoom-out"
+        final readonly property string zoomIn: "zoom-in"
+        final readonly property string zoomFit: "chevrons-left-right-ellipsis"
+        final readonly property string gauge: "gauge"
+        final readonly property string filePlay: "file-play"
+        final readonly property string rabbit: "rabbit"
+        final readonly property string play: "play"
+        final readonly property string pause: "pause"
+        final readonly property string stepBack: "step-back"
+        final readonly property string stepForward: "step-forward"
+        final readonly property string rewind: "rewind"
+        final readonly property string fastForward: "fast-forward"
+        final readonly property string skipBack: "skip-back"
+        final readonly property string skipForward: "skip-forward"
+        final readonly property string maximize: "maximize"
+        final readonly property string group: "group"
+        final readonly property string locateFixed: "locate-fixed"
+        final readonly property string minimize: "minimize"
+        final readonly property string folder: "folder"
+        final readonly property string folderInput: "folder-input"
+        final readonly property string folderOutput: "folder-output"
+        final readonly property string headphones: "headphones"
+        final readonly property string type: "type"
+        final readonly property string smile: "smile"
+        final readonly property string wand: "wand-sparkles"
+        final readonly property string sparkles: "sparkles"
+        final readonly property string asterism: "asterism"
+        final readonly property string sliders: "sliders-horizontal"
+        final readonly property string slidersVertical: "sliders-vertical"
+        final readonly property string settings: "settings"
+        final readonly property string upload: "upload"
+        final readonly property string plus: "plus"
+        final readonly property string minus: "minus"
+        final readonly property string map: "map"
+        final readonly property string dices: "dices"
+        final readonly property string volumeHigh: "volume-2"
+        final readonly property string volumeOff: "volume-off"
+        final readonly property string eye: "eye"
+        final readonly property string eyeOff: "eye-off"
+        final readonly property string film: "film"
+        final readonly property string panelBottomDashed: "panel-bottom-dashed"
+        final readonly property string panelTop: "panel-top"
+        final readonly property string video: "video"
+        final readonly property string music: "music"
+        final readonly property string audioLines: "audio-lines"
+        final readonly property string mic: "mic"
+        final readonly property string micOff: "mic-off"
+        final readonly property string micVocal: "mic-vocal"
+        final readonly property string image: "image"
+        final readonly property string shapes: "shapes"
+        final readonly property string chevronDown: "chevron-down"
+        final readonly property string chevronUp: "chevron-up"
+        final readonly property string chevronsUpDown: "chevrons-up-down"
+        final readonly property string chevronsRight: "chevrons-right"
+        final readonly property string x: "x"
+        final readonly property string messageSquare: "message-square"
+        final readonly property string messageCircle: "message-circle"
+        final readonly property string mail: "mail"
+        final readonly property string bookOpen: "book-open"
+        final readonly property string help: "circle-help"
+        final readonly property string externalLink: "external-link"
+        final readonly property string moon: "moon"
+        final readonly property string sun: "sun"
+        final readonly property string grid: "grid-3x3"
         // The media bin's grid toggle; grid-3x3 above still marks the layout
         // pickers and the preview overlay's guide grid.
-        layoutGrid: "layout-grid",
-        list: "list",
-        listTree: "list-tree",
-        sortByName: "arrow-down-a-z",
-        sortByKind: "tags",
-        gripVertical: "grip-vertical",
-        ellipsis: "ellipsis",
-        save: "save",
-        setStart: "arrow-left-to-line",
-        setEnd: "arrow-right-to-line",
+        final readonly property string layoutGrid: "layout-grid"
+        final readonly property string list: "list"
+        final readonly property string listTree: "list-tree"
+        final readonly property string sortByName: "arrow-down-a-z"
+        final readonly property string sortByKind: "tags"
+        final readonly property string gripVertical: "grip-vertical"
+        final readonly property string ellipsis: "ellipsis"
+        final readonly property string save: "save"
+        final readonly property string setStart: "arrow-left-to-line"
+        final readonly property string setEnd: "arrow-right-to-line"
         // Timeline trim tools — vertical align marks read as “keep from here”.
-        trimStart: "align-start-vertical",
-        trimEnd: "align-end-vertical",
-        blend: "blend",
-        option: "option",
-        keyboard: "keyboard",
-        crop: "crop",
-        diamondPlus: "diamond-plus",
-        diamondMinus: "diamond-minus",
-        mask: "square-dashed",
-        puzzle: "puzzle",
-        bug: "bug",
-        bot: "bot",
-        languages: "languages",
-        shuffle: "shuffle",
-        info: "info",
-        package: "package",
-        store: "store",
-        gem: "gem",
-        fileText: "file-text",
+        final readonly property string trimStart: "align-start-vertical"
+        final readonly property string trimEnd: "align-end-vertical"
+        final readonly property string blend: "blend"
+        final readonly property string option: "option"
+        final readonly property string keyboard: "keyboard"
+        final readonly property string crop: "crop"
+        final readonly property string diamondPlus: "diamond-plus"
+        final readonly property string diamondMinus: "diamond-minus"
+        final readonly property string mask: "square-dashed"
+        final readonly property string puzzle: "puzzle"
+        final readonly property string bug: "bug"
+        final readonly property string bot: "bot"
+        final readonly property string languages: "languages"
+        final readonly property string shuffle: "shuffle"
+        final readonly property string info: "info"
+        // "package" is a reserved word, which QML rejects as a property name.
+        final readonly property string packageIcon: "package"
+        final readonly property string store: "store"
+        final readonly property string gem: "gem"
+        final readonly property string fileText: "file-text"
 
         // Status / feedback
-        warning: "triangle-alert",
-        success: "circle-check",
-        error: "circle-x",
-        spinner: "loader-circle",
-        refresh: "refresh-cw",
-        download: "download",
-        bell: "bell",
+        final readonly property string warning: "triangle-alert"
+        final readonly property string success: "circle-check"
+        final readonly property string error: "circle-x"
+        final readonly property string spinner: "loader-circle"
+        final readonly property string refresh: "refresh-cw"
+        final readonly property string download: "download"
+        final readonly property string bell: "bell"
 
         // Affordances
-        reset: "rotate-ccw",
-        search: "search",
-        chevronRight: "chevron-right",
-        chevronLeft: "chevron-left",
-        check: "check",
-        pencil: "pencil",
-        spline: "spline",
-        penTool: "pen-tool",
-        clock: "clock",
-        lock: "lock",
-        lockOpen: "lock-open",
-        moveHorizontal: "move-horizontal",
-        move3d: "move-3d",
-        rotate3d: "rotate-3d",
-        scale3d: "scale-3d",
-        fly: "helicopter",
+        final readonly property string reset: "rotate-ccw"
+        final readonly property string search: "search"
+        final readonly property string chevronRight: "chevron-right"
+        final readonly property string chevronLeft: "chevron-left"
+        final readonly property string check: "check"
+        final readonly property string pencil: "pencil"
+        final readonly property string spline: "spline"
+        final readonly property string penTool: "pen-tool"
+        final readonly property string clock: "clock"
+        final readonly property string lock: "lock"
+        final readonly property string lockOpen: "lock-open"
+        final readonly property string moveHorizontal: "move-horizontal"
+        final readonly property string move3d: "move-3d"
+        final readonly property string rotate3d: "rotate-3d"
+        final readonly property string scale3d: "scale-3d"
+        final readonly property string fly: "helicopter"
         // CapCut-style select/pointer tool (exit cut modes)
-        mousePointer: "mouse-pointer",
+        final readonly property string mousePointer: "mouse-pointer"
 
         // Text alignment
-        alignLeft: "text-align-start",
-        alignCenter: "text-align-center",
-        alignRight: "text-align-end",
+        final readonly property string alignLeft: "text-align-start"
+        final readonly property string alignCenter: "text-align-center"
+        final readonly property string alignRight: "text-align-end"
         // Lucide names these *-horizontal, but they are the correct valign glyphs.
-        alignTop: "align-start-horizontal",
-        alignMiddle: "align-center-horizontal",
-        alignBottom: "align-end-horizontal",
+        final readonly property string alignTop: "align-start-horizontal"
+        final readonly property string alignMiddle: "align-center-horizontal"
+        final readonly property string alignBottom: "align-end-horizontal"
 
         // Media
-        captions: "captions",
-        listVideo: "list-video",
+        final readonly property string captions: "captions"
+        final readonly property string listVideo: "list-video"
         // Lane height on the phone edit strip: list + chevrons collapsing /
         // expanding, not foldVertical (those keys were never registered).
-        listChevronsDownUp: "list-chevrons-down-up",
-        listChevronsUpDown: "list-chevrons-up-down",
-        smartphone: "smartphone",
-        monitor: "monitor",
-        square: "square",
-        circle: "circle",
-        pentagon: "pentagon",
-        brush: "brush",
-        lasso: "lasso",
-        magicWand: "wand",
-        crosshair: "crosshair",
-        ratio: "ratio",
+        final readonly property string listChevronsDownUp: "list-chevrons-down-up"
+        final readonly property string listChevronsUpDown: "list-chevrons-up-down"
+        final readonly property string smartphone: "smartphone"
+        final readonly property string monitor: "monitor"
+        final readonly property string square: "square"
+        final readonly property string circle: "circle"
+        final readonly property string pentagon: "pentagon"
+        final readonly property string brush: "brush"
+        final readonly property string lasso: "lasso"
+        final readonly property string magicWand: "wand"
+        final readonly property string crosshair: "crosshair"
+        final readonly property string ratio: "ratio"
 
         // Brand marks (layout chooser)
-        brandYoutube: "brand-youtube",
-        brandInstagram: "brand-instagram",
-        brandFacebook: "brand-facebook",
-        brandTiktok: "brand-tiktok",
-        brandSnapchat: "brand-snapchat",
-        brandX: "brand-x",
-        brandLinkedin: "brand-linkedin"
-    })
+        final readonly property string brandYoutube: "brand-youtube"
+        final readonly property string brandInstagram: "brand-instagram"
+        final readonly property string brandFacebook: "brand-facebook"
+        final readonly property string brandTiktok: "brand-tiktok"
+        final readonly property string brandSnapchat: "brand-snapchat"
+        final readonly property string brandX: "brand-x"
+        final readonly property string brandLinkedin: "brand-linkedin"
+    }
+    readonly property IconSet icons: IconSet {}
 }

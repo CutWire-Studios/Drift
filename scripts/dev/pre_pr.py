@@ -82,15 +82,17 @@ def check_theme_tokens() -> tuple[str, list[str]]:
     spec = importlib.util.spec_from_file_location("gen_theme_tokens", ROOT / "scripts" / "gen-theme-tokens.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    outputs = {"OUT_PATH": module.OUT_PATH, "HEADER_PATH": module.HEADER_PATH, "SOURCE_PATH": module.SOURCE_PATH}
+    docs, cpp_dir = module.OUT_PATH, module.CPP_DIR
     stale = []
     with tempfile.TemporaryDirectory() as tmp:
-        for name, current in outputs.items():
-            setattr(module, name, Path(tmp) / current.name)
+        module.OUT_PATH = Path(tmp) / docs.name
+        module.CPP_DIR = Path(tmp) / "cpp"
+        module.CPP_DIR.mkdir()
         with contextlib.redirect_stdout(io.StringIO()):
             module.main()
-        for name, current in outputs.items():
-            if current.read_text(encoding="utf-8") != getattr(module, name).read_text(encoding="utf-8"):
+        fresh = [(module.OUT_PATH, docs)] + [(f, cpp_dir / f.name) for f in sorted(module.CPP_DIR.iterdir())]
+        for generated, current in fresh:
+            if not current.exists() or current.read_text(encoding="utf-8") != generated.read_text(encoding="utf-8"):
                 stale.append(f"{current.relative_to(ROOT)} is stale (run python3 scripts/gen-theme-tokens.py)")
     return ("FAIL", stale) if stale else ("PASS", [])
 

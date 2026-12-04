@@ -38,7 +38,7 @@ Column {
         IconGlyph {
             anchors.centerIn: parent
             visible: !propTile.modelData.thumbnailPath || propImage.status === Image.Error
-            glyph: Theme.icons.package
+            glyph: Theme.icons.packageIcon
             iconSize: Theme.iconSizeLg
             iconColor: Theme.c.facePropTile.icon
         }

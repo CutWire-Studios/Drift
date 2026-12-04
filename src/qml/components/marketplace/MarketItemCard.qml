@@ -49,7 +49,7 @@ Item {
         case "image": return Theme.icons.image
         case "video": return Theme.icons.film
         }
-        return Theme.icons.package
+        return Theme.icons.packageIcon
     }
 
     Loader {

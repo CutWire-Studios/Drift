@@ -171,7 +171,7 @@ qt_add_executable(tst_editorstate
     ../src/app/online/addons/AddonManager.cpp
     ../src/app/mcp/protocol/McpProtocol.cpp
     ../src/ui/theme/ThemeManager.cpp
-    ../src/ui/theme/ThemeComponents.cpp
+    ${DRIFT_THEME_TOKEN_SOURCES}
     ../src/app/online/marketplace/MarketSourceBrowser.cpp
     ../src/app/online/marketplace/MarketTransport.cpp
     ../src/app/online/market/MarketIdentity.cpp
@@ -463,7 +463,7 @@ qt_add_executable(tst_mcp
     ../src/app/mcp/tools/McpDispatcher.cpp
     ../src/app/mcp/tools/McpDispatcherExtended.cpp
     ../src/ui/theme/ThemeManager.cpp
-    ../src/ui/theme/ThemeComponents.cpp
+    ${DRIFT_THEME_TOKEN_SOURCES}
     ../src/app/forge/PackageInstaller.cpp
     ../src/app/mcp/tools/McpEffectAuthoring.cpp
     ../src/app/mcp/tools/McpProceduralAuthoring.cpp
@@ -508,7 +508,7 @@ drift_copy_transitions(tst_mcp)
 qt_add_executable(tst_thememanager
     tst_thememanager.cpp
     ../src/ui/theme/ThemeManager.cpp
-    ../src/ui/theme/ThemeComponents.cpp
+    ${DRIFT_THEME_TOKEN_SOURCES}
     ../src/core/base/ZipArchive.cpp
     ../src/engine/platform/AndroidUri.cpp)
 target_include_directories(tst_thememanager PRIVATE ../src)
@@ -553,7 +553,7 @@ qt_add_executable(tst_windowbackdrop
     tst_windowbackdrop.cpp
     ../src/ui/theme/backdrop/WindowBackdrop.cpp
     ../src/ui/theme/ThemeManager.cpp
-    ../src/ui/theme/ThemeComponents.cpp
+    ${DRIFT_THEME_TOKEN_SOURCES}
     ../src/core/base/ZipArchive.cpp
     ../src/engine/platform/AndroidUri.cpp
     ${_drift_windowbackdrop_platform}
@@ -780,7 +780,7 @@ if(NOT ANDROID AND NOT EMSCRIPTEN)
         ../src/app/online/addons/AddonManager.cpp
         ../src/app/mcp/protocol/McpProtocol.cpp
         ../src/ui/theme/ThemeManager.cpp
-        ../src/ui/theme/ThemeComponents.cpp
+        ${DRIFT_THEME_TOKEN_SOURCES}
         ../src/app/online/marketplace/MarketSourceBrowser.cpp
         ../src/app/online/marketplace/MarketTransport.cpp
         ../src/app/online/market/MarketIdentity.cpp
