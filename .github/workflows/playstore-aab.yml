@@ -54,7 +54,7 @@ jobs:
       # Do not pass `ref` into actions/checkout: fetch-depth 1 treats a short SHA
       # as a branch/tag glob (`refs/heads/a9055aa*`) and fails. Fetch the workflow
       # revision fully, then resolve tags / short SHAs / 'latest' ourselves.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
           fetch-tags: true
@@ -114,7 +114,7 @@ jobs:
           sudo docker image prune --all --force >/dev/null 2>&1 || true
           df -h /
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
           distribution: temurin
           java-version: '17'
@@ -167,7 +167,7 @@ jobs:
       # would bloat the APK job.
       - name: Restore combined native dependencies
         id: deps-all
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: third_party/prebuilt
           key: v2-android-deps-aab-all-${{ env.NDK_VERSION }}-${{ hashFiles('third_party/build-android.sh', 'third_party/build-skia.sh') }}
@@ -175,7 +175,7 @@ jobs:
       - name: Restore prebuilt native dependencies (arm64-v8a)
         if: steps.deps-all.outputs.cache-hit != 'true'
         id: deps-arm64
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: third_party/prebuilt
           key: v2-android-deps-arm64-v8a-${{ env.NDK_VERSION }}-${{ hashFiles('third_party/build-android.sh', 'third_party/build-skia.sh') }}
@@ -193,7 +193,7 @@ jobs:
       - name: Restore prebuilt native dependencies (armeabi-v7a)
         if: steps.deps-all.outputs.cache-hit != 'true'
         id: deps-armv7
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: third_party/prebuilt
           key: v2-android-deps-armeabi-v7a-${{ env.NDK_VERSION }}-${{ hashFiles('third_party/build-android.sh', 'third_party/build-skia.sh') }}
@@ -211,7 +211,7 @@ jobs:
       - name: Restore prebuilt native dependencies (x86_64)
         if: steps.deps-all.outputs.cache-hit != 'true'
         id: deps-x86
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: third_party/prebuilt
           key: v2-android-deps-x86_64-${{ env.NDK_VERSION }}-${{ hashFiles('third_party/build-android.sh', 'third_party/build-skia.sh') }}
@@ -247,7 +247,7 @@ jobs:
 
       - name: Save combined native dependencies
         if: steps.deps-all.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: third_party/prebuilt
           key: ${{ steps.deps-all.outputs.cache-primary-key }}
@@ -261,7 +261,7 @@ jobs:
       # ./.github/actions/ccache action because the requested ref was checked out above and an
       # older tag has no such action; the path must match the action's so the cache version does.
       - name: Restore ccache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ runner.temp }}/ccache
           key: ccache-aab-unused-${{ steps.meta.outputs.sha }}
@@ -342,7 +342,7 @@ jobs:
         if: always()
         run: rm -f "$RUNNER_TEMP/upload.jks"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: drift-${{ steps.meta.outputs.version }}-${{ steps.meta.outputs.version_code }}-aab
           path: ${{ runner.temp }}/out/Drift-${{ steps.meta.outputs.version }}-${{ steps.meta.outputs.version_code }}.aab
@@ -369,7 +369,7 @@ jobs:
 
       - name: Publish to Play production
         if: inputs.publish
-        uses: r0adkll/upload-google-play@v1
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: org.cutwire.drift

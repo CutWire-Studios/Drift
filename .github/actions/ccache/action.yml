@@ -52,7 +52,7 @@ runs:
     - name: Restore ccache
       if: inputs.phase == 'restore'
       id: restore
-      uses: actions/cache/restore@v4
+      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: ${{ inputs.path != '' && inputs.path || format('{0}/ccache', runner.temp) }}
         key: ${{ inputs.key-prefix }}${{ github.sha }}
@@ -92,7 +92,7 @@ runs:
 
     - name: Save ccache
       if: inputs.phase == 'save' && github.ref == 'refs/heads/main' && env.DRIFT_CCACHE_EXACT_HIT != 'true'
-      uses: actions/cache/save@v4
+      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: ${{ inputs.path != '' && inputs.path || format('{0}/ccache', runner.temp) }}
         key: ${{ inputs.key-prefix }}${{ github.sha }}
