@@ -20,11 +20,14 @@ r2() {
         curl -K - --aws-sigv4 aws:amz:auto:s3 -fsS --retry 3 "$@"
 }
 
+# macOS has shasum but no sha512sum.
+if command -v sha512sum > /dev/null; then sha512=sha512sum; else sha512="shasum -a 512"; fi
+
 uploaded=0
 present=0
 for f in "$dir"/*; do
     [ -f "$f" ] || continue
-    sha=$(sha512sum "$f" | cut -d' ' -f1)
+    sha=$($sha512 "$f" | cut -d' ' -f1)
     object="$R2_ENDPOINT/$R2_BUCKET/$sha"
     if r2 -o /dev/null -I "$object" 2>/dev/null; then
         present=$((present + 1))

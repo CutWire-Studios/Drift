@@ -26,6 +26,10 @@ jobs:
             triplet: x64-windows-drift
           - runner: windows-11-arm
             triplet: arm64-windows-drift
+          - runner: macos-26
+            triplet: arm64-osx-drift
+          - runner: macos-15-intel
+            triplet: x64-osx-drift
           - runner: ubuntu-24.04
             triplet: x64-linux
     steps:

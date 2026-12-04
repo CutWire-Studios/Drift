@@ -1066,6 +1066,7 @@ jobs:
           - arch: arm64
             runner: macos-26
             skia_target: mac-arm64
+            vcpkg_triplet: arm64-osx-drift
             ort_pkg: onnxruntime.cpu.osx-arm64-1.0.0.driftpkg
             homebrew_qt: true
           # Homebrew no longer bottles anything for Intel macOS, so its Qt would be built from
@@ -1074,6 +1075,7 @@ jobs:
           - arch: x86_64
             runner: macos-15-intel
             skia_target: mac-x64
+            vcpkg_triplet: x64-osx-drift
             ort_pkg: onnxruntime.cpu.osx-x64-1.0.0.driftpkg
             homebrew_qt: false
     steps:
@@ -1085,7 +1087,7 @@ jobs:
         if: matrix.homebrew_qt
         run: |
           brew update
-          brew install qt ffmpeg zstd openssl@3 sound-touch ninja ccache
+          brew install qt ffmpeg zstd ninja ccache
 
       # No brew update: the runner image's formula versions are the ones that still have bottles,
       # and an update would turn every installed formula into a source build.
@@ -1094,7 +1096,39 @@ jobs:
         env:
           HOMEBREW_NO_AUTO_UPDATE: 1
           HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1
-        run: brew install zstd openssl@3 sound-touch ninja ccache nasm pkgconf
+        run: brew install zstd ninja ccache nasm pkgconf
+
+      # Same manifest, vcpkg checkout and mirror as the Windows jobs. The *-osx-drift triplets
+      # build static libraries for Drift's oldest macOS, so nothing is added to the bundle.
+      - name: Restore vcpkg binary cache
+        id: vcpkg-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ github.workspace }}/vcpkg_bincache
+          key: vcpkg-manifest-macos-${{ matrix.arch }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/vcpkg-triplets/**', 'cmake/vcpkg-ports/**') }}
+          restore-keys: |
+            vcpkg-manifest-macos-${{ matrix.arch }}-
+
+      - name: Install vcpkg dependencies
+        env:
+          VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg_bincache
+          X_VCPKG_ASSET_SOURCES: x-azurl,https://vcpkg.cutwire.org/;x-block-origin
+        run: |
+          mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE"
+          baseline=$(python3 -c 'import json; print(json.load(open("vcpkg.json"))["builtin-baseline"])')
+          git init -q vcpkg
+          git -C vcpkg fetch -q --depth 1 https://github.com/microsoft/vcpkg.git "$baseline"
+          git -C vcpkg checkout -q FETCH_HEAD
+          ./vcpkg/bootstrap-vcpkg.sh -disableMetrics
+          ./vcpkg/vcpkg install --triplet ${{ matrix.vcpkg_triplet }} --x-install-root=vcpkg_installed
+
+      - name: Save vcpkg binary cache
+        if: always() && steps.vcpkg-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ github.workspace }}/vcpkg_bincache
+          key: vcpkg-manifest-macos-${{ matrix.arch }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/vcpkg-triplets/**', 'cmake/vcpkg-ports/**') }}
+
 
       - name: Install Qt
         if: ${{ !matrix.homebrew_qt }}
@@ -1218,7 +1252,11 @@ jobs:
           fi
           cmake -B build-macos -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_PREFIX_PATH="${qt_ffmpeg};$(brew --prefix openssl@3);$(brew --prefix)" \
+            -DCMAKE_TOOLCHAIN_FILE="${GITHUB_WORKSPACE}/vcpkg/scripts/buildsystems/vcpkg.cmake" \
+            -DVCPKG_TARGET_TRIPLET=${{ matrix.vcpkg_triplet }} \
+            -DVCPKG_INSTALLED_DIR="${GITHUB_WORKSPACE}/vcpkg_installed" \
+            -DVCPKG_MANIFEST_INSTALL=OFF \
+            -DCMAKE_PREFIX_PATH="${qt_ffmpeg};$(brew --prefix)" \
             -DFETCHCONTENT_BASE_DIR="${FETCHCONTENT_BASE_DIR}" \
             -DDRIFT_BUNDLE_ONNXRUNTIME=OFF \
             -DDRIFT_BUNDLE_CORE_PACKAGES_ONLY=ON \

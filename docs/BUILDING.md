@@ -117,11 +117,15 @@ The first configure builds the packages into `build-vcpkg/vcpkg_installed/`. Ski
 minutes; later configures restore everything from vcpkg's binary cache. On Windows the preset uses
 the `x64-windows-drift` triplet from `cmake/vcpkg-triplets/`. It builds static libraries on the
 dynamic CRT, because Skottie needs a static Skia. The exceptions are zstd, OpenSSL and SoundTouch,
-which stay DLLs, and the vcpkg toolchain copies them next to `drift.exe`.
+which stay DLLs, and the vcpkg toolchain copies them next to `drift.exe`. macOS CI uses the
+`arm64-osx-drift` and `x64-osx-drift` triplets: static libraries built for macOS 12.0, Drift's
+`CMAKE_OSX_DEPLOYMENT_TARGET`, so nothing is added to the app bundle. Homebrew still supplies Qt
+and FFmpeg on Apple Silicon.
 
 To update versions, move `builtin-baseline` to a newer vcpkg commit, which moves every package at
-once. To move just one package, add an `overrides` entry for it. Windows CI checks vcpkg out at the
-baseline commit, and its binary cache key hashes the manifest, triplets and overlay ports.
+once. To move just one package, add an `overrides` entry for it. Windows and macOS CI check vcpkg
+out at the baseline commit, and their binary cache keys hash the manifest, triplets and overlay
+ports.
 
 `cmake/vcpkg-ports/skia/` overrides vcpkg's Skia port. It is a copy of the port at the baseline
 commit, with one change: the `gl` feature is allowed on Windows arm64, which upstream excludes
