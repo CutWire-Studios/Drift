@@ -121,9 +121,15 @@ which stay DLLs, and the vcpkg toolchain copies them next to `drift.exe`.
 
 To update versions, move `builtin-baseline` to a newer vcpkg commit, which moves every package at
 once. To move just one package, add an `overrides` entry for it. Windows CI checks vcpkg out at the
-baseline commit, and its binary cache key hashes the manifest and triplets. A new package in
-`vcpkg.json` still needs its non-vcpkg path to keep working (`find_package` or pkg-config, the
-distro package lists above and `flake.nix`).
+baseline commit, and its binary cache key hashes the manifest, triplets and overlay ports.
+
+`cmake/vcpkg-ports/skia/` overrides vcpkg's Skia port. It is a copy of the port at the baseline
+commit, with one change: the `gl` feature is allowed on Windows arm64, which upstream excludes
+without a stated reason. When you move the baseline, copy the new `ports/skia/` over it and make
+that change again.
+
+A new package in `vcpkg.json` still needs its non-vcpkg path to keep working (`find_package` or
+pkg-config, the distro package lists above and `flake.nix`).
 
 ### Download mirror
 
