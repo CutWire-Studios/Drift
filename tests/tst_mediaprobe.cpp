@@ -1,5 +1,6 @@
 #include <QtTest>
 
+#include <QFile>
 #include <QFileInfo>
 #include <QImage>
 #include <QProcess>
@@ -20,6 +21,7 @@ private slots:
     void multiTrackAudioProbing();
     void probesImageSequence();
     void identifiesEditFriendlyCodecs();
+    void readsEmbeddedChapters();
 };
 
 void TestMediaProbe::missingFileFails()
@@ -176,6 +178,69 @@ void TestMediaProbe::identifiesEditFriendlyCodecs()
     QVERIFY(!MediaProbe::isEditFriendlyCodec(QStringLiteral("vp9")));
     QVERIFY(!MediaProbe::isEditFriendlyCodec(QStringLiteral("av1")));
     QVERIFY(!MediaProbe::isEditFriendlyCodec(QStringLiteral("")));
+}
+
+void TestMediaProbe::readsEmbeddedChapters()
+{
+    const QString ffmpeg = QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));
+    if (ffmpeg.isEmpty())
+        QSKIP("ffmpeg not available to generate a chaptered test clip");
+
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+
+    const QString plain = dir.filePath(QStringLiteral("plain.mkv"));
+    QProcess make;
+    make.start(ffmpeg,
+               {QStringLiteral("-y"), QStringLiteral("-f"), QStringLiteral("lavfi"),
+                QStringLiteral("-i"), QStringLiteral("color=c=black:s=64x32:r=25:d=3"),
+                QStringLiteral("-c:v"), QStringLiteral("libx264"), QStringLiteral("-pix_fmt"),
+                QStringLiteral("yuv420p"), plain});
+    QVERIFY(make.waitForFinished(30000));
+    QCOMPARE(make.exitCode(), 0);
+
+    const MediaInfo plainInfo = MediaProbe::probe(plain);
+    QVERIFY(plainInfo.ok);
+    QVERIFY(plainInfo.chapters.isEmpty());
+
+    const QString metaPath = dir.filePath(QStringLiteral("chapters.txt"));
+    QFile metaFile(metaPath);
+    QVERIFY(metaFile.open(QIODevice::WriteOnly | QIODevice::Text));
+    metaFile.write(";FFMETADATA1\n"
+                   "[CHAPTER]\n"
+                   "TIMEBASE=1/1000\n"
+                   "START=0\n"
+                   "END=1500\n"
+                   "title=Intro\n"
+                   "\n"
+                   "[CHAPTER]\n"
+                   "TIMEBASE=1/1000\n"
+                   "START=1500\n"
+                   "END=3000\n"
+                   "title=Main Part\n");
+    metaFile.close();
+
+    const QString chaptered = dir.filePath(QStringLiteral("chapters.mkv"));
+    QProcess mux;
+    mux.start(ffmpeg,
+              {QStringLiteral("-y"), QStringLiteral("-i"), plain, QStringLiteral("-i"), metaPath,
+               QStringLiteral("-map_metadata"), QStringLiteral("1"),
+               QStringLiteral("-map_chapters"), QStringLiteral("1"),
+               QStringLiteral("-c"), QStringLiteral("copy"), chaptered});
+    QVERIFY(mux.waitForFinished(30000));
+    QCOMPARE(mux.exitCode(), 0);
+
+    const MediaInfo info = MediaProbe::probe(chaptered);
+    QVERIFY(info.ok);
+    QCOMPARE(info.chapters.size(), 2);
+
+    QCOMPARE(info.chapters[0].title, QStringLiteral("Intro"));
+    QVERIFY(qAbs(info.chapters[0].startUs - 0) < 50000);
+    QVERIFY(qAbs(info.chapters[0].endUs - 1500000) < 50000);
+
+    QCOMPARE(info.chapters[1].title, QStringLiteral("Main Part"));
+    QVERIFY(qAbs(info.chapters[1].startUs - 1500000) < 50000);
+    QVERIFY(qAbs(info.chapters[1].endUs - 3000000) < 50000);
 }
 
 QTEST_MAIN(TestMediaProbe)

@@ -3742,6 +3742,36 @@
         <translation>没有可添加的新标记</translation>
     </message>
     <message>
+        <source>Clip has no media file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not read chapters from %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No embedded chapters found in this clip</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Chapter %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No new chapter markers to add</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Import chapters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Imported %n chapter(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
         <source>No gaps to close</source>
         <translation>没有可闭合的间隙</translation>
     </message>
@@ -12353,8 +12383,22 @@
         <translation>已添加到渲染队列。请在队列中点击“开始”以进行渲染。</translation>
     </message>
     <message>
+        <source>Choose folder for chapter clips</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Queued %n chapter(s) to the render queue</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
         <source>Add to queue</source>
         <translation>添加到队列</translation>
+    </message>
+    <message>
+        <source>Queue chapters…</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Send to farm</source>
@@ -12373,6 +12417,16 @@
     <message>
         <source>Re-render first</source>
         <translation>先重新渲染</translation>
+    </message>
+    <message numerus="yes">
+        <source>Embed %n bookmark(s) as chapters</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Write timeline bookmarks into the exported file as container chapters</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Use pre-rendered sections</source>
@@ -15035,6 +15089,22 @@
     <message>
         <source>Speed changes (M2) and retiming are dropped.</source>
         <translation>变速 (M2) 和时间重映射将被丢弃。</translation>
+    </message>
+    <message>
+        <source>Only bookmarks are written as chapters; clips are not exported.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>YouTube chapters (TXT)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Chapters (CSV)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Chapters (JSON)</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Clips and tracks are not written; only markers are exported.</source>
@@ -28241,6 +28311,14 @@ If playback stutters, try another.</source>
         <source>Shot %1</source>
         <translation>镜头 %1</translation>
     </message>
+    <message>
+        <source>Could not read chapters from %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Chapter %1</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>SourceLabCropOverlay</name>
@@ -28604,6 +28682,24 @@ If playback stutters, try another.</source>
     <message>
         <source>Ranges &amp; Markers</source>
         <translation>区间与标记</translation>
+    </message>
+    <message>
+        <source>Chapters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Import embedded chapters from this file as ranges</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Imported %n chapter(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>No embedded chapters found in this file</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Auto-split</source>
@@ -32864,6 +32960,10 @@ If playback stutters, try another.</source>
     <message>
         <source>More</source>
         <translation>更多</translation>
+    </message>
+    <message>
+        <source>Import chapters as bookmarks</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Open composite</source>
@@ -37712,6 +37812,22 @@ If playback stutters, try another.</source>
     <message>
         <source>Couldn’t write the render queue</source>
         <translation>无法写入渲染队列</translation>
+    </message>
+    <message>
+        <source>That folder isn’t valid</source>
+        <translation type="unfinished">该文件夹无效</translation>
+    </message>
+    <message>
+        <source>The project snapshot isn’t valid</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No bookmarks to export as chapters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Couldn’t create the output folder</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>This computer (worker process)</source>

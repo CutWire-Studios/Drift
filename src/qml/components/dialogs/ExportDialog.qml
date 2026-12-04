@@ -37,6 +37,7 @@ ThemedDialog {
     property bool advancedOpen: false
     property bool exportWorkAreaOnly: false
     property bool useBakes: true
+    property bool embedChapters: true
     property var staleBakes: []
 
     // Export frame rate. fpsNum 0 means "follow the project fps". Rational so the
@@ -247,6 +248,7 @@ ThemedDialog {
         advancedOpen = false
         exportWorkAreaOnly = EditorState.workAreaActive
                 && (remembered.exportWorkAreaOnly === true)
+        embedChapters = remembered.embedChapters
 
         var meta = EditorState.projectFile.projectMetadata
         tagTitleField.text = meta.title || EditorState.projectFile.projectName || ""
@@ -331,7 +333,8 @@ ThemedDialog {
             "audioOnly": isAudioOnly,
             "gifExport": isGifExport,
             "exportWorkAreaOnly": exportWorkAreaOnly && EditorState.workAreaActive,
-            "bakes": useBakes ? "all" : "none"
+            "bakes": useBakes ? "all" : "none",
+            "embedChapters": embedChapters && !isGifExport
         }
         if (s.exportWorkAreaOnly) {
             s.startUs = Math.round(EditorState.workAreaInSeconds * 1000000)
@@ -408,16 +411,37 @@ ThemedDialog {
         root.close()
     }
 
+    function queueChapters(target) {
+        const dirUrl = FileDialogs.openDirectory(qsTr("Choose folder for chapter clips"),
+                                                 EditorState.lastExportFolder())
+        if (!dirUrl || dirUrl.toString().length === 0)
+            return
+        const res = RenderQueue.addChapterBatch(dirUrl, buildSettings(), target)
+        if (res.error && res.error.length > 0) {
+            Toasts.warning(res.error)
+            return
+        }
+        Toasts.info(qsTr("Queued %n chapter(s) to the render queue", "", res.queued))
+        root.close()
+    }
+
     readonly property bool queueAvailable: Qt.platform.os !== "android" && Qt.platform.os !== "wasm"
     extraButtons: {
         if (!queueAvailable)
             return []
         const buttons = [{ id: "queue", text: qsTr("Add to queue") }]
+        if (EditorState.bookmarks.length > 0)
+            buttons.push({ id: "queue_chapters", text: qsTr("Queue chapters…") })
         if (RenderFarm.running)
             buttons.push({ id: "farm", text: qsTr("Send to farm") })
         return buttons
     }
-    onExtraClicked: (id) => queueExport(id === "farm" ? "farm" : "local")
+    onExtraClicked: (id) => {
+        if (id === "queue_chapters")
+            queueChapters("local")
+        else
+            queueExport(id === "farm" ? "farm" : "local")
+    }
 
     ThemedDialog {
         id: staleBakesDialog
@@ -502,6 +526,15 @@ ThemedDialog {
             ExportDialogModeBar { dialog: root }
 
             ExportDialogWorkAreaCheck { dialog: root }
+
+            ThemedCheckBox {
+                width: parent.width
+                visible: !root.isGifExport && EditorState.bookmarks.length > 0
+                text: qsTr("Embed %n bookmark(s) as chapters", "", EditorState.bookmarks.length)
+                checked: root.embedChapters
+                tooltip: qsTr("Write timeline bookmarks into the exported file as container chapters")
+                onToggled: root.embedChapters = checked
+            }
 
             ThemedCheckBox {
                 width: parent.width

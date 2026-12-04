@@ -3,6 +3,9 @@
 #include "app/farm/TemplateBatch.h"
 #include "app/farm/WorkerProcess.h"
 #include "app/mcp/GadgetJson.h"
+#include "core/interchange/TimelineExporter.h"
+#include "core/project/Project.h"
+#include "engine/encode/export/Exporter.h"
 
 #include <QCoreApplication>
 #include <QDesktopServices>
@@ -254,6 +257,88 @@ TemplateBatchSummary RenderQueue::addTemplateBatch(const QString &folder, const 
         .failures = result.failures,
         .error = result.error,
     };
+}
+
+ChapterBatchSummary RenderQueue::addChapterBatch(const QUrl &outputDir, const drift::ExportOptions &settings,
+                                                 const QString &target, bool hold)
+{
+    const auto failed = [](const QString &error) { return ChapterBatchSummary{.error = error}; };
+
+    if (!m_snapshot)
+        return failed(tr("There is no project to queue"));
+
+    const QString dirPath = outputDir.isLocalFile() ? outputDir.toLocalFile() : outputDir.toString();
+    if (dirPath.isEmpty())
+        return failed(tr("That folder isn’t valid"));
+
+    const QByteArray bytes = m_snapshot();
+    QJsonParseError jsonError;
+    const QJsonDocument doc = QJsonDocument::fromJson(bytes, &jsonError);
+    if (jsonError.error != QJsonParseError::NoError || !doc.isObject()) {
+        return failed(jsonError.error != QJsonParseError::NoError ? jsonError.errorString()
+                                                                  : tr("The project snapshot isn’t valid"));
+    }
+
+    const auto project = drift::Project::fromJson(doc.object());
+    if (!project)
+        return failed(project.error());
+
+    const QList<drift::interchange::ChapterSpan> spans = drift::interchange::chapterSpans(*project);
+    if (spans.isEmpty()) {
+        const QString err = tr("No bookmarks to export as chapters");
+        emit message(err, QStringLiteral("warning"));
+        return failed(err);
+    }
+
+    if (!QDir().mkpath(dirPath))
+        return failed(tr("Couldn’t create the output folder"));
+
+    const QString staging = m_directory + QStringLiteral("/staging-")
+        + QUuid::createUuid().toString(QUuid::Id128) + QStringLiteral(".json");
+    QFile file(staging);
+    if (!file.open(QIODevice::WriteOnly) || file.write(bytes) < 0) {
+        emit message(tr("Couldn’t write the render queue"), QStringLiteral("error"));
+        return failed(tr("Couldn’t write the render queue"));
+    }
+    file.close();
+
+    const QString container = settings.gifExport
+        ? QStringLiteral("gif")
+        : settings.audioOnly
+            ? Exporter::preferredAudioOnlyContainer(settings.audioCodecId)
+            : Exporter::preferredContainer(settings.videoCodecId, settings.audioCodecId);
+    const QString suffix = settings.gifExport
+        ? QStringLiteral("gif")
+        : Exporter::defaultSuffix(container, settings.audioOnly);
+
+    const JobTarget jobTarget = target == QLatin1String("farm") ? JobTarget::Farm : JobTarget::Local;
+    const QDir outDir(dirPath);
+    ChapterBatchSummary summary;
+    summary.jobIds.reserve(spans.size());
+    for (const drift::interchange::ChapterSpan &span : spans) {
+        drift::ExportOptions chapterSettings = settings;
+        chapterSettings.startUs = span.startUs;
+        chapterSettings.endUs = span.endUs;
+        chapterSettings.exportWorkAreaOnly = false;
+        chapterSettings.embedChapters = false;
+
+        const QString baseName = drift::interchange::sanitizeChapterFilename(
+            span.index, static_cast<int>(spans.size()), span.title);
+        // Append the container extension unconditionally: chapter titles like "1.2 Setup" carry a
+        // dot that QFileInfo::suffix() would misread as an existing extension.
+        const QString outPath = outDir.filePath(suffix.isEmpty() ? baseName : baseName + QLatin1Char('.') + suffix);
+        const QJsonObject sourceMeta{{QStringLiteral("kind"), QStringLiteral("chapter")},
+                                     {QStringLiteral("chapterIndex"), span.index},
+                                     {QStringLiteral("chapterTitle"), span.title}};
+        const QString id = addProjectFile(staging, outPath, drift::mcp::gadgetToVariant(chapterSettings).toMap(),
+                                          jobTarget, hold, sourceMeta);
+        if (!id.isEmpty())
+            summary.jobIds.append(id);
+    }
+    QFile::remove(staging);
+
+    summary.queued = static_cast<int>(summary.jobIds.size());
+    return summary;
 }
 
 void RenderQueue::start(const QString &id)

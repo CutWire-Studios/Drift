@@ -257,6 +257,9 @@ public:
     // Replaces the asset's ranges with one "Shot N" per detected scene inside the recipe's trim, as
     // one undo step. options: threshold, minSceneSeconds.
     Q_INVOKABLE void autoSplit(const SourceLabAutoSplitOptions &options = {});
+    // Probes the current asset's embedded container chapters and replaces its ranges in one undo
+    // step. Returns the number of ranges imported, or 0 on error / when no chapters are present.
+    Q_INVOKABLE int importChapters();
 
     // Re-reads the current asset after the project changed underneath (undo, redo, load).
     void refresh();

@@ -163,17 +163,39 @@ PanelFrame {
         height: Theme.panelHeaderHeight
         title: qsTr("Ranges & Markers")
 
-        ThemedButton {
+        Row {
             anchors.right: parent.right
             anchors.rightMargin: Theme.spacingMd
             anchors.verticalCenter: parent.verticalCenter
-            visible: root.hasAsset
-            variant: "ghost"
-            glyph: Theme.icons.wand
-            text: qsTr("Auto-split")
-            tooltip: qsTr("Detect shots and replace the ranges with one per shot")
-            enabled: !root.lab.busy && root.lab.kind === "video"
-            onClicked: root.runAutoSplit()
+            spacing: Theme.spacingSm
+
+            ThemedButton {
+                visible: root.hasAsset && (root.lab.kind === "video" || root.lab.kind === "audio")
+                variant: "ghost"
+                glyph: Theme.icons.bookmark
+                text: qsTr("Chapters")
+                tooltip: qsTr("Import embedded chapters from this file as ranges")
+                enabled: !root.lab.busy
+                onClicked: {
+                    const n = root.lab.importChapters()
+                    if (n > 0)
+                        Toasts.info(qsTr("Imported %n chapter(s)", "", n))
+                    else if (root.lab.lastError.length > 0)
+                        Toasts.error(root.lab.lastError)
+                    else
+                        Toasts.info(qsTr("No embedded chapters found in this file"))
+                }
+            }
+
+            ThemedButton {
+                visible: root.hasAsset
+                variant: "ghost"
+                glyph: Theme.icons.wand
+                text: qsTr("Auto-split")
+                tooltip: qsTr("Detect shots and replace the ranges with one per shot")
+                enabled: !root.lab.busy && root.lab.kind === "video"
+                onClicked: root.runAutoSplit()
+            }
         }
     }
 

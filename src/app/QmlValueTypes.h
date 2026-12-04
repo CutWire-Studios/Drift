@@ -1892,6 +1892,13 @@ struct TemplateBatchSummaryQml
     QML_FOREIGN(drift::farm::TemplateBatchSummary)
     QML_VALUE_TYPE(templateBatchSummary)
 };
+
+struct ChapterBatchSummaryQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::farm::ChapterBatchSummary)
+    QML_VALUE_TYPE(chapterBatchSummary)
+};
 #endif
 
 struct SegmentPointQml

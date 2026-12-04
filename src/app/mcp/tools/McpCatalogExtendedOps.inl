@@ -7,6 +7,11 @@
           objectSchema({{QStringLiteral("asset"), assetRefProp()}},
                        {QStringLiteral("asset")}),
           false, true },
+        { "source_lab_import_chapters", "media", "Import embedded chapters into Source Lab",
+          "Import embedded container chapters from a bin asset into Source Lab ranges in one undo "
+          "step. Loads `asset` into Source Lab when given, or uses the currently loaded Source Lab "
+          "asset when omitted. Returns {asset, imported, ranges}.",
+          objectSchema({{QStringLiteral("asset"), assetRefProp()}}) },
         { "replace_asset", "media", "Swap source file",
           "Point an existing bin row at a different file. Every clip using the asset switches to the "
           "new media, keeping its trim and timeline position — trims past the new file's duration are "
@@ -301,6 +306,10 @@
           "inspect({detail:true}).bookmarks.",
           objectSchema({{QStringLiteral("index"), bookmarkIndexProp()}},
                        {QStringLiteral("index")}) },
+        { "bookmark_chapters", "timeline", "Import clip chapters as bookmarks",
+          "Import embedded container chapters from a timeline video or audio clip into timeline "
+          "bookmarks in one undo step. Returns {added, bookmarks}.",
+          objectSchema(clipRefProps()) },
         { "freeze_frame", "timeline", "Hold current frame",
           "Insert a still of the frame under the playhead as a new clip. Uses the playhead, not a clip "
           "argument and not the selection — seek first. Returns {id, track, index} of the new still.",
@@ -2191,7 +2200,9 @@
           objectSchema({{QStringLiteral("path"), stringProp(QStringLiteral("Absolute output path"))},
                         {QStringLiteral("preset"), stringProp(QStringLiteral("Scale preset id from list_export_presets"))},
                         {QStringLiteral("bakes"), enumProp(QStringLiteral("As export_video: fresh (default), all or none"),
-                                                           {QStringLiteral("fresh"), QStringLiteral("all"), QStringLiteral("none")})}},
+                                                           {QStringLiteral("fresh"), QStringLiteral("all"), QStringLiteral("none")})},
+                        {QStringLiteral("embed_chapters"), boolProp(QStringLiteral("Embed timeline bookmarks as container chapters (default true when bookmarks exist)"))},
+                        {QStringLiteral("embedChapters"), boolProp(QStringLiteral("Alias of embed_chapters"))}},
                        {QStringLiteral("path"), QStringLiteral("preset")}) },
         { "stabilize_clip", "canvas", "Stabilise shaky footage",
           "Start a two-pass stabilise on a video clip's source range. bake renders a '<name> (stabilized)' "

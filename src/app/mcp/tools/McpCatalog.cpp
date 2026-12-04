@@ -569,6 +569,7 @@ QJsonObject exportSettingsProps()
         {QStringLiteral("audio_only"), boolProp(QStringLiteral("Encode audio only. Forced off when gif is true."))},
         {QStringLiteral("gif"), boolProp(QStringLiteral("Encode animated GIF. Forces audio_only off and, when no fps is given, 15fps."))},
         {QStringLiteral("work_area"), boolProp(QStringLiteral("Limit to the In/Out work area. Fails bad_args when no work area is set. Ignored when in/out are given."))},
+        {QStringLiteral("embed_chapters"), boolProp(QStringLiteral("Embed timeline bookmarks as container chapters (default true when bookmarks exist)"))},
         {QStringLiteral("in"), numberProp(QStringLiteral("Range start seconds. Overrides work_area."))},
         {QStringLiteral("out"), numberProp(QStringLiteral("Range end seconds; must be greater than in."))},
         // The app's own settings-map spellings, accepted so a map read from list_export_presets or a
@@ -586,6 +587,7 @@ QJsonObject exportSettingsProps()
         {QStringLiteral("audioOnly"), boolProp(QStringLiteral("Alias of audio_only"))},
         {QStringLiteral("gifExport"), boolProp(QStringLiteral("Alias of gif"))},
         {QStringLiteral("exportWorkAreaOnly"), boolProp(QStringLiteral("Alias of work_area"))},
+        {QStringLiteral("embedChapters"), boolProp(QStringLiteral("Alias of embed_chapters"))},
     };
 }
 
@@ -1497,6 +1499,39 @@ const QList<Op> &ops()
         { "export_status", "project", "Check an in-flight encode",
           "Returns {busy, progress 0..1, message}. Same data as inspect().export.",
           objectSchema({}), true, false, true },
+        { "export_chapters", "project", "Export timeline bookmarks as chapters",
+          "Export timeline bookmarks as chapters in txt (YouTube timestamps, default), csv, or json. "
+          "When path is omitted, returns {format, count, content} directly without writing to disk; "
+          "when path is given, writes the file atomically and also returns path (and url when inside "
+          "the workspace).",
+          objectSchema({{QStringLiteral("format"), propWithDefault(enumProp(QStringLiteral("Output format: txt (YouTube timestamps), csv, or json"),
+                                                                            {QStringLiteral("txt"), QStringLiteral("csv"), QStringLiteral("json")}),
+                                                                   QStringLiteral("txt"))},
+                        {QStringLiteral("path"), stringProp(QStringLiteral("Optional absolute output file path"))}}),
+          false, false, true },
+        { "queue_chapter_exports", "project", "Queue one render per chapter",
+          "Add one render queue job per timeline bookmark chapter into output_dir, named "
+          "'<01> - <Title>.<ext>'. Returns {queued, job_ids, output_dir}. Fails unsupported in a "
+          "process without a render queue, or queue_failed when the timeline has no bookmarks.",
+          objectSchema({{QStringLiteral("output_dir"), stringProp(QStringLiteral("Absolute output directory for per-chapter exports"))},
+                        {QStringLiteral("target"), propWithDefault(enumProp(QStringLiteral("Queue target: local (default) or farm"),
+                                                                            {QStringLiteral("local"), QStringLiteral("farm")}),
+                                                                   QStringLiteral("local"))},
+                        {QStringLiteral("hold"), propWithDefault(boolProp(QStringLiteral("Hold queued jobs until started manually")), false)},
+                        {QStringLiteral("scale"), stringProp(QStringLiteral("Scale id from list_export_options"))},
+                        {QStringLiteral("height"), integerProp(QStringLiteral("Target height in pixels; 0 = project height"))},
+                        {QStringLiteral("fps"), QJsonObject{{QStringLiteral("type"), QJsonArray{QStringLiteral("number"), QStringLiteral("string")}},
+                                                            {QStringLiteral("description"), QStringLiteral("Output fps; 0 = project rate. An fps id from list_export_options is also accepted as a string.")}}},
+                        {QStringLiteral("video"), stringProp(QStringLiteral("Video codec id from list_export_options.video (h264, h265, …)"))},
+                        {QStringLiteral("audio"), stringProp(QStringLiteral("Audio codec id from list_export_options.audio (aac, opus, …)"))},
+                        {QStringLiteral("rate"), enumProp(QStringLiteral("Rate control mode: crf or bitrate"),
+                                                          {QStringLiteral("crf"), QStringLiteral("bitrate")})},
+                        {QStringLiteral("crf"), integerProp(QStringLiteral("Quality when rate is crf (lower is better)"), 0, 51)},
+                        {QStringLiteral("bitrate"), integerProp(QStringLiteral("Video kbps when rate is bitrate"))},
+                        {QStringLiteral("preset"), stringProp(QStringLiteral("Encoder speed/quality preset"))},
+                        {QStringLiteral("audio_bitrate"), integerProp(QStringLiteral("Audio kbps"))},
+                        {QStringLiteral("audio_only"), boolProp(QStringLiteral("Encode audio only"))}},
+                       {QStringLiteral("output_dir")}) },
         { "wait_idle", "project", "Wait for background work to finish",
           "Blocks until background work settles or `timeout` seconds pass (default 30, max 600), then "
           "returns {idle, waited, busy?, suspended?}: busy is what was still running, {kind: count} "
@@ -1906,6 +1941,7 @@ QStringList undoExemptOps()
         QStringLiteral("set_overlap"),         QStringLiteral("set_ripple"),
         QStringLiteral("set_snap"),            QStringLiteral("set_loop_work_area"),
         QStringLiteral("export_video"),
+        QStringLiteral("export_chapters"),     QStringLiteral("queue_chapter_exports"),
         QStringLiteral("save_project"),        QStringLiteral("quit_instance"),
         QStringLiteral("clear_cache"),         QStringLiteral("set_performance"),
         QStringLiteral("create_proxies"),      QStringLiteral("remove_proxies"),

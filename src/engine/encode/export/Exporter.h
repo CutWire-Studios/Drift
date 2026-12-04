@@ -56,6 +56,8 @@ struct ExportSettings
     int audioBitrateKbps = 192;
     bool audioOnly = false;
     bool gifExport = false;
+    // Write timeline bookmarks inside the exported range as container chapters (when the container supports them).
+    bool embedChapters = true;
     QString metadataTitle;
     QString metadataArtist;
     QString metadataAlbum;

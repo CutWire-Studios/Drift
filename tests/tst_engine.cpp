@@ -535,6 +535,7 @@ private slots:
     void exporterDefaultsToProjectFrameRate();
     void exporterHonoursExportFrameRateOverride();
     void exporterHonoursWorkAreaRange();
+    void exporterEmbedsChaptersWhenEnabled();
     void exporterProducesAnimatedGif();
     void exporterSupportsNtscFrameRates();
     void exporterFrameRateAddsRealDetailToSlowedClips();
@@ -16288,6 +16289,56 @@ void EngineTest::exporterHonoursWorkAreaRange()
     }
 
     QVERIFY2(std::llabs(frames - 25) <= 1, qPrintable(QStringLiteral("got %1 frames").arg(frames)));
+}
+
+void EngineTest::exporterEmbedsChaptersWhenEnabled()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+
+    QVERIFY(Exporter::settingsFromMap({}).embedChapters);
+    QVERIFY(!Exporter::settingsFromMap({{QStringLiteral("embedChapters"), false}}).embedChapters);
+
+    drift::Project project = frameRateTestProject(25);
+    project.tracks()[0].clips[0].timelineDuration = drift::secondsToUs(2.0);
+    project.bookmarks().append(drift::Bookmark{.timeUs = 0, .label = QStringLiteral("Intro")});
+    project.bookmarks().append(
+        drift::Bookmark{.timeUs = drift::secondsToUs(1.0), .label = QStringLiteral("Part 2")});
+
+    ExportSettings settings = Exporter::defaultSettings();
+    settings.targetHeight = 0;
+    settings.rateControl = QStringLiteral("crf");
+    settings.crf = 28;
+    if (!useAvailableCodecs(settings))
+        QSKIP("No usable encoder in this FFmpeg build");
+
+    const QString withChapters = dir.filePath(QStringLiteral("with_chapters.mkv"));
+    settings.embedChapters = true;
+    const auto exported = Exporter::run(project, settings, withChapters);
+    const bool ok = exported.has_value();
+    const QString error = ok ? QString() : exported.error();
+    if (!ok && error.contains(QStringLiteral("encoder")))
+        QSKIP("Selected encoder not available in this FFmpeg build");
+    QVERIFY2(ok, qPrintable(error));
+
+    const MediaInfo infoWith = MediaProbe::probe(withChapters);
+    QVERIFY(infoWith.ok);
+    QCOMPARE(infoWith.chapters.size(), 2);
+    QCOMPARE(infoWith.chapters[0].title, QStringLiteral("Intro"));
+    QVERIFY(qAbs(infoWith.chapters[0].startUs - 0) < 50000);
+    QVERIFY(qAbs(infoWith.chapters[0].endUs - drift::secondsToUs(1.0)) < 50000);
+    QCOMPARE(infoWith.chapters[1].title, QStringLiteral("Part 2"));
+    QVERIFY(qAbs(infoWith.chapters[1].startUs - drift::secondsToUs(1.0)) < 50000);
+    QVERIFY(qAbs(infoWith.chapters[1].endUs - drift::secondsToUs(2.0)) < 50000);
+
+    const QString withoutChapters = dir.filePath(QStringLiteral("without_chapters.mkv"));
+    settings.embedChapters = false;
+    const auto exportedWithout = Exporter::run(project, settings, withoutChapters);
+    QVERIFY2(exportedWithout.has_value(), qPrintable(exportedWithout ? QString() : exportedWithout.error()));
+
+    const MediaInfo infoWithout = MediaProbe::probe(withoutChapters);
+    QVERIFY(infoWithout.ok);
+    QVERIFY(infoWithout.chapters.isEmpty());
 }
 
 void EngineTest::exporterProducesAnimatedGif()

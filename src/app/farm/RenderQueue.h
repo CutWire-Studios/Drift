@@ -31,6 +31,20 @@ public:
     bool operator==(const TemplateBatchSummary &) const = default;
 };
 
+// What a per-chapter batch queued: the job ids, or why nothing was.
+struct ChapterBatchSummary
+{
+    Q_GADGET
+    Q_PROPERTY(int queued MEMBER queued FINAL)
+    Q_PROPERTY(QStringList jobIds MEMBER jobIds FINAL)
+    Q_PROPERTY(QString error MEMBER error FINAL)
+public:
+    int queued = 0;
+    QStringList jobIds;
+    QString error;
+    bool operator==(const ChapterBatchSummary &) const = default;
+};
+
 // The persistent list of renders waiting, running and finished. Jobs aimed at this machine are run
 // one at a time here, in the editor's process or in a `--headless --worker` child; jobs aimed at
 // the farm are only stored here and driven by FarmCoordinator through update().
@@ -93,6 +107,10 @@ public:
     Q_INVOKABLE drift::farm::TemplateBatchSummary addTemplateBatch(const QString &folder, const QUrl &dataFile,
                                                                    const QString &output, int row, bool all,
                                                                    const QString &target);
+    // Queues one job per timeline bookmark chapter into `outputDir`, named "<01> - <Title>.<ext>".
+    Q_INVOKABLE drift::farm::ChapterBatchSummary addChapterBatch(const QUrl &outputDir,
+                                                                 const drift::ExportOptions &settings,
+                                                                 const QString &target, bool hold = false);
     Q_INVOKABLE void start(const QString &id);
     Q_INVOKABLE void startAll();
     Q_INVOKABLE void hold(const QString &id);

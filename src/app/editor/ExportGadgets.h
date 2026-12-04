@@ -36,6 +36,7 @@ struct ExportOptions
     Q_PROPERTY(QString bakes MEMBER bakes FINAL)
     Q_PROPERTY(bool useBakes MEMBER useBakes FINAL)
     Q_PROPERTY(bool exportWorkAreaOnly MEMBER exportWorkAreaOnly FINAL)
+    Q_PROPERTY(bool embedChapters MEMBER embedChapters FINAL)
 public:
     int targetHeight = 0;
     int fpsNum = 0;
@@ -59,6 +60,8 @@ public:
     QString bakes = QStringLiteral("all");
     bool useBakes = true;
     bool exportWorkAreaOnly = false;
+    // Timeline bookmarks inside the exported range become container chapters.
+    bool embedChapters = true;
     bool operator==(const ExportOptions &) const = default;
 };
 

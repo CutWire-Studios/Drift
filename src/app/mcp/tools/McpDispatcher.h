@@ -6,7 +6,12 @@
 
 #include <QJsonObject>
 #include <QString>
+#include <QStringList>
+#include <QUrl>
 #include <QVariantList>
+#include <QVariantMap>
+
+#include <functional>
 
 class AppController;
 
@@ -15,6 +20,20 @@ namespace drift::mcp {
 // An effect catalog id reduced for matching: lower case, '.' and '_' interchangeable, the
 // builtin.effects. prefix dropped — the same leniency add_effect applies to ids.
 QString effectCatalogKey(const QString &id);
+
+// What the render queue did with queue_chapter_exports: the queued job ids, or why nothing was.
+struct ChapterQueueResult
+{
+    QStringList jobIds;
+    QString error;
+};
+
+// How queue_chapter_exports reaches the editor's render queue, which MCP tools cannot link against
+// (Android, WASM and tst_mcp build without RenderQueue). Takes (outputDir, settings, target, hold).
+// Unset in a process without a queue.
+using ChapterQueueHook =
+    std::function<ChapterQueueResult(const QUrl &, const drift::ExportOptions &, const QString &, bool)>;
+void setChapterQueueHook(ChapterQueueHook hook);
 
 class McpDispatcher
 {
@@ -130,6 +149,7 @@ private:
     QJsonObject opQuitInstance(const QJsonObject &args);
     QJsonObject opListExportOptions() const;
     QJsonObject opExportVideo(const QJsonObject &args);
+    QJsonObject opQueueChapterExports(const QJsonObject &args);
     QJsonObject opExportStatus() const;
     QJsonObject opWaitIdle(const QJsonObject &args);
     QJsonObject opExport(const QJsonObject &args);

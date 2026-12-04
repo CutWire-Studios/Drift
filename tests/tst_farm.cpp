@@ -27,6 +27,7 @@ private slots:
     void httpRequiresToken();
     void joinedChunksKeepEveryFrame();
     void templateBatchQueuesOneUnchunkedJobPerRow();
+    void chapterBatchQueuesOneJobPerBookmark();
 };
 
 namespace {
@@ -205,6 +206,72 @@ void TestFarm::templateBatchQueuesOneUnchunkedJobPerRow()
     batch.all = false;
     batch.row = 9;
     QVERIFY(!queueTemplateBatch(queue, batch).error.isEmpty());
+}
+
+void TestFarm::chapterBatchQueuesOneJobPerBookmark()
+{
+    QTemporaryDir dir;
+    const QString outDir = dir.filePath(QStringLiteral("chapters"));
+
+    drift::Project project;
+    drift::Clip clip;
+    clip.id = QStringLiteral("c1");
+    clip.timelineStart = 0;
+    clip.timelineDuration = drift::secondsToUs(30.0);
+    project.tracks()[0].clips.append(clip);
+
+    RenderQueue queue(dir.filePath(QStringLiteral("q")));
+    queue.setPaused(true);
+    queue.setSnapshotProvider([&] {
+        return QJsonDocument(project.toJson(true)).toJson(QJsonDocument::Compact);
+    });
+
+    drift::ExportOptions settings;
+    settings.videoCodecId = QStringLiteral("h264");
+    settings.audioCodecId = QStringLiteral("aac");
+    settings.embedChapters = true;
+
+    // Empty bookmarks -> queued == 0 with an error.
+    const ChapterBatchSummary emptyResult = queue.addChapterBatch(QUrl::fromLocalFile(outDir), settings,
+                                                                  QStringLiteral("local"), true);
+    QCOMPARE(emptyResult.queued, 0);
+    QVERIFY(!emptyResult.error.isEmpty());
+    QVERIFY(emptyResult.jobIds.isEmpty());
+    QCOMPARE(queue.rowCount(), 0);
+
+    // Two bookmarks (including one containing a dot) -> two queued jobs with expected ranges, settings, and filenames.
+    project.bookmarks().append(drift::Bookmark{drift::secondsToUs(0.0), QStringLiteral("Intro"), QColor()});
+    project.bookmarks().append(drift::Bookmark{drift::secondsToUs(10.0), QStringLiteral("1.2 Main"), QColor()});
+
+    const ChapterBatchSummary result = queue.addChapterBatch(QUrl::fromLocalFile(outDir), settings,
+                                                             QStringLiteral("local"), true);
+    QCOMPARE(result.queued, 2);
+    QVERIFY(result.error.isEmpty());
+    const QStringList ids = result.jobIds;
+    QCOMPARE(ids.size(), 2);
+    QCOMPARE(queue.rowCount(), 2);
+
+    const RenderJob *first = queue.find(ids.at(0));
+    const RenderJob *second = queue.find(ids.at(1));
+    QVERIFY(first && second);
+
+    QCOMPARE(first->output, QDir(outDir).filePath(QStringLiteral("01 - Intro.mp4")));
+    QCOMPARE(first->settings.value(QStringLiteral("startUs")).toDouble(), static_cast<double>(drift::secondsToUs(0.0)));
+    QCOMPARE(first->settings.value(QStringLiteral("endUs")).toDouble(), static_cast<double>(drift::secondsToUs(10.0)));
+    QCOMPARE(first->settings.value(QStringLiteral("exportWorkAreaOnly")).toBool(), false);
+    QCOMPARE(first->settings.value(QStringLiteral("embedChapters")).toBool(), false);
+    QCOMPARE(first->source.value(QStringLiteral("kind")).toString(), QStringLiteral("chapter"));
+    QCOMPARE(first->source.value(QStringLiteral("chapterIndex")).toInt(), 1);
+    QCOMPARE(first->source.value(QStringLiteral("chapterTitle")).toString(), QStringLiteral("Intro"));
+
+    QCOMPARE(second->output, QDir(outDir).filePath(QStringLiteral("02 - 1.2 Main.mp4")));
+    QCOMPARE(second->settings.value(QStringLiteral("startUs")).toDouble(), static_cast<double>(drift::secondsToUs(10.0)));
+    QCOMPARE(second->settings.value(QStringLiteral("endUs")).toDouble(), static_cast<double>(drift::secondsToUs(30.0)));
+    QCOMPARE(second->settings.value(QStringLiteral("exportWorkAreaOnly")).toBool(), false);
+    QCOMPARE(second->settings.value(QStringLiteral("embedChapters")).toBool(), false);
+    QCOMPARE(second->source.value(QStringLiteral("kind")).toString(), QStringLiteral("chapter"));
+    QCOMPARE(second->source.value(QStringLiteral("chapterIndex")).toInt(), 2);
+    QCOMPARE(second->source.value(QStringLiteral("chapterTitle")).toString(), QStringLiteral("1.2 Main"));
 }
 
 QTEST_GUILESS_MAIN(TestFarm)

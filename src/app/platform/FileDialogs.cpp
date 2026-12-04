@@ -336,8 +336,14 @@ QUrl FileDialogs::openDirectory(const QString &title, const QUrl &startDir) cons
 #else
     QFileDialog dialog;
     dialog.setWindowTitle(title);
-    if (startDir.isValid() && !startDir.isEmpty())
-        dialog.setDirectoryUrl(startDir);
+    if (startDir.isValid() && !startDir.isEmpty()) {
+        // QML callers may pass a plain local path string (e.g. EditorState.lastExportFolder()).
+        const QString raw = startDir.toString();
+        const QUrl resolved = (!startDir.isLocalFile() && QDir::isAbsolutePath(raw))
+            ? QUrl::fromLocalFile(raw)
+            : startDir;
+        dialog.setDirectoryUrl(resolved);
+    }
     dialog.setAcceptMode(QFileDialog::AcceptOpen);
     dialog.setFileMode(QFileDialog::Directory);
     dialog.setOption(QFileDialog::ShowDirsOnly, true);

@@ -395,6 +395,7 @@ ExportSettings exportSettingsOf(const drift::ExportOptions &o)
     s.metadataComment = o.metadataComment;
     s.startUs = o.startUs;
     s.endUs = o.endUs;
+    s.embedChapters = o.embedChapters;
     return s;
 }
 
@@ -566,6 +567,7 @@ drift::ExportOptions AppController::lastExportSettings() const
     takeBool(QStringLiteral("audioOnly"), out.audioOnly);
     takeBool(QStringLiteral("gifExport"), out.gifExport);
     takeBool(QStringLiteral("exportWorkAreaOnly"), out.exportWorkAreaOnly);
+    takeBool(QStringLiteral("embedChapters"), out.embedChapters);
     return out;
 }
 
@@ -602,6 +604,7 @@ void AppController::rememberExportChoice(const QString &outputPath, const drift:
     store.setValue(QStringLiteral("audioOnly"), settings.audioOnly);
     store.setValue(QStringLiteral("gifExport"), settings.gifExport);
     store.setValue(QStringLiteral("exportWorkAreaOnly"), settings.exportWorkAreaOnly);
+    store.setValue(QStringLiteral("embedChapters"), settings.embedChapters);
     store.endGroup();
 }
 

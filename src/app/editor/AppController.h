@@ -1195,6 +1195,9 @@ public:
     Q_INVOKABLE void splitSelectionOnBeats(int trackIndex, int clipIndex, const QString &unit);
     Q_INVOKABLE void snapSelectionToBeats(int trackIndex, int clipIndex, const QString &unit);
     Q_INVOKABLE void addMarkersAtBeats(const QString &unit);
+    // Imports embedded container chapters from a video/audio clip as timeline bookmarks in one undo
+    // step. Returns the number of bookmarks added, or 0 on error / when none were added.
+    Q_INVOKABLE int importClipChapters(int trackIndex, int clipIndex);
     // Beat tracking on one clip's own audio, ignoring the rest of the mix. A failure comes back as
     // {error, message} in `failure`; the analysis is empty then. Blocks in a nested event loop.
     AudioBeatAnalysis analyzeClipBeats(const QString &clipId, QVariantMap *failure);

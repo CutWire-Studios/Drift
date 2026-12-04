@@ -98,7 +98,100 @@ QString mediaSrcUrl(const QString &path)
     return QUrl::fromLocalFile(path).toString();
 }
 
+QString csvEscape(const QString &value)
+{
+    if (!value.contains(QLatin1Char(',')) && !value.contains(QLatin1Char('"'))
+        && !value.contains(QLatin1Char('\n')) && !value.contains(QLatin1Char('\r')))
+        return value;
+    QString escaped = value;
+    escaped.replace(QLatin1Char('"'), QStringLiteral("\"\""));
+    return QLatin1Char('"') + escaped + QLatin1Char('"');
+}
+
 } // namespace
+
+QList<ChapterSpan> chapterSpans(const Project &project, TimeUs rangeStartUs, TimeUs rangeEndUs)
+{
+    const TimeUs effectiveEndUs = rangeEndUs < 0 ? project.durationUs() : rangeEndUs;
+    if (effectiveEndUs <= rangeStartUs)
+        return {};
+
+    QList<const Bookmark *> filtered;
+    for (const Bookmark &bm : project.bookmarks()) {
+        if (bm.timeUs >= rangeStartUs && bm.timeUs < effectiveEndUs)
+            filtered.append(&bm);
+    }
+
+    std::stable_sort(filtered.begin(), filtered.end(), [](const Bookmark *a, const Bookmark *b) {
+        return a->timeUs < b->timeUs;
+    });
+
+    QList<const Bookmark *> deduped;
+    deduped.reserve(filtered.size());
+    for (const Bookmark *bm : filtered) {
+        if (!deduped.isEmpty() && deduped.last()->timeUs == bm->timeUs)
+            continue;
+        deduped.append(bm);
+    }
+
+    QList<ChapterSpan> spans;
+    spans.reserve(deduped.size());
+    const int count = static_cast<int>(deduped.size());
+    for (int i = 0; i < count; ++i) {
+        const Bookmark *bm = deduped.at(i);
+        const TimeUs startUs = bm->timeUs;
+        const TimeUs endUs = (i + 1 < count) ? deduped.at(i + 1)->timeUs : effectiveEndUs;
+        if (endUs <= startUs)
+            continue;
+        const QString trimmed = bm->label.trimmed();
+        ChapterSpan span;
+        span.index = static_cast<int>(spans.size()) + 1;
+        span.startUs = startUs;
+        span.endUs = endUs;
+        span.title = trimmed.isEmpty() ? QStringLiteral("Chapter %1").arg(span.index) : trimmed;
+        span.color = bm->color;
+        spans.append(span);
+    }
+    return spans;
+}
+
+QString formatYouTubeTimestamp(TimeUs us)
+{
+    const qint64 totalSec = us <= 0 ? 0 : (us / kUsPerSecond);
+    const qint64 s = totalSec % 60;
+    const qint64 totalMin = totalSec / 60;
+    const qint64 m = totalMin % 60;
+    const qint64 h = totalMin / 60;
+    if (h > 0) {
+        return QStringLiteral("%1:%2:%3")
+            .arg(h)
+            .arg(m, 2, 10, QLatin1Char('0'))
+            .arg(s, 2, 10, QLatin1Char('0'));
+    }
+    return QStringLiteral("%1:%2").arg(m).arg(s, 2, 10, QLatin1Char('0'));
+}
+
+QString sanitizeChapterFilename(int index, int totalCount, const QString &title)
+{
+    const int width = qMax(2, static_cast<int>(QString::number(qMax(1, totalCount)).size()));
+    QString clean;
+    clean.reserve(title.size());
+    for (const QChar ch : title) {
+        const ushort u = ch.unicode();
+        if (u < 0x20 || u == 0x7f
+            || ch == QLatin1Char('/') || ch == QLatin1Char('\\') || ch == QLatin1Char(':')
+            || ch == QLatin1Char('*') || ch == QLatin1Char('?') || ch == QLatin1Char('"')
+            || ch == QLatin1Char('<') || ch == QLatin1Char('>') || ch == QLatin1Char('|')) {
+            clean.append(QLatin1Char('_'));
+        } else {
+            clean.append(ch);
+        }
+    }
+    clean = clean.simplified();
+    if (clean.isEmpty())
+        clean = QStringLiteral("Chapter");
+    return QStringLiteral("%1 - %2").arg(index, width, 10, QLatin1Char('0')).arg(clean);
+}
 
 QByteArray exportToFcpxml(const Project &project)
 {
@@ -496,6 +589,73 @@ QByteArray exportToVegasMarkersTsv(const Project &project)
     return lines.join(QLatin1Char('\n')).toUtf8() + '\n';
 }
 
+QByteArray exportToChaptersTxt(const Project &project)
+{
+    // Empty without bookmarks, so exportProjectInterchange reports "nothing to export".
+    const QList<ChapterSpan> spans = chapterSpans(project);
+    if (spans.isEmpty())
+        return {};
+
+    QStringList lines;
+    lines.reserve(spans.size());
+    for (const ChapterSpan &span : spans) {
+        QString title = span.title;
+        title.replace(QLatin1Char('\r'), QLatin1Char(' ')).replace(QLatin1Char('\n'), QLatin1Char(' '));
+        lines << QStringLiteral("%1 %2").arg(formatYouTubeTimestamp(span.startUs), title);
+    }
+    return lines.join(QLatin1Char('\n')).toUtf8() + '\n';
+}
+
+QByteArray exportToChaptersCsv(const Project &project)
+{
+    const double fps = projectFpsOrDefault(project);
+    const QList<ChapterSpan> spans = chapterSpans(project);
+
+    QStringList lines;
+    lines.reserve(spans.size() + 1);
+    lines << QStringLiteral("index,start_seconds,end_seconds,duration_seconds,start_timecode,end_timecode,title");
+
+    for (const ChapterSpan &span : spans) {
+        const TimeUs durUs = span.endUs - span.startUs;
+        lines << QStringLiteral("%1,%2,%3,%4,%5,%6,%7")
+                     .arg(span.index)
+                     .arg(QString::number(usToSeconds(span.startUs), 'f', 3),
+                          QString::number(usToSeconds(span.endUs), 'f', 3),
+                          QString::number(usToSeconds(durUs), 'f', 3),
+                          edlTimecode(span.startUs, fps),
+                          edlTimecode(span.endUs, fps),
+                          csvEscape(span.title));
+    }
+    return lines.join(QLatin1Char('\n')).toUtf8() + '\n';
+}
+
+QByteArray exportToChaptersJson(const Project &project)
+{
+    const QList<ChapterSpan> spans = chapterSpans(project);
+
+    QJsonArray chaptersArr;
+    for (const ChapterSpan &span : spans) {
+        const TimeUs durUs = span.endUs - span.startUs;
+        QJsonObject obj{
+            {QStringLiteral("index"), span.index},
+            {QStringLiteral("startSeconds"), usToSeconds(span.startUs)},
+            {QStringLiteral("endSeconds"), usToSeconds(span.endUs)},
+            {QStringLiteral("durationSeconds"), usToSeconds(durUs)},
+            {QStringLiteral("title"), span.title},
+        };
+        if (span.color.isValid())
+            obj.insert(QStringLiteral("color"), span.color.name(QColor::HexRgb));
+        chaptersArr.append(obj);
+    }
+
+    const QJsonObject root{
+        {QStringLiteral("project"), project.name().isEmpty() ? QStringLiteral("Drift Project") : project.name()},
+        {QStringLiteral("durationSeconds"), usToSeconds(qMax<TimeUs>(0, project.durationUs()))},
+        {QStringLiteral("chapters"), chaptersArr},
+    };
+    return QJsonDocument(root).toJson(QJsonDocument::Indented);
+}
+
 Expected<> exportProjectInterchange(const Project &project, const QString &filePath, const QString &format)
 {
     if (filePath.trimmed().isEmpty()) {
@@ -513,6 +673,10 @@ Expected<> exportProjectInterchange(const Project &project, const QString &fileP
             fmt = QStringLiteral("otio");
         else if (ext == QLatin1String("txt") || ext == QLatin1String("tsv"))
             fmt = QStringLiteral("txt");
+        else if (ext == QLatin1String("csv"))
+            fmt = QStringLiteral("chapters_csv");
+        else if (ext == QLatin1String("json"))
+            fmt = QStringLiteral("chapters_json");
     }
 
     QByteArray payload;
@@ -524,6 +688,14 @@ Expected<> exportProjectInterchange(const Project &project, const QString &fileP
         payload = exportToOtio(project);
     } else if (fmt == QLatin1String("txt") || fmt == QLatin1String("vegas_tsv")) {
         payload = exportToVegasMarkersTsv(project);
+    } else if (fmt == QLatin1String("chapters_txt")) {
+        payload = exportToChaptersTxt(project);
+        if (payload.isEmpty())
+            return std::unexpected(QStringLiteral("Project has no bookmarks to export as chapters"));
+    } else if (fmt == QLatin1String("chapters_csv") || fmt == QLatin1String("csv")) {
+        payload = exportToChaptersCsv(project);
+    } else if (fmt == QLatin1String("chapters_json") || fmt == QLatin1String("json")) {
+        payload = exportToChaptersJson(project);
     } else {
         return std::unexpected(QStringLiteral("Unsupported timeline interchange format: %1").arg(fmt));
     }

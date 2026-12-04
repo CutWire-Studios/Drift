@@ -322,6 +322,9 @@ private slots:
     void analyzeExportReportsEdlLosses();
     void analyzeExportTsvDropsClips();
     void timelineExporterRoundTripsFcpxmlEdlOtioAndTsv();
+    void chapterSpansSortingClampingDedupAndFallback();
+    void chapterExportersTxtCsvAndJson();
+    void sanitizeChapterFilenameCases();
     void mogrtAnalyzeReadsWithoutWritingFiles();
     void kdenliveIgnoresOutOfRangeTimes();
     void otioIgnoresOutOfRangeFrameRate();
@@ -11349,6 +11352,139 @@ void CoreTest::timelineExporterRoundTripsFcpxmlEdlOtioAndTsv()
     const auto exported = drift::interchange::exportProjectInterchange(p, outOtio);
     QVERIFY2(exported.has_value(), exported ? "" : qPrintable(exported.error()));
     QVERIFY(QFileInfo::exists(outOtio));
+}
+
+void CoreTest::chapterSpansSortingClampingDedupAndFallback()
+{
+    drift::Project p;
+    drift::Clip c;
+    c.id = QStringLiteral("c1");
+    c.timelineStart = 0;
+    c.timelineDuration = drift::secondsToUs(100.0);
+    p.tracks()[0].clips.append(c);
+
+    // Empty bookmarks -> empty spans.
+    QVERIFY(drift::interchange::chapterSpans(p).isEmpty());
+
+    // Unsorted bookmarks, duplicate timestamp, untitled fallback, and color.
+    p.bookmarks().append(drift::Bookmark{drift::secondsToUs(40.0), QStringLiteral("   "), QColor()});
+    p.bookmarks().append(drift::Bookmark{drift::secondsToUs(10.0), QStringLiteral(" First "), QColor(QStringLiteral("#336699"))});
+    p.bookmarks().append(drift::Bookmark{drift::secondsToUs(10.0), QStringLiteral("Duplicate"), QColor()});
+    p.bookmarks().append(drift::Bookmark{drift::secondsToUs(100.0), QStringLiteral("AtEnd"), QColor()});
+    p.bookmarks().append(drift::Bookmark{drift::secondsToUs(0.0), QStringLiteral("Intro"), QColor()});
+
+    const auto spans = drift::interchange::chapterSpans(p);
+    QCOMPARE(spans.size(), 3);
+
+    QCOMPARE(spans[0].index, 1);
+    QCOMPARE(spans[0].startUs, drift::secondsToUs(0.0));
+    QCOMPARE(spans[0].endUs, drift::secondsToUs(10.0));
+    QCOMPARE(spans[0].title, QStringLiteral("Intro"));
+    QVERIFY(!spans[0].color.isValid());
+
+    QCOMPARE(spans[1].index, 2);
+    QCOMPARE(spans[1].startUs, drift::secondsToUs(10.0));
+    QCOMPARE(spans[1].endUs, drift::secondsToUs(40.0));
+    QCOMPARE(spans[1].title, QStringLiteral("First"));
+    QCOMPARE(spans[1].color, QColor(QStringLiteral("#336699")));
+
+    QCOMPARE(spans[2].index, 3);
+    QCOMPARE(spans[2].startUs, drift::secondsToUs(40.0));
+    QCOMPARE(spans[2].endUs, drift::secondsToUs(100.0));
+    QCOMPARE(spans[2].title, QStringLiteral("Chapter 3"));
+
+    // Range clamping excludes bookmarks outside [rangeStartUs, rangeEndUs) and caps final endUs.
+    const auto ranged = drift::interchange::chapterSpans(p, drift::secondsToUs(5.0), drift::secondsToUs(50.0));
+    QCOMPARE(ranged.size(), 2);
+    QCOMPARE(ranged[0].index, 1);
+    QCOMPARE(ranged[0].startUs, drift::secondsToUs(10.0));
+    QCOMPARE(ranged[0].endUs, drift::secondsToUs(40.0));
+    QCOMPARE(ranged[1].index, 2);
+    QCOMPARE(ranged[1].startUs, drift::secondsToUs(40.0));
+    QCOMPARE(ranged[1].endUs, drift::secondsToUs(50.0));
+    QCOMPARE(ranged[1].title, QStringLiteral("Chapter 2"));
+
+    QVERIFY(drift::interchange::chapterSpans(p, drift::secondsToUs(50.0), drift::secondsToUs(50.0)).isEmpty());
+}
+
+void CoreTest::chapterExportersTxtCsvAndJson()
+{
+    QCOMPARE(drift::interchange::formatYouTubeTimestamp(-1000), QStringLiteral("0:00"));
+    QCOMPARE(drift::interchange::formatYouTubeTimestamp(0), QStringLiteral("0:00"));
+    QCOMPARE(drift::interchange::formatYouTubeTimestamp(drift::secondsToUs(65.0)), QStringLiteral("1:05"));
+    QCOMPARE(drift::interchange::formatYouTubeTimestamp(drift::secondsToUs(754.0)), QStringLiteral("12:34"));
+    QCOMPARE(drift::interchange::formatYouTubeTimestamp(drift::secondsToUs(3725.0)), QStringLiteral("1:02:05"));
+
+    drift::Project p;
+    p.setName(QStringLiteral("Episode 1"));
+    p.setFps(30);
+    drift::Clip c;
+    c.id = QStringLiteral("c1");
+    c.timelineStart = 0;
+    c.timelineDuration = drift::secondsToUs(120.0);
+    p.tracks()[0].clips.append(c);
+
+    p.bookmarks().append(drift::Bookmark{0, QStringLiteral("Intro"), QColor(QStringLiteral("#112233"))});
+    p.bookmarks().append(drift::Bookmark{drift::secondsToUs(83.0), QStringLiteral("Main, \"Quoted\""), QColor()});
+
+    const QByteArray txt = drift::interchange::exportToChaptersTxt(p);
+    QCOMPARE(QString::fromUtf8(txt), QStringLiteral("0:00 Intro\n1:23 Main, \"Quoted\"\n"));
+
+    const QByteArray csv = drift::interchange::exportToChaptersCsv(p);
+    const QStringList csvLines = QString::fromUtf8(csv).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    QCOMPARE(csvLines.size(), 3);
+    QCOMPARE(csvLines[0], QStringLiteral("index,start_seconds,end_seconds,duration_seconds,start_timecode,end_timecode,title"));
+    QCOMPARE(csvLines[1], QStringLiteral("1,0.000,83.000,83.000,00:00:00:00,00:01:23:00,Intro"));
+    QCOMPARE(csvLines[2], QStringLiteral("2,83.000,120.000,37.000,00:01:23:00,00:02:00:00,\"Main, \"\"Quoted\"\"\""));
+
+    const QByteArray json = drift::interchange::exportToChaptersJson(p);
+    const QJsonDocument doc = QJsonDocument::fromJson(json);
+    QVERIFY(doc.isObject());
+    const QJsonObject root = doc.object();
+    QCOMPARE(root.value(QStringLiteral("project")).toString(), QStringLiteral("Episode 1"));
+    QCOMPARE(root.value(QStringLiteral("durationSeconds")).toDouble(), 120.0);
+    const QJsonArray chapters = root.value(QStringLiteral("chapters")).toArray();
+    QCOMPARE(chapters.size(), 2);
+    const QJsonObject ch0 = chapters.at(0).toObject();
+    QCOMPARE(ch0.value(QStringLiteral("index")).toInt(), 1);
+    QCOMPARE(ch0.value(QStringLiteral("startSeconds")).toDouble(), 0.0);
+    QCOMPARE(ch0.value(QStringLiteral("endSeconds")).toDouble(), 83.0);
+    QCOMPARE(ch0.value(QStringLiteral("durationSeconds")).toDouble(), 83.0);
+    QCOMPARE(ch0.value(QStringLiteral("title")).toString(), QStringLiteral("Intro"));
+    QCOMPARE(ch0.value(QStringLiteral("color")).toString(), QStringLiteral("#112233"));
+    const QJsonObject ch1 = chapters.at(1).toObject();
+    QCOMPARE(ch1.value(QStringLiteral("title")).toString(), QStringLiteral("Main, \"Quoted\""));
+    QVERIFY(!ch1.contains(QStringLiteral("color")));
+
+    // analyzeExport treats chapter formats like marker-only exports.
+    for (const QString &fmt : {QStringLiteral("chapters_txt"), QStringLiteral("chapters_csv"), QStringLiteral("chapters_json")}) {
+        const auto report = drift::interchange::analyzeExport(p, fmt);
+        QCOMPARE(report.issues.size(), 1);
+        QCOMPARE(report.issues.first().category, QStringLiteral("clips"));
+    }
+
+    QTemporaryDir tmpDir;
+    QVERIFY(tmpDir.isValid());
+    QVERIFY(drift::interchange::exportProjectInterchange(
+        p, tmpDir.filePath(QStringLiteral("chapters.txt")), QStringLiteral("chapters_txt")).has_value());
+    QVERIFY(drift::interchange::exportProjectInterchange(
+        p, tmpDir.filePath(QStringLiteral("chapters.csv"))).has_value());
+    QVERIFY(drift::interchange::exportProjectInterchange(
+        p, tmpDir.filePath(QStringLiteral("chapters.json"))).has_value());
+}
+
+void CoreTest::sanitizeChapterFilenameCases()
+{
+    QCOMPARE(drift::interchange::sanitizeChapterFilename(1, 5, QStringLiteral("Intro")),
+             QStringLiteral("01 - Intro"));
+    QCOMPARE(drift::interchange::sanitizeChapterFilename(3, 100, QStringLiteral("Part: 3 / A*B?\"<|>\\")),
+             QStringLiteral("003 - Part_ 3 _ A_B______"));
+    QCOMPARE(drift::interchange::sanitizeChapterFilename(2, 10, QStringLiteral("  Hello   World  ")),
+             QStringLiteral("02 - Hello World"));
+    QCOMPARE(drift::interchange::sanitizeChapterFilename(4, 10, QStringLiteral("   ")),
+             QStringLiteral("04 - Chapter"));
+    QCOMPARE(drift::interchange::sanitizeChapterFilename(1, 9, QStringLiteral("A\x01\x1f""B")),
+             QStringLiteral("01 - A__B"));
 }
 
 QTEST_MAIN(CoreTest)

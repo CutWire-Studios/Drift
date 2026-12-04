@@ -389,6 +389,8 @@ private slots:
     void getPerformanceReplyShape();
     void binFolderOps();
     void removeAssetRefusesLockedTimeline();
+    void exportChaptersReturnsFormatsAndWritesFile();
+    void chapterOpsSchemasAndErrorPaths();
 };
 
 static QJsonObject rpc(const QString &method, const QJsonObject &params = {}, int id = 1)
@@ -486,12 +488,12 @@ void McpTest::catalogOpsIncludeWhen()
     // Budgets, not targets: ~270 ops with one-line "when" hints. Raise only with new ops.
     const qsizetype compactSize = QJsonDocument(compact).toJson(QJsonDocument::Compact).size();
     // Raise for the bake ops, new_timeline/close_timeline, get/set_teleprompter, use_as_mask/convert_clip_to_mask,
-    // slip_clip, mask_faces, the capture ops, the generator and text script ops, title templates, the beat-sync ops and
-    // set_clip_preserve_pitch.
-    QVERIFY2(compactSize < 28200, qPrintable(QString::number(compactSize)));
+    // slip_clip, mask_faces, the capture ops, the generator and text script ops, title templates, the beat-sync ops,
+    // set_clip_preserve_pitch and the chapter ops.
+    QVERIFY2(compactSize < 28500, qPrintable(QString::number(compactSize)));
     const qsizetype briefSize = QJsonDocument(drift::mcp::catalogPayload({{QStringLiteral("brief"), true}}))
                                     .toJson(QJsonDocument::Compact).size();
-    QVERIFY2(briefSize < 13800, qPrintable(QString::number(briefSize))); // raise for the bake, animation, timeline, teleprompter, mask, generator, text script, title template, beat-sync and preserve pitch ops
+    QVERIFY2(briefSize < 13900, qPrintable(QString::number(briefSize))); // raise for the bake, animation, timeline, teleprompter, mask, generator, text script, title template, beat-sync, preserve pitch and chapter ops
 
     const QJsonObject cat = drift::mcp::catalogPayload(
         {{QStringLiteral("guide"), true}, {QStringLiteral("endpoints"), true}});
@@ -17061,6 +17063,181 @@ void McpTest::systemAddonRootMergesUnderUserRoot()
     const auto unredirect = qScopeGuard([] { drift::addon::setAddonsDir({}); });
     QVERIFY(!drift::addon::installedAddon(QStringLiteral("sys.only")));
     QCOMPARE(drift::addon::addonInstallDir(QStringLiteral("x")), QDir(target.path()).filePath(QStringLiteral("x")));
+}
+
+void McpTest::exportChaptersReturnsFormatsAndWritesFile()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+
+    // No bookmarks yet: txt reports not_found, csv/json succeed with count 0.
+    const QJsonObject emptyTxt = dispatcher.applyOne(QStringLiteral("export_chapters"), {});
+    QVERIFY(!emptyTxt.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(emptyTxt.value(QStringLiteral("error")).toString(), QStringLiteral("not_found"));
+
+    const QJsonObject emptyJson = dispatcher.applyOne(
+        QStringLiteral("export_chapters"), {{QStringLiteral("format"), QStringLiteral("json")}});
+    QVERIFY(emptyJson.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(emptyJson.value(QStringLiteral("count")).toInt(), 0);
+
+    // A text clip (kTextClipDurationUs, 5 s) and two bookmarks inside it: a bookmark at the
+    // timeline's end would start an empty chapter and be dropped.
+    QVERIFY(dispatcher.applyOne(QStringLiteral("add_text"),
+                                {{QStringLiteral("text"), QStringLiteral("Hello")},
+                                 {QStringLiteral("at"), 0.0}})
+                .value(QStringLiteral("ok"))
+                .toBool());
+    QVERIFY(dispatcher.applyOne(QStringLiteral("add_bookmark"),
+                                {{QStringLiteral("at"), 0.0}, {QStringLiteral("label"), QStringLiteral("Intro")}})
+                .value(QStringLiteral("ok"))
+                .toBool());
+    QVERIFY(dispatcher.applyOne(QStringLiteral("add_bookmark"),
+                                {{QStringLiteral("at"), 3.0}, {QStringLiteral("label"), QStringLiteral("Main")}})
+                .value(QStringLiteral("ok"))
+                .toBool());
+
+    const QJsonObject txt = dispatcher.applyOne(QStringLiteral("export_chapters"), {});
+    QVERIFY(txt.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(txt.value(QStringLiteral("format")).toString(), QStringLiteral("txt"));
+    QCOMPARE(txt.value(QStringLiteral("count")).toInt(), 2);
+    QVERIFY(!txt.contains(QStringLiteral("path")));
+    const QString txtContent = txt.value(QStringLiteral("content")).toString();
+    QVERIFY(txtContent.contains(QStringLiteral("0:00 Intro")));
+    QVERIFY(txtContent.contains(QStringLiteral("0:03 Main")));
+
+    const QJsonObject csv = dispatcher.applyOne(
+        QStringLiteral("export_chapters"), {{QStringLiteral("format"), QStringLiteral("csv")}});
+    QVERIFY(csv.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(csv.value(QStringLiteral("format")).toString(), QStringLiteral("csv"));
+    QCOMPARE(csv.value(QStringLiteral("count")).toInt(), 2);
+    const QString csvContent = csv.value(QStringLiteral("content")).toString();
+    QVERIFY(csvContent.startsWith(QStringLiteral("index,start_seconds,")));
+    QVERIFY(csvContent.contains(QStringLiteral("Intro")));
+    QVERIFY(csvContent.contains(QStringLiteral("Main")));
+
+    const QJsonObject json = dispatcher.applyOne(
+        QStringLiteral("export_chapters"), {{QStringLiteral("format"), QStringLiteral("json")}});
+    QVERIFY(json.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(json.value(QStringLiteral("format")).toString(), QStringLiteral("json"));
+    QCOMPARE(json.value(QStringLiteral("count")).toInt(), 2);
+    const QJsonDocument parsed = QJsonDocument::fromJson(json.value(QStringLiteral("content")).toString().toUtf8());
+    QVERIFY(parsed.isObject());
+    QCOMPARE(parsed.object().value(QStringLiteral("chapters")).toArray().size(), 2);
+
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString outPath = dir.filePath(QStringLiteral("chapters.txt"));
+    const QJsonObject written = dispatcher.applyOne(
+        QStringLiteral("export_chapters"),
+        {{QStringLiteral("format"), QStringLiteral("txt")}, {QStringLiteral("path"), outPath}});
+    QVERIFY(written.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(written.value(QStringLiteral("path")).toString(), QFileInfo(outPath).absoluteFilePath());
+    QFile f(outPath);
+    QVERIFY(f.open(QIODevice::ReadOnly));
+    QCOMPARE(QString::fromUtf8(f.readAll()), txtContent);
+}
+
+void McpTest::chapterOpsSchemasAndErrorPaths()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+
+    // embed_chapters / embedChapters are accepted by export_video and export_with_preset schemas.
+    const QJsonObject exportProps = drift::mcp::opInputSchema(QStringLiteral("export_video"))
+                                        .value(QStringLiteral("properties"))
+                                        .toObject();
+    QVERIFY(exportProps.contains(QStringLiteral("embed_chapters")));
+    QVERIFY(exportProps.contains(QStringLiteral("embedChapters")));
+
+    const QJsonObject presetProps = drift::mcp::opInputSchema(QStringLiteral("export_with_preset"))
+                                        .value(QStringLiteral("properties"))
+                                        .toObject();
+    QVERIFY(presetProps.contains(QStringLiteral("embed_chapters")));
+    QVERIFY(presetProps.contains(QStringLiteral("embedChapters")));
+
+    const QJsonObject dryExport = dispatcher.apply({
+        {QStringLiteral("dry_run"), true},
+        {QStringLiteral("ops"), QJsonArray{
+            QJsonObject{{QStringLiteral("tool"), QStringLiteral("export_video")},
+                        {QStringLiteral("args"), QJsonObject{{QStringLiteral("path"), QStringLiteral("/renders/out.mp4")},
+                                                             {QStringLiteral("embed_chapters"), false}}}},
+            QJsonObject{{QStringLiteral("tool"), QStringLiteral("export_with_preset")},
+                        {QStringLiteral("args"), QJsonObject{{QStringLiteral("path"), QStringLiteral("/renders/out2.mp4")},
+                                                             {QStringLiteral("preset"), QStringLiteral("1080p")},
+                                                             {QStringLiteral("embedChapters"), true}}}},
+        }},
+    });
+    QVERIFY(dryExport.value(QStringLiteral("ok")).toBool());
+
+    // bookmark_chapters: missing clip and wrong clip kind.
+    QCOMPARE(drift::mcp::toolboxForOp(QStringLiteral("bookmark_chapters")), QStringLiteral("timeline"));
+    const QJsonObject missingClip = dispatcher.applyOne(
+        QStringLiteral("bookmark_chapters"), {{QStringLiteral("clip"), QStringLiteral("no-such-clip")}});
+    QVERIFY(!missingClip.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(missingClip.value(QStringLiteral("error")).toString(), QStringLiteral("not_found"));
+
+    const QJsonObject textClip = dispatcher.applyOne(
+        QStringLiteral("add_text"), {{QStringLiteral("text"), QStringLiteral("T")}, {QStringLiteral("at"), 0.0}});
+    QVERIFY(textClip.value(QStringLiteral("ok")).toBool());
+    const QJsonObject wrongKind = dispatcher.applyOne(
+        QStringLiteral("bookmark_chapters"), {{QStringLiteral("clip"), textClip.value(QStringLiteral("id")).toString()}});
+    QVERIFY(!wrongKind.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(wrongKind.value(QStringLiteral("error")).toString(), QStringLiteral("type_mismatch"));
+
+    // source_lab_import_chapters: no loaded asset, and unknown asset.
+    QCOMPARE(drift::mcp::toolboxForOp(QStringLiteral("source_lab_import_chapters")), QStringLiteral("media"));
+    const QJsonObject noAsset = dispatcher.applyOne(QStringLiteral("source_lab_import_chapters"), {});
+    QVERIFY(!noAsset.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(noAsset.value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
+
+    const QJsonObject unknownAsset = dispatcher.applyOne(
+        QStringLiteral("source_lab_import_chapters"), {{QStringLiteral("asset"), QStringLiteral("missing-id")}});
+    QVERIFY(!unknownAsset.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(unknownAsset.value(QStringLiteral("error")).toString(), QStringLiteral("not_found"));
+
+    // queue_chapter_exports: missing output_dir, unset hook, and mock hook round-trip.
+    QCOMPARE(drift::mcp::toolboxForOp(QStringLiteral("queue_chapter_exports")), QStringLiteral("project"));
+    QVERIFY(drift::mcp::undoExemptOps().contains(QStringLiteral("export_chapters")));
+    QVERIFY(drift::mcp::undoExemptOps().contains(QStringLiteral("queue_chapter_exports")));
+
+    const QJsonObject noDir = dispatcher.applyOne(QStringLiteral("queue_chapter_exports"), {});
+    QVERIFY(!noDir.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(noDir.value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
+
+    QTemporaryDir outDir;
+    QVERIFY(outDir.isValid());
+    const QJsonObject noQueue = dispatcher.applyOne(
+        QStringLiteral("queue_chapter_exports"), {{QStringLiteral("output_dir"), outDir.path()}});
+    QVERIFY(!noQueue.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(noQueue.value(QStringLiteral("error")).toString(), QStringLiteral("unsupported"));
+
+    drift::ExportOptions capturedSettings;
+    QString capturedTarget;
+    bool capturedHold = false;
+    drift::mcp::setChapterQueueHook(
+        [&](const QUrl &, const drift::ExportOptions &settings, const QString &target, bool hold) {
+            capturedSettings = settings;
+            capturedTarget = target;
+            capturedHold = hold;
+            return drift::mcp::ChapterQueueResult{.jobIds = {QStringLiteral("j1"), QStringLiteral("j2")}, .error = {}};
+        });
+    const auto clearHook = qScopeGuard([] { drift::mcp::setChapterQueueHook({}); });
+
+    const QJsonObject queued = dispatcher.applyOne(
+        QStringLiteral("queue_chapter_exports"),
+        {{QStringLiteral("output_dir"), outDir.path()},
+         {QStringLiteral("target"), QStringLiteral("farm")},
+         {QStringLiteral("hold"), true},
+         {QStringLiteral("crf"), 20}});
+    QVERIFY(queued.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(queued.value(QStringLiteral("queued")).toInt(), 2);
+    QCOMPARE(queued.value(QStringLiteral("job_ids")).toArray(),
+             QJsonArray({QStringLiteral("j1"), QStringLiteral("j2")}));
+    QCOMPARE(capturedTarget, QStringLiteral("farm"));
+    QCOMPARE(capturedHold, true);
+    QCOMPARE(capturedSettings.crf, 20);
 }
 
 QTEST_MAIN(McpTest)

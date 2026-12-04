@@ -46,8 +46,10 @@
 
 #include "app/editor/AppController.h"
 #include "app/bin/AssetLibrary.h"
+#include "app/bin/SourceLabController.h"
 #include "app/jobs/render/BakeController.h"
 #include "app/bin/MediaBinController.h"
+#include "core/interchange/TimelineExporter.h"
 #include "playback/PlaybackEngine.h"
 #include "app/editor/ProjectFileController.h"
 #include "ui/preview/PreviewController.h"
@@ -62,6 +64,7 @@
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QSaveFile>
 #include <QSet>
 #include <QStringList>
 #include <QTemporaryDir>
@@ -1253,6 +1256,29 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         return ok({{QStringLiteral("removed"), index}});
     }
 
+    if (tool == QLatin1String("source_lab_import_chapters")) {
+        SourceLabController *lab = m_controller->sourceLab();
+        if (!lab)
+            return err("not_found", QStringLiteral("Source Lab unavailable"));
+        if (args.contains(QStringLiteral("asset"))) {
+            const int index = resolveAsset(args.value(QStringLiteral("asset")));
+            if (index < 0)
+                return err("not_found", QStringLiteral("Unknown asset"));
+            AssetLibrary *lib = m_controller->assetLibrary();
+            const QString assetId = lib ? lib->assetIdAt(index) : QString();
+            if (assetId.isEmpty() || !lab->load(assetId))
+                return err("not_found", QStringLiteral("Could not load asset into Source Lab"));
+        } else if (lab->currentAssetId().isEmpty()) {
+            return err("bad_args", QStringLiteral("asset required (no asset loaded in Source Lab)"));
+        }
+        const int imported = lab->importChapters();
+        if (!lab->lastError().isEmpty())
+            return err("apply_failed", lab->lastError());
+        return ok({{QStringLiteral("asset"), lab->currentAssetId()},
+                   {QStringLiteral("imported"), imported},
+                   {QStringLiteral("ranges"), lab->ranges().size()}});
+    }
+
     if (tool == QLatin1String("list_folders")) {
         const BinFolderListModel *folders = m_controller->bin()->folderModel();
         AssetLibrary *lib = m_controller->assetLibrary();
@@ -2027,6 +2053,19 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
             return err("bad_args", QStringLiteral("index required"));
         m_controller->goToBookmark(index);
         return ok({{QStringLiteral("index"), index}});
+    }
+
+    if (tool == QLatin1String("bookmark_chapters")) {
+        const ClipRef ref = resolveClip(args);
+        if (!ref.valid())
+            return clipRefError(args);
+        if (const QJsonObject mismatch = requireKind(ref, {QStringLiteral("video"), QStringLiteral("audio")},
+                                                     "bookmark_chapters");
+            !mismatch.isEmpty())
+            return mismatch;
+        const int added = m_controller->importClipChapters(ref.track, ref.clip);
+        return ok({{QStringLiteral("added"), added},
+                   {QStringLiteral("bookmarks"), m_controller->bookmarks().size()}});
     }
 
     if (tool == QLatin1String("freeze_frame")) {
@@ -4600,6 +4639,47 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         return ok({{QStringLiteral("presets"), presets}});
     }
 
+    if (tool == QLatin1String("export_chapters")) {
+        const QString format = args.contains(QStringLiteral("format"))
+                                   ? argString(args, QStringLiteral("format")).toLower()
+                                   : QStringLiteral("txt");
+        if (format != QLatin1String("txt") && format != QLatin1String("csv")
+            && format != QLatin1String("json"))
+            return err("bad_args", QStringLiteral("format must be txt, csv or json"));
+
+        const drift::Project &project = *m_controller->project();
+        const int count = static_cast<int>(drift::interchange::chapterSpans(project).size());
+        // YouTube timestamps have no empty form; csv and json write a header with no rows.
+        if (format == QLatin1String("txt") && count == 0)
+            return err("not_found", QStringLiteral("Project has no bookmarks to export as chapters"));
+        QByteArray bytes;
+        if (format == QLatin1String("txt"))
+            bytes = drift::interchange::exportToChaptersTxt(project);
+        else if (format == QLatin1String("csv"))
+            bytes = drift::interchange::exportToChaptersCsv(project);
+        else
+            bytes = drift::interchange::exportToChaptersJson(project);
+
+        QJsonObject reply{{QStringLiteral("format"), format},
+                          {QStringLiteral("count"), count},
+                          {QStringLiteral("content"), QString::fromUtf8(bytes)}};
+        if (args.contains(QStringLiteral("path"))) {
+            const QString path = localPath(argString(args, QStringLiteral("path")));
+            if (path.isEmpty())
+                return err("bad_args", QStringLiteral("path must be non-empty when given"));
+            const QFileInfo info(path);
+            if (!info.absoluteDir().exists() && !QDir().mkpath(info.absolutePath()))
+                return err("bad_args", QStringLiteral("Could not create parent folder"));
+            QSaveFile file(info.absoluteFilePath());
+            if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() || !file.commit())
+                return err("io_error", QStringLiteral("Could not write %1").arg(info.absoluteFilePath()));
+            reply.insert(QStringLiteral("path"), info.absoluteFilePath());
+            if (const QString url = workspace::fileUrl(info.absoluteFilePath()); !url.isEmpty())
+                reply.insert(QStringLiteral("url"), url);
+        }
+        return ok(reply);
+    }
+
     if (tool == QLatin1String("export_with_preset")) {
         if (m_controller->exportInProgress() || m_controller->imageExportInProgress())
             return err("export_busy", QStringLiteral("Export already in progress"));
@@ -4616,7 +4696,23 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         reviewed.targetHeight = scale ? scale->targetHeight : 0;
         QJsonObject reply = bakeReuseReply(bakeMode, reviewed);
         m_controller->setExportRequestedByAgent(true);
-        m_controller->exportWithPreset(QUrl::fromLocalFile(path), preset, bakeMode);
+        if (args.contains(QStringLiteral("embed_chapters")) || args.contains(QStringLiteral("embedChapters"))) {
+            drift::ExportOptions options = m_controller->exportDefaultSettings();
+            if (scale) {
+                options.scaleId = scale->id;
+                options.targetHeight = scale->targetHeight;
+                options.videoBitrateKbps = scale->videoBitrateKbps;
+            }
+            if (!bakeMode.isEmpty())
+                options.bakes = bakeMode;
+            options.embedChapters = jsonBool(args.contains(QStringLiteral("embed_chapters"))
+                                                 ? args.value(QStringLiteral("embed_chapters"))
+                                                 : args.value(QStringLiteral("embedChapters")),
+                                             true);
+            m_controller->exportWithSettings(QUrl::fromLocalFile(path), options);
+        } else {
+            m_controller->exportWithPreset(QUrl::fromLocalFile(path), preset, bakeMode);
+        }
         m_controller->setExportRequestedByAgent(false);
         reply.insert(QStringLiteral("started"), true);
         reply.insert(QStringLiteral("path"), path);

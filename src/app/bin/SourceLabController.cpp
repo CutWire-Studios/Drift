@@ -1444,4 +1444,51 @@ void SourceLabController::autoSplit(const SourceLabAutoSplitOptions &options)
         });
 }
 
+int SourceLabController::importChapters()
+{
+    setLastError({});
+    const drift::MediaAsset *asset = current();
+    if (!asset || asset->path.isEmpty())
+        return 0;
+
+    const MediaInfo info = MediaProbe::probe(asset->path);
+    if (!info.ok) {
+        const QString displayName = QFileInfo(asset->path).fileName();
+        setLastError(info.errorString.isEmpty()
+                         ? tr("Could not read chapters from %1")
+                               .arg(displayName.isEmpty() ? asset->path : displayName)
+                         : info.errorString);
+        return 0;
+    }
+
+    if (info.chapters.isEmpty() || asset->durationUs <= 0)
+        return 0;
+
+    const drift::TimeUs totalUs = asset->durationUs;
+    QList<drift::SourceRange> ranges;
+    ranges.reserve(info.chapters.size());
+    for (int i = 0; i < info.chapters.size(); ++i) {
+        const ChapterInfo &ch = info.chapters.at(i);
+        // Some containers store only chapter starts; each then runs to the next one.
+        drift::TimeUs outUs = totalUs;
+        if (ch.endUs > ch.startUs)
+            outUs = ch.endUs;
+        else if (i + 1 < info.chapters.size())
+            outUs = info.chapters.at(i + 1).startUs;
+
+        drift::SourceRange range;
+        range.inUs = qBound<drift::TimeUs>(0, ch.startUs, totalUs);
+        range.outUs = qBound<drift::TimeUs>(0, outUs, totalUs);
+        if (range.outUs <= range.inUs)
+            continue;
+        const QString title = ch.title.trimmed();
+        range.name = title.isEmpty() ? tr("Chapter %1").arg(i + 1) : title;
+        ranges.append(range);
+    }
+
+    if (ranges.isEmpty() || !replaceRanges(ranges))
+        return 0;
+    return static_cast<int>(m_ranges.size());
+}
+
 #include "moc_SourceLabController.cpp"

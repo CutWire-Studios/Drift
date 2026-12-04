@@ -10,6 +10,7 @@
 #include "engine/compositor/GpuCompositor.h"
 #include "engine/gpu/device/GpuPreference.h"
 #include "engine/decode/hw/HwAccel.h"
+#include "core/interchange/TimelineExporter.h"
 #include "core/project/Project.h"
 #include "core/base/Time.h"
 
@@ -48,6 +49,7 @@ extern "C" {
 #include <libavutil/hwcontext.h>
 #include <libavutil/imgutils.h>
 #include <libavutil/log.h>
+#include <libavutil/mem.h>
 #include <libavutil/opt.h>
 #include <libavutil/pixdesc.h>
 #include <libavutil/rational.h>
@@ -1031,6 +1033,34 @@ void applyExportMetadata(AVFormatContext *fmt, const ExportSettings &settings)
     setIf("comment", settings.metadataComment);
 }
 
+void attachChapters(AVFormatContext *fmt, const drift::Project &project,
+                    drift::TimeUs rangeStartUs, drift::TimeUs rangeEndUs)
+{
+    const QList<drift::interchange::ChapterSpan> spans =
+        drift::interchange::chapterSpans(project, rangeStartUs, rangeEndUs);
+    if (!fmt || spans.isEmpty())
+        return;
+
+    fmt->chapters =
+        static_cast<AVChapter **>(av_calloc(static_cast<size_t>(spans.size()), sizeof(AVChapter *)));
+    if (!fmt->chapters)
+        return;
+
+    for (int i = 0; i < spans.size(); ++i) {
+        auto *ch = static_cast<AVChapter *>(av_mallocz(sizeof(AVChapter)));
+        if (!ch)
+            break;
+        ch->id = i + 1;
+        // Millisecond precision works cleanly across MP4 chpl/text, MOV, MKV, M4A, WebM, Ogg/Opus, FLAC.
+        ch->time_base = AVRational{1, 1000};
+        ch->start = (spans[i].startUs - rangeStartUs) / 1000;
+        ch->end = qMax(ch->start, (spans[i].endUs - rangeStartUs) / 1000);
+        const QByteArray titleUtf8 = spans[i].title.toUtf8();
+        av_dict_set(&ch->metadata, "title", titleUtf8.constData(), 0);
+        fmt->chapters[fmt->nb_chapters++] = ch;
+    }
+}
+
 [[nodiscard]] Expected<> runAudioOnlyExport(const drift::Project &project, const ExportSettings &settings,
                                             const QString &outputPath, const Exporter::ProgressFn &onProgress)
 {
@@ -1118,6 +1148,8 @@ void applyExportMetadata(AVFormatContext *fmt, const ExportSettings &settings)
         }
 
         applyExportMetadata(fmt.get(), settings);
+        if (settings.embedChapters)
+            attachChapters(fmt.get(), project, rangeStartUs, rangeEndUs);
 
         if (avformat_write_header(fmt.get(), nullptr) < 0) {
             error = QStringLiteral("Could not write the file header");
@@ -2021,6 +2053,8 @@ ExportSettings Exporter::settingsFromMap(const QVariantMap &map)
         s.audioOnly = map.value(QStringLiteral("audioOnly")).toBool();
     if (map.contains(QStringLiteral("gifExport")))
         s.gifExport = map.value(QStringLiteral("gifExport")).toBool();
+    if (map.contains(QStringLiteral("embedChapters")))
+        s.embedChapters = map.value(QStringLiteral("embedChapters")).toBool();
     if (map.contains(QStringLiteral("metadataTitle")))
         s.metadataTitle = map.value(QStringLiteral("metadataTitle")).toString();
     if (map.contains(QStringLiteral("metadataArtist")))
@@ -2309,6 +2343,8 @@ Expected<> Exporter::run(const drift::Project &project, const ExportSettings &se
         }
 
         if (fmt.get()) {
+            if (settings.embedChapters)
+                attachChapters(fmt.get(), project, rangeStartUs, rangeEndUs);
             if (avformat_write_header(fmt.get(), nullptr) < 0) {
                 error = QStringLiteral("Could not write the file header");
                 goto cleanup;

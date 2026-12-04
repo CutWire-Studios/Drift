@@ -167,6 +167,31 @@ MediaInfo MediaProbe::probe(const QString &path)
         result.streams.append(s);
     }
 
+    for (unsigned int i = 0; i < fmt->nb_chapters; ++i) {
+        const AVChapter *ch = fmt->chapters[i];
+        if (!ch)
+            continue;
+
+        ChapterInfo chapter;
+        if (ch->start != AV_NOPTS_VALUE) {
+            chapter.startUs = std::max<int64_t>(
+                0, av_rescale_q(ch->start, ch->time_base, AVRational{1, AV_TIME_BASE}));
+        }
+        if (ch->end != AV_NOPTS_VALUE) {
+            chapter.endUs = std::max<int64_t>(
+                0, av_rescale_q(ch->end, ch->time_base, AVRational{1, AV_TIME_BASE}));
+        }
+        if (const AVDictionaryEntry *titleTag = av_dict_get(ch->metadata, "title", nullptr, 0)) {
+            if (titleTag->value)
+                chapter.title = QString::fromUtf8(titleTag->value).trimmed();
+        }
+        result.chapters.append(chapter);
+    }
+    std::stable_sort(result.chapters.begin(), result.chapters.end(),
+                     [](const ChapterInfo &a, const ChapterInfo &b) {
+                         return a.startUs < b.startUs;
+                     });
+
     result.ok = true;
     return result;
 }

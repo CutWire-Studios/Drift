@@ -456,6 +456,12 @@ QString argString(const QJsonObject &args, const QString &a, const QString &b = 
             jsonBool(args.contains(QStringLiteral("gif")) ? args.value(QStringLiteral("gif"))
                                                          : args.value(QStringLiteral("gifExport")));
     }
+    if (args.contains(QStringLiteral("embed_chapters")) || args.contains(QStringLiteral("embedChapters"))) {
+        options.embedChapters = jsonBool(args.contains(QStringLiteral("embed_chapters"))
+                                             ? args.value(QStringLiteral("embed_chapters"))
+                                             : args.value(QStringLiteral("embedChapters")),
+                                         true);
+    }
 
     if (options.gifExport) {
         options.audioOnly = false;
@@ -529,6 +535,7 @@ QJsonObject compactExportSettings(AppController *c, const drift::ExportOptions &
         {QStringLiteral("audio_only"), audioOnly},
         {QStringLiteral("gif"), gif},
         {QStringLiteral("work_area"), options.exportWorkAreaOnly},
+        {QStringLiteral("embed_chapters"), options.embedChapters},
         {QStringLiteral("container"), container},
         {QStringLiteral("suffix"), c->exportDefaultSuffix(container, audioOnly && !gif)},
     };
@@ -548,7 +555,18 @@ QString localExportPath(const QString &raw)
     return trimmed;
 }
 
+ChapterQueueHook &chapterQueueHook()
+{
+    static ChapterQueueHook hook;
+    return hook;
+}
+
 } // namespace
+
+void setChapterQueueHook(ChapterQueueHook hook)
+{
+    chapterQueueHook() = std::move(hook);
+}
 
 McpDispatcher::McpDispatcher(AppController *controller)
     : m_controller(controller)
@@ -1362,6 +1380,8 @@ QJsonObject McpDispatcher::applyOneUnchecked(const QString &tool, const QJsonObj
         return opListExportOptions();
     if (tool == QLatin1String("export_video"))
         return opExportVideo(args);
+    if (tool == QLatin1String("queue_chapter_exports"))
+        return opQueueChapterExports(args);
     if (tool == QLatin1String("export_status"))
         return opExportStatus();
     if (tool == QLatin1String("wait_idle"))
@@ -3119,6 +3139,37 @@ QJsonObject McpDispatcher::opExportVideo(const QJsonObject &args)
     QJsonObject patched = args;
     patched.insert(QStringLiteral("wait"), false);
     return opExport(patched);
+}
+
+QJsonObject McpDispatcher::opQueueChapterExports(const QJsonObject &args)
+{
+    const QString dirPath = localExportPath(args.value(QStringLiteral("output_dir")).toString());
+    if (dirPath.isEmpty())
+        return err("bad_args", QStringLiteral("output_dir required"));
+
+    const QString target = args.contains(QStringLiteral("target"))
+                               ? argString(args, QStringLiteral("target")).toLower()
+                               : QStringLiteral("local");
+    if (target != QLatin1String("local") && target != QLatin1String("farm"))
+        return err("bad_args", QStringLiteral("target must be local or farm"));
+
+    const bool hold = jsonBool(args.value(QStringLiteral("hold")), false);
+
+    drift::ExportOptions options = mergedExportSettings(m_controller);
+    if (const auto patched = applyExportPatch(m_controller, options, args); !patched)
+        return err("bad_args", patched.error());
+
+    if (!chapterQueueHook())
+        return err("unsupported", QStringLiteral("Render queue is not available in this process"));
+
+    const QString absDir = QFileInfo(dirPath).absoluteFilePath();
+    const ChapterQueueResult res = chapterQueueHook()(QUrl::fromLocalFile(absDir), options, target, hold);
+    if (!res.error.isEmpty())
+        return err("queue_failed", res.error);
+
+    return ok({{QStringLiteral("queued"), int(res.jobIds.size())},
+               {QStringLiteral("job_ids"), QJsonArray::fromStringList(res.jobIds)},
+               {QStringLiteral("output_dir"), absDir}});
 }
 
 QJsonObject McpDispatcher::opExport(const QJsonObject &args)

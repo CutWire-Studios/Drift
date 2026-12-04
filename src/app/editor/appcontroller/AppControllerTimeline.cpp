@@ -1,11 +1,13 @@
 #include "app/editor/appcontroller/AppControllerInternal.h"
 #include "app/bin/AssetPreviewController.h"
+#include "app/jobs/vision/SceneDetectController.h"
 #include "app/mcp/McpController.h"
 #include "core/project/SubtitleCue.h"
 #include "app/editor/sessions/SpeedCurveController.h"
 #include "app/editor/PreferencesController.h"
 #include "app/editor/ProjectFileController.h"
 
+#include "engine/decode/probe/MediaProbe.h"
 #include "engine/render2d/pdf/PdfClipRenderer.h"
 #include "engine/encode/proxies/ReverseProxyCache.h"
 #include "ui/imageproviders/slipframe/SlipFrameUrl.h"
@@ -15,6 +17,7 @@
 #include "engine/render2d/vector/VectorInspect.h"
 
 
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -5069,6 +5072,71 @@ void AppController::addMarkersAtBeats(const QString &unit)
         setLastMessage(tr("Added %n marker(s)", nullptr, added));
     else
         setLastMessage(tr("No new markers to add"), QStringLiteral("warning"));
+}
+
+int AppController::importClipChapters(int trackIndex, int clipIndex)
+{
+    if (!isValidClipIndex(trackIndex, clipIndex))
+        return 0;
+
+    const drift::Clip &clip = m_project.tracks().at(trackIndex).clips.at(clipIndex);
+    if ((clip.type != drift::ClipType::Video && clip.type != drift::ClipType::Audio)
+        || clip.path.isEmpty()) {
+        setLastMessage(tr("Clip has no media file"), QStringLiteral("warning"));
+        return 0;
+    }
+
+    const MediaInfo info = MediaProbe::probe(clip.path);
+    if (!info.ok) {
+        const QString displayName = QFileInfo(clip.path).fileName();
+        setLastMessage(tr("Could not read chapters from %1")
+                           .arg(displayName.isEmpty() ? clip.path : displayName),
+                       QStringLiteral("warning"));
+        return 0;
+    }
+
+    if (info.chapters.isEmpty()) {
+        setLastMessage(tr("No embedded chapters found in this clip"), QStringLiteral("warning"));
+        return 0;
+    }
+
+    const drift::Project before = m_project;
+    QList<drift::Bookmark> marks = m_project.bookmarks();
+    const bool hasSrcOut = clip.srcOut > clip.srcIn;
+    int added = 0;
+
+    for (int i = 0; i < info.chapters.size(); ++i) {
+        const ChapterInfo &ch = info.chapters.at(i);
+        if (ch.startUs < clip.srcIn || (hasSrcOut && ch.startUs >= clip.srcOut))
+            continue;
+
+        const double timelineSec =
+            SceneDetectController::sourceToTimeline(clip, drift::usToSeconds(ch.startUs));
+        const drift::TimeUs at = qMax<drift::TimeUs>(0, drift::secondsToUs(timelineSec));
+        const bool crowded = std::any_of(marks.cbegin(), marks.cend(),
+                                         [at](const drift::Bookmark &b) {
+                                             return qAbs(b.timeUs - at) < drift::kSnapThresholdUs;
+                                         });
+        if (crowded)
+            continue;
+
+        const QString title = ch.title.trimmed();
+        marks.append(drift::Bookmark{at, title.isEmpty() ? tr("Chapter %1").arg(i + 1) : title});
+        ++added;
+    }
+
+    if (added == 0) {
+        setLastMessage(tr("No new chapter markers to add"), QStringLiteral("warning"));
+        return 0;
+    }
+
+    std::sort(marks.begin(), marks.end(),
+              [](const drift::Bookmark &a, const drift::Bookmark &b) { return a.timeUs < b.timeUs; });
+    m_project.bookmarks() = marks;
+    pushProjectEdit(before, tr("Import chapters"));
+    finishEdit(tr("Import chapters"));
+    setLastMessage(tr("Imported %n chapter(s)", nullptr, added));
+    return added;
 }
 
 QStringList AppController::clipIdsForAction(int trackIndex, int clipIndex) const

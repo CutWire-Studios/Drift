@@ -539,6 +539,12 @@ ThemedContextMenu {
                 onTriggered: EditorState.setClipLoop(clipContextMenu.owner.trackIndex, clipContextMenu.owner.clipIndex, !clipContextMenu.owner.loop)
             }
             ThemedMenuItem {
+                text: qsTr("Import chapters as bookmarks")
+                icon.name: Theme.icons.bookmark
+                visible: clipContextMenu.owner.kind === "video" || clipContextMenu.owner.kind === "audio"
+                onTriggered: EditorState.importClipChapters(clipContextMenu.owner.trackIndex, clipContextMenu.owner.clipIndex)
+            }
+            ThemedMenuItem {
                 text: qsTr("Split on beats")
                 icon.name: Theme.icons.scissors
                 visible: EditorState.beatsAvailable && clipContextMenu.owner.kind !== "subtitle"

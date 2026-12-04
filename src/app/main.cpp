@@ -33,6 +33,7 @@
 #include "app/farm/FarmCoordinator.h"
 #include "app/farm/RenderQueue.h"
 #include "app/farm/TemplateBatch.h"
+#include "app/mcp/tools/McpDispatcher.h"
 #include "app/mcp/tools/McpProjectFolder.h"
 #include <QJsonArray>
 #endif
@@ -988,6 +989,13 @@ int main(int argc, char *argv[])
             return QJsonObject{{QStringLiteral("error"), result.error},
                                {QStringLiteral("jobs"), jobs},
                                {QStringLiteral("failures"), QJsonArray::fromStringList(result.failures)}};
+        });
+    drift::mcp::setChapterQueueHook(
+        [&renderQueue](const QUrl &outputDir, const drift::ExportOptions &settings, const QString &target,
+                       bool hold) {
+            const drift::farm::ChapterBatchSummary summary =
+                renderQueue.addChapterBatch(outputDir, settings, target, hold);
+            return drift::mcp::ChapterQueueResult{.jobIds = summary.jobIds, .error = summary.error};
         });
     renderQueue.setSnapshotProvider([&editorState] { return editorState.exportSnapshotJson(); });
 #endif
