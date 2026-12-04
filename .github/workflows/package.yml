@@ -229,7 +229,7 @@ jobs:
             # Also the ONNX Runtime addon suffix and the build-skia.sh target.
             target: linux-x64
             ffmpeg_platform: linux64
-            libdir: /usr/lib/x86_64-linux-gnu
+            vcpkg_triplet: x64-linux-drift
           # Disabled: the FFmpeg-Builds n7.1 release has no linuxarm64 asset yet.
           # - arch: aarch64
           #   runner: ubuntu-22.04-arm
@@ -237,7 +237,7 @@ jobs:
           #   qt_arch: linux_gcc_arm64
           #   target: linux-arm64
           #   ffmpeg_platform: linuxarm64
-          #   libdir: /usr/lib/aarch64-linux-gnu
+          #   vcpkg_triplet: arm64-linux-drift (not written yet)
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
@@ -318,7 +318,7 @@ jobs:
           sudo apt-get install -y -o Acquire::Retries=3 \
             build-essential ninja-build pkg-config git xvfb zsync ccache fonts-noto-core \
             libgl1-mesa-dev libegl1-mesa-dev libglib2.0-dev libdbus-1-dev \
-            libzstd-dev libssl-dev libsoundtouch-dev zlib1g-dev \
+            zlib1g-dev \
             libpulse-dev libasound2-dev \
             libva2 libva-drm2 libva-x11-2 \
             libfontconfig1-dev libfreetype6-dev libxkbcommon-dev libxkbcommon-x11-dev \
@@ -328,6 +328,38 @@ jobs:
             libxcb1-dev libxcb-glx0-dev libxcb-keysyms1-dev libxcb-image0-dev libxcb-shm0-dev \
             libxcb-icccm4-dev libxcb-sync-dev libxcb-xfixes0-dev libxcb-shape0-dev \
             libxcb-randr0-dev libxcb-render-util0-dev libxcb-xinerama0-dev libxcb-cursor-dev
+
+      # zstd, OpenSSL and SoundTouch: same manifest, vcpkg checkout and mirror as the Windows and
+      # macOS jobs, so the AppImage no longer ships whatever OpenSSL the runner image's Ubuntu has.
+      # x64-linux-drift explains why Skia still comes from build-skia.sh below.
+      - name: Restore vcpkg binary cache
+        id: vcpkg-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ github.workspace }}/vcpkg_bincache
+          key: vcpkg-manifest-linux-${{ matrix.arch }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/vcpkg-triplets/**', 'cmake/vcpkg-ports/**') }}
+          restore-keys: |
+            vcpkg-manifest-linux-${{ matrix.arch }}-
+
+      - name: Install vcpkg dependencies
+        env:
+          VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg_bincache
+          X_VCPKG_ASSET_SOURCES: x-azurl,https://deps.cutwire.org/;x-block-origin
+        run: |
+          mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE"
+          baseline=$(python3 -c 'import json; print(json.load(open("vcpkg.json"))["builtin-baseline"])')
+          git init -q vcpkg
+          git -C vcpkg fetch -q --depth 1 https://github.com/microsoft/vcpkg.git "$baseline"
+          git -C vcpkg checkout -q FETCH_HEAD
+          ./vcpkg/bootstrap-vcpkg.sh -disableMetrics
+          ./vcpkg/vcpkg install --triplet ${{ matrix.vcpkg_triplet }} --x-install-root=vcpkg_installed
+
+      - name: Save vcpkg binary cache
+        if: always() && steps.vcpkg-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ github.workspace }}/vcpkg_bincache
+          key: vcpkg-manifest-linux-${{ matrix.arch }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/vcpkg-triplets/**', 'cmake/vcpkg-ports/**') }}
 
       - name: Install Qt
         uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
@@ -386,6 +418,10 @@ jobs:
           export PKG_CONFIG_PATH="${GITHUB_WORKSPACE}/.deps/ffmpeg/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
           cmake -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE="${GITHUB_WORKSPACE}/vcpkg/scripts/buildsystems/vcpkg.cmake" \
+            -DVCPKG_TARGET_TRIPLET=${{ matrix.vcpkg_triplet }} \
+            -DVCPKG_INSTALLED_DIR="${GITHUB_WORKSPACE}/vcpkg_installed" \
+            -DVCPKG_MANIFEST_INSTALL=OFF \
             -DCMAKE_PREFIX_PATH="${QT_ROOT_DIR};${GITHUB_WORKSPACE}/.deps/ffmpeg" \
             -DFETCHCONTENT_BASE_DIR="${FETCHCONTENT_BASE_DIR}" \
             -DDRIFT_BUNDLE_ONNXRUNTIME=OFF \
@@ -501,6 +537,7 @@ jobs:
           third_party/fetch-pinned.sh linuxdeploy-plugin-qt-${{ matrix.arch }} linuxdeploy-plugin-qt.AppImage
           third_party/fetch-pinned.sh appimage-runtime-${{ matrix.arch }} appimage-runtime
           chmod +x linuxdeploy.AppImage linuxdeploy-plugin-qt.AppImage
+          export LDAI_RUNTIME_FILE="${PWD}/appimage-runtime"
           # The arm64 runner image is not guaranteed to have libfuse2, which the tool AppImages
           # need to mount themselves.
           export APPIMAGE_EXTRACT_AND_RUN=1
@@ -526,7 +563,10 @@ jobs:
           # cannot decode AV1 in software. With Qt's dir first, linuxdeploy resolved the soname
           # there and shipped it in place of the FFmpeg the binary was built against, leaving AV1
           # playable only on GPUs whose VAAPI/NVDEC covers it and black everywhere else.
-          export LD_LIBRARY_PATH="${GITHUB_WORKSPACE}/.deps/ffmpeg/lib:${QT_ROOT_DIR}/lib:${LD_LIBRARY_PATH:-}"
+          # vcpkg's lib dir next, ahead of Qt's and the system's, so linuxdeploy bundles the pinned
+          # libzstd.so.1 and libcrypto.so.3 rather than the runner's under the same sonames.
+          vcpkg_lib="${GITHUB_WORKSPACE}/vcpkg_installed/${{ matrix.vcpkg_triplet }}/lib"
+          export LD_LIBRARY_PATH="${GITHUB_WORKSPACE}/.deps/ffmpeg/lib:${vcpkg_lib}:${QT_ROOT_DIR}/lib:${LD_LIBRARY_PATH:-}"
           export EXTRA_PLATFORM_PLUGINS="libqwayland.so"
           # waylandcompositor is the only module whose deployer ships
           # wayland-graphics-integration-client. Without its EGL plugin QtWayland has no client
@@ -537,7 +577,6 @@ jobs:
           #
           # The -l lines are libraries dlopened by soname, so linuxdeploy sees no NEEDED entry
           # to follow: OpenSSL is Qt's ossl TLS backend — without it the AppImage ships the
-          export LDAI_RUNTIME_FILE="${PWD}/appimage-runtime"
           # cert-only backend and addon downloads have no HTTPS.
           #
           # libva is deliberately NOT bundled, and must not be re-added. AppRun puts usr/lib on
@@ -555,8 +594,8 @@ jobs:
             -d "${{ steps.appimage_meta.outputs.desktop }}" \
             -i "${{ steps.appimage_meta.outputs.icon }}" \
             -e AppDir/usr/bin/drift \
-            -l ${{ matrix.libdir }}/libssl.so.3 \
-            -l ${{ matrix.libdir }}/libcrypto.so.3
+            -l "${vcpkg_lib}/libssl.so.3" \
+            -l "${vcpkg_lib}/libcrypto.so.3"
           test -f "${LDAI_OUTPUT}.zsync"
           mv "${LDAI_OUTPUT}" "${LDAI_OUTPUT}.zsync" dist/
 
@@ -1155,7 +1194,7 @@ jobs:
       - name: Restore pinned FFmpeg
         if: ${{ !matrix.homebrew_qt }}
         id: ffmpeg-cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .deps/ffmpeg
           key: v1-ffmpeg-macos-${{ matrix.arch }}-${{ env.FFMPEG_TAG }}-${{ hashFiles('third_party/build-ffmpeg-macos.sh') }}

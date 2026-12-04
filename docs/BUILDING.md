@@ -78,10 +78,11 @@ cmake --build build -j$(nproc)
 ## Dependencies with vcpkg
 
 [`vcpkg.json`](../vcpkg.json) lists the libraries Drift can take from
-[vcpkg](https://vcpkg.io): zstd, OpenSSL and SoundTouch on every platform, plus zlib and Skia on
-Windows. Its `builtin-baseline` pins every version to one vcpkg commit. vcpkg is the supported way
-to get these libraries on Windows. On Linux and macOS it is optional, and the distro and Homebrew
-packages above work just as well. The Flatpak, Arch, Nix and Docker builds never use it.
+[vcpkg](https://vcpkg.io): zstd, OpenSSL and SoundTouch on every platform, plus Skia on Windows
+and macOS and zlib on Windows. Its `builtin-baseline` pins every version to one vcpkg commit. vcpkg
+is the supported way to get these libraries on Windows. On Linux and macOS it is optional for a
+local build, and the distro and Homebrew packages above work just as well. The Windows, macOS and
+AppImage lanes use it; the Flatpak, Arch, Nix, Docker and Android builds don't.
 
 vcpkg does not supply the rest:
 
@@ -121,12 +122,15 @@ dynamic CRT, because Skottie needs a static Skia. The exceptions are zstd, OpenS
 which stay DLLs, and the vcpkg toolchain copies them next to `drift.exe`. macOS CI uses the
 `arm64-osx-drift` and `x64-osx-drift` triplets: static libraries built for macOS 12.0, Drift's
 `CMAKE_OSX_DEPLOYMENT_TARGET`, so nothing is added to the app bundle. Homebrew still supplies Qt
-and FFmpeg on Apple Silicon.
+and FFmpeg on Apple Silicon. The AppImage lane uses `x64-linux-drift`, which keeps OpenSSL and zstd
+shared (the AppImage bundles them) and leaves Skia to `build-skia.sh`: a static FreeType, HarfBuzz
+or fontconfig inside `drift` would interpose the system copies Qt links. The triplet file has the
+details.
 
 To update versions, move `builtin-baseline` to a newer vcpkg commit, which moves every package at
 once. To move just one package, add an `overrides` entry for it. Windows and macOS CI check vcpkg
 out at the baseline commit, and their binary cache keys hash the manifest, triplets and overlay
-ports.
+ports. The same goes for the AppImage lane.
 
 `cmake/vcpkg-ports/skia/` overrides vcpkg's Skia port. It is a copy of the port at the baseline
 commit, with one change: the `gl` feature is allowed on Windows arm64, which upstream excludes
