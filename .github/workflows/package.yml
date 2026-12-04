@@ -1074,7 +1074,6 @@ jobs:
         include:
           - arch: arm64
             runner: macos-26
-            skia_target: mac-arm64
             vcpkg_triplet: arm64-osx-drift
             ort_pkg: onnxruntime.cpu.osx-arm64-1.0.0.driftpkg
             homebrew_qt: true
@@ -1083,7 +1082,6 @@ jobs:
           # instead, the way the Windows job does.
           - arch: x86_64
             runner: macos-15-intel
-            skia_target: mac-x64
             vcpkg_triplet: x64-osx-drift
             ort_pkg: onnxruntime.cpu.osx-x64-1.0.0.driftpkg
             homebrew_qt: false
@@ -1107,8 +1105,9 @@ jobs:
           HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1
         run: brew install zstd ninja ccache nasm pkgconf
 
-      # Same manifest, vcpkg checkout and mirror as the Windows jobs. The *-osx-drift triplets
-      # build static libraries for Drift's oldest macOS, so nothing is added to the bundle.
+      # Same manifest, vcpkg checkout and mirror as the Windows jobs, Skia included: the port pins
+      # the same commit build-skia.sh does. The *-osx-drift triplets build static libraries for
+      # Drift's oldest macOS, so nothing is added to the bundle.
       - name: Restore vcpkg binary cache
         id: vcpkg-cache
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
@@ -1228,22 +1227,6 @@ jobs:
       - name: Build Qt FFmpeg plugin
         if: matrix.homebrew_qt
         run: third_party/build-qt-ffmpeg-plugin.sh
-
-      # Skia for macOS is compiled here from the pinned commit (Homebrew has no Skia) and cached
-      # by script revision. HarfBuzz/ICU/FreeType are compiled in rather than taken from Homebrew,
-      # whose versions move under a pinned Skia.
-      - name: Restore Skia
-        id: skia-cache
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: third_party/prebuilt/skia/${{ matrix.skia_target }}
-          key: v2-skia-${{ matrix.skia_target }}-${{ hashFiles('third_party/build-skia.sh') }}
-
-      - name: Build Skia
-        if: steps.skia-cache.outputs.cache-hit != 'true'
-        run: |
-          JOBS="$(sysctl -n hw.ncpu)" third_party/build-skia.sh ${{ matrix.skia_target }}
-          rm -rf third_party/src
 
       - name: Restore ccache
         uses: ./.github/actions/ccache
