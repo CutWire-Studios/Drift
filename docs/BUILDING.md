@@ -86,9 +86,10 @@ packages above work just as well. The Flatpak, Arch, Nix and Docker builds never
 vcpkg does not supply the rest:
 
 - **Qt:** use the Qt online installer or aqtinstall.
-- **FFmpeg:** use the pinned build that CI uses (`FFMPEG_REPO` and `FFMPEG_TAG` in
-  `.github/workflows/package.yml`).
-- **JUCE, libremidi and SDL3:** CMake fetches them itself.
+- **FFmpeg:** use the pinned build that CI uses: `FFMPEG_TAG` in `.github/workflows/package.yml`,
+  fetched with `third_party/fetch-pinned.sh --extract ffmpeg-builds-<platform>@<tag> <dir>`.
+- **JUCE, libremidi and SDL3:** CMake fetches them itself, as archives pinned in
+  `third_party/sources.lock` (see [Pinned downloads](#pinned-downloads)).
 
 Set vcpkg up once. Use a full clone: a shallow one cannot read the baseline commit's versions.
 
@@ -135,24 +136,56 @@ that change again.
 A new package in `vcpkg.json` still needs its non-vcpkg path to keep working (`find_package` or
 pkg-config, the distro package lists above and `flake.nix`).
 
-### Download mirror
+### Pinned downloads
 
-Drift keeps a copy of every source archive and tool that vcpkg downloads in its own R2 bucket, so
-a build does not depend on the original hosts staying up or unchanged. vcpkg already checks each
-download against the SHA512 in its port; the mirror stores the files under that hash, and anyone
-can read it. Windows CI downloads from it, and you can too:
+Everything the build downloads is pinned to exact bytes, and a mismatch fails the build:
+
+- **vcpkg:** each port's SHA512, fixed by `builtin-baseline`. vcpkg's own executable is checked
+  by `bootstrap-vcpkg` against a hash in that same commit.
+- **Flatpak:** the `sha256` of each archive source and the commit of each git source.
+- **Everything else** (CMake's JUCE, libremidi, SDL3 and ONNX Runtime headers; the Skia tarball
+  and `gn`; the FFmpeg, x264, dav1d, vid.stab, zstd, OpenSSL and SoundTouch sources the Android,
+  wasm and macOS FFmpeg scripts build; the prebuilt FFmpeg CI links; linuxdeploy and the AppImage
+  runtime; ccache and Mesa on Windows CI; the Arch Linux ARM rootfs; aqtinstall and each of its
+  wheels for the Android lanes): `third_party/sources.lock`, one line per file with its
+  exact size in bytes and its SHA-512. `third_party/fetch-pinned.sh` stops a download as soon as
+  it outgrows the pinned size, then checks the size and the hash. CMake (`cmake/DriftPinned.cmake`)
+  checks both after the download, except for FetchContent, which can only check the hash.
+
+CI's third-party GitHub Actions are pinned to a commit SHA, with the release it came from in a
+comment. Not pinned by Drift: Qt (aqtinstall checks it against Qt's own hashes), the Android SDK
+and NDK, Homebrew, apt, pacman and Docker base images.
+
+To bump a file in `sources.lock`, print its new line with
+`python3 scripts/ci/mirror-sources.py pin <name@version> <url>...`, replace the old one, and run
+the deps mirror workflow (below) before merging.
+
+### Dependency mirror
+
+Drift keeps a copy of every source archive and tool that vcpkg downloads, of every file in
+`third_party/sources.lock` and of the Flatpak manifests' archive sources at
+`https://deps.cutwire.org/`, so a build does not depend on the original hosts staying up or
+unchanged. Each file is stored under its SHA512, and anyone can read it. The vcpkg CI lanes
+download only from it, `fetch-pinned.sh` and CMake try it before the upstream URLs, and you can
+use it for vcpkg too:
 
 ```bash
-export X_VCPKG_ASSET_SOURCES="x-azurl,https://vcpkg.cutwire.org/"
+export X_VCPKG_ASSET_SOURCES="x-azurl,https://deps.cutwire.org/"
 # add ";x-block-origin" to fail instead of falling back to the original URLs
 ```
 
-After a `builtin-baseline` bump, a maintainer reviews the new port versions and then runs the
-**vcpkg mirror** workflow (`.github/workflows/vcpkg-mirror.yml`) before merging. It builds the
-manifest from source on each CI platform and uploads what was downloaded. Two kinds of download
-skip the mirror: ports that fetch with git (`vcpkg_from_git`, such as Skia's googlesource
-dependencies), which are still pinned to a commit, and the `vcpkg` executable that
-`bootstrap-vcpkg` fetches.
+Each Flatpak archive source's `url` is `https://deps.cutwire.org/<sha512>`, with the upstream URLs
+in `mirror-urls` for flatpak-builder to fall back to. The Lint job
+runs `scripts/ci/mirror-sources.py check`, which fails if a Flatpak source has no mirror URL or
+the mirror lacks any pinned file.
+
+After a `builtin-baseline` bump, a new pin in `sources.lock` or a source bump in the Flatpak
+manifests, a maintainer reviews the new versions and then runs the **deps mirror** workflow
+(`.github/workflows/deps-mirror.yml`) before merging. It builds the vcpkg manifest from source on
+each CI platform, downloads and verifies the pinned and Flatpak files, and uploads everything. Some downloads skip the mirror: ports that fetch with git
+(`vcpkg_from_git`, such as Skia's googlesource dependencies) and the Flatpak manifests' git sources
+(gn, and Drift itself on Flathub), which are still pinned to a commit, and the `vcpkg` executable
+that `bootstrap-vcpkg` fetches.
 
 ## Nix
 

@@ -27,10 +27,10 @@ env:
     qtimageformats
   FETCHCONTENT_BASE_DIR: ${{ github.workspace }}/.deps
   # Same pin as package.yml: FFmpeg 7.1 gpl-shared, hosted on our CutWire-Studios/FFmpeg-Builds
-  # fork so we are not tied to BtbN's moving `latest` tag (which dropped n7.1 on 2026-08-17).
+  # fork so we are not tied to BtbN's moving `latest` tag (which dropped n7.1 on 2026-08-17), and
+  # pinned by size and SHA-512 in third_party/sources.lock.
   # The gpl variant, not lgpl: x264 and x265 are GPL, so the lgpl builds carry no H.264/H.265
   # encoder — which would leave the exporter tests with nothing to exercise.
-  FFMPEG_REPO: "CutWire-Studios/FFmpeg-Builds"
   FFMPEG_TAG: "n7.1"
 
 jobs:
@@ -231,8 +231,7 @@ jobs:
         run: |
           rm -rf "${GITHUB_WORKSPACE}/.deps/ffmpeg"
           mkdir -p "${GITHUB_WORKSPACE}/.deps/ffmpeg"
-          curl -fsSL "https://github.com/${FFMPEG_REPO}/releases/download/${FFMPEG_TAG}/ffmpeg-${FFMPEG_TAG}-linux64-gpl-shared.tar.xz" \
-            | tar -xJf - --strip-components=1 -C "${GITHUB_WORKSPACE}/.deps/ffmpeg"
+          third_party/fetch-pinned.sh --extract "ffmpeg-builds-linux64@${FFMPEG_TAG}" "${GITHUB_WORKSPACE}/.deps/ffmpeg"
           # 16 tests synthesize their clips by running the ffmpeg CLI through QProcess and QSKIP
           # when QStandardPaths::findExecutable cannot find one. The runner image ships no ffmpeg,
           # but the tarball just extracted above does — so put it on PATH rather than skipping.
@@ -343,6 +342,11 @@ jobs:
         with:
           fetch-depth: 0
 
+      # A pin that changed without the deps mirror workflow having run fails here, before any
+      # lane tries to download it.
+      - name: Check pinned downloads are on the dependency mirror
+        run: python3 scripts/ci/mirror-sources.py check
+
       - name: Install native build dependencies
         timeout-minutes: 10
         env:
@@ -415,8 +419,7 @@ jobs:
         run: |
           rm -rf "${GITHUB_WORKSPACE}/.deps/ffmpeg"
           mkdir -p "${GITHUB_WORKSPACE}/.deps/ffmpeg"
-          curl -fsSL "https://github.com/${FFMPEG_REPO}/releases/download/${FFMPEG_TAG}/ffmpeg-${FFMPEG_TAG}-linux64-gpl-shared.tar.xz" \
-            | tar -xJf - --strip-components=1 -C "${GITHUB_WORKSPACE}/.deps/ffmpeg"
+          third_party/fetch-pinned.sh --extract "ffmpeg-builds-linux64@${FFMPEG_TAG}" "${GITHUB_WORKSPACE}/.deps/ffmpeg"
 
       # clang, because the compile database is read by clang-tidy and clazy: gcc-only flags would
       # make them stop on the first file. Tests and tools are not linted, so they are not configured.
@@ -528,7 +531,7 @@ jobs:
       - name: Install vcpkg dependencies
         env:
           VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg_bincache
-          X_VCPKG_ASSET_SOURCES: x-azurl,https://vcpkg.cutwire.org/;x-block-origin
+          X_VCPKG_ASSET_SOURCES: x-azurl,https://deps.cutwire.org/;x-block-origin
         run: |
           mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE"
           baseline=$(python3 -c 'import json; print(json.load(open("vcpkg.json"))["builtin-baseline"])')
@@ -752,7 +755,7 @@ jobs:
         shell: pwsh
         env:
           VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\vcpkg_bincache
-          X_VCPKG_ASSET_SOURCES: x-azurl,https://vcpkg.cutwire.org/;x-block-origin
+          X_VCPKG_ASSET_SOURCES: x-azurl,https://deps.cutwire.org/;x-block-origin
         run: |
           New-Item -ItemType Directory -Force -Path $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
           # vcpkg itself is checked out at the manifest's builtin-baseline, so the port scripts match
@@ -784,7 +787,9 @@ jobs:
         run: |
           Remove-Item -Recurse -Force .deps\ffmpeg, .deps\ffmpeg_extracted -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Force -Path .deps\ffmpeg | Out-Null
-          Invoke-WebRequest -Uri "https://github.com/$env:FFMPEG_REPO/releases/download/$env:FFMPEG_TAG/ffmpeg-$env:FFMPEG_TAG-win64-gpl-shared.zip" -OutFile ffmpeg.zip
+          # Git Bash by full path: a bare `bash` can resolve to WSL's in System32.
+          & "$env:ProgramFiles\Git\bin\bash.exe" third_party/fetch-pinned.sh "ffmpeg-builds-win64@$env:FFMPEG_TAG" ffmpeg.zip
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           Expand-Archive -Path ffmpeg.zip -DestinationPath .deps\ffmpeg_extracted -Force
           $extractedRoot = (Get-ChildItem .deps\ffmpeg_extracted)[0].FullName
           Copy-Item -Path "$extractedRoot\*" -Destination .deps\ffmpeg -Recurse -Force
@@ -793,7 +798,8 @@ jobs:
         shell: pwsh
         run: |
           $name = "ccache-$env:CCACHE_VERSION-windows-x86_64"
-          Invoke-WebRequest -Uri "https://github.com/ccache/ccache/releases/download/v$env:CCACHE_VERSION/$name.zip" -OutFile ccache.zip
+          & "$env:ProgramFiles\Git\bin\bash.exe" third_party/fetch-pinned.sh "ccache-windows-x86_64@$env:CCACHE_VERSION" ccache.zip
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           Expand-Archive -Path ccache.zip -DestinationPath "$env:RUNNER_TEMP\ccache-bin" -Force
           Add-Content -Path $env:GITHUB_PATH -Value "$env:RUNNER_TEMP\ccache-bin\$name"
           & "$env:RUNNER_TEMP\ccache-bin\$name\ccache.exe" --version
@@ -852,7 +858,8 @@ jobs:
         shell: pwsh
         run: |
           $archive = "mesa.7z"
-          Invoke-WebRequest -Uri "https://github.com/pal1000/mesa-dist-win/releases/download/$env:MESA_WIN_VERSION/mesa3d-$env:MESA_WIN_VERSION-release-msvc.7z" -OutFile $archive
+          & "$env:ProgramFiles\Git\bin\bash.exe" third_party/fetch-pinned.sh "mesa-dist-win@$env:MESA_WIN_VERSION" $archive
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           & "$env:ProgramFiles\7-Zip\7z.exe" x $archive -omesa -y | Out-Null
           # Only the GL pair: the rest would shadow system copies the D3D11 and decode tests rely on.
           $dlls = Get-Item mesa\x64\opengl32.dll, mesa\x64\libgallium_wgl.dll

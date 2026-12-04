@@ -15,6 +15,7 @@ set(CMAKE_AUTORCC ON)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/cmake")
 include(DriftBuildSpeed)
+include(DriftPinned)
 include(DriftSanitizers)
 include(DriftLint)
 
@@ -493,7 +494,7 @@ option(DRIFT_FETCH_JUCE "Download JUCE when DRIFT_JUCE_DIR is not set" ON)
 # the source tree, which is what a relative path here can only sensibly mean.
 set(DRIFT_JUCE_DIR "" CACHE STRING
     "JUCE source tree — absolute, or relative to this file; overrides DRIFT_FETCH_JUCE")
-set(DRIFT_JUCE_TAG "8.0.15" CACHE STRING "JUCE release tag to fetch when DRIFT_JUCE_DIR is unset")
+set(DRIFT_JUCE_TAG "8.0.15" CACHE STRING "JUCE release tag to fetch when DRIFT_JUCE_DIR is unset (pinned in third_party/sources.lock)")
 
 if(DRIFT_JUCE_DIR)
     if(IS_ABSOLUTE "${DRIFT_JUCE_DIR}")
@@ -535,12 +536,8 @@ elseif(DRIFT_FETCH_JUCE)
             -DDRIFT_JUCE_MODULES_DIR=<SOURCE_DIR>/modules
             -P "${CMAKE_SOURCE_DIR}/cmake/PatchJuceWasm.cmake")
     endif()
-    FetchContent_Declare(JUCE
-        GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
-        GIT_TAG ${DRIFT_JUCE_TAG}
-        GIT_SHALLOW TRUE
-        GIT_PROGRESS TRUE
-        ${_drift_juce_patch})
+    drift_pinned_fetch_args(_drift_juce_fetch "juce@${DRIFT_JUCE_TAG}")
+    FetchContent_Declare(JUCE ${_drift_juce_fetch} ${_drift_juce_patch})
     FetchContent_MakeAvailable(JUCE)
 else()
     message(FATAL_ERROR
@@ -1298,7 +1295,7 @@ endif()
 option(DRIFT_FETCH_LIBREMIDI "Download libremidi when DRIFT_LIBREMIDI_DIR is not set" ON)
 set(DRIFT_LIBREMIDI_DIR "" CACHE STRING
     "libremidi source tree, absolute or relative to this file; overrides DRIFT_FETCH_LIBREMIDI")
-set(DRIFT_LIBREMIDI_TAG "v5.4.3" CACHE STRING "libremidi release tag to fetch when DRIFT_LIBREMIDI_DIR is unset")
+set(DRIFT_LIBREMIDI_TAG "v5.4.3" CACHE STRING "libremidi release tag to fetch when DRIFT_LIBREMIDI_DIR is unset (pinned in third_party/sources.lock)")
 
 if(NOT EMSCRIPTEN AND NOT ANDROID)
     set(LIBREMIDI_EXAMPLES OFF CACHE BOOL "" FORCE)
@@ -1332,11 +1329,8 @@ if(NOT EMSCRIPTEN AND NOT ANDROID)
     elseif(DRIFT_FETCH_LIBREMIDI)
         message(STATUS "libremidi: fetching ${DRIFT_LIBREMIDI_TAG}")
         include(FetchContent)
-        FetchContent_Declare(libremidi
-            GIT_REPOSITORY https://github.com/celtera/libremidi.git
-            GIT_TAG ${DRIFT_LIBREMIDI_TAG}
-            GIT_SHALLOW TRUE
-            GIT_PROGRESS TRUE)
+        drift_pinned_fetch_args(_drift_libremidi_fetch "libremidi@${DRIFT_LIBREMIDI_TAG}")
+        FetchContent_Declare(libremidi ${_drift_libremidi_fetch})
         FetchContent_MakeAvailable(libremidi)
         set_property(DIRECTORY "${libremidi_SOURCE_DIR}" PROPERTY EXCLUDE_FROM_ALL ON)
     else()
@@ -3228,7 +3222,7 @@ if(NOT ANDROID AND NOT EMSCRIPTEN)
     option(DRIFT_WITH_SDL "Game controller support through SDL3" ON)
     option(DRIFT_FETCH_SDL "Download SDL3 when it is not installed and DRIFT_SDL_DIR is not set" ON)
     set(DRIFT_SDL_DIR "" CACHE STRING "SDL3 source tree - absolute, or relative to this file")
-    set(DRIFT_SDL_TAG "release-3.2.0" CACHE STRING "SDL3 release tag to fetch when SDL3 is not installed")
+    set(DRIFT_SDL_TAG "release-3.2.0" CACHE STRING "SDL3 release tag to fetch when SDL3 is not installed (pinned in third_party/sources.lock)")
     if(DRIFT_WITH_SDL)
         set(_drift_sdl_target "")
         if(DRIFT_SDL_DIR)
@@ -3247,10 +3241,8 @@ if(NOT ANDROID AND NOT EMSCRIPTEN)
                 message(STATUS "SDL3: using ${SDL3_DIR}")
             elseif(DRIFT_FETCH_SDL)
                 include(FetchContent)
-                FetchContent_Declare(SDL3
-                    GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
-                    GIT_TAG ${DRIFT_SDL_TAG}
-                    GIT_SHALLOW TRUE)
+                drift_pinned_fetch_args(_drift_sdl_fetch "sdl3@${DRIFT_SDL_TAG}")
+                FetchContent_Declare(SDL3 ${_drift_sdl_fetch})
                 message(STATUS "SDL3: fetching ${DRIFT_SDL_TAG}")
             endif()
         endif()

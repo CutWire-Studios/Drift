@@ -19,7 +19,8 @@ OUT="$HERE/prebuilt/wasm"
 
 # Pinned to the same versions as build-android.sh.
 FFMPEG_TAG="n8.1.2"
-X264_TAG="stable"
+# x264 tags no releases; this is the head of its "stable" branch, pinned in sources.lock.
+X264_COMMIT="b35605ace3ddf7c1a5d67a2eb553f034aef41d55"
 ZSTD_TAG="v1.5.7"
 OPENSSL_TAG="openssl-3.6.3"
 DAV1D_TAG="1.5.4"
@@ -51,8 +52,8 @@ export CMAKE_BUILD_PARALLEL_LEVEL="$JOBS"
 
 mkdir -p "$SRC" "$OUT/include" "$OUT/lib"
 
-clone() { # clone <url> <tag> <dir>
-  [ -d "$SRC/$3" ] || git clone --depth 1 --branch "$2" "$1" "$SRC/$3"
+unpack() { # unpack <name@version> <dir>: a source pinned in sources.lock, reused across runs
+  [ -d "$SRC/$2" ] || "$HERE/fetch-pinned.sh" --extract "$1" "$SRC/$2"
 }
 
 echo "==> building for wasm (-j$JOBS, flags: $COMMON_FLAGS) into $OUT"
@@ -60,7 +61,7 @@ echo "==> building for wasm (-j$JOBS, flags: $COMMON_FLAGS) into $OUT"
 # --- x264 --------------------------------------------------------------------
 # i686-gnu only makes configure accept a 32-bit x86 host; --disable-asm keeps it from emitting any
 # x86 assembly. Threads stay on, matching -pthread.
-clone https://code.videolan.org/videolan/x264.git "$X264_TAG" x264
+unpack "x264@$X264_COMMIT" x264
 ( cd "$SRC/x264" && make distclean >/dev/null 2>&1 || true
   emconfigure ./configure --prefix="$OUT" --host=i686-gnu --enable-static --enable-pic \
       --disable-asm --disable-cli --disable-opencl \
@@ -70,7 +71,7 @@ clone https://code.videolan.org/videolan/x264.git "$X264_TAG" x264
 # --- dav1d -------------------------------------------------------------------
 # See build-android.sh: the only software AV1 decoder, picked by FFmpeg over the native hwaccel shell.
 # needs_exe_wrapper stops meson from trying to run wasm test binaries during configure.
-clone https://code.videolan.org/videolan/dav1d.git "$DAV1D_TAG" dav1d
+unpack "dav1d@$DAV1D_TAG" dav1d
 MESON_C_ARGS=""
 for f in $COMMON_FLAGS; do MESON_C_ARGS="$MESON_C_ARGS'$f', "; done
 cat > "$SRC/dav1d/cross-wasm.txt" <<EOF
@@ -105,7 +106,7 @@ sed -i 's/ -sPTHREAD_POOL_SIZE=[0-9]*//' "$OUT/lib/pkgconfig/dav1d.pc"
 
 # --- vid.stab ----------------------------------------------------------------
 # OpenMP off and CMAKE_POLICY_VERSION_MINIMUM for the same reasons as build-android.sh.
-clone https://github.com/georgmartius/vid.stab.git "$VIDSTAB_TAG" vid.stab
+unpack "vid.stab@$VIDSTAB_TAG" vid.stab
 emcmake cmake -S "$SRC/vid.stab" -B "$SRC/vid.stab/build-wasm" -G Ninja \
   -DCMAKE_INSTALL_PREFIX="$OUT" -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_C_FLAGS="$COMMON_FLAGS" -DCMAKE_CXX_FLAGS="$COMMON_FLAGS" \
@@ -120,7 +121,7 @@ cmake --build "$SRC/vid.stab/build-wasm" --target install
 # exception, from emscripten's port: the PNG decoder and compressed MOV headers need it.
 # No --disable-postproc: libpostproc was removed in FFmpeg 8.0 and configure hard-errors on it.
 # Dropped vs. Android: mediacodec, jni and the hwaccel switches (--disable-hwaccels covers them).
-clone https://git.ffmpeg.org/ffmpeg.git "$FFMPEG_TAG" ffmpeg
+unpack "ffmpeg@$FFMPEG_TAG" ffmpeg
 ( cd "$SRC/ffmpeg" && make distclean >/dev/null 2>&1 || true
   # emconfigure overwrites PKG_CONFIG_PATH/LIBDIR with its sysroot; EM_PKG_CONFIG_PATH is what it keeps.
   export EM_PKG_CONFIG_PATH="$OUT/lib/pkgconfig"
@@ -143,7 +144,7 @@ clone https://git.ffmpeg.org/ffmpeg.git "$FFMPEG_TAG" ffmpeg
 
 # --- zstd --------------------------------------------------------------------
 # .driftpkg addons and .drift project bundles.
-clone https://github.com/facebook/zstd.git "$ZSTD_TAG" zstd
+unpack "zstd@$ZSTD_TAG" zstd
 emcmake cmake -S "$SRC/zstd/build/cmake" -B "$SRC/zstd/build-wasm" -G Ninja \
   -DCMAKE_INSTALL_PREFIX="$OUT" -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_C_FLAGS="$COMMON_FLAGS" -DCMAKE_CXX_FLAGS="$COMMON_FLAGS" \
@@ -155,7 +156,7 @@ cmake --build "$SRC/zstd/build-wasm" --target install
 # Static libcrypto.a only: Ed25519 verification of .driftpkg signatures (AddonPackage.cpp). There is
 # no libssl/Qt Network TLS here — the browser owns the network. linux-generic32 because there is no
 # wasm target; no-secure-memory because the secure heap wants mmap/mprotect semantics wasm lacks.
-clone https://github.com/openssl/openssl.git "$OPENSSL_TAG" openssl
+unpack "openssl@$OPENSSL_TAG" openssl
 ( cd "$SRC/openssl" && make clean >/dev/null 2>&1 || true
   emconfigure ./Configure linux-generic32 --prefix="$OUT" --openssldir="$OUT/ssl" \
       no-asm no-shared no-dso no-engine no-tests no-ui-console no-afalgeng no-apps no-secure-memory \
@@ -168,7 +169,7 @@ clone https://github.com/openssl/openssl.git "$OPENSSL_TAG" openssl
 
 # --- SoundTouch --------------------------------------------------------------
 # Sources include <soundtouch/SoundTouch.h>; its own install puts the headers in include/soundtouch.
-clone https://codeberg.org/soundtouch/soundtouch.git "$SOUNDTOUCH_TAG" soundtouch
+unpack "soundtouch@$SOUNDTOUCH_TAG" soundtouch
 emcmake cmake -S "$SRC/soundtouch" -B "$SRC/soundtouch/build-wasm" -G Ninja \
   -DCMAKE_INSTALL_PREFIX="$OUT" -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_C_FLAGS="$COMMON_FLAGS" -DCMAKE_CXX_FLAGS="$COMMON_FLAGS" \

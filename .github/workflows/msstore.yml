@@ -33,7 +33,6 @@ env:
     qtmultimedia
     qtimageformats
   FETCHCONTENT_BASE_DIR: ${{ github.workspace }}/.deps
-  FFMPEG_REPO: "CutWire-Studios/FFmpeg-Builds"
   FFMPEG_TAG: "n7.1"
 
 jobs:
@@ -158,7 +157,7 @@ jobs:
         shell: pwsh
         env:
           VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\vcpkg_bincache
-          X_VCPKG_ASSET_SOURCES: x-azurl,https://vcpkg.cutwire.org/;x-block-origin
+          X_VCPKG_ASSET_SOURCES: x-azurl,https://deps.cutwire.org/;x-block-origin
         run: |
           New-Item -ItemType Directory -Force -Path $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
           # vcpkg itself is checked out at the manifest's builtin-baseline, so the port scripts match
@@ -190,18 +189,21 @@ jobs:
         run: |
           Remove-Item -Recurse -Force .deps\ffmpeg, .deps\ffmpeg_extracted -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Force -Path .deps\ffmpeg | Out-Null
-          Invoke-WebRequest -Uri "https://github.com/$env:FFMPEG_REPO/releases/download/$env:FFMPEG_TAG/ffmpeg-$env:FFMPEG_TAG-${{ matrix.ffmpeg_platform }}-gpl-shared.zip" -OutFile ffmpeg.zip
+          # Git Bash by full path: a bare `bash` can resolve to WSL's in System32.
+          & "$env:ProgramFiles\Git\bin\bash.exe" third_party/fetch-pinned.sh "ffmpeg-builds-${{ matrix.ffmpeg_platform }}@$env:FFMPEG_TAG" ffmpeg.zip
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           Expand-Archive -Path ffmpeg.zip -DestinationPath .deps\ffmpeg_extracted -Force
           $extractedRoot = (Get-ChildItem .deps\ffmpeg_extracted)[0].FullName
           Copy-Item -Path "$extractedRoot\*" -Destination .deps\ffmpeg -Recurse -Force
 
-      # The official zip rather than choco: pinned, and no package-feed dependency. The arm64
-      # runner gets the native build.
+      # The official zip rather than choco: pinned in third_party/sources.lock, and no package-feed
+      # dependency. The arm64 runner gets the native build.
       - name: Install ccache
         shell: pwsh
         run: |
           $name = "ccache-$env:CCACHE_VERSION-windows-${{ matrix.ccache_arch }}"
-          Invoke-WebRequest -Uri "https://github.com/ccache/ccache/releases/download/v$env:CCACHE_VERSION/$name.zip" -OutFile ccache.zip
+          & "$env:ProgramFiles\Git\bin\bash.exe" third_party/fetch-pinned.sh "ccache-windows-${{ matrix.ccache_arch }}@$env:CCACHE_VERSION" ccache.zip
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           Expand-Archive -Path ccache.zip -DestinationPath "$env:RUNNER_TEMP\ccache-bin" -Force
           Add-Content -Path $env:GITHUB_PATH -Value "$env:RUNNER_TEMP\ccache-bin\$name"
           & "$env:RUNNER_TEMP\ccache-bin\$name\ccache.exe" --version

@@ -81,8 +81,8 @@ jobs:
       # `all_os` host, which the wrapper actions address inconsistently.
       - name: Install Qt ${{ env.QT_VERSION }} (host + Android)
         run: |
-          pipx install aqtinstall
-          export PATH="$HOME/.local/bin:$PATH"
+          scripts/ci/install-aqtinstall.sh "$HOME/aqtinstall"
+          export PATH="$HOME/aqtinstall/bin:$PATH"
           aqt install-qt linux desktop "$QT_VERSION" linux_gcc_64 \
             -m $QT_ANDROID_MODULES -O "$HOME/Qt"
           aqt install-qt all_os android "$QT_VERSION" android_arm64_v8a \

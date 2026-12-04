@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Uploads every file in a vcpkg downloads directory to the R2 asset mirror, named by its SHA512:
-# the name vcpkg's x-azurl asset source asks the mirror for. Run by vcpkg-mirror.yml after a build
-# that fetched from the original URLs.
+# Uploads every file in a directory to the dependency mirror (deps.cutwire.org), named by its
+# SHA512: the name vcpkg's x-azurl asset source and the Flatpak manifests' mirror-urls ask for.
+# Run by deps-mirror.yml on vcpkg's downloads directory after a build that fetched from the
+# original URLs, and on the directory scripts/ci/mirror-sources.py fetch fills.
 #
 # An object that is already there is skipped, because its name is the hash of its contents. Files
 # that are not vcpkg assets (git archives from vcpkg_from_git) are uploaded too; nothing asks for
@@ -10,7 +11,7 @@
 # Needs R2_ENDPOINT, R2_BUCKET, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY in the environment.
 set -euo pipefail
 
-dir=${1:?usage: vcpkg-mirror-upload.sh <vcpkg downloads dir>}
+dir=${1:?usage: deps-mirror-upload.sh <dir>}
 : "${R2_ENDPOINT:?}" "${R2_BUCKET:?}" "${R2_ACCESS_KEY_ID:?}" "${R2_SECRET_ACCESS_KEY:?}"
 
 # R2 speaks S3, which curl signs itself (--aws-sigv4). The key goes in through a config on stdin

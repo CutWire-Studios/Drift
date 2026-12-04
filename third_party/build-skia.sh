@@ -51,8 +51,8 @@ OUT="${SKIA_OUT_DIR:-$HERE/prebuilt/skia/$VARIANT}"
 # Milestone 148 — the same commit vcpkg's `skia` port pins, so a vcpkg build stays a drop-in
 # alternative on Windows. Bump one milestone at a time; headers move between them.
 SKIA_MILESTONE="m148"
+# The tarball's size and SHA-512 are pinned in sources.lock as skia@<commit>.
 SKIA_COMMIT="e7c90ecca9444fe09598f1630ab7cee2c0ee027a"
-SKIA_SHA256="7b5158952ebc4e2ce8de19f036b7613e266705003469579d9e98070ead62fc3b"
 
 # Modules Drift links. Order is dependency order (dependents first) because static archives are
 # resolved left to right; FindSkia writes them into the imported target in this order.
@@ -72,11 +72,6 @@ SKIA_TARGETS=(
 mkdir -p "$SRC" "$OUT"
 JOBS="${JOBS:-3}"
 
-sha256() {
-  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1
-  else shasum -a 256 "$1" | cut -d' ' -f1; fi
-}
-
 # --- source ------------------------------------------------------------------
 if [ -n "${SKIA_SRC_DIR:-}" ]; then
   SKIA_SRC="$SKIA_SRC_DIR"
@@ -85,19 +80,29 @@ else
   SKIA_SRC="$SRC/skia-$SKIA_COMMIT"
   if [ ! -f "$SKIA_SRC/BUILD.gn" ]; then
     TARBALL="$SRC/skia-$SKIA_COMMIT.tar.gz"
-    [ -f "$TARBALL" ] || curl -fL --retry 3 -o "$TARBALL" \
-        "https://github.com/google/skia/archive/$SKIA_COMMIT.tar.gz"
-    [ "$(sha256 "$TARBALL")" = "$SKIA_SHA256" ] || { echo "checksum mismatch for $TARBALL" >&2; exit 1; }
+    "$HERE/fetch-pinned.sh" "skia@$SKIA_COMMIT" "$TARBALL"
     tar -xzf "$TARBALL" -C "$SRC"
   fi
 fi
 
-# gn is not packaged on every distro; Skia's fetch-gn downloads the exact binary its BUILD files
-# were written for. A system gn wins when present (Flatpak builds it as its own module).
+# gn is not packaged on every distro, so the exact build Skia's bin/fetch-gn names is used. Not
+# through fetch-gn itself: it downloads by git revision from chrome-infra-packages and checks
+# nothing, so the same build is pinned in sources.lock instead, under the revision fetch-gn reads
+# (a Skia bump that moves it fails here until the new one is pinned). A system gn wins when
+# present (Flatpak builds it as its own module).
 if command -v gn >/dev/null 2>&1; then
   GN="$(command -v gn)"
 else
-  [ -x "$SKIA_SRC/bin/gn" ] || ( cd "$SKIA_SRC" && python3 bin/fetch-gn )
+  if [ ! -x "$SKIA_SRC/bin/gn" ]; then
+    GN_REV="$(sed -n "s/^ *rev = '\([0-9a-f]*\)'$/\1/p" "$SKIA_SRC/bin/fetch-gn")"
+    case "$(uname -s)" in Darwin) GN_OS=mac ;; *) GN_OS=linux ;; esac
+    case "$(uname -m)" in x86_64|amd64) GN_CPU=amd64 ;; aarch64|arm64) GN_CPU=arm64 ;; *) GN_CPU="$(uname -m)" ;; esac
+    "$HERE/fetch-pinned.sh" "gn-$GN_OS-$GN_CPU@$GN_REV" "$SKIA_SRC/bin/gn.zip"
+    python3 -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extract("gn", sys.argv[2])' \
+      "$SKIA_SRC/bin/gn.zip" "$SKIA_SRC/bin"
+    chmod +x "$SKIA_SRC/bin/gn"
+    rm "$SKIA_SRC/bin/gn.zip"
+  fi
   GN="$SKIA_SRC/bin/gn"
 fi
 

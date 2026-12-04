@@ -40,6 +40,11 @@ cleanup:
   - "*.a"
   - "*.la"
 
+# Every archive source is downloaded from https://deps.cutwire.org/<its sha512>, Drift's
+# dependency mirror, with the upstream URLs as mirror-urls for flatpak-builder to fall back to.
+# The mirror URL has no file extension, hence the explicit archive-type. After adding or bumping
+# one, put the new sha512 in its url and run the deps mirror workflow; CI's
+# scripts/ci/mirror-sources.py check fails until the mirror has it.
 modules:
   - shared-modules/lua5.4/lua-5.4.json
 
@@ -56,7 +61,9 @@ modules:
       # The GitHub release tarballs are gone (404); the Android AAR on Maven Central carries the
       # same release's headers, which are identical on every architecture.
       - type: archive
-        url: https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.27.0/onnxruntime-android-1.27.0.aar
+        url: https://deps.cutwire.org/60af6212abc36d38c276940e181ee4fa0eb8b9df03a69f0a4b62236b9dc7d727aa3e80ff7dfb9d586408b256a577253e4893a1245dae9f692ea2574368ec67d5
+        mirror-urls:
+          - https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.27.0/onnxruntime-android-1.27.0.aar
         sha256: 077dec5e2d821234c7dc0aba584bec8f999854b546c754cab93a90741c56fbeb
         archive-type: zip
         strip-components: 0
@@ -73,7 +80,10 @@ modules:
       - /bin
     sources:
       - type: archive
-        url: https://github.com/numactl/numactl/releases/download/v2.0.19/numactl-2.0.19.tar.gz
+        url: https://deps.cutwire.org/484b7001e7b4efa32784353e937857e83cf62abbfab92a51cc8573cb49104a1084ffcefd8c5fb66cd389d08eaf201568bbca800cab7a48c42fcdf4397d4d10dc
+        mirror-urls:
+          - https://github.com/numactl/numactl/releases/download/v2.0.19/numactl-2.0.19.tar.gz
+        archive-type: tar-gzip
         sha256: f2672a0381cb59196e9c246bf8bcc43d5568bc457700a697f1a1df762b9af884
 
   # Pitch shifting for the voice effects. Not in org.kde.Platform, so it is built here; the app
@@ -90,13 +100,15 @@ modules:
       - -DCMAKE_INSTALL_LIBDIR=lib
     sources:
       # Upstream's own release tarball rather than the Codeberg git repo: Codeberg 403s clones
-      # from CI runner IP ranges. Byte-identical to the 2.4.1 tag's tree. Fetched from our
-      # mirror first: www.surina.net times out from CI often enough to fail builds, and the
-      # sha256 is upstream's either way.
+      # from CI runner IP ranges. Byte-identical to the 2.4.1 tag's tree. Our GitHub copy comes
+      # before www.surina.net, which times out from CI often enough to fail builds; the sha256 is
+      # upstream's either way.
       - type: archive
-        url: https://github.com/CutWire-Studios/SoundTouch-Builds/releases/download/2.4.1/soundtouch-2.4.1.tar.gz
+        url: https://deps.cutwire.org/2b0293f6cd3dfff4de66a71c01c9278af53df50a90f6ef81701559bc4bb87ab509870e515b534971047eac0c2ff94c33ff480b39d5ae2ca0b8001a0977da2cfa
         mirror-urls:
+          - https://github.com/CutWire-Studios/SoundTouch-Builds/releases/download/2.4.1/soundtouch-2.4.1.tar.gz
           - https://www.surina.net/soundtouch/soundtouch-2.4.1.tar.gz
+        archive-type: tar-gzip
         sha256: e07abf20ce8f95850c280132e1f61ad400fc1f4011b7fac698a503de6aab6733
 
   # Skia's build generator. Not in the SDK and has no release tarballs, so it is built from source
@@ -159,14 +171,22 @@ modules:
         tag: v0.9.4
         commit: "0000000000000000000000000000000000000000"
       # Audio effect DSP. Only juce_dsp and its dependencies are compiled; nothing GUI-facing.
-      - type: git
-        url: https://github.com/juce-framework/JUCE.git
-        tag: 8.0.15
-        commit: 91ad83ae34a81e0833b1a2b0866f54846370ae53
+      # The tag's tarball rather than a git clone, so it can come from the mirror too. JUCE has no
+      # .gitattributes, so the archive holds exactly the tag's tree.
+      - type: archive
+        url: https://deps.cutwire.org/b5408de3ac09db83200783e6410ed771c1ac5794625b48fb4c213ea586bb42cb9a2dd37a5bb20aed4cf6341c35493e1c993416ab3485d4c349af483465c674a1
+        mirror-urls:
+          - https://github.com/juce-framework/JUCE/archive/refs/tags/8.0.15.tar.gz
+        archive-type: tar-gzip
+        sha256: 0eafd736286c6e7bb6958d79fce18d42cb654b8e231890d327b7cece379bd156
         dest: juce
       # Skia at the commit third_party/build-skia.sh pins, unpacked where the script looks for it so
-      # it never reaches for the network. Keep url, sha256 and dest in step with the script.
+      # it never reaches for the network. Keep the URLs and dest in step with the script and skia@ in
+      # third_party/sources.lock.
       - type: archive
-        url: https://github.com/google/skia/archive/e7c90ecca9444fe09598f1630ab7cee2c0ee027a.tar.gz
+        url: https://deps.cutwire.org/f52286fcac1d1b2b45046d7df72cee384b664f0b512c4b4a76bca743747f2113fef6991059b4e71ad804d0209103003ba0f01aa90afac786de20a52e8484018d
+        mirror-urls:
+          - https://github.com/google/skia/archive/e7c90ecca9444fe09598f1630ab7cee2c0ee027a.tar.gz
+        archive-type: tar-gzip
         sha256: 7b5158952ebc4e2ce8de19f036b7613e266705003469579d9e98070ead62fc3b
         dest: third_party/src/skia-e7c90ecca9444fe09598f1630ab7cee2c0ee027a

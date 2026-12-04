@@ -31,7 +31,7 @@ makedepends=('cmake' 'ninja' 'git' 'pkgconf' 'qt6-tools' 'xorg-server-xvfb' 'cla
 # Defaults to the tagged release; CI overrides _commit (e.g. to $GITHUB_SHA)
 # to build the exact commit that triggered the workflow instead.
 _commit="${_commit:-v$pkgver}"
-# Must match SKIA_COMMIT / SKIA_SHA256 in third_party/build-skia.sh; the script is handed this
+# Must match SKIA_COMMIT in third_party/build-skia.sh (skia@ in sources.lock); the script is handed this
 # extracted tree so it never downloads anything during build().
 _skia_commit=e7c90ecca9444fe09598f1630ab7cee2c0ee027a
 source=("$pkgname::git+https://github.com/CutWire-Studios/Drift.git#commit=$_commit"

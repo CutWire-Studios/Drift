@@ -29,7 +29,8 @@ FFMPEG_TAG="${FFMPEG_TAG:-n7.1}"
 OUT="${OUT_DIR:-$HERE/prebuilt/ffmpeg/macos-$(uname -m)}"
 JOBS="${JOBS:-$(sysctl -n hw.ncpu)}"
 
-X264_TAG="stable"
+# x264 tags no releases; this is the head of its "stable" branch, pinned in sources.lock.
+X264_COMMIT="b35605ace3ddf7c1a5d67a2eb553f034aef41d55"
 DAV1D_TAG="1.5.4"
 VIDSTAB_TAG="v1.1.1"
 
@@ -48,18 +49,18 @@ SRC="$WORK/src"
 DEPS="$WORK/deps"
 mkdir -p "$SRC" "$DEPS"
 
-clone() { # clone <url> <tag> <dir>
-  git clone --depth 1 --branch "$2" "$1" "$SRC/$3"
+unpack() { # unpack <name@version> <dir>: a source pinned in sources.lock
+  "$HERE/fetch-pinned.sh" --extract "$1" "$SRC/$2"
 }
 
 # --- x264 --------------------------------------------------------------------
-clone https://code.videolan.org/videolan/x264.git "$X264_TAG" x264
+unpack "x264@$X264_COMMIT" x264
 ( cd "$SRC/x264"
   ./configure --prefix="$DEPS" --enable-static --enable-pic --disable-cli --disable-opencl
   make -j"$JOBS" && make install )
 
 # --- dav1d -------------------------------------------------------------------
-clone https://code.videolan.org/videolan/dav1d.git "$DAV1D_TAG" dav1d
+unpack "dav1d@$DAV1D_TAG" dav1d
 meson setup "$SRC/dav1d/build" "$SRC/dav1d" \
   --prefix="$DEPS" --libdir=lib --buildtype=release --default-library=static \
   -Denable_tools=false -Denable_tests=false
@@ -68,7 +69,7 @@ ninja -C "$SRC/dav1d/build" install
 # --- vid.stab ----------------------------------------------------------------
 # OpenMP off: Apple clang has no libomp, and the filter runs on a worker thread anyway.
 # CMAKE_POLICY_VERSION_MINIMUM because its CMakeLists still asks for 2.8, which CMake 4 rejects.
-clone https://github.com/georgmartius/vid.stab.git "$VIDSTAB_TAG" vid.stab
+unpack "vid.stab@$VIDSTAB_TAG" vid.stab
 cmake -S "$SRC/vid.stab" -B "$SRC/vid.stab/build" -G Ninja \
   -DCMAKE_INSTALL_PREFIX="$DEPS" -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
@@ -81,7 +82,7 @@ cmake --build "$SRC/vid.stab/build" --target install
 # on the programs is for bin/ffmpeg, which the tests run straight out of OUT.
 # --pkg-config-flags=--static pulls in the static dependencies' private libraries (libc++ for
 # vid.stab, pthread for dav1d) when they are linked into the dylibs.
-clone https://git.ffmpeg.org/ffmpeg.git "$FFMPEG_TAG" ffmpeg
+unpack "ffmpeg@$FFMPEG_TAG" ffmpeg
 rm -rf "$OUT"
 ( cd "$SRC/ffmpeg"
   PKG_CONFIG_LIBDIR="$DEPS/lib/pkgconfig" ./configure \

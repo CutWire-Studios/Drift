@@ -78,12 +78,12 @@ env:
   #
   # Hosted on CutWire-Studios/FFmpeg-Builds rather than BtbN's moving `latest` tag: BtbN dropped
   # n7.1 from latest on 2026-08-17 (they now ship n8.1 / n9.0), and their dated autobuild tags are
-  # deleted after ~2 weeks. The n7.1 release on our fork is a stable URL for this soversion.
+  # deleted after ~2 weeks. The n7.1 release on our fork is a stable URL for this soversion, and
+  # third_party/sources.lock pins each asset's size and SHA-512.
   #
   # The gpl variant, not lgpl: x264 and x265 are GPL, so the lgpl builds carry no H.264/H.265
   # encoder at all — which leaves the default export settings unencodable and MatteWriter with
   # nothing to write a matte with. Drift is GPLv3 (see LICENSE), so linking them is fine.
-  FFMPEG_REPO: "CutWire-Studios/FFmpeg-Builds"
   FFMPEG_TAG: "n7.1"
 
 jobs:
@@ -369,8 +369,7 @@ jobs:
         run: |
           rm -rf "${GITHUB_WORKSPACE}/.deps/ffmpeg"
           mkdir -p "${GITHUB_WORKSPACE}/.deps/ffmpeg"
-          curl -fsSL "https://github.com/${FFMPEG_REPO}/releases/download/${FFMPEG_TAG}/ffmpeg-${FFMPEG_TAG}-${{ matrix.ffmpeg_platform }}-gpl-shared.tar.xz" \
-            | tar -xJf - --strip-components=1 -C "${GITHUB_WORKSPACE}/.deps/ffmpeg"
+          third_party/fetch-pinned.sh --extract "ffmpeg-builds-${{ matrix.ffmpeg_platform }}@${FFMPEG_TAG}" "${GITHUB_WORKSPACE}/.deps/ffmpeg"
 
       - name: Restore ccache
         uses: ./.github/actions/ccache
@@ -494,8 +493,13 @@ jobs:
       - name: Build AppImage
         shell: bash
         run: |
-          wget -q https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-${{ matrix.arch }}.AppImage -O linuxdeploy.AppImage
-          wget -q https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-${{ matrix.arch }}.AppImage -O linuxdeploy-plugin-qt.AppImage
+          # linuxdeploy only publishes moving "continuous" builds, so the ones used here are pinned
+          # in third_party/sources.lock (the mirror keeps them after upstream replaces them). So
+          # is the AppImage runtime: appimagetool would otherwise download the current
+          # type2-runtime itself, and that runtime is the start of every AppImage shipped.
+          third_party/fetch-pinned.sh linuxdeploy-${{ matrix.arch }} linuxdeploy.AppImage
+          third_party/fetch-pinned.sh linuxdeploy-plugin-qt-${{ matrix.arch }} linuxdeploy-plugin-qt.AppImage
+          third_party/fetch-pinned.sh appimage-runtime-${{ matrix.arch }} appimage-runtime
           chmod +x linuxdeploy.AppImage linuxdeploy-plugin-qt.AppImage
           # The arm64 runner image is not guaranteed to have libfuse2, which the tool AppImages
           # need to mount themselves.
@@ -533,6 +537,7 @@ jobs:
           #
           # The -l lines are libraries dlopened by soname, so linuxdeploy sees no NEEDED entry
           # to follow: OpenSSL is Qt's ossl TLS backend — without it the AppImage ships the
+          export LDAI_RUNTIME_FILE="${PWD}/appimage-runtime"
           # cert-only backend and addon downloads have no HTTPS.
           #
           # libva is deliberately NOT bundled, and must not be re-added. AppRun puts usr/lib on
@@ -673,10 +678,10 @@ jobs:
         shell: pwsh
         env:
           VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\vcpkg_bincache
-          # Source archives and tools come only from the project's R2 mirror (vcpkg-mirror.yml fills
+          # Source archives and tools come only from the dependency mirror (deps-mirror.yml fills
           # it), named by SHA512; x-block-origin turns a missing file into an error rather than a
           # download from the original URL.
-          X_VCPKG_ASSET_SOURCES: x-azurl,https://vcpkg.cutwire.org/;x-block-origin
+          X_VCPKG_ASSET_SOURCES: x-azurl,https://deps.cutwire.org/;x-block-origin
         run: |
           New-Item -ItemType Directory -Force -Path $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
           # vcpkg itself is checked out at the manifest's builtin-baseline, so the port scripts match
@@ -712,18 +717,21 @@ jobs:
         run: |
           Remove-Item -Recurse -Force .deps\ffmpeg, .deps\ffmpeg_extracted -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Force -Path .deps\ffmpeg | Out-Null
-          Invoke-WebRequest -Uri "https://github.com/$env:FFMPEG_REPO/releases/download/$env:FFMPEG_TAG/ffmpeg-$env:FFMPEG_TAG-${{ matrix.ffmpeg_platform }}-gpl-shared.zip" -OutFile ffmpeg.zip
+          # Git Bash by full path: a bare `bash` can resolve to WSL's in System32.
+          & "$env:ProgramFiles\Git\bin\bash.exe" third_party/fetch-pinned.sh "ffmpeg-builds-${{ matrix.ffmpeg_platform }}@$env:FFMPEG_TAG" ffmpeg.zip
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           Expand-Archive -Path ffmpeg.zip -DestinationPath .deps\ffmpeg_extracted -Force
           $extractedRoot = (Get-ChildItem .deps\ffmpeg_extracted)[0].FullName
           Copy-Item -Path "$extractedRoot\*" -Destination .deps\ffmpeg -Recurse -Force
 
-      # The official zip rather than choco: pinned, and no package-feed dependency. The arm64
-      # runner gets the native build.
+      # The official zip rather than choco: pinned in third_party/sources.lock, and no package-feed
+      # dependency. The arm64 runner gets the native build.
       - name: Install ccache
         shell: pwsh
         run: |
           $name = "ccache-$env:CCACHE_VERSION-windows-${{ matrix.ccache_arch }}"
-          Invoke-WebRequest -Uri "https://github.com/ccache/ccache/releases/download/v$env:CCACHE_VERSION/$name.zip" -OutFile ccache.zip
+          & "$env:ProgramFiles\Git\bin\bash.exe" third_party/fetch-pinned.sh "ccache-windows-${{ matrix.ccache_arch }}@$env:CCACHE_VERSION" ccache.zip
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           Expand-Archive -Path ccache.zip -DestinationPath "$env:RUNNER_TEMP\ccache-bin" -Force
           Add-Content -Path $env:GITHUB_PATH -Value "$env:RUNNER_TEMP\ccache-bin\$name"
           & "$env:RUNNER_TEMP\ccache-bin\$name\ccache.exe" --version
@@ -804,7 +812,8 @@ jobs:
           MESA_WIN_VERSION: "26.2.4"
         run: |
           $archive = "mesa.7z"
-          Invoke-WebRequest -Uri "https://github.com/pal1000/mesa-dist-win/releases/download/$env:MESA_WIN_VERSION/mesa3d-$env:MESA_WIN_VERSION-release-msvc.7z" -OutFile $archive
+          & "$env:ProgramFiles\Git\bin\bash.exe" third_party/fetch-pinned.sh "mesa-dist-win@$env:MESA_WIN_VERSION" $archive
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           & "$env:ProgramFiles\7-Zip\7z.exe" x $archive -omesa -y | Out-Null
           # Only the GL pair: the archive also carries d3d10warp.dll, va.dll and EGL/GLES, which
           # would shadow the system copies the D3D11 and decode tests rely on.
@@ -1112,7 +1121,7 @@ jobs:
       - name: Install vcpkg dependencies
         env:
           VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg_bincache
-          X_VCPKG_ASSET_SOURCES: x-azurl,https://vcpkg.cutwire.org/;x-block-origin
+          X_VCPKG_ASSET_SOURCES: x-azurl,https://deps.cutwire.org/;x-block-origin
         run: |
           mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE"
           baseline=$(python3 -c 'import json; print(json.load(open("vcpkg.json"))["builtin-baseline"])')
@@ -1458,8 +1467,11 @@ jobs:
         if: matrix.arch == 'aarch64'
         shell: bash
         run: |
-          curl -fsSL http://os.archlinuxarm.org/os/ArchLinuxARM-aarch64-latest.tar.gz \
-            | docker import - archlinuxarm
+          # Upstream only publishes a moving "latest" (over plain HTTP); the build used here is pinned
+          # in third_party/sources.lock.
+          third_party/fetch-pinned.sh archlinuxarm-aarch64-rootfs "${RUNNER_TEMP}/archlinuxarm.tar.gz"
+          docker import "${RUNNER_TEMP}/archlinuxarm.tar.gz" archlinuxarm
+          rm "${RUNNER_TEMP}/archlinuxarm.tar.gz"
           docker run -d --name "${CI_CONTAINER}" \
             -v "$(dirname "${RUNNER_WORKSPACE}"):$(dirname "${RUNNER_WORKSPACE}")" \
             archlinuxarm sleep infinity
@@ -1761,8 +1773,8 @@ jobs:
 
       - name: Install Qt ${{ env.QT_ANDROID_VERSION }} (host + Android)
         run: |
-          pipx install aqtinstall
-          export PATH="$HOME/.local/bin:$PATH"
+          scripts/ci/install-aqtinstall.sh "$HOME/aqtinstall"
+          export PATH="$HOME/aqtinstall/bin:$PATH"
           aqt install-qt linux desktop "$QT_ANDROID_VERSION" linux_gcc_64 \
             -m $QT_ANDROID_MODULES -O "$HOME/Qt"
           aqt install-qt all_os android "$QT_ANDROID_VERSION" "${{ matrix.qt_arch }}" \

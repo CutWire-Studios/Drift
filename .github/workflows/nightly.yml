@@ -363,7 +363,6 @@ jobs:
     env:
       QT_VERSION: "6.11.1"
       FETCHCONTENT_BASE_DIR: ${{ github.workspace }}/.deps
-      FFMPEG_REPO: "CutWire-Studios/FFmpeg-Builds"
       FFMPEG_TAG: "n7.1"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -468,8 +467,7 @@ jobs:
         run: |
           rm -rf "${GITHUB_WORKSPACE}/.deps/ffmpeg"
           mkdir -p "${GITHUB_WORKSPACE}/.deps/ffmpeg"
-          curl -fsSL "https://github.com/${FFMPEG_REPO}/releases/download/${FFMPEG_TAG}/ffmpeg-${FFMPEG_TAG}-linux64-gpl-shared.tar.xz" \
-            | tar -xJf - --strip-components=1 -C "${GITHUB_WORKSPACE}/.deps/ffmpeg"
+          third_party/fetch-pinned.sh --extract "ffmpeg-builds-linux64@${FFMPEG_TAG}" "${GITHUB_WORKSPACE}/.deps/ffmpeg"
           echo "${GITHUB_WORKSPACE}/.deps/ffmpeg/bin" >> "${GITHUB_PATH}"
 
       - name: Configure

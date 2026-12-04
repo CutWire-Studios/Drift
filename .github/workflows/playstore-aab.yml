@@ -142,8 +142,8 @@ jobs:
       # `all_os` host, which the wrapper actions address inconsistently.
       - name: Install Qt ${{ env.QT_ANDROID_VERSION }} (host + every Android ABI)
         run: |
-          pipx install aqtinstall
-          export PATH="$HOME/.local/bin:$PATH"
+          scripts/ci/install-aqtinstall.sh "$HOME/aqtinstall"
+          export PATH="$HOME/aqtinstall/bin:$PATH"
           aqt install-qt linux desktop "$QT_ANDROID_VERSION" linux_gcc_64 \
             -m $QT_ANDROID_MODULES -O "$HOME/Qt"
           for arch in android_arm64_v8a android_armv7 android_x86_64; do
