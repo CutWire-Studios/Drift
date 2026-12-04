@@ -300,6 +300,7 @@ private slots:
     void zipTruncatedDeflateTerminates();
     void kdenliveIgnoresOutOfRangeFrameRate();
     void kdenliveIgnoresOutOfRangeWarpSpeed();
+    void otioIgnoresOutOfRangeTimes();
     void zipRejectsCentralDirectoryPastEnd();
 };
 
@@ -3113,6 +3114,43 @@ void CoreTest::kdenliveIgnoresOutOfRangeWarpSpeed()
     QCOMPARE(clip.srcIn, drift::TimeUs(0));
     QCOMPARE(clip.srcOut, clip.timelineDuration);
     QCOMPARE(clip.timelineDuration, drift::TimeUs(2000000));
+}
+
+void CoreTest::otioIgnoresOutOfRangeTimes()
+{
+    // Each duration (~9.2e18 us) fits in TimeUs, but the timeline position after two of them
+    // overflowed and the next clip started at a negative time.
+    const QByteArray json = R"({
+      "OTIO_SCHEMA": "Timeline.1", "name": "t",
+      "global_start_time": {"OTIO_SCHEMA": "RationalTime.1", "rate": 24, "value": 0},
+      "tracks": {"OTIO_SCHEMA": "Stack.1", "children": [
+        {"OTIO_SCHEMA": "Track.1", "kind": "Video", "children": [
+          {"OTIO_SCHEMA": "Clip.1", "name": "huge1",
+           "source_range": {"start_time": {"value": 0, "rate": 24}, "duration": {"value": 2.2e14, "rate": 24}},
+           "media_reference": {"OTIO_SCHEMA": "ExternalReference.1", "target_url": "/tmp/a.mp4"}},
+          {"OTIO_SCHEMA": "Clip.1", "name": "huge2",
+           "source_range": {"start_time": {"value": 0, "rate": 24}, "duration": {"value": 2.2e14, "rate": 24}},
+           "media_reference": {"OTIO_SCHEMA": "ExternalReference.1", "target_url": "/tmp/a.mp4"}},
+          {"OTIO_SCHEMA": "Clip.1", "name": "ok",
+           "source_range": {"start_time": {"value": 0, "rate": 24}, "duration": {"value": 24, "rate": 24}},
+           "media_reference": {"OTIO_SCHEMA": "ExternalReference.1", "target_url": "/tmp/a.mp4"}}
+        ]}
+      ]}
+    })";
+    const auto proj = drift::otio::readProjectData(json, QString(), nullptr);
+    QVERIFY2(proj.has_value(), proj ? "" : qPrintable(proj.error()));
+    bool sawOk = false;
+    for (const drift::Track &track : proj->tracks()) {
+        for (const drift::Clip &clip : track.clips) {
+            QVERIFY(clip.timelineStart >= 0);
+            QVERIFY(clip.timelineDuration >= 0);
+            if (clip.name == QStringLiteral("ok")) {
+                QCOMPARE(clip.timelineDuration, drift::TimeUs(1000000));
+                sawOk = true;
+            }
+        }
+    }
+    QVERIFY(sawOk);
 }
 
 void CoreTest::zipRejectsCentralDirectoryPastEnd()

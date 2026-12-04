@@ -70,7 +70,10 @@ TimeUs parseRationalTime(const QJsonObject &obj, double fallbackRate)
     double rate = obj.value(QStringLiteral("rate")).toDouble();
     if (rate <= 0.0)
         rate = fallbackRate > 0.0 ? fallbackRate : 24.0;
-    return static_cast<TimeUs>(llround((val / rate) * 1000000.0));
+    // A time beyond ~115 days (the KdenliveReader/VegasReader bound) is garbage; llround would
+    // return INT64_MIN for it and the clip sums after it would overflow.
+    const double us = (val / rate) * 1000000.0;
+    return std::abs(us) <= 1e13 ? static_cast<TimeUs>(llround(us)) : 0;
 }
 
 const QStringList &audioExtensions()
