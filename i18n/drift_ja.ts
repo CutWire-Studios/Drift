@@ -17,11 +17,11 @@
     </message>
     <message>
         <source>Version %1</source>
-        <translation>Version %1</translation>
+        <translation>バージョン %1</translation>
     </message>
     <message>
         <source>Open-source video editor by CutWire Studios.</source>
-        <translation>CutWire Studios によるオープンソースの動画編集ソフト。</translation>
+        <translation>CutWire Studios によるオープンソースのビデオ編集ソフト。</translation>
     </message>
     <message>
         <source>Licensed under GPLv3. Copyright © CutWire Studios.</source>
@@ -48,7 +48,7 @@
     </message>
     <message>
         <source>&quot;%1&quot; couldn&apos;t run this feature. Pick a different AI engine, then try again.</source>
-        <translation>「%1」でこの機能を実行できませんでした。別の AI エンジンを選択して、もう一度お試しください。</translation>
+        <translation>「%1」でこの機能を実行できませんでした。別の AI エンジンを選択して、もう一度試してください。</translation>
     </message>
 </context>
 <context>
@@ -181,7 +181,7 @@
     </message>
     <message>
         <source>Copy the setup for the assistant you use. You only need one.</source>
-        <translation>使用するアシスタントのセットアップをコピーしてください。いずれか 1つで十分です。</translation>
+        <translation>使用するアシスタントのセットアップをコピーしてください。いずれか 1 つで十分です。</translation>
     </message>
     <message>
         <source>Copy for Cursor</source>
@@ -209,7 +209,7 @@
     </message>
     <message>
         <source>Paste that into the assistant. To help it use this editor, copy the how-to next and paste it into the chat.</source>
-        <translation>それをアシスタントに貼り付けてください。このエディターの使い方をアシスタントに教えるには、次にある使い方をコピーしてチャットに貼り付けてください。</translation>
+        <translation>それをアシスタントに貼り付けてください。このエディタの使い方をアシスタントに教えるには、次にある使い方をコピーしてチャットに貼り付けてください。</translation>
     </message>
     <message>
         <source>Copy a how-to for the agent</source>
@@ -253,7 +253,7 @@
     </message>
     <message>
         <source>Let Cursor or Claude edit this project for you — add clips, change the timeline, and check how it looks. Only programs on this device. Off by default each time you open Drift, unless you turn on “Start agent on startup” below; turn it off here when you finish. The key stays the same between sessions, so a setup you pasted once keeps working.</source>
-        <translation>CursorやClaudeにこのプロジェクトの編集 (クリップの追加、タイムラインの変更、プレビュー確認など) を任せることができます。対象となるのは、このデバイス上のプログラムのみです。Drift を起動するたびにデフォルトでオフになりますが、以下の「起動時にエージェントを開始」を有効にしている場合は例外です。作業終了時には、ここでオフにしてください。キーはセッション間でも保持されるため、一度貼り付けた設定は引き続き機能します。</translation>
+        <translation>Cursor や Claude にこのプロジェクトの編集 (クリップの追加、タイムラインの変更、プレビュー確認など) を任せることができます。対象となるのは、このデバイス上のプログラムのみです。Drift を起動するたびにデフォルトでオフになりますが、以下の「起動時にエージェントを開始」を有効にしている場合は例外です。作業終了時には、ここでオフにしてください。キーはセッション間でも保持されるため、一度貼り付けた設定は引き続き機能します。</translation>
     </message>
 </context>
 <context>
@@ -361,7 +361,7 @@
     </message>
     <message>
         <source>Stock photos, video and audio</source>
-        <translation>ストックフォト、動画、音声</translation>
+        <translation>ストックフォト、ビデオ、オーディオ</translation>
     </message>
     <message>
         <source>Text</source>
@@ -425,7 +425,7 @@
     </message>
     <message>
         <source>Cut a shape or a subject out of the selected clip</source>
-        <translation>選択したクリップから図形または被写体を切り取り</translation>
+        <translation>選択したクリップから図形または被写体を切り抜き</translation>
     </message>
     <message>
         <source>Transform layer</source>
@@ -573,7 +573,7 @@
     </message>
     <message>
         <source>The image is added on a new bottom track for the length of the video, scaled to fill the frame.</source>
-        <translation>画像は動画の長さ分、新しい最下部のトラックに追加され、フレームを埋めるように拡大縮小されます。</translation>
+        <translation>画像はビデオの長さ分、新しい最下部のトラックに追加され、フレームを埋めるように拡大縮小されます。</translation>
     </message>
 </context>
 <context>
@@ -662,7 +662,7 @@
     </message>
     <message>
         <source>Crop</source>
-        <translation>切り抜き</translation>
+        <translation>クロップ</translation>
     </message>
     <message>
         <source>Background</source>
@@ -881,7 +881,7 @@
     </message>
     <message>
         <source>Crop</source>
-        <translation>切り抜き</translation>
+        <translation>クロップ</translation>
     </message>
     <message>
         <source>Background</source>
@@ -1005,7 +1005,7 @@
     </message>
     <message>
         <source>Create an empty timeline and open it</source>
-        <translation></translation>
+        <translation>空のタイムラインを作成して開く</translation>
     </message>
 </context>
 <context>
@@ -1100,7 +1100,7 @@
     </message>
     <message>
         <source>Crop</source>
-        <translation>切り抜き</translation>
+        <translation>クロップ</translation>
     </message>
     <message>
         <source>Trim</source>
@@ -1120,7 +1120,7 @@
     </message>
     <message>
         <source>Recent projects</source>
-        <translation>最近のプロジェクト</translation>
+        <translation>最近使ったプロジェクト</translation>
     </message>
     <message>
         <source>See all</source>
@@ -1252,15 +1252,15 @@
     </message>
     <message>
         <source>Pick a video or image to crop.</source>
-        <translation>切り抜く動画または画像を選択してください。</translation>
+        <translation>クロップするビデオまたは画像を選択してください。</translation>
     </message>
     <message>
         <source>Pick a video or audio file to trim.</source>
-        <translation>トリムする動画またはオーディオファイルを選択してください。</translation>
+        <translation>トリムするビデオまたはオーディオファイルを選択してください。</translation>
     </message>
     <message>
         <source>Video length</source>
-        <translation>動画の長さ</translation>
+        <translation>ビデオの長さ</translation>
     </message>
     <message>
         <source>Export</source>
@@ -1304,7 +1304,7 @@
     </message>
     <message>
         <source>Couldn&apos;t create the shareable copy: %1</source>
-        <translation>共有可能なコピーを作成できませんでした : %1</translation>
+        <translation>共有可能なコピーを作成できませんでした: %1</translation>
     </message>
     <message>
         <source>Settings</source>
@@ -1316,7 +1316,7 @@
     </message>
     <message>
         <source>Couldn’t create captions: %1</source>
-        <translation>キャプションを作成できませんでした : %1</translation>
+        <translation>キャプションを作成できませんでした: %1</translation>
     </message>
     <message>
         <source>Couldn’t create captions.</source>
@@ -1324,7 +1324,7 @@
     </message>
     <message>
         <source>Couldn’t install “%1”: %2</source>
-        <translation>「%1」をインストールできませんでした : %2</translation>
+        <translation>「%1」をインストールできませんでした: %2</translation>
     </message>
     <message>
         <source>Imported “%1”.</source>
@@ -1385,11 +1385,11 @@
     </message>
     <message>
         <source>Unlock crop ratio</source>
-        <translation>切り抜き比率のロックを解除</translation>
+        <translation>クロップ比率のロックを解除</translation>
     </message>
     <message>
         <source>Lock crop ratio</source>
-        <translation>切り抜き比率をロック</translation>
+        <translation>クロップ比率をロック</translation>
     </message>
     <message>
         <source>Trim</source>
@@ -1397,11 +1397,11 @@
     </message>
     <message>
         <source>Crop</source>
-        <translation>切り抜き</translation>
+        <translation>クロップ</translation>
     </message>
     <message>
         <source>Keeping %1 to %2  ·  %3s</source>
-        <translation>%1 から %2 を保持  ·  %3秒</translation>
+        <translation>%1 から %2 を保持  ·  %3 秒</translation>
     </message>
     <message>
         <source>Start here</source>
@@ -1429,7 +1429,7 @@
     </message>
     <message>
         <source>Save keeps the original file and stores this crop.</source>
-        <translation>保存すると元のファイルを保持したまま、この切り抜きを記録します。</translation>
+        <translation>保存すると元のファイルを保持したまま、このクロップを記録します。</translation>
     </message>
     <message>
         <source>Save keeps the original file and stores this trim.</source>
@@ -1526,7 +1526,7 @@
     </message>
     <message>
         <source>Render it into a single video clip</source>
-        <translation>1つのビデオクリップにレンダリング</translation>
+        <translation>1 つのビデオクリップにレンダリング</translation>
     </message>
     <message>
         <source>Dissolve composite</source>
@@ -1542,7 +1542,7 @@
     </message>
     <message>
         <source>Group the selected clips into one</source>
-        <translation>選択したクリップを1つにグループ化</translation>
+        <translation>選択したクリップを 1 つにグループ化</translation>
     </message>
     <message>
         <source>Transform together</source>
@@ -1550,7 +1550,7 @@
     </message>
     <message>
         <source>Move, scale or tilt the selected clips&apos; tracks as one</source>
-        <translation>選択したクリップのトラックを1つにまとめて移動、拡大縮小、または傾斜</translation>
+        <translation>選択したクリップのトラックを 1 つにまとめて移動、拡大縮小、または傾斜</translation>
     </message>
     <message>
         <source>Select transform layer</source>
@@ -1590,7 +1590,7 @@
     </message>
     <message>
         <source>One audio clip per audio track in the file</source>
-        <translation>ファイル内のオーディオトラックごとに1つのオーディオクリップ</translation>
+        <translation>ファイル内のオーディオトラックごとに 1 つのオーディオクリップ</translation>
     </message>
     <message>
         <source>Convert to edit-friendly format</source>
@@ -1622,7 +1622,7 @@
     </message>
     <message>
         <source>One text clip per cue</source>
-        <translation>キューごとに1つのテキストクリップ</translation>
+        <translation>キューごとに 1 つのテキストクリップ</translation>
     </message>
     <message>
         <source>Convert to subtitle</source>
@@ -1766,7 +1766,7 @@
     </message>
     <message>
         <source>Line clip edges up with cuts and markers</source>
-        <translation>クリップの端を切り取り位置やマーカーに揃える</translation>
+        <translation>クリップの端をカット位置やマーカーに揃える</translation>
     </message>
     <message>
         <source>Ripple</source>
@@ -1846,11 +1846,11 @@
     </message>
     <message>
         <source>Close gap on all tracks</source>
-        <translation>すべてのトラックの隙間を詰める</translation>
+        <translation>すべてのトラックのギャップを詰める</translation>
     </message>
     <message>
         <source>Close the gap after the clip on every free track</source>
-        <translation>すべての空きトラックでクリップ後の隙間を詰める</translation>
+        <translation>すべての空きトラックでクリップ後のギャップを詰める</translation>
     </message>
 </context>
 <context>
@@ -1868,7 +1868,7 @@
     <name>AndroidMyVideosTab</name>
     <message>
         <source>Video actions</source>
-        <translation>動画の操作</translation>
+        <translation>ビデオの操作</translation>
     </message>
     <message>
         <source>Share</source>
@@ -1880,11 +1880,11 @@
     </message>
     <message>
         <source>No exported videos yet</source>
-        <translation>エクスポートした動画はまだありません</translation>
+        <translation>エクスポートしたビデオはまだありません</translation>
     </message>
     <message>
         <source>Exported videos appear here</source>
-        <translation>エクスポートした動画がここに表示されます</translation>
+        <translation>エクスポートしたビデオがここに表示されます</translation>
     </message>
 </context>
 <context>
@@ -1902,7 +1902,7 @@
     </message>
     <message>
         <source>Add a video, photo or audio file to start.</source>
-        <translation>開始するには、動画、写真、または音声ファイルを追加してください。</translation>
+        <translation>開始するには、ビデオ、写真、またはオーディオファイルを追加してください。</translation>
     </message>
     <message>
         <source>Add media</source>
@@ -1925,7 +1925,7 @@
     </message>
     <message>
         <source>Quarter</source>
-        <translation>4分の1</translation>
+        <translation>4 分の 1</translation>
     </message>
     <message>
         <source>1/8 (Eco)</source>
@@ -1937,7 +1937,7 @@
     </message>
     <message>
         <source>Quality: %1</source>
-        <translation>品質 : %1</translation>
+        <translation>品質: %1</translation>
     </message>
     <message>
         <source>Hardware</source>
@@ -1956,7 +1956,7 @@
     <name>AndroidPreviewTransport</name>
     <message>
         <source>Back 1 second</source>
-        <translation>1秒 戻る</translation>
+        <translation>1 秒 戻る</translation>
     </message>
     <message>
         <source>Previous frame</source>
@@ -1984,7 +1984,7 @@
     </message>
     <message>
         <source>Forward 1 second</source>
-        <translation>1秒 進む</translation>
+        <translation>1 秒 進む</translation>
     </message>
     <message>
         <source>View and playback settings</source>
@@ -2011,7 +2011,7 @@
     </message>
     <message>
         <source>Render the finished video</source>
-        <translation>完成した動画をレンダリングする</translation>
+        <translation>完成したビデオをレンダリングする</translation>
     </message>
     <message>
         <source>Save</source>
@@ -2035,7 +2035,7 @@
     </message>
     <message>
         <source>One file with the media packed inside</source>
-        <translation>メディアが詰め込まれた 1つのファイル</translation>
+        <translation>メディアが詰め込まれた 1 つのファイル</translation>
     </message>
     <message>
         <source>Canvas &amp; layout</source>
@@ -2043,7 +2043,7 @@
     </message>
     <message>
         <source>Video size, aspect and frame rate</source>
-        <translation>動画のサイズ、アスペクト比、フレームレート</translation>
+        <translation>ビデオのサイズ、アスペクト比、フレームレート</translation>
     </message>
     <message>
         <source>Crop video size</source>
@@ -2051,7 +2051,7 @@
     </message>
     <message>
         <source>Trim the frame to a smaller area</source>
-        <translation>フレームをより小さな領域にトリミング</translation>
+        <translation>フレームをより小さな領域にクロップ</translation>
     </message>
     <message>
         <source>Project properties</source>
@@ -2216,7 +2216,7 @@
     </message>
     <message>
         <source>Forget desktop</source>
-        <translation>デスクトップを忘れる</translation>
+        <translation>このデスクトップを削除</translation>
     </message>
     <message>
         <source>Connected to %1</source>
@@ -2412,7 +2412,7 @@
     </message>
     <message>
         <source>The selected text clips will be replaced by one subtitle clip. Every caption will use the position and style of the first text clip.</source>
-        <translation>選択したテキストクリップは1つの字幕クリップに置き換えられます。すべてのキャプションに最初のテキストクリップの位置とスタイルが適用されます。</translation>
+        <translation>選択したテキストクリップは 1 つの字幕クリップに置き換えられます。すべてのキャプションに最初のテキストクリップの位置とスタイルが適用されます。</translation>
     </message>
     <message>
         <source>Rename clip</source>
@@ -2476,7 +2476,7 @@
     </message>
     <message>
         <source>Transform layer: moves, scales and turns every track its bracket covers</source>
-        <translation>変形レイヤー : ブラケットがカバーするすべてのトラックを移動、拡大縮小、回転します</translation>
+        <translation>変形レイヤー: ブラケットがカバーするすべてのトラックを移動、拡大縮小、回転します</translation>
     </message>
     <message>
         <source>Add new track</source>
@@ -2504,7 +2504,7 @@
     </message>
     <message>
         <source>Close gap on all tracks</source>
-        <translation>すべてのトラックの隙間を詰める</translation>
+        <translation>すべてのトラックのギャップを詰める</translation>
     </message>
 </context>
 <context>
@@ -2751,11 +2751,11 @@
     </message>
     <message>
         <source>Crop clip</source>
-        <translation>クリップを切り抜き</translation>
+        <translation>クリップをクロップ</translation>
     </message>
     <message>
         <source>Crop saved</source>
-        <translation>切り抜きを保存しました</translation>
+        <translation>クロップを保存しました</translation>
     </message>
     <message>
         <source>New project</source>
@@ -2959,11 +2959,11 @@
     </message>
     <message>
         <source>Reverse clip</source>
-        <translation>クリップをリバース</translation>
+        <translation>クリップを逆再生</translation>
     </message>
     <message>
         <source>Crop…</source>
-        <translation>切り抜き…</translation>
+        <translation>クロップ…</translation>
     </message>
     <message>
         <source>Color grade</source>
@@ -3403,7 +3403,7 @@
     </message>
     <message>
         <source>Microphone access is denied. Allow it in system settings to record audio.</source>
-        <translation>マイクへのアクセスが拒否されました。音声を録音するには、システム設定で許可してください。</translation>
+        <translation>マイクへのアクセスが拒否されました。オーディオを録音するには、システム設定で許可してください。</translation>
     </message>
     <message>
         <source>Clip added</source>
@@ -3509,16 +3509,16 @@
     </message>
     <message>
         <source>No gaps to close</source>
-        <translation>詰める隙間はありません</translation>
+        <translation>詰めるギャップはありません</translation>
     </message>
     <message>
         <source>Gaps are blocked by linked clips</source>
-        <translation>隙間はリンクされたクリップによって塞がれています</translation>
+        <translation>ギャップはリンクされたクリップによって塞がれています</translation>
     </message>
     <message numerus="yes">
         <source>Closed %n gap(s)</source>
         <translation>
-            <numerusform>%n 個の隙間を詰めました</numerusform>
+            <numerusform>%n 個のギャップを詰めました</numerusform>
         </translation>
     </message>
     <message>
@@ -3607,7 +3607,7 @@
     </message>
     <message>
         <source>Reading audio…</source>
-        <translation>音声を読み取り中…</translation>
+        <translation>オーディオを読み取り中…</translation>
     </message>
     <message>
         <source>Subtitle generation cancelled</source>
@@ -3615,11 +3615,11 @@
     </message>
     <message>
         <source>Reading audio… %1%</source>
-        <translation>音声を読み取り中… %1%</translation>
+        <translation>オーディオを読み取り中… %1%</translation>
     </message>
     <message>
         <source>No audio decoded</source>
-        <translation>音声がデコードされていません</translation>
+        <translation>オーディオがデコードされていません</translation>
     </message>
     <message>
         <source>Transcribing…</source>
@@ -3678,12 +3678,12 @@
     <message numerus="yes">
         <source>Multicam ready: %n camera(s) lined up at the start. Drag a clip to adjust its sync, then pick a shot.</source>
         <translation>
-            <numerusform>マルチカム準備完了 : %n 台のカメラが開始位置で同期しました。クリップをドラッグして同期を調整し、ショットを選択してください。</numerusform>
+            <numerusform>マルチカム準備完了: %n 台のカメラが開始位置で同期しました。クリップをドラッグして同期を調整し、ショットを選択してください。</numerusform>
         </translation>
     </message>
     <message>
         <source>Select at least two video clips on different tracks.</source>
-        <translation>異なるトラック上のビデオクリップを少なくとも 2つ選択してください。</translation>
+        <translation>異なるトラック上のビデオクリップを少なくとも 2 つ選択してください。</translation>
     </message>
     <message>
         <source>Hardware decoding failed on this clip; using software decoding instead.</source>
@@ -3707,7 +3707,7 @@
     </message>
     <message>
         <source>Too close to the edge of the shot to cut here.</source>
-        <translation>ショットの端に近すぎてここで切り取りできません。</translation>
+        <translation>ショットの端に近すぎてここでカットできません。</translation>
     </message>
     <message>
         <source>Save multicam as separate tracks</source>
@@ -3723,15 +3723,15 @@
     </message>
     <message>
         <source>Could not create a proxy for %1: %2</source>
-        <translation>%1 のプロキシを作成できませんでした : %2</translation>
+        <translation>%1 のプロキシを作成できませんでした: %2</translation>
     </message>
     <message>
         <source>%1 isn’t a folder on this computer (a phone, camera or remote location). Export to a local folder, then copy the file there.</source>
-        <translation>%1 はこのコンピューター上のフォルダーではありません (スマートフォン、カメラ、またはリモートの場所です)。ローカルフォルダーに書き出してから、ファイルをそこにコピーしてください。</translation>
+        <translation>%1 はこのコンピューター上のフォルダーではありません (スマートフォン、カメラ、またはリモートの場所です)。ローカルフォルダーにエクスポートしてから、ファイルをそこにコピーしてください。</translation>
     </message>
     <message>
         <source>%1 is on a phone or camera connected over MTP, which can’t be written to directly. Export to a local folder, then copy the file there.</source>
-        <translation>%1 は MTP 経由で接続されたスマートフォンまたはカメラ上にあり、直接書き込むことができません。ローカルフォルダーに書き出してから、ファイルをそこにコピーしてください。</translation>
+        <translation>%1 は MTP 経由で接続されたスマートフォンまたはカメラ上にあり、直接書き込むことができません。ローカルフォルダーにエクスポートしてから、ファイルをそこにコピーしてください。</translation>
     </message>
     <message>
         <source>The folder %1 doesn’t exist anymore.</source>
@@ -3767,7 +3767,7 @@
     </message>
     <message>
         <source>Your graphics driver is too old for the preview, which needs OpenGL 3.3. See Help → Debug info.</source>
-        <translation>グラフィックスドライバーのバージョンが古いため、プレビューを表示できません (OpenGL 3.3が必要です)。「ヘルプ」→「デバッグ情報」を参照してください。</translation>
+        <translation>グラフィックスドライバーのバージョンが古いため、プレビューを表示できません (OpenGL 3.3 が必要です)。「ヘルプ」→「デバッグ情報」を参照してください。</translation>
     </message>
     <message>
         <source>Your graphics driver only provides %1; the preview needs OpenGL 3.3. See Help → Debug info.</source>
@@ -3837,35 +3837,35 @@
     </message>
     <message>
         <source>Go to previous cut point</source>
-        <translation>前の切り取りポイントに移動</translation>
+        <translation>前のカットポイントに移動</translation>
     </message>
     <message>
         <source>Go to next cut point</source>
-        <translation>次の切り取りポイントに移動</translation>
+        <translation>次のカットポイントに移動</translation>
     </message>
     <message>
         <source>Step back one frame</source>
-        <translation>1フレーム戻る</translation>
+        <translation>1 フレーム戻る</translation>
     </message>
     <message>
         <source>Step forward one frame</source>
-        <translation>1フレーム進む</translation>
+        <translation>1 フレーム進む</translation>
     </message>
     <message>
         <source>Jump back 1 second</source>
-        <translation>1秒 戻る</translation>
+        <translation>1 秒 戻る</translation>
     </message>
     <message>
         <source>Jump forward 1 second</source>
-        <translation>1秒 進む</translation>
+        <translation>1 秒 進む</translation>
     </message>
     <message>
         <source>Jump back 10 seconds</source>
-        <translation>10秒 戻る</translation>
+        <translation>10 秒 戻る</translation>
     </message>
     <message>
         <source>Jump forward 10 seconds</source>
-        <translation>10秒 進む</translation>
+        <translation>10 秒 進む</translation>
     </message>
     <message>
         <source>Go to start of timeline</source>
@@ -3925,11 +3925,11 @@
     </message>
     <message>
         <source>Track one frame forward</source>
-        <translation>1フレーム先にトラッキング</translation>
+        <translation>1 フレーム先にトラッキング</translation>
     </message>
     <message>
         <source>Track one frame backward</source>
-        <translation>1フレーム前にトラッキング</translation>
+        <translation>1 フレーム前にトラッキング</translation>
     </message>
     <message>
         <source>Track whole clip</source>
@@ -4009,7 +4009,7 @@
     </message>
     <message>
         <source>Mark work area to selected clip</source>
-        <translation>作業領域を選択したクリップにマーク</translation>
+        <translation>ワークエリアを選択したクリップにマーク</translation>
     </message>
     <message>
         <source>Lock selected clip&apos;s track</source>
@@ -4202,12 +4202,12 @@
     <message numerus="yes">
         <source>Imported “%1” (%n sticker(s))</source>
         <translation>
-            <numerusform>「%1」をインポートしました (%n 個のステッカー)</numerusform>
+            <numerusform>「%1」をインポートしました (%n 個のスタンプ)</numerusform>
         </translation>
     </message>
     <message>
         <source>Sticker pack removed</source>
-        <translation>ステッカーパックを削除しました</translation>
+        <translation>スタンプパックを削除しました</translation>
     </message>
     <message>
         <source>My shapes</source>
@@ -4711,7 +4711,7 @@
     </message>
     <message>
         <source>Could not flatten the composite: %1</source>
-        <translation>コンポジットをフラット化できませんでした : %1</translation>
+        <translation>コンポジットをフラット化できませんでした: %1</translation>
     </message>
     <message>
         <source>The composite clip was removed before flattening finished</source>
@@ -4923,7 +4923,7 @@
     </message>
     <message>
         <source>That transition has no sound; audio tracks take crossfade or dip</source>
-        <translation>そのトランジションには音声がありません。オーディオトラックにはクロスフェードまたはディップを使用してください</translation>
+        <translation>そのトランジションにはサウンドがありません。オーディオトラックにはクロスフェードまたはディップを使用してください</translation>
     </message>
     <message>
         <source>Replace transition</source>
@@ -5059,7 +5059,7 @@
     </message>
     <message>
         <source>Drop a transition where two clips meet.</source>
-        <translation>2つのクリップが接する部分にトランジションをドロップします。</translation>
+        <translation>2 つのクリップが接する部分にトランジションをドロップします。</translation>
     </message>
     <message>
         <source>Transform layers take no effects or masks.</source>
@@ -5067,7 +5067,7 @@
     </message>
     <message>
         <source>Audio effects go on clips with sound.</source>
-        <translation>オーディオエフェクトは音声付きのクリップに適用します。</translation>
+        <translation>オーディオエフェクトはサウンドのあるクリップに適用します。</translation>
     </message>
     <message>
         <source>That goes on a video, image, shape or text clip.</source>
@@ -5375,15 +5375,15 @@
     </message>
     <message>
         <source>Depth effects read one clip&apos;s depth, so they go on a clip, not on an adjustment layer.</source>
-        <translation>深度エフェクトは1つのクリップの深度を読み取るため、調整レイヤーではなくクリップに適用します。</translation>
+        <translation>深度エフェクトは 1 つのクリップの深度を読み取るため、調整レイヤーではなくクリップに適用します。</translation>
     </message>
     <message>
         <source>Mask effects read one clip&apos;s masks, so they go on a clip, not on an adjustment layer.</source>
-        <translation>マスクエフェクトは 1つのクリップのマスクを読み取るため、調整レイヤーではなくクリップに適用します。</translation>
+        <translation>マスクエフェクトは 1 つのクリップのマスクを読み取るため、調整レイヤーではなくクリップに適用します。</translation>
     </message>
     <message>
         <source>Face effects follow one clip&apos;s faces, so they go on a clip, not on an adjustment layer.</source>
-        <translation>フェイスエフェクトは1つのクリップの顔を追従するため、調整レイヤーではなくクリップに適用します。</translation>
+        <translation>フェイスエフェクトは 1 つのクリップの顔を追従するため、調整レイヤーではなくクリップに適用します。</translation>
     </message>
     <message>
         <source>Add effect</source>
@@ -5475,7 +5475,7 @@
     </message>
     <message>
         <source>That style shares its folder with other styles</source>
-        <translation>そのスタイルは、他のスタイルとフォルダを共有しています</translation>
+        <translation>そのスタイルは、他のスタイルとフォルダーを共有しています</translation>
     </message>
     <message>
         <source>Could not delete the face prop</source>
@@ -5815,27 +5815,27 @@
     </message>
     <message>
         <source>Mark work area to clip</source>
-        <translation>作業領域をクリップにマーク</translation>
+        <translation>ワークエリアをクリップにマーク</translation>
     </message>
     <message>
         <source>Work area set to clip</source>
-        <translation>作業領域をクリップに設定しました</translation>
+        <translation>ワークエリアをクリップに設定しました</translation>
     </message>
     <message>
         <source>Clear work area in</source>
-        <translation>作業領域のインをクリア</translation>
+        <translation>ワークエリアのインをクリア</translation>
     </message>
     <message>
         <source>Work area in cleared</source>
-        <translation>作業領域のインをクリアしました</translation>
+        <translation>ワークエリアのインをクリアしました</translation>
     </message>
     <message>
         <source>Clear work area out</source>
-        <translation>作業領域のアウトをクリア</translation>
+        <translation>ワークエリアのアウトをクリア</translation>
     </message>
     <message>
         <source>Work area out cleared</source>
-        <translation>作業領域のアウトをクリアしました</translation>
+        <translation>ワークエリアのアウトをクリアしました</translation>
     </message>
     <message>
         <source>Remove all bookmarks</source>
@@ -5909,11 +5909,11 @@
     </message>
     <message>
         <source>Export failed</source>
-        <translation>書き出しに失敗しました</translation>
+        <translation>エクスポートに失敗しました</translation>
     </message>
     <message>
         <source>Opening your video…</source>
-        <translation>動画を開いています…</translation>
+        <translation>ビデオを開いています…</translation>
     </message>
     <message>
         <source>Nothing on this device can play that file</source>
@@ -6141,7 +6141,7 @@
     </message>
     <message>
         <source>No gap at %1 s</source>
-        <translation>%1 秒に隙間はありません</translation>
+        <translation>%1 秒にギャップはありません</translation>
     </message>
     <message>
         <source>a clip</source>
@@ -6157,11 +6157,11 @@
     </message>
     <message>
         <source>Clip %1 sits in the gap on track %2</source>
-        <translation>クリップ %1 はトラック %2 の隙間にあります</translation>
+        <translation>クリップ %1 はトラック %2 のギャップにあります</translation>
     </message>
     <message>
         <source>%1 sits in the gap on %2</source>
-        <translation>%1 は %2 の隙間にあります</translation>
+        <translation>%1 は %2 のギャップにあります</translation>
     </message>
     <message>
         <source>Closing would push clip %1 onto another</source>
@@ -6173,7 +6173,7 @@
     </message>
     <message>
         <source>Close gap on all tracks</source>
-        <translation>すべてのトラックの隙間を詰める</translation>
+        <translation>すべてのトラックのギャップを詰める</translation>
     </message>
     <message>
         <source>Camera</source>
@@ -6193,7 +6193,7 @@
     </message>
     <message>
         <source>Transform %1</source>
-        <translation>トランスフォーム %1</translation>
+        <translation>変形 %1</translation>
     </message>
     <message>
         <source>Video %1</source>
@@ -6222,13 +6222,13 @@
     <message numerus="yes">
         <source>Gap closed on %n track(s)</source>
         <translation>
-            <numerusform>%n 個のトラックで隙間を詰めました</numerusform>
+            <numerusform>%n 個のトラックでギャップを詰めました</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>Gap closed on %n track(s). Not moved: %1</source>
         <translation>
-            <numerusform>%n 個のトラックで隙間を詰めました。移動しなかったもの: %1</numerusform>
+            <numerusform>%n 個のトラックでギャップを詰めました。移動しなかったもの: %1</numerusform>
         </translation>
     </message>
     <message>
@@ -6320,7 +6320,7 @@
     </message>
     <message>
         <source>Check for updates…</source>
-        <translation>更新の確認…</translation>
+        <translation>アップデートの確認…</translation>
     </message>
     <message>
         <source>Save diagnostics…</source>
@@ -6492,7 +6492,7 @@
     </message>
     <message>
         <source>“%1” is used by 1 clip on the timeline. Removing this media will also remove that clip and any transitions connected to it. The file on disk is not deleted.</source>
-        <translation>「%1」はタイムライン上の 1つのクリップで使用されています。このメディアを削除すると、そのクリップおよびそれに接続されているトランジションも削除されます。ディスク上のファイルは削除されません。</translation>
+        <translation>「%1」はタイムライン上の 1 つのクリップで使用されています。このメディアを削除すると、そのクリップおよびそれに接続されているトランジションも削除されます。ディスク上のファイルは削除されません。</translation>
     </message>
     <message>
         <source>“%1” is used by %2 clips on the timeline. Removing this media will also remove those clips and any transitions connected to them. The files on disk are not deleted.</source>
@@ -6546,7 +6546,7 @@
     </message>
     <message>
         <source>Link proxies by pattern?</source>
-        <translation>パターンでプロキシをリンクしますか？</translation>
+        <translation>パターンでプロキシをリンクしますか?</translation>
     </message>
     <message>
         <source>Link</source>
@@ -6676,7 +6676,7 @@
     </message>
     <message>
         <source>Your imported video, audio and images. Drag them onto the timeline.</source>
-        <translation>インポートした動画、音声、画像です。タイムラインにドラッグしてください。</translation>
+        <translation>インポートしたビデオ、オーディオ、画像です。タイムラインにドラッグしてください。</translation>
     </message>
     <message>
         <source>Titles and captions with ready-made styles.</source>
@@ -6692,7 +6692,7 @@
     </message>
     <message>
         <source>Emoji and stickers to place over your video.</source>
-        <translation>動画に重ねる絵文字とステッカーです。</translation>
+        <translation>ビデオに重ねる絵文字とスタンプです。</translation>
     </message>
     <message>
         <source>Shapes and arrows for callouts and backgrounds.</source>
@@ -6902,7 +6902,7 @@
     </message>
     <message>
         <source>No audio on the other tracks under this clip</source>
-        <translation>このクリップの下にある他のトラックに音声がありません</translation>
+        <translation>このクリップの下にある他のトラックにオーディオがありません</translation>
     </message>
     <message>
         <source>Voice detection needs the Voice activity (silero.vad) addon. Install it from the addon store, or use level detection.</source>
@@ -7147,7 +7147,7 @@
     <name>AudioEffectsInspector</name>
     <message>
         <source>No audio</source>
-        <translation>音声なし</translation>
+        <translation>オーディオなし</translation>
     </message>
     <message>
         <source>Audio effects apply to clips with an audio track.</source>
@@ -7391,7 +7391,7 @@
     </message>
     <message>
         <source>%1 already exists and is not a package folder.</source>
-        <translation>%1 はすでに存在し、パッケージフォルダではありません。</translation>
+        <translation>%1 はすでに存在し、パッケージフォルダーではありません。</translation>
     </message>
     <message>
         <source>That project is not an audio effect.</source>
@@ -7478,11 +7478,11 @@
     </message>
     <message>
         <source>Export folder…</source>
-        <translation>フォルダをエクスポート…</translation>
+        <translation>フォルダーをエクスポート…</translation>
     </message>
     <message>
         <source>Export folder</source>
-        <translation>フォルダをエクスポート</translation>
+        <translation>フォルダーをエクスポート</translation>
     </message>
     <message>
         <source>No saved projects yet</source>
@@ -7722,7 +7722,7 @@
     </message>
     <message>
         <source>Several selected clips become one caption clip</source>
-        <translation>選択した複数のクリップが1つのキャプションクリップになります</translation>
+        <translation>選択した複数のクリップが 1 つのキャプションクリップになります</translation>
     </message>
     <message>
         <source>Download speech recognition (about 670 MB)</source>
@@ -7861,11 +7861,11 @@
     </message>
     <message>
         <source>Lower the selected clip under the other tracks&apos; audio</source>
-        <translation>他のトラックの音声に合わせて選択したクリップの音量を下げます</translation>
+        <translation>他のトラックのオーディオに合わせて選択したクリップの音量を下げます</translation>
     </message>
     <message>
         <source>Select a music clip with other audio overlapping it</source>
-        <translation>他の音声が重なっている音楽クリップを選択してください</translation>
+        <translation>他のオーディオが重なっている音楽クリップを選択してください</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -7928,7 +7928,7 @@
     </message>
     <message>
         <source>Microphone: %1 (click to switch)</source>
-        <translation>マイク : %1 (クリックして切り替え)</translation>
+        <translation>マイク: %1 (クリックして切り替え)</translation>
     </message>
     <message>
         <source>Close audio mixer</source>
@@ -8209,7 +8209,7 @@
     </message>
     <message>
         <source>Set a work area to pre-render</source>
-        <translation>プリレンダーする作業領域を設定してください</translation>
+        <translation>プリレンダーするワークエリアを設定してください</translation>
     </message>
     <message>
         <source>Could not open the pre-render cache</source>
@@ -8217,7 +8217,7 @@
     </message>
     <message>
         <source>Baking…</source>
-        <translation>ベイク中…</translation>
+        <translation>プリレンダー中…</translation>
     </message>
     <message>
         <source>Pre-render cancelled</source>
@@ -8233,7 +8233,7 @@
     </message>
     <message>
         <source>Set work area to pre-render</source>
-        <translation>プリレンダーする作業領域を設定</translation>
+        <translation>プリレンダーするワークエリアを設定</translation>
     </message>
     <message>
         <source>Work area set</source>
@@ -8284,7 +8284,7 @@
     </message>
     <message>
         <source>Set work area to pre-render</source>
-        <translation>プリレンダーする作業領域を設定</translation>
+        <translation>プリレンダーするワークエリアを設定</translation>
     </message>
     <message>
         <source>Quality for new pre-rendered sections</source>
@@ -8292,7 +8292,7 @@
     </message>
     <message>
         <source>Pre-render work area</source>
-        <translation>作業領域をプリレンダー</translation>
+        <translation>ワークエリアをプリレンダー</translation>
     </message>
     <message>
         <source>Pre-rendered sections are of the main timeline. Switch to it to pre-render.</source>
@@ -8300,7 +8300,7 @@
     </message>
     <message>
         <source>Pre-render a finished part of your timeline to play and export it smoothly. Set a work area with %1 and %2, then press Pre-render.</source>
-        <translation>タイムラインの完成した部分をプリレンダーすると、スムーズに再生・書き出しできます。%1 と %2 で作業領域を設定し、プリレンダーを押してください。</translation>
+        <translation>タイムラインの完成した部分をプリレンダーすると、スムーズに再生・エクスポートできます。%1 と %2 でワークエリアを設定し、プリレンダーを押してください。</translation>
     </message>
     <message>
         <source>Re-render</source>
@@ -8397,7 +8397,7 @@
     </message>
     <message>
         <source>Cut</source>
-        <translation>切り取り</translation>
+        <translation>カット</translation>
     </message>
     <message numerus="yes">
         <source>%n selected clip(s) will be placed on a new track, one per cut.</source>
@@ -8616,7 +8616,7 @@
     </message>
     <message>
         <source>Lock camera to view: navigating while looking through the camera moves the camera</source>
-        <translation>カメラをビューにロック : カメラ越しに見ながら操作すると、カメラが移動します</translation>
+        <translation>カメラをビューにロック: カメラ越しに見ながら操作すると、カメラが移動します</translation>
     </message>
     <message>
         <source>Align the scene camera to the 3D viewport&apos;s view</source>
@@ -8719,7 +8719,7 @@
     </message>
     <message>
         <source>Keys a named move (dolly, pan, crane, orbit…) over the work area, else this clip, from the camera&apos;s current framing.</source>
-        <translation>カメラの現在のフレーミングから、作業領域 (なければこのクリップ) にわたって名前付きの移動 (ドリー、パン、クレーン、オービットなど) をキーフレーム化します。</translation>
+        <translation>カメラの現在のフレーミングから、ワークエリア (なければこのクリップ) にわたって名前付きの移動 (ドリー、パン、クレーン、オービットなど) をキーフレーム化します。</translation>
     </message>
     <message>
         <source>Reset camera</source>
@@ -8727,7 +8727,7 @@
     </message>
     <message>
         <source>Back to rest: the default position, no rotation, no target and the default zoom, framing the canvas head on.</source>
-        <translation>初期状態に戻します。既定の位置、回転なし、ターゲットなし、既定のズームで、キャンバスを正面からとらえます。</translation>
+        <translation>初期状態に戻します。デフォルトの位置、回転なし、ターゲットなし、デフォルトのズームで、キャンバスを正面からとらえます。</translation>
     </message>
     <message>
         <source>Camera position</source>
@@ -8738,15 +8738,15 @@
     <name>CaptureController</name>
     <message>
         <source>The folder for recordings isn&apos;t available, so this one goes to your Movies folder.</source>
-        <translation>録画用フォルダが利用できないため、これはムービーフォルダに保存されます。</translation>
+        <translation>録画用フォルダーが利用できないため、これはムービーフォルダーに保存されます。</translation>
     </message>
     <message>
         <source>Save the project to keep recordings beside it. This one goes to your Movies folder.</source>
-        <translation>プロジェクトを保存すると、その横に録画が保存されます。今回はムービーフォルダに保存されます。</translation>
+        <translation>プロジェクトを保存すると、その横に録画が保存されます。今回はムービーフォルダーに保存されます。</translation>
     </message>
     <message>
         <source>The computer&apos;s sound could not be recorded, so this recording has no audio.</source>
-        <translation>コンピューターの音声を録音できなかったため、この録画には音声がありません。</translation>
+        <translation>コンピューターのサウンドを録音できなかったため、この録画にはオーディオがありません。</translation>
     </message>
     <message>
         <source>The recording did not produce a file.</source>
@@ -8896,7 +8896,7 @@
     <name>ClipCropOverlay</name>
     <message>
         <source>Crop clip</source>
-        <translation>クリップを切り抜き</translation>
+        <translation>クリップをクロップ</translation>
     </message>
     <message>
         <source>Reset</source>
@@ -8953,7 +8953,7 @@
     </message>
     <message>
         <source>Gathering your media into one folder.</source>
-        <translation>メディアを1つのフォルダーにまとめています。</translation>
+        <translation>メディアを 1 つのフォルダーにまとめています。</translation>
     </message>
     <message>
         <source>Every file this project uses goes into Video, Audio, Images, Derived and Other folders inside “%1”, and the project is relinked to them.</source>
@@ -9252,7 +9252,7 @@
     </message>
     <message>
         <source>Copy this grade to every video, image and other visual clip on the timeline</source>
-        <translation>このグレーディングをタイムライン上のすべての動画、画像、その他のビジュアルクリップにコピー</translation>
+        <translation>このグレーディングをタイムライン上のすべてのビデオ、画像、その他のビジュアルクリップにコピー</translation>
     </message>
     <message>
         <source>This grade already applies to the whole timeline. Select a clip to copy its grade to the others.</source>
@@ -9288,7 +9288,7 @@
     </message>
     <message>
         <source>Color: %1</source>
-        <translation>色 : %1</translation>
+        <translation>色: %1</translation>
     </message>
     <message>
         <source>Reset</source>
@@ -9581,7 +9581,7 @@
     <name>CropFrame</name>
     <message>
         <source>Crop</source>
-        <translation>切り抜き</translation>
+        <translation>クロップ</translation>
     </message>
     <message>
         <source>Nudge crop</source>
@@ -9669,15 +9669,15 @@
     </message>
     <message>
         <source>Hue vs Hue: shift one color toward another</source>
-        <translation>色相 vs 色相 : ある色を別の色に近づけます</translation>
+        <translation>色相 vs 色相: ある色を別の色に近づけます</translation>
     </message>
     <message>
         <source>Hue vs Saturation: make one color more or less vivid</source>
-        <translation>色相 vs 彩度 : ある色をより鮮やかに、または控えめにします</translation>
+        <translation>色相 vs 彩度: ある色をより鮮やかに、または控えめにします</translation>
     </message>
     <message>
         <source>Hue vs Luminance: brighten or darken one color</source>
-        <translation>色相 vs 輝度 : ある色を明るく、または暗くします</translation>
+        <translation>色相 vs 輝度: ある色を明るく、または暗くします</translation>
     </message>
     <message>
         <source>Reset channel</source>
@@ -9903,7 +9903,7 @@
     </message>
     <message>
         <source>Total per frame</source>
-        <translation>1フレームあたりの合計</translation>
+        <translation>1 フレームあたりの合計</translation>
     </message>
     <message>
         <source>Budget at this frame rate</source>
@@ -9922,7 +9922,7 @@
     <name>DebugInfoSystemTab</name>
     <message>
         <source>Video decoders</source>
-        <translation>ビデオデコーダ</translation>
+        <translation>ビデオデコーダー</translation>
     </message>
     <message>
         <source>Codec Name</source>
@@ -9938,7 +9938,7 @@
     </message>
     <message>
         <source>Video encoders</source>
-        <translation>ビデオエンコーダ</translation>
+        <translation>ビデオエンコーダー</translation>
     </message>
     <message>
         <source>Software Encoding</source>
@@ -9950,11 +9950,11 @@
     </message>
     <message>
         <source>Software: %1</source>
-        <translation>ソフトウェア : %1</translation>
+        <translation>ソフトウェア: %1</translation>
     </message>
     <message>
         <source>Hardware: %1</source>
-        <translation>ハードウェア : %1</translation>
+        <translation>ハードウェア: %1</translation>
     </message>
     <message>
         <source>Checks</source>
@@ -9977,7 +9977,7 @@
     </message>
     <message>
         <source>Reading audio…</source>
-        <translation>音声を読み取り中…</translation>
+        <translation>オーディオを読み取り中…</translation>
     </message>
     <message>
         <source>Removing noise (left)…</source>
@@ -9989,7 +9989,7 @@
     </message>
     <message>
         <source>Writing audio…</source>
-        <translation>音声を書き込み中…</translation>
+        <translation>オーディオを書き込み中…</translation>
     </message>
     <message>
         <source>Noise removal already in progress</source>
@@ -10001,7 +10001,7 @@
     </message>
     <message>
         <source>Clip has no audio</source>
-        <translation>クリップに音声がありません</translation>
+        <translation>クリップにオーディオがありません</translation>
     </message>
     <message>
         <source>Starting…</source>
@@ -10697,11 +10697,11 @@
     </message>
     <message>
         <source>Open Project Folder</source>
-        <translation>プロジェクトフォルダを開く</translation>
+        <translation>プロジェクトフォルダーを開く</translation>
     </message>
     <message>
         <source>Choose where to create the project folder</source>
-        <translation>プロジェクトフォルダを作成する場所を選択</translation>
+        <translation>プロジェクトフォルダーを作成する場所を選択</translation>
     </message>
     <message>
         <source>Export .drift Bundle</source>
@@ -10901,7 +10901,7 @@
     </message>
     <message>
         <source>Video size, crop, multicam and pre-rendered sections</source>
-        <translation>動画サイズ、クロップ、マルチカム、プリレンダー済みセクション</translation>
+        <translation>ビデオサイズ、クロップ、マルチカム、プリレンダー済みセクション</translation>
     </message>
 </context>
 <context>
@@ -11067,12 +11067,12 @@
     <message numerus="yes">
         <source>Delete “%1” from My Effects? It is used %n time(s) in this project, and those clips will play without it.</source>
         <translation>
-            <numerusform>「%1」をマイエフェクトから削除しますか？このプロジェクトで %n 回使用されており、それらのクリップはこれなしで再生されます。</numerusform>
+            <numerusform>「%1」をマイエフェクトから削除しますか? このプロジェクトで %n 回使用されており、それらのクリップはこれなしで再生されます。</numerusform>
         </translation>
     </message>
     <message>
         <source>Delete “%1” from My Effects? You can import its .driftfx file again later.</source>
-        <translation>「%1」をマイエフェクトから削除しますか？あとで .driftfx ファイルを再度インポートできます。</translation>
+        <translation>「%1」をマイエフェクトから削除しますか? あとで .driftfx ファイルを再度インポートできます。</translation>
     </message>
 </context>
 <context>
@@ -11419,7 +11419,7 @@
     </message>
     <message>
         <source>Sharper depth edges, about twice as slow</source>
-        <translation>深度のエッジがよりシャープになりますが、約2倍の時間がかかります</translation>
+        <translation>深度のエッジがよりシャープになりますが、約 2 倍の時間がかかります</translation>
     </message>
     <message>
         <source>Re-estimate depth</source>
@@ -11454,11 +11454,11 @@
     </message>
     <message>
         <source>Depth effects follow one clip&apos;s depth. Add this to a clip rather than to an adjustment layer.</source>
-        <translation>深度エフェクトは1つのクリップの深度を追従します。調整レイヤーではなくクリップに追加してください。</translation>
+        <translation>深度エフェクトは 1 つのクリップの深度を追従します。調整レイヤーではなくクリップに追加してください。</translation>
     </message>
     <message>
         <source>These effects need the clip&apos;s depth, so it has to be estimated first. It runs in the background and takes roughly half a second per frame.</source>
-        <translation>これらのエフェクトにはクリップの深度が必要なため、最初に推定を行う必要があります。バックグラウンドで実行され、1フレームあたり約0.5秒かかります。</translation>
+        <translation>これらのエフェクトにはクリップの深度が必要なため、最初に推定を行う必要があります。バックグラウンドで実行され、1 フレームあたり約 0.5 秒かかります。</translation>
     </message>
 </context>
 <context>
@@ -11535,7 +11535,7 @@
     </message>
     <message>
         <source>Face effects follow one clip&apos;s faces. Add this to a clip rather than to an adjustment layer.</source>
-        <translation>「顔エフェクト」は、特定のクリップ内の顔を追跡します。このエフェクトは、調整レイヤーではなくクリップに適用してください。</translation>
+        <translation>「顔エフェクト」は、特定のクリップ内の顔を追従します。このエフェクトは、調整レイヤーではなくクリップに適用してください。</translation>
     </message>
     <message>
         <source>These effects follow a face, so the clip has to be scanned before they do anything.</source>
@@ -11636,7 +11636,7 @@
     </message>
     <message>
         <source>Track it in Mask &amp; track</source>
-        <translation>マスクとトラックで追跡してください</translation>
+        <translation>マスキングとトラッキングでトラッキングしてください</translation>
     </message>
     <message>
         <source>This clip already has a frame for every project frame, so Motion Smoothing adds nothing here. It helps footage with a lower frame rate than the project, or slowed down.</source>
@@ -11705,7 +11705,7 @@
     </message>
     <message>
         <source>“%1” needs its depth estimated before anything in it can pass in front. It runs in the background and takes roughly half a second per frame.</source>
-        <translation>“%1” の中のものが手前を通過できるようにするには、事前に深度を推定する必要があります。バックグラウンドで実行され、1フレームあたり約0.5秒かかります。</translation>
+        <translation>“%1” の中のものが手前を通過できるようにするには、事前に深度を推定する必要があります。バックグラウンドで実行され、1 フレームあたり約 0.5 秒かかります。</translation>
     </message>
 </context>
 <context>
@@ -11834,7 +11834,7 @@
     <message numerus="yes">
         <source>%n pre-rendered section(s) no longer match your edits. Exporting them as is uses the old pictures.</source>
         <translation>
-            <numerusform>%n 個のプリレンダー済みセクションが編集内容と一致しなくなりました。そのまま書き出すと古い映像が使用されます。</numerusform>
+            <numerusform>%n 個のプリレンダー済みセクションが編集内容と一致しなくなりました。そのままエクスポートすると古い映像が使用されます。</numerusform>
         </translation>
     </message>
     <message>
@@ -11847,7 +11847,7 @@
     </message>
     <message>
         <source>Re-baking. Export again when it finishes.</source>
-        <translation>再ベイク中です。完了したら、もう一度エクスポートしてください。</translation>
+        <translation>再プリレンダー中です。完了したら、もう一度エクスポートしてください。</translation>
     </message>
     <message>
         <source>Render them live</source>
@@ -11874,7 +11874,7 @@
     </message>
     <message>
         <source>Audio encoder</source>
-        <translation>オーディオエンコーダ</translation>
+        <translation>オーディオエンコーダー</translation>
     </message>
     <message>
         <source>Bitrate</source>
@@ -11913,7 +11913,7 @@
     <name>ExportDialogGifSection</name>
     <message>
         <source>Animated GIF — no audio. Mark a work area for short loops, or export up to 60 seconds.</source>
-        <translation>アニメーション GIF — 音声なし。短いループ用にワークエリアをマークするか、最大 60 秒までエクスポートできます。</translation>
+        <translation>アニメーション GIF — オーディオなし。短いループ用にワークエリアをマークするか、最大 60 秒までエクスポートできます。</translation>
     </message>
     <message>
         <source>Downscale</source>
@@ -11952,7 +11952,7 @@
     </message>
     <message>
         <source>GIF encoder is not available in this build</source>
-        <translation>このビルドでは GIF エンコーダは利用できません</translation>
+        <translation>このビルドでは GIF エンコーダーは利用できません</translation>
     </message>
 </context>
 <context>
@@ -12054,7 +12054,7 @@
     </message>
     <message>
         <source>Video encoder</source>
-        <translation>ビデオエンコーダ</translation>
+        <translation>ビデオエンコーダー</translation>
     </message>
     <message>
         <source>Keeps a transparent canvas. Set the project background to Transparent so holes stay empty.</source>
@@ -12102,7 +12102,7 @@
     </message>
     <message>
         <source>Audio encoder</source>
-        <translation>オーディオエンコーダ</translation>
+        <translation>オーディオエンコーダー</translation>
     </message>
 </context>
 <context>
@@ -12199,7 +12199,7 @@
     </message>
     <message>
         <source>Update · %1</source>
-        <translation>更新 · %1</translation>
+        <translation>アップデート · %1</translation>
     </message>
 </context>
 <context>
@@ -12334,7 +12334,7 @@
     <message numerus="yes">
         <source>Install %n extra(s)</source>
         <translation>
-            <numerusform>エクストラを %n 個インストール</numerusform>
+            <numerusform>拡張機能を %n 個インストール</numerusform>
         </translation>
     </message>
     <message>
@@ -12418,7 +12418,7 @@
     </message>
     <message>
         <source>Download all extras?</source>
-        <translation>すべてのアドオンをダウンロードしますか？</translation>
+        <translation>すべての拡張機能をダウンロードしますか?</translation>
     </message>
     <message>
         <source>Download</source>
@@ -12427,12 +12427,12 @@
     <message numerus="yes">
         <source>%n add-on(s) will be downloaded, %1 in total. Once they are installed, everything in Drift works without an internet connection.</source>
         <translation>
-            <numerusform>%n 個のアドオン（合計 %1）をダウンロードします。インストールが完了すると、Drift のすべての機能をインターネット接続なしで使えます。</numerusform>
+            <numerusform>%n 個のアドオン (合計 %1)をダウンロードします。インストールが完了すると、Drift のすべての機能をインターネット接続なしで使えます。</numerusform>
         </translation>
     </message>
     <message>
         <source>Search extras</source>
-        <translation>エクストラを検索</translation>
+        <translation>拡張機能を検索</translation>
     </message>
     <message>
         <source>Clear search</source>
@@ -12456,7 +12456,7 @@
     </message>
     <message>
         <source>Put addon folders here, then reopen Extras</source>
-        <translation>ここにアドオンフォルダーを配置し、「エクストラ」を開き直してください</translation>
+        <translation>ここにアドオンフォルダーを配置し、「拡張機能」を開き直してください</translation>
     </message>
     <message>
         <source>%1 (%2)</source>
@@ -12472,7 +12472,7 @@
     </message>
     <message>
         <source>All extras</source>
-        <translation>すべてのエクストラ</translation>
+        <translation>すべての拡張機能</translation>
     </message>
     <message>
         <source>Can&apos;t reach the download store</source>
@@ -12480,7 +12480,7 @@
     </message>
     <message>
         <source>No extras yet</source>
-        <translation>エクストラはまだありません</translation>
+        <translation>拡張機能はまだありません</translation>
     </message>
     <message>
         <source>Nothing matches your search</source>
@@ -12496,7 +12496,7 @@
     </message>
     <message>
         <source>Try a different word.</source>
-        <translation>別の言葉をお試しください。</translation>
+        <translation>別の言葉を試してください。</translation>
     </message>
     <message>
         <source>Pick another section.</source>
@@ -12550,15 +12550,15 @@
     </message>
     <message>
         <source>prop.json names the same file twice</source>
-        <translation>prop.json で同じファイルが2回指定されています</translation>
+        <translation>prop.json で同じファイルが 2 回指定されています</translation>
     </message>
     <message>
         <source>param “%1” must be a number</source>
-        <translation>パラメータ “%1” は数値である必要があります</translation>
+        <translation>パラメーター “%1” は数値である必要があります</translation>
     </message>
     <message>
         <source>param “occlusion” must be true or false</source>
-        <translation>パラメータ “occlusion” は true または false である必要があります</translation>
+        <translation>パラメーター “occlusion” は true または false である必要があります</translation>
     </message>
     <message>
         <source>variants must be a list</source>
@@ -12582,7 +12582,7 @@
     </message>
     <message>
         <source>a variant names the same file twice</source>
-        <translation>variant が同じファイルを 2回指定しています</translation>
+        <translation>variant が同じファイルを 2 回指定しています</translation>
     </message>
     <message>
         <source>Could not open %1</source>
@@ -12661,11 +12661,11 @@
     </message>
     <message>
         <source>Custom model: %1 (missing)</source>
-        <translation>カスタムモデル : %1 (見つかりません)</translation>
+        <translation>カスタムモデル: %1 (見つかりません)</translation>
     </message>
     <message>
         <source>Custom model: %1</source>
-        <translation>カスタムモデル : %1</translation>
+        <translation>カスタムモデル: %1</translation>
     </message>
     <message>
         <source>Delete prop…</source>
@@ -13097,7 +13097,7 @@
     </message>
     <message>
         <source>%1 already exists and is not a package folder.</source>
-        <translation>%1 はすでに存在し、パッケージフォルダではありません。</translation>
+        <translation>%1 はすでに存在し、パッケージフォルダーではありません。</translation>
     </message>
     <message>
         <source>Cannot open %1</source>
@@ -13247,11 +13247,11 @@
     </message>
     <message>
         <source>Export folder…</source>
-        <translation>フォルダをエクスポート…</translation>
+        <translation>フォルダーをエクスポート…</translation>
     </message>
     <message>
         <source>Export folder</source>
-        <translation>フォルダをエクスポート</translation>
+        <translation>フォルダーをエクスポート</translation>
     </message>
     <message>
         <source>No saved projects yet</source>
@@ -13519,7 +13519,7 @@
     </message>
     <message>
         <source>Original dimensions: %1 × %2</source>
-        <translation>元のサイズ : %1 × %2</translation>
+        <translation>元のサイズ: %1 × %2</translation>
     </message>
     <message>
         <source>Width</source>
@@ -13563,7 +13563,7 @@
     </message>
     <message>
         <source>Repeat the trimmed part for as long as the clip runs. Drag the clip&apos;s edges past the end to add repeats. Turn it off to change the trim.</source>
-        <translation>クリップの長さ分、トリミングした部分を繰り返します。クリップの端を終端を越えてドラッグすると、繰り返しを追加できます。トリミングを変更するにはオフにしてください。</translation>
+        <translation>クリップの長さ分、トリムした部分を繰り返します。クリップの端を終端を越えてドラッグすると、繰り返しを追加できます。トリムを変更するにはオフにしてください。</translation>
     </message>
     <message>
         <source>Rename</source>
@@ -13575,19 +13575,19 @@
     </message>
     <message>
         <source>Crop</source>
-        <translation>切り抜き</translation>
+        <translation>クロップ</translation>
     </message>
     <message>
         <source>Unlock crop ratio</source>
-        <translation>切り抜き比率のロックを解除</translation>
+        <translation>クロップ比率のロックを解除</translation>
     </message>
     <message>
         <source>Lock crop ratio</source>
-        <translation>切り抜き比率をロック</translation>
+        <translation>クロップ比率をロック</translation>
     </message>
     <message>
         <source>Crop…</source>
-        <translation>切り抜き…</translation>
+        <translation>クロップ…</translation>
     </message>
     <message>
         <source>Which part of the original file this clip plays</source>
@@ -13623,7 +13623,7 @@
     </message>
     <message>
         <source>e.g. intro (empty clears it)</source>
-        <translation>例 : イントロ (空にするとクリア)</translation>
+        <translation>例: イントロ (空にするとクリア)</translation>
     </message>
 </context>
 <context>
@@ -13771,7 +13771,7 @@
     </message>
     <message>
         <source>Crop</source>
-        <translation>切り抜き</translation>
+        <translation>クロップ</translation>
     </message>
     <message>
         <source>Stabilize</source>
@@ -13844,7 +13844,7 @@
     </message>
     <message>
         <source>What one run of the gradient spans: the whole block, each line, word or glyph</source>
-        <translation>グラデーション 1回分が及ぶ範囲 : ブロック全体、各行、各単語、各文字</translation>
+        <translation>グラデーション 1 回分が及ぶ範囲: ブロック全体、各行、各単語、各文字</translation>
     </message>
     <message>
         <source>Block</source>
@@ -13876,7 +13876,7 @@
     </message>
     <message>
         <source>Slides the gradient along its axis, in cycles per second</source>
-        <translation>グラデーションをその軸に沿ってスライドさせます (1秒あたりの周期)</translation>
+        <translation>グラデーションをその軸に沿ってスライドさせます (1 秒あたりの周期)</translation>
     </message>
     <message>
         <source>Options</source>
@@ -14453,7 +14453,7 @@
     </message>
     <message>
         <source>Colour, noise and count generators are left as gaps.</source>
-        <translation>カラー、ノイズ、カウントのジェネレーターは隙間として残されます。</translation>
+        <translation>カラー、ノイズ、カウントのジェネレーターはギャップとして残されます。</translation>
     </message>
     <message>
         <source>Volume and pan are not read.</source>
@@ -14481,47 +14481,47 @@
     </message>
     <message>
         <source>Clips and tracks are not written; only markers are exported.</source>
-        <translation>クリップとトラックは書き出されず、マーカーのみがエクスポートされます。</translation>
+        <translation>クリップとトラックはエクスポートされず、マーカーのみがエクスポートされます。</translation>
     </message>
     <message>
         <source>Adjustment tracks are not written.</source>
-        <translation>調整トラックは書き出されません。</translation>
+        <translation>調整トラックはエクスポートされません。</translation>
     </message>
     <message>
         <source>Hidden tracks are not written.</source>
-        <translation>非表示のトラックは書き出されません。</translation>
+        <translation>非表示のトラックはエクスポートされません。</translation>
     </message>
     <message>
         <source>Disabled clips are not written.</source>
-        <translation>無効なクリップは書き出されません。</translation>
+        <translation>無効なクリップはエクスポートされません。</translation>
     </message>
     <message>
         <source>Text clips are not written with their text.</source>
-        <translation>テキストクリップはそのテキストとともに書き出されません。</translation>
+        <translation>テキストクリップはそのテキストとともにエクスポートされません。</translation>
     </message>
     <message>
         <source>Nested sequence clips are not written.</source>
-        <translation>ネストされたシーケンスクリップは書き出されません。</translation>
+        <translation>ネストされたシーケンスクリップはエクスポートされません。</translation>
     </message>
     <message>
         <source>Effects are not written.</source>
-        <translation>エフェクトは書き出されません。</translation>
+        <translation>エフェクトはエクスポートされません。</translation>
     </message>
     <message>
         <source>Speed changes are not written; the clip plays at normal speed.</source>
-        <translation>速度変更は書き出されず、クリップは通常速度で再生されます。</translation>
+        <translation>速度変更はエクスポートされず、クリップは通常速度で再生されます。</translation>
     </message>
     <message>
         <source>Keyframes are not written.</source>
-        <translation>キーフレームは書き出されません。</translation>
+        <translation>キーフレームはエクスポートされません。</translation>
     </message>
     <message>
         <source>Transitions are not written.</source>
-        <translation>トランジションは書き出されません。</translation>
+        <translation>トランジションはエクスポートされません。</translation>
     </message>
     <message>
         <source>Only the open timeline is written; other sequences are left out.</source>
-        <translation>開いているタイムラインのみが書き出され、他のシーケンスは除外されます。</translation>
+        <translation>開いているタイムラインのみがエクスポートされ、他のシーケンスは除外されます。</translation>
     </message>
     <message>
         <source>OpenTimelineIO</source>
@@ -14537,7 +14537,7 @@
     </message>
     <message>
         <source>Nested stacks and generator references are left as gaps.</source>
-        <translation>ネストされたスタックとジェネレーター参照は隙間として残されます。</translation>
+        <translation>ネストされたスタックとジェネレーター参照はギャップとして残されます。</translation>
     </message>
     <message>
         <source>Only the first stack is read.</source>
@@ -14549,15 +14549,15 @@
     </message>
     <message>
         <source>Effects, transitions and keyframes are not written.</source>
-        <translation>エフェクト、トランジション、キーフレームは書き出されません。</translation>
+        <translation>エフェクト、トランジション、キーフレームはエクスポートされません。</translation>
     </message>
     <message>
         <source>Speed changes and text clips are not written.</source>
-        <translation>速度変更とテキストクリップは書き出されません。</translation>
+        <translation>速度変更とテキストクリップはエクスポートされません。</translation>
     </message>
     <message>
         <source>Nested sequences and other sequences are not written.</source>
-        <translation>ネストされたシーケンスおよび他のシーケンスは書き出されません。</translation>
+        <translation>ネストされたシーケンスおよび他のシーケンスはエクスポートされません。</translation>
     </message>
     <message>
         <source>Final Cut Pro XML</source>
@@ -14573,7 +14573,7 @@
     </message>
     <message>
         <source>Only markers and regions are written; clips are not exported.</source>
-        <translation>マーカーとリージョンのみが書き出され、クリップはエクスポートされません。</translation>
+        <translation>マーカーとリージョンのみがエクスポートされ、クリップはエクスポートされません。</translation>
     </message>
     <message>
         <source>This VEGAS plugin is not supported and was dropped.</source>
@@ -14612,11 +14612,11 @@
     </message>
     <message>
         <source>Import template: %1</source>
-        <translation>テンプレートをインポート : %1</translation>
+        <translation>テンプレートをインポート: %1</translation>
     </message>
     <message>
         <source>Template imported: %1</source>
-        <translation>テンプレートをインポートしました : %1</translation>
+        <translation>テンプレートをインポートしました: %1</translation>
     </message>
     <message>
         <source>That export location isn’t valid</source>
@@ -14624,7 +14624,7 @@
     </message>
     <message>
         <source>Export failed</source>
-        <translation>書き出しに失敗しました</translation>
+        <translation>エクスポートに失敗しました</translation>
     </message>
     <message>
         <source>Exported %1</source>
@@ -14768,11 +14768,11 @@
     </message>
     <message>
         <source>Import a project from another editor</source>
-        <translation>他のエディターからプロジェクトをインポート</translation>
+        <translation>他のエディタからプロジェクトをインポート</translation>
     </message>
     <message>
         <source>Export the timeline for another editor</source>
-        <translation>他のエディター用にタイムラインをエクスポート</translation>
+        <translation>他のエディタ用にタイムラインをエクスポート</translation>
     </message>
     <message>
         <source>Import</source>
@@ -15346,7 +15346,7 @@
     <name>KeyframesPanel</name>
     <message>
         <source>Keyframe editor</source>
-        <translation>キーフレームエディター</translation>
+        <translation>キーフレームエディタ</translation>
     </message>
     <message>
         <source>Auto-smooth keyframes</source>
@@ -15510,7 +15510,7 @@
     </message>
     <message>
         <source>Marking &amp; work area</source>
-        <translation>マーキングと作業領域</translation>
+        <translation>マーキングとワークエリア</translation>
     </message>
     <message>
         <source>Markers</source>
@@ -15562,7 +15562,7 @@
     </message>
     <message>
         <source>Source Lab viewer</source>
-        <translation>ソースラボ ビューアー</translation>
+        <translation>ソースラボ ビューア</translation>
     </message>
     <message>
         <source>Source Lab ranges</source>
@@ -15582,7 +15582,7 @@
     </message>
     <message>
         <source>Node editor</source>
-        <translation>ノードエディター</translation>
+        <translation>ノードエディタ</translation>
     </message>
     <message>
         <source>Multicam window</source>
@@ -15695,7 +15695,7 @@
     </message>
     <message>
         <source>YT Video</source>
-        <translation>YT 動画</translation>
+        <translation>YT ビデオ</translation>
     </message>
     <message>
         <source>YT Short</source>
@@ -15723,7 +15723,7 @@
     </message>
     <message>
         <source>FB Video</source>
-        <translation>FB 動画</translation>
+        <translation>FB ビデオ</translation>
     </message>
     <message>
         <source>FB Story</source>
@@ -15887,11 +15887,11 @@
     </message>
     <message>
         <source>Already checking for updates…</source>
-        <translation>すでに更新を確認しています…</translation>
+        <translation>すでにアップデートを確認しています…</translation>
     </message>
     <message>
         <source>Checking for updates…</source>
-        <translation>更新を確認しています…</translation>
+        <translation>アップデートを確認しています…</translation>
     </message>
     <message>
         <source>Links can’t be opened in this layout.</source>
@@ -15907,7 +15907,7 @@
     </message>
     <message>
         <source>Couldn&apos;t create the shareable copy: %1</source>
-        <translation>共有可能なコピーを作成できませんでした : %1</translation>
+        <translation>共有可能なコピーを作成できませんでした: %1</translation>
     </message>
     <message>
         <source>Captions created.</source>
@@ -15915,7 +15915,7 @@
     </message>
     <message>
         <source>Couldn’t create captions: %1</source>
-        <translation>キャプションを作成できませんでした : %1</translation>
+        <translation>キャプションを作成できませんでした: %1</translation>
     </message>
     <message>
         <source>Couldn’t create captions.</source>
@@ -15923,7 +15923,7 @@
     </message>
     <message>
         <source>Couldn’t install “%1”: %2</source>
-        <translation>「%1」をインストールできませんでした : %2</translation>
+        <translation>「%1」をインストールできませんでした: %2</translation>
     </message>
     <message>
         <source>Imported “%1”.</source>
@@ -16042,7 +16042,7 @@
     </message>
     <message>
         <source>Check for Updates…</source>
-        <translation>更新の確認…</translation>
+        <translation>アップデートの確認…</translation>
     </message>
     <message>
         <source>&amp;Playback</source>
@@ -16054,11 +16054,11 @@
     </message>
     <message>
         <source>Step Back One Frame</source>
-        <translation>1フレーム戻る</translation>
+        <translation>1 フレーム戻る</translation>
     </message>
     <message>
         <source>Step Forward One Frame</source>
-        <translation>1フレーム進む</translation>
+        <translation>1 フレーム進む</translation>
     </message>
     <message>
         <source>Previous Cut Point</source>
@@ -16243,7 +16243,7 @@
     </message>
     <message>
         <source>%1 at a time</source>
-        <translation>1回につき %1</translation>
+        <translation>1 回につき %1</translation>
     </message>
     <message>
         <source>Clear finished</source>
@@ -16792,7 +16792,7 @@
     </message>
     <message>
         <source>Select a video or image clip to paint a mask</source>
-        <translation>マスクをペイントする動画または画像クリップを選択してください</translation>
+        <translation>マスクをペイントするビデオまたは画像クリップを選択してください</translation>
     </message>
 </context>
 <context>
@@ -16969,7 +16969,7 @@
     </message>
     <message>
         <source>Needs a video track below</source>
-        <translation>下に動画トラックが必要です</translation>
+        <translation>下にビデオトラックが必要です</translation>
     </message>
     <message>
         <source>Convert to mask</source>
@@ -17049,7 +17049,7 @@
     </message>
     <message>
         <source>This clip has no picture to follow edges on</source>
-        <translation>このクリップにはエッジを追跡する画像がありません</translation>
+        <translation>このクリップにはエッジをたどる画像がありません</translation>
     </message>
     <message>
         <source>This clip has no picture to select from</source>
@@ -17464,7 +17464,7 @@
     </message>
     <message>
         <source>Add click-to-pick cutout (about 190 MB)</source>
-        <translation>「クリックして選択」の切り抜きを追加 (約190 MB)</translation>
+        <translation>「クリックして選択」の切り抜きを追加 (約 190 MB)</translation>
     </message>
     <message>
         <source>No clip selected</source>
@@ -17492,7 +17492,7 @@
     </message>
     <message>
         <source>Masking &amp; Tracking</source>
-        <translation>マスキング＆トラッキング</translation>
+        <translation>マスキングとトラッキング</translation>
     </message>
     <message>
         <source>Tint hidden</source>
@@ -17504,7 +17504,7 @@
     </message>
     <message>
         <source>Trackers need a video clip</source>
-        <translation>トラッカーには動画クリップが必要です</translation>
+        <translation>トラッカーにはビデオクリップが必要です</translation>
     </message>
     <message>
         <source>Blur added on an adjustment layer. Adjust the amount in the Effects tab.</source>
@@ -17920,11 +17920,11 @@
     </message>
     <message>
         <source>Add click-to-pick cutout (about 190 MB)</source>
-        <translation>「クリックして選択」の切り抜きを追加 (約190 MB)</translation>
+        <translation>「クリックして選択」の切り抜きを追加 (約 190 MB)</translation>
     </message>
     <message>
         <source>Image or video as mask…</source>
-        <translation>マスクとしての画像または動画…</translation>
+        <translation>マスクとしての画像またはビデオ…</translation>
     </message>
     <message>
         <source>Use a file&apos;s own pixels as the coverage map</source>
@@ -17932,7 +17932,7 @@
     </message>
     <message>
         <source>Choose a mask image or video</source>
-        <translation>マスク画像または動画を選択してください</translation>
+        <translation>マスク画像またはビデオを選択してください</translation>
     </message>
     <message>
         <source>Media files (*.png *.jpg *.jpeg *.webp *.heic *.heif *.avif *.tif *.tiff *.bmp *.gif *.mp4 *.mov *.mkv *.webm)</source>
@@ -17951,7 +17951,7 @@
     </message>
     <message>
         <source>Import files or drop them here, then drag them onto the timeline. Right-click a clip to preview and trim it first.</source>
-        <translation>ファイルをインポートするか、ここにドロップしてから、タイムラインにドラッグします。クリップを右クリックすると、事前にプレビューやトリミングを行うことができます。</translation>
+        <translation>ファイルをインポートするか、ここにドロップしてから、タイムラインにドラッグします。クリップを右クリックすると、事前にプレビューやトリムを行うことができます。</translation>
     </message>
     <message>
         <source>Import media</source>
@@ -18430,23 +18430,23 @@
     </message>
     <message>
         <source>Crop image</source>
-        <translation>画像を切り抜き</translation>
+        <translation>画像をクロップ</translation>
     </message>
     <message>
         <source>Crop saved</source>
-        <translation>切り抜きを保存しました</translation>
+        <translation>クロップを保存しました</translation>
     </message>
     <message>
         <source>Crop video</source>
-        <translation>ビデオを切り抜き</translation>
+        <translation>ビデオをクロップ</translation>
     </message>
     <message>
         <source>Media trimmed</source>
-        <translation>メディアがトリミングされました</translation>
+        <translation>メディアがトリムされました</translation>
     </message>
     <message>
         <source>Trim saved</source>
-        <translation>トリミングが保存されました</translation>
+        <translation>トリムが保存されました</translation>
     </message>
     <message>
         <source>Could not create an output file</source>
@@ -18454,7 +18454,7 @@
     </message>
     <message>
         <source>%1 (trimmed)</source>
-        <translation>%1 (トリミング済み)</translation>
+        <translation>%1 (トリム済み)</translation>
     </message>
     <message>
         <source>Rendering…</source>
@@ -18462,7 +18462,7 @@
     </message>
     <message>
         <source>Render Trimmed Copy</source>
-        <translation>トリミングしたコピーをレンダリング</translation>
+        <translation>トリムしたコピーをレンダリング</translation>
     </message>
     <message>
         <source>Couldn’t save that edit</source>
@@ -18478,7 +18478,7 @@
     </message>
     <message>
         <source>Could not create the folder %1</source>
-        <translation>フォルダ %1 を作成できませんでした</translation>
+        <translation>フォルダー %1 を作成できませんでした</translation>
     </message>
     <message>
         <source>Those clips are already Apple ProRes</source>
@@ -18570,7 +18570,7 @@
     </message>
     <message>
         <source>Could not refresh “%1”: %2</source>
-        <translation>「%1」を更新できませんでした : %2</translation>
+        <translation>「%1」を更新できませんでした: %2</translation>
     </message>
     <message>
         <source>That media is no longer in this project.</source>
@@ -18640,7 +18640,7 @@
     <message numerus="yes">
         <source>%n clip(s) have a variable frame rate, which can drift out of sync with audio. Convert them to an edit-friendly format to fix it.</source>
         <translation>
-            <numerusform>%n 個のクリップは可変フレームレートのため、音声とのズレが生じる可能性があります。修正するには、編集に適したフォーマットに変換してください。</numerusform>
+            <numerusform>%n 個のクリップは可変フレームレートのため、オーディオとのズレが生じる可能性があります。修正するには、編集に適したフォーマットに変換してください。</numerusform>
         </translation>
     </message>
     <message>
@@ -18687,11 +18687,11 @@
     </message>
     <message>
         <source>Drag the box to crop. The original image stays available, so the crop can be changed later.</source>
-        <translation>ボックスをドラッグして切り抜きます。元の画像はそのまま残るため、後から切り抜きを変更できます。</translation>
+        <translation>ボックスをドラッグしてクロップます。元の画像はそのまま残るため、後からクロップを変更できます。</translation>
     </message>
     <message>
         <source>Drag the box to crop. The original video stays available, so the crop can be changed later.</source>
-        <translation>ボックスをドラッグして切り抜きます。元のビデオはそのまま残るため、後から切り抜きを変更できます。</translation>
+        <translation>ボックスをドラッグしてクロップます。元のビデオはそのまま残るため、後からクロップを変更できます。</translation>
     </message>
     <message>
         <source>Straighten</source>
@@ -18747,15 +18747,15 @@
     </message>
     <message>
         <source>Original: %1×%2 • Crop: %3×%4</source>
-        <translation>元: %1×%2 • 切り抜き: %3×%4</translation>
+        <translation>元: %1×%2 • クロップ: %3×%4</translation>
     </message>
     <message>
         <source>Unlock crop ratio</source>
-        <translation>切り抜き比率のロックを解除</translation>
+        <translation>クロップ比率のロックを解除</translation>
     </message>
     <message>
         <source>Lock crop ratio</source>
-        <translation>切り抜き比率をロック</translation>
+        <translation>クロップ比率をロック</translation>
     </message>
     <message>
         <source>Reset</source>
@@ -18779,7 +18779,7 @@
     </message>
     <message>
         <source>Done keeps the original video and stores this range and crop. Upscale renders them as a new video in the media bin, then opens it in the Enhance window.</source>
-        <translation>完了すると元のビデオを保持したまま、この範囲と切り抜きを記録します。アップスケールはそれらを新しいビデオとしてメディアビンにレンダリングし、その後「エンハンス」ウィンドウで開きます。</translation>
+        <translation>完了すると元のビデオを保持したまま、この範囲とクロップを記録します。アップスケールはそれらを新しいビデオとしてメディアビンにレンダリングし、その後「エンハンス」ウィンドウで開きます。</translation>
     </message>
     <message>
         <source>Saving…</source>
@@ -18787,11 +18787,11 @@
     </message>
     <message>
         <source>Choose the part and crop to keep, then Next.</source>
-        <translation>残す範囲と切り抜きを選択し、「次へ」をクリックしてください。</translation>
+        <translation>残す範囲とクロップを選択し、「次へ」をクリックしてください。</translation>
     </message>
     <message>
         <source>Save keeps the original file and stores this crop.</source>
-        <translation>保存すると元のファイルを保持したまま、この切り抜きを記録します。</translation>
+        <translation>保存すると元のファイルを保持したまま、このクロップを記録します。</translation>
     </message>
     <message>
         <source>Save keeps the original file and stores this trim.</source>
@@ -18799,7 +18799,7 @@
     </message>
     <message>
         <source>Adjust the crop or Reset to restore the full picture.</source>
-        <translation>切り抜きを調整するか、リセットして全体を復元してください。</translation>
+        <translation>クロップを調整するか、リセットして全体を復元してください。</translation>
     </message>
     <message>
         <source>Nothing to save — drag this item onto the timeline when you are ready.</source>
@@ -18846,11 +18846,11 @@
     </message>
     <message>
         <source>Crop — %1</source>
-        <translation>切り抜き — %1</translation>
+        <translation>クロップ — %1</translation>
     </message>
     <message>
         <source>Crop</source>
-        <translation>切り抜き</translation>
+        <translation>クロップ</translation>
     </message>
 </context>
 <context>
@@ -19155,7 +19155,7 @@
     </message>
     <message>
         <source>Position, size, rotation, anchor point and depth occlusion are on the Transform tab.</source>
-        <translation>位置、サイズ、回転、アンカーポイント、深度オクルージョンは「トランスフォーム」タブにあります。</translation>
+        <translation>位置、サイズ、回転、アンカーポイント、深度オクルージョンは「変形」タブにあります。</translation>
     </message>
     <message>
         <source>Model scale</source>
@@ -19302,7 +19302,7 @@
     </message>
     <message>
         <source>Pick the camera. Cuts stay staged until you save.</source>
-        <translation>カメラを選択します。切り取り位置は保存されるまでステージングされたままです。</translation>
+        <translation>カメラを選択します。カット位置は保存されるまでステージングされたままです。</translation>
     </message>
     <message>
         <source>Ready to set up</source>
@@ -19318,7 +19318,7 @@
     </message>
     <message>
         <source>Select at least two video clips on different tracks, then open Multicam again.</source>
-        <translation>異なるトラック上のビデオクリップを少なくとも 2つ選択し、マルチカムを再度開いてください。</translation>
+        <translation>異なるトラック上のビデオクリップを少なくとも 2 つ選択し、マルチカムを再度開いてください。</translation>
     </message>
     <message>
         <source>Set up from my media</source>
@@ -19592,7 +19592,7 @@
     </message>
     <message>
         <source>Copying your media into one file so it opens on any computer.</source>
-        <translation>メディアを 1つのファイルにコピーして、どのコンピューターでも開けるようにしています。</translation>
+        <translation>メディアを 1 つのファイルにコピーして、どのコンピューターでも開けるようにしています。</translation>
     </message>
 </context>
 <context>
@@ -19663,7 +19663,7 @@
     </message>
     <message>
         <source>Stretch one copy of the image over the layer</source>
-        <translation>画像の1つをレイヤー全体に伸ばす</translation>
+        <translation>画像の 1 つをレイヤー全体に伸ばす</translation>
     </message>
     <message>
         <source>Scale</source>
@@ -20134,23 +20134,23 @@
     <name>PreferencesController</name>
     <message>
         <source>Choosing a folder isn’t supported on this device.</source>
-        <translation>このデバイスではフォルダの選択はサポートされていません。</translation>
+        <translation>このデバイスではフォルダーの選択はサポートされていません。</translation>
     </message>
     <message>
         <source>Choose a folder by its full path.</source>
-        <translation>フルパスでフォルダを指定してください。</translation>
+        <translation>フルパスでフォルダーを指定してください。</translation>
     </message>
     <message>
         <source>That folder doesn’t exist.</source>
-        <translation>そのフォルダは存在しません。</translation>
+        <translation>そのフォルダーは存在しません。</translation>
     </message>
     <message>
         <source>That is Drift’s own cache. Choose another folder, or pick “In Drift’s cache”.</source>
-        <translation>それは Drift 自身のキャッシュです。別のフォルダを選択するか、「Drift のキャッシュ内」を選んでください。</translation>
+        <translation>それは Drift 自身のキャッシュです。別のフォルダーを選択するか、「Drift のキャッシュ内」を選んでください。</translation>
     </message>
     <message>
         <source>Drift can’t write to that folder.</source>
-        <translation>Drift はそのフォルダに書き込めません。</translation>
+        <translation>Drift はそのフォルダーに書き込めません。</translation>
     </message>
     <message>
         <source>Faster preview takes effect after you restart Drift.</source>
@@ -20158,7 +20158,7 @@
     </message>
     <message>
         <source>The graphics card choice takes effect after you restart Drift.</source>
-        <translation>グラフィックカードの選択は、Driftを再起動した後に反映されます。</translation>
+        <translation>グラフィックカードの選択は、Drift を再起動した後に反映されます。</translation>
     </message>
     <message>
         <source>The interface graphics API takes effect after you restart Drift.</source>
@@ -20204,7 +20204,7 @@
     <name>PreviewCompactGpuCaption</name>
     <message>
         <source>GPU preview unavailable</source>
-        <translation>GPUプレビューは利用できません</translation>
+        <translation>GPU プレビューは利用できません</translation>
     </message>
 </context>
 <context>
@@ -20254,7 +20254,7 @@
     </message>
     <message>
         <source>Quarter</source>
-        <translation>4分の1</translation>
+        <translation>4 分の 1</translation>
     </message>
     <message>
         <source>1/8 (Eco)</source>
@@ -20270,7 +20270,7 @@ Full, Half, Quarter and 1/8 are fixed fractions of the project resolution: Full 
 1/8 (Eco) is for older laptops with integrated graphics.
 Auto renders only as many pixels as the preview actually shows, and lowers that further while playback cannot keep up.</source>
         <translation>プレビュー品質 — 低いほど編集中は滑らかです。
-フル、半分、4分の1、1/8 はプロジェクト解像度に対する固定比率です : フルはエクスポートとまったく同じように合成します。
+フル、半分、4 分の 1、1/8 はプロジェクト解像度に対する固定比率です: フルはエクスポートとまったく同じように合成します。
 1/8 (エコ) は、内蔵グラフィックスを搭載した古いノート PC 向けです。
 自動はプレビューに実際に表示されるピクセル数だけをレンダリングし、再生が追いつかない場合はさらに解像度を下げます。</translation>
     </message>
@@ -20293,7 +20293,7 @@ Software is smoother for most clips. It uses more CPU.
 Hardware is better for high-quality 4K, and forces one GPU decoder.
 If playback stutters, try another.</source>
         <translation>プレビュー用のビデオデコード方法。
-自動はクリップごとに選択 : 高品質 4K にはハードウェア、それ以外はソフトウェア。
+自動はクリップごとに選択: 高品質 4K にはハードウェア、それ以外はソフトウェア。
 ソフトウェアはほとんどのクリップで滑らかです。CPU をより多く使用します。
 高品質な 4K 映像にはハードウェア処理の方が適しており、GPU デコーダーの使用が強制されます。
 再生がカクつく場合は、別の設定を試してください。</translation>
@@ -20382,7 +20382,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>GPU preview unavailable</source>
-        <translation>GPUプレビューは利用できません</translation>
+        <translation>GPU プレビューは利用できません</translation>
     </message>
     <message>
         <source>Your graphics driver only provides %1. Drift&apos;s preview needs OpenGL 3.3.</source>
@@ -20428,7 +20428,7 @@ If playback stutters, try another.</source>
     <name>PreviewTransportFastForwardButton</name>
     <message>
         <source>Jump forward 1s · Shift for 5s · Ctrl for 10s</source>
-        <translation>1秒進む · Shiftキーで5秒 · Ctrlキーで10秒</translation>
+        <translation>1 秒進む · Shift キーで 5 秒 · Ctrl キーで 10 秒</translation>
     </message>
 </context>
 <context>
@@ -20468,7 +20468,7 @@ If playback stutters, try another.</source>
     <name>PreviewTransportRewindButton</name>
     <message>
         <source>Jump back 1s · Shift for 5s · Ctrl for 10s</source>
-        <translation>1秒戻る · Shiftキーで5秒 · Ctrlキーで10秒</translation>
+        <translation>1 秒戻る · Shift キーで 5 秒 · Ctrl キーで 10 秒</translation>
     </message>
 </context>
 <context>
@@ -20520,7 +20520,7 @@ If playback stutters, try another.</source>
     <name>ProceduralEditorController</name>
     <message>
         <source>procedural.json is not valid JSON: %1</source>
-        <translation>procedural.json は有効な JSON ではありません : %1</translation>
+        <translation>procedural.json は有効な JSON ではありません: %1</translation>
     </message>
     <message>
         <source>expected an object</source>
@@ -20528,11 +20528,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>%1: ok - %2 meshes, %3 vertices, %4 instances (%5 ms)</source>
-        <translation>%1 : OK - メッシュ %2 個、頂点 %3 個、インスタンス %4 個 (%5 ms)</translation>
+        <translation>%1: OK - メッシュ %2 個、頂点 %3 個、インスタンス %4 個 (%5 ms)</translation>
     </message>
     <message>
         <source>%1 failed: %2</source>
-        <translation>%1 に失敗しました : %2</translation>
+        <translation>%1 に失敗しました: %2</translation>
     </message>
     <message>
         <source>shader %1 compiled</source>
@@ -20540,7 +20540,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Shaders were not compiled: no OpenGL context</source>
-        <translation>シェーダーはコンパイルされませんでした : OpenGL コンテキストがありません</translation>
+        <translation>シェーダーはコンパイルされませんでした: OpenGL コンテキストがありません</translation>
     </message>
     <message>
         <source>%1 is read-only. Duplicate it to edit.</source>
@@ -20591,7 +20591,7 @@ If playback stutters, try another.</source>
     <name>ProceduralEditorPanel</name>
     <message>
         <source>Procedural code editor</source>
-        <translation>プロシージャルコードエディター</translation>
+        <translation>プロシージャルコードエディタ</translation>
     </message>
     <message>
         <source>%1 (read-only)</source>
@@ -20784,7 +20784,7 @@ If playback stutters, try another.</source>
     <name>Project</name>
     <message>
         <source>This project was saved by a newer version of Drift (project format %1; this build reads up to %2).</source>
-        <translation>このプロジェクトは新しいバージョンの Drift で保存されました (プロジェクトフォーマット %1；このビルドは %2 まで読み取れます)。</translation>
+        <translation>このプロジェクトは新しいバージョンの Drift で保存されました (プロジェクトフォーマット %1; このビルドは %2 まで読み取れます)。</translation>
     </message>
     <message>
         <source>This file isn’t a Drift project.</source>
@@ -20827,7 +20827,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>project manifest is not valid JSON: %1</source>
-        <translation>プロジェクトマニフェストが有効な JSON ではありません : %1</translation>
+        <translation>プロジェクトマニフェストが有効な JSON ではありません: %1</translation>
     </message>
     <message>
         <source>project manifest has no format version</source>
@@ -20851,7 +20851,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>unsafe file name in project: %1</source>
-        <translation>プロジェクト内に安全でないファイル名があります : %1</translation>
+        <translation>プロジェクト内に安全でないファイル名があります: %1</translation>
     </message>
     <message>
         <source>project file contains no timeline</source>
@@ -20966,7 +20966,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Couldn’t write %1: %2</source>
-        <translation>%1 に書き込めませんでした : %2</translation>
+        <translation>%1 に書き込めませんでした: %2</translation>
     </message>
     <message>
         <source>Project JSON saved</source>
@@ -20994,7 +20994,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>This project uses %1 effects, transitions or animations that aren’t installed (%2%3) — they won’t show. Open Extras to install them.</source>
-        <translation>このプロジェクトはインストールされていない %1 個のエフェクト、トランジション、アニメーションを使用しています (%2%3) — これらは表示されません。インストールするには Extras を開いてください。</translation>
+        <translation>このプロジェクトはインストールされていない %1 個のエフェクト、トランジション、アニメーションを使用しています (%2%3) — これらは表示されません。インストールするには 「拡張機能」を開いてください。</translation>
     </message>
     <message>
         <source>Not enough memory to save the project</source>
@@ -21102,17 +21102,17 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>%1 isn’t a project folder (there is no project.json in it)</source>
-        <translation>%1 はプロジェクトフォルダではありません (project.json がありません)</translation>
+        <translation>%1 はプロジェクトフォルダーではありません (project.json がありません)</translation>
     </message>
     <message numerus="yes">
         <source>Project folder loaded, but %n media file(s) could not be found</source>
         <translation>
-            <numerusform>プロジェクトフォルダを読み込みましたが、%n 個のメディアファイルが見つかりませんでした</numerusform>
+            <numerusform>プロジェクトフォルダーを読み込みましたが、%n 個のメディアファイルが見つかりませんでした</numerusform>
         </translation>
     </message>
     <message>
         <source>Project folder loaded</source>
-        <translation>プロジェクトフォルダを読み込みました</translation>
+        <translation>プロジェクトフォルダーを読み込みました</translation>
     </message>
     <message>
         <source>Detach generated items</source>
@@ -21143,7 +21143,7 @@ If playback stutters, try another.</source>
     <name>ProjectFolderBanner</name>
     <message>
         <source>Project folder — %1</source>
-        <translation>プロジェクトフォルダ — %1</translation>
+        <translation>プロジェクトフォルダー — %1</translation>
     </message>
     <message>
         <source>Dismiss</source>
@@ -21164,7 +21164,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>The project folder has no project.json (moved or deleted?)</source>
-        <translation>プロジェクトフォルダに project.json がありません (移動または削除された可能性があります)</translation>
+        <translation>プロジェクトフォルダーに project.json がありません (移動または削除された可能性があります)</translation>
     </message>
     <message>
         <source>External edit: %1</source>
@@ -21192,7 +21192,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Saved as project folder %1</source>
-        <translation>プロジェクトフォルダ %1 として保存しました</translation>
+        <translation>プロジェクトフォルダー %1 として保存しました</translation>
     </message>
 </context>
 <context>
@@ -21259,7 +21259,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Search folder for missing media</source>
-        <translation>見つからないメディアをフォルダで検索</translation>
+        <translation>見つからないメディアをフォルダーで検索</translation>
     </message>
     <message>
         <source>Remove unused assets</source>
@@ -21283,7 +21283,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Relink folder</source>
-        <translation>フォルダを再リンク</translation>
+        <translation>フォルダーを再リンク</translation>
     </message>
     <message>
         <source>Relink</source>
@@ -21291,11 +21291,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Missing files under the old folder are pointed at the same place under the new one.</source>
-        <translation>古いフォルダ内の見つからないファイルは、新しいフォルダ内の同じ場所を指すようになります。</translation>
+        <translation>古いフォルダー内の見つからないファイルは、新しいフォルダー内の同じ場所を指すようになります。</translation>
     </message>
     <message>
         <source>Old folder</source>
-        <translation>古いフォルダ</translation>
+        <translation>古いフォルダー</translation>
     </message>
     <message>
         <source>D:/footage</source>
@@ -21329,11 +21329,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Relink folder…</source>
-        <translation>フォルダを再リンク…</translation>
+        <translation>フォルダーを再リンク…</translation>
     </message>
     <message>
         <source>Search folder for missing media…</source>
-        <translation>見つからないメディアをフォルダで検索…</translation>
+        <translation>見つからないメディアをフォルダーで検索…</translation>
     </message>
 </context>
 <context>
@@ -21434,7 +21434,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Video: %1×%2, %3 frames per second</source>
-        <translation>ビデオ : %1×%2, %3 フレーム/秒</translation>
+        <translation>ビデオ: %1×%2, %3 フレーム/秒</translation>
     </message>
     <message>
         <source>Reset</source>
@@ -21761,7 +21761,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>H.264 encoder not available</source>
-        <translation>H.264 エンコーダが利用できません</translation>
+        <translation>H.264 エンコーダーが利用できません</translation>
     </message>
     <message>
         <source>Could not create the proxy stream</source>
@@ -21841,19 +21841,19 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>No decoder for this clip</source>
-        <translation>このクリップのデコーダがありません</translation>
+        <translation>このクリップのデコーダーがありません</translation>
     </message>
     <message>
         <source>Could not allocate the decoder</source>
-        <translation>デコーダを割り当てられませんでした</translation>
+        <translation>デコーダーを割り当てられませんでした</translation>
     </message>
     <message>
         <source>Could not configure the decoder</source>
-        <translation>デコーダを設定できませんでした</translation>
+        <translation>デコーダーを設定できませんでした</translation>
     </message>
     <message>
         <source>Could not open the decoder</source>
-        <translation>デコーダを開けませんでした</translation>
+        <translation>デコーダーを開けませんでした</translation>
     </message>
     <message>
         <source>The clip has no usable video size</source>
@@ -21952,7 +21952,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Cannot open file: %1</source>
-        <translation>ファイルを開けません : %1</translation>
+        <translation>ファイルを開けません: %1</translation>
     </message>
     <message>
         <source>File is empty</source>
@@ -21964,7 +21964,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>XML parse error at line %1: %2</source>
-        <translation>%1 行目で XML 解析エラーが発生しました : %2</translation>
+        <translation>%1 行目で XML 解析エラーが発生しました: %2</translation>
     </message>
     <message>
         <source>Imported Premiere Project</source>
@@ -22036,7 +22036,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Could not open file: %1</source>
-        <translation>ファイルを開けませんでした : %1</translation>
+        <translation>ファイルを開けませんでした: %1</translation>
     </message>
     <message>
         <source>Invalid or corrupt MLT / Kdenlive project</source>
@@ -22052,7 +22052,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>XML parse error at line %1, column %2: %3</source>
-        <translation>%1 行目、%2 列目で XML 解析エラー : %3</translation>
+        <translation>%1 行目、%2 列目で XML 解析エラー: %3</translation>
     </message>
     <message>
         <source>Root element is &lt;%1&gt;, expected &lt;fcpxml&gt;</source>
@@ -22064,11 +22064,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Failed to parse OpenTimelineIO JSON: %1</source>
-        <translation>OpenTimelineIO JSON の解析に失敗しました : %1</translation>
+        <translation>OpenTimelineIO JSON の解析に失敗しました: %1</translation>
     </message>
     <message>
         <source>Not an OpenTimelineIO Timeline or Stack (schema: %1)</source>
-        <translation>OpenTimelineIO のタイムラインまたはスタックではありません (スキーマ : %1)</translation>
+        <translation>OpenTimelineIO のタイムラインまたはスタックではありません (スキーマ: %1)</translation>
     </message>
     <message>
         <source>The voice sample must be at least %1 seconds of speech</source>
@@ -22453,7 +22453,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Open the editor</source>
-        <translation>エディターを開く</translation>
+        <translation>エディタを開く</translation>
     </message>
     <message>
         <source>Add-ons installed</source>
@@ -22465,15 +22465,15 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>You can continue now. Downloads carry on in the editor.</source>
-        <translation>今すぐ続行できます。ダウンロードはエディター内で継続されます。</translation>
+        <translation>今すぐ続行できます。ダウンロードはエディタ内で継続されます。</translation>
     </message>
     <message>
         <source>Couldn&apos;t reach the download store. Until the essentials are installed the editor will be missing basic effects, transitions and fonts. You can install them later from Extras.</source>
-        <translation>ダウンロードストアに接続できませんでした。必須アドオンがインストールされるまで、エディターでは基本エフェクト、トランジション、フォントが欠けます。後で「エクストラ」からインストールできます。</translation>
+        <translation>ダウンロードストアに接続できませんでした。必須アドオンがインストールされるまで、エディタでは基本エフェクト、トランジション、フォントが欠けます。後で「拡張機能」からインストールできます。</translation>
     </message>
     <message>
         <source>Some packs didn&apos;t install. Until they are, the editor will be missing basic effects, transitions and fonts. You can install them later from Extras.</source>
-        <translation>一部のパックがインストールされませんでした。インストールされるまで、エディターでは基本エフェクト、トランジション、フォントが欠けます。後で「エクストラ」からインストールできます。</translation>
+        <translation>一部のパックがインストールされませんでした。インストールされるまで、エディタでは基本エフェクト、トランジション、フォントが欠けます。後で「拡張機能」からインストールできます。</translation>
     </message>
     <message>
         <source>Retry</source>
@@ -22493,7 +22493,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Drift will restart to apply the interface size. Downloads still running will stop and can be resumed from Extras.</source>
-        <translation>インターフェースサイズを適用するため Drift を再起動します。実行中のダウンロードは停止し、Extras から再開できます。</translation>
+        <translation>インターフェースサイズを適用するため Drift を再起動します。実行中のダウンロードは停止し、「拡張機能」から再開できます。</translation>
     </message>
     <message>
         <source>Drift will restart to apply the interface size.</source>
@@ -22501,7 +22501,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Just open the editor</source>
-        <translation>エディターを開くだけ</translation>
+        <translation>エディタを開くだけ</translation>
     </message>
     <message>
         <source>Questions or ideas?</source>
@@ -22520,11 +22520,11 @@ If playback stutters, try another.</source>
     <name>QuickSetupMakePage</name>
     <message>
         <source>YouTube videos</source>
-        <translation>YouTube 動画</translation>
+        <translation>YouTube ビデオ</translation>
     </message>
     <message>
         <source>Long videos in widescreen</source>
-        <translation>ワイドスクリーンの長尺動画</translation>
+        <translation>ワイドスクリーンの長尺ビデオ</translation>
     </message>
     <message>
         <source>Shorts and Reels</source>
@@ -22532,7 +22532,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Vertical videos for phones</source>
-        <translation>スマートフォン向けの縦向き動画</translation>
+        <translation>スマートフォン向けの縦向きビデオ</translation>
     </message>
     <message>
         <source>Films</source>
@@ -22548,7 +22548,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Talking heads, captions and clean audio</source>
-        <translation>トーキングヘッド、キャプション、クリーンな音声</translation>
+        <translation>トーキングヘッド、キャプション、クリーンなオーディオ</translation>
     </message>
     <message>
         <source>Tutorials</source>
@@ -22716,11 +22716,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Open project folder…</source>
-        <translation>プロジェクトフォルダを開く…</translation>
+        <translation>プロジェクトフォルダーを開く…</translation>
     </message>
     <message>
         <source>Save as project folder…</source>
-        <translation>プロジェクトフォルダとして保存…</translation>
+        <translation>プロジェクトフォルダーとして保存…</translation>
     </message>
     <message>
         <source>Export .drift bundle…</source>
@@ -22786,7 +22786,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Input microphone: %1 (click to switch)</source>
-        <translation>入力マイク : %1 (クリックして切り替え)</translation>
+        <translation>入力マイク: %1 (クリックして切り替え)</translation>
     </message>
     <message>
         <source>Resume recording</source>
@@ -22837,7 +22837,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Auto-saved: %1</source>
-        <translation>自動保存 : %1</translation>
+        <translation>自動保存: %1</translation>
     </message>
 </context>
 <context>
@@ -23036,11 +23036,11 @@ If playback stutters, try another.</source>
     <name>RestoreControlColumn</name>
     <message>
         <source>Preview one frame, then enhance the whole video. The result is added to the media bin. Enhancing is slow — minutes per second of video without a GPU.</source>
-        <translation>1フレームをプレビューしてから、ビデオ全体を強化します。結果はメディアビンに追加されます。強化には時間がかかります — GPU がない場合、ビデオ 1秒あたり数分かかります。</translation>
+        <translation>1 フレームをプレビューしてから、ビデオ全体を強化します。結果はメディアビンに追加されます。強化には時間がかかります — GPU がない場合、ビデオ 1 秒あたり数分かかります。</translation>
     </message>
     <message>
         <source>Preview one frame, then enhance the part of the clip used on the timeline. The result is added to the media bin. Enhancing is slow — minutes per second of video without a GPU.</source>
-        <translation>1フレームをプレビューしてから、タイムラインで使用されているクリップの部分を強化します。結果はメディアビンに追加されます。強化には時間がかかります — GPU がない場合、ビデオ 1秒あたり数分かかります。</translation>
+        <translation>1 フレームをプレビューしてから、タイムラインで使用されているクリップの部分を強化します。結果はメディアビンに追加されます。強化には時間がかかります — GPU がない場合、ビデオ 1 秒あたり数分かかります。</translation>
     </message>
     <message>
         <source>Remove compression</source>
@@ -23052,7 +23052,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Output: %1 × %2</source>
-        <translation>出力 : %1 × %2</translation>
+        <translation>出力: %1 × %2</translation>
     </message>
     <message>
         <source> — larger than 4K, which is slow to edit and export</source>
@@ -23150,7 +23150,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Speeds are per frame of this clip. Custom models are experimental and may not work. Drop an ONNX export (fp32 or fp16, RGB, 1x/2x/4x) into the folder; put the scale in the file name, e.g. &quot;2x_Name.onnx&quot;.</source>
-        <translation>速度はこのクリップの 1フレームあたりです。カスタムモデルは実験的な機能であり、動作しない場合があります。ONNX でエクスポートしたファイル (fp32 または fp16、RGB、1x/2x/4x) をフォルダーにドロップしてください。ファイル名に倍率を含めてください (例 : &quot;2x_Name.onnx&quot;)。</translation>
+        <translation>速度はこのクリップの 1 フレームあたりです。カスタムモデルは実験的な機能であり、動作しない場合があります。ONNX でエクスポートしたファイル (fp32 または fp16、RGB、1x/2x/4x) をフォルダーにドロップしてください。ファイル名に倍率を含めてください (例: &quot;2x_Name.onnx&quot;)。</translation>
     </message>
     <message>
         <source>Get models (openmodeldb.info)</source>
@@ -23185,7 +23185,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>under a second</source>
-        <translation>1秒未満</translation>
+        <translation>1 秒未満</translation>
     </message>
     <message>
         <source>%1 s</source>
@@ -23201,7 +23201,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>%1 s per frame</source>
-        <translation>1フレームあたり %1 秒</translation>
+        <translation>1 フレームあたり %1 秒</translation>
     </message>
     <message>
         <source>No upscaling</source>
@@ -23216,11 +23216,11 @@ If playback stutters, try another.</source>
     <name>ReverseProgressDialog</name>
     <message>
         <source>Reversing clip</source>
-        <translation>クリップをリバース中</translation>
+        <translation>クリップを逆再生用に処理中</translation>
     </message>
     <message>
         <source>Reverse clip</source>
-        <translation>クリップをリバース</translation>
+        <translation>クリップを逆再生</translation>
     </message>
     <message>
         <source>Working…</source>
@@ -23228,7 +23228,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Drift will render a reversed copy of this clip so it plays back smoothly. You can keep editing while it runs.</source>
-        <translation>Drift はこのクリップのリバースコピーをレンダリングして、スムーズに再生できるようにします。処理中も編集を続けられます。</translation>
+        <translation>Drift はこのクリップの逆再生コピーをレンダリングして、スムーズに再生できるようにします。処理中も編集を続けられます。</translation>
     </message>
     <message>
         <source>This can take a few minutes on longer clips.</source>
@@ -23252,14 +23252,14 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Reverse</source>
-        <translation>リバース</translation>
+        <translation>逆再生</translation>
     </message>
 </context>
 <context>
     <name>ReverseRenderer</name>
     <message>
         <source>Nothing to reverse</source>
-        <translation>リバースするものはありません</translation>
+        <translation>逆再生するものはありません</translation>
     </message>
     <message>
         <source>Could not allocate decode buffers</source>
@@ -23267,7 +23267,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Reversing cancelled</source>
-        <translation>リバースをキャンセルしました</translation>
+        <translation>逆再生をキャンセルしました</translation>
     </message>
     <message>
         <source>No frames could be decoded from this clip</source>
@@ -23343,14 +23343,14 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>%1 – %2  ·  %3s</source>
-        <translation>%1 – %2  ·  %3秒</translation>
+        <translation>%1 – %2  ·  %3 秒</translation>
     </message>
 </context>
 <context>
     <name>ScenesTab</name>
     <message>
         <source>Finds where the picture cuts in the selected video clip, and ranks each shot by movement and loudness. Click a shot to jump to it.</source>
-        <translation>選択したビデオクリップ内の切り取りポイントを検出し、各ショットを動きと音量でランク付けします。ショットをクリックするとそこにジャンプします。</translation>
+        <translation>選択したビデオクリップ内のカットポイントを検出し、各ショットを動きと音量でランク付けします。ショットをクリックするとそこにジャンプします。</translation>
     </message>
     <message>
         <source>Find scenes</source>
@@ -23584,7 +23584,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Crop video</source>
-        <translation>ビデオを切り抜き</translation>
+        <translation>ビデオをクロップ</translation>
     </message>
     <message>
         <source>Switch to mobile layout…</source>
@@ -23620,7 +23620,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Theme: %1</source>
-        <translation>テーマ : %1</translation>
+        <translation>テーマ: %1</translation>
     </message>
     <message>
         <source>Workspace: %1</source>
@@ -23702,7 +23702,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>AI: %1</source>
-        <translation>AI : %1</translation>
+        <translation>AI: %1</translation>
     </message>
     <message>
         <source>not installed</source>
@@ -23890,7 +23890,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Version %1</source>
-        <translation>Version %1</translation>
+        <translation>バージョン %1</translation>
     </message>
     <message>
         <source>Updates</source>
@@ -23902,7 +23902,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Once a day, check whether a newer Drift has been released.</source>
-        <translation>1日に1回、Drift の新しいバージョンがリリースされているか確認します。</translation>
+        <translation>1 日に 1 回、Drift の新しいバージョンがリリースされているか確認します。</translation>
     </message>
     <message>
         <source>Check for updates</source>
@@ -24246,7 +24246,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Backdrops on this system: %1. Effective backdrop: %2.</source>
-        <translation>このシステムのバックドロップ : %1。有効なバックドロップ : %2。</translation>
+        <translation>このシステムのバックドロップ: %1。有効なバックドロップ: %2。</translation>
     </message>
     <message>
         <source>none</source>
@@ -24336,11 +24336,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Allow sending audio and text to %1</source>
-        <translation>%1 への音声とテキストの送信を許可</translation>
+        <translation>%1 へのオーディオとテキストの送信を許可</translation>
     </message>
     <message>
         <source>Needed before Drift or a connected agent can transcribe or generate audio with this service</source>
-        <translation>Drift や接続されたエージェントがこのサービスを使用して音声を文字起こしまたは生成できるようにするために必要です</translation>
+        <translation>Drift や接続されたエージェントがこのサービスを使用してオーディオを文字起こしまたは生成できるようにするために必要です</translation>
     </message>
     <message>
         <source>Default voice id</source>
@@ -24399,7 +24399,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Move the sticks and press buttons to see what the editor receives.</source>
-        <translation>スティックを動かし、ボタンを押してエディターが受け取る内容を確認します。</translation>
+        <translation>スティックを動かし、ボタンを押してエディタが受け取る内容を確認します。</translation>
     </message>
     <message>
         <source>Sticks</source>
@@ -24615,19 +24615,19 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Every 15 seconds</source>
-        <translation>15秒ごと</translation>
+        <translation>15 秒ごと</translation>
     </message>
     <message>
         <source>Every 30 seconds</source>
-        <translation>30秒ごと</translation>
+        <translation>30 秒ごと</translation>
     </message>
     <message>
         <source>Every minute</source>
-        <translation>1分ごと</translation>
+        <translation>1 分ごと</translation>
     </message>
     <message>
         <source>Every 5 minutes</source>
-        <translation>5分ごと</translation>
+        <translation>5 分ごと</translation>
     </message>
     <message>
         <source>Undo history</source>
@@ -24876,7 +24876,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Pulse the Extras icon when the video, transitions, and audio packs are not installed.</source>
-        <translation>動画、トランジション、オーディオの各パックがインストールされていない場合に「拡張機能」アイコンを点滅させます。</translation>
+        <translation>ビデオ、トランジション、オーディオの各パックがインストールされていない場合に「拡張機能」アイコンを点滅させます。</translation>
     </message>
     <message>
         <source>Remind about pack updates</source>
@@ -25026,11 +25026,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Direct3D 11 (Windows default)</source>
-        <translation>Direct3D 11 (Windows の既定)</translation>
+        <translation>Direct3D 11 (Windows のデフォルト)</translation>
     </message>
     <message>
         <source>Metal (macOS default)</source>
-        <translation>Metal (macOS の既定)</translation>
+        <translation>Metal (macOS のデフォルト)</translation>
     </message>
     <message>
         <source>Graphics</source>
@@ -25050,7 +25050,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Which graphics card Drift runs on. High performance keeps video decoded on an NVIDIA card on that card; power saving uses less battery. Takes effect after restart.</source>
-        <translation>Driftがどのグラフィックスカードで動作するかを設定します。ハイパフォーマンスにすると、NVIDIA カード上での動画デコード処理がそのカード内で行われます。省電力にすると、バッテリー消費が抑えられます。設定は再起動後に反映されます。</translation>
+        <translation>Drift がどのグラフィックスカードで動作するかを設定します。ハイパフォーマンスにすると、NVIDIA カード上でのビデオデコード処理がそのカード内で行われます。省電力にすると、バッテリー消費が抑えられます。設定は再起動後に反映されます。</translation>
     </message>
     <message>
         <source>Windows default</source>
@@ -25058,7 +25058,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Power saving (integrated GPU)</source>
-        <translation>省電力 (内蔵GPU)</translation>
+        <translation>省電力 (内蔵 GPU)</translation>
     </message>
     <message>
         <source>High performance (discrete GPU)</source>
@@ -25102,11 +25102,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Playback buffer</source>
-        <translation>再生バッファー</translation>
+        <translation>再生バッファ</translation>
     </message>
     <message>
         <source>Keep the playback buffer full</source>
-        <translation>再生バッファーを満杯に保つ</translation>
+        <translation>再生バッファを満杯に保つ</translation>
     </message>
     <message>
         <source>Preview memory</source>
@@ -25118,7 +25118,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Effects workspace: buffer count</source>
-        <translation>エフェクトワークスペース: バッファー数</translation>
+        <translation>エフェクトワークスペース: バッファ数</translation>
     </message>
     <message>
         <source>Effects workspace: video memory limit</source>
@@ -25150,7 +25150,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Keep decoding until the whole read-ahead window is full. Off decodes one frame ahead per displayed frame, which leaves more decoder time for the clip on screen but buffers less.</source>
-        <translation>先読みウィンドウが満杯になるまでデコードを続けます。「オフ」にすると表示フレームごとに1フレーム先をデコードするため、画面上のクリップ用のデコーダー処理時間を確保できますが、バッファ量は少なくなります。</translation>
+        <translation>先読みウィンドウが満杯になるまでデコードを続けます。「オフ」にすると表示フレームごとに 1 フレーム先をデコードするため、画面上のクリップ用のデコーダー処理時間を確保できますが、バッファ量は少なくなります。</translation>
     </message>
     <message>
         <source>Memory &amp; caches</source>
@@ -25225,7 +25225,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>YouTube videos</source>
-        <translation>YouTube 動画</translation>
+        <translation>YouTube ビデオ</translation>
     </message>
     <message>
         <source>Shorts and Reels</source>
@@ -25245,7 +25245,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Experience with video editing</source>
-        <translation>動画編集の経験</translation>
+        <translation>ビデオ編集の経験</translation>
     </message>
     <message>
         <source>First time hides the Studio workspaces. You can show any of them again below.</source>
@@ -25428,7 +25428,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Quarter</source>
-        <translation>4分の1</translation>
+        <translation>4 分の 1</translation>
     </message>
     <message>
         <source>1/8 (Eco)</source>
@@ -25444,7 +25444,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>How video is decoded for preview. Software is smoother for most clips but uses more CPU. Hardware suits high-quality 4K.</source>
-        <translation>プレビュー用の動画デコード方法。ソフトウェアは多くのクリップで滑らかですが CPU を多く消費します。ハードウェアは高品質な 4K に適しています。</translation>
+        <translation>プレビュー用のビデオデコード方法。ソフトウェアは多くのクリップで滑らかですが CPU を多く消費します。ハードウェアは高品質な 4K に適しています。</translation>
     </message>
     <message>
         <source>3D view</source>
@@ -25587,11 +25587,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Folder for recordings</source>
-        <translation>録画用フォルダ</translation>
+        <translation>録画用フォルダー</translation>
     </message>
     <message>
         <source>In my Movies folder</source>
-        <translation>ムービーフォルダ内</translation>
+        <translation>ムービーフォルダー内</translation>
     </message>
     <message>
         <source>Beside the project</source>
@@ -25599,7 +25599,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Until the project is saved, recordings go to your Movies folder.</source>
-        <translation>プロジェクトが保存されるまで、録画はムービーフォルダに保存されます。</translation>
+        <translation>プロジェクトが保存されるまで、録画はムービーフォルダーに保存されます。</translation>
     </message>
     <message>
         <source>Save preview copies and reversed clips</source>
@@ -25607,11 +25607,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Where Drift saves the files it makes from your media. Changing the folder doesn’t move or delete anything. Proxies in the previous folder are no longer found; choosing that folder again finds them.</source>
-        <translation>Drift がメディアから作成するファイルの保存先です。フォルダを変更しても何も移動・削除されません。以前のフォルダ内のプロキシは見つからなくなりますが、そのフォルダを再度選択すると見つかります。</translation>
+        <translation>Drift がメディアから作成するファイルの保存先です。フォルダーを変更しても何も移動・削除されません。以前のフォルダー内のプロキシは見つからなくなりますが、そのフォルダーを再度選択すると見つかります。</translation>
     </message>
     <message>
         <source>Folder for proxies</source>
-        <translation>プロキシ用フォルダ</translation>
+        <translation>プロキシ用フォルダー</translation>
     </message>
     <message>
         <source>Beside the original</source>
@@ -25623,11 +25623,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>In this folder…</source>
-        <translation>このフォルダ内…</translation>
+        <translation>このフォルダー内…</translation>
     </message>
     <message>
         <source>No folder chosen</source>
-        <translation>フォルダが選択されていません</translation>
+        <translation>フォルダーが選択されていません</translation>
     </message>
     <message>
         <source>Choose…</source>
@@ -25635,7 +25635,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Drift’s files in this folder: %1</source>
-        <translation>このフォルダ内の Drift のファイル: %1</translation>
+        <translation>このフォルダー内の Drift のファイル: %1</translation>
     </message>
     <message>
         <source>0 B</source>
@@ -25678,7 +25678,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Click a parameter in the editor, such as a slider, a colour wheel or a mixer fader, then move a knob, fader or button on your device to bind it.</source>
-        <translation>エディター内のパラメーター (スライダー、カラーホイール、ミキサーフェーダーなど) をクリックし、デバイスのノブ、フェーダー、ボタンを動かして割り当てます。</translation>
+        <translation>エディタ内のパラメーター (スライダー、カラーホイール、ミキサーフェーダーなど) をクリックし、デバイスのノブ、フェーダー、ボタンを動かして割り当てます。</translation>
     </message>
     <message>
         <source>Waiting for a control. Move a fader or knob, or press a button, on a connected device.</source>
@@ -25702,7 +25702,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Protocol: Mackie Control and HUI faders and buttons drive the mixer and transport, and follow the editor.</source>
-        <translation>プロトコル: Mackie Control と HUI のフェーダーとボタンがミキサーとトランスポートを操作し、エディターに追従します。</translation>
+        <translation>プロトコル: Mackie Control と HUI のフェーダーとボタンがミキサーとトランスポートを操作し、エディタに追従します。</translation>
     </message>
     <message>
         <source>OSC</source>
@@ -25750,7 +25750,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Let a phone running Drift act as a jog wheel, fader bank and colour trackballs for this editor over your local network.</source>
-        <translation>Drift を実行しているスマートフォンを、ローカルネットワーク経由でこのエディターのジョグホイール、フェーダーバンク、カラートラックボールとして使用できるようにします。</translation>
+        <translation>Drift を実行しているスマートフォンを、ローカルネットワーク経由でこのエディタのジョグホイール、フェーダーバンク、カラートラックボールとして使用できるようにします。</translation>
     </message>
     <message>
         <source>Pair a phone</source>
@@ -25974,7 +25974,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Arrange panels into layouts, optionally across several windows. Drag a panel onto an edge of another block to split it, or onto its middle to add a tab. Nothing changes in the editor until you save.</source>
-        <translation>パネルをレイアウトに配置します (複数ウィンドウにまたがる配置も可能)。パネルを別のブロックの端にドラッグすると分割し、中央にドラッグするとタブとして追加します。保存するまでエディターには反映されません。</translation>
+        <translation>パネルをレイアウトに配置します (複数ウィンドウにまたがる配置も可能)。パネルを別のブロックの端にドラッグすると分割し、中央にドラッグするとタブとして追加します。保存するまでエディタには反映されません。</translation>
     </message>
     <message>
         <source>Orientation</source>
@@ -26222,7 +26222,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>How the stroke turns a corner: sharp, rounded or cut off</source>
-        <translation>ストロークが角でどのように曲がるか : 尖らせる、丸める、切り落とす</translation>
+        <translation>ストロークが角でどのように曲がるか: 尖らせる、丸める、切り落とす</translation>
     </message>
     <message>
         <source>Cap</source>
@@ -26977,11 +26977,11 @@ If playback stutters, try another.</source>
     <name>ShellSwitchDialog</name>
     <message>
         <source>Switch to the mobile layout?</source>
-        <translation>モバイルレイアウトに切り替えますか？</translation>
+        <translation>モバイルレイアウトに切り替えますか?</translation>
     </message>
     <message>
         <source>Switch to the desktop layout?</source>
-        <translation>デスクトップレイアウトに切り替えますか？</translation>
+        <translation>デスクトップレイアウトに切り替えますか?</translation>
     </message>
     <message>
         <source>Restart now</source>
@@ -27215,7 +27215,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Import video, audio or image files to start.</source>
-        <translation>動画、音声、または画像ファイルをインポートして開始します。</translation>
+        <translation>ビデオ、オーディオ、または画像ファイルをインポートして開始します。</translation>
     </message>
     <message>
         <source>Nothing matches</source>
@@ -27223,7 +27223,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Try a different name or filter.</source>
-        <translation>別の名前またはフィルターをお試しください。</translation>
+        <translation>別の名前またはフィルターを試してください。</translation>
     </message>
 </context>
 <context>
@@ -27332,7 +27332,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Only video and audio can be processed</source>
-        <translation>動画と音声のみ処理できます</translation>
+        <translation>ビデオとオーディオのみ処理できます</translation>
     </message>
     <message>
         <source>Could not open the media file</source>
@@ -27340,15 +27340,15 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>The trim leaves nothing to keep</source>
-        <translation>トリミングにより保持する部分が残りません</translation>
+        <translation>トリムにより保持する部分が残りません</translation>
     </message>
     <message>
         <source>Only a plain trim can be copied without re-encoding</source>
-        <translation>再エンコードなしでコピーできるのは単純なトリミングのみです</translation>
+        <translation>再エンコードなしでコピーできるのは単純なトリムのみです</translation>
     </message>
     <message>
         <source>Trim by copying the streams (no re-encode)</source>
-        <translation>ストリームをコピーしてトリミング (再エンコードなし)</translation>
+        <translation>ストリームをコピーしてトリム (再エンコードなし)</translation>
     </message>
     <message>
         <source>This build of Drift has no video stabilization support</source>
@@ -27364,11 +27364,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Reduce audio noise</source>
-        <translation>音声ノイズを低減</translation>
+        <translation>オーディオノイズを低減</translation>
     </message>
     <message>
         <source>Trim to the kept range</source>
-        <translation>保持範囲にトリミング</translation>
+        <translation>保持範囲にトリム</translation>
     </message>
     <message>
         <source>Crop the picture</source>
@@ -27400,11 +27400,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Add a sub-clip with the trim and crop (no re-encode)</source>
-        <translation>トリミングとクロップを適用したサブクリップを追加 (再エンコードなし)</translation>
+        <translation>トリムとクロップを適用したサブクリップを追加 (再エンコードなし)</translation>
     </message>
     <message>
         <source>Set the trim and crop on the source (no re-encode)</source>
-        <translation>ソースにトリミングとクロップを設定 (再エンコードなし)</translation>
+        <translation>ソースにトリムとクロップを設定 (再エンコードなし)</translation>
     </message>
     <message>
         <source>Apply source edit</source>
@@ -27480,11 +27480,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Auto-split needs a video</source>
-        <translation>自動分割には動画が必要です</translation>
+        <translation>自動分割にはビデオが必要です</translation>
     </message>
     <message>
         <source>The trim leaves nothing to scan</source>
-        <translation>トリミングによりスキャンする部分が残りません</translation>
+        <translation>トリムによりスキャンする部分が残りません</translation>
     </message>
     <message>
         <source>Looking for shots…</source>
@@ -27499,7 +27499,7 @@ If playback stutters, try another.</source>
     <name>SourceLabCropOverlay</name>
     <message>
         <source>Crop</source>
-        <translation>切り抜き</translation>
+        <translation>クロップ</translation>
     </message>
 </context>
 <context>
@@ -27597,7 +27597,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Enhancing this range takes about %1. Trim to the part you need first.</source>
-        <translation>この範囲の画質補正には約 %1 かかります。先に必要な部分にトリミングしてください。</translation>
+        <translation>この範囲の画質補正には約 %1 かかります。先に必要な部分にトリムしてください。</translation>
     </message>
 </context>
 <context>
@@ -27620,15 +27620,15 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>M4A (audio only)</source>
-        <translation>M4A (音声のみ)</translation>
+        <translation>M4A (オーディオのみ)</translation>
     </message>
     <message>
         <source>WAV (audio only)</source>
-        <translation>WAV (音声のみ)</translation>
+        <translation>WAV (オーディオのみ)</translation>
     </message>
     <message>
         <source>FLAC (audio only)</source>
-        <translation>FLAC (音声のみ)</translation>
+        <translation>FLAC (オーディオのみ)</translation>
     </message>
     <message>
         <source>Source</source>
@@ -27656,7 +27656,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Fast trim (stream copy)</source>
-        <translation>高速トリミング (ストリームコピー)</translation>
+        <translation>高速トリム (ストリームコピー)</translation>
     </message>
     <message>
         <source>Cut without re-encoding. Starts at the previous keyframe.</source>
@@ -27664,7 +27664,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Only a plain trim can be copied without re-encoding</source>
-        <translation>再エンコードなしでコピーできるのは単純なトリミングのみです</translation>
+        <translation>再エンコードなしでコピーできるのは単純なトリムのみです</translation>
     </message>
     <message>
         <source>Container</source>
@@ -27691,7 +27691,7 @@ If playback stutters, try another.</source>
     <name>SourceLabOutputPanel</name>
     <message>
         <source>Export trimmed clip</source>
-        <translation>トリミングしたクリップをエクスポート</translation>
+        <translation>トリムしたクリップをエクスポート</translation>
     </message>
     <message>
         <source>Output</source>
@@ -27938,7 +27938,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Press M to drop a marker, or save the trimmed part as a range.</source>
-        <translation>M キーを押してマーカーを配置するか、トリミングした部分を範囲として保存してください。</translation>
+        <translation>M キーを押してマーカーを配置するか、トリムした部分を範囲として保存してください。</translation>
     </message>
 </context>
 <context>
@@ -28017,11 +28017,11 @@ If playback stutters, try another.</source>
     <name>SourceLabTrimPanel</name>
     <message>
         <source>Trim source clip</source>
-        <translation>ソースクリップをトリミング</translation>
+        <translation>ソースクリップをトリム</translation>
     </message>
     <message>
         <source>Source Lab Trim</source>
-        <translation>ソースラボ トリミング</translation>
+        <translation>ソースラボ トリム</translation>
     </message>
     <message>
         <source>Range from In/Out</source>
@@ -28029,7 +28029,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Save the trimmed part as a range</source>
-        <translation>トリミングした部分を範囲として保存</translation>
+        <translation>トリムした部分を範囲として保存</translation>
     </message>
     <message>
         <source>Marker</source>
@@ -28053,7 +28053,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Snap to the playhead, markers, ranges and trim</source>
-        <translation>再生ヘッド、マーカー、範囲、トリミング位置にスナップ</translation>
+        <translation>再生ヘッド、マーカー、範囲、トリム位置にスナップ</translation>
     </message>
     <message>
         <source>Zero-crossing</source>
@@ -28076,7 +28076,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Source Lab Viewer</source>
-        <translation>ソースラボ ビューアー</translation>
+        <translation>ソースラボ ビューア</translation>
     </message>
     <message>
         <source>%1 x %2  %3 fps</source>
@@ -28151,7 +28151,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Source Viewer</source>
-        <translation>ソースビューアー</translation>
+        <translation>ソースビューア</translation>
     </message>
     <message>
         <source>Select a clip in the media bin to preview it here.</source>
@@ -28490,11 +28490,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source> (reversed)</source>
-        <translation> (リバース)</translation>
+        <translation> (逆再生)</translation>
     </message>
     <message>
         <source>Reverse</source>
-        <translation>リバース</translation>
+        <translation>逆再生</translation>
     </message>
     <message>
         <source>Not rendered — playback may stutter</source>
@@ -28616,7 +28616,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Stabilization rendering failed: %1</source>
-        <translation>手ぶれ補正のレンダリングに失敗しました : %1</translation>
+        <translation>手ぶれ補正のレンダリングに失敗しました: %1</translation>
     </message>
     <message>
         <source>Stabilize Video</source>
@@ -28632,7 +28632,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Stabilization analysis failed: %1</source>
-        <translation>手ぶれ補正の分析に失敗しました : %1</translation>
+        <translation>手ぶれ補正の分析に失敗しました: %1</translation>
     </message>
     <message>
         <source>Remove Stabilization</source>
@@ -28683,7 +28683,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Smooths camera shake by writing position keyframes. Linear pans stay as two keys far apart; only direction changes get extra keys. Changing smoothness or tripod does not update the preview until you apply.</source>
-        <translation>位置キーフレームを書き込んでカメラの揺れを滑らかにします。直線的なパンは離れた2つのキーとして保持され、方向の変更時にのみ追加のキーが生成されます。滑らかさや三脚モードを変更しても、適用するまでプレビューは更新されません。</translation>
+        <translation>位置キーフレームを書き込んでカメラの揺れを滑らかにします。直線的なパンは離れた 2 つのキーとして保持され、方向の変更時にのみ追加のキーが生成されます。滑らかさや三脚モードを変更しても、適用するまでプレビューは更新されません。</translation>
     </message>
     <message>
         <source>Mode</source>
@@ -28711,7 +28711,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Render a stabilized copy, or animate the clip with sparse transform keys</source>
-        <translation>手ぶれ補正済みのコピーをレンダリングするか、疎なトランスフォームキーでクリップをアニメーション化します</translation>
+        <translation>手ぶれ補正済みのコピーをレンダリングするか、疎な変形キーでクリップをアニメーション化します</translation>
     </message>
     <message>
         <source>Smoothing is how many frames the smoother looks ahead and behind; higher values hide more shake but crop more.</source>
@@ -28875,7 +28875,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Opening the editor…</source>
-        <translation>エディターを起動中…</translation>
+        <translation>エディタを起動中…</translation>
     </message>
     <message>
         <source>Version %1</source>
@@ -28894,7 +28894,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Could not create the sticker folder</source>
-        <translation>ステッカーフォルダを作成できませんでした</translation>
+        <translation>スタンプフォルダーを作成できませんでした</translation>
     </message>
     <message>
         <source>The pack is too large</source>
@@ -28902,15 +28902,15 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Could not write the sticker files</source>
-        <translation>ステッカーファイルを書き込めませんでした</translation>
+        <translation>スタンプファイルを書き込めませんでした</translation>
     </message>
     <message>
         <source>Could not install the sticker pack</source>
-        <translation>ステッカーパックをインストールできませんでした</translation>
+        <translation>スタンプパックをインストールできませんでした</translation>
     </message>
     <message>
         <source>Custom stickers</source>
-        <translation>カスタムステッカー</translation>
+        <translation>カスタムスタンプ</translation>
     </message>
     <message>
         <source>Could not open %1</source>
@@ -28926,7 +28926,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>“%1” is not an imported sticker pack</source>
-        <translation>「%1」はインポートされたステッカーパックではありません</translation>
+        <translation>「%1」はインポートされたスタンプパックではありません</translation>
     </message>
     <message>
         <source>Could not delete “%1”</source>
@@ -28956,7 +28956,7 @@ If playback stutters, try another.</source>
     <name>StickersTab</name>
     <message>
         <source>Import sticker pack</source>
-        <translation>ステッカーパックをインポート</translation>
+        <translation>スタンプパックをインポート</translation>
     </message>
     <message>
         <source>Zip archives (*.zip)</source>
@@ -28972,15 +28972,15 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Import or manage sticker packs</source>
-        <translation>ステッカーパックをインポートまたは管理</translation>
+        <translation>スタンプパックをインポートまたは管理</translation>
     </message>
     <message>
         <source>Import sticker pack (.zip)…</source>
-        <translation>ステッカーパックをインポート (.zip)…</translation>
+        <translation>スタンプパックをインポート (.zip)…</translation>
     </message>
     <message>
         <source>Import sticker folder…</source>
-        <translation>ステッカーフォルダをインポート…</translation>
+        <translation>スタンプフォルダーをインポート…</translation>
     </message>
     <message>
         <source>Remove “%1”</source>
@@ -29450,7 +29450,7 @@ If playback stutters, try another.</source>
     <name>SubtitleTextPanel</name>
     <message>
         <source>Subtitle text editor</source>
-        <translation>字幕テキストエディター</translation>
+        <translation>字幕テキストエディタ</translation>
     </message>
     <message>
         <source>Import Subtitles</source>
@@ -29538,7 +29538,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Subtitles changed outside this editor</source>
-        <translation>このエディターの外部で字幕が変更されました</translation>
+        <translation>このエディタの外部で字幕が変更されました</translation>
     </message>
     <message>
         <source>Discard</source>
@@ -29589,7 +29589,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Pick two existing cues</source>
-        <translation>2つの既存キューを選択</translation>
+        <translation>2 つの既存キューを選択</translation>
     </message>
     <message>
         <source>Points A and B must start at different times</source>
@@ -29699,7 +29699,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Two-point sync</source>
-        <translation>2ポイント同期</translation>
+        <translation>2 ポイント同期</translation>
     </message>
     <message>
         <source>Point A cue</source>
@@ -29865,7 +29865,7 @@ If playback stutters, try another.</source>
     <name>SubtitlesTab</name>
     <message>
         <source>Subtitle track — one clip holds many timed captions. Place it on the timeline, trim its length, then add caption lines at each moment in the clip panel.</source>
-        <translation>字幕トラック — 1つのクリップに多数のタイミング付きキャプションを保持します。タイムラインに配置し、長さを調整してから、クリップパネルで各瞬間にキャプション行を追加します。</translation>
+        <translation>字幕トラック — 1 つのクリップに多数のタイミング付きキャプションを保持します。タイムラインに配置し、長さを調整してから、クリップパネルで各瞬間にキャプション行を追加します。</translation>
     </message>
     <message>
         <source>Add subtitle clip</source>
@@ -29968,7 +29968,7 @@ If playback stutters, try another.</source>
     <name>SurfaceDeviceBindings</name>
     <message>
         <source>Nothing is bound yet. Turn on learn mode, click a parameter in the editor, then move a control.</source>
-        <translation>まだ何も割り当てられていません。学習モードをオンにし、エディター内のパラメーターをクリックしてからコントロールを動かしてください。</translation>
+        <translation>まだ何も割り当てられていません。学習モードをオンにし、エディタ内のパラメーターをクリックしてからコントロールを動かしてください。</translation>
     </message>
     <message>
         <source>Position</source>
@@ -30141,7 +30141,7 @@ If playback stutters, try another.</source>
     <message numerus="yes">
         <source>%n row(s) of data: one video per row.</source>
         <translation>
-            <numerusform>%n 行のデータ: 1 行につき 1 本の動画。</numerusform>
+            <numerusform>%n 行のデータ: 1 行につき 1 本のビデオ。</numerusform>
         </translation>
     </message>
     <message>
@@ -30545,11 +30545,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Delay between one unit and the next along the cycle</source>
-        <translation>サイクルに沿った1つの単位と次の単位の間の遅延</translation>
+        <translation>サイクルに沿った 1 つの単位と次の単位の間の遅延</translation>
     </message>
     <message>
         <source>Delay between one unit starting and the next</source>
-        <translation>1つの単位の開始と次の開始の間の遅延</translation>
+        <translation>1 つの単位の開始と次の開始の間の遅延</translation>
     </message>
     <message>
         <source>Order</source>
@@ -31393,7 +31393,7 @@ If playback stutters, try another.</source>
     <name>ThemedNumberField</name>
     <message>
         <source>Allowed range: %1 – %2%3</source>
-        <translation>許容範囲 : %1 – %2%3</translation>
+        <translation>許容範囲: %1 – %2%3</translation>
     </message>
     <message>
         <source>Value clamped to %1</source>
@@ -31463,7 +31463,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Set work area to pre-render</source>
-        <translation>プリレンダーする作業領域を設定</translation>
+        <translation>プリレンダーするワークエリアを設定</translation>
     </message>
     <message>
         <source>Delete pre-rendered section</source>
@@ -31552,7 +31552,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Detach audio</source>
-        <translation>音声を切り離す</translation>
+        <translation>オーディオを切り離す</translation>
     </message>
     <message>
         <source>Detach all audio tracks</source>
@@ -31720,7 +31720,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Crop…</source>
-        <translation>切り抜き…</translation>
+        <translation>クロップ…</translation>
     </message>
     <message>
         <source>Auto reframe…</source>
@@ -31868,11 +31868,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Fade out %1s</source>
-        <translation>%1秒 フェードアウト</translation>
+        <translation>%1 秒 フェードアウト</translation>
     </message>
     <message>
         <source>Fade in %1s</source>
-        <translation>%1秒 フェードイン</translation>
+        <translation>%1 秒 フェードイン</translation>
     </message>
 </context>
 <context>
@@ -31968,7 +31968,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Transform layer: moves, scales and turns every track its bracket covers</source>
-        <translation>変形レイヤー : ブラケットがカバーするすべてのトラックを移動、拡大縮小、回転します</translation>
+        <translation>変形レイヤー: ブラケットがカバーするすべてのトラックを移動、拡大縮小、回転します</translation>
     </message>
     <message>
         <source>Keyframe. Right-click for easing presets, or to open the Keyframes tab.</source>
@@ -32004,15 +32004,15 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Close gap on all tracks</source>
-        <translation>すべてのトラックの隙間を詰める</translation>
+        <translation>すべてのトラックのギャップを詰める</translation>
     </message>
     <message>
         <source>Close gaps in work area</source>
-        <translation>作業領域の隙間を詰める</translation>
+        <translation>ワークエリアのギャップを詰める</translation>
     </message>
     <message>
         <source>Close all gaps on track</source>
-        <translation>トラック上のすべての隙間を詰める</translation>
+        <translation>トラック上のすべてのギャップを詰める</translation>
     </message>
     <message>
         <source>Add track</source>
@@ -32096,7 +32096,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>The selected text clips will be replaced by one subtitle clip. Every caption will use the position and style of the first text clip.</source>
-        <translation>選択したテキストクリップは1つの字幕クリップに置き換えられます。すべてのキャプションに最初のテキストクリップの位置とスタイルが適用されます。</translation>
+        <translation>選択したテキストクリップは 1 つの字幕クリップに置き換えられます。すべてのキャプションに最初のテキストクリップの位置とスタイルが適用されます。</translation>
     </message>
     <message>
         <source>Rename clip</source>
@@ -32169,7 +32169,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Add video or audio files directly to the timeline at the playhead</source>
-        <translation>動画または音声ファイルを再生ヘッド位置のタイムラインに直接追加</translation>
+        <translation>ビデオまたはオーディオファイルを再生ヘッド位置のタイムラインに直接追加</translation>
     </message>
     <message>
         <source>Pause</source>
@@ -32205,7 +32205,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>When you trim or delete, later clips shift to close or open the gap.</source>
-        <translation>トリムや削除をすると、後続のクリップが隙間を詰めるか開けるように移動します。</translation>
+        <translation>トリムや削除をすると、後続のクリップがギャップを詰めるか開けるように移動します。</translation>
     </message>
     <message>
         <source>Toggle audio mixer strip</source>
@@ -32232,11 +32232,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Cut mode</source>
-        <translation>切り取りモード</translation>
+        <translation>カットモード</translation>
     </message>
     <message>
         <source>Show audio on separate track</source>
-        <translation>音声を別のトラックに表示する</translation>
+        <translation>オーディオを別のトラックに表示する</translation>
     </message>
     <message>
         <source>Unlink video and audio</source>
@@ -32264,7 +32264,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Pull the sound out of a video onto its own track to edit it separately.</source>
-        <translation>動画から音声を独立したトラックに引き出して個別に編集します。</translation>
+        <translation>ビデオから音声を独立したトラックに引き出して個別に編集します。</translation>
     </message>
     <message>
         <source>Move or trim the picture and its sound separately.</source>
@@ -32284,7 +32284,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Trim start to playhead</source>
-        <translation>開始位置を再生ヘッドまでトリミング</translation>
+        <translation>開始位置を再生ヘッドまでトリム</translation>
     </message>
     <message>
         <source>Drop everything before the playhead from the selected clip.</source>
@@ -32292,7 +32292,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Trim end to playhead</source>
-        <translation>終了位置を再生ヘッドまでトリミング</translation>
+        <translation>終了位置を再生ヘッドまでトリム</translation>
     </message>
     <message>
         <source>Drop everything after the playhead from the selected clip.</source>
@@ -32560,7 +32560,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Cancel baking</source>
-        <translation>ベイクをキャンセル</translation>
+        <translation>プリレンダーをキャンセル</translation>
     </message>
     <message>
         <source>Pre-rendered sections are of the main timeline. Switch to it to pre-render.</source>
@@ -32649,7 +32649,7 @@ If playback stutters, try another.</source>
     <name>TrackHeaderChannelLanesButton</name>
     <message>
         <source>Show one combined waveform</source>
-        <translation>1つの合成波形を表示</translation>
+        <translation>1 つの合成波形を表示</translation>
     </message>
     <message>
         <source>Show each channel separately (%1)</source>
@@ -32660,7 +32660,7 @@ If playback stutters, try another.</source>
     <name>TrackHeaderClipDisplayButton</name>
     <message>
         <source>Clips show: %1 (click to change)</source>
-        <translation>クリップの表示 : %1 (クリックして変更)</translation>
+        <translation>クリップの表示: %1 (クリックして変更)</translation>
     </message>
 </context>
 <context>
@@ -32790,7 +32790,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Show one combined waveform</source>
-        <translation>1つの合成波形を表示</translation>
+        <translation>1 つの合成波形を表示</translation>
     </message>
     <message>
         <source>Show each channel separately</source>
@@ -33108,11 +33108,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Trackers need a video clip</source>
-        <translation>トラッカーには動画クリップが必要です</translation>
+        <translation>トラッカーにはビデオクリップが必要です</translation>
     </message>
     <message>
         <source>Move tracking outline corner</source>
-        <translation>追跡輪郭のコーナーを移動</translation>
+        <translation>トラッキングアウトラインのコーナーを移動</translation>
     </message>
     <message>
         <source>Resize pattern box</source>
@@ -33164,7 +33164,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Tap the feature to track on the preview.</source>
-        <translation>プレビュー上で追跡する特徴をタップしてください。</translation>
+        <translation>プレビュー上でトラッキングする特徴をタップしてください。</translation>
     </message>
     <message>
         <source>Click the feature to add to this tracker.</source>
@@ -33196,11 +33196,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Pick Point or Planar, then tap the feature to track</source>
-        <translation>ポイントまたは平面を選び、追跡する特徴をタップしてください</translation>
+        <translation>ポイントまたは平面を選び、トラッキングする特徴をタップしてください</translation>
     </message>
     <message>
         <source>Drag a marker to correct it, then track from this frame</source>
-        <translation>マーカーをドラッグして修正し、このフレームから追跡してください</translation>
+        <translation>マーカーをドラッグして修正し、このフレームからトラッキングしてください</translation>
     </message>
     <message>
         <source>Use Point or Planar in the Tracking panel to start a track</source>
@@ -33208,15 +33208,15 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Drag a marker to correct it · Right-click to re-track from here · ◀ ▶ in the Tracking panel to track</source>
-        <translation>マーカーをドラッグして修正 · 右クリックでここから再追跡 · トラッキングパネルの ◀ ▶ で追跡</translation>
+        <translation>マーカーをドラッグして修正 · 右クリックでここから再トラッキング · トラッキングパネルの ◀ ▶ でトラッキング</translation>
     </message>
     <message>
         <source>Re-track forward from here</source>
-        <translation>ここから前方へ再追跡</translation>
+        <translation>ここから前方へ再トラッキング</translation>
     </message>
     <message>
         <source>Re-track backward from here</source>
-        <translation>ここから後方へ再追跡</translation>
+        <translation>ここから後方へ再トラッキング</translation>
     </message>
     <message>
         <source>Delete tracker</source>
@@ -33248,11 +33248,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Track one frame back</source>
-        <translation>1フレーム前にトラッキング</translation>
+        <translation>1 フレーム前にトラッキング</translation>
     </message>
     <message>
         <source>Track one frame forward</source>
-        <translation>1フレーム先にトラッキング</translation>
+        <translation>1 フレーム先にトラッキング</translation>
     </message>
     <message>
         <source>Track to the end</source>
@@ -33482,15 +33482,15 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>No video clip under this adjustment layer at the playhead.</source>
-        <translation>再生ヘッド位置で、この調整レイヤーの下に動画クリップがありません。</translation>
+        <translation>再生ヘッド位置で、この調整レイヤーの下にビデオクリップがありません。</translation>
     </message>
     <message>
         <source>No video under this clip at the playhead. Move the playhead over the video it should follow.</source>
-        <translation>再生ヘッド位置で、このクリップの下に動画がありません。追従させる動画の上に再生ヘッドを移動してください。</translation>
+        <translation>再生ヘッド位置で、このクリップの下にビデオがありません。追従させるビデオの上に再生ヘッドを移動してください。</translation>
     </message>
     <message>
         <source>Select a video clip to track motion in it.</source>
-        <translation>動きをトラッキングする動画クリップを選択してください。</translation>
+        <translation>動きをトラッキングするビデオクリップを選択してください。</translation>
     </message>
     <message>
         <source>Follow an object in %1</source>
@@ -33514,7 +33514,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Tracking: %1 (under %2)</source>
-        <translation>トラッキング : %1 (%2 の下)</translation>
+        <translation>トラッキング: %1 (%2 の下)</translation>
     </message>
     <message>
         <source>Point</source>
@@ -33570,7 +33570,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Track one frame back</source>
-        <translation>1フレーム前にトラッキング</translation>
+        <translation>1 フレーム前にトラッキング</translation>
     </message>
     <message>
         <source>Follow</source>
@@ -33670,7 +33670,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Follows one spot, such as a corner or a face, for position-only following.</source>
-        <translation>コーナーや顔などの 1 点を追従し、位置のみを追跡します。</translation>
+        <translation>コーナーや顔などの 1 点を追従し、位置のみをトラッキングします。</translation>
     </message>
     <message>
         <source>Planar tracker</source>
@@ -33686,7 +33686,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Track one frame forward</source>
-        <translation>1フレーム先にトラッキング</translation>
+        <translation>1 フレーム先にトラッキング</translation>
     </message>
     <message>
         <source>Track to the end</source>
@@ -33694,7 +33694,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Add up to 4 points on the same surface for rotation, scale and perspective</source>
-        <translation>回転、スケール、遠近感のために同一平面上に最大4つのポイントを追加</translation>
+        <translation>回転、スケール、遠近感のために同一平面上に最大 4 つのポイントを追加</translation>
     </message>
     <message>
         <source>Remove the samples before the playhead</source>
@@ -33811,7 +33811,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>A camera has no transform of its own. Position, rotation and zoom are in the Camera panel.</source>
-        <translation>カメラ自体にはトランスフォームがありません。位置、回転、ズームはカメラパネルにあります。</translation>
+        <translation>カメラ自体には変形がありません。位置、回転、ズームはカメラパネルにあります。</translation>
     </message>
     <message>
         <source>This clip is flat. Make it a 3D layer to rotate it and move it in depth.</source>
@@ -33946,7 +33946,7 @@ If playback stutters, try another.</source>
     <name>Transform3dPanel</name>
     <message>
         <source>3D Transform</source>
-        <translation>3D トランスフォーム</translation>
+        <translation>3D 変形</translation>
     </message>
 </context>
 <context>
@@ -34422,11 +34422,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Transitions work between two clips on a video, shape, or text track.</source>
-        <translation>トランジションはビデオ、シェイプ、テキストトラック上の 2つのクリップの間で機能します。</translation>
+        <translation>トランジションはビデオ、シェイプ、テキストトラック上の 2 つのクリップの間で機能します。</translation>
     </message>
     <message>
         <source>No transition after this clip. Add one at the cut to the next clip.</source>
-        <translation>このクリップの後にトランジションはありません。次のクリップとの切り取り位置に追加します。</translation>
+        <translation>このクリップの後にトランジションはありません。次のクリップとのカット位置に追加します。</translation>
     </message>
     <message>
         <source>Add transition…</source>
@@ -34446,7 +34446,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Transition to the next clip. Move across the cut to preview it.</source>
-        <translation>次のクリップへのトランジション。切り取り位置をまたいで移動してプレビューします。</translation>
+        <translation>次のクリップへのトランジション。カット位置をまたいで移動してプレビューします。</translation>
     </message>
     <message>
         <source>One side has no media past the cut, so its sound fades through silence instead of crossfading.</source>
@@ -34658,7 +34658,7 @@ If playback stutters, try another.</source>
     <name>UpdateChecker</name>
     <message>
         <source>Drift %1 update</source>
-        <translation>Drift %1 の更新</translation>
+        <translation>Drift %1 のアップデート</translation>
     </message>
     <message>
         <source>Preparing the update…</source>
@@ -34678,11 +34678,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Couldn’t check for updates: %1</source>
-        <translation>アップデートを確認できませんでした : %1</translation>
+        <translation>アップデートを確認できませんでした: %1</translation>
     </message>
     <message>
         <source>Couldn’t check for updates: unexpected response.</source>
-        <translation>アップデートを確認できませんでした : 予期しない応答。</translation>
+        <translation>アップデートを確認できませんでした: 予期しない応答。</translation>
     </message>
     <message>
         <source>Drift %1 is the latest version.</source>
@@ -34694,11 +34694,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Couldn’t download the update: the cache isn’t writable.</source>
-        <translation>アップデートをダウンロードできませんでした：キャッシュに書き込みできません。</translation>
+        <translation>アップデートをダウンロードできませんでした: キャッシュに書き込みできません。</translation>
     </message>
     <message>
         <source>Couldn’t download the update: %1</source>
-        <translation>アップデートをダウンロードできませんでした : %1</translation>
+        <translation>アップデートをダウンロードできませんでした: %1</translation>
     </message>
     <message>
         <source>the download was interrupted.</source>
@@ -34725,7 +34725,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Update ready</source>
-        <translation>更新の準備ができました</translation>
+        <translation>アップデートの準備ができました</translation>
     </message>
     <message>
         <source>Drift %1 will install when you close Drift.</source>
@@ -34741,7 +34741,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>A new Drift update is available</source>
-        <translation>Drift の新しい更新があります</translation>
+        <translation>Drift の新しいアップデートがあります</translation>
     </message>
     <message>
         <source>You have %1.</source>
@@ -34777,11 +34777,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Closes Drift, installs the update and opens Drift again</source>
-        <translation>Drift を閉じ、更新をインストールして Drift を再度開きます</translation>
+        <translation>Drift を閉じ、アップデートをインストールして Drift を再度開きます</translation>
     </message>
     <message>
         <source>Downloads the update in the background</source>
-        <translation>バックグラウンドで更新をダウンロードします</translation>
+        <translation>バックグラウンドでアップデートをダウンロードします</translation>
     </message>
     <message>
         <source>Opens the release page in your browser</source>
@@ -34859,7 +34859,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Install an unofficial addon?</source>
-        <translation>非公式のアドオンをインストールしますか？</translation>
+        <translation>非公式のアドオンをインストールしますか?</translation>
     </message>
     <message>
         <source>Install anyway</source>
@@ -34891,7 +34891,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Install this audio effect?</source>
-        <translation>このオーディオエフェクトをインストールしますか？</translation>
+        <translation>このオーディオエフェクトをインストールしますか?</translation>
     </message>
     <message>
         <source>Install this effect?</source>
@@ -34976,7 +34976,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Load another .json or .svg; position, length, fit and loop stay</source>
-        <translation>別の .json または .svg を読み込みます；位置、長さ、フィット、ループは維持されます</translation>
+        <translation>別の .json または .svg を読み込みます; 位置、長さ、フィット、ループは維持されます</translation>
     </message>
     <message>
         <source>Playback</source>
@@ -35036,7 +35036,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Recolour the whole drawing, or one element the file names by id. Drawing-wide colours replace paints the file already has; outlines drawn with no fill stay hollow.</source>
-        <translation>描画全体、またはファイルが id で指定する1つの要素の色を変更します。描画全体の色はファイルが既に持つ塗りを置き換えます；塗りのないアウトラインは中空のままです。</translation>
+        <translation>描画全体、またはファイルが id で指定する 1 つの要素の色を変更します。描画全体の色はファイルが既に持つ塗りを置き換えます; 塗りのないアウトラインは中空のままです。</translation>
     </message>
     <message>
         <source>Target</source>
@@ -35293,7 +35293,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Editor field of view</source>
-        <translation>エディターの視野角</translation>
+        <translation>エディタの視野角</translation>
     </message>
     <message>
         <source>Navigation scheme</source>
@@ -35309,7 +35309,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Blender: middle-drag orbits, Shift pans, Ctrl dollies. Maya: Alt with the left, middle or right button orbits, pans or dollies.</source>
-        <translation>Blender : 中ボタンドラッグでオービット、Shift でパン、Ctrl でドリー。Maya : Alt と左・中・右ボタンで、それぞれオービット、パン、ドリー。</translation>
+        <translation>Blender: 中ボタンドラッグでオービット、Shift でパン、Ctrl でドリー。Maya: Alt と左・中・右ボタンで、それぞれオービット、パン、ドリー。</translation>
     </message>
     <message>
         <source>Orbit around selection</source>
@@ -35416,7 +35416,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Which axes the gizmo follows: the scene&apos;s, the selected object&apos;s or the screen&apos;s</source>
-        <translation>ギズモが追従する軸 : シーン、選択したオブジェクト、画面のいずれか</translation>
+        <translation>ギズモが追従する軸: シーン、選択したオブジェクト、画面のいずれか</translation>
     </message>
     <message>
         <source>Fly (WASD to move, Q/E down/up, steer toward the pointer)</source>
@@ -35432,7 +35432,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Lock camera to view: navigating while looking through the camera moves the camera</source>
-        <translation>カメラをビューにロック : カメラ越しに見ながら操作すると、カメラが移動します</translation>
+        <translation>カメラをビューにロック: カメラ越しに見ながら操作すると、カメラが移動します</translation>
     </message>
     <message>
         <source>Align the scene camera to this view</source>
@@ -35475,7 +35475,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Microphone access is denied. Allow it in system settings to record audio.</source>
-        <translation>マイクへのアクセスが拒否されました。音声を録音するには、システム設定で許可してください。</translation>
+        <translation>マイクへのアクセスが拒否されました。オーディオを録音するには、システム設定で許可してください。</translation>
     </message>
     <message>
         <source>Failed to start audio recording</source>
@@ -35533,14 +35533,14 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Voice input gain: %1% (adjust voice level)</source>
-        <translation>音声入力ゲイン : %1% (音声レベルを調整)</translation>
+        <translation>音声入力ゲイン: %1% (音声レベルを調整)</translation>
     </message>
 </context>
 <context>
     <name>VoiceoverLevelMeter</name>
     <message>
         <source>Live voice level: %1%</source>
-        <translation>ライブ音声レベル : %1%</translation>
+        <translation>ライブ音声レベル: %1%</translation>
     </message>
 </context>
 <context>
@@ -35551,7 +35551,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Input microphone: %1 (click to switch)</source>
-        <translation>入力マイク : %1 (クリックして切り替え)</translation>
+        <translation>入力マイク: %1 (クリックして切り替え)</translation>
     </message>
 </context>
 <context>
@@ -35771,7 +35771,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Source Viewer</source>
-        <translation>ソースビューアー</translation>
+        <translation>ソースビューア</translation>
     </message>
     <message>
         <source>Subtitles</source>
@@ -35787,11 +35787,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Source Lab Viewer</source>
-        <translation>ソースラボ ビューアー</translation>
+        <translation>ソースラボ ビューア</translation>
     </message>
     <message>
         <source>Source Lab Trim</source>
-        <translation>ソースラボ トリミング</translation>
+        <translation>ソースラボ トリム</translation>
     </message>
     <message>
         <source>Ranges &amp; Markers</source>
@@ -35879,7 +35879,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>3D Transform</source>
-        <translation>3D トランスフォーム</translation>
+        <translation>3D 変形</translation>
     </message>
     <message>
         <source>View &amp; Lights</source>
@@ -36023,11 +36023,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>A split needs at least two sections.</source>
-        <translation>分割には少なくとも2つのセクションが必要です。</translation>
+        <translation>分割には少なくとも 2 つのセクションが必要です。</translation>
     </message>
     <message>
         <source>A section needs at least one panel.</source>
-        <translation>セクションには少なくとも1つのパネルが必要です。</translation>
+        <translation>セクションには少なくとも 1 つのパネルが必要です。</translation>
     </message>
     <message>
         <source>A section&apos;s active tab is out of range.</source>
@@ -36051,7 +36051,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>A workspace needs at least one window.</source>
-        <translation>ワークスペースには少なくとも1つのウィンドウが必要です。</translation>
+        <translation>ワークスペースには少なくとも 1 つのウィンドウが必要です。</translation>
     </message>
     <message>
         <source>The first window must be the main window.</source>
@@ -36345,7 +36345,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>This computer (editor)</source>
-        <translation>このコンピューター (エディター)</translation>
+        <translation>このコンピューター (エディタ)</translation>
     </message>
 </context>
 <context>
@@ -36383,11 +36383,11 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Generated clips (colour, noise, counters) are left as a gap.</source>
-        <translation>生成クリップ (カラー、ノイズ、カウンター) は隙間として残されます。</translation>
+        <translation>生成クリップ (カラー、ノイズ、カウンター) はギャップとして残されます。</translation>
     </message>
     <message>
         <source>Clips that point at another sequence or an unknown source are left as a gap.</source>
-        <translation>別のシーケンスや不明なソースを指すクリップは隙間として残されます。</translation>
+        <translation>別のシーケンスや不明なソースを指すクリップはギャップとして残されます。</translation>
     </message>
 </context>
 <context>
@@ -36498,7 +36498,7 @@ If playback stutters, try another.</source>
     <name>drift::market::MarketTransport</name>
     <message>
         <source>Daily limit reached for this source. Try again later.</source>
-        <translation>このソースの 1日あたりの上限に達しました。後でもう一度試してください。</translation>
+        <translation>このソースの 1 日あたりの上限に達しました。後でもう一度試してください。</translation>
     </message>
     <message>
         <source>This source is temporarily unavailable.</source>
@@ -36553,15 +36553,15 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Nested stacks and tracks are left as a gap.</source>
-        <translation>ネストされたスタックとトラックは隙間として残されます。</translation>
+        <translation>ネストされたスタックとトラックはギャップとして残されます。</translation>
     </message>
     <message>
         <source>Generated media (such as solid colours) is left as a gap.</source>
-        <translation>生成メディア (単色など) は隙間として残されます。</translation>
+        <translation>生成メディア (単色など) はギャップとして残されます。</translation>
     </message>
     <message>
         <source>The clip has no media file and is left as a gap.</source>
-        <translation>そのクリップにはメディアファイルがなく、隙間として残されます。</translation>
+        <translation>そのクリップにはメディアファイルがなく、ギャップとして残されます。</translation>
     </message>
     <message>
         <source>Effects other than a constant speed change are not imported.</source>
