@@ -35,7 +35,7 @@ aqt install-qt all_os android 6.11.1 android_arm64_v8a \
   -m qtmultimedia qtshadertools qtimageformats -O "$HOME/Qt"
 ```
 
-On Debian/Ubuntu install `libzstd-dev`, `libssl-dev`, `libsoundtouch-dev` and `zlib1g-dev`; on Arch, `zstd`, `openssl`, `soundtouch` and `zlib`; on macOS, `brew install qt ffmpeg zstd openssl@3 sound-touch` — zlib comes with the SDK there (see [macOS](#macos)). None of them has a download fallback — configure fails with a pkg-config error if the development headers are missing.
+On Windows, get them through [vcpkg](#dependencies-with-vcpkg). On Debian/Ubuntu install `libzstd-dev`, `libssl-dev`, `libsoundtouch-dev` and `zlib1g-dev`; on Arch, `zstd`, `openssl`, `soundtouch` and `zlib`; on macOS, `brew install qt ffmpeg zstd openssl@3 sound-touch` — zlib comes with the SDK there (see [macOS](#macos)). None of them has a download fallback — configure fails with a pkg-config error if the development headers are missing.
 
 Optional: OpenCV for experimental background-removal builds (`-DWITH_BGREMOVAL=ON`). Only `core`, `imgproc`, and `imgcodecs` are linked.
 
@@ -57,7 +57,7 @@ UI hides the screen-recording action. Camera recording needs neither. On Debian/
 Recording the screen on Wayland always shows the compositor's own share dialog, and nothing is
 captured until the person answers it — that is the security model, not a bug to route around.
 
-Skia draws text, shapes and Lottie/SVG clips on the GPU and is on by default (`-DDRIFT_WITH_SKIA=OFF` builds a video/image/audio-only editor: text, shape and Lottie/SVG clips draw nothing). Skia has no distro package Drift can rely on, so `third_party/build-skia.sh <target>` compiles a pinned milestone into `third_party/prebuilt/skia/<target>/` (linux-x64 by default; also `linux-arm64`, `mac-arm64`, `mac-x64` and `android-<abi>`). It needs `clang`, `ninja`, `python3` and `git`, plus on Linux the development packages for HarfBuzz, ICU, FreeType, fontconfig, expat, libpng and zlib (`gn` is downloaded by the script unless one is on `PATH`). The first build takes 20–40 minutes; the result is picked up by `cmake/FindSkia.cmake` automatically, or point `DRIFT_SKIA_DIR` at any directory holding a generated `SkiaConfig.cmake`. Windows CI uses vcpkg's `skia[gl,harfbuzz,icu,freetype,png]:x64-windows-static-md` instead, which pins the same commit. Every packaging lane builds with the option on.
+Skia draws text, shapes and Lottie/SVG clips on the GPU and is on by default (`-DDRIFT_WITH_SKIA=OFF` builds a video/image/audio-only editor: text, shape and Lottie/SVG clips draw nothing). Skia has no distro package Drift can rely on, so `third_party/build-skia.sh <target>` compiles a pinned milestone into `third_party/prebuilt/skia/<target>/` (linux-x64 by default; also `linux-arm64`, `mac-arm64`, `mac-x64` and `android-<abi>`). It needs `clang`, `ninja`, `python3` and `git`, plus on Linux the development packages for HarfBuzz, ICU, FreeType, fontconfig, expat, libpng and zlib (`gn` is downloaded by the script unless one is on `PATH`). The first build takes 20–40 minutes; the result is picked up by `cmake/FindSkia.cmake` automatically, or point `DRIFT_SKIA_DIR` at any directory holding a generated `SkiaConfig.cmake`. On Windows and macOS, the [vcpkg manifest](#dependencies-with-vcpkg) builds vcpkg's `skia[gl,harfbuzz,icu,freetype,png]` port instead, which pins the same commit. Every packaging lane builds with the option on.
 
 **Nothing has to be placed by hand.** Fonts, emoji stickers, and speech models are addons (see below), so a clone builds and runs with no bundled assets.
 
@@ -74,6 +74,122 @@ Optional OpenCV background removal:
 cmake -B build -DCMAKE_BUILD_TYPE=Debug -DWITH_BGREMOVAL=ON
 cmake --build build -j$(nproc)
 ```
+
+## Dependencies with vcpkg
+
+[`vcpkg.json`](../vcpkg.json) lists the libraries Drift can take from
+[vcpkg](https://vcpkg.io): zstd, OpenSSL and SoundTouch on every platform, plus Skia on Windows
+and macOS and zlib on Windows. Its `builtin-baseline` pins every version to one vcpkg commit. vcpkg
+is the supported way to get these libraries on Windows. On Linux and macOS it is optional for a
+local build, and the distro and Homebrew packages above work just as well. The Windows, macOS and
+AppImage lanes use it; the Flatpak, Arch, Nix, Docker and Android builds don't.
+
+vcpkg does not supply the rest:
+
+- **Qt:** use the Qt online installer or aqtinstall.
+- **FFmpeg:** use the pinned build that CI uses: `FFMPEG_TAG` in `.github/workflows/package.yml`,
+  fetched with `third_party/fetch-pinned.sh --extract ffmpeg-builds-<platform>@<tag> <dir>`.
+- **JUCE, libremidi and SDL3:** CMake fetches them itself, as archives pinned in
+  `third_party/sources.lock` (see [Pinned downloads](#pinned-downloads)).
+
+Set vcpkg up once. Use a full clone: a shallow one cannot read the baseline commit's versions.
+
+```bash
+git clone https://github.com/microsoft/vcpkg.git
+./vcpkg/bootstrap-vcpkg.sh -disableMetrics   # .\vcpkg\bootstrap-vcpkg.bat on Windows
+export VCPKG_ROOT="$PWD/vcpkg"               # $env:VCPKG_ROOT = "$PWD\vcpkg" in PowerShell
+```
+
+Then configure with a vcpkg preset. Both presets build into `build-vcpkg/`. Linux and macOS:
+
+```bash
+cmake --preset vcpkg -DCMAKE_PREFIX_PATH="$HOME/Qt/6.11.1/gcc_64"
+cmake --build --preset vcpkg
+```
+
+Windows, from an *x64 Native Tools Command Prompt for VS 2022* (the preset uses Ninja, which needs
+the MSVC environment):
+
+```powershell
+cmake --preset vcpkg-windows -DCMAKE_PREFIX_PATH="C:\Qt\6.11.1\msvc2022_64;C:\deps\ffmpeg"
+cmake --build --preset vcpkg-windows
+```
+
+The first configure builds the packages into `build-vcpkg/vcpkg_installed/`. Skia takes 20–40
+minutes; later configures restore everything from vcpkg's binary cache. On Windows the preset uses
+the `x64-windows-drift` triplet from `cmake/vcpkg-triplets/`. It builds static libraries on the
+dynamic CRT, because Skottie needs a static Skia. The exceptions are zstd, OpenSSL and SoundTouch,
+which stay DLLs, and the vcpkg toolchain copies them next to `drift.exe`. macOS CI uses the
+`arm64-osx-drift` and `x64-osx-drift` triplets: static libraries built for macOS 12.0, Drift's
+`CMAKE_OSX_DEPLOYMENT_TARGET`, so nothing is added to the app bundle. Homebrew still supplies Qt
+and FFmpeg on Apple Silicon. The AppImage lane uses `x64-linux-drift`, which keeps OpenSSL and zstd
+shared (the AppImage bundles them) and leaves Skia to `build-skia.sh`: a static FreeType, HarfBuzz
+or fontconfig inside `drift` would interpose the system copies Qt links. The triplet file has the
+details.
+
+To update versions, move `builtin-baseline` to a newer vcpkg commit, which moves every package at
+once. To move just one package, add an `overrides` entry for it. Windows and macOS CI check vcpkg
+out at the baseline commit, and their binary cache keys hash the manifest, triplets and overlay
+ports. The same goes for the AppImage lane.
+
+`cmake/vcpkg-ports/skia/` overrides vcpkg's Skia port. It is a copy of the port at the baseline
+commit, with one change: the `gl` feature is allowed on Windows arm64, which upstream excludes
+without a stated reason. When you move the baseline, copy the new `ports/skia/` over it and make
+that change again.
+
+A new package in `vcpkg.json` still needs its non-vcpkg path to keep working (`find_package` or
+pkg-config, the distro package lists above and `flake.nix`).
+
+### Pinned downloads
+
+Everything the build downloads is pinned to exact bytes, and a mismatch fails the build:
+
+- **vcpkg:** each port's SHA512, fixed by `builtin-baseline`. vcpkg's own executable is checked
+  by `bootstrap-vcpkg` against a hash in that same commit.
+- **Flatpak:** the `sha256` of each archive source and the commit of each git source.
+- **Everything else** (CMake's JUCE, libremidi, SDL3 and ONNX Runtime headers; the Skia tarball
+  and `gn`; the FFmpeg, x264, dav1d, vid.stab, zstd, OpenSSL and SoundTouch sources the Android,
+  wasm and macOS FFmpeg scripts build; the prebuilt FFmpeg CI links; linuxdeploy and the AppImage
+  runtime; ccache and Mesa on Windows CI; the Arch Linux ARM rootfs; aqtinstall and each of its
+  wheels for the Android lanes): `third_party/sources.lock`, one line per file with its
+  exact size in bytes and its SHA-512. `third_party/fetch-pinned.sh` stops a download as soon as
+  it outgrows the pinned size, then checks the size and the hash. CMake (`cmake/DriftPinned.cmake`)
+  checks both after the download, except for FetchContent, which can only check the hash.
+
+CI's third-party GitHub Actions are pinned to a commit SHA, with the release it came from in a
+comment. Not pinned by Drift: Qt (aqtinstall checks it against Qt's own hashes), the Android SDK
+and NDK, Homebrew, apt, pacman and Docker base images.
+
+To bump a file in `sources.lock`, print its new line with
+`python3 scripts/ci/mirror-sources.py pin <name@version> <url>...`, replace the old one, and run
+the deps mirror workflow (below) before merging.
+
+### Dependency mirror
+
+Drift keeps a copy of every source archive and tool that vcpkg downloads, of every file in
+`third_party/sources.lock` and of the Flatpak manifests' archive sources at
+`https://deps.cutwire.org/`, so a build does not depend on the original hosts staying up or
+unchanged. Each file is stored under its SHA512, and anyone can read it. The vcpkg CI lanes
+download only from it, `fetch-pinned.sh` and CMake try it before the upstream URLs, and you can
+use it for vcpkg too:
+
+```bash
+export X_VCPKG_ASSET_SOURCES="x-azurl,https://deps.cutwire.org/"
+# add ";x-block-origin" to fail instead of falling back to the original URLs
+```
+
+Each Flatpak archive source's `url` is `https://deps.cutwire.org/<sha512>`, with the upstream URLs
+in `mirror-urls` for flatpak-builder to fall back to. The Lint job
+runs `scripts/ci/mirror-sources.py check`, which fails if a Flatpak source has no mirror URL or
+the mirror lacks any pinned file.
+
+After a `builtin-baseline` bump, a new pin in `sources.lock` or a source bump in the Flatpak
+manifests, a maintainer reviews the new versions and then runs the **deps mirror** workflow
+(`.github/workflows/deps-mirror.yml`) before merging. It builds the vcpkg manifest from source on
+each CI platform, downloads and verifies the pinned and Flatpak files, and uploads everything. Some downloads skip the mirror: ports that fetch with git
+(`vcpkg_from_git`, such as Skia's googlesource dependencies) and the Flatpak manifests' git sources
+(gn, and Drift itself on Flathub), which are still pinned to a commit, and the `vcpkg` executable
+that `bootstrap-vcpkg` fetches.
 
 ## Nix
 

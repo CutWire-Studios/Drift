@@ -33,7 +33,6 @@ env:
     qtmultimedia
     qtimageformats
   FETCHCONTENT_BASE_DIR: ${{ github.workspace }}/.deps
-  FFMPEG_REPO: "CutWire-Studios/FFmpeg-Builds"
   FFMPEG_TAG: "n7.1"
 
 jobs:
@@ -62,7 +61,7 @@ jobs:
             ffmpeg_platform: winarm64
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
           fetch-tags: true
@@ -130,7 +129,7 @@ jobs:
           echo "Built $SHA (version=$VERSION msix=$MV distribution=$DIST) from ref '${{ inputs.ref }}'"
 
       - name: Install Qt
-        uses: jurplel/install-qt-action@v4
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
         with:
           version: ${{ env.QT_VERSION }}
           host: ${{ matrix.qt_host }}
@@ -146,36 +145,41 @@ jobs:
       # Same key as package.yml's windows job so a Store build reuses the installer job's vcpkg binaries.
       - name: Restore vcpkg binary cache
         id: vcpkg-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ github.workspace }}\vcpkg_bincache
-          key: vcpkg-bincache-win-${{ matrix.arch }}-${{ hashFiles('CMakeLists.txt', '.github/workflows/package.yml') }}
+          key: vcpkg-manifest-win-${{ matrix.arch }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/vcpkg-triplets/**', 'cmake/vcpkg-ports/**') }}
           restore-keys: |
-            vcpkg-bincache-win-${{ matrix.arch }}-
+            vcpkg-manifest-win-${{ matrix.arch }}-
 
-      # See package.yml for why zlib and Skia are static-md while the rest are dynamic.
+      # Same manifest, triplet and vcpkg checkout as package.yml's Install vcpkg dependencies step.
       - name: Install vcpkg dependencies
         shell: pwsh
         env:
           VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\vcpkg_bincache
+          X_VCPKG_ASSET_SOURCES: x-azurl,https://deps.cutwire.org/;x-block-origin
         run: |
           New-Item -ItemType Directory -Force -Path $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
+          # vcpkg itself is checked out at the manifest's builtin-baseline, so the port scripts match
+          # the versions database. Depth 1 is enough: every version comes from that commit's tree.
           if (-not (Test-Path vcpkg\vcpkg.exe)) {
-            git clone --depth 1 https://github.com/microsoft/vcpkg.git vcpkg
-            .\vcpkg\bootstrap-vcpkg.bat
+            $baseline = (Get-Content vcpkg.json -Raw | ConvertFrom-Json).'builtin-baseline'
+            git init -q vcpkg
+            git -C vcpkg fetch -q --depth 1 https://github.com/microsoft/vcpkg.git $baseline
+            git -C vcpkg checkout -q FETCH_HEAD
+            .\vcpkg\bootstrap-vcpkg.bat -disableMetrics
           }
-          .\vcpkg\vcpkg.exe install zstd openssl soundtouch --triplet ${{ matrix.arch }}-windows
-          .\vcpkg\vcpkg.exe install zlib "skia[gl,harfbuzz,icu,freetype,png]" --triplet ${{ matrix.arch }}-windows-static-md
+          .\vcpkg\vcpkg.exe install --triplet ${{ matrix.arch }}-windows-drift --x-install-root=vcpkg_installed
 
       - name: Save vcpkg binary cache
         if: always() && steps.vcpkg-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ github.workspace }}\vcpkg_bincache
-          key: vcpkg-bincache-win-${{ matrix.arch }}-${{ hashFiles('CMakeLists.txt', '.github/workflows/package.yml') }}
+          key: vcpkg-manifest-win-${{ matrix.arch }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/vcpkg-triplets/**', 'cmake/vcpkg-ports/**') }}
 
       - name: Cache FetchContent dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .deps
           key: v2-deps-win-${{ hashFiles('CMakeLists.txt') }}
@@ -185,18 +189,21 @@ jobs:
         run: |
           Remove-Item -Recurse -Force .deps\ffmpeg, .deps\ffmpeg_extracted -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Force -Path .deps\ffmpeg | Out-Null
-          Invoke-WebRequest -Uri "https://github.com/$env:FFMPEG_REPO/releases/download/$env:FFMPEG_TAG/ffmpeg-$env:FFMPEG_TAG-${{ matrix.ffmpeg_platform }}-gpl-shared.zip" -OutFile ffmpeg.zip
+          # Git Bash by full path: a bare `bash` can resolve to WSL's in System32.
+          & "$env:ProgramFiles\Git\bin\bash.exe" third_party/fetch-pinned.sh "ffmpeg-builds-${{ matrix.ffmpeg_platform }}@$env:FFMPEG_TAG" ffmpeg.zip
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           Expand-Archive -Path ffmpeg.zip -DestinationPath .deps\ffmpeg_extracted -Force
           $extractedRoot = (Get-ChildItem .deps\ffmpeg_extracted)[0].FullName
           Copy-Item -Path "$extractedRoot\*" -Destination .deps\ffmpeg -Recurse -Force
 
-      # The official zip rather than choco: pinned, and no package-feed dependency. The arm64
-      # runner gets the native build.
+      # The official zip rather than choco: pinned in third_party/sources.lock, and no package-feed
+      # dependency. The arm64 runner gets the native build.
       - name: Install ccache
         shell: pwsh
         run: |
           $name = "ccache-$env:CCACHE_VERSION-windows-${{ matrix.ccache_arch }}"
-          Invoke-WebRequest -Uri "https://github.com/ccache/ccache/releases/download/v$env:CCACHE_VERSION/$name.zip" -OutFile ccache.zip
+          & "$env:ProgramFiles\Git\bin\bash.exe" third_party/fetch-pinned.sh "ccache-windows-${{ matrix.ccache_arch }}@$env:CCACHE_VERSION" ccache.zip
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           Expand-Archive -Path ccache.zip -DestinationPath "$env:RUNNER_TEMP\ccache-bin" -Force
           Add-Content -Path $env:GITHUB_PATH -Value "$env:RUNNER_TEMP\ccache-bin\$name"
           & "$env:RUNNER_TEMP\ccache-bin\$name\ccache.exe" --version
@@ -204,7 +211,7 @@ jobs:
       # Ninja needs the compiler environment that the Visual Studio generator used to set up for
       # itself. Placed after the vcpkg step, which finds Visual Studio on its own.
       - name: Set up MSVC environment
-        uses: ilammy/msvc-dev-cmd@v1
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
         with:
           arch: ${{ matrix.msvc_arch }}
 
@@ -224,10 +231,11 @@ jobs:
           cmake -B build -G Ninja `
             -DCMAKE_BUILD_TYPE=Release `
             -DCMAKE_TOOLCHAIN_FILE=${{ github.workspace }}\vcpkg\scripts\buildsystems\vcpkg.cmake `
-            -DCMAKE_PREFIX_PATH="${{ env.QT_ROOT_DIR }};${{ github.workspace }}\.deps\ffmpeg;${{ github.workspace }}\vcpkg\installed\${{ matrix.arch }}-windows-static-md" `
+            -DVCPKG_TARGET_TRIPLET=${{ matrix.arch }}-windows-drift `
+            -DVCPKG_INSTALLED_DIR=${{ github.workspace }}\vcpkg_installed `
+            -DVCPKG_MANIFEST_INSTALL=OFF `
+            -DCMAKE_PREFIX_PATH="${{ env.QT_ROOT_DIR }};${{ github.workspace }}\.deps\ffmpeg" `
             -DFETCHCONTENT_BASE_DIR=${{ env.FETCHCONTENT_BASE_DIR }} `
-            -DZLIB_INCLUDE_DIR=${{ github.workspace }}\vcpkg\installed\${{ matrix.arch }}-windows-static-md\include `
-            -DZLIB_LIBRARY=${{ github.workspace }}\vcpkg\installed\${{ matrix.arch }}-windows-static-md\lib\zs.lib `
             -DDRIFT_BUNDLE_ONNXRUNTIME=OFF `
             -DDRIFT_BUNDLE_CORE_PACKAGES_ONLY=ON `
             -DDRIFT_WITH_SKIA=ON `
@@ -252,7 +260,7 @@ jobs:
           # See package.yml for --no-opengl-sw.
           & "${{ env.QT_ROOT_DIR }}\bin\windeployqt.exe" --release --no-translations `
             --no-opengl-sw --qmldir src\qml dist\bin\drift.exe
-          Copy-Item vcpkg\installed\${{ matrix.arch }}-windows\bin\*.dll dist\bin -Force
+          Copy-Item vcpkg_installed\${{ matrix.arch }}-windows-drift\bin\*.dll dist\bin -Force
           Copy-Item .deps\ffmpeg\bin\*.dll dist\bin -Force
           foreach ($dir in "effects", "transitions", "effect-templates", "audio-effects") {
             if (Test-Path "build\$dir") {
@@ -324,7 +332,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "makeappx could not read back $msix" }
           Get-Item $msix | Format-List Name, Length
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: drift-${{ steps.meta.outputs.msix_version }}-msix-${{ matrix.arch }}
           path: out/Drift-${{ steps.meta.outputs.msix_version }}-${{ matrix.arch }}.msix
@@ -354,7 +362,7 @@ jobs:
     timeout-minutes: 30
 
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: drift-*-msix-*
           merge-multiple: true
@@ -382,7 +390,7 @@ jobs:
           Get-Item $bundle | Format-List Name, Length
           "version=$ver" >> $env:GITHUB_OUTPUT
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: drift-${{ steps.bundle.outputs.version }}-msixbundle
           path: out/Drift-${{ steps.bundle.outputs.version }}.msixbundle

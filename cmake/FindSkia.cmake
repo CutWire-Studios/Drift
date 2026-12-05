@@ -7,7 +7,7 @@ Lookup order:
   1. DRIFT_SKIA_DIR            a directory containing SkiaConfig.cmake (Flatpak passes /app/lib/skia)
   2. third_party/prebuilt/skia/<target>   what build-skia.sh installs for this host / Android ABI
                                            (<target>-asan when DRIFT_SANITIZE includes address)
-  3. find_package(unofficial-skia)         vcpkg's port, for Windows builds that prefer it
+  3. find_package(unofficial-skia)         vcpkg's port: what the Windows and macOS lanes use
 
 Sets Skia_FOUND. Fails hard otherwise: a Skia that is half-found (headers without matching
 defines) compiles and then miscolours every pixel, so there is no soft fallback here.

@@ -39,7 +39,7 @@ jobs:
       ABI: arm64-v8a
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       # The Qt kit, the NDK, a JUCE clone, the FFmpeg/OpenSSL source trees and an
       # unstripped ~280 MB libdrift.so do not fit alongside the image's preinstalled
@@ -51,7 +51,7 @@ jobs:
           sudo rm -rf "$ANDROID_SDK_ROOT"/ndk
           df -h /
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
           distribution: temurin
           java-version: '17'
@@ -81,8 +81,8 @@ jobs:
       # `all_os` host, which the wrapper actions address inconsistently.
       - name: Install Qt ${{ env.QT_VERSION }} (host + Android)
         run: |
-          pipx install aqtinstall
-          export PATH="$HOME/.local/bin:$PATH"
+          scripts/ci/install-aqtinstall.sh "$HOME/aqtinstall"
+          export PATH="$HOME/aqtinstall/bin:$PATH"
           aqt install-qt linux desktop "$QT_VERSION" linux_gcc_64 \
             -m $QT_ANDROID_MODULES -O "$HOME/Qt"
           aqt install-qt all_os android "$QT_VERSION" android_arm64_v8a \
@@ -92,7 +92,7 @@ jobs:
       # and they only change when the script that pins their tags does.
       - name: Restore prebuilt native dependencies
         id: deps-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: third_party/prebuilt
           key: v2-android-deps-${{ env.ABI }}-${{ env.NDK_VERSION }}-${{ hashFiles('third_party/build-android.sh', 'third_party/build-skia.sh') }}
@@ -107,7 +107,7 @@ jobs:
       # of dependency work.
       - name: Save prebuilt native dependencies
         if: steps.deps-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: third_party/prebuilt
           key: ${{ steps.deps-cache.outputs.cache-primary-key }}

@@ -78,12 +78,12 @@ env:
   #
   # Hosted on CutWire-Studios/FFmpeg-Builds rather than BtbN's moving `latest` tag: BtbN dropped
   # n7.1 from latest on 2026-08-17 (they now ship n8.1 / n9.0), and their dated autobuild tags are
-  # deleted after ~2 weeks. The n7.1 release on our fork is a stable URL for this soversion.
+  # deleted after ~2 weeks. The n7.1 release on our fork is a stable URL for this soversion, and
+  # third_party/sources.lock pins each asset's size and SHA-512.
   #
   # The gpl variant, not lgpl: x264 and x265 are GPL, so the lgpl builds carry no H.264/H.265
   # encoder at all — which leaves the default export settings unencodable and MatteWriter with
   # nothing to write a matte with. Drift is GPLv3 (see LICENSE), so linking them is fine.
-  FFMPEG_REPO: "CutWire-Studios/FFmpeg-Builds"
   FFMPEG_TAG: "n7.1"
 
 jobs:
@@ -104,7 +104,7 @@ jobs:
           - arch: aarch64
             runner: ubuntu-24.04-arm
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           # flatpak/shared-modules supplies the Lua 5.4 module the manifest includes.
           submodules: true
@@ -146,7 +146,7 @@ jobs:
           flatpak-builder --show-manifest flatpak/org.cutwire.Drift.flathub.yml > /dev/null
 
       - name: Cache flatpak runtimes
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.local/share/flatpak
           key: flatpak-runtimes-${{ matrix.arch }}-${{ hashFiles('flatpak/org.cutwire.Drift.yml') }}
@@ -205,7 +205,7 @@ jobs:
             "${APP_ID}" --arch="${{ matrix.arch }}"
 
       - name: Upload flatpak bundle
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: flatpak-bundle-${{ matrix.arch }}
           path: dist/*.flatpak
@@ -229,7 +229,7 @@ jobs:
             # Also the ONNX Runtime addon suffix and the build-skia.sh target.
             target: linux-x64
             ffmpeg_platform: linux64
-            libdir: /usr/lib/x86_64-linux-gnu
+            vcpkg_triplet: x64-linux-drift
           # Disabled: the FFmpeg-Builds n7.1 release has no linuxarm64 asset yet.
           # - arch: aarch64
           #   runner: ubuntu-22.04-arm
@@ -237,14 +237,14 @@ jobs:
           #   qt_arch: linux_gcc_arm64
           #   target: linux-arm64
           #   ffmpeg_platform: linuxarm64
-          #   libdir: /usr/lib/aarch64-linux-gnu
+          #   vcpkg_triplet: arm64-linux-drift (not written yet)
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       # fonts/, emoji-fonts/ and the addon effect catalogue are gitignored addon content; the tests
       # need them. Same sparse checkout as tests.yml.
       - name: Check out addon content
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: CutWire-Studios/Drift-Addons
           path: drift-addons
@@ -318,7 +318,7 @@ jobs:
           sudo apt-get install -y -o Acquire::Retries=3 \
             build-essential ninja-build pkg-config git xvfb zsync ccache fonts-noto-core \
             libgl1-mesa-dev libegl1-mesa-dev libglib2.0-dev libdbus-1-dev \
-            libzstd-dev libssl-dev libsoundtouch-dev zlib1g-dev \
+            zlib1g-dev \
             libpulse-dev libasound2-dev \
             libva2 libva-drm2 libva-x11-2 \
             libfontconfig1-dev libfreetype6-dev libxkbcommon-dev libxkbcommon-x11-dev \
@@ -329,8 +329,40 @@ jobs:
             libxcb-icccm4-dev libxcb-sync-dev libxcb-xfixes0-dev libxcb-shape0-dev \
             libxcb-randr0-dev libxcb-render-util0-dev libxcb-xinerama0-dev libxcb-cursor-dev
 
+      # zstd, OpenSSL and SoundTouch: same manifest, vcpkg checkout and mirror as the Windows and
+      # macOS jobs, so the AppImage no longer ships whatever OpenSSL the runner image's Ubuntu has.
+      # x64-linux-drift explains why Skia still comes from build-skia.sh below.
+      - name: Restore vcpkg binary cache
+        id: vcpkg-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ github.workspace }}/vcpkg_bincache
+          key: vcpkg-manifest-linux-${{ matrix.arch }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/vcpkg-triplets/**', 'cmake/vcpkg-ports/**') }}
+          restore-keys: |
+            vcpkg-manifest-linux-${{ matrix.arch }}-
+
+      - name: Install vcpkg dependencies
+        env:
+          VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg_bincache
+          X_VCPKG_ASSET_SOURCES: x-azurl,https://deps.cutwire.org/;x-block-origin
+        run: |
+          mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE"
+          baseline=$(python3 -c 'import json; print(json.load(open("vcpkg.json"))["builtin-baseline"])')
+          git init -q vcpkg
+          git -C vcpkg fetch -q --depth 1 https://github.com/microsoft/vcpkg.git "$baseline"
+          git -C vcpkg checkout -q FETCH_HEAD
+          ./vcpkg/bootstrap-vcpkg.sh -disableMetrics
+          ./vcpkg/vcpkg install --triplet ${{ matrix.vcpkg_triplet }} --x-install-root=vcpkg_installed
+
+      - name: Save vcpkg binary cache
+        if: always() && steps.vcpkg-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ github.workspace }}/vcpkg_bincache
+          key: vcpkg-manifest-linux-${{ matrix.arch }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/vcpkg-triplets/**', 'cmake/vcpkg-ports/**') }}
+
       - name: Install Qt
-        uses: jurplel/install-qt-action@v4
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
         with:
           version: ${{ env.QT_VERSION }}
           host: ${{ matrix.qt_host }}
@@ -341,7 +373,7 @@ jobs:
           add-tools-to-path: true
 
       - name: Cache FetchContent dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .deps
           key: v2-deps-linux-${{ matrix.arch }}-${{ hashFiles('CMakeLists.txt') }}
@@ -353,7 +385,7 @@ jobs:
       # ships. The source tree goes straight after: ~1 GB the AppImage step has no use for.
       - name: Restore Skia
         id: skia-cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: third_party/prebuilt/skia/${{ matrix.target }}
           key: v2-skia-${{ matrix.target }}-${{ hashFiles('third_party/build-skia.sh') }}
@@ -369,8 +401,7 @@ jobs:
         run: |
           rm -rf "${GITHUB_WORKSPACE}/.deps/ffmpeg"
           mkdir -p "${GITHUB_WORKSPACE}/.deps/ffmpeg"
-          curl -fsSL "https://github.com/${FFMPEG_REPO}/releases/download/${FFMPEG_TAG}/ffmpeg-${FFMPEG_TAG}-${{ matrix.ffmpeg_platform }}-gpl-shared.tar.xz" \
-            | tar -xJf - --strip-components=1 -C "${GITHUB_WORKSPACE}/.deps/ffmpeg"
+          third_party/fetch-pinned.sh --extract "ffmpeg-builds-${{ matrix.ffmpeg_platform }}@${FFMPEG_TAG}" "${GITHUB_WORKSPACE}/.deps/ffmpeg"
 
       - name: Restore ccache
         uses: ./.github/actions/ccache
@@ -387,6 +418,10 @@ jobs:
           export PKG_CONFIG_PATH="${GITHUB_WORKSPACE}/.deps/ffmpeg/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
           cmake -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE="${GITHUB_WORKSPACE}/vcpkg/scripts/buildsystems/vcpkg.cmake" \
+            -DVCPKG_TARGET_TRIPLET=${{ matrix.vcpkg_triplet }} \
+            -DVCPKG_INSTALLED_DIR="${GITHUB_WORKSPACE}/vcpkg_installed" \
+            -DVCPKG_MANIFEST_INSTALL=OFF \
             -DCMAKE_PREFIX_PATH="${QT_ROOT_DIR};${GITHUB_WORKSPACE}/.deps/ffmpeg" \
             -DFETCHCONTENT_BASE_DIR="${FETCHCONTENT_BASE_DIR}" \
             -DDRIFT_BUNDLE_ONNXRUNTIME=OFF \
@@ -494,9 +529,15 @@ jobs:
       - name: Build AppImage
         shell: bash
         run: |
-          wget -q https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-${{ matrix.arch }}.AppImage -O linuxdeploy.AppImage
-          wget -q https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-${{ matrix.arch }}.AppImage -O linuxdeploy-plugin-qt.AppImage
+          # linuxdeploy only publishes moving "continuous" builds, so the ones used here are pinned
+          # in third_party/sources.lock (the mirror keeps them after upstream replaces them). So
+          # is the AppImage runtime: appimagetool would otherwise download the current
+          # type2-runtime itself, and that runtime is the start of every AppImage shipped.
+          third_party/fetch-pinned.sh linuxdeploy-${{ matrix.arch }} linuxdeploy.AppImage
+          third_party/fetch-pinned.sh linuxdeploy-plugin-qt-${{ matrix.arch }} linuxdeploy-plugin-qt.AppImage
+          third_party/fetch-pinned.sh appimage-runtime-${{ matrix.arch }} appimage-runtime
           chmod +x linuxdeploy.AppImage linuxdeploy-plugin-qt.AppImage
+          export LDAI_RUNTIME_FILE="${PWD}/appimage-runtime"
           # The arm64 runner image is not guaranteed to have libfuse2, which the tool AppImages
           # need to mount themselves.
           export APPIMAGE_EXTRACT_AND_RUN=1
@@ -522,7 +563,10 @@ jobs:
           # cannot decode AV1 in software. With Qt's dir first, linuxdeploy resolved the soname
           # there and shipped it in place of the FFmpeg the binary was built against, leaving AV1
           # playable only on GPUs whose VAAPI/NVDEC covers it and black everywhere else.
-          export LD_LIBRARY_PATH="${GITHUB_WORKSPACE}/.deps/ffmpeg/lib:${QT_ROOT_DIR}/lib:${LD_LIBRARY_PATH:-}"
+          # vcpkg's lib dir next, ahead of Qt's and the system's, so linuxdeploy bundles the pinned
+          # libzstd.so.1 and libcrypto.so.3 rather than the runner's under the same sonames.
+          vcpkg_lib="${GITHUB_WORKSPACE}/vcpkg_installed/${{ matrix.vcpkg_triplet }}/lib"
+          export LD_LIBRARY_PATH="${GITHUB_WORKSPACE}/.deps/ffmpeg/lib:${vcpkg_lib}:${QT_ROOT_DIR}/lib:${LD_LIBRARY_PATH:-}"
           export EXTRA_PLATFORM_PLUGINS="libqwayland.so"
           # waylandcompositor is the only module whose deployer ships
           # wayland-graphics-integration-client. Without its EGL plugin QtWayland has no client
@@ -550,13 +594,13 @@ jobs:
             -d "${{ steps.appimage_meta.outputs.desktop }}" \
             -i "${{ steps.appimage_meta.outputs.icon }}" \
             -e AppDir/usr/bin/drift \
-            -l ${{ matrix.libdir }}/libssl.so.3 \
-            -l ${{ matrix.libdir }}/libcrypto.so.3
+            -l "${vcpkg_lib}/libssl.so.3" \
+            -l "${vcpkg_lib}/libcrypto.so.3"
           test -f "${LDAI_OUTPUT}.zsync"
           mv "${LDAI_OUTPUT}" "${LDAI_OUTPUT}.zsync" dist/
 
       - name: Upload AppImage artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: linux-appimage-${{ matrix.arch }}
           path: |
@@ -593,12 +637,12 @@ jobs:
           #   ccache_arch: aarch64
           #   ffmpeg_platform: winarm64
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       # fonts/, emoji-fonts/ and the addon effect catalogue are gitignored addon content; the tests
       # need them. Same sparse checkout as tests.yml.
       - name: Check out addon content
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: CutWire-Studios/Drift-Addons
           path: drift-addons
@@ -640,7 +684,7 @@ jobs:
           test -f ../drift-addons/staging/effects-core/effects/turbulent_displace/effect.json
 
       - name: Install Qt
-        uses: jurplel/install-qt-action@v4
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
         with:
           version: ${{ env.QT_VERSION }}
           host: ${{ matrix.qt_host }}
@@ -653,58 +697,54 @@ jobs:
           # the fix (miurahr/aqtinstall#1000) is only on master. Drop this once a release has it.
           aqtsource: git+https://github.com/miurahr/aqtinstall.git@4c759852b1108cc801d8e24979136b895b5155d4
 
-      # The key covers this workflow too: the package list lives in the install step below, and
-      # actions/cache never re-saves on a hit, so a key blind to it would keep serving a cache
-      # that predates skia and rebuild it on every run.
+      # The key covers the manifest and triplets: actions/cache never re-saves on a hit, so a key
+      # blind to them would keep serving a cache without the new packages and rebuild them every run.
       - name: Restore vcpkg binary cache
         id: vcpkg-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ github.workspace }}\vcpkg_bincache
-          key: vcpkg-bincache-win-${{ matrix.arch }}-${{ hashFiles('CMakeLists.txt', '.github/workflows/package.yml') }}
+          key: vcpkg-manifest-win-${{ matrix.arch }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/vcpkg-triplets/**', 'cmake/vcpkg-ports/**') }}
           restore-keys: |
-            vcpkg-bincache-win-${{ matrix.arch }}-
+            vcpkg-manifest-win-${{ matrix.arch }}-
 
-      # zstd (addon package decompression), openssl (addon signature verification), soundtouch
-      # (voice-effect pitch shifting) and zlib (the project-file importers' inflate) are the
-      # non-Qt, non-FFmpeg libraries Drift links. Windows is the only target with no ambient
-      # zlib — every other platform's SDK, base install or runtime already carries one — so it
-      # has to be named here or find_package(ZLIB REQUIRED) fails at configure.
-      #
-      # zlib is installed static-md alongside Skia, not dynamic with the others: Skia's archives
-      # link the static-md zlib (zs.lib) themselves, and a second, dynamic zlib (z.lib) in the
-      # same executable is a multiply-defined inflate/crc32 (LNK2005). The Configure step hands
-      # find_package(ZLIB) that copy by path: zlib names its static library zs.lib (libzs.lib from 1.4), which
-      # the runner's CMake 3.31 FindZLIB does not know (zs joined its name list in a later
-      # release), so ZLIB_ROOT alone finds the header and not the library.
+      # vcpkg.json lists the packages and pins their versions; cmake/vcpkg-triplets/ says why
+      # Skia and zlib are static-md while zstd, OpenSSL and SoundTouch are DLLs. Windows is the only
+      # target with no ambient zlib, which is why the manifest names it for Windows only. Skia comes
+      # from vcpkg here rather than third_party/build-skia.sh: the port pins the same Skia commit,
+      # and its static build turns Skottie/SVG/SkParagraph on by default.
       - name: Install vcpkg dependencies
         shell: pwsh
         env:
           VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\vcpkg_bincache
+          # Source archives and tools come only from the dependency mirror (deps-mirror.yml fills
+          # it), named by SHA512; x-block-origin turns a missing file into an error rather than a
+          # download from the original URL.
+          X_VCPKG_ASSET_SOURCES: x-azurl,https://deps.cutwire.org/;x-block-origin
         run: |
           New-Item -ItemType Directory -Force -Path $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
+          # vcpkg itself is checked out at the manifest's builtin-baseline, so the port scripts match
+          # the versions database. Depth 1 is enough: every version comes from that commit's tree.
           if (-not (Test-Path vcpkg\vcpkg.exe)) {
-            git clone --depth 1 https://github.com/microsoft/vcpkg.git vcpkg
-            .\vcpkg\bootstrap-vcpkg.bat
+            $baseline = (Get-Content vcpkg.json -Raw | ConvertFrom-Json).'builtin-baseline'
+            git init -q vcpkg
+            git -C vcpkg fetch -q --depth 1 https://github.com/microsoft/vcpkg.git $baseline
+            git -C vcpkg checkout -q FETCH_HEAD
+            .\vcpkg\bootstrap-vcpkg.bat -disableMetrics
           }
-          .\vcpkg\vcpkg.exe install zstd openssl soundtouch --triplet ${{ matrix.arch }}-windows
-          # Skia comes from vcpkg here rather than third_party/build-skia.sh: the port pins the
-          # same Skia commit, and its static build turns Skottie/SVG/SkParagraph on by default.
-          # <arch>-windows-static-md, not <arch>-windows: Skottie needs a static Skia
-          # (skia_enable_skottie = !is_component_build), and -md keeps the dynamic CRT Qt uses.
-          .\vcpkg\vcpkg.exe install zlib "skia[gl,harfbuzz,icu,freetype,png]" --triplet ${{ matrix.arch }}-windows-static-md
+          .\vcpkg\vcpkg.exe install --triplet ${{ matrix.arch }}-windows-drift --x-install-root=vcpkg_installed
 
       # Save even when a later step fails so the vcpkg build is not repeated on
       # the next run (actions/cache only saves on job success).
       - name: Save vcpkg binary cache
         if: always() && steps.vcpkg-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ github.workspace }}\vcpkg_bincache
-          key: vcpkg-bincache-win-${{ matrix.arch }}-${{ hashFiles('CMakeLists.txt', '.github/workflows/package.yml') }}
+          key: vcpkg-manifest-win-${{ matrix.arch }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/vcpkg-triplets/**', 'cmake/vcpkg-ports/**') }}
 
       - name: Cache FetchContent dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .deps
           key: v2-deps-win-${{ hashFiles('CMakeLists.txt') }}
@@ -716,18 +756,21 @@ jobs:
         run: |
           Remove-Item -Recurse -Force .deps\ffmpeg, .deps\ffmpeg_extracted -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Force -Path .deps\ffmpeg | Out-Null
-          Invoke-WebRequest -Uri "https://github.com/$env:FFMPEG_REPO/releases/download/$env:FFMPEG_TAG/ffmpeg-$env:FFMPEG_TAG-${{ matrix.ffmpeg_platform }}-gpl-shared.zip" -OutFile ffmpeg.zip
+          # Git Bash by full path: a bare `bash` can resolve to WSL's in System32.
+          & "$env:ProgramFiles\Git\bin\bash.exe" third_party/fetch-pinned.sh "ffmpeg-builds-${{ matrix.ffmpeg_platform }}@$env:FFMPEG_TAG" ffmpeg.zip
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           Expand-Archive -Path ffmpeg.zip -DestinationPath .deps\ffmpeg_extracted -Force
           $extractedRoot = (Get-ChildItem .deps\ffmpeg_extracted)[0].FullName
           Copy-Item -Path "$extractedRoot\*" -Destination .deps\ffmpeg -Recurse -Force
 
-      # The official zip rather than choco: pinned, and no package-feed dependency. The arm64
-      # runner gets the native build.
+      # The official zip rather than choco: pinned in third_party/sources.lock, and no package-feed
+      # dependency. The arm64 runner gets the native build.
       - name: Install ccache
         shell: pwsh
         run: |
           $name = "ccache-$env:CCACHE_VERSION-windows-${{ matrix.ccache_arch }}"
-          Invoke-WebRequest -Uri "https://github.com/ccache/ccache/releases/download/v$env:CCACHE_VERSION/$name.zip" -OutFile ccache.zip
+          & "$env:ProgramFiles\Git\bin\bash.exe" third_party/fetch-pinned.sh "ccache-windows-${{ matrix.ccache_arch }}@$env:CCACHE_VERSION" ccache.zip
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           Expand-Archive -Path ccache.zip -DestinationPath "$env:RUNNER_TEMP\ccache-bin" -Force
           Add-Content -Path $env:GITHUB_PATH -Value "$env:RUNNER_TEMP\ccache-bin\$name"
           & "$env:RUNNER_TEMP\ccache-bin\$name\ccache.exe" --version
@@ -735,7 +778,7 @@ jobs:
       # Ninja needs the compiler environment that the Visual Studio generator used to set up for
       # itself. Placed after the vcpkg step, which finds Visual Studio on its own.
       - name: Set up MSVC environment
-        uses: ilammy/msvc-dev-cmd@v1
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
         with:
           arch: ${{ matrix.msvc_arch }}
 
@@ -754,18 +797,14 @@ jobs:
       - name: Configure
         shell: pwsh
         run: |
-          # vcpkg's zlib names its static library zs.lib up to 1.3.x and libzs.lib from 1.4.
-          $zlibLib = @('libzs.lib', 'zs.lib') |
-            ForEach-Object { "${{ github.workspace }}\vcpkg\installed\${{ matrix.arch }}-windows-static-md\lib\$_" } |
-            Where-Object { Test-Path $_ } | Select-Object -First 1
-          if (-not $zlibLib) { throw "static-md zlib library not found" }
           cmake -B build -G Ninja `
             -DCMAKE_BUILD_TYPE=Release `
             -DCMAKE_TOOLCHAIN_FILE=${{ github.workspace }}\vcpkg\scripts\buildsystems\vcpkg.cmake `
-            -DCMAKE_PREFIX_PATH="${{ env.QT_ROOT_DIR }};${{ github.workspace }}\.deps\ffmpeg;${{ github.workspace }}\vcpkg\installed\${{ matrix.arch }}-windows-static-md" `
+            -DVCPKG_TARGET_TRIPLET=${{ matrix.arch }}-windows-drift `
+            -DVCPKG_INSTALLED_DIR=${{ github.workspace }}\vcpkg_installed `
+            -DVCPKG_MANIFEST_INSTALL=OFF `
+            -DCMAKE_PREFIX_PATH="${{ env.QT_ROOT_DIR }};${{ github.workspace }}\.deps\ffmpeg" `
             -DFETCHCONTENT_BASE_DIR=${{ env.FETCHCONTENT_BASE_DIR }} `
-            -DZLIB_INCLUDE_DIR=${{ github.workspace }}\vcpkg\installed\${{ matrix.arch }}-windows-static-md\include `
-            -DZLIB_LIBRARY="$zlibLib" `
             -DDRIFT_BUNDLE_ONNXRUNTIME=OFF `
             -DDRIFT_BUNDLE_CORE_PACKAGES_ONLY=ON `
             -DDRIFT_WITH_SKIA=ON `
@@ -812,7 +851,8 @@ jobs:
           MESA_WIN_VERSION: "26.2.4"
         run: |
           $archive = "mesa.7z"
-          Invoke-WebRequest -Uri "https://github.com/pal1000/mesa-dist-win/releases/download/$env:MESA_WIN_VERSION/mesa3d-$env:MESA_WIN_VERSION-release-msvc.7z" -OutFile $archive
+          & "$env:ProgramFiles\Git\bin\bash.exe" third_party/fetch-pinned.sh "mesa-dist-win@$env:MESA_WIN_VERSION" $archive
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           & "$env:ProgramFiles\7-Zip\7z.exe" x $archive -omesa -y | Out-Null
           # Only the GL pair: the archive also carries d3d10warp.dll, va.dll and EGL/GLES, which
           # would shadow the system copies the D3D11 and decode tests rely on.
@@ -943,7 +983,7 @@ jobs:
           # good card in the first place; keep the two together.
           & "${{ env.QT_ROOT_DIR }}\bin\windeployqt.exe" --release --no-translations `
             --no-opengl-sw --qmldir src\qml dist\bin\drift.exe
-          Copy-Item vcpkg\installed\${{ matrix.arch }}-windows\bin\*.dll dist\bin -Force
+          Copy-Item vcpkg_installed\${{ matrix.arch }}-windows-drift\bin\*.dll dist\bin -Force
           Copy-Item .deps\ffmpeg\bin\*.dll dist\bin -Force
           # Bundled effect/transition/template packages: a POST_BUILD step already put them beside
           # the exe, and the app resolves them relative to it.
@@ -1007,7 +1047,7 @@ jobs:
           }
 
       - name: Build Inno Setup installer
-        uses: Minionguyjpro/Inno-Setup-Action@v1.2.6
+        uses: Minionguyjpro/Inno-Setup-Action@e3458b12721a98eee2112ea817d1a50467d6cbec # v1.2.6
         with:
           path: installer/windows/Drift.iss
           # /DNightly gives the installer its own AppId, name and install directory, so it lands
@@ -1028,7 +1068,7 @@ jobs:
           Copy-Item $built.FullName "dist\Drift-Setup-${{ env.ASSET_LABEL }}-${{ matrix.arch }}.exe" -Force
 
       - name: Upload installer artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: windows-installer-${{ matrix.arch }}
           path: dist/*.exe
@@ -1053,7 +1093,7 @@ jobs:
             "dist\portable\Drift-Portable-${{ env.ASSET_LABEL }}-${{ matrix.arch }}.zip" ".\portable\$env:FOLDER"
 
       - name: Upload portable artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: windows-portable-${{ matrix.arch }}
           path: dist/portable/*.zip
@@ -1073,7 +1113,7 @@ jobs:
         include:
           - arch: arm64
             runner: macos-26
-            skia_target: mac-arm64
+            vcpkg_triplet: arm64-osx-drift
             ort_pkg: onnxruntime.cpu.osx-arm64-1.0.0.driftpkg
             homebrew_qt: true
           # Homebrew no longer bottles anything for Intel macOS, so its Qt would be built from
@@ -1081,11 +1121,11 @@ jobs:
           # instead, the way the Windows job does.
           - arch: x86_64
             runner: macos-15-intel
-            skia_target: mac-x64
+            vcpkg_triplet: x64-osx-drift
             ort_pkg: onnxruntime.cpu.osx-x64-1.0.0.driftpkg
             homebrew_qt: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       # Homebrew, not install-qt-action: its Qt links the same FFmpeg Drift does, so unlike the
       # other jobs there is no second libavcodec in the process to keep ABI-compatible.
@@ -1093,7 +1133,7 @@ jobs:
         if: matrix.homebrew_qt
         run: |
           brew update
-          brew install qt ffmpeg zstd openssl@3 sound-touch ninja ccache
+          brew install qt ffmpeg zstd ninja ccache
 
       # No brew update: the runner image's formula versions are the ones that still have bottles,
       # and an update would turn every installed formula into a source build.
@@ -1102,11 +1142,44 @@ jobs:
         env:
           HOMEBREW_NO_AUTO_UPDATE: 1
           HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1
-        run: brew install zstd openssl@3 sound-touch ninja ccache nasm pkgconf
+        run: brew install zstd ninja ccache nasm pkgconf
+
+      # Same manifest, vcpkg checkout and mirror as the Windows jobs, Skia included: the port pins
+      # the same commit build-skia.sh does. The *-osx-drift triplets build static libraries for
+      # Drift's oldest macOS, so nothing is added to the bundle.
+      - name: Restore vcpkg binary cache
+        id: vcpkg-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ github.workspace }}/vcpkg_bincache
+          key: vcpkg-manifest-macos-${{ matrix.arch }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/vcpkg-triplets/**', 'cmake/vcpkg-ports/**') }}
+          restore-keys: |
+            vcpkg-manifest-macos-${{ matrix.arch }}-
+
+      - name: Install vcpkg dependencies
+        env:
+          VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg_bincache
+          X_VCPKG_ASSET_SOURCES: x-azurl,https://deps.cutwire.org/;x-block-origin
+        run: |
+          mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE"
+          baseline=$(python3 -c 'import json; print(json.load(open("vcpkg.json"))["builtin-baseline"])')
+          git init -q vcpkg
+          git -C vcpkg fetch -q --depth 1 https://github.com/microsoft/vcpkg.git "$baseline"
+          git -C vcpkg checkout -q FETCH_HEAD
+          ./vcpkg/bootstrap-vcpkg.sh -disableMetrics
+          ./vcpkg/vcpkg install --triplet ${{ matrix.vcpkg_triplet }} --x-install-root=vcpkg_installed
+
+      - name: Save vcpkg binary cache
+        if: always() && steps.vcpkg-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ github.workspace }}/vcpkg_bincache
+          key: vcpkg-manifest-macos-${{ matrix.arch }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/vcpkg-triplets/**', 'cmake/vcpkg-ports/**') }}
+
 
       - name: Install Qt
         if: ${{ !matrix.homebrew_qt }}
-        uses: jurplel/install-qt-action@v4
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
         with:
           version: ${{ env.QT_VERSION }}
           host: mac
@@ -1121,7 +1194,7 @@ jobs:
       - name: Restore pinned FFmpeg
         if: ${{ !matrix.homebrew_qt }}
         id: ffmpeg-cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .deps/ffmpeg
           key: v1-ffmpeg-macos-${{ matrix.arch }}-${{ env.FFMPEG_TAG }}-${{ hashFiles('third_party/build-ffmpeg-macos.sh') }}
@@ -1138,7 +1211,7 @@ jobs:
 
       # Same content, same reason, same layout as the tests.yml macOS job.
       - name: Check out addon content
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: CutWire-Studios/Drift-Addons
           path: drift-addons
@@ -1185,7 +1258,7 @@ jobs:
 
       - name: Restore Qt FFmpeg plugin
         if: matrix.homebrew_qt
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: third_party/prebuilt/qt-ffmpeg-plugin/${{ matrix.arch }}
           key: ${{ steps.qt-ffmpeg-key.outputs.key }}
@@ -1193,22 +1266,6 @@ jobs:
       - name: Build Qt FFmpeg plugin
         if: matrix.homebrew_qt
         run: third_party/build-qt-ffmpeg-plugin.sh
-
-      # Skia for macOS is compiled here from the pinned commit (Homebrew has no Skia) and cached
-      # by script revision. HarfBuzz/ICU/FreeType are compiled in rather than taken from Homebrew,
-      # whose versions move under a pinned Skia.
-      - name: Restore Skia
-        id: skia-cache
-        uses: actions/cache@v4
-        with:
-          path: third_party/prebuilt/skia/${{ matrix.skia_target }}
-          key: v2-skia-${{ matrix.skia_target }}-${{ hashFiles('third_party/build-skia.sh') }}
-
-      - name: Build Skia
-        if: steps.skia-cache.outputs.cache-hit != 'true'
-        run: |
-          JOBS="$(sysctl -n hw.ncpu)" third_party/build-skia.sh ${{ matrix.skia_target }}
-          rm -rf third_party/src
 
       - name: Restore ccache
         uses: ./.github/actions/ccache
@@ -1226,7 +1283,11 @@ jobs:
           fi
           cmake -B build-macos -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_PREFIX_PATH="${qt_ffmpeg};$(brew --prefix openssl@3);$(brew --prefix)" \
+            -DCMAKE_TOOLCHAIN_FILE="${GITHUB_WORKSPACE}/vcpkg/scripts/buildsystems/vcpkg.cmake" \
+            -DVCPKG_TARGET_TRIPLET=${{ matrix.vcpkg_triplet }} \
+            -DVCPKG_INSTALLED_DIR="${GITHUB_WORKSPACE}/vcpkg_installed" \
+            -DVCPKG_MANIFEST_INSTALL=OFF \
+            -DCMAKE_PREFIX_PATH="${qt_ffmpeg};$(brew --prefix)" \
             -DFETCHCONTENT_BASE_DIR="${FETCHCONTENT_BASE_DIR}" \
             -DDRIFT_BUNDLE_ONNXRUNTIME=OFF \
             -DDRIFT_BUNDLE_CORE_PACKAGES_ONLY=ON \
@@ -1382,7 +1443,7 @@ jobs:
           done
 
       - name: Upload disk image artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: macos-dmg-${{ matrix.arch }}
           path: dist/*.dmg
@@ -1419,7 +1480,7 @@ jobs:
     env:
       CI_CONTAINER: archarm
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       # The rootfs is imported rather than pulled, and the runner's workspace parent (which also
       # holds _temp, where step scripts and $GITHUB_OUTPUT/$GITHUB_STEP_SUMMARY live) is mounted
@@ -1428,8 +1489,11 @@ jobs:
         if: matrix.arch == 'aarch64'
         shell: bash
         run: |
-          curl -fsSL http://os.archlinuxarm.org/os/ArchLinuxARM-aarch64-latest.tar.gz \
-            | docker import - archlinuxarm
+          # Upstream only publishes a moving "latest" (over plain HTTP); the build used here is pinned
+          # in third_party/sources.lock.
+          third_party/fetch-pinned.sh archlinuxarm-aarch64-rootfs "${RUNNER_TEMP}/archlinuxarm.tar.gz"
+          docker import "${RUNNER_TEMP}/archlinuxarm.tar.gz" archlinuxarm
+          rm "${RUNNER_TEMP}/archlinuxarm.tar.gz"
           docker run -d --name "${CI_CONTAINER}" \
             -v "$(dirname "${RUNNER_WORKSPACE}"):$(dirname "${RUNNER_WORKSPACE}")" \
             archlinuxarm sleep infinity
@@ -1437,7 +1501,7 @@ jobs:
       # fonts/, emoji-fonts/ and the addon effect catalogue are gitignored addon content; the tests
       # need them. Same sparse checkout as tests.yml.
       - name: Check out addon content
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: CutWire-Studios/Drift-Addons
           path: drift-addons
@@ -1578,7 +1642,7 @@ jobs:
           fi
 
       - name: Upload Arch package artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: arch-package-${{ matrix.arch }}
           path: dist/*.pkg.tar.zst
@@ -1600,10 +1664,10 @@ jobs:
       packages: write
     if: inputs.platforms == 'all' || inputs.platforms == 'docker'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Download the Arch package
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: arch-package-x86_64
           path: docker/pkg
@@ -1626,12 +1690,12 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           ls -l docker/pkg
 
-      - uses: docker/setup-buildx-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       # Loaded into the runner's daemon for the smoke test. The push below rebuilds from the
       # builder's cache, so it publishes the same layers that were tested.
       - name: Build image
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: docker
           load: true
@@ -1643,7 +1707,7 @@ jobs:
 
       - name: Log in to ghcr.io
         if: inputs.docker_tags != ''
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -1651,7 +1715,7 @@ jobs:
 
       - name: Push image
         if: inputs.docker_tags != ''
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: docker
           push: true
@@ -1696,7 +1760,7 @@ jobs:
       NDK_VERSION: 27.2.12479018
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Free disk space
         run: |
@@ -1705,7 +1769,7 @@ jobs:
           sudo rm -rf "$ANDROID_SDK_ROOT"/ndk
           df -h /
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
           distribution: temurin
           java-version: '17'
@@ -1731,8 +1795,8 @@ jobs:
 
       - name: Install Qt ${{ env.QT_ANDROID_VERSION }} (host + Android)
         run: |
-          pipx install aqtinstall
-          export PATH="$HOME/.local/bin:$PATH"
+          scripts/ci/install-aqtinstall.sh "$HOME/aqtinstall"
+          export PATH="$HOME/aqtinstall/bin:$PATH"
           aqt install-qt linux desktop "$QT_ANDROID_VERSION" linux_gcc_64 \
             -m $QT_ANDROID_MODULES -O "$HOME/Qt"
           aqt install-qt all_os android "$QT_ANDROID_VERSION" "${{ matrix.qt_arch }}" \
@@ -1745,7 +1809,7 @@ jobs:
 
       - name: Restore prebuilt native dependencies
         id: deps-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: third_party/prebuilt
           key: v2-android-deps-${{ matrix.abi }}-${{ env.NDK_VERSION }}-${{ hashFiles('third_party/build-android.sh', 'third_party/build-skia.sh') }}
@@ -1761,7 +1825,7 @@ jobs:
 
       - name: Save prebuilt native dependencies
         if: steps.deps-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: third_party/prebuilt
           key: ${{ steps.deps-cache.outputs.cache-primary-key }}
@@ -1866,7 +1930,7 @@ jobs:
           "$BT/apksigner" verify --print-certs "$OUT"
           rm -f "$KS"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: android-apk-${{ matrix.abi }}
           path: dist/Drift-${{ env.ASSET_LABEL }}-${{ matrix.abi }}.apk

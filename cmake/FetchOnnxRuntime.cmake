@@ -14,7 +14,8 @@ endif()
 set(_onnxruntime_version "1.27.0")
 
 # github.com/microsoft/onnxruntime stopped serving its release tarballs (404, Nov 2026), so both
-# sources below are Microsoft's package-registry copies of the same release.
+# sources below are Microsoft's package-registry copies of the same release, pinned in
+# third_party/sources.lock and fetched from the dependency mirror first.
 #
 # Headers only — Android and wasm, which dlopen an addon runtime or none, any build with
 # DRIFT_BUNDLE_ONNXRUNTIME off, and Intel Macs, for which upstream publishes no runtime at all:
@@ -59,17 +60,13 @@ endif()
 
 if(_onnxruntime_rid)
     set(_onnxruntime_archive "microsoft.ml.onnxruntime.${_onnxruntime_version}.nupkg")
-    set(_onnxruntime_url
-        "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/${_onnxruntime_version}/${_onnxruntime_archive}")
-    set(_onnxruntime_sha256 "c725e8cefdfe4de08befb9f79b3f218c162439cdcdb97cbbb5192888d58ea669")
+    set(_onnxruntime_pin "onnxruntime-nupkg@${_onnxruntime_version}")
     set(_onnxruntime_headers_in "build/native/include")
     set(_onnxruntime_libs_in "runtimes/${_onnxruntime_rid}/native")
     set(_onnxruntime_flavor "${_onnxruntime_rid}")
 else()
     set(_onnxruntime_archive "onnxruntime-android-${_onnxruntime_version}.aar")
-    set(_onnxruntime_url
-        "https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/${_onnxruntime_version}/${_onnxruntime_archive}")
-    set(_onnxruntime_sha256 "077dec5e2d821234c7dc0aba584bec8f999854b546c754cab93a90741c56fbeb")
+    set(_onnxruntime_pin "onnxruntime-android@${_onnxruntime_version}")
     set(_onnxruntime_headers_in "headers")
     set(_onnxruntime_libs_in "")
     set(_onnxruntime_flavor "headers")
@@ -83,12 +80,8 @@ if(NOT EXISTS "${_onnxruntime_prefix}/include/onnxruntime_cxx_api.h")
     file(MAKE_DIRECTORY "${_onnxruntime_staging}")
     set(_onnxruntime_archive_path "${_onnxruntime_staging}/${_onnxruntime_archive}")
 
-    if(NOT EXISTS "${_onnxruntime_archive_path}")
-        message(STATUS "Downloading ONNX Runtime ${_onnxruntime_version}: ${_onnxruntime_url}")
-        file(DOWNLOAD "${_onnxruntime_url}" "${_onnxruntime_archive_path}"
-            EXPECTED_HASH SHA256=${_onnxruntime_sha256}
-            SHOW_PROGRESS)
-    endif()
+    # Size and SHA-512 pinned in third_party/sources.lock.
+    drift_pinned_download("${_onnxruntime_pin}" "${_onnxruntime_archive_path}")
 
     set(_onnxruntime_patterns "${_onnxruntime_headers_in}/*")
     if(_onnxruntime_libs_in)

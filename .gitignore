@@ -49,6 +49,7 @@ flatpak/dist/
 /.deps/
 /vcpkg/
 /vcpkg_bincache/
+/vcpkg_installed/
 packaging/arch/src/
 packaging/arch/pkg/
 packaging/arch/*.pkg.tar.zst
