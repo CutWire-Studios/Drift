@@ -328,7 +328,8 @@ ProjectDiff diffProjects(const Project &from, const Project &to)
         diff.settings.append(QStringLiteral("sample_rate"));
     const Background &bgA = from.background();
     const Background &bgB = to.background();
-    if (bgA.kind != bgB.kind || bgA.color != bgB.color || !qFuzzyCompare(bgA.blurStrength, bgB.blurStrength))
+    if (bgA.kind != bgB.kind || bgA.color != bgB.color || !qFuzzyCompare(bgA.blurStrength, bgB.blurStrength)
+        || bgA.blurScalePercent != bgB.blurScalePercent)
         diff.settings.append(QStringLiteral("background"));
     bool marks = from.bookmarks().size() != to.bookmarks().size();
     for (int i = 0; !marks && i < to.bookmarks().size(); ++i)

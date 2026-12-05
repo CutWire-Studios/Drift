@@ -243,11 +243,15 @@ Transition transitionFromJson(const QJsonObject &o)
 
 QJsonObject backgroundToJson(const Background &bg)
 {
-    return QJsonObject{
+    QJsonObject object{
         {QStringLiteral("kind"), backgroundKindToString(bg.kind)},
         {QStringLiteral("color"), bg.color.name(QColor::HexArgb)},
         {QStringLiteral("blurStrength"), bg.blurStrength},
     };
+    // Keep the serialized background of existing 100% bakes identical.
+    if (bg.blurScalePercent != Background::minBlurScalePercent)
+        object.insert(QStringLiteral("blurScalePercent"), bg.blurScalePercent);
+    return object;
 }
 
 Background backgroundFromJson(const QJsonObject &o)
@@ -258,6 +262,8 @@ Background backgroundFromJson(const QJsonObject &o)
     bg.kind = backgroundKindFromString(o.value(QStringLiteral("kind")).toString());
     bg.color = QColor(o.value(QStringLiteral("color")).toString(QStringLiteral("#ff000000")));
     bg.blurStrength = o.value(QStringLiteral("blurStrength")).toDouble(bg.blurStrength);
+    // Version 36 added blur scale. Older projects default to 100%.
+    bg.blurScalePercent = o.value(QStringLiteral("blurScalePercent")).toInt(bg.blurScalePercent);
     return bg;
 }
 

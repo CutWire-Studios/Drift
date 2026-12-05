@@ -368,6 +368,7 @@ private slots:
     void exportVideoRendersStaleBakesLive();
     void rebakeAllStaleSeesAnEditAtOnce();
     void bakeStaleBadgeFollowsSourcesAndSetup();
+    void bakeStaleBadgeFollowsBlurScale();
     void splitBakeCountsSharedGopsOnce();
     void rebakeAllStaleQueuesNothingWhileBusy();
     void proxyLocationPreference();
@@ -15328,6 +15329,31 @@ void McpTest::bakeStaleBadgeFollowsSourcesAndSetup()
                                             {QStringLiteral("height"), state.project()->height()},
                                             {QStringLiteral("fps"), 25}})));
     QTRY_COMPARE_WITH_TIMEOUT(state.bakes()->staleCount(), 1, 3000);
+}
+
+void McpTest::bakeStaleBadgeFollowsBlurScale()
+{
+    BakeTestEnv env;
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+
+    drift::Background background;
+    background.kind = drift::BackgroundKind::Blur;
+    state.project()->setBackground(background);
+    state.project()->setId(env.uuid);
+    QVERIFY(!writeBake(env.path, *state.project(), 0, state.project()->fps()).isEmpty());
+    QCOMPARE(dispatcher.applyOne(QStringLiteral("list_bakes"), {}).value(QStringLiteral("stale")).toInt(), 0);
+
+    const QJsonObject scaled = dispatcher.applyOne(QStringLiteral("set_background"),
+                                                   {{QStringLiteral("blurScalePercent"), 400}});
+    QVERIFY2(scaled.value(QStringLiteral("ok")).toBool(), qPrintable(dump(scaled)));
+    QCOMPARE(scaled.value(QStringLiteral("blurScalePercent")).toInt(), 400);
+    QTRY_COMPARE_WITH_TIMEOUT(state.bakes()->staleCount(), 1, 3000);
+
+    state.undo();
+    QCOMPARE(state.project()->background().blurScalePercent, 100);
+    QTRY_COMPARE_WITH_TIMEOUT(state.bakes()->staleCount(), 0, 3000);
 }
 
 void McpTest::splitBakeCountsSharedGopsOnce()

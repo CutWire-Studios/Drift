@@ -191,7 +191,7 @@ QList<KindDesc> build()
                       f("width", "integer", "Canvas width in pixels."),
                       f("height", "integer", "Canvas height in pixels."),
                       f("sampleRate", "integer", "Audio sample rate in Hz."),
-                      f("background", "object", "Canvas fill: {kind: color|blur|transparent, color, blurStrength}."),
+                      f("background", "object", "Canvas fill: {kind: color|blur|transparent, color, blurStrength, optional blurScalePercent (100–400, default 100)}."),
                       f("teleprompterScript", "string", "Teleprompter text."),
                       f("openSequenceTabs", "array", "Composite tabs open in the editor.", "string"),
                       f("workAreaInUs", "number", "Work area start, in microseconds."),

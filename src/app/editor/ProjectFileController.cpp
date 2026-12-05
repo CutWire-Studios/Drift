@@ -481,6 +481,7 @@ QVariantMap ProjectFileController::background() const
     map.insert(QStringLiteral("kind"), drift::backgroundKindToString(bg.kind));
     map.insert(QStringLiteral("color"), bg.color.name(QColor::HexArgb));
     map.insert(QStringLiteral("blurStrength"), bg.blurStrength);
+    map.insert(QStringLiteral("blurScalePercent"), bg.blurScalePercent);
     return map;
 }
 
@@ -497,10 +498,16 @@ void ProjectFileController::setBackground(const QVariantMap &background)
     }
     if (background.contains(QStringLiteral("blurStrength")))
         bg.blurStrength = qBound(0.0, background.value(QStringLiteral("blurStrength")).toDouble(), 200.0);
+    bool scaleValid = false;
+    const int scale = background.value(QStringLiteral("blurScalePercent")).toInt(&scaleValid);
+    if (scaleValid)
+        bg.blurScalePercent = qBound(drift::Background::minBlurScalePercent, scale,
+                                     drift::Background::maxBlurScalePercent);
 
     const drift::Background &current = m_app->m_project.background();
     if (current.kind == bg.kind && current.color == bg.color
-        && qFuzzyCompare(current.blurStrength + 1.0, bg.blurStrength + 1.0))
+        && qFuzzyCompare(current.blurStrength + 1.0, bg.blurStrength + 1.0)
+        && current.blurScalePercent == bg.blurScalePercent)
         return;
 
     const drift::Project before = m_app->m_project;

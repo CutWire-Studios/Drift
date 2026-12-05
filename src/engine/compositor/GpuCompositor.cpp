@@ -340,22 +340,33 @@ void main() {
 }
 )";
 
-// Cover-fit a texture over the canvas and blur it, for BackgroundKind::Blur.
+// Cover-fit and blur a texture region. u_srcRect defines the
+// sampling region in normalized texture coordinates.
 constexpr const char *kBlurFragShader = R"(#version 330 core
 in vec2 v_texCoord;
 out vec4 fragColor;
 uniform sampler2D u_currentTexture;
-uniform vec2 u_texel;    // direction * inverse project dimensions
+uniform vec2 u_texel;    // blur sample step in texture coordinates
 uniform float u_radius;  // in taps
+uniform vec4 u_srcRect;  // x, y, width, height in normalized texture coordinates
+uniform float u_useSrcRect;
 void main() {
+    vec2 base = u_useSrcRect > 0.5
+        ? u_srcRect.xy + v_texCoord * u_srcRect.zw
+        : v_texCoord;
     vec4 sum = vec4(0.0);
     float total = 0.0;
     for (float i = -8.0; i <= 8.0; i += 1.0) {
         float w = exp(-(i * i) / (2.0 * max(u_radius, 0.5) * max(u_radius, 0.5) / 9.0));
-        sum += texture(u_currentTexture, v_texCoord + u_texel * i * (u_radius / 8.0)) * w;
+        vec2 uv = base + u_texel * i * (u_radius / 8.0);
+        if (u_useSrcRect > 0.5)
+            uv = clamp(uv, u_srcRect.xy, u_srcRect.xy + u_srcRect.zw);
+        sum += texture(u_currentTexture, uv) * w;
         total += w;
     }
-    fragColor = sum / max(total, 0.0001);
+    // The background is opaque: transparent parts fall back to black, like the
+    // cleared canvas the old cover path drew over.
+    fragColor = vec4(sum.rgb / max(total, 0.0001), 1.0);
 }
 )";
 
@@ -2019,94 +2030,109 @@ bool replacesSeeThroughCanvas(const GpuScene &scene, drift::BlendMode blend)
 {
     if (blend != drift::BlendMode::Normal)
         return false;
-    if (scene.backgroundBlur && !scene.blurSource.isNull())
-        return false;
+    // Blur keeps the canvas transparent while the foreground is composed; the background is
+    // filled in afterwards so adjustments see the same see-through canvas as a transparent one.
     const QColor &c = scene.backgroundColor.isValid() ? scene.backgroundColor : QColor(Qt::black);
     return c.alpha() < 255;
 }
 
-void fillBackground(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget &canvas, const GpuScene &scene)
+void clearCanvas(QOpenGLExtraFunctions *gl, GlTarget &canvas, const QColor &color)
 {
     canvas.fbo->bind();
     gl->glViewport(0, 0, canvas.width, canvas.height);
     gl->glDisable(GL_BLEND);
-    const QColor &c = scene.backgroundColor.isValid() ? scene.backgroundColor : QColor(Qt::black);
+    const QColor &c = color.isValid() ? color : QColor(Qt::black);
     gl->glClearColor(float(c.redF()), float(c.greenF()), float(c.blueF()), float(c.alphaF()));
     gl->glClear(GL_COLOR_BUFFER_BIT);
     canvas.fbo->release();
+}
 
-    if (!scene.backgroundBlur || scene.blurSource.isNull())
-        return;
+bool drawBlurBackground(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget &out,
+                        const GpuScene &scene, const GlTarget &foreground)
+{
+    const QSize canvasSize = out.size();
+    if (!foreground.isValid() || canvasSize.isEmpty())
+        return false;
 
-    // Cover-fit the source over the canvas, then separable-blur it. The CPU path
-    // did this with a scalar box blur over a second full decode of the clip.
-    const QSize canvasSize = canvas.size();
-    const QSize srcSize = scene.blurSource.size();
-    const double scale = qMax(double(canvasSize.width()) / srcSize.width(),
-                              double(canvasSize.height()) / srcSize.height());
-
-    GpuLayer cover;
-    cover.valid = true;
-    cover.source = scene.blurSource;
-    const double w = srcSize.width() * scale;
-    const double h = srcSize.height() * scale;
-    cover.rect = QRectF((canvasSize.width() - w) * 0.5, (canvasSize.height() - h) * 0.5, w, h);
-
-    GlTarget coverTarget = rt.acquireTarget(canvasSize.width(), canvasSize.height());
-    if (!coverTarget.isValid())
-        return;
-    coverTarget.fbo->bind();
-    gl->glViewport(0, 0, coverTarget.width, coverTarget.height);
-    gl->glDisable(GL_BLEND);
-    gl->glClearColor(0.f, 0.f, 0.f, 1.f);
-    gl->glClear(GL_COLOR_BUFFER_BIT);
-    coverTarget.fbo->release();
-
-    GlTarget src = promoteImageToTargetCached(rt, gl, scene.blurSource, srcSize);
-    if (!src.isValid()) {
-        rt.releaseTarget(std::move(coverTarget));
-        return;
+    // Crop the reference to the destination aspect before scaling it up, like
+    // filter_pillar_echo's bilinear_scale_rgba.
+    QRectF rect = scene.blurReferenceRect.intersected(QRectF(QPointF(), QSizeF(canvasSize)));
+    const double destAr = double(canvasSize.width()) / double(canvasSize.height());
+    const QSizeF cropSize(qMin(rect.width(), rect.height() * destAr),
+                          qMin(rect.height(), rect.width() / destAr));
+    if (cropSize.width() < 1.0 || cropSize.height() < 1.0) {
+        clearCanvas(gl, out, Qt::black);
+        return true;
     }
-    drawLayerOnCanvas(rt, gl, coverTarget, src, cover, drift::BlendMode::Normal, canvasSize);
-    rt.releaseTarget(std::move(src));
+    const QPointF center = rect.center();
+    rect.setSize(cropSize * (100.0 / scene.blurScalePercent));
+    rect.moveCenter(center);
 
+    const QRectF srcRect(rect.x() / canvasSize.width(), rect.y() / canvasSize.height(),
+                         rect.width() / canvasSize.width(), rect.height() / canvasSize.height());
     QOpenGLShaderProgram *blur =
         rt.builtinProgram(QStringLiteral("__bg_blur__"), kQuadVertexShader, kBlurFragShader);
-    if (!blur) {
-        rt.releaseTarget(std::move(coverTarget));
-        return;
-    }
+    if (!blur)
+        return false;
+
+    GlTarget pass = rt.acquireTarget(canvasSize.width(), canvasSize.height());
+    if (!pass.isValid())
+        return false;
 
     const float radius = float(qBound(1.0, scene.blurStrengthPx, 64.0));
     const QSize referenceSize = scene.blurReferenceSize.isEmpty() ? canvasSize : scene.blurReferenceSize;
-    GlTarget pass = rt.acquireTarget(canvasSize.width(), canvasSize.height());
-    if (!pass.isValid()) {
-        rt.releaseTarget(std::move(coverTarget));
-        return;
-    }
-
-    auto blurPass = [&](GlTarget &in, GlTarget &out, float dx, float dy) {
-        out.fbo->bind();
-        gl->glViewport(0, 0, out.width, out.height);
+    const auto blurPass = [&](const GlTarget &in, GlTarget &dst, const QVector2D &texel,
+                              bool mapRect) {
+        dst.fbo->bind();
+        gl->glViewport(0, 0, dst.width, dst.height);
         gl->glDisable(GL_BLEND);
         blur->bind();
         blur->setUniformValue("u_currentTexture", 0);
         blur->setUniformValue("u_radius", radius);
-        blur->setUniformValue("u_texel", QVector2D(dx / referenceSize.width(), dy / referenceSize.height()));
+        blur->setUniformValue("u_texel", texel);
+        blur->setUniformValue("u_srcRect", QVector4D(srcRect.x(), srcRect.y(),
+                                                     srcRect.width(), srcRect.height()));
+        blur->setUniformValue("u_useSrcRect", mapRect ? 1.f : 0.f);
         gl->glActiveTexture(GL_TEXTURE0);
         gl->glBindTexture(GL_TEXTURE_2D, in.texture());
+        // A pooled target can carry a different filter from its previous use.
+        gl->glBindSampler(0, rt.blurSampler);
         bindQuad(rt, gl);
+        gl->glBindSampler(0, 0);
         blur->release();
-        out.fbo->release();
+        dst.fbo->release();
     };
 
-    blurPass(coverTarget, pass, 1.f, 0.f);
-    blurPass(pass, coverTarget, 0.f, 1.f);
+    clearCanvas(gl, out, Qt::black);
+    blurPass(foreground, pass,
+             QVector2D(float(srcRect.width() / referenceSize.width()), 0.f), true);
+    blurPass(pass, out, QVector2D(0.f, float(1.0 / referenceSize.height())), false);
     rt.releaseTarget(std::move(pass));
+    return true;
+}
 
-    // The blurred cover replaces the cleared canvas.
-    blitTextureToTarget(rt, gl, coverTarget.texture(), canvas);
-    rt.releaseTarget(std::move(coverTarget));
+// Draws a premultiplied canvas texture over an existing target.
+// Returns false if the required resources are unavailable.
+bool drawPremultipliedTextureOver(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget &dest,
+                                  GLuint texture)
+{
+    if (!rt.copyProgram || !dest.isValid() || texture == 0)
+        return false;
+    dest.fbo->bind();
+    gl->glViewport(0, 0, dest.width, dest.height);
+    gl->glEnable(GL_BLEND);
+    gl->glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+    rt.copyProgram->bind();
+    rt.copyProgram->setUniformValue("u_currentTexture", 0);
+    gl->glActiveTexture(GL_TEXTURE0);
+    gl->glBindTexture(GL_TEXTURE_2D, texture);
+    gl->glBindVertexArray(rt.vao);
+    gl->glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    gl->glBindVertexArray(0);
+    rt.copyProgram->release();
+    gl->glDisable(GL_BLEND);
+    dest.fbo->release();
+    return true;
 }
 
 
@@ -2158,7 +2184,9 @@ void composeOnGlThread(GlRuntime &rt, const GpuScene &scene, GlTarget &outCanvas
     });
     GlTarget &canvas = depthScratch.isValid() ? depthScratch : outCanvas;
 
-    fillBackground(rt, gl, canvas, scene);
+    // Blur needs a transparent canvas while items blend, then the foreground as a texture for the
+    // background. Every other background is cleared here as before.
+    clearCanvas(gl, canvas, scene.backgroundBlur ? QColor(0, 0, 0, 0) : scene.backgroundColor);
     // The 3D view's floor goes down first, so the clips stand on it.
     if (scene.editorView)
         drift::gl::drawEditorLines(rt, gl, canvas, scene.editorViewProj, scene.editorLines, true);
@@ -2402,9 +2430,18 @@ void composeOnGlThread(GlRuntime &rt, const GpuScene &scene, GlTarget &outCanvas
     if (scene.editorView)
         drift::gl::drawEditorLines(rt, gl, canvas, scene.editorViewProj, scene.editorLines, false);
 
-    // Hand the depth-sorted composite back on the canvas the caller is waiting for.
-    if (depthScratch.isValid())
-        blitTextureToTarget(rt, gl, depthScratch.texture(), outCanvas);
+    // Hand the depth-sorted composite back on the canvas the caller is waiting for. Doing this
+    // before the background keeps the foreground intact if generating or blending it fails.
+    if (depthScratch.isValid() && !blitTextureToTarget(rt, gl, depthScratch.texture(), outCanvas))
+        return;
+
+    if (scene.backgroundBlur) {
+        GlTarget background = rt.acquireTarget(canvasSize.width(), canvasSize.height());
+        if (background.isValid() && drawBlurBackground(rt, gl, background, scene, outCanvas)
+            && drawPremultipliedTextureOver(rt, gl, background, outCanvas.texture()))
+            blitTextureToTarget(rt, gl, background.texture(), outCanvas);
+        rt.releaseTarget(std::move(background));
+    }
 }
 
 } // namespace

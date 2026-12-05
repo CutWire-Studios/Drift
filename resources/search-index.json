@@ -1959,6 +1959,14 @@
       "descriptionSource": "How much the background is blurred behind clips."
     },
     {
+      "id": "preview-blur-scale",
+      "target": "settings:preview#preview-blur-scale",
+      "context": "SettingsPreviewPage",
+      "source": "Blur scale",
+      "keywords": "fill blur background size zoom",
+      "needs": []
+    },
+    {
       "id": "preview-quality",
       "target": "settings:preview#preview-quality",
       "context": "SettingsPreviewPage",

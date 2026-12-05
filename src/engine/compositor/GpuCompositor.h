@@ -244,8 +244,9 @@ struct GpuScene
     QColor backgroundColor = Qt::black;
     bool backgroundBlur = false;
     double blurStrengthPx = 20.0;
+    int blurScalePercent = 100;
     QSize blurReferenceSize; // project dimensions for the blur sample spacing
-    QImage blurSource; // bottommost visual frame, already decoded
+    QRectF blurReferenceRect; // blur sampling bounds in canvas pixels
     QList<GpuItem> items; // back-to-front
     // Paused preview: keep converted video sources on the GPU between composites.
     bool cacheVideoSources = false;
