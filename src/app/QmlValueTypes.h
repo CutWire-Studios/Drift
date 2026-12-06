@@ -65,6 +65,7 @@
 #include "app/mcp/AudioResultViews.h"
 #include "playback/PlaybackEngine.h"
 #include "playback/stats/PlaybackDiagnostics.h"
+#include "app/color/ColorController.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -1846,4 +1847,18 @@ struct PlaybackDiagnosticsInfoQml
     Q_GADGET
     QML_FOREIGN(drift::PlaybackDiagnosticsInfo)
     QML_VALUE_TYPE(playbackDiagnosticsInfo)
+};
+
+struct ColorFinishingEntryQml
+{
+    Q_GADGET
+    QML_FOREIGN(ColorFinishingEntry)
+    QML_VALUE_TYPE(colorFinishingEntry)
+};
+
+struct ColorFinishingParamQml
+{
+    Q_GADGET
+    QML_FOREIGN(ColorFinishingParam)
+    QML_VALUE_TYPE(colorFinishingParam)
 };

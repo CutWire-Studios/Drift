@@ -677,31 +677,26 @@ void ColorController::refreshForKind(const QString &kind)
 
 // ---- Finishing ---------------------------------------------------------------------------
 
-QVariantList ColorController::finishingCatalog() const
+QList<ColorFinishingEntry> ColorController::finishingCatalog() const
 {
-    QVariantList list;
+    QList<ColorFinishingEntry> list;
     for (const QString &id : kFinishingIds) {
         if (const EffectPresetEntry *def = effectDefForId(id))
-            list.append(QVariantMap{{QStringLiteral("id"), id}, {QStringLiteral("label"), def->meta.displayName}});
+            list.append({id, def->meta.displayName});
     }
     return list;
 }
 
-QVariantList ColorController::finishingParamSpecs(const QString &id) const
+QList<ColorFinishingParam> ColorController::finishingParamSpecs(const QString &id) const
 {
-    QVariantList list;
+    QList<ColorFinishingParam> list;
     const EffectPresetEntry *def = kFinishingIds.contains(id) ? effectDefForId(id) : nullptr;
     if (!def)
         return list;
     for (const drift::EffectParamSpec &spec : def->meta.parameters) {
-        list.append(QVariantMap{{QStringLiteral("key"), spec.key},
-                                {QStringLiteral("label"), spec.label},
-                                {QStringLiteral("type"), spec.typeName()},
-                                {QStringLiteral("min"), spec.min},
-                                {QStringLiteral("max"), spec.max},
-                                {QStringLiteral("default"), spec.isColor() ? QVariant(spec.defaultColorHex) : spec.defaultVariant()},
-                                {QStringLiteral("step"), spec.step},
-                                {QStringLiteral("group"), spec.group}});
+        list.append({spec.key, spec.label, spec.typeName(), spec.min, spec.max,
+                     spec.isColor() ? QVariant(spec.defaultColorHex) : spec.defaultVariant(), spec.step,
+                     spec.group});
     }
     return list;
 }

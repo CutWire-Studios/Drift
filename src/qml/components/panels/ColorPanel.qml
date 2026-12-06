@@ -1218,8 +1218,8 @@ PanelFrame {
                                 model: card.open ? (root.finishingSpecs[card.modelData] || []) : []
                                 delegate: Loader {
                                     id: paramLoader
-                                    required property var modelData
-                                    readonly property var spec: modelData
+                                    required property colorFinishingParam modelData
+                                    readonly property colorFinishingParam spec: modelData
                                     readonly property var cardEntry: card.entry
                                     readonly property string fxId: card.modelData
                                     readonly property string liveKey: card.modelData + ":" + spec.key
@@ -1245,7 +1245,7 @@ PanelFrame {
             label: loader.spec.label
             from: loader.spec.min
             to: loader.spec.max
-            defaultValue: Number(loader.spec.default)
+            defaultValue: Number(loader.spec.defaultValue)
             bipolar: false
             animated: root.finishingAnimated(loader.cardEntry, loader.spec.key)
             stepSize: loader.spec.step > 0 ? loader.spec.step : (to - from) / 100
