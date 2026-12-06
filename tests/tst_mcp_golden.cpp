@@ -713,6 +713,15 @@ void McpGoldenTest::mediaBin()
                  d.applyOne(QStringLiteral("validate_project"), {{QStringLiteral("limit"), 1}}));
     expectGolden(QStringLiteral("remove_unused_assets_dry_run"),
                  d.applyOne(QStringLiteral("remove_unused_assets"), {{QStringLiteral("dry_run"), true}}));
+    expectGolden(QStringLiteral("relink_media_dry_run"),
+                 d.applyOne(QStringLiteral("relink_media"),
+                            {{QStringLiteral("from"), QStringLiteral("/drift-golden/media")},
+                             {QStringLiteral("to"), QStringLiteral("/drift-golden/moved")},
+                             {QStringLiteral("dry_run"), true}}));
+    expectGolden(QStringLiteral("relink_media_bad_args"),
+                 d.applyOne(QStringLiteral("relink_media"),
+                            {{QStringLiteral("from"), QStringLiteral("relative/media")},
+                             {QStringLiteral("to"), QStringLiteral("/drift-golden/moved")}}));
 }
 
 int main(int argc, char **argv)
