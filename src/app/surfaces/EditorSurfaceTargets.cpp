@@ -406,12 +406,12 @@ void EditorSurfaceTargets::setAbsolute(const QString &id, double n)
     }
     if (id.startsWith(QLatin1String("color."))) {
         ColorController *color = m_app->color();
-        if (!color || !color->target().value(QStringLiteral("hasTarget")).toBool())
+        if (!color || !color->target().hasTarget)
             return;
         const QStringList p = id.split(QLatin1Char('.'));
         if (beginGesture(QStringLiteral("color"), [color] { color->commitEdit(); }))
             color->beginEdit(tr("Adjust with control surface"));
-        const QVariantMap params = color->target().value(QStringLiteral("params")).toMap();
+        const ColorTarget target = color->target();
         if (p.size() == 2) {
             for (const ColorSpec &s : kColorSliders) {
                 if (p.at(1) == QLatin1String(s.id))
@@ -424,7 +424,7 @@ void EditorSurfaceTargets::setAbsolute(const QString &id, double n)
             color->setParam(p.at(1) + QStringLiteral("Luma"), v);
             return;
         }
-        const QVariantList vec = params.value(p.at(1)).toList();
+        const QVariantList vec = target.param(p.at(1)).toList();
         double x = vec.size() > 0 ? vec.at(0).toDouble() : 0.0;
         double y = vec.size() > 1 ? vec.at(1).toDouble() : 0.0;
         (p.at(2) == QLatin1String("x") ? x : y) = v;
@@ -530,21 +530,20 @@ double EditorSurfaceTargets::current(const QString &id) const
             return kNan;
     } else if (id.startsWith(QLatin1String("color."))) {
         ColorController *color = m_app->color();
-        const QVariantMap target = color ? color->target() : QVariantMap();
-        if (!target.value(QStringLiteral("hasTarget")).toBool())
+        const ColorTarget target = color ? color->target() : ColorTarget();
+        if (!target.hasTarget)
             return kNan;
-        const QVariantMap params = target.value(QStringLiteral("params")).toMap();
         const QStringList p = id.split(QLatin1Char('.'));
         if (p.size() == 2) {
             for (const ColorSpec &s : kColorSliders) {
                 if (p.at(1) == QLatin1String(s.id))
-                    return std::clamp((params.value(p.at(1)).toDouble() - s.min) / (s.max - s.min), 0.0, 1.0);
+                    return std::clamp((target.param(p.at(1)).toDouble() - s.min) / (s.max - s.min), 0.0, 1.0);
             }
             return kNan;
         }
         if (p.at(2) == QLatin1String("luma"))
-            return (params.value(p.at(1) + QStringLiteral("Luma")).toDouble() + 1.0) / 2.0;
-        const QVariantList vec = params.value(p.at(1)).toList();
+            return (target.param(p.at(1) + QStringLiteral("Luma")).toDouble() + 1.0) / 2.0;
+        const QVariantList vec = target.param(p.at(1)).toList();
         const int axis = p.at(2) == QLatin1String("x") ? 0 : 1;
         return ((axis < vec.size() ? vec.at(axis).toDouble() : 0.0) + 1.0) / 2.0;
     } else {

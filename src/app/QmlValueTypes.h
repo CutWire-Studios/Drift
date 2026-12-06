@@ -1877,3 +1877,24 @@ struct CameraMovePresetQml
     QML_FOREIGN(CameraMovePreset)
     QML_VALUE_TYPE(cameraMovePreset)
 };
+
+struct ColorLookEntryQml
+{
+    Q_GADGET
+    QML_FOREIGN(ColorLookEntry)
+    QML_VALUE_TYPE(colorLookEntry)
+};
+
+struct ColorTargetFinishingQml
+{
+    Q_GADGET
+    QML_FOREIGN(ColorTargetFinishing)
+    QML_VALUE_TYPE(colorTargetFinishing)
+};
+
+struct ColorTargetQml
+{
+    Q_GADGET
+    QML_FOREIGN(ColorTarget)
+    QML_VALUE_TYPE(colorTarget)
+};

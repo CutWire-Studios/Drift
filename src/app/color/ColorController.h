@@ -2,6 +2,7 @@
 
 #include "core/base/Expected.h"
 #include "app/color/ScopesController.h"
+#include "app/qmldata/KeyValueEntry.h"
 
 #include <QList>
 #include <QObject>
@@ -48,14 +49,122 @@ public:
     bool operator==(const ColorFinishingParam &) const = default;
 };
 
+struct ColorLookEntry
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+    Q_PROPERTY(QString category MEMBER category FINAL)
+    Q_PROPERTY(bool userInstalled MEMBER userInstalled FINAL)
+public:
+    QString id;
+    QString label;
+    QString category;
+    bool userInstalled = false;
+    bool operator==(const ColorLookEntry &) const = default;
+};
+
+// A finishing effect on the selected clip: `present` is false when the host has no such effect,
+// and then `params` is empty.
+struct ColorTargetFinishing
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+    Q_PROPERTY(bool present MEMBER present FINAL)
+    Q_PROPERTY(int index MEMBER index FINAL)
+    Q_PROPERTY(bool enabled MEMBER enabled FINAL)
+    Q_PROPERTY(QList<KeyValueEntry> params MEMBER params FINAL)
+    Q_PROPERTY(QStringList animatedKeys MEMBER animatedKeys FINAL)
+public:
+    QString id;
+    QString label;
+    bool present = false;
+    int index = -1;
+    bool enabled = false;
+    QList<KeyValueEntry> params;
+    QStringList animatedKeys;
+    // Keyed lookup of a param value; invalid (undefined in QML) when the key is absent.
+    Q_INVOKABLE QVariant param(const QString &key) const
+    {
+        for (const KeyValueEntry &entry : params) {
+            if (entry.key == key)
+                return entry.value;
+        }
+        return {};
+    }
+    bool operator==(const ColorTargetFinishing &) const = default;
+};
+
+// The grade on the selected clip, as the colour panel shows it. Every field is valid when
+// `hasTarget` is false too (empty strings, zeros, no params), so QML reads it without guards.
+struct ColorTarget
+{
+    Q_GADGET
+    Q_PROPERTY(bool hasTarget MEMBER hasTarget FINAL)
+    Q_PROPERTY(int selectionCount MEMBER selectionCount FINAL)
+    Q_PROPERTY(bool canApplyToAll MEMBER canApplyToAll FINAL)
+    Q_PROPERTY(QString timelineGradeId MEMBER timelineGradeId FINAL)
+    Q_PROPERTY(QString timelineGradeName MEMBER timelineGradeName FINAL)
+    Q_PROPERTY(bool gradeEnabled MEMBER gradeEnabled FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+    Q_PROPERTY(QString sourceClipId MEMBER sourceClipId FINAL)
+    Q_PROPERTY(bool hasGrade MEMBER hasGrade FINAL)
+    Q_PROPERTY(int gradeIndex MEMBER gradeIndex FINAL)
+    Q_PROPERTY(QList<KeyValueEntry> params MEMBER params FINAL)
+    Q_PROPERTY(QStringList animatedKeys MEMBER animatedKeys FINAL)
+    Q_PROPERTY(QStringList modifiedGroups MEMBER modifiedGroups FINAL)
+    Q_PROPERTY(QStringList modifiedHslBands MEMBER modifiedHslBands FINAL)
+    Q_PROPERTY(bool lookMissing MEMBER lookMissing FINAL)
+    Q_PROPERTY(QString lookLabel MEMBER lookLabel FINAL)
+    Q_PROPERTY(QList<ColorTargetFinishing> finishing MEMBER finishing FINAL)
+public:
+    bool hasTarget = false;
+    int selectionCount = 0;
+    bool canApplyToAll = false;
+    QString timelineGradeId;
+    QString timelineGradeName;
+    bool gradeEnabled = true;
+    QString label;
+    QString sourceClipId;
+    bool hasGrade = false;
+    int gradeIndex = -1;
+    QList<KeyValueEntry> params;
+    QStringList animatedKeys;
+    QStringList modifiedGroups;
+    QStringList modifiedHslBands;
+    bool lookMissing = false;
+    QString lookLabel;
+    QList<ColorTargetFinishing> finishing;
+    Q_INVOKABLE QVariant param(const QString &key) const
+    {
+        for (const KeyValueEntry &entry : params) {
+            if (entry.key == key)
+                return entry.value;
+        }
+        return {};
+    }
+    Q_INVOKABLE ColorTargetFinishing finishingEntry(const QString &id) const
+    {
+        for (const ColorTargetFinishing &entry : finishing) {
+            if (entry.id == id)
+                return entry;
+        }
+        ColorTargetFinishing absent;
+        absent.id = id;
+        return absent;
+    }
+    bool operator==(const ColorTarget &) const = default;
+};
+
 // Colour grading and looks, reached from QML as EditorState.color. The grade is one color.grade
 // effect on the adjustment that hosts the selected clip's effects; finishing effects sit beside it.
 class ColorController : public QObject
 {
     Q_OBJECT
-    Q_PROPERTY(QVariantMap target READ target NOTIFY targetChanged FINAL)
+    Q_PROPERTY(ColorTarget target READ target NOTIFY targetChanged FINAL)
     Q_PROPERTY(bool bypass READ bypass WRITE setBypass NOTIFY bypassChanged FINAL)
-    Q_PROPERTY(QVariantList looks READ looks NOTIFY looksChanged FINAL)
+    Q_PROPERTY(QList<ColorLookEntry> looks READ looks NOTIFY looksChanged FINAL)
     Q_PROPERTY(int thumbnailSerial READ thumbnailSerial NOTIFY thumbnailSerialChanged FINAL)
     Q_PROPERTY(bool thumbnailsActive READ thumbnailsActive WRITE setThumbnailsActive NOTIFY thumbnailsActiveChanged FINAL)
     Q_PROPERTY(ScopesController *scopes READ scopes CONSTANT FINAL)
@@ -63,10 +172,10 @@ class ColorController : public QObject
 public:
     explicit ColorController(AppController *app, QObject *parent = nullptr);
 
-    QVariantMap target() const { return m_target; }
+    ColorTarget target() const { return m_target; }
     bool bypass() const { return m_bypass; }
     void setBypass(bool on);
-    QVariantList looks() const { return m_looks; }
+    QList<ColorLookEntry> looks() const { return m_looks; }
     int thumbnailSerial() const { return m_thumbnailSerial; }
     bool thumbnailsActive() const { return m_thumbnailsActive; }
     void setThumbnailsActive(bool active);
@@ -127,7 +236,7 @@ private:
 
     bool locate(const QString &clipId, int *trackIndex, int *clipIndex) const;
     QString hostIdFor(const QString &clipId) const;
-    QVariantMap buildTarget() const;
+    ColorTarget buildTarget() const;
 
     bool editTarget(int *trackIndex, int *clipIndex) const;
     bool editKeyed(const QString &trackKey) const;
@@ -139,9 +248,9 @@ private:
     LookThumbnailService *m_thumbs = nullptr;
     ScopesController *m_scopes = nullptr;
     QString m_sourceClipId;
-    QVariantMap m_target;
+    ColorTarget m_target;
     bool m_targetAnimated = false;
-    QVariantList m_looks;
+    QList<ColorLookEntry> m_looks;
     bool m_bypass = false;
     QString m_bypassedHostId;
     bool m_thumbnailsActive = false;
