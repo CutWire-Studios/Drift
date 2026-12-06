@@ -342,6 +342,9 @@ private slots:
     void bookmarks();
     void useAsMask_data();
     void useAsMask();
+    void keyframes();
+    void easingPresets();
+    void speedCurve();
 
 private:
     void expectGolden(const QString &name, const QJsonValue &value);
@@ -497,6 +500,29 @@ void McpGoldenTest::useAsMask()
     for (auto it = ids.constBegin(); it != ids.constEnd(); ++it)
         text.replace(it.key(), it.value());
     expectGolden(QStringLiteral("use_as_mask_") + clip.mid(5), QJsonDocument::fromJson(text.toUtf8()).object());
+}
+
+void McpGoldenTest::keyframes()
+{
+    drift::mcp::McpDispatcher &d = m_fixture->dispatcher;
+    const QJsonObject clip{{QStringLiteral("clip"), QStringLiteral("clip-video")}};
+    expectGolden(QStringLiteral("list_animated_properties"), d.applyOne(QStringLiteral("list_animated_properties"), clip));
+    for (const char *prop : {"positionX", "opacity"}) {
+        QJsonObject args = clip;
+        args.insert(QStringLiteral("prop"), QString::fromLatin1(prop));
+        expectGolden(QStringLiteral("list_keyframes_") + QString::fromLatin1(prop), d.applyOne(QStringLiteral("list_keyframes"), args));
+    }
+}
+
+void McpGoldenTest::easingPresets()
+{
+    expectGolden(QStringLiteral("list_easing_presets"), m_fixture->dispatcher.applyOne(QStringLiteral("list_easing_presets"), {}));
+}
+
+void McpGoldenTest::speedCurve()
+{
+    expectGolden(QStringLiteral("list_speed_curve"),
+                 m_fixture->dispatcher.applyOne(QStringLiteral("list_speed_curve"), {{QStringLiteral("clip"), QStringLiteral("clip-video")}}));
 }
 
 int main(int argc, char **argv)
