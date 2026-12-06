@@ -5918,9 +5918,11 @@ void McpTest::exportDoesNotInheritAudioOnlyFromAnEarlierRender()
     drift::mcp::McpDispatcher dispatcher(&state);
 
     // Stand in for an earlier audio-only mix check.
-    state.mcp()->rememberExportSettings({{QStringLiteral("audioOnly"), true},
-                                     {QStringLiteral("audioBitrateKbps"), 256}});
-    QCOMPARE(state.mcp()->lastExportSettings().value(QStringLiteral("audioBitrateKbps")).toInt(), 256);
+    drift::ExportOptions earlier;
+    earlier.audioOnly = true;
+    earlier.audioBitrateKbps = 256;
+    state.mcp()->rememberExportSettings(earlier);
+    QCOMPARE(state.mcp()->lastExportSettings().audioBitrateKbps, 256);
 
     // A later export that says nothing about audio_only must still be a video.
     const QString out = dir.filePath(QStringLiteral("out.mp4"));
@@ -5951,7 +5953,7 @@ void McpTest::exportDoesNotInheritAudioOnlyFromAnEarlierRender()
              "the export came back with no video stream — audio_only was inherited");
 
     // The useful half of the inheritance is untouched.
-    QCOMPARE(state.mcp()->lastExportSettings().value(QStringLiteral("audioBitrateKbps")).toInt(), 256);
+    QCOMPARE(state.mcp()->lastExportSettings().audioBitrateKbps, 256);
     // And the export dialog's own memory was not written by an agent export.
     QSettings gui;
     gui.beginGroup(QStringLiteral("export"));
@@ -15506,9 +15508,9 @@ void McpTest::exportVideoRendersStaleBakesLive()
     QVERIFY2(QFileInfo::exists(exported.value(QStringLiteral("path")).toString()), qPrintable(state.lastMessage()));
 
     // The mode isn't remembered.
-    const QVariantMap last = state.mcp()->lastExportSettings();
-    QVERIFY(!last.contains(QStringLiteral("bakes")));
-    QVERIFY(!last.contains(QStringLiteral("useBakes")));
+    const drift::ExportOptions last = state.mcp()->lastExportSettings();
+    QCOMPARE(last.bakes, QStringLiteral("all"));
+    QVERIFY(last.useBakes);
 
     // The other modes, counted without encoding.
     use = state.bakes()->exportBakeUse(true, {}, 0, 0);

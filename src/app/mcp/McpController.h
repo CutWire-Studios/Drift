@@ -2,6 +2,7 @@
 
 #include "core/base/Expected.h"
 #include "app/jobs/vision/SceneValues.h"
+#include "app/editor/ExportGadgets.h"
 #include "app/mcp/AgentImageLog.h"
 #include "app/mcp/AudioResultViews.h"
 #include "app/mcp/ToolLogEntry.h"
@@ -205,8 +206,8 @@ public:
     QJsonObject activity(const ActivityRequest &request);
 
     bool setWorkArea(double inSeconds, double outSeconds);
-    void rememberExportSettings(const QVariantMap &settings);
-    QVariantMap lastExportSettings() const;
+    void rememberExportSettings(const drift::ExportOptions &settings);
+    drift::ExportOptions lastExportSettings() const;
     // Marks an agent's tool call in progress (nests). While one runs, the editor's notifications
     // are filtered by the agentNotifications preference: the user didn't trigger them.
     // Only code running directly in the call counts: a nested event loop the call waits in (an

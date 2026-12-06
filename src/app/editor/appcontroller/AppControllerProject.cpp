@@ -360,36 +360,126 @@ void AppController::releaseTransientCaches()
 }
 
 
-QVariantList AppController::exportPresets() const
+namespace {
+
+// The engine's settings fields are the dialog's, with the fps clamp Exporter::settingsFromMap
+// applies to a map: a nonsensical rate falls back to the project rate.
+ExportSettings exportSettingsOf(const drift::ExportOptions &o)
 {
-    QVariantList out;
+    ExportSettings s;
+    s.targetHeight = o.targetHeight;
+    s.fpsNum = o.fpsNum;
+    s.fpsDen = o.fpsDen;
+    if (s.fpsNum <= 0 || s.fpsDen <= 0) {
+        s.fpsNum = 0;
+        s.fpsDen = 1;
+    } else if (static_cast<int64_t>(s.fpsNum) > static_cast<int64_t>(kMaxExportFps) * s.fpsDen) {
+        s.fpsNum = kMaxExportFps;
+        s.fpsDen = 1;
+    }
+    s.videoCodecId = o.videoCodecId;
+    s.rateControl = o.rateControl;
+    s.crf = o.crf;
+    s.videoBitrateKbps = o.videoBitrateKbps;
+    s.videoPreset = o.videoPreset;
+    s.audioCodecId = o.audioCodecId;
+    s.audioBitrateKbps = o.audioBitrateKbps;
+    s.audioOnly = o.audioOnly;
+    s.gifExport = o.gifExport;
+    s.metadataTitle = o.metadataTitle;
+    s.metadataArtist = o.metadataArtist;
+    s.metadataAlbum = o.metadataAlbum;
+    s.metadataComment = o.metadataComment;
+    s.startUs = o.startUs;
+    s.endUs = o.endUs;
+    return s;
+}
+
+} // namespace
+
+QList<drift::ExportPreset> AppController::exportPresets() const
+{
+    QList<drift::ExportPreset> out;
     for (const ExportScalePreset &preset : Exporter::scalePresets()) {
-        out.append(QVariantMap{
-            {QStringLiteral("id"), preset.id},
-            {QStringLiteral("label"), preset.label},
-        });
+        drift::ExportPreset item;
+        item.id = preset.id;
+        item.label = preset.label;
+        out.append(item);
     }
     return out;
 }
 
-QVariantList AppController::exportScaleOptions() const
+QList<drift::ExportScaleOption> AppController::exportScaleOptions() const
 {
-    return Exporter::scaleOptions(m_project.width(), m_project.height());
+    QList<drift::ExportScaleOption> out;
+    for (const QVariant &v : Exporter::scaleOptions(m_project.width(), m_project.height())) {
+        const QVariantMap m = v.toMap();
+        drift::ExportScaleOption item;
+        item.id = m.value(QStringLiteral("id")).toString();
+        item.label = m.value(QStringLiteral("label")).toString();
+        item.targetHeight = m.value(QStringLiteral("targetHeight")).toInt();
+        item.width = m.value(QStringLiteral("width")).toInt();
+        item.height = m.value(QStringLiteral("height")).toInt();
+        item.videoBitrateKbps = m.value(QStringLiteral("videoBitrateKbps")).toInt();
+        out.append(item);
+    }
+    return out;
 }
 
-QVariantList AppController::exportFrameRateOptions() const
+QList<drift::ExportFrameRateOption> AppController::exportFrameRateOptions() const
 {
-    return Exporter::frameRateOptions(m_project.fps());
+    QList<drift::ExportFrameRateOption> out;
+    for (const QVariant &v : Exporter::frameRateOptions(m_project.fps())) {
+        const QVariantMap m = v.toMap();
+        drift::ExportFrameRateOption item;
+        item.id = m.value(QStringLiteral("id")).toString();
+        item.label = m.value(QStringLiteral("label")).toString();
+        item.fpsNum = m.value(QStringLiteral("fpsNum")).toInt();
+        item.fpsDen = m.value(QStringLiteral("fpsDen")).toInt();
+        out.append(item);
+    }
+    return out;
 }
 
-QVariantList AppController::exportVideoCodecs() const
+QList<drift::ExportVideoCodec> AppController::exportVideoCodecs() const
 {
-    return Exporter::videoCodecs();
+    QList<drift::ExportVideoCodec> out;
+    for (const QVariant &v : Exporter::videoCodecs()) {
+        const QVariantMap m = v.toMap();
+        drift::ExportVideoCodec item;
+        item.id = m.value(QStringLiteral("id")).toString();
+        item.label = m.value(QStringLiteral("label")).toString();
+        item.available = m.value(QStringLiteral("available")).toBool();
+        item.hardware = m.value(QStringLiteral("hardware")).toBool();
+        item.encoderName = m.value(QStringLiteral("encoderName")).toString();
+        item.supportsCrf = m.value(QStringLiteral("supportsCrf")).toBool();
+        item.supportsBitrate = m.value(QStringLiteral("supportsBitrate")).toBool();
+        item.lossless = m.value(QStringLiteral("lossless")).toBool();
+        item.supportsPreset = m.value(QStringLiteral("supportsPreset")).toBool();
+        item.presets = m.value(QStringLiteral("presets")).toStringList();
+        item.defaultPreset = m.value(QStringLiteral("defaultPreset")).toString();
+        item.defaultCrf = m.value(QStringLiteral("defaultCrf")).toInt();
+        item.container = m.value(QStringLiteral("container")).toString();
+        item.hasAlpha = m.value(QStringLiteral("hasAlpha")).toBool();
+        out.append(item);
+    }
+    return out;
 }
 
-QVariantList AppController::exportAudioCodecs() const
+QList<drift::ExportAudioCodec> AppController::exportAudioCodecs() const
 {
-    return Exporter::audioCodecs();
+    QList<drift::ExportAudioCodec> out;
+    for (const QVariant &v : Exporter::audioCodecs()) {
+        const QVariantMap m = v.toMap();
+        drift::ExportAudioCodec item;
+        item.id = m.value(QStringLiteral("id")).toString();
+        item.label = m.value(QStringLiteral("label")).toString();
+        item.available = m.value(QStringLiteral("available")).toBool();
+        item.lossless = m.value(QStringLiteral("lossless")).toBool();
+        item.container = m.value(QStringLiteral("container")).toString();
+        out.append(item);
+    }
+    return out;
 }
 
 bool AppController::exportGifAvailable() const
@@ -397,76 +487,82 @@ bool AppController::exportGifAvailable() const
     return Exporter::gifAvailable();
 }
 
-QVariantMap AppController::estimateExportSize(const QVariantMap &settings) const
+drift::ExportSizeForecast AppController::estimateExportSize(const drift::ExportOptions &settings) const
 {
-    const ExportSettings s = Exporter::settingsFromMap(settings);
+    const ExportSettings s = exportSettingsOf(settings);
     const QSize size = Exporter::scaledSize(m_project.width(), m_project.height(), s.targetHeight);
     const double fps = s.fpsNum > 0 && s.fpsDen > 0 ? static_cast<double>(s.fpsNum) / s.fpsDen : m_project.fps();
     const double seconds = static_cast<double>(renderedDurationUs(m_project, s)) / 1e6;
     const ExportSizeEstimate e = Exporter::estimateSize(s, size.width(), size.height(), fps, seconds);
-    return QVariantMap{{QStringLiteral("bytes"), e.bytes}, {QStringLiteral("approximate"), e.approximate}};
+    drift::ExportSizeForecast out;
+    out.bytes = e.bytes;
+    out.approximate = e.approximate;
+    return out;
 }
 
-QVariantMap AppController::exportDefaultSettings() const
+drift::ExportOptions AppController::exportDefaultSettings() const
 {
     const ExportSettings s = Exporter::defaultSettings();
-    return QVariantMap{
-        {QStringLiteral("targetHeight"), s.targetHeight},
-        {QStringLiteral("fpsNum"), s.fpsNum},
-        {QStringLiteral("fpsDen"), s.fpsDen},
-        {QStringLiteral("videoCodecId"), s.videoCodecId},
-        {QStringLiteral("rateControl"), s.rateControl},
-        {QStringLiteral("crf"), s.crf},
-        {QStringLiteral("videoBitrateKbps"), s.videoBitrateKbps},
-        {QStringLiteral("videoPreset"), s.videoPreset},
-        {QStringLiteral("audioCodecId"), s.audioCodecId},
-        {QStringLiteral("audioBitrateKbps"), s.audioBitrateKbps},
-        {QStringLiteral("audioOnly"), s.audioOnly},
-        {QStringLiteral("gifExport"), s.gifExport},
-    };
+    drift::ExportOptions o;
+    o.targetHeight = s.targetHeight;
+    o.fpsNum = s.fpsNum;
+    o.fpsDen = s.fpsDen;
+    o.videoCodecId = s.videoCodecId;
+    o.rateControl = s.rateControl;
+    o.crf = s.crf;
+    o.videoBitrateKbps = s.videoBitrateKbps;
+    o.videoPreset = s.videoPreset;
+    o.audioCodecId = s.audioCodecId;
+    o.audioBitrateKbps = s.audioBitrateKbps;
+    o.audioOnly = s.audioOnly;
+    o.gifExport = s.gifExport;
+    return o;
 }
 
-QVariantMap AppController::lastExportSettings() const
+bool AppController::hasLastExportSettings() const
 {
     QSettings settings;
     settings.beginGroup(QStringLiteral("export"));
-    if (!settings.contains(QStringLiteral("videoCodecId"))
-        && !settings.contains(QStringLiteral("audioCodecId"))
-        && !settings.contains(QStringLiteral("scaleId"))) {
-        return {};
-    }
+    return settings.contains(QStringLiteral("videoCodecId"))
+           || settings.contains(QStringLiteral("audioCodecId"))
+           || settings.contains(QStringLiteral("scaleId"));
+}
 
+drift::ExportOptions AppController::lastExportSettings() const
+{
     // A relaunch re-parses the INI and hands every value back as a QString, so the
     // types have to be restored here. QML sees these directly, and in JavaScript the
     // string "false" is truthy — an untyped audioOnly would put the export dialog in
     // audio mode on every launch after the first.
-    QVariantMap out;
-    const auto takeString = [&](const QString &key) {
+    drift::ExportOptions out = exportDefaultSettings();
+    QSettings settings;
+    settings.beginGroup(QStringLiteral("export"));
+    const auto takeString = [&](const QString &key, QString &field) {
         if (settings.contains(key))
-            out.insert(key, settings.value(key).toString());
+            field = settings.value(key).toString();
     };
-    const auto takeInt = [&](const QString &key) {
+    const auto takeInt = [&](const QString &key, int &field) {
         if (settings.contains(key))
-            out.insert(key, settings.value(key).toInt());
+            field = settings.value(key).toInt();
     };
-    const auto takeBool = [&](const QString &key) {
+    const auto takeBool = [&](const QString &key, bool &field) {
         if (settings.contains(key))
-            out.insert(key, settings.value(key).toBool());
+            field = settings.value(key).toBool();
     };
-    takeString(QStringLiteral("scaleId"));
-    takeInt(QStringLiteral("targetHeight"));
-    takeInt(QStringLiteral("fpsNum"));
-    takeInt(QStringLiteral("fpsDen"));
-    takeString(QStringLiteral("videoCodecId"));
-    takeString(QStringLiteral("rateControl"));
-    takeInt(QStringLiteral("crf"));
-    takeInt(QStringLiteral("videoBitrateKbps"));
-    takeString(QStringLiteral("videoPreset"));
-    takeString(QStringLiteral("audioCodecId"));
-    takeInt(QStringLiteral("audioBitrateKbps"));
-    takeBool(QStringLiteral("audioOnly"));
-    takeBool(QStringLiteral("gifExport"));
-    takeBool(QStringLiteral("exportWorkAreaOnly"));
+    takeString(QStringLiteral("scaleId"), out.scaleId);
+    takeInt(QStringLiteral("targetHeight"), out.targetHeight);
+    takeInt(QStringLiteral("fpsNum"), out.fpsNum);
+    takeInt(QStringLiteral("fpsDen"), out.fpsDen);
+    takeString(QStringLiteral("videoCodecId"), out.videoCodecId);
+    takeString(QStringLiteral("rateControl"), out.rateControl);
+    takeInt(QStringLiteral("crf"), out.crf);
+    takeInt(QStringLiteral("videoBitrateKbps"), out.videoBitrateKbps);
+    takeString(QStringLiteral("videoPreset"), out.videoPreset);
+    takeString(QStringLiteral("audioCodecId"), out.audioCodecId);
+    takeInt(QStringLiteral("audioBitrateKbps"), out.audioBitrateKbps);
+    takeBool(QStringLiteral("audioOnly"), out.audioOnly);
+    takeBool(QStringLiteral("gifExport"), out.gifExport);
+    takeBool(QStringLiteral("exportWorkAreaOnly"), out.exportWorkAreaOnly);
     return out;
 }
 
@@ -478,7 +574,7 @@ QString AppController::lastExportFolder() const
     return folder;
 }
 
-void AppController::rememberExportChoice(const QString &outputPath, const QVariantMap &settings)
+void AppController::rememberExportChoice(const QString &outputPath, const drift::ExportOptions &settings)
 {
     QSettings store;
     if (!outputPath.isEmpty()) {
@@ -489,24 +585,20 @@ void AppController::rememberExportChoice(const QString &outputPath, const QVaria
     }
 
     store.beginGroup(QStringLiteral("export"));
-    const auto put = [&](const QString &key) {
-        if (settings.contains(key))
-            store.setValue(key, settings.value(key));
-    };
-    put(QStringLiteral("scaleId"));
-    put(QStringLiteral("targetHeight"));
-    put(QStringLiteral("fpsNum"));
-    put(QStringLiteral("fpsDen"));
-    put(QStringLiteral("videoCodecId"));
-    put(QStringLiteral("rateControl"));
-    put(QStringLiteral("crf"));
-    put(QStringLiteral("videoBitrateKbps"));
-    put(QStringLiteral("videoPreset"));
-    put(QStringLiteral("audioCodecId"));
-    put(QStringLiteral("audioBitrateKbps"));
-    put(QStringLiteral("audioOnly"));
-    put(QStringLiteral("gifExport"));
-    put(QStringLiteral("exportWorkAreaOnly"));
+    store.setValue(QStringLiteral("scaleId"), settings.scaleId);
+    store.setValue(QStringLiteral("targetHeight"), settings.targetHeight);
+    store.setValue(QStringLiteral("fpsNum"), settings.fpsNum);
+    store.setValue(QStringLiteral("fpsDen"), settings.fpsDen);
+    store.setValue(QStringLiteral("videoCodecId"), settings.videoCodecId);
+    store.setValue(QStringLiteral("rateControl"), settings.rateControl);
+    store.setValue(QStringLiteral("crf"), settings.crf);
+    store.setValue(QStringLiteral("videoBitrateKbps"), settings.videoBitrateKbps);
+    store.setValue(QStringLiteral("videoPreset"), settings.videoPreset);
+    store.setValue(QStringLiteral("audioCodecId"), settings.audioCodecId);
+    store.setValue(QStringLiteral("audioBitrateKbps"), settings.audioBitrateKbps);
+    store.setValue(QStringLiteral("audioOnly"), settings.audioOnly);
+    store.setValue(QStringLiteral("gifExport"), settings.gifExport);
+    store.setValue(QStringLiteral("exportWorkAreaOnly"), settings.exportWorkAreaOnly);
     store.endGroup();
 }
 
@@ -554,15 +646,15 @@ void AppController::exportProject(const QUrl &outputUrl)
 
 void AppController::exportWithPreset(const QUrl &outputUrl, const QString &presetId, const QString &bakes)
 {
-    QVariantMap map = exportDefaultSettings();
+    drift::ExportOptions options = exportDefaultSettings();
     if (const ExportScalePreset *preset = Exporter::scalePresetById(presetId)) {
-        map.insert(QStringLiteral("scaleId"), preset->id);
-        map.insert(QStringLiteral("targetHeight"), preset->targetHeight);
-        map.insert(QStringLiteral("videoBitrateKbps"), preset->videoBitrateKbps);
+        options.scaleId = preset->id;
+        options.targetHeight = preset->targetHeight;
+        options.videoBitrateKbps = preset->videoBitrateKbps;
     }
     if (!bakes.isEmpty())
-        map.insert(QStringLiteral("bakes"), bakes);
-    exportWithSettings(outputUrl, map);
+        options.bakes = bakes;
+    exportWithSettings(outputUrl, options);
 }
 
 QList<QPair<drift::TimeUs, drift::TimeUs>> AppController::exportReviewSpans() const
@@ -592,14 +684,12 @@ QList<QPair<drift::TimeUs, drift::TimeUs>> AppController::exportReviewSpans() co
     return reviewSpans;
 }
 
-void AppController::exportWithSettings(const QUrl &outputUrl, const QVariantMap &settings,
+void AppController::exportWithSettings(const QUrl &outputUrl, const drift::ExportOptions &settings,
                                        bool rememberChoice)
 {
-    ExportSettings exportSettings = Exporter::settingsFromMap(settings);
-    // "bakes": "all" (default) | "fresh" (skip stale bakes) | "none"; "useBakes": false is "none".
-    const QString bakeMode = settings.value(QStringLiteral("useBakes"), true).toBool()
-        ? settings.value(QStringLiteral("bakes"), QStringLiteral("all")).toString()
-        : QStringLiteral("none");
+    ExportSettings exportSettings = exportSettingsOf(settings);
+    // "bakes": "all" (default) | "fresh" (skip stale bakes) | "none"; useBakes false is "none".
+    const QString bakeMode = settings.useBakes ? settings.bakes : QStringLiteral("none");
     exportSettings.useBakes = bakeMode != QLatin1String("none");
     if (exportSettings.useBakes) {
         exportSettings.bakes = m_bakes->exportPool(bakeMode != QLatin1String("fresh"), exportReviewSpans());
@@ -787,12 +877,12 @@ void AppController::recordExport(const QUrl &url, double durationSeconds, qint64
     emit exportHistoryChanged();
 }
 
-QVariantList AppController::exportHistory() const
+QList<drift::ExportHistoryEntry> AppController::exportHistory() const
 {
     const QVariantList history = QSettings().value(QStringLiteral("exports/history")).toList();
-    QVariantList out;
+    QList<drift::ExportHistoryEntry> out;
     for (const QVariant &entry : history) {
-        QVariantMap map = entry.toMap();
+        const QVariantMap map = entry.toMap();
         const QUrl url(map.value(QStringLiteral("uri")).toString());
         bool exists;
 #ifdef Q_OS_ANDROID
@@ -803,10 +893,18 @@ QVariantList AppController::exportHistory() const
             exists = QFileInfo::exists(url.toLocalFile());
         if (!exists)
             continue;
-        const QString thumb = QUrl(map.value(QStringLiteral("thumbnail")).toString()).toLocalFile();
+        drift::ExportHistoryEntry item;
+        item.uri = map.value(QStringLiteral("uri")).toString();
+        item.name = map.value(QStringLiteral("name")).toString();
+        item.created = map.value(QStringLiteral("created")).toString();
+        item.durationSeconds = map.value(QStringLiteral("durationSeconds")).toDouble();
+        item.sizeBytes = map.value(QStringLiteral("sizeBytes")).toLongLong();
+        item.mime = map.value(QStringLiteral("mime")).toString();
+        item.thumbnail = map.value(QStringLiteral("thumbnail")).toString();
+        const QString thumb = QUrl(item.thumbnail).toLocalFile();
         if (!thumb.isEmpty() && !QFileInfo::exists(thumb))
-            map.insert(QStringLiteral("thumbnail"), QString());
-        out.append(map);
+            item.thumbnail.clear();
+        out.append(item);
     }
     return out;
 }

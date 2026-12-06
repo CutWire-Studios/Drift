@@ -22,6 +22,7 @@
 #include "app/surfaces/ControlSurfaceManager.h"
 #include "app/mcp/tools/McpMarket.h"
 #include "app/editor/GuideViews.h"
+#include "app/editor/ExportGadgets.h"
 #include "core/project/GuideSet.h"
 #include <QAtomicInt>
 #include <QColor>
@@ -468,7 +469,7 @@ class AppController : public QObject
     Q_PROPERTY(bool exportAudioOnly READ exportAudioOnly NOTIFY exportInProgressChanged FINAL)
     Q_PROPERTY(double exportProgress READ exportProgress NOTIFY exportProgressChanged FINAL)
     Q_PROPERTY(bool canShareExport READ canShareExport NOTIFY canShareExportChanged FINAL)
-    Q_PROPERTY(QVariantList exportHistory READ exportHistory NOTIFY exportHistoryChanged FINAL)
+    Q_PROPERTY(QList<drift::ExportHistoryEntry> exportHistory READ exportHistory NOTIFY exportHistoryChanged FINAL)
     Q_PROPERTY(bool subtitleGenerating READ subtitleGenerating NOTIFY subtitleGeneratingChanged FINAL)
     Q_PROPERTY(double subtitleGenProgress READ subtitleGenProgress NOTIFY subtitleGenProgressChanged FINAL)
     Q_PROPERTY(QString subtitleGenStatus READ subtitleGenStatus NOTIFY subtitleGenStatusChanged FINAL)
@@ -693,7 +694,7 @@ public:
     void setExportRequestedByAgent(bool byAgent) { m_exportRequestedByAgent = byAgent; }
     double exportProgress() const;
     bool canShareExport() const;
-    QVariantList exportHistory() const;
+    QList<drift::ExportHistoryEntry> exportHistory() const;
     bool subtitleGenerating() const { return m_subtitleGenerating; }
     double subtitleGenProgress() const { return m_subtitleGenProgress; }
     QString subtitleGenStatus() const { return m_subtitleGenStatus; }
@@ -2239,19 +2240,21 @@ public:
     // Only for the leaving-foreground handler: calling it while active throws away exactly what
     // the current composite is about to reuse.
     Q_INVOKABLE void releaseTransientCaches();
-    Q_INVOKABLE QVariantList exportPresets() const; // legacy scale ids/labels
-    Q_INVOKABLE QVariantList exportScaleOptions() const;
+    Q_INVOKABLE QList<drift::ExportPreset> exportPresets() const; // legacy scale ids/labels
+    Q_INVOKABLE QList<drift::ExportScaleOption> exportScaleOptions() const;
     // Frame rate choices; the "project" entry is labelled with the current project fps.
-    Q_INVOKABLE QVariantList exportFrameRateOptions() const;
-    Q_INVOKABLE QVariantList exportVideoCodecs() const;
-    Q_INVOKABLE QVariantList exportAudioCodecs() const;
+    Q_INVOKABLE QList<drift::ExportFrameRateOption> exportFrameRateOptions() const;
+    Q_INVOKABLE QList<drift::ExportVideoCodec> exportVideoCodecs() const;
+    Q_INVOKABLE QList<drift::ExportAudioCodec> exportAudioCodecs() const;
     Q_INVOKABLE bool exportGifAvailable() const;
-    Q_INVOKABLE QVariantMap exportDefaultSettings() const;
-    // {bytes, approximate} forecast for the dialog's current settings map (same keys as
-    // exportWithSettings). bytes is 0 when there is nothing to forecast, e.g. GIF.
-    Q_INVOKABLE QVariantMap estimateExportSize(const QVariantMap &settings) const;
-    // Last dialog choices (scale + encode). Empty until the user has exported once.
-    Q_INVOKABLE QVariantMap lastExportSettings() const;
+    Q_INVOKABLE drift::ExportOptions exportDefaultSettings() const;
+    // {bytes, approximate} forecast for the dialog's current settings. bytes is 0 when there is
+    // nothing to forecast, e.g. GIF.
+    Q_INVOKABLE drift::ExportSizeForecast estimateExportSize(const drift::ExportOptions &settings) const;
+    // Last dialog choices (scale + encode). Only meaningful once hasLastExportSettings() is true,
+    // i.e. the user has exported once; before that it is the defaults.
+    Q_INVOKABLE bool hasLastExportSettings() const;
+    Q_INVOKABLE drift::ExportOptions lastExportSettings() const;
     // Directory of the last successful save-picker choice; empty if never set or gone.
     Q_INVOKABLE QString lastExportFolder() const;
     Q_INVOKABLE QString exportPreferredContainer(const QString &videoCodecId,
@@ -2268,7 +2271,7 @@ public:
     // `rememberChoice` is what keeps an agent export out of the export dialog's memory: the GUI
     // stores what the user picked, an MCP export keeps its own (see McpController::rememberExportSettings), and
     // neither reaches into the other's.
-    Q_INVOKABLE void exportWithSettings(const QUrl &outputUrl, const QVariantMap &settings,
+    Q_INVOKABLE void exportWithSettings(const QUrl &outputUrl, const drift::ExportOptions &settings,
                                         bool rememberChoice = true);
     Q_INVOKABLE void cancelExport();
     // The main timeline as an export renders it (review tracks hidden and muted), as project JSON:
@@ -2758,7 +2761,7 @@ protected:
     void applyParsedProject(ParsedProject parsed);
     // Persist the save-picker folder and encode/scale choices for the next Export dialog.
     // Empty `outputPath` updates settings only and leaves lastExportFolder unchanged.
-    void rememberExportChoice(const QString &outputPath, const QVariantMap &settings);
+    void rememberExportChoice(const QString &outputPath, const drift::ExportOptions &settings);
     QJsonObject sessionJson() const;
     QString historyHashAt(int stackIndex) const;
     // The project as it was at a history index (0 = Origin), or nullopt past the stack.

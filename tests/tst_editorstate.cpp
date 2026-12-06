@@ -6195,21 +6195,20 @@ void EditorStateTest::exportFrameRatePersistsAcrossSessions()
     AssetLibrary library;
     {
         AppController state(&library);
-        QVERIFY(state.lastExportSettings().isEmpty());
+        QVERIFY(!state.hasLastExportSettings());
 
         // The default entry follows the project rather than pinning a rate.
-        const QVariantList options = state.exportFrameRateOptions();
+        const QList<drift::ExportFrameRateOption> options = state.exportFrameRateOptions();
         QVERIFY(!options.isEmpty());
-        QCOMPARE(options.first().toMap().value(QStringLiteral("id")).toString(),
-                 QStringLiteral("project"));
-        QCOMPARE(options.first().toMap().value(QStringLiteral("fpsNum")).toInt(), 0);
+        QCOMPARE(options.first().id, QStringLiteral("project"));
+        QCOMPARE(options.first().fpsNum, 0);
 
-        QVariantMap settings;
-        settings.insert(QStringLiteral("scaleId"), QStringLiteral("source"));
-        settings.insert(QStringLiteral("videoCodecId"), QStringLiteral("h264"));
-        settings.insert(QStringLiteral("audioCodecId"), QStringLiteral("aac"));
-        settings.insert(QStringLiteral("fpsNum"), 30000);
-        settings.insert(QStringLiteral("fpsDen"), 1001);
+        drift::ExportOptions settings;
+        settings.scaleId = QStringLiteral("source");
+        settings.videoCodecId = QStringLiteral("h264");
+        settings.audioCodecId = QStringLiteral("aac");
+        settings.fpsNum = 30000;
+        settings.fpsDen = 1001;
 
         // The choice is remembered before any encoding starts, so an empty timeline
         // still exercises the write path without needing an encoder.
@@ -6220,9 +6219,9 @@ void EditorStateTest::exportFrameRatePersistsAcrossSessions()
     }
 
     AppController relaunched(&library);
-    const QVariantMap remembered = relaunched.lastExportSettings();
-    QCOMPARE(remembered.value(QStringLiteral("fpsNum")).toInt(), 30000);
-    QCOMPARE(remembered.value(QStringLiteral("fpsDen")).toInt(), 1001);
+    const drift::ExportOptions remembered = relaunched.lastExportSettings();
+    QCOMPARE(remembered.fpsNum, 30000);
+    QCOMPARE(remembered.fpsDen, 1001);
     QCOMPARE(relaunched.lastExportFolder(), dir.path());
 }
 
@@ -6259,11 +6258,11 @@ void EditorStateTest::exportAudioOnlyIsExposedWhileExporting()
     // Audio only, a video, then a GIF with audioOnly also set (a GIF wins, as in the exporter).
     const QList<QPair<bool, bool>> kinds{{true, false}, {false, false}, {true, true}};
     for (const auto &[audioOnly, gif] : kinds) {
-        QVariantMap settings;
-        settings.insert(QStringLiteral("audioOnly"), audioOnly);
-        settings.insert(QStringLiteral("gifExport"), gif);
-        settings.insert(QStringLiteral("videoCodecId"), QStringLiteral("h264"));
-        settings.insert(QStringLiteral("audioCodecId"), QStringLiteral("aac"));
+        drift::ExportOptions settings;
+        settings.audioOnly = audioOnly;
+        settings.gifExport = gif;
+        settings.videoCodecId = QStringLiteral("h264");
+        settings.audioCodecId = QStringLiteral("aac");
         const QString name = gif ? QStringLiteral("out.gif") : audioOnly ? QStringLiteral("out.m4a") : QStringLiteral("out.mp4");
         QSignalSpy finished(&state, &AppController::exportFinished);
         state.exportWithSettings(QUrl::fromLocalFile(dir.filePath(name)), settings);
@@ -6307,16 +6306,13 @@ void EditorStateTest::lastExportSettingsNormalisesStringTypedValues()
 
     AssetLibrary library;
     AppController state(&library);
-    const QVariantMap remembered = state.lastExportSettings();
+    const drift::ExportOptions remembered = state.lastExportSettings();
 
-    // Types, not just values: QML branches on these directly.
-    QCOMPARE(remembered.value(QStringLiteral("audioOnly")).typeId(), QMetaType::Bool);
-    QCOMPARE(remembered.value(QStringLiteral("audioOnly")).toBool(), false);
-    QCOMPARE(remembered.value(QStringLiteral("fpsNum")).typeId(), QMetaType::Int);
-    QCOMPARE(remembered.value(QStringLiteral("fpsNum")).toInt(), 30000);
-    QCOMPARE(remembered.value(QStringLiteral("fpsDen")).typeId(), QMetaType::Int);
-    QCOMPARE(remembered.value(QStringLiteral("crf")).typeId(), QMetaType::Int);
-    QCOMPARE(remembered.value(QStringLiteral("crf")).toInt(), 23);
+    // The stored strings come back as the field types QML branches on.
+    QCOMPARE(remembered.audioOnly, false);
+    QCOMPARE(remembered.fpsNum, 30000);
+    QCOMPARE(remembered.fpsDen, 1001);
+    QCOMPARE(remembered.crf, 23);
 }
 
 void EditorStateTest::textStyleBlendModeKeyframesAndEffects()

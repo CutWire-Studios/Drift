@@ -4427,7 +4427,14 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
     }
 
     if (tool == QLatin1String("list_export_presets"))
-        return ok({{QStringLiteral("presets"), compactCatalogList(m_controller->exportPresets())}});
+    {
+        QJsonArray presets;
+        for (const drift::ExportPreset &preset : m_controller->exportPresets()) {
+            presets.append(compactCatalogItem(QVariantMap{{QStringLiteral("id"), preset.id},
+                                                          {QStringLiteral("label"), preset.label}}));
+        }
+        return ok({{QStringLiteral("presets"), presets}});
+    }
 
     if (tool == QLatin1String("export_with_preset")) {
         if (m_controller->exportInProgress())
@@ -4440,8 +4447,10 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         const QString bakeMode = args.value(QStringLiteral("bakes")).toString(QStringLiteral("fresh"));
         // The preset carries no range (the whole timeline) but does set the output height.
         const ExportScalePreset *scale = Exporter::scalePresetById(preset);
-        QJsonObject reply = bakeReuseReply(bakeMode, QVariantMap{{QStringLiteral("bakes"), bakeMode},
-                                                                 {QStringLiteral("targetHeight"), scale ? scale->targetHeight : 0}});
+        drift::ExportOptions reviewed;
+        reviewed.bakes = bakeMode;
+        reviewed.targetHeight = scale ? scale->targetHeight : 0;
+        QJsonObject reply = bakeReuseReply(bakeMode, reviewed);
         m_controller->setExportRequestedByAgent(true);
         m_controller->exportWithPreset(QUrl::fromLocalFile(path), preset, bakeMode);
         m_controller->setExportRequestedByAgent(false);

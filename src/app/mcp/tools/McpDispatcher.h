@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/animation/SpeedCurve.h"
+#include "app/editor/ExportGadgets.h"
 
 #include <QJsonObject>
 #include <QString>
@@ -154,7 +155,7 @@ private:
     // list_bakes, bake_range, rebake, delete_bake, cancel_bake.
     QJsonObject opBakes(const QString &tool, const QJsonObject &args);
     // export_video / export_with_preset: {bakes: mode, bakes_reused: {n, stale, stale_skipped}}.
-    QJsonObject bakeReuseReply(const QString &mode, const QVariantMap &map) const;
+    QJsonObject bakeReuseReply(const QString &mode, const drift::ExportOptions &options) const;
     // The camera clip a camera tool acts on: the named one, else the one covering `at`. Fills
     // `state` (cameraStateAt) and returns an error object, or {} on success.
     QJsonObject resolveCamera(const QJsonObject &args, double at, CameraState *state);

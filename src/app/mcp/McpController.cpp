@@ -1,5 +1,6 @@
 #include "core/project/media/SourceFrameFit.h"
 #include "app/mcp/McpController.h"
+#include "app/mcp/GadgetJson.h"
 #include "app/bin/MediaBinController.h"
 #include "core/project/media/ImageSequence.h"
 #include "core/project/media/ImageSequence.h"
@@ -1145,23 +1146,27 @@ bool McpController::setWorkArea(double inSeconds, double outSeconds)
 // The agent's own corner of the settings store. An MCP export used to write straight into the
 // export dialog's memory, so a scripted audio-only render silently changed what the user was
 // offered the next time they opened the dialog.
-void McpController::rememberExportSettings(const QVariantMap &settings)
+void McpController::rememberExportSettings(const drift::ExportOptions &settings)
 {
     QSettings store;
     store.beginGroup(QStringLiteral("export-agent"));
-    for (auto it = settings.begin(); it != settings.end(); ++it)
+    const QVariantMap map = mcp::gadgetToVariant(settings).toMap();
+    for (auto it = map.begin(); it != map.end(); ++it)
         store.setValue(it.key(), it.value());
     store.endGroup();
 }
 
-QVariantMap McpController::lastExportSettings() const
+drift::ExportOptions McpController::lastExportSettings() const
 {
     QSettings store;
     store.beginGroup(QStringLiteral("export-agent"));
-    QVariantMap out;
+    QVariantMap map;
     for (const QString &key : store.childKeys())
-        out.insert(key, store.value(key));
+        map.insert(key, store.value(key));
     store.endGroup();
+    // Keys the agent never stored keep the dialog's defaults.
+    drift::ExportOptions out = m_app->exportDefaultSettings();
+    mcp::gadgetPatchFromJson(&drift::ExportOptions::staticMetaObject, &out, QJsonObject::fromVariantMap(map));
     return out;
 }
 

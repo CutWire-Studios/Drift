@@ -69,6 +69,7 @@
 #include "app/editor/CameraState.h"
 #include "ui/theme/ThemeManager.h"
 #include "ui/color/CurvePlot.h"
+#include "app/editor/ExportGadgets.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -1929,4 +1930,61 @@ struct CurveChannelColorsQml
     QML_FOREIGN(CurveChannelColors)
     QML_VALUE_TYPE(curveChannelColors)
     QML_STRUCTURED_VALUE
+};
+
+struct ExportOptionsQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::ExportOptions)
+    QML_VALUE_TYPE(exportOptions)
+    QML_STRUCTURED_VALUE
+};
+
+struct ExportSizeForecastQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::ExportSizeForecast)
+    QML_VALUE_TYPE(exportSizeForecast)
+};
+
+struct ExportPresetQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::ExportPreset)
+    QML_VALUE_TYPE(exportPreset)
+};
+
+struct ExportScaleOptionQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::ExportScaleOption)
+    QML_VALUE_TYPE(exportScaleOption)
+};
+
+struct ExportFrameRateOptionQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::ExportFrameRateOption)
+    QML_VALUE_TYPE(exportFrameRateOption)
+};
+
+struct ExportVideoCodecQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::ExportVideoCodec)
+    QML_VALUE_TYPE(exportVideoCodec)
+};
+
+struct ExportAudioCodecQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::ExportAudioCodec)
+    QML_VALUE_TYPE(exportAudioCodec)
+};
+
+struct ExportHistoryEntryQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::ExportHistoryEntry)
+    QML_VALUE_TYPE(exportHistoryEntry)
 };
