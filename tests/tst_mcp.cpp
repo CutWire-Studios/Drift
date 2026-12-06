@@ -16640,8 +16640,8 @@ void McpTest::systemAddonRootMergesUnderUserRoot()
     QCOMPARE(drift::addon::addonForPath(QDir(sysDir).filePath(QStringLiteral("stickers/a.png"))), sysOnly);
 
     AddonManager addons;
-    QVERIFY(addons.entry(QStringLiteral("sys.only")).value(QStringLiteral("system")).toBool());
-    QCOMPARE(addons.entry(QStringLiteral("sys.only")).value(QStringLiteral("state")).toString(), QStringLiteral("installed"));
+    QVERIFY(addons.entry(QStringLiteral("sys.only")).system);
+    QCOMPARE(addons.entry(QStringLiteral("sys.only")).state, QStringLiteral("installed"));
 
     addons.uninstall(QStringLiteral("sys.only"));
     QVERIFY(drift::addon::installedAddon(QStringLiteral("sys.only")));

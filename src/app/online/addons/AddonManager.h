@@ -5,6 +5,7 @@
 #include <QHash>
 #include <QJsonObject>
 #include <QMutex>
+#include <QStringList>
 #include <QObject>
 #include <QUrl>
 #include <QPointer>
@@ -18,6 +19,314 @@ class QNetworkAccessManager;
 
 using drift::addon::AddonCatalog;
 
+// The gadgets below are the QML and MCP face of AddonManager: plain data built by the manager.
+struct AddonRequirement
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString name MEMBER name FINAL)
+    Q_PROPERTY(QString kind MEMBER kind FINAL)
+    Q_PROPERTY(bool installed MEMBER installed FINAL)
+    Q_PROPERTY(QString reason MEMBER reason FINAL)
+public:
+    QString id;
+    QString name;
+    QString kind;
+    bool installed = false;
+    QString reason;
+    bool operator==(const AddonRequirement &) const = default;
+};
+
+struct AddonRecommendation
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString name MEMBER name FINAL)
+    Q_PROPERTY(QString reason MEMBER reason FINAL)
+    Q_PROPERTY(bool installed MEMBER installed FINAL)
+public:
+    QString id;
+    QString name;
+    QString reason;
+    bool installed = false;
+    bool operator==(const AddonRecommendation &) const = default;
+};
+
+struct AddonImage
+{
+    Q_GADGET
+    Q_PROPERTY(QString src MEMBER src FINAL)
+    Q_PROPERTY(QString caption MEMBER caption FINAL)
+    Q_PROPERTY(int width MEMBER width FINAL)
+    Q_PROPERTY(int height MEMBER height FINAL)
+public:
+    QString src;
+    QString caption;
+    int width = 0;
+    int height = 0;
+    bool operator==(const AddonImage &) const = default;
+};
+
+// One row of AddonManager::catalog() and entry(): every key the store and the installed registry
+// give an addon. `fromFile` is C++ only (not a property): true for an addon installed from a file or
+// the custom folder rather than from the store index. MCP reports `custom` for those rows only.
+struct AddonRow
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(bool unofficial MEMBER unofficial FINAL)
+    Q_PROPERTY(bool system MEMBER system FINAL)
+    Q_PROPERTY(bool custom MEMBER custom FINAL)
+    Q_PROPERTY(QString name MEMBER name FINAL)
+    Q_PROPERTY(QString description MEMBER description FINAL)
+    Q_PROPERTY(QString details MEMBER details FINAL)
+    Q_PROPERTY(QString author MEMBER author FINAL)
+    Q_PROPERTY(QString license MEMBER license FINAL)
+    Q_PROPERTY(QString kind MEMBER kind FINAL)
+    Q_PROPERTY(QStringList kinds MEMBER kinds FINAL)
+    Q_PROPERTY(QString version MEMBER version FINAL)
+    Q_PROPERTY(QString installedVersion MEMBER installedVersion FINAL)
+    Q_PROPERTY(double downloadSize MEMBER downloadSize FINAL)
+    Q_PROPERTY(double installedSize MEMBER installedSize FINAL)
+    Q_PROPERTY(int items MEMBER items FINAL)
+    Q_PROPERTY(QString state MEMBER state FINAL)
+    Q_PROPERTY(QString error MEMBER error FINAL)
+    Q_PROPERTY(QString platform MEMBER platform FINAL)
+    Q_PROPERTY(QString minAppVersion MEMBER minAppVersion FINAL)
+    Q_PROPERTY(QStringList categories MEMBER categories FINAL)
+    Q_PROPERTY(QString tagline MEMBER tagline FINAL)
+    Q_PROPERTY(QString summary MEMBER summary FINAL)
+    Q_PROPERTY(QVariantList useCases MEMBER useCases FINAL)
+    Q_PROPERTY(QVariantList howTo MEMBER howTo FINAL)
+    Q_PROPERTY(QVariantList unlocks MEMBER unlocks FINAL)
+    Q_PROPERTY(QList<AddonRequirement> requires MEMBER requirements FINAL)
+    Q_PROPERTY(QList<AddonRecommendation> recommends MEMBER recommends FINAL)
+    Q_PROPERTY(QList<AddonImage> images MEMBER images FINAL)
+    Q_PROPERTY(QString icon MEMBER icon FINAL)
+    Q_PROPERTY(QString accent MEMBER accent FINAL)
+    Q_PROPERTY(QVariantList keywords MEMBER keywords FINAL)
+    Q_PROPERTY(QVariantList links MEMBER links FINAL)
+    Q_PROPERTY(QString family MEMBER family FINAL)
+    Q_PROPERTY(int order MEMBER order FINAL)
+public:
+    QString id;
+    bool unofficial = false;
+    bool system = false;
+    bool custom = false;
+    QString name;
+    QString description;
+    QString details;
+    QString author;
+    QString license;
+    QString kind;
+    QStringList kinds;
+    QString version;
+    QString installedVersion;
+    double downloadSize = 0;
+    double installedSize = 0;
+    int items = 0;
+    QString state;
+    QString error;
+    QString platform;
+    QString minAppVersion;
+    QStringList categories;
+    QString tagline;
+    QString summary;
+    QVariantList useCases;
+    QVariantList howTo;
+    QVariantList unlocks;
+    QList<AddonRequirement> requirements;
+    QList<AddonRecommendation> recommends;
+    QList<AddonImage> images;
+    QString icon;
+    QString accent;
+    QVariantList keywords;
+    QVariantList links;
+    QString family;
+    int order = 0;
+    bool fromFile = false;
+    bool operator==(const AddonRow &) const = default;
+};
+
+struct AddonQueue
+{
+    Q_GADGET
+    Q_PROPERTY(QStringList ids MEMBER ids FINAL)
+    Q_PROPERTY(int count MEMBER count FINAL)
+    Q_PROPERTY(double downloadSize MEMBER downloadSize FINAL)
+    Q_PROPERTY(bool active MEMBER active FINAL)
+public:
+    QStringList ids;
+    int count = 0;
+    double downloadSize = 0;
+    bool active = false;
+    bool operator==(const AddonQueue &) const = default;
+};
+
+struct AddonPlanAdded
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString name MEMBER name FINAL)
+    Q_PROPERTY(QString reason MEMBER reason FINAL)
+    Q_PROPERTY(QString forName MEMBER forName FINAL)
+public:
+    QString id;
+    QString name;
+    QString reason;
+    QString forName;
+    bool operator==(const AddonPlanAdded &) const = default;
+};
+
+struct AddonPlanMissing
+{
+    Q_GADGET
+    Q_PROPERTY(QString forId MEMBER forId FINAL)
+    Q_PROPERTY(QString forName MEMBER forName FINAL)
+    Q_PROPERTY(QString requirement MEMBER requirement FINAL)
+public:
+    QString forId;
+    QString forName;
+    QString requirement;
+    bool operator==(const AddonPlanMissing &) const = default;
+};
+
+struct AddonPlan
+{
+    Q_GADGET
+    Q_PROPERTY(QStringList ids MEMBER ids FINAL)
+    Q_PROPERTY(QList<AddonPlanAdded> added MEMBER added FINAL)
+    Q_PROPERTY(QList<AddonPlanMissing> missing MEMBER missing FINAL)
+    Q_PROPERTY(double downloadSize MEMBER downloadSize FINAL)
+    Q_PROPERTY(int count MEMBER count FINAL)
+public:
+    QStringList ids;
+    QList<AddonPlanAdded> added;
+    QList<AddonPlanMissing> missing;
+    double downloadSize = 0;
+    int count = 0;
+    bool operator==(const AddonPlan &) const = default;
+};
+
+struct AddonEssential
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString name MEMBER name FINAL)
+    Q_PROPERTY(QString version MEMBER version FINAL)
+    Q_PROPERTY(QString description MEMBER description FINAL)
+    Q_PROPERTY(double downloadSize MEMBER downloadSize FINAL)
+public:
+    QString id;
+    QString name;
+    QString version;
+    QString description;
+    double downloadSize = 0;
+    bool operator==(const AddonEssential &) const = default;
+};
+
+struct AddonQuickSetup
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString name MEMBER name FINAL)
+    Q_PROPERTY(QString description MEMBER description FINAL)
+    Q_PROPERTY(double sizeBytes MEMBER sizeBytes FINAL)
+    Q_PROPERTY(QString state MEMBER state FINAL)
+    Q_PROPERTY(QString error MEMBER error FINAL)
+    Q_PROPERTY(bool installed MEMBER installed FINAL)
+    Q_PROPERTY(bool required MEMBER required FINAL)
+public:
+    QString id;
+    QString name;
+    QString description;
+    double sizeBytes = 0;
+    QString state;
+    QString error;
+    bool installed = false;
+    bool required = false;
+    bool operator==(const AddonQuickSetup &) const = default;
+};
+
+struct AddonUpdate
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString name MEMBER name FINAL)
+    Q_PROPERTY(QString version MEMBER version FINAL)
+    Q_PROPERTY(QString installedVersion MEMBER installedVersion FINAL)
+    Q_PROPERTY(double downloadSize MEMBER downloadSize FINAL)
+public:
+    QString id;
+    QString name;
+    QString version;
+    QString installedVersion;
+    double downloadSize = 0;
+    bool operator==(const AddonUpdate &) const = default;
+};
+
+struct AddonAcceleration
+{
+    Q_GADGET
+    Q_PROPERTY(QString value MEMBER value FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+    Q_PROPERTY(bool available MEMBER available FINAL)
+public:
+    QString value;
+    QString label;
+    bool available = false;
+    bool operator==(const AddonAcceleration &) const = default;
+};
+
+struct AddonCustomEffect
+{
+    Q_GADGET
+    Q_PROPERTY(QString kind MEMBER kind FINAL)
+    Q_PROPERTY(QString folder MEMBER folder FINAL)
+    Q_PROPERTY(QString name MEMBER name FINAL)
+    Q_PROPERTY(QString description MEMBER description FINAL)
+    Q_PROPERTY(QString category MEMBER category FINAL)
+    Q_PROPERTY(QString thumbnail MEMBER thumbnail FINAL)
+public:
+    QString kind;
+    QString folder;
+    QString name;
+    QString description;
+    QString category;
+    QString thumbnail;
+    bool operator==(const AddonCustomEffect &) const = default;
+};
+
+// What a file reads as before it is installed. Only `error` is set when the file was refused.
+struct AddonFileInfo
+{
+    Q_GADGET
+    Q_PROPERTY(QString error MEMBER error FINAL)
+    Q_PROPERTY(QString type MEMBER type FINAL)
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString folder MEMBER folder FINAL)
+    Q_PROPERTY(QString name MEMBER name FINAL)
+    Q_PROPERTY(QString kind MEMBER kind FINAL)
+    Q_PROPERTY(QString version MEMBER version FINAL)
+    Q_PROPERTY(QString author MEMBER author FINAL)
+    Q_PROPERTY(QString description MEMBER description FINAL)
+    Q_PROPERTY(bool nativeCode MEMBER nativeCode FINAL)
+    Q_PROPERTY(QString replaces MEMBER replaces FINAL)
+public:
+    QString error;
+    QString type;
+    QString id;
+    QString folder;
+    QString name;
+    QString kind;
+    QString version;
+    QString author;
+    QString description;
+    bool nativeCode = false;
+    QString replaces;
+    bool operator==(const AddonFileInfo &) const = default;
+};
+
 // Downloads and installs addons. Lives in the app layer, not driftengine, so tools/ and tests/
 // keep working with no network stack — they read the registry (drift::addon::AddonRegistry) and
 // never write it.
@@ -27,13 +336,13 @@ using drift::addon::AddonCatalog;
 class AddonManager : public QObject
 {
     Q_OBJECT
-    Q_PROPERTY(QVariantList catalog READ catalog NOTIFY catalogChanged FINAL)
+    Q_PROPERTY(QList<AddonRow> catalog READ catalog NOTIFY catalogChanged FINAL)
     // Store metadata. `categories` is the catalog's list in order, plus {id:"other", title:"Other"}
     // when some row has no catalog entry; `collections` keeps only addon ids that have a row.
     Q_PROPERTY(QVariantList categories READ categories NOTIFY catalogChanged FINAL)
     Q_PROPERTY(QVariantList collections READ collections NOTIFY catalogChanged FINAL)
     // {ids, count, downloadSize, active}: everything pending or running, in install order.
-    Q_PROPERTY(QVariantMap queue READ queue NOTIFY queueChanged FINAL)
+    Q_PROPERTY(AddonQueue queue READ queue NOTIFY queueChanged FINAL)
     Q_PROPERTY(QString status READ status NOTIFY statusChanged FINAL)
     Q_PROPERTY(bool refreshing READ refreshing NOTIFY refreshingChanged FINAL)
     // Header attention nudge: offer the core video / transitions / audio packs when they are not
@@ -57,10 +366,10 @@ public:
     // images [{src, caption, width, height}] with absolute URLs, icon, accent, keywords, links,
     // family, order. Entries marked hidden produce no row. system is true for an addon read from
     // the read-only system root (drift::addon::systemAddonsDir()), which cannot be removed.
-    QVariantList catalog() const;
+    QList<AddonRow> catalog() const;
     QVariantList categories() const;
     QVariantList collections() const;
-    QVariantMap queue() const;
+    AddonQueue queue() const;
     QString status() const;
     bool refreshing() const;
 
@@ -79,9 +388,9 @@ public:
     Q_INVOKABLE void installMany(const QStringList &ids);
     // What installMany(ids) would do: {ids (install order), added [{id, name, reason, forName}],
     // missing [{forId, forName, requirement}], downloadSize, count}.
-    Q_INVOKABLE QVariantMap planInstall(const QStringList &ids) const;
-    // The catalog() row for this id, or an empty map.
-    Q_INVOKABLE QVariantMap entry(const QString &id) const;
+    Q_INVOKABLE AddonPlan planInstall(const QStringList &ids) const;
+    // The catalog() row for this id, or a row with an empty id.
+    Q_INVOKABLE AddonRow entry(const QString &id) const;
     Q_INVOKABLE void cancel(const QString &id);
     // Refuses a system addon, saying so in status.
     Q_INVOKABLE void uninstall(const QString &id);
@@ -93,20 +402,20 @@ public:
 
     // Essential packs (effects / transitions / audio) that exist on the store but are not in
     // installed.json. Empty when the index has not been loaded or every essential is present.
-    Q_INVOKABLE QVariantList missingEssentialAddons() const;
+    Q_INVOKABLE QList<AddonEssential> missingEssentialAddons() const;
     // First-run Quick Setup list, in display order: {id, name, description, sizeBytes, state,
     // error, installed, required}. Ids missing from the loaded catalog still appear, with the
     // installed state read from the registry. state/error are the catalog() values.
-    Q_INVOKABLE QVariantList quickSetupAddons() const;
+    Q_INVOKABLE QList<AddonQuickSetup> quickSetupAddons() const;
     // Installed packs with a newer version on the store.
-    Q_INVOKABLE QVariantList updatableAddons() const;
+    Q_INVOKABLE QList<AddonUpdate> updatableAddons() const;
 
     // --- User packages (.driftfx from Drift Forge) ---------------------------------------
     // Copies the picked file (a content:// URI on Android) into the cache and reads its manifest.
     // Returns name, kind ("effects" | "transitions"), version, author and description, or a map
     // with only `error`. Nothing is installed until installUserPackage(), which acts on the file
     // inspected last and answers on userPackageInstalled.
-    Q_INVOKABLE QVariantMap inspectUserPackage(const QUrl &url);
+    Q_INVOKABLE AddonFileInfo inspectUserPackage(const QUrl &url);
     // Sniffs the magic, since a content:// URI from "Open with" rarely carries the file name.
     Q_INVOKABLE bool isUserPackage(const QUrl &url) const;
     Q_INVOKABLE void installUserPackage();
@@ -121,7 +430,7 @@ public:
     // A "driftfx" result has gone through inspectUserPackage() and follows that flow instead; so
     // does a zip from Drift Forge (one folder with effect.json, transition.json, animation.json or
     // audio-effect.json and no manifest.json).
-    Q_INVOKABLE QVariantMap inspectAddonFile(const QUrl &url);
+    Q_INVOKABLE AddonFileInfo inspectAddonFile(const QUrl &url);
     // Installs the file inspected last. An officially signed .driftpkg installs straight away;
     // anything else emits addonFileNeedsConfirmation() until called again with acceptUnverified.
     // Answers on userPackageInstalled.
@@ -132,7 +441,7 @@ public:
     // --- Custom effects: package folders under <AppData>/effects, transitions, audio-effects ---
     // One map per folder holding its manifest: kind, folder, name, description, category and
     // thumbnail (a file url, or "").
-    Q_INVOKABLE QVariantList customEffects() const;
+    Q_INVOKABLE QList<AddonCustomEffect> customEffects() const;
     // Deletes <AppData>/<kind>/<folder> and reloads that catalog.
     Q_INVOKABLE bool removeCustomEffect(const QString &kind, const QString &folder);
     Q_INVOKABLE QUrl customEffectsFolderUrl(const QString &kind) const;
@@ -151,7 +460,7 @@ public:
     Q_INVOKABLE bool runtimeAvailable() const;
 
     // One row per selectable option: value, label, available. Always contains "auto" and "cpu".
-    Q_INVOKABLE QVariantList accelerationOptions() const;
+    Q_INVOKABLE QList<AddonAcceleration> accelerationOptions() const;
     Q_INVOKABLE QString acceleration() const;
     Q_INVOKABLE void setAcceleration(const QString &variant);
     // What stops the engine that would run AI right now from using the graphics card, when that
@@ -164,7 +473,7 @@ public:
     Q_INVOKABLE bool runtimeRestartRequired() const;
     // accelerationOptions() narrowed to what works without a restart, minus `failed`: the
     // choices offered when an engine the user picked could not run a model.
-    Q_INVOKABLE QVariantList fallbackAccelerationOptions(const QString &failed) const;
+    Q_INVOKABLE QList<AddonAcceleration> fallbackAccelerationOptions(const QString &failed) const;
     // The answer to accelerationFailed: the variant to switch to, or empty to give up.
     Q_INVOKABLE void answerAccelerationFailure(const QString &variant);
 

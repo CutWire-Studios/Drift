@@ -21,7 +21,7 @@ Rectangle {
 
     readonly property var queueIds: Addons.queue.ids || []
     readonly property string currentId: queueIds.length > 0 ? queueIds[0] : ""
-    readonly property var currentRow: currentId.length > 0 ? Addons.entry(currentId) : ({})
+    readonly property addonRow currentRow: Addons.entry(currentId)
     readonly property real currentFraction: store.transfers[currentId] ? store.transfers[currentId].fraction : 0
     readonly property int doneCount: Math.max(0, batchTotal - queueIds.length)
 

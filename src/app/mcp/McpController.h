@@ -25,6 +25,7 @@
 #include <memory>
 
 class AppController;
+struct AddonPlan;
 
 namespace drift::mcp {
 class McpServer;
@@ -390,7 +391,7 @@ public:
     QJsonObject listAddons() const;
     QJsonObject installAddon(const QString &id);
     QJsonObject installAddons(const QStringList &ids);
-    static QJsonObject addonPlanReply(const QVariantMap &plan);
+    static QJsonObject addonPlanReply(const AddonPlan &plan);
     QJsonObject addonDetails(const QString &id);
     QJsonObject cancelAddonInstall(const QString &id);
     QJsonObject setAcceleration(const QString &variant);

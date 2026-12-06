@@ -10,10 +10,9 @@ namespace {
 
 QString addonTitle(AddonManager *addons, const QString &id)
 {
-    for (const QVariant &row : addons->catalog()) {
-        const QVariantMap addon = row.toMap();
-        if (addon.value(QStringLiteral("id")).toString() == id)
-            return addon.value(QStringLiteral("name")).toString();
+    for (const AddonRow &addon : addons->catalog()) {
+        if (addon.id == id)
+            return addon.name;
     }
     return id;
 }

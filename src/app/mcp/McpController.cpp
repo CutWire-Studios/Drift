@@ -68,6 +68,7 @@
 #include "engine/audio/analysis/AudioEvents.h"
 #include "engine/audio/analysis/AudioSync.h"
 #include "engine/ml/speech/transcription/WhisperTranscriber.h"
+#include "app/mcp/GadgetJson.h"
 #include "app/mcp/protocol/McpJson.h"
 
 #include <QBuffer>
@@ -5349,32 +5350,30 @@ QJsonObject McpController::listAddons() const
     QJsonArray addons;
     QSet<QString> seen;
     if (m_app->m_addonManager) {
-        for (const QVariant &v : m_app->m_addonManager->catalog()) {
-            const QVariantMap row = v.toMap();
-            const QString id = row.value(QStringLiteral("id")).toString();
+        for (const AddonRow &row : m_app->m_addonManager->catalog()) {
+            const QString id = row.id;
             if (id.isEmpty())
                 continue;
             seen.insert(id);
-            const QString state = row.value(QStringLiteral("state")).toString();
+            const QString state = row.state;
             QJsonArray requiredIds;
-            for (const QVariant &r : row.value(QStringLiteral("requires")).toList()) {
-                const QString requiredId = r.toMap().value(QStringLiteral("id")).toString();
-                if (!requiredId.isEmpty())
-                    requiredIds.append(requiredId);
+            for (const AddonRequirement &requirement : row.requirements) {
+                if (!requirement.id.isEmpty())
+                    requiredIds.append(requirement.id);
             }
             QJsonObject addon{
                 {QStringLiteral("id"), id},
-                {QStringLiteral("name"), row.value(QStringLiteral("name")).toString()},
-                {QStringLiteral("kind"), row.value(QStringLiteral("kind")).toString()},
-                {QStringLiteral("version"), row.value(QStringLiteral("version")).toString()},
+                {QStringLiteral("name"), row.name},
+                {QStringLiteral("kind"), row.kind},
+                {QStringLiteral("version"), row.version},
                 {QStringLiteral("state"), state},
                 {QStringLiteral("installed"),
                  state == QLatin1String("installed") || state == QLatin1String("update-available")},
-                {QStringLiteral("categories"), QJsonArray::fromStringList(row.value(QStringLiteral("categories")).toStringList())},
-                {QStringLiteral("tagline"), row.value(QStringLiteral("tagline")).toString()},
+                {QStringLiteral("categories"), QJsonArray::fromStringList(row.categories)},
+                {QStringLiteral("tagline"), row.tagline},
                 {QStringLiteral("requires"), requiredIds},
             };
-            if (row.value(QStringLiteral("system")).toBool())
+            if (row.system)
                 addon.insert(QStringLiteral("system"), true);
             addons.append(addon);
         }
@@ -5396,27 +5395,25 @@ QJsonObject McpController::listAddons() const
     return ok({{QStringLiteral("addons"), addons}});
 }
 
-QJsonObject McpController::addonPlanReply(const QVariantMap &plan)
+QJsonObject McpController::addonPlanReply(const AddonPlan &plan)
 {
     QJsonArray added;
-    for (const QVariant &v : plan.value(QStringLiteral("added")).toList()) {
-        const QVariantMap a = v.toMap();
-        added.append(QJsonObject{{QStringLiteral("id"), a.value(QStringLiteral("id")).toString()},
-                                 {QStringLiteral("name"), a.value(QStringLiteral("name")).toString()},
-                                 {QStringLiteral("reason"), a.value(QStringLiteral("reason")).toString()},
-                                 {QStringLiteral("forName"), a.value(QStringLiteral("forName")).toString()}});
+    for (const AddonPlanAdded &a : plan.added) {
+        added.append(QJsonObject{{QStringLiteral("id"), a.id},
+                                 {QStringLiteral("name"), a.name},
+                                 {QStringLiteral("reason"), a.reason},
+                                 {QStringLiteral("forName"), a.forName}});
     }
     QJsonArray missing;
-    for (const QVariant &v : plan.value(QStringLiteral("missing")).toList()) {
-        const QVariantMap m = v.toMap();
-        missing.append(QJsonObject{{QStringLiteral("forId"), m.value(QStringLiteral("forId")).toString()},
-                                   {QStringLiteral("requirement"), m.value(QStringLiteral("requirement")).toString()}});
+    for (const AddonPlanMissing &m : plan.missing) {
+        missing.append(QJsonObject{{QStringLiteral("forId"), m.forId},
+                                   {QStringLiteral("requirement"), m.requirement}});
     }
-    return {{QStringLiteral("started"), !plan.value(QStringLiteral("ids")).toStringList().isEmpty()},
-            {QStringLiteral("ids"), QJsonArray::fromStringList(plan.value(QStringLiteral("ids")).toStringList())},
+    return {{QStringLiteral("started"), !plan.ids.isEmpty()},
+            {QStringLiteral("ids"), QJsonArray::fromStringList(plan.ids)},
             {QStringLiteral("added"), added},
             {QStringLiteral("missing"), missing},
-            {QStringLiteral("downloadSize"), plan.value(QStringLiteral("downloadSize")).toDouble()}};
+            {QStringLiteral("downloadSize"), plan.downloadSize}};
 }
 
 QJsonObject McpController::installAddons(const QStringList &ids)
@@ -5431,7 +5428,7 @@ QJsonObject McpController::installAddons(const QStringList &ids)
     }
     if (cleaned.isEmpty())
         return err("bad_args", QStringLiteral("ids required"));
-    const QVariantMap plan = m_app->m_addonManager->planInstall(cleaned);
+    const AddonPlan plan = m_app->m_addonManager->planInstall(cleaned);
     m_app->m_addonManager->installMany(cleaned);
     return ok(addonPlanReply(plan));
 }
@@ -5452,10 +5449,14 @@ QJsonObject McpController::addonDetails(const QString &id)
     using namespace drift::mcp;
     if (!m_app->m_addonManager)
         return err("bad_args", QStringLiteral("Addon manager is only available in the running editor"));
-    const QVariantMap row = m_app->m_addonManager->entry(id);
-    if (row.isEmpty())
+    const AddonRow row = m_app->m_addonManager->entry(id);
+    if (row.id.isEmpty())
         return err("not_found", QStringLiteral("No add-on with id %1").arg(id));
-    return ok(QJsonObject::fromVariantMap(row));
+    QJsonObject out = drift::mcp::gadgetToJson(row);
+    // Only add-ons installed from a file or the custom folder carry `custom`.
+    if (!row.fromFile)
+        out.remove(QStringLiteral("custom"));
+    return ok(out);
 }
 
 QJsonObject McpController::cancelAddonInstall(const QString &id)

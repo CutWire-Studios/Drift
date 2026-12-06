@@ -38,6 +38,7 @@
 #include "app/platform/LaunchIntent.h"
 #include "app/editor/WaveformChannelPeaks.h"
 #include "app/online/downloads/DownloadCenter.h"
+#include "app/online/addons/AddonManager.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -1107,4 +1108,117 @@ struct DownloadJobQml
     Q_GADGET
     QML_FOREIGN(DownloadJob)
     QML_VALUE_TYPE(downloadJob)
+    QML_STRUCTURED_VALUE
+};
+
+struct AddonRequirementQml
+{
+    Q_GADGET
+    QML_FOREIGN(AddonRequirement)
+    QML_VALUE_TYPE(addonRequirement)
+    QML_STRUCTURED_VALUE
+};
+
+struct AddonRecommendationQml
+{
+    Q_GADGET
+    QML_FOREIGN(AddonRecommendation)
+    QML_VALUE_TYPE(addonRecommendation)
+    QML_STRUCTURED_VALUE
+};
+
+struct AddonImageQml
+{
+    Q_GADGET
+    QML_FOREIGN(AddonImage)
+    QML_VALUE_TYPE(addonImage)
+    QML_STRUCTURED_VALUE
+};
+
+struct AddonRowQml
+{
+    Q_GADGET
+    QML_FOREIGN(AddonRow)
+    QML_VALUE_TYPE(addonRow)
+    QML_STRUCTURED_VALUE
+};
+
+struct AddonQueueQml
+{
+    Q_GADGET
+    QML_FOREIGN(AddonQueue)
+    QML_VALUE_TYPE(addonQueue)
+    QML_STRUCTURED_VALUE
+};
+
+struct AddonPlanAddedQml
+{
+    Q_GADGET
+    QML_FOREIGN(AddonPlanAdded)
+    QML_VALUE_TYPE(addonPlanAdded)
+    QML_STRUCTURED_VALUE
+};
+
+struct AddonPlanMissingQml
+{
+    Q_GADGET
+    QML_FOREIGN(AddonPlanMissing)
+    QML_VALUE_TYPE(addonPlanMissing)
+    QML_STRUCTURED_VALUE
+};
+
+struct AddonPlanQml
+{
+    Q_GADGET
+    QML_FOREIGN(AddonPlan)
+    QML_VALUE_TYPE(addonPlan)
+    QML_STRUCTURED_VALUE
+};
+
+struct AddonEssentialQml
+{
+    Q_GADGET
+    QML_FOREIGN(AddonEssential)
+    QML_VALUE_TYPE(addonEssential)
+    QML_STRUCTURED_VALUE
+};
+
+struct AddonQuickSetupQml
+{
+    Q_GADGET
+    QML_FOREIGN(AddonQuickSetup)
+    QML_VALUE_TYPE(addonQuickSetup)
+    QML_STRUCTURED_VALUE
+};
+
+struct AddonUpdateQml
+{
+    Q_GADGET
+    QML_FOREIGN(AddonUpdate)
+    QML_VALUE_TYPE(addonUpdate)
+    QML_STRUCTURED_VALUE
+};
+
+struct AddonAccelerationQml
+{
+    Q_GADGET
+    QML_FOREIGN(AddonAcceleration)
+    QML_VALUE_TYPE(addonAcceleration)
+    QML_STRUCTURED_VALUE
+};
+
+struct AddonCustomEffectQml
+{
+    Q_GADGET
+    QML_FOREIGN(AddonCustomEffect)
+    QML_VALUE_TYPE(addonCustomEffect)
+    QML_STRUCTURED_VALUE
+};
+
+struct AddonFileInfoQml
+{
+    Q_GADGET
+    QML_FOREIGN(AddonFileInfo)
+    QML_VALUE_TYPE(addonFileInfo)
+    QML_STRUCTURED_VALUE
 };
