@@ -4,7 +4,7 @@ import Drift
 Grid {
     id: margins
 
-    required property var item
+    required property guideItem item
     signal edited(string key, real fraction)
 
     columns: 2

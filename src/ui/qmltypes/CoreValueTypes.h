@@ -48,4 +48,5 @@ struct GuideItemQml
     Q_GADGET
     QML_FOREIGN(drift::GuideItem)
     QML_VALUE_TYPE(guideItem)
+    QML_STRUCTURED_VALUE
 };

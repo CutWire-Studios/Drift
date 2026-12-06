@@ -17,7 +17,7 @@ GuideKind guideKindFromString(const QString &kind);
 struct GuideItem
 {
     Q_GADGET
-    Q_PROPERTY(QString kind READ kindName FINAL)
+    Q_PROPERTY(QString kind READ kindName WRITE setKindName FINAL)
     Q_PROPERTY(QString id MEMBER id FINAL)
     Q_PROPERTY(double pos MEMBER pos FINAL)
     Q_PROPERTY(double left MEMBER left FINAL)
@@ -27,7 +27,7 @@ struct GuideItem
     Q_PROPERTY(double aspectW MEMBER aspectW FINAL)
     Q_PROPERTY(double aspectH MEMBER aspectH FINAL)
     Q_PROPERTY(double aspect READ aspect FINAL)
-    Q_PROPERTY(QString color READ colorName FINAL)
+    Q_PROPERTY(QString color READ colorName WRITE setColorName FINAL)
     Q_PROPERTY(double opacity MEMBER opacity FINAL)
     Q_PROPERTY(bool locked MEMBER locked FINAL)
 public:
@@ -43,6 +43,8 @@ public:
     QString kindName() const { return guideKindToString(kind); }
     double aspect() const { return aspectW / aspectH; }
     QString colorName() const { return color.name(QColor::HexRgb); }
+    void setKindName(const QString &name) { kind = guideKindFromString(name); }
+    void setColorName(const QString &hex) { color = QColor(hex); }
     bool operator==(const GuideItem &) const = default;
 };
 

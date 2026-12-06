@@ -521,4 +521,5 @@ struct GuideSetViewQml
     Q_GADGET
     QML_FOREIGN(drift::GuideSetView)
     QML_VALUE_TYPE(guideSetView)
+    QML_STRUCTURED_VALUE
 };

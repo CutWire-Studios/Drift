@@ -26,7 +26,6 @@ public:
     bool active = false;
     bool inLibrary = false;
     QList<GuideItem> items;
-    bool operator==(const GuideSetView &) const = default;
 };
 
 // Canvas edges of the active guides, in canvas px.
