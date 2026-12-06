@@ -32,7 +32,7 @@ PanelFrame {
     property bool astReady: Addons.hasKind("audio-class-model") && runtimeReady
     readonly property bool tagsReady: clapReady || astReady
     readonly property var vocabulary: clapReady ? mcp.audioVocabulary() : []
-    readonly property var searchResult: mcp.audioSearchResult
+    readonly property audioSearchView searchResult: mcp.audioSearchResult
     readonly property bool searchBusy: mcp.audioSearchBusy
     readonly property var sections: resultOk && result.sections ? result.sections : []
     readonly property var taggedEvents: resultOk && result.tagged_events ? result.tagged_events : []
@@ -107,7 +107,7 @@ PanelFrame {
         const r = root.searchResult
         if (r.closest && r.closest.length > 0)
             return qsTr("Not a sound Drift knows. Closest: %1").arg(r.closest.slice(0, 4).join(", "))
-        return r.detail ?? ""
+        return r.detail
     }
 
     function gapCount(r) {

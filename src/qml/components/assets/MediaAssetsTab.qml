@@ -66,13 +66,13 @@ Item {
     property bool runtimeReady: Addons.runtimeAvailable()
     property bool clapReady: Addons.hasKind("audio-tag-model") && runtimeReady
     property bool soundSearched: false
-    readonly property var soundResult: EditorState.mcp.assetSoundResult
+    readonly property assetSoundView soundResult: EditorState.mcp.assetSoundResult
     readonly property bool soundBusy: EditorState.mcp.assetSoundBusy
     readonly property var soundRanked: {
         const r = root.soundResult
         if (!root.soundMode || !root.soundSearched || r.ok !== true)
             return []
-        return r.results.filter(row => !row.near_silent)
+        return r.results.filter(row => !row.nearSilent)
     }
 
     function searchBySound() {
@@ -116,9 +116,9 @@ Item {
         if (r.ok === false) {
             if (r.closest && r.closest.length > 0)
                 return qsTr("Not a sound Drift knows. Closest: %1").arg(r.closest.slice(0, 4).join(", "))
-            return r.detail ?? ""
+            return r.detail
         }
-        return root.soundRanked.length === 0 ? qsTr("Nothing in the bin sounds like that.") : (r.summary ?? "")
+        return root.soundRanked.length === 0 ? qsTr("Nothing in the bin sounds like that.") : r.summary
     }
 
     Connections {

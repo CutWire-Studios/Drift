@@ -3,6 +3,7 @@
 #include "core/base/Expected.h"
 #include "app/jobs/vision/SceneValues.h"
 #include "app/mcp/AgentImageLog.h"
+#include "app/mcp/AudioResultViews.h"
 #include "app/mcp/ToolLogEntry.h"
 #include "core/effects/EffectStackStore.h"
 #include "core/project/Project.h"
@@ -57,9 +58,9 @@ class McpController : public QObject
     Q_PROPERTY(bool audioSheetBusy READ audioSheetBusy NOTIFY audioSheetChanged FINAL)
     Q_PROPERTY(QVariantMap audioSheetResult READ audioSheetResult NOTIFY audioSheetChanged FINAL)
     Q_PROPERTY(bool audioSearchBusy READ audioSearchBusy NOTIFY audioSearchChanged FINAL)
-    Q_PROPERTY(QVariantMap audioSearchResult READ audioSearchResult NOTIFY audioSearchChanged FINAL)
+    Q_PROPERTY(drift::mcp::AudioSearchView audioSearchResult READ audioSearchResult NOTIFY audioSearchChanged FINAL)
     Q_PROPERTY(bool assetSoundBusy READ assetSoundBusy NOTIFY assetSoundChanged FINAL)
-    Q_PROPERTY(QVariantMap assetSoundResult READ assetSoundResult NOTIFY assetSoundChanged FINAL)
+    Q_PROPERTY(drift::mcp::AssetSoundView assetSoundResult READ assetSoundResult NOTIFY assetSoundChanged FINAL)
     Q_PROPERTY(bool startOnLaunch READ startOnLaunch WRITE setStartOnLaunch NOTIFY startOnLaunchChanged FINAL)
 
 public:
@@ -374,11 +375,11 @@ public:
     // verdict, near_silent}] best first, or ok:false with error/detail (and closest for an unknown term).
     Q_INVOKABLE void searchAssetsBySound(const QString &term);
     bool assetSoundBusy() const { return m_assetSoundBusy; }
-    QVariantMap assetSoundResult() const { return m_assetSoundResult; }
+    drift::mcp::AssetSoundView assetSoundResult() const { return m_assetSoundResult; }
     // The 322 terms audio_find understands; empty until the audio.clap addon is installed.
     Q_INVOKABLE QStringList audioVocabulary() const;
     bool audioSearchBusy() const { return m_audioSearchBusy; }
-    QVariantMap audioSearchResult() const { return m_audioSearchResult; }
+    drift::mcp::AudioSearchView audioSearchResult() const { return m_audioSearchResult; }
     // The Audio Sheet panel: the same render as audio_sheet, off the GUI thread. options are mode,
     // track, clip, start, duration, width, frames. The result lands in audioSheetResult: the
     // sheet's summary fields plus path, w and h of the full-size PNG, or ok:false and detail.
@@ -449,8 +450,8 @@ private:
     int m_audioSheetSeq = 0;
     bool m_audioSearchBusy = false;
     bool m_assetSoundBusy = false;
-    QVariantMap m_assetSoundResult;
-    QVariantMap m_audioSearchResult;
+    drift::mcp::AssetSoundView m_assetSoundResult;
+    drift::mcp::AudioSearchView m_audioSearchResult;
     // The embedded candidate moments of the last searched scope, so a second term costs no model run.
     std::shared_ptr<AudioSearchIndex> m_audioSearchIndex;
     QString m_audioSearchKey;

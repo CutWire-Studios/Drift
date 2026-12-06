@@ -62,6 +62,7 @@
 #include "app/editor/LoudnessOutcome.h"
 #include "app/mcp/AgentImageLog.h"
 #include "app/mcp/ToolLogEntry.h"
+#include "app/mcp/AudioResultViews.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -1724,4 +1725,32 @@ struct ToolLogEntryQml
     Q_GADGET
     QML_FOREIGN(drift::mcp::ToolLogEntry)
     QML_VALUE_TYPE(toolLogEntry)
+};
+
+struct AudioMomentViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::mcp::AudioMomentView)
+    QML_VALUE_TYPE(audioMomentView)
+};
+
+struct AudioSearchViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::mcp::AudioSearchView)
+    QML_VALUE_TYPE(audioSearchView)
+};
+
+struct AssetSoundRowQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::mcp::AssetSoundRow)
+    QML_VALUE_TYPE(assetSoundRow)
+};
+
+struct AssetSoundViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::mcp::AssetSoundView)
+    QML_VALUE_TYPE(assetSoundView)
 };

@@ -5075,6 +5075,55 @@ void McpController::generateAudioSheet(const QVariantMap &options)
     watcher->setFuture(QtConcurrent::run([job, sheet]() { return renderAudioSheet(*job, sheet.get()); }));
 }
 
+namespace {
+
+drift::mcp::AudioSearchView audioSearchView(const QJsonObject &reply)
+{
+    drift::mcp::AudioSearchView view;
+    view.ok = reply.value(QStringLiteral("ok")).toBool();
+    view.term = reply.value(QStringLiteral("term")).toString();
+    view.summary = reply.value(QStringLiteral("summary")).toString();
+    view.error = reply.value(QStringLiteral("error")).toString();
+    view.detail = reply.value(QStringLiteral("detail")).toString();
+    for (const QJsonValue &term : reply.value(QStringLiteral("closest")).toArray())
+        view.closest.append(term.toString());
+    for (const QJsonValue &value : reply.value(QStringLiteral("moments")).toArray()) {
+        const QJsonObject moment = value.toObject();
+        view.moments.append(drift::mcp::AudioMomentView{.start = moment.value(QStringLiteral("start")).toDouble(),
+                             .end = moment.value(QStringLiteral("end")).toDouble(),
+                             .z = moment.value(QStringLiteral("z")).toDouble(),
+                             .cosine = moment.value(QStringLiteral("cosine")).toDouble(),
+                             .verdict = moment.value(QStringLiteral("verdict")).toString(),
+                             .source = moment.value(QStringLiteral("source")).toString()});
+    }
+    return view;
+}
+
+drift::mcp::AssetSoundView assetSoundView(const QJsonObject &reply)
+{
+    drift::mcp::AssetSoundView view;
+    view.ok = reply.value(QStringLiteral("ok")).toBool();
+    view.term = reply.value(QStringLiteral("term")).toString();
+    view.summary = reply.value(QStringLiteral("summary")).toString();
+    view.error = reply.value(QStringLiteral("error")).toString();
+    view.detail = reply.value(QStringLiteral("detail")).toString();
+    for (const QJsonValue &term : reply.value(QStringLiteral("closest")).toArray())
+        view.closest.append(term.toString());
+    for (const QJsonValue &value : reply.value(QStringLiteral("results")).toArray()) {
+        const QJsonObject row = value.toObject();
+        view.results.append(drift::mcp::AssetSoundRow{.asset = row.value(QStringLiteral("asset")).toString(),
+                             .name = row.value(QStringLiteral("name")).toString(),
+                             .z = row.value(QStringLiteral("z")).toDouble(),
+                             .cosine = row.value(QStringLiteral("cosine")).toDouble(),
+                             .verdict = row.value(QStringLiteral("verdict")).toString(),
+                             .nearSilent = row.value(QStringLiteral("near_silent")).toBool(),
+                             .soundsMostLike = row.value(QStringLiteral("sounds_most_like")).toString()});
+    }
+    return view;
+}
+
+} // namespace
+
 struct McpController::AudioSearchIndex
 {
     drift::MomentIndex moments;
@@ -5091,7 +5140,7 @@ void McpController::searchAudioSheet(const QVariantMap &options)
     if (m_audioSearchBusy)
         return;
     auto finish = [this](const QJsonObject &result) {
-        m_audioSearchResult = result.toVariantMap();
+        m_audioSearchResult = audioSearchView(result);
         m_audioSearchBusy = false;
         emit audioSearchChanged();
     };
@@ -5170,7 +5219,7 @@ void McpController::searchAssetsBySound(const QString &term)
         AudioRequest request;
         request.term = term;
         request.top = 100;
-        m_assetSoundResult = audioRank(request).toVariantMap();
+        m_assetSoundResult = assetSoundView(audioRank(request));
         m_assetSoundBusy = false;
         emit assetSoundChanged();
     });
