@@ -272,15 +272,18 @@ void expandSelectionWithLinkedPartners(const drift::Project &project, QList<QPai
 }
 } // namespace
 
-QVariantList AppController::audioOutputDevices() const
+QList<drift::AudioOutputDevice> AppController::audioOutputDevices() const
 {
-    QVariantList devices;
-    devices.append(QVariantMap{{QStringLiteral("id"), QString()},
-                               {QStringLiteral("label"), tr("System default")}});
+    QList<drift::AudioOutputDevice> devices;
+    drift::AudioOutputDevice systemDefault;
+    systemDefault.label = tr("System default");
+    devices.append(systemDefault);
     const QList<QAudioDevice> outputs = QMediaDevices::audioOutputs();
     for (const QAudioDevice &device : outputs) {
-        devices.append(QVariantMap{{QStringLiteral("id"), QString::fromUtf8(device.id())},
-                                   {QStringLiteral("label"), device.description()}});
+        drift::AudioOutputDevice item;
+        item.id = QString::fromUtf8(device.id());
+        item.label = device.description();
+        devices.append(item);
     }
     return devices;
 }
@@ -321,9 +324,18 @@ double AppController::audioRecordSeconds() const
     return m_audioRecorder.recordedSeconds();
 }
 
-QVariantList AppController::availableMicrophones() const
+QList<drift::MicrophoneDevice> AppController::availableMicrophones() const
 {
-    return m_audioRecorder.availableDevices();
+    QList<drift::MicrophoneDevice> out;
+    for (const QVariant &v : m_audioRecorder.availableDevices()) {
+        const QVariantMap map = v.toMap();
+        drift::MicrophoneDevice item;
+        item.id = map.value(QStringLiteral("id")).toString();
+        item.name = map.value(QStringLiteral("name")).toString();
+        item.isDefault = map.value(QStringLiteral("isDefault")).toBool();
+        out.append(item);
+    }
+    return out;
 }
 
 QString AppController::currentMicrophoneName() const

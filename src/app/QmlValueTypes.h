@@ -1988,3 +1988,17 @@ struct ExportHistoryEntryQml
     QML_FOREIGN(drift::ExportHistoryEntry)
     QML_VALUE_TYPE(exportHistoryEntry)
 };
+
+struct AudioOutputDeviceQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::AudioOutputDevice)
+    QML_VALUE_TYPE(audioOutputDevice)
+};
+
+struct MicrophoneDeviceQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::MicrophoneDevice)
+    QML_VALUE_TYPE(microphoneDevice)
+};

@@ -22,6 +22,7 @@
 #include "app/surfaces/ControlSurfaceManager.h"
 #include "app/mcp/tools/McpMarket.h"
 #include "app/editor/GuideViews.h"
+#include "app/editor/AudioDeviceGadgets.h"
 #include "app/editor/ExportGadgets.h"
 #include "core/project/GuideSet.h"
 #include <QAtomicInt>
@@ -374,7 +375,7 @@ class AppController : public QObject
     Q_PROPERTY(VoiceLibrary *voices READ voices CONSTANT FINAL)
     // Output devices to choose between, each {id, label}; the first entry has an empty id and
     // means "whatever the system default is at the time", which is also the default choice.
-    Q_PROPERTY(QVariantList audioOutputDevices READ audioOutputDevices NOTIFY audioOutputDevicesChanged FINAL)
+    Q_PROPERTY(QList<drift::AudioOutputDevice> audioOutputDevices READ audioOutputDevices NOTIFY audioOutputDevicesChanged FINAL)
     Q_PROPERTY(QString audioOutputDeviceId READ audioOutputDeviceId WRITE setAudioOutputDeviceId
                    NOTIFY audioOutputDeviceIdChanged FINAL)
     // Audio recording (voiceover via microphone)
@@ -385,7 +386,7 @@ class AppController : public QObject
     Q_PROPERTY(float audioRecordGain READ audioRecordGain WRITE setAudioRecordGain NOTIFY audioRecordGainChanged FINAL)
     Q_PROPERTY(double audioRecordSeconds READ audioRecordSeconds NOTIFY audioRecordSecondsChanged FINAL)
     Q_PROPERTY(int audioRecordLivePeakCount READ audioRecordLivePeakCount NOTIFY audioRecordLivePeaksChanged FINAL)
-    Q_PROPERTY(QVariantList availableMicrophones READ availableMicrophones NOTIFY availableMicrophonesChanged FINAL)
+    Q_PROPERTY(QList<drift::MicrophoneDevice> availableMicrophones READ availableMicrophones NOTIFY availableMicrophonesChanged FINAL)
     Q_PROPERTY(QString currentMicrophoneName READ currentMicrophoneName NOTIFY currentMicrophoneChanged FINAL)
     Q_PROPERTY(QVariantList tracks READ tracks NOTIFY tracksChanged FINAL)
     // A change token for the bindings that read `tracks` only to re-evaluate on an edit. Reading
@@ -601,7 +602,7 @@ public:
     McpController *mcp() const { return m_mcpController; }
     drift::Keymap *keymap() const { return m_keymap; }
     drift::ControlSurfaceManager *surfaces() const { return m_surfaces; }
-    QVariantList audioOutputDevices() const;
+    QList<drift::AudioOutputDevice> audioOutputDevices() const;
     QString audioOutputDeviceId() const { return m_audioOutputDeviceId; }
     void setAudioOutputDeviceId(const QString &id);
 
@@ -614,7 +615,7 @@ public:
     double audioRecordSeconds() const;
     int audioRecordLivePeakCount() const;
     Q_INVOKABLE QList<float> audioRecordLivePeakColumns(double first, double count, int columns) const;
-    QVariantList availableMicrophones() const;
+    QList<drift::MicrophoneDevice> availableMicrophones() const;
     QString currentMicrophoneName() const;
 
     Q_INVOKABLE void startAudioRecording(int trackIndex = -1);

@@ -1778,6 +1778,7 @@ target_sources(driftapp PRIVATE
     src/app/editor/CatalogViews.h
     src/app/editor/GraphicClipViews.h
     src/app/editor/ExportGadgets.h
+    src/app/editor/AudioDeviceGadgets.h
     src/app/forge/PackageInstaller.h
     src/app/forge/PackageInstaller.cpp
     src/app/forge/ForgeDraft.h
