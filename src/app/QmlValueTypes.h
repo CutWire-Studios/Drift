@@ -30,6 +30,7 @@
 #include "app/editor/ProjectFolderController.h"
 #include "app/editor/InterchangeController.h"
 #include "app/editor/AppController.h"
+#include "app/editor/PreferencesController.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -972,4 +973,11 @@ struct HistoryLimitResultQml
     Q_GADGET
     QML_FOREIGN(drift::HistoryLimitResult)
     QML_VALUE_TYPE(historyLimitResult)
+};
+
+struct UiLanguageQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::UiLanguage)
+    QML_VALUE_TYPE(uiLanguage)
 };
