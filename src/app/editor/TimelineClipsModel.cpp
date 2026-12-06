@@ -20,7 +20,7 @@ QList<int> changedRoles(const TimelineClipsModel::Row &a, const TimelineClipsMod
         if (changed)
             roles.append(role);
     };
-    diff(a.id != b.id, TimelineClipsModel::IdRole);
+    diff(a.id != b.id, TimelineClipsModel::ClipIdRole);
     diff(a.name != b.name, TimelineClipsModel::NameRole);
     diff(a.path != b.path, TimelineClipsModel::PathRole);
     diff(a.kind != b.kind, TimelineClipsModel::KindRole);
@@ -53,7 +53,7 @@ QList<int> changedRoles(const TimelineClipsModel::Row &a, const TimelineClipsMod
     diff(a.loop != b.loop, TimelineClipsModel::LoopRole);
     diff(a.loopPeriod != b.loopPeriod, TimelineClipsModel::LoopPeriodRole);
     diff(a.loopPhase != b.loopPhase, TimelineClipsModel::LoopPhaseRole);
-    diff(a.enabled != b.enabled, TimelineClipsModel::EnabledRole);
+    diff(a.enabled != b.enabled, TimelineClipsModel::ClipEnabledRole);
     diff(a.generatedBy != b.generatedBy, TimelineClipsModel::GeneratedByRole);
     return roles;
 }
@@ -157,7 +157,7 @@ QVariant TimelineClipsModel::data(const QModelIndex &index, int role) const
 
     const Row &row = m_rows.at(index.row());
     switch (role) {
-    case IdRole: return row.id;
+    case ClipIdRole: return row.id;
     case NameRole: return row.name;
     case PathRole: return row.path;
     case KindRole: return row.kind;
@@ -183,14 +183,14 @@ QVariant TimelineClipsModel::data(const QModelIndex &index, int role) const
     case FadeOutCurveRole: return row.fadeOutCurve;
     case FadeOutShapeRole: return row.fadeOutShape;
     case FadeOutHandlesRole: return row.fadeOutHandles;
-    case EffectsRole: return row.effects;
-    case AudioEffectsRole: return row.audioEffects;
+    case EffectsRole: return QVariant::fromValue(row.effects);
+    case AudioEffectsRole: return QVariant::fromValue(row.audioEffects);
     case VolumeKeysRole: return row.volumeKeys;
     case KeyTimesRole: return QVariant::fromValue(row.keyTimes);
     case LoopRole: return row.loop;
     case LoopPeriodRole: return row.loopPeriod;
     case LoopPhaseRole: return row.loopPhase;
-    case EnabledRole: return row.enabled;
+    case ClipEnabledRole: return row.enabled;
     case GeneratedByRole: return row.generatedBy;
     default: return {};
     }
@@ -199,7 +199,7 @@ QVariant TimelineClipsModel::data(const QModelIndex &index, int role) const
 QHash<int, QByteArray> TimelineClipsModel::roleNames() const
 {
     return {
-        {IdRole, "id"},
+        {ClipIdRole, "clipId"},
         {NameRole, "name"},
         {PathRole, "path"},
         {KindRole, "kind"},
@@ -232,7 +232,7 @@ QHash<int, QByteArray> TimelineClipsModel::roleNames() const
         {LoopRole, "loop"},
         {LoopPeriodRole, "loopPeriod"},
         {LoopPhaseRole, "loopPhase"},
-        {EnabledRole, "enabled"},
+        {ClipEnabledRole, "clipEnabled"},
         {GeneratedByRole, "generatedBy"},
     };
 }

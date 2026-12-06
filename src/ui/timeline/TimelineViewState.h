@@ -5,7 +5,153 @@
 #include <QSet>
 #include <QString>
 #include <QStringList>
-#include <QVariantMap>
+
+struct TimelineViewStyle
+{
+    Q_GADGET
+    Q_PROPERTY(QColor clipVideo MEMBER clipVideo FINAL)
+    Q_PROPERTY(QColor clipAudio MEMBER clipAudio FINAL)
+    Q_PROPERTY(QColor clipText MEMBER clipText FINAL)
+    Q_PROPERTY(QColor clipSubtitle MEMBER clipSubtitle FINAL)
+    Q_PROPERTY(QColor clipGraphic MEMBER clipGraphic FINAL)
+    Q_PROPERTY(QColor clipEffect MEMBER clipEffect FINAL)
+    Q_PROPERTY(QColor clipComposite MEMBER clipComposite FINAL)
+    Q_PROPERTY(QColor adjustmentVideo MEMBER adjustmentVideo FINAL)
+    Q_PROPERTY(QColor adjustmentAudio MEMBER adjustmentAudio FINAL)
+    Q_PROPERTY(QColor adjustmentMask MEMBER adjustmentMask FINAL)
+    Q_PROPERTY(QColor adjustmentTransform MEMBER adjustmentTransform FINAL)
+    Q_PROPERTY(QColor primary MEMBER primary FINAL)
+    Q_PROPERTY(QColor scrim MEMBER scrim FINAL)
+    Q_PROPERTY(QColor proxyBand MEMBER proxyBand FINAL)
+    Q_PROPERTY(QColor onMedia MEMBER onMedia FINAL)
+    Q_PROPERTY(QColor waveform MEMBER waveform FINAL)
+    Q_PROPERTY(QColor mutedForeground MEMBER mutedForeground FINAL)
+    Q_PROPERTY(QColor panelBorder MEMBER panelBorder FINAL)
+    Q_PROPERTY(QColor proxyPill MEMBER proxyPill FINAL)
+    Q_PROPERTY(QColor proxyPillForeground MEMBER proxyPillForeground FINAL)
+    Q_PROPERTY(QColor editFriendlyPill MEMBER editFriendlyPill FINAL)
+    Q_PROPERTY(QColor editFriendlyPillForeground MEMBER editFriendlyPillForeground FINAL)
+    Q_PROPERTY(QColor warning MEMBER warning FINAL)
+    Q_PROPERTY(QColor missing MEMBER missing FINAL)
+    Q_PROPERTY(QColor loopMarker MEMBER loopMarker FINAL)
+    Q_PROPERTY(QColor disabledScrim MEMBER disabledScrim FINAL)
+    Q_PROPERTY(QColor disabledStripe MEMBER disabledStripe FINAL)
+    Q_PROPERTY(QColor gapOutline MEMBER gapOutline FINAL)
+    Q_PROPERTY(QColor keyframeMarker MEMBER keyframeMarker FINAL)
+    Q_PROPERTY(QColor keyframeMarkerRim MEMBER keyframeMarkerRim FINAL)
+    Q_PROPERTY(QColor waveformBarBackground MEMBER waveformBarBackground FINAL)
+    Q_PROPERTY(QColor fadeFill MEMBER fadeFill FINAL)
+    Q_PROPERTY(QColor fadeStroke MEMBER fadeStroke FINAL)
+    Q_PROPERTY(double disabledChipForegroundOpacity MEMBER disabledChipForegroundOpacity FINAL)
+    Q_PROPERTY(double clipEdgeOpacity MEMBER clipEdgeOpacity FINAL)
+    Q_PROPERTY(double effectDropTintOpacity MEMBER effectDropTintOpacity FINAL)
+    Q_PROPERTY(double rippleTintOpacity MEMBER rippleTintOpacity FINAL)
+    Q_PROPERTY(double rippleOutlineOpacity MEMBER rippleOutlineOpacity FINAL)
+    Q_PROPERTY(double waveformDividerOpacity MEMBER waveformDividerOpacity FINAL)
+    Q_PROPERTY(double clipEdgeWidth MEMBER clipEdgeWidth FINAL)
+    Q_PROPERTY(double rippleOutlineWidth MEMBER rippleOutlineWidth FINAL)
+    Q_PROPERTY(double fadeStrokeWidth MEMBER fadeStrokeWidth FINAL)
+    Q_PROPERTY(QString fontFamily MEMBER fontFamily FINAL)
+    Q_PROPERTY(double fontSizeTiny MEMBER fontSizeTiny FINAL)
+    Q_PROPERTY(double fontSizeXs MEMBER fontSizeXs FINAL)
+    Q_PROPERTY(double radiusSm MEMBER radiusSm FINAL)
+    Q_PROPERTY(double radiusXs MEMBER radiusXs FINAL)
+    Q_PROPERTY(double ringWidth MEMBER ringWidth FINAL)
+    Q_PROPERTY(double borderWidthFocus MEMBER borderWidthFocus FINAL)
+    Q_PROPERTY(double headerBandHeight MEMBER headerBandHeight FINAL)
+    Q_PROPERTY(double clipMinWidth MEMBER clipMinWidth FINAL)
+    Q_PROPERTY(double iconSizeSm MEMBER iconSizeSm FINAL)
+    Q_PROPERTY(double spacingLg MEMBER spacingLg FINAL)
+    Q_PROPERTY(double spacingMd MEMBER spacingMd FINAL)
+    Q_PROPERTY(double edgeMarginDesktop MEMBER edgeMarginDesktop FINAL)
+    Q_PROPERTY(double edgeMarginTouch MEMBER edgeMarginTouch FINAL)
+    Q_PROPERTY(double clipControlsMinWidth MEMBER clipControlsMinWidth FINAL)
+    Q_PROPERTY(double trimHotspotExtraDesktop MEMBER trimHotspotExtraDesktop FINAL)
+    Q_PROPERTY(double trimHotspotExtraTouch MEMBER trimHotspotExtraTouch FINAL)
+    Q_PROPERTY(QString proxyLabel MEMBER proxyLabel FINAL)
+    Q_PROPERTY(QString proxyTooltip MEMBER proxyTooltip FINAL)
+    Q_PROPERTY(QString editFriendlyLabel MEMBER editFriendlyLabel FINAL)
+    Q_PROPERTY(QString editFriendlyTooltip MEMBER editFriendlyTooltip FINAL)
+    Q_PROPERTY(QString vfrTooltip MEMBER vfrTooltip FINAL)
+    Q_PROPERTY(QString missingTooltip MEMBER missingTooltip FINAL)
+    Q_PROPERTY(QString spanToolTip MEMBER spanToolTip FINAL)
+    Q_PROPERTY(QString keyframeToolTip MEMBER keyframeToolTip FINAL)
+public:
+    QColor clipVideo{"#2b2b2b"};
+    QColor clipAudio{"#8F5DBA"};
+    QColor clipText{"#5DBAA0"};
+    QColor clipSubtitle{"#4A9FD4"};
+    QColor clipGraphic{"#BA5D7A"};
+    QColor clipEffect{"#5d93ba"};
+    QColor clipComposite{"#BA8F5D"};
+    QColor adjustmentVideo{"#5d93ba"};
+    QColor adjustmentAudio{"#9B6BC9"};
+    QColor adjustmentMask{"#BA9B5D"};
+    QColor adjustmentTransform{"#8FBA5D"};
+    QColor primary{"#F8B81C"};
+    QColor scrim{0, 0, 0, 102};
+    QColor proxyBand{0x17, 0x4A, 0x36, 0xD9};
+    QColor onMedia{Qt::white};
+    QColor waveform{255, 255, 255, 179};
+    QColor mutedForeground{Qt::gray};
+    QColor panelBorder{Qt::darkGray};
+    QColor proxyPill{"#3DBE8B"};
+    QColor proxyPillForeground{"#06261A"};
+    QColor editFriendlyPill{"#5AA9E6"};
+    QColor editFriendlyPillForeground{"#06203A"};
+    QColor warning{"#f97316"};
+    // The only colour here that a theme had been able to leave unset; an unset QColor reports
+    // alpha 255 and channel 0, so the missing-media badge drew opaque black rather than simply
+    // not drawing. Defaults to $palette.destructive, like the themes supply.
+    QColor missing{"#e91616"};
+    QColor loopMarker{255, 255, 255, 128};
+    QColor disabledScrim{32, 32, 32, 153};
+    QColor disabledStripe{255, 255, 255, 71};
+    QColor gapOutline{255, 255, 255, 56};
+    QColor keyframeMarker{Qt::white};
+    QColor keyframeMarkerRim{0, 0, 0, 170};
+    QColor waveformBarBackground{0, 0, 0, 89};
+    QColor fadeFill{0, 0, 0, 97};
+    QColor fadeStroke{255, 255, 255, 230};
+    double disabledChipForegroundOpacity = 0.55;
+    double clipEdgeOpacity = 0.7255;
+    double effectDropTintOpacity = 0.28;
+    double rippleTintOpacity = 0.2;
+    double rippleOutlineOpacity = 0.9;
+    double waveformDividerOpacity = 0.5;
+    double clipEdgeWidth = 1.25;
+    double rippleOutlineWidth = 1.5;
+    double fadeStrokeWidth = 1.5;
+    QString fontFamily;
+    double fontSizeTiny = 9.6;
+    double fontSizeXs = 11.52;
+    double radiusSm = 5.6;
+    double radiusXs = 3.0;
+    double ringWidth = 1.5;
+    double borderWidthFocus = 2.0;
+    double headerBandHeight = 20.0;
+    double clipMinWidth = 2.0;
+    double iconSizeSm = 12.0;
+    double spacingLg = 8.0;
+    double spacingMd = 6.0;
+    double edgeMarginDesktop = 14.0;
+    double edgeMarginTouch = 22.0;
+    double clipControlsMinWidth = 28.0;
+    double trimHotspotExtraDesktop = 10.0;
+    double trimHotspotExtraTouch = 14.0;
+    QString proxyLabel;
+    QString proxyTooltip;
+    QString editFriendlyLabel;
+    QString editFriendlyTooltip;
+    QString vfrTooltip;
+    QString missingTooltip;
+    // Hovering a transform clip: what it does to the tracks under it.
+    QString spanToolTip;
+    // Hovering a keyframe marker on a clip. Empty leaves the markers untipped, which is
+    // what the touch timeline wants: no pointer to hover with, no right-click to advertise.
+    QString keyframeToolTip;
+    bool operator==(const TimelineViewStyle &) const = default;
+};
 
 // Per-panel state every track's clip renderer reads: the viewport, the zoom, the theme, and the
 // panel's live gesture mirrors (a multi-clip move, a linked trim, an effect drag).
@@ -48,155 +194,9 @@ class TimelineViewState : public QObject
     Q_PROPERTY(int effectDropClip MEMBER m_effectDropClip NOTIFY gestureChanged FINAL)
 
     // Theme values, as one value so the panel can hand over the lot in one binding.
-    Q_PROPERTY(Style style READ style WRITE setStyle NOTIFY styleChanged FINAL)
+    Q_PROPERTY(TimelineViewStyle style READ style WRITE setStyle NOTIFY styleChanged FINAL)
 
 public:
-    struct Style
-    {
-        Q_GADGET
-        Q_PROPERTY(QColor clipVideo MEMBER clipVideo FINAL)
-        Q_PROPERTY(QColor clipAudio MEMBER clipAudio FINAL)
-        Q_PROPERTY(QColor clipText MEMBER clipText FINAL)
-        Q_PROPERTY(QColor clipSubtitle MEMBER clipSubtitle FINAL)
-        Q_PROPERTY(QColor clipGraphic MEMBER clipGraphic FINAL)
-        Q_PROPERTY(QColor clipEffect MEMBER clipEffect FINAL)
-        Q_PROPERTY(QColor clipComposite MEMBER clipComposite FINAL)
-        Q_PROPERTY(QColor adjustmentVideo MEMBER adjustmentVideo FINAL)
-        Q_PROPERTY(QColor adjustmentAudio MEMBER adjustmentAudio FINAL)
-        Q_PROPERTY(QColor adjustmentMask MEMBER adjustmentMask FINAL)
-        Q_PROPERTY(QColor adjustmentTransform MEMBER adjustmentTransform FINAL)
-        Q_PROPERTY(QColor primary MEMBER primary FINAL)
-        Q_PROPERTY(QColor scrim MEMBER scrim FINAL)
-        Q_PROPERTY(QColor proxyBand MEMBER proxyBand FINAL)
-        Q_PROPERTY(QColor onMedia MEMBER onMedia FINAL)
-        Q_PROPERTY(QColor waveform MEMBER waveform FINAL)
-        Q_PROPERTY(QColor mutedForeground MEMBER mutedForeground FINAL)
-        Q_PROPERTY(QColor panelBorder MEMBER panelBorder FINAL)
-        Q_PROPERTY(QColor proxyPill MEMBER proxyPill FINAL)
-        Q_PROPERTY(QColor proxyPillForeground MEMBER proxyPillForeground FINAL)
-        Q_PROPERTY(QColor editFriendlyPill MEMBER editFriendlyPill FINAL)
-        Q_PROPERTY(QColor editFriendlyPillForeground MEMBER editFriendlyPillForeground FINAL)
-        Q_PROPERTY(QColor warning MEMBER warning FINAL)
-        Q_PROPERTY(QColor missing MEMBER missing FINAL)
-        Q_PROPERTY(QColor loopMarker MEMBER loopMarker FINAL)
-        Q_PROPERTY(QColor disabledScrim MEMBER disabledScrim FINAL)
-        Q_PROPERTY(QColor disabledStripe MEMBER disabledStripe FINAL)
-        Q_PROPERTY(QColor gapOutline MEMBER gapOutline FINAL)
-        Q_PROPERTY(QColor keyframeMarker MEMBER keyframeMarker FINAL)
-        Q_PROPERTY(QColor keyframeMarkerRim MEMBER keyframeMarkerRim FINAL)
-        Q_PROPERTY(QColor waveformBarBackground MEMBER waveformBarBackground FINAL)
-        Q_PROPERTY(QColor fadeFill MEMBER fadeFill FINAL)
-        Q_PROPERTY(QColor fadeStroke MEMBER fadeStroke FINAL)
-        Q_PROPERTY(double disabledChipForegroundOpacity MEMBER disabledChipForegroundOpacity FINAL)
-        Q_PROPERTY(double clipEdgeOpacity MEMBER clipEdgeOpacity FINAL)
-        Q_PROPERTY(double effectDropTintOpacity MEMBER effectDropTintOpacity FINAL)
-        Q_PROPERTY(double rippleTintOpacity MEMBER rippleTintOpacity FINAL)
-        Q_PROPERTY(double rippleOutlineOpacity MEMBER rippleOutlineOpacity FINAL)
-        Q_PROPERTY(double waveformDividerOpacity MEMBER waveformDividerOpacity FINAL)
-        Q_PROPERTY(double clipEdgeWidth MEMBER clipEdgeWidth FINAL)
-        Q_PROPERTY(double rippleOutlineWidth MEMBER rippleOutlineWidth FINAL)
-        Q_PROPERTY(double fadeStrokeWidth MEMBER fadeStrokeWidth FINAL)
-        Q_PROPERTY(QString fontFamily MEMBER fontFamily FINAL)
-        Q_PROPERTY(double fontSizeTiny MEMBER fontSizeTiny FINAL)
-        Q_PROPERTY(double fontSizeXs MEMBER fontSizeXs FINAL)
-        Q_PROPERTY(double radiusSm MEMBER radiusSm FINAL)
-        Q_PROPERTY(double radiusXs MEMBER radiusXs FINAL)
-        Q_PROPERTY(double ringWidth MEMBER ringWidth FINAL)
-        Q_PROPERTY(double borderWidthFocus MEMBER borderWidthFocus FINAL)
-        Q_PROPERTY(double headerBandHeight MEMBER headerBandHeight FINAL)
-        Q_PROPERTY(double clipMinWidth MEMBER clipMinWidth FINAL)
-        Q_PROPERTY(double iconSizeSm MEMBER iconSizeSm FINAL)
-        Q_PROPERTY(double spacingLg MEMBER spacingLg FINAL)
-        Q_PROPERTY(double spacingMd MEMBER spacingMd FINAL)
-        Q_PROPERTY(double edgeMarginDesktop MEMBER edgeMarginDesktop FINAL)
-        Q_PROPERTY(double edgeMarginTouch MEMBER edgeMarginTouch FINAL)
-        Q_PROPERTY(double clipControlsMinWidth MEMBER clipControlsMinWidth FINAL)
-        Q_PROPERTY(double trimHotspotExtraDesktop MEMBER trimHotspotExtraDesktop FINAL)
-        Q_PROPERTY(double trimHotspotExtraTouch MEMBER trimHotspotExtraTouch FINAL)
-        Q_PROPERTY(QString proxyLabel MEMBER proxyLabel FINAL)
-        Q_PROPERTY(QString proxyTooltip MEMBER proxyTooltip FINAL)
-        Q_PROPERTY(QString editFriendlyLabel MEMBER editFriendlyLabel FINAL)
-        Q_PROPERTY(QString editFriendlyTooltip MEMBER editFriendlyTooltip FINAL)
-        Q_PROPERTY(QString vfrTooltip MEMBER vfrTooltip FINAL)
-        Q_PROPERTY(QString missingTooltip MEMBER missingTooltip FINAL)
-        Q_PROPERTY(QString spanToolTip MEMBER spanToolTip FINAL)
-        Q_PROPERTY(QString keyframeToolTip MEMBER keyframeToolTip FINAL)
-    public:
-        QColor clipVideo{"#2b2b2b"};
-        QColor clipAudio{"#8F5DBA"};
-        QColor clipText{"#5DBAA0"};
-        QColor clipSubtitle{"#4A9FD4"};
-        QColor clipGraphic{"#BA5D7A"};
-        QColor clipEffect{"#5d93ba"};
-        QColor clipComposite{"#BA8F5D"};
-        QColor adjustmentVideo{"#5d93ba"};
-        QColor adjustmentAudio{"#9B6BC9"};
-        QColor adjustmentMask{"#BA9B5D"};
-        QColor adjustmentTransform{"#8FBA5D"};
-        QColor primary{"#F8B81C"};
-        QColor scrim{0, 0, 0, 102};
-        QColor proxyBand{0x17, 0x4A, 0x36, 0xD9};
-        QColor onMedia{Qt::white};
-        QColor waveform{255, 255, 255, 179};
-        QColor mutedForeground{Qt::gray};
-        QColor panelBorder{Qt::darkGray};
-        QColor proxyPill{"#3DBE8B"};
-        QColor proxyPillForeground{"#06261A"};
-        QColor editFriendlyPill{"#5AA9E6"};
-        QColor editFriendlyPillForeground{"#06203A"};
-        QColor warning{"#f97316"};
-        // The only colour here that a theme had been able to leave unset; an unset QColor reports
-        // alpha 255 and channel 0, so the missing-media badge drew opaque black rather than simply
-        // not drawing. Defaults to $palette.destructive, like the themes supply.
-        QColor missing{"#e91616"};
-        QColor loopMarker{255, 255, 255, 128};
-        QColor disabledScrim{32, 32, 32, 153};
-        QColor disabledStripe{255, 255, 255, 71};
-        QColor gapOutline{255, 255, 255, 56};
-        QColor keyframeMarker{Qt::white};
-        QColor keyframeMarkerRim{0, 0, 0, 170};
-        QColor waveformBarBackground{0, 0, 0, 89};
-        QColor fadeFill{0, 0, 0, 97};
-        QColor fadeStroke{255, 255, 255, 230};
-        double disabledChipForegroundOpacity = 0.55;
-        double clipEdgeOpacity = 0.7255;
-        double effectDropTintOpacity = 0.28;
-        double rippleTintOpacity = 0.2;
-        double rippleOutlineOpacity = 0.9;
-        double waveformDividerOpacity = 0.5;
-        double clipEdgeWidth = 1.25;
-        double rippleOutlineWidth = 1.5;
-        double fadeStrokeWidth = 1.5;
-        QString fontFamily;
-        double fontSizeTiny = 9.6;
-        double fontSizeXs = 11.52;
-        double radiusSm = 5.6;
-        double radiusXs = 3.0;
-        double ringWidth = 1.5;
-        double borderWidthFocus = 2.0;
-        double headerBandHeight = 20.0;
-        double clipMinWidth = 2.0;
-        double iconSizeSm = 12.0;
-        double spacingLg = 8.0;
-        double spacingMd = 6.0;
-        double edgeMarginDesktop = 14.0;
-        double edgeMarginTouch = 22.0;
-        double clipControlsMinWidth = 28.0;
-        double trimHotspotExtraDesktop = 10.0;
-        double trimHotspotExtraTouch = 14.0;
-        QString proxyLabel;
-        QString proxyTooltip;
-        QString editFriendlyLabel;
-        QString editFriendlyTooltip;
-        QString vfrTooltip;
-        QString missingTooltip;
-        // Hovering a transform clip: what it does to the tracks under it.
-        QString spanToolTip;
-        // Hovering a keyframe marker on a clip. Empty leaves the markers untipped, which is
-        // what the touch timeline wants: no pointer to hover with, no right-click to advertise.
-        QString keyframeToolTip;
-        bool operator==(const Style &) const = default;
-    };
 
     explicit TimelineViewState(QObject *parent = nullptr);
 
@@ -209,9 +209,9 @@ public:
     bool touchMode() const { return m_touchMode; }
     void setTouchMode(bool touch);
 
-    const Style &style() const { return m_style; }
-    void setStyle(const Style &style);
-    const Style &styleValues() const { return m_style; }
+    const TimelineViewStyle &style() const { return m_style; }
+    void setStyle(const TimelineViewStyle &style);
+    const TimelineViewStyle &styleValues() const { return m_style; }
 
     bool multiSelectActive() const { return m_multiSelectActive; }
     double totalTracksHeight() const { return m_totalTracksHeight; }
@@ -271,5 +271,5 @@ private:
     double m_rippleShiftDelta = 0.0;
     int m_effectDropTrack = -1;
     int m_effectDropClip = -1;
-    Style m_style;
+    TimelineViewStyle m_style;
 };

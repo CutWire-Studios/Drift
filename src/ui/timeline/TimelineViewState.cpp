@@ -37,7 +37,7 @@ void TimelineViewState::setTouchMode(bool touch)
     emit viewChanged();
 }
 
-void TimelineViewState::setStyle(const Style &style)
+void TimelineViewState::setStyle(const TimelineViewStyle &style)
 {
     if (m_style == style)
         return;

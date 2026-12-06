@@ -664,23 +664,17 @@ QVariantMap effectToMap(const drift::Effect &effect, int effectIndex, drift::Tim
 // It reads `label` and `enabled` and nothing else, so it has no use for the full map above —
 // which walks the catalog's parameter spec, stats every file-path value and builds a keyframe
 // track per parameter, once per effect, once per clip, on every edit.
-QVariantMap effectBadgeToMap(const drift::Effect &effect)
+EffectBadge effectBadge(const drift::Effect &effect)
 {
     const EffectPresetEntry *def = effectDefForId(effect.catalogId);
-    return {
-        {QStringLiteral("label"),
-         def ? def->meta.displayName : (effect.name.isEmpty() ? effect.catalogId : effect.name)},
-        {QStringLiteral("enabled"), effect.enabled},
-    };
+    return {def ? def->meta.displayName : (effect.name.isEmpty() ? effect.catalogId : effect.name),
+            effect.enabled};
 }
 
-QVariantMap audioEffectBadgeToMap(const drift::Effect &effect)
+EffectBadge audioEffectBadge(const drift::Effect &effect)
 {
     const AudioEffectEntry *def = audioEffectDefForId(effect.catalogId);
-    return {
-        {QStringLiteral("label"), def ? def->displayName : effect.name},
-        {QStringLiteral("enabled"), effect.enabled},
-    };
+    return {def ? def->displayName : effect.name, effect.enabled};
 }
 
 // Audio effects use the same per-instance shape as video effects, but read from the audio catalog.
@@ -1224,23 +1218,18 @@ TimelineClipsModel::Row AppController::clipRow(const drift::Clip &clip,
     row.fadeInHandles = handlesToVariant(clip.fadeInShape);
     row.fadeOutHandles = handlesToVariant(clip.fadeOutShape);
     for (const drift::Effect &effect : videoHost.effects)
-        row.effects.append(effectBadgeToMap(effect));
+        row.effects.append(effectBadge(effect));
     for (const drift::Effect &effect : audioHost.audioEffects)
-        row.audioEffects.append(audioEffectBadgeToMap(effect));
+        row.audioEffects.append(audioEffectBadge(effect));
     row.fadeInCurveTyped = clip.fadeInCurve;
     row.fadeInShapeTyped = clip.fadeInShape;
     row.fadeOutCurveTyped = clip.fadeOutCurve;
     row.fadeOutShapeTyped = clip.fadeOutShape;
     QStringList effectNames;
-    for (const QVariantList *list : {&row.effects, &row.audioEffects}) {
-        for (const QVariant &value : *list) {
-            const QVariantMap fx = value.toMap();
-            QString label = fx.value(QStringLiteral("label")).toString();
-            if (label.isEmpty())
-                label = tr("Effect");
-            effectNames.append(fx.value(QStringLiteral("enabled"), true).toBool()
-                                   ? label
-                                   : tr("%1 (off)").arg(label));
+    for (const QList<EffectBadge> *list : {&row.effects, &row.audioEffects}) {
+        for (const EffectBadge &fx : *list) {
+            const QString label = fx.label.isEmpty() ? tr("Effect") : fx.label;
+            effectNames.append(fx.enabled ? label : tr("%1 (off)").arg(label));
         }
     }
     row.effectsLabel = effectNames.join(QStringLiteral(" · "));
@@ -1357,7 +1346,7 @@ TimelineClipsModel::Decorations AppController::trackDecorations(const drift::Tra
             }
         }
 
-        TimelineClipsModel::TransitionRegion region;
+        TransitionRegion region;
         region.leftClip = left;
         region.rightClip = right;
         drift::TimeUs startUs = 0;

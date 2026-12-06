@@ -260,14 +260,14 @@ struct TrackerPointViewQml
 struct TimelineGapQml
 {
     Q_GADGET
-    QML_FOREIGN(TimelineClipsModel::Gap)
+    QML_FOREIGN(TimelineGap)
     QML_VALUE_TYPE(timelineGap)
 };
 
 struct TimelineTransitionRegionQml
 {
     Q_GADGET
-    QML_FOREIGN(TimelineClipsModel::TransitionRegion)
+    QML_FOREIGN(TransitionRegion)
     QML_VALUE_TYPE(timelineTransitionRegion)
 };
 
@@ -281,7 +281,14 @@ struct TimelineClipInfoQml
 struct TimelineViewStyleQml
 {
     Q_GADGET
-    QML_FOREIGN(TimelineViewState::Style)
+    QML_FOREIGN(TimelineViewStyle)
     QML_VALUE_TYPE(timelineViewStyle)
     QML_STRUCTURED_VALUE
+};
+
+struct EffectBadgeQml
+{
+    Q_GADGET
+    QML_FOREIGN(EffectBadge)
+    QML_VALUE_TYPE(effectBadge)
 };
