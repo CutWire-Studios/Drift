@@ -61,6 +61,7 @@
 #include "app/jobs/vision/TrackingValues.h"
 #include "app/editor/LoudnessOutcome.h"
 #include "app/mcp/AgentImageLog.h"
+#include "app/mcp/ToolLogEntry.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -1716,4 +1717,11 @@ struct AgentImageViewQml
     QML_FOREIGN(AgentImageView)
     QML_VALUE_TYPE(agentImageView)
     QML_STRUCTURED_VALUE
+};
+
+struct ToolLogEntryQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::mcp::ToolLogEntry)
+    QML_VALUE_TYPE(toolLogEntry)
 };

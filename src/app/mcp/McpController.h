@@ -3,6 +3,7 @@
 #include "core/base/Expected.h"
 #include "app/jobs/vision/SceneValues.h"
 #include "app/mcp/AgentImageLog.h"
+#include "app/mcp/ToolLogEntry.h"
 #include "core/effects/EffectStackStore.h"
 #include "core/project/Project.h"
 #include "engine/audio/analysis/LoudnessMeter.h"
@@ -51,7 +52,7 @@ class McpController : public QObject
     // setEnabled(false) — a manual "turn access off" — clears this, so re-enabling
     // access always starts from an explicit, un-opted-in state rather than quietly
     // carrying an old intent to auto-start past the point the user turned access off.
-    Q_PROPERTY(QVariantList toolLog READ toolLog NOTIFY toolLogChanged FINAL)
+    Q_PROPERTY(QList<drift::mcp::ToolLogEntry> toolLog READ toolLog NOTIFY toolLogChanged FINAL)
     Q_PROPERTY(AgentImageLog *imageLog READ imageLog CONSTANT FINAL)
     Q_PROPERTY(bool audioSheetBusy READ audioSheetBusy NOTIFY audioSheetChanged FINAL)
     Q_PROPERTY(QVariantMap audioSheetResult READ audioSheetResult NOTIFY audioSheetChanged FINAL)
@@ -97,7 +98,7 @@ public:
     // and starts the server itself from --mcp-port/--mcp-token/--mcp-stdio.
     Q_INVOKABLE void applyStartOnLaunch();
     QString agentGuide() const;
-    QVariantList toolLog() const { return m_toolLog; }
+    QList<drift::mcp::ToolLogEntry> toolLog() const { return m_toolLog; }
     Q_INVOKABLE void clearToolLog();
     // A call made from inside the app rather than by an agent (the command bar) goes in the same
     // log, tagged with `source`. Finished already; ids are negative so they never meet a server id.
@@ -439,7 +440,7 @@ private:
 #ifndef Q_OS_WASM
     std::unique_ptr<drift::mcp::McpServer> m_mcp;
 #endif
-    QVariantList m_toolLog;
+    QList<drift::mcp::ToolLogEntry> m_toolLog;
     int m_localCallSeq = 0;
     AgentImageLog *m_imageLog = nullptr;
     bool m_audioSheetBusy = false;

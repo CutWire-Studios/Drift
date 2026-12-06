@@ -148,14 +148,11 @@ McpController::McpController(AppController *app, QObject *parent)
     connect(m_mcp.get(), &drift::mcp::McpServer::toolCallStarted, this,
             [this](int id, const QString &tool, const QString &summary) {
                 constexpr int kMaxToolLog = 500;
-                m_toolLog.append(QVariantMap{{QStringLiteral("id"), id},
-                                             {QStringLiteral("time"), QDateTime::currentMSecsSinceEpoch()},
-                                             {QStringLiteral("tool"), tool},
-                                             {QStringLiteral("summary"), summary},
-                                             {QStringLiteral("pending"), true},
-                                             {QStringLiteral("ok"), true},
-                                             {QStringLiteral("error"), QString()},
-                                             {QStringLiteral("ms"), 0}});
+                m_toolLog.append(drift::mcp::ToolLogEntry{.id = id,
+                                                          .time = QDateTime::currentMSecsSinceEpoch(),
+                                                          .tool = tool,
+                                                          .summary = summary,
+                                                          .pending = true});
                 while (m_toolLog.size() > kMaxToolLog)
                     m_toolLog.removeFirst();
                 emit toolLogChanged();
@@ -164,14 +161,13 @@ McpController::McpController(AppController *app, QObject *parent)
     connect(m_mcp.get(), &drift::mcp::McpServer::toolCallFinished, this,
             [this](int id, bool ok, const QString &error, qint64 ms) {
                 for (int i = m_toolLog.size() - 1; i >= 0; --i) {
-                    QVariantMap entry = m_toolLog.at(i).toMap();
-                    if (entry.value(QStringLiteral("id")).toInt() != id)
+                    drift::mcp::ToolLogEntry &entry = m_toolLog[i];
+                    if (entry.id != id)
                         continue;
-                    entry[QStringLiteral("pending")] = false;
-                    entry[QStringLiteral("ok")] = ok;
-                    entry[QStringLiteral("error")] = error;
-                    entry[QStringLiteral("ms")] = ms;
-                    m_toolLog[i] = entry;
+                    entry.pending = false;
+                    entry.ok = ok;
+                    entry.error = error;
+                    entry.ms = ms;
                     emit toolLogChanged();
                     break;
                 }
@@ -205,15 +201,15 @@ void McpController::logLocalCall(const QString &source, const QString &tool, con
                       + QString::fromUtf8(QJsonDocument(args).toJson(QJsonDocument::Compact));
     if (summary.size() > 120)
         summary = summary.left(119) + QChar(0x2026);
-    m_toolLog.append(QVariantMap{{QStringLiteral("id"), --m_localCallSeq},
-                                 {QStringLiteral("time"), QDateTime::currentMSecsSinceEpoch()},
-                                 {QStringLiteral("tool"), tool},
-                                 {QStringLiteral("summary"), summary},
-                                 {QStringLiteral("source"), source},
-                                 {QStringLiteral("pending"), false},
-                                 {QStringLiteral("ok"), ok},
-                                 {QStringLiteral("error"), error},
-                                 {QStringLiteral("ms"), ms}});
+    m_toolLog.append(drift::mcp::ToolLogEntry{.id = --m_localCallSeq,
+                                              .time = QDateTime::currentMSecsSinceEpoch(),
+                                              .tool = tool,
+                                              .summary = summary,
+                                              .source = source,
+                                              .pending = false,
+                                              .ok = ok,
+                                              .error = error,
+                                              .ms = ms});
     while (m_toolLog.size() > kMaxToolLog)
         m_toolLog.removeFirst();
     emit toolLogChanged();
