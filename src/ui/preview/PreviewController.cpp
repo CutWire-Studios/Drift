@@ -1709,51 +1709,105 @@ QVariantMap PreviewController::snapResize(const QVariantMap &box, double width, 
 
 QVariantMap PreviewController::clipAtCanvasPoint(double canvasX, double canvasY, int viewport) const
 {
-    // previewClipsAtPlayhead lists the top track first, so the first hit is the one on top.
+    // The preview lists the top track first, so the first hit is on top.
     for (const QVariant &item : clipsAtPlayhead(viewport)) {
         const QVariantMap box = item.toMap();
-        // A transform layer's box is the group's frame, not something drawn: picking through it
-        // reaches the clips it moves.
-        if (box.value(QStringLiteral("kind")).toString() == QLatin1String("transform"))
-            continue;
-        // With a camera the box is already projected into canvas space by previewClipsAtPlayhead,
-        // parents and all, so the pointer is tested against those corners directly rather than
-        // being mapped back into the clip's own frame — there is no flat frame left to map into.
-        if (box.value(QStringLiteral("cameraActive")).toBool()) {
-            QPolygonF quad;
-            for (const QVariant &corner : box.value(QStringLiteral("quad")).toList())
-                quad << corner.toPointF();
-            if (quad.size() == 4 && quad.containsPoint(QPointF(canvasX, canvasY), Qt::OddEvenFill))
-                return box;
-            continue;
-        }
-        const QPointF local = mapToClipSpace(box, canvasX, canvasY);
-        const double x = box.value(QStringLiteral("x")).toDouble();
-        const double y = box.value(QStringLiteral("y")).toDouble();
-        const double w = box.value(QStringLiteral("width")).toDouble();
-        const double h = box.value(QStringLiteral("height")).toDouble();
-        const drift::ClipPose3d pose = previewBoxPose(box);
-        if (pose.isActive()) {
-            const QPolygonF quad = drift::projectedClipQuad(
-                QRectF(x, y, w, h), box.value(QStringLiteral("rotation")).toDouble(), pose,
-                QSizeF(box.value(QStringLiteral("canvasWidth")).toDouble(),
-                       box.value(QStringLiteral("canvasHeight")).toDouble()));
-            if (quad.containsPoint(local, Qt::OddEvenFill))
-                return box;
-            continue;
-        }
-        const double radians = qDegreesToRadians(box.value(QStringLiteral("rotation")).toDouble());
-        const double cx = x + w / 2.0;
-        const double cy = y + h / 2.0;
-        // Into the box's own frame: undo its rotation about its centre.
-        const double dx = local.x() - cx;
-        const double dy = local.y() - cy;
-        const double lx = dx * std::cos(-radians) - dy * std::sin(-radians);
-        const double ly = dx * std::sin(-radians) + dy * std::cos(-radians);
-        if (qAbs(lx) <= w / 2.0 && qAbs(ly) <= h / 2.0)
+        if (canvasBoxContains(box, QPointF(canvasX, canvasY)))
             return box;
     }
     return {};
+}
+
+bool PreviewController::canvasBoxContains(const QVariantMap &box, const QPointF &point) const
+{
+    // A transform-layer outline is the group's frame. Pick through it to the actual clips.
+    if (box.value(QStringLiteral("kind")).toString() == QLatin1String("transform"))
+        return false;
+    // A camera-projected box already includes its parents in canvas space.
+    if (box.value(QStringLiteral("cameraActive")).toBool()) {
+        QPolygonF quad;
+        for (const QVariant &corner : box.value(QStringLiteral("quad")).toList())
+            quad << corner.toPointF();
+        return quad.size() == 4 && quad.containsPoint(point, Qt::OddEvenFill);
+    }
+    const QPointF local = mapToClipSpace(box, point.x(), point.y());
+    const double x = box.value(QStringLiteral("x")).toDouble();
+    const double y = box.value(QStringLiteral("y")).toDouble();
+    const double w = box.value(QStringLiteral("width")).toDouble();
+    const double h = box.value(QStringLiteral("height")).toDouble();
+    const double rotation = box.value(QStringLiteral("rotation")).toDouble();
+    const drift::ClipPose3d pose = previewBoxPose(box);
+    if (pose.isActive()) {
+        const QPolygonF quad = drift::projectedClipQuad(
+            QRectF(x, y, w, h), rotation, pose,
+            QSizeF(box.value(QStringLiteral("canvasWidth")).toDouble(),
+                   box.value(QStringLiteral("canvasHeight")).toDouble()));
+        return quad.containsPoint(local, Qt::OddEvenFill);
+    }
+    // Undo rotation about the centre to test in the clip's own frame.
+    const double radians = qDegreesToRadians(rotation);
+    const double dx = local.x() - (x + w / 2.0);
+    const double dy = local.y() - (y + h / 2.0);
+    const double lx = dx * std::cos(-radians) - dy * std::sin(-radians);
+    const double ly = dx * std::sin(-radians) + dy * std::cos(-radians);
+    return qAbs(lx) <= w / 2.0 && qAbs(ly) <= h / 2.0;
+}
+
+QVariantMap PreviewController::selectCanvasClip(const QPointF &canvasPoint, int viewport,
+                                               bool additive, bool doubleTap)
+{
+    QList<QVariantMap> hits;
+    for (const QVariant &item : clipsAtPlayhead(viewport)) {
+        const QVariantMap box = item.toMap();
+        if (!m_app.trackLocked(box.value(QStringLiteral("track")).toInt())
+            && canvasBoxContains(box, canvasPoint)) {
+            hits.append(box);
+            if (additive)
+                break;
+        }
+    }
+    if (hits.isEmpty()) {
+        if (!additive)
+            m_app.clearSelection();
+        return {};
+    }
+
+    QVariantMap hit = hits.constFirst();
+    if (additive) {
+        const int track = hit.value(QStringLiteral("track")).toInt();
+        const int clip = hit.value(QStringLiteral("clip")).toInt();
+        if (m_app.selectionContains(track, clip)) {
+            QVariantList selection = m_app.selection();
+            selection.removeIf([track, clip](const QVariant &entry) {
+                const QVariantMap pair = entry.toMap();
+                return pair.value(QStringLiteral("track")).toInt() == track
+                       && pair.value(QStringLiteral("clip")).toInt() == clip;
+            });
+            m_app.setSelection(selection);
+        } else {
+            m_app.addToSelection(track, clip);
+        }
+        return hit;
+    }
+
+    const QString kind = hit.value(QStringLiteral("kind")).toString();
+    const bool editText = doubleTap && (kind == QLatin1String("text")
+                                       || kind == QLatin1String("subtitle"));
+    if (!editText) {
+        for (qsizetype i = 0; i < hits.size(); ++i) {
+            const QVariantMap &candidate = hits.at(i);
+            if (candidate.value(QStringLiteral("track")).toInt() == m_app.selectedTrack()
+                && candidate.value(QStringLiteral("clip")).toInt() == m_app.selectedClip()) {
+                hit = hits.at((i + 1) % hits.size());
+                break;
+            }
+        }
+    }
+
+    m_app.selectClip(hit.value(QStringLiteral("track")).toInt(),
+                     hit.value(QStringLiteral("clip")).toInt());
+    hit.insert(QStringLiteral("editText"), editText);
+    return hit;
 }
 
 QVariantMap PreviewController::planDrop(const QString &kind, const QString &payload,

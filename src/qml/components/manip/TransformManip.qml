@@ -576,6 +576,43 @@ ManipOverlay {
         }
     }
 
+    // Watch the whole preview, including the space around the canvas. A drag cancels the tap.
+    TapHandler {
+        id: canvasTap
+        enabled: !root.mode3d && !root.interacting
+        acceptedButtons: Qt.LeftButton
+        gesturePolicy: TapHandler.DragThreshold
+        property int pressMods: 0
+
+        onPressedChanged: {
+            if (pressed)
+                pressMods = point.modifiers
+        }
+        onTapped: (eventPoint) => {
+            const additive = (pressMods & (Qt.ShiftModifier | Qt.ControlModifier)) !== 0
+                             || root.addToSelection
+            const scenePoint = eventPoint.scenePosition
+            const p = stage.mapFromItem(null, scenePoint.x, scenePoint.y)
+            if (!stage.contains(p) || root.overlayClips.length === 0) {
+                if (!additive)
+                    EditorState.clearSelection()
+                return
+            }
+            const c = root.overlayClips[0]
+            const canvasPoint = Qt.point(p.x * c.canvasWidth / Math.max(1, stage.width),
+                                         p.y * c.canvasHeight / Math.max(1, stage.height))
+            const hit = EditorState.preview.selectCanvasClip(canvasPoint, root.viewport,
+                                                             additive, tapCount === 2)
+            if (hit.track === undefined)
+                return
+            root.forceActiveFocus()
+            if (!additive)
+                Haptics.select()
+            if (hit.editText)
+                root.textEditRequested(hit.track, hit.clip)
+        }
+    }
+
     // The canvas rect, inside a viewport-sized root: grips and handles of a clip that runs past an
     // edge stay inside the root, and so inside the area that takes the pointer.
     Item {

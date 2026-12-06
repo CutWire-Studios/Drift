@@ -633,6 +633,7 @@ Item {
 
     TapHandler {
         id: boxTap
+        enabled: handle.manip.mode3d
         property int pressMods: 0
         onPressedChanged: {
             if (pressed)
@@ -661,8 +662,6 @@ Item {
             }
             EditorState.selectClip(handle.box.track, handle.box.clip)
             Haptics.select()
-            if (tapCount === 2 && handle.isText && !handle.manip.mode3d)
-                handle.manip.textEditRequested(handle.box.track, handle.box.clip)
         }
     }
 

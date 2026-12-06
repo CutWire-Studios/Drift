@@ -304,6 +304,9 @@ public:
     Q_INVOKABLE QVariantList clipsAtPlayhead(int viewport = 0) const;
     // Topmost visible clip under a canvas point at the playhead, rotation-aware; empty if none.
     Q_INVOKABLE QVariantMap clipAtCanvasPoint(double canvasX, double canvasY, int viewport = 0) const;
+    // A plain tap advances from the selected hit, or selects the frontmost hit.
+    Q_INVOKABLE QVariantMap selectCanvasClip(const QPointF &canvasPoint, int viewport,
+                                             bool additive, bool doubleTap);
     // Canvas px ↔ the box's own (child) canvas px, through its parent.
     Q_INVOKABLE QPointF mapToClipSpace(const QVariantMap &box, double x, double y) const;
     Q_INVOKABLE QPointF mapFromClipSpace(const QVariantMap &box, double x, double y) const;
@@ -373,6 +376,8 @@ signals:
     void handlesVisibleChanged();
 
 private:
+    bool canvasBoxContains(const QVariantMap &box, const QPointF &point) const;
+
     // The scene camera at the playhead in canvas pixels (renderScale 1, which is the space the
     // overlay measures in). `active` reports whether a camera clip covers the playhead at all;
     // when it does not, the camera comes back at rest and every caller keeps its old path.
