@@ -2575,7 +2575,7 @@ void EditorStateTest::legacyPlainRecoveryFileStillRestores()
 
     AppController reopened(&library);
     QVERIFY(reopened.projectFile()->recoveryAvailable());
-    QCOMPARE(reopened.projectFile()->recoveryInfo().value(QStringLiteral("projectName")).toString(),
+    QCOMPARE(reopened.projectFile()->recoveryInfo().projectName,
              QStringLiteral("Legacy"));
     reopened.projectFile()->restoreAutosave();
     QTRY_VERIFY(!reopened.projectFile()->projectLoadPending());
@@ -4430,9 +4430,9 @@ void EditorStateTest::packagedProjectCarriesDerivedArtifacts()
     // the load reports in.
     QTRY_COMPARE_WITH_TIMEOUT(state.lastMessage(), QStringLiteral("Project loaded"), 30000);
 
-    QCOMPARE(state.projectFile()->projectMetadata().value(QStringLiteral("title")).toString(),
+    QCOMPARE(state.projectFile()->projectMetadata().title,
              QStringLiteral("Packaged"));
-    QCOMPARE(state.projectFile()->projectMetadata().value(QStringLiteral("author")).toString(),
+    QCOMPARE(state.projectFile()->projectMetadata().author,
              QStringLiteral("Ada"));
 
     const QList<drift::LaneMask> masks = drift::laneMasksAt(*state.project(), 0, 0, state.project()->tracks().at(0).clips.at(0).id);
@@ -4503,7 +4503,7 @@ void EditorStateTest::saveProjectAsDuplicatesProject()
     QVERIFY(state.project()->id() != originalId);
     // Title follows the file name, so the header stops naming the project it came from.
     QCOMPARE(state.projectFile()->projectName(), QStringLiteral("wedding-short"));
-    QCOMPARE(state.projectFile()->projectMetadata().value(QStringLiteral("author")).toString(),
+    QCOMPARE(state.projectFile()->projectMetadata().author,
              QStringLiteral("Ada"));
 
     // The whole point: the file it was copied from is byte-for-byte what it was.
@@ -4569,9 +4569,9 @@ void EditorStateTest::projectJsonExportImportRoundTrip()
     state.projectFile()->loadProjectJson(QUrl::fromLocalFile(jsonPath));
     QTRY_VERIFY(!state.projectFile()->projectLoadPending());
     QCOMPARE(state.lastMessage(), QStringLiteral("Project JSON loaded"));
-    QCOMPARE(state.projectFile()->projectMetadata().value(QStringLiteral("title")).toString(),
+    QCOMPARE(state.projectFile()->projectMetadata().title,
              QStringLiteral("FromJson"));
-    QCOMPARE(state.projectFile()->projectMetadata().value(QStringLiteral("author")).toString(),
+    QCOMPARE(state.projectFile()->projectMetadata().author,
              QStringLiteral("Ada"));
     QCOMPARE(state.tracks().size(), 2);
     QVERIFY(state.trackMuted(0));
@@ -4586,7 +4586,7 @@ void EditorStateTest::projectJsonExportImportRoundTrip()
     state.projectFile()->loadProject(QUrl::fromLocalFile(jsonPath));
     QTRY_VERIFY(!state.projectFile()->projectLoadPending());
     QCOMPARE(state.lastMessage(), QStringLiteral("Project JSON loaded"));
-    QCOMPARE(state.projectFile()->projectMetadata().value(QStringLiteral("title")).toString(),
+    QCOMPARE(state.projectFile()->projectMetadata().title,
              QStringLiteral("FromJson"));
     QVERIFY(state.projectFile()->currentProjectPath().isEmpty());
     QVERIFY(state.projectFile()->hasUnsavedChanges());
@@ -5825,7 +5825,7 @@ void EditorStateTest::newProjectClearsEverything()
     QVERIFY(state.project()->assets().isEmpty());
     QVERIFY(state.project()->assetOrder().isEmpty());
     QCOMPARE(state.projectFile()->projectName(), QStringLiteral("Untitled Project"));
-    QCOMPARE(state.projectFile()->projectMetadata().value(QStringLiteral("description")).toString(), QString());
+    QCOMPARE(state.projectFile()->projectMetadata().description, QString());
     QCOMPARE(state.bookmarks().size(), 0);
     QVERIFY(!state.workAreaActive());
     QCOMPARE(state.projectFile()->projectWidth(), 1920);

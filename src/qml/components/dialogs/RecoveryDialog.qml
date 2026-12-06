@@ -19,7 +19,7 @@ ThemedDialog {
     // leaving this startup-blocking modal mouse-only.
     closePolicy: Popup.NoAutoClose
 
-    readonly property var info: EditorState.projectFile.recoveryInfo
+    readonly property recoveryInfo info: EditorState.projectFile.recoveryInfo
 
     onAccepted: EditorState.projectFile.restoreAutosave()
     onRejected: EditorState.projectFile.discardAutosave()
@@ -54,17 +54,15 @@ ThemedDialog {
                     width: parent.width
                     tone: "default"
                     size: "base"
-                    text: (root.info && root.info.projectName && root.info.projectName.length > 0)
-                          ? root.info.projectName
-                          : qsTr("Untitled project")
+                    text: root.info.projectName !== "" ? root.info.projectName : qsTr("Untitled project")
                 }
 
                 ThemedLabel {
                     width: parent.width
                     size: "sm"
                     tone: "muted"
-                    visible: !!(root.info && root.info.savedAt && root.info.savedAt.length > 0)
-                    text: qsTr("Auto-saved: %1").arg(root.info ? root.info.savedAt : "")
+                    visible: root.info.savedAt.length > 0
+                    text: qsTr("Auto-saved: %1").arg(root.info.savedAt)
                 }
 
                 ThemedLabel {
@@ -76,8 +74,8 @@ ThemedDialog {
                     // Capped so a deep path cannot grow the dialog off-screen.
                     maximumLineCount: 2
                     elide: Text.ElideMiddle
-                    visible: !!(root.info && root.info.originalPath && root.info.originalPath.length > 0)
-                    text: (root.info && root.info.originalPath) || ""
+                    visible: root.info.originalPath.length > 0
+                    text: root.info.originalPath
 
                     HoverHandler { id: pathHover }
 

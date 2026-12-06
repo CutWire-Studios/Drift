@@ -5,6 +5,7 @@
 #include "core/project/media/ImageSequence.h"
 #include "core/project/ProjectDiff.h"
 #include "app/editor/ProjectFileController.h"
+#include "app/mcp/GadgetJson.h"
 #include "app/jobs/vision/SceneDetectController.h"
 
 #include "app/mcp/tools/McpCatalog.h"
@@ -1001,7 +1002,7 @@ QJsonObject McpController::inspect(const InspectOptions &options) const
         {QStringLiteral("assets"), assets},
         {QStringLiteral("path"), m_app->projectFile()->currentProjectPath()},
         {QStringLiteral("dirty"), m_app->projectFile()->hasUnsavedChanges()},
-        {QStringLiteral("background"), QJsonObject::fromVariantMap(m_app->projectFile()->background())},
+        {QStringLiteral("background"), drift::mcp::gadgetToJson(m_app->projectFile()->background())},
         {QStringLiteral("export"),
          QJsonObject{{QStringLiteral("active"), m_app->m_exportInProgress},
                      {QStringLiteral("progress"), m_app->m_exportProgress}}},

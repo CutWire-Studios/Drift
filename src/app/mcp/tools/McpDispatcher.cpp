@@ -2862,7 +2862,7 @@ QJsonObject McpDispatcher::opSetProjectSetup(const QJsonObject &args)
 
 QJsonObject McpDispatcher::opSetBackground(const QJsonObject &args)
 {
-    QVariantMap patch;
+    QJsonObject patch;
     if (args.contains(QStringLiteral("kind")))
         patch.insert(QStringLiteral("kind"), args.value(QStringLiteral("kind")).toString());
     if (args.contains(QStringLiteral("color")))
@@ -2871,22 +2871,22 @@ QJsonObject McpDispatcher::opSetBackground(const QJsonObject &args)
         patch.insert(QStringLiteral("blurStrength"), jsonNumber(args.value(QStringLiteral("blurStrength")), 0));
     if (patch.isEmpty())
         return err("bad_args", QStringLiteral("At least one of kind, color, blurStrength required"));
-    m_controller->projectFile()->setBackground(patch);
-    return ok(QJsonObject::fromVariantMap(m_controller->projectFile()->background()));
+    drift::ProjectBackground background = m_controller->projectFile()->background();
+    drift::mcp::gadgetPatchFromJson(&drift::ProjectBackground::staticMetaObject, &background, patch);
+    m_controller->projectFile()->setBackground(background);
+    return ok(drift::mcp::gadgetToJson(m_controller->projectFile()->background()));
 }
 
 QJsonObject McpDispatcher::opSetMetadata(const QJsonObject &args)
 {
-    const QVariantMap current = m_controller->projectFile()->projectMetadata();
+    const drift::ProjectMetadata current = m_controller->projectFile()->projectMetadata();
     const QString title =
-        args.contains(QStringLiteral("title")) ? args.value(QStringLiteral("title")).toString()
-                                               : current.value(QStringLiteral("title")).toString();
+        args.contains(QStringLiteral("title")) ? args.value(QStringLiteral("title")).toString() : current.title;
     const QString author =
-        args.contains(QStringLiteral("author")) ? args.value(QStringLiteral("author")).toString()
-                                               : current.value(QStringLiteral("author")).toString();
+        args.contains(QStringLiteral("author")) ? args.value(QStringLiteral("author")).toString() : current.author;
     const QString description = args.contains(QStringLiteral("description"))
                                     ? args.value(QStringLiteral("description")).toString()
-                                    : current.value(QStringLiteral("description")).toString();
+                                    : current.description;
     m_controller->projectFile()->setProjectMetadata(title, author, description);
     return ok({{QStringLiteral("title"), title},
                {QStringLiteral("author"), author},

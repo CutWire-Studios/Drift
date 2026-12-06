@@ -9,6 +9,7 @@
 
 #include <limits>
 #include <QAtomicInt>
+#include <QDateTime>
 #include <QFuture>
 #include <QHash>
 #include <QList>
@@ -29,6 +30,55 @@ class QTimer;
 class AppController;
 class ProjectFolderController;
 
+namespace drift {
+
+// Whole-value views QML reads and writes. String fields keep the form the MCP JSON has always used.
+struct ProjectBackground
+{
+    Q_GADGET
+    Q_PROPERTY(QString kind MEMBER kind FINAL)
+    Q_PROPERTY(QString color MEMBER color FINAL)
+    Q_PROPERTY(double blurStrength MEMBER blurStrength FINAL)
+public:
+    QString kind;
+    QString color;
+    double blurStrength = 0.0;
+    bool operator==(const ProjectBackground &) const = default;
+};
+
+struct ProjectMetadata
+{
+    Q_GADGET
+    Q_PROPERTY(QString title MEMBER title FINAL)
+    Q_PROPERTY(QString author MEMBER author FINAL)
+    Q_PROPERTY(QString description MEMBER description FINAL)
+    Q_PROPERTY(QDateTime createdAt MEMBER createdAt FINAL)
+    Q_PROPERTY(QDateTime modifiedAt MEMBER modifiedAt FINAL)
+public:
+    QString title;
+    QString author;
+    QString description;
+    QDateTime createdAt;
+    QDateTime modifiedAt;
+    bool operator==(const ProjectMetadata &) const = default;
+};
+
+// Empty when no autosave is waiting.
+struct RecoveryInfo
+{
+    Q_GADGET
+    Q_PROPERTY(QString originalPath MEMBER originalPath FINAL)
+    Q_PROPERTY(QString projectName MEMBER projectName FINAL)
+    Q_PROPERTY(QString savedAt MEMBER savedAt FINAL)
+public:
+    QString originalPath;
+    QString projectName;
+    QString savedAt;
+    bool operator==(const RecoveryInfo &) const = default;
+};
+
+} // namespace drift
+
 // Project-file lifecycle and project setup: save, load, packaging, collect-media,
 // autosave and the startup queue. Reached from QML as EditorState.projectFile.
 // Document ↔ JSON conversion stays on AppController; this class calls it through m_app.
@@ -39,9 +89,9 @@ class ProjectFileController : public QObject
     friend class EditorStateTest;
     friend class ProjectFolderController;
 
-    Q_PROPERTY(QVariantMap background READ background NOTIFY backgroundChanged FINAL)
+    Q_PROPERTY(drift::ProjectBackground background READ background NOTIFY backgroundChanged FINAL)
     Q_PROPERTY(QString projectName READ projectName WRITE setProjectName NOTIFY projectNameChanged FINAL)
-    Q_PROPERTY(QVariantMap projectMetadata READ projectMetadata NOTIFY projectMetadataChanged FINAL)
+    Q_PROPERTY(drift::ProjectMetadata projectMetadata READ projectMetadata NOTIFY projectMetadataChanged FINAL)
     Q_PROPERTY(bool packaging READ packaging NOTIFY packagingChanged FINAL)
     Q_PROPERTY(double packageProgress READ packageProgress NOTIFY packageProgressChanged FINAL)
     Q_PROPERTY(bool collectingMedia READ collectingMedia NOTIFY collectingMediaChanged FINAL)
@@ -57,7 +107,7 @@ class ProjectFileController : public QObject
     Q_PROPERTY(bool hasUnsavedChanges READ hasUnsavedChanges NOTIFY dirtyChanged FINAL)
     Q_PROPERTY(QString currentProjectPath READ currentProjectPath NOTIFY currentProjectPathChanged FINAL)
     Q_PROPERTY(bool recoveryAvailable READ recoveryAvailable NOTIFY recoveryChanged FINAL)
-    Q_PROPERTY(QVariantMap recoveryInfo READ recoveryInfo NOTIFY recoveryChanged FINAL)
+    Q_PROPERTY(drift::RecoveryInfo recoveryInfo READ recoveryInfo NOTIFY recoveryChanged FINAL)
     Q_PROPERTY(QVariantList recentProjects READ recentProjects NOTIFY recentProjectsChanged FINAL)
     // An instance an agent launched next to the user's editor (--isolated-session). It must
     // not restore or prompt for the user's last session, and must leave the per-user state
@@ -71,12 +121,12 @@ public:
     explicit ProjectFileController(AppController *app, QObject *parent = nullptr);
     ~ProjectFileController() override;
 
-    QVariantMap background() const;
-    Q_INVOKABLE void setBackground(const QVariantMap &background);
+    drift::ProjectBackground background() const;
+    Q_INVOKABLE void setBackground(const drift::ProjectBackground &background);
 
     QString projectName() const;
     Q_INVOKABLE void setProjectName(const QString &name);
-    QVariantMap projectMetadata() const;
+    drift::ProjectMetadata projectMetadata() const;
     Q_INVOKABLE void setProjectMetadata(const QString &title, const QString &author,
                                         const QString &description);
 
@@ -99,7 +149,7 @@ public:
     const drift::Project &savedProject() const { return *m_savedProject; }
     QString currentProjectPath() const { return m_currentProjectPath; }
     bool recoveryAvailable() const { return m_recoveryAvailable; }
-    QVariantMap recoveryInfo() const { return m_recoveryInfo; }
+    drift::RecoveryInfo recoveryInfo() const { return m_recoveryInfo; }
     QVariantList recentProjects() const;
 
     ProjectFolderController *folder() const { return m_folder; }
@@ -379,7 +429,7 @@ private:
     QFuture<QString> m_recoveryWrite;
     quint64 m_recoveryGeneration = 0;
     bool m_recoveryAvailable = false;
-    QVariantMap m_recoveryInfo;
+    drift::RecoveryInfo m_recoveryInfo;
     QUrl m_pendingStartupProject;
     QUrl m_lastExternalProject;
     bool m_uiReady = false;

@@ -343,14 +343,14 @@ void ProjectFileController::setProjectName(const QString &name)
     emit projectMetadataChanged();
 }
 
-QVariantMap ProjectFileController::projectMetadata() const
+drift::ProjectMetadata ProjectFileController::projectMetadata() const
 {
-    return QVariantMap{
-        {QStringLiteral("title"), m_app->m_project.name()},
-        {QStringLiteral("author"), m_app->m_project.author()},
-        {QStringLiteral("description"), m_app->m_project.description()},
-        {QStringLiteral("createdAt"), m_app->m_project.createdAt().toLocalTime()},
-        {QStringLiteral("modifiedAt"), m_app->m_project.modifiedAt().toLocalTime()},
+    return drift::ProjectMetadata{
+        .title = m_app->m_project.name(),
+        .author = m_app->m_project.author(),
+        .description = m_app->m_project.description(),
+        .createdAt = m_app->m_project.createdAt().toLocalTime(),
+        .modifiedAt = m_app->m_project.modifiedAt().toLocalTime(),
     };
 }
 
@@ -471,29 +471,26 @@ void ProjectFileController::setProjectSetup(int width, int height, int fps)
         m_app->m_playback.syncDisplayCadence();
 }
 
-QVariantMap ProjectFileController::background() const
+drift::ProjectBackground ProjectFileController::background() const
 {
     const drift::Background &bg = m_app->m_project.background();
-    QVariantMap map;
-    map.insert(QStringLiteral("kind"), drift::backgroundKindToString(bg.kind));
-    map.insert(QStringLiteral("color"), bg.color.name(QColor::HexArgb));
-    map.insert(QStringLiteral("blurStrength"), bg.blurStrength);
-    return map;
+    return drift::ProjectBackground{
+        .kind = drift::backgroundKindToString(bg.kind),
+        .color = bg.color.name(QColor::HexArgb),
+        .blurStrength = bg.blurStrength,
+    };
 }
 
-void ProjectFileController::setBackground(const QVariantMap &background)
+// Whole value: the caller starts from background() and changes what it means to, as the MCP
+// patch does. An unparsable colour keeps the current one.
+void ProjectFileController::setBackground(const drift::ProjectBackground &background)
 {
     drift::Background bg = m_app->m_project.background();
-    if (background.contains(QStringLiteral("kind"))) {
-        bg.kind = drift::backgroundKindFromString(background.value(QStringLiteral("kind")).toString());
-    }
-    if (background.contains(QStringLiteral("color"))) {
-        const QColor color(background.value(QStringLiteral("color")).toString());
-        if (color.isValid())
-            bg.color = color;
-    }
-    if (background.contains(QStringLiteral("blurStrength")))
-        bg.blurStrength = qBound(0.0, background.value(QStringLiteral("blurStrength")).toDouble(), 200.0);
+    bg.kind = drift::backgroundKindFromString(background.kind);
+    const QColor color(background.color);
+    if (color.isValid())
+        bg.color = color;
+    bg.blurStrength = qBound(0.0, background.blurStrength, 200.0);
 
     const drift::Background &current = m_app->m_project.background();
     if (current.kind == bg.kind && current.color == bg.color
@@ -1371,7 +1368,7 @@ void ProjectFileController::finishLoad(int generation, const QUrl &url,
         setCurrentProjectPath(result->originalPath);
         setDirty(true);
         m_recoveryAvailable = false;
-        m_recoveryInfo.clear();
+        m_recoveryInfo = {};
         emit recoveryChanged();
         m_app->setProjectLayoutChosen(true);
         const QString message = tr("Recovered unsaved work");
@@ -2361,7 +2358,7 @@ void ProjectFileController::deleteRecoveryFile()
         QFile::remove(path);
     if (m_recoveryAvailable) {
         m_recoveryAvailable = false;
-        m_recoveryInfo.clear();
+        m_recoveryInfo = {};
         emit recoveryChanged();
     }
 }
@@ -2376,10 +2373,10 @@ void ProjectFileController::detectRecoveryFile()
 
     const QJsonObject root = QJsonDocument::fromJson(readRecoveryJson(path).value_or(QByteArray())).object();
     const QJsonObject meta = root.value(QStringLiteral("__recovery")).toObject();
-    m_recoveryInfo = QVariantMap{
-        {QStringLiteral("originalPath"), meta.value(QStringLiteral("originalPath")).toString()},
-        {QStringLiteral("projectName"), meta.value(QStringLiteral("projectName")).toString()},
-        {QStringLiteral("savedAt"), meta.value(QStringLiteral("savedAt")).toString()},
+    m_recoveryInfo = drift::RecoveryInfo{
+        .originalPath = meta.value(QStringLiteral("originalPath")).toString(),
+        .projectName = meta.value(QStringLiteral("projectName")).toString(),
+        .savedAt = meta.value(QStringLiteral("savedAt")).toString(),
     };
     m_recoveryAvailable = true;
     emit recoveryChanged();
@@ -2398,7 +2395,7 @@ void ProjectFileController::restoreAutosave()
         return;
     }
 
-    const QString originalPath = m_recoveryInfo.value(QStringLiteral("originalPath")).toString();
+    const QString originalPath = m_recoveryInfo.originalPath;
     const int generation = ++m_loadGeneration;
     (void)QtConcurrent::run([this, path, originalPath, generation]() {
         auto result = std::make_shared<LoadResult>();
@@ -2428,7 +2425,7 @@ void ProjectFileController::setIsolatedSession(bool isolated)
     // instance must not offer it.
     if (isolated && m_recoveryAvailable) {
         m_recoveryAvailable = false;
-        m_recoveryInfo.clear();
+        m_recoveryInfo = {};
         emit recoveryChanged();
     }
 }

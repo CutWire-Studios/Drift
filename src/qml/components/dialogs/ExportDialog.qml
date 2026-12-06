@@ -251,7 +251,7 @@ ThemedDialog {
         exportWorkAreaOnly = EditorState.workAreaActive
                 && (remembered.exportWorkAreaOnly === true)
 
-        var meta = EditorState.projectFile.projectMetadata || {}
+        var meta = EditorState.projectFile.projectMetadata
         tagTitleField.text = meta.title || EditorState.projectFile.projectName || ""
         tagArtistField.text = meta.author || ""
         tagAlbumField.text = ""
