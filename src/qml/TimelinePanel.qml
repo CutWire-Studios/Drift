@@ -896,7 +896,7 @@ PanelFrame {
                 onPlaced()
         }
 
-        if (ShellBridge.main && ShellBridge.main.configureAndAddAsset)
+        if (ShellBridge.main)
             ShellBridge.main.configureAndAddAsset(assetIndex, runAdd)
         else
             runAdd()

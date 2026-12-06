@@ -69,7 +69,7 @@ Item {
                 onFinished(result.accepted)
         }
         // Media goes through the same import checks a timeline drop does.
-        if (kind === "media" && ShellBridge.main && ShellBridge.main.configureAndAddAsset)
+        if (kind === "media" && ShellBridge.main)
             ShellBridge.main.configureAndAddAsset(Number(payload), run)
         else
             run()

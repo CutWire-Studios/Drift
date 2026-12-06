@@ -6,7 +6,7 @@ import Drift
 
 Platform.MenuBar {
     id: menuBar
-    property ApplicationWindow appWindow
+    property EditorWindow appWindow
     property var header
     property var assets
     window: menuBar.appWindow

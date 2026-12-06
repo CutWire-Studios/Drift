@@ -91,7 +91,7 @@ PanelFrame {
         // (resolution/orientation) — same flow as dragging onto the timeline (see
         // TimelinePanel.qml/AndroidTimeline.qml). For a multi-selection, offer it from the
         // first asset that actually needs it, not always assetIds[0].
-        if (!ShellBridge.main || !ShellBridge.main.configureAndAddAsset) {
+        if (!ShellBridge.main) {
             runAdd()
             return
         }
@@ -1344,7 +1344,7 @@ PanelFrame {
                         importing: root.importing
                         assetVisibleFn: function(kind) { return root.assetVisible(kind) }
                         onPreviewRequested: (assetIndex) => {
-                            if (ShellBridge.main && ShellBridge.main.openMediaPreview)
+                            if (ShellBridge.main)
                                 ShellBridge.main.openMediaPreview(assetIndex)
                         }
                         onAddToTimelineRequested: (assetIds) => root.requestAddToTimeline(assetIds)

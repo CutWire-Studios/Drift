@@ -2807,6 +2807,8 @@ qt_add_qml_module(drift
         src/qml/components/controls/ThemedLabel.qml
         src/qml/components/controls/ThemedDialog.qml
         src/qml/components/shell/ToolWindow.qml
+        src/qml/components/shell/AppWindow.qml
+        src/qml/components/shell/EditorWindow.qml
         src/qml/components/shell/LazyLoader.qml
         src/qml/components/android/AndroidLifecycle.qml
         src/qml/components/dialogs/AccelerationFailedDialog.qml

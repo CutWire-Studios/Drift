@@ -82,7 +82,7 @@ ThemedContextMenu {
     }
 
     ThemedMenuItem {
-        visible: !!ShellBridge.main && !!ShellBridge.main.openMarketplace
+        visible: !!ShellBridge.main
         height: visible ? implicitHeight : 0
         text: qsTr("Browse Marketplace…")
         icon.name: Theme.icons.store

@@ -3,15 +3,15 @@ import QtQuick.Controls.Basic
 import QtQuick.Window
 import Drift
 
-ApplicationWindow {
+EditorWindow {
     id: window
     property alias editorHeader: workspace.editorHeader
     // Null until a layout puts the panel in play; the pool creates panels on demand.
-    readonly property var assetsPanel: workspace.pool.assetsPanel
+    assetsPanel: workspace.pool.assetsPanel
     readonly property var previewPanel: workspace.pool.previewPanel
     readonly property var propertiesPanel: workspace.pool.propertiesPanel
-    readonly property var timelinePanel: workspace.pool.timelinePanel
-    readonly property var panelPool: workspace.pool
+    timelinePanel: workspace.pool.timelinePanel
+    panelPool: workspace.pool
     property alias androidMediaPreviewLoader: mediaPreviewHost.loader
 
     // Qt creates some chrome itself — most visibly the Undo/Cut/Copy/Paste menu on every
@@ -87,18 +87,6 @@ ApplicationWindow {
     // Set true after the unsaved prompt resolves so onClosing can finish quit.
     property bool forceClose: false
 
-    // How many Overlay-hosted dialogs/tool windows are open. Touch only: PointerHandlers on
-    // the editor hit-test their parent bounds, not z-order, so a finger on empty dialog chrome
-    // would still reach the timeline; this count drives a guard over the page.
-    property int overlayModalCount: 0
-
-    function pushOverlayModal() {
-        overlayModalCount++
-    }
-
-    function popOverlayModal() {
-        overlayModalCount = Math.max(0, overlayModalCount - 1)
-    }
     property bool manualUpdateCheck: false
 
     // On macOS, instantiate a native MenuBar via Qt.labs.platform.
@@ -257,16 +245,12 @@ ApplicationWindow {
     // Fullscreen preview: the window goes fullscreen *and* every panel around the
     // preview collapses, so the video actually fills the display. Toggling the
     // window alone just scaled the same three-pane layout up.
-    property bool previewFullscreen: false
-    // The window that went fullscreen: the one holding the preview, which may be a secondary
-    // workspace window.
-    property var fullscreenWindow: null
-    readonly property bool mainPreviewFullscreen: previewFullscreen && fullscreenWindow === window
+    mainPreviewFullscreen: previewFullscreen && fullscreenWindow === window
     // Restoring to Windowed unconditionally would silently un-maximize a window
     // that was maximized before going fullscreen.
     property int _preFullscreenVisibility: Window.Windowed
 
-    function togglePreviewFullscreen() {
+    function togglePreviewFullscreen(): void {
         if (previewFullscreen) {
             const target = fullscreenWindow ?? window
             previewFullscreen = false
@@ -352,7 +336,7 @@ ApplicationWindow {
 
     // The workspace actually on screen: the active one, or its portrait alternative when
     // the layout preference (or the canvas, in auto) asks for portrait.
-    readonly property string effectiveWorkspaceId: {
+    effectiveWorkspaceId: {
         Workspaces.workspaces
         const active = Workspaces.activeId
         const alternative = Workspaces.workspace(active).portraitAlternative
@@ -364,7 +348,7 @@ ApplicationWindow {
     readonly property bool portraitWorkspace: window.effectiveWorkspaceId !== Workspaces.activeId
                                               || window.effectiveWorkspaceId === "edit-portrait"
 
-    function configureAndAddAsset(assetIndex, runner) {
+    function configureAndAddAsset(assetIndex: int, runner: var): void {
         if (!EditorState.shouldConfigureProjectForAsset(assetIndex)) {
             runner()
             return
@@ -379,15 +363,9 @@ ApplicationWindow {
     // matching projectLayoutChosen itself.
     property bool layoutPromptDismissed: false
 
-    // True only during the startup window where continueStartupAfterLanguage() has
-    // decided to ask which project to open, rather than settle on one itself — and on
-    // first launch, behind the language chooser that runs before it. Cleared for good
-    // once that choice is made.
-    property bool showStartScreen: false
-
     // Header Extras icon pulses while true; never auto-opens a dialog.
     property string addonAttentionTarget: ""
-    readonly property bool addonAttentionNeeded: addonAttentionTarget !== ""
+    addonAttentionNeeded: addonAttentionTarget !== ""
 
     function promptLanguageChooserIfNeeded() {
         if (!EditorState.preferences.needsUiLanguagePrompt)
@@ -436,7 +414,7 @@ ApplicationWindow {
     }
 
     // Settings / header: reopen platform layout picker anytime.
-    function openLayoutChooser() {
+    function openLayoutChooser(): void {
         layoutChooserDialogLoader.ensure().openFromSettings()
     }
 
@@ -447,7 +425,7 @@ ApplicationWindow {
         }
     }
 
-    function openBeatCut(track, clip) {
+    function openBeatCut(track: int, clip: int): void {
         beatCutDialogLoader.ensure().openFor(track, clip)
     }
 
@@ -752,8 +730,6 @@ ApplicationWindow {
         }
     }
 
-    property var mediaPreviewPage: null
-
     LazyLoader {
         id: mediaPreviewWindowLoader
         sourceComponent: Component {
@@ -762,11 +738,11 @@ ApplicationWindow {
     }
 
     // Opened from the clip inspector; a window rather than a dialog so the timeline stays visible.
-    function openSegmentation(track, clip, startSeconds, durationSeconds) {
+    function openSegmentation(track: int, clip: int, startSeconds: real, durationSeconds: real): void {
         segmentationWindowLoader.ensure().openFor(track, clip, startSeconds, durationSeconds)
     }
 
-    function openDenoise(track, clip, durationSeconds) {
+    function openDenoise(track: int, clip: int, durationSeconds: real): void {
         if (workspace.pool.denoiseInLayout && !denoiseWindowLoader.shown) {
             workspace.pool.panel("denoise").parent?.parent?.activate?.("denoise")
             const panel = workspace.pool.denoisePanel
@@ -778,13 +754,13 @@ ApplicationWindow {
         denoiseWindowLoader.ensure().openFor(track, clip, durationSeconds)
     }
 
-    function openRestore(track, clip) {
+    function openRestore(track: int, clip: int): void {
         const w = restoreWindowLoader.ensure()
         w.host = window
         w.openFor(track, clip)
     }
 
-    function openRestoreAsset(assetId) {
+    function openRestoreAsset(assetId: string): void {
         if (workspace.pool.sourceLabShown) {
             EditorState.sourceLab.load(assetId)
             return
@@ -794,21 +770,21 @@ ApplicationWindow {
         w.openForAsset(assetId)
     }
 
-    function openSpeedCurve(track, clip) {
+    function openSpeedCurve(track: int, clip: int): void {
         speedCurveWindowLoader.ensure().openFor(track, clip)
     }
 
-    function openFadeCurve(track, clip, edge, target) {
+    function openFadeCurve(track: int, clip: int, edge: string, target: string): void {
         fadeCurveWindowLoader.ensure().openFor(track, clip, edge || "in", target || "fade")
     }
 
-    function openTransitionCurve(track, transitionId) {
+    function openTransitionCurve(track: int, transitionId: string): void {
         fadeCurveWindowLoader.ensure().openForTransition(track, transitionId)
     }
 
-    readonly property bool mediaPreviewWindowOpen: mediaPreviewWindowLoader.shown
+    mediaPreviewWindowOpen: mediaPreviewWindowLoader.shown
 
-    function openMediaPreview(assetIndex) {
+    function openMediaPreview(assetIndex: int): void {
         if (workspace.pool.sourceLabShown) {
             EditorState.sourceLab.load(AssetLibrary.assetIdAt(assetIndex))
             return
@@ -818,7 +794,7 @@ ApplicationWindow {
             if (window.mediaPreviewPage)
                 return
             androidMediaPreviewLoader.active = true
-            window.mediaPreviewPage = androidMediaPreviewLoader.item
+            window.mediaPreviewPage = androidMediaPreviewLoader.item as AndroidMediaPreview
             window.mediaPreviewPage.openFor(assetIndex)
             return
         }
@@ -830,7 +806,7 @@ ApplicationWindow {
         mediaPreviewWindowLoader.ensure().openFor(assetIndex)
     }
 
-    function openCrop(track, clip) {
+    function openCrop(track: int, clip: int): void {
         if (workspace.pool.sourceLabShown) {
             EditorState.sourceLab.load(EditorState.clipAt(track, clip).assetId ?? "")
             return
@@ -840,7 +816,7 @@ ApplicationWindow {
             if (window.mediaPreviewPage)
                 return
             androidMediaPreviewLoader.active = true
-            window.mediaPreviewPage = androidMediaPreviewLoader.item
+            window.mediaPreviewPage = androidMediaPreviewLoader.item as AndroidMediaPreview
             window.mediaPreviewPage.openClip(track, clip)
             return
         }
@@ -851,18 +827,18 @@ ApplicationWindow {
 
     // Opened from the header and from the "multicam" shortcut. Unlike the windows above it is
     // not bound to one clip, so it survives any edit and only closes when the document does.
-    function openMulticam() {
+    function openMulticam(): void {
         multicamWindowLoader.ensure().openSession()
     }
 
     // A page id or "downloads", plus a listing to show. Empty arguments reopen the last page.
-    function openMarketplace(pageOrTab, source, itemId) {
+    function openMarketplace(pageOrTab: var, source: var, itemId: var): void {
         marketplaceWindowLoader.ensure().open(pageOrTab || "", source || "", itemId || "")
     }
 
     // Panels that no workspace has room for. One window per type, kept for the session.
     property var floatingPanels: ({})
-    function openFloatingPanel(type) {
+    function openFloatingPanel(type: string): void {
         if (type === "preview")
             return
         if (!window.floatingPanels[type])
@@ -878,11 +854,11 @@ ApplicationWindow {
 
     // Opened from the header's Settings menu. Every preference lives here now; the
     // assets rail no longer carries a settings tab.
-    function openAgentAccess() {
+    function openAgentAccess(): void {
         editorHeader.openAgentAccess()
     }
 
-    function openSettings(pageId) {
+    function openSettings(pageId: var): void {
         const dialog = settingsDialogLoader.ensure()
         if (pageId)
             dialog.openPage(pageId)
@@ -890,14 +866,14 @@ ApplicationWindow {
             dialog.open()
     }
 
-    function switchShell(target) {
+    function switchShell(target: string): void {
         shellSwitchDialogLoader.ensure().openFor(target, false)
     }
 
     // Shell.qml only builds a shell at startup, so applying a layout change is a relaunch.
     // Android has no quit to hang it on (aboutToQuit never runs), so the recovery snapshot
     // carries unsaved work across instead of the prompt.
-    function restartToApplyShell() {
+    function restartToApplyShell(): void {
         if (Qt.platform.os === "android") {
             EditorState.projectFile.flushRecoverySnapshot()
             EditorState.preferences.restartApp()
@@ -911,7 +887,7 @@ ApplicationWindow {
         })
     }
 
-    function rerunQuickSetup() {
+    function rerunQuickSetup(): void {
         if (Qt.platform.os === "android") {
             EditorState.projectFile.flushRecoverySnapshot()
             EditorState.preferences.rerunQuickSetup()
@@ -942,14 +918,14 @@ ApplicationWindow {
     // loadProject()'s own generation counter guards against a *stale* extraction landing
     // on top of a *newer* one, but nothing invalidates one that is discarded by New/Close.
     // Simplest correct fix: only one project action in flight at a time.
-    function rejectIfProjectOpenPending() {
+    function rejectIfProjectOpenPending(): bool {
         if (!EditorState.projectFile.projectLoadPending)
             return false
         Toasts.info(qsTr("Still opening a project — try again in a moment."))
         return true
     }
 
-    function requestNewProject() {
+    function requestNewProject(): void {
         if (window.rejectIfProjectOpenPending())
             return
         editorHeader.confirmIfDirty(function () {
@@ -959,7 +935,7 @@ ApplicationWindow {
         })
     }
 
-    function requestOpenProjectDialog() {
+    function requestOpenProjectDialog(): void {
         if (window.rejectIfProjectOpenPending())
             return
         editorHeader.confirmIfDirty(function () {
@@ -971,7 +947,7 @@ ApplicationWindow {
         })
     }
 
-    function requestOpenRecentProject(path) {
+    function requestOpenRecentProject(path: string): void {
         if (window.rejectIfProjectOpenPending())
             return
         if (!path || path.length === 0)
@@ -984,7 +960,7 @@ ApplicationWindow {
     // Header's "Close project". Confirms like every action above, then discards the
     // document the same way New Project does — just landing on the start screen
     // afterwards instead of an empty one.
-    function requestCloseProject() {
+    function requestCloseProject(): void {
         if (window.rejectIfProjectOpenPending())
             return
         editorHeader.confirmIfDirty(function () {
@@ -1002,44 +978,44 @@ ApplicationWindow {
     }
 
     // target: "" | category id | "addon:<id>" | "kind:<kind>" | "installed" | "updates" | "custom".
-    function openExtrasTarget(target) {
+    function openExtrasTarget(target: string): void {
         extrasWindowLoader.ensure().open(target || "")
     }
 
     // Opened from the header, and from every empty state that a missing addon causes.
-    function openAddonManager(kind) {
+    function openAddonManager(kind: var): void {
         openExtrasTarget(kind ? "kind:" + kind : "")
     }
 
     // A .driftfx or Drift Forge zip (or any addon file); an empty url asks with a file dialog.
     // Shared with the effects panel's Import button.
-    function importUserPackage(url) {
+    function importUserPackage(url: string): void {
         userPackageImporter.importFile(url)
     }
 
     // tab: "import" | "export". A non-empty url is analysed straight away.
-    function openInterchange(tab, url) {
+    function openInterchange(tab: string, url: string): void {
         interchangeWindowLoader.ensure().open(tab || "import", url || "")
     }
 
-    function confirmDiscardForImport(proceed) {
+    function confirmDiscardForImport(proceed: var): void {
         editorHeader.confirmIfDirty(proceed)
     }
 
-    function openExtras() {
+    function openExtras(): void {
         openExtrasTarget(addonAttentionTarget)
     }
 
     // Opened from the header badge, which only exists while there is something to show.
-    function openAboutDialog() {
+    function openAboutDialog(): void {
         aboutDialogLoader.ensure().open()
     }
 
-    function openHelpDialog() {
+    function openHelpDialog(): void {
         helpDialogLoader.ensure().open()
     }
 
-    function checkForUpdates() {
+    function checkForUpdates(): void {
         if (Updates.updateAvailable) {
             openUpdateDialog()
             return
@@ -1053,18 +1029,18 @@ ApplicationWindow {
         Updates.checkNow()
     }
 
-    function openUpdateDialog() {
+    function openUpdateDialog(): void {
         // Android updates come from the store; the dialog installs a desktop package.
         if (Qt.platform.os === "android")
             return
         updateDialogLoader.ensure().open()
     }
 
-    function openDebugInfo() {
+    function openDebugInfo(): void {
         debugInfoDialogLoader.ensure().open()
     }
 
-    function openImageViewer(entryId) {
+    function openImageViewer(entryId: int): void {
         imageViewerDialogLoader.ensure().show(entryId)
     }
 
@@ -1079,11 +1055,11 @@ ApplicationWindow {
         return assetsPanel?.tabLabel(tabId) ?? ""
     }
 
-    function focusEditor() {
+    function focusEditor(): void {
         editorScope.forceActiveFocus()
     }
 
-    function openPasteAttributes() {
+    function openPasteAttributes(): void {
         pasteAttributesDialogLoader.ensure().openDialog()
     }
 
@@ -1468,7 +1444,7 @@ ApplicationWindow {
     //
     // Panels get the id first: they claim global ids (delete, selectAll, clearSelection, ...)
     // while engaged, and handle their own scoped ids.
-    function dispatchAction(id) {
+    function dispatchAction(id: string): void {
         if (id === "clearSelection" && EditorState.drag.interacting) {
             EditorState.drag.cancel()
             return
@@ -1483,7 +1459,7 @@ ApplicationWindow {
     // A pressed chord: each engaged panel is offered the action its scope binds to the chord and
     // then the global one, in priority order; what none of them takes runs as the global action.
     // Returns whether the chord is bound to anything, which is what lets an arrow key be consumed.
-    function dispatchChord(chord) {
+    function dispatchChord(chord: string): bool {
         const globalId = EditorState.keymap.actionFor("global", chord)
         // A drag in flight owns Esc, whichever item holds focus.
         if (globalId === "clearSelection" && EditorState.drag.interacting) {

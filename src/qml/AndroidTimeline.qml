@@ -852,7 +852,7 @@ Item {
                 EditorState.addClipFromAssetAt(assetIndex, target.track, atSeconds)
         }
 
-        if (ShellBridge.main && ShellBridge.main.configureAndAddAsset)
+        if (ShellBridge.main)
             ShellBridge.main.configureAndAddAsset(assetIndex, runAdd)
         else
             runAdd()

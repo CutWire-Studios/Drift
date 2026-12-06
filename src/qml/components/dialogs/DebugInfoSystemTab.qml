@@ -275,8 +275,7 @@ Column {
                         variant: "secondary"
                         onClicked: {
                             dialog.close()
-                            if (ShellBridge.main
-                                    && ShellBridge.main.openAddonManager)
+                            if (ShellBridge.main)
                                 ShellBridge.main.openAddonManager("onnxruntime")
                         }
                     }

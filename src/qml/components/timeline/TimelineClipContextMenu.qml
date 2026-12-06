@@ -464,7 +464,7 @@ ThemedContextMenu {
                 text: qsTr("Auto-cut to beat…")
                 icon.name: Theme.icons.scissors
                 visible: clipContextMenu.owner.clipData.kind === "audio"
-                         && typeof ShellBridge.main?.openBeatCut === "function"
+                         && !!ShellBridge.main && !ShellBridge.phoneShell
                 enabled: EditorState.beatCutTargetCount(clipContextMenu.owner.trackIndex, clipContextMenu.owner.clipIndex) > 0
                 onTriggered: ShellBridge.main.openBeatCut(clipContextMenu.owner.trackIndex, clipContextMenu.owner.clipIndex)
             }
@@ -485,7 +485,7 @@ ThemedContextMenu {
                 text: qsTr("Crop…")
                 icon.name: Theme.icons.crop
                 // Desktop only: AndroidMain has no crop window for timeline clips.
-                visible: typeof ShellBridge.main?.openCrop === "function"
+                visible: !!ShellBridge.main && !ShellBridge.phoneShell
                 onTriggered: ShellBridge.main.openCrop(clipContextMenu.owner.trackIndex, clipContextMenu.owner.clipIndex)
             }
             ThemedMenuItem {
@@ -508,7 +508,7 @@ ThemedContextMenu {
                 icon.name: Theme.icons.sparkles
                 // Desktop only: AndroidMain has no restore window.
                 visible: clipContextMenu.owner.clipData.kind === "video"
-                         && typeof ShellBridge.main?.openRestore === "function"
+                         && !!ShellBridge.main && !ShellBridge.phoneShell
                 onTriggered: ShellBridge.main.openRestore(clipContextMenu.owner.trackIndex, clipContextMenu.owner.clipIndex)
             }
             ThemedMenuItem {

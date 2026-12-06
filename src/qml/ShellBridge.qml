@@ -1,12 +1,13 @@
 pragma Singleton
 import QtQuick
+import Drift
 
 // The editor main window (Main or AndroidMain), reachable from any window. Panels may live in
 // secondary windows, where Window.window is that window and not the one that owns the editor
 // functions (configureAndAddAsset, openAddonManager, ...). Null until the shell's
 // Component.onCompleted, so bindings must tolerate it.
 QtObject {
-    property var main: null
+    property EditorWindow main: null
     // {panel, tab} asks a panel to switch tab; only the panel named by `panel` applies it. A fresh
     // object each time, so a repeat request still lands; read on creation too, since the panel
     // may not exist yet.
@@ -314,11 +315,8 @@ QtObject {
             else
                 main.openAddonManager()
             break
-        case "marketplace":
-            if (main.openMarketplace)
-                main.openMarketplace(params.page !== undefined ? params.page : "")
-            break
-        case "interchange": if (main.openInterchange) main.openInterchange(params.tab !== undefined ? params.tab : "import", ""); break
+        case "marketplace": main.openMarketplace(params.page !== undefined ? params.page : ""); break
+        case "interchange": main.openInterchange(params.tab !== undefined ? params.tab : "import", ""); break
         case "debugInfo": main.openDebugInfo(); break
         case "about": main.openAboutDialog(); break
         case "update": main.openUpdateDialog(); break

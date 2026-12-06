@@ -3,7 +3,7 @@ import QtQuick.Controls.Basic
 import QtQuick.Window
 import Drift
 // Android entry shell: home (layout + recent + import) → CapCut editor.
-ApplicationWindow {
+EditorWindow {
     id: window
     visible: true
     // Android never starts translucent; windowBackground forces alpha to 1 so a
@@ -78,30 +78,15 @@ ApplicationWindow {
     // opaque popup items, so there is nothing to enumerate — each themed menu registers
     // itself here instead, and Back closes the top one.
     property var _openMenus: []
-    // How many Overlay-hosted dialogs/sheets are open. PointerHandlers on the
-    // editor hit-test their parent bounds, not z-order, so a tap on empty dialog
-    // chrome still reached the timeline; this count drives a guard over the page.
-    property int overlayModalCount: 0
-
-    function pushOverlayModal() {
-        overlayModalCount++
-    }
-
-    function popOverlayModal() {
-        overlayModalCount = Math.max(0, overlayModalCount - 1)
-    }
-
-    // The live AndroidEditor instance, so Back can ask it to close a sheet first.
-    property var editorPage: null
+    // Back asks editorPage to close a sheet first, and pops mediaPreviewPage (the
+    // preview-and-edit screen while it is on the stack) before anything else.
     // The live AndroidHome instance, so Back can refuse to leave mid-import.
     property var homePage: null
-    // The preview-and-edit screen while it is on the stack; Back pops it before anything else.
-    property var mediaPreviewPage: null
     // The full-screen Settings or Extras page while it is on the stack; Back pops it first.
     property var subPage: null
     property string subPageKind: ""
 
-    function confirmIfDirty(action) {
+    function confirmIfDirty(action: var): void {
         if (!EditorState.projectFile.hasUnsavedChanges) {
             action()
             return
@@ -110,7 +95,7 @@ ApplicationWindow {
         unsavedDialog.openDialog()
     }
 
-    function saveProject() {
+    function saveProject(): bool {
         if (EditorState.projectFile.currentProjectPath && EditorState.projectFile.currentProjectPath.length > 0) {
             EditorState.projectFile.saveProject(EditorState.fileUrl(EditorState.projectFile.currentProjectPath))
             return !EditorState.projectFile.hasUnsavedChanges
@@ -162,7 +147,7 @@ ApplicationWindow {
         return true
     }
 
-    function configureAndAddAsset(assetIndex, runner) {
+    function configureAndAddAsset(assetIndex: int, runner: var): void {
         if (EditorState.shouldConfigureProjectForAsset(assetIndex))
             window.applyInferredSetup(assetIndex)
         runner()
@@ -309,7 +294,7 @@ ApplicationWindow {
         }
     }
 
-    function openLayoutChooser() {
+    function openLayoutChooser(): void {
         layoutSheet.openSheet()
     }
 
@@ -347,7 +332,7 @@ ApplicationWindow {
         }
     }
 
-    function showHome() {
+    function showHome(): void {
         if (!window.inEditor)
             return
         if (stack.depth > 1)
@@ -451,7 +436,7 @@ ApplicationWindow {
     // No newProject() here, unlike the picker path: the asset is already *in* this project, and
     // replacing the document would throw it away. shouldConfigureProjectForAsset() is what
     // decides whether this is the first clip and the canvas should follow it.
-    function openDownloadedAsset(assetId) {
+    function openDownloadedAsset(assetId: string): void {
         const index = AssetLibrary.indexOfId(assetId)
         if (index < 0) {
             Toasts.warning(qsTr("That download is no longer in your media."))
@@ -697,7 +682,7 @@ ApplicationWindow {
 
     // Read by the editor page: it binds the preview down by this so a sheet that keeps the
     // editor live letterboxes the frame instead of cutting it in half.
-    readonly property real nonBlockingSheetHeight:
+    nonBlockingSheetHeight:
         (layoutSheet.opened && !layoutSheet.blocking) ? layoutSheet.panelHeight : 0
 
     // Desktop reaches this from EditorHeader, which Android replaces with AndroidTopBar;
@@ -725,7 +710,7 @@ ApplicationWindow {
         }
     }
 
-    function openProjectProperties() {
+    function openProjectProperties(): void {
         projectPropertiesDialog.openDialog()
     }
 
@@ -788,8 +773,9 @@ ApplicationWindow {
         onRejected: window._pendingAfterUnsaved = null
     }
 
-    function importUserPackage(url) {
-        window.openExtrasTarget("").importUserPackage(url)
+    function importUserPackage(url: string): void {
+        window.openExtrasTarget("")
+        window.subPage.importUserPackage(url)
     }
     LazyLoader { id: missingAddonsDialogLoader; sourceComponent: Component { MissingAddonsDialog { } } }
     LazyLoader { id: accelerationFailedDialogLoader; sourceComponent: Component { AccelerationFailedDialog { } } }
@@ -812,23 +798,23 @@ ApplicationWindow {
 
     // Every inspector reaches these through ShellBridge.main.<name>() — the same contract
     // Main.qml offers on desktop. A missing one is a runtime TypeError, not a dead button.
-    function openSegmentation(track, clip, startSeconds, durationSeconds) {
+    function openSegmentation(track: int, clip: int, startSeconds: real, durationSeconds: real): void {
         segmentationWindowLoader.ensure().openFor(track, clip, startSeconds, durationSeconds)
     }
 
-    function openDenoise(track, clip, durationSeconds) {
+    function openDenoise(track: int, clip: int, durationSeconds: real): void {
         denoiseWindowLoader.ensure().openFor(track, clip, durationSeconds)
     }
 
-    function openSpeedCurve(track, clip) {
+    function openSpeedCurve(track: int, clip: int): void {
         speedCurveWindowLoader.ensure().openFor(track, clip)
     }
 
-    function openFadeCurve(track, clip, edge, target) {
+    function openFadeCurve(track: int, clip: int, edge: string, target: string): void {
         fadeCurveWindowLoader.ensure().openFor(track, clip, edge || "in", target || "fade")
     }
 
-    function openTransitionCurve(track, transitionId) {
+    function openTransitionCurve(track: int, transitionId: string): void {
         fadeCurveWindowLoader.ensure().openForTransition(track, transitionId)
     }
 
@@ -836,7 +822,7 @@ ApplicationWindow {
     // no safe-area insets here (its header lands under the status bar) and a VideoOutput inside
     // one paints black. Pushed onto the stack rather than layered over it, because an item over
     // the stack still lost its top band to the editor's top bar and its bottom to the rail.
-    function openMediaPreview(assetIndex) {
+    function openMediaPreview(assetIndex: int): void {
         if (window.mediaPreviewPage)
             return
         if (window.editorPage)
@@ -852,13 +838,13 @@ ApplicationWindow {
         window.mediaPreviewPage.close()
     }
 
-    function openMulticam() {
+    function openMulticam(): void {
         multicamWindowLoader.ensure().openSession()
     }
 
     // Opened from the overflow menu, which used to switch the asset sheet to a
     // settings tab.
-    function openSettings() {
+    function openSettings(pageId: var): void {
         if (window.subPageKind === "settings")
             return
         window.closeSubPage()
@@ -877,7 +863,7 @@ ApplicationWindow {
             stack.pop()
     }
 
-    function switchShell(target) {
+    function switchShell(target: string): void {
         shellSwitchDialogLoader.ensure().openFor(target, false)
     }
 
@@ -901,7 +887,7 @@ ApplicationWindow {
     // Shell.qml only builds a shell at startup, so applying a layout change is a relaunch. On
     // Android the recovery snapshot carries unsaved work across; on a desktop running this shell
     // the usual prompt runs first.
-    function restartToApplyShell() {
+    function restartToApplyShell(): void {
         if (Qt.platform.os === "android") {
             EditorState.projectFile.flushRecoverySnapshot()
             EditorState.preferences.restartApp()
@@ -915,7 +901,7 @@ ApplicationWindow {
         })
     }
 
-    function rerunQuickSetup() {
+    function rerunQuickSetup(): void {
         if (Qt.platform.os === "android") {
             EditorState.projectFile.flushRecoverySnapshot()
             EditorState.preferences.rerunQuickSetup()
@@ -937,7 +923,7 @@ ApplicationWindow {
         window.subPageKind = "remote"
     }
 
-    function openMarketplace(pageOrTab, source, itemId) {
+    function openMarketplace(pageOrTab: var, source: var, itemId: var): void {
         if (window.subPageKind !== "marketplace") {
             window.closeSubPage()
             window.subPage = stack.push(marketplacePageComponent)
@@ -948,7 +934,7 @@ ApplicationWindow {
 
     // target: "" | category id | "addon:<id>" | "kind:<kind>" | "installed" | "updates" | "custom".
     // An open Extras page keeps its place unless a target is given.
-    function openExtrasTarget(target) {
+    function openExtrasTarget(target: string): void {
         if (window.subPageKind !== "extras") {
             window.closeSubPage()
             window.subPage = stack.push(extrasPageComponent, { target: target || "" })
@@ -956,31 +942,30 @@ ApplicationWindow {
         } else if (target) {
             window.subPage.store.open(target)
         }
-        return window.subPage
     }
 
-    function openAddonManager(kind) {
+    function openAddonManager(kind: var): void {
         openExtrasTarget(kind ? "kind:" + kind : "")
     }
 
-    function openExtras() {
+    function openExtras(): void {
         openExtrasTarget(addonAttentionTarget)
     }
 
-    function openUpdateDialog() {
+    function openUpdateDialog(): void {
         updateDialogLoader.ensure().open()
     }
 
-    function openDebugInfo() {
+    function openDebugInfo(): void {
         debugInfoDialogLoader.ensure().open()
     }
 
-    function openAboutDialog() {
+    function openAboutDialog(): void {
         aboutDialogLoader.ensure().open()
     }
 
     property string addonAttentionTarget: ""
-    readonly property bool addonAttentionNeeded: addonAttentionTarget !== ""
+    addonAttentionNeeded: addonAttentionTarget !== ""
 
     function refreshAddonAttention() {
         if (Addons.refreshing)
