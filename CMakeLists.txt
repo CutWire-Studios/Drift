@@ -1391,7 +1391,8 @@ endif()
 add_library(driftapp STATIC)
 target_include_directories(driftapp PUBLIC src)
 # qmltyperegistrar reads the metatypes of linked libraries for the QML_FOREIGN wrappers in
-# src/app/QmlForeignTypes.h.
+# src/app/QmlForeignTypes.h, src/app/QmlValueTypes.h and src/ui/qmltypes/CoreValueTypes.h.
+qt_extract_metatypes(driftcore)
 qt_extract_metatypes(driftsurfaces)
 qt_extract_metatypes(driftapp)
 target_link_libraries(driftapp PUBLIC
@@ -1745,6 +1746,9 @@ target_sources(driftapp PRIVATE
     src/app/mcp/tools/McpDispatcher.h
     src/app/mcp/tools/McpDispatcher.cpp
     src/app/mcp/tools/McpDispatcherExtended.cpp
+    src/app/mcp/GadgetJson.h
+    src/app/mcp/GadgetJson.cpp
+    src/app/qmldata/KeyValueEntry.h
     src/app/forge/PackageInstaller.h
     src/app/forge/PackageInstaller.cpp
     src/app/forge/ForgeDraft.h
@@ -2130,6 +2134,8 @@ qt_add_qml_module(drift
     ${_drift_qml_cachegen_args}
     SOURCES
         src/app/QmlForeignTypes.h
+        src/app/QmlValueTypes.h
+        src/ui/qmltypes/CoreValueTypes.h
         src/ui/theme/ThemeManager.h
         src/ui/theme/ThemeManager.cpp
         ${DRIFT_THEME_TOKEN_SOURCES}
@@ -3317,7 +3323,7 @@ endif()
 target_include_directories(drift PRIVATE src)
 # qmltyperegistrar emits bare-basename includes (<ThemeManager.h>) for the qml module's headers.
 target_include_directories(drift PRIVATE src/app src/app/editor/sessions src/app/online/marketplace
-    src/ui/color src/ui/keyframes src/ui/nodes src/ui/preview src/ui/theme src/ui/theme/backdrop)
+    src/ui/color src/ui/keyframes src/ui/nodes src/ui/preview src/ui/qmltypes src/ui/theme src/ui/theme/backdrop)
 if(DRIFT_BACKDROP_PLATFORM_LIBS)
     target_link_libraries(drift PRIVATE ${DRIFT_BACKDROP_PLATFORM_LIBS})
 endif()

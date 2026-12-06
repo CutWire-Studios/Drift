@@ -1,0 +1,490 @@
+#include <QtTest>
+
+#include <QDir>
+#include <QFile>
+#include <QGuiApplication>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QRegularExpression>
+#include <QStandardPaths>
+#include <QTemporaryDir>
+
+#include <memory>
+
+#include "app/bin/AssetLibrary.h"
+#include "app/editor/AppController.h"
+#include "app/mcp/McpController.h"
+#include "app/mcp/tools/McpDispatcher.h"
+#include "core/project/Project.h"
+
+// MCP replies pinned byte for byte. Each golden is the compact JSON of one reply (or one part of
+// one) on a fixed project, in tests/data/mcp-golden/<name>.json. A change to a producer that
+// alters a golden changes what agents see; when that is intended, delete the file and record it
+// again with DRIFT_WRITE_GOLDENS=1 (which only writes files that are missing).
+
+namespace {
+
+const QString kGoldenDir = QStringLiteral(DRIFT_TEST_DATA_DIR "/mcp-golden");
+const QString kTestData = QStringLiteral(DRIFT_TEST_DATA_DIR);
+
+QByteArray compact(const QJsonValue &value)
+{
+    if (value.isArray())
+        return QJsonDocument(value.toArray()).toJson(QJsonDocument::Compact);
+    return QJsonDocument(value.toObject()).toJson(QJsonDocument::Compact);
+}
+
+QString dump(const QJsonObject &o)
+{
+    return QString::fromUtf8(compact(o));
+}
+
+} // namespace
+
+// The project every golden reads: a clip of most kinds, video effects, masks, keyframes, transitions,
+// bookmarks and a second timeline. It is built through the same ops an agent would use, then saved,
+// given readable ids in place of the generated UUIDs, stripped of machine paths and loaded back,
+// so every run sees the same document. Clip ids are "clip-<name>"; adjustments pinned to a clip
+// are "<clip id>-<kind>". Add new content at the end of a timeline or on a new track so existing
+// goldens keep their track indexes.
+class GoldenFixture
+{
+public:
+    GoldenFixture() : state(&library), dispatcher(&state) {}
+
+    // Empty on success, else what failed.
+    QString build();
+
+    QString clipId(const QString &name) const { return QStringLiteral("clip-") + name; }
+
+    AssetLibrary library;
+    AppController state;
+    drift::mcp::McpDispatcher dispatcher;
+
+private:
+    QJsonObject call(const QString &op, const QJsonObject &args = {});
+    void name(const QString &generatedId, const QString &readable) { m_names.insert(generatedId, readable); }
+    QString addMediaClip(const QString &clipName, drift::ClipType type, drift::MediaKind kind, int track,
+                         double at, double dur);
+    void addFreeAdjustment(drift::AdjustmentKind kind, int track);
+    QString normalizeAndReload();
+
+    QTemporaryDir m_tmp;
+    QHash<QString, QString> m_names;
+    QString m_error;
+};
+
+QJsonObject GoldenFixture::call(const QString &op, const QJsonObject &args)
+{
+    const QJsonObject reply = dispatcher.applyOne(op, args);
+    if (m_error.isEmpty() && !reply.value(QStringLiteral("ok")).toBool(true))
+        m_error = op + QStringLiteral(": ") + dump(reply);
+    if (m_error.isEmpty() && reply.contains(QStringLiteral("error")))
+        m_error = op + QStringLiteral(": ") + dump(reply);
+    return reply;
+}
+
+QString GoldenFixture::addMediaClip(const QString &clipName, drift::ClipType type, drift::MediaKind kind,
+                                    int track, double at, double dur)
+{
+    drift::MediaAsset asset;
+    asset.id = QStringLiteral("asset-") + clipName;
+    asset.name = clipName;
+    asset.kind = kind;
+    asset.path = QStringLiteral("/drift-golden/media/") + clipName
+                 + (kind == drift::MediaKind::Audio ? QStringLiteral(".wav")
+                    : kind == drift::MediaKind::Image ? QStringLiteral(".png")
+                                                      : QStringLiteral(".mp4"));
+    asset.durationUs = drift::secondsToUs(kind == drift::MediaKind::Image ? 0.0 : 20.0);
+    if (kind != drift::MediaKind::Audio) {
+        asset.width = 1920;
+        asset.height = 1080;
+    }
+    if (kind == drift::MediaKind::Video)
+        asset.fps = 30.0;
+    if (kind != drift::MediaKind::Image) {
+        asset.sampleRate = 48000;
+        asset.channels = 2;
+    }
+    state.project()->addAsset(asset);
+
+    drift::Clip clip;
+    clip.id = clipId(clipName);
+    clip.name = clipName;
+    clip.type = type;
+    clip.assetId = asset.id;
+    clip.path = asset.path;
+    clip.timelineStart = drift::secondsToUs(at);
+    clip.timelineDuration = drift::secondsToUs(dur);
+    clip.srcOut = clip.timelineDuration;
+    state.project()->tracks()[track].clips.append(clip);
+    return clip.id;
+}
+
+// An adjustment on its own track (scope: everything below), not pinned to a clip.
+void GoldenFixture::addFreeAdjustment(drift::AdjustmentKind kind, int track)
+{
+    drift::Track &lane = state.project()->tracks()[track];
+    lane.type = drift::TrackType::Adjustment;
+    lane.adjustmentScope = drift::AdjustmentScope::AllBelow;
+    drift::Clip clip;
+    clip.id = QStringLiteral("clip-adjustment-") + drift::adjustmentKindToString(kind);
+    clip.name = clip.id;
+    clip.type = drift::ClipType::Adjustment;
+    clip.adjustmentKind = kind;
+    clip.timelineDuration = drift::secondsToUs(6.0);
+    clip.srcOut = clip.timelineDuration;
+    lane.clips.append(clip);
+}
+
+QString GoldenFixture::build()
+{
+    if (!m_tmp.isValid())
+        return QStringLiteral("no temporary directory");
+
+    // Media clips, free adjustments and the vector clip are written directly (no file to probe, and
+    // no Skia needed); everything else goes through ops. Only what every build has goes in, so the
+    // goldens are the same everywhere. Left out: procedural (no package ships with the build), pdf
+    // (its row reports whether the PDFium addon is installed and a thumbnail path in the user's
+    // cache) and audio effects (their rows carry the package's absolute thumbnail path).
+    drift::Project &project = *state.project();
+    project.tracks().clear();
+    for (int i = 0; i < 8; ++i)
+        project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks()[6].type = drift::TrackType::Audio;
+    addFreeAdjustment(drift::AdjustmentKind::VideoEffects, 0);
+    addFreeAdjustment(drift::AdjustmentKind::AudioEffects, 1);
+    addFreeAdjustment(drift::AdjustmentKind::Mask, 2);
+    {
+        drift::Clip vector;
+        vector.id = clipId(QStringLiteral("vector"));
+        vector.name = QStringLiteral("vector");
+        vector.type = drift::ClipType::Vector;
+        vector.vector.kind = drift::VectorKind::Svg;
+        vector.vector.path = QStringLiteral("/drift-golden/media/vector.svg");
+        vector.vector.width = 400;
+        vector.vector.height = 300;
+        vector.timelineStart = drift::secondsToUs(3.0);
+        vector.timelineDuration = drift::secondsToUs(5.0);
+        vector.srcOut = vector.timelineDuration;
+        vector.frameW = 400;
+        vector.frameH = 300;
+        project.tracks()[3].clips.append(vector);
+    }
+    const QString video = addMediaClip(QStringLiteral("video"), drift::ClipType::Video, drift::MediaKind::Video, 4, 0.0, 5.0);
+    addMediaClip(QStringLiteral("video-next"), drift::ClipType::Video, drift::MediaKind::Video, 4, 5.0, 5.0);
+    addMediaClip(QStringLiteral("image"), drift::ClipType::Image, drift::MediaKind::Image, 5, 0.0, 4.0);
+    addMediaClip(QStringLiteral("audio"), drift::ClipType::Audio, drift::MediaKind::Audio, 6, 0.0, 8.0);
+    addMediaClip(QStringLiteral("composite-a"), drift::ClipType::Image, drift::MediaKind::Image, 7, 0.0, 3.0);
+    addMediaClip(QStringLiteral("composite-b"), drift::ClipType::Image, drift::MediaKind::Image, 7, 3.0, 3.0);
+    project.ensureTrackIds();
+
+    // Video: an effect, a mask and transform keyframes; a transition to the next clip.
+    call(QStringLiteral("add_effect"), {{QStringLiteral("clip"), video}, {QStringLiteral("effect"), QStringLiteral("adjust.brightness")}});
+    call(QStringLiteral("set_effect_param"), {{QStringLiteral("clip"), video}, {QStringLiteral("index"), 0},
+                                              {QStringLiteral("key"), QStringLiteral("brightness")}, {QStringLiteral("value"), 0.2}});
+    call(QStringLiteral("set_mask"), {{QStringLiteral("clip"), video},
+                                      {QStringLiteral("mask"), QJsonObject{{QStringLiteral("shape"), QStringLiteral("ellipse")},
+                                                                           {QStringLiteral("w"), 0.5},
+                                                                           {QStringLiteral("h"), 0.4},
+                                                                           {QStringLiteral("feather"), 12.0}}}});
+    call(QStringLiteral("set_keyframe"), {{QStringLiteral("clip"), video}, {QStringLiteral("prop"), QStringLiteral("positionX")},
+                                          {QStringLiteral("at"), 0.0}, {QStringLiteral("value"), 600.0}});
+    call(QStringLiteral("set_keyframe"), {{QStringLiteral("clip"), video}, {QStringLiteral("prop"), QStringLiteral("positionX")},
+                                          {QStringLiteral("at"), 2.0}, {QStringLiteral("value"), 1300.0}});
+    call(QStringLiteral("set_keyframe"), {{QStringLiteral("clip"), video}, {QStringLiteral("prop"), QStringLiteral("opacity")},
+                                          {QStringLiteral("at"), 1.0}, {QStringLiteral("value"), 0.5}});
+    const QJsonObject transition = call(QStringLiteral("add_transition"), {{QStringLiteral("clip"), video},
+                                                                           {QStringLiteral("kind"), QStringLiteral("crossfade")},
+                                                                           {QStringLiteral("duration"), 1.0}});
+    name(transition.value(QStringLiteral("id")).toString(), QStringLiteral("transition-video"));
+
+    // Text with style, an extra layer and an animation.
+    const QJsonObject text = call(QStringLiteral("add_text"), {{QStringLiteral("text"), QStringLiteral("Golden Title")}, {QStringLiteral("at"), 1.0}});
+    const QString textId = text.value(QStringLiteral("id")).toString();
+    name(textId, clipId(QStringLiteral("text")));
+    call(QStringLiteral("set_text"), {{QStringLiteral("clip"), textId},
+                                      {QStringLiteral("style"), QJsonObject{{QStringLiteral("pixelSize"), 96},
+                                                                            {QStringLiteral("italic"), true}}}});
+    call(QStringLiteral("add_text_layer"), {{QStringLiteral("clip"), textId}, {QStringLiteral("kind"), QStringLiteral("shadow")}});
+    const QJsonArray textAnimations = call(QStringLiteral("list_text_animations")).value(QStringLiteral("presets")).toArray();
+    if (textAnimations.isEmpty())
+        return QStringLiteral("no builtin text animation presets");
+    call(QStringLiteral("set_text_animation"), {{QStringLiteral("clip"), textId}, {QStringLiteral("which"), QStringLiteral("in")},
+                                                {QStringLiteral("preset"), textAnimations.at(0).toObject().value(QStringLiteral("id")).toString()}});
+
+    // Subtitle with cues.
+    const QString subtitleId = call(QStringLiteral("add_subtitle_clip"), {{QStringLiteral("at"), 0.0}}).value(QStringLiteral("id")).toString();
+    name(subtitleId, clipId(QStringLiteral("subtitle")));
+    call(QStringLiteral("set_subtitle_cues"),
+         {{QStringLiteral("clip"), subtitleId},
+          {QStringLiteral("cues"), QJsonArray{QJsonObject{{QStringLiteral("start"), 0.5}, {QStringLiteral("end"), 2.0}, {QStringLiteral("text"), QStringLiteral("First line")}},
+                                              QJsonObject{{QStringLiteral("start"), 2.5}, {QStringLiteral("end"), 4.0}, {QStringLiteral("text"), QStringLiteral("Second line")}}}}});
+
+    // Shape with an extra layer.
+    const QJsonArray shapes = call(QStringLiteral("list_shapes")).value(QStringLiteral("shapes")).toArray();
+    if (shapes.isEmpty())
+        return QStringLiteral("no builtin shapes");
+    const QString shapeId = call(QStringLiteral("add_shape"), {{QStringLiteral("shape"), shapes.at(0).toObject().value(QStringLiteral("id")).toString()},
+                                                               {QStringLiteral("at"), 2.0}})
+                                .value(QStringLiteral("id")).toString();
+    name(shapeId, clipId(QStringLiteral("shape")));
+    call(QStringLiteral("add_shape_layer"), {{QStringLiteral("clip"), shapeId}, {QStringLiteral("kind"), QStringLiteral("glow")}});
+
+    // A .glb loads with the built-in glTF reader; no addon involved (tst_mcp relies on the same).
+    const QJsonObject model = call(QStringLiteral("add_model3d"), {{QStringLiteral("path"), kTestData + QStringLiteral("/cube.glb")},
+                                                                   {QStringLiteral("at"), 4.0}});
+    name(model.value(QStringLiteral("id")).toString(), clipId(QStringLiteral("model3d")));
+
+    const QString generatorId = call(QStringLiteral("add_generator"), {{QStringLiteral("id"), QStringLiteral("gen.solid")},
+                                                                      {QStringLiteral("at"), 7.0},
+                                                                      {QStringLiteral("seed"), 7}})
+                                    .value(QStringLiteral("id")).toString();
+    name(generatorId, clipId(QStringLiteral("generator")));
+
+    // The free mask adjustment gets its shape; then a transform layer and a camera.
+    call(QStringLiteral("set_mask"), {{QStringLiteral("clip"), QStringLiteral("clip-adjustment-mask")},
+                                      {QStringLiteral("mask"), QJsonObject{{QStringLiteral("shape"), QStringLiteral("rectangle")},
+                                                                           {QStringLiteral("roundness"), 0.25}}}});
+    const QJsonObject transform = call(QStringLiteral("make_transform_layer"), {{QStringLiteral("clips"), QJsonArray{clipId(QStringLiteral("image"))}},
+                                                                               {QStringLiteral("name"), QStringLiteral("Group")}});
+    name(transform.value(QStringLiteral("clip")).toString(), QStringLiteral("clip-adjustment-transform"));
+    const QJsonObject camera = call(QStringLiteral("add_camera"), {{QStringLiteral("name"), QStringLiteral("Camera")}});
+    name(camera.value(QStringLiteral("clip")).toString(), QStringLiteral("clip-adjustment-camera"));
+
+    // Composite from two clips, and a second, empty timeline.
+    call(QStringLiteral("select_clips"), {{QStringLiteral("clips"), QJsonArray{clipId(QStringLiteral("composite-a")), clipId(QStringLiteral("composite-b"))}}});
+    const QJsonObject composite = call(QStringLiteral("make_composite"));
+    name(composite.value(QStringLiteral("clip")).toString(), clipId(QStringLiteral("composite")));
+    name(composite.value(QStringLiteral("sequence")).toString(), QStringLiteral("sequence-composite"));
+    name(composite.value(QStringLiteral("asset")).toString(), QStringLiteral("asset-composite"));
+    const QJsonObject second = call(QStringLiteral("new_timeline"), {{QStringLiteral("name"), QStringLiteral("Second")}, {QStringLiteral("open"), false}});
+    name(second.value(QStringLiteral("sequence")).toString(), QStringLiteral("sequence-second"));
+    name(second.value(QStringLiteral("asset")).toString(), QStringLiteral("asset-second"));
+
+    call(QStringLiteral("add_bookmark"), {{QStringLiteral("at"), 1.5}, {QStringLiteral("label"), QStringLiteral("Intro")}});
+    call(QStringLiteral("add_bookmark"), {{QStringLiteral("at"), 6.25}, {QStringLiteral("label"), QStringLiteral("Cut")}});
+
+    if (!m_error.isEmpty())
+        return m_error;
+    return normalizeAndReload();
+}
+
+// Saves the project with readable ids and without machine paths, and opens that file.
+QString GoldenFixture::normalizeAndReload()
+{
+    const QList<drift::Track> &tracks = state.project()->tracks();
+    for (int t = 0; t < tracks.size(); ++t) {
+        name(tracks.at(t).id, QStringLiteral("track-%1").arg(t));
+        for (const drift::Clip &clip : tracks.at(t).clips) {
+            if (clip.type != drift::ClipType::Adjustment || m_names.contains(clip.id))
+                continue;
+            const QString kind = drift::adjustmentKindToString(clip.adjustmentKind);
+            name(clip.id, clip.linkedClipId.isEmpty() ? QStringLiteral("clip-adjustment-") + kind
+                                                      : m_names.value(clip.linkedClipId, clip.linkedClipId) + QLatin1Char('-') + kind);
+        }
+    }
+
+    QString json = QString::fromUtf8(QJsonDocument(state.project()->toJson()).toJson(QJsonDocument::Compact));
+    for (auto it = m_names.constBegin(); it != m_names.constEnd(); ++it)
+        if (!it.key().isEmpty())
+            json.replace(it.key(), it.value());
+    // Whatever generated id is left (inner clips of the composite, layers, sequence tracks) is
+    // numbered in the order it appears in the saved document.
+    static const QRegularExpression uuid(
+        QStringLiteral("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"));
+    QHash<QString, QString> rest;
+    for (auto match = uuid.globalMatch(json); match.hasNext();) {
+        const QString id = match.next().captured();
+        if (!rest.contains(id))
+            rest.insert(id, QStringLiteral("id-%1").arg(rest.size() + 1));
+    }
+    for (auto it = rest.constBegin(); it != rest.constEnd(); ++it)
+        json.replace(it.key(), it.value());
+    // Shading layers get a random "l" + 6 hex digit id (TextShading.cpp) when a layer is added.
+    static const QRegularExpression layerId(QStringLiteral("\"(l[0-9a-f]{6})\""));
+    QHash<QString, QString> layers;
+    for (auto match = layerId.globalMatch(json); match.hasNext();) {
+        const QString id = match.next().captured(1);
+        if (!layers.contains(id))
+            layers.insert(id, QStringLiteral("layer-%1").arg(layers.size() + 1));
+    }
+    for (auto it = layers.constBegin(); it != layers.constEnd(); ++it)
+        json.replace(QLatin1Char('"') + it.key() + QLatin1Char('"'), QLatin1Char('"') + it.value() + QLatin1Char('"'));
+    json.replace(m_tmp.path(), QStringLiteral("/drift-golden/tmp"));
+    json.replace(kTestData, QStringLiteral("/drift-golden/data"));
+
+    const QString path = m_tmp.filePath(QStringLiteral("golden.drift"));
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly))
+        return QStringLiteral("cannot write %1").arg(path);
+    file.write(json.toUtf8());
+    file.close();
+    const QJsonObject loaded = dispatcher.applyOne(QStringLiteral("load_project"), {{QStringLiteral("path"), path}});
+    if (!loaded.value(QStringLiteral("ok")).toBool())
+        return QStringLiteral("load_project: ") + dump(loaded);
+    return {};
+}
+
+class McpGoldenTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void initTestCase();
+    void clipDetail_data();
+    void clipDetail();
+    void tracks();
+    void effectStack();
+    void effectCatalog();
+    void transitions();
+    void bookmarks();
+
+private:
+    void expectGolden(const QString &name, const QJsonValue &value);
+    QJsonObject clipRow(const QString &id, bool verbose);
+
+    std::unique_ptr<GoldenFixture> m_fixture;
+};
+
+void McpGoldenTest::expectGolden(const QString &name, const QJsonValue &value)
+{
+    const QByteArray actual = compact(value);
+    const QString path = kGoldenDir + QLatin1Char('/') + name + QStringLiteral(".json");
+    QFile file(path);
+    if (!file.exists() && qEnvironmentVariableIntValue("DRIFT_WRITE_GOLDENS") == 1) {
+        QVERIFY(QDir().mkpath(kGoldenDir));
+        QVERIFY2(file.open(QIODevice::WriteOnly), qPrintable(path));
+        file.write(actual);
+        file.close();
+        qInfo("wrote %s", qPrintable(path));
+        return;
+    }
+    QVERIFY2(file.open(QIODevice::ReadOnly),
+             qPrintable(QStringLiteral("missing golden %1 (record it with DRIFT_WRITE_GOLDENS=1)").arg(path)));
+    const QByteArray expected = file.readAll();
+    QVERIFY2(actual == expected,
+             qPrintable(QStringLiteral("%1 differs\n  golden: %2\n  actual: %3")
+                            .arg(name, QString::fromUtf8(expected), QString::fromUtf8(actual))));
+}
+
+void McpGoldenTest::initTestCase()
+{
+    m_fixture = std::make_unique<GoldenFixture>();
+    const QString error = m_fixture->build();
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+}
+
+QJsonObject McpGoldenTest::clipRow(const QString &id, bool verbose)
+{
+    const QJsonObject reply = m_fixture->dispatcher.inspect({{QStringLiteral("clip"), id}, {QStringLiteral("verbose"), verbose}});
+    return reply.value(QStringLiteral("tracks")).toArray().at(0).toObject().value(QStringLiteral("items")).toArray().at(0).toObject();
+}
+
+void McpGoldenTest::clipDetail_data()
+{
+    QTest::addColumn<QString>("kind");
+    QTest::addColumn<QString>("clip");
+    const auto row = [](const char *kind, const char *clip) {
+        QTest::newRow(kind) << QString::fromLatin1(kind) << QString::fromLatin1(clip);
+    };
+    row("video", "clip-video");
+    row("audio", "clip-audio");
+    row("image", "clip-image");
+    row("text", "clip-text");
+    row("subtitle", "clip-subtitle");
+    row("shape", "clip-shape");
+    row("vector", "clip-vector");
+    row("model3d", "clip-model3d");
+    row("generator", "clip-generator");
+    row("composite", "clip-composite");
+    row("adjustment-video-effects", "clip-video-videoEffects");
+    row("adjustment-mask", "clip-video-mask");
+    row("adjustment-free-video-effects", "clip-adjustment-videoEffects");
+    row("adjustment-free-audio-effects", "clip-adjustment-audioEffects");
+    row("adjustment-free-mask", "clip-adjustment-mask");
+    row("adjustment-transform", "clip-adjustment-transform");
+    row("adjustment-camera", "clip-adjustment-camera");
+}
+
+void McpGoldenTest::clipDetail()
+{
+    QFETCH(QString, kind);
+    QFETCH(QString, clip);
+    const QJsonObject compactRow = clipRow(clip, false);
+    QVERIFY2(compactRow.value(QStringLiteral("id")).toString() == clip, qPrintable(dump(compactRow)));
+    expectGolden(QStringLiteral("clip_detail_") + kind, compactRow);
+    expectGolden(QStringLiteral("clip_detail_") + kind + QStringLiteral("_verbose"), clipRow(clip, true));
+}
+
+void McpGoldenTest::tracks()
+{
+    expectGolden(QStringLiteral("tracks"), m_fixture->dispatcher.inspect({}).value(QStringLiteral("tracks")));
+    expectGolden(QStringLiteral("tracks_clips"),
+                 m_fixture->dispatcher.inspect({{QStringLiteral("clips"), true}}).value(QStringLiteral("tracks")));
+}
+
+// What inspect reports as a clip's effect stack, and the host adjustment that carries it.
+void McpGoldenTest::effectStack()
+{
+    const QJsonObject row = clipRow(QStringLiteral("clip-video"), true);
+    expectGolden(QStringLiteral("effect_stack_video"),
+                 QJsonObject{{QStringLiteral("effects"), row.value(QStringLiteral("effects"))},
+                             {QStringLiteral("audioEffects"), row.value(QStringLiteral("audioEffects"))}});
+    const QJsonObject host = clipRow(QStringLiteral("clip-video-videoEffects"), true);
+    expectGolden(QStringLiteral("effect_stack_host"),
+                 QJsonObject{{QStringLiteral("effects"), host.value(QStringLiteral("effects"))},
+                             {QStringLiteral("audioEffects"), host.value(QStringLiteral("audioEffects"))}});
+}
+
+void McpGoldenTest::effectCatalog()
+{
+    drift::mcp::McpDispatcher &d = m_fixture->dispatcher;
+    expectGolden(QStringLiteral("list_effects"), d.applyOne(QStringLiteral("list_effects"), {}));
+    expectGolden(QStringLiteral("list_effects_id"),
+                 d.applyOne(QStringLiteral("list_effects"), {{QStringLiteral("id"), QStringLiteral("adjust.brightness")}}));
+    expectGolden(QStringLiteral("list_audio_effects"), d.applyOne(QStringLiteral("list_audio_effects"), {}));
+}
+
+void McpGoldenTest::transitions()
+{
+    QJsonArray rows;
+    for (const QJsonValue &track : m_fixture->dispatcher.inspect({{QStringLiteral("detail"), true}}).value(QStringLiteral("tracks")).toArray())
+        if (track.toObject().contains(QStringLiteral("transitions")))
+            rows.append(QJsonObject{{QStringLiteral("i"), track.toObject().value(QStringLiteral("i"))},
+                                    {QStringLiteral("transitions"), track.toObject().value(QStringLiteral("transitions"))}});
+    QVERIFY(!rows.isEmpty());
+    expectGolden(QStringLiteral("transitions"), rows);
+    drift::mcp::McpDispatcher &d = m_fixture->dispatcher;
+    expectGolden(QStringLiteral("list_transitions"), d.applyOne(QStringLiteral("list_transitions"), {}));
+    expectGolden(QStringLiteral("list_transitions_id"),
+                 d.applyOne(QStringLiteral("list_transitions"), {{QStringLiteral("id"), QStringLiteral("crossfade")}}));
+}
+
+void McpGoldenTest::bookmarks()
+{
+    expectGolden(QStringLiteral("bookmarks"),
+                 m_fixture->dispatcher.inspect({{QStringLiteral("detail"), true}}).value(QStringLiteral("bookmarks")));
+}
+
+int main(int argc, char **argv)
+{
+    // Every store the editor reads (user effects, presets, addons, settings) starts empty, so the
+    // catalogs and defaults the goldens see don't depend on what this machine has installed.
+    QTemporaryDir home;
+    for (const char *var : {"XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME"})
+        qputenv(var, QDir(home.path()).filePath(QString::fromLatin1(var)).toUtf8());
+    // Extra package roots a developer may have set: only the packages staged with the test count.
+    for (const char *var : {"DRIFT_EFFECTS_DIR", "DRIFT_AUDIO_EFFECTS_DIR", "DRIFT_TRANSITIONS_DIR", "DRIFT_ANIMATIONS_DIR",
+                            "DRIFT_PROCEDURALS_DIR", "DRIFT_STICKERS_DIR", "DRIFT_TEMPLATES_DIR", "DRIFT_FONTS_DIR",
+                            "DRIFT_EMOJI_FONT_DIR"})
+        qunsetenv(var);
+    QStandardPaths::setTestModeEnabled(true);
+    QGuiApplication app(argc, argv);
+    McpGoldenTest test;
+    QTEST_SET_MAIN_SOURCE_PATH
+    return QTest::qExec(&test, argc, argv);
+}
+
+#include "tst_mcp_golden.moc"

@@ -505,6 +505,34 @@ add_test(NAME Mcp COMMAND tst_mcp)
 drift_copy_effects(tst_mcp)
 drift_copy_transitions(tst_mcp)
 
+qt_add_executable(tst_gadgetjson tst_gadgetjson.cpp ../src/app/mcp/GadgetJson.cpp ../src/app/qmldata/KeyValueEntry.h)
+target_include_directories(tst_gadgetjson PRIVATE ../src)
+target_link_libraries(tst_gadgetjson PRIVATE Qt6::Test Qt6::Gui)
+add_test(NAME GadgetJson COMMAND tst_gadgetjson)
+
+# MCP JSON pinned byte for byte (tests/data/mcp-golden). Links driftapp like tst_editorstate, so
+# every app controller (and the tst_mcp source list's dispatcher and MCP controller) is already in.
+qt_add_executable(tst_mcp_golden
+    tst_mcp_golden.cpp
+    # Compiled here rather than in driftapp, as for tst_editorstate: they read the DRIFT_VERSION/
+    # endpoint defines or carry QML_ELEMENT.
+    ../src/app/online/addons/AddonManager.cpp
+    ../src/app/mcp/protocol/McpProtocol.cpp
+    ../src/ui/theme/ThemeManager.cpp
+    ${DRIFT_THEME_TOKEN_SOURCES}
+    ../src/app/online/marketplace/MarketSourceBrowser.cpp
+    ../src/app/online/marketplace/MarketTransport.cpp
+    ../src/app/online/market/MarketIdentity.cpp
+)
+target_include_directories(tst_mcp_golden PRIVATE ../src)
+target_link_libraries(tst_mcp_golden PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Multimedia Qt6::Concurrent Qt6::Network driftapp driftcore driftengine)
+target_compile_definitions(tst_mcp_golden PRIVATE DRIFT_VERSION="${PROJECT_VERSION}"
+    DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
+add_test(NAME McpGolden COMMAND tst_mcp_golden)
+drift_copy_effects(tst_mcp_golden)
+drift_copy_audio_effects(tst_mcp_golden)
+drift_copy_transitions(tst_mcp_golden)
+
 qt_add_executable(tst_thememanager
     tst_thememanager.cpp
     ../src/ui/theme/ThemeManager.cpp
