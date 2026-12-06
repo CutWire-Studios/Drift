@@ -351,6 +351,13 @@ private slots:
     void textCatalogs();
     void textAnimations();
     void titleTemplates();
+    void shapeCatalog();
+    void stickerCatalog();
+    void emojiCatalog();
+    void generatorCatalog();
+    void proceduralCatalog();
+    void inspectVector();
+    void inspectModel3d();
 
 private:
     void expectGolden(const QString &name, const QJsonValue &value);
@@ -581,6 +588,52 @@ void McpGoldenTest::titleTemplates()
 {
     expectGolden(QStringLiteral("list_title_templates"),
                  m_fixture->dispatcher.applyOne(QStringLiteral("list_title_templates"), {}));
+}
+
+void McpGoldenTest::shapeCatalog()
+{
+    drift::mcp::McpDispatcher &d = m_fixture->dispatcher;
+    expectGolden(QStringLiteral("list_shapes"), d.applyOne(QStringLiteral("list_shapes"), {}));
+    expectGolden(QStringLiteral("list_shapes_q"), d.applyOne(QStringLiteral("list_shapes"), {{QStringLiteral("q"), QStringLiteral("arrow")}}));
+}
+
+void McpGoldenTest::stickerCatalog()
+{
+    expectGolden(QStringLiteral("list_stickers"), m_fixture->dispatcher.applyOne(QStringLiteral("list_stickers"), {}));
+}
+
+void McpGoldenTest::emojiCatalog()
+{
+    expectGolden(QStringLiteral("list_emoji"),
+                 m_fixture->dispatcher.applyOne(QStringLiteral("list_emoji"), {{QStringLiteral("q"), QStringLiteral("smile")}}));
+}
+
+void McpGoldenTest::generatorCatalog()
+{
+    drift::mcp::McpDispatcher &d = m_fixture->dispatcher;
+    expectGolden(QStringLiteral("list_generators"), d.applyOne(QStringLiteral("list_generators"), {}));
+    expectGolden(QStringLiteral("list_generators_id"),
+                 d.applyOne(QStringLiteral("list_generators"), {{QStringLiteral("id"), QStringLiteral("gen.solid")}}));
+}
+
+// No procedural package ships with the test build (see GoldenFixture::build), so this pins the empty list.
+void McpGoldenTest::proceduralCatalog()
+{
+    expectGolden(QStringLiteral("list_procedurals"), m_fixture->dispatcher.applyOne(QStringLiteral("list_procedurals"), {}));
+}
+
+void McpGoldenTest::inspectVector()
+{
+    expectGolden(QStringLiteral("inspect_vector_svg"),
+                 m_fixture->dispatcher.applyOne(QStringLiteral("inspect_vector"),
+                                                {{QStringLiteral("path"), kTestData + QStringLiteral("/vector/still.svg")}}));
+}
+
+void McpGoldenTest::inspectModel3d()
+{
+    expectGolden(QStringLiteral("inspect_model3d_glb"),
+                 m_fixture->dispatcher.applyOne(QStringLiteral("inspect_model3d"),
+                                                {{QStringLiteral("path"), kTestData + QStringLiteral("/cube.glb")}}));
 }
 
 int main(int argc, char **argv)
