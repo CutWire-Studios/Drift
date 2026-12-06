@@ -190,8 +190,8 @@ void ProjectFileController::sweepExtractionDirs()
         live.insert(slash < 0 ? rest : rest.left(slash));
     };
 
-    for (const QVariant &entry : recentProjects()) {
-        const QString path = entry.toMap().value(QStringLiteral("path")).toString();
+    for (const drift::RecentProject &entry : recentProjects()) {
+        const QString path = entry.path;
         const auto info = drift::bundle::readManifest(path);
         if (!info) {
             unreadableRecent = true;
@@ -304,8 +304,8 @@ void ProjectFileController::sweepBrushMattes()
     for (const QString &path : m_app->historyMediaPaths())
         live.insert(QFileInfo(path).absoluteFilePath());
 
-    for (const QVariant &entry : recentProjects()) {
-        const auto info = drift::bundle::readManifest(entry.toMap().value(QStringLiteral("path")).toString());
+    for (const drift::RecentProject &entry : recentProjects()) {
+        const auto info = drift::bundle::readManifest(entry.path);
         if (!info)
             return;
         for (const drift::bundle::MediaEntry &media : info->media)
@@ -2002,7 +2002,7 @@ void ProjectFileController::exportBundleCopy(const QUrl &url)
     });
 }
 
-QVariantList ProjectFileController::recentProjects() const
+QList<drift::RecentProject> ProjectFileController::recentProjects() const
 {
     QSettings settings;
     const QStringList paths = settings.value(QStringLiteral("recentProjects")).toStringList();
@@ -2010,7 +2010,7 @@ QVariantList ProjectFileController::recentProjects() const
     const QString thumbDir = QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
                                  .filePath(QStringLiteral("thumbs"));
     bool idsChanged = false;
-    QVariantList out;
+    QList<drift::RecentProject> out;
     for (const QString &path : paths) {
         const bool isContent = path.startsWith(QLatin1String("content://"), Qt::CaseInsensitive);
         QString id = ids.value(path).toString();
@@ -2028,24 +2028,24 @@ QVariantList ProjectFileController::recentProjects() const
         if (isContent) {
             // QFileInfo knows nothing about a document id, so every Android recent used to render
             // as "(missing)". The provider is the only thing that can answer either question.
-            out.append(QVariantMap{
-                {QStringLiteral("path"), path},
-                {QStringLiteral("name"), AndroidUri::displayName(QUrl(path))},
-                {QStringLiteral("exists"), projectLocationExists(path)},
-                {QStringLiteral("thumbnail"), thumbnail},
-                {QStringLiteral("modified"), QDateTime()},
-                {QStringLiteral("sizeBytes"), qint64(0)},
+            out.append(drift::RecentProject{
+                .path = path,
+                .name = AndroidUri::displayName(QUrl(path)),
+                .exists = projectLocationExists(path),
+                .thumbnail = thumbnail,
+                .modified = QDateTime(),
+                .sizeBytes = 0,
             });
             continue;
         }
         const QFileInfo info(path);
-        out.append(QVariantMap{
-            {QStringLiteral("path"), path},
-            {QStringLiteral("name"), info.fileName()},
-            {QStringLiteral("exists"), info.exists()},
-            {QStringLiteral("thumbnail"), thumbnail},
-            {QStringLiteral("modified"), info.exists() ? info.lastModified() : QDateTime()},
-            {QStringLiteral("sizeBytes"), info.exists() ? info.size() : qint64(0)},
+        out.append(drift::RecentProject{
+            .path = path,
+            .name = info.fileName(),
+            .exists = info.exists(),
+            .thumbnail = thumbnail,
+            .modified = info.exists() ? info.lastModified() : QDateTime(),
+            .sizeBytes = info.exists() ? info.size() : qint64(0),
         });
     }
     if (idsChanged)

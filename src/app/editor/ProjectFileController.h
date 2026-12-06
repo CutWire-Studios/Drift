@@ -63,6 +63,26 @@ public:
     bool operator==(const ProjectMetadata &) const = default;
 };
 
+// One row of the recents list. A missing file is kept listed with exists == false.
+struct RecentProject
+{
+    Q_GADGET
+    Q_PROPERTY(QString path MEMBER path FINAL)
+    Q_PROPERTY(QString name MEMBER name FINAL)
+    Q_PROPERTY(bool exists MEMBER exists FINAL)
+    Q_PROPERTY(QString thumbnail MEMBER thumbnail FINAL)
+    Q_PROPERTY(QDateTime modified MEMBER modified FINAL)
+    Q_PROPERTY(qint64 sizeBytes MEMBER sizeBytes FINAL)
+public:
+    QString path;
+    QString name;
+    bool exists = false;
+    QString thumbnail;
+    QDateTime modified;
+    qint64 sizeBytes = 0;
+    bool operator==(const RecentProject &) const = default;
+};
+
 // Empty when no autosave is waiting.
 struct RecoveryInfo
 {
@@ -108,7 +128,7 @@ class ProjectFileController : public QObject
     Q_PROPERTY(QString currentProjectPath READ currentProjectPath NOTIFY currentProjectPathChanged FINAL)
     Q_PROPERTY(bool recoveryAvailable READ recoveryAvailable NOTIFY recoveryChanged FINAL)
     Q_PROPERTY(drift::RecoveryInfo recoveryInfo READ recoveryInfo NOTIFY recoveryChanged FINAL)
-    Q_PROPERTY(QVariantList recentProjects READ recentProjects NOTIFY recentProjectsChanged FINAL)
+    Q_PROPERTY(QList<drift::RecentProject> recentProjects READ recentProjects NOTIFY recentProjectsChanged FINAL)
     // An instance an agent launched next to the user's editor (--isolated-session). It must
     // not restore or prompt for the user's last session, and must leave the per-user state
     // that session relies on alone: the crash-recovery file, lastSessionPath, recents. Set
@@ -150,7 +170,7 @@ public:
     QString currentProjectPath() const { return m_currentProjectPath; }
     bool recoveryAvailable() const { return m_recoveryAvailable; }
     drift::RecoveryInfo recoveryInfo() const { return m_recoveryInfo; }
-    QVariantList recentProjects() const;
+    QList<drift::RecentProject> recentProjects() const;
 
     ProjectFolderController *folder() const { return m_folder; }
     // Opens a <name>.driftproj folder as the project of record (loadProject routes directories here).

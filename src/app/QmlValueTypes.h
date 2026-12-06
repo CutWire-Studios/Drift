@@ -843,3 +843,10 @@ struct RecoveryInfoQml
     QML_FOREIGN(drift::RecoveryInfo)
     QML_VALUE_TYPE(recoveryInfo)
 };
+
+struct RecentProjectQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::RecentProject)
+    QML_VALUE_TYPE(recentProject)
+};
