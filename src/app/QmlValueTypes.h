@@ -37,6 +37,7 @@
 #include "app/editor/AssetDropViews.h"
 #include "app/platform/LaunchIntent.h"
 #include "app/editor/WaveformChannelPeaks.h"
+#include "app/online/downloads/DownloadCenter.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -1099,4 +1100,11 @@ struct WaveformChannelPeaksQml
     QML_FOREIGN(drift::WaveformChannelPeaks)
     QML_VALUE_TYPE(waveformChannelPeaks)
     QML_STRUCTURED_VALUE
+};
+
+struct DownloadJobQml
+{
+    Q_GADGET
+    QML_FOREIGN(DownloadJob)
+    QML_VALUE_TYPE(downloadJob)
 };

@@ -577,9 +577,9 @@ void TestMarketplace::routerDispatchesBySource()
     QVERIFY(changed.contains(QStringLiteral("community.theme:th-1")));
 
     QStringList kinds;
-    for (const QVariant &row : center.jobs()) {
-        kinds << row.toMap().value("kind").toString();
-        QCOMPARE(row.toMap().value("status").toString(), QStringLiteral("done"));
+    for (const DownloadJob &row : center.jobs()) {
+        kinds << row.kind;
+        QCOMPARE(row.status, QStringLiteral("done"));
     }
     kinds.sort();
     QCOMPARE(kinds, (QStringList{"community", "drift-asset", "sfx", "stock"}));
@@ -650,7 +650,7 @@ void TestMarketplace::communityShaMismatchFails()
     QTRY_COMPARE_WITH_TIMEOUT(failed.size(), 1, 5000);
     QVERIFY(!called);
     QCOMPARE(community.state(item), QStringLiteral("failed"));
-    QCOMPARE(center.jobMap("community.theme/bad").value("status").toString(), QStringLiteral("failed"));
+    QCOMPARE(center.jobView("community.theme/bad").status, QStringLiteral("failed"));
     QVERIFY(community.installedVersion("bad").isEmpty());
 }
 
@@ -667,9 +667,9 @@ void TestMarketplace::communityAppTooOld()
     QTRY_COMPARE_WITH_TIMEOUT(failed.size(), 1, 5000);
     QCOMPARE(failed.first().at(2).toString(), QStringLiteral("app_too_old"));
     QVERIFY(failed.first().at(3).toString().contains(QStringLiteral("9.9.9")));
-    const QVariantMap job = center.jobMap("community.effect/old");
-    QCOMPARE(job.value("errorCode").toString(), QStringLiteral("app_too_old"));
-    QVERIFY(!job.value("retryable").toBool());
+    const DownloadJob job = center.jobView("community.effect/old");
+    QCOMPARE(job.errorCode, QStringLiteral("app_too_old"));
+    QVERIFY(!job.retryable);
 }
 
 void TestMarketplace::stockJobPollsToDone()
@@ -697,7 +697,7 @@ void TestMarketplace::stockJobPollsToDone()
     QTRY_COMPARE_WITH_TIMEOUT(center.job("stock.video/pexels:7").status, QStringLiteral("done"), 10000);
     QVERIFY(polls >= 2);
     QCOMPARE(imported, QStringList{dir.filePath("v.mp4")});
-    QCOMPARE(center.jobMap("stock.video/pexels:7").value("assetId").toString(), QStringLiteral("bin-1"));
+    QCOMPARE(center.jobView("stock.video/pexels:7").assetId.toString(), QStringLiteral("bin-1"));
     QCOMPARE(QJsonDocument::fromJson(m_server.requests.first().body).object()["itemId"].toString(), QStringLiteral("pexels:7"));
 
     // A failed job is retryable through the center, and cancel routes back to the installer.

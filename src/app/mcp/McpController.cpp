@@ -1054,12 +1054,10 @@ QJsonObject McpController::inspect(const InspectOptions &options) const
         }
         if (DownloadCenter::instance()->activeCount() > 0) {
             QJsonObject byKind;
-            for (const QVariant &row : DownloadCenter::instance()->jobs()) {
-                const QVariantMap job = row.toMap();
-                if (job.value(QStringLiteral("finished")).toBool())
+            for (const DownloadJob &job : DownloadCenter::instance()->jobs()) {
+                if (job.finished)
                     continue;
-                const QString kind = job.value(QStringLiteral("kind")).toString();
-                byKind.insert(kind, byKind.value(kind).toInt() + 1);
+                byKind.insert(job.kind, byKind.value(job.kind).toInt() + 1);
             }
             jobs.insert(QStringLiteral("downloads"),
                         QJsonObject{{QStringLiteral("active"), DownloadCenter::instance()->activeCount()},

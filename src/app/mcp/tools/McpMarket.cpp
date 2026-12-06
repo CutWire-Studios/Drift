@@ -273,29 +273,26 @@ QJsonObject sourceSummary(const QString &id, const QVariantMap &source, bool ful
     return out;
 }
 
-QJsonObject compactJob(const QVariantMap &job)
+QJsonObject compactJob(const DownloadJob &job)
 {
-    QJsonObject out{{QStringLiteral("id"), job.value(QStringLiteral("id")).toString()},
-                    {QStringLiteral("kind"), job.value(QStringLiteral("kind")).toString()},
-                    {QStringLiteral("title"), job.value(QStringLiteral("title")).toString()},
-                    {QStringLiteral("status"), job.value(QStringLiteral("status")).toString()},
-                    {QStringLiteral("phase"), job.value(QStringLiteral("phase")).toString()},
-                    {QStringLiteral("progress"), job.value(QStringLiteral("progress")).toDouble()},
-                    {QStringLiteral("bytes"), job.value(QStringLiteral("bytesReceived")).toLongLong()},
-                    {QStringLiteral("total"), job.value(QStringLiteral("bytesTotal")).toLongLong()},
-                    {QStringLiteral("speed"), job.value(QStringLiteral("speed")).toDouble()},
-                    {QStringLiteral("retryable"), job.value(QStringLiteral("retryable")).toBool()},
-                    {QStringLiteral("cancellable"), job.value(QStringLiteral("cancellable")).toBool()}};
-    const QString error = job.value(QStringLiteral("error")).toString();
-    if (!error.isEmpty()) {
-        out.insert(QStringLiteral("error"), error);
-        const QString code = job.value(QStringLiteral("errorCode")).toString();
-        if (!code.isEmpty())
-            out.insert(QStringLiteral("error_code"), code);
+    QJsonObject out{{QStringLiteral("id"), job.id},
+                    {QStringLiteral("kind"), job.kind},
+                    {QStringLiteral("title"), job.title},
+                    {QStringLiteral("status"), job.status},
+                    {QStringLiteral("phase"), job.phase},
+                    {QStringLiteral("progress"), job.progress},
+                    {QStringLiteral("bytes"), job.bytesReceived},
+                    {QStringLiteral("total"), job.bytesTotal},
+                    {QStringLiteral("speed"), job.speed},
+                    {QStringLiteral("retryable"), job.retryable},
+                    {QStringLiteral("cancellable"), job.cancellable}};
+    if (!job.error.isEmpty()) {
+        out.insert(QStringLiteral("error"), job.error);
+        if (!job.errorCode.isEmpty())
+            out.insert(QStringLiteral("error_code"), job.errorCode);
     }
-    const QVariantMap result = job.value(QStringLiteral("result")).toMap();
-    if (!result.isEmpty())
-        out.insert(QStringLiteral("result"), QJsonObject::fromVariantMap(result));
+    if (!job.result.isEmpty())
+        out.insert(QStringLiteral("result"), QJsonObject::fromVariantMap(job.result));
     return out;
 }
 
@@ -739,26 +736,26 @@ QJsonObject marketInstall(const McpMarketContext &ctx, const QJsonObject &args)
         waitUntil([center, jobId] { return !center->contains(jobId) || DownloadCenter::isFinished(center->job(jobId).status); },
                   waitSeconds * 1000);
     }
-    const QVariantMap info = center->jobMap(jobId);
-    const QJsonObject job = info.isEmpty() ? QJsonObject() : compactJob(info);
+    const DownloadJob info = center->jobView(jobId);
+    const QJsonObject job = info.id.isEmpty() ? QJsonObject() : compactJob(info);
     if (waitSeconds == 0)
-        return ok({{QStringLiteral("job"), job}, {QStringLiteral("installed"), info.isEmpty()}});
-    const QString status = info.value(QStringLiteral("status")).toString();
-    if (!info.isEmpty() && !DownloadCenter::isFinished(status)) {
+        return ok({{QStringLiteral("job"), job}, {QStringLiteral("installed"), info.id.isEmpty()}});
+    const QString status = info.status;
+    if (!info.id.isEmpty() && !DownloadCenter::isFinished(status)) {
         QJsonObject out = err("install_timeout", QStringLiteral("Still %1 after %2 s — poll market_downloads").arg(status).arg(waitSeconds));
         out.insert(QStringLiteral("job"), job);
         return out;
     }
     if (status == QLatin1String("failed") || status == QLatin1String("cancelled")) {
-        const QString code = info.value(QStringLiteral("errorCode")).toString();
+        const QString code = info.errorCode;
         QJsonObject out = problemError(status == QLatin1String("cancelled") ? QStringLiteral("cancelled")
                                        : code.isEmpty()                      ? QStringLiteral("download_failed")
                                                                              : code,
-                                       info.value(QStringLiteral("errorMessage")).toString());
+                                       info.errorMessage);
         out.insert(QStringLiteral("job"), job);
         return out;
     }
-    QVariantMap raw = info.value(QStringLiteral("result")).toMap();
+    QVariantMap raw = info.result;
     if (raw.isEmpty())
         raw = ctx.router->installResult(item, variant);
     QJsonObject out = ok({{QStringLiteral("result"), installedResult(family, item, raw)}});
@@ -776,11 +773,10 @@ QJsonObject marketDownloads(const McpMarketContext &ctx, const QJsonObject &args
     const QString kind = stringArg(args, "kind");
     QJsonArray jobs;
     int active = 0;
-    for (const QVariant &row : ctx.downloads->jobs()) {
-        const QVariantMap job = row.toMap();
-        if (!kind.isEmpty() && job.value(QStringLiteral("kind")).toString() != kind)
+    for (const DownloadJob &job : ctx.downloads->jobs()) {
+        if (!kind.isEmpty() && job.kind != kind)
             continue;
-        if (!job.value(QStringLiteral("finished")).toBool())
+        if (!job.finished)
             ++active;
         jobs.append(compactJob(job));
     }
@@ -793,14 +789,14 @@ QJsonObject marketCancelDownload(const McpMarketContext &ctx, const QString &id)
         return unavailable();
     if (!ctx.downloads->contains(id))
         return err("not_found", QStringLiteral("No download %1 — ids come from market_downloads").arg(id));
-    const QVariantMap info = ctx.downloads->jobMap(id);
-    if (info.value(QStringLiteral("finished")).toBool())
+    const DownloadJob info = ctx.downloads->jobView(id);
+    if (info.finished)
         return err("conflict", QStringLiteral("Download %1 already finished (%2)")
-                                   .arg(id, info.value(QStringLiteral("status")).toString()));
-    if (!info.value(QStringLiteral("cancellable")).toBool())
+                                   .arg(id, info.status));
+    if (!info.cancellable)
         return err("conflict", QStringLiteral("Download %1 cannot be cancelled now").arg(id));
     ctx.downloads->cancel(id);
-    return ok({{QStringLiteral("job"), compactJob(ctx.downloads->jobMap(id))}});
+    return ok({{QStringLiteral("job"), compactJob(ctx.downloads->jobView(id))}});
 }
 
 QJsonObject marketRetryDownload(const McpMarketContext &ctx, const QString &id)
@@ -809,10 +805,10 @@ QJsonObject marketRetryDownload(const McpMarketContext &ctx, const QString &id)
         return unavailable();
     if (!ctx.downloads->contains(id))
         return err("not_found", QStringLiteral("No download %1 — ids come from market_downloads").arg(id));
-    if (!ctx.downloads->jobMap(id).value(QStringLiteral("retryable")).toBool())
+    if (!ctx.downloads->jobView(id).retryable)
         return err("conflict", QStringLiteral("Download %1 is not failed or cancelled, or cannot be retried").arg(id));
     ctx.downloads->retry(id);
-    return ok({{QStringLiteral("job"), compactJob(ctx.downloads->jobMap(id))}});
+    return ok({{QStringLiteral("job"), compactJob(ctx.downloads->jobView(id))}});
 }
 
 QJsonObject marketOpen(const McpMarketContext &ctx, const QJsonObject &args)
