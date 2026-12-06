@@ -67,6 +67,7 @@
 #include "playback/stats/PlaybackDiagnostics.h"
 #include "app/color/ColorController.h"
 #include "app/editor/CameraState.h"
+#include "ui/theme/ThemeManager.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -1897,4 +1898,18 @@ struct ColorTargetQml
     Q_GADGET
     QML_FOREIGN(ColorTarget)
     QML_VALUE_TYPE(colorTarget)
+};
+
+struct ThemePickerEntryQml
+{
+    Q_GADGET
+    QML_FOREIGN(ThemePickerEntry)
+    QML_VALUE_TYPE(themePickerEntry)
+};
+
+struct ThemePreviewColorsQml
+{
+    Q_GADGET
+    QML_FOREIGN(ThemePreviewColors)
+    QML_VALUE_TYPE(themePreviewColors)
 };

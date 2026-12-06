@@ -221,12 +221,11 @@ void ThemeManagerTest::graphiteAndFrostAreBuiltins()
     QCOMPARE(available.count(QStringLiteral("graphite")), 1);
 
     QStringList builtInIds;
-    for (const QVariant &row : manager.themes()) {
-        const QVariantMap map = row.toMap();
-        if (map.value(QStringLiteral("builtIn")).toBool())
-            builtInIds.append(map.value(QStringLiteral("id")).toString());
+    for (const ThemePickerEntry &row : manager.themes()) {
+        if (row.builtIn)
+            builtInIds.append(row.id);
         else
-            QVERIFY(map.value(QStringLiteral("id")).toString() != QLatin1String("graphite"));
+            QVERIFY(row.id != QLatin1String("graphite"));
     }
     QCOMPARE(builtInIds, (QStringList{QStringLiteral("dark"), QStringLiteral("light"),
                                       QStringLiteral("graphite"), QStringLiteral("frost")}));
@@ -892,15 +891,14 @@ void ThemeManagerTest::dualVariantFollowsToggle()
     QVERIFY(!manager.appearanceFollowsTheme());
     QCOMPARE(manager.effectiveVariant(), QStringLiteral("dark"));
     QCOMPARE(tokenColor(manager, "semantic.surface.app"), QColor(QStringLiteral("#111111")));
-    const QVariantMap themes = [&]() {
-        for (const QVariant &row : manager.themes()) {
-            const QVariantMap map = row.toMap();
-            if (map.value(QStringLiteral("id")).toString() == QLatin1String("dual"))
-                return map;
+    const ThemePickerEntry dual = [&]() {
+        for (const ThemePickerEntry &row : manager.themes()) {
+            if (row.id == QLatin1String("dual"))
+                return row;
         }
-        return QVariantMap{};
+        return ThemePickerEntry{};
     }();
-    QCOMPARE(themes.value(QStringLiteral("hasVariants")).toBool(), true);
+    QCOMPARE(dual.hasVariants, true);
 
     manager.setVariant(QStringLiteral("light"));
     QCOMPARE(manager.selection(), QStringLiteral("dual"));

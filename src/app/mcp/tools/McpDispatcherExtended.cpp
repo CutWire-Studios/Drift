@@ -4688,15 +4688,14 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
     if (tool == QLatin1String("list_themes")) {
         ThemeManager *themes = ThemeManager::shared();
         QJsonArray list;
-        for (const QVariant &v : themes->themes()) {
-            const QVariantMap row = v.toMap();
+        for (const ThemePickerEntry &row : themes->themes()) {
             list.append(QJsonObject{
-                {QStringLiteral("id"), row.value(QStringLiteral("id")).toString()},
-                {QStringLiteral("name"), row.value(QStringLiteral("name")).toString()},
-                {QStringLiteral("variant"), row.value(QStringLiteral("variant")).toString()},
-                {QStringLiteral("builtIn"), row.value(QStringLiteral("builtIn")).toBool()},
-                {QStringLiteral("hasVariants"), row.value(QStringLiteral("hasVariants")).toBool()},
-                {QStringLiteral("hasOverrides"), row.value(QStringLiteral("hasOverrides")).toBool()},
+                {QStringLiteral("id"), row.id},
+                {QStringLiteral("name"), row.name},
+                {QStringLiteral("variant"), row.variant},
+                {QStringLiteral("builtIn"), row.builtIn},
+                {QStringLiteral("hasVariants"), row.hasVariants},
+                {QStringLiteral("hasOverrides"), row.hasOverrides},
             });
         }
         QJsonObject result{{QStringLiteral("themes"), list},

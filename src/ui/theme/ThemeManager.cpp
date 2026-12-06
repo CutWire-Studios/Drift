@@ -1463,9 +1463,9 @@ void ThemeManager::onThemeFileChanged(const QString &path)
     m_inReload = false;
 }
 
-QVariantList ThemeManager::themes() const
+QList<ThemePickerEntry> ThemeManager::themes() const
 {
-    QVariantList list;
+    QList<ThemePickerEntry> list;
     for (const BuiltinTheme &theme : kBuiltinThemes)
         list.append(themeRecord(QString::fromLatin1(theme.id), QString::fromLatin1(theme.resource), true));
 
@@ -1500,7 +1500,7 @@ QVariantList ThemeManager::themes() const
     return list;
 }
 
-QVariantMap ThemeManager::themeRecord(const QString &id, const QString &path, bool builtIn) const
+ThemePickerEntry ThemeManager::themeRecord(const QString &id, const QString &path, bool builtIn) const
 {
     const QVariantMap raw = readObject(path, false).value_or(QVariantMap());
     QString name = raw.value(QStringLiteral("name")).toString().trimmed();
@@ -1525,20 +1525,20 @@ QVariantMap ThemeManager::themeRecord(const QString &id, const QString &path, bo
     if (raw.contains(QStringLiteral("window")))
         translucent = raw.value(QStringLiteral("window")).toMap().value(QStringLiteral("translucent")).toBool();
 
-    QVariantMap row;
-    row.insert(QStringLiteral("id"), id);
-    row.insert(QStringLiteral("name"), name);
-    row.insert(QStringLiteral("variant"), variant);
-    row.insert(QStringLiteral("builtIn"), builtIn);
-    row.insert(QStringLiteral("hasOverrides"), !overrideSlots(id).isEmpty());
-    row.insert(QStringLiteral("trusted"), isThemeTrusted(id));
-    row.insert(QStringLiteral("path"), builtIn ? path : QFileInfo(path).absoluteFilePath());
-    row.insert(QStringLiteral("hasVariants"), hasDark && hasLight);
-    row.insert(QStringLiteral("translucent"), translucent);
+    ThemePickerEntry row;
+    row.id = id;
+    row.name = name;
+    row.variant = variant;
+    row.builtIn = builtIn;
+    row.hasOverrides = !overrideSlots(id).isEmpty();
+    row.trusted = isThemeTrusted(id);
+    row.path = builtIn ? path : QFileInfo(path).absoluteFilePath();
+    row.hasVariants = hasDark && hasLight;
+    row.translucent = translucent;
     return row;
 }
 
-QVariantMap ThemeManager::previewColors(const QString &id) const
+ThemePreviewColors ThemeManager::previewColors(const QString &id) const
 {
     const QString key = id.trimmed();
     const QString which = (key.isEmpty() || key == QLatin1String("system"))
@@ -1548,12 +1548,12 @@ QVariantMap ThemeManager::previewColors(const QString &id) const
     const auto loaded = readTheme(which);
     if (!loaded)
         return {};
-    QVariantMap colors;
-    colors.insert(QStringLiteral("surface"), lookupPath(loaded->document, QStringLiteral("semantic.surface.app")));
-    colors.insert(QStringLiteral("panel"), lookupPath(loaded->document, QStringLiteral("semantic.surface.panel")));
-    colors.insert(QStringLiteral("accent"), lookupPath(loaded->document, QStringLiteral("semantic.accent")));
-    colors.insert(QStringLiteral("foreground"), lookupPath(loaded->document, QStringLiteral("semantic.foreground")));
-    colors.insert(QStringLiteral("primary"), lookupPath(loaded->document, QStringLiteral("semantic.primary")));
+    ThemePreviewColors colors;
+    colors.surface = lookupPath(loaded->document, QStringLiteral("semantic.surface.app"));
+    colors.panel = lookupPath(loaded->document, QStringLiteral("semantic.surface.panel"));
+    colors.accent = lookupPath(loaded->document, QStringLiteral("semantic.accent"));
+    colors.foreground = lookupPath(loaded->document, QStringLiteral("semantic.foreground"));
+    colors.primary = lookupPath(loaded->document, QStringLiteral("semantic.primary"));
     return colors;
 }
 
