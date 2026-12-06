@@ -1075,7 +1075,8 @@ QJsonObject McpDispatcher::dryRunOp(const QString &tool, const QJsonObject &args
     const bool newTrack = takes(QStringLiteral("new_track")) && jsonBool(checked.value(QStringLiteral("new_track")), false);
     for (const QString &key : {QStringLiteral("track"), QStringLiteral("to_track")}) {
         int t = 0;
-        if (!intOf(key, &t) || (key == QLatin1String("track") && (newTrack || (clipRef && byId))))
+        // With new_track the index is an insert position, so one past the last track is in range.
+        if (!intOf(key, &t) || newTrack || (key == QLatin1String("track") && clipRef && byId))
             continue;
         // A destination (to_track) is never "pick": move_to_track refuses a negative one. Nor is a
         // track an op requires (remove_track, set_track…): only the placing ops, where it is
@@ -2293,13 +2294,23 @@ QJsonObject McpDispatcher::opMoveToTrack(const QJsonObject &args)
     if (!ref.valid())
         return clipRefError(args);
     const int toTrack = jsonInt(args.value(QStringLiteral("to_track")));
-    if (toTrack < 0 || toTrack >= m_controller->tracks().size())
+    const bool onNewTrack = jsonBool(args.value(QStringLiteral("new_track")));
+    const int trackCount = m_controller->tracks().size();
+    if (toTrack < 0 || toTrack > trackCount || (!onNewTrack && toTrack == trackCount))
         return err("not_found", QStringLiteral("No such track"));
     const QVariantMap before = m_controller->mcp()->compactClip(ref.track, ref.clip);
     const double at = args.contains(QStringLiteral("at"))
                           ? jsonNumber(args.value(QStringLiteral("at")), before.value(QStringLiteral("start")).toDouble())
                           : before.value(QStringLiteral("start")).toDouble();
-    m_controller->moveClipToTrack(ref.track, ref.clip, toTrack, at);
+    if (onNewTrack) {
+        m_controller->moveClipToNewTrack(ref.track, ref.clip, toTrack, at);
+        // The only visible sign of a refusal: an adjustment clip or a locked source leaves the
+        // track list untouched.
+        if (m_controller->tracks().size() == trackCount)
+            return err("type_mismatch", QStringLiteral("Move refused (type or locked)"));
+    } else {
+        m_controller->moveClipToTrack(ref.track, ref.clip, toTrack, at);
+    }
     const ClipRef after = resolveClip(QJsonObject{{QStringLiteral("clip"), ref.id}});
     if (!after.valid())
         return err("type_mismatch", QStringLiteral("Move refused (type or locked)"));

@@ -947,8 +947,17 @@ const QList<Op> &ops()
                                    {QStringLiteral("in"), numberProp(QStringLiteral("New source in point, seconds"))}},
                                   clipRefProps())) },
         { "move_to_track", "timeline", "Move a clip to another lane",
-          "Move a clip to another track. Type must match the destination, else type_mismatch.",
-          objectSchema(mergeProps({{QStringLiteral("to_track"), integerProp(QStringLiteral("Destination track"))},
+          "Move a clip to another track. Type must match the destination, else type_mismatch. As in "
+          "place_clip, `to_track` means two different things: with new_track:true it is the insert "
+          "position of a new matching track (one past the last track appends), and the clip and the "
+          "new track land in one undo step; otherwise it is the destination track. An adjustment "
+          "clip or a locked source refuses new_track with type_mismatch.",
+          objectSchema(mergeProps({{QStringLiteral("to_track"),
+                                    integerProp(QStringLiteral("Destination track, or insert position when "
+                                                               "new_track is true"))},
+                                   {QStringLiteral("new_track"),
+                                    boolProp(QStringLiteral("Insert a new matching track above and move the clip "
+                                                            "onto it"))},
                                    {QStringLiteral("at"), numberProp(QStringLiteral("Start seconds (default: current)"))}},
                                   clipRefProps()),
                        {QStringLiteral("to_track")}) },

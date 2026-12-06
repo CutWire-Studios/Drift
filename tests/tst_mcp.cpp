@@ -238,6 +238,7 @@ private slots:
     void inspectJobsCollapsed();
     void inspectIncludesProjectFields();
     void placeHonorsOverlapToggle();
+    void moveToTrackCanOpenANewTrack();
     void workAreaRoundTrip();
     void exportOptionsAndSettings();
     void exportDoesNotInheritAudioOnlyFromAnEarlierRender();
@@ -5985,6 +5986,63 @@ void McpTest::inspectIncludesProjectFields()
     const QJsonObject exportState = inspect.value(QStringLiteral("export")).toObject();
     QVERIFY(exportState.contains(QStringLiteral("active")));
     QVERIFY(exportState.contains(QStringLiteral("progress")));
+}
+
+// move_to_track with new_track:true reads to_track as an insert position, appends one past the
+// end, and lands the clip and its track in a single undo step.
+void McpTest::moveToTrackCanOpenANewTrack()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+
+    const QJsonObject added = dispatcher.applyOne(
+        QStringLiteral("add_text"),
+        {{QStringLiteral("text"), QStringLiteral("A")}, {QStringLiteral("at"), 0.0}});
+    QVERIFY2(added.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(added).toJson()));
+    // clipFeedback reports the id as "id"; "clip" is the request key, not the reply key.
+    const QString clip = added.value(QStringLiteral("id")).toString();
+    QVERIFY(!clip.isEmpty());
+    const int tracksBefore = state.project()->tracks().size();
+    const auto trackOf = [&](const QString &id) {
+        for (int t = 0; t < state.project()->tracks().size(); ++t) {
+            for (const drift::Clip &c : state.project()->tracks().at(t).clips) {
+                if (c.id == id)
+                    return t;
+            }
+        }
+        return -1;
+    };
+    const int sourceTrack = trackOf(clip);
+    QVERIFY(sourceTrack >= 0);
+
+    // One past the last track appends, which a plain move_to_track still refuses.
+    QCOMPARE(dispatcher.applyOne(QStringLiteral("move_to_track"),
+                                 {{QStringLiteral("clip"), clip}, {QStringLiteral("to_track"), tracksBefore}})
+                 .value(QStringLiteral("error")).toString(),
+             QStringLiteral("not_found"));
+
+    const QJsonObject moved = dispatcher.applyOne(QStringLiteral("move_to_track"),
+                                                  {{QStringLiteral("clip"), clip},
+                                                   {QStringLiteral("to_track"), tracksBefore},
+                                                   {QStringLiteral("new_track"), true},
+                                                   {QStringLiteral("at"), 2.0}});
+    QVERIFY2(moved.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(moved).toJson()));
+    QCOMPARE(state.project()->tracks().size(), tracksBefore + 1);
+    QCOMPARE(state.project()->tracks().at(tracksBefore).clips.size(), 1);
+    QCOMPARE(state.project()->tracks().at(tracksBefore).clips.at(0).id, clip);
+    QCOMPARE(state.project()->tracks().at(tracksBefore).clips.at(0).timelineStart, drift::secondsToUs(2.0));
+
+    // The track and the move undo together.
+    state.undo();
+    QCOMPARE(state.project()->tracks().size(), tracksBefore);
+    QCOMPARE(trackOf(clip), sourceTrack);
+
+    QCOMPARE(dispatcher.applyOne(QStringLiteral("move_to_track"),
+                                 {{QStringLiteral("clip"), clip}, {QStringLiteral("to_track"), -1},
+                                  {QStringLiteral("new_track"), true}})
+                 .value(QStringLiteral("error")).toString(),
+             QStringLiteral("not_found"));
 }
 
 void McpTest::placeHonorsOverlapToggle()
