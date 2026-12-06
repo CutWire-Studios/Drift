@@ -1,7 +1,8 @@
 import QtQuick
 import Drift
 
-// One bookmark flag in the seek strip: diamond, stem, drag to move, click to jump.
+// Named bookmark flag. Only the label handles input; the flag and stem remain decorative so they
+// do not block work-area or clip interaction beneath a marker.
 Item {
     id: bookmarkDelegate
 
@@ -9,6 +10,7 @@ Item {
     required property var modelData
     property Item row
     property var panel
+    property real stemHeight: height
 
     signal contextMenu(bool atPointer, Item anchor, real ax, real ay,
                        int bookmarkIndex, string label, real seconds, string color)
@@ -19,39 +21,64 @@ Item {
                                          ? modelData.color
                                          : Theme.c.timelineBookmarkMarker.foreground
 
-    // The stem is a single pixel wide, so it can only ever cover one whole column. Centring the
-    // diamond on the item instead of on that column put it half a pixel to the stem's right, and
-    // a fractional x smeared the stem across two columns on top of that (#559). Both now hang off
-    // stemX, and the item itself lands on a whole pixel.
-    readonly property real stemX: Math.round((width - 1) / 2)
-    readonly property real markCenterX: stemX + 0.5
-
     x: Math.round((bookmarkMouse.dragging ? bookmarkMouse.dragSeconds : modelData.seconds)
-                  * panel.pxPerSecond - width / 2)
+                  * panel.pxPerSecond)
     width: 10
     height: parent.height
     z: bookmarkMouse.containsMouse || bookmarkMouse.dragging ? 4 : 3
 
-    // Stem into the ruler so markers read as jump flags, not dots.
+    // Stem into the ruler so markers read as jump flags, not detached labels.
     Rectangle {
-        x: bookmarkDelegate.stemX
+        x: 0
         y: 0
         width: 1
-        height: parent.height + 6
+        height: bookmarkDelegate.stemHeight
         color: bookmarkDelegate.markerColor
         opacity: 0.7
     }
 
+    Canvas {
+        anchors.fill: parent
+        property color fill: bookmarkDelegate.markerColor
+        onFillChanged: requestPaint()
+        onWidthChanged: requestPaint()
+        onHeightChanged: requestPaint()
+        onPaint: {
+            const ctx = getContext("2d")
+            ctx.reset()
+            ctx.fillStyle = fill
+            ctx.beginPath()
+            ctx.moveTo(0, 0)
+            ctx.lineTo(width, 0)
+            ctx.lineTo(width, height - 6)
+            ctx.lineTo(6, height - 6)
+            ctx.lineTo(0, height)
+            ctx.closePath()
+            ctx.fill()
+        }
+    }
+
     Rectangle {
-        x: bookmarkDelegate.markCenterX - width / 2
-        anchors.verticalCenter: parent.verticalCenter
-        width: 8
-        height: 8
-        rotation: 45
-        radius: Theme.c.timelineBookmarkMarker.radius
+        id: labelBackground
+        x: bookmarkDelegate.width
+        height: parent.height - 6
+        width: Math.min(180, markerLabel.implicitWidth + 10)
+        visible: bookmarkDelegate.row.renameIndex !== bookmarkDelegate.index
         color: bookmarkDelegate.markerColor
-        border.width: bookmarkMouse.containsMouse ? Theme.c.timelineBookmarkMarker.borderWidth : 0
-        border.color: Theme.c.timelineBookmarkMarker.border
+
+        Text {
+            id: markerLabel
+            anchors.fill: parent
+            anchors.leftMargin: 5
+            anchors.rightMargin: 5
+            text: bookmarkDelegate.modelData.label || qsTr("Bookmark")
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSizeTiny
+            font.weight: Font.Medium
+            color: Theme.c.timelineBookmarkMarker.border
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
+        }
     }
 
     ThemedToolTip {
@@ -61,8 +88,8 @@ Item {
 
     MouseArea {
         id: bookmarkMouse
+        parent: labelBackground
         anchors.fill: parent
-        anchors.margins: -6
         hoverEnabled: true
         cursorShape: pressed ? Qt.ClosedHandCursor : Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton
@@ -73,7 +100,8 @@ Item {
         property bool didDrag: false
         property bool heldOpen: false
         property real dragSeconds: modelData.seconds
-        property real pressX: 0
+        property real pressRowX: 0
+        property real pressSeconds: 0
         property bool pressedByTouch: false
 
         pressAndHoldInterval: 400
@@ -94,18 +122,20 @@ Item {
             heldOpen = false
             didDrag = false
             dragging = false
-            pressX = mouse.x
+            pressRowX = mapToItem(bookmarkDelegate.row, mouse.x, 0).x
+            pressSeconds = modelData.seconds
             dragSeconds = modelData.seconds
         }
         onPositionChanged: (mouse) => {
             if (!pressed || !(mouse.buttons & Qt.LeftButton))
                 return
-            if (!didDrag && Math.abs(mouse.x - pressX) < 3)
+            const globalX = mapToItem(bookmarkDelegate.row, mouse.x, 0).x
+            if (!didDrag && Math.abs(globalX - pressRowX) < 3)
                 return
             didDrag = true
             dragging = true
-            const globalX = mapToItem(bookmarkDelegate.row, mouse.x, 0).x
-            dragSeconds = EditorState.snapTime(Math.max(0, globalX / bookmarkDelegate.panel.pxPerSecond))
+            dragSeconds = EditorState.snapTime(Math.max(0, pressSeconds
+                + (globalX - pressRowX) / bookmarkDelegate.panel.pxPerSecond))
         }
         onReleased: (mouse) => {
             if (mouse.button === Qt.LeftButton && didDrag) {

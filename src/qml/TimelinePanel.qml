@@ -1646,8 +1646,6 @@ PanelFrame {
                         panel: root
                         view: flick
                         playheadDragging: playhead.headDragging
-                        renameDialog: bookmarkRenameDialog
-                        renameField: bookmarkRenameField
                     }
 
                     // Work area overlay across the track rows.
@@ -2466,52 +2464,6 @@ PanelFrame {
             enabled: trackAreaContextMenu.hasEmptyTracks
             onTriggered: EditorState.removeEmptyTracks()
         }
-    }
-
-    ThemedDialog {
-        id: bookmarkRenameDialog
-        title: qsTr("Rename bookmark")
-        acceptText: qsTr("Rename")
-        preferredWidth: Theme.dialogWidthSm
-
-        contentItem: Column {
-            width: parent ? parent.width : Theme.dialogWidthSm
-            spacing: Theme.spacingMd
-
-            ThemedLabel {
-                width: parent.width
-                text: qsTr("Label")
-                size: "sm"
-            }
-            ThemedTextField {
-                id: bookmarkRenameField
-                width: parent.width
-                placeholderText: qsTr("Bookmark name")
-                // Focus the field once the dialog is up so typing starts immediately.
-                Component.onCompleted: Qt.callLater(function() {
-                    if (bookmarkRenameDialog.visible)
-                        forceActiveFocus()
-                })
-            }
-        }
-
-        onOpened: {
-            bookmarkRenameField.forceActiveFocus()
-            bookmarkRenameField.selectAll()
-        }
-        onAccepted: {
-            if (seekStrip.bookmarkRenameIndex < 0)
-                return
-            const bookmarks = EditorState.bookmarks
-            if (seekStrip.bookmarkRenameIndex >= bookmarks.length)
-                return
-            const seconds = bookmarks[seekStrip.bookmarkRenameIndex].seconds
-            const label = bookmarkRenameField.text.trim()
-            EditorState.updateBookmark(seekStrip.bookmarkRenameIndex, seconds,
-                                       label.length > 0 ? label : qsTr("Bookmark"))
-            seekStrip.bookmarkRenameIndex = -1
-        }
-        onRejected: seekStrip.bookmarkRenameIndex = -1
     }
 
     ThemedDialog {

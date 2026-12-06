@@ -10,9 +10,6 @@ Item {
     property var panel
     property Flickable view
     property bool playheadDragging: false
-    property var renameDialog
-    property var renameField
-    property alias bookmarkRenameIndex: bookmarkRow.renameIndex
 
     width: parent.width
     y: view.contentY
@@ -111,13 +108,14 @@ Item {
         height: Theme.timelineBookmarkRowHeight
         z: 2
 
-        property int renameIndex: -1
+        readonly property int renameIndex: markerNameEditor.visible ? markerNameEditor.bookmarkIndex : -1
 
         Repeater {
             model: EditorState.bookmarks
             delegate: TimelineBookmarkMarker {
                 row: bookmarkRow
                 panel: seekStrip.panel
+                stemHeight: Math.max(height, seekStrip.view.height - Theme.timelineRulerHeight)
                 onContextMenu: (atPointer, anchor, ax, ay, bookmarkIndex, label, seconds, color) => {
                     bookmarkContextMenu.bookmarkIndex = bookmarkIndex
                     bookmarkContextMenu.bookmarkLabel = label
@@ -148,9 +146,41 @@ Item {
     }
 
     function openRename(index, label) {
-        bookmarkRow.renameIndex = index
-        renameField.text = label
-        renameDialog.open()
+        const mark = EditorState.bookmarks[index]
+        if (!mark)
+            return
+        const markerX = mark.seconds * panel.pxPerSecond
+        if (markerX < view.contentX || markerX > view.contentX + view.width - markerNameEditor.width)
+            view.contentX = Math.max(0, markerX - view.width / 2)
+        markerNameEditor.anchorSeconds = mark.seconds
+        markerNameEditor.markerColor = mark.color || Theme.c.timelineBookmarkMarker.foreground
+        markerNameEditor.edit(index, label)
+    }
+
+    Connections {
+        target: EditorState
+        function onBookmarkNameEditRequested(index) {
+            const mark = EditorState.bookmarks[index]
+            if (seekStrip.visible && mark)
+                seekStrip.openRename(index, mark.label)
+        }
+    }
+
+    TimelineMarkerNameEditor {
+        id: markerNameEditor
+        parent: bookmarkRow
+        property real anchorSeconds: 0
+        x: Math.max(seekStrip.view.contentX, Math.min(anchorSeconds * seekStrip.panel.pxPerSecond + 10,
+                   seekStrip.view.contentX + seekStrip.view.width - width))
+        y: 0
+        labelColor: Theme.c.timelineBookmarkMarker.border
+        labelFontFamily: Theme.fontFamily
+        labelFontSize: Theme.fontSizeSm
+        onNameAccepted: (index, label) => {
+            const mark = EditorState.bookmarks[index]
+            if (mark && mark.seconds === anchorSeconds && mark.label === initialLabel)
+                EditorState.updateBookmark(index, mark.seconds, label)
+        }
     }
 
     TimelineBookmarkLaneHighlight {

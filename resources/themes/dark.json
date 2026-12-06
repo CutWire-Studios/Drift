@@ -1567,7 +1567,7 @@
       "backgroundOpacity": 0.18
     },
     "timelineBookmarkMarker": {
-      "foreground": "$semantic.primary",
+      "foreground": "$semantic.clip.text",
       "radius": 1,
       "borderWidth": "$metrics.borderWidth",
       "border": "$semantic.primaryForeground"

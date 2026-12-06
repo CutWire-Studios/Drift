@@ -1233,7 +1233,7 @@ Values are the document text. `$palette` and `$semantic` references are unresolv
 | timelineLaneRibbons | mask | $semantic.clip.adjustment.mask | $semantic.clip.adjustment.mask |
 | timelineBookmarkLaneHighlight | background | $semantic.primary | $semantic.primary |
 | timelineBookmarkLaneHighlight | backgroundOpacity | 0.18 | 0.18 |
-| timelineBookmarkMarker | foreground | $semantic.primary | $semantic.primary |
+| timelineBookmarkMarker | foreground | $semantic.clip.text | $semantic.clip.text |
 | timelineBookmarkMarker | radius | 1 | 1 |
 | timelineBookmarkMarker | borderWidth | $metrics.borderWidth | $metrics.borderWidth |
 | timelineBookmarkMarker | border | $semantic.primaryForeground | $semantic.primaryForeground |

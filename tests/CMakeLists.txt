@@ -627,6 +627,14 @@ qt_add_resources(tst_workspacestore "workspace_presets"
 )
 add_test(NAME WorkspaceStore COMMAND tst_workspacestore)
 
+find_program(DRIFT_QMLTESTRUNNER NAMES qmltestrunner
+    HINTS "${QT_HOST_PATH}/bin" "${Qt6_DIR}/../../../bin")
+if(DRIFT_QMLTESTRUNNER)
+    add_test(NAME MarkerNameInput COMMAND "${DRIFT_QMLTESTRUNNER}"
+        -input "${CMAKE_CURRENT_SOURCE_DIR}/qml/markers")
+    set_tests_properties(MarkerNameInput PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()
+
 qt_add_executable(tst_searchindex tst_searchindex.cpp ../src/app/editor/SearchIndex.cpp)
 target_include_directories(tst_searchindex PRIVATE ../src)
 target_link_libraries(tst_searchindex PRIVATE Qt6::Test Qt6::Core)
