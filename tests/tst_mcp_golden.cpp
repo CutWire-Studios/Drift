@@ -6,6 +6,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QProcess>
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <QTemporaryDir>
@@ -374,6 +375,7 @@ private slots:
     void marketDownloads();
     void marketStatus();
     void addonDetailsUnknown();
+    void duckUnder();
 
 private:
     void expectGolden(const QString &name, const QJsonValue &value);
@@ -879,6 +881,67 @@ void McpGoldenTest::addonDetailsUnknown()
     expectGolden(QStringLiteral("addon_details_unknown"),
                  m_fixture->dispatcher.applyOne(QStringLiteral("addon_details"), {{QStringLiteral("id"), QStringLiteral("no.such.addon")}}));
     m_fixture->state.setAddonManager(nullptr);
+}
+
+// The fixture's media paths are not decodable, so this builds its own two clips with ffmpeg, the
+// way tst_mcp does, and skips where ffmpeg is missing. method "energy" forces level detection, so
+// the result does not depend on whether the Silero VAD addon is installed.
+void McpGoldenTest::duckUnder()
+{
+    const QString ffmpeg = QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));
+    if (ffmpeg.isEmpty())
+        QSKIP("ffmpeg not available to generate the duck clips");
+    const auto run = [&ffmpeg](const QStringList &args) {
+        QProcess proc;
+        proc.start(ffmpeg, QStringList{QStringLiteral("-y")} + args);
+        return proc.waitForFinished(60000) && proc.exitCode() == 0;
+    };
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString voice = dir.filePath(QStringLiteral("voice.wav"));
+    QVERIFY(run({QStringLiteral("-f"), QStringLiteral("lavfi"), QStringLiteral("-i"),
+                 QStringLiteral("sine=frequency=440:sample_rate=48000:duration=2"),
+                 QStringLiteral("-f"), QStringLiteral("lavfi"), QStringLiteral("-i"),
+                 QStringLiteral("anullsrc=r=48000:cl=mono:d=2"),
+                 QStringLiteral("-filter_complex"),
+                 QStringLiteral("[0:a]volume=8[loud];[loud][1:a]concat=n=2:v=0:a=1[out]"),
+                 QStringLiteral("-map"), QStringLiteral("[out]"), QStringLiteral("-c:a"),
+                 QStringLiteral("pcm_s16le"), voice}));
+    const QString bed = dir.filePath(QStringLiteral("bed.wav"));
+    QVERIFY(run({QStringLiteral("-f"), QStringLiteral("lavfi"), QStringLiteral("-i"),
+                 QStringLiteral("sine=frequency=220:sample_rate=48000:duration=12"),
+                 QStringLiteral("-c:a"), QStringLiteral("pcm_s16le"), bed}));
+
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const auto place = [&dispatcher](const QString &path, const QJsonObject &extra) {
+        const QJsonObject imported = dispatcher.applyOne(QStringLiteral("import_media"),
+                                                         {{QStringLiteral("paths"), QJsonArray{path}}});
+        if (!imported.value(QStringLiteral("ok")).toBool())
+            return QString();
+        QJsonObject args = extra;
+        args.insert(QStringLiteral("asset"), imported.value(QStringLiteral("assets")).toArray().at(0).toObject()
+                                                 .value(QStringLiteral("id")).toString());
+        return dispatcher.applyOne(QStringLiteral("place_clip"), args).value(QStringLiteral("id")).toString();
+    };
+    const QString music = place(bed, {{QStringLiteral("at"), 0.0}});
+    QVERIFY(!music.isEmpty());
+    const QString speech = place(voice, {{QStringLiteral("at"), 2.0}, {QStringLiteral("new_track"), true}});
+    QVERIFY(!speech.isEmpty());
+
+    const QJsonObject reply = dispatcher.applyOne(
+        QStringLiteral("duck_under"),
+        {{QStringLiteral("clip"), music}, {QStringLiteral("over_clips"), QJsonArray{speech}},
+         {QStringLiteral("amount"), 0.3}, {QStringLiteral("attack"), 0.12},
+         {QStringLiteral("method"), QStringLiteral("energy")}});
+    QVERIFY2(reply.value(QStringLiteral("ok")).toBool(), qPrintable(dump(reply)));
+    expectGolden(QStringLiteral("duck_under"), reply);
+
+    const QJsonObject keys = dispatcher.applyOne(
+        QStringLiteral("list_keyframes"),
+        {{QStringLiteral("clip"), music}, {QStringLiteral("prop"), QStringLiteral("volume")}});
+    expectGolden(QStringLiteral("duck_under_volume_keys"), keys.value(QStringLiteral("keys")));
 }
 
 int main(int argc, char **argv)
