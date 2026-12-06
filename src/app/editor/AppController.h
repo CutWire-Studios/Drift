@@ -8,6 +8,7 @@
 #include "engine/media/waveforms/WaveformBlockCache.h"
 #include "app/editor/EffectCatalogViews.h"
 #include "app/editor/TextCatalogViews.h"
+#include "app/editor/CatalogViews.h"
 #include "app/editor/TimelineClipsModel.h"
 #include "app/editor/sessions/KeyframePointView.h"
 #include "app/qmldata/EasingViews.h"
@@ -822,24 +823,24 @@ public:
     Q_INVOKABLE void relinkAdjustment(int trackIndex, int clipIndex, int mediaTrack, int mediaClip);
     Q_INVOKABLE void addStickerClip(const QString &stickerId, double atSeconds,
                                     int trackIndex = -1);
-    Q_INVOKABLE QVariantList builtinStickers() const;
-    // [{id, label, packId, custom}]; custom marks categories from packs the user imported.
-    Q_INVOKABLE QVariantList builtinStickerCategories() const;
-    // The user's imported packs: [{id, name, count}].
-    Q_INVOKABLE QVariantList customStickerPacks() const;
+    Q_INVOKABLE QList<drift::StickerView> builtinStickers() const;
+    // custom marks categories from packs the user imported.
+    Q_INVOKABLE QList<drift::StickerCategoryView> builtinStickerCategories() const;
+    // The user's imported packs.
+    Q_INVOKABLE QList<drift::StickerPackView> customStickerPacks() const;
     // A .zip or a folder of .png/.webp images, with an optional manifest.json. Reports in the
-    // toast; returns {installed: packId, count} or {} on failure.
-    Q_INVOKABLE QVariantMap importStickerPack(const QUrl &url);
+    // toast; returns the installed pack, or an empty result on failure.
+    Q_INVOKABLE drift::StickerPackImportView importStickerPack(const QUrl &url);
     Q_INVOKABLE bool removeStickerPack(const QString &packId);
     // The full emoji set behind the sticker packs; empty until the pack carrying the font is
     // installed.
-    Q_INVOKABLE QVariantList emojiCatalog() const;
+    Q_INVOKABLE QList<drift::EmojiView> emojiCatalog() const;
     Q_INVOKABLE QStringList emojiGroups() const;
     Q_INVOKABLE QString emojiFontFamily() const;
     Q_INVOKABLE void addEmojiClip(const QString &emoji, const QString &name, double atSeconds,
                                   int trackIndex = -1);
-    Q_INVOKABLE QVariantList builtinShapes() const;
-    Q_INVOKABLE QVariantList builtinShapeCategories() const;
+    Q_INVOKABLE QList<drift::ShapeView> builtinShapes() const;
+    Q_INVOKABLE QList<drift::ShapeCategoryView> builtinShapeCategories() const;
     // The scene camera as the preview's camera overlay needs it: {active, track, clip} plus the
     // camera values (eye, rotation, point of interest, zoom), all at the playhead. Taken once when a drag starts, so the drag solves from a
     // fixed starting point instead of accumulating its own rounding.
@@ -1576,8 +1577,8 @@ public:
     // opts: duration (seconds), seed (int), name.
     Q_INVOKABLE QVariantMap addProceduralClip(const QString &packageId, int trackIndex, double atSeconds,
                                               const QVariantMap &opts = {});
-    // Installed procedural packages, valid ones only: [{id, name, description, category, thumbnail}].
-    Q_INVOKABLE QVariantList proceduralPackages() const;
+    // Installed procedural packages, valid ones only.
+    Q_INVOKABLE QList<drift::ProceduralPackageView> proceduralPackages() const;
     // Repoints a Procedural clip at another package: params reset to its defaults, keyframes kept
     // only for params the new package also declares. One undo step.
     Q_INVOKABLE bool setProceduralPackage(int trackIndex, int clipIndex, const QString &packageId);
@@ -1593,9 +1594,9 @@ public:
     // name, params (map keyed like the clip's "proc.<key>" keyframe properties, e.g. {"emitter.x": 0.3}).
     Q_INVOKABLE QVariantMap addGeneratorClip(const QString &id, int trackIndex, double atSeconds,
                                              const QVariantMap &opts = {});
-    // The kinds and presets the Generators tab lists: [{id, label, category, description, kindId, preset}].
-    Q_INVOKABLE QVariantList generatorCatalog() const;
-    Q_INVOKABLE QVariantList generatorCategories() const;
+    // The kinds and presets the Generators tab lists.
+    Q_INVOKABLE QList<drift::GeneratorView> generatorCatalog() const;
+    Q_INVOKABLE QList<drift::GeneratorCategoryView> generatorCategories() const;
     // A Generator clip's text params (the particle sprite's image path or emoji).
     Q_INVOKABLE bool setProceduralTextParam(int trackIndex, int clipIndex, const QString &key, const QString &value);
     // Scripted text: a Lua script on a Text clip that returns the text for every frame. An empty

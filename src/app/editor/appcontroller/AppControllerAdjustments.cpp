@@ -78,50 +78,34 @@ void AppController::finalizeGeneratedSubtitles(drift::TimeUs timelineStart,
 }
 
 
-QVariantList AppController::builtinStickers() const
+QList<drift::StickerView> AppController::builtinStickers() const
 {
-    QVariantList out;
-    for (const StickerEntry &entry : ::stickers()) {
-        out.append(QVariantMap{
-            {QStringLiteral("id"), entry.id},
-            {QStringLiteral("label"), entry.label},
-            {QStringLiteral("category"), entry.category},
-            {QStringLiteral("path"), entry.path},
-        });
-    }
+    QList<drift::StickerView> out;
+    for (const StickerEntry &entry : ::stickers())
+        out.append(drift::StickerView{entry.id, entry.label, entry.category, entry.path});
     return out;
 }
 
-QVariantList AppController::builtinStickerCategories() const
+QList<drift::StickerCategoryView> AppController::builtinStickerCategories() const
 {
-    QVariantList out;
-    for (const StickerCategory &category : ::stickerCategories()) {
-        out.append(QVariantMap{
-            {QStringLiteral("id"), category.id},
-            {QStringLiteral("label"), category.label},
-            {QStringLiteral("packId"), category.packId},
-            {QStringLiteral("custom"), category.custom},
-        });
-    }
+    QList<drift::StickerCategoryView> out;
+    for (const StickerCategory &category : ::stickerCategories())
+        out.append(drift::StickerCategoryView{category.id, category.label, category.packId, category.custom});
     return out;
 }
 
-QVariantList AppController::customStickerPacks() const
+QList<drift::StickerPackView> AppController::customStickerPacks() const
 {
-    QVariantList out;
+    QList<drift::StickerPackView> out;
     for (const StickerPack &pack : ::stickerPacks()) {
         if (!pack.custom)
             continue;
-        out.append(QVariantMap{
-            {QStringLiteral("id"), pack.id},
-            {QStringLiteral("name"), pack.name},
-            {QStringLiteral("count"), int(pack.stickers.size())},
-        });
+        out.append(drift::StickerPackView{pack.id, pack.name, int(pack.stickers.size())});
     }
     return out;
 }
 
-QVariantMap AppController::importStickerPack(const QUrl &url)
+drift::StickerPackImportView AppController::importStickerPack(const QUrl &url)
 {
     QString path = url.isLocalFile() ? url.toLocalFile() : url.toString();
 #ifdef Q_OS_ANDROID
@@ -161,10 +145,7 @@ QVariantMap AppController::importStickerPack(const QUrl &url)
     emit stickersChanged();
     setLastMessage(tr("Imported “%1” (%n sticker(s))", "", result.count).arg(result.name),
                    QStringLiteral("success"));
-    return {
-        {QStringLiteral("installed"), result.packId},
-        {QStringLiteral("count"), result.count},
-    };
+    return drift::StickerPackImportView{result.packId, result.count};
 }
 
 bool AppController::removeStickerPack(const QString &packId)
@@ -180,49 +161,31 @@ bool AppController::removeStickerPack(const QString &packId)
     return true;
 }
 
-QVariantList AppController::builtinShapes() const
+QList<drift::ShapeView> AppController::builtinShapes() const
 {
-    QVariantList out;
+    QList<drift::ShapeView> out;
     for (const drift::ShapeCatalogEntry &entry : drift::shapeCatalog()) {
-        out.append(QVariantMap{
-            {QStringLiteral("id"), entry.id},
-            {QStringLiteral("label"), entry.label},
-            {QStringLiteral("category"), entry.category},
-            // Several ids share a kind, so the inspector matches a clip's stored kind on this.
-            {QStringLiteral("kind"), drift::shapeKindToString(entry.style.kind)},
-            {QStringLiteral("aspect"), entry.aspect},
-        });
+        // Several ids share a kind, so the inspector matches a clip's stored kind on this.
+        out.append(drift::ShapeView{entry.id, entry.label, entry.category,
+                                    drift::shapeKindToString(entry.style.kind), entry.aspect});
     }
     for (const drift::UserShape &shape : drift::UserShapeStore::instance().all()) {
-        out.append(QVariantMap{
-            {QStringLiteral("id"), shape.id},
-            {QStringLiteral("label"), shape.name},
-            {QStringLiteral("category"), QStringLiteral("mine")},
-            {QStringLiteral("kind"), drift::shapeKindToString(drift::ShapeKind::Path)},
-            {QStringLiteral("aspect"), shape.aspect},
-            {QStringLiteral("user"), true},
-            // image://shape/<thumbnail> is what a card loads; the revision keeps a deleted and
-            // re-saved shape of the same name from showing its predecessor's cached card.
-            {QStringLiteral("thumbnail"), QStringLiteral("%1?r=%2").arg(shape.id).arg(shape.revision)},
-        });
+        // image://shape/<thumbnail> is what a card loads; the revision keeps a deleted and
+        // re-saved shape of the same name from showing its predecessor's cached card.
+        out.append(drift::ShapeView{shape.id, shape.name, QStringLiteral("mine"),
+                                    drift::shapeKindToString(drift::ShapeKind::Path), shape.aspect,
+                                    true, QStringLiteral("%1?r=%2").arg(shape.id).arg(shape.revision)});
     }
     return out;
 }
 
-QVariantList AppController::builtinShapeCategories() const
+QList<drift::ShapeCategoryView> AppController::builtinShapeCategories() const
 {
-    QVariantList out;
-    for (const drift::ShapeCategory &category : drift::shapeCategories()) {
-        out.append(QVariantMap{
-            {QStringLiteral("id"), category.id},
-            {QStringLiteral("label"), category.label},
-        });
-    }
+    QList<drift::ShapeCategoryView> out;
+    for (const drift::ShapeCategory &category : drift::shapeCategories())
+        out.append(drift::ShapeCategoryView{category.id, category.label});
     // Always listed, even when empty: the Shapes tab shows its own empty state for it.
-    out.append(QVariantMap{
-        {QStringLiteral("id"), QStringLiteral("mine")},
-        {QStringLiteral("label"), tr("My shapes")},
-    });
+    out.append(drift::ShapeCategoryView{QStringLiteral("mine"), tr("My shapes")});
     return out;
 }
 
@@ -922,11 +885,10 @@ void AppController::addStickerClip(const QString &stickerId, double atSeconds, i
 {
     QString path;
     QString label;
-    for (const QVariant &item : builtinStickers()) {
-        const QVariantMap sticker = item.toMap();
-        if (sticker.value(QStringLiteral("id")).toString() == stickerId) {
-            path = sticker.value(QStringLiteral("path")).toString();
-            label = sticker.value(QStringLiteral("label")).toString();
+    for (const drift::StickerView &sticker : builtinStickers()) {
+        if (sticker.id == stickerId) {
+            path = sticker.path;
+            label = sticker.label;
             break;
         }
     }
@@ -937,17 +899,11 @@ void AppController::addStickerClip(const QString &stickerId, double atSeconds, i
                         QStringLiteral("Sticker added"), trackIndex);
 }
 
-QVariantList AppController::emojiCatalog() const
+QList<drift::EmojiView> AppController::emojiCatalog() const
 {
-    QVariantList out;
-    for (const EmojiEntry &entry : ::emojiCatalog()) {
-        out.append(QVariantMap{
-            {QStringLiteral("emoji"), entry.emoji},
-            {QStringLiteral("name"), entry.name},
-            {QStringLiteral("group"), entry.group},
-            {QStringLiteral("keywords"), entry.keywords},
-        });
-    }
+    QList<drift::EmojiView> out;
+    for (const EmojiEntry &entry : ::emojiCatalog())
+        out.append(drift::EmojiView{entry.emoji, entry.name, entry.group, entry.keywords});
     return out;
 }
 

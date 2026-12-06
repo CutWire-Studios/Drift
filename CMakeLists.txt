@@ -1757,6 +1757,7 @@ target_sources(driftapp PRIVATE
     src/app/qmldata/KeyValueEntry.h
     src/app/qmldata/EasingViews.h
     src/app/qmldata/KeyframePropDef.h
+    src/app/editor/CatalogViews.h
     src/app/forge/PackageInstaller.h
     src/app/forge/PackageInstaller.cpp
     src/app/forge/ForgeDraft.h

@@ -577,17 +577,15 @@ QVariantMap AppController::addProceduralClip(const QString &packageId, int track
             {QStringLiteral("index"), newClipIndex}};
 }
 
-QVariantList AppController::proceduralPackages() const
+QList<drift::ProceduralPackageView> AppController::proceduralPackages() const
 {
-    QVariantList out;
+    QList<drift::ProceduralPackageView> out;
     for (const drift::ProceduralPackage &package : proceduralCatalog()) {
         if (!package.valid)
             continue;
-        out.append(QVariantMap{{QStringLiteral("id"), package.id},
-                               {QStringLiteral("name"), package.displayName.isEmpty() ? package.id : package.displayName},
-                               {QStringLiteral("description"), package.description},
-                               {QStringLiteral("category"), package.category},
-                               {QStringLiteral("thumbnail"), package.thumbnailPath}});
+        out.append(drift::ProceduralPackageView{package.id,
+                                                package.displayName.isEmpty() ? package.id : package.displayName,
+                                                package.description, package.category, package.thumbnailPath});
     }
     return out;
 }
@@ -2027,35 +2025,25 @@ QVariantMap AppController::addGeneratorClip(const QString &id, int trackIndex, d
             {QStringLiteral("kind"), kind->id}};
 }
 
-QVariantList AppController::generatorCatalog() const
+QList<drift::GeneratorView> AppController::generatorCatalog() const
 {
-    QVariantList out;
-    for (const drift::GeneratorKind &kind : drift::generatorKinds()) {
-        out.append(QVariantMap{{QStringLiteral("id"), kind.id},
-                               {QStringLiteral("label"), kind.label},
-                               {QStringLiteral("category"), kind.category},
-                               {QStringLiteral("description"), kind.description},
-                               {QStringLiteral("kindId"), kind.id},
-                               {QStringLiteral("preset"), false}});
-    }
+    QList<drift::GeneratorView> out;
+    for (const drift::GeneratorKind &kind : drift::generatorKinds())
+        out.append(drift::GeneratorView{kind.id, kind.label, kind.category, kind.description, kind.id, false});
     for (const drift::GeneratorPreset &preset : drift::generatorPresets()) {
         const drift::GeneratorKind *kind = drift::generatorKind(preset.kindId);
-        out.append(QVariantMap{{QStringLiteral("id"), preset.id},
-                               {QStringLiteral("label"), preset.label},
-                               {QStringLiteral("category"), preset.category},
-                               {QStringLiteral("description"), kind ? kind->description : QString()},
-                               {QStringLiteral("kindId"), preset.kindId},
-                               {QStringLiteral("preset"), true}});
+        out.append(drift::GeneratorView{preset.id, preset.label, preset.category,
+                                        kind ? kind->description : QString(), preset.kindId, true});
     }
     return out;
 }
 
-QVariantList AppController::generatorCategories() const
+QList<drift::GeneratorCategoryView> AppController::generatorCategories() const
 {
-    return {QVariantMap{{QStringLiteral("id"), QStringLiteral("background")}, {QStringLiteral("label"), tr("Backgrounds")}},
-            QVariantMap{{QStringLiteral("id"), QStringLiteral("pattern")}, {QStringLiteral("label"), tr("Test patterns")}},
-            QVariantMap{{QStringLiteral("id"), QStringLiteral("leader")}, {QStringLiteral("label"), tr("Leaders")}},
-            QVariantMap{{QStringLiteral("id"), QStringLiteral("particles")}, {QStringLiteral("label"), tr("Particles")}}};
+    return {drift::GeneratorCategoryView{QStringLiteral("background"), tr("Backgrounds")},
+            drift::GeneratorCategoryView{QStringLiteral("pattern"), tr("Test patterns")},
+            drift::GeneratorCategoryView{QStringLiteral("leader"), tr("Leaders")},
+            drift::GeneratorCategoryView{QStringLiteral("particles"), tr("Particles")}};
 }
 
 bool AppController::setProceduralTextParam(int trackIndex, int clipIndex, const QString &key, const QString &value)

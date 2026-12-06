@@ -1,6 +1,8 @@
 #include "app/editor/SearchIndex.h"
 #include "app/editor/EffectCatalogViews.h"
 
+#include "app/editor/CatalogViews.h"
+
 #include <QCoreApplication>
 #include <QFile>
 #include <QJsonArray>
@@ -606,20 +608,20 @@ void SearchIndex::addEditorCatalogs()
                id);
     }
 
-    for (const QVariant &v : listCall(m_editor, "builtinShapes")) {
-        const QVariantMap e = v.toMap();
-        const QString id = e.value(QLatin1String("id")).toString();
-        addRow({QStringLiteral("shape"), e.value(QLatin1String("label")).toString(), {}, addHint, {},
-                QStringLiteral("apply:shape:") + id, true},
-               id);
+    QList<drift::ShapeView> shapes;
+    if (m_editor)
+        QMetaObject::invokeMethod(m_editor, "builtinShapes", Q_RETURN_ARG(QList<drift::ShapeView>, shapes));
+    for (const drift::ShapeView &e : std::as_const(shapes)) {
+        addRow({QStringLiteral("shape"), e.label, {}, addHint, {}, QStringLiteral("apply:shape:") + e.id, true},
+               e.id);
     }
 
-    for (const QVariant &v : listCall(m_editor, "builtinStickers")) {
-        const QVariantMap e = v.toMap();
-        const QString id = e.value(QLatin1String("id")).toString();
-        addRow({QStringLiteral("sticker"), e.value(QLatin1String("label")).toString(), {}, addHint, {},
-                QStringLiteral("apply:sticker:") + id, true},
-               id);
+    QList<drift::StickerView> stickers;
+    if (m_editor)
+        QMetaObject::invokeMethod(m_editor, "builtinStickers", Q_RETURN_ARG(QList<drift::StickerView>, stickers));
+    for (const drift::StickerView &e : std::as_const(stickers)) {
+        addRow({QStringLiteral("sticker"), e.label, {}, addHint, {}, QStringLiteral("apply:sticker:") + e.id, true},
+               e.id);
     }
 
     QVariantList textStyles = listCall(m_editor, "textPresets");

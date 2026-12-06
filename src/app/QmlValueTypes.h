@@ -22,6 +22,7 @@
 #include "app/editor/GuideViews.h"
 #include "app/editor/EffectCatalogViews.h"
 #include "app/editor/TextCatalogViews.h"
+#include "app/editor/CatalogViews.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -666,4 +667,74 @@ struct InlineWordViewQml
     Q_GADGET
     QML_FOREIGN(drift::InlineWordView)
     QML_VALUE_TYPE(inlineWordView)
+};
+
+struct StickerViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::StickerView)
+    QML_VALUE_TYPE(stickerView)
+};
+
+struct StickerCategoryViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::StickerCategoryView)
+    QML_VALUE_TYPE(stickerCategoryView)
+};
+
+struct StickerPackViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::StickerPackView)
+    QML_VALUE_TYPE(stickerPackView)
+};
+
+struct StickerPackImportViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::StickerPackImportView)
+    QML_VALUE_TYPE(stickerPackImportView)
+};
+
+struct EmojiViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::EmojiView)
+    QML_VALUE_TYPE(emojiView)
+};
+
+struct ShapeViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::ShapeView)
+    QML_VALUE_TYPE(shapeView)
+};
+
+struct ShapeCategoryViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::ShapeCategoryView)
+    QML_VALUE_TYPE(shapeCategoryView)
+};
+
+struct GeneratorViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::GeneratorView)
+    QML_VALUE_TYPE(generatorView)
+};
+
+struct GeneratorCategoryViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::GeneratorCategoryView)
+    QML_VALUE_TYPE(generatorCategoryView)
+};
+
+struct ProceduralPackageViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::ProceduralPackageView)
+    QML_VALUE_TYPE(proceduralPackageView)
 };

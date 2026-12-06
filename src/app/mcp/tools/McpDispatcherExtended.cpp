@@ -328,6 +328,15 @@ QJsonObject compactFontItem(const QVariantMap &item)
             {QStringLiteral("cat"), item.value(QStringLiteral("category")).toString()}};
 }
 
+template<typename T>
+QVariantList gadgetRows(const QList<T> &items)
+{
+    QVariantList out;
+    for (const T &item : items)
+        out.append(drift::mcp::gadgetToVariant(item));
+    return out;
+}
+
 // q is matched against every string field of the source row (so emoji keywords count even
 // though the compact row drops them); limit ≤ 0 means unlimited.
 QJsonObject filterCatalog(const QVariantList &list, const QString &q, int limit, const char *key,
@@ -2673,10 +2682,10 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
 
     // --- shapes ---
     if (tool == QLatin1String("list_shapes"))
-        return filterCatalog(m_controller->builtinShapes(), argString(args, QStringLiteral("q")), 0, "shapes", compactShapeItem);
+        return filterCatalog(gadgetRows(m_controller->builtinShapes()), argString(args, QStringLiteral("q")), 0, "shapes", compactShapeItem);
 
     if (tool == QLatin1String("list_stickers"))
-        return filterCatalog(m_controller->builtinStickers(), argString(args, QStringLiteral("q")), 0, "stickers");
+        return filterCatalog(gadgetRows(m_controller->builtinStickers()), argString(args, QStringLiteral("q")), 0, "stickers");
 
     if (tool == QLatin1String("list_emoji")) {
         const QString q = argString(args, QStringLiteral("q"));
@@ -2684,12 +2693,12 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         if (q.isEmpty() && group.isEmpty())
             return err("bad_args", QStringLiteral("q or group required; groups: %1")
                                        .arg(m_controller->emojiGroups().join(QStringLiteral(", "))));
-        QVariantList pool;
-        for (const QVariant &v : m_controller->emojiCatalog()) {
-            if (group.isEmpty() || v.toMap().value(QStringLiteral("group")).toString().compare(group, Qt::CaseInsensitive) == 0)
-                pool.append(v);
+        QList<drift::EmojiView> pool;
+        for (const drift::EmojiView &emoji : m_controller->emojiCatalog()) {
+            if (group.isEmpty() || emoji.group.compare(group, Qt::CaseInsensitive) == 0)
+                pool.append(emoji);
         }
-        QJsonObject out = filterCatalog(pool, q, qBound(1, jsonInt(args.value(QStringLiteral("limit")), 50), 2000),
+        QJsonObject out = filterCatalog(gadgetRows(pool), q, qBound(1, jsonInt(args.value(QStringLiteral("limit")), 50), 2000),
                                         "emoji", compactEmojiItem);
         out.insert(QStringLiteral("groups"), QJsonArray::fromStringList(m_controller->emojiGroups()));
         return out;

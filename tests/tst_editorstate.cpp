@@ -8979,8 +8979,8 @@ namespace {
 
 QString firstShapeId(const AppController &state)
 {
-    const QVariantList shapes = state.builtinShapes();
-    return shapes.isEmpty() ? QString() : shapes.first().toMap().value(QStringLiteral("id")).toString();
+    const QList<drift::ShapeView> shapes = state.builtinShapes();
+    return shapes.isEmpty() ? QString() : shapes.first().id;
 }
 
 } // namespace
@@ -9035,14 +9035,14 @@ void EditorStateTest::stickerLandsOnRequestedTrack()
 {
     AssetLibrary library;
     AppController state(&library);
-    const QVariantList stickers = state.builtinStickers();
+    const QList<drift::StickerView> stickers = state.builtinStickers();
     if (stickers.isEmpty())
         QSKIP("no built-in stickers in this build");
     state.project()->tracks().clear();
     state.project()->tracks().append(drift::Track{.type = drift::TrackType::Shape});
     state.project()->tracks().append(drift::Track{.type = drift::TrackType::Shape});
 
-    state.addStickerClip(stickers.first().toMap().value(QStringLiteral("id")).toString(), 0.0, 1);
+    state.addStickerClip(stickers.first().id, 0.0, 1);
     QCOMPARE(state.project()->tracks().at(0).clips.size(), 0);
     QCOMPARE(state.project()->tracks().at(1).clips.size(), 1);
 }
@@ -10996,8 +10996,8 @@ void EditorStateTest::shapeUserLibraryRoundTrip()
 
     // "mine" is listed even when empty.
     bool hasMine = false;
-    for (const QVariant &c : state.builtinShapeCategories())
-        hasMine = hasMine || c.toMap().value("id").toString() == QStringLiteral("mine");
+    for (const drift::ShapeCategoryView &c : state.builtinShapeCategories())
+        hasMine = hasMine || c.id == QStringLiteral("mine");
     QVERIFY(hasMine);
 
     // A line is an open path; the open flag has to survive the .svg on disk.
@@ -11010,16 +11010,16 @@ void EditorStateTest::shapeUserLibraryRoundTrip()
     QVERIFY(QFileInfo::exists(QDir(drift::UserShapeStore::dir()).filePath(id.mid(5) + QStringLiteral(".svg"))));
 
     drift::UserShapeStore::instance().reload();
-    QVariantMap entry;
-    for (const QVariant &v : state.builtinShapes()) {
-        if (v.toMap().value("id").toString() == id)
-            entry = v.toMap();
+    drift::ShapeView entry;
+    for (const drift::ShapeView &v : state.builtinShapes()) {
+        if (v.id == id)
+            entry = v;
     }
-    QCOMPARE(entry.value("label").toString(), QStringLiteral("My line"));
-    QCOMPARE(entry.value("category").toString(), QStringLiteral("mine"));
-    QCOMPARE(entry.value("kind").toString(), QStringLiteral("path"));
-    QVERIFY(entry.value("user").toBool());
-    QVERIFY(entry.value("thumbnail").toString().startsWith(id + QStringLiteral("?r=")));
+    QCOMPARE(entry.label, QStringLiteral("My line"));
+    QCOMPARE(entry.category, QStringLiteral("mine"));
+    QCOMPARE(entry.kind, QStringLiteral("path"));
+    QVERIFY(entry.user);
+    QVERIFY(entry.thumbnail.startsWith(id + QStringLiteral("?r=")));
 
     state.addShapeClipAt(id, -1, 5.0);
     const drift::Clip added = state.project()->tracks().at(state.selectedTrack()).clips.at(state.selectedClip());
@@ -11050,8 +11050,8 @@ void EditorStateTest::shapeUserLibraryRoundTrip()
     QVERIFY(state.deleteUserShape(id));
     QVERIFY(state.deleteUserShape(svgId));
     QVERIFY(!state.deleteUserShape(id));
-    for (const QVariant &v : state.builtinShapes())
-        QVERIFY(!v.toMap().value("user").toBool());
+    for (const drift::ShapeView &v : state.builtinShapes())
+        QVERIFY(!v.user);
     QDir(drift::UserShapeStore::dir()).removeRecursively();
     drift::UserShapeStore::instance().reload();
 }
