@@ -346,6 +346,8 @@ private slots:
     void easingPresets();
     void speedCurve();
     void fadeCurve();
+    void effectTemplates();
+    void userEffectPresets();
 
 private:
     void expectGolden(const QString &name, const QJsonValue &value);
@@ -530,6 +532,26 @@ void McpGoldenTest::fadeCurve()
 {
     expectGolden(QStringLiteral("list_fade_curve"),
                  m_fixture->dispatcher.applyOne(QStringLiteral("list_fade_curve"), {{QStringLiteral("clip"), QStringLiteral("clip-video")}}));
+}
+
+void McpGoldenTest::effectTemplates()
+{
+    expectGolden(QStringLiteral("list_effect_templates"),
+                 m_fixture->dispatcher.applyOne(QStringLiteral("list_effect_templates"), {}));
+}
+
+// Saves a preset from the video clip's stack, then pins the list with its generated id replaced.
+void McpGoldenTest::userEffectPresets()
+{
+    drift::mcp::McpDispatcher &d = m_fixture->dispatcher;
+    const QJsonObject saved = d.applyOne(QStringLiteral("save_effect_preset"),
+                                         {{QStringLiteral("clip"), QStringLiteral("clip-video")},
+                                          {QStringLiteral("label"), QStringLiteral("Golden Look")}});
+    const QString id = saved.value(QStringLiteral("id")).toString();
+    QVERIFY2(!id.isEmpty(), qPrintable(dump(saved)));
+    QString json = dump(d.applyOne(QStringLiteral("list_user_effect_presets"), {}));
+    json.replace(id, QStringLiteral("preset-golden"));
+    expectGolden(QStringLiteral("list_user_effect_presets"), QJsonDocument::fromJson(json.toUtf8()).object());
 }
 
 int main(int argc, char **argv)
