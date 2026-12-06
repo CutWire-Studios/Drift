@@ -449,17 +449,19 @@ bool AudioRecorder::startRecording(int trackIndex, const QString &outputPath, QS
 
     QAudioDevice dev = m_selectedDevice.isNull() ? QMediaDevices::defaultAudioInput() : m_selectedDevice;
     if (dev.isNull()) {
+        const QString error = QStringLiteral("No audio input device available");
         if (errorOut)
-            *errorOut = QStringLiteral("No audio input device available");
-        emit recordingError(*errorOut);
+            *errorOut = error;
+        emit recordingError(error);
         return false;
     }
 
     const QAudioFormat format = negotiateFormat(dev);
     if (!format.isValid()) {
+        const QString error = QStringLiteral("Failed to negotiate supported audio format");
         if (errorOut)
-            *errorOut = QStringLiteral("Failed to negotiate supported audio format");
-        emit recordingError(*errorOut);
+            *errorOut = error;
+        emit recordingError(error);
         return false;
     }
 
