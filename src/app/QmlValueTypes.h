@@ -27,6 +27,8 @@
 #include "app/editor/MaskView.h"
 #include "app/editor/ProjectFileController.h"
 #include "app/editor/keymap/Keymap.h"
+#include "app/editor/ProjectFolderController.h"
+#include "app/editor/InterchangeController.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -871,4 +873,53 @@ struct KeymapActionQml
     Q_GADGET
     QML_FOREIGN(drift::KeymapAction)
     QML_VALUE_TYPE(keymapAction)
+};
+
+struct InterchangeFormatInfoQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::InterchangeFormatInfo)
+    QML_VALUE_TYPE(interchangeFormatInfo)
+};
+
+struct InterchangeIssueInfoQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::InterchangeIssueInfo)
+    QML_VALUE_TYPE(interchangeIssueInfo)
+};
+
+struct InterchangeAnalysisQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::InterchangeAnalysis)
+    QML_VALUE_TYPE(interchangeAnalysis)
+};
+
+struct FolderProblemQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::FolderProblem)
+    QML_VALUE_TYPE(folderProblem)
+};
+
+struct FolderTemplateParamQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::FolderTemplateParam)
+    QML_VALUE_TYPE(folderTemplateParam)
+};
+
+struct FolderTemplateInfoQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::FolderTemplateInfo)
+    QML_VALUE_TYPE(folderTemplateInfo)
+};
+
+struct MissingAddonQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::MissingAddon)
+    QML_VALUE_TYPE(missingAddon)
 };

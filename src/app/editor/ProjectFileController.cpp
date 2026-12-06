@@ -1565,15 +1565,15 @@ void ProjectFileController::finishLoad(int generation, const QUrl &url,
 
 void ProjectFileController::reportMissingAddons(const QList<drift::bundle::AddonRef> &addons)
 {
-    QVariantList missing;
+    QList<drift::MissingAddon> missing;
     for (const drift::bundle::AddonRef &addon : addons) {
         if (drift::addon::installedAddon(addon.id))
             continue;
-        missing.append(QVariantMap{
-            {QStringLiteral("id"), addon.id},
-            {QStringLiteral("name"), addon.name.isEmpty() ? addon.id : addon.name},
-            {QStringLiteral("version"), addon.version},
-            {QStringLiteral("kinds"), addon.kinds},
+        missing.append(drift::MissingAddon{
+            .id = addon.id,
+            .name = addon.name.isEmpty() ? addon.id : addon.name,
+            .version = addon.version,
+            .kinds = addon.kinds,
         });
     }
     if (!missing.isEmpty())

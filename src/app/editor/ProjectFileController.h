@@ -83,6 +83,22 @@ public:
     bool operator==(const RecentProject &) const = default;
 };
 
+// An addon the project needs that is not installed, for MissingAddonsDialog.
+struct MissingAddon
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString name MEMBER name FINAL)
+    Q_PROPERTY(QString version MEMBER version FINAL)
+    Q_PROPERTY(QStringList kinds MEMBER kinds FINAL)
+public:
+    QString id;
+    QString name;
+    QString version;
+    QStringList kinds;
+    bool operator==(const MissingAddon &) const = default;
+};
+
 // Empty when no autosave is waiting.
 struct RecoveryInfo
 {
@@ -306,7 +322,7 @@ signals:
     void saveFailed(const QString &error);
     // Addons the freshly opened project needs but that are not installed. Each entry is
     // id / name / version / kinds, for MissingAddonsDialog.
-    void missingAddons(const QVariantList &addons);
+    void missingAddons(const QList<drift::MissingAddon> &addons);
     // Terminal result of loadProject()/loadProjectJson()/restoreAutosave(): exactly one per call that
     // reaches a load generation still current when it finishes. A bundle with embedded
     // media raises the "Unpacking project media…" lastMessage first and this only once

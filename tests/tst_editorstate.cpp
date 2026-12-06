@@ -5709,7 +5709,7 @@ void EditorStateTest::mogrtImportIntoExistingProject()
     QSignalSpy imported(state.interchange(), &InterchangeController::importFinished);
     state.interchange()->analyze(QUrl::fromLocalFile(mogrtPath));
     QTRY_VERIFY(!state.interchange()->busy());
-    QVERIFY(state.interchange()->analysis().value(QStringLiteral("ok")).toBool());
+    QVERIFY(state.interchange()->analysis().ok);
     state.interchange()->importAnalyzed();
     QTRY_COMPARE(imported.count(), 1);
     QVERIFY(imported.first().first().toBool());
@@ -5769,13 +5769,12 @@ void EditorStateTest::interchangeEntryPointsAndImport()
     QVERIFY(!interchange->formats().isEmpty());
     interchange->analyze(QUrl::fromLocalFile(otioPath));
     QTRY_VERIFY(!interchange->busy());
-    const QVariantMap analysis = interchange->analysis();
-    QVERIFY(analysis.value(QStringLiteral("ok")).toBool());
-    QCOMPARE(analysis.value(QStringLiteral("formatId")).toString(), QStringLiteral("otio"));
-    QCOMPARE(analysis.value(QStringLiteral("clips")).toInt(), 1);
-    const QVariantList issues = analysis.value(QStringLiteral("issues")).toList();
-    QVERIFY(!issues.isEmpty());
-    QCOMPARE(issues.first().toMap().value(QStringLiteral("severity")).toString(), QStringLiteral("dropped"));
+    const drift::InterchangeAnalysis analysis = interchange->analysis();
+    QVERIFY(analysis.ok);
+    QCOMPARE(analysis.formatId, QStringLiteral("otio"));
+    QCOMPARE(analysis.clips, 1);
+    QVERIFY(!analysis.issues.isEmpty());
+    QCOMPARE(analysis.issues.first().severity, QStringLiteral("dropped"));
 
     QSignalSpy imported(interchange, &InterchangeController::importFinished);
     interchange->importAnalyzed();
@@ -20193,7 +20192,7 @@ void EditorStateTest::loadVegasProjectViaInterchange()
 
     state.interchange()->analyze(QUrl::fromLocalFile(testVeg));
     QTRY_VERIFY_WITH_TIMEOUT(!state.interchange()->busy(), 10000);
-    QVERIFY(state.interchange()->analysis().value(QStringLiteral("ok")).toBool());
+    QVERIFY(state.interchange()->analysis().ok);
     state.interchange()->importAnalyzed();
     QTRY_COMPARE_WITH_TIMEOUT(imported.count(), 1, 10000);
     QVERIFY(imported.at(0).at(0).toBool());
