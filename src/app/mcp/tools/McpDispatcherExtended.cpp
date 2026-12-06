@@ -383,16 +383,13 @@ QVariantList segmentationPointsFromJson(const QJsonArray &points)
     return out;
 }
 
-QVariantList subtitleCuesFromJson(const QJsonArray &cues)
+QList<drift::SubtitleCueView> subtitleCuesFromJson(const QJsonArray &cues)
 {
-    QVariantList out;
+    QList<drift::SubtitleCueView> out;
     for (const QJsonValue &entry : cues) {
         const QJsonObject cue = entry.toObject();
-        out.append(QVariantMap{
-            {QStringLiteral("start"), jsonNumber(cue.value(QStringLiteral("start")), 0)},
-            {QStringLiteral("end"), jsonNumber(cue.value(QStringLiteral("end")), 0)},
-            {QStringLiteral("text"), cue.value(QStringLiteral("text")).toString()},
-        });
+        out.append({jsonNumber(cue.value(QStringLiteral("start")), 0), jsonNumber(cue.value(QStringLiteral("end")), 0),
+                    cue.value(QStringLiteral("text")).toString()});
     }
     return out;
 }
@@ -2835,9 +2832,13 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
                                      {QStringLiteral("rotationCorrection"), clip.value(QStringLiteral("rotationCorrection")).toInt()}}));
     }
 
-    if (tool == QLatin1String("list_fonts"))
-        return filterCatalog(m_controller->fontCatalog(), argString(args, QStringLiteral("q")),
+    if (tool == QLatin1String("list_fonts")) {
+        QVariantList families;
+        for (const drift::FontFamilyView &family : m_controller->fontCatalog())
+            families.append(gadgetToVariant(family));
+        return filterCatalog(families, argString(args, QStringLiteral("q")),
                              qBound(1, jsonInt(args.value(QStringLiteral("limit")), 100), 2000), "fonts", compactFontItem);
+    }
 
     if (tool == QLatin1String("add_shape")) {
         const QString shapeId = argString(args, QStringLiteral("shape"));

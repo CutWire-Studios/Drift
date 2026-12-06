@@ -810,15 +810,15 @@ void EditorStateTest::inlineTextEditCommitsOneUndoStepAndCancelRestores()
     state.updateInlineTextEdit(track, clip, QStringLiteral("Hello world"), 11, 6, 11, QString());
     QCOMPARE(textOf(), QStringLiteral("Hello world"));
     QCOMPARE(state.inlineSelectionQuads().size(), 1);
-    QCOMPARE(state.inlineSelectionQuads().first().toList().size(), 4);
+    QCOMPARE(state.inlineSelectionQuads().first().size(), 4);
 
     // The caret's quad maps back to its own offset.
-    const QVariantList quad = state.inlineCaretQuad();
-    const QPointF centre = (quad.at(0).toPointF() + quad.at(2).toPointF()) / 2.0;
+    const QList<QPointF> quad = state.inlineCaretQuad();
+    const QPointF centre = (quad.at(0) + quad.at(2)) / 2.0;
     QCOMPARE(state.inlineHitTest(centre), 11);
     QCOMPARE(state.inlineLineEdge(3, false), 0);
     QCOMPARE(state.inlineLineEdge(3, true), 11);
-    QCOMPARE(state.inlineWordAt(8).value(QStringLiteral("start")).toInt(), 6);
+    QCOMPARE(state.inlineWordAt(8).start, 6);
 
     state.endInlineTextEdit(true);
     QVERIFY(!state.inlineTextEditing());
@@ -7351,34 +7351,33 @@ void EditorStateTest::fontCatalogIsExposedToQml()
     AssetLibrary library;
     AppController state(&library);
 
-    const QVariantList catalog = state.fontCatalog();
+    const QList<drift::FontFamilyView> catalog = state.fontCatalog();
     if (catalog.isEmpty())
         QSKIP("font bundle not present — see recipes/fetch-fonts.py in drift-addons");
 
     // Every key the FontPicker delegate and the weight combo read must actually arrive.
-    for (const QVariant &entry : catalog) {
-        const QVariantMap family = entry.toMap();
-        QVERIFY(!family.value(QStringLiteral("family")).toString().isEmpty());
-        QVERIFY(!family.value(QStringLiteral("qtFamily")).toString().isEmpty());
-        QVERIFY(!family.value(QStringLiteral("categoryLabel")).toString().isEmpty());
-        QVERIFY(!family.value(QStringLiteral("weights")).toList().isEmpty());
+    for (const drift::FontFamilyView &family : catalog) {
+        QVERIFY(!family.family.isEmpty());
+        QVERIFY(!family.qtFamily.isEmpty());
+        QVERIFY(!family.categoryLabel.isEmpty());
+        QVERIFY(!family.weights.isEmpty());
     }
 
     const auto findFamily = [&](const QString &name) {
-        for (const QVariant &entry : catalog) {
-            if (entry.toMap().value(QStringLiteral("family")).toString() == name)
-                return entry.toMap();
+        for (const drift::FontFamilyView &entry : catalog) {
+            if (entry.family == name)
+                return entry;
         }
-        return QVariantMap{};
+        return drift::FontFamilyView{};
     };
 
-    const QVariantMap anton = findFamily(QStringLiteral("Anton"));
-    QCOMPARE(anton.value(QStringLiteral("weights")).toList().size(), 1);
-    QCOMPARE(anton.value(QStringLiteral("hasItalic")).toBool(), false);
+    const drift::FontFamilyView anton = findFamily(QStringLiteral("Anton"));
+    QCOMPARE(anton.weights.size(), 1);
+    QCOMPARE(anton.hasItalic, false);
 
-    const QVariantMap montserrat = findFamily(QStringLiteral("Montserrat"));
-    QVERIFY(montserrat.value(QStringLiteral("weights")).toList().size() >= 6);
-    QCOMPARE(montserrat.value(QStringLiteral("hasItalic")).toBool(), true);
+    const drift::FontFamilyView montserrat = findFamily(QStringLiteral("Montserrat"));
+    QVERIFY(montserrat.weights.size() >= 6);
+    QCOMPARE(montserrat.hasItalic, true);
 
     QVERIFY(!state.fontCategories().isEmpty());
 }

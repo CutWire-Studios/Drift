@@ -27,6 +27,7 @@
 #include <QMediaDevices>
 #include <QObject>
 #include <QPair>
+#include <QPolygonF>
 #include <QSet>
 #include <QStringList>
 #include <QTransform>
@@ -1260,18 +1261,18 @@ public:
     // Geometry in canvas (project pixel) coordinates, rotation included. A quad is four points,
     // top-left, top-right, bottom-right, bottom-left of the clip's unrotated box, then rotated.
     // The caret's quad is the bar as drawn. Empty when no inline edit is active.
-    Q_INVOKABLE QVariantList inlineCaretQuad() const;
-    Q_INVOKABLE QVariantList inlineSelectionQuads() const;
+    Q_INVOKABLE QList<QPointF> inlineCaretQuad() const;
+    Q_INVOKABLE QList<QPolygonF> inlineSelectionQuads() const;
     // Canvas point -> model offset (the nearest caret stop; never inside the preedit).
     Q_INVOKABLE int inlineHitTest(const QPointF &canvasPoint) const;
     // {start, end} around the model offset.
-    Q_INVOKABLE QVariantMap inlineWordAt(int pos) const;
+    Q_INVOKABLE drift::InlineWordView inlineWordAt(int pos) const;
     // Up/Down: remembers the column across consecutive moves.
     Q_INVOKABLE int inlineMoveCaretLines(int pos, int deltaLines);
     // Home/End of the line holding pos.
     Q_INVOKABLE int inlineLineEdge(int pos, bool toEnd) const;
-    Q_INVOKABLE void setSubtitleCues(int trackIndex, int clipIndex, const QVariantList &cues);
-    Q_INVOKABLE void previewSetSubtitleCues(int trackIndex, int clipIndex, const QVariantList &cues);
+    Q_INVOKABLE void setSubtitleCues(int trackIndex, int clipIndex, const QList<drift::SubtitleCueView> &cues);
+    Q_INVOKABLE void previewSetSubtitleCues(int trackIndex, int clipIndex, const QList<drift::SubtitleCueView> &cues);
     Q_INVOKABLE double subtitleLocalPlayheadSeconds(int trackIndex, int clipIndex) const;
     Q_INVOKABLE void upsertSubtitleCueAtPlayhead(int trackIndex, int clipIndex, const QString &text);
     Q_INVOKABLE void seekToSubtitleCue(int trackIndex, int clipIndex, int cueIndex);
@@ -1337,8 +1338,8 @@ public:
     Q_INVOKABLE bool deleteUserTextPreset(const QString &presetId);
     Q_INVOKABLE bool exportUserTextPreset(const QString &presetId, const QUrl &fileUrl);
     Q_INVOKABLE bool importUserTextPreset(const QUrl &fileUrl);
-    Q_INVOKABLE QVariantList fontCatalog() const;
-    Q_INVOKABLE QVariantList fontCategories() const;
+    Q_INVOKABLE QList<drift::FontFamilyView> fontCatalog() const;
+    Q_INVOKABLE QList<drift::FontCategoryView> fontCategories() const;
     // Families of the system fonts not already offered by the font catalog; computed once.
     Q_INVOKABLE QStringList systemFontFamilies() const;
     Q_INVOKABLE QStringList userFonts() const;

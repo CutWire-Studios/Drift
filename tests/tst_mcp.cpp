@@ -1182,9 +1182,7 @@ void McpTest::subtitleClipKeepsItsChosenName()
                                                   {{QStringLiteral("clip"), QStringLiteral("subs")},
                                                    {QStringLiteral("name"), QStringLiteral("VO script")}});
     QVERIFY2(named.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(named).toJson()));
-    QVariantList cues;
-    cues.append(QVariantMap{{QStringLiteral("start"), 0.0}, {QStringLiteral("end"), 1.0}, {QStringLiteral("text"), QStringLiteral("one")}});
-    cues.append(QVariantMap{{QStringLiteral("start"), 1.5}, {QStringLiteral("end"), 2.5}, {QStringLiteral("text"), QStringLiteral("two")}});
+    QList<drift::SubtitleCueView> cues{{0.0, 1.0, QStringLiteral("one")}, {1.5, 2.5, QStringLiteral("two")}};
     state.setSubtitleCues(0, 0, cues);
     QCOMPARE(state.project()->tracks().at(0).clips.at(0).subtitleCues.size(), 2);
     QCOMPARE(state.project()->tracks().at(0).clips.at(0).name, QStringLiteral("VO script"));

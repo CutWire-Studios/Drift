@@ -638,3 +638,32 @@ struct ClipAnimationKindViewQml
     QML_FOREIGN(drift::ClipAnimationKindView)
     QML_VALUE_TYPE(clipAnimationKindView)
 };
+
+struct FontCategoryViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::FontCategoryView)
+    QML_VALUE_TYPE(fontCategoryView)
+};
+
+struct FontFamilyViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::FontFamilyView)
+    QML_VALUE_TYPE(fontFamilyView)
+};
+
+struct SubtitleCueViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::SubtitleCueView)
+    QML_VALUE_TYPE(subtitleCueView)
+    QML_STRUCTURED_VALUE
+};
+
+struct InlineWordViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::InlineWordView)
+    QML_VALUE_TYPE(inlineWordView)
+};

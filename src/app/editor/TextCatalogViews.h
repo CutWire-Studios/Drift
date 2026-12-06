@@ -144,4 +144,63 @@ public:
     bool operator==(const ClipAnimationKindView &) const = default;
 };
 
+struct FontCategoryView
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+public:
+    QString id;
+    QString label;
+    bool operator==(const FontCategoryView &) const = default;
+};
+
+struct FontFamilyView
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString family MEMBER family FINAL)
+    Q_PROPERTY(QString qtFamily MEMBER qtFamily FINAL)
+    Q_PROPERTY(QString category MEMBER category FINAL)
+    Q_PROPERTY(QString categoryLabel MEMBER categoryLabel FINAL)
+    Q_PROPERTY(QList<int> weights MEMBER weights FINAL)
+    Q_PROPERTY(bool hasItalic MEMBER hasItalic FINAL)
+public:
+    QString id;
+    QString family;
+    QString qtFamily;
+    QString category;
+    QString categoryLabel;
+    QList<int> weights;
+    bool hasItalic = false;
+    bool operator==(const FontFamilyView &) const = default;
+};
+
+// Start and end are seconds relative to the clip, the units the subtitle editor and MCP use.
+struct SubtitleCueView
+{
+    Q_GADGET
+    Q_PROPERTY(double start MEMBER start FINAL)
+    Q_PROPERTY(double end MEMBER end FINAL)
+    Q_PROPERTY(QString text MEMBER text FINAL)
+    Q_PROPERTY(QString source MEMBER source FINAL)
+public:
+    double start = 0.0;
+    double end = 0.0;
+    QString text;
+    QString source;
+    bool operator==(const SubtitleCueView &) const = default;
+};
+
+struct InlineWordView
+{
+    Q_GADGET
+    Q_PROPERTY(int start MEMBER start FINAL)
+    Q_PROPERTY(int end MEMBER end FINAL)
+public:
+    int start = 0;
+    int end = 0;
+    bool operator==(const InlineWordView &) const = default;
+};
+
 } // namespace drift
