@@ -362,6 +362,7 @@ private slots:
     void projectSettings();
     void shortcuts();
     void history();
+    void mediaBin();
 
 private:
     void expectGolden(const QString &name, const QJsonValue &value);
@@ -697,6 +698,21 @@ void McpGoldenTest::history()
     drift::mcp::McpDispatcher &d = m_fixture->dispatcher;
     expectGolden(QStringLiteral("history_stats"), d.applyOne(QStringLiteral("history_stats"), {}));
     expectGolden(QStringLiteral("list_snapshots"), d.applyOne(QStringLiteral("list_snapshots"), {}));
+}
+
+// The bin and project-health replies: the fixture's clips point at media that isn't on disk, so
+// the missing-media and health lists are not empty.
+void McpGoldenTest::mediaBin()
+{
+    drift::mcp::McpDispatcher &d = m_fixture->dispatcher;
+    expectGolden(QStringLiteral("list_folders"), d.applyOne(QStringLiteral("list_folders"), {}));
+    expectGolden(QStringLiteral("list_assets"), d.applyOne(QStringLiteral("list_assets"), {}));
+    expectGolden(QStringLiteral("list_missing_media"), d.applyOne(QStringLiteral("list_missing_media"), {}));
+    expectGolden(QStringLiteral("validate_project"), d.applyOne(QStringLiteral("validate_project"), {}));
+    expectGolden(QStringLiteral("validate_project_limit1"),
+                 d.applyOne(QStringLiteral("validate_project"), {{QStringLiteral("limit"), 1}}));
+    expectGolden(QStringLiteral("remove_unused_assets_dry_run"),
+                 d.applyOne(QStringLiteral("remove_unused_assets"), {{QStringLiteral("dry_run"), true}}));
 }
 
 int main(int argc, char **argv)
