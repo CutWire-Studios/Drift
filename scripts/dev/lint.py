@@ -158,6 +158,10 @@ def parse_findings(output: str, tool: str, all_errors: bool) -> list[tuple[Path,
         m = FINDING.match(line)
         if not m:
             continue
+        # HeaderFilterRegex cannot hide these: clang-tidy keeps a header diagnostic when one of its
+        # notes lies in the main file, as analyzer path notes into vendored code (cgltf) always do.
+        if (ROOT / "third_party") in Path(m["file"]).resolve().parents:
+            continue
         check = (m["check"] or "compiler").split(",")[0]
         if check.startswith("-Wclazy-"):
             check = "clazy-" + check[len("-Wclazy-"):]
