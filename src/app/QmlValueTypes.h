@@ -53,6 +53,7 @@
 #include "app/jobs/audio/TtsController.h"
 #include "app/jobs/vision/DepthController.h"
 #include "app/jobs/vision/RestoreController.h"
+#include "engine/capture/CaptureDevices.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -1613,4 +1614,18 @@ struct RestoreJobQml
     Q_GADGET
     QML_FOREIGN(drift::RestoreJob)
     QML_VALUE_TYPE(restoreJob)
+};
+
+struct CameraDeviceQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::CameraDevice)
+    QML_VALUE_TYPE(cameraDevice)
+};
+
+struct AudioInputDeviceQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::AudioInputDevice)
+    QML_VALUE_TYPE(audioInputDevice)
 };

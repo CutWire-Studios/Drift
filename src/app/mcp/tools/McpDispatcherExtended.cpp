@@ -1,5 +1,6 @@
 #include "engine/encode/export/Exporter.h"
 #include "core/project/media/SourceFrameFit.h"
+#include "app/mcp/GadgetJson.h"
 #include "app/mcp/tools/McpCatalog.h"
 #include "app/mcp/McpDetail.h"
 #include "app/mcp/GadgetJson.h"
@@ -3615,12 +3616,17 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
 
     if (tool == QLatin1String("list_capture_devices")) {
         CaptureController *capture = m_controller->capture();
+        QJsonArray cameras;
+        for (const drift::CameraDevice &camera : capture->cameras())
+            cameras.append(drift::mcp::gadgetToJson(camera));
+        QJsonArray audioInputs;
+        for (const drift::AudioInputDevice &input : capture->audioInputs())
+            audioInputs.append(drift::mcp::gadgetToJson(input));
         return ok({{QStringLiteral("screen"), capture->screenAvailable()},
                    {QStringLiteral("camera"), capture->cameraAvailable()},
                    {QStringLiteral("platformChoosesScreen"), capture->platformChoosesScreen()},
-                   {QStringLiteral("cameras"), QJsonArray::fromVariantList(capture->cameras())},
-                   {QStringLiteral("audioInputs"),
-                    QJsonArray::fromVariantList(capture->audioInputs())},
+                   {QStringLiteral("cameras"), cameras},
+                   {QStringLiteral("audioInputs"), audioInputs},
                    {QStringLiteral("systemAudioInput"), capture->systemAudioInput()},
                    {QStringLiteral("systemAudio"), capture->systemAudioAvailable()}});
     }

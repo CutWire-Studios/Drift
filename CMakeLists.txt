@@ -1394,6 +1394,7 @@ target_include_directories(driftapp PUBLIC src)
 # src/app/QmlForeignTypes.h, src/app/QmlValueTypes.h and src/ui/qmltypes/CoreValueTypes.h.
 qt_extract_metatypes(driftcore)
 qt_extract_metatypes(driftsurfaces)
+qt_extract_metatypes(driftengine)
 qt_extract_metatypes(driftapp)
 target_link_libraries(driftapp PUBLIC
     Qt6::Quick

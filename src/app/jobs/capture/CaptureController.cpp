@@ -410,12 +410,12 @@ bool CaptureController::platformChoosesScreen() const
     return probe && probe->capabilities().platformChoosesSource;
 }
 
-QVariantList CaptureController::cameras() const
+QList<drift::CameraDevice> CaptureController::cameras() const
 {
     return drift::CaptureDevices::cameras();
 }
 
-QVariantList CaptureController::audioInputs() const
+QList<drift::AudioInputDevice> CaptureController::audioInputs() const
 {
     return drift::CaptureDevices::audioInputs();
 }
