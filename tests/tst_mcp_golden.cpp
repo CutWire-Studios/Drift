@@ -378,6 +378,7 @@ private slots:
     void duckUnder();
     void audioRankAddonMissing();
     void cameraState();
+    void exportPresets();
 
 private:
     void expectGolden(const QString &name, const QJsonValue &value);
@@ -965,6 +966,13 @@ void McpGoldenTest::cameraState()
                  d.applyOne(QStringLiteral("get_camera_state"), {{QStringLiteral("at"), 1.0}}));
     expectGolden(QStringLiteral("camera_state_inactive"),
                  d.applyOne(QStringLiteral("get_camera_state"), {{QStringLiteral("at"), 30.0}}));
+}
+
+// Scale presets are a fixed catalog, so their reply does not depend on the machine or the project.
+void McpGoldenTest::exportPresets()
+{
+    expectGolden(QStringLiteral("list_export_presets"),
+                 m_fixture->dispatcher.applyOne(QStringLiteral("list_export_presets"), {}));
 }
 
 int main(int argc, char **argv)
