@@ -2638,7 +2638,10 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
                 opts.insert(QString::fromUtf8(key), args.value(QLatin1String(key)).toVariant());
         }
         insertModel3dLights(args, &opts);
-        const QString error = m_controller->setModel3dOptions(ref.track, ref.clip, opts);
+        QList<drift::KeyValueEntry> entries;
+        for (auto it = opts.cbegin(); it != opts.cend(); ++it)
+            entries.append(drift::KeyValueEntry{it.key(), it.value()});
+        const QString error = m_controller->setModel3dOptions(ref.track, ref.clip, entries);
         if (!error.isEmpty())
             return err("bad_args", error);
         return ok(clipFeedback(ref));
@@ -2659,22 +2662,24 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         const QString path = argString(args, QStringLiteral("path"));
         if (path.isEmpty())
             return err("bad_args", QStringLiteral("path or clip required"));
-        const QVariantMap report = m_controller->inspectPdf(path);
-        if (!report.value(QStringLiteral("ok")).toBool())
-            return err("bad_args", report.value(QStringLiteral("error")).toString());
-        return QJsonObject::fromVariantMap(report);
+        const drift::PdfInspectView report = m_controller->inspectPdf(path);
+        if (!report.ok)
+            return err("bad_args", report.error);
+        QJsonObject out = drift::mcp::gadgetToJson(report);
+        out.remove(QStringLiteral("error"));
+        return out;
     }
 
     if (tool == QLatin1String("set_pdf_options")) {
         const ClipRef ref = resolveClip(args);
         if (!ref.valid())
             return clipRefError(args);
-        QVariantMap opts;
+        QList<drift::KeyValueEntry> entries;
         for (const char *key : {"firstPage", "lastPage", "layout", "gridColumns", "gap"}) {
             if (args.contains(QLatin1String(key)))
-                opts.insert(QString::fromUtf8(key), args.value(QLatin1String(key)).toVariant());
+                entries.append(drift::KeyValueEntry{QString::fromUtf8(key), args.value(QLatin1String(key)).toVariant()});
         }
-        const QString error = m_controller->setPdfOptions(ref.track, ref.clip, opts);
+        const QString error = m_controller->setPdfOptions(ref.track, ref.clip, entries);
         if (!error.isEmpty())
             return err("bad_args", error);
         return ok(clipFeedback(ref));
@@ -4490,16 +4495,22 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         const double at = args.contains(QStringLiteral("at"))
                               ? jsonNumber(args.value(QStringLiteral("at")), m_controller->playheadSeconds())
                               : m_controller->playheadSeconds();
-        QVariantMap opts;
-        for (const char *key : {"duration", "seed", "name", "params"}) {
-            if (args.contains(QLatin1String(key)))
-                opts.insert(QString::fromUtf8(key), args.value(QLatin1String(key)).toVariant());
+        drift::GeneratorClipOptions opts;
+        opts.duration = args.value(QStringLiteral("duration")).toVariant().toDouble();
+        if (args.contains(QStringLiteral("seed"))) {
+            opts.seeded = true;
+            opts.seed = args.value(QStringLiteral("seed")).toVariant().toInt();
         }
-        const QVariantMap reply = m_controller->addGeneratorClip(
+        opts.name = args.value(QStringLiteral("name")).toVariant().toString();
+        const QVariantMap params = args.value(QStringLiteral("params")).toVariant().toMap();
+        for (auto it = params.cbegin(); it != params.cend(); ++it)
+            opts.params.append(drift::KeyValueEntry{it.key(), it.value()});
+        const drift::GeneratorClipResult reply = m_controller->addGeneratorClip(
             id, args.contains(QStringLiteral("track")) ? jsonInt(args.value(QStringLiteral("track")), -1) : -1, at, opts);
-        if (!reply.value(QStringLiteral("ok")).toBool())
-            return err("bad_args", reply.value(QStringLiteral("error")).toString());
-        QJsonObject out = QJsonObject::fromVariantMap(reply);
+        if (!reply.ok)
+            return err("bad_args", reply.error);
+        QJsonObject out = drift::mcp::gadgetToJson(reply);
+        out.remove(QStringLiteral("error"));
         out.insert(QStringLiteral("n"), 1);
         return out;
     }

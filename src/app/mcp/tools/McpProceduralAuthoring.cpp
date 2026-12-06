@@ -1,6 +1,7 @@
 #include "app/mcp/tools/McpProceduralAuthoring.h"
 
 #include "app/editor/AppController.h"
+#include "app/mcp/GadgetJson.h"
 #include "app/mcp/protocol/McpJson.h"
 #include "app/procedural/ProceduralAuthoringService.h"
 #include "core/edit/TimelineOps.h"
@@ -191,16 +192,19 @@ QJsonObject add(AppController *controller, const QJsonObject &args)
         return err("not_found", QStringLiteral("No procedural with id %1 - call list_procedurals").arg(id));
     const double at = args.contains(QStringLiteral("at")) ? args.value(QStringLiteral("at")).toDouble()
                                                           : controller->playheadSeconds();
-    QVariantMap opts;
-    for (const char *key : {"duration", "seed", "name", "params"}) {
-        if (args.contains(QLatin1String(key)))
-            opts.insert(QString::fromUtf8(key), args.value(QLatin1String(key)).toVariant());
-    }
-    const QVariantMap reply = controller->addProceduralClip(
+    drift::ProceduralClipOptions opts;
+    opts.duration = args.value(QStringLiteral("duration")).toVariant().toDouble();
+    opts.seed = args.value(QStringLiteral("seed")).toVariant().toInt();
+    opts.name = args.value(QStringLiteral("name")).toVariant().toString();
+    const QVariantMap params = args.value(QStringLiteral("params")).toVariant().toMap();
+    for (auto it = params.cbegin(); it != params.cend(); ++it)
+        opts.params.append(drift::KeyValueEntry{it.key(), it.value()});
+    const drift::ProceduralClipResult reply = controller->addProceduralClip(
         id, args.contains(QStringLiteral("track")) ? args.value(QStringLiteral("track")).toInt(-1) : -1, at, opts);
-    if (!reply.value(QStringLiteral("ok")).toBool())
-        return err("bad_args", reply.value(QStringLiteral("error")).toString());
-    QJsonObject out = QJsonObject::fromVariantMap(reply);
+    if (!reply.ok)
+        return err("bad_args", reply.error);
+    QJsonObject out = drift::mcp::gadgetToJson(reply);
+    out.remove(QStringLiteral("error"));
     out.insert(QStringLiteral("n"), 1);
     return out;
 }

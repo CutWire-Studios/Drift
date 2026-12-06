@@ -9,6 +9,7 @@
 #include "app/editor/EffectCatalogViews.h"
 #include "app/editor/TextCatalogViews.h"
 #include "app/editor/CatalogViews.h"
+#include "app/editor/GraphicClipViews.h"
 #include "app/editor/TimelineClipsModel.h"
 #include "app/editor/sessions/KeyframePointView.h"
 #include "app/qmldata/EasingViews.h"
@@ -1557,7 +1558,7 @@ public:
                                             const QVariantMap &opts = {});
     Q_INVOKABLE QString setVectorOptions(int trackIndex, int clipIndex, const QVariantMap &opts);
     // Keys: firstPage, lastPage (0 = through the end), layout, gridColumns, gap.
-    Q_INVOKABLE QString setPdfOptions(int trackIndex, int clipIndex, const QVariantMap &opts);
+    Q_INVOKABLE QString setPdfOptions(int trackIndex, int clipIndex, const QList<drift::KeyValueEntry> &opts);
     // A null/invalid value removes the override. Returns an error string, empty on success.
     Q_INVOKABLE QString setVectorSlot(int trackIndex, int clipIndex, const QString &name,
                                       const QVariant &value);
@@ -1575,8 +1576,9 @@ public:
                                            const QVariantMap &opts = {});
     // A Procedural 3D clip from an installed package. Params start at the package's defaults.
     // opts: duration (seconds), seed (int), name.
-    Q_INVOKABLE QVariantMap addProceduralClip(const QString &packageId, int trackIndex, double atSeconds,
-                                              const QVariantMap &opts = {});
+    Q_INVOKABLE drift::ProceduralClipResult addProceduralClip(const QString &packageId, int trackIndex,
+                                                              double atSeconds,
+                                                              const drift::ProceduralClipOptions &opts = {});
     // Installed procedural packages, valid ones only.
     Q_INVOKABLE QList<drift::ProceduralPackageView> proceduralPackages() const;
     // Repoints a Procedural clip at another package: params reset to its defaults, keyframes kept
@@ -1592,8 +1594,8 @@ public:
     // Built-in generator clips: solid, gradient, noise, test patterns, countdown, particles. `id` is a
     // kind id ("gen.noise") or a preset id ("particles.confetti"). opts: duration (seconds), seed (int),
     // name, params (map keyed like the clip's "proc.<key>" keyframe properties, e.g. {"emitter.x": 0.3}).
-    Q_INVOKABLE QVariantMap addGeneratorClip(const QString &id, int trackIndex, double atSeconds,
-                                             const QVariantMap &opts = {});
+    Q_INVOKABLE drift::GeneratorClipResult addGeneratorClip(const QString &id, int trackIndex, double atSeconds,
+                                                            const drift::GeneratorClipOptions &opts = {});
     // The kinds and presets the Generators tab lists.
     Q_INVOKABLE QList<drift::GeneratorView> generatorCatalog() const;
     Q_INVOKABLE QList<drift::GeneratorCategoryView> generatorCategories() const;
@@ -1607,14 +1609,14 @@ public:
     Q_INVOKABLE QVariantMap textScriptStatus(int trackIndex, int clipIndex) const;
     Q_INVOKABLE QVariantList textScriptPresets() const;
     // What the last render of the clip reported: {known, packageId, error, errors[], log[], serial}.
-    Q_INVOKABLE QVariantMap proceduralDiagnostics(const QString &clipId) const;
+    Q_INVOKABLE drift::ProceduralDiagnosticsView proceduralDiagnostics(const QString &clipId) const;
     Q_INVOKABLE QVariantMap setModel3dSource(int trackIndex, int clipIndex, const QString &path,
                                              const QVariantMap &opts = {});
     // Returns an error string, empty on success.
-    Q_INVOKABLE QString setModel3dOptions(int trackIndex, int clipIndex, const QVariantMap &opts);
+    Q_INVOKABLE QString setModel3dOptions(int trackIndex, int clipIndex, const QList<drift::KeyValueEntry> &opts);
     Q_INVOKABLE QVariantMap inspectModel3d(const QString &path) const;
     Q_INVOKABLE QVariantMap inspectModel3dClip(int trackIndex, int clipIndex) const;
-    Q_INVOKABLE QVariantMap inspectPdf(const QString &path) const;
+    Q_INVOKABLE drift::PdfInspectView inspectPdf(const QString &path) const;
     Q_INVOKABLE QVariantMap inspectPdfClip(int trackIndex, int clipIndex) const;
     Q_INVOKABLE void setClipFade(int trackIndex, int clipIndex, double fadeInSeconds, double fadeOutSeconds);
     // edge: "in" | "out" | "both".

@@ -23,6 +23,7 @@
 #include "app/editor/EffectCatalogViews.h"
 #include "app/editor/TextCatalogViews.h"
 #include "app/editor/CatalogViews.h"
+#include "app/editor/GraphicClipViews.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -737,4 +738,48 @@ struct ProceduralPackageViewQml
     Q_GADGET
     QML_FOREIGN(drift::ProceduralPackageView)
     QML_VALUE_TYPE(proceduralPackageView)
+};
+
+struct PdfInspectViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::PdfInspectView)
+    QML_VALUE_TYPE(pdfInspectView)
+};
+
+struct ProceduralDiagnosticsViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::ProceduralDiagnosticsView)
+    QML_VALUE_TYPE(proceduralDiagnosticsView)
+};
+
+struct ProceduralClipOptionsQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::ProceduralClipOptions)
+    QML_VALUE_TYPE(proceduralClipOptions)
+    QML_STRUCTURED_VALUE
+};
+
+struct GeneratorClipOptionsQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::GeneratorClipOptions)
+    QML_VALUE_TYPE(generatorClipOptions)
+    QML_STRUCTURED_VALUE
+};
+
+struct ProceduralClipResultQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::ProceduralClipResult)
+    QML_VALUE_TYPE(proceduralClipResult)
+};
+
+struct GeneratorClipResultQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::GeneratorClipResult)
+    QML_VALUE_TYPE(generatorClipResult)
 };

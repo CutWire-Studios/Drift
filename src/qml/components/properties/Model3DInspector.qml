@@ -36,9 +36,7 @@ Item {
     }
 
     function setOption(key, value) {
-        const patch = {}
-        patch[key] = value
-        const error = EditorState.setModel3dOptions(EditorState.selectedTrack, EditorState.selectedClip, patch)
+        const error = EditorState.setModel3dOptions(EditorState.selectedTrack, EditorState.selectedClip, [{ "key": key, "value": value }])
         if (error.length > 0)
             EditorState.setLastMessage(error, "error")
     }

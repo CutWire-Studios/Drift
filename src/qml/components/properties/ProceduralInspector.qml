@@ -27,16 +27,16 @@ Item {
         return -1
     }
     readonly property string packageDescription: packageIndex >= 0 ? packages[packageIndex].description : ""
-    property var diagnostics: ({})
+    property proceduralDiagnosticsView diagnostics
     readonly property string errorText: {
         if (!hasProcedural)
             return ""
         if (procedural.packageMissing)
             return qsTr("Package \"%1\" is not installed; the clip renders nothing until it returns.")
                 .arg(procedural.packageId)
-        if (diagnostics.known !== true || diagnostics.packageId !== procedural.packageId)
+        if (!diagnostics.known || diagnostics.packageId !== procedural.packageId)
             return ""
-        const lines = [diagnostics.error].concat(diagnostics.errors || []).filter(l => l && l.length > 0)
+        const lines = [diagnostics.error].concat(diagnostics.errors).filter(l => l && l.length > 0)
         return lines.slice(0, 3).join("\n")
     }
 

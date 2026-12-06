@@ -9366,10 +9366,10 @@ void McpTest::model3dKeyframesAndOptions()
     QCOMPARE(model.value(QStringLiteral("modelScaleZ")).toDouble(), 0.5);
     state.undo();
     // depth clamps to the old 0..1 and becomes the eye distance.
-    QCOMPARE(state.setModel3dOptions(track, clip, {{QStringLiteral("depth"), 3.0}}), QString());
+    QCOMPARE(state.setModel3dOptions(track, clip, {{QStringLiteral("depth"), QVariant(3.0)}}), QString());
     QCOMPARE(state.propertyValueAt(track, clip, QStringLiteral("perspective"), 0.0, 0.0),
              state.projectFile()->projectHeight() / 2.0);
-    QVERIFY(!state.setModel3dOptions(track, clip, {{QStringLiteral("nope"), 1.0}}).isEmpty());
+    QVERIFY(!state.setModel3dOptions(track, clip, {{QStringLiteral("nope"), QVariant(1.0)}}).isEmpty());
     state.undo();
     state.undo();
     QCOMPARE(boxSpan(), state.projectFile()->projectHeight() * 0.5);
