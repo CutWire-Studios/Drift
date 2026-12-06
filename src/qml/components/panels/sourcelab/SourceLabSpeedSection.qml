@@ -6,7 +6,7 @@ SourceLabSection {
     id: root
 
     readonly property var lab: EditorState.sourceLab
-    readonly property var recipe: root.lab.recipe
+    readonly property sourceLabRecipe recipe: root.lab.recipe
     readonly property real speed: root.recipe.speed ?? 1
     readonly property real keptSeconds: {
         const out = root.recipe.trimOut ?? -1

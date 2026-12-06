@@ -6,7 +6,7 @@ import Drift
 Item {
     id: root
 
-    required property var modelData
+    required property sourceRange modelData
     required property var strip
 
     property real liveIn: root.modelData.in

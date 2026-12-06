@@ -11,6 +11,7 @@
 #include "app/editor/TimelineClipsModel.h"
 #include "ui/timeline/TimelineTrackItem.h"
 #include "ui/timeline/TimelineViewState.h"
+#include "app/bin/SourceLabController.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -291,4 +292,34 @@ struct EffectBadgeQml
     Q_GADGET
     QML_FOREIGN(EffectBadge)
     QML_VALUE_TYPE(effectBadge)
+};
+
+struct SourceLabRecipeQml
+{
+    Q_GADGET
+    QML_FOREIGN(SourceLabRecipe)
+    QML_VALUE_TYPE(sourceLabRecipe)
+};
+
+struct SourceLabPlanQml
+{
+    Q_GADGET
+    QML_FOREIGN(SourceLabPlan)
+    QML_VALUE_TYPE(sourceLabPlan)
+    QML_STRUCTURED_VALUE
+};
+
+struct SourceLabExportOptionsQml
+{
+    Q_GADGET
+    QML_FOREIGN(SourceLabExportOptions)
+    QML_VALUE_TYPE(sourceLabExportOptions)
+    QML_STRUCTURED_VALUE
+};
+
+struct SourceLabAutoSplitOptionsQml
+{
+    Q_GADGET
+    QML_FOREIGN(SourceLabAutoSplitOptions)
+    QML_VALUE_TYPE(sourceLabAutoSplitOptions)
 };

@@ -11,7 +11,7 @@ Item {
     required property real paintedHeight
     property bool editing: true
 
-    readonly property var recipe: EditorState.sourceLab.recipe
+    readonly property sourceLabRecipe recipe: EditorState.sourceLab.recipe
     // Width over height of the crop box in real px; 0 when the shape is free.
     readonly property real lockedRatio: root.aspectValue(root.recipe.aspect ?? "free")
 

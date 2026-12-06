@@ -4910,12 +4910,12 @@ void EditorStateTest::sourceLabRangeCrudUndoRedo()
     QVERIFY(!early.isEmpty());
     QVERIFY(lab->addRange(4, 4).isEmpty());
     QCOMPARE(lab->ranges().size(), 2);
-    QCOMPARE(lab->ranges().at(0).toMap().value(QStringLiteral("id")).toString(), early);
+    QCOMPARE(lab->ranges().at(0).id, early);
     // Clamped to the asset's length.
-    QCOMPARE(lab->ranges().at(0).toMap().value(QStringLiteral("out")).toDouble(), 10.0);
+    QCOMPARE(lab->ranges().at(0).out, 10.0);
 
     QVERIFY(lab->updateRange(late, 0, 2));
-    QCOMPARE(lab->ranges().at(0).toMap().value(QStringLiteral("id")).toString(), late);
+    QCOMPARE(lab->ranges().at(0).id, late);
     QVERIFY(lab->setRangeRating(late, 1));
     QVERIFY(lab->renameRange(late, QStringLiteral("hero")));
     const QModelIndex row = library.index(0, 0);
@@ -4938,16 +4938,20 @@ void EditorStateTest::sourceLabRangeCrudUndoRedo()
     for (int i = 0; i < 5; ++i)
         state.undo();
     QCOMPARE(library.data(row, AssetLibrary::FavoriteRangeCountRole).toInt(), 0);
-    QCOMPARE(lab->ranges().at(0).toMap().value(QStringLiteral("name")).toString(), QString());
+    QCOMPARE(lab->ranges().at(0).name, QString());
 
-    QVERIFY(lab->replaceRanges({QVariantMap{{QStringLiteral("in"), 6}, {QStringLiteral("out"), 7}},
-                                QVariantMap{{QStringLiteral("in"), 1}, {QStringLiteral("out"), 2}},
-                                QVariantMap{{QStringLiteral("in"), 3}, {QStringLiteral("out"), 3}}}));
+    const auto span = [](double in, double out) {
+        drift::SourceRange range;
+        range.inUs = drift::secondsToUs(in);
+        range.outUs = drift::secondsToUs(out);
+        return range;
+    };
+    QVERIFY(lab->replaceRanges({span(6, 7), span(1, 2), span(3, 3)}));
     QCOMPARE(lab->ranges().size(), 2);
-    QCOMPARE(lab->ranges().at(0).toMap().value(QStringLiteral("in")).toDouble(), 1.0);
+    QCOMPARE(lab->ranges().at(0).in, 1.0);
     state.undo();
     QCOMPARE(lab->ranges().size(), 2);
-    QCOMPARE(lab->ranges().at(0).toMap().value(QStringLiteral("in")).toDouble(), 1.0);
+    QCOMPARE(lab->ranges().at(0).in, 1.0);
 }
 
 void EditorStateTest::sourceLabMakeSubclipsIsOneUndoStep()
@@ -5013,12 +5017,12 @@ void EditorStateTest::sourceLabRecipePureTrimCrop()
     // Survives switching away and back.
     const QString other = addSourceLabAsset(state, library, file.fileName(), drift::MediaKind::Video);
     QVERIFY(lab->load(other));
-    QCOMPARE(lab->recipe().value(QStringLiteral("trimIn")).toDouble(), 0.0);
+    QCOMPARE(lab->recipe().trimIn, 0.0);
     QVERIFY(lab->load(id));
-    QCOMPARE(lab->recipe().value(QStringLiteral("trimIn")).toDouble(), 2.0);
+    QCOMPARE(lab->recipe().trimIn, 2.0);
 
     lab->resetRecipe(QStringLiteral("all"));
-    QCOMPARE(lab->recipe().value(QStringLiteral("crop")).toRectF(), QRectF(0, 0, 1, 1));
+    QCOMPARE(lab->recipe().crop, QRectF(0, 0, 1, 1));
     QVERIFY(!lab->recipeDirty());
 }
 
@@ -5036,7 +5040,7 @@ void EditorStateTest::sourceLabPureTrimCropReplaceIsOneUndoStep()
     lab->setRecipeValue(QStringLiteral("trimOut"), 8.0);
     lab->setRecipeValue(QStringLiteral("crop"), QRectF(0.1, 0.2, 0.5, 0.5));
     QVERIFY(lab->recipeIsPureTrimCrop());
-    QVERIFY(lab->plan(QStringLiteral("replace")).value(QStringLiteral("encode")).toBool() == false);
+    QVERIFY(!lab->plan(QStringLiteral("replace")).encode);
 
     const qsizetype jobsBefore = state.jobRegistry()->jobs().size();
     QVERIFY(lab->apply(QStringLiteral("replace")).isEmpty());
@@ -5236,10 +5240,10 @@ void EditorStateTest::sourceLabReplaceWithSpeedRebasesEverything()
     lab->setRecipeValue(QStringLiteral("speed"), 2.0);
     QVERIFY(!lab->recipeIsPureTrimCrop());
 
-    const QVariantMap plan = lab->plan(QStringLiteral("replace"));
-    QVERIFY(plan.value(QStringLiteral("encode")).toBool());
-    QCOMPARE(plan.value(QStringLiteral("outputDuration")).toDouble(), 1.0);
-    QVERIFY(plan.contains(QStringLiteral("enhanceSeconds")));
+    const SourceLabPlan plan = lab->plan(QStringLiteral("replace"));
+    QVERIFY(plan.encode);
+    QCOMPARE(plan.outputDuration, 1.0);
+    QVERIFY(plan.error.isEmpty());
 
     const QString jobId = lab->apply(QStringLiteral("replace"));
     QVERIFY(!jobId.isEmpty());
@@ -5275,8 +5279,8 @@ void EditorStateTest::sourceLabReplaceWithSpeedRebasesEverything()
     QCOMPARE(early.srcOut, 33'333);
     QVERIFY(early.srcOut <= newDuration);
     // The recipe starts over from what the replaced asset is.
-    QCOMPARE(lab->recipe().value(QStringLiteral("speed")).toDouble(), 1.0);
-    QCOMPARE(lab->recipe().value(QStringLiteral("trimIn")).toDouble(), 0.0);
+    QCOMPARE(lab->recipe().speed, 1.0);
+    QCOMPARE(lab->recipe().trimIn, 0.0);
     QVERIFY(!lab->recipeDirty());
 
     state.undo();
@@ -5317,24 +5321,25 @@ void EditorStateTest::sourceLabStreamCopyPlanReportsSnappedIn()
     lab->setRecipeValue(QStringLiteral("trimIn"), 1.3);
     lab->setRecipeValue(QStringLiteral("trimOut"), 3.0);
 
-    const QVariantMap copyPlan = lab->plan(QStringLiteral("export"), {{QStringLiteral("streamCopy"), true}});
-    QVERIFY(copyPlan.value(QStringLiteral("streamCopy")).toBool());
-    QVERIFY(!copyPlan.value(QStringLiteral("encode")).toBool());
-    const double snapped = copyPlan.value(QStringLiteral("snappedIn")).toDouble();
+    SourceLabExportOptions copyOptions;
+    copyOptions.streamCopy = true;
+    const SourceLabPlan copyPlan = lab->plan(QStringLiteral("export"), copyOptions);
+    QVERIFY(copyPlan.streamCopy);
+    QVERIFY(!copyPlan.encode);
+    const double snapped = copyPlan.snappedIn;
     QVERIFY(snapped <= 1.3);
     QCOMPARE(snapped, drift::usToSeconds(drift::keyframeAtOrBefore(source, drift::secondsToUs(1.3))));
-    QVERIFY(!copyPlan.value(QStringLiteral("steps")).toStringList().isEmpty());
+    QVERIFY(!copyPlan.steps.isEmpty());
 
     // A crop rules stream copy out.
     lab->setRecipeValue(QStringLiteral("crop"), QRectF(0, 0, 0.5, 0.5));
-    QVERIFY(!lab->plan(QStringLiteral("export"), {{QStringLiteral("streamCopy"), true}})
-                 .value(QStringLiteral("streamCopy")).toBool());
+    QVERIFY(!lab->plan(QStringLiteral("export"), copyOptions).streamCopy);
     lab->resetRecipe(QStringLiteral("crop"));
 
     QSignalSpy exported(lab, &SourceLabController::exported);
     const QString out = dir.filePath(QStringLiteral("cut.mp4"));
-    QVERIFY(!lab->apply(QStringLiteral("export"), {{QStringLiteral("streamCopy"), true},
-                                                  {QStringLiteral("path"), out}}).isEmpty());
+    copyOptions.path = out;
+    QVERIFY(!lab->apply(QStringLiteral("export"), copyOptions).isEmpty());
     QTRY_COMPARE_WITH_TIMEOUT(exported.size(), 1, 60'000);
     QVERIFY2(lab->lastError().isEmpty(), qPrintable(lab->lastError()));
     const MediaInfo info = MediaProbe::probe(out);

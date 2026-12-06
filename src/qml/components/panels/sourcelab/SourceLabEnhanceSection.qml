@@ -6,7 +6,7 @@ SourceLabSection {
     id: root
 
     readonly property var lab: EditorState.sourceLab
-    readonly property var recipe: root.lab.recipe
+    readonly property sourceLabRecipe recipe: root.lab.recipe
     property bool runtimeReady: Addons.runtimeAvailable()
     readonly property bool usable: root.lab.enhanceAvailable
     property var decompressModels: []
