@@ -340,7 +340,7 @@ PanelFrame {
                 return true
             visited.add(id)
             const folder = BinFolderModel.folderById(id)
-            if (!folder || Object.keys(folder).length === 0)
+            if (folder.id === "")
                 break
             id = folder.parentId
         }
@@ -364,7 +364,7 @@ PanelFrame {
         while (id !== "" && !visited.has(id)) {
             visited.add(id)
             const folder = BinFolderModel.folderById(id)
-            if (!folder || Object.keys(folder).length === 0)
+            if (folder.id === "")
                 break
             names.unshift(folder.name)
             id = folder.parentId

@@ -5,6 +5,7 @@
 #include "core/project/media/SourceLab.h"
 #include "core/animation/SpeedCurve.h"
 #include "core/project/GuideSet.h"
+#include "core/project/BinFolder.h"
 
 // QML value-type names for gadgets declared in driftcore. Core stays free of QML: the gadget lives
 // in its core header and gets a QML_FOREIGN wrapper here, in the drift module, which reads core's
@@ -49,4 +50,11 @@ struct GuideItemQml
     QML_FOREIGN(drift::GuideItem)
     QML_VALUE_TYPE(guideItem)
     QML_STRUCTURED_VALUE
+};
+
+struct BinFolderQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::BinFolder)
+    QML_VALUE_TYPE(binFolder)
 };

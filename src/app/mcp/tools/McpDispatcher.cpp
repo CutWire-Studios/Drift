@@ -632,7 +632,7 @@ bool McpDispatcher::resolveFolder(const QJsonValue &value, QString *id) const
     }
     QString match;
     for (int i = 0; i < folders->count(); ++i) {
-        if (folders->folderAt(i).value(QStringLiteral("name")).toString().compare(key, Qt::CaseInsensitive) != 0)
+        if (folders->folderAt(i).name.compare(key, Qt::CaseInsensitive) != 0)
             continue;
         if (!match.isEmpty())
             return false;

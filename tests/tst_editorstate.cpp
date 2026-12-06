@@ -3635,11 +3635,11 @@ void EditorStateTest::createRenameAndDeleteBinFolder()
     const QString id = state.bin()->createFolder(QStringLiteral("B-Roll"), QString());
     QVERIFY(!id.isEmpty());
     QCOMPARE(state.bin()->folderModel()->count(), 1);
-    QCOMPARE(state.bin()->folderModel()->folderById(id).value(QStringLiteral("name")).toString(),
+    QCOMPARE(state.bin()->folderModel()->folderById(id).name,
              QStringLiteral("B-Roll"));
 
     QVERIFY(state.bin()->renameFolder(id, QStringLiteral("A-Roll")));
-    QCOMPARE(state.bin()->folderModel()->folderById(id).value(QStringLiteral("name")).toString(),
+    QCOMPARE(state.bin()->folderModel()->folderById(id).name,
              QStringLiteral("A-Roll"));
 
     QVERIFY(state.bin()->deleteFolder(id));
@@ -3649,7 +3649,7 @@ void EditorStateTest::createRenameAndDeleteBinFolder()
     state.undo();
     QCOMPARE(state.bin()->folderModel()->count(), 1);
     state.undo();
-    QCOMPARE(state.bin()->folderModel()->folderById(id).value(QStringLiteral("name")).toString(),
+    QCOMPARE(state.bin()->folderModel()->folderById(id).name,
              QStringLiteral("B-Roll"));
     state.undo();
     QCOMPARE(state.bin()->folderModel()->count(), 0);
@@ -3678,7 +3678,7 @@ void EditorStateTest::undoingBinFolderRenameEmitsDataChanged()
             sawNameRole = true;
     }
     QVERIFY(sawNameRole);
-    QCOMPARE(state.bin()->folderModel()->folderById(id).value(QStringLiteral("name")).toString(),
+    QCOMPARE(state.bin()->folderModel()->folderById(id).name,
              QStringLiteral("B-Roll"));
 }
 
@@ -3810,10 +3810,10 @@ void EditorStateTest::importFolderMirrorsDirectoryTree()
 
     const QString rootFolderId = [&] {
         for (int i = 0; i < state.bin()->folderModel()->count(); ++i) {
-            const QVariantMap folder = state.bin()->folderModel()->folderAt(i);
-            if (folder.value(QStringLiteral("name")).toString() == root.dirName()
-                && folder.value(QStringLiteral("parentId")).toString().isEmpty())
-                return folder.value(QStringLiteral("id")).toString();
+            const drift::BinFolder folder = state.bin()->folderModel()->folderAt(i);
+            if (folder.name == root.dirName()
+                && folder.parentId.isEmpty())
+                return folder.id;
         }
         return QString();
     }();
@@ -3821,10 +3821,10 @@ void EditorStateTest::importFolderMirrorsDirectoryTree()
 
     auto folderNamed = [&](const QString &name, const QString &parentId) {
         for (int i = 0; i < state.bin()->folderModel()->count(); ++i) {
-            const QVariantMap folder = state.bin()->folderModel()->folderAt(i);
-            if (folder.value(QStringLiteral("name")).toString() == name
-                && folder.value(QStringLiteral("parentId")).toString() == parentId)
-                return folder.value(QStringLiteral("id")).toString();
+            const drift::BinFolder folder = state.bin()->folderModel()->folderAt(i);
+            if (folder.name == name
+                && folder.parentId == parentId)
+                return folder.id;
         }
         return QString();
     };
@@ -3897,9 +3897,9 @@ void EditorStateTest::importFolderMovesAlreadyImportedMediaIntoMirroredFolder()
     // above claims it was imported.
     QString subAId;
     for (int i = 0; i < state.bin()->folderModel()->count(); ++i) {
-        const QVariantMap folder = state.bin()->folderModel()->folderAt(i);
-        if (folder.value(QStringLiteral("name")).toString() == QStringLiteral("SubA"))
-            subAId = folder.value(QStringLiteral("id")).toString();
+        const drift::BinFolder folder = state.bin()->folderModel()->folderAt(i);
+        if (folder.name == QStringLiteral("SubA"))
+            subAId = folder.id;
     }
     QVERIFY(!subAId.isEmpty());
     QCOMPARE(library.assetAt(library.indexOfId(assetId)).value(QStringLiteral("folderId")).toString(),
@@ -4010,14 +4010,14 @@ void EditorStateTest::moveBinFolderReparentsAndUndo()
 
     // Reparent "Day 1" (and everything under it) into "Interviews".
     QVERIFY(state.bin()->moveFolder(day1Id, interviewsId));
-    QCOMPARE(state.bin()->folderModel()->folderById(day1Id).value(QStringLiteral("parentId")).toString(),
+    QCOMPARE(state.bin()->folderModel()->folderById(day1Id).parentId,
              interviewsId);
     // The child folder never had its own parentId touched — it moved along for free.
-    QCOMPARE(state.bin()->folderModel()->folderById(clipId).value(QStringLiteral("parentId")).toString(),
+    QCOMPARE(state.bin()->folderModel()->folderById(clipId).parentId,
              day1Id);
 
     state.undo();
-    QCOMPARE(state.bin()->folderModel()->folderById(day1Id).value(QStringLiteral("parentId")).toString(),
+    QCOMPARE(state.bin()->folderModel()->folderById(day1Id).parentId,
              QString());
 }
 
@@ -4035,7 +4035,7 @@ void EditorStateTest::moveBinFolderRefusesCycle()
     QVERIFY(!state.bin()->moveFolder(parentId, parentId));
     QVERIFY(!state.bin()->moveFolder(parentId, childId));
     QVERIFY(!state.bin()->moveFolder(parentId, grandchildId));
-    QCOMPARE(state.bin()->folderModel()->folderById(parentId).value(QStringLiteral("parentId")).toString(),
+    QCOMPARE(state.bin()->folderModel()->folderById(parentId).parentId,
              QString());
 
     // Already there is refused too — not a cycle, just not an actual move.
@@ -4053,7 +4053,7 @@ void EditorStateTest::moveBinFolderRefusesNonexistentParent()
     // anything) must not be assigned as-is — that would silently detach the folder and
     // everything under it from the root hierarchy instead of failing loudly.
     QVERIFY(!state.bin()->moveFolder(folderId, QStringLiteral("no-such-folder")));
-    QCOMPARE(state.bin()->folderModel()->folderById(folderId).value(QStringLiteral("parentId")).toString(),
+    QCOMPARE(state.bin()->folderModel()->folderById(folderId).parentId,
              QString());
 }
 

@@ -1213,11 +1213,11 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
             ++counts[lib->assetAt(i).value(QStringLiteral("folderId")).toString()];
         QJsonArray out;
         for (int i = 0; i < folders->count(); ++i) {
-            const QVariantMap f = folders->folderAt(i);
-            const QString id = f.value(QStringLiteral("id")).toString();
+            const drift::BinFolder f = folders->folderAt(i);
+            const QString id = f.id;
             out.append(QJsonObject{{QStringLiteral("id"), id},
-                                   {QStringLiteral("name"), f.value(QStringLiteral("name")).toString()},
-                                   {QStringLiteral("parentId"), f.value(QStringLiteral("parentId")).toString()},
+                                   {QStringLiteral("name"), f.name},
+                                   {QStringLiteral("parentId"), f.parentId},
                                    {QStringLiteral("count"), counts.value(id)}});
         }
         return ok({{QStringLiteral("folders"), out}});
@@ -1275,9 +1275,9 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         QStringList subtree{folder};
         for (int n = 0; n < subtree.size(); ++n) {
             for (int i = 0; i < folders->count(); ++i) {
-                const QVariantMap f = folders->folderAt(i);
-                const QString id = f.value(QStringLiteral("id")).toString();
-                if (f.value(QStringLiteral("parentId")).toString() == subtree.at(n) && !subtree.contains(id))
+                const drift::BinFolder f = folders->folderAt(i);
+                const QString id = f.id;
+                if (f.parentId == subtree.at(n) && !subtree.contains(id))
                     subtree.append(id);
             }
         }
