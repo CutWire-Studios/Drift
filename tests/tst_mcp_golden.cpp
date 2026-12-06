@@ -359,6 +359,9 @@ private slots:
     void inspectVector();
     void inspectModel3d();
     void maskDetail();
+    void projectSettings();
+    void shortcuts();
+    void history();
 
 private:
     void expectGolden(const QString &name, const QJsonValue &value);
@@ -666,6 +669,34 @@ void McpGoldenTest::maskDetail()
     const QJsonObject row = reply.value(QStringLiteral("tracks")).toArray().at(0).toObject()
                                 .value(QStringLiteral("items")).toArray().at(0).toObject();
     expectGolden(QStringLiteral("mask_freeform_verbose"), row.value(QStringLiteral("mask")));
+}
+
+void McpGoldenTest::projectSettings()
+{
+    drift::mcp::McpDispatcher &d = m_fixture->dispatcher;
+    expectGolden(QStringLiteral("set_background"),
+                 d.applyOne(QStringLiteral("set_background"), {{QStringLiteral("kind"), QStringLiteral("color")},
+                                                               {QStringLiteral("color"), QStringLiteral("#102030")},
+                                                               {QStringLiteral("blurStrength"), 4}}));
+    expectGolden(QStringLiteral("set_metadata"),
+                 d.applyOne(QStringLiteral("set_metadata"), {{QStringLiteral("title"), QStringLiteral("Golden")},
+                                                             {QStringLiteral("author"), QStringLiteral("Tester")},
+                                                             {QStringLiteral("description"), QStringLiteral("Pinned")}}));
+}
+
+void McpGoldenTest::shortcuts()
+{
+    drift::mcp::McpDispatcher &d = m_fixture->dispatcher;
+    expectGolden(QStringLiteral("list_shortcuts"), d.applyOne(QStringLiteral("list_shortcuts"), {}));
+    expectGolden(QStringLiteral("list_shortcuts_q"),
+                 d.applyOne(QStringLiteral("list_shortcuts"), {{QStringLiteral("q"), QStringLiteral("undo")}}));
+}
+
+void McpGoldenTest::history()
+{
+    drift::mcp::McpDispatcher &d = m_fixture->dispatcher;
+    expectGolden(QStringLiteral("history_stats"), d.applyOne(QStringLiteral("history_stats"), {}));
+    expectGolden(QStringLiteral("list_snapshots"), d.applyOne(QStringLiteral("list_snapshots"), {}));
 }
 
 int main(int argc, char **argv)
