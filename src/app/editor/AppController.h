@@ -13,6 +13,7 @@
 #include "app/editor/MaskView.h"
 #include "app/editor/AssetDropViews.h"
 #include "app/editor/WaveformChannelPeaks.h"
+#include "app/editor/LoudnessOutcome.h"
 #include "app/editor/TimelineClipsModel.h"
 #include "app/editor/sessions/KeyframePointView.h"
 #include "app/qmldata/EasingViews.h"
@@ -2368,7 +2369,7 @@ signals:
     void reverseRenderFinished(bool ok, const QString &message);
     void loudnessBusyChanged();
     void loudnessProgressChanged();
-    void loudnessFinished(const QVariantMap &result);
+    void loudnessFinished(const drift::LoudnessOutcome &result);
     void reverseConfirmRequested(int trackIndex, int clipIndex, double seconds);
     void multicamChanged();
     void multicamFramesChanged();

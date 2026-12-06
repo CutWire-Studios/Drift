@@ -1604,6 +1604,7 @@ target_sources(driftapp PRIVATE
     src/app/mcp/McpController.h
     src/app/mcp/McpController.cpp
     src/app/editor/PreferencesController.h
+    src/app/editor/LoudnessOutcome.h
     src/app/editor/PreferencesController.cpp
     src/app/GraphicsApiChoice.h
     src/app/GraphicsApiChoice.cpp

@@ -341,10 +341,9 @@ void AppController::startFocusedClipLoudness(bool normalize, double targetLufs)
     if (m_loudnessBusy)
         return;
     if (!isValidClipIndex(m_selectedTrack, m_selectedClip)) {
-        emit loudnessFinished({{QStringLiteral("ok"), false},
-                               {QStringLiteral("detail"),
-                                normalize ? tr("Select a clip to normalize")
-                                          : tr("Select a clip to measure")}});
+        emit loudnessFinished({.ok = false,
+                               .detail = normalize ? tr("Select a clip to normalize")
+                                                   : tr("Select a clip to measure")});
         return;
     }
     // The clip is tracked by id: the selection indices can move while the measurement runs.
@@ -390,27 +389,28 @@ void AppController::startFocusedClipLoudness(bool normalize, double targetLufs)
                 // A cancelled run stopped mid-file, so its numbers are partial and it reports nothing.
                 if (cancel->load())
                     return;
-                QVariantMap result;
+                drift::LoudnessOutcome result;
                 if (!measured.ok) {
-                    result = QVariantMap{{QStringLiteral("ok"), false},
-                                         {QStringLiteral("detail"), tr("No audio in range")}};
+                    result = {.ok = false, .detail = tr("No audio in range")};
                 } else if (!normalize) {
-                    result = QVariantMap{{QStringLiteral("ok"), true},
-                                         {QStringLiteral("lufs"), measured.integratedLufs},
-                                         {QStringLiteral("true_peak_db"), measured.truePeakDb},
-                                         {QStringLiteral("duration"), measured.durationSeconds}};
+                    result = {.ok = true,
+                              .lufs = measured.integratedLufs,
+                              .truePeakDb = measured.truePeakDb,
+                              .duration = measured.durationSeconds};
                 } else {
                     const QPair<int, int> at = self->m_mcpController->locateClip(clipId);
                     if (at.first < 0) {
-                        result = QVariantMap{{QStringLiteral("ok"), false},
-                                             {QStringLiteral("detail"),
-                                              tr("The clip is no longer in the timeline")}};
+                        result = {.ok = false, .detail = tr("The clip is no longer in the timeline")};
                     } else {
-                        result = self->m_mcpController
-                                     ->applyNormalizeGain(at.first, at.second,
-                                                          measured.integratedLufs,
-                                                          measured.truePeakDb, targetLufs)
-                                     .toVariantMap();
+                        const QJsonObject gain = self->m_mcpController
+                                                     ->applyNormalizeGain(at.first, at.second,
+                                                                          measured.integratedLufs,
+                                                                          measured.truePeakDb, targetLufs);
+                        result = {.ok = gain.value(QStringLiteral("ok")).toBool(),
+                                  .error = gain.value(QStringLiteral("error")).toString(),
+                                  .detail = gain.value(QStringLiteral("detail")).toString(),
+                                  .targetLufs = gain.value(QStringLiteral("target_lufs")).toDouble(),
+                                  .clipping = gain.value(QStringLiteral("clipping")).toBool()};
                     }
                 }
                 emit self->loudnessFinished(result);

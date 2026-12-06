@@ -59,6 +59,7 @@
 #include "app/jobs/vision/SegmentationController.h"
 #include "app/jobs/vision/SceneValues.h"
 #include "app/jobs/vision/TrackingValues.h"
+#include "app/editor/LoudnessOutcome.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -1699,4 +1700,11 @@ struct TrackerClipRefQml
     QML_FOREIGN(drift::TrackerClipRef)
     QML_VALUE_TYPE(trackerClipRef)
     QML_STRUCTURED_VALUE
+};
+
+struct LoudnessOutcomeQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::LoudnessOutcome)
+    QML_VALUE_TYPE(loudnessOutcome)
 };
