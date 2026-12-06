@@ -22,81 +22,9 @@ Item {
     TimelineSeekStripFill { }
     TimelineSeekStripEdge { }
 
-    MouseArea {
-        id: rulerScrub
-        anchors.fill: parent
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-        preventStealing: true
-        // Leave room for the playhead head so its drag can start first.
-        z: 1
-
-        // Edge autoscroll while held near the pane edge, so a seek is not limited to what is
-        // on screen. sceneX is kept so the timer can re-resolve the pointer after the view moves.
-        property real pointerSceneX: 0
-
-        function scrubTo(x) {
-            const raw = Math.max(0, x) / seekStrip.panel.pxPerSecond
-            const snapped = EditorState.snapTime(raw)
-            // The playhead is among its own snap targets, so a scrub near where it already
-            // sits snaps to itself; that is not a snap worth showing.
-            seekStrip.panel.snapGuideSeconds = EditorState.snapEnabled
-                    && Math.abs(snapped - raw) > 0.0005
-                    && Math.abs(snapped - EditorState.playheadSeconds) > 0.0005 ? snapped : -1
-            EditorState.playheadSeconds = snapped
-        }
-
-        Timer {
-            interval: 16
-            repeat: true
-            running: rulerScrub.pressed && typeof seekStrip.panel.dragEdgeScroll === "function"
-            onTriggered: {
-                const panel = seekStrip.panel
-                const px = rulerScrub.mapFromItem(null, rulerScrub.pointerSceneX, 0).x
-                         - panel.timelineViewX
-                const edgeX = Math.min(48, panel.timelineViewW * 0.25)
-                let dx = 0
-                if (px < edgeX)
-                    dx = -Math.min(24, 6 + (edgeX - px) * 0.4)
-                else if (px > panel.timelineViewW - edgeX)
-                    dx = Math.min(24, 6 + (px - (panel.timelineViewW - edgeX)) * 0.4)
-                if (dx === 0)
-                    return
-                if (panel.dragEdgeScroll(dx, 0).x !== 0)
-                    rulerScrub.scrubTo(rulerScrub.mapFromItem(null, rulerScrub.pointerSceneX, 0).x)
-            }
-        }
-
-        // Seeking is not a selection change: scrubbing to look at a
-        // different point used to drop the clip you were editing.
-        onPressed: (mouse) => {
-            seekStrip.panel.forceActiveFocus()
-            seekStrip.panel.beginPlayheadSeek()
-            pointerSceneX = mapToItem(null, mouse.x, 0).x
-            scrubTo(mouse.x)
-        }
-        onPositionChanged: (mouse) => {
-            if (!pressed)
-                return
-            pointerSceneX = mapToItem(null, mouse.x, 0).x
-            scrubTo(mouse.x)
-        }
-        onReleased: {
-            seekStrip.panel.snapGuideSeconds = -1
-            seekStrip.panel.endPlayheadSeek()
-        }
-        onCanceled: {
-            seekStrip.panel.snapGuideSeconds = -1
-            seekStrip.panel.endPlayheadSeek()
-        }
-        // MouseArea would otherwise swallow wheel and block Ctrl-zoom.
-        onWheel: (wheel) => seekStrip.panel.handleTimelineWheel(wheel)
-
-        ThemedToolTip {
-            text: qsTr("Click or drag to seek")
-            visible: rulerScrub.containsMouse && !rulerScrub.pressed
-                     && !seekStrip.playheadDragging
-        }
+    TimelineRegionBar {
+        panel: seekStrip.panel
+        playheadDragging: seekStrip.playheadDragging
     }
 
     TimelineRuler {
@@ -109,7 +37,7 @@ Item {
         y: Theme.timelineRulerHeight
         width: parent.width
         height: Theme.timelineBookmarkRowHeight
-        z: 2
+        z: 4
 
         property int renameIndex: -1
 
@@ -154,6 +82,107 @@ Item {
     }
 
     TimelineBookmarkLaneHighlight {
-        pxPerSecond: panel.pxPerSecond
+        panel: seekStrip.panel
+    }
+
+    // The saved work area's body has its own move target. It deliberately excludes both end
+    // grips, which own resize, and sits below bookmark labels so marker gestures still win.
+    MouseArea {
+        id: regionMoveArea
+        readonly property real handleInset: 12
+        property bool moved: false
+        property real pressPointerX: 0
+        property real pressIn: 0
+        property real pressOut: 0
+
+        visible: seekStrip.panel.shownWorkAreaActive
+        enabled: visible && width > 0 && !seekStrip.playheadDragging
+        x: seekStrip.panel.shownWorkAreaIn * seekStrip.panel.pxPerSecond + handleInset
+        y: Theme.timelineRulerHeight
+        width: Math.max(0, (seekStrip.panel.shownWorkAreaOut
+                            - seekStrip.panel.shownWorkAreaIn) * seekStrip.panel.pxPerSecond
+                           - handleInset * 2)
+        height: Theme.timelineBookmarkRowHeight
+        z: 3
+        hoverEnabled: true
+        preventStealing: true
+        cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+
+        function pointerXFor(mouse) {
+            return regionMoveArea.x + mouse.x
+        }
+        onPressed: (mouse) => {
+            pressPointerX = pointerXFor(mouse)
+            pressIn = EditorState.workAreaInSeconds
+            pressOut = EditorState.workAreaOutSeconds
+            moved = false
+            seekStrip.panel.workAreaDragIn = pressIn
+            seekStrip.panel.workAreaDragOut = pressOut
+        }
+        onPositionChanged: (mouse) => {
+            if (!pressed)
+                return
+            const pointerX = pointerXFor(mouse)
+            if (!moved && Math.abs(pointerX - pressPointerX)
+                    < Application.styleHints.startDragDistance)
+                return
+            moved = true
+            const length = pressOut - pressIn
+            const desired = Math.max(0, pressIn
+                                     + (pointerX - pressPointerX) / seekStrip.panel.pxPerSecond)
+            const snapped = seekStrip.panel.snapClipStart(desired, length, "")
+            seekStrip.panel.workAreaDragIn = Math.max(0, snapped.start)
+            seekStrip.panel.workAreaDragOut = seekStrip.panel.workAreaDragIn + length
+            seekStrip.panel.snapGuideSeconds = snapped.guide
+            seekStrip.panel.workAreaDragging = true
+        }
+        onReleased: {
+            if (moved) {
+                EditorState.setWorkArea(seekStrip.panel.workAreaDragIn,
+                                        seekStrip.panel.workAreaDragOut)
+                seekStrip.panel.beginPlayheadSeek()
+                EditorState.playheadSeconds = seekStrip.panel.workAreaDragIn
+                seekStrip.panel.endPlayheadSeek()
+            }
+            seekStrip.panel.workAreaDragging = false
+            seekStrip.panel.snapGuideSeconds = -1
+            moved = false
+        }
+        onCanceled: {
+            seekStrip.panel.workAreaDragging = false
+            seekStrip.panel.snapGuideSeconds = -1
+            moved = false
+        }
+    }
+
+    // Match the playhead's stable cursor ownership: both handles feed one application-level
+    // request, and a held press keeps it latched when the live edge moves away from the pointer.
+    TimelineCursorRequest {
+        kind: "trackResizeH"
+        active: workAreaInHandle.cursorActive || workAreaOutHandle.cursorActive
+    }
+
+    TimelineRegionHandle {
+        id: workAreaInHandle
+        // Reparent above the seek strip: child z values cannot overtake the playhead sibling.
+        parent: seekStrip.parent
+        panel: seekStrip.panel
+        visible: seekStrip.panel.shownWorkAreaActive
+        enabled: !seekStrip.playheadDragging
+        leansRight: true
+        x: seekStrip.panel.shownWorkAreaIn * seekStrip.panel.pxPerSecond
+        y: seekStrip.y + Theme.timelineRulerHeight
+        z: 4
+    }
+    TimelineRegionHandle {
+        id: workAreaOutHandle
+        parent: seekStrip.parent
+        panel: seekStrip.panel
+        visible: seekStrip.panel.shownWorkAreaActive
+        enabled: !seekStrip.playheadDragging
+        leansRight: false
+        x: seekStrip.panel.shownWorkAreaOut * seekStrip.panel.pxPerSecond - width
+        y: seekStrip.y + Theme.timelineRulerHeight
+        z: 4
     }
 }

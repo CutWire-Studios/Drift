@@ -289,6 +289,8 @@ private slots:
     void playbackSuspendsThumbnailAndWaveformDecoding();
     void displayRefreshRateIgnoresDriverPlaceholders();
     void workAreaMarkClearAndUndo();
+    void setWorkAreaIsOneUndoStep();
+    void playheadSnapsToWorkAreaWithoutSnappingToItself();
     void bookmarkSnapTarget();
     void renameClipAndAsset();
     void createRenameAndDeleteBinFolder();
@@ -3768,6 +3770,52 @@ void EditorStateTest::workAreaMarkClearAndUndo()
     QVERIFY(state.undoAvailable());
     state.undo();
     QVERIFY(state.workAreaActive());
+}
+
+void EditorStateTest::setWorkAreaIsOneUndoStep()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    state.addTextClip(QStringLiteral("Pad"), 0.0);
+    state.setClipDuration(0, 0, 10.0);
+
+    state.setWorkArea(6.0, 2.0);
+    QVERIFY(state.workAreaActive());
+    QCOMPARE(state.workAreaInSeconds(), 2.0);
+    QCOMPARE(state.workAreaOutSeconds(), 6.0);
+
+    state.setWorkArea(3.0, 7.0);
+    QCOMPARE(state.workAreaInSeconds(), 3.0);
+    QCOMPARE(state.workAreaOutSeconds(), 7.0);
+    state.undo();
+    QCOMPARE(state.workAreaInSeconds(), 2.0);
+    QCOMPARE(state.workAreaOutSeconds(), 6.0);
+    state.undo();
+    QVERIFY(!state.workAreaActive());
+
+    state.redo();
+    state.setWorkArea(4.0, 4.0);
+    QCOMPARE(state.workAreaInSeconds(), 2.0);
+    QCOMPARE(state.workAreaOutSeconds(), 6.0);
+}
+
+void EditorStateTest::playheadSnapsToWorkAreaWithoutSnappingToItself()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    state.setSnapEnabled(true);
+    state.addTextClip(QStringLiteral("Pad"), 0.0);
+    state.setClipDuration(0, 0, 10.0);
+    state.setWorkArea(4.0, 8.0);
+
+    // A live scrub has already written the raw pointer time into the controller. Generic snapping
+    // therefore sees the playhead itself at distance zero; playhead snapping must omit only that
+    // moving target and still land on either work-area endpoint.
+    state.setPlayheadSeconds(4.1);
+    QCOMPARE(state.snapTime(4.1), 4.1);
+    QCOMPARE(state.snapPlayheadTime(4.1), 4.0);
+    state.setPlayheadSeconds(7.9);
+    QCOMPARE(state.snapPlayheadTime(7.9), 8.0);
 }
 
 void EditorStateTest::bookmarkSnapTarget()

@@ -315,6 +315,14 @@ PanelFrame {
     TransitionPickerPopup {
         id: transitionPickerPopup
     }
+    // Live work-area preview. The project receives one setWorkArea call on release, so a drag is
+    // one undo step and does not rebuild export/playback state on every pointer move.
+    property bool workAreaDragging: false
+    property real workAreaDragIn: 0
+    property real workAreaDragOut: 0
+    readonly property bool shownWorkAreaActive: workAreaDragging || EditorState.workAreaActive
+    readonly property real shownWorkAreaIn: workAreaDragging ? workAreaDragIn : EditorState.workAreaInSeconds
+    readonly property real shownWorkAreaOut: workAreaDragging ? workAreaDragOut : EditorState.workAreaOutSeconds
     // CapCut-style marquee (drag on empty track space to box-select clips).
     property bool marqueeActive: false
     property bool marqueeAdditive: false
@@ -1669,7 +1677,7 @@ PanelFrame {
                         id: seekStrip
                         panel: root
                         view: flick
-                        playheadDragging: playhead.headDragging
+                        playheadDragging: playhead.dragging
                         renameDialog: bookmarkRenameDialog
                         renameField: bookmarkRenameField
                     }
