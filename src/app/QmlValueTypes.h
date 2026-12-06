@@ -68,6 +68,7 @@
 #include "app/color/ColorController.h"
 #include "app/editor/CameraState.h"
 #include "ui/theme/ThemeManager.h"
+#include "ui/color/CurvePlot.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -1912,4 +1913,20 @@ struct ThemePreviewColorsQml
     Q_GADGET
     QML_FOREIGN(ThemePreviewColors)
     QML_VALUE_TYPE(themePreviewColors)
+};
+
+struct CurveChannelsQml
+{
+    Q_GADGET
+    QML_FOREIGN(CurveChannels)
+    QML_VALUE_TYPE(curveChannels)
+    QML_STRUCTURED_VALUE
+};
+
+struct CurveChannelColorsQml
+{
+    Q_GADGET
+    QML_FOREIGN(CurveChannelColors)
+    QML_VALUE_TYPE(curveChannelColors)
+    QML_STRUCTURED_VALUE
 };
