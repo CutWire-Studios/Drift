@@ -986,8 +986,7 @@ Expected<> SourceLabController::buildPipeline(const QString &mode,
             const double megapixels = width * r.crop.width() * height * r.crop.height() / 1e6;
             const double fps = asset->fps > 0.0 ? asset->fps : m_app->m_project.fps();
             const double frames = drift::usToSeconds(p.rangeOut - p.rangeIn) / r.speed * fps;
-            const double factor =
-                m_app->m_restore->speed().value(QStringLiteral("factor"), 1.0).toDouble();
+            const double factor = m_app->m_restore->speed().factor;
             p.enhanceSeconds = secondsPerMegapixel * factor * megapixels * frames;
         }
     }

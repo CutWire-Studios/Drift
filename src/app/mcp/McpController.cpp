@@ -6068,11 +6068,8 @@ QJsonObject McpController::localTtsStatus(bool warmUp)
     if (warmUp)
         tts->warmUp();
     QJsonArray languages;
-    for (const QVariant &v : tts->languageOptions()) {
-        const QVariantMap m = v.toMap();
-        languages.append(QJsonObject{{QStringLiteral("code"), m.value(QStringLiteral("code")).toString()},
-                                     {QStringLiteral("label"), m.value(QStringLiteral("label")).toString()}});
-    }
+    for (const drift::LanguageOption &option : tts->languageOptions())
+        languages.append(QJsonObject{{QStringLiteral("code"), option.code}, {QStringLiteral("label"), option.label}});
     return ok({{QStringLiteral("available"), tts->available()},
                {QStringLiteral("model_loaded"), tts->modelLoaded()},
                {QStringLiteral("loading"), tts->loading()},
