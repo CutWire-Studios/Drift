@@ -376,6 +376,7 @@ private slots:
     void marketStatus();
     void addonDetailsUnknown();
     void duckUnder();
+    void audioRankAddonMissing();
 
 private:
     void expectGolden(const QString &name, const QJsonValue &value);
@@ -942,6 +943,14 @@ void McpGoldenTest::duckUnder()
         QStringLiteral("list_keyframes"),
         {{QStringLiteral("clip"), music}, {QStringLiteral("prop"), QStringLiteral("volume")}});
     expectGolden(QStringLiteral("duck_under_volume_keys"), keys.value(QStringLiteral("keys")));
+}
+
+// audio_rank is what searchAssetsBySound stores as assetSoundResult. The addon is not installed in
+// the test profile, so the reply is the addon_missing error.
+void McpGoldenTest::audioRankAddonMissing()
+{
+    expectGolden(QStringLiteral("audio_rank_addon_missing"),
+                 m_fixture->dispatcher.applyOne(QStringLiteral("audio_rank"), {{QStringLiteral("term"), QStringLiteral("dog")}}));
 }
 
 int main(int argc, char **argv)
