@@ -22,7 +22,7 @@ MarketServices::MarketServices(AssetLibrary &library, EditorState &state, AddonM
     driftAssets.setImporter(importIntoBin);
     sfx.setImporter(importIntoBin);
     driftAssets.setPropImporter([&state](const QString &dir) {
-        return state.importFaceProps(QUrl::fromLocalFile(dir)).value(QStringLiteral("installed")).toStringList();
+        return state.importFaceProps(QUrl::fromLocalFile(dir)).installed;
     });
     driftAssets.setPropLookup([](const QString &id) {
         const QList<FacePropEntry> props = facePropsSnapshot();

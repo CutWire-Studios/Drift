@@ -5,7 +5,7 @@ import Drift
 // One effect preset in the effects browser.
 Column {
     id: root
-    required property var modelData
+    required property effectCatalogItem modelData
     required property real cardSize
     readonly property bool phone: Theme.touchInput && Theme.compact
     signal applyRequested(string effectId)

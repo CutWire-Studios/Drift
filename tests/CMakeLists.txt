@@ -369,6 +369,8 @@ qt_add_executable(tst_mcp
     ../src/ui/imageproviders/multicam/MulticamImageStore.cpp
     ../src/app/editor/AppController.cpp
     ../src/app/editor/GuideViews.h
+    ../src/app/editor/EffectCatalogViews.h
+    ../src/app/mcp/GadgetJson.cpp
     ../src/app/surfaces/EditorSurfaceTargets.cpp
     ../src/app/editor/appcontroller/AppControllerClipModel.cpp
     ../src/app/editor/appcontroller/AppControllerInternal.cpp
@@ -466,7 +468,6 @@ qt_add_executable(tst_mcp
     ../src/playback/stats/PlaybackDiagnostics.cpp
     ../src/playback/preview/ClipPreviewPlayer.cpp
     ../src/app/mcp/tools/McpDispatcher.cpp
-    ../src/app/mcp/GadgetJson.cpp
     ../src/app/mcp/tools/McpDispatcherExtended.cpp
     ../src/ui/theme/ThemeManager.cpp
     ${DRIFT_THEME_TOKEN_SOURCES}

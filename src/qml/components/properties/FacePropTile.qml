@@ -6,7 +6,7 @@ Column {
     property var host
     signal menuRequested()
     id: propTile
-    required property var modelData
+    required property facePropItem modelData
     readonly property bool selected: modelData.modelPath === host.modelPath
     width: tileWidth
     spacing: 2

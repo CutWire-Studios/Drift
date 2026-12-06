@@ -5,7 +5,7 @@ import Drift
 // One effect-stack template card, with a thumbnail mosaic.
 Column {
     id: root
-    required property var modelData
+    required property effectTemplateItem modelData
     required property real cardSize
     signal applyRequested(string templateId)
     signal searchClearRequested()

@@ -3243,7 +3243,7 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
     }
 
     if (tool == QLatin1String("list_effect_templates"))
-        return ok({{QStringLiteral("templates"), compactCatalogList(m_controller->effectTemplateCatalog())}});
+        return ok({{QStringLiteral("templates"), compactCatalogList(drift::mcp::gadgetListToVariant(m_controller->effectTemplateCatalog()))}});
 
     if (tool == QLatin1String("apply_effect_template")) {
         const ClipRef ref = resolveClip(args);
@@ -4200,15 +4200,13 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
 
     if (tool == QLatin1String("list_user_effect_presets")) {
         QJsonArray presets;
-        for (const QVariant &v : m_controller->userEffectPresets()) {
-            const QVariantMap m = v.toMap();
+        for (const UserEffectPreset &preset : m_controller->userEffectPresets()) {
             presets.append(QJsonObject{
-                {QStringLiteral("id"), m.value(QStringLiteral("id")).toString()},
-                {QStringLiteral("label"), m.value(QStringLiteral("label")).toString()},
-                {QStringLiteral("effectCount"), m.value(QStringLiteral("effectCount")).toInt()},
-                {QStringLiteral("audioEffectCount"), m.value(QStringLiteral("audioEffectCount")).toInt()},
-                {QStringLiteral("labels"),
-                 QJsonArray::fromStringList(m.value(QStringLiteral("labels")).toStringList())},
+                {QStringLiteral("id"), preset.id},
+                {QStringLiteral("label"), preset.label},
+                {QStringLiteral("effectCount"), int(preset.effectCount)},
+                {QStringLiteral("audioEffectCount"), int(preset.audioEffectCount)},
+                {QStringLiteral("labels"), QJsonArray::fromStringList(preset.labels)},
             });
         }
         return ok({{QStringLiteral("presets"), presets}});
@@ -4252,8 +4250,8 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         || tool == QLatin1String("export_effect_preset")) {
         const QString preset = argString(args, QStringLiteral("preset"));
         bool found = false;
-        for (const QVariant &v : m_controller->userEffectPresets())
-            found = found || v.toMap().value(QStringLiteral("id")).toString() == preset;
+        for (const UserEffectPreset &item : m_controller->userEffectPresets())
+            found = found || item.id == preset;
         if (!found)
             return err("not_found", QStringLiteral("No effect preset \"%1\"; see list_user_effect_presets").arg(preset));
         if (tool == QLatin1String("rename_effect_preset")) {
@@ -4284,15 +4282,13 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         if (!QFileInfo::exists(path))
             return err("not_found", QStringLiteral("%1 does not exist").arg(path));
         QSet<QString> before;
-        for (const QVariant &v : m_controller->userEffectPresets())
-            before.insert(v.toMap().value(QStringLiteral("id")).toString());
+        for (const UserEffectPreset &item : m_controller->userEffectPresets())
+            before.insert(item.id);
         if (!m_controller->importUserEffectPreset(QUrl::fromLocalFile(path)))
             return err("bad_args", QStringLiteral("%1 is not an effect preset file").arg(path));
-        for (const QVariant &v : m_controller->userEffectPresets()) {
-            const QVariantMap m = v.toMap();
-            const QString id = m.value(QStringLiteral("id")).toString();
-            if (!before.contains(id))
-                return ok({{QStringLiteral("id"), id}, {QStringLiteral("label"), m.value(QStringLiteral("label")).toString()}});
+        for (const UserEffectPreset &item : m_controller->userEffectPresets()) {
+            if (!before.contains(item.id))
+                return ok({{QStringLiteral("id"), item.id}, {QStringLiteral("label"), item.label}});
         }
         return ok({{QStringLiteral("replaced"), true}});
     }

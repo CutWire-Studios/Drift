@@ -1567,6 +1567,7 @@ target_sources(driftapp PRIVATE
     src/app/online/assets/SfxLibrary.cpp
     src/app/editor/AppController.h
     src/app/editor/GuideViews.h
+    src/app/editor/EffectCatalogViews.h
     src/app/editor/AppController.cpp
     src/app/editor/appcontroller/AppControllerInternal.h
     src/app/editor/appcontroller/AppControllerClipModel.cpp

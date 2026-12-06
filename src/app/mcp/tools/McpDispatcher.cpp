@@ -2501,12 +2501,12 @@ QJsonObject McpDispatcher::opSetText(const QJsonObject &args)
 
 QJsonObject McpDispatcher::opListEffects(const QJsonObject &args) const
 {
-    return catalogListing(m_controller->effectCatalog(), args, "effects", "effect", "list_effects");
+    return catalogListing(drift::mcp::gadgetListToVariant(m_controller->effectCatalog()), args, "effects", "effect", "list_effects");
 }
 
 QJsonObject McpDispatcher::opListAudioEffects(const QJsonObject &args) const
 {
-    return catalogListing(m_controller->audioEffectCatalog(), args, "effects", "audio effect", "list_audio_effects");
+    return catalogListing(drift::mcp::gadgetListToVariant(m_controller->audioEffectCatalog()), args, "effects", "audio effect", "list_audio_effects");
 }
 
 QVariantList McpDispatcher::transitionCatalog() const
@@ -2559,7 +2559,7 @@ QJsonObject McpDispatcher::opAddEffect(const QJsonObject &args)
         return clipRefError(args);
     const QString raw = args.value(QStringLiteral("effect")).toString();
     QStringList nearest;
-    const QString effect = resolveCatalogId(raw, catalogIds(m_controller->effectCatalog()), &nearest);
+    const QString effect = resolveCatalogId(raw, catalogIds(drift::mcp::gadgetListToVariant(m_controller->effectCatalog())), &nearest);
     if (effect.isEmpty())
         return unknownCatalogId("effect", raw, nearest, "list_effects");
     if (const auto fits = m_controller->effectFitsTrack(ref.track, effect); !fits)
@@ -2732,7 +2732,7 @@ QJsonObject McpDispatcher::opAddAudioEffect(const QJsonObject &args)
         return clipRefError(args);
     const QString raw = args.value(QStringLiteral("effect")).toString();
     QStringList nearest;
-    const QString effect = resolveCatalogId(raw, catalogIds(m_controller->audioEffectCatalog()), &nearest);
+    const QString effect = resolveCatalogId(raw, catalogIds(drift::mcp::gadgetListToVariant(m_controller->audioEffectCatalog())), &nearest);
     if (effect.isEmpty())
         return unknownCatalogId("audio effect", raw, nearest, "list_audio_effects");
     const QString id = m_controller->mcp()->clipId(ref.track, ref.clip);

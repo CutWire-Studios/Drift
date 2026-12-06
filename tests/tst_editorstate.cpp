@@ -6400,7 +6400,7 @@ void EditorStateTest::textStyleBlendModeKeyframesAndEffects()
     QCOMPARE(state.clipKeyframes(track, clip, QStringLiteral("opacity")).size(), 0);
 
     // Effect catalog wiring: add a known effect, tweak its param, remove it.
-    const QVariantList catalog = state.effectCatalog();
+    const QList<EffectCatalogItem> catalog = state.effectCatalog();
     QVERIFY(!catalog.isEmpty());
 
     state.addEffect(track, clip, QStringLiteral("adjust.contrast"));
@@ -7390,23 +7390,21 @@ void EditorStateTest::effectBrowserCategoriesAndApply()
 
     // Built-in categories (color first), plus extras contributed by bundled effect packages.
     // Counting exactly would just be a tally of how many packages ship today.
-    const QVariantList categories = state.effectCategories();
+    const QList<CatalogCategory> categories = state.effectCategories();
     QVERIFY(categories.size() >= 5);
-    QCOMPARE(categories.first().toMap().value(QStringLiteral("id")).toString(), QStringLiteral("color"));
-    QCOMPARE(categories.first().toMap().value(QStringLiteral("label")).toString(),
-             QStringLiteral("Color"));
+    QCOMPARE(categories.first().id, QStringLiteral("color"));
+    QCOMPARE(categories.first().label, QStringLiteral("Color"));
 
-    const QVariantList catalog = state.effectCatalog();
+    const QList<EffectCatalogItem> catalog = state.effectCatalog();
     QVERIFY(catalog.size() >= 16);
 
     QSet<QString> categoryIds;
-    for (const QVariant &category : categories)
-        categoryIds.insert(category.toMap().value(QStringLiteral("id")).toString());
+    for (const CatalogCategory &category : categories)
+        categoryIds.insert(category.id);
 
-    for (const QVariant &entry : catalog) {
-        const QVariantMap preset = entry.toMap();
-        QVERIFY(categoryIds.contains(preset.value(QStringLiteral("category")).toString()));
-        QVERIFY(!preset.value(QStringLiteral("categoryLabel")).toString().isEmpty());
+    for (const EffectCatalogItem &preset : catalog) {
+        QVERIFY(categoryIds.contains(preset.category));
+        QVERIFY(!preset.categoryLabel.isEmpty());
     }
 
     state.addTextClip(QStringLiteral("FX"), 0.0);
@@ -13136,9 +13134,9 @@ void EditorStateTest::separateAudioCarriesAudioEffectsAndSpeedCurve()
     state.selectClip(0, 0);
 
     // Lands on an audio-kind adjustment pinned to the clip, on a lane of the video track.
-    const QVariantList catalog = state.audioEffectCatalog();
+    const QList<AudioEffectItem> catalog = state.audioEffectCatalog();
     QVERIFY(!catalog.isEmpty());
-    const QString effectId = catalog.first().toMap().value(QStringLiteral("id")).toString();
+    const QString effectId = catalog.first().id;
     QVERIFY(!effectId.isEmpty());
     state.addAudioEffect(0, 0, effectId);
 

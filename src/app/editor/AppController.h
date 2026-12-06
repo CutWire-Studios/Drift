@@ -6,6 +6,7 @@
 #include "engine/audio/analysis/AudioOnsets.h"
 #include "engine/media/thumbnails/FilmstripTileCache.h"
 #include "engine/media/waveforms/WaveformBlockCache.h"
+#include "app/editor/EffectCatalogViews.h"
 #include "app/editor/TimelineClipsModel.h"
 #include "app/editor/sessions/KeyframePointView.h"
 #include "app/qmldata/EasingViews.h"
@@ -1744,10 +1745,10 @@ public:
     Q_INVOKABLE drift::EasingSpecView easingFromClipboard() const;
     Q_INVOKABLE void resetClipTransform(int trackIndex, int clipIndex);
     Q_INVOKABLE void resetClipTransformGroup(int trackIndex, int clipIndex, const QString &group);
-    Q_INVOKABLE QVariantList effectCatalog() const;
-    Q_INVOKABLE QVariantList effectCategories() const;
-    Q_INVOKABLE QVariantList effectTemplateCatalog() const;
-    Q_INVOKABLE QVariantList effectTemplateCategories() const;
+    Q_INVOKABLE QList<EffectCatalogItem> effectCatalog() const;
+    Q_INVOKABLE QList<CatalogCategory> effectCategories() const;
+    Q_INVOKABLE QList<EffectTemplateItem> effectTemplateCatalog() const;
+    Q_INVOKABLE QList<CatalogCategory> effectTemplateCategories() const;
     Q_INVOKABLE void addEffect(int trackIndex, int clipIndex, const QString &effectId);
     Q_INVOKABLE void applyEffectTemplate(int trackIndex, int clipIndex, const QString &templateId);
     Q_INVOKABLE void removeEffect(int trackIndex, int clipIndex, int effectIndex);
@@ -1803,10 +1804,10 @@ public:
                                              const QString &key) const;
     // The Face Props effect's picker. [{id, name, thumbnailPath, description, license, modelPath,
     // removable}]; removable is true for props the user imported.
-    Q_INVOKABLE QVariantList facePropLibrary() const;
+    Q_INVOKABLE QList<FacePropItem> facePropLibrary() const;
     // A .zip or a folder holding one or many props (each a folder with a prop.json). Reports in the
     // toast; returns {installed: [ids], errors: [messages]}.
-    Q_INVOKABLE QVariantMap importFaceProps(const QUrl &url);
+    Q_INVOKABLE FacePropImportReply importFaceProps(const QUrl &url);
     Q_INVOKABLE bool removeFaceProp(const QString &propId);
     // Points a face_props effect at the prop and resets its placement to the prop's fitted values,
     // as one undo step. Lighting and the face index are the user's and stay as they are.
@@ -1814,8 +1815,8 @@ public:
                                    const QString &propId);
     // Adds a Face Props effect to the clip and applies the prop to it, as one undo step.
     Q_INVOKABLE bool addFaceProp(int trackIndex, int clipIndex, const QString &propId);
-    Q_INVOKABLE QVariantList audioEffectCatalog() const;
-    Q_INVOKABLE QVariantList audioEffectCategories() const;
+    Q_INVOKABLE QList<AudioEffectItem> audioEffectCatalog() const;
+    Q_INVOKABLE QList<CatalogCategory> audioEffectCategories() const;
     Q_INVOKABLE void addAudioEffect(int trackIndex, int clipIndex, const QString &effectId);
     Q_INVOKABLE void removeAudioEffect(int trackIndex, int clipIndex, int effectIndex);
     Q_INVOKABLE void setAudioEffectEnabled(int trackIndex, int clipIndex, int effectIndex, bool enabled);
@@ -1840,7 +1841,7 @@ public:
     Q_INVOKABLE void requestPasteAttributes();
     Q_INVOKABLE void pasteAttributes(const QVariantMap &options);
 
-    Q_INVOKABLE QVariantList userEffectPresets() const;
+    Q_INVOKABLE QList<UserEffectPreset> userEffectPresets() const;
     Q_INVOKABLE QString saveEffectAsPreset(int trackIndex, int clipIndex, int effectIndex,
                                            const QString &label);
     Q_INVOKABLE QString saveAudioEffectAsPreset(int trackIndex, int clipIndex, int effectIndex,

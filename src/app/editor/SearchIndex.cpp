@@ -1,4 +1,5 @@
 #include "app/editor/SearchIndex.h"
+#include "app/editor/EffectCatalogViews.h"
 
 #include <QCoreApplication>
 #include <QFile>
@@ -85,6 +86,16 @@ QVariantList listCall(QObject *obj, const char *method)
     return out;
 }
 
+// The typed catalogs are gadget lists; the reply type has to be named to invoke them.
+template<typename T>
+QList<T> typedListCall(QObject *obj, const char *method)
+{
+    QList<T> out;
+    if (obj)
+        QMetaObject::invokeMethod(obj, method, Q_RETURN_ARG(QList<T>, out));
+    return out;
+}
+
 bool boolCall(QObject *obj, const char *method)
 {
     bool out = false;
@@ -93,10 +104,9 @@ bool boolCall(QObject *obj, const char *method)
     return out;
 }
 
-QString firstNonEmpty(const QVariantMap &map, const char *first, const char *second)
+QString firstNonEmpty(const QString &first, const QString &second)
 {
-    const QString value = map.value(QLatin1String(first)).toString();
-    return value.isEmpty() ? map.value(QLatin1String(second)).toString() : value;
+    return first.isEmpty() ? second : first;
 }
 
 QString translated(const QJsonObject &object, const char *key)
@@ -528,42 +538,34 @@ void SearchIndex::addEditorCatalogs()
     const QString selectClip = tr("Select a clip first");
     const QString addHint = tr("Add at playhead");
 
-    for (const QVariant &v : listCall(m_editor, "effectCatalog")) {
-        const QVariantMap e = v.toMap();
-        const QString id = e.value(QLatin1String("id")).toString();
-        addRow({QStringLiteral("effect"), firstNonEmpty(e, "displayName", "label"),
-                e.value(QLatin1String("categoryLabel")).toString(),
+    for (const EffectCatalogItem &e : typedListCall<EffectCatalogItem>(m_editor, "effectCatalog")) {
+        addRow({QStringLiteral("effect"), firstNonEmpty(e.displayName, e.label),
+                e.categoryLabel,
                 hasClip ? applyHint : tr("Add as adjustment clip"), {},
-                QStringLiteral("apply:effect:") + id, true},
-               id + QLatin1Char(' ') + e.value(QLatin1String("keywords")).toStringList().join(QLatin1Char(' '))
-                   + QLatin1Char(' ') + e.value(QLatin1String("description")).toString());
+                QStringLiteral("apply:effect:") + e.id, true},
+               e.id + QLatin1Char(' ') + e.keywords.join(QLatin1Char(' '))
+                   + QLatin1Char(' ') + e.description);
     }
 
-    for (const QVariant &v : listCall(m_editor, "effectTemplateCatalog")) {
-        const QVariantMap e = v.toMap();
-        const QString id = e.value(QLatin1String("id")).toString();
-        addRow({QStringLiteral("template"), firstNonEmpty(e, "displayName", "label"),
-                e.value(QLatin1String("categoryLabel")).toString(), hasClip ? applyHint : selectClip, {},
-                QStringLiteral("apply:template:") + id, hasClip},
-               id);
+    for (const EffectTemplateItem &e : typedListCall<EffectTemplateItem>(m_editor, "effectTemplateCatalog")) {
+        addRow({QStringLiteral("template"), firstNonEmpty(e.displayName, e.label),
+                e.categoryLabel, hasClip ? applyHint : selectClip, {},
+                QStringLiteral("apply:template:") + e.id, hasClip},
+               e.id);
     }
 
-    for (const QVariant &v : listCall(m_editor, "userEffectPresets")) {
-        const QVariantMap e = v.toMap();
-        const QString id = e.value(QLatin1String("id")).toString();
-        addRow({QStringLiteral("stack"), e.value(QLatin1String("label")).toString(),
-                e.value(QLatin1String("labels")).toStringList().join(QStringLiteral(", ")),
-                hasClip ? applyHint : selectClip, {}, QStringLiteral("apply:stack:") + id, hasClip},
+    for (const UserEffectPreset &e : typedListCall<UserEffectPreset>(m_editor, "userEffectPresets")) {
+        addRow({QStringLiteral("stack"), e.label,
+                e.labels.join(QStringLiteral(", ")),
+                hasClip ? applyHint : selectClip, {}, QStringLiteral("apply:stack:") + e.id, hasClip},
                QStringLiteral("preset"));
     }
 
-    for (const QVariant &v : listCall(m_editor, "audioEffectCatalog")) {
-        const QVariantMap e = v.toMap();
-        const QString id = e.value(QLatin1String("id")).toString();
-        addRow({QStringLiteral("audioEffect"), firstNonEmpty(e, "displayName", "label"),
-                e.value(QLatin1String("categoryLabel")).toString(), hasClip ? applyHint : selectClip, {},
-                QStringLiteral("apply:audioEffect:") + id, hasClip},
-               id);
+    for (const AudioEffectItem &e : typedListCall<AudioEffectItem>(m_editor, "audioEffectCatalog")) {
+        addRow({QStringLiteral("audioEffect"), firstNonEmpty(e.displayName, e.label),
+                e.categoryLabel, hasClip ? applyHint : selectClip, {},
+                QStringLiteral("apply:audioEffect:") + e.id, hasClip},
+               e.id);
     }
 
     // A transition goes on the cut after the selected clip.

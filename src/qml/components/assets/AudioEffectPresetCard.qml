@@ -5,7 +5,7 @@ import Drift
 // One audio effect preset in the audio FX browser.
 Column {
     id: root
-    required property var modelData
+    required property audioEffectItem modelData
     required property real cardSize
     signal applyRequested(string effectId)
     signal searchClearRequested()

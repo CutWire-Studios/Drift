@@ -20,6 +20,7 @@
 #include "app/editor/sessions/CurveEditorController.h"
 #include "app/qmldata/EasingViews.h"
 #include "app/editor/GuideViews.h"
+#include "app/editor/EffectCatalogViews.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -521,5 +522,62 @@ struct GuideSetViewQml
     Q_GADGET
     QML_FOREIGN(drift::GuideSetView)
     QML_VALUE_TYPE(guideSetView)
+    QML_STRUCTURED_VALUE
+};
+
+struct EffectCatalogParamQml
+{
+    Q_GADGET
+    QML_FOREIGN(EffectCatalogParam)
+    QML_VALUE_TYPE(effectCatalogParam)
+};
+
+struct EffectCatalogItemQml
+{
+    Q_GADGET
+    QML_FOREIGN(EffectCatalogItem)
+    QML_VALUE_TYPE(effectCatalogItem)
+};
+
+struct AudioEffectItemQml
+{
+    Q_GADGET
+    QML_FOREIGN(AudioEffectItem)
+    QML_VALUE_TYPE(audioEffectItem)
+};
+
+struct CatalogCategoryQml
+{
+    Q_GADGET
+    QML_FOREIGN(CatalogCategory)
+    QML_VALUE_TYPE(catalogCategory)
+};
+
+struct EffectTemplateLayerItemQml
+{
+    Q_GADGET
+    QML_FOREIGN(EffectTemplateLayerItem)
+    QML_VALUE_TYPE(effectTemplateLayerItem)
+};
+
+struct EffectTemplateItemQml
+{
+    Q_GADGET
+    QML_FOREIGN(EffectTemplateItem)
+    QML_VALUE_TYPE(effectTemplateItem)
+};
+
+struct FacePropItemQml
+{
+    Q_GADGET
+    QML_FOREIGN(FacePropItem)
+    QML_VALUE_TYPE(facePropItem)
+};
+
+struct UserEffectPresetQml
+{
+    Q_GADGET
+    QML_FOREIGN(UserEffectPreset)
+    QML_VALUE_TYPE(userEffectPreset)
     QML_STRUCTURED_VALUE
 };
