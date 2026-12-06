@@ -48,6 +48,7 @@
 #include "ui/nodes/EdgeListModel.h"
 #include "ui/nodes/NodeGraphController.h"
 #include "ui/nodes/NodeListModel.h"
+#include "app/jobs/audio/DuckValues.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -1530,4 +1531,26 @@ struct AudioLaneViewQml
     Q_GADGET
     QML_FOREIGN(AudioLaneView)
     QML_VALUE_TYPE(audioLaneView)
+};
+
+struct DuckSourceQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::DuckSource)
+    QML_VALUE_TYPE(duckSource)
+};
+
+struct DuckOptionsQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::DuckOptions)
+    QML_VALUE_TYPE(duckOptions)
+    QML_STRUCTURED_VALUE
+};
+
+struct DuckResultQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::DuckResult)
+    QML_VALUE_TYPE(duckResult)
 };

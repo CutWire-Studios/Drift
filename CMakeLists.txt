@@ -1670,6 +1670,7 @@ target_sources(driftapp PRIVATE
     src/app/jobs/audio/DenoiseController.h
     src/app/jobs/audio/DenoiseController.cpp
     src/app/jobs/audio/AudioAlignController.h
+    src/app/jobs/audio/DuckValues.h
     src/app/jobs/audio/AudioAlignController.cpp
     src/app/jobs/vision/RestoreController.h
     src/app/jobs/vision/RestoreController.cpp

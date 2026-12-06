@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/jobs/audio/DuckValues.h"
 #include "core/project/Project.h"
 #include "engine/audio/analysis/AudioDucking.h"
 
@@ -87,17 +88,17 @@ public:
     // True when the Silero voice activity model is installed.
     Q_INVOKABLE bool voiceDetectionAvailable() const;
     // The other tracks with enabled audio under the clip, as {track, name}.
-    Q_INVOKABLE QVariantList duckSources(int musicTrack, int musicClip) const;
+    Q_INVOKABLE QList<drift::DuckSource> duckSources(int musicTrack, int musicClip) const;
     // Lowers the clip under speech on overTrack (-1 = every other track) by writing volume keys,
     // replacing a previous pass. settings: reduceDb, attack, release, hold (seconds), sensitivity
     // (0-1), detect ("auto", "level", "voice"). One undo step. Always ends with duckFinished.
-    Q_INVOKABLE void duck(int musicTrack, int musicClip, int overTrack, const QVariantMap &settings);
+    Q_INVOKABLE void duck(int musicTrack, int musicClip, int overTrack, const drift::DuckOptions &settings);
 
     Q_INVOKABLE void cancel();
 
 signals:
     // ok, keys, dips, method ("voice" or "level"), detail (a message when there is something to say).
-    void duckFinished(const QVariantMap &result);
+    void duckFinished(const drift::DuckResult &result);
     void runningChanged();
     void progressChanged();
     void statusChanged();
