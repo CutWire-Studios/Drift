@@ -32,7 +32,7 @@ struct SnapTargets {
     // still sitting at its old position in the model, so without this a short drag snaps
     // straight back to where it started.
     void build(const Project &project, TimeUs playheadUs, const QList<TimeUs> &extraTargets,
-               const QString &excludeClipId = {});
+               const QString &excludeClipId = {}, bool includePlayhead = true);
     bool isEmpty() const { return sorted.empty(); }
 };
 

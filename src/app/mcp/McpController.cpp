@@ -1131,16 +1131,7 @@ bool McpController::setWorkArea(double inSeconds, double outSeconds)
     const drift::TimeUs outUs = drift::secondsToUs(outSeconds);
     if (outUs <= inUs)
         return false;
-    // Already there: succeed without an edit, so a batch repeating it leaves no empty undo step.
-    if (m_app->m_project.workAreaInUs() == inUs && m_app->m_project.workAreaOutUs() == outUs)
-        return true;
-
-    const drift::Project before = m_app->m_project;
-    m_app->m_project.setWorkAreaInUs(inUs);
-    m_app->m_project.setWorkAreaOutUs(outUs);
-    m_app->pushProjectEdit(before, QStringLiteral("Work area"));
-    m_app->finishEdit(QStringLiteral("Work area set"));
-    emit m_app->workAreaChanged();
+    m_app->setWorkArea(drift::usToSeconds(inUs), drift::usToSeconds(outUs));
     return true;
 }
 

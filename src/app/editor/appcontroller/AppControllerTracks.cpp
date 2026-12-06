@@ -790,6 +790,21 @@ void AppController::clearWorkArea()
     emit workAreaChanged();
 }
 
+void AppController::setWorkArea(double inSeconds, double outSeconds)
+{
+    const drift::TimeUs a = qMax<drift::TimeUs>(0, drift::secondsToUs(qMin(inSeconds, outSeconds)));
+    const drift::TimeUs b = qMax<drift::TimeUs>(0, drift::secondsToUs(qMax(inSeconds, outSeconds)));
+    if (b <= a || (m_project.workAreaInUs() == a && m_project.workAreaOutUs() == b))
+        return;
+
+    const drift::Project before = m_project;
+    m_project.setWorkAreaInUs(a);
+    m_project.setWorkAreaOutUs(b);
+    pushProjectEdit(before, tr("Set work area"));
+    finishEdit(tr("Work area set"));
+    emit workAreaChanged();
+}
+
 void AppController::toggleLoopWorkArea()
 {
     setLoopWorkAreaEnabled(!m_loopWorkAreaEnabled);

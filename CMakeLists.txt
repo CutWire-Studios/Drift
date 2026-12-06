@@ -2626,6 +2626,9 @@ qt_add_qml_module(drift
         src/qml/components/timeline/TimelineWorkAreaShade.qml
         src/qml/components/timeline/TimelineWorkAreaOverlay.qml
         src/qml/components/timeline/TimelineWorkAreaEdge.qml
+        src/qml/components/timeline/TimelineRegionBar.qml
+        src/qml/components/timeline/TimelineRegionContextMenu.qml
+        src/qml/components/timeline/TimelineRegionHandle.qml
         src/qml/components/timeline/TimelineTrimHandle.qml
         src/qml/components/timeline/TimelineTrimGrip.qml
         src/qml/components/timeline/TimelineTransitionRegion.qml
