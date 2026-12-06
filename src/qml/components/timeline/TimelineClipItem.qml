@@ -62,6 +62,7 @@ Item {
     required property string linkedClipId
     required property string linkId
     required property string generatedBy
+    required property string sequenceId
     required property bool linked
     required property bool loop
     required property bool clipEnabled

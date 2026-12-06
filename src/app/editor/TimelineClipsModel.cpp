@@ -55,6 +55,7 @@ QList<int> changedRoles(const TimelineClipsModel::Row &a, const TimelineClipsMod
     diff(a.loopPhase != b.loopPhase, TimelineClipsModel::LoopPhaseRole);
     diff(a.enabled != b.enabled, TimelineClipsModel::ClipEnabledRole);
     diff(a.generatedBy != b.generatedBy, TimelineClipsModel::GeneratedByRole);
+    diff(a.sequenceId != b.sequenceId, TimelineClipsModel::SequenceIdRole);
     return roles;
 }
 
@@ -192,6 +193,7 @@ QVariant TimelineClipsModel::data(const QModelIndex &index, int role) const
     case LoopPhaseRole: return row.loopPhase;
     case ClipEnabledRole: return row.enabled;
     case GeneratedByRole: return row.generatedBy;
+    case SequenceIdRole: return row.sequenceId;
     default: return {};
     }
 }
@@ -234,6 +236,7 @@ QHash<int, QByteArray> TimelineClipsModel::roleNames() const
         {LoopPhaseRole, "loopPhase"},
         {ClipEnabledRole, "clipEnabled"},
         {GeneratedByRole, "generatedBy"},
+        {SequenceIdRole, "sequenceId"},
     };
 }
 

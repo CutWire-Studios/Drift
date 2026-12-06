@@ -124,6 +124,7 @@ public:
         LoopPhaseRole,
         ClipEnabledRole,
         GeneratedByRole,
+        SequenceIdRole,
     };
     Q_ENUM(Role)
 
@@ -170,6 +171,8 @@ public:
         bool enabled = true;
         // The project-folder script that made this clip; it is locked while set.
         QString generatedBy;
+        // The nested timeline a composite (or the audio separated from one) plays; empty otherwise.
+        QString sequenceId;
 
         // Not roles: typed copies for the scene-graph renderer, derived from the fields above so
         // any change to them already arrives as a changed row.
