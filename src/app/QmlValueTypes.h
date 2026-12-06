@@ -43,6 +43,7 @@
 #include "app/online/marketplace/MarketplaceManifest.h"
 #include "app/online/marketplace/StockInstaller.h"
 #include "app/online/updates/UpdateChecker.h"
+#include "app/procedural/ProceduralEditorController.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -1381,4 +1382,25 @@ struct AddonCollectionQml
     Q_GADGET
     QML_FOREIGN(AddonCollection)
     QML_VALUE_TYPE(addonCollection)
+};
+
+struct ProceduralConsoleLineQml
+{
+    Q_GADGET
+    QML_FOREIGN(ProceduralConsoleLine)
+    QML_VALUE_TYPE(proceduralConsoleLine)
+};
+
+struct ProceduralLiveShaderQml
+{
+    Q_GADGET
+    QML_FOREIGN(ProceduralLiveShader)
+    QML_VALUE_TYPE(proceduralLiveShader)
+};
+
+struct ProceduralLiveReportQml
+{
+    Q_GADGET
+    QML_FOREIGN(ProceduralLiveReport)
+    QML_VALUE_TYPE(proceduralLiveReport)
 };

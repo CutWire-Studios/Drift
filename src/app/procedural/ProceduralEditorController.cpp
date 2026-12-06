@@ -93,7 +93,7 @@ QSize ProceduralEditorController::canvas() const
 
 void ProceduralEditorController::log(const QString &level, const QString &text)
 {
-    m_console.append(QVariantMap{{QStringLiteral("level"), level}, {QStringLiteral("text"), text}});
+    m_console.append(ProceduralConsoleLine{level, text});
     while (m_console.size() > kMaxConsoleLines)
         m_console.removeFirst();
 }
@@ -376,31 +376,28 @@ void ProceduralEditorController::afterCatalogChange()
     m_app->playback()->refreshFrame();
 }
 
-QVariantMap ProceduralEditorController::live(const QString &clipId) const
+ProceduralLiveReport ProceduralEditorController::live(const QString &clipId) const
 {
+    ProceduralLiveReport out;
     drift::ProceduralClipReport report;
     if (!drift::ProceduralDiagnostics::shared().clip(clipId.toStdString(), &report))
-        return {{QStringLiteral("known"), false}};
+        return out;
     const auto toList = [](const std::vector<std::string> &lines) {
         QStringList out;
         for (const std::string &line : lines)
             out << QString::fromStdString(line);
         return out;
     };
-    QVariantList shaders;
     const drift::ProceduralPackage package = proceduralForId(QString::fromStdString(report.packageId));
     if (package.valid) {
-        for (const auto &[name, status] : drift::ProceduralDiagnostics::shared().shaders(package.sourceHash.toStdString())) {
-            shaders.append(QVariantMap{{QStringLiteral("name"), QString::fromStdString(name)},
-                                       {QStringLiteral("ok"), status.ok},
-                                       {QStringLiteral("log"), QString::fromStdString(status.log)}});
-        }
+        for (const auto &[name, status] : drift::ProceduralDiagnostics::shared().shaders(package.sourceHash.toStdString()))
+            out.shaders.append(ProceduralLiveShader{QString::fromStdString(name), status.ok, QString::fromStdString(status.log)});
     }
-    return {{QStringLiteral("known"), true},
-            {QStringLiteral("packageId"), QString::fromStdString(report.packageId)},
-            {QStringLiteral("error"), QString::fromStdString(report.error)},
-            {QStringLiteral("errors"), report.scene ? toList(report.scene->errors) : QStringList()},
-            {QStringLiteral("log"), report.scene ? toList(report.scene->log) : QStringList()},
-            {QStringLiteral("serial"), QVariant::fromValue<qulonglong>(report.serial)},
-            {QStringLiteral("shaders"), shaders}};
+    out.known = true;
+    out.packageId = QString::fromStdString(report.packageId);
+    out.error = QString::fromStdString(report.error);
+    out.errors = report.scene ? toList(report.scene->errors) : QStringList();
+    out.log = report.scene ? toList(report.scene->log) : QStringList();
+    out.serial = report.serial;
+    return out;
 }
