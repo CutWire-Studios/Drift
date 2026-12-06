@@ -2168,6 +2168,7 @@ qt_add_qml_module(drift
         src/ui/nodes/EdgeListModel.cpp
         src/ui/nodes/NodeGraphController.h
         src/ui/nodes/NodeGraphController.cpp
+        src/app/forge/ForgeViews.h
         src/app/forge/ForgeGraphMapping.h
         src/app/forge/ForgeGraphMapping.cpp
         src/app/forge/ForgeController.h

@@ -223,14 +223,11 @@ void ForgeController::setKind(const QString &name)
     newDoc(name);
 }
 
-QVariantMap ForgeController::meta() const
+ForgeMetaView ForgeController::meta() const
 {
     const ForgeMeta &m = m_doc.meta;
-    QVariantMap out{{"id", m.id},   {"displayName", m.displayName}, {"category", m.category},
-                    {"description", m.description}, {"author", m.author}, {"version", m.version}};
-    out["directions"] = m.directions ? QVariant(*m.directions) : QVariant(QStringList());
-    out["defaultDurationMs"] = m.defaultDurationMs.value_or(0);
-    return out;
+    return {m.id, m.displayName, m.category, m.description, m.author, m.version,
+            m.directions.value_or(QStringList()), m.defaultDurationMs.value_or(0)};
 }
 
 QStringList ForgeController::categories() const
@@ -265,21 +262,21 @@ QStringList ForgeController::presetNames() const
     return out;
 }
 
-QVariantList ForgeController::compileErrors() const
+QList<ForgeCompileError> ForgeController::compileErrors() const
 {
-    QVariantList out;
+    QList<ForgeCompileError> out;
     for (const CompileError &e : m_result.errors)
-        out.append(QVariantMap{{"node", e.node}, {"message", e.message}});
+        out.append(ForgeCompileError{e.node, e.message});
     for (const QString &s : m_stageErrors)
-        out.append(QVariantMap{{"node", QString()}, {"message", s}});
+        out.append(ForgeCompileError{{}, s});
     return out;
 }
 
-QVariantMap ForgeController::previewTarget() const
+ForgePreviewTarget ForgeController::previewTarget() const
 {
     if (!m_previewTarget)
         return {};
-    return {{"node", m_previewTarget->first}, {"output", m_previewTarget->second}};
+    return {m_previewTarget->first, m_previewTarget->second};
 }
 
 QList<NodeGraphController::CatalogEntry> ForgeController::catalog() const
@@ -334,7 +331,7 @@ void ForgeController::refresh(bool recompile)
         m_result = compile(m_doc, opts);
         m_passes.clear();
         for (const CompiledPass &p : m_result.passes)
-            m_passes.append(QVariantMap{{"file", p.file}, {"source", p.source}});
+            m_passes.append(ForgePass{p.file, p.source});
         m_stageErrors.clear();
     }
     nodes()->setNodes(nodeItems(m_doc, m_result.nodeErrors));
@@ -948,10 +945,10 @@ Expected<> ForgeController::buildPackage(PackageContents *out)
     return {};
 }
 
-QVariantMap ForgeController::install(bool overwrite)
+ForgeResult ForgeController::install(bool overwrite)
 {
     const auto fail = [](const QString &text, const char *code = "error") {
-        return QVariantMap{{"ok", false}, {"error", text}, {"code", QString::fromLatin1(code)}};
+        return ForgeResult{.error = text, .code = QString::fromLatin1(code)};
     };
     PackageContents contents;
     if (const auto built = buildPackage(&contents); !built)
@@ -970,15 +967,15 @@ QVariantMap ForgeController::install(bool overwrite)
     if (!reply.value("ok").toBool())
         return fail(reply.value("detail").toString(reply.value("error").toString()), "install");
     m_canEdit.clear();
-    QVariantMap result{{"ok", true}, {"id", id}};
+    ForgeResult result{.ok = true, .id = id};
     if (reply.contains("warning"))
-        result.insert("warning", reply.value("warning").toString());
+        result.warning = reply.value("warning").toString();
     return result;
 }
 
-QVariantMap ForgeController::exportDriftfx(const QUrl &url)
+ForgeResult ForgeController::exportDriftfx(const QUrl &url)
 {
-    const auto fail = [](const QString &text) { return QVariantMap{{"ok", false}, {"error", text}}; };
+    const auto fail = [](const QString &text) { return ForgeResult{.error = text}; };
     PackageContents contents;
     QString error;
     if (const auto built = buildPackage(&contents); !built)
@@ -1003,12 +1000,12 @@ QVariantMap ForgeController::exportDriftfx(const QUrl &url)
     if (const auto written = drift::addon::writeUserPackage(dir, drift::forge::packageKind(kind())->subdir, meta, path);
         !written)
         return fail(written.error());
-    return {{"ok", true}, {"path", path}};
+    return {.ok = true, .path = path};
 }
 
-QVariantMap ForgeController::exportFolder(const QUrl &url)
+ForgeResult ForgeController::exportFolder(const QUrl &url)
 {
-    const auto fail = [](const QString &text) { return QVariantMap{{"ok", false}, {"error", text}}; };
+    const auto fail = [](const QString &text) { return ForgeResult{.error = text}; };
     PackageContents contents;
     QString error;
     if (const auto built = buildPackage(&contents); !built)
@@ -1020,7 +1017,7 @@ QVariantMap ForgeController::exportFolder(const QUrl &url)
         return fail(tr("%1 already exists and is not a package folder.").arg(dir));
     if (!(error = stageForExport(contents, dir)).isEmpty())
         return fail(error);
-    return {{"ok", true}, {"path", dir}};
+    return {.ok = true, .path = dir};
 }
 
 QString ForgeController::projectDir(const QString &id) const
@@ -1080,7 +1077,7 @@ void ForgeController::refreshRecent()
     struct Entry
     {
         QDateTime modified;
-        QVariantMap data;
+        ForgeRecentProject data;
     };
     QList<Entry> found;
     const QDir root(rootDir() + QStringLiteral("/forge-projects"));
@@ -1092,10 +1089,8 @@ void ForgeController::refreshRecent()
         if (o.value("kind").toString() == QLatin1String("audio"))
             continue;
         const QDateTime modified = QFileInfo(file).lastModified();
-        found.append({modified, {{"id", id},
-                                  {"name", o.value("meta").toObject().value("displayName").toString(id)},
-                                  {"kind", o.value("kind").toString()},
-                                  {"modified", modified.toString(Qt::ISODate)}}});
+        found.append({modified, ForgeRecentProject{id, o.value("meta").toObject().value("displayName").toString(id),
+                                                   o.value("kind").toString(), modified.toString(Qt::ISODate)}});
     }
     std::sort(found.begin(), found.end(), [](const Entry &a, const Entry &b) { return a.modified > b.modified; });
     m_recent.clear();

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/forge/ForgePreview.h"
+#include "app/forge/ForgeViews.h"
 #include "app/forge/audio/Rack.h"
 #include "app/forge/compiler/PackageFiles.h"
 #include "app/forge/doc/ForgeDoc.h"
@@ -29,7 +30,7 @@ class AudioForgeController : public NodeGraphController
     Q_PROPERTY(QString docName READ docName NOTIFY metaChanged FINAL)
     Q_PROPERTY(QString docId READ docId NOTIFY metaChanged FINAL)
     Q_PROPERTY(bool dirty READ dirty NOTIFY dirtyChanged FINAL)
-    Q_PROPERTY(QVariantMap meta READ meta NOTIFY metaChanged FINAL)
+    Q_PROPERTY(ForgeMetaView meta READ meta NOTIFY metaChanged FINAL)
     Q_PROPERTY(QStringList categories READ categories CONSTANT FINAL)
     Q_PROPERTY(QVariantList params READ params NOTIFY paramsChanged FINAL)
     Q_PROPERTY(QVariantMap previewValues READ previewValues NOTIFY previewValuesChanged FINAL)
@@ -40,7 +41,7 @@ class AudioForgeController : public NodeGraphController
     Q_PROPERTY(bool hasTarget READ hasTarget NOTIFY targetChanged FINAL)
     Q_PROPERTY(bool followSelection READ followSelection WRITE setFollowSelection NOTIFY targetChanged FINAL)
     Q_PROPERTY(bool looping READ looping NOTIFY loopingChanged FINAL)
-    Q_PROPERTY(QVariantList recentProjects READ recentProjects NOTIFY recentChanged FINAL)
+    Q_PROPERTY(QList<ForgeRecentProject> recentProjects READ recentProjects NOTIFY recentChanged FINAL)
 
 public:
     AudioForgeController(AppController *app, WorkspaceStore *workspaces, QObject *parent = nullptr);
@@ -50,7 +51,7 @@ public:
     QString docName() const { return m_doc.meta.displayName; }
     QString docId() const { return m_doc.meta.id; }
     bool dirty() const { return m_dirty; }
-    QVariantMap meta() const;
+    ForgeMetaView meta() const;
     QStringList categories() const;
     QVariantList params() const;
     QVariantMap previewValues() const;
@@ -62,7 +63,7 @@ public:
     bool followSelection() const { return m_follow; }
     void setFollowSelection(bool on);
     bool looping() const { return m_looping; }
-    QVariantList recentProjects() const { return m_recent; }
+    QList<ForgeRecentProject> recentProjects() const { return m_recent; }
 
     bool canUndo() const override { return m_undo.canUndo(); }
     bool canRedo() const override { return m_undo.canRedo(); }
@@ -121,9 +122,9 @@ public:
     // Starts a fresh board and switches to the Audio Forge workspace.
     Q_INVOKABLE void createNew();
     // Replies {ok, id, error, code}; code "exists" asks the caller to confirm and call again with overwrite.
-    Q_INVOKABLE QVariantMap install(bool overwrite);
-    Q_INVOKABLE QVariantMap exportDriftfx(const QUrl &path);
-    Q_INVOKABLE QVariantMap exportFolder(const QUrl &dir);
+    Q_INVOKABLE ForgeResult install(bool overwrite);
+    Q_INVOKABLE ForgeResult exportDriftfx(const QUrl &path);
+    Q_INVOKABLE ForgeResult exportFolder(const QUrl &dir);
     // Opens an installed user audio effect that carries its forge.json as a new project, keeping its id.
     Q_INVOKABLE bool openPackage(const QString &kind, const QString &id);
     Q_INVOKABLE bool canEdit(const QString &kind, const QString &id);
@@ -201,7 +202,7 @@ private:
     drift::TimeUs m_targetStart = 0;
     drift::TimeUs m_targetEnd = 0;
     bool m_looping = false;
-    QVariantList m_recent;
+    QList<ForgeRecentProject> m_recent;
     QString m_savedId;
     QHash<QString, bool> m_canEdit;
 };

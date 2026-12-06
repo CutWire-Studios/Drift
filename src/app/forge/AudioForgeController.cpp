@@ -156,11 +156,10 @@ AudioForgeController::~AudioForgeController()
         clearPreview();
 }
 
-QVariantMap AudioForgeController::meta() const
+ForgeMetaView AudioForgeController::meta() const
 {
     const ForgeMeta &m = m_doc.meta;
-    return {{"id", m.id}, {"displayName", m.displayName}, {"category", m.category},
-            {"description", m.description}, {"author", m.author}, {"version", m.version}};
+    return {m.id, m.displayName, m.category, m.description, m.author, m.version};
 }
 
 QStringList AudioForgeController::categories() const
@@ -835,10 +834,10 @@ Expected<> AudioForgeController::buildPackage(PackageContents *out)
     return {};
 }
 
-QVariantMap AudioForgeController::install(bool overwrite)
+ForgeResult AudioForgeController::install(bool overwrite)
 {
     const auto fail = [](const QString &text, const char *code = "error") {
-        return QVariantMap{{"ok", false}, {"error", text}, {"code", QString::fromLatin1(code)}};
+        return ForgeResult{.error = text, .code = QString::fromLatin1(code)};
     };
     PackageContents contents;
     if (const auto built = buildPackage(&contents); !built)
@@ -857,15 +856,15 @@ QVariantMap AudioForgeController::install(bool overwrite)
     if (!reply.value("ok").toBool())
         return fail(reply.value("detail").toString(reply.value("error").toString()), "install");
     m_canEdit.clear();
-    QVariantMap result{{"ok", true}, {"id", id}};
+    ForgeResult result{.ok = true, .id = id};
     if (reply.contains("warning"))
-        result.insert("warning", reply.value("warning").toString());
+        result.warning = reply.value("warning").toString();
     return result;
 }
 
-QVariantMap AudioForgeController::exportDriftfx(const QUrl &url)
+ForgeResult AudioForgeController::exportDriftfx(const QUrl &url)
 {
-    const auto fail = [](const QString &text) { return QVariantMap{{"ok", false}, {"error", text}}; };
+    const auto fail = [](const QString &text) { return ForgeResult{.error = text}; };
     PackageContents contents;
     QString error;
     if (const auto built = buildPackage(&contents); !built)
@@ -890,12 +889,12 @@ QVariantMap AudioForgeController::exportDriftfx(const QUrl &url)
     if (const auto written = drift::addon::writeUserPackage(dir, drift::forge::packageKind(kPackageKind)->subdir, meta, path);
         !written)
         return fail(written.error());
-    return {{"ok", true}, {"path", path}};
+    return {.ok = true, .path = path};
 }
 
-QVariantMap AudioForgeController::exportFolder(const QUrl &url)
+ForgeResult AudioForgeController::exportFolder(const QUrl &url)
 {
-    const auto fail = [](const QString &text) { return QVariantMap{{"ok", false}, {"error", text}}; };
+    const auto fail = [](const QString &text) { return ForgeResult{.error = text}; };
     PackageContents contents;
     QString error;
     if (const auto built = buildPackage(&contents); !built)
@@ -907,7 +906,7 @@ QVariantMap AudioForgeController::exportFolder(const QUrl &url)
         return fail(tr("%1 already exists and is not a package folder.").arg(dir));
     if (!(error = stageForExport(contents, dir)).isEmpty())
         return fail(error);
-    return {{"ok", true}, {"path", dir}};
+    return {.ok = true, .path = dir};
 }
 
 QString AudioForgeController::projectDir(const QString &id) const
@@ -967,7 +966,7 @@ void AudioForgeController::refreshRecent()
     struct Entry
     {
         QDateTime modified;
-        QVariantMap data;
+        ForgeRecentProject data;
     };
     QList<Entry> found;
     const QDir root(rootDir() + QStringLiteral("/forge-projects"));
@@ -979,10 +978,8 @@ void AudioForgeController::refreshRecent()
         if (o.value("kind").toString() != QLatin1String("audio"))
             continue;
         const QDateTime modified = QFileInfo(file).lastModified();
-        found.append({modified, {{"id", id},
-                                  {"name", o.value("meta").toObject().value("displayName").toString(id)},
-                                  {"kind", QStringLiteral("audio")},
-                                  {"modified", modified.toString(Qt::ISODate)}}});
+        found.append({modified, ForgeRecentProject{id, o.value("meta").toObject().value("displayName").toString(id),
+                                                   QStringLiteral("audio"), modified.toString(Qt::ISODate)}});
     }
     std::sort(found.begin(), found.end(), [](const Entry &a, const Entry &b) { return a.modified > b.modified; });
     m_recent.clear();

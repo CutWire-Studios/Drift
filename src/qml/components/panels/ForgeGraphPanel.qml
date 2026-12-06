@@ -172,7 +172,7 @@ PanelFrame {
         Instantiator {
             model: Forge.recentProjects
             delegate: ThemedMenuItem {
-                required property var modelData
+                required property forgeRecentProject modelData
                 text: modelData.name + "  (" + modelData.kind + ")"
                 onTriggered: Forge.open(modelData.id)
             }

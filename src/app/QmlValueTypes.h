@@ -44,6 +44,7 @@
 #include "app/online/marketplace/StockInstaller.h"
 #include "app/online/updates/UpdateChecker.h"
 #include "app/procedural/ProceduralEditorController.h"
+#include "app/forge/ForgeViews.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -1403,4 +1404,46 @@ struct ProceduralLiveReportQml
     Q_GADGET
     QML_FOREIGN(ProceduralLiveReport)
     QML_VALUE_TYPE(proceduralLiveReport)
+};
+
+struct ForgeMetaViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(ForgeMetaView)
+    QML_VALUE_TYPE(forgeMetaView)
+};
+
+struct ForgeCompileErrorQml
+{
+    Q_GADGET
+    QML_FOREIGN(ForgeCompileError)
+    QML_VALUE_TYPE(forgeCompileError)
+};
+
+struct ForgePassQml
+{
+    Q_GADGET
+    QML_FOREIGN(ForgePass)
+    QML_VALUE_TYPE(forgePass)
+};
+
+struct ForgePreviewTargetQml
+{
+    Q_GADGET
+    QML_FOREIGN(ForgePreviewTarget)
+    QML_VALUE_TYPE(forgePreviewTarget)
+};
+
+struct ForgeRecentProjectQml
+{
+    Q_GADGET
+    QML_FOREIGN(ForgeRecentProject)
+    QML_VALUE_TYPE(forgeRecentProject)
+};
+
+struct ForgeResultQml
+{
+    Q_GADGET
+    QML_FOREIGN(ForgeResult)
+    QML_VALUE_TYPE(forgeResult)
 };

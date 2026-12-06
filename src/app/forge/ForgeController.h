@@ -2,6 +2,7 @@
 
 #include "app/forge/ForgeGraphMapping.h"
 #include "app/forge/ForgePreview.h"
+#include "app/forge/ForgeViews.h"
 #include "app/forge/compiler/Compiler.h"
 #include "app/forge/compiler/PackageFiles.h"
 #include "app/forge/doc/ForgeDoc.h"
@@ -31,22 +32,22 @@ class ForgeController : public NodeGraphController
     Q_PROPERTY(QString docName READ docName NOTIFY metaChanged FINAL)
     Q_PROPERTY(QString docId READ docId NOTIFY metaChanged FINAL)
     Q_PROPERTY(bool dirty READ dirty NOTIFY dirtyChanged FINAL)
-    Q_PROPERTY(QVariantMap meta READ meta NOTIFY metaChanged FINAL)
+    Q_PROPERTY(ForgeMetaView meta READ meta NOTIFY metaChanged FINAL)
     Q_PROPERTY(QStringList categories READ categories NOTIFY kindChanged FINAL)
     Q_PROPERTY(QVariantList params READ params NOTIFY paramsChanged FINAL)
     Q_PROPERTY(QVariantMap previewValues READ previewValues NOTIFY previewValuesChanged FINAL)
     Q_PROPERTY(QStringList presetNames READ presetNames NOTIFY paramsChanged FINAL)
-    Q_PROPERTY(QVariantList passes READ passes NOTIFY compiled FINAL)
-    Q_PROPERTY(QVariantList compileErrors READ compileErrors NOTIFY compiled FINAL)
+    Q_PROPERTY(QList<ForgePass> passes READ passes NOTIFY compiled FINAL)
+    Q_PROPERTY(QList<ForgeCompileError> compileErrors READ compileErrors NOTIFY compiled FINAL)
     Q_PROPERTY(bool compileOk READ compileOk NOTIFY compiled FINAL)
-    Q_PROPERTY(QVariantMap previewTarget READ previewTarget NOTIFY previewTargetChanged FINAL)
+    Q_PROPERTY(ForgePreviewTarget previewTarget READ previewTarget NOTIFY previewTargetChanged FINAL)
     Q_PROPERTY(QString targetDescription READ targetDescription NOTIFY targetChanged FINAL)
     Q_PROPERTY(bool hasTarget READ hasTarget NOTIFY targetChanged FINAL)
     Q_PROPERTY(bool followSelection READ followSelection WRITE setFollowSelection NOTIFY targetChanged FINAL)
     Q_PROPERTY(QString animDirection READ animDirection WRITE setAnimDirection NOTIFY animChanged FINAL)
     Q_PROPERTY(int animDurationMs READ animDurationMs WRITE setAnimDurationMs NOTIFY animChanged FINAL)
     Q_PROPERTY(bool looping READ looping NOTIFY loopingChanged FINAL)
-    Q_PROPERTY(QVariantList recentProjects READ recentProjects NOTIFY recentChanged FINAL)
+    Q_PROPERTY(QList<ForgeRecentProject> recentProjects READ recentProjects NOTIFY recentChanged FINAL)
 
 public:
     ForgeController(AppController *app, WorkspaceStore *workspaces, QObject *parent = nullptr);
@@ -57,15 +58,15 @@ public:
     QString docName() const { return m_doc.meta.displayName; }
     QString docId() const { return m_doc.meta.id; }
     bool dirty() const { return m_dirty; }
-    QVariantMap meta() const;
+    ForgeMetaView meta() const;
     QStringList categories() const;
     QVariantList params() const;
     QVariantMap previewValues() const;
     QStringList presetNames() const;
-    QVariantList passes() const { return m_passes; }
-    QVariantList compileErrors() const;
+    QList<ForgePass> passes() const { return m_passes; }
+    QList<ForgeCompileError> compileErrors() const;
     bool compileOk() const { return m_result.ok && m_stageErrors.isEmpty(); }
-    QVariantMap previewTarget() const;
+    ForgePreviewTarget previewTarget() const;
     QString targetDescription() const { return m_target.description; }
     bool hasTarget() const { return m_target.valid(); }
     bool followSelection() const { return m_follow; }
@@ -75,7 +76,7 @@ public:
     int animDurationMs() const { return m_animDurationMs; }
     void setAnimDurationMs(int ms);
     bool looping() const { return m_looping; }
-    QVariantList recentProjects() const { return m_recent; }
+    QList<ForgeRecentProject> recentProjects() const { return m_recent; }
 
     bool canUndo() const override { return m_undo.canUndo(); }
     bool canRedo() const override { return m_undo.canRedo(); }
@@ -128,9 +129,9 @@ public:
     Q_INVOKABLE void createNew(const QString &kind);
     // Compiles, thumbnails and installs the document as a user package. Replies
     // {ok, id, error, code}; code "exists" asks the caller to confirm and call again with overwrite.
-    Q_INVOKABLE QVariantMap install(bool overwrite);
-    Q_INVOKABLE QVariantMap exportDriftfx(const QUrl &path);
-    Q_INVOKABLE QVariantMap exportFolder(const QUrl &dir);
+    Q_INVOKABLE ForgeResult install(bool overwrite);
+    Q_INVOKABLE ForgeResult exportDriftfx(const QUrl &path);
+    Q_INVOKABLE ForgeResult exportFolder(const QUrl &dir);
     // Opens an installed user package that carries its forge.json as a new project, keeping its id.
     Q_INVOKABLE bool openPackage(const QString &kind, const QString &id);
     Q_INVOKABLE bool canEdit(const QString &kind, const QString &id);
@@ -219,7 +220,7 @@ private:
     QStringList m_clipboard;
 
     drift::forge::CompileResult m_result;
-    QVariantList m_passes;
+    QList<ForgePass> m_passes;
     QStringList m_stageErrors;
     QMap<QString, QJsonValue> m_values;
     std::optional<std::pair<QString, QString>> m_previewTarget;
@@ -238,7 +239,7 @@ private:
     int m_animDurationMs = 800;
     bool m_looping = false;
     drift::TimeUs m_sampleCutUs = 0;
-    QVariantList m_recent;
+    QList<ForgeRecentProject> m_recent;
     QString m_savedId;
     QHash<QString, bool> m_canEdit;
 };
