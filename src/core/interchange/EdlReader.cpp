@@ -156,7 +156,6 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
 
     QString projectName = QStringLiteral("EDL Sequence");
     double fps = 24.0;
-    bool isDropFrame = false;
 
     QList<EdlEvent> events;
     QList<EdlLocator> locators;
@@ -176,10 +175,8 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
         if (line.startsWith(QLatin1String("FCM:"), Qt::CaseInsensitive)) {
             const QString fcm = line.mid(4).trimmed().toUpper();
             if (fcm.contains(QLatin1String("DROP FRAME")) && !fcm.contains(QLatin1String("NON-DROP"))) {
-                isDropFrame = true;
                 fps = 29.97;
             } else if (fcm.contains(QLatin1String("NON-DROP"))) {
-                isDropFrame = false;
                 if (fps == 29.97)
                     fps = 30.0;
             }

@@ -429,7 +429,7 @@ void MediaBinController::beginFolderWalk(const QString &path)
         planDirectory(dir, -1, plan, fileCount, visitedDirs);
         return plan;
     }));
-}
+} // NOLINT(clang-analyzer-cplusplus.NewDeleteLeaks): the watcher is parented to this and deletes itself when done
 
 bool MediaBinController::replaceSource(int assetIndex, const QUrl &url)
 {

@@ -259,7 +259,7 @@ void installCrashHandler(const QString &crashesDir, const QString &appVersion)
     backtrace(warmup, 4);
 
     stack_t alternate;
-    alternate.ss_sp = malloc(kAltStackSize);
+    alternate.ss_sp = malloc(kAltStackSize); // NOLINT(cppcoreguidelines-no-malloc): the signal stack lives for the whole process
     alternate.ss_size = kAltStackSize;
     alternate.ss_flags = 0;
     sigaltstack(&alternate, nullptr);

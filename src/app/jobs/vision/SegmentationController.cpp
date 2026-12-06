@@ -979,7 +979,6 @@ void SegmentationController::startCutout(int trackIndex, int clipIndex, const QV
                 return;
             }
             QImage matte;
-            QString error;
             if (rvm) {
                 std::unique_ptr<drift::RvmMatter::Track> track =
                     drift::RvmMatter::instance().newTrack(rvmQuality);

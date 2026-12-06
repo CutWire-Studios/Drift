@@ -1463,7 +1463,7 @@ QJsonObject AppController::historyStats(bool size)
             states.insert(snapshot->beforeState().get());
             states.insert(snapshot->afterState().get());
         }
-        for (int c = 0; c < command->childCount(); ++c)
+        for (int c = 0; c < command->childCount(); ++c) // NOLINT(clang-analyzer-core.CallAndMessage): QUndoCommand::child() is non-null below childCount()
             collect(command->child(c));
     };
     for (int i = 0; i < m_undoStack.count(); ++i)

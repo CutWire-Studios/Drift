@@ -3700,7 +3700,7 @@ AppController::ReorderResult AppController::moveClipNextTo(const QString &clipId
     const drift::Project before = m_project;
     bool clamped = false;
     QString clampedId;
-    drift::TimeUs newStart = s;
+    drift::TimeUs newStart = 0;
     if (target > e) {
         drift::shiftWindow(m_project, tracks, e, target, -length, carried, &clamped, &clampedId);
         newStart = target - length;

@@ -270,7 +270,7 @@ void appendDashedOutline(QVector<Vertex> &out, const QRectF &r, double width, co
         const double from = std::max(in.left(), minX);
         const double to = std::min(in.right(), maxX);
         double x = in.left() + std::floor((from - in.left()) / (kDash + kGap)) * (kDash + kGap);
-        for (; x < to; x += kDash + kGap) {
+        for (; x < to; x += kDash + kGap) { // NOLINT(clang-analyzer-security.FloatLoopCounter): bounded coordinate sweep, not a counter
             const double a = std::max(x, from);
             const double b = std::min(x + kDash, to);
             if (b > a)
@@ -282,7 +282,7 @@ void appendDashedOutline(QVector<Vertex> &out, const QRectF &r, double width, co
     for (const double x : {in.left(), in.right()}) {
         if (x < minX || x > maxX)
             continue;
-        for (double y = in.top(); y < in.bottom(); y += kDash + kGap)
+        for (double y = in.top(); y < in.bottom(); y += kDash + kGap) // NOLINT(clang-analyzer-security.FloatLoopCounter): bounded coordinate sweep, not a counter
             appendStroke(out, {QPointF(x, y), QPointF(x, std::min(y + kDash, in.bottom()))}, width, c, ox);
     }
 }
@@ -307,7 +307,7 @@ void appendChevrons(QVector<Vertex> &out, const QRectF &r, double width, const Q
         const auto at = [&](double x) { return QPointF(x, a.y() + (b.y() - a.y()) * (x - a.x()) / (b.x() - a.x())); };
         appendStroke(out, {at(lo), at(hi)}, width, c, ox);
     };
-    for (double x = std::floor((from - depth) / kStep) * kStep; x < to; x += kStep) {
+    for (double x = std::floor((from - depth) / kStep) * kStep; x < to; x += kStep) { // NOLINT(clang-analyzer-security.FloatLoopCounter): bounded coordinate sweep, not a counter
         const QPointF top(x, r.top());
         const QPointF tip(x + depth, mid);
         const QPointF bottom(x, r.bottom());
@@ -1775,7 +1775,7 @@ QSGNode *TimelineTrackItem::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeDat
     for (int i = 0; i < m_tiles.size(); ++i) {
         const Tile &tile = m_tiles.at(i);
         QSGTexture *texture = root->textures.value(tile.key);
-        if (!texture && win) {
+        if (!texture) {
             texture = win->createTextureFromImage(tile.image, QQuickWindow::TextureCanUseAtlas);
             if (!texture)
                 continue;
@@ -1865,7 +1865,7 @@ QSGNode *TimelineTrackItem::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeDat
         QSGTransformNode *placed = nullptr;
         if (auto it = pool.find(key); it != pool.end() && !it->isEmpty())
             placed = it->takeLast();
-        if (!placed && win) {
+        if (!placed) {
             auto *node = win->createTextNode();
             node->setColor(label.color);
             node->setRenderType(QSGTextNode::QtRendering);
@@ -2425,7 +2425,7 @@ public:
         const QString &clipId = item()->m_visible.at(index).id;
         QAccessible::Id id = m_children.value(clipId);
         if (!id) {
-            id = QAccessible::registerAccessibleInterface(
+            id = QAccessible::registerAccessibleInterface( // NOLINT(clang-analyzer-cplusplus.NewDeleteLeaks): QAccessible owns registered interfaces
                 new TimelineClipAccessible(item(), clipId));
             m_children.insert(clipId, id);
         }

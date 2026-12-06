@@ -1456,7 +1456,7 @@ bool GlRuntime::ensureReady()
                 m_surfaceRequested = true;
                 QMetaObject::invokeMethod(app, [this, format] {
                     QMutexLocker guiLock(&m_initMutex);
-                    m_surfaceRequested = false;
+                    m_surfaceRequested = false; // NOLINT(clang-analyzer-core.NullDereference): this is never null in an invoked member lambda
                     if (!surface && !m_ok && !m_shutDown) {
                         surface = std::make_unique<QOffscreenSurface>();
                         surface->setFormat(format);

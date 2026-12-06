@@ -1126,7 +1126,6 @@ QString CurveGraphModel::press(const QPointF &px, int modifiers, int device)
         return QStringLiteral("none");
     if (m_open || m_gesture != Gesture::None)
         closeGesture(true);
-    const ManipModifiers mods = modsFrom(modifiers);
     m_device = device;
     m_pressPx = px;
     m_moved = false;

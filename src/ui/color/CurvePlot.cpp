@@ -149,7 +149,7 @@ void CurvePlot::setHueMode(bool hue)
     m_curves.clear();
     configureModel();
     if (!channels().contains(m_channel))
-        m_channel = channels().first();
+        m_channel = channels().constFirst();
     setCurves(curves);
     emit hueModeChanged();
 }

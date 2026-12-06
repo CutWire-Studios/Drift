@@ -786,7 +786,7 @@ ClapSections ClapTagger::sections(const float *pcm, qint64 frames, double window
 
     hop = std::max(hop, std::round((dur - window) / std::max(1, maxWindows - 1) * 100.0) / 100.0);
     std::vector<double> starts;
-    for (double s = 0.0; s <= std::max(dur - window, 0.0) + 1e-6; s += hop)
+    for (double s = 0.0; s <= std::max(dur - window, 0.0) + 1e-6; s += hop) // NOLINT(clang-analyzer-security.FloatLoopCounter): bounded coordinate sweep, not a counter
         starts.push_back(s);
     if (starts.empty() || starts.back() + window < dur - 0.5)
         starts.push_back(std::max(0.0, dur - window));

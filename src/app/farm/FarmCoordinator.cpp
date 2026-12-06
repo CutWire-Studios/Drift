@@ -523,7 +523,7 @@ void FarmCoordinator::startAudio(JobPlan &plan)
         }, Qt::QueuedConnection);
         return true;
     })));
-}
+} // NOLINT(clang-analyzer-cplusplus.NewDeleteLeaks): the watcher is parented to this and deletes itself when done
 
 void FarmCoordinator::publishJob(JobPlan &plan)
 {
@@ -778,7 +778,6 @@ void FarmCoordinator::tickOnce()
             ++it;
             continue;
         }
-        const QString id = it->id;
         const QString name = it->name;
         const QString held = it->taskId;
         it = m_workers.erase(it);

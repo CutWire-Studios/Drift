@@ -16,7 +16,7 @@ class QQmlEngine;
 // QQuickWindow::setDefaultAlphaBuffer() only affect windows created afterwards.
 // translucentWindows is the persisted preference; translucencyActive reports
 // whether this process actually created its windows with an alpha buffer.
-class WindowBackdrop : public QObject
+class WindowBackdrop : public QObject // NOLINT(cppcoreguidelines-virtual-class-destructor): QObject deletes it through its public virtual destructor
 {
     Q_OBJECT
     QML_ELEMENT

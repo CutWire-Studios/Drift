@@ -44,7 +44,7 @@ inline const QDBusArgument &operator>>(const QDBusArgument &argument, DriftPorta
     argument.beginStructure();
     argument >> stream.nodeId >> stream.properties;
     argument.endStructure();
-    return argument;
+    return argument; // NOLINT(bugprone-return-const-ref-from-parameter): the QDBusArgument streaming signature
 }
 
 // Never sent, only received — but QDBusMetaType will not register a type without both directions.
@@ -124,7 +124,7 @@ public:
     {
         m_bus.connect(QLatin1String(kPortalService), m_path, QLatin1String(kRequestIface),
                       QStringLiteral("Response"), this,
-                      SLOT(onResponse(uint, QVariantMap)));
+                      SLOT(onResponse(uint,QVariantMap)));
     }
 
     ~PortalRequest() override

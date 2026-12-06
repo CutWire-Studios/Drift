@@ -146,7 +146,7 @@ AddonManager::AddonManager(QObject *parent)
     // A load paused on the question must not outlive the window that would answer it.
     connect(qApp, &QCoreApplication::aboutToQuit, this, [this] {
         QMutexLocker lock(&m_askMutex);
-        m_quitting = true;
+        m_quitting = true; // NOLINT(clang-analyzer-core.NullDereference): this is never null in a connected member lambda
         m_askAnswered.wakeAll();
     });
 }
@@ -1885,7 +1885,7 @@ void AddonManager::installAddonFile(bool acceptUnverified)
             installed.append(provide.kind);
         return {Outcome::Installed, installed, {}};
     }));
-}
+} // NOLINT(clang-analyzer-cplusplus.NewDeleteLeaks): the watcher is parented to this and deletes itself when done
 
 void AddonManager::discardAddonFile()
 {

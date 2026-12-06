@@ -426,7 +426,7 @@ void WorkspaceStore::migrateOldFractions()
             return;
 
         QVariantMap ws = m_presets.value(id);
-        QVariantMap root = ws.value(QStringLiteral("windows")).toList().first().toMap()
+        QVariantMap root = ws.value(QStringLiteral("windows")).toList().constFirst().toMap()
                                .value(QStringLiteral("root")).toMap();
         // Both layouts have the vertical split holding the editor row and timeline:
         // at the root in landscape, one level down in the portrait editing stack.
@@ -447,7 +447,7 @@ void WorkspaceStore::migrateOldFractions()
                 setNodeSizes(root, rowPath, 0, {a, 1 - a - p, p});
         }
 
-        QVariantMap window = ws.value(QStringLiteral("windows")).toList().first().toMap();
+        QVariantMap window = ws.value(QStringLiteral("windows")).toList().constFirst().toMap();
         window[QStringLiteral("root")] = root;
         ws[QStringLiteral("windows")] = QVariantList{window};
         ws[QStringLiteral("modified")] = true;

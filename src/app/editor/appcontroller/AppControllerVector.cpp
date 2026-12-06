@@ -1010,7 +1010,7 @@ QString AppController::setVectorSlot(int trackIndex, int clipIndex, const QStrin
     const bool clear = !value.isValid() || value.isNull();
     drift::VectorSlotValue parsed;
     if (!clear) {
-        const QString error = parseVectorSlotValue(type, value, &parsed);
+        const QString error = parseVectorSlotValue(type, value, &parsed); // NOLINT(clang-analyzer-core.CallAndMessage): resolveVectorSlotType sets type whenever it returns no error
         if (!error.isEmpty())
             return QStringLiteral("%1 (%2 slot): %3").arg(name, drift::vectorSlotTypeToString(type), error);
     }

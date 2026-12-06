@@ -510,7 +510,6 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
         }
 
         QString titleXml;
-        QString caption;
         QString service;
         QString warpSpeed;
         QString warpResource;

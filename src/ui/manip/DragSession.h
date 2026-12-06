@@ -44,7 +44,7 @@ public:
     void setHudText(const QString &text);
 
     // A drag or nudge burst already open is committed first.
-    Q_INVOKABLE void begin(const QString &kind, Device device = Device::Mouse, const QString &undoText = {});
+    Q_INVOKABLE void begin(const QString &kind, drift::manip::DragSession::Device device = Device::Mouse, const QString &undoText = {});
     Q_INVOKABLE void update(const QString &hudText);
     Q_INVOKABLE void commit();
     // Reverts through the hooks; no undo entry is made.

@@ -72,11 +72,8 @@ TimeUs snapTimeTo(const SnapTargets &targets, TimeUs time, bool snapEnabled, Tim
     }
     if (it != targets.sorted.end()) {
         const TimeUs candidate = *it;
-        const TimeUs distance = qAbs(candidate - time);
-        if (distance < bestDistance) {
-            bestDistance = distance;
+        if (qAbs(candidate - time) < bestDistance)
             best = candidate;
-        }
     }
 
     return qMax<TimeUs>(0, best);
@@ -2298,14 +2295,12 @@ void retimeLinkedSubtitles(const Project &before, Project &project, const QHash<
                 else if (other.timelineEnd() <= sub.timelineStart)
                     start = qMax(start, other.timelineEnd());
             }
-            bool collapsed = false;
             if (end <= start) {
                 if (!dropCollapsed)
                     continue;
                 // Every word of the clip left its source window (a slip by at least its length): keep
                 // the old span and rebase the cues against it, so the ones that slipped out (zero length
                 // now) are dropped below.
-                collapsed = true;
                 start = sub.timelineStart;
                 end = sub.timelineEnd();
             }
