@@ -45,6 +45,8 @@ constexpr double kFilmstripTileWidth = 120.0;
 constexpr int kFilmstripFrameCount = 8;
 constexpr int kMaxCachedTextures = 160;
 constexpr qsizetype kMaxCachedTextureBytes = 64ll * 1024 * 1024;
+constexpr double kVerticalUnlockMinPx = 24.0;
+constexpr double kVerticalUnlockRowFraction = 0.6;
 
 Vertex vertex(double x, double y, const QColor &c, double alphaScale = 1.0)
 {
@@ -994,9 +996,12 @@ void TimelineTrackItem::build()
         appendClip(i, rect, selected, lit, false);
     }
     // The dragged clip draws last, over its neighbours.
-    if (m_drag.moving && m_drag.clipIndex >= 0 && m_drag.clipIndex < rows.size())
-        appendClip(m_drag.clipIndex, m_drag.rect, isSelected(m_drag.clipIndex), true, m_drag.touch);
-    else if (m_drag.armed && m_drag.clipIndex >= 0 && m_drag.clipIndex < rows.size())
+    if (m_drag.moving && m_drag.clipIndex >= 0 && m_drag.clipIndex < rows.size()) {
+        QRectF drawn = m_drag.rect;
+        if (!qIsNaN(m_drag.rowTop))
+            drawn.moveTop(m_drag.rowTop);
+        appendClip(m_drag.clipIndex, drawn, isSelected(m_drag.clipIndex), true, m_drag.touch);
+    } else if (m_drag.armed && m_drag.clipIndex >= 0 && m_drag.clipIndex < rows.size())
         appendClip(m_drag.clipIndex, effectiveRect(m_drag.clipIndex), true, true, true);
 }
 
@@ -1983,6 +1988,7 @@ void TimelineTrackItem::mousePressEvent(QMouseEvent *event)
     m_drag.pressRect = effectiveRect(index);
     m_drag.rect = m_drag.pressRect;
     m_drag.pressItemPos = event->position();
+    m_drag.pressSceneY = event->scenePosition().y();
     m_drag.lastScenePos = event->scenePosition();
     m_drag.pointer = event->position();
     m_drag.wasSelected = wasSelected;
@@ -2050,8 +2056,14 @@ void TimelineTrackItem::applyDrag(const QPointF &scenePos)
 
     const TimelineViewStyle &s = m_viewState->styleValues();
     const QPointF delta = pos - m_drag.pressItemPos;
+    // Measure deliberate motion in scene coordinates so scrolling the view cannot unlock the row.
+    if (!m_drag.yUnlocked && !m_drag.touch
+        && std::abs(scenePos.y() - m_drag.pressSceneY)
+               >= std::max(kVerticalUnlockMinPx, height() * kVerticalUnlockRowFraction))
+        m_drag.yUnlocked = true;
+    const double dy = m_drag.touch || m_drag.yUnlocked ? delta.y() : 0.0;
     m_drag.rect.moveLeft(std::max(m_drag.minX, m_drag.pressRect.left() + delta.x()));
-    m_drag.rect.moveTop(std::clamp(m_drag.pressRect.top() + delta.y(), m_drag.minY, m_drag.maxY));
+    m_drag.rect.moveTop(std::clamp(m_drag.pressRect.top() + dy, m_drag.minY, m_drag.maxY));
 
     const double originX = m_clips->rows().at(m_drag.clipIndex).start * m_viewState->pxPerSecond()
                            + s.ringWidth;
@@ -2064,6 +2076,14 @@ void TimelineTrackItem::refreshDrag()
 {
     if (m_drag.moving)
         applyDrag(m_drag.lastScenePos);
+}
+
+void TimelineTrackItem::setDragRowTop(double top)
+{
+    if (!m_drag.moving || (qIsNaN(top) && qIsNaN(m_drag.rowTop)) || top == m_drag.rowTop)
+        return;
+    m_drag.rowTop = top;
+    scheduleRebuild();
 }
 
 void TimelineTrackItem::mouseMoveEvent(QMouseEvent *event)
