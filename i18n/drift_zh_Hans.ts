@@ -121,6 +121,10 @@
         <translation>WebGPU（任意显卡）</translation>
     </message>
     <message>
+        <source>%1 is part of this Drift installation and cannot be removed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Could not open that file.</source>
         <translation>无法打开该文件。</translation>
     </message>
@@ -8199,6 +8203,21 @@
     <message>
         <source>%1 – %2</source>
         <translation>%1 – %2</translation>
+    </message>
+</context>
+<context>
+    <name>AutoZoomSection_Preview</name>
+    <message>
+        <source>Bound to the selection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Empty unless the selected clip has a pointer sidecar.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Forced visible</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -20128,6 +20147,21 @@
     <message>
         <source>Samples</source>
         <translation>采样数</translation>
+    </message>
+</context>
+<context>
+    <name>PortalScreenCapture</name>
+    <message>
+        <source>The desktop refused to share the screen.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The desktop shared nothing to record.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The desktop would not open the screen-sharing stream.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -34179,6 +34213,10 @@ If playback stutters, try another.</source>
         <translation>在 3D 空间中旋转片段并移动其深度，可在预览画面上使用 3D 控制柄。关闭此项会将片段重新展平。</translation>
     </message>
     <message>
+        <source>Zoom to clicks</source>
+        <translation type="unfinished">缩放至点击位置</translation>
+    </message>
+    <message>
         <source>Reset all</source>
         <translation>全部重置</translation>
     </message>
@@ -36273,6 +36311,21 @@ If playback stutters, try another.</source>
     <message>
         <source>Phone: %1</source>
         <translation>手机：%1</translation>
+    </message>
+</context>
+<context>
+    <name>drift::PortalScreenCapture</name>
+    <message>
+        <source>A screen recording is already starting.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This desktop has no screen-sharing portal, so Drift cannot record the screen. Install xdg-desktop-portal and a backend for your desktop.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The screen-sharing portal returned no session.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>

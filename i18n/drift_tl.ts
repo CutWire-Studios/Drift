@@ -121,6 +121,10 @@
         <translation>WebGPU (anumang graphics card)</translation>
     </message>
     <message>
+        <source>%1 is part of this Drift installation and cannot be removed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Could not open that file.</source>
         <translation>Hindi mabuksan ang file na iyon.</translation>
     </message>
@@ -8233,6 +8237,21 @@
     <message>
         <source>%1 – %2</source>
         <translation>%1 – %2</translation>
+    </message>
+</context>
+<context>
+    <name>AutoZoomSection_Preview</name>
+    <message>
+        <source>Bound to the selection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Empty unless the selected clip has a pointer sidecar.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Forced visible</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -20219,6 +20238,21 @@
     <message>
         <source>Samples</source>
         <translation>Mga Sample</translation>
+    </message>
+</context>
+<context>
+    <name>PortalScreenCapture</name>
+    <message>
+        <source>The desktop refused to share the screen.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The desktop shared nothing to record.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The desktop would not open the screen-sharing stream.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -34304,6 +34338,10 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
         <translation>Paikutin ang clip sa 3D at igalaw ito sa lalim, na may mga 3D grip sa preview. Kapag ini-off ito, magiging patag muli ang clip.</translation>
     </message>
     <message>
+        <source>Zoom to clicks</source>
+        <translation type="unfinished">Mag-zoom sa mga click</translation>
+    </message>
+    <message>
         <source>Reset all</source>
         <translation>I-reset lahat</translation>
     </message>
@@ -36403,6 +36441,21 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
     <message>
         <source>Phone: %1</source>
         <translation>Telepono: %1</translation>
+    </message>
+</context>
+<context>
+    <name>drift::PortalScreenCapture</name>
+    <message>
+        <source>A screen recording is already starting.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This desktop has no screen-sharing portal, so Drift cannot record the screen. Install xdg-desktop-portal and a backend for your desktop.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The screen-sharing portal returned no session.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>

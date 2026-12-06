@@ -121,6 +121,10 @@
         <translation>WebGPU (qualquer placa de vídeo)</translation>
     </message>
     <message>
+        <source>%1 is part of this Drift installation and cannot be removed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Could not open that file.</source>
         <translation>Não foi possível abrir esse arquivo.</translation>
     </message>
@@ -8233,6 +8237,21 @@
     <message>
         <source>%1 – %2</source>
         <translation>%1 – %2</translation>
+    </message>
+</context>
+<context>
+    <name>AutoZoomSection_Preview</name>
+    <message>
+        <source>Bound to the selection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Empty unless the selected clip has a pointer sidecar.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Forced visible</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -20219,6 +20238,21 @@
     <message>
         <source>Samples</source>
         <translation>Amostras</translation>
+    </message>
+</context>
+<context>
+    <name>PortalScreenCapture</name>
+    <message>
+        <source>The desktop refused to share the screen.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The desktop shared nothing to record.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The desktop would not open the screen-sharing stream.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -34303,6 +34337,10 @@ Se a reprodução travar, experimente outro.</translation>
         <translation>Gire o clipe em 3D e mova-o em profundidade, com alças 3D na pré-visualização. Desativar achata o clipe novamente.</translation>
     </message>
     <message>
+        <source>Zoom to clicks</source>
+        <translation type="unfinished">Zoom nos cliques</translation>
+    </message>
+    <message>
         <source>Reset all</source>
         <translation>Redefinir tudo</translation>
     </message>
@@ -36402,6 +36440,21 @@ Se a reprodução travar, experimente outro.</translation>
     <message>
         <source>Phone: %1</source>
         <translation>Telefone: %1</translation>
+    </message>
+</context>
+<context>
+    <name>drift::PortalScreenCapture</name>
+    <message>
+        <source>A screen recording is already starting.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This desktop has no screen-sharing portal, so Drift cannot record the screen. Install xdg-desktop-portal and a backend for your desktop.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The screen-sharing portal returned no session.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
