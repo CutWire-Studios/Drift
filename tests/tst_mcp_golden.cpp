@@ -377,6 +377,7 @@ private slots:
     void addonDetailsUnknown();
     void duckUnder();
     void audioRankAddonMissing();
+    void cameraState();
 
 private:
     void expectGolden(const QString &name, const QJsonValue &value);
@@ -951,6 +952,19 @@ void McpGoldenTest::audioRankAddonMissing()
 {
     expectGolden(QStringLiteral("audio_rank_addon_missing"),
                  m_fixture->dispatcher.applyOne(QStringLiteral("audio_rank"), {{QStringLiteral("term"), QStringLiteral("dog")}}));
+}
+
+// get_camera_state on the fixture's camera: by clip, by time (the camera track), and where no camera covers.
+void McpGoldenTest::cameraState()
+{
+    drift::mcp::McpDispatcher &d = m_fixture->dispatcher;
+    expectGolden(QStringLiteral("camera_state_clip"),
+                 d.applyOne(QStringLiteral("get_camera_state"), {{QStringLiteral("clip"), QStringLiteral("clip-adjustment-camera")},
+                                                                 {QStringLiteral("at"), 1.0}}));
+    expectGolden(QStringLiteral("camera_state_time"),
+                 d.applyOne(QStringLiteral("get_camera_state"), {{QStringLiteral("at"), 1.0}}));
+    expectGolden(QStringLiteral("camera_state_inactive"),
+                 d.applyOne(QStringLiteral("get_camera_state"), {{QStringLiteral("at"), 30.0}}));
 }
 
 int main(int argc, char **argv)
