@@ -723,18 +723,12 @@ bool TimelineTrackItem::lifted() const
     return (m_drag.moving || m_drag.armed) && m_drag.touch;
 }
 
-QVariantMap TimelineTrackItem::clipInfo(int index) const
+TimelineClipInfo TimelineTrackItem::clipInfo(int index) const
 {
     if (!m_clips || index < 0 || index >= m_clips->rows().size())
         return {};
     const TimelineClipsModel::Row &row = m_clips->rows().at(index);
-    return {
-        {QStringLiteral("id"), row.id},
-        {QStringLiteral("start"), row.start},
-        {QStringLiteral("duration"), row.duration},
-        {QStringLiteral("kind"), row.kind},
-        {QStringLiteral("adjustmentKind"), row.adjustmentKind},
-    };
+    return {row.id, row.start, row.duration, row.kind, row.adjustmentKind};
 }
 
 void TimelineTrackItem::setLivePreview(const QString &clipId, bool active, double start,

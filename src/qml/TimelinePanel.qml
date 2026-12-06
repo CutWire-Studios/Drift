@@ -2110,7 +2110,7 @@ PanelFrame {
                                     model: EditorState.clipsModel(trackRow.trackIndex).gaps
                                     delegate: Item {
                                         id: gapItem
-                                        required property var modelData
+                                        required property timelineGap modelData
                                         x: modelData.start * root.pxPerSecond
                                         width: (modelData.end - modelData.start) * root.pxPerSecond
                                         height: trackRow.height

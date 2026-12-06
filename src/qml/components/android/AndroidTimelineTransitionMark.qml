@@ -7,14 +7,14 @@ import Drift
 Item {
     id: mark
 
-    required property var modelData
+    required property timelineTransitionRegion modelData
     property var panel
     property int trackIndex: -1
     property real pxPerSecond: 1
     property real clipAreaTop: 0
     property real clipAreaHeight: 0
 
-    readonly property var region: modelData
+    readonly property timelineTransitionRegion region: modelData
     readonly property int leftClipIndex: region.leftClip
     readonly property bool hasTransition: region.hasTransition
     readonly property bool selected:

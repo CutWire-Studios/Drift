@@ -23,9 +23,9 @@ class TimelineClipsModel : public QAbstractListModel
     // Per-track decorations derived from the clips. Computed in C++ once per edit, and only
     // re-announced when they actually differ, so the Repeaters over them do not rebuild on every
     // edit the way the JS-array models they replace did.
-    Q_PROPERTY(QVariantList gaps READ gaps NOTIFY decorationsChanged FINAL)
-    Q_PROPERTY(QVariantList transitionRegions READ transitionRegions NOTIFY decorationsChanged FINAL)
-    Q_PROPERTY(QVariantList adjustmentLanes READ adjustmentLanes NOTIFY decorationsChanged FINAL)
+    Q_PROPERTY(QList<Gap> gaps READ gaps NOTIFY decorationsChanged FINAL)
+    Q_PROPERTY(QList<TransitionRegion> transitionRegions READ transitionRegions NOTIFY decorationsChanged FINAL)
+    Q_PROPERTY(QList<int> adjustmentLanes READ adjustmentLanes NOTIFY decorationsChanged FINAL)
 
 public:
     // Role names are the clip-map keys the timeline strip already read, so TimelineClipItem's
@@ -131,6 +131,10 @@ public:
     // Empty time between two clips, in seconds.
     struct Gap
     {
+        Q_GADGET
+        Q_PROPERTY(double start MEMBER start FINAL)
+        Q_PROPERTY(double end MEMBER end FINAL)
+    public:
         double start = 0.0;
         double end = 0.0;
         bool operator==(const Gap &) const = default;
@@ -139,6 +143,19 @@ public:
     // An overlap or transition between a clip and its transition partner, in seconds.
     struct TransitionRegion
     {
+        Q_GADGET
+        Q_PROPERTY(int leftClip MEMBER leftClip FINAL)
+        Q_PROPERTY(int rightClip MEMBER rightClip FINAL)
+        Q_PROPERTY(double start MEMBER start FINAL)
+        Q_PROPERTY(double end MEMBER end FINAL)
+        Q_PROPERTY(double cut MEMBER cut FINAL)
+        Q_PROPERTY(bool hasTransition MEMBER hasTransition FINAL)
+        Q_PROPERTY(bool overlap MEMBER overlap FINAL)
+        Q_PROPERTY(double maxDuration MEMBER maxDuration FINAL)
+        Q_PROPERTY(QString transitionId MEMBER transitionId FINAL)
+        Q_PROPERTY(QString label MEMBER label FINAL)
+        Q_PROPERTY(QString kind MEMBER kind FINAL)
+    public:
         int leftClip = -1;
         int rightClip = -1;
         double start = 0.0;
@@ -175,9 +192,9 @@ public:
 
     void setDecorations(Decorations decorations);
     const Decorations &decorations() const { return m_decorations; }
-    QVariantList gaps() const;
-    QVariantList transitionRegions() const;
-    QVariantList adjustmentLanes() const;
+    const QList<Gap> &gaps() const { return m_decorations.gaps; }
+    const QList<TransitionRegion> &transitionRegions() const { return m_decorations.transitions; }
+    const QList<int> &adjustmentLanes() const { return m_decorations.adjustmentLanes; }
 
     int rowCount(const QModelIndex &parent = QModelIndex()) const override;
     QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override;

@@ -8,6 +8,9 @@
 #include "app/editor/sessions/MaskingController.h"
 #include "app/editor/sessions/PathEditSession.h"
 #include "ui/preview/TrackerOverlayItem.h"
+#include "app/editor/TimelineClipsModel.h"
+#include "ui/timeline/TimelineTrackItem.h"
+#include "ui/timeline/TimelineViewState.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -252,4 +255,33 @@ struct TrackerPointViewQml
     Q_GADGET
     QML_FOREIGN(TrackerPointView)
     QML_VALUE_TYPE(trackerPointView)
+};
+
+struct TimelineGapQml
+{
+    Q_GADGET
+    QML_FOREIGN(TimelineClipsModel::Gap)
+    QML_VALUE_TYPE(timelineGap)
+};
+
+struct TimelineTransitionRegionQml
+{
+    Q_GADGET
+    QML_FOREIGN(TimelineClipsModel::TransitionRegion)
+    QML_VALUE_TYPE(timelineTransitionRegion)
+};
+
+struct TimelineClipInfoQml
+{
+    Q_GADGET
+    QML_FOREIGN(TimelineClipInfo)
+    QML_VALUE_TYPE(timelineClipInfo)
+};
+
+struct TimelineViewStyleQml
+{
+    Q_GADGET
+    QML_FOREIGN(TimelineViewState::Style)
+    QML_VALUE_TYPE(timelineViewStyle)
+    QML_STRUCTURED_VALUE
 };

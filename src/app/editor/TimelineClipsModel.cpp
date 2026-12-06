@@ -145,46 +145,6 @@ void TimelineClipsModel::setDecorations(Decorations decorations)
     emit decorationsChanged();
 }
 
-QVariantList TimelineClipsModel::gaps() const
-{
-    QVariantList out;
-    out.reserve(m_decorations.gaps.size());
-    for (const Gap &gap : m_decorations.gaps)
-        out.append(QVariantMap{{QStringLiteral("start"), gap.start}, {QStringLiteral("end"), gap.end}});
-    return out;
-}
-
-QVariantList TimelineClipsModel::transitionRegions() const
-{
-    QVariantList out;
-    out.reserve(m_decorations.transitions.size());
-    for (const TransitionRegion &region : m_decorations.transitions) {
-        out.append(QVariantMap{
-            {QStringLiteral("leftClip"), region.leftClip},
-            {QStringLiteral("rightClip"), region.rightClip},
-            {QStringLiteral("start"), region.start},
-            {QStringLiteral("end"), region.end},
-            {QStringLiteral("cut"), region.cut},
-            {QStringLiteral("hasTransition"), region.hasTransition},
-            {QStringLiteral("overlap"), region.overlap},
-            {QStringLiteral("maxDuration"), region.maxDuration},
-            {QStringLiteral("transitionId"), region.transitionId},
-            {QStringLiteral("label"), region.label},
-            {QStringLiteral("kind"), region.kind},
-        });
-    }
-    return out;
-}
-
-QVariantList TimelineClipsModel::adjustmentLanes() const
-{
-    QVariantList out;
-    out.reserve(m_decorations.adjustmentLanes.size());
-    for (int lane : m_decorations.adjustmentLanes)
-        out.append(lane);
-    return out;
-}
-
 int TimelineClipsModel::rowCount(const QModelIndex &parent) const
 {
     return parent.isValid() ? 0 : m_rows.size();
