@@ -12,6 +12,7 @@
 #include "app/editor/keymap/Keymap.h"
 #include "app/surfaces/ControlSurfaceManager.h"
 #include "app/mcp/tools/McpMarket.h"
+#include "app/editor/GuideViews.h"
 #include "core/project/GuideSet.h"
 #include <QAtomicInt>
 #include <QColor>
@@ -357,9 +358,9 @@ class AppController : public QObject
     // Every set the picker offers: built-ins, the app-wide library, then copies carried by the
     // project for sets this machine's library does not have. Each {id, name, builtIn, active,
     // inLibrary, items}.
-    Q_PROPERTY(QVariantList guideSets READ guideSets NOTIFY guidesChanged FINAL)
+    Q_PROPERTY(QList<drift::GuideSetView> guideSets READ guideSets NOTIFY guidesChanged FINAL)
     // The items of every active set, flattened for drawing.
-    Q_PROPERTY(QVariantList guideItems READ guideItems NOTIFY guidesChanged FINAL)
+    Q_PROPERTY(QList<drift::GuideItem> guideItems READ guideItems NOTIFY guidesChanged FINAL)
     Q_PROPERTY(bool inlineTextEditing READ inlineTextEditing NOTIFY inlineTextEditingChanged FINAL)
     Q_PROPERTY(QVariantList actions READ actions NOTIFY shortcutsChanged FINAL)
     Q_PROPERTY(drift::Keymap *keymap READ keymap CONSTANT FINAL)
@@ -568,11 +569,11 @@ public:
     QVariantMap selectedTransitionData() const;
     int selectedTransitionTrack() const { return m_selectedTransitionTrack; }
     int selectedTransitionLeftClip() const { return m_selectedTransitionLeftClip; }
-    QVariantList guideSets() const;
-    QVariantList guideItems() const;
+    QList<drift::GuideSetView> guideSets() const;
+    QList<drift::GuideItem> guideItems() const;
     Q_INVOKABLE void setGuideSetActive(const QString &id, bool active);
-    // Edges of the active guides for a canvas of this size, as {x: [px], y: [px]}.
-    Q_INVOKABLE QVariantMap guideSnapTargets(double width, double height) const;
+    // Edges of the active guides for a canvas of this size, in px.
+    Q_INVOKABLE drift::GuideSnapTargets guideSnapTargets(double width, double height) const;
     // Library editing. Built-in sets and project-only copies are read-only; each returns the new id.
     Q_INVOKABLE QString createGuideSet(const QString &name);
     Q_INVOKABLE QString duplicateGuideSet(const QString &id);

@@ -12,6 +12,15 @@ Grid {
     rowSpacing: Theme.spacingXs
     verticalItemAlignment: Grid.AlignVCenter
 
+    function fractionOf(key) {
+        switch (key) {
+        case "left": return item.left
+        case "right": return item.right
+        case "top": return item.top
+        }
+        return item.bottom
+    }
+
     Repeater {
         model: [
             { key: "left", label: qsTr("Left") },
@@ -30,7 +39,7 @@ Grid {
             }
             GuidesPopoverPercentField {
                 to: 50
-                fraction: margins.item[modelData.key]
+                fraction: margins.fractionOf(modelData.key)
                 onCommitted: f => margins.edited(modelData.key, f)
             }
         }

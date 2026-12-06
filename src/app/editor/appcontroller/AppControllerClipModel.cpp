@@ -2184,60 +2184,37 @@ const drift::GuideSet *AppController::findGuideSet(const QString &id) const
     return nullptr;
 }
 
-static QVariantMap guideItemToVariant(const drift::GuideItem &item)
+QList<drift::GuideSetView> AppController::guideSets() const
 {
-    return {
-        {QStringLiteral("id"), item.id},
-        {QStringLiteral("kind"), drift::guideKindToString(item.kind)},
-        {QStringLiteral("pos"), item.pos},
-        {QStringLiteral("left"), item.left},
-        {QStringLiteral("top"), item.top},
-        {QStringLiteral("right"), item.right},
-        {QStringLiteral("bottom"), item.bottom},
-        {QStringLiteral("aspectW"), item.aspectW},
-        {QStringLiteral("aspectH"), item.aspectH},
-        {QStringLiteral("aspect"), item.aspectW / item.aspectH},
-        {QStringLiteral("color"), item.color.name(QColor::HexRgb)},
-        {QStringLiteral("opacity"), item.opacity},
-        {QStringLiteral("locked"), item.locked},
-    };
-}
-
-QVariantList AppController::guideSets() const
-{
-    QVariantList out;
+    QList<drift::GuideSetView> out;
     QSet<QString> seen;
     for (const QList<drift::GuideSet> *list : {&drift::builtInGuideSets(), &m_guideLibrary, &m_projectGuideSets}) {
         for (const drift::GuideSet &set : *list) {
             if (seen.contains(set.id))
                 continue;
             seen.insert(set.id);
-            QVariantList items;
-            for (const drift::GuideItem &item : set.items)
-                items.append(guideItemToVariant(item));
-            out.append(QVariantMap{
-                {QStringLiteral("id"), set.id},
-                {QStringLiteral("name"), set.builtIn ? QCoreApplication::translate("GuideSet", set.name.toUtf8().constData())
-                                                     : set.name},
-                {QStringLiteral("builtIn"), set.builtIn},
-                {QStringLiteral("active"), m_activeGuideSets.contains(set.id)},
-                {QStringLiteral("inLibrary"), list == &m_guideLibrary},
-                {QStringLiteral("items"), items},
-            });
+            drift::GuideSetView view;
+            view.id = set.id;
+            view.name = set.builtIn ? QCoreApplication::translate("GuideSet", set.name.toUtf8().constData()) : set.name;
+            view.builtIn = set.builtIn;
+            view.active = m_activeGuideSets.contains(set.id);
+            view.inLibrary = list == &m_guideLibrary;
+            view.items = set.items;
+            out.append(view);
         }
     }
     return out;
 }
 
-QVariantList AppController::guideItems() const
+QList<drift::GuideItem> AppController::guideItems() const
 {
-    QVariantList out;
+    QList<drift::GuideItem> out;
     for (const QString &id : m_activeGuideSets) {
         const drift::GuideSet *set = findGuideSet(id);
         if (!set)
             continue;
         for (const drift::GuideItem &item : set->items)
-            out.append(guideItemToVariant(item));
+            out.append(item);
     }
     return out;
 }
@@ -2421,10 +2398,9 @@ void AppController::removeGuideItem(const QString &setId, const QString &itemId)
     guideLibraryEdited(setId);
 }
 
-QVariantMap AppController::guideSnapTargets(double width, double height) const
+drift::GuideSnapTargets AppController::guideSnapTargets(double width, double height) const
 {
-    QVariantList xs;
-    QVariantList ys;
+    drift::GuideSnapTargets out;
     for (const QString &id : m_activeGuideSets) {
         const drift::GuideSet *set = findGuideSet(id);
         if (!set)
@@ -2432,25 +2408,25 @@ QVariantMap AppController::guideSnapTargets(double width, double height) const
         for (const drift::GuideItem &item : set->items) {
             switch (item.kind) {
             case drift::GuideKind::Vertical:
-                xs << item.pos * width;
+                out.x << item.pos * width;
                 break;
             case drift::GuideKind::Horizontal:
-                ys << item.pos * height;
+                out.y << item.pos * height;
                 break;
             case drift::GuideKind::Rect:
-                xs << item.left * width << (1 - item.right) * width;
-                ys << item.top * height << (1 - item.bottom) * height;
+                out.x << item.left * width << (1 - item.right) * width;
+                out.y << item.top * height << (1 - item.bottom) * height;
                 break;
             case drift::GuideKind::Aspect: {
                 const double ratio = item.aspectW / item.aspectH;
                 const double frameW = qMin(width, height * ratio);
                 const double frameH = qMin(height, width / ratio);
-                xs << (width - frameW) / 2 << (width + frameW) / 2;
-                ys << (height - frameH) / 2 << (height + frameH) / 2;
+                out.x << (width - frameW) / 2 << (width + frameW) / 2;
+                out.y << (height - frameH) / 2 << (height + frameH) / 2;
                 break;
             }
             }
         }
     }
-    return {{QStringLiteral("x"), xs}, {QStringLiteral("y"), ys}};
+    return out;
 }

@@ -19,6 +19,7 @@
 #include "ui/manip/ManipQml.h"
 #include "app/editor/sessions/CurveEditorController.h"
 #include "app/qmldata/EasingViews.h"
+#include "app/editor/GuideViews.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -513,4 +514,11 @@ struct KeyframeSegmentEasingQml
     Q_GADGET
     QML_FOREIGN(drift::KeyframeSegmentEasing)
     QML_VALUE_TYPE(keyframeSegmentEasing)
+};
+
+struct GuideSetViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::GuideSetView)
+    QML_VALUE_TYPE(guideSetView)
 };

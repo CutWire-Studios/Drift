@@ -137,15 +137,15 @@ drift::gizmo::DragExtras dragExtras(const drift::GizmoDragOptions &options, doub
     return extras;
 }
 
-drift::snap::Targets canvasSnapTargets(double width, double height, const QVariantMap &guides)
+drift::snap::Targets canvasSnapTargets(double width, double height, const drift::GuideSnapTargets &guides)
 {
     drift::snap::Targets targets;
     targets.x = {0.0, width / 2.0, width};
     targets.y = {0.0, height / 2.0, height};
-    for (const QVariant &v : guides.value(QStringLiteral("x")).toList())
-        targets.x << v.toDouble();
-    for (const QVariant &v : guides.value(QStringLiteral("y")).toList())
-        targets.y << v.toDouble();
+    for (double v : guides.x)
+        targets.x << v;
+    for (double v : guides.y)
+        targets.y << v;
     return targets;
 }
 
@@ -1590,7 +1590,7 @@ drift::PreviewSnapMove PreviewController::snapMove(const PreviewBox &box, double
     if (snap) {
         const double w = box.canvasWidth;
         const double h = box.canvasHeight;
-        const QVariantMap guides = m_guidesEnabled ? m_app.guideSnapTargets(w, h) : QVariantMap{};
+        const drift::GuideSnapTargets guides = m_guidesEnabled ? m_app.guideSnapTargets(w, h) : drift::GuideSnapTargets{};
         drift::snap::Targets targets = canvasSnapTargets(w, h, guides);
         addExtraTargets(targets, options);
         // A move locked to one axis must not be pulled off it by the other axis's targets.
@@ -1624,7 +1624,7 @@ drift::PreviewSnapResize PreviewController::snapResize(const PreviewBox &box, do
     const drift::snap::PlacedClip placed = placedClip(box, viewport);
     const double cw = box.canvasWidth;
     const double ch = box.canvasHeight;
-    const QVariantMap guides = m_guidesEnabled ? m_app.guideSnapTargets(cw, ch) : QVariantMap{};
+    const drift::GuideSnapTargets guides = m_guidesEnabled ? m_app.guideSnapTargets(cw, ch) : drift::GuideSnapTargets{};
     drift::snap::Targets targets = canvasSnapTargets(cw, ch, guides);
     addExtraTargets(targets, options);
     // Where the moving edge sits in the grabbed rect's own px, as anchor + scale * size: about

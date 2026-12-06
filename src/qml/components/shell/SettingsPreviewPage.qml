@@ -44,7 +44,7 @@ SettingsPage {
                 model: EditorState.guideSets
 
                 ThemedCheckBox {
-                    required property var modelData
+                    required property guideSetView modelData
                     width: parent.width
                     text: modelData.name
                     checked: modelData.active

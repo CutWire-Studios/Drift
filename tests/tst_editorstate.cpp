@@ -4615,9 +4615,9 @@ void EditorStateTest::guidesTravelWithProject()
     QCOMPARE(state.guideItems().size(), 6);
 
     state.setGuideSetActive(QStringLiteral("aspect-9x16"), true);
-    const QVariantMap snap = state.guideSnapTargets(1920, 1080);
-    const QVariantList xs = snap.value(QStringLiteral("x")).toList();
-    const QVariantList ys = snap.value(QStringLiteral("y")).toList();
+    const drift::GuideSnapTargets snap = state.guideSnapTargets(1920, 1080);
+    const QList<double> &xs = snap.x;
+    const QList<double> &ys = snap.y;
     for (double x : {640.0, 1280.0, 96.0, 1824.0, 48.0, 1872.0, 656.25, 1263.75})
         QVERIFY2(xs.contains(x), qPrintable(QString::number(x)));
     for (double y : {360.0, 720.0, 54.0, 1026.0, 0.0, 1080.0})
@@ -4652,14 +4652,14 @@ void EditorStateTest::guidesTravelWithProject()
     state.projectFile()->loadProjectJson(QUrl::fromLocalFile(jsonPath));
     QTRY_VERIFY(!state.projectFile()->projectLoadPending());
     QVERIFY(state.preview()->guidesEnabled());
-    const QVariantList items = state.guideItems();
+    const QList<drift::GuideItem> items = state.guideItems();
     QCOMPARE(items.size(), 1);
-    QCOMPARE(items.first().toMap().value(QStringLiteral("kind")).toString(), QStringLiteral("h"));
-    QCOMPARE(items.first().toMap().value(QStringLiteral("pos")).toDouble(), 0.2);
+    QCOMPARE(drift::guideKindToString(items.first().kind), QStringLiteral("h"));
+    QCOMPARE(items.first().pos, 0.2);
     QStringList active;
-    for (const QVariant &entry : state.guideSets()) {
-        if (entry.toMap().value(QStringLiteral("active")).toBool())
-            active.append(entry.toMap().value(QStringLiteral("id")).toString());
+    for (const drift::GuideSetView &entry : state.guideSets()) {
+        if (entry.active)
+            active.append(entry.id);
     }
     QCOMPARE(active, QStringList{QStringLiteral("custom-1")});
 
@@ -4688,12 +4688,12 @@ void EditorStateTest::guideLibraryEditing()
     });
     QSettings().remove(QStringLiteral("preview"));
 
-    const auto findSet = [](AppController &state, const QString &id) {
-        for (const QVariant &entry : state.guideSets()) {
-            if (entry.toMap().value(QStringLiteral("id")).toString() == id)
-                return entry.toMap();
+    const auto findSet = [](AppController &state, const QString &id) -> drift::GuideSetView {
+        for (const drift::GuideSetView &entry : state.guideSets()) {
+            if (entry.id == id)
+                return entry;
         }
-        return QVariantMap();
+        return {};
     };
 
     AssetLibrary library;
@@ -4703,11 +4703,11 @@ void EditorStateTest::guideLibraryEditing()
     // Duplicating a built-in swaps the copy in, so the preview does not change.
     const QString copy = state.duplicateGuideSet(QStringLiteral("thirds"));
     QVERIFY(!copy.isEmpty());
-    QVERIFY(!findSet(state, QStringLiteral("thirds")).value(QStringLiteral("active")).toBool());
-    QVariantMap copied = findSet(state, copy);
-    QVERIFY(copied.value(QStringLiteral("active")).toBool());
-    QVERIFY(copied.value(QStringLiteral("inLibrary")).toBool());
-    QCOMPARE(copied.value(QStringLiteral("items")).toList().size(), 4);
+    QVERIFY(!findSet(state, QStringLiteral("thirds")).active);
+    drift::GuideSetView copied = findSet(state, copy);
+    QVERIFY(copied.active);
+    QVERIFY(copied.inLibrary);
+    QCOMPARE(copied.items.size(), 4);
 
     // Built-ins stay read-only.
     QVERIFY(state.addGuideItem(QStringLiteral("thirds"), QStringLiteral("v")).isEmpty());
@@ -4720,21 +4720,21 @@ void EditorStateTest::guideLibraryEditing()
     state.setGuideItemProperty(copy, item, QStringLiteral("locked"), true);
     state.renameGuideSet(copy, QStringLiteral("  Mine  "));
     copied = findSet(state, copy);
-    QCOMPARE(copied.value(QStringLiteral("name")).toString(), QStringLiteral("Mine"));
-    const QVariantMap added = copied.value(QStringLiteral("items")).toList().last().toMap();
-    QCOMPARE(added.value(QStringLiteral("aspect")).toDouble(), 0.8);
-    QCOMPARE(added.value(QStringLiteral("opacity")).toDouble(), 1.0);
-    QCOMPARE(added.value(QStringLiteral("color")).toString(), QStringLiteral("#ff0000"));
-    QVERIFY(added.value(QStringLiteral("locked")).toBool());
+    QCOMPARE(copied.name, QStringLiteral("Mine"));
+    const drift::GuideItem added = copied.items.last();
+    QCOMPARE(added.aspect(), 0.8);
+    QCOMPARE(added.opacity, 1.0);
+    QCOMPARE(added.colorName(), QStringLiteral("#ff0000"));
+    QVERIFY(added.locked);
 
     // The library outlives the controller.
     {
         AppController reopened(&library);
-        QCOMPARE(findSet(reopened, copy).value(QStringLiteral("items")).toList().size(), 5);
+        QCOMPARE(findSet(reopened, copy).items.size(), 5);
     }
 
     state.removeGuideItem(copy, item);
-    QCOMPARE(findSet(state, copy).value(QStringLiteral("items")).toList().size(), 4);
+    QCOMPARE(findSet(state, copy).items.size(), 4);
 
     // Edit mode: library sets only, shows the set, and shares the preview with crop and mask modes.
     state.preview()->setGuideEditSetId(QStringLiteral("thirds"));
@@ -4744,7 +4744,7 @@ void EditorStateTest::guideLibraryEditing()
     state.preview()->setGuideEditSetId(copy);
     QCOMPARE(state.preview()->guideEditSetId(), copy);
     QVERIFY(state.preview()->guidesEnabled());
-    QVERIFY(findSet(state, copy).value(QStringLiteral("active")).toBool());
+    QVERIFY(findSet(state, copy).active);
     state.preview()->setCanvasCropMode(true);
     QVERIFY(state.preview()->guideEditSetId().isEmpty());
     state.preview()->setGuideEditSetId(copy);
@@ -4754,12 +4754,12 @@ void EditorStateTest::guideLibraryEditing()
     state.preview()->setGuideEditSetId(copy);
 
     state.deleteGuideSet(copy);
-    QVERIFY(findSet(state, copy).isEmpty());
+    QVERIFY(findSet(state, copy).id.isEmpty());
     QVERIFY(state.preview()->guideEditSetId().isEmpty());
     QVERIFY(state.guideItems().isEmpty());
 
     const QString fresh = state.createGuideSet(QString());
-    QVERIFY(findSet(state, fresh).value(QStringLiteral("active")).toBool());
+    QVERIFY(findSet(state, fresh).active);
 }
 
 void EditorStateTest::projectJsonImportRejectsGarbageAndLeavesTimeline()
