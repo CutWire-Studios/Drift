@@ -15,6 +15,22 @@
 class AppController;
 class VoiceLibrary;
 
+namespace drift {
+
+// A language the local speech model supports, for the language pickers.
+struct LanguageOption
+{
+    Q_GADGET
+    Q_PROPERTY(QString code MEMBER code FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+public:
+    QString code;
+    QString label;
+    bool operator==(const LanguageOption &) const = default;
+};
+
+} // namespace drift
+
 // Local Chatterbox text-to-speech, reached from QML as EditorState.tts. Owns the one shared engine:
 // loading it takes about a minute, so it is loaded once on first use (warmUp() starts that early)
 // and kept. Every job that touches it runs on JobRegistry's single model lane, which is what keeps
@@ -67,8 +83,8 @@ public:
     Q_INVOKABLE bool generateSfx(const QString &prompt, double duration, double influence, bool loop, bool place);
     Q_INVOKABLE void cancelSfx();
 
-    // [{code, label}] for the languages the model supports.
-    Q_INVOKABLE QVariantList languageOptions() const;
+    // The languages the model supports.
+    Q_INVOKABLE QList<drift::LanguageOption> languageOptions() const;
     Q_INVOKABLE void warmUp();
     Q_INVOKABLE void cancel();
     // Returns the job id, or empty when nothing was started. atSeconds < 0 means the playhead and

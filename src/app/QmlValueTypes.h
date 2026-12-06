@@ -50,6 +50,9 @@
 #include "ui/nodes/NodeListModel.h"
 #include "app/jobs/audio/DuckValues.h"
 #include "app/jobs/render/BakeValues.h"
+#include "app/jobs/audio/TtsController.h"
+#include "app/jobs/vision/DepthController.h"
+#include "app/jobs/vision/RestoreController.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -1561,4 +1564,53 @@ struct BakeEntryQml
     Q_GADGET
     QML_FOREIGN(drift::BakeEntry)
     QML_VALUE_TYPE(bakeEntry)
+};
+
+struct LanguageOptionQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::LanguageOption)
+    QML_VALUE_TYPE(languageOption)
+};
+
+struct DepthJobQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::DepthJob)
+    QML_VALUE_TYPE(depthJob)
+};
+
+struct RestoreModelQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::RestoreModel)
+    QML_VALUE_TYPE(restoreModel)
+};
+
+struct RestoreTargetInfoQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::RestoreTargetInfo)
+    QML_VALUE_TYPE(restoreTargetInfo)
+};
+
+struct RestoreSpeedQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::RestoreSpeed)
+    QML_VALUE_TYPE(restoreSpeed)
+};
+
+struct RestorePreviewStateQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::RestorePreviewState)
+    QML_VALUE_TYPE(restorePreviewState)
+};
+
+struct RestoreJobQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::RestoreJob)
+    QML_VALUE_TYPE(restoreJob)
 };

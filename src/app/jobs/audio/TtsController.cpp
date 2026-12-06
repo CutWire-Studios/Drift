@@ -214,13 +214,11 @@ void TtsController::remember(const QString &voiceId, const QString &lang, double
     emit lastUsedChanged();
 }
 
-QVariantList TtsController::languageOptions() const
+QList<drift::LanguageOption> TtsController::languageOptions() const
 {
-    QVariantList out;
-    for (const QString &code : drift::ChatterboxTts::supportedLanguages()) {
-        out.append(QVariantMap{{QStringLiteral("code"), code},
-                               {QStringLiteral("label"), QLocale::languageToString(QLocale(code).language())}});
-    }
+    QList<drift::LanguageOption> out;
+    for (const QString &code : drift::ChatterboxTts::supportedLanguages())
+        out.append(drift::LanguageOption{code, QLocale::languageToString(QLocale(code).language())});
     return out;
 }
 
