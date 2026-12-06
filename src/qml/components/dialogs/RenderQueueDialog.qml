@@ -326,7 +326,7 @@ ThemedDialog {
 
                 delegate: Column {
                     id: workerRow
-                    required property var modelData
+                    required property farmWorker modelData
                     width: ListView.view.width
 
                     Rectangle {

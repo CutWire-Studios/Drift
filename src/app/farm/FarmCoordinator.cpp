@@ -3,6 +3,7 @@
 #include "app/farm/ChunkJoin.h"
 #include "app/farm/RenderQueue.h"
 #include "app/farm/RenderTask.h"
+#include "app/mcp/GadgetJson.h"
 #include "core/project/Project.h"
 #include "engine/encode/export/Exporter.h"
 #include "engine/project/ProjectDependencies.h"
@@ -322,9 +323,9 @@ void FarmCoordinator::stop()
     emit workersChanged();
 }
 
-QVariantList FarmCoordinator::workers() const
+QList<FarmWorker> FarmCoordinator::workers() const
 {
-    QVariantList list;
+    QList<FarmWorker> list;
     for (const WorkerInfo &worker : m_workers) {
         QString task;
         if (!worker.taskId.isEmpty()) {
@@ -333,15 +334,16 @@ QVariantList FarmCoordinator::workers() const
             const int chunk = worker.taskId.section(QLatin1Char('~'), 1).toInt();
             task = (job ? job->name : jobId) + (chunk >= 0 ? QStringLiteral(" #%1").arg(chunk + 1) : QString());
         }
-        list.append(QVariantMap{{QStringLiteral("id"), worker.id},
-                                {QStringLiteral("name"), worker.name},
-                                {QStringLiteral("gpu"), worker.gpu},
-                                {QStringLiteral("state"), worker.taskId.isEmpty() ? QStringLiteral("idle")
-                                                                                  : QStringLiteral("busy")},
-                                {QStringLiteral("task"), task},
-                                {QStringLiteral("fraction"), worker.fraction},
-                                {QStringLiteral("fps"), worker.fps},
-                                {QStringLiteral("tasksDone"), worker.tasksDone}});
+        list.append(FarmWorker{
+            .id = worker.id,
+            .name = worker.name,
+            .gpu = worker.gpu,
+            .state = worker.taskId.isEmpty() ? QStringLiteral("idle") : QStringLiteral("busy"),
+            .task = task,
+            .fraction = worker.fraction,
+            .fps = worker.fps,
+            .tasksDone = worker.tasksDone,
+        });
     }
     return list;
 }
@@ -919,8 +921,11 @@ void FarmCoordinator::route(const FarmHttpServer::Request &request, FarmHttpServ
             jobs.append(QJsonObject{{QStringLiteral("id"), job->id}, {QStringLiteral("name"), job->name},
                                     {QStringLiteral("state"), jobStateName(job->state)},
                                     {QStringLiteral("progress"), job->progress}});
+        QJsonArray farmWorkers;
+        for (const FarmWorker &worker : workers())
+            farmWorkers.append(drift::mcp::gadgetToJson(worker));
         return reply.json(200, QJsonObject{{QStringLiteral("jobs"), jobs},
-                                           {QStringLiteral("workers"), QJsonArray::fromVariantList(workers())}});
+                                           {QStringLiteral("workers"), farmWorkers}});
     }
     reply.error(404, QStringLiteral("Unknown endpoint"));
 }

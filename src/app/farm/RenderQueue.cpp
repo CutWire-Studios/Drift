@@ -236,8 +236,8 @@ QString RenderQueue::addCurrent(const QUrl &output, const QVariantMap &settings,
     return id;
 }
 
-QVariantMap RenderQueue::addTemplateBatch(const QString &folder, const QUrl &dataFile, const QString &output, int row,
-                                          bool all, const QString &target)
+TemplateBatchSummary RenderQueue::addTemplateBatch(const QString &folder, const QUrl &dataFile, const QString &output,
+                                                  int row, bool all, const QString &target)
 {
     TemplateBatch batch;
     batch.folder = folder;
@@ -247,9 +247,11 @@ QVariantMap RenderQueue::addTemplateBatch(const QString &folder, const QUrl &dat
     batch.all = all;
     batch.target = target == QLatin1String("farm") ? JobTarget::Farm : JobTarget::Local;
     const TemplateBatchResult result = queueTemplateBatch(*this, batch);
-    return {{QStringLiteral("queued"), int(result.jobs.size())},
-            {QStringLiteral("failures"), result.failures},
-            {QStringLiteral("error"), result.error}};
+    return TemplateBatchSummary{
+        .queued = int(result.jobs.size()),
+        .failures = result.failures,
+        .error = result.error,
+    };
 }
 
 void RenderQueue::start(const QString &id)

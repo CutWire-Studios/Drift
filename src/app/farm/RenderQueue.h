@@ -4,6 +4,7 @@
 #include "app/farm/RenderTask.h"
 
 #include <QAbstractListModel>
+#include <QStringList>
 #include <QTimer>
 #include <QUrl>
 
@@ -14,6 +15,20 @@
 namespace drift::farm {
 
 class WorkerProcess;
+
+// What a template batch did: how many rows were queued, the rows that were not, and why nothing was.
+struct TemplateBatchSummary
+{
+    Q_GADGET
+    Q_PROPERTY(int queued MEMBER queued FINAL)
+    Q_PROPERTY(QStringList failures MEMBER failures FINAL)
+    Q_PROPERTY(QString error MEMBER error FINAL)
+public:
+    int queued = 0;
+    QStringList failures;
+    QString error;
+    bool operator==(const TemplateBatchSummary &) const = default;
+};
 
 // The persistent list of renders waiting, running and finished. Jobs aimed at this machine are run
 // one at a time here, in the editor's process or in a `--headless --worker` child; jobs aimed at
@@ -74,8 +89,9 @@ public:
                            JobTarget target, bool hold, const QJsonObject &source = {});
     // From "Render with data": one job per row of the template at `folder`. `target` is "local" or
     // "farm". Returns {queued, failures, error}.
-    Q_INVOKABLE QVariantMap addTemplateBatch(const QString &folder, const QUrl &dataFile, const QString &output,
-                                             int row, bool all, const QString &target);
+    Q_INVOKABLE drift::farm::TemplateBatchSummary addTemplateBatch(const QString &folder, const QUrl &dataFile,
+                                                                   const QString &output, int row, bool all,
+                                                                   const QString &target);
     Q_INVOKABLE void start(const QString &id);
     Q_INVOKABLE void startAll();
     Q_INVOKABLE void hold(const QString &id);
