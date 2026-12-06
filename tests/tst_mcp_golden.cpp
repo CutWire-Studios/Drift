@@ -16,6 +16,13 @@
 #include "app/editor/AppController.h"
 #include "app/mcp/McpController.h"
 #include "app/mcp/tools/McpDispatcher.h"
+#include "app/online/assets/DriftAssetStore.h"
+#include "app/online/assets/SfxLibrary.h"
+#include "app/online/downloads/DownloadCenter.h"
+#include "app/online/marketplace/CommunityInstaller.h"
+#include "app/online/marketplace/MarketInstallRouter.h"
+#include "app/online/marketplace/MarketplaceManifest.h"
+#include "app/online/marketplace/StockInstaller.h"
 #include "core/project/Project.h"
 
 // MCP replies pinned byte for byte. Each golden is the compact JSON of one reply (or one part of
@@ -363,6 +370,7 @@ private slots:
     void shortcuts();
     void history();
     void mediaBin();
+    void marketDownloads();
 
 private:
     void expectGolden(const QString &name, const QJsonValue &value);
@@ -722,6 +730,46 @@ void McpGoldenTest::mediaBin()
                  d.applyOne(QStringLiteral("relink_media"),
                             {{QStringLiteral("from"), QStringLiteral("relative/media")},
                              {QStringLiteral("to"), QStringLiteral("/drift-golden/moved")}}));
+}
+
+// The market ops need the marketplace services wired, which the fixture does not do. The jobs are
+// pushed in by hand, so the reply depends on nothing but the DownloadCenter.
+void McpGoldenTest::marketDownloads()
+{
+    QTemporaryDir cache;
+    StockInstaller stock;
+    stock.setAssetLibrary(&m_fixture->library);
+    DriftAssetStore assets;
+    SfxLibrary sfx;
+    CommunityInstaller community;
+    MarketplaceManifest manifest(nullptr, nullptr, cache.path());
+    MarketInstallRouter router(&stock, &assets, &sfx, &community, DownloadCenter::instance());
+    m_fixture->state.setMarketplace({&manifest, &router, DownloadCenter::instance(), &stock});
+
+    DownloadCenter *center = DownloadCenter::instance();
+    DownloadCenter::Job addon;
+    addon.id = QStringLiteral("addon:demo");
+    addon.kind = QStringLiteral("addon");
+    addon.title = QStringLiteral("Demo addon");
+    addon.status = QStringLiteral("downloading");
+    addon.progress = 0.4;
+    addon.cancellable = true;
+    center->upsert(addon);
+    DownloadCenter::Job update;
+    update.id = QStringLiteral("update");
+    update.kind = QStringLiteral("update");
+    update.title = QStringLiteral("Drift update");
+    update.status = QStringLiteral("failed");
+    update.error = QStringLiteral("boom");
+    update.retryable = true;
+    center->upsert(update);
+
+    expectGolden(QStringLiteral("market_downloads"),
+                 m_fixture->dispatcher.applyOne(QStringLiteral("market_downloads"), {}));
+    expectGolden(QStringLiteral("market_downloads_update"),
+                 m_fixture->dispatcher.applyOne(QStringLiteral("market_downloads"), {{QStringLiteral("kind"), QStringLiteral("update")}}));
+    m_fixture->state.setMarketplace({});
+    center->clearFinished();
 }
 
 int main(int argc, char **argv)
