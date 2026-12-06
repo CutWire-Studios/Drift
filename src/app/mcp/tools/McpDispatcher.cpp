@@ -3222,25 +3222,24 @@ QJsonObject McpDispatcher::opListKeyframes(const QJsonObject &args) const
     const QString prop = args.value(QStringLiteral("prop")).toString().trimmed();
     if (prop.isEmpty())
         return err("bad_args", QStringLiteral("prop required"));
-    const QVariantList keys = m_controller->clipKeyframes(ref.track, ref.clip, prop);
+    const QList<drift::KeyframePointView> keys = m_controller->clipKeyframes(ref.track, ref.clip, prop);
     QJsonArray points;
     for (qsizetype i = 0; i < keys.size(); ++i) {
-        const QVariantMap map = keys.at(i).toMap();
-        const double seconds = map.value(QStringLiteral("seconds")).toDouble();
+        const drift::KeyframePointView &key = keys.at(i);
         QJsonObject point{
-            {QStringLiteral("seconds"), seconds},
-            {QStringLiteral("value"), map.value(QStringLiteral("value")).toDouble()},
-            {QStringLiteral("inDx"), map.value(QStringLiteral("inDx")).toDouble()},
-            {QStringLiteral("inDy"), map.value(QStringLiteral("inDy")).toDouble()},
-            {QStringLiteral("outDx"), map.value(QStringLiteral("outDx")).toDouble()},
-            {QStringLiteral("outDy"), map.value(QStringLiteral("outDy")).toDouble()},
-            {QStringLiteral("corner"), map.value(QStringLiteral("corner")).toBool()},
-            {QStringLiteral("hold"), map.value(QStringLiteral("hold")).toBool()},
-            {QStringLiteral("easing"), map.value(QStringLiteral("easing")).toString()},
-            {QStringLiteral("custom"), map.value(QStringLiteral("custom")).toBool()},
+            {QStringLiteral("seconds"), key.seconds},
+            {QStringLiteral("value"), key.value},
+            {QStringLiteral("inDx"), key.inDx},
+            {QStringLiteral("inDy"), key.inDy},
+            {QStringLiteral("outDx"), key.outDx},
+            {QStringLiteral("outDy"), key.outDy},
+            {QStringLiteral("corner"), key.corner},
+            {QStringLiteral("hold"), key.hold},
+            {QStringLiteral("easing"), key.easing},
+            {QStringLiteral("custom"), key.custom},
         };
         if (i + 1 < keys.size()) {
-            const QVariantMap segment = m_controller->keyframeSegmentEasing(ref.track, ref.clip, prop, seconds);
+            const QVariantMap segment = m_controller->keyframeSegmentEasing(ref.track, ref.clip, prop, key.seconds);
             const QString presetId = segment.value(QStringLiteral("presetId")).toString();
             point.insert(QStringLiteral("segmentEasing"),
                          presetId.isEmpty()
@@ -3411,7 +3410,7 @@ QJsonObject McpDispatcher::opSetKeyframeEasing(const QJsonObject &args)
     const bool all = jsonBool(args.value(QStringLiteral("all")));
     if (prop.isEmpty() || (!all && !args.contains(QStringLiteral("at"))))
         return err("bad_args", QStringLiteral("prop and at required (or all:true)"));
-    const QVariantList keys = m_controller->clipKeyframes(ref.track, ref.clip, prop);
+    const QList<drift::KeyframePointView> keys = m_controller->clipKeyframes(ref.track, ref.clip, prop);
     if (keys.isEmpty())
         return err("not_found", QStringLiteral("%1 has no keyframes on \"%2\"").arg(ref.id, prop));
 
@@ -3423,7 +3422,7 @@ QJsonObject McpDispatcher::opSetKeyframeEasing(const QJsonObject &args)
     if (jsonBool(args.value(QStringLiteral("smooth")))) {
         if (shapes != 0)
             return err("bad_args", QStringLiteral("smooth cannot be combined with preset, bezier, or fn"));
-        const double at = all ? keys.first().toMap().value(QStringLiteral("seconds")).toDouble()
+        const double at = all ? keys.first().seconds
                               : jsonNumber(args.value(QStringLiteral("at")), 0);
         if (!m_controller->setKeyframeSmooth(ref.track, ref.clip, prop, at, all))
             return err("not_found", QStringLiteral("%1 has no key near %2 on \"%3\"").arg(ref.id).arg(at).arg(prop));
@@ -3472,7 +3471,7 @@ QJsonObject McpDispatcher::opSetKeyframeEasing(const QJsonObject &args)
     double shown = 0.0;
     if (all) {
         m_controller->applyEasingToAllSegments(ref.track, ref.clip, prop, specMap);
-        shown = keys.first().toMap().value(QStringLiteral("seconds")).toDouble();
+        shown = keys.first().seconds;
     } else {
         shown = jsonNumber(args.value(QStringLiteral("at")), 0);
         if (m_controller->keyframeSegmentEasing(ref.track, ref.clip, prop, shown).isEmpty())

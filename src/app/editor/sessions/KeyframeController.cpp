@@ -3,6 +3,7 @@
 #include "app/editor/AppController.h"
 #include "app/editor/sessions/KeyframeCurves.h"
 #include "app/editor/sessions/KeyframeRows.h"
+#include "app/mcp/GadgetJson.h"
 #include "core/effects/Mask.h"
 #include "core/project/sources/Model3dSource.h"
 #include "core/project/sources/PdfSource.h"
@@ -286,7 +287,10 @@ QVariantList KeyframeController::animatableProperties(int track, int clip) const
 
 QVariantList KeyframeController::keysFor(int track, int clip, const QString &prop) const
 {
-    return m_app->clipKeyframes(track, clip, prop);
+    QVariantList out;
+    for (const drift::KeyframePointView &point : m_app->clipKeyframes(track, clip, prop))
+        out.append(drift::mcp::gadgetToVariant(point));
+    return out;
 }
 
 QVariantList KeyframeController::keysAt(int track, int clip, double seconds) const

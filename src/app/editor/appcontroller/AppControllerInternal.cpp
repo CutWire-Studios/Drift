@@ -10,6 +10,7 @@
 #include "engine/render3d/models/ModelClipRenderer.h"
 #include "engine/render3d/splats/SplatAsset.h"
 #include "engine/packages/transitions/TransitionCatalog.h"
+#include "app/mcp/GadgetJson.h"
 #include "app/mcp/McpDetail.h"
 #include "engine/render2d/shapes/SvgShapeImport.h"
 
@@ -1327,28 +1328,28 @@ drift::EasingSpec easingSpecFromVariant(const QVariantMap &spec)
     return drift::EasingSpec::fromJson(QJsonObject::fromVariantMap(spec));
 }
 
-QVariantList keyframeListToVariant(const drift::KeyframeTrack<double> &track, drift::TimeUs timelineStart)
+QList<drift::KeyframePointView> keyframeListToPoints(const drift::KeyframeTrack<double> &track, drift::TimeUs timelineStart)
 {
-    QVariantList out;
+    QList<drift::KeyframePointView> out;
     for (auto it = track.keyframes().constBegin(); it != track.keyframes().constEnd(); ++it) {
         const drift::Keyframe<double> &key = it.value();
         // Handle dx reaches QML in seconds, matching `seconds`, so the curve editor can work
         // in one unit throughout instead of converting on every drag.
-        out.append(QVariantMap{
-            {QStringLiteral("seconds"), drift::usToSeconds(timelineStart + it.key())},
-            {QStringLiteral("value"), key.value},
-            {QStringLiteral("inDx"), drift::usToSeconds(static_cast<drift::TimeUs>(key.inDx))},
-            {QStringLiteral("inDy"), key.inDy},
-            {QStringLiteral("outDx"), drift::usToSeconds(static_cast<drift::TimeUs>(key.outDx))},
-            {QStringLiteral("outDy"), key.outDy},
-            {QStringLiteral("corner"), key.corner},
-            {QStringLiteral("hold"), key.hold},
-            {QStringLiteral("easing"), drift::interpolationToString(track.easingAt(it.key()))},
-            {QStringLiteral("custom"), track.hasCustomTangents(it.key())},
-            {QStringLiteral("fn"), drift::easingFnToString(key.fn)},
-            {QStringLiteral("fnAmp"), key.fnAmplitude},
-            {QStringLiteral("fnPeriod"), key.fnPeriod},
-        });
+        drift::KeyframePointView point;
+        point.seconds = drift::usToSeconds(timelineStart + it.key());
+        point.value = key.value;
+        point.inDx = drift::usToSeconds(static_cast<drift::TimeUs>(key.inDx));
+        point.inDy = key.inDy;
+        point.outDx = drift::usToSeconds(static_cast<drift::TimeUs>(key.outDx));
+        point.outDy = key.outDy;
+        point.corner = key.corner;
+        point.hold = key.hold;
+        point.easing = drift::interpolationToString(track.easingAt(it.key()));
+        point.custom = track.hasCustomTangents(it.key());
+        point.fn = drift::easingFnToString(key.fn);
+        point.fnAmp = key.fnAmplitude;
+        point.fnPeriod = key.fnPeriod;
+        out.append(point);
     }
     return out;
 }
@@ -1357,8 +1358,11 @@ QVariantMap keyframeTrackToMap(const drift::KeyframeTrack<double> &track, drift:
 {
     // `interpolation` is per-key now and travels inside each point; the map keeps its shape so
     // the inspector's bindings do not all have to change at once.
+    QVariantList points;
+    for (const drift::KeyframePointView &point : keyframeListToPoints(track, timelineStart))
+        points.append(drift::mcp::gadgetToVariant(point));
     return {
-        {QStringLiteral("points"), keyframeListToVariant(track, timelineStart)},
+        {QStringLiteral("points"), points},
     };
 }
 

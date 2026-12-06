@@ -236,7 +236,7 @@ bool writeClipPropValue(drift::Clip &clip, const QString &prop, drift::TimeUs re
 
 drift::EasingSpec easingSpecFromVariant(const QVariantMap &spec);
 
-QVariantList keyframeListToVariant(const drift::KeyframeTrack<double> &track, drift::TimeUs timelineStart);
+QList<drift::KeyframePointView> keyframeListToPoints(const drift::KeyframeTrack<double> &track, drift::TimeUs timelineStart);
 
 QVariantMap keyframeTrackToMap(const drift::KeyframeTrack<double> &track, drift::TimeUs timelineStart);
 

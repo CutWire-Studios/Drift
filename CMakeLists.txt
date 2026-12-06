@@ -1611,6 +1611,7 @@ target_sources(driftapp PRIVATE
     src/app/editor/sessions/CurveEditorController.cpp
     src/app/editor/sessions/KeyframeController.h
     src/app/editor/sessions/KeyframeController.cpp
+    src/app/editor/sessions/KeyframePointView.h
     src/app/editor/sessions/KeyframeRows.h
     src/app/editor/sessions/KeyframeRows.cpp
     src/app/editor/sessions/KeyframeRowsModel.h

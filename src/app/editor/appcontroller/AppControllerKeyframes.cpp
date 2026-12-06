@@ -450,9 +450,9 @@ double AppController::propertyBaseValue(int trackIndex, int clipIndex, const QSt
     return fallback;
 }
 
-QVariantList AppController::clipKeyframes(int trackIndex, int clipIndex, const QString &prop) const
+QList<drift::KeyframePointView> AppController::clipKeyframes(int trackIndex, int clipIndex, const QString &prop) const
 {
-    QVariantList out;
+    QList<drift::KeyframePointView> out;
     if (trackIndex < 0 || trackIndex >= m_project.tracks().size())
         return out;
     // "fx.<i>.<param>" addresses the effect stack, which now lives on the adjustment
@@ -476,7 +476,7 @@ QVariantList AppController::clipKeyframes(int trackIndex, int clipIndex, const Q
     if (!kt)
         return out;
 
-    return keyframeListToVariant(*kt, clip.timelineStart);
+    return keyframeListToPoints(*kt, clip.timelineStart);
 }
 
 bool AppController::clipPropertyKeyframesEnabled(int trackIndex, int clipIndex,

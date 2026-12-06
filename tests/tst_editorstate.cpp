@@ -90,6 +90,7 @@
 #include "engine/tracking/MotionTracking.h"
 #include "engine/decode/readers/ClipReaderPool.h"
 #include "app/editor/AppController.h"
+#include "app/mcp/GadgetJson.h"
 #include "app/editor/AppControllerDetail.h"
 #include "app/mcp/McpDetail.h"
 #include "app/editor/TimelineClipsModel.h"
@@ -1312,9 +1313,9 @@ void EditorStateTest::undoRestoresEditsMadeThroughEarlierPointers()
     // setKeyframeHold resolves its key pointer before taking the undo snapshot. TrackList keeps
     // clip buffers private to each copy, but a clip's keyframe map is still shared between them.
     state.setKeyframeHold(track, clip, prop, 0.0, true);
-    QVERIFY(state.clipKeyframes(track, clip, prop).first().toMap().value(QStringLiteral("hold")).toBool());
+    QVERIFY(state.clipKeyframes(track, clip, prop).first().hold);
     state.undo();
-    QVERIFY(!state.clipKeyframes(track, clip, prop).first().toMap().value(QStringLiteral("hold")).toBool());
+    QVERIFY(!state.clipKeyframes(track, clip, prop).first().hold);
 
     // Bookmarks are a plain QList, so they have the same hazard one level higher.
     state.addBookmark(1.0, QStringLiteral("A"));
@@ -6365,9 +6366,9 @@ void EditorStateTest::textStyleBlendModeKeyframesAndEffects()
 
     // Keyframes: add, list, remove.
     state.setClipKeyframe(track, clip, QStringLiteral("opacity"), 0.0, 0.5);
-    QVariantList keyframes = state.clipKeyframes(track, clip, QStringLiteral("opacity"));
+    QList<drift::KeyframePointView> keyframes = state.clipKeyframes(track, clip, QStringLiteral("opacity"));
     QCOMPARE(keyframes.size(), 1);
-    QCOMPARE(keyframes.first().toMap().value(QStringLiteral("value")).toDouble(), 0.5);
+    QCOMPARE(keyframes.first().value, 0.5);
 
     // A preview drag announces only the properties it wrote; the full selectedClipData refresh
     // waits for the commit, though a read in between already sees the new value.
@@ -6466,42 +6467,42 @@ void EditorStateTest::effectParamKeyframes()
     // The diamond forces a key, and the static value tracks it.
     state.setClipKeyframe(track, clip, prop, 0.0, 0.5);
     state.setClipKeyframe(track, clip, prop, 2.0, 2.5);
-    QVariantList keys = state.clipKeyframes(track, clip, prop);
+    QList<drift::KeyframePointView> keys = state.clipKeyframes(track, clip, prop);
     QCOMPARE(keys.size(), 2);
-    QCOMPARE(keys.first().toMap().value(QStringLiteral("value")).toDouble(), 0.5);
-    QCOMPARE(keys.last().toMap().value(QStringLiteral("seconds")).toDouble(), 2.0);
+    QCOMPARE(keys.first().value, 0.5);
+    QCOMPARE(keys.last().seconds, 2.0);
 
     // Easing applies to the key at the playhead, not to the whole track, and is reported
     // back on that key rather than on the track it belongs to.
     state.setPlayheadSeconds(0.0);
     state.setKeyframeInterpolation(track, clip, prop, QStringLiteral("ease"));
     keys = state.clipKeyframes(track, clip, prop);
-    QCOMPARE(keys.first().toMap().value(QStringLiteral("easing")).toString(),
+    QCOMPARE(keys.first().easing,
              QStringLiteral("ease"));
-    QVERIFY(!keys.first().toMap().value(QStringLiteral("custom")).toBool());
+    QVERIFY(!keys.first().custom);
     // The key at 2.0s was not touched, so it keeps the straight-line default.
-    QCOMPARE(keys.last().toMap().value(QStringLiteral("easing")).toString(),
+    QCOMPARE(keys.last().easing,
              QStringLiteral("linear"));
 
     // Dragging a tangent puts the key into a shape no preset describes.
     state.setKeyframeTangents(track, clip, prop, 0.0, 0.0, 0.0, 0.4, 1.7, false);
     keys = state.clipKeyframes(track, clip, prop);
-    QVERIFY(keys.first().toMap().value(QStringLiteral("custom")).toBool());
-    QVERIFY(std::abs(keys.first().toMap().value(QStringLiteral("outDx")).toDouble() - 0.4) < 1e-6);
+    QVERIFY(keys.first().custom);
+    QVERIFY(std::abs(keys.first().outDx - 0.4) < 1e-6);
 
     // Hold overrides the tangents when evaluated but does not destroy them, so switching it
     // back off restores the shape the user drew instead of silently flattening it.
     state.setKeyframeHold(track, clip, prop, 0.0, true);
     keys = state.clipKeyframes(track, clip, prop);
-    QVERIFY(keys.first().toMap().value(QStringLiteral("hold")).toBool());
-    QCOMPARE(keys.first().toMap().value(QStringLiteral("easing")).toString(),
+    QVERIFY(keys.first().hold);
+    QCOMPARE(keys.first().easing,
              QStringLiteral("hold"));
 
     state.setKeyframeHold(track, clip, prop, 0.0, false);
     keys = state.clipKeyframes(track, clip, prop);
-    QVERIFY(!keys.first().toMap().value(QStringLiteral("hold")).toBool());
-    QVERIFY(std::abs(keys.first().toMap().value(QStringLiteral("outDx")).toDouble() - 0.4) < 1e-6);
-    QVERIFY(keys.first().toMap().value(QStringLiteral("custom")).toBool());
+    QVERIFY(!keys.first().hold);
+    QVERIFY(std::abs(keys.first().outDx - 0.4) < 1e-6);
+    QVERIFY(keys.first().custom);
 
     state.removeClipKeyframe(track, clip, prop, 2.0);
     QCOMPARE(state.clipKeyframes(track, clip, prop).size(), 1);
@@ -6627,10 +6628,10 @@ void EditorStateTest::keyframeAddMirrorsPositionAndKeysScaleAlone()
     const QString scaleX = QStringLiteral("scaleX");
     const QString scaleY = QStringLiteral("scaleY");
 
-    const auto keyAt = [](const QVariantList &keys, double seconds) {
-        for (const QVariant &key : keys) {
+    const auto keyAt = [](const QList<drift::KeyframePointView> &keys, double seconds) {
+        for (const drift::KeyframePointView &key : keys) {
             if (qAbs(key.toMap().value(QStringLiteral("seconds")).toDouble() - seconds) < 1e-3)
-                return key.toMap();
+                return drift::mcp::gadgetToVariant(key).toMap();
         }
         return QVariantMap{};
     };
@@ -6666,10 +6667,10 @@ void EditorStateTest::keyframeClearRestoresStaticHome()
     state.setClipKeyframe(track, clip, x, 2.0, 100.0);
     state.setPlayheadSeconds(1.0);
     state.keyframes()->clearProperties(track, clip, {x});
-    const QVariantList xKeys = state.clipKeyframes(track, clip, x);
+    const QList<drift::KeyframePointView> xKeys = state.clipKeyframes(track, clip, x);
     QCOMPARE(xKeys.size(), 1);
-    QCOMPARE(xKeys.first().toMap().value(QStringLiteral("seconds")).toDouble(), 0.0);
-    QVERIFY(qAbs(xKeys.first().toMap().value(QStringLiteral("value")).toDouble() - 50.0) < 1e-6);
+    QCOMPARE(xKeys.first().seconds, 0.0);
+    QVERIFY(qAbs(xKeys.first().value - 50.0) < 1e-6);
 
     state.addEffect(track, clip, QStringLiteral("adjust.contrast"));
     state.setClipKeyframe(track, clip, contrast, 0.0, 0.2);
@@ -6690,10 +6691,10 @@ void EditorStateTest::keyframeMoveKeepsTangentsAndHold()
     const int clip = state.selectedClip();
     const QString rotation = QStringLiteral("rotation");
 
-    const auto keyAt = [](const QVariantList &keys, double seconds) {
-        for (const QVariant &key : keys) {
+    const auto keyAt = [](const QList<drift::KeyframePointView> &keys, double seconds) {
+        for (const drift::KeyframePointView &key : keys) {
             if (qAbs(key.toMap().value(QStringLiteral("seconds")).toDouble() - seconds) < 1e-3)
-                return key.toMap();
+                return drift::mcp::gadgetToVariant(key).toMap();
         }
         return QVariantMap{};
     };
@@ -6711,7 +6712,7 @@ void EditorStateTest::keyframeMoveKeepsTangentsAndHold()
     QCOMPARE(refs.size(), 1);
     QCOMPARE(refs.first().toMap().value(QStringLiteral("seconds")).toDouble(), 1.25);
 
-    const QVariantList keys = state.clipKeyframes(track, clip, rotation);
+    const QList<drift::KeyframePointView> keys = state.clipKeyframes(track, clip, rotation);
     QVERIFY(keyAt(keys, 1.0).isEmpty());
     const QVariantMap after = keyAt(keys, 1.25);
     QVERIFY(!after.isEmpty());
@@ -6729,10 +6730,10 @@ void EditorStateTest::keyframePreviewMoveRoundTripKeepsKeys()
     const int clip = state.selectedClip();
     const QString rotation = QStringLiteral("rotation");
 
-    const auto keyAt = [](const QVariantList &keys, double seconds) {
-        for (const QVariant &key : keys) {
+    const auto keyAt = [](const QList<drift::KeyframePointView> &keys, double seconds) {
+        for (const drift::KeyframePointView &key : keys) {
             if (qAbs(key.toMap().value(QStringLiteral("seconds")).toDouble() - seconds) < 1e-3)
-                return key.toMap();
+                return drift::mcp::gadgetToVariant(key).toMap();
         }
         return QVariantMap{};
     };
@@ -6754,7 +6755,7 @@ void EditorStateTest::keyframePreviewMoveRoundTripKeepsKeys()
     state.keyframes()->previewMoveKeys(track, clip, press, 0.0);
     state.commitPreviewDrag();
 
-    const QVariantList keys = state.clipKeyframes(track, clip, rotation);
+    const QList<drift::KeyframePointView> keys = state.clipKeyframes(track, clip, rotation);
     QCOMPARE(keys.size(), 2);
     const QVariantMap restored = keyAt(keys, 1.0);
     for (const char *field : {"value", "inDx", "inDy", "outDx", "outDy"})
@@ -6772,10 +6773,10 @@ void EditorStateTest::keyframePreviewMoveIsOneUndoStep()
     const int clip = state.selectedClip();
     const QString rotation = QStringLiteral("rotation");
 
-    const auto keyAt = [](const QVariantList &keys, double seconds) {
-        for (const QVariant &key : keys) {
+    const auto keyAt = [](const QList<drift::KeyframePointView> &keys, double seconds) {
+        for (const drift::KeyframePointView &key : keys) {
             if (qAbs(key.toMap().value(QStringLiteral("seconds")).toDouble() - seconds) < 1e-3)
-                return key.toMap();
+                return drift::mcp::gadgetToVariant(key).toMap();
         }
         return QVariantMap{};
     };
@@ -6793,7 +6794,7 @@ void EditorStateTest::keyframePreviewMoveIsOneUndoStep()
     QVERIFY(!keyAt(state.clipKeyframes(track, clip, rotation), 1.75).isEmpty());
 
     state.undo();
-    const QVariantList undone = state.clipKeyframes(track, clip, rotation);
+    const QList<drift::KeyframePointView> undone = state.clipKeyframes(track, clip, rotation);
     QCOMPARE(undone.size(), count);
     QVERIFY(!keyAt(undone, 1.0).isEmpty());
     QVERIFY(keyAt(undone, 1.75).isEmpty());
@@ -6808,10 +6809,10 @@ void EditorStateTest::keyframePreviewStretchScalesOffsetAndTangent()
     const int clip = state.selectedClip();
     const QString rotation = QStringLiteral("rotation");
 
-    const auto keyAt = [](const QVariantList &keys, double seconds) {
-        for (const QVariant &key : keys) {
+    const auto keyAt = [](const QList<drift::KeyframePointView> &keys, double seconds) {
+        for (const drift::KeyframePointView &key : keys) {
             if (qAbs(key.toMap().value(QStringLiteral("seconds")).toDouble() - seconds) < 1e-3)
-                return key.toMap();
+                return drift::mcp::gadgetToVariant(key).toMap();
         }
         return QVariantMap{};
     };
@@ -6829,7 +6830,7 @@ void EditorStateTest::keyframePreviewStretchScalesOffsetAndTangent()
     state.keyframes()->previewStretchKeys(track, clip, {ref(1.0), ref(2.0)}, 1.0, 2.0);
     state.commitPreviewDrag();
 
-    const QVariantList keys = state.clipKeyframes(track, clip, rotation);
+    const QList<drift::KeyframePointView> keys = state.clipKeyframes(track, clip, rotation);
     QVERIFY(!keyAt(keys, 1.0).isEmpty());
     QVERIFY(keyAt(keys, 2.0).isEmpty());
     const QVariantMap moved = keyAt(keys, 3.0);
@@ -6964,9 +6965,9 @@ void EditorStateTest::keyframeNudgesFoldIntoOneUndoStep()
     QVERIFY(!state.previewDragActive());
 
     state.undo();
-    const QVariantList keys = state.clipKeyframes(track, clip, rotation);
+    const QList<drift::KeyframePointView> keys = state.clipKeyframes(track, clip, rotation);
     QCOMPARE(keys.size(), 2);
-    QVERIFY(qAbs(keys.first().toMap().value(QStringLiteral("seconds")).toDouble() - 1.0) < 1e-6);
+    QVERIFY(qAbs(keys.first().seconds - 1.0) < 1e-6);
 }
 
 void EditorStateTest::keyframeScaleMoveLeavesPositionKeysAlone()
@@ -6985,8 +6986,8 @@ void EditorStateTest::keyframeScaleMoveLeavesPositionKeysAlone()
     state.setClipKeyframe(track, clip, x, 1.0, 5.0);
     state.setClipKeyframe(track, clip, x, 2.0, 7.0);
     const auto has = [&](const QString &prop, double seconds) {
-        for (const QVariant &k : state.clipKeyframes(track, clip, prop)) {
-            if (qAbs(k.toMap().value(QStringLiteral("seconds")).toDouble() - seconds) < 1e-4)
+        for (const drift::KeyframePointView &k : state.clipKeyframes(track, clip, prop)) {
+            if (qAbs(k.seconds - seconds) < 1e-4)
                 return true;
         }
         return false;
@@ -7113,10 +7114,10 @@ void EditorStateTest::keyframeCopyPasteRemapsEffectsAndSkipsOutOfRange()
     const double start = drift::usToSeconds(targetClip.timelineStart);
     const double end = drift::usToSeconds(targetClip.timelineStart + targetClip.timelineDuration);
 
-    const auto keyAt = [](const QVariantList &keys, double seconds) {
-        for (const QVariant &key : keys) {
+    const auto keyAt = [](const QList<drift::KeyframePointView> &keys, double seconds) {
+        for (const drift::KeyframePointView &key : keys) {
             if (qAbs(key.toMap().value(QStringLiteral("seconds")).toDouble() - seconds) < 1e-3)
-                return key.toMap();
+                return drift::mcp::gadgetToVariant(key).toMap();
         }
         return QVariantMap{};
     };
@@ -9669,8 +9670,8 @@ void EditorStateTest::linkedScaleKeyframesUndoTogether()
     const auto heightBefore = state.clipKeyframes(track, clip, QStringLiteral("scaleY"));
 
     auto keyAt = [&](const QString &prop, double seconds) -> QVariantMap {
-        for (const QVariant &v : state.clipKeyframes(track, clip, prop)) {
-            const QVariantMap key = v.toMap();
+        for (const drift::KeyframePointView &v : state.clipKeyframes(track, clip, prop)) {
+            const QVariantMap key = drift::mcp::gadgetToVariant(v).toMap();
             if (qAbs(key.value(QStringLiteral("seconds")).toDouble() - seconds) < 0.001)
                 return key;
         }
@@ -9742,10 +9743,10 @@ void EditorStateTest::linkedPositionKeyframesAndTangents()
 
     // 1. Setting keyframe at 1.0 on x automatically generates keyframe on y
     state.setClipKeyframe(track, clip, QStringLiteral("positionX"), 1.0, 300.0);
-    const QVariantList yKeys = state.clipKeyframes(track, clip, QStringLiteral("positionY"));
+    const QList<drift::KeyframePointView> yKeys = state.clipKeyframes(track, clip, QStringLiteral("positionY"));
     bool foundYAt1 = false;
     for (const auto &item : yKeys) {
-        if (qAbs(item.toMap().value(QStringLiteral("seconds")).toDouble() - 1.0) < 0.05)
+        if (qAbs(item.seconds - 1.0) < 0.05)
             foundYAt1 = true;
     }
     QVERIFY(foundYAt1);
@@ -9753,47 +9754,47 @@ void EditorStateTest::linkedPositionKeyframesAndTangents()
     // 2. Setting easing to Ease at playhead syncs both x and y
     state.setPlayheadSeconds(0.0);
     state.setKeyframeInterpolation(track, clip, QStringLiteral("positionX"), QStringLiteral("ease"));
-    const QVariantList xKeysAt0 = state.clipKeyframes(track, clip, QStringLiteral("positionX"));
-    const QVariantList yKeysAt0 = state.clipKeyframes(track, clip, QStringLiteral("positionY"));
-    QCOMPARE(xKeysAt0.first().toMap().value(QStringLiteral("easing")).toString(), QStringLiteral("ease"));
-    QCOMPARE(yKeysAt0.first().toMap().value(QStringLiteral("easing")).toString(), QStringLiteral("ease"));
+    const QList<drift::KeyframePointView> xKeysAt0 = state.clipKeyframes(track, clip, QStringLiteral("positionX"));
+    const QList<drift::KeyframePointView> yKeysAt0 = state.clipKeyframes(track, clip, QStringLiteral("positionY"));
+    QCOMPARE(xKeysAt0.first().easing, QStringLiteral("ease"));
+    QCOMPARE(yKeysAt0.first().easing, QStringLiteral("ease"));
 
     // 3. Tangents synchronization: setting tangents on x scales dy on y proportionally to deltaY / deltaX (200 / 400 = 0.5)
     // outDx = 0.5s, outDy = 50.0 on x -> on y: outDx = 0.5s, outDy = 25.0
     state.setKeyframeTangents(track, clip, QStringLiteral("positionX"), 0.0, 0.0, 0.0, 0.5, 50.0, false);
-    const QVariantList xTangents = state.clipKeyframes(track, clip, QStringLiteral("positionX"));
-    const QVariantList yTangents = state.clipKeyframes(track, clip, QStringLiteral("positionY"));
-    QCOMPARE(xTangents.first().toMap().value(QStringLiteral("outDy")).toDouble(), 50.0);
-    QCOMPARE(yTangents.first().toMap().value(QStringLiteral("outDy")).toDouble(), 25.0);
+    const QList<drift::KeyframePointView> xTangents = state.clipKeyframes(track, clip, QStringLiteral("positionX"));
+    const QList<drift::KeyframePointView> yTangents = state.clipKeyframes(track, clip, QStringLiteral("positionY"));
+    QCOMPARE(xTangents.first().outDy, 50.0);
+    QCOMPARE(yTangents.first().outDy, 25.0);
 
     // 4. Moving keyframe at 1.0s to 1.2s moves both
     state.previewMoveClipKeyframe(track, clip, QStringLiteral("positionX"), 1.0, 1.2, 320.0);
     state.commitPreviewDrag();
-    const QVariantList movedYKeys = state.clipKeyframes(track, clip, QStringLiteral("positionY"));
+    const QList<drift::KeyframePointView> movedYKeys = state.clipKeyframes(track, clip, QStringLiteral("positionY"));
     bool foundYAt1_2 = false;
     for (const auto &item : movedYKeys) {
-        if (qAbs(item.toMap().value(QStringLiteral("seconds")).toDouble() - 1.2) < 0.05)
+        if (qAbs(item.seconds - 1.2) < 0.05)
             foundYAt1_2 = true;
     }
     QVERIFY(foundYAt1_2);
 
     // 5. Removing keyframe at 1.2s on x removes both
     state.removeClipKeyframe(track, clip, QStringLiteral("positionX"), 1.2);
-    const QVariantList afterRemoveX = state.clipKeyframes(track, clip, QStringLiteral("positionX"));
-    const QVariantList afterRemoveY = state.clipKeyframes(track, clip, QStringLiteral("positionY"));
+    const QList<drift::KeyframePointView> afterRemoveX = state.clipKeyframes(track, clip, QStringLiteral("positionX"));
+    const QList<drift::KeyframePointView> afterRemoveY = state.clipKeyframes(track, clip, QStringLiteral("positionY"));
     for (const auto &item : afterRemoveX)
-        QVERIFY(qAbs(item.toMap().value(QStringLiteral("seconds")).toDouble() - 1.2) > 0.05);
+        QVERIFY(qAbs(item.seconds - 1.2) > 0.05);
     for (const auto &item : afterRemoveY)
-        QVERIFY(qAbs(item.toMap().value(QStringLiteral("seconds")).toDouble() - 1.2) > 0.05);
+        QVERIFY(qAbs(item.seconds - 1.2) > 0.05);
 
     // 6. Unlinking decoupling
     state.setPositionLinked(false);
     QVERIFY(!state.positionLinked());
     state.setClipKeyframe(track, clip, QStringLiteral("positionX"), 0.5, 150.0);
-    const QVariantList unlinkedYKeys = state.clipKeyframes(track, clip, QStringLiteral("positionY"));
+    const QList<drift::KeyframePointView> unlinkedYKeys = state.clipKeyframes(track, clip, QStringLiteral("positionY"));
     bool foundYAt0_5 = false;
     for (const auto &item : unlinkedYKeys) {
-        if (qAbs(item.toMap().value(QStringLiteral("seconds")).toDouble() - 0.5) < 0.05)
+        if (qAbs(item.seconds - 0.5) < 0.05)
             foundYAt0_5 = true;
     }
     QVERIFY(!foundYAt0_5);
@@ -13246,7 +13247,7 @@ void EditorStateTest::volumeIsAnAnimatedPropertyOnAudioClips()
     state.setClipKeyframe(0, 0, QStringLiteral("volume"), 2.0, 0.25);
     QVERIFY(state.clipAnimatedProperties(0, 0).contains(QStringLiteral("volume")));
 
-    const QVariantList points = state.clipKeyframes(0, 0, QStringLiteral("volume"));
+    const QList<drift::KeyframePointView> points = state.clipKeyframes(0, 0, QStringLiteral("volume"));
     QCOMPARE(points.size(), 2);
     QCOMPARE(state.propertyValueAt(0, 0, QStringLiteral("volume"), 0.0, 1.0), 1.0);
     QCOMPARE(state.propertyValueAt(0, 0, QStringLiteral("volume"), 2.0, 1.0), 0.25);

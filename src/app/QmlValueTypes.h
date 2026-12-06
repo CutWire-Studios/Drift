@@ -12,6 +12,7 @@
 #include "ui/timeline/TimelineTrackItem.h"
 #include "ui/timeline/TimelineViewState.h"
 #include "app/bin/SourceLabController.h"
+#include "app/editor/sessions/KeyframePointView.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -322,4 +323,12 @@ struct SourceLabAutoSplitOptionsQml
     Q_GADGET
     QML_FOREIGN(SourceLabAutoSplitOptions)
     QML_VALUE_TYPE(sourceLabAutoSplitOptions)
+};
+
+struct KeyframePointViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::KeyframePointView)
+    QML_VALUE_TYPE(keyframePointView)
+    QML_STRUCTURED_VALUE
 };
