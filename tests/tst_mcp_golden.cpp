@@ -348,6 +348,9 @@ private slots:
     void fadeCurve();
     void effectTemplates();
     void userEffectPresets();
+    void textCatalogs();
+    void textAnimations();
+    void titleTemplates();
 
 private:
     void expectGolden(const QString &name, const QJsonValue &value);
@@ -552,6 +555,32 @@ void McpGoldenTest::userEffectPresets()
     QString json = dump(d.applyOne(QStringLiteral("list_user_effect_presets"), {}));
     json.replace(id, QStringLiteral("preset-golden"));
     expectGolden(QStringLiteral("list_user_effect_presets"), QJsonDocument::fromJson(json.toUtf8()).object());
+}
+
+// Text catalogs: built-in looks, presets, gradients, paint effects and scripts. Font and whisper
+// lists depend on what is installed on the machine, so they are not pinned here.
+void McpGoldenTest::textCatalogs()
+{
+    drift::mcp::McpDispatcher &d = m_fixture->dispatcher;
+    expectGolden(QStringLiteral("list_text_looks"), d.applyOne(QStringLiteral("list_text_looks"), {}));
+    expectGolden(QStringLiteral("list_text_presets"), d.applyOne(QStringLiteral("list_text_presets"), {}));
+    expectGolden(QStringLiteral("list_gradient_presets"), d.applyOne(QStringLiteral("list_gradient_presets"), {}));
+    expectGolden(QStringLiteral("list_text_effects"), d.applyOne(QStringLiteral("list_text_effects"), {}));
+    expectGolden(QStringLiteral("list_text_scripts"), d.applyOne(QStringLiteral("list_text_scripts"), {}));
+}
+
+void McpGoldenTest::textAnimations()
+{
+    drift::mcp::McpDispatcher &d = m_fixture->dispatcher;
+    expectGolden(QStringLiteral("list_text_animations"), d.applyOne(QStringLiteral("list_text_animations"), {}));
+    expectGolden(QStringLiteral("list_text_animations_in"),
+                 d.applyOne(QStringLiteral("list_text_animations"), {{QStringLiteral("which"), QStringLiteral("in")}}));
+}
+
+void McpGoldenTest::titleTemplates()
+{
+    expectGolden(QStringLiteral("list_title_templates"),
+                 m_fixture->dispatcher.applyOne(QStringLiteral("list_title_templates"), {}));
 }
 
 int main(int argc, char **argv)
