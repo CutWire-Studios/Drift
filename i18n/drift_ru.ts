@@ -5782,6 +5782,14 @@
         <translation>Рабочая область очищена</translation>
     </message>
     <message>
+        <source>Set work area</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Work area set</source>
+        <translation type="unfinished">Рабочая область задана</translation>
+    </message>
+    <message>
         <source>Add bookmark</source>
         <translation>Добавить закладку</translation>
     </message>
@@ -32355,6 +32363,24 @@ If playback stutters, try another.</source>
     </message>
 </context>
 <context>
+    <name>TimelineRegionBar</name>
+    <message>
+        <source>Click to seek, drag on the ruler to draw a new work area</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>TimelineRegionContextMenu</name>
+    <message>
+        <source>Loop playback in region</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear region</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>TimelineReplaceClipDialog</name>
     <message>
         <source>Replace with…</source>
@@ -32371,13 +32397,6 @@ If playback stutters, try another.</source>
     <message>
         <source>No matching media</source>
         <translation>Нет подходящих медиафайлов</translation>
-    </message>
-</context>
-<context>
-    <name>TimelineSeekStrip</name>
-    <message>
-        <source>Click or drag to seek</source>
-        <translation>Нажмите или перетащите для перехода ко времени</translation>
     </message>
 </context>
 <context>

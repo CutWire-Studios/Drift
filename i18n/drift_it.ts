@@ -5767,6 +5767,14 @@
         <translation>Area di lavoro cancellata</translation>
     </message>
     <message>
+        <source>Set work area</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Work area set</source>
+        <translation type="unfinished">Area di lavoro impostata</translation>
+    </message>
+    <message>
         <source>Add bookmark</source>
         <translation>Aggiungi segnalibro</translation>
     </message>
@@ -32235,6 +32243,24 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
 </context>
 <context>
+    <name>TimelineRegionBar</name>
+    <message>
+        <source>Click to seek, drag on the ruler to draw a new work area</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>TimelineRegionContextMenu</name>
+    <message>
+        <source>Loop playback in region</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear region</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>TimelineReplaceClipDialog</name>
     <message>
         <source>Replace with…</source>
@@ -32251,13 +32277,6 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <message>
         <source>No matching media</source>
         <translation>Nessun elemento multimediale corrispondente</translation>
-    </message>
-</context>
-<context>
-    <name>TimelineSeekStrip</name>
-    <message>
-        <source>Click or drag to seek</source>
-        <translation>Fai clic o trascina per scorrere</translation>
     </message>
 </context>
 <context>

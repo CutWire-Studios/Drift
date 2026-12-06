@@ -5782,6 +5782,14 @@
         <translation>Wyczyszczono obszar roboczy</translation>
     </message>
     <message>
+        <source>Set work area</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Work area set</source>
+        <translation type="unfinished">Ustawiono obszar roboczy</translation>
+    </message>
+    <message>
         <source>Add bookmark</source>
         <translation>Dodaj zakładkę</translation>
     </message>
@@ -32356,6 +32364,24 @@ Jeśli odtwarzanie się zacina, spróbuj innego.</translation>
     </message>
 </context>
 <context>
+    <name>TimelineRegionBar</name>
+    <message>
+        <source>Click to seek, drag on the ruler to draw a new work area</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>TimelineRegionContextMenu</name>
+    <message>
+        <source>Loop playback in region</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear region</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>TimelineReplaceClipDialog</name>
     <message>
         <source>Replace with…</source>
@@ -32372,13 +32398,6 @@ Jeśli odtwarzanie się zacina, spróbuj innego.</translation>
     <message>
         <source>No matching media</source>
         <translation>Brak pasujących multimediów</translation>
-    </message>
-</context>
-<context>
-    <name>TimelineSeekStrip</name>
-    <message>
-        <source>Click or drag to seek</source>
-        <translation>Kliknij lub przeciągnij, aby przewinąć</translation>
     </message>
 </context>
 <context>

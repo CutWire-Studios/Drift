@@ -5752,6 +5752,14 @@
         <translation>工作區已清除</translation>
     </message>
     <message>
+        <source>Set work area</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Work area set</source>
+        <translation type="unfinished">工作區域已設定</translation>
+    </message>
+    <message>
         <source>Add bookmark</source>
         <translation>添加標記</translation>
     </message>
@@ -32116,6 +32124,24 @@ If playback stutters, try another.</source>
     </message>
 </context>
 <context>
+    <name>TimelineRegionBar</name>
+    <message>
+        <source>Click to seek, drag on the ruler to draw a new work area</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>TimelineRegionContextMenu</name>
+    <message>
+        <source>Loop playback in region</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear region</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>TimelineReplaceClipDialog</name>
     <message>
         <source>Replace with…</source>
@@ -32132,13 +32158,6 @@ If playback stutters, try another.</source>
     <message>
         <source>No matching media</source>
         <translation>無符合的媒體</translation>
-    </message>
-</context>
-<context>
-    <name>TimelineSeekStrip</name>
-    <message>
-        <source>Click or drag to seek</source>
-        <translation>單擊或拖動以跳轉</translation>
     </message>
 </context>
 <context>

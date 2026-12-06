@@ -5760,6 +5760,14 @@
         <translation>Đã xóa vùng làm việc</translation>
     </message>
     <message>
+        <source>Set work area</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Work area set</source>
+        <translation type="unfinished">Đã đặt vùng làm việc</translation>
+    </message>
+    <message>
         <source>Add bookmark</source>
         <translation>Thêm dấu trang</translation>
     </message>
@@ -32116,6 +32124,24 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
     </message>
 </context>
 <context>
+    <name>TimelineRegionBar</name>
+    <message>
+        <source>Click to seek, drag on the ruler to draw a new work area</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>TimelineRegionContextMenu</name>
+    <message>
+        <source>Loop playback in region</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear region</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>TimelineReplaceClipDialog</name>
     <message>
         <source>Replace with…</source>
@@ -32132,13 +32158,6 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
     <message>
         <source>No matching media</source>
         <translation>Không có phương tiện phù hợp</translation>
-    </message>
-</context>
-<context>
-    <name>TimelineSeekStrip</name>
-    <message>
-        <source>Click or drag to seek</source>
-        <translation>Nhấp hoặc kéo để tua</translation>
     </message>
 </context>
 <context>

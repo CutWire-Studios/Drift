@@ -5767,6 +5767,14 @@
         <translation>কাজের এলাকা সাফ করা হয়েছে</translation>
     </message>
     <message>
+        <source>Set work area</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Work area set</source>
+        <translation type="unfinished">কাজের অংশ নির্ধারণ করা হয়েছে</translation>
+    </message>
+    <message>
         <source>Add bookmark</source>
         <translation>বুকমার্ক যোগ করুন</translation>
     </message>
@@ -32235,6 +32243,24 @@ If playback stutters, try another.</source>
     </message>
 </context>
 <context>
+    <name>TimelineRegionBar</name>
+    <message>
+        <source>Click to seek, drag on the ruler to draw a new work area</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>TimelineRegionContextMenu</name>
+    <message>
+        <source>Loop playback in region</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear region</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>TimelineReplaceClipDialog</name>
     <message>
         <source>Replace with…</source>
@@ -32251,13 +32277,6 @@ If playback stutters, try another.</source>
     <message>
         <source>No matching media</source>
         <translation>কোনো মেলানো মিডিয়া নেই</translation>
-    </message>
-</context>
-<context>
-    <name>TimelineSeekStrip</name>
-    <message>
-        <source>Click or drag to seek</source>
-        <translation>খুঁজতে ক্লিক করুন বা টেনে আনুন</translation>
     </message>
 </context>
 <context>

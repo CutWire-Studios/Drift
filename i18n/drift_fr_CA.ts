@@ -5771,6 +5771,14 @@
         <translation>Zone de travail effacée</translation>
     </message>
     <message>
+        <source>Set work area</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Work area set</source>
+        <translation type="unfinished">Zone de travail définie</translation>
+    </message>
+    <message>
         <source>Add bookmark</source>
         <translation>Ajouter un repère</translation>
     </message>
@@ -32238,6 +32246,24 @@ En cas de saccades à la lecture, essayez un autre mode.</translation>
     </message>
 </context>
 <context>
+    <name>TimelineRegionBar</name>
+    <message>
+        <source>Click to seek, drag on the ruler to draw a new work area</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>TimelineRegionContextMenu</name>
+    <message>
+        <source>Loop playback in region</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear region</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>TimelineReplaceClipDialog</name>
     <message>
         <source>Replace with…</source>
@@ -32254,13 +32280,6 @@ En cas de saccades à la lecture, essayez un autre mode.</translation>
     <message>
         <source>No matching media</source>
         <translation>Aucun média correspondant</translation>
-    </message>
-</context>
-<context>
-    <name>TimelineSeekStrip</name>
-    <message>
-        <source>Click or drag to seek</source>
-        <translation>Cliquez ou faites glisser pour avancer</translation>
     </message>
 </context>
 <context>

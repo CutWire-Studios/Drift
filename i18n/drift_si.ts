@@ -5767,6 +5767,14 @@
         <translation>වැඩ කලාපය හිස් කරන ලදී</translation>
     </message>
     <message>
+        <source>Set work area</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Work area set</source>
+        <translation type="unfinished">වැඩ ප්‍රදේශය සකසන ලදී</translation>
+    </message>
+    <message>
         <source>Add bookmark</source>
         <translation>පොත් සලකුණක් එක් කරන්න</translation>
     </message>
@@ -32235,6 +32243,24 @@ If playback stutters, try another.</source>
     </message>
 </context>
 <context>
+    <name>TimelineRegionBar</name>
+    <message>
+        <source>Click to seek, drag on the ruler to draw a new work area</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>TimelineRegionContextMenu</name>
+    <message>
+        <source>Loop playback in region</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear region</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>TimelineReplaceClipDialog</name>
     <message>
         <source>Replace with…</source>
@@ -32251,13 +32277,6 @@ If playback stutters, try another.</source>
     <message>
         <source>No matching media</source>
         <translation>ගැළපෙන මාධ්‍ය නැත</translation>
-    </message>
-</context>
-<context>
-    <name>TimelineSeekStrip</name>
-    <message>
-        <source>Click or drag to seek</source>
-        <translation>සොයාබැලීමට ක්ලික් කරන්න හෝ අදින්න</translation>
     </message>
 </context>
 <context>
