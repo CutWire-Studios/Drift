@@ -358,6 +358,7 @@ private slots:
     void proceduralCatalog();
     void inspectVector();
     void inspectModel3d();
+    void maskDetail();
 
 private:
     void expectGolden(const QString &name, const QJsonValue &value);
@@ -634,6 +635,37 @@ void McpGoldenTest::inspectModel3d()
     expectGolden(QStringLiteral("inspect_model3d_glb"),
                  m_fixture->dispatcher.applyOne(QStringLiteral("inspect_model3d"),
                                                 {{QStringLiteral("path"), kTestData + QStringLiteral("/cube.glb")}}));
+}
+
+// A freeform mask with a keyed feather, on a fixture of its own so these edits stay out of the
+// goldens above. The vertices arrive as {x, y, inX, ...} objects, the shape the inspector sends.
+void McpGoldenTest::maskDetail()
+{
+    GoldenFixture fixture;
+    const QString error = fixture.build();
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+
+    drift::mcp::McpDispatcher &d = fixture.dispatcher;
+    const QString clip = QStringLiteral("clip-adjustment-mask");
+    QJsonArray points;
+    const double corners[][2] = {{0.2, 0.2}, {0.8, 0.2}, {0.8, 0.8}, {0.2, 0.8}};
+    for (const auto &corner : corners) {
+        points.append(QJsonObject{{QStringLiteral("x"), corner[0]}, {QStringLiteral("y"), corner[1]},
+                                  {QStringLiteral("inX"), 0.0}, {QStringLiteral("inY"), 0.0},
+                                  {QStringLiteral("outX"), 0.0}, {QStringLiteral("outY"), 0.0},
+                                  {QStringLiteral("mode"), QStringLiteral("corner")}});
+    }
+    d.applyOne(QStringLiteral("set_mask"),
+               {{QStringLiteral("clip"), clip},
+                {QStringLiteral("mask"), QJsonObject{{QStringLiteral("shape"), QStringLiteral("freeform")},
+                                                     {QStringLiteral("points"), points}}}});
+    d.applyOne(QStringLiteral("set_keyframe"), {{QStringLiteral("clip"), clip}, {QStringLiteral("prop"), QStringLiteral("mask.feather")},
+                                                {QStringLiteral("at"), 1.0}, {QStringLiteral("value"), 4.0}});
+
+    const QJsonObject reply = d.inspect({{QStringLiteral("clip"), clip}, {QStringLiteral("verbose"), true}});
+    const QJsonObject row = reply.value(QStringLiteral("tracks")).toArray().at(0).toObject()
+                                .value(QStringLiteral("items")).toArray().at(0).toObject();
+    expectGolden(QStringLiteral("mask_freeform_verbose"), row.value(QStringLiteral("mask")));
 }
 
 int main(int argc, char **argv)
