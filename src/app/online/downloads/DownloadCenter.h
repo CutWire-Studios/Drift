@@ -123,7 +123,8 @@ public:
     void upsert(const Job &job);
     bool contains(const QString &id) const { return m_jobs.contains(id); }
     Job job(const QString &id) const;
-    DownloadJob jobView(const QString &id) const;
+    // The row for this id, or one with an empty id when there is no such job.
+    Q_INVOKABLE DownloadJob jobView(const QString &id) const;
     void registerHandler(const QString &kind, Handler cancel, Handler retry);
 
     Q_INVOKABLE void cancel(const QString &id);

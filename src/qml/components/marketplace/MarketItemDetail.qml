@@ -41,7 +41,7 @@ Rectangle {
         return item.id ? MarketInstall.installState(item, variantId) : "none"
     }
     readonly property bool installing: installState === "installing"
-    readonly property var job: {
+    readonly property downloadJob job: {
         void Downloads.revision
         const jobs = Downloads.jobs
         const ids = [item.source + "/" + item.id, "sfx:" + item.id, "drift-asset:" + item.id]
@@ -49,7 +49,7 @@ Rectangle {
             if (ids.indexOf(jobs[i].id) >= 0 || (item.source === "drift-assets" && jobs[i].id.indexOf("drift-asset:" + item.id) === 0))
                 return jobs[i]
         }
-        return ({})
+        return Downloads.jobView("")
     }
     readonly property string failureText: {
         if (installState !== "failed")
