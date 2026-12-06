@@ -340,6 +340,8 @@ private slots:
     void effectCatalog();
     void transitions();
     void bookmarks();
+    void useAsMask_data();
+    void useAsMask();
 
 private:
     void expectGolden(const QString &name, const QJsonValue &value);
@@ -466,6 +468,35 @@ void McpGoldenTest::bookmarks()
 {
     expectGolden(QStringLiteral("bookmarks"),
                  m_fixture->dispatcher.inspect({{QStringLiteral("detail"), true}}).value(QStringLiteral("bookmarks")));
+}
+
+// use_as_mask reports the ids it creates; they are UUIDs, so each run gets different ones. Replace
+// them in order of appearance so the golden is the reply's shape and its refusal or success.
+void McpGoldenTest::useAsMask_data()
+{
+    QTest::addColumn<QString>("clip");
+    QTest::newRow("image") << QStringLiteral("clip-image");
+    QTest::newRow("audio") << QStringLiteral("clip-audio");
+    QTest::newRow("composite") << QStringLiteral("clip-composite");
+}
+
+void McpGoldenTest::useAsMask()
+{
+    QFETCH(QString, clip);
+    const QJsonObject reply = m_fixture->dispatcher.applyOne(QStringLiteral("use_as_mask"),
+                                                             {{QStringLiteral("clips"), QJsonArray{clip}}});
+    QString text = QString::fromUtf8(compact(reply));
+    static const QRegularExpression uuid(
+        QStringLiteral("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"));
+    QHash<QString, QString> ids;
+    for (auto match = uuid.globalMatch(text); match.hasNext();) {
+        const QString id = match.next().captured();
+        if (!ids.contains(id))
+            ids.insert(id, QStringLiteral("id-%1").arg(ids.size() + 1));
+    }
+    for (auto it = ids.constBegin(); it != ids.constEnd(); ++it)
+        text.replace(it.key(), it.value());
+    expectGolden(QStringLiteral("use_as_mask_") + clip.mid(5), QJsonDocument::fromJson(text.toUtf8()).object());
 }
 
 int main(int argc, char **argv)
