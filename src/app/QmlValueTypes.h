@@ -21,6 +21,7 @@
 #include "app/qmldata/EasingViews.h"
 #include "app/editor/GuideViews.h"
 #include "app/editor/EffectCatalogViews.h"
+#include "app/editor/TextCatalogViews.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -580,4 +581,60 @@ struct UserEffectPresetQml
     QML_FOREIGN(UserEffectPreset)
     QML_VALUE_TYPE(userEffectPreset)
     QML_STRUCTURED_VALUE
+};
+
+struct TextParamSpecViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::TextParamSpecView)
+    QML_VALUE_TYPE(textParamSpecView)
+};
+
+struct TextLookViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::TextLookView)
+    QML_VALUE_TYPE(textLookView)
+};
+
+struct TextEffectViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::TextEffectView)
+    QML_VALUE_TYPE(textEffectView)
+};
+
+struct TextGradientStopViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::TextGradientStopView)
+    QML_VALUE_TYPE(textGradientStopView)
+};
+
+struct TextGradientPresetViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::TextGradientPresetView)
+    QML_VALUE_TYPE(textGradientPresetView)
+};
+
+struct TitleTemplateFieldViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::TitleTemplateFieldView)
+    QML_VALUE_TYPE(titleTemplateFieldView)
+};
+
+struct TitleTemplateViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::TitleTemplateView)
+    QML_VALUE_TYPE(titleTemplateView)
+};
+
+struct ClipAnimationKindViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::ClipAnimationKindView)
+    QML_VALUE_TYPE(clipAnimationKindView)
 };

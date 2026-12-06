@@ -28,6 +28,7 @@
 #include "core/text/TextPresetStore.h"
 #include "core/text/TextStyle.h"
 #include "core/text/TextLook.h"
+#include "app/editor/TextCatalogViews.h"
 #include "app/mcp/tools/McpEffectAuthoring.h"
 #include "app/mcp/tools/McpProceduralAuthoring.h"
 #include "app/mcp/tools/McpProjectFolder.h"
@@ -392,6 +393,45 @@ QVariantList subtitleCuesFromJson(const QJsonArray &cues)
             {QStringLiteral("end"), jsonNumber(cue.value(QStringLiteral("end")), 0)},
             {QStringLiteral("text"), cue.value(QStringLiteral("text")).toString()},
         });
+    }
+    return out;
+}
+
+// The keys the old map builders left out of a spec row: unit and group when empty, the scalar range
+// off scalars and the enum values off enums. The default goes out as "default".
+QVariantList paramSpecsJson(const QList<drift::TextParamSpecView> &specs)
+{
+    const QString scalar = drift::textAnimParamTypeToString(drift::TextAnimParamSpec::Type::Scalar);
+    const QString enumType = drift::textAnimParamTypeToString(drift::TextAnimParamSpec::Type::Enum);
+    QVariantList out;
+    for (const drift::TextParamSpecView &spec : specs) {
+        QVariantMap m = gadgetToVariant(spec).toMap();
+        const QVariant defaultValue = m.take(QStringLiteral("defaultValue"));
+        m.insert(QStringLiteral("default"), defaultValue);
+        if (spec.unit.isEmpty())
+            m.remove(QStringLiteral("unit"));
+        if (spec.group.isEmpty())
+            m.remove(QStringLiteral("group"));
+        if (spec.type != scalar) {
+            m.remove(QStringLiteral("min"));
+            m.remove(QStringLiteral("max"));
+            m.remove(QStringLiteral("step"));
+        }
+        if (spec.type != enumType)
+            m.remove(QStringLiteral("values"));
+        out.append(m);
+    }
+    return out;
+}
+
+template<typename T>
+QJsonArray paramCatalogJson(const QList<T> &rows)
+{
+    QJsonArray out;
+    for (const T &row : rows) {
+        QVariantMap m = gadgetToVariant(row).toMap();
+        m.insert(QStringLiteral("params"), paramSpecsJson(row.params));
+        out.append(QJsonObject::fromVariantMap(m));
     }
     return out;
 }
@@ -2245,10 +2285,10 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
 
     if (tool == QLatin1String("list_title_templates")) {
         QJsonArray templates;
-        for (const QVariant &v : m_controller->titleTemplates()) {
-            QVariantMap m = v.toMap();
-            m.remove(QStringLiteral("elements"));
-            templates.append(QJsonObject::fromVariantMap(m));
+        for (const drift::TitleTemplateView &tpl : m_controller->titleTemplates()) {
+            QJsonObject row = gadgetToJson(tpl);
+            row.remove(QStringLiteral("elements"));
+            templates.append(row);
         }
         return ok({{QStringLiteral("templates"), templates}});
     }
@@ -2267,7 +2307,7 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
     }
 
     if (tool == QLatin1String("list_text_looks")) {
-        return ok({{QStringLiteral("looks"), QJsonArray::fromVariantList(m_controller->textLooks())}});
+        return ok({{QStringLiteral("looks"), paramCatalogJson(m_controller->textLooks())}});
     }
 
     if (tool == QLatin1String("apply_text_look")) {
@@ -2674,18 +2714,17 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
     if (tool == QLatin1String("list_gradient_presets")) {
         const QString q = argString(args, QStringLiteral("q"));
         QJsonArray presets;
-        for (const QVariant &v : m_controller->textGradientPresets()) {
-            const QVariantMap m = v.toMap();
-            if (!q.isEmpty() && !m.value(QStringLiteral("id")).toString().contains(q, Qt::CaseInsensitive)
-                && !m.value(QStringLiteral("label")).toString().contains(q, Qt::CaseInsensitive))
+        for (const drift::TextGradientPresetView &preset : m_controller->textGradientPresets()) {
+            if (!q.isEmpty() && !preset.id.contains(q, Qt::CaseInsensitive)
+                && !preset.label.contains(q, Qt::CaseInsensitive))
                 continue;
-            presets.append(QJsonObject::fromVariantMap(m));
+            presets.append(gadgetToJson(preset));
         }
         return ok({{QStringLiteral("presets"), presets}, {QStringLiteral("n"), presets.size()}});
     }
 
     if (tool == QLatin1String("list_text_effects")) {
-        const QJsonArray effects = QJsonArray::fromVariantList(m_controller->textPaintEffects());
+        const QJsonArray effects = paramCatalogJson(m_controller->textPaintEffects());
         return ok({{QStringLiteral("effects"), effects}, {QStringLiteral("n"), effects.size()}});
     }
 

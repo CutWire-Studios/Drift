@@ -8812,12 +8812,12 @@ void EditorStateTest::clipAnimationKindsListsBuiltins()
 {
     AssetLibrary library;
     AppController state(&library);
-    const QVariantList kinds = state.clipAnimationKinds();
+    const QList<drift::ClipAnimationKindView> kinds = state.clipAnimationKinds();
     QCOMPARE(kinds.size(), 10);
-    QCOMPARE(kinds.first().toMap().value(QStringLiteral("id")).toString(), QStringLiteral("slideUp"));
-    QCOMPARE(kinds.last().toMap().value(QStringLiteral("id")).toString(), QStringLiteral("bounce"));
-    for (const QVariant &kind : kinds)
-        QVERIFY(!kind.toMap().value(QStringLiteral("label")).toString().isEmpty());
+    QCOMPARE(kinds.first().id, QStringLiteral("slideUp"));
+    QCOMPARE(kinds.last().id, QStringLiteral("bounce"));
+    for (const drift::ClipAnimationKindView &kind : kinds)
+        QVERIFY(!kind.label.isEmpty());
 }
 
 void EditorStateTest::applyClipAnimationPresetCases()

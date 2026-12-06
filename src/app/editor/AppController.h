@@ -7,6 +7,7 @@
 #include "engine/media/thumbnails/FilmstripTileCache.h"
 #include "engine/media/waveforms/WaveformBlockCache.h"
 #include "app/editor/EffectCatalogViews.h"
+#include "app/editor/TextCatalogViews.h"
 #include "app/editor/TimelineClipsModel.h"
 #include "app/editor/sessions/KeyframePointView.h"
 #include "app/qmldata/EasingViews.h"
@@ -1300,12 +1301,12 @@ public:
     // Where to seek to preview the slot: the window start (In), before the exit (Out), the playhead (Loop).
     Q_INVOKABLE double textAnimationSlotStartSeconds(int trackIndex, int clipIndex, const QString &slot) const;
     // Looks: one-click recipes that rewrite the layer stack from a few params.
-    Q_INVOKABLE QVariantList textLooks() const;
+    Q_INVOKABLE QList<drift::TextLookView> textLooks() const;
     Q_INVOKABLE void applyTextLook(int trackIndex, int clipIndex, const QString &lookId, const QVariantMap &params = {});
     Q_INVOKABLE void setTextLookParam(int trackIndex, int clipIndex, const QString &key, const QVariant &value);
     Q_INVOKABLE void previewSetTextLookParam(int trackIndex, int clipIndex, const QString &key, const QVariant &value);
-    Q_INVOKABLE QVariantList textPaintEffects() const;
-    Q_INVOKABLE QVariantList textGradientPresets() const;
+    Q_INVOKABLE QList<drift::TextEffectView> textPaintEffects() const;
+    Q_INVOKABLE QList<drift::TextGradientPresetView> textGradientPresets() const;
     // Copies this caption clip's style (not its keyframes) to every other subtitle clip on the
     // track ("track") or in the project ("project"). Returns how many changed; one undo step.
     Q_INVOKABLE int applyTextStyleToCaptions(int trackIndex, int clipIndex, const QString &scope = QStringLiteral("track"));
@@ -1324,7 +1325,7 @@ public:
     Q_INVOKABLE QVariantList userTextPresets() const;
     // Multi-element title and lower-third templates (see core/text/TitleTemplate.h): the catalog with
     // each template's fields and element list, for the assets grid and its thumbnails.
-    Q_INVOKABLE QVariantList titleTemplates() const;
+    Q_INVOKABLE QList<drift::TitleTemplateView> titleTemplates() const;
     // Places the template's text and shape clips at atSeconds (< 0: the playhead), each on a free
     // track above the video, loosely linked. `texts` maps field keys to replacement text. One undo
     // step. Returns {clips, start, duration, text_clip} or {error, message}.
@@ -1622,7 +1623,7 @@ public:
     Q_INVOKABLE void setClipAnimation(int trackIndex, int clipIndex, const QString &which,
                                       const QVariantMap &patch);
     // [{id, label}] for every animation kind the pickers offer, in menu order. "none" is not in it.
-    Q_INVOKABLE QVariantList clipAnimationKinds() const;
+    Q_INVOKABLE QList<drift::ClipAnimationKindView> clipAnimationKinds() const;
     // which: "animIn" | "animOut" | "both". kind: "none" (clears animation and fade), "fade"
     // (animation cleared, fade kept or 0.5 s) or an animation id (fade follows it when the edge
     // had none). One undo step.

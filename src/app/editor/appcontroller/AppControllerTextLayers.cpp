@@ -19,33 +19,25 @@ using namespace drift::appcontroller_detail;
 
 namespace {
 
-QVariantMap paramSpecToMap(const drift::TextAnimParamSpec &spec)
+drift::TextParamSpecView paramSpecToView(const drift::TextAnimParamSpec &spec)
 {
-    QVariantMap m{
-        {QStringLiteral("id"), spec.id},
-        {QStringLiteral("label"), spec.label},
-        {QStringLiteral("type"), drift::textAnimParamTypeToString(spec.type)},
-        {QStringLiteral("default"), slotValueToVariant(spec.defaultValue)},
-    };
-    if (!spec.unit.isEmpty())
-        m.insert(QStringLiteral("unit"), spec.unit);
-    if (!spec.group.isEmpty())
-        m.insert(QStringLiteral("group"), spec.group);
-    if (spec.type == drift::TextAnimParamSpec::Type::Scalar) {
-        m.insert(QStringLiteral("min"), spec.min);
-        m.insert(QStringLiteral("max"), spec.max);
-        m.insert(QStringLiteral("step"), spec.step);
-    }
-    if (spec.type == drift::TextAnimParamSpec::Type::Enum)
-        m.insert(QStringLiteral("values"), spec.enumValues);
-    return m;
+    return {spec.id,
+            spec.label,
+            drift::textAnimParamTypeToString(spec.type),
+            spec.unit,
+            spec.group,
+            slotValueToVariant(spec.defaultValue),
+            spec.min,
+            spec.max,
+            spec.step,
+            spec.enumValues};
 }
 
-QVariantList paramSpecsToList(const QList<drift::TextAnimParamSpec> &specs)
+QList<drift::TextParamSpecView> paramSpecsToList(const QList<drift::TextAnimParamSpec> &specs)
 {
-    QVariantList out;
+    QList<drift::TextParamSpecView> out;
     for (const drift::TextAnimParamSpec &spec : specs)
-        out.append(paramSpecToMap(spec));
+        out.append(paramSpecToView(spec));
     return out;
 }
 } // namespace
@@ -393,14 +385,11 @@ double AppController::textAnimationSlotStartSeconds(int trackIndex, int clipInde
     return drift::usToSeconds(start);
 }
 
-QVariantList AppController::textLooks() const
+QList<drift::TextLookView> AppController::textLooks() const
 {
-    QVariantList out;
-    for (const drift::TextLook &look : drift::textLooks()) {
-        out.append(QVariantMap{{QStringLiteral("id"), look.id},
-                               {QStringLiteral("label"), look.label},
-                               {QStringLiteral("params"), paramSpecsToList(look.params)}});
-    }
+    QList<drift::TextLookView> out;
+    for (const drift::TextLook &look : drift::textLooks())
+        out.append({look.id, look.label, paramSpecsToList(look.params)});
     return out;
 }
 
@@ -452,29 +441,23 @@ void AppController::previewSetTextLookParam(int trackIndex, int clipIndex, const
     emitPreviewEdit(trackIndex, clipIndex, {QStringLiteral("textLook.%1").arg(key)});
 }
 
-QVariantList AppController::textPaintEffects() const
+QList<drift::TextEffectView> AppController::textPaintEffects() const
 {
-    QVariantList out;
-    for (const drift::TextEffectSpec &spec : drift::textShaderEffectSpecs()) {
-        out.append(QVariantMap{{QStringLiteral("id"), spec.id},
-                               {QStringLiteral("label"), spec.label},
-                               {QStringLiteral("params"), paramSpecsToList(spec.params)}});
-    }
+    QList<drift::TextEffectView> out;
+    for (const drift::TextEffectSpec &spec : drift::textShaderEffectSpecs())
+        out.append({spec.id, spec.label, paramSpecsToList(spec.params)});
     return out;
 }
 
-QVariantList AppController::textGradientPresets() const
+QList<drift::TextGradientPresetView> AppController::textGradientPresets() const
 {
-    QVariantList out;
+    QList<drift::TextGradientPresetView> out;
     for (const drift::TextGradientPreset &preset : drift::textGradientPresets()) {
-        QVariantList stops;
+        QList<drift::TextGradientStopView> stops;
         for (const drift::TextGradientStop &stop : preset.gradient.stops)
-            stops.append(QVariantMap{{QStringLiteral("pos"), stop.pos}, {QStringLiteral("color"), stop.color.name(QColor::HexArgb)}});
-        out.append(QVariantMap{{QStringLiteral("id"), preset.id},
-                               {QStringLiteral("label"), preset.label},
-                               {QStringLiteral("kind"), drift::textGradientKindToString(preset.gradient.kind)},
-                               {QStringLiteral("angle"), preset.gradient.angle},
-                               {QStringLiteral("stops"), stops}});
+            stops.append({stop.pos, stop.color.name(QColor::HexArgb)});
+        out.append({preset.id, preset.label, drift::textGradientKindToString(preset.gradient.kind), preset.gradient.angle,
+                    stops});
     }
     return out;
 }

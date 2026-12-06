@@ -385,6 +385,7 @@ qt_add_executable(tst_mcp
     ../src/app/editor/appcontroller/AppControllerEffects.cpp
     ../src/app/editor/appcontroller/AppControllerTracks.cpp
     ../src/app/editor/appcontroller/AppControllerTitleTemplates.cpp
+    ../src/app/editor/TextCatalogViews.h
     ../src/app/editor/keymap/Keymap.h
     ../src/app/editor/keymap/Keymap.cpp
     ../src/app/editor/keymap/KeymapCatalog.h

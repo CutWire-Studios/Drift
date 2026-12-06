@@ -2145,25 +2145,14 @@ void AppController::setClipAnimation(int trackIndex, int clipIndex, const QStrin
     finishEdit(tr("Clip animation updated"));
 }
 
-QVariantList AppController::clipAnimationKinds() const
+QList<drift::ClipAnimationKindView> AppController::clipAnimationKinds() const
 {
-    QVariantList out;
-    for (const drift::ClipAnimationKindInfo &info : drift::clipAnimationKinds()) {
-        out.append(QVariantMap{
-            {QStringLiteral("id"), info.id},
-            {QStringLiteral("label"), QCoreApplication::translate("ClipAnimation", info.label)},
-            {QStringLiteral("directions"), QStringList{QStringLiteral("in"), QStringLiteral("out")}},
-        });
-    }
-    for (const AnimationPresetEntry &entry : animationCatalog()) {
-        out.append(QVariantMap{
-            {QStringLiteral("id"), entry.meta.id},
-            {QStringLiteral("label"), entry.meta.displayName},
-            {QStringLiteral("category"), entry.meta.category},
-            {QStringLiteral("directions"), entry.directions},
-            {QStringLiteral("package"), true},
-        });
-    }
+    QList<drift::ClipAnimationKindView> out;
+    for (const drift::ClipAnimationKindInfo &info : drift::clipAnimationKinds())
+        out.append({info.id, QCoreApplication::translate("ClipAnimation", info.label), {},
+                    {QStringLiteral("in"), QStringLiteral("out")}, false});
+    for (const AnimationPresetEntry &entry : animationCatalog())
+        out.append({entry.meta.id, entry.meta.displayName, entry.meta.category, entry.directions, true});
     return out;
 }
 
