@@ -1345,6 +1345,7 @@ endif()
 
 add_library(driftsurfaces STATIC
     src/app/surfaces/ControlSurfaceManager.h
+    src/app/surfaces/SurfaceGadgets.h
     src/app/surfaces/ControlSurfaceManager.cpp
     src/app/surfaces/FaderScale.h
     src/app/surfaces/SurfaceTargets.h

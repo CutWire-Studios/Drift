@@ -8,7 +8,7 @@
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTimer>
-#include <QVariantList>
+#include "app/surfaces/SurfaceGadgets.h"
 
 #include <map>
 #include <memory>
@@ -26,7 +26,7 @@ class PhoneRemoteServer : public QObject {
     // Rows of "0" and "1" for the QR code of the pairing link.
     Q_PROPERTY(QStringList pairingQr READ pairingQr NOTIFY changed FINAL)
     // [{id, name, connected}]
-    Q_PROPERTY(QVariantList phones READ phones NOTIFY changed FINAL)
+    Q_PROPERTY(QList<drift::PhoneEntry> phones READ phones NOTIFY changed FINAL)
     Q_PROPERTY(QString error READ error NOTIFY changed FINAL)
 
 public:
@@ -37,7 +37,7 @@ public:
     bool pairing() const { return !m_token.isEmpty() && QDateTime::currentSecsSinceEpoch() < m_tokenExpires; }
     QString pairingCode() const;
     QStringList pairingQr() const;
-    QVariantList phones() const;
+    QList<drift::PhoneEntry> phones() const;
     QString error() const { return m_error; }
     quint16 port() const { return m_server.serverPort(); }
 

@@ -150,9 +150,9 @@ private slots:
 
         // The phone's controls bind to the default targets.
         QString deviceId;
-        for (const QVariant &d : manager.devices()) {
-            if (d.toMap().value("id").toString().startsWith("phone:"))
-                deviceId = d.toMap().value("id").toString();
+        for (const drift::SurfaceDeviceEntry &d : manager.devices()) {
+            if (d.id.startsWith("phone:"))
+                deviceId = d.id;
         }
         QVERIFY(!deviceId.isEmpty());
 
@@ -167,8 +167,7 @@ private slots:
 
         // Feedback: the target moved, the phone is told.
         t.values["mixer.volume.1"] = 0.9;
-        QTRY_VERIFY(client.values().contains("fader1"));
-        QTRY_COMPARE(client.values().value("fader1").toDouble(), 0.9);
+        QTRY_COMPARE(client.valueOr("fader1", -1.0), 0.9);
         QTRY_COMPARE(client.playhead(), 1.5);
 
         // A paired phone reconnects with its key and no token.

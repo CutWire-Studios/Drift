@@ -70,6 +70,9 @@
 #include "ui/theme/ThemeManager.h"
 #include "ui/color/CurvePlot.h"
 #include "app/editor/ExportGadgets.h"
+#include "app/editor/AudioDeviceGadgets.h"
+#include "app/platform/Gamepad.h"
+#include "app/surfaces/SurfaceGadgets.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -2001,4 +2004,60 @@ struct MicrophoneDeviceQml
     Q_GADGET
     QML_FOREIGN(drift::MicrophoneDevice)
     QML_VALUE_TYPE(microphoneDevice)
+};
+
+struct SurfaceDeviceControlQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::SurfaceDeviceControl)
+    QML_VALUE_TYPE(surfaceDeviceControl)
+};
+
+struct SurfaceDeviceEntryQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::SurfaceDeviceEntry)
+    QML_VALUE_TYPE(surfaceDeviceEntry)
+};
+
+struct SurfaceBindingEntryQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::SurfaceBindingEntry)
+    QML_VALUE_TYPE(surfaceBindingEntry)
+};
+
+struct SurfaceTargetEntryQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::SurfaceTargetEntry)
+    QML_VALUE_TYPE(surfaceTargetEntry)
+};
+
+struct MidiProtocolEntryQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::MidiProtocolEntry)
+    QML_VALUE_TYPE(midiProtocolEntry)
+};
+
+struct MidiPortEntryQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::MidiPortEntry)
+    QML_VALUE_TYPE(midiPortEntry)
+};
+
+struct PhoneEntryQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::PhoneEntry)
+    QML_VALUE_TYPE(phoneEntry)
+};
+
+struct GamepadDeviceQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::GamepadDevice)
+    QML_VALUE_TYPE(gamepadDevice)
 };

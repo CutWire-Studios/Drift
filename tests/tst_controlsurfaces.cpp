@@ -205,9 +205,9 @@ private slots:
         QCOMPARE(learned.count(), 1);
         QVERIFY(m.learnTarget().isEmpty());
         QVERIFY(t.sets.isEmpty());
-        const QVariantList b = m.bindings("dev");
+        const QList<drift::SurfaceBindingEntry> b = m.bindings("dev");
         QCOMPARE(b.size(), 1);
-        QCOMPARE(b.first().toMap().value("target").toString(), QString("vol"));
+        QCOMPARE(b.first().target, QString("vol"));
         m.removeBinding("dev", "fader");
         QCOMPARE(m.bindings("dev").size(), 0);
     }
@@ -226,7 +226,7 @@ private slots:
         }
         ControlSurfaceManager reloaded(&t);
         QCOMPARE(reloaded.bindings("dev").size(), 2);
-        QVERIFY(reloaded.bindings("dev").first().toMap().value("invert").toBool());
+        QVERIFY(reloaded.bindings("dev").first().invert);
 
         ControlSurfaceManager other(&t);
         other.registerDevice(device("other"));

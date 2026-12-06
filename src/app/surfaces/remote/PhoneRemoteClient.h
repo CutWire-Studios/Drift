@@ -1,11 +1,11 @@
 #pragma once
 
 #include "app/surfaces/remote/RemoteProtocol.h"
+#include "app/qmldata/KeyValueEntry.h"
 
 #include <QObject>
 #include <QTcpSocket>
 #include <QTimer>
-#include <QVariantMap>
 
 namespace drift {
 
@@ -20,7 +20,7 @@ class PhoneRemoteClient : public QObject {
     Q_PROPERTY(QString error READ error NOTIFY stateChanged FINAL)
     Q_PROPERTY(bool playing READ playing NOTIFY transportChanged FINAL)
     Q_PROPERTY(double playhead READ playhead NOTIFY transportChanged FINAL)
-    Q_PROPERTY(QVariantMap values READ values NOTIFY valuesChanged FINAL)
+    Q_PROPERTY(QList<drift::KeyValueEntry> values READ values NOTIFY valuesChanged FINAL)
     Q_PROPERTY(QStringList labels READ labels NOTIFY labelsChanged FINAL)
     Q_PROPERTY(bool gyroAvailable READ gyroAvailable CONSTANT FINAL)
     Q_PROPERTY(bool gyro READ gyro WRITE setGyro NOTIFY gyroChanged FINAL)
@@ -35,7 +35,9 @@ public:
     QString error() const { return m_error; }
     bool playing() const { return m_playing; }
     double playhead() const { return m_playhead; }
-    QVariantMap values() const { return m_values; }
+    QList<drift::KeyValueEntry> values() const { return m_values; }
+    // The last value the desktop reported for a control, or `fallback` before it has reported one.
+    Q_INVOKABLE double valueOr(const QString &control, double fallback) const;
     QStringList labels() const { return m_labels; }
     bool gyroAvailable() const;
     bool gyro() const { return m_gyro; }
@@ -78,7 +80,7 @@ private:
     QString m_key;
     QString m_hostName;
     QString m_error;
-    QVariantMap m_values;
+    QList<drift::KeyValueEntry> m_values;
     QStringList m_labels;
     bool m_playing = false;
     double m_playhead = 0.0;
