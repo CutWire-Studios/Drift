@@ -1244,12 +1244,12 @@ drift::AssetDropPlan AppController::dropAsset(const QString &kind, const QString
     return plan;
 }
 
-QVariantMap AppController::cameraStateAtPlayhead() const
+CameraState AppController::cameraStateAtPlayhead() const
 {
     return cameraStateAt(drift::usToSeconds(m_playheadUs));
 }
 
-QVariantMap AppController::cameraStateAt(double seconds, int trackIndex, int clipIndex) const
+CameraState AppController::cameraStateAt(double seconds, int trackIndex, int clipIndex) const
 {
     const QList<drift::Track> &tracks = m_project.tracks();
     const drift::TimeUs timeUs = drift::secondsToUs(seconds);
@@ -1273,31 +1273,31 @@ QVariantMap AppController::cameraStateAt(double seconds, int trackIndex, int cli
         }
     }
     if (!found)
-        return QVariantMap{{QStringLiteral("active"), false}};
+        return {};
     const QSizeF project(m_project.width(), m_project.height());
     const drift::SceneCamera3d camera = drift::sceneCameraFromClip(*found, timeUs, 1.0, project);
     const QVector3D eye = drift::sceneCameraEye(camera);
-    return QVariantMap{
-        {QStringLiteral("active"), true},
-        {QStringLiteral("track"), trackIndex},
-        {QStringLiteral("clip"), clipIndex},
-        {QStringLiteral("start"), drift::usToSeconds(found->timelineStart)},
-        {QStringLiteral("dur"), drift::usToSeconds(found->timelineDuration)},
-        {QStringLiteral("x"), camera.positionX},
-        {QStringLiteral("y"), camera.positionY},
-        {QStringLiteral("z"), camera.positionZ},
-        {QStringLiteral("rotationX"), camera.rotationX},
-        {QStringLiteral("rotationY"), camera.rotationY},
-        {QStringLiteral("rotation"), camera.rotationZ},
-        {QStringLiteral("aim"), camera.aimAtTarget},
-        {QStringLiteral("poiX"), camera.targetX},
-        {QStringLiteral("poiY"), camera.targetY},
-        {QStringLiteral("poiZ"), camera.targetZ},
-        {QStringLiteral("zoom"), camera.zoom},
-        {QStringLiteral("focalLength"), drift::focalLengthFromZoom(camera.zoom, project.height())},
-        {QStringLiteral("fov"), drift::fovFromZoom(camera.zoom, project.height())},
-        {QStringLiteral("eye"), QVariantList{eye.x(), eye.y(), eye.z()}},
-    };
+    CameraState state;
+    state.active = true;
+    state.track = trackIndex;
+    state.clip = clipIndex;
+    state.start = drift::usToSeconds(found->timelineStart);
+    state.dur = drift::usToSeconds(found->timelineDuration);
+    state.x = camera.positionX;
+    state.y = camera.positionY;
+    state.z = camera.positionZ;
+    state.rotationX = camera.rotationX;
+    state.rotationY = camera.rotationY;
+    state.rotation = camera.rotationZ;
+    state.aim = camera.aimAtTarget;
+    state.poiX = camera.targetX;
+    state.poiY = camera.targetY;
+    state.poiZ = camera.targetZ;
+    state.zoom = camera.zoom;
+    state.focalLength = drift::focalLengthFromZoom(camera.zoom, project.height());
+    state.fov = drift::fovFromZoom(camera.zoom, project.height());
+    state.eye = {double(eye.x()), double(eye.y()), double(eye.z())};
+    return state;
 }
 
 double AppController::cameraZoomFromFocalLength(double millimetres) const
@@ -1325,20 +1325,20 @@ void AppController::setCameraAimAtTarget(int trackIndex, int clipIndex, bool ena
 
 namespace {
 
-drift::SceneCamera3d cameraFromMoveState(const QVariantMap &state)
+drift::SceneCamera3d cameraFromMoveState(const CameraState &state)
 {
     drift::SceneCamera3d camera;
-    camera.positionX = state.value(QStringLiteral("x")).toDouble();
-    camera.positionY = state.value(QStringLiteral("y")).toDouble();
-    camera.positionZ = state.value(QStringLiteral("z")).toDouble();
-    camera.rotationX = state.value(QStringLiteral("rotationX")).toDouble();
-    camera.rotationY = state.value(QStringLiteral("rotationY")).toDouble();
-    camera.rotationZ = state.value(QStringLiteral("rotation")).toDouble();
-    camera.aimAtTarget = state.value(QStringLiteral("aim")).toBool();
-    camera.targetX = state.value(QStringLiteral("poiX")).toDouble();
-    camera.targetY = state.value(QStringLiteral("poiY")).toDouble();
-    camera.targetZ = state.value(QStringLiteral("poiZ")).toDouble();
-    camera.zoom = state.value(QStringLiteral("zoom")).toDouble();
+    camera.positionX = state.x;
+    camera.positionY = state.y;
+    camera.positionZ = state.z;
+    camera.rotationX = state.rotationX;
+    camera.rotationY = state.rotationY;
+    camera.rotationZ = state.rotation;
+    camera.aimAtTarget = state.aim;
+    camera.targetX = state.poiX;
+    camera.targetY = state.poiY;
+    camera.targetZ = state.poiZ;
+    camera.zoom = state.zoom;
     return camera;
 }
 
@@ -1376,16 +1376,16 @@ QStringList AppController::cameraMoveIds()
             QStringLiteral("orbit_left"),  QStringLiteral("orbit_right")};
 }
 
-QVariantList AppController::cameraMovePresets() const
+QList<CameraMovePreset> AppController::cameraMovePresets() const
 {
     const QStringList labels = {tr("Dolly in"),    tr("Dolly out"),   tr("Push in (zoom)"), tr("Pull out (zoom)"),
                                 tr("Pan left"),    tr("Pan right"),   tr("Tilt up"),        tr("Tilt down"),
                                 tr("Truck left"),  tr("Truck right"), tr("Crane up"),       tr("Crane down"),
                                 tr("Orbit left"),  tr("Orbit right")};
     const QStringList ids = cameraMoveIds();
-    QVariantList out;
+    QList<CameraMovePreset> out;
     for (int i = 0; i < ids.size(); ++i)
-        out.append(QVariantMap{{QStringLiteral("id"), ids.at(i)}, {QStringLiteral("label"), labels.at(i)}});
+        out.append({ids.at(i), labels.at(i)});
     return out;
 }
 
@@ -1393,7 +1393,7 @@ QVariantMap AppController::applyCameraMove(int track, int index, const QString &
                                            const QString &easing, bool hasAmount, double amountArg,
                                            bool hasCentre, const QVector3D &orbitCentre)
 {
-    const QVariantMap state = cameraStateAt(start, track, index);
+    const CameraState state = cameraStateAt(start, track, index);
     auto amountOr = [&](double fallback) { return hasAmount ? amountArg : fallback; };
 
     const drift::SceneCamera3d from = cameraFromMoveState(state);
@@ -1459,19 +1459,19 @@ bool AppController::addCameraMove(const QString &move)
 {
     if (!cameraMoveIds().contains(move))
         return false;
-    QVariantMap state;
+    CameraState state;
     if (isValidClipIndex(m_selectedTrack, m_selectedClip))
         state = cameraStateAt(drift::usToSeconds(m_playheadUs), m_selectedTrack, m_selectedClip);
-    if (!state.value(QStringLiteral("active")).toBool())
+    if (!state.active)
         state = cameraStateAt(drift::usToSeconds(m_playheadUs));
-    if (!state.value(QStringLiteral("active")).toBool()) {
+    if (!state.active) {
         setLastMessage(tr("Select a camera clip first"));
         return false;
     }
-    const int track = state.value(QStringLiteral("track")).toInt();
-    const int index = state.value(QStringLiteral("clip")).toInt();
-    const double clipStart = state.value(QStringLiteral("start")).toDouble();
-    const double clipEnd = clipStart + state.value(QStringLiteral("dur")).toDouble();
+    const int track = state.track;
+    const int index = state.clip;
+    const double clipStart = state.start;
+    const double clipEnd = clipStart + state.dur;
 
     double start = drift::usToSeconds(m_playheadUs);
     double end = start + 2.0;

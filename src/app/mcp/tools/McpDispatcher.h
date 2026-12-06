@@ -157,7 +157,7 @@ private:
     QJsonObject bakeReuseReply(const QString &mode, const QVariantMap &map) const;
     // The camera clip a camera tool acts on: the named one, else the one covering `at`. Fills
     // `state` (cameraStateAt) and returns an error object, or {} on success.
-    QJsonObject resolveCamera(const QJsonObject &args, double at, QVariantMap *state);
+    QJsonObject resolveCamera(const QJsonObject &args, double at, CameraState *state);
     QJsonObject opSplitOnScenes(const QJsonObject &args);
     QJsonObject opGetUiPreferences() const;
     QJsonObject opSetTheme(const QJsonObject &args);

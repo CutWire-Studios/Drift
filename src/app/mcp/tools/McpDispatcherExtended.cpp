@@ -587,19 +587,19 @@ QJsonObject McpDispatcher::opSnapClipsToBeats(const QJsonObject &args)
                {QStringLiteral("n"), moved.size()}});
 }
 
-QJsonObject McpDispatcher::resolveCamera(const QJsonObject &args, double at, QVariantMap *state)
+QJsonObject McpDispatcher::resolveCamera(const QJsonObject &args, double at, CameraState *state)
 {
     if (args.contains(QStringLiteral("clip"))) {
         const ClipRef ref = resolveClip(args);
         if (!ref.valid())
             return clipRefError(args);
         *state = m_controller->cameraStateAt(at, ref.track, ref.clip);
-        if (!state->value(QStringLiteral("active")).toBool())
+        if (!state->active)
             return err("type_mismatch", QStringLiteral("%1 is not a camera clip; add_camera makes one").arg(ref.id));
         return {};
     }
     *state = m_controller->cameraStateAt(at);
-    if (state->value(QStringLiteral("active")).toBool())
+    if (state->active)
         return {};
     if (!m_controller->hasCameraTrack())
         return err("not_found", QStringLiteral("There is no scene camera; call add_camera first"));
@@ -608,20 +608,20 @@ QJsonObject McpDispatcher::resolveCamera(const QJsonObject &args, double at, QVa
 
 namespace {
 
-drift::SceneCamera3d cameraFromState(const QVariantMap &state)
+drift::SceneCamera3d cameraFromState(const CameraState &state)
 {
     drift::SceneCamera3d camera;
-    camera.positionX = state.value(QStringLiteral("x")).toDouble();
-    camera.positionY = state.value(QStringLiteral("y")).toDouble();
-    camera.positionZ = state.value(QStringLiteral("z")).toDouble();
-    camera.rotationX = state.value(QStringLiteral("rotationX")).toDouble();
-    camera.rotationY = state.value(QStringLiteral("rotationY")).toDouble();
-    camera.rotationZ = state.value(QStringLiteral("rotation")).toDouble();
-    camera.aimAtTarget = state.value(QStringLiteral("aim")).toBool();
-    camera.targetX = state.value(QStringLiteral("poiX")).toDouble();
-    camera.targetY = state.value(QStringLiteral("poiY")).toDouble();
-    camera.targetZ = state.value(QStringLiteral("poiZ")).toDouble();
-    camera.zoom = state.value(QStringLiteral("zoom")).toDouble();
+    camera.positionX = state.x;
+    camera.positionY = state.y;
+    camera.positionZ = state.z;
+    camera.rotationX = state.rotationX;
+    camera.rotationY = state.rotationY;
+    camera.rotationZ = state.rotation;
+    camera.aimAtTarget = state.aim;
+    camera.targetX = state.poiX;
+    camera.targetY = state.poiY;
+    camera.targetZ = state.poiZ;
+    camera.zoom = state.zoom;
     return camera;
 }
 
@@ -652,18 +652,18 @@ QJsonObject McpDispatcher::opGetCameraState(const QJsonObject &args)
 {
     const double at = args.contains(QStringLiteral("at")) ? jsonNumber(args.value(QStringLiteral("at")), 0)
                                                           : m_controller->playheadSeconds();
-    QVariantMap state;
+    CameraState state;
     if (args.contains(QStringLiteral("clip"))) {
         if (const QJsonObject bad = resolveCamera(args, at, &state); !bad.isEmpty())
             return bad;
     } else {
         state = m_controller->cameraStateAt(at);
     }
-    if (!state.value(QStringLiteral("active")).toBool())
+    if (!state.active)
         return ok({{QStringLiteral("active"), false}, {QStringLiteral("at"), at}});
     const drift::SceneCamera3d camera = cameraFromState(state);
-    const int track = state.value(QStringLiteral("track")).toInt();
-    const int index = state.value(QStringLiteral("clip")).toInt();
+    const int track = state.track;
+    const int index = state.clip;
     return ok({{QStringLiteral("active"), true},
                {QStringLiteral("at"), at},
                {QStringLiteral("clip"), m_controller->mcp()->clipId(track, index)},
@@ -677,18 +677,18 @@ QJsonObject McpDispatcher::opGetCameraState(const QJsonObject &args)
                {QStringLiteral("aimAtTarget"), camera.aimAtTarget},
                {QStringLiteral("poi"), QJsonArray{camera.targetX, camera.targetY, camera.targetZ}},
                {QStringLiteral("zoom"), camera.zoom},
-               {QStringLiteral("focalLength"), state.value(QStringLiteral("focalLength")).toDouble()},
-               {QStringLiteral("fov"), state.value(QStringLiteral("fov")).toDouble()},
+               {QStringLiteral("focalLength"), state.focalLength},
+               {QStringLiteral("fov"), state.fov},
                {QStringLiteral("eye"), eyeArray(camera)}});
 }
 
 QJsonObject McpDispatcher::opResetCamera(const QJsonObject &args)
 {
-    QVariantMap state;
+    CameraState state;
     if (const QJsonObject bad = resolveCamera(args, m_controller->playheadSeconds(), &state); !bad.isEmpty())
         return bad;
-    const int track = state.value(QStringLiteral("track")).toInt();
-    const int index = state.value(QStringLiteral("clip")).toInt();
+    const int track = state.track;
+    const int index = state.clip;
     if (!m_controller->preview()->resetSceneCamera(track, index))
         return err("failed", QStringLiteral("Could not reset the camera"));
     return ok({{QStringLiteral("clip"), m_controller->mcp()->clipId(track, index)}});
@@ -700,11 +700,11 @@ QJsonObject McpDispatcher::opCameraLookAt(const QJsonObject &args)
         return err("bad_args", QStringLiteral("target required: a clip id or {x,y,z}"));
     const double at = args.contains(QStringLiteral("at")) ? jsonNumber(args.value(QStringLiteral("at")), 0)
                                                           : m_controller->playheadSeconds();
-    QVariantMap state;
+    CameraState state;
     if (const QJsonObject bad = resolveCamera(args, at, &state); !bad.isEmpty())
         return bad;
-    const int track = state.value(QStringLiteral("track")).toInt();
-    const int index = state.value(QStringLiteral("clip")).toInt();
+    const int track = state.track;
+    const int index = state.clip;
 
     QVector3D target;
     const QJsonValue targetValue = args.value(QStringLiteral("target"));
@@ -771,7 +771,7 @@ QJsonObject McpDispatcher::opCameraLookAt(const QJsonObject &args)
         m_controller->setClipKeyframe(track, index, prop, at, value);
     m_controller->mcp()->endBatch(QStringLiteral("Camera look at"), true);
 
-    const QVariantMap after = m_controller->cameraStateAt(at, track, index);
+    const CameraState after = m_controller->cameraStateAt(at, track, index);
     const drift::SceneCamera3d result = cameraFromState(after);
     return ok({{QStringLiteral("clip"), m_controller->mcp()->clipId(track, index)},
                {QStringLiteral("at"), at},
@@ -804,13 +804,13 @@ QJsonObject McpDispatcher::opCameraMove(const QJsonObject &args)
     if (easing != QLatin1String("ease") && easing != QLatin1String("linear"))
         return err("bad_args", QStringLiteral("easing must be ease or linear"));
 
-    QVariantMap state;
+    CameraState state;
     if (const QJsonObject bad = resolveCamera(args, start, &state); !bad.isEmpty())
         return bad;
-    const int track = state.value(QStringLiteral("track")).toInt();
-    const int index = state.value(QStringLiteral("clip")).toInt();
-    const double clipStart = state.value(QStringLiteral("start")).toDouble();
-    const double clipEnd = clipStart + state.value(QStringLiteral("dur")).toDouble();
+    const int track = state.track;
+    const int index = state.clip;
+    const double clipStart = state.start;
+    const double clipEnd = clipStart + state.dur;
     if (start < clipStart - 1e-6 || end > clipEnd + 1e-6)
         return err("bad_args", QStringLiteral("start..end must fall inside the camera clip (%1..%2 s)")
                                    .arg(clipStart).arg(clipEnd));

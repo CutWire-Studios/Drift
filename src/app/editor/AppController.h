@@ -14,6 +14,7 @@
 #include "app/editor/AssetDropViews.h"
 #include "app/editor/WaveformChannelPeaks.h"
 #include "app/editor/LoudnessOutcome.h"
+#include "app/editor/CameraState.h"
 #include "app/editor/TimelineClipsModel.h"
 #include "app/editor/sessions/KeyframePointView.h"
 #include "app/qmldata/EasingViews.h"
@@ -992,17 +993,17 @@ public:
     // The scene camera as the preview's camera overlay needs it: {active, track, clip} plus the
     // camera values (eye, rotation, point of interest, zoom), all at the playhead. Taken once when a drag starts, so the drag solves from a
     // fixed starting point instead of accumulating its own rounding.
-    Q_INVOKABLE QVariantMap cameraStateAtPlayhead() const;
+    Q_INVOKABLE CameraState cameraStateAtPlayhead() const;
     // The same at any time. With trackIndex >= 0 it reads that camera clip even when it does not
     // cover `seconds` (its keys clamp to the clip's ends); otherwise the camera covering `seconds`.
     // Adds start/dur (the clip's span, seconds) and eye:[x,y,z], the viewpoint in world px.
-    QVariantMap cameraStateAt(double seconds, int trackIndex = -1, int clipIndex = -1) const;
+    CameraState cameraStateAt(double seconds, int trackIndex = -1, int clipIndex = -1) const;
     Q_INVOKABLE double cameraZoomFromFocalLength(double millimetres) const;
     Q_INVOKABLE double cameraZoomFromFov(double degrees) const;
     Q_INVOKABLE void setCameraAimAtTarget(int trackIndex, int clipIndex, bool enabled);
     static QStringList cameraMoveIds();
     // The named moves as {id, label}, in the order the add-camera-move menu lists them.
-    Q_INVOKABLE QVariantList cameraMovePresets() const;
+    Q_INVOKABLE QList<CameraMovePreset> cameraMovePresets() const;
     // Keys the named move on a camera clip over start..end (timeline seconds, inside the clip), as one
     // undo step. amount <= 0 or !hasAmount takes the move's own default; centre (x,y,z) is the orbit
     // pivot, the canvas centre when !hasCentre. Returns {props, from, to}, or {error} when nothing was written.

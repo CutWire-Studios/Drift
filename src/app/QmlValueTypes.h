@@ -66,6 +66,7 @@
 #include "playback/PlaybackEngine.h"
 #include "playback/stats/PlaybackDiagnostics.h"
 #include "app/color/ColorController.h"
+#include "app/editor/CameraState.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -1861,4 +1862,18 @@ struct ColorFinishingParamQml
     Q_GADGET
     QML_FOREIGN(ColorFinishingParam)
     QML_VALUE_TYPE(colorFinishingParam)
+};
+
+struct CameraStateQml
+{
+    Q_GADGET
+    QML_FOREIGN(CameraState)
+    QML_VALUE_TYPE(cameraState)
+};
+
+struct CameraMovePresetQml
+{
+    Q_GADGET
+    QML_FOREIGN(CameraMovePreset)
+    QML_VALUE_TYPE(cameraMovePreset)
 };

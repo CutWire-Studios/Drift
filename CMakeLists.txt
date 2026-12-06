@@ -1577,6 +1577,7 @@ target_sources(driftapp PRIVATE
     src/app/editor/WaveformChannelPeaks.h
     src/app/editor/AppController.cpp
     src/app/editor/TextCatalogViews.h
+    src/app/editor/CameraState.h
     src/app/editor/appcontroller/AppControllerInternal.h
     src/app/editor/appcontroller/AppControllerClipModel.cpp
     src/app/editor/appcontroller/AppControllerInternal.cpp

@@ -931,10 +931,10 @@ void PreviewController::orbit(double dxDeg, double dyDeg)
 void PreviewController::fly(double turnRightDeg, double turnUpDeg, double forward, double right, double up)
 {
     if (m_editor.view.lookThrough) {
-        const QVariantMap state = m_app.cameraStateAtPlayhead();
-        const int trackIndex = state.value(QStringLiteral("track")).toInt();
-        const int clipIndex = state.value(QStringLiteral("clip")).toInt();
-        if (state.value(QStringLiteral("active")).toBool() && m_app.isValidClipIndex(trackIndex, clipIndex)
+        const CameraState state = m_app.cameraStateAtPlayhead();
+        const int trackIndex = state.track;
+        const int clipIndex = state.clip;
+        if (state.active && m_app.isValidClipIndex(trackIndex, clipIndex)
             && drift::isCameraClip(m_app.m_project.tracks().at(trackIndex).clips.at(clipIndex))) {
             flyCamera(trackIndex, clipIndex, turnRightDeg, turnUpDeg, forward, right, up);
             return;
@@ -1015,10 +1015,10 @@ bool PreviewController::navigateCamera(const std::function<drift::EditorView3d(c
 {
     if (!m_editor.view.lookThrough || !m_lockCameraToView)
         return false;
-    const QVariantMap state = m_app.cameraStateAtPlayhead();
-    const int trackIndex = state.value(QStringLiteral("track")).toInt();
-    const int clipIndex = state.value(QStringLiteral("clip")).toInt();
-    if (!state.value(QStringLiteral("active")).toBool() || !m_app.isValidClipIndex(trackIndex, clipIndex)
+    const CameraState state = m_app.cameraStateAtPlayhead();
+    const int trackIndex = state.track;
+    const int clipIndex = state.clip;
+    if (!state.active || !m_app.isValidClipIndex(trackIndex, clipIndex)
         || !drift::isCameraClip(m_app.m_project.tracks().at(trackIndex).clips.at(clipIndex)))
         return false;
     const drift::Clip &clip = m_app.m_project.tracks().at(trackIndex).clips.at(clipIndex);
@@ -1031,10 +1031,10 @@ bool PreviewController::navigateCamera(const std::function<drift::EditorView3d(c
 
 bool PreviewController::alignCameraToView()
 {
-    const QVariantMap state = m_app.cameraStateAtPlayhead();
-    const int trackIndex = state.value(QStringLiteral("track")).toInt();
-    const int clipIndex = state.value(QStringLiteral("clip")).toInt();
-    if (!state.value(QStringLiteral("active")).toBool() || !m_app.isValidClipIndex(trackIndex, clipIndex)
+    const CameraState state = m_app.cameraStateAtPlayhead();
+    const int trackIndex = state.track;
+    const int clipIndex = state.clip;
+    if (!state.active || !m_app.isValidClipIndex(trackIndex, clipIndex)
         || !drift::isCameraClip(m_app.m_project.tracks().at(trackIndex).clips.at(clipIndex)))
         return false;
     if (m_editor.view.lookThrough)
@@ -1123,10 +1123,10 @@ void PreviewController::startRecording()
     int clipIndex = -1;
     bool camera = false;
     if (m_editor.view.lookThrough) {
-        const QVariantMap state = m_app.cameraStateAtPlayhead();
-        trackIndex = state.value(QStringLiteral("track")).toInt();
-        clipIndex = state.value(QStringLiteral("clip")).toInt();
-        camera = state.value(QStringLiteral("active")).toBool() && m_app.isValidClipIndex(trackIndex, clipIndex)
+        const CameraState state = m_app.cameraStateAtPlayhead();
+        trackIndex = state.track;
+        clipIndex = state.clip;
+        camera = state.active && m_app.isValidClipIndex(trackIndex, clipIndex)
                  && drift::isCameraClip(m_app.m_project.tracks().at(trackIndex).clips.at(clipIndex));
     }
     if (!camera) {
@@ -1462,8 +1462,8 @@ PreviewBox PreviewController::cameraBox(int viewport) const
 {
     if (viewport != kEditorViewport)
         return {};
-    const QVariantMap state = m_app.cameraStateAtPlayhead();
-    if (!state.value(QStringLiteral("active")).toBool())
+    const CameraState state = m_app.cameraStateAtPlayhead();
+    if (!state.active)
         return {};
     const drift::SceneCamera3d camera = sceneCamera();
     const QVector3D eye = drift::sceneCameraEye(camera);
@@ -2695,11 +2695,11 @@ PreviewBox PreviewController::trackerFrameOf(int trackIndex, int clipIndex) cons
 bool PreviewController::resetSceneCamera(int trackIndex, int clipIndex)
 {
     if (trackIndex < 0) {
-        const QVariantMap state = m_app.cameraStateAtPlayhead();
-        if (!state.value(QStringLiteral("active")).toBool())
+        const CameraState state = m_app.cameraStateAtPlayhead();
+        if (!state.active)
             return false;
-        trackIndex = state.value(QStringLiteral("track")).toInt();
-        clipIndex = state.value(QStringLiteral("clip")).toInt();
+        trackIndex = state.track;
+        clipIndex = state.clip;
     }
     if (!m_app.isValidClipIndex(trackIndex, clipIndex)
         || !drift::isCameraClip(m_app.m_project.tracks().at(trackIndex).clips.at(clipIndex)))

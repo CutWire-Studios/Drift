@@ -1189,7 +1189,7 @@ void EditorStateTest::cameraGizmoMovesAndTurnsTheEye()
     state.project()->setResolution(1000, 1000);
 
     // No camera, or the 2D view: nothing to put a gizmo on.
-    QVERIFY(!state.cameraStateAtPlayhead().value(QStringLiteral("active")).toBool());
+    QVERIFY(!state.cameraStateAtPlayhead().active);
     state.addCameraTrack();
     state.setPlayheadSeconds(0.0);
     QVERIFY(state.preview()->cameraBox(0).kind.isEmpty());
