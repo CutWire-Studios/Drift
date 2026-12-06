@@ -2648,7 +2648,7 @@ protected:
     QSet<QString> clipIdsWithPartners(const QList<QPair<int, int>> &pairs) const;
     // Returns the new sequence's id.
     QString moveClipsToNewSequence(const QSet<QString> &ids, drift::TimeUs startUs);
-    bool compositeAssetPlaceable(const QVariantMap &asset) const;
+    bool compositeAssetPlaceable(const drift::AssetView &asset) const;
     void finishFlatten(const QString &clipId, const QString &sequenceId, const QString &path,
                        const QString &name, drift::TimeUs srcInUs, drift::TimeUs durationUs);
 

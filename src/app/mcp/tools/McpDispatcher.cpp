@@ -597,7 +597,7 @@ int McpDispatcher::resolveAsset(const QJsonValue &value) const
         return -1;
     if (value.isDouble()) {
         const int index = value.toInt(-1);
-        return lib->assetAt(index).isEmpty() ? -1 : index;
+        return lib->assetAt(index).id.isEmpty() ? -1 : index;
     }
     const QString key = value.toString().trimmed();
     if (key.isEmpty())
@@ -605,14 +605,14 @@ int McpDispatcher::resolveAsset(const QJsonValue &value) const
     bool asInt = false;
     const int numeric = key.toInt(&asInt);
     if (asInt && !key.contains(QLatin1Char('-'))) {
-        if (!lib->assetAt(numeric).isEmpty())
+        if (!lib->assetAt(numeric).id.isEmpty())
             return numeric;
     }
     const int byId = lib->indexOfId(key);
     if (byId >= 0)
         return byId;
     for (int i = 0; i < lib->count(); ++i) {
-        if (lib->assetAt(i).value(QStringLiteral("name")).toString().compare(key, Qt::CaseInsensitive) == 0)
+        if (lib->assetAt(i).name.compare(key, Qt::CaseInsensitive) == 0)
             return i;
     }
     return -1;
@@ -1448,13 +1448,13 @@ QJsonObject McpDispatcher::waitImport(const QStringList &ids)
         if (lib->isImportPending(id))
             anyTimeout = true;
         const int index = lib->indexOfId(id);
-        const QVariantMap a = lib->assetAt(index);
+        const drift::AssetView a = lib->assetAt(index);
         assets.append(QJsonObject{
             {QStringLiteral("id"), id},
             {QStringLiteral("index"), index},
-            {QStringLiteral("name"), a.value(QStringLiteral("name")).toString()},
-            {QStringLiteral("kind"), a.value(QStringLiteral("kind")).toString()},
-            {QStringLiteral("dur"), a.value(QStringLiteral("durationSeconds")).toDouble()},
+            {QStringLiteral("name"), a.name},
+            {QStringLiteral("kind"), a.kind},
+            {QStringLiteral("dur"), a.durationSeconds},
             {QStringLiteral("pending"), lib->isImportPending(id)},
         });
     }
@@ -1615,22 +1615,22 @@ QJsonObject McpDispatcher::opListAssets(const QJsonObject &args) const
     QJsonArray assets;
     if (lib) {
         for (int i = 0; i < lib->count(); ++i) {
-            const QVariantMap a = lib->assetAt(i);
+            const drift::AssetView a = lib->assetAt(i);
             QJsonObject row{
                 {QStringLiteral("index"), i},
-                {QStringLiteral("id"), a.value(QStringLiteral("id")).toString()},
-                {QStringLiteral("name"), a.value(QStringLiteral("name")).toString()},
-                {QStringLiteral("kind"), a.value(QStringLiteral("kind")).toString()},
-                {QStringLiteral("dur"), a.value(QStringLiteral("durationSeconds")).toDouble()},
-                {QStringLiteral("w"), a.value(QStringLiteral("width")).toInt()},
-                {QStringLiteral("h"), a.value(QStringLiteral("height")).toInt()},
-                {QStringLiteral("folderId"), a.value(QStringLiteral("folderId")).toString()},
+                {QStringLiteral("id"), a.id},
+                {QStringLiteral("name"), a.name},
+                {QStringLiteral("kind"), a.kind},
+                {QStringLiteral("dur"), a.durationSeconds},
+                {QStringLiteral("w"), a.width},
+                {QStringLiteral("h"), a.height},
+                {QStringLiteral("folderId"), a.folderId},
             };
             // Videos only: none, queued, building, ready or linked.
-            if (const QString proxy = lib->proxyState(a.value(QStringLiteral("id")).toString()); !proxy.isEmpty())
+            if (const QString proxy = lib->proxyState(a.id); !proxy.isEmpty())
                 row.insert(QStringLiteral("proxy"), proxy);
             if (usage) {
-                const QString id = a.value(QStringLiteral("id")).toString();
+                const QString id = a.id;
                 row.insert(QStringLiteral("clips"), counts.value(id));
                 // Assets made from this one (a stabilized render): it is in use with no clips.
                 if (const int made = derived.value(id); made > 0)

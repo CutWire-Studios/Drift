@@ -1408,19 +1408,18 @@ void probeModel3dSource(drift::Model3dSource &source)
     source.animation = qBound(0, source.animation, qMax(0, source.animations.size() - 1));
 }
 
-bool assetHasTrim(const QVariantMap &asset)
+bool assetHasTrim(const drift::AssetView &asset)
 {
-    return asset.value(QStringLiteral("trimInSeconds"), 0.0).toDouble() > 0.0
-           || asset.value(QStringLiteral("trimOutSeconds"), -1.0).toDouble() >= 0.0;
+    return asset.trimInSeconds > 0.0 || asset.trimOutSeconds >= 0.0;
 }
 
-drift::TimeUs trimmedClipDurationUs(const QVariantMap &asset, drift::TimeUs fullDurationUs)
+drift::TimeUs trimmedClipDurationUs(const drift::AssetView &asset, drift::TimeUs fullDurationUs)
 {
     if (!assetHasTrim(asset))
         return fullDurationUs;
     const drift::TimeUs trimIn = qBound<drift::TimeUs>(
-        0, drift::secondsToUs(asset.value(QStringLiteral("trimInSeconds"), 0.0).toDouble()), fullDurationUs);
-    const double trimOutSeconds = asset.value(QStringLiteral("trimOutSeconds"), -1.0).toDouble();
+        0, drift::secondsToUs(asset.trimInSeconds), fullDurationUs);
+    const double trimOutSeconds = asset.trimOutSeconds;
     const drift::TimeUs trimOut =
         trimOutSeconds < 0.0
             ? fullDurationUs
@@ -1428,18 +1427,18 @@ drift::TimeUs trimmedClipDurationUs(const QVariantMap &asset, drift::TimeUs full
     return trimOut - trimIn;
 }
 
-void applyAssetLayout(drift::Clip &clip, const QVariantMap &asset, int canvasW, int canvasH)
+void applyAssetLayout(drift::Clip &clip, const drift::AssetView &asset, int canvasW, int canvasH)
 {
-    int mediaW = asset.value(QStringLiteral("width")).toInt();
-    int mediaH = asset.value(QStringLiteral("height")).toInt();
+    int mediaW = asset.width;
+    int mediaH = asset.height;
     // "effectiveRotation" folds in any bin-preview override over the probed rotationDegrees
     // (AssetLibrary::assetAt). The clip carries the bin's correction as its own from here on, so
     // its orientation stays put even if the bin asset's override changes later.
-    const int rotation = asset.value(QStringLiteral("effectiveRotation")).toInt();
+    const int rotation = asset.effectiveRotation;
     if (rotation == 90 || rotation == 270)
         std::swap(mediaW, mediaH);
     if (clip.type == drift::ClipType::Video || clip.type == drift::ClipType::Image) {
-        clip.sourceFrame = asset.value(QStringLiteral("sourceFrame"), QRectF(0, 0, 1, 1)).toRectF();
+        clip.sourceFrame = asset.sourceFrame;
         if (mediaW > 0 && mediaH > 0) {
             mediaW = qMax(1, qRound(mediaW * clip.sourceFrame.width()));
             mediaH = qMax(1, qRound(mediaH * clip.sourceFrame.height()));
@@ -1449,16 +1448,14 @@ void applyAssetLayout(drift::Clip &clip, const QVariantMap &asset, int canvasW, 
         placeModelClipLayout(clip, canvasW, canvasH);
     else
         fitClipLayoutToCanvas(clip, mediaW, mediaH, canvasW, canvasH);
-    clip.rotationCorrection = asset.value(QStringLiteral("rotationCorrection")).toInt();
+    clip.rotationCorrection = asset.rotationCorrection;
 
     // A bin-preview trim is non-destructive (AssetLibrary::setAssetTrim never touches the file),
     // so a freshly placed clip has to start at that saved range itself rather than the caller's
     // default full-source srcIn/srcOut — the same idea as the rotation bake-in just above.
     if (assetHasTrim(asset)) {
-        const drift::TimeUs durationUs =
-            drift::secondsToUs(asset.value(QStringLiteral("durationSeconds")).toDouble());
-        const drift::TimeUs trimIn = qBound<drift::TimeUs>(
-            0, drift::secondsToUs(asset.value(QStringLiteral("trimInSeconds"), 0.0).toDouble()), durationUs);
+        const drift::TimeUs durationUs = drift::secondsToUs(asset.durationSeconds);
+        const drift::TimeUs trimIn = qBound<drift::TimeUs>(0, drift::secondsToUs(asset.trimInSeconds), durationUs);
         clip.timelineDuration = trimmedClipDurationUs(asset, durationUs);
         clip.srcIn = trimIn;
         clip.srcOut = trimIn + clip.timelineDuration;

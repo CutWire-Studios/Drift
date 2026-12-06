@@ -1210,7 +1210,7 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         AssetLibrary *lib = m_controller->assetLibrary();
         QHash<QString, int> counts;
         for (int i = 0; lib && i < lib->count(); ++i)
-            ++counts[lib->assetAt(i).value(QStringLiteral("folderId")).toString()];
+            ++counts[lib->assetAt(i).folderId];
         QJsonArray out;
         for (int i = 0; i < folders->count(); ++i) {
             const drift::BinFolder f = folders->folderAt(i);
@@ -1285,7 +1285,7 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         QStringList assets;
         QJsonArray inUse;
         for (int i = 0; lib && i < lib->count(); ++i) {
-            if (!subtree.contains(lib->assetAt(i).value(QStringLiteral("folderId")).toString()))
+            if (!subtree.contains(lib->assetAt(i).folderId))
                 continue;
             assets.append(lib->assetIdAt(i));
             if (m_controller->clipCountForAsset(i) > 0)
@@ -2898,8 +2898,8 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
             return err("not_found", QStringLiteral("No such asset"));
         const int degrees = jsonInt(args.value(QStringLiteral("degrees")), 0);
         const bool changed = m_controller->setAssetRotation(index, degrees);
-        const QVariantMap asset = m_controller->assetLibrary()->assetAt(index);
-        return ok({{QStringLiteral("asset"), asset.value(QStringLiteral("id")).toString()},
+        const drift::AssetView asset = m_controller->assetLibrary()->assetAt(index);
+        return ok({{QStringLiteral("asset"), asset.id},
                    {QStringLiteral("index"), index}, {QStringLiteral("degrees"), degrees},
                    {QStringLiteral("changed"), changed}});
     }

@@ -135,7 +135,7 @@ EditorWindow {
         // the probe lands; this guards the case where it never does, and the audio-first case,
         // where there are no dimensions to infer from at all.
         const asset = AssetLibrary.assetAt(assetIndex)
-        if (!asset || !(asset.width > 0) || !(asset.height > 0))
+        if (asset.id === "" || !(asset.width > 0) || !(asset.height > 0))
             return false
         const setup = EditorState.suggestedProjectSetupForAsset(assetIndex)
         if (!setup || !setup.width || !setup.height)
@@ -213,7 +213,7 @@ EditorWindow {
                     return
                 const index = AssetLibrary.count - added
                 const asset = AssetLibrary.assetAt(index)
-                const kind = asset ? asset.kind : ""
+                const kind = asset.kind
                 if (mode === "crop" ? kind === "audio" : kind === "image") {
                     Toasts.info(mode === "crop" ? qsTr("Pick a video or image to crop.")
                                                 : qsTr("Pick a video or audio file to trim."))
@@ -319,7 +319,7 @@ EditorWindow {
         case "toVideo":
             window.beginQuickEdit(null, function(index) {
                 const asset = AssetLibrary.assetAt(index)
-                if (asset && asset.kind === "image") {
+                if (asset.kind === "image") {
                     window._stillSeconds = 5
                     stillDurationDialog.open()
                 } else {

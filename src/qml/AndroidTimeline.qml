@@ -728,7 +728,7 @@ Item {
 
     function assetDurationSeconds(assetIndex) {
         const asset = AssetLibrary.assetAt(assetIndex)
-        if (!asset)
+        if (asset.id === "")
             return 5.0
         if (asset.kind === "image" || !(asset.durationSeconds > 0))
             return 5.0

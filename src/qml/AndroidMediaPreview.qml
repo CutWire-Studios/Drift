@@ -88,7 +88,7 @@ Item {
 
     function openFor(index) {
         const asset = AssetLibrary.assetAt(index)
-        if (!asset || Object.keys(asset).length === 0) {
+        if (asset.id === "") {
             root.closed()
             return
         }
@@ -104,14 +104,10 @@ Item {
         root.sourceWidth = asset.width || 0
         root.sourceHeight = asset.height || 0
         root.rotationDegrees = asset.rotationDegrees || 0
-        root.rotationOverride = (asset.rotationOverride === undefined || asset.rotationOverride === null)
-                                 ? -1 : asset.rotationOverride
-        root.effectiveRotation = (asset.effectiveRotation === undefined || asset.effectiveRotation === null)
-                                  ? root.rotationDegrees : asset.effectiveRotation
+        root.rotationOverride = asset.rotationOverride
+        root.effectiveRotation = asset.effectiveRotation
         root.persistedInSeconds = asset.trimInSeconds || 0
-        root.persistedOutSeconds = (asset.trimOutSeconds === undefined || asset.trimOutSeconds === null
-                                     || asset.trimOutSeconds < 0)
-                                    ? root.durationSeconds : asset.trimOutSeconds
+        root.persistedOutSeconds = asset.trimOutSeconds < 0 ? root.durationSeconds : asset.trimOutSeconds
         root.mode = "trim"
         resetEdits()
         const frame = asset.sourceFrame
@@ -166,10 +162,8 @@ Item {
     // Picks up a rotation change from wherever it came from (the button above, or an undo) and
     // reopens the preview session at the same spot so the decoder applies it.
     function applyRotationFromAsset(asset) {
-        const nextOverride = (asset.rotationOverride === undefined || asset.rotationOverride === null)
-                              ? -1 : asset.rotationOverride
-        const next = (asset.effectiveRotation === undefined || asset.effectiveRotation === null)
-                      ? root.rotationDegrees : asset.effectiveRotation
+        const nextOverride = asset.rotationOverride
+        const next = asset.effectiveRotation
         if (nextOverride === root.rotationOverride && next === root.effectiveRotation)
             return
         const wasPlaying = EditorState.assetPreview.playing
@@ -277,7 +271,7 @@ Item {
                 return
             root.filmstripPath = AssetLibrary.filmstripAt(root.assetIndex)
             const asset = AssetLibrary.assetAt(root.assetIndex)
-            if (asset && asset.id === root.assetId)
+            if (asset.id === root.assetId)
                 root.applyRotationFromAsset(asset)
         }
     }

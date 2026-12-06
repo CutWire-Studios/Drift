@@ -1559,10 +1559,10 @@ bool AppController::shouldConfigureProjectForAsset(int assetIndex) const
         return false;
     if (!m_assetLibrary)
         return false;
-    const QVariantMap asset = m_assetLibrary->assetAt(assetIndex);
-    if (asset.isEmpty())
+    const drift::AssetView asset = m_assetLibrary->assetAt(assetIndex);
+    if (asset.id.isEmpty())
         return false;
-    const QString kind = asset.value(QStringLiteral("kind")).toString();
+    const QString kind = asset.kind;
     if (kind != QStringLiteral("video") && kind != QStringLiteral("image"))
         return false;
 
@@ -1600,13 +1600,13 @@ QVariantMap AppController::suggestedProjectSetupForAsset(int assetIndex) const
     if (!m_assetLibrary)
         return out;
 
-    const QVariantMap asset = m_assetLibrary->assetAt(assetIndex);
-    if (asset.isEmpty())
+    const drift::AssetView asset = m_assetLibrary->assetAt(assetIndex);
+    if (asset.id.isEmpty())
         return out;
 
-    int w = asset.value(QStringLiteral("width")).toInt();
-    int h = asset.value(QStringLiteral("height")).toInt();
-    const int rotation = asset.value(QStringLiteral("effectiveRotation")).toInt();
+    int w = asset.width;
+    int h = asset.height;
+    const int rotation = asset.effectiveRotation;
     if (rotation == 90 || rotation == 270)
         std::swap(w, h);
     if (w > 0 && h > 0) {
@@ -1624,10 +1624,10 @@ QVariantMap AppController::suggestedProjectSetupForAsset(int assetIndex) const
         else
             out.insert(QStringLiteral("aspect"), QStringLiteral("source"));
     }
-    const double fps = asset.value(QStringLiteral("fps")).toDouble();
+    const double fps = asset.fps;
     if (fps >= 1.0)
         out.insert(QStringLiteral("fps"), qRound(fps));
-    out.insert(QStringLiteral("name"), asset.value(QStringLiteral("name")).toString());
-    out.insert(QStringLiteral("kind"), asset.value(QStringLiteral("kind")).toString());
+    out.insert(QStringLiteral("name"), asset.name);
+    out.insert(QStringLiteral("kind"), asset.kind);
     return out;
 }

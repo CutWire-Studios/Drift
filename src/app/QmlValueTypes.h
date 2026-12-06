@@ -31,6 +31,8 @@
 #include "app/editor/InterchangeController.h"
 #include "app/editor/AppController.h"
 #include "app/editor/PreferencesController.h"
+#include "app/bin/AssetView.h"
+#include "app/bin/ImageSequenceView.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -980,4 +982,18 @@ struct UiLanguageQml
     Q_GADGET
     QML_FOREIGN(drift::UiLanguage)
     QML_VALUE_TYPE(uiLanguage)
+};
+
+struct AssetViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::AssetView)
+    QML_VALUE_TYPE(assetView)
+};
+
+struct ImageSequenceViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::ImageSequenceView)
+    QML_VALUE_TYPE(imageSequenceView)
 };

@@ -3622,7 +3622,7 @@ void EditorStateTest::renameClipAndAsset()
     QCOMPARE(library.count(), 1);
 
     QVERIFY(state.renameAsset(0, QStringLiteral("A-roll")));
-    QCOMPARE(library.assetAt(0).value(QStringLiteral("name")).toString(), QStringLiteral("A-roll"));
+    QCOMPARE(library.assetAt(0).name, QStringLiteral("A-roll"));
     // Existing timeline text clip is untouched.
     QCOMPARE(state.clipAt(0, 0).value(QStringLiteral("name")).toString(), QStringLiteral("Hello"));
 }
@@ -3702,7 +3702,7 @@ void EditorStateTest::importIntoDeletedFolderFallsBackToRoot()
     QCOMPARE(ids.size(), 1);
     const int index = library.indexOfId(ids.first());
     QVERIFY(index >= 0);
-    QCOMPARE(library.assetAt(index).value(QStringLiteral("folderId")).toString(), QString());
+    QCOMPARE(library.assetAt(index).folderId, QString());
 
     // The probe this kicked off runs on a QtConcurrent worker thread that captures `library` by
     // raw pointer. Qt's queued-connection context-object safety only protects the case where the
@@ -3729,13 +3729,12 @@ void EditorStateTest::importImageSequenceAsVideoAsset()
         urls.append(QUrl::fromLocalFile(file));
     }
 
-    const QVariantList found = library.detectImageSequences(urls);
+    const QList<drift::ImageSequenceView> found = library.detectImageSequences(urls);
     QCOMPARE(found.size(), 1);
-    const QVariantMap seq = found.first().toMap();
-    QCOMPARE(seq.value(QStringLiteral("consumedUrls")).value<QList<QUrl>>(), urls);
+    const drift::ImageSequenceView &seq = found.first();
+    QCOMPARE(seq.consumedUrls, urls);
 
-    const QString path = library.imageSequenceImportPath(seq.value(QStringLiteral("pattern")).toString(),
-                                                         seq.value(QStringLiteral("start")).toInt(), 10.0);
+    const QString path = library.imageSequenceImportPath(seq.pattern, seq.start, 10.0);
     QSignalSpy finished(&library, &AssetLibrary::importFinished);
     QVERIFY(library.importUrlsAsync({}, {path}));
     QVERIFY(finished.wait(5000));
@@ -3745,10 +3744,10 @@ void EditorStateTest::importImageSequenceAsVideoAsset()
     const QString id = library.assetIdAt(0);
     QTRY_VERIFY_WITH_TIMEOUT(!library.isImportPending(id), 10000);
     QCOMPARE(library.count(), 1);
-    const QVariantMap asset = library.assetAt(0);
-    QCOMPARE(asset.value(QStringLiteral("name")).toString(), QStringLiteral("f_[0001-0005].png"));
-    QCOMPARE(asset.value(QStringLiteral("kind")).toString(), QStringLiteral("video"));
-    QCOMPARE(asset.value(QStringLiteral("durationSeconds")).toDouble(), 0.5);
+    const drift::AssetView asset = library.assetAt(0);
+    QCOMPARE(asset.name, QStringLiteral("f_[0001-0005].png"));
+    QCOMPARE(asset.kind, QStringLiteral("video"));
+    QCOMPARE(asset.durationSeconds, 0.5);
 }
 
 void EditorStateTest::importUnreadableUrlReportsFailed()
@@ -3836,9 +3835,9 @@ void EditorStateTest::importFolderMirrorsDirectoryTree()
 
     auto folderIdOfAsset = [&](const QString &fileName) {
         for (int i = 0; i < library.count(); ++i) {
-            const QVariantMap asset = library.assetAt(i);
-            if (QFileInfo(asset.value(QStringLiteral("path")).toString()).fileName() == fileName)
-                return asset.value(QStringLiteral("folderId")).toString();
+            const drift::AssetView asset = library.assetAt(i);
+            if (QFileInfo(asset.path).fileName() == fileName)
+                return asset.folderId;
         }
         return QString(QStringLiteral("<not found>"));
     };
@@ -3884,7 +3883,7 @@ void EditorStateTest::importFolderMovesAlreadyImportedMediaIntoMirroredFolder()
     const QStringList preexistingIds = library.importLocalPaths({filePath});
     QCOMPARE(preexistingIds.size(), 1);
     const QString assetId = preexistingIds.first();
-    QCOMPARE(library.assetAt(library.indexOfId(assetId)).value(QStringLiteral("folderId")).toString(),
+    QCOMPARE(library.assetAt(library.indexOfId(assetId)).folderId,
              QString());
 
     QSignalSpy finished(state.bin(), &MediaBinController::folderImportFinished);
@@ -3902,7 +3901,7 @@ void EditorStateTest::importFolderMovesAlreadyImportedMediaIntoMirroredFolder()
             subAId = folder.id;
     }
     QVERIFY(!subAId.isEmpty());
-    QCOMPARE(library.assetAt(library.indexOfId(assetId)).value(QStringLiteral("folderId")).toString(),
+    QCOMPARE(library.assetAt(library.indexOfId(assetId)).folderId,
              subAId);
 
     QTRY_VERIFY_WITH_TIMEOUT(!library.isImportPending(assetId), 5000);
@@ -3993,10 +3992,10 @@ void EditorStateTest::moveAssetToFolderAndUndo()
 
     const QString folderId = state.bin()->createFolder(QStringLiteral("B-Roll"), QString());
     QVERIFY(state.bin()->moveAssetToFolder(0, folderId));
-    QCOMPARE(library.assetAt(0).value(QStringLiteral("folderId")).toString(), folderId);
+    QCOMPARE(library.assetAt(0).folderId, folderId);
 
     state.undo();
-    QCOMPARE(library.assetAt(0).value(QStringLiteral("folderId")).toString(), QString());
+    QCOMPARE(library.assetAt(0).folderId, QString());
 }
 
 void EditorStateTest::moveBinFolderReparentsAndUndo()
@@ -4077,11 +4076,11 @@ void EditorStateTest::deleteBinFolderMovesChildrenAndUndo()
 
     QVERIFY(state.bin()->deleteFolder(childId));
     QCOMPARE(state.bin()->folderModel()->count(), 1);
-    QCOMPARE(library.assetAt(0).value(QStringLiteral("folderId")).toString(), parentId);
+    QCOMPARE(library.assetAt(0).folderId, parentId);
 
     state.undo();
     QCOMPARE(state.bin()->folderModel()->count(), 2);
-    QCOMPARE(library.assetAt(0).value(QStringLiteral("folderId")).toString(), childId);
+    QCOMPARE(library.assetAt(0).folderId, childId);
 }
 
 void EditorStateTest::removeAssetsIsOneUndoStep()
@@ -4106,7 +4105,7 @@ void EditorStateTest::removeAssetsIsOneUndoStep()
     const int removed = state.removeAssets({QStringLiteral("asset-2"), QStringLiteral("asset-0")});
     QCOMPARE(removed, 2);
     QCOMPARE(library.count(), 1);
-    QCOMPARE(library.assetAt(0).value(QStringLiteral("id")).toString(), QStringLiteral("asset-1"));
+    QCOMPARE(library.assetAt(0).id, QStringLiteral("asset-1"));
 
     // One undo step restores both, not one step per asset.
     state.undo();
@@ -4234,12 +4233,12 @@ void EditorStateTest::moveAssetsToFolderIsOneUndoStep()
     const int moved = state.bin()->moveAssetsToFolder(
         {QStringLiteral("asset-0"), QStringLiteral("asset-1")}, folderId);
     QCOMPARE(moved, 2);
-    QCOMPARE(library.assetAt(0).value(QStringLiteral("folderId")).toString(), folderId);
-    QCOMPARE(library.assetAt(1).value(QStringLiteral("folderId")).toString(), folderId);
+    QCOMPARE(library.assetAt(0).folderId, folderId);
+    QCOMPARE(library.assetAt(1).folderId, folderId);
 
     state.undo();
-    QCOMPARE(library.assetAt(0).value(QStringLiteral("folderId")).toString(), QString());
-    QCOMPARE(library.assetAt(1).value(QStringLiteral("folderId")).toString(), QString());
+    QCOMPARE(library.assetAt(0).folderId, QString());
+    QCOMPARE(library.assetAt(1).folderId, QString());
 }
 
 void EditorStateTest::addClipsFromAssetsPlacesThemSequentially()
@@ -4924,10 +4923,10 @@ void EditorStateTest::sourceLabRangeCrudUndoRedo()
     QVERIFY(lab->setAssetRating(1));
     QCOMPARE(library.data(row, AssetLibrary::RatingRole).toInt(), 1);
     // The map the bin's QML filter reads agrees with the roles.
-    const QVariantMap card = library.assetAt(0);
-    QCOMPARE(card.value(QStringLiteral("rating")).toInt(), 1);
-    QCOMPARE(card.value(QStringLiteral("rangeCount")).toInt(), 2);
-    QCOMPARE(card.value(QStringLiteral("favoriteRangeCount")).toInt(), 1);
+    const drift::AssetView card = library.assetAt(0);
+    QCOMPARE(card.rating, 1);
+    QCOMPARE(card.rangeCount, 2);
+    QCOMPARE(card.favoriteRangeCount, 1);
 
     QVERIFY(lab->removeRange(early));
     QCOMPARE(lab->ranges().size(), 1);
@@ -11367,8 +11366,8 @@ void EditorStateTest::replaceSourceRebindsClipsAndClampsTrim()
                             .arg(trackIndex)
                             .arg(clipIndex)
                             .arg(library.count())
-                            .arg(library.assetAt(0).value(QStringLiteral("kind")).toString(),
-                                 library.assetAt(0).value(QStringLiteral("path")).toString())
+                            .arg(library.assetAt(0).kind,
+                                 library.assetAt(0).path)
                             .arg(state.project()->tracks().size())));
 
     drift::Project &project = *state.project();

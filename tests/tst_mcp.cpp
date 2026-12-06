@@ -7799,8 +7799,8 @@ void McpTest::unusedAssetsAreListedAndRemoved()
     // An asset made from another (a stabilized render points at its original) keeps that
     // original in use with no clips: it is reported and kept.
     {
-        const QString spareId = library.assetAt(1).value(QStringLiteral("id")).toString();
-        const QString usedId = library.assetAt(0).value(QStringLiteral("id")).toString();
+        const QString spareId = library.assetAt(1).id;
+        const QString usedId = library.assetAt(0).id;
         drift::MediaAsset *render = state.project()->asset(usedId);
         QVERIFY(render);
         render->generator = QJsonObject{{QStringLiteral("sourceAssetId"), spareId}};
@@ -7828,7 +7828,7 @@ void McpTest::unusedAssetsAreListedAndRemoved()
     QVERIFY2(removed.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(removed).toJson()));
     QCOMPARE(removed.value(QStringLiteral("removed")).toInt(), 1);
     QCOMPARE(library.count(), 1);
-    QCOMPARE(library.assetAt(0).value(QStringLiteral("name")).toString(), QStringLiteral("used.wav"));
+    QCOMPARE(library.assetAt(0).name, QStringLiteral("used.wav"));
 
     // One undo step brings it back; nothing left to remove after that is a no-op.
     state.undo();
@@ -13836,7 +13836,7 @@ void McpTest::rotationOpsRoundTripThroughInspect()
     r = dispatcher.applyOne(QStringLiteral("set_asset_rotation"), {{QStringLiteral("asset"), asset}, {QStringLiteral("degrees"), 180}});
     QVERIFY2(r.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(r).toJson(QJsonDocument::Compact)));
     QVERIFY(r.value(QStringLiteral("changed")).toBool());
-    QCOMPARE(library.assetAt(0).value(QStringLiteral("rotationOverride")).toInt(), 180);
+    QCOMPARE(library.assetAt(0).rotationOverride, 180);
     QVERIFY(!dispatcher.applyOne(QStringLiteral("set_asset_rotation"), {{QStringLiteral("asset"), asset}, {QStringLiteral("degrees"), 180}})
                  .value(QStringLiteral("changed")).toBool());
     QCOMPARE(dispatcher.applyOne(QStringLiteral("set_asset_rotation"), {{QStringLiteral("asset"), QStringLiteral("nope")}, {QStringLiteral("degrees"), 0}})
@@ -13890,9 +13890,9 @@ void McpTest::binFolderOps()
     // Plain delete lifts the children; recursive drops the whole subtree and its assets in one undo step.
     r = call("delete_folder", {{QStringLiteral("folder"), takes}});
     QVERIFY(r.value(QStringLiteral("ok")).toBool());
-    QCOMPARE(library.assetAt(0).value(QStringLiteral("folderId")).toString(), voice);
+    QCOMPARE(library.assetAt(0).folderId, voice);
     QVERIFY(call("undo", {}).value(QStringLiteral("ok")).toBool());
-    QCOMPARE(library.assetAt(0).value(QStringLiteral("folderId")).toString(), takes);
+    QCOMPARE(library.assetAt(0).folderId, takes);
 
     r = call("delete_folder", {{QStringLiteral("folder"), voice}, {QStringLiteral("recursive"), true}});
     QCOMPARE(r.value(QStringLiteral("removedAssets")).toInt(), 2);

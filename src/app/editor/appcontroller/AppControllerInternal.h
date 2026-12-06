@@ -255,15 +255,15 @@ void probeModel3dSource(drift::Model3dSource &source);
 // < 0 alone does not mean "no trim": an in-only trim (start moved, end left alone) stores exactly
 // that, so a bare "is there an out point" check drops it. Shared by every place below that needs
 // to agree on what a trimmed asset's clip duration actually is.
-bool assetHasTrim(const QVariantMap &asset);
+bool assetHasTrim(const drift::AssetView &asset);
 
 // The clip duration a bin-preview trim actually produces out of `fullDurationUs` — needed both by
 // applyAssetLayout (to set srcIn/srcOut) and by placement math (resolveClipStart, the batch
 // cursor) *before* the clip exists for applyAssetLayout to derive it the usual way. One function
 // so every add-from-asset site agrees with applyAssetLayout on what "the duration" means.
-drift::TimeUs trimmedClipDurationUs(const QVariantMap &asset, drift::TimeUs fullDurationUs);
+drift::TimeUs trimmedClipDurationUs(const drift::AssetView &asset, drift::TimeUs fullDurationUs);
 
-void applyAssetLayout(drift::Clip &clip, const QVariantMap &asset, int canvasW, int canvasH);
+void applyAssetLayout(drift::Clip &clip, const drift::AssetView &asset, int canvasW, int canvasH);
 
 // shapeAspect is the catalog's default width/height for the shape being added; a square shape must
 // get a square box, since every shape now simply fills its layout rect.

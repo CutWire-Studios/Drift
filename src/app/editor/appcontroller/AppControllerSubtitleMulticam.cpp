@@ -1079,7 +1079,7 @@ bool AppController::multicamCanSetUp() const
 
     int cameras = 0;
     for (int i = 0; i < m_assetLibrary->count(); ++i) {
-        if (m_assetLibrary->assetAt(i).value(QStringLiteral("kind")).toString()
+        if (m_assetLibrary->assetAt(i).kind
             == QStringLiteral("video")) {
             ++cameras;
         }
@@ -1094,7 +1094,7 @@ void AppController::setUpMulticamFromAssets()
 
     QList<int> cameras;
     for (int i = 0; i < m_assetLibrary->count(); ++i) {
-        if (m_assetLibrary->assetAt(i).value(QStringLiteral("kind")).toString()
+        if (m_assetLibrary->assetAt(i).kind
             == QStringLiteral("video")) {
             cameras.append(i);
         }
@@ -1111,15 +1111,15 @@ void AppController::setUpMulticamFromAssets()
     QList<QPair<int, int>> added;
     for (int n = 0; n < cameras.size(); ++n) {
         const int assetIndex = cameras.at(n);
-        const QVariantMap asset = m_assetLibrary->assetAt(assetIndex);
+        const drift::AssetView asset = m_assetLibrary->assetAt(assetIndex);
         m_assetLibrary->ensureMedia(assetIndex);
 
         drift::Clip clip;
         clip.id = newClipId();
         clip.assetId = m_assetLibrary->assetIdAt(assetIndex);
         clip.type = drift::ClipType::Video;
-        clip.name = asset.value(QStringLiteral("name")).toString();
-        clip.path = asset.value(QStringLiteral("path")).toString();
+        clip.name = asset.name;
+        clip.path = asset.path;
         clip.thumbnailPath = m_assetLibrary->thumbnailAt(assetIndex);
         clip.filmstripPath = m_assetLibrary->filmstripAt(assetIndex);
         clip.timelineStart = 0;

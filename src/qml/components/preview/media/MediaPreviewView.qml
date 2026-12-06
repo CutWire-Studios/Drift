@@ -109,7 +109,7 @@ Item {
 
     function openFor(index) {
         const asset = AssetLibrary.assetAt(index)
-        if (!asset || Object.keys(asset).length === 0)
+        if (asset.id === "")
             return
         EditorState.assetPreview.windowOpen = true
         EditorState.assetPreview.pause()
@@ -130,14 +130,10 @@ Item {
         root.sourceWidth = asset.width || 0
         root.sourceHeight = asset.height || 0
         root.rotationDegrees = asset.rotationDegrees || 0
-        root.rotationOverride = (asset.rotationOverride === undefined || asset.rotationOverride === null)
-                                 ? -1 : asset.rotationOverride
-        root.effectiveRotation = (asset.effectiveRotation === undefined || asset.effectiveRotation === null)
-                                  ? root.rotationDegrees : asset.effectiveRotation
+        root.rotationOverride = asset.rotationOverride
+        root.effectiveRotation = asset.effectiveRotation
         root.persistedInSeconds = asset.trimInSeconds || 0
-        root.persistedOutSeconds = (asset.trimOutSeconds === undefined || asset.trimOutSeconds === null
-                                     || asset.trimOutSeconds < 0)
-                                    ? root.durationSeconds : asset.trimOutSeconds
+        root.persistedOutSeconds = asset.trimOutSeconds < 0 ? root.durationSeconds : asset.trimOutSeconds
         resetEdits()
         root.openedAngle = 0
         const frame = asset.sourceFrame
@@ -390,7 +386,7 @@ Item {
                 return
             root.filmstripPath = AssetLibrary.filmstripAt(root.assetIndex)
             const asset = AssetLibrary.assetAt(root.assetIndex)
-            if (!asset || asset.id !== root.assetId)
+            if (asset.id !== root.assetId)
                 return
             if (asset.rotationOverride === root.rotationOverride
                     && asset.effectiveRotation === root.effectiveRotation)

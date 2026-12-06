@@ -1686,6 +1686,8 @@ target_sources(driftapp PRIVATE
     src/app/jobs/audio/VoiceLibrary.cpp
     src/app/bin/AssetLibrary.h
     src/app/bin/AssetLibrary.cpp
+    src/app/bin/AssetView.h
+    src/app/bin/ImageSequenceView.h
     src/app/bin/BinFolderListModel.h
     src/app/bin/BinFolderListModel.cpp
     src/app/editor/TimelineClipsModel.h

@@ -974,13 +974,13 @@ QJsonObject McpController::inspect(const InspectOptions &options) const
     QJsonArray assets;
     if (m_app->m_assetLibrary) {
         for (int i = 0; i < m_app->m_assetLibrary->count(); ++i) {
-            const QVariantMap a = m_app->m_assetLibrary->assetAt(i);
+            const drift::AssetView a = m_app->m_assetLibrary->assetAt(i);
             assets.append(QJsonObject{
                 {QStringLiteral("index"), i},
-                {QStringLiteral("id"), a.value(QStringLiteral("id")).toString()},
-                {QStringLiteral("name"), a.value(QStringLiteral("name")).toString()},
-                {QStringLiteral("kind"), a.value(QStringLiteral("kind")).toString()},
-                {QStringLiteral("dur"), a.value(QStringLiteral("durationSeconds")).toDouble()},
+                {QStringLiteral("id"), a.id},
+                {QStringLiteral("name"), a.name},
+                {QStringLiteral("kind"), a.kind},
+                {QStringLiteral("dur"), a.durationSeconds},
             });
         }
     }

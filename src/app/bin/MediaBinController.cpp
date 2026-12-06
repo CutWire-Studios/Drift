@@ -393,7 +393,7 @@ void MediaBinController::beginFolderWalk(const QString &path)
                 const int index = m_app->m_assetLibrary->indexOfId(id);
                 if (index < 0)
                     continue;
-                if (m_app->m_assetLibrary->assetAt(index).value(QStringLiteral("folderId")).toString()
+                if (m_app->m_assetLibrary->assetAt(index).folderId
                     != folderId)
                     m_app->m_assetLibrary->moveAssetToFolder(index, folderId);
             }
@@ -528,13 +528,13 @@ bool MediaBinController::exportImage(int assetIndex, const QUrl &url)
     if (!m_app->m_assetLibrary)
         return false;
 
-    const QVariantMap asset = m_app->m_assetLibrary->assetAt(assetIndex);
-    if (asset.value(QStringLiteral("kind")).toString()
+    const drift::AssetView asset = m_app->m_assetLibrary->assetAt(assetIndex);
+    if (asset.kind
         != drift::mediaKindToString(drift::MediaKind::Image)) {
         return false;
     }
 
-    const QString sourcePath = asset.value(QStringLiteral("path")).toString();
+    const QString sourcePath = asset.path;
     if (sourcePath.isEmpty() || !QFileInfo(sourcePath).isFile())
         return false;
 
@@ -600,9 +600,9 @@ bool MediaBinController::saveAs(int assetIndex, const QUrl &url)
     if (!m_app->m_assetLibrary)
         return false;
 
-    const QVariantMap asset = m_app->m_assetLibrary->assetAt(assetIndex);
-    const QString name = asset.value(QStringLiteral("name")).toString();
-    const QString sourcePath = asset.value(QStringLiteral("path")).toString();
+    const drift::AssetView asset = m_app->m_assetLibrary->assetAt(assetIndex);
+    const QString name = asset.name;
+    const QString sourcePath = asset.path;
     if (sourcePath.isEmpty() || !QFileInfo(sourcePath).isFile())
         return false;
 
@@ -669,13 +669,13 @@ bool MediaBinController::saveEdit(int assetIndex, double inSeconds, double outSe
     if (!m_app->m_assetLibrary)
         return false;
 
-    const QVariantMap asset = m_app->m_assetLibrary->assetAt(assetIndex);
-    if (asset.isEmpty())
+    const drift::AssetView asset = m_app->m_assetLibrary->assetAt(assetIndex);
+    if (asset.id.isEmpty())
         return false;
 
-    const QString kind = asset.value(QStringLiteral("kind")).toString();
-    const QString path = asset.value(QStringLiteral("path")).toString();
-    const QString name = asset.value(QStringLiteral("name")).toString();
+    const QString kind = asset.kind;
+    const QString path = asset.path;
+    const QString name = asset.name;
     const QString assetId = m_app->m_assetLibrary->assetIdAt(assetIndex);
     if (path.isEmpty() || assetId.isEmpty() || !QFileInfo(path).isFile()) {
         m_app->setLastMessage(tr("Could not open the media file"), QStringLiteral("error"));
@@ -766,7 +766,7 @@ bool MediaBinController::saveEdit(int assetIndex, double inSeconds, double outSe
     // The crop rectangle above is drawn in the preview against effectiveRotation, so the encoder
     // has to rotate against that same correction — not the file's own tag — or the region it
     // crops will not be the one the user saw and dragged a box around.
-    spec.rotationOverride = asset.value(QStringLiteral("effectiveRotation"), -1).toInt();
+    spec.rotationOverride = asset.effectiveRotation;
 
     startEditJob(assetId, name, spec, false);
     return true;
@@ -1227,9 +1227,9 @@ void MediaBinController::startNextConversion()
     while (!m_conversionQueue.isEmpty() && !m_editing && m_app->m_assetLibrary) {
         const QString assetId = m_conversionQueue.takeFirst();
         const int assetIndex = m_app->m_assetLibrary->indexOfId(assetId);
-        const QVariantMap asset = m_app->m_assetLibrary->assetAt(assetIndex);
-        const QString path = asset.value(QStringLiteral("path")).toString();
-        if (asset.value(QStringLiteral("kind")).toString() != QLatin1String("video")
+        const drift::AssetView asset = m_app->m_assetLibrary->assetAt(assetIndex);
+        const QString path = asset.path;
+        if (asset.kind != QLatin1String("video")
             || !QFileInfo(path).isFile())
             continue;
         const QString outPath = drift::newEditedMediaPath(m_app->m_project.id(), QStringLiteral("video"));
@@ -1245,8 +1245,8 @@ void MediaBinController::startNextConversion()
         spec.kind = QStringLiteral("video");
         spec.conformFrameRate = true;
         // Baked upright the way a crop is, so the bin's rotation correction carries over.
-        spec.rotationOverride = asset.value(QStringLiteral("effectiveRotation"), -1).toInt();
-        startEditJob(assetId, asset.value(QStringLiteral("name")).toString(), spec, true);
+        spec.rotationOverride = asset.effectiveRotation;
+        startEditJob(assetId, asset.name, spec, true);
     }
 }
 
@@ -2077,13 +2077,13 @@ QJsonObject MediaBinController::removeUnusedAssets(bool dryRun)
     int composites = 0;
     int sources = 0;
     for (int i = 0; i < lib->count(); ++i) {
-        const QVariantMap a = lib->assetAt(i);
-        const QString id = a.value(QStringLiteral("id")).toString();
+        const drift::AssetView a = lib->assetAt(i);
+        const QString id = a.id;
         if (id.isEmpty() || counts.value(id) > 0)
             continue;
         // A composite is a whole nested timeline, not media: removing an unplaced one would
         // delete that timeline, so it stays (remove_asset takes it explicitly).
-        if (a.value(QStringLiteral("kind")).toString() == QLatin1String("composite")) {
+        if (a.kind == QLatin1String("composite")) {
             ++composites;
             continue;
         }
@@ -2095,8 +2095,8 @@ QJsonObject MediaBinController::removeUnusedAssets(bool dryRun)
         }
         ids.append(id);
         listed.append(QJsonObject{{QStringLiteral("id"), id},
-                                  {QStringLiteral("name"), a.value(QStringLiteral("name")).toString()},
-                                  {QStringLiteral("kind"), a.value(QStringLiteral("kind")).toString()}});
+                                  {QStringLiteral("name"), a.name},
+                                  {QStringLiteral("kind"), a.kind}});
     }
     QJsonObject reply{{QStringLiteral("assets"), listed},
                       {QStringLiteral("dry_run"), dryRun},

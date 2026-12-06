@@ -1525,7 +1525,7 @@ bool AppController::removeAsset(int assetIndex)
         return false;
 
     const QString removedPath =
-        m_assetLibrary->assetAt(assetIndex).value(QStringLiteral("path")).toString();
+        m_assetLibrary->assetAt(assetIndex).path;
 
     const drift::Project before = m_project;
     if (!m_assetLibrary->removeAssetAt(assetIndex))
@@ -1573,7 +1573,7 @@ int AppController::removeAssets(const QStringList &assetIds)
         if (index < 0)
             continue;
         const QString removedPath =
-            m_assetLibrary->assetAt(index).value(QStringLiteral("path")).toString();
+            m_assetLibrary->assetAt(index).path;
         if (m_assetLibrary->removeAssetAt(index)) {
             ++removed;
             if (!removedPath.isEmpty())
@@ -1693,8 +1693,8 @@ bool AppController::renameAsset(int assetIndex, const QString &name)
     if (trimmed.isEmpty())
         return false;
 
-    const QVariantMap current = m_assetLibrary->assetAt(assetIndex);
-    if (current.isEmpty() || current.value(QStringLiteral("name")).toString() == trimmed)
+    const drift::AssetView current = m_assetLibrary->assetAt(assetIndex);
+    if (current.id.isEmpty() || current.name == trimmed)
         return false;
 
     const drift::Project before = m_project.detachedCopy();

@@ -591,12 +591,12 @@ PanelFrame {
     // no row, so it answers them with AssetLibrary.provisionalKindForUrl() instead.
     function assetKind(assetIndex) {
         const asset = AssetLibrary.assetAt(assetIndex)
-        return asset ? (asset.kind || "video") : "video"
+        return asset.kind || "video"
     }
 
     function assetDurationSeconds(assetIndex) {
         const asset = AssetLibrary.assetAt(assetIndex)
-        if (!asset)
+        if (asset.id === "")
             return 5.0
         if (asset.kind === "image" || !(asset.durationSeconds > 0))
             return 5.0
