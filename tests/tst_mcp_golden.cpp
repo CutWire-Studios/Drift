@@ -16,6 +16,7 @@
 #include "app/editor/AppController.h"
 #include "app/mcp/McpController.h"
 #include "app/mcp/tools/McpDispatcher.h"
+#include "app/online/addons/AddonManager.h"
 #include "app/online/assets/DriftAssetStore.h"
 #include "app/online/assets/SfxLibrary.h"
 #include "app/online/downloads/DownloadCenter.h"
@@ -371,6 +372,7 @@ private slots:
     void history();
     void mediaBin();
     void marketDownloads();
+    void addonDetailsUnknown();
 
 private:
     void expectGolden(const QString &name, const QJsonValue &value);
@@ -770,6 +772,16 @@ void McpGoldenTest::marketDownloads()
                  m_fixture->dispatcher.applyOne(QStringLiteral("market_downloads"), {{QStringLiteral("kind"), QStringLiteral("update")}}));
     m_fixture->state.setMarketplace({});
     center->clearFinished();
+}
+
+// The catalog is empty without a store index, so an unknown id is refused the same way every time.
+void McpGoldenTest::addonDetailsUnknown()
+{
+    AddonManager manager;
+    m_fixture->state.setAddonManager(&manager);
+    expectGolden(QStringLiteral("addon_details_unknown"),
+                 m_fixture->dispatcher.applyOne(QStringLiteral("addon_details"), {{QStringLiteral("id"), QStringLiteral("no.such.addon")}}));
+    m_fixture->state.setAddonManager(nullptr);
 }
 
 int main(int argc, char **argv)
