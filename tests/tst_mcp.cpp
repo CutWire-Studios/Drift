@@ -15384,8 +15384,8 @@ void McpTest::splitBakeCountsSharedGopsOnce()
     }
     QCOMPARE(sum, double(fps));
     double modelSum = 0;
-    for (const QVariant &v : state.bakes()->bakes())
-        modelSum += v.toMap().value(QStringLiteral("bytes")).toDouble();
+    for (const drift::BakeEntry &b : state.bakes()->bakes())
+        modelSum += b.bytes;
     QCOMPARE(modelSum, double(fps));
 }
 

@@ -1664,6 +1664,7 @@ target_sources(driftapp PRIVATE
     src/app/jobs/render/BakeController.h
     src/app/jobs/render/BakeController.cpp
     src/app/jobs/render/BakeFingerprint.h
+    src/app/jobs/render/BakeValues.h
     src/app/jobs/render/BakeFingerprint.cpp
     src/app/jobs/capture/CaptureController.h
     src/app/jobs/capture/CaptureController.cpp

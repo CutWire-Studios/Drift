@@ -217,7 +217,7 @@ ThemedDialog {
 
                 delegate: Rectangle {
                     id: row
-                    required property var modelData
+                    required property bakeEntry modelData
                     readonly property bool real: modelData.id !== "pending"
 
                     width: ListView.view.width

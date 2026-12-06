@@ -1070,27 +1070,25 @@ QJsonObject McpDispatcher::opBakes(const QString &tool, const QJsonObject &args)
     const int fps = qMax(1, m_controller->project()->fps());
     const auto bakeIds = [bakes]() {
         QStringList ids;
-        for (const QVariant &row : bakes->bakes())
-            ids.append(row.toMap().value(QStringLiteral("id")).toString());
+        for (const drift::BakeEntry &row : bakes->bakes())
+            ids.append(row.id);
         return ids;
     };
 
     if (tool == QLatin1String("list_bakes")) {
         bakes->refreshStale();
         QJsonArray rows;
-        for (const QVariant &v : bakes->bakes()) {
-            const QVariantMap m = v.toMap();
-            const QString state = m.value(QStringLiteral("state")).toString();
-            QJsonObject row{{QStringLiteral("id"), m.value(QStringLiteral("id")).toString()},
-                            {QStringLiteral("start"), m.value(QStringLiteral("start")).toDouble()},
-                            {QStringLiteral("end"), m.value(QStringLiteral("end")).toDouble()},
-                            {QStringLiteral("state"), state},
-                            {QStringLiteral("bytes"), m.value(QStringLiteral("bytes")).toDouble()},
-                            {QStringLiteral("quality"), qualityName(m.value(QStringLiteral("quality")).toInt())},
-                            {QStringLiteral("width"), m.value(QStringLiteral("width")).toInt()},
-                            {QStringLiteral("height"), m.value(QStringLiteral("height")).toInt()}};
-            if (state == QLatin1String("baking"))
-                row.insert(QStringLiteral("progress"), m.value(QStringLiteral("progress")).toDouble());
+        for (const drift::BakeEntry &b : bakes->bakes()) {
+            QJsonObject row{{QStringLiteral("id"), b.id},
+                            {QStringLiteral("start"), b.start},
+                            {QStringLiteral("end"), b.end},
+                            {QStringLiteral("state"), b.state},
+                            {QStringLiteral("bytes"), b.bytes},
+                            {QStringLiteral("quality"), qualityName(b.quality)},
+                            {QStringLiteral("width"), b.width},
+                            {QStringLiteral("height"), b.height}};
+            if (b.state == QLatin1String("baking"))
+                row.insert(QStringLiteral("progress"), b.progress);
             rows.append(row);
         }
         QJsonObject out{{QStringLiteral("bakes"), rows},

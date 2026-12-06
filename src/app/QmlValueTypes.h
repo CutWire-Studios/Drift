@@ -49,6 +49,7 @@
 #include "ui/nodes/NodeGraphController.h"
 #include "ui/nodes/NodeListModel.h"
 #include "app/jobs/audio/DuckValues.h"
+#include "app/jobs/render/BakeValues.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -1553,4 +1554,11 @@ struct DuckResultQml
     Q_GADGET
     QML_FOREIGN(drift::DuckResult)
     QML_VALUE_TYPE(duckResult)
+};
+
+struct BakeEntryQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::BakeEntry)
+    QML_VALUE_TYPE(bakeEntry)
 };
