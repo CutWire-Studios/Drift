@@ -379,6 +379,7 @@ private slots:
     void audioRankAddonMissing();
     void cameraState();
     void exportPresets();
+    void exportOptions();
 
 private:
     void expectGolden(const QString &name, const QJsonValue &value);
@@ -973,6 +974,15 @@ void McpGoldenTest::exportPresets()
 {
     expectGolden(QStringLiteral("list_export_presets"),
                  m_fixture->dispatcher.applyOne(QStringLiteral("list_export_presets"), {}));
+}
+
+// Only the scale and frame-rate lists: the codec lists in the same reply depend on the encoders
+// this build has, so they cannot be pinned.
+void McpGoldenTest::exportOptions()
+{
+    const QJsonObject reply = m_fixture->dispatcher.applyOne(QStringLiteral("list_export_options"), {});
+    expectGolden(QStringLiteral("list_export_options_scales"), reply.value(QStringLiteral("scales")));
+    expectGolden(QStringLiteral("list_export_options_fps"), reply.value(QStringLiteral("fps")));
 }
 
 int main(int argc, char **argv)
