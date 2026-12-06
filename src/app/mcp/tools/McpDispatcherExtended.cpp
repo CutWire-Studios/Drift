@@ -2,6 +2,8 @@
 #include "core/project/media/SourceFrameFit.h"
 #include "app/mcp/tools/McpCatalog.h"
 #include "app/mcp/McpDetail.h"
+#include "app/mcp/GadgetJson.h"
+#include "app/editor/AppControllerDetail.h"
 #include "app/jobs/vision/SceneDetectController.h"
 #include "app/editor/PreferencesController.h"
 #include "engine/encode/proxies/ProxyLocation.h"
@@ -2021,13 +2023,20 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         const ClipRef ref = resolveClip(args);
         if (!ref.valid())
             return clipRefError(args);
-        QVariantMap mask = args.value(QStringLiteral("mask")).toObject().toVariantMap();
-        // lockAspect is the user's editing preference, not part of the look: an agent that builds a
-        // mask from scratch must not clear it (jmn8718/Drift#78).
-        if (!mask.contains(QStringLiteral("lockAspect")))
-            mask.insert(QStringLiteral("lockAspect"),
-                        m_controller->clipAt(ref.track, ref.clip).value(QStringLiteral("mask")).toMap()
-                            .value(QStringLiteral("lockAspect")).toBool());
+        // The keys sent define the mask; omitted ones take their defaults. lockAspect is the user's
+        // editing preference, not part of the look, so an omitted one keeps the clip's current
+        // value: an agent that builds a mask from scratch must not clear it (jmn8718/Drift#78).
+        QJsonObject patch = args.value(QStringLiteral("mask")).toObject();
+        drift::MaskView mask;
+        if (!patch.contains(QStringLiteral("lockAspect")))
+            mask.lockAspect = m_controller->clipMaskView(ref.track, ref.clip).lockAspect;
+        if (patch.contains(QStringLiteral("points"))) {
+            mask.points = drift::appdetail::maskVerticesToView(
+                drift::appdetail::maskVerticesFromVariant(patch.value(QStringLiteral("points")).toArray().toVariantList()));
+            patch.remove(QStringLiteral("points"));
+        }
+        patch.remove(QStringLiteral("keyframes"));
+        drift::mcp::gadgetPatchFromJson(&drift::MaskView::staticMetaObject, &mask, patch);
         m_controller->setClipMask(ref.track, ref.clip, mask);
         return ok(clipFeedback(ref));
     }

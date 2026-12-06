@@ -14259,25 +14259,21 @@ void EditorStateTest::maskRoundTripsThroughTheInspectorMap()
                                drift::secondsToUs(0.5), QStringLiteral("adjustment"));
 
     // The media clip reports the mask pinned to it, the way the Masks tab reads it.
-    QVariantMap mask = state.clipAt(0, 0).value(QStringLiteral("mask")).toMap();
-    QCOMPARE(mask.value(QStringLiteral("shape")).toString(), QStringLiteral("media"));
-    QCOMPARE(mask.value(QStringLiteral("mediaPath")).toString(),
-             QStringLiteral("/tmp/mattes/subject.mkv"));
-    QCOMPARE(mask.value(QStringLiteral("invert")).toBool(), false);
+    drift::MaskView mask = state.clipMaskView(0, 0);
+    QCOMPARE(mask.shape, QStringLiteral("media"));
+    QCOMPARE(mask.mediaPath, QStringLiteral("/tmp/mattes/subject.mkv"));
+    QCOMPARE(mask.invert, false);
 
     // Exactly what MasksInspector's Invert switch does.
-    mask.insert(QStringLiteral("invert"), true);
+    mask.invert = true;
     state.setClipMask(0, 0, mask);
 
-    const QVariantMap after = state.clipAt(0, 0).value(QStringLiteral("mask")).toMap();
-    QCOMPARE(after.value(QStringLiteral("invert")).toBool(), true);
-    QVERIFY2(after.value(QStringLiteral("mediaPath")).toString()
-                     == QStringLiteral("/tmp/mattes/subject.mkv"),
+    const drift::MaskView after = state.clipMaskView(0, 0);
+    QCOMPARE(after.invert, true);
+    QVERIFY2(after.mediaPath == QStringLiteral("/tmp/mattes/subject.mkv"),
              "toggling invert must not discard the cutout's media");
-    QCOMPARE(after.value(QStringLiteral("mediaFgrPath")).toString(),
-             QStringLiteral("/tmp/mattes/subject.fgr.mkv"));
-    QCOMPARE(drift::TimeUs(after.value(QStringLiteral("mediaSrcOffsetUs")).toLongLong()),
-             drift::secondsToUs(0.5));
+    QCOMPARE(after.mediaFgrPath, QStringLiteral("/tmp/mattes/subject.fgr.mkv"));
+    QCOMPARE(drift::TimeUs(after.mediaSrcOffsetUs), drift::secondsToUs(0.5));
 
     // And it wrote through to the adjustment rather than onto the media clip.
     QCOMPARE(state.project()->tracks().at(0).clips.at(0).mask.shape, drift::MaskShape::None);
@@ -14290,8 +14286,8 @@ void EditorStateTest::maskRoundTripsThroughTheInspectorMap()
                 .mask.invert);
 
     // Removing it takes the adjustment away rather than leaving an inert row behind.
-    QVariantMap cleared = after;
-    cleared.insert(QStringLiteral("shape"), QStringLiteral("none"));
+    drift::MaskView cleared = after;
+    cleared.shape = QStringLiteral("none");
     state.setClipMask(0, 0, cleared);
     QVERIFY(drift::linkedMaskAdjustments(*state.project(), 0, 0).isEmpty());
 }
@@ -14468,8 +14464,8 @@ void EditorStateTest::maskEditsKeepTheirKeyframes()
     state.setClipKeyframe(0, 0, QStringLiteral("mask.feather"), 1.0, 8.0);
 
     // Toggling invert through the inspector path must not drop the animation.
-    QVariantMap map = state.clipAt(0, 0).value(QStringLiteral("mask")).toMap();
-    map.insert(QStringLiteral("invert"), true);
+    drift::MaskView map = state.clipMaskView(0, 0);
+    map.invert = true;
     state.setClipMask(0, 0, map);
 
     const QList<drift::ClipRef> pinned = drift::linkedMaskAdjustments(*state.project(), 0, 0);
@@ -14497,12 +14493,15 @@ void EditorStateTest::replacingMaskGeometryDropsItsAnimation()
     state.setClipKeyframe(0, 0, QStringLiteral("mask.feather"), 0.0, 2.0);
     state.setClipKeyframe(0, 0, QStringLiteral("mask.feather"), 1.0, 8.0);
 
-    QVariantMap map = state.clipAt(0, 0).value(QStringLiteral("mask")).toMap();
-    QVariantList pentagon;
+    drift::MaskView map = state.clipMaskView(0, 0);
+    map.points.clear();
     for (const QPointF &p : {QPointF(0.5, 0.1), QPointF(0.9, 0.4), QPointF(0.75, 0.9),
-                             QPointF(0.25, 0.9), QPointF(0.1, 0.4)})
-        pentagon.append(QVariantMap{{QStringLiteral("x"), p.x()}, {QStringLiteral("y"), p.y()}});
-    map.insert(QStringLiteral("points"), pentagon);
+                             QPointF(0.25, 0.9), QPointF(0.1, 0.4)}) {
+        drift::MaskVertexView vertex;
+        vertex.x = p.x();
+        vertex.y = p.y();
+        map.points.append(vertex);
+    }
     state.setClipMask(0, 0, map);
 
     const QList<drift::ClipRef> pinned = drift::linkedMaskAdjustments(*state.project(), 0, 0);
@@ -14554,12 +14553,8 @@ void EditorStateTest::freeformMaskPointsAreEditable()
     AppController state(&library);
     appendTwoVideoClips(*state.project());
 
-    QVariantMap mask;
-    mask.insert(QStringLiteral("shape"), QStringLiteral("freeform"));
-    mask.insert(QStringLiteral("x"), 0.5);
-    mask.insert(QStringLiteral("y"), 0.5);
-    mask.insert(QStringLiteral("w"), 0.6);
-    mask.insert(QStringLiteral("h"), 0.6);
+    drift::MaskView mask;
+    mask.shape = QStringLiteral("freeform");
     state.setClipMask(0, 0, mask);
 
     const auto points = [&state]() {
@@ -15711,9 +15706,9 @@ void EditorStateTest::maskLockAspectPersistsAndGatesCornerResize()
 
     // The inspector edits a copy of clipAt's mask map and writes it back: the lock survives.
     state.masking()->setMaskProperty(ref.trackIndex, ref.clipIndex, QStringLiteral("lockAspect"), true);
-    QVariantMap mapped = state.clipAt(0, 0).value(QStringLiteral("mask")).toMap();
-    QVERIFY(mapped.value(QStringLiteral("lockAspect")).toBool());
-    mapped.insert(QStringLiteral("invert"), true);
+    drift::MaskView mapped = state.clipMaskView(0, 0);
+    QVERIFY(mapped.lockAspect);
+    mapped.invert = true;
     state.setClipMask(0, 0, mapped);
     QVERIFY(pinnedMaskClip(state).mask.lockAspect);
     QVERIFY(pinnedMaskClip(state).mask.invert);
@@ -15962,12 +15957,8 @@ void EditorStateTest::freeformPointsCrossToQmlAsNamedFields()
     AppController state(&library);
     appendTwoVideoClips(*state.project());
 
-    QVariantMap freeform;
-    freeform.insert(QStringLiteral("shape"), QStringLiteral("freeform"));
-    freeform.insert(QStringLiteral("x"), 0.5);
-    freeform.insert(QStringLiteral("y"), 0.5);
-    freeform.insert(QStringLiteral("w"), 0.6);
-    freeform.insert(QStringLiteral("h"), 0.6);
+    drift::MaskView freeform;
+    freeform.shape = QStringLiteral("freeform");
     state.setClipMask(0, 0, freeform);
 
     const QVariantList points =
@@ -15980,13 +15971,15 @@ void EditorStateTest::freeformPointsCrossToQmlAsNamedFields()
     QCOMPARE(first.value(QStringLiteral("x")).toDouble(), 0.2);
     QCOMPARE(first.value(QStringLiteral("y")).toDouble(), 0.2);
 
-    // Round-trips: handing the map straight back preserves the polygon.
-    QVariantMap edited = state.clipAt(0, 0).value(QStringLiteral("mask")).toMap();
-    QVariantList moved;
-    moved.append(QVariantMap{{QStringLiteral("x"), 0.1}, {QStringLiteral("y"), 0.1}});
-    moved.append(QVariantMap{{QStringLiteral("x"), 0.9}, {QStringLiteral("y"), 0.1}});
-    moved.append(QVariantMap{{QStringLiteral("x"), 0.5}, {QStringLiteral("y"), 0.9}});
-    edited.insert(QStringLiteral("points"), moved);
+    // Round-trips: handing the view straight back preserves the polygon.
+    drift::MaskView edited = state.clipMaskView(0, 0);
+    edited.points.clear();
+    for (const QPointF &p : {QPointF(0.1, 0.1), QPointF(0.9, 0.1), QPointF(0.5, 0.9)}) {
+        drift::MaskVertexView vertex;
+        vertex.x = p.x();
+        vertex.y = p.y();
+        edited.points.append(vertex);
+    }
     state.setClipMask(0, 0, edited);
 
     const QVariantList after =
@@ -15994,18 +15987,6 @@ void EditorStateTest::freeformPointsCrossToQmlAsNamedFields()
             .value(QStringLiteral("points")).toList();
     QCOMPARE(after.size(), 3);
     QCOMPARE(after.at(2).toMap().value(QStringLiteral("y")).toDouble(), 0.9);
-
-    // The older [x, y] pair form still parses, so an agent already sending it keeps working.
-    QVariantMap legacy = edited;
-    legacy.insert(QStringLiteral("points"),
-                  QVariantList{QVariantList{0.25, 0.25}, QVariantList{0.75, 0.25},
-                               QVariantList{0.5, 0.75}});
-    state.setClipMask(0, 0, legacy);
-    const QVariantList parsed =
-        state.clipAt(0, 0).value(QStringLiteral("mask")).toMap()
-            .value(QStringLiteral("points")).toList();
-    QCOMPARE(parsed.size(), 3);
-    QCOMPARE(parsed.constFirst().toMap().value(QStringLiteral("x")).toDouble(), 0.25);
 }
 
 // Deleting a clip must not silently promote its lane to a standalone adjustment, which would
@@ -19692,8 +19673,8 @@ void EditorStateTest::maskingCutoutPatchSurvivesInspectorEdits()
     state.project()->tracks()[t].clips[c].mask.mediaPatches.insert(5 * fx.frame, QStringLiteral("/tmp/fix.png"));
 
     // The inspector hands the mask back as a map that has no patches in it.
-    QVariantMap map = drift::appdetail::maskToMap(fx.clipById(cutoutId)->mask);
-    map.insert(QStringLiteral("invert"), true);
+    drift::MaskView map = drift::appdetail::maskToView(fx.clipById(cutoutId)->mask);
+    map.invert = true;
     state.setClipMask(t, c, map);
     const drift::Mask edited = fx.clipById(cutoutId)->mask;
     QVERIFY(edited.invert);

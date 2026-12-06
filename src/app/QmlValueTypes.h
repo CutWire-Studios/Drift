@@ -24,6 +24,7 @@
 #include "app/editor/TextCatalogViews.h"
 #include "app/editor/CatalogViews.h"
 #include "app/editor/GraphicClipViews.h"
+#include "app/editor/MaskView.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -782,4 +783,40 @@ struct GeneratorClipResultQml
     Q_GADGET
     QML_FOREIGN(drift::GeneratorClipResult)
     QML_VALUE_TYPE(generatorClipResult)
+};
+
+struct MaskViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::MaskView)
+    QML_VALUE_TYPE(maskView)
+    QML_STRUCTURED_VALUE
+};
+
+struct MaskViewVertexQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::MaskVertexView)
+    QML_VALUE_TYPE(maskViewVertex)
+};
+
+struct MaskKeyframePointViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::MaskKeyframePointView)
+    QML_VALUE_TYPE(maskKeyframePointView)
+};
+
+struct MaskKeyframeTrackEntryQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::MaskKeyframeTrackEntry)
+    QML_VALUE_TYPE(maskKeyframeTrackEntry)
+};
+
+struct MaskCatalogEntryQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::MaskCatalogEntry)
+    QML_VALUE_TYPE(maskCatalogEntry)
 };

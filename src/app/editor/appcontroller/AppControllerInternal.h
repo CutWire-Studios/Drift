@@ -154,7 +154,7 @@ QList<QPair<QString, double>> legacyModel3dPoseWrites(const drift::Clip &clip, c
 bool isLegacyModel3dPoseKey(const QString &key);
 
 
-drift::Mask maskFromMap(const QVariantMap &m);
+drift::Mask maskFromView(const drift::MaskView &v);
 
 QVariantMap transitionToMap(const drift::Project &project, const drift::Track &track, const drift::Transition &t);
 

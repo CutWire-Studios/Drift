@@ -1452,6 +1452,7 @@ qt_add_executable(drift
     src/app/jobs/vision/SegmentationPlan.h
     src/app/mcp/McpDetail.h
     src/app/editor/AppControllerDetail.h
+    src/app/editor/MaskView.h
     src/app/editor/EditorState.h
     src/app/editor/LayoutStore.h
     src/app/editor/LayoutStore.cpp

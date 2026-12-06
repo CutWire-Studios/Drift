@@ -748,36 +748,39 @@ bool isLegacyModel3dPoseKey(const QString &key)
            || key == QLatin1String("rotZ");
 }
 
-drift::Mask maskFromMap(const QVariantMap &m)
+drift::Mask maskFromView(const drift::MaskView &v)
 {
     drift::Mask mask;
-    mask.shape = drift::maskShapeFromString(m.value(QStringLiteral("shape")).toString());
-    mask.x = m.value(QStringLiteral("x"), mask.x).toDouble();
-    mask.y = m.value(QStringLiteral("y"), mask.y).toDouble();
-    mask.w = m.value(QStringLiteral("w"), mask.w).toDouble();
-    mask.h = m.value(QStringLiteral("h"), mask.h).toDouble();
-    mask.rotation = m.value(QStringLiteral("rotation"), mask.rotation).toDouble();
-    mask.feather = m.value(QStringLiteral("feather"), mask.feather).toDouble();
-    mask.roundness = m.value(QStringLiteral("roundness"), mask.roundness).toDouble();
-    mask.invert = m.value(QStringLiteral("invert"), mask.invert).toBool();
-    mask.lockAspect = m.value(QStringLiteral("lockAspect"), mask.lockAspect).toBool();
-    mask.op = drift::maskOpFromString(m.value(QStringLiteral("op")).toString());
-    mask.enabled = m.value(QStringLiteral("enabled"), mask.enabled).toBool();
-    mask.name = m.value(QStringLiteral("name"), mask.name).toString();
-    mask.mediaPath = m.value(QStringLiteral("mediaPath"), mask.mediaPath).toString();
-    mask.mediaFgrPath = m.value(QStringLiteral("mediaFgrPath"), mask.mediaFgrPath).toString();
-    mask.mediaSrcOffsetUs =
-        drift::TimeUs(m.value(QStringLiteral("mediaSrcOffsetUs"), qint64(0)).toLongLong());
-    mask.mediaFit = drift::maskMediaFitFromString(m.value(QStringLiteral("mediaFit")).toString());
-    mask.mediaChannel =
-        drift::maskMediaChannelFromString(m.value(QStringLiteral("mediaChannel")).toString());
-    mask.sequenceId = m.value(QStringLiteral("sequenceId")).toString();
-    mask.mediaLoop = m.value(QStringLiteral("mediaLoop"), mask.mediaLoop).toBool();
-    if (m.contains(QStringLiteral("mediaTimeBase")))
-        mask.mediaTimeBase =
-            drift::maskMediaTimeBaseFromString(m.value(QStringLiteral("mediaTimeBase")).toString());
-    // Plain [x, y] pairs and {x, y} maps still come in from older MCP clients; they become corners.
-    mask.vertices = maskVerticesFromVariant(m.value(QStringLiteral("points")).toList());
+    mask.shape = drift::maskShapeFromString(v.shape);
+    mask.x = v.x;
+    mask.y = v.y;
+    mask.w = v.w;
+    mask.h = v.h;
+    mask.rotation = v.rotation;
+    mask.feather = v.feather;
+    mask.roundness = v.roundness;
+    mask.invert = v.invert;
+    mask.lockAspect = v.lockAspect;
+    mask.op = drift::maskOpFromString(v.op);
+    mask.enabled = v.enabled;
+    mask.name = v.name;
+    mask.mediaPath = v.mediaPath;
+    mask.mediaFgrPath = v.mediaFgrPath;
+    mask.mediaSrcOffsetUs = drift::TimeUs(v.mediaSrcOffsetUs);
+    mask.mediaFit = drift::maskMediaFitFromString(v.mediaFit);
+    mask.mediaChannel = drift::maskMediaChannelFromString(v.mediaChannel);
+    mask.sequenceId = v.sequenceId;
+    mask.mediaLoop = v.mediaLoop;
+    mask.mediaTimeBase = drift::maskMediaTimeBaseFromString(v.mediaTimeBase);
+    mask.vertices.reserve(v.points.size());
+    for (const drift::MaskVertexView &p : v.points) {
+        drift::ShapeVertex vertex;
+        vertex.p = QPointF(p.x, p.y);
+        vertex.in = QPointF(p.inX, p.inY);
+        vertex.out = QPointF(p.outX, p.outY);
+        vertex.mode = drift::tangentModeFromString(p.mode);
+        mask.vertices.append(vertex);
+    }
     return mask;
 }
 

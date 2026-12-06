@@ -350,6 +350,7 @@ private slots:
     void linearHistoryDropsRedo();
     void updateBookmarkKeepsTimeWhenAtOmitted();
     void setMaskRoundTripsFreeformPoints();
+    void setMaskAcceptsPointPairs();
     void useAsMaskMovesClipsIntoALiveMask();
     void useAsMaskInApplyAtomicAndDryRun();
     void convertClipToMaskMakesALaneMatte();
@@ -13275,6 +13276,28 @@ void McpTest::setMaskRoundTripsFreeformPoints()
     QCOMPARE(after.value(QStringLiteral("shape")).toString(), QStringLiteral("freeform"));
 }
 
+// The older [x, y] pair form of a point still parses, so an agent already sending it keeps working;
+// it becomes a corner with named fields.
+void McpTest::setMaskAcceptsPointPairs()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const QString id = dispatcher.applyOne(QStringLiteral("add_text"), {{QStringLiteral("text"), QStringLiteral("m")}, {QStringLiteral("at"), 0.0}})
+                           .value(QStringLiteral("id")).toString();
+    QVERIFY(!id.isEmpty());
+    const QJsonObject r = dispatcher.applyOne(QStringLiteral("set_mask"),
+                                              {{QStringLiteral("clip"), id},
+                                               {QStringLiteral("mask"), QJsonObject{{QStringLiteral("shape"), QStringLiteral("freeform")},
+                                                                                    {QStringLiteral("points"), QJsonArray{QJsonArray{0.25, 0.25}, QJsonArray{0.75, 0.25}, QJsonArray{0.5, 0.75}}}}}});
+    QVERIFY2(r.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(r).toJson(QJsonDocument::Compact)));
+    const QJsonArray points = inspectRow(dispatcher, id).value(QStringLiteral("mask")).toObject().value(QStringLiteral("points")).toArray();
+    QCOMPARE(points.size(), 3);
+    QCOMPARE(points.at(0).toObject().value(QStringLiteral("x")).toDouble(), 0.25);
+    QCOMPARE(points.at(0).toObject().value(QStringLiteral("y")).toDouble(), 0.25);
+    QCOMPARE(points.at(0).toObject().value(QStringLiteral("mode")).toString(), QStringLiteral("corner"));
+}
+
 // Two video tracks: a 3 s title at 1 s on top, a 6 s video under it.
 static void addTitleOverVideo(AppController &state)
 {
@@ -13556,9 +13579,9 @@ void McpTest::setMaskKeepsTheAspectLock()
 
     // The inspector path (clipAt's map back through setClipMask) keeps it too.
     state.masking()->setMaskProperty(r.trackIndex, r.clipIndex, QStringLiteral("lockAspect"), true);
-    QVariantMap m = state.clipAt(at.first, at.second).value(QStringLiteral("mask")).toMap();
-    QVERIFY(m.value(QStringLiteral("lockAspect")).toBool());
-    m.insert(QStringLiteral("invert"), true);
+    drift::MaskView m = state.clipMaskView(at.first, at.second);
+    QVERIFY(m.lockAspect);
+    m.invert = true;
     state.setClipMask(at.first, at.second, m);
     QVERIFY(locked());
 }

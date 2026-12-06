@@ -7,8 +7,10 @@
 #include "engine/packages/transitions/TransitionCatalog.h"
 #include "app/jobs/vision/StabilizeController.h"
 #include "app/editor/ProjectFileController.h"
+#include "app/mcp/GadgetJson.h"
 #include "app/mcp/McpController.h"
 #include "ui/preview/PreviewController.h"
+#include "core/animation/Easing.h"
 
 #include "engine/packages/audio/AudioEffectCatalog.h"
 #include "engine/packages/looks/LookCatalog.h"
@@ -320,52 +322,98 @@ QVector<drift::ShapeVertex> maskVerticesFromVariant(const QVariantList &list)
     return out;
 }
 
-QVariantMap maskToMap(const drift::Mask &m, drift::TimeUs timelineStart)
+QList<MaskVertexView> maskVerticesToView(const QVector<drift::ShapeVertex> &vertices)
 {
+    QList<MaskVertexView> out;
+    out.reserve(vertices.size());
+    for (const drift::ShapeVertex &v : vertices) {
+        MaskVertexView view;
+        view.x = v.p.x();
+        view.y = v.p.y();
+        view.inX = v.in.x();
+        view.inY = v.in.y();
+        view.outX = v.out.x();
+        view.outY = v.out.y();
+        view.mode = drift::tangentModeToString(v.mode);
+        out.append(view);
+    }
+    return out;
+}
+
+namespace {
+
+QList<MaskKeyframePointView> maskKeyframePoints(const drift::KeyframeTrack<double> &track,
+                                                drift::TimeUs timelineStart)
+{
+    QList<MaskKeyframePointView> out;
+    for (auto it = track.keyframes().constBegin(); it != track.keyframes().constEnd(); ++it) {
+        const drift::Keyframe<double> &key = it.value();
+        MaskKeyframePointView point;
+        point.seconds = drift::usToSeconds(timelineStart + it.key());
+        point.value = key.value;
+        point.inDx = drift::usToSeconds(static_cast<drift::TimeUs>(key.inDx));
+        point.inDy = key.inDy;
+        point.outDx = drift::usToSeconds(static_cast<drift::TimeUs>(key.outDx));
+        point.outDy = key.outDy;
+        point.corner = key.corner;
+        point.hold = key.hold;
+        point.easing = drift::interpolationToString(track.easingAt(it.key()));
+        point.custom = track.hasCustomTangents(it.key());
+        point.fn = drift::easingFnToString(key.fn);
+        point.fnAmp = key.fnAmplitude;
+        point.fnPeriod = key.fnPeriod;
+        out.append(point);
+    }
+    return out;
+}
+
+} // namespace
+
+MaskView maskToView(const drift::Mask &m, drift::TimeUs timelineStart)
+{
+    // Every field round-trips, media included. The inspector edits a mask by copying this view,
+    // changing one key and handing it back to setClipMask, so anything missing here is silently
+    // reset to its default — which is how toggling Invert used to erase a cutout's media path.
+    MaskView view;
+    view.shape = drift::maskShapeToString(m.shape);
+    view.op = drift::maskOpToString(m.op);
+    view.enabled = m.enabled;
+    view.name = m.name;
+    view.x = m.x;
+    view.y = m.y;
+    view.w = m.w;
+    view.h = m.h;
+    view.rotation = m.rotation;
+    view.feather = m.feather;
+    view.roundness = m.roundness;
+    view.invert = m.invert;
+    view.lockAspect = m.lockAspect;
     // {x, y} objects rather than [x, y] pairs: a Repeater delegate's `modelData` does not index
     // a nested array reliably, so a freeform's vertices came through as undefined and piled up in
     // the corner. Named fields are also what every other point-ish map in this file uses.
-    const QVariantList points = maskVerticesToVariant(m.vertices);
-
-    QVariantMap maskKeyframes;
+    view.points = maskVerticesToView(m.vertices);
+    view.mediaPath = m.mediaPath;
+    view.mediaFgrPath = m.mediaFgrPath;
+    view.mediaSrcOffsetUs = qint64(m.mediaSrcOffsetUs);
+    view.mediaFit = drift::maskMediaFitToString(m.mediaFit);
+    view.mediaChannel = drift::maskMediaChannelToString(m.mediaChannel);
+    view.sequenceId = m.sequenceId;
+    view.mediaLoop = m.mediaLoop;
+    view.mediaTimeBase = drift::maskMediaTimeBaseToString(m.mediaTimeBase);
+    // Read-only, for the inspector and the preview overlay: keyframe edits go through the
+    // generic keyframe invokables under "mask.<key>", never through setClipMask, so these are
+    // deliberately not parsed back in maskFromView.
+    view.animated = m.isAnimated();
+    view.pathKeyCount = int(m.pathKeys.size());
     for (auto it = m.keyframes.constBegin(); it != m.keyframes.constEnd(); ++it) {
-        if (!it->isEmpty())
-            maskKeyframes.insert(it.key(), keyframeTrackToMap(it.value(), timelineStart));
+        if (it->isEmpty())
+            continue;
+        MaskKeyframeTrackEntry entry;
+        entry.prop = it.key();
+        entry.points = maskKeyframePoints(it.value(), timelineStart);
+        view.keyframes.append(entry);
     }
-
-    // Every field round-trips, media included. The inspector edits a mask by copying this map,
-    // changing one key and handing it back to setClipMask, so anything missing here is silently
-    // reset to its default — which is how toggling Invert used to erase a cutout's media path.
-    return {
-        {QStringLiteral("shape"), drift::maskShapeToString(m.shape)},
-        {QStringLiteral("op"), drift::maskOpToString(m.op)},
-        {QStringLiteral("enabled"), m.enabled},
-        {QStringLiteral("name"), m.name},
-        {QStringLiteral("x"), m.x},
-        {QStringLiteral("y"), m.y},
-        {QStringLiteral("w"), m.w},
-        {QStringLiteral("h"), m.h},
-        {QStringLiteral("rotation"), m.rotation},
-        {QStringLiteral("feather"), m.feather},
-        {QStringLiteral("roundness"), m.roundness},
-        {QStringLiteral("invert"), m.invert},
-        {QStringLiteral("lockAspect"), m.lockAspect},
-        {QStringLiteral("points"), points},
-        {QStringLiteral("mediaPath"), m.mediaPath},
-        {QStringLiteral("mediaFgrPath"), m.mediaFgrPath},
-        {QStringLiteral("mediaSrcOffsetUs"), qint64(m.mediaSrcOffsetUs)},
-        {QStringLiteral("mediaFit"), drift::maskMediaFitToString(m.mediaFit)},
-        {QStringLiteral("mediaChannel"), drift::maskMediaChannelToString(m.mediaChannel)},
-        {QStringLiteral("sequenceId"), m.sequenceId},
-        {QStringLiteral("mediaLoop"), m.mediaLoop},
-        {QStringLiteral("mediaTimeBase"), drift::maskMediaTimeBaseToString(m.mediaTimeBase)},
-        // Read-only, for the inspector and the preview overlay: keyframe edits go through the
-        // generic keyframe invokables under "mask.<key>", never through setClipMask, so these are
-        // deliberately not parsed back in maskFromMap.
-        {QStringLiteral("animated"), m.isAnimated()},
-        {QStringLiteral("pathKeyCount"), int(m.pathKeys.size())},
-        {QStringLiteral("keyframes"), maskKeyframes},
-    };
+    return view;
 }
 
 
@@ -1042,8 +1090,9 @@ QVariantMap AppController::clipToMap(const drift::Clip &clip, const drift::Clip 
         {QStringLiteral("orientation"), clipOrientation(clip)},
         // Same redirect as the effect stacks above: a media clip's mask lives on the adjustment
         // pinned to it, but the inspector and the MCP tools still ask the clip for "its" mask.
-        {QStringLiteral("mask"), maskToMap(maskHost ? maskHost->mask : clip.mask,
-                                           maskHost ? maskHost->timelineStart : clip.timelineStart)},
+        {QStringLiteral("mask"), drift::mcp::gadgetToVariant(
+                                     maskToView(maskHost ? maskHost->mask : clip.mask,
+                                                maskHost ? maskHost->timelineStart : clip.timelineStart))},
         {QStringLiteral("hasFaceTrack"), !face.faceTrackPath.isEmpty()},
         // Whether the clip carries the pointer activity Drift recorded alongside it, which
         // is what zoom_to_clicks reads. Derived from the media path rather than stored, so a

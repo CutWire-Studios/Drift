@@ -1082,7 +1082,7 @@ QVariantList AppController::vectorSlots(int trackIndex, int clipIndex) const
     return out;
 }
 
-void AppController::setClipMask(int trackIndex, int clipIndex, const QVariantMap &maskMap)
+void AppController::setClipMask(int trackIndex, int clipIndex, const drift::MaskView &mask)
 {
     if (trackIndex < 0 || trackIndex >= m_project.tracks().size())
         return;
@@ -1092,9 +1092,28 @@ void AppController::setClipMask(int trackIndex, int clipIndex, const QVariantMap
         return;
 
     const drift::Project before = m_project;
-    writeClipMask(trackIndex, clipIndex, maskFromMap(maskMap));
+    writeClipMask(trackIndex, clipIndex, maskFromView(mask));
     pushProjectEdit(before, tr("Mask changed"));
     finishEdit(tr("Clip mask updated"));
+}
+
+drift::MaskView AppController::clipMaskView(int trackIndex, int clipIndex) const
+{
+    if (trackIndex < 0 || trackIndex >= m_project.tracks().size())
+        return {};
+    const drift::Track &track = m_project.tracks().at(trackIndex);
+    if (clipIndex < 0 || clipIndex >= track.clips.size())
+        return {};
+
+    const drift::Clip &clip = track.clips.at(clipIndex);
+    if (clip.type != drift::ClipType::Adjustment) {
+        const QList<drift::ClipRef> pinned = drift::linkedMaskAdjustments(m_project, trackIndex, clipIndex);
+        if (!pinned.isEmpty()) {
+            const drift::ClipRef &first = pinned.constFirst();
+            return drift::appdetail::maskToView(m_project.tracks().at(first.trackIndex).clips.at(first.clipIndex).mask);
+        }
+    }
+    return drift::appdetail::maskToView(clip.mask);
 }
 
 // Selecting a mask adjustment and selecting the clip it masks are both ways of reaching the same
@@ -1112,7 +1131,7 @@ void AppController::writeClipMask(int trackIndex, int clipIndex, const drift::Ma
     seedFreeformMask(seeded);
 
     drift::Clip &clip = track.clips[clipIndex];
-    // maskFromMap never carries animation, so keep what is already there.
+    // maskFromView never carries animation, so keep what is already there.
     std::optional<drift::Mask> existing;
     if (clip.type == drift::ClipType::Adjustment) {
         existing = clip.mask;
@@ -1124,7 +1143,7 @@ void AppController::writeClipMask(int trackIndex, int clipIndex, const drift::Ma
             existing = m_project.tracks().at(first.trackIndex).clips.at(first.clipIndex).mask;
         }
     }
-    // maskFromMap never carries frame fixes either, and a cutout edited from the inspector must keep them.
+    // maskFromView never carries frame fixes either, and a cutout edited from the inspector must keep them.
     if (existing && seeded.mediaPatches.isEmpty() && seeded.isMedia())
         seeded.mediaPatches = existing->mediaPatches;
     if (existing && mask.keyframes.isEmpty() && mask.pathKeys.isEmpty()) {
@@ -1184,7 +1203,7 @@ void AppController::selectClipById(const QString &clipId)
         selectClip(foundTrack, foundClip);
 }
 
-QVariantList AppController::maskCatalog() const
+QList<drift::MaskCatalogEntry> AppController::maskCatalog() const
 {
     // Ordered as the inspector's shape combo lists them, so the two read alike.
     const QList<QPair<QString, QString>> entries = {
@@ -1194,10 +1213,12 @@ QVariantList AppController::maskCatalog() const
         {QStringLiteral("freeform"), tr("Freeform")},
     };
 
-    QVariantList out;
+    QList<drift::MaskCatalogEntry> out;
     for (const auto &entry : entries) {
-        out.append(QVariantMap{{QStringLiteral("id"), entry.first},
-                               {QStringLiteral("label"), entry.second}});
+        drift::MaskCatalogEntry row;
+        row.id = entry.first;
+        row.label = entry.second;
+        out.append(row);
     }
     return out;
 }

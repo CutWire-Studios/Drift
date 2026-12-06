@@ -465,7 +465,7 @@ void AppController::previewSetClipFade(int trackIndex, int clipIndex, double fad
     emitPreviewFrame();
 }
 
-void AppController::previewSetClipMask(int trackIndex, int clipIndex, const QVariantMap &maskMap)
+void AppController::previewSetClipMask(int trackIndex, int clipIndex, const drift::MaskView &mask)
 {
     if (trackIndex < 0 || trackIndex >= m_project.tracks().size())
         return;
@@ -476,7 +476,7 @@ void AppController::previewSetClipMask(int trackIndex, int clipIndex, const QVar
 
     beginImplicitPreviewDrag(tr("Mask changed"));
 
-    writeClipMask(trackIndex, clipIndex, maskFromMap(maskMap));
+    writeClipMask(trackIndex, clipIndex, maskFromView(mask));
     emitPreviewEdit(trackIndex, clipIndex, {QStringLiteral("mask.*")});
 }
 

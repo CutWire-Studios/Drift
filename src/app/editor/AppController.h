@@ -10,6 +10,7 @@
 #include "app/editor/TextCatalogViews.h"
 #include "app/editor/CatalogViews.h"
 #include "app/editor/GraphicClipViews.h"
+#include "app/editor/MaskView.h"
 #include "app/editor/TimelineClipsModel.h"
 #include "app/editor/sessions/KeyframePointView.h"
 #include "app/qmldata/EasingViews.h"
@@ -917,7 +918,7 @@ public:
     Q_INVOKABLE void previewSetEffectEnabled(int trackIndex, int clipIndex, int effectIndex,
                                              bool enabled);
     Q_INVOKABLE void previewSetClipSpeed(int trackIndex, int clipIndex, double speed);
-    Q_INVOKABLE void previewSetClipMask(int trackIndex, int clipIndex, const QVariantMap &mask);
+    Q_INVOKABLE void previewSetClipMask(int trackIndex, int clipIndex, const drift::MaskView &mask);
     Q_INVOKABLE void previewSetClipFade(int trackIndex, int clipIndex, double fadeInSeconds, double fadeOutSeconds);
     Q_INVOKABLE void commitPreviewDrag();
     Q_INVOKABLE void cancelPreviewDrag();
@@ -1493,11 +1494,14 @@ public:
     Q_INVOKABLE void unlinkSelectedClips();
     Q_INVOKABLE bool canLinkSelection() const;
     Q_INVOKABLE void linkSelectedClips();
-    Q_INVOKABLE void setClipMask(int trackIndex, int clipIndex, const QVariantMap &mask);
+    Q_INVOKABLE void setClipMask(int trackIndex, int clipIndex, const drift::MaskView &mask);
+    // The mask the clip's mask edits read and write: the one on a mask adjustment, or the one
+    // pinned to a media clip. The MCP partial update starts from it.
+    drift::MaskView clipMaskView(int trackIndex, int clipIndex) const;
 
     // The mask shapes the assets panel offers as cards: {id, label} per entry. A "media" mask is
     // not here — it needs a file, so the panel asks for one and calls addMediaMaskToClip.
-    Q_INVOKABLE QVariantList maskCatalog() const;
+    Q_INVOKABLE QList<drift::MaskCatalogEntry> maskCatalog() const;
     // The mask as an SVG "d" string on the 0..100 grid MasksTab.qml scales from, for the
     // asset cards. Serialized from the same drift::maskPath the compositor rasterizes.
     Q_INVOKABLE QString maskShapeSvgPath(const QString &shape) const;

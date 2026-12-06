@@ -2,6 +2,7 @@
 #include "app/editor/EffectCatalogViews.h"
 
 #include "app/editor/CatalogViews.h"
+#include "app/mcp/GadgetJson.h"
 
 #include <QCoreApplication>
 #include <QFile>
@@ -599,8 +600,12 @@ void SearchIndex::addEditorCatalogs()
     // Same rule as MasksTab: audio has no picture, text and subtitles are styled, not masked.
     const bool maskable = hasClip && clipKind != QLatin1String("audio") && clipKind != QLatin1String("text")
                           && clipKind != QLatin1String("subtitle");
-    for (const QVariant &v : listCall(m_editor, "maskCatalog")) {
-        const QVariantMap e = v.toMap();
+    // Read without naming the gadget type: this file is built without the app's MaskView.
+    QVariant catalog;
+    if (m_editor)
+        QMetaObject::invokeMethod(m_editor, "maskCatalog", Q_RETURN_ARG(QVariant, catalog));
+    for (const QVariant &v : catalog.toList()) {
+        const QVariantMap e = drift::mcp::gadgetToVariant(v.metaType().metaObject(), v.constData()).toMap();
         const QString id = e.value(QLatin1String("id")).toString();
         addRow({QStringLiteral("mask"), e.value(QLatin1String("label")).toString(), {},
                 maskable ? applyHint : tr("Select a video, image, text or shape clip"), {},
