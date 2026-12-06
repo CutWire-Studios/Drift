@@ -129,6 +129,8 @@ public:
     };
 
     explicit TimelineViewState(QObject *parent = nullptr);
+    // A track index or -2 minus the insertion index. Zero-height rows are nested or hidden.
+    Q_INVOKABLE int clipMoveTargetAtY(double y, const QVariantList &rowHeights, double gap) const;
 
     double viewX() const { return m_viewX; }
     void setViewX(double x);

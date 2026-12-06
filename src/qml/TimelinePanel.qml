@@ -469,6 +469,14 @@ PanelFrame {
         snapGuideSeconds = snapped.guide
     }
 
+    property string moveDropKind: ""
+
+    function showNewTrackLanding(insertIndex, desiredStart, duration, excludeClipId) {
+        showLandingPreview(-1, desiredStart, duration, excludeClipId)
+        dropNewTrackIndex = insertIndex
+        dropCreatesNewTrack = true
+    }
+
     // Drops only the landing outline. dropCreatesNewTrack belongs to the
     // panel-level drop area: a track row leaving the drag must not clear it,
     // since reaching the new-track slop always fires a leave on row 0.
@@ -751,6 +759,16 @@ PanelFrame {
         if (track < 0)
             return { "track": -1, "lane": -1 }
         return { "track": track, "lane": laneIndexAtY(track, y - trackOffsetY(track)) }
+    }
+
+    readonly property var clipMoveRowHeights: tracks.map((track, i) =>
+        trackOccupiesARow(i) ? trackHeight(i) : 0)
+
+    function moveTargetAtY(y) {
+        const target = timelineViewState.clipMoveTargetAtY(y, clipMoveRowHeights, Theme.trackGap)
+        if (target < -1)
+            return { "newTrack": true, "insertIndex": -2 - target }
+        return { "track": target, "lane": laneIndexAtY(target, y - trackOffsetY(target)) }
     }
 
     // Height the nested lanes take of a row: full strips when expanded, thin ribbons when collapsed.

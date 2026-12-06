@@ -957,6 +957,7 @@ public:
     Q_INVOKABLE void duplicateSelectedClip();
     Q_INVOKABLE void moveClip(int trackIndex, int clipIndex, double newStart);
     Q_INVOKABLE void moveClipToTrack(int trackIndex, int clipIndex, int newTrackIndex, double newStart);
+    Q_INVOKABLE void moveClipToNewTrack(int trackIndex, int clipIndex, int insertIndex, double newStart);
     // Other tracks that would take this clip, as {index, name}; name is the user's label or empty.
     Q_INVOKABLE QVariantList compatibleTracksForClip(int trackIndex, int clipIndex) const;
     // Library assets this clip's media can be swapped for, as {assetIndex, name, kind, duration,
@@ -2504,6 +2505,8 @@ protected:
     // drags a track's lanes with it, so the destination index no longer says where things landed.
     QString trackIdAt(int trackIndex) const;
     QList<QPair<QString, int>> captureSelectionByTrackId() const;
+    bool applyMoveClipToTrack(const drift::Project &before, int trackIndex, int clipIndex,
+                              int newTrackIndex, double newStart);
     void restoreSelectionByTrackId(const QList<QPair<QString, int>> &captured);
     void captureSelectionClipIds();
     void restoreSelectionClipIds();

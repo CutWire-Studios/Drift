@@ -4357,12 +4357,69 @@ void AppController::moveClipToTrack(int trackIndex, int clipIndex, int newTrackI
     if (!isValidClipIndex(trackIndex, clipIndex))
         return;
 
-    const int trackDelta = newTrackIndex - trackIndex;
-    if (trackDelta == 0) {
+    if (newTrackIndex == trackIndex) {
         moveClip(trackIndex, clipIndex, newStart);
         return;
     }
 
+    const drift::Project before = m_project;
+    if (!applyMoveClipToTrack(before, trackIndex, clipIndex, newTrackIndex, newStart))
+        return;
+
+    // Inside an MCP batch the push is suspended, and an empty macro would still land on the stack
+    // as a step that restores nothing.
+    const bool macro = !(m_mcpController && m_mcpController->undoSuspended());
+    if (macro)
+        m_undoStack.beginMacro(tr("Clips moved"));
+    pushProjectEdit(before, tr("Clips moved"));
+    autoCrossfadeNewOverlaps(before);
+    if (macro)
+        m_undoStack.endMacro();
+    finishEdit(tr("Clips moved"));
+}
+
+void AppController::moveClipToNewTrack(int trackIndex, int clipIndex, int insertIndex, double newStart)
+{
+    if (!isValidClipIndex(trackIndex, clipIndex)
+        || insertIndex < 0 || insertIndex > m_project.tracks().size())
+        return;
+    const drift::Track &source = m_project.tracks().at(trackIndex);
+    const drift::ClipType type = source.clips.at(clipIndex).type;
+    if (source.locked || type == drift::ClipType::Adjustment)
+        return;
+
+    const drift::Project before = m_project;
+    const auto selectionBefore = m_selection;
+    const int selectedTrackBefore = m_selectedTrack;
+    const int selectedClipBefore = m_selectedClip;
+    const int transitionTrackBefore = m_selectedTransitionTrack;
+    const int transitionClipBefore = m_selectedTransitionLeftClip;
+    const int newTrack = drift::insertTrackAboveForClipType(m_project, insertIndex, type);
+    const auto shifted = [newTrack](int row) { return row + (row >= newTrack ? 1 : 0); };
+    for (auto &selected : m_selection)
+        selected.first = shifted(selected.first);
+    m_selectedTrack = shifted(m_selectedTrack);
+
+    // Both the inserted track and the move belong to the same project snapshot.
+    const bool moved = applyMoveClipToTrack(before, shifted(trackIndex), clipIndex, newTrack, newStart);
+    if (moved)
+        pushProjectEdit(before, tr("Clips moved"));
+    if (!moved || m_editRefusedByLock) {
+        m_project = before;
+        m_selection = selectionBefore;
+        m_selectedTrack = selectedTrackBefore;
+        m_selectedClip = selectedClipBefore;
+        m_selectedTransitionTrack = transitionTrackBefore;
+        m_selectedTransitionLeftClip = transitionClipBefore;
+        return;
+    }
+    finishEdit(tr("Clips moved"));
+}
+
+bool AppController::applyMoveClipToTrack(const drift::Project &before, int trackIndex, int clipIndex,
+                                         int newTrackIndex, double newStart)
+{
+    const int trackDelta = newTrackIndex - trackIndex;
     const QPair<int, int> requested(trackIndex, clipIndex);
     QList<QPair<int, int>> targets = m_selection.contains(requested) ? m_selection
                                                                       : QList<QPair<int, int>>{requested};
@@ -4396,7 +4453,6 @@ void AppController::moveClipToTrack(int trackIndex, int clipIndex, int newTrackI
         }
     }
 
-    const drift::Project before = m_project;
     const drift::TimeUs desiredUs = drift::secondsToUs(newStart);
     const drift::TimeUs baseUs = m_project.tracks().at(trackIndex).clips.at(clipIndex).timelineStart;
     const drift::TimeUs timeDelta = desiredUs - baseUs;
@@ -4404,7 +4460,7 @@ void AppController::moveClipToTrack(int trackIndex, int clipIndex, int newTrackI
     // Verify the leader clip can land on the destination track
     const drift::Clip &leaderClip = m_project.tracks().at(trackIndex).clips.at(clipIndex);
     if (!m_project.tracks().at(newTrackIndex).acceptsClip(leaderClip))
-        return;
+        return false;
     const QString leaderId = leaderClip.id;
 
     drift::TimeUs minGroupStartUs = -1;
@@ -4473,7 +4529,7 @@ void AppController::moveClipToTrack(int trackIndex, int clipIndex, int newTrackI
         if (!shift) {
             m_project = before;
             setLastMessage(tr("No space to place the clip there"), QStringLiteral("warning"));
-            return;
+            return false;
         }
         if (*shift != 0) {
             for (ClipToMove &item : toMove)
@@ -4572,7 +4628,7 @@ void AppController::moveClipToTrack(int trackIndex, int clipIndex, int newTrackI
     if (editCreatesCompleteOverlap(before, m_project)) {
         m_project = before;
         setLastMessage(tr("A clip can't completely cover another"), QStringLiteral("warning"));
-        return;
+        return false;
     }
     QList<QPair<int, int>> newSelection;
     int selectedT = -1;
@@ -4599,16 +4655,7 @@ void AppController::moveClipToTrack(int trackIndex, int clipIndex, int newTrackI
     m_selectedTransitionTrack = -1;
     m_selectedTransitionLeftClip = -1;
 
-    // Inside an MCP batch the push is suspended, and an empty macro would still land on the stack
-    // as a step that restores nothing.
-    const bool macro = !(m_mcpController && m_mcpController->undoSuspended());
-    if (macro)
-        m_undoStack.beginMacro(tr("Clips moved"));
-    pushProjectEdit(before, tr("Clips moved"));
-    autoCrossfadeNewOverlaps(before);
-    if (macro)
-        m_undoStack.endMacro();
-    finishEdit(tr("Clips moved"));
+    return true;
 }
 
 namespace {
