@@ -390,11 +390,7 @@ void SegmentationController::addPoint(double x, double y, bool include)
 {
     if (!m_segSessionActive || m_segEncoding)
         return;
-    QVariantMap point;
-    point.insert(QStringLiteral("x"), x);
-    point.insert(QStringLiteral("y"), y);
-    point.insert(QStringLiteral("include"), include);
-    m_segPoints.append(point);
+    m_segPoints.append(drift::SegmentPoint{.x = x, .y = y, .include = include});
     emit sessionPointsChanged();
     refreshPreview();
 }
@@ -445,11 +441,9 @@ void SegmentationController::refreshPreview()
 void SegmentationController::runSeed(int generation)
 {
     drift::Sam2Prompt prompt;
-    for (const QVariant &entry : std::as_const(m_segPoints)) {
-        const QVariantMap map = entry.toMap();
-        prompt.points.append(QPointF(map.value(QStringLiteral("x")).toDouble() * m_segFrame.width(),
-                                     map.value(QStringLiteral("y")).toDouble() * m_segFrame.height()));
-        prompt.labels.append(map.value(QStringLiteral("include")).toBool() ? 1 : 0);
+    for (const drift::SegmentPoint &p : std::as_const(m_segPoints)) {
+        prompt.points.append(QPointF(p.x * m_segFrame.width(), p.y * m_segFrame.height()));
+        prompt.labels.append(p.include ? 1 : 0);
     }
 
     const drift::Sam2Embedding embedding = m_segEmbedding;
@@ -492,10 +486,8 @@ int SegmentationController::pointIndexAt(double nx, double ny, double tolPx, dou
 {
     QList<QPointF> points;
     points.reserve(m_segPoints.size());
-    for (const QVariant &v : m_segPoints) {
-        const QVariantMap p = v.toMap();
-        points.append(QPointF(p.value(QStringLiteral("x")).toDouble(), p.value(QStringLiteral("y")).toDouble()));
-    }
+    for (const drift::SegmentPoint &p : m_segPoints)
+        points.append(QPointF(p.x, p.y));
     return drift::segplan::nearestPointIndex(points, nx, ny, tolPx, frameW, frameH);
 }
 
@@ -532,7 +524,7 @@ void SegmentationController::openSegmentationForTemplate(int trackIndex, int cli
     emit openWindowRequested(trackIndex, clipIndex, startSeconds, durationSeconds);
 }
 
-void SegmentationController::segmentClip(int trackIndex, int clipIndex, const QVariantList &points,
+void SegmentationController::segmentClip(int trackIndex, int clipIndex, const QList<drift::SegmentPoint> &points,
                                 const QString &outputMode, const QString &backend,
                                 const QString &quality)
 {
@@ -786,7 +778,7 @@ QString runSam2Job(const Sam2Job &job, const std::function<bool()> &isCancelled,
 
 } // namespace
 
-void SegmentationController::startCutout(int trackIndex, int clipIndex, const QVariantList &points,
+void SegmentationController::startCutout(int trackIndex, int clipIndex, const QList<drift::SegmentPoint> &points,
                                          drift::TimeUs promptSourceUs, const QString &direction,
                                          const QString &outputMode, const QString &backend,
                                          const QString &quality, const QString &targetAdjustmentId)
@@ -847,11 +839,9 @@ void SegmentationController::startCutout(int trackIndex, int clipIndex, const QV
     // Kept normalized: the decoded frame size depends on the project canvas, and the prompt has
     // to be scaled to whatever each frame actually comes back as.
     drift::Sam2Prompt normalized;
-    for (const QVariant &entry : points) {
-        const QVariantMap map = entry.toMap();
-        normalized.points.append(QPointF(map.value(QStringLiteral("x")).toDouble(),
-                                         map.value(QStringLiteral("y")).toDouble()));
-        normalized.labels.append(map.value(QStringLiteral("include"), true).toBool() ? 1 : 0);
+    for (const drift::SegmentPoint &p : points) {
+        normalized.points.append(QPointF(p.x, p.y));
+        normalized.labels.append(p.include ? 1 : 0);
     }
 
     // Same reason as the export and subtitle jobs: playback would drive the decode pool from a

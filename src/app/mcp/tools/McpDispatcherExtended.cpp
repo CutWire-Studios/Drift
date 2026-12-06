@@ -442,15 +442,15 @@ QJsonArray fadeCurvePointsToJson(const QList<FadeCurvePoint> &points)
     return out;
 }
 
-QVariantList segmentationPointsFromJson(const QJsonArray &points)
+QList<drift::SegmentPoint> segmentationPointsFromJson(const QJsonArray &points)
 {
-    QVariantList out;
+    QList<drift::SegmentPoint> out;
     for (const QJsonValue &entry : points) {
         const QJsonObject map = entry.toObject();
-        out.append(QVariantMap{
-            {QStringLiteral("x"), jsonNumber(map.value(QStringLiteral("x")), 0)},
-            {QStringLiteral("y"), jsonNumber(map.value(QStringLiteral("y")), 0)},
-            {QStringLiteral("include"), jsonBool(map.value(QStringLiteral("include")), true)},
+        out.append(drift::SegmentPoint{
+            .x = jsonNumber(map.value(QStringLiteral("x")), 0),
+            .y = jsonNumber(map.value(QStringLiteral("y")), 0),
+            .include = jsonBool(map.value(QStringLiteral("include")), true),
         });
     }
     return out;

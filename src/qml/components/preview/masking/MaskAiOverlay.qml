@@ -213,7 +213,7 @@ ManipOverlay {
 
             delegate: Rectangle {
                 id: pointDot
-                required property var modelData
+                required property segmentPoint modelData
                 required property int index
 
                 width: 12

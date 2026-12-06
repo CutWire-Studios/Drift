@@ -100,7 +100,7 @@ Column {
             model: EditorState.segmentation.backendUsesPoints ? EditorState.segmentation.points : []
             delegate: Rectangle {
                 required property int index
-                required property var modelData
+                required property segmentPoint modelData
 
                 width: 14
                 height: 14
