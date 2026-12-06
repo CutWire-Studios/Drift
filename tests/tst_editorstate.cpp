@@ -2700,9 +2700,9 @@ void EditorStateTest::arrowKeysJogAndJumpThePlayhead()
     QCOMPARE(state.shortcutFor(QStringLiteral("jumpBackFar")), QStringLiteral("Ctrl+Left"));
     QCOMPARE(state.shortcutFor(QStringLiteral("jumpForwardFar")), QStringLiteral("Ctrl+Right"));
     QCOMPARE(state.shortcutFor(QStringLiteral("search")), QStringLiteral("Ctrl+K"));
-    const QVariantList actions = state.actions();
-    QVERIFY(std::any_of(actions.cbegin(), actions.cend(), [](const QVariant &action) {
-        return action.toMap().value(QStringLiteral("id")).toString() == QLatin1String("search");
+    const QList<drift::KeymapAction> actions = state.actions();
+    QVERIFY(std::any_of(actions.cbegin(), actions.cend(), [](const drift::KeymapAction &action) {
+        return action.id == QLatin1String("search");
     }));
 
     // What Main.qml's editor FocusScope does with an unaccepted arrow.
@@ -2897,17 +2897,16 @@ void EditorStateTest::keymapSupportsSeveralBindingsPerAction()
     AssetLibrary library;
     AppController state(&library);
     QVERIFY(state.keymap()->addBinding(QStringLiteral("playPause"), QStringLiteral("F9")).isEmpty());
-    for (const QVariant &entry : state.actions()) {
-        const QVariantMap map = entry.toMap();
-        if (map.value(QStringLiteral("id")).toString() != QLatin1String("playPause"))
+    for (const drift::KeymapAction &action : state.actions()) {
+        if (action.id != QLatin1String("playPause"))
             continue;
-        QStringList shortcuts = map.value(QStringLiteral("shortcuts")).toStringList();
+        QStringList shortcuts = action.shortcuts;
         shortcuts.removeIf([](const QString &chord) { return chord.startsWith(QLatin1String("Pad+")); });
         QCOMPARE(shortcuts, (QStringList{QStringLiteral("Space"), QStringLiteral("F9")}));
-        QCOMPARE(map.value(QStringLiteral("shortcut")).toString(), QStringLiteral("Space"));
-        QCOMPARE(map.value(QStringLiteral("category")).toString(), QStringLiteral("playback"));
-        QCOMPARE(map.value(QStringLiteral("scope")).toString(), QStringLiteral("global"));
-        QVERIFY(map.value(QStringLiteral("modified")).toBool());
+        QCOMPARE(action.shortcut, QStringLiteral("Space"));
+        QCOMPARE(action.category, QStringLiteral("playback"));
+        QCOMPARE(action.scope, QStringLiteral("global"));
+        QVERIFY(action.modified);
     }
     QCOMPARE(state.shortcutFor(QStringLiteral("playPause")), QStringLiteral("Space"));
     state.resetShortcuts();
@@ -7470,11 +7469,10 @@ void EditorStateTest::multiSelectClipboardGuidesAndShortcuts()
     QCOMPARE(state.shortcutFor(QStringLiteral("nudgeRight")), QStringLiteral("Ctrl+Alt+Shift+Right"));
 
     bool found = false;
-    for (const QVariant &entry : state.actions()) {
-        const QVariantMap action = entry.toMap();
-        if (action.value(QStringLiteral("id")).toString() != QStringLiteral("nudgeRight"))
+    for (const drift::KeymapAction &action : state.actions()) {
+        if (action.id != QStringLiteral("nudgeRight"))
             continue;
-        QCOMPARE(action.value(QStringLiteral("shortcut")).toString(), QStringLiteral("Ctrl+Alt+Shift+Right"));
+        QCOMPARE(action.shortcut, QStringLiteral("Ctrl+Alt+Shift+Right"));
         found = true;
     }
     QVERIFY(found);
@@ -19195,23 +19193,20 @@ void EditorStateTest::trackerShortcutsAreRegistered()
 
     QStringList registered;
     QSet<QString> trackerKeys;
-    for (const QVariant &action : state.actions()) {
-        const QVariantMap map = action.toMap();
-        registered.append(map.value(QStringLiteral("id")).toString());
-        if (map.value(QStringLiteral("scope")).toString() == QLatin1String("tracking"))
-            trackerKeys.insert(map.value(QStringLiteral("shortcut")).toString());
+    for (const drift::KeymapAction &action : state.actions()) {
+        registered.append(action.id);
+        if (action.scope == QLatin1String("tracking"))
+            trackerKeys.insert(action.shortcut);
     }
     for (const char *id : {"tracking.trackForward", "tracking.trackBackward", "tracking.trackFrameForward",
                            "tracking.trackFrameBackward", "tracking.trackBoth"})
         QVERIFY2(registered.contains(QLatin1String(id)), id);
     trackerKeys.remove(QString());
     // Only the global scope has to stay clear of the tracker keys: a panel scope may reuse a chord.
-    for (const QVariant &action : state.actions()) {
-        const QVariantMap map = action.toMap();
-        if (map.value(QStringLiteral("scope")).toString() != QLatin1String("global"))
+    for (const drift::KeymapAction &action : state.actions()) {
+        if (action.scope != QLatin1String("global"))
             continue;
-        QVERIFY2(!trackerKeys.contains(map.value(QStringLiteral("shortcut")).toString()),
-                 qPrintable(map.value(QStringLiteral("id")).toString()));
+        QVERIFY2(!trackerKeys.contains(action.shortcut), qPrintable(action.id));
     }
 
     const auto trackerAction = [&state](int key, Qt::KeyboardModifiers mods) {
@@ -19249,10 +19244,10 @@ void EditorStateTest::everyListedActionCanBeBound()
 
     // No default uses a function key, so this can never be refused for clashing with one.
     const QString probe = QStringLiteral("Ctrl+Alt+Shift+F12");
-    const QVariantList actions = state.actions();
+    const QList<drift::KeymapAction> actions = state.actions();
     QVERIFY(!actions.isEmpty());
-    for (const QVariant &action : actions) {
-        const QString id = action.toMap().value(QStringLiteral("id")).toString();
+    for (const drift::KeymapAction &action : actions) {
+        const QString id = action.id;
         QVERIFY(!id.isEmpty());
         const QString was = state.shortcutFor(id);
         QCOMPARE(state.setShortcut(id, probe), QString());

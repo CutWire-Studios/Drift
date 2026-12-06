@@ -26,6 +26,7 @@
 #include "app/editor/GraphicClipViews.h"
 #include "app/editor/MaskView.h"
 #include "app/editor/ProjectFileController.h"
+#include "app/editor/keymap/Keymap.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -849,4 +850,25 @@ struct RecentProjectQml
     Q_GADGET
     QML_FOREIGN(drift::RecentProject)
     QML_VALUE_TYPE(recentProject)
+};
+
+struct KeymapPresetQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::KeymapPreset)
+    QML_VALUE_TYPE(keymapPreset)
+};
+
+struct KeymapCategoryQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::KeymapCategory)
+    QML_VALUE_TYPE(keymapCategory)
+};
+
+struct KeymapActionQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::KeymapAction)
+    QML_VALUE_TYPE(keymapAction)
 };

@@ -1891,7 +1891,7 @@ QVariantList AppController::selection() const
     return out;
 }
 
-QVariantList AppController::actions() const
+QList<drift::KeymapAction> AppController::actions() const
 {
     return m_keymap->actions();
 }

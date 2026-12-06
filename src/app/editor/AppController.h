@@ -368,7 +368,7 @@ class AppController : public QObject
     // The items of every active set, flattened for drawing.
     Q_PROPERTY(QList<drift::GuideItem> guideItems READ guideItems NOTIFY guidesChanged FINAL)
     Q_PROPERTY(bool inlineTextEditing READ inlineTextEditing NOTIFY inlineTextEditingChanged FINAL)
-    Q_PROPERTY(QVariantList actions READ actions NOTIFY shortcutsChanged FINAL)
+    Q_PROPERTY(QList<drift::KeymapAction> actions READ actions NOTIFY shortcutsChanged FINAL)
     Q_PROPERTY(drift::Keymap *keymap READ keymap CONSTANT FINAL)
     Q_PROPERTY(drift::ControlSurfaceManager *surfaces READ surfaces CONSTANT FINAL)
     Q_PROPERTY(QVariantList bookmarks READ bookmarks NOTIFY bookmarksChanged FINAL)
@@ -592,7 +592,7 @@ public:
     Q_INVOKABLE void setGuideItemProperty(const QString &setId, const QString &itemId,
                                           const QString &key, const QVariant &value);
     Q_INVOKABLE void removeGuideItem(const QString &setId, const QString &itemId);
-    QVariantList actions() const;
+    QList<drift::KeymapAction> actions() const;
     QVariantList bookmarks() const;
     bool workAreaActive() const { return m_project.hasWorkArea(); }
     double workAreaInSeconds() const;

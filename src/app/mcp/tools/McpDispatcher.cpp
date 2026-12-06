@@ -3600,27 +3600,22 @@ QJsonObject McpDispatcher::opListShortcuts(const QJsonObject &args) const
 {
     const QString q = args.value(QStringLiteral("q")).toString().trimmed();
     QJsonArray actions;
-    for (const QVariant &entry : m_controller->actions()) {
-        const QVariantMap map = entry.toMap();
-        const QString id = map.value(QStringLiteral("id")).toString();
-        const QString label = map.value(QStringLiteral("label")).toString();
-        const QString shortcut = map.value(QStringLiteral("shortcut")).toString();
-        const QStringList shortcuts = map.value(QStringLiteral("shortcuts")).toStringList();
-        if (!q.isEmpty() && !id.contains(q, Qt::CaseInsensitive) && !label.contains(q, Qt::CaseInsensitive)
-            && !shortcuts.join(QLatin1Char(' ')).contains(q, Qt::CaseInsensitive))
+    for (const drift::KeymapAction &action : m_controller->actions()) {
+        if (!q.isEmpty() && !action.id.contains(q, Qt::CaseInsensitive) && !action.label.contains(q, Qt::CaseInsensitive)
+            && !action.shortcuts.join(QLatin1Char(' ')).contains(q, Qt::CaseInsensitive))
             continue;
         actions.append(QJsonObject{
-            {QStringLiteral("id"), id},
-            {QStringLiteral("label"), label},
-            {QStringLiteral("shortcut"), shortcut},
-            {QStringLiteral("shortcuts"), QJsonArray::fromStringList(shortcuts)},
-            {QStringLiteral("category"), map.value(QStringLiteral("category")).toString()},
-            {QStringLiteral("scope"), map.value(QStringLiteral("scope")).toString()},
+            {QStringLiteral("id"), action.id},
+            {QStringLiteral("label"), action.label},
+            {QStringLiteral("shortcut"), action.shortcut},
+            {QStringLiteral("shortcuts"), QJsonArray::fromStringList(action.shortcuts)},
+            {QStringLiteral("category"), action.category},
+            {QStringLiteral("scope"), action.scope},
         });
     }
     QJsonArray presets;
-    for (const QVariant &entry : m_controller->keymap()->presets())
-        presets.append(QJsonObject::fromVariantMap(entry.toMap()));
+    for (const drift::KeymapPreset &preset : m_controller->keymap()->presets())
+        presets.append(drift::mcp::gadgetToJson(preset));
     return ok({{QStringLiteral("actions"), actions},
                {QStringLiteral("n"), actions.size()},
                {QStringLiteral("preset"), m_controller->keymap()->presetId()},
