@@ -33,6 +33,7 @@
 #include "app/editor/PreferencesController.h"
 #include "app/bin/AssetView.h"
 #include "app/bin/ImageSequenceView.h"
+#include "app/bin/MediaBinHealth.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -996,4 +997,74 @@ struct ImageSequenceViewQml
     Q_GADGET
     QML_FOREIGN(drift::ImageSequenceView)
     QML_VALUE_TYPE(imageSequenceView)
+};
+
+struct HealthProblemQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::HealthProblem)
+    QML_VALUE_TYPE(healthProblem)
+};
+
+struct HealthCountQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::HealthCount)
+    QML_VALUE_TYPE(healthCount)
+};
+
+struct HealthReportQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::HealthReport)
+    QML_VALUE_TYPE(healthReport)
+};
+
+struct MissingAssetQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::MissingAsset)
+    QML_VALUE_TYPE(missingAsset)
+};
+
+struct MissingMediaReportQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::MissingMediaReport)
+    QML_VALUE_TYPE(missingMediaReport)
+};
+
+struct UnusedAssetQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::UnusedAsset)
+    QML_VALUE_TYPE(unusedAsset)
+};
+
+struct RemoveReportQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::RemoveReport)
+    QML_VALUE_TYPE(removeReport)
+};
+
+struct RelinkPairQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::RelinkPair)
+    QML_VALUE_TYPE(relinkPair)
+};
+
+struct RelinkRowQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::RelinkRow)
+    QML_VALUE_TYPE(relinkRow)
+};
+
+struct RelinkReportQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::RelinkReport)
+    QML_VALUE_TYPE(relinkReport)
 };

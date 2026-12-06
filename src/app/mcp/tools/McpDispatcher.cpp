@@ -9,6 +9,7 @@
 #include "app/editor/sessions/SpeedCurveController.h"
 #include "app/mcp/GadgetJson.h"
 #include "app/mcp/McpController.h"
+#include "app/mcp/GadgetJson.h"
 #include "app/mcp/tools/McpCatalog.h"
 #include "app/mcp/tools/McpWorkspace.h"
 #include "app/mcp/protocol/McpJson.h"
@@ -24,6 +25,7 @@
 #include "app/editor/ProjectFileController.h"
 #include "app/bin/AssetLibrary.h"
 #include "app/bin/MediaBinController.h"
+#include "app/bin/MediaBinHealth.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -1154,6 +1156,99 @@ QJsonObject McpDispatcher::applyOne(const QString &tool, const QJsonObject &args
     return result;
 }
 
+namespace {
+
+// The bin's health replies in their MCP shapes. gadgetToJson writes every property, so the keys a
+// reply leaves out when they hold nothing (as the hand-built replies did) are removed here.
+QJsonObject healthProblemJson(const drift::HealthProblem &problem)
+{
+    QJsonObject out = drift::mcp::gadgetToJson(problem);
+    if (problem.track < 0)
+        out.remove(QStringLiteral("track"));
+    if (problem.clips < 0)
+        out.remove(QStringLiteral("clips"));
+    if (problem.sequence.isEmpty())
+        out.remove(QStringLiteral("sequence"));
+    if (problem.clip.isEmpty())
+        out.remove(QStringLiteral("clip"));
+    if (problem.asset.isEmpty())
+        out.remove(QStringLiteral("asset"));
+    if (problem.transition.isEmpty())
+        out.remove(QStringLiteral("transition"));
+    return out;
+}
+
+QJsonObject healthReportJson(const drift::HealthReport &report)
+{
+    QJsonObject out = drift::mcp::gadgetToJson(report);
+    QJsonArray problems;
+    for (const drift::HealthProblem &problem : report.problems)
+        problems.append(healthProblemJson(problem));
+    out.insert(QStringLiteral("problems"), problems);
+    if (report.open_sequence.isEmpty())
+        out.remove(QStringLiteral("open_sequence"));
+    out.remove(QStringLiteral("counts"));
+    if (!report.counts.isEmpty()) {
+        QJsonObject counts;
+        for (const drift::HealthCount &count : report.counts)
+            counts.insert(count.kind, count.count);
+        out.insert(QStringLiteral("counts"), counts);
+    }
+    if (!report.truncated)
+        out.remove(QStringLiteral("truncated"));
+    return out;
+}
+
+// An error reply carries ok, error and detail only.
+QJsonObject errorReplyJson(bool ok, const QString &error, const QString &detail)
+{
+    QJsonObject out{{QStringLiteral("ok"), ok}, {QStringLiteral("error"), error}};
+    if (!detail.isEmpty())
+        out.insert(QStringLiteral("detail"), detail);
+    return out;
+}
+
+QJsonObject removeReportJson(const drift::RemoveReport &report)
+{
+    if (!report.ok)
+        return errorReplyJson(false, report.error, report.detail);
+    QJsonObject out = drift::mcp::gadgetToJson(report);
+    out.remove(QStringLiteral("error"));
+    out.remove(QStringLiteral("detail"));
+    return out;
+}
+
+QJsonObject relinkReportJson(const drift::RelinkReport &report)
+{
+    if (!report.ok)
+        return errorReplyJson(false, report.error, report.detail);
+    QJsonObject out = drift::mcp::gadgetToJson(report);
+    out.remove(QStringLiteral("error"));
+    out.remove(QStringLiteral("detail"));
+    QJsonArray stillMissing;
+    for (const drift::RelinkRow &row : report.still_missing) {
+        QJsonObject item = drift::mcp::gadgetToJson(row);
+        if (row.tried.isEmpty())
+            item.remove(QStringLiteral("tried"));
+        if (row.asset.isEmpty())
+            item.remove(QStringLiteral("asset"));
+        item.remove(QStringLiteral("candidates"));
+        if (!row.candidates.isEmpty())
+            item.insert(QStringLiteral("candidates"), QJsonArray::fromStringList(row.candidates));
+        stillMissing.append(item);
+    }
+    out.insert(QStringLiteral("still_missing"), stillMissing);
+    if (report.matched < 0)
+        out.remove(QStringLiteral("matched"));
+    if (!report.dry_run)
+        out.remove(QStringLiteral("dry_run"));
+    if (!report.truncated)
+        out.remove(QStringLiteral("truncated"));
+    return out;
+}
+
+} // namespace
+
 QJsonObject McpDispatcher::applyOneUnchecked(const QString &tool, const QJsonObject &args)
 {
     if (tool == QLatin1String("import_media"))
@@ -1163,9 +1258,9 @@ QJsonObject McpDispatcher::applyOneUnchecked(const QString &tool, const QJsonObj
     if (tool == QLatin1String("remove_unused_assets"))
         return opRemoveUnusedAssets(args);
     if (tool == QLatin1String("list_missing_media"))
-        return m_controller->bin()->missingMedia();
+        return drift::mcp::gadgetToJson(m_controller->bin()->missingMedia());
     if (tool == QLatin1String("relink_media"))
-        return m_controller->bin()->relinkMedia(args);
+        return relinkReportJson(m_controller->bin()->relinkMedia(args));
     if (tool == QLatin1String("rename_asset"))
         return opRenameAsset(args);
     if (tool == QLatin1String("add_track"))
@@ -1287,7 +1382,7 @@ QJsonObject McpDispatcher::applyOneUnchecked(const QString &tool, const QJsonObj
     if (tool == QLatin1String("wait_idle"))
         return opWaitIdle(args);
     if (tool == QLatin1String("validate_project"))
-        return ok(m_controller->bin()->validateProject(jsonInt(args.value(QStringLiteral("limit")), 200)));
+        return ok(healthReportJson(m_controller->bin()->validateProject(jsonInt(args.value(QStringLiteral("limit")), 200))));
     if (tool == QLatin1String("list_animated_properties"))
         return opListAnimatedProperties(args);
     if (tool == QLatin1String("list_keyframes"))
@@ -1644,7 +1739,7 @@ QJsonObject McpDispatcher::opListAssets(const QJsonObject &args) const
 
 QJsonObject McpDispatcher::opRemoveUnusedAssets(const QJsonObject &args)
 {
-    return m_controller->bin()->removeUnusedAssets(jsonBool(args.value(QStringLiteral("dry_run")), false));
+    return removeReportJson(m_controller->bin()->removeUnusedAssets(jsonBool(args.value(QStringLiteral("dry_run")), false)));
 }
 
 QJsonObject McpDispatcher::opRenameAsset(const QJsonObject &args)

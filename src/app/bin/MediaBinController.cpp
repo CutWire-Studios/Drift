@@ -1572,19 +1572,19 @@ int MediaBinController::rebindClipsToAsset(const QString &assetId, const drift::
     return adjusted;
 }
 
-QJsonObject MediaBinController::validateProject(int limit) const
+drift::HealthReport MediaBinController::validateProject(int limit) const
 {
     const drift::Project &project = m_app->m_project;
-    QJsonArray problems;
-    QJsonObject counts;
+    drift::HealthReport report;
+    QHash<QString, int> counts;
     int total = 0;
-    const auto add = [&](const QString &kind, const QString &message, QJsonObject where) {
-        counts.insert(kind, counts.value(kind).toInt() + 1);
+    const auto add = [&](const QString &kind, const QString &message, drift::HealthProblem where) {
+        ++counts[kind];
         if (++total > limit)
             return;
-        where.insert(QStringLiteral("kind"), kind);
-        where.insert(QStringLiteral("message"), message);
-        problems.append(where);
+        where.kind = kind;
+        where.message = message;
+        report.problems.append(where);
     };
 
     // Files are checked once each. Paths that aren't plain files (content: URIs, resources) are
@@ -1618,9 +1618,12 @@ QJsonObject MediaBinController::validateProject(int limit) const
     assetIds.sort();
     for (const QString &id : std::as_const(assetIds)) {
         const drift::MediaAsset &asset = project.assets().value(id);
-        if (asset.kind != drift::MediaKind::Composite && fileMissing(asset.path))
-            add(QStringLiteral("missing_media"), QStringLiteral("%1 isn't at %2").arg(asset.name, asset.path),
-                {{QStringLiteral("asset"), id}, {QStringLiteral("clips"), uses.value(id)}});
+        if (asset.kind != drift::MediaKind::Composite && fileMissing(asset.path)) {
+            drift::HealthProblem where;
+            where.asset = id;
+            where.clips = uses.value(id);
+            add(QStringLiteral("missing_media"), QStringLiteral("%1 isn't at %2").arg(asset.name, asset.path), where);
+        }
     }
 
     // A clip's own file that's gone, once per file (a split clip is many clips on one file), with how
@@ -1630,8 +1633,8 @@ QJsonObject MediaBinController::validateProject(int limit) const
         if (!asset.path.isEmpty())
             assetFiles.insert(QDir::cleanPath(asset.path));
     QStringList goneClipFiles;
-    QHash<QString, QPair<QJsonObject, int>> goneClipFile;
-    const auto clipFileGone = [&](const QString &path, const QJsonObject &where) {
+    QHash<QString, QPair<drift::HealthProblem, int>> goneClipFile;
+    const auto clipFileGone = [&](const QString &path, const drift::HealthProblem &where) {
         const QString cleaned = QDir::cleanPath(path);
         if (assetFiles.contains(cleaned) || !fileMissing(path))
             return;
@@ -1646,10 +1649,20 @@ QJsonObject MediaBinController::validateProject(int limit) const
 
     const drift::TimeUs frameUs = project.fps() > 0 ? 1000000 / project.fps() : 0;
     const auto checkTracks = [&](const QList<drift::Track> &tracks, const QString &sequence) {
-        const auto at = [&](QJsonObject where, int t) {
-            where.insert(QStringLiteral("track"), t);
+        const auto at = [&](drift::HealthProblem where, int t) {
+            where.track = t;
             if (!sequence.isEmpty())
-                where.insert(QStringLiteral("sequence"), sequence);
+                where.sequence = sequence;
+            return where;
+        };
+        const auto clipWhere = [](const QString &clipId) {
+            drift::HealthProblem where;
+            where.clip = clipId;
+            return where;
+        };
+        const auto transitionWhere = [](const QString &transitionId) {
+            drift::HealthProblem where;
+            where.transition = transitionId;
             return where;
         };
         QSet<QString> clipIds;
@@ -1665,7 +1678,7 @@ QJsonObject MediaBinController::validateProject(int limit) const
             if (track.isAdjustmentLane() && track.clips.isEmpty())
                 add(QStringLiteral("empty_lane"), QStringLiteral("An effects lane with nothing on it"), at({}, t));
             for (const drift::Clip &clip : track.clips) {
-                const QJsonObject here = at({{QStringLiteral("clip"), clip.id}}, t);
+                const drift::HealthProblem here = at(clipWhere(clip.id), t);
                 // An effect pinned to a clip that isn't there any more.
                 if (!clip.linkedClipId.isEmpty() && !clipIds.contains(clip.linkedClipId))
                     add(QStringLiteral("orphaned_effect"),
@@ -1687,8 +1700,8 @@ QJsonObject MediaBinController::validateProject(int limit) const
                         QStringLiteral("Its asset %1 isn't in the project").arg(clip.assetId), here);
                     continue;
                 }
-                QJsonObject withAsset = here;
-                withAsset.insert(QStringLiteral("asset"), clip.assetId);
+                drift::HealthProblem withAsset = here;
+                withAsset.asset = clip.assetId;
                 // The file the clip itself plays, when it isn't its asset's (reported above): a 3D
                 // model swapped in place, or a clip relinked on its own.
                 if (!clip.path.isEmpty() && QDir::cleanPath(clip.path) != QDir::cleanPath(asset->path))
@@ -1722,7 +1735,7 @@ QJsonObject MediaBinController::validateProject(int limit) const
                     add(QStringLiteral("dangling_transition"),
                         QStringLiteral("A transition from %1 to %2, but one of them isn't on this track")
                             .arg(transition.fromClipId, transition.toClipId),
-                        at({{QStringLiteral("transition"), transition.id}}, t));
+                        at(transitionWhere(transition.id), t));
             }
             // Overlaps, when overlap is off; a crossfade (a transition joining them) is one on purpose.
             if (m_app->allowClipOverlap() || track.isAdjustment())
@@ -1742,7 +1755,7 @@ QJsonObject MediaBinController::validateProject(int limit) const
                 for (const drift::Clip *a : std::as_const(running)) {
                     if (!joined.contains({a->id, b->id}) && !joined.contains({b->id, a->id})) {
                         add(QStringLiteral("overlap"), QStringLiteral("Overlaps %1").arg(a->id),
-                            at({{QStringLiteral("clip"), b->id}}, t));
+                            at(clipWhere(b->id), t));
                         break;
                     }
                 }
@@ -1756,21 +1769,24 @@ QJsonObject MediaBinController::validateProject(int limit) const
     for (const QString &id : std::as_const(sequences))
         checkTracks(project.sequenceTracks(id), id);
     for (const QString &path : std::as_const(goneClipFiles)) {
-        QJsonObject where = goneClipFile.value(path).first;
-        where.insert(QStringLiteral("clips"), goneClipFile.value(path).second);
+        drift::HealthProblem where = goneClipFile.value(path).first;
+        where.clips = goneClipFile.value(path).second;
         add(QStringLiteral("missing_media"), QStringLiteral("Plays %1, which is gone").arg(path), where);
     }
 
-    QJsonObject out{{QStringLiteral("problems"), problems}, {QStringLiteral("n"), total}};
+    report.n = total;
     // Rows without a sequence are on the main timeline; track indexes there are its own, not the
     // composite's that's open (whose rows carry its id).
     if (!project.activeSequenceId().isEmpty())
-        out.insert(QStringLiteral("open_sequence"), project.activeSequenceId());
-    if (total > 0)
-        out.insert(QStringLiteral("counts"), counts);
-    if (total > limit)
-        out.insert(QStringLiteral("truncated"), true);
-    return out;
+        report.open_sequence = project.activeSequenceId();
+    for (auto it = counts.cbegin(); it != counts.cend(); ++it) {
+        drift::HealthCount count;
+        count.kind = it.key();
+        count.count = it.value();
+        report.counts.append(count);
+    }
+    report.truncated = total > limit;
+    return report;
 }
 
 namespace {
@@ -1816,11 +1832,11 @@ constexpr Qt::CaseSensitivity kPathCase =
 
 } // namespace
 
-QJsonObject MediaBinController::missingMedia() const
+drift::MissingMediaReport MediaBinController::missingMedia() const
 {
     const drift::Project &project = m_app->m_project;
     const QHash<QString, int> uses = clipsPerAsset(project);
-    QJsonArray missing;
+    drift::MissingMediaReport report;
     for (const QString &id : project.assetOrder()) {
         const drift::MediaAsset *asset = project.asset(id);
         if (!asset || asset->kind == drift::MediaKind::Composite || asset->path.isEmpty())
@@ -1831,19 +1847,25 @@ QJsonObject MediaBinController::missingMedia() const
                                                 : fileGone(asset->path);
         if (!gone)
             continue;
-        missing.append(QJsonObject{{QStringLiteral("asset"), id},
-                                   {QStringLiteral("name"), asset->name},
-                                   {QStringLiteral("path"), asset->path},
-                                   {QStringLiteral("clips"), uses.value(id)}});
+        drift::MissingAsset entry;
+        entry.asset = id;
+        entry.name = asset->name;
+        entry.path = asset->path;
+        entry.clips = uses.value(id);
+        report.missing.append(entry);
     }
-    return {{QStringLiteral("ok"), true}, {QStringLiteral("missing"), missing}, {QStringLiteral("n"), missing.size()}};
+    report.n = int(report.missing.size());
+    return report;
 }
 
-QJsonObject MediaBinController::relinkMedia(const QJsonObject &args)
+drift::RelinkReport MediaBinController::relinkMedia(const QJsonObject &args)
 {
     const auto fail = [](const char *code, const QString &detail) {
-        return QJsonObject{{QStringLiteral("ok"), false}, {QStringLiteral("error"), QString::fromLatin1(code)},
-                           {QStringLiteral("detail"), detail}};
+        drift::RelinkReport report;
+        report.ok = false;
+        report.error = QString::fromLatin1(code);
+        report.detail = detail;
+        return report;
     };
     // As given: a file:// URL or a path, either separator, without a trailing slash.
     const auto clean = [](QString path) {
@@ -1916,15 +1938,21 @@ QJsonObject MediaBinController::relinkMedia(const QJsonObject &args)
     };
 
     QHash<QString, QString> remap;
-    QJsonArray stillMissing;
+    QList<drift::RelinkRow> stillMissing;
     int matched = 0;
     bool truncated = false;
     int unresolvedCount = 0;
-    const auto unresolved = [&](QJsonObject row, const QString &reason) {
+    const auto rowFor = [](const QString &path, const QString &tried) {
+        drift::RelinkRow row;
+        row.path = path;
+        row.tried = tried;
+        return row;
+    };
+    const auto unresolved = [&](drift::RelinkRow row, const QString &reason) {
         ++unresolvedCount;
-        if (const drift::MediaAsset *asset = assetByPath.value(key(row.value(QStringLiteral("path")).toString())))
-            row.insert(QStringLiteral("asset"), asset->id);
-        row.insert(QStringLiteral("reason"), reason);
+        if (const drift::MediaAsset *asset = assetByPath.value(key(row.path)))
+            row.asset = asset->id;
+        row.reason = reason;
         if (stillMissing.size() < 200)
             stillMissing.append(row);
     };
@@ -1946,11 +1974,11 @@ QJsonObject MediaBinController::relinkMedia(const QJsonObject &args)
                 continue; // still there: not ours to move
             const QString moved = exact ? to : toPrefix + cleaned.mid(fromPrefix.size());
             if (!QFileInfo(fileOf(moved)).isFile()) {
-                unresolved({{QStringLiteral("path"), path}, {QStringLiteral("tried"), moved}}, QStringLiteral("no file there"));
+                unresolved(rowFor(path, moved), QStringLiteral("no file there"));
                 continue;
             }
             if (const QString why = refusal(path, moved); !why.isEmpty()) {
-                unresolved({{QStringLiteral("path"), path}, {QStringLiteral("tried"), moved}}, why);
+                unresolved(rowFor(path, moved), why);
                 continue;
             }
             claimed.insert(key(moved));
@@ -1992,7 +2020,7 @@ QJsonObject MediaBinController::relinkMedia(const QJsonObject &args)
             // A walk cut short may have missed another file of the name, so no match is sure.
             if (truncated) {
                 for (const drift::MediaAsset *asset : sharing)
-                    unresolved({{QStringLiteral("path"), asset->path}},
+                    unresolved(rowFor(asset->path, {}),
                                QStringLiteral("search_dir holds over 200,000 files and wasn't searched in full; "
                                               "search a narrower folder"));
                 continue;
@@ -2009,7 +2037,7 @@ QJsonObject MediaBinController::relinkMedia(const QJsonObject &args)
                     }
             for (const drift::MediaAsset *asset : sharing) {
                 if (ambiguous) {
-                    unresolved({{QStringLiteral("path"), asset->path}},
+                    unresolved(rowFor(asset->path, {}),
                                QStringLiteral("several missing files share this name; relink them with from/to or "
                                               "replace_asset"));
                     continue;
@@ -2017,7 +2045,7 @@ QJsonObject MediaBinController::relinkMedia(const QJsonObject &args)
                 const QStringList fit = fits.value(asset);
                 // A file that fits two of them (same name and size) can't be told to be either's.
                 if (fit.size() == 1 && fittedBy.value(fit.first()) > 1) {
-                    unresolved({{QStringLiteral("path"), asset->path}},
+                    unresolved(rowFor(asset->path, {}),
                                QStringLiteral("another missing file has the same name and size; relink them with "
                                               "from/to or replace_asset"));
                     continue;
@@ -2027,9 +2055,9 @@ QJsonObject MediaBinController::relinkMedia(const QJsonObject &args)
                     remap.insert(asset->path, fit.first());
                     continue;
                 }
-                QJsonObject row{{QStringLiteral("path"), asset->path}};
+                drift::RelinkRow row = rowFor(asset->path, {});
                 if (candidates.size() > 1)
-                    row.insert(QStringLiteral("candidates"), QJsonArray::fromStringList(candidates.mid(0, 10)));
+                    row.candidates = candidates.mid(0, 10);
                 unresolved(row, candidates.isEmpty() ? QStringLiteral("no file of that name")
                                 : fit.isEmpty()
                                     ? (candidates.size() == 1 ? refusal(asset->path, candidates.first())
@@ -2039,41 +2067,42 @@ QJsonObject MediaBinController::relinkMedia(const QJsonObject &args)
         }
     }
 
-    QJsonArray relinked;
+    QList<drift::RelinkPair> relinked;
     QStringList keys = remap.keys();
     keys.sort();
     for (const QString &path : std::as_const(keys))
         if (relinked.size() < 200)
-            relinked.append(QJsonObject{{QStringLiteral("from"), path}, {QStringLiteral("to"), remap.value(path)}});
+            relinked.append(drift::RelinkPair{path, remap.value(path)});
     if (!dryRun && !remap.isEmpty() && !m_app->m_assetLibrary)
         return fail("internal", QStringLiteral("The media bin isn't available. Nothing was relinked"));
     if (!dryRun && !remap.isEmpty() && !relinkPaths(remap, tr("Relink media")))
         return fail("locked", QStringLiteral("A locked track holds a clip using these files; unlock it and try again. "
                                              "Nothing was relinked"));
-    QJsonObject out{{QStringLiteral("ok"), true},
-                    {QStringLiteral("relinked"), relinked},
-                    {QStringLiteral("n"), int(remap.size())},
-                    {QStringLiteral("still_missing"), stillMissing},
-                    {QStringLiteral("still_missing_n"), unresolvedCount}};
+    drift::RelinkReport out;
+    out.relinked = relinked;
+    out.n = int(remap.size());
+    out.still_missing = stillMissing;
+    out.still_missing_n = unresolvedCount;
     if (byPrefix)
-        out.insert(QStringLiteral("matched"), matched);
-    if (dryRun)
-        out.insert(QStringLiteral("dry_run"), true);
-    if (truncated)
-        out.insert(QStringLiteral("truncated"), true);
+        out.matched = matched;
+    out.dry_run = dryRun;
+    out.truncated = truncated;
     return out;
 }
 
-QJsonObject MediaBinController::removeUnusedAssets(bool dryRun)
+drift::RemoveReport MediaBinController::removeUnusedAssets(bool dryRun)
 {
-    using namespace drift::mcp;
     AssetLibrary *lib = m_app->assetLibrary();
-    if (!lib)
-        return err("unsupported", QStringLiteral("No media library"));
+    drift::RemoveReport report;
+    if (!lib) {
+        report.ok = false;
+        report.error = QStringLiteral("unsupported");
+        report.detail = QStringLiteral("No media library");
+        return report;
+    }
     const QHash<QString, int> counts = m_app->clipCountsByAsset();
     const QHash<QString, int> derived = m_app->derivedAssetCounts();
     QStringList ids;
-    QJsonArray listed;
     int composites = 0;
     int sources = 0;
     for (int i = 0; i < lib->count(); ++i) {
@@ -2094,33 +2123,38 @@ QJsonObject MediaBinController::removeUnusedAssets(bool dryRun)
             continue;
         }
         ids.append(id);
-        listed.append(QJsonObject{{QStringLiteral("id"), id},
-                                  {QStringLiteral("name"), a.name},
-                                  {QStringLiteral("kind"), a.kind}});
+        drift::UnusedAsset unused;
+        unused.id = id;
+        unused.name = a.name;
+        unused.kind = a.kind;
+        report.assets.append(unused);
     }
-    QJsonObject reply{{QStringLiteral("assets"), listed},
-                      {QStringLiteral("dry_run"), dryRun},
-                      {QStringLiteral("kept_composites"), composites},
-                      {QStringLiteral("kept_sources"), sources}};
+    report.dry_run = dryRun;
+    report.kept_composites = composites;
+    report.kept_sources = sources;
     if (dryRun || ids.isEmpty()) {
-        reply.insert(QStringLiteral("removed"), 0);
-        return ok(reply);
+        report.removed = 0;
+        return report;
     }
     // One undo step for the lot; refused as a whole if a clip started using one meanwhile.
     const int removed = m_app->removeAssets(ids);
-    if (removed == 0)
-        return err("conflict", QStringLiteral("An asset came into use; list again"));
-    reply.insert(QStringLiteral("removed"), removed);
-    return ok(reply);
+    if (removed == 0) {
+        report.ok = false;
+        report.error = QStringLiteral("conflict");
+        report.detail = QStringLiteral("An asset came into use; list again");
+        return report;
+    }
+    report.removed = removed;
+    return report;
 }
 
 
-QJsonObject MediaBinController::relinkFolder(const QString &from, const QString &to, bool dryRun)
+drift::RelinkReport MediaBinController::relinkFolder(const QString &from, const QString &to, bool dryRun)
 {
     return relinkMedia({{QStringLiteral("from"), from}, {QStringLiteral("to"), to}, {QStringLiteral("dry_run"), dryRun}});
 }
 
-QJsonObject MediaBinController::relinkSearchFolder(const QUrl &folder, bool dryRun)
+drift::RelinkReport MediaBinController::relinkSearchFolder(const QUrl &folder, bool dryRun)
 {
     return relinkMedia({{QStringLiteral("search_dir"), folder.isLocalFile() ? folder.toLocalFile() : folder.toString()},
                         {QStringLiteral("dry_run"), dryRun}});
