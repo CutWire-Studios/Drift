@@ -4388,19 +4388,41 @@ void AppController::moveClipToNewTrack(int trackIndex, int clipIndex, int insert
         selected.first = shifted(selected.first);
     m_selectedTrack = shifted(m_selectedTrack);
 
-    // Both the inserted track and the move belong to the same project snapshot.
-    const bool moved = applyMoveClipToTrack(before, shifted(trackIndex), clipIndex, newTrack, newStart);
-    if (moved)
-        pushProjectEdit(before, tr("Clips moved"));
-    if (!moved || m_editRefusedByLock) {
-        m_project = before;
+    const auto restoreSelection = [&] {
         m_selection = selectionBefore;
         m_selectedTrack = selectedTrackBefore;
         m_selectedClip = selectedClipBefore;
         m_selectedTransitionTrack = transitionTrackBefore;
         m_selectedTransitionLeftClip = transitionClipBefore;
+    };
+
+    // Both the inserted track and the move belong to the same project snapshot.
+    const bool moved = applyMoveClipToTrack(before, shifted(trackIndex), clipIndex, newTrack, newStart);
+    if (!moved) {
+        m_project = before;
+        restoreSelection();
         return;
     }
+
+    // A linked audio partner keeps its own track and only shifts in time, so a locked partner
+    // track refuses the whole move. Checked before the macro below: pushProjectEdit would refuse
+    // it and push nothing, and closing an empty macro leaves an undo step that restores nothing.
+    if (firstLockedTrackChange(before, m_project)) {
+        m_project = before;
+        restoreSelection();
+        setLastMessage(tr("Track is locked"), QStringLiteral("warning"));
+        return;
+    }
+
+    // Same tail as moveClipToTrack: the selection moves a whole group at a time, so clips other
+    // than the leader land on existing tracks where an overlap still wants its crossfade.
+    const bool macro = !(m_mcpController && m_mcpController->undoSuspended());
+    if (macro)
+        m_undoStack.beginMacro(tr("Clips moved"));
+    pushProjectEdit(before, tr("Clips moved"));
+    autoCrossfadeNewOverlaps(before);
+    if (macro)
+        m_undoStack.endMacro();
     finishEdit(tr("Clips moved"));
 }
 

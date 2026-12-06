@@ -597,6 +597,7 @@ private slots:
     void multiClipMoveCrossTracks();
     void multiClipMoveCrossTracksWithLinkedPartners();
     void moveClipToNewTrackIsOneUndoStep();
+    void moveClipToNewTrackRefusedByLockedPartnerReportsIt();
     void pasteAttributesToMultipleClips();
     void clipsModelFeedsDelegateRequiredProperties();
     void clipsModelNotifiesOnlyTheClipThatChanged();
@@ -16990,6 +16991,60 @@ void EditorStateTest::moveClipToNewTrackIsOneUndoStep()
     state.setTrackLocked(1, true);
     state.moveClipToNewTrack(1, 0, 2, 4.0);
     QCOMPARE(state.project()->tracks().size(), 2);
+    QCOMPARE(state.project()->tracks().at(1).clips.at(0).timelineStart, drift::secondsToUs(2.0));
+}
+
+// A linked audio partner keeps its own track and only shifts in time, so a locked partner track
+// refuses the whole move. The inserted track, the clip and the selection all have to come back,
+// and the refusal has to say so rather than looking like a dropped drag.
+void EditorStateTest::moveClipToNewTrackRefusedByLockedPartnerReportsIt()
+{
+    AssetLibrary library;
+    AppController state(&library);
+
+    // addTrack prepends: Track 0: Audio, Track 1: Video (default)
+    state.addTrack(QStringLiteral("audio"));
+    const QString linkId = QStringLiteral("pair");
+
+    drift::Clip a1;
+    a1.id = QStringLiteral("a1");
+    a1.type = drift::ClipType::Audio;
+    a1.linkId = linkId;
+    a1.timelineStart = drift::secondsToUs(1.0);
+    a1.timelineDuration = drift::secondsToUs(2.0);
+    state.project()->tracks()[0].clips.append(a1);
+
+    drift::Clip v1;
+    v1.id = QStringLiteral("v1");
+    v1.type = drift::ClipType::Video;
+    v1.linkId = linkId;
+    v1.timelineStart = drift::secondsToUs(2.0);
+    v1.timelineDuration = drift::secondsToUs(2.0);
+    state.project()->tracks()[1].clips.append(v1);
+
+    state.setTrackLocked(0, true);
+    // selectClip takes the linked audio partner with it, so the selection spans both tracks.
+    state.selectClip(1, 0);
+    const QVariantList selectionBefore = state.selection();
+    QCOMPARE(selectionBefore.size(), 2);
+    const QString before = state.project()->contentHash();
+
+    state.moveClipToNewTrack(1, 0, 2, 5.0);
+
+    QCOMPARE(state.project()->contentHash(), before);
+    QCOMPARE(state.project()->tracks().size(), 2);
+    QCOMPARE(state.project()->tracks().at(0).clips.at(0).timelineStart, drift::secondsToUs(1.0));
+    QCOMPARE(state.project()->tracks().at(1).clips.at(0).timelineStart, drift::secondsToUs(2.0));
+    QCOMPARE(state.lastMessage(), QStringLiteral("Track is locked"));
+    // The selection was shifted for the inserted track, so it has to come back with the project.
+    QCOMPARE(state.selection(), selectionBefore);
+
+    // The refusal pushed nothing, so the top of the stack is still setTrackLocked: undoing it
+    // unlocks the track and leaves both clips exactly where they were.
+    state.undo();
+    QVERIFY(!state.project()->tracks().at(0).locked);
+    QCOMPARE(state.project()->tracks().size(), 2);
+    QCOMPARE(state.project()->tracks().at(0).clips.at(0).timelineStart, drift::secondsToUs(1.0));
     QCOMPARE(state.project()->tracks().at(1).clips.at(0).timelineStart, drift::secondsToUs(2.0));
 }
 
