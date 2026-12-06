@@ -1754,3 +1754,38 @@ struct AssetSoundViewQml
     QML_FOREIGN(drift::mcp::AssetSoundView)
     QML_VALUE_TYPE(assetSoundView)
 };
+
+struct AudioSheetViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::mcp::AudioSheetView)
+    QML_VALUE_TYPE(audioSheetView)
+};
+
+struct AudioSheetSectionQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::mcp::AudioSheetSection)
+    QML_VALUE_TYPE(audioSheetSection)
+};
+
+struct AudioSheetTaggedEventQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::mcp::AudioSheetTaggedEvent)
+    QML_VALUE_TYPE(audioSheetTaggedEvent)
+};
+
+struct AudioSheetSegmentQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::mcp::AudioSheetSegment)
+    QML_VALUE_TYPE(audioSheetSegment)
+};
+
+struct AudioSheetPresenceQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::mcp::AudioSheetPresence)
+    QML_VALUE_TYPE(audioSheetPresence)
+};

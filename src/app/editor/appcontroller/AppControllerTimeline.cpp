@@ -407,8 +407,8 @@ void AppController::startFocusedClipLoudness(bool normalize, double targetLufs)
                                                                           measured.integratedLufs,
                                                                           measured.truePeakDb, targetLufs);
                         result = {.ok = gain.value(QStringLiteral("ok")).toBool(),
-                                  .error = gain.value(QStringLiteral("error")).toString(),
                                   .detail = gain.value(QStringLiteral("detail")).toString(),
+                                  .error = gain.value(QStringLiteral("error")).toString(),
                                   .targetLufs = gain.value(QStringLiteral("target_lufs")).toDouble(),
                                   .clipping = gain.value(QStringLiteral("clipping")).toBool()};
                     }

@@ -56,7 +56,7 @@ class McpController : public QObject
     Q_PROPERTY(QList<drift::mcp::ToolLogEntry> toolLog READ toolLog NOTIFY toolLogChanged FINAL)
     Q_PROPERTY(AgentImageLog *imageLog READ imageLog CONSTANT FINAL)
     Q_PROPERTY(bool audioSheetBusy READ audioSheetBusy NOTIFY audioSheetChanged FINAL)
-    Q_PROPERTY(QVariantMap audioSheetResult READ audioSheetResult NOTIFY audioSheetChanged FINAL)
+    Q_PROPERTY(drift::mcp::AudioSheetView audioSheetResult READ audioSheetResult NOTIFY audioSheetChanged FINAL)
     Q_PROPERTY(bool audioSearchBusy READ audioSearchBusy NOTIFY audioSearchChanged FINAL)
     Q_PROPERTY(drift::mcp::AudioSearchView audioSearchResult READ audioSearchResult NOTIFY audioSearchChanged FINAL)
     Q_PROPERTY(bool assetSoundBusy READ assetSoundBusy NOTIFY assetSoundChanged FINAL)
@@ -385,7 +385,7 @@ public:
     // sheet's summary fields plus path, w and h of the full-size PNG, or ok:false and detail.
     Q_INVOKABLE void generateAudioSheet(const QVariantMap &options);
     bool audioSheetBusy() const { return m_audioSheetBusy; }
-    QVariantMap audioSheetResult() const { return m_audioSheetResult; }
+    drift::mcp::AudioSheetView audioSheetResult() const { return m_audioSheetResult; }
     QJsonObject normalizeVolume(int trackIndex, int clipIndex, double targetLufs);
     QJsonObject duckUnder(int musicTrack, int musicClip, int overTrack,
                              const QStringList &overClips, const drift::DuckSettings &settings,
@@ -445,7 +445,7 @@ private:
     int m_localCallSeq = 0;
     AgentImageLog *m_imageLog = nullptr;
     bool m_audioSheetBusy = false;
-    QVariantMap m_audioSheetResult;
+    drift::mcp::AudioSheetView m_audioSheetResult;
     QString m_audioSheetPath;
     int m_audioSheetSeq = 0;
     bool m_audioSearchBusy = false;

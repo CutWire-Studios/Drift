@@ -5022,59 +5022,6 @@ QJsonObject McpController::audioSheet(const AudioRequest &request)
     return imageResult(*meta, encodeJpeg(shown, kMcpSheetJpegQuality), QStringLiteral("image/jpeg"));
 }
 
-void McpController::generateAudioSheet(const QVariantMap &options)
-{
-    using namespace drift::mcp;
-    if (m_audioSheetBusy)
-        return;
-    AudioRequest request;
-    request.mode = options.value(QStringLiteral("mode"), QStringLiteral("timeline")).toString();
-    request.track = options.value(QStringLiteral("track"), -1).toInt();
-    request.clip = options.value(QStringLiteral("clip"), -1).toInt();
-    request.start = options.value(QStringLiteral("start")).toDouble();
-    request.duration = options.value(QStringLiteral("duration")).toDouble();
-    request.width = options.value(QStringLiteral("width"), request.width).toInt();
-    request.frames = options.value(QStringLiteral("frames"), true).toBool();
-    request.tags = options.value(QStringLiteral("tags"), true).toBool();
-
-    std::shared_ptr<AudioSheetJob> job;
-    if (const QJsonObject failure = prepareAudioSheet(request, &job); !failure.isEmpty()) {
-        m_audioSheetResult = failure.toVariantMap();
-        emit audioSheetChanged();
-        return;
-    }
-    m_audioSheetBusy = true;
-    emit audioSheetChanged();
-
-    auto sheet = std::make_shared<QImage>();
-    auto *watcher = new QFutureWatcher<QJsonObject>(this);
-    connect(watcher, &QFutureWatcher<QJsonObject>::finished, this, [this, watcher, sheet]() {
-        QJsonObject meta = watcher->result();
-        watcher->deleteLater();
-        if (meta.value(QStringLiteral("ok")).toBool()) {
-            const QString dir = m_imageLog->sessionDir();
-            const QString path = dir.isEmpty() ? QString()
-                                               : QDir(dir).filePath(QStringLiteral("audio-sheet-%1.png").arg(++m_audioSheetSeq));
-            if (path.isEmpty() || !sheet->save(path, "PNG")) {
-                meta = err("capture_failed", QStringLiteral("Could not write PNG"));
-            } else {
-                if (!m_audioSheetPath.isEmpty())
-                    QFile::remove(m_audioSheetPath);
-                m_audioSheetPath = path;
-                meta.insert(QStringLiteral("path"), path);
-                meta.insert(QStringLiteral("url"), QUrl::fromLocalFile(path).toString());
-                meta.insert(QStringLiteral("w"), sheet->width());
-                meta.insert(QStringLiteral("h"), sheet->height());
-            }
-        }
-        meta.remove(QStringLiteral("sync_items"));
-        m_audioSheetResult = meta.toVariantMap();
-        m_audioSheetBusy = false;
-        emit audioSheetChanged();
-    });
-    watcher->setFuture(QtConcurrent::run([job, sheet]() { return renderAudioSheet(*job, sheet.get()); }));
-}
-
 namespace {
 
 drift::mcp::AudioSearchView audioSearchView(const QJsonObject &reply)
@@ -5095,6 +5042,59 @@ drift::mcp::AudioSearchView audioSearchView(const QJsonObject &reply)
                              .cosine = moment.value(QStringLiteral("cosine")).toDouble(),
                              .verdict = moment.value(QStringLiteral("verdict")).toString(),
                              .source = moment.value(QStringLiteral("source")).toString()});
+    }
+    return view;
+}
+
+drift::mcp::AudioSheetView audioSheetView(const QJsonObject &reply)
+{
+    drift::mcp::AudioSheetView view;
+    view.ok = reply.value(QStringLiteral("ok")).toBool();
+    view.error = reply.value(QStringLiteral("error")).toString();
+    view.detail = reply.value(QStringLiteral("detail")).toString();
+    view.path = reply.value(QStringLiteral("path")).toString();
+    view.url = reply.value(QStringLiteral("url")).toString();
+    view.w = reply.value(QStringLiteral("w")).toInt();
+    view.h = reply.value(QStringLiteral("h")).toInt();
+    view.start = reply.value(QStringLiteral("start")).toDouble();
+    view.duration = reply.value(QStringLiteral("duration")).toDouble();
+    view.hasLufs = reply.contains(QStringLiteral("lufs"));
+    view.lufs = reply.value(QStringLiteral("lufs")).toDouble();
+    view.hasLraLu = reply.contains(QStringLiteral("lra_lu"));
+    view.lraLu = reply.value(QStringLiteral("lra_lu")).toDouble();
+    view.hasTruePeak = reply.contains(QStringLiteral("true_peak_db"));
+    view.truePeakDb = reply.value(QStringLiteral("true_peak_db")).toDouble();
+    view.gapCount = reply.contains(QStringLiteral("gaps_total"))
+                        ? reply.value(QStringLiteral("gaps_total")).toInt()
+                        : reply.value(QStringLiteral("gaps")).toArray().size();
+    view.clipRuns = reply.value(QStringLiteral("clipping")).toObject().value(QStringLiteral("runs")).toInt();
+    view.hasEvents = reply.contains(QStringLiteral("events"));
+    view.events = reply.value(QStringLiteral("events")).toInt();
+    view.hasSyncCounts = reply.contains(QStringLiteral("sync_counts"));
+    const QJsonObject syncCounts = reply.value(QStringLiteral("sync_counts")).toObject();
+    view.syncOk = syncCounts.value(QStringLiteral("ok")).toInt();
+    view.syncOff = syncCounts.value(QStringLiteral("off")).toInt();
+    for (const QJsonValue &value : reply.value(QStringLiteral("sections")).toArray()) {
+        const QJsonObject section = value.toObject();
+        view.sections.append(drift::mcp::AudioSheetSection{.start = section.value(QStringLiteral("start")).toDouble(),
+                                                            .end = section.value(QStringLiteral("end")).toDouble(),
+                                                            .label = section.value(QStringLiteral("label")).toString()});
+    }
+    for (const QJsonValue &value : reply.value(QStringLiteral("tagged_events")).toArray()) {
+        const QJsonObject event = value.toObject();
+        view.taggedEvents.append(drift::mcp::AudioSheetTaggedEvent{.at = event.value(QStringLiteral("at")).toDouble(),
+                                                                   .sound = event.value(QStringLiteral("sound")).toString(),
+                                                                   .label = event.value(QStringLiteral("label")).toString()});
+    }
+    view.hasPresence = reply.contains(QStringLiteral("presence"));
+    const QJsonObject presence = reply.value(QStringLiteral("presence")).toObject();
+    view.presence.speechSeconds = presence.value(QStringLiteral("speech_seconds")).toDouble();
+    view.presence.musicSeconds = presence.value(QStringLiteral("music_seconds")).toDouble();
+    for (const QJsonValue &value : presence.value(QStringLiteral("segments")).toArray()) {
+        const QJsonObject segment = value.toObject();
+        view.presence.segments.append(drift::mcp::AudioSheetSegment{.start = segment.value(QStringLiteral("start")).toDouble(),
+                                                                    .end = segment.value(QStringLiteral("end")).toDouble(),
+                                                                    .kind = segment.value(QStringLiteral("kind")).toString()});
     }
     return view;
 }
@@ -5123,6 +5123,59 @@ drift::mcp::AssetSoundView assetSoundView(const QJsonObject &reply)
 }
 
 } // namespace
+
+void McpController::generateAudioSheet(const QVariantMap &options)
+{
+    using namespace drift::mcp;
+    if (m_audioSheetBusy)
+        return;
+    AudioRequest request;
+    request.mode = options.value(QStringLiteral("mode"), QStringLiteral("timeline")).toString();
+    request.track = options.value(QStringLiteral("track"), -1).toInt();
+    request.clip = options.value(QStringLiteral("clip"), -1).toInt();
+    request.start = options.value(QStringLiteral("start")).toDouble();
+    request.duration = options.value(QStringLiteral("duration")).toDouble();
+    request.width = options.value(QStringLiteral("width"), request.width).toInt();
+    request.frames = options.value(QStringLiteral("frames"), true).toBool();
+    request.tags = options.value(QStringLiteral("tags"), true).toBool();
+
+    std::shared_ptr<AudioSheetJob> job;
+    if (const QJsonObject failure = prepareAudioSheet(request, &job); !failure.isEmpty()) {
+        m_audioSheetResult = audioSheetView(failure);
+        emit audioSheetChanged();
+        return;
+    }
+    m_audioSheetBusy = true;
+    emit audioSheetChanged();
+
+    auto sheet = std::make_shared<QImage>();
+    auto *watcher = new QFutureWatcher<QJsonObject>(this);
+    connect(watcher, &QFutureWatcher<QJsonObject>::finished, this, [this, watcher, sheet]() {
+        QJsonObject meta = watcher->result();
+        watcher->deleteLater();
+        if (meta.value(QStringLiteral("ok")).toBool()) {
+            const QString dir = m_imageLog->sessionDir();
+            const QString path = dir.isEmpty() ? QString()
+                                               : QDir(dir).filePath(QStringLiteral("audio-sheet-%1.png").arg(++m_audioSheetSeq));
+            if (path.isEmpty() || !sheet->save(path, "PNG")) {
+                meta = err("capture_failed", QStringLiteral("Could not write PNG"));
+            } else {
+                if (!m_audioSheetPath.isEmpty())
+                    QFile::remove(m_audioSheetPath);
+                m_audioSheetPath = path;
+                meta.insert(QStringLiteral("path"), path);
+                meta.insert(QStringLiteral("url"), QUrl::fromLocalFile(path).toString());
+                meta.insert(QStringLiteral("w"), sheet->width());
+                meta.insert(QStringLiteral("h"), sheet->height());
+            }
+        }
+        meta.remove(QStringLiteral("sync_items"));
+        m_audioSheetResult = audioSheetView(meta);
+        m_audioSheetBusy = false;
+        emit audioSheetChanged();
+    });
+    watcher->setFuture(QtConcurrent::run([job, sheet]() { return renderAudioSheet(*job, sheet.get()); }));
+}
 
 struct McpController::AudioSearchIndex
 {

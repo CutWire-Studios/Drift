@@ -94,4 +94,116 @@ public:
     bool operator==(const AssetSoundView &) const = default;
 };
 
+struct AudioSheetSection
+{
+    Q_GADGET
+    Q_PROPERTY(double start MEMBER start FINAL)
+    Q_PROPERTY(double end MEMBER end FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+public:
+    double start = 0.0;
+    double end = 0.0;
+    QString label;
+    bool operator==(const AudioSheetSection &) const = default;
+};
+
+struct AudioSheetTaggedEvent
+{
+    Q_GADGET
+    Q_PROPERTY(double at MEMBER at FINAL)
+    Q_PROPERTY(QString sound MEMBER sound FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+public:
+    double at = 0.0;
+    QString sound;
+    QString label;
+    bool operator==(const AudioSheetTaggedEvent &) const = default;
+};
+
+struct AudioSheetSegment
+{
+    Q_GADGET
+    Q_PROPERTY(double start MEMBER start FINAL)
+    Q_PROPERTY(double end MEMBER end FINAL)
+    Q_PROPERTY(QString kind MEMBER kind FINAL)
+public:
+    double start = 0.0;
+    double end = 0.0;
+    QString kind;
+    bool operator==(const AudioSheetSegment &) const = default;
+};
+
+struct AudioSheetPresence
+{
+    Q_GADGET
+    Q_PROPERTY(double speechSeconds MEMBER speechSeconds FINAL)
+    Q_PROPERTY(double musicSeconds MEMBER musicSeconds FINAL)
+    Q_PROPERTY(QList<drift::mcp::AudioSheetSegment> segments MEMBER segments FINAL)
+public:
+    double speechSeconds = 0.0;
+    double musicSeconds = 0.0;
+    QList<AudioSheetSegment> segments;
+    bool operator==(const AudioSheetPresence &) const = default;
+};
+
+// The Audio Sheet's last render. The has* flags say which optional stats the sheet reported.
+struct AudioSheetView
+{
+    Q_GADGET
+    Q_PROPERTY(bool ok MEMBER ok FINAL)
+    Q_PROPERTY(QString error MEMBER error FINAL)
+    Q_PROPERTY(QString detail MEMBER detail FINAL)
+    Q_PROPERTY(QString path MEMBER path FINAL)
+    Q_PROPERTY(QString url MEMBER url FINAL)
+    Q_PROPERTY(int w MEMBER w FINAL)
+    Q_PROPERTY(int h MEMBER h FINAL)
+    Q_PROPERTY(double start MEMBER start FINAL)
+    Q_PROPERTY(double duration MEMBER duration FINAL)
+    Q_PROPERTY(bool hasLufs MEMBER hasLufs FINAL)
+    Q_PROPERTY(double lufs MEMBER lufs FINAL)
+    Q_PROPERTY(bool hasLraLu MEMBER hasLraLu FINAL)
+    Q_PROPERTY(double lraLu MEMBER lraLu FINAL)
+    Q_PROPERTY(bool hasTruePeak MEMBER hasTruePeak FINAL)
+    Q_PROPERTY(double truePeakDb MEMBER truePeakDb FINAL)
+    Q_PROPERTY(int gapCount MEMBER gapCount FINAL)
+    Q_PROPERTY(int clipRuns MEMBER clipRuns FINAL)
+    Q_PROPERTY(bool hasEvents MEMBER hasEvents FINAL)
+    Q_PROPERTY(int events MEMBER events FINAL)
+    Q_PROPERTY(bool hasSyncCounts MEMBER hasSyncCounts FINAL)
+    Q_PROPERTY(int syncOk MEMBER syncOk FINAL)
+    Q_PROPERTY(int syncOff MEMBER syncOff FINAL)
+    Q_PROPERTY(QList<drift::mcp::AudioSheetSection> sections MEMBER sections FINAL)
+    Q_PROPERTY(QList<drift::mcp::AudioSheetTaggedEvent> taggedEvents MEMBER taggedEvents FINAL)
+    Q_PROPERTY(bool hasPresence MEMBER hasPresence FINAL)
+    Q_PROPERTY(drift::mcp::AudioSheetPresence presence MEMBER presence FINAL)
+public:
+    bool ok = false;
+    QString error;
+    QString detail;
+    QString path;
+    QString url;
+    int w = 0;
+    int h = 0;
+    double start = 0.0;
+    double duration = 0.0;
+    bool hasLufs = false;
+    double lufs = 0.0;
+    bool hasLraLu = false;
+    double lraLu = 0.0;
+    bool hasTruePeak = false;
+    double truePeakDb = 0.0;
+    int gapCount = 0;
+    int clipRuns = 0;
+    bool hasEvents = false;
+    int events = 0;
+    bool hasSyncCounts = false;
+    int syncOk = 0;
+    int syncOff = 0;
+    QList<AudioSheetSection> sections;
+    QList<AudioSheetTaggedEvent> taggedEvents;
+    bool hasPresence = false;
+    AudioSheetPresence presence;
+    bool operator==(const AudioSheetView &) const = default;
+};
+
 } // namespace drift::mcp
