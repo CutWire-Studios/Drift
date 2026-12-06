@@ -60,6 +60,7 @@
 #include "app/jobs/vision/SceneValues.h"
 #include "app/jobs/vision/TrackingValues.h"
 #include "app/editor/LoudnessOutcome.h"
+#include "app/mcp/AgentImageLog.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -1707,4 +1708,12 @@ struct LoudnessOutcomeQml
     Q_GADGET
     QML_FOREIGN(drift::LoudnessOutcome)
     QML_VALUE_TYPE(loudnessOutcome)
+};
+
+struct AgentImageViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(AgentImageView)
+    QML_VALUE_TYPE(agentImageView)
+    QML_STRUCTURED_VALUE
 };
