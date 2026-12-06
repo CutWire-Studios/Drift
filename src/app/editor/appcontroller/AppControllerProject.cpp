@@ -1379,7 +1379,7 @@ QString historyShortHash(const QString &hash)
 
 } // namespace
 
-QJsonObject AppController::jumpToHistory(int index, const QString &hash)
+drift::HistoryJump AppController::jumpToHistory(int index, const QString &hash)
 {
     flushUndoHistoryTrim(); // history indices as they will stay
     using namespace drift::mcp;
@@ -1387,12 +1387,12 @@ QJsonObject AppController::jumpToHistory(int index, const QString &hash)
     if (!hash.trimmed().isEmpty()) {
         target = historyIndexForHash(hash);
         if (target < 0)
-            return err("not_found", QStringLiteral("No history entry matches that hash"));
+            return {.error = QStringLiteral("not_found"), .detail = QStringLiteral("No history entry matches that hash")};
     } else if (index < 0) {
-        return err("bad_args", QStringLiteral("index or hash required"));
+        return {.error = QStringLiteral("bad_args"), .detail = QStringLiteral("index or hash required")};
     }
     if (target < 0 || target > m_undoStack.count())
-        return err("bad_args", QStringLiteral("index out of range"));
+        return {.error = QStringLiteral("bad_args"), .detail = QStringLiteral("index out of range")};
     // Same as AppController::undo()/redo(): the selection is carried across by clip id, or the
     // jump leaves it on whatever clip now sits at the old indices.
     captureSelectionClipIds();
@@ -1406,27 +1406,31 @@ QJsonObject AppController::jumpToHistory(int index, const QString &hash)
     // Redoing forward can take the applied steps past the limit again; settle it before replying.
     flushUndoHistoryTrim();
     const QString at = historyHashAt(m_undoStack.index());
-    return ok({{QStringLiteral("index"), m_undoStack.index()},
-               {QStringLiteral("hash"), at},
-               {QStringLiteral("short"), historyShortHash(at)}});
+    return {
+        .ok = true,
+        .index = m_undoStack.index(),
+        .hash = at,
+        .shortHash = historyShortHash(at),
+    };
 }
 
-QJsonObject AppController::historySettings() const
+drift::HistorySettings AppController::historySettings() const
 {
-    return {{QStringLiteral("mode"), effectiveUndoHistoryMode()},
-            // Steps that can be undone at most: 0 with history off, -1 with no limit.
-            {QStringLiteral("steps"), undoHistoryCap()},
-            {QStringLiteral("source"), hasProjectHistorySettings() ? QStringLiteral("project")
-                                                                          : QStringLiteral("global")}};
+    return {
+        .mode = effectiveUndoHistoryMode(),
+        // Steps that can be undone at most: 0 with history off, -1 with no limit.
+        .steps = undoHistoryCap(),
+        .source = hasProjectHistorySettings() ? QStringLiteral("project") : QStringLiteral("global"),
+    };
 }
 
-QJsonObject AppController::setHistoryLimit(bool reset, std::optional<int> steps, std::optional<bool> persist)
+drift::HistoryLimitResult AppController::setHistoryLimit(bool reset, std::optional<int> steps, std::optional<bool> persist)
 {
-    using namespace drift::mcp;
     if (!reset && !steps && !persist)
-        return err("bad_args", QStringLiteral("steps, persist or reset required"));
+        return {.error = QStringLiteral("bad_args"), .detail = QStringLiteral("steps, persist or reset required")};
     if (steps && *steps < -1)
-        return err("bad_args", QStringLiteral("steps must be -1 (no limit), 0 (no history) or more"));
+        return {.error = QStringLiteral("bad_args"),
+                .detail = QStringLiteral("steps must be -1 (no limit), 0 (no history) or more")};
     const int stepsBefore = m_projectHistorySteps;
     const int persistBefore = m_projectHistoryPersist;
     if (reset) {
@@ -1442,14 +1446,11 @@ QJsonObject AppController::setHistoryLimit(bool reset, std::optional<int> steps,
         m_projectFile->setDirty(true);
     scheduleUndoHistoryTrim();
     flushUndoHistoryTrim();
-    QJsonObject reply = historySettings();
-    reply.insert(QStringLiteral("steps_kept"), m_undoStack.count());
-    return ok(reply);
+    return {.ok = true, .settings = historySettings(), .stepsKept = m_undoStack.count()};
 }
 
-QJsonObject AppController::historyStats(bool size)
+drift::HistoryStats AppController::historyStats(bool size)
 {
-    using namespace drift::mcp;
     flushUndoHistoryTrim();
     const drift::HistoryCapture capture = drift::captureHistory(m_undoStack);
     // Project snapshots held in memory (a step's before and after, shared where a step reuses
@@ -1473,15 +1474,16 @@ QJsonObject AppController::historyStats(bool size)
     const int mediaCount = media.size();
     if (media.size() > 20)
         media = media.mid(0, 20);
-    QJsonObject reply{
-        {QStringLiteral("steps"), m_undoStack.count()},
-        {QStringLiteral("undoable"), m_undoStack.index()},
-        {QStringLiteral("redoable"), m_undoStack.count() - m_undoStack.index()},
-        {QStringLiteral("snapshots"), int(states.size())},
-        {QStringLiteral("saved_with_project"), persistsUndoHistory()},
-        {QStringLiteral("history_only_media"), mediaCount},
-        {QStringLiteral("history_only_media_paths"), QJsonArray::fromStringList(media)},
-        {QStringLiteral("settings"), historySettings()},
+    drift::HistoryStats reply{
+        .ok = true,
+        .steps = m_undoStack.count(),
+        .undoable = m_undoStack.index(),
+        .redoable = m_undoStack.count() - m_undoStack.index(),
+        .snapshots = int(states.size()),
+        .savedWithProject = persistsUndoHistory(),
+        .historyOnlyMedia = mediaCount,
+        .historyOnlyMediaPaths = media,
+        .settings = historySettings(),
     };
     if (size) {
         // Serialises every state on this thread, so only on request: the history as uncompressed
@@ -1490,12 +1492,12 @@ QJsonObject AppController::historyStats(bool size)
         const drift::HistoryDocument document = drift::historyToJson(capture);
         const qint64 bytes =
             document.json.isEmpty() ? 0 : QJsonDocument(document.json).toJson(QJsonDocument::Compact).size();
-        reply.insert(QStringLiteral("json_bytes"), double(bytes));
+        reply.jsonBytes = double(bytes);
     }
-    return ok(reply);
+    return reply;
 }
 
-QJsonObject AppController::takeSnapshot(const QString &label)
+drift::HistoryTake AppController::takeSnapshot(const QString &label)
 {
     flushUndoHistoryTrim(); // history indices as they will stay
     using namespace drift::mcp;
@@ -1503,63 +1505,66 @@ QJsonObject AppController::takeSnapshot(const QString &label)
     const QByteArray json = historyJsonAt(current);
     const QString hash = historyHashAt(current);
     if (json.isEmpty() || hash.isEmpty())
-        return err("bad_args", QStringLiteral("Nothing to snapshot"));
+        return {.error = QStringLiteral("bad_args"), .detail = QStringLiteral("Nothing to snapshot")};
 
     const QString dir = historySnapshotDir();
     if (!QDir().mkpath(dir))
-        return err("bad_args", QStringLiteral("Could not create history folder"));
+        return {.error = QStringLiteral("bad_args"), .detail = QStringLiteral("Could not create history folder")};
     const QString path = dir + QLatin1Char('/') + hash + QStringLiteral(".json");
     bool existed = QFile::exists(path);
     if (!existed) {
         QSaveFile file(path);
         if (!file.open(QIODevice::WriteOnly))
-            return err("bad_args", QStringLiteral("Could not write snapshot"));
+            return {.error = QStringLiteral("bad_args"), .detail = QStringLiteral("Could not write snapshot")};
         file.write(json);
         if (!file.commit())
-            return err("bad_args", QStringLiteral("Could not write snapshot"));
+            return {.error = QStringLiteral("bad_args"), .detail = QStringLiteral("Could not write snapshot")};
         pruneHistorySnapshots();
     }
-    QJsonObject extra{{QStringLiteral("hash"), hash},
-                      {QStringLiteral("short"), historyShortHash(hash)},
-                      {QStringLiteral("path"), path},
-                      {QStringLiteral("index"), current},
-                      {QStringLiteral("existed"), existed},
-                      {QStringLiteral("bytes"), json.size()}};
+    drift::HistoryTake reply{
+        .ok = true,
+        .hash = hash,
+        .shortHash = historyShortHash(hash),
+        .path = path,
+        .index = current,
+        .existed = existed,
+        .bytes = json.size(),
+    };
     if (!label.trimmed().isEmpty())
-        extra.insert(QStringLiteral("label"), label.trimmed());
+        reply.label = label.trimmed();
     else if (current > 0)
-        extra.insert(QStringLiteral("label"), m_undoStack.text(current - 1));
+        reply.label = m_undoStack.text(current - 1);
     else
-        extra.insert(QStringLiteral("label"), QStringLiteral("Origin"));
-    return ok(extra);
+        reply.label = QStringLiteral("Origin");
+    return reply;
 }
 
-QJsonObject AppController::listSnapshots() const
+drift::HistorySnapshotList AppController::listSnapshots() const
 {
     using namespace drift::mcp;
-    QJsonArray snapshots;
+    QList<drift::HistorySnapshot> snapshots;
     QDir dir(historySnapshotDir());
     const QFileInfoList files =
         dir.entryInfoList({QStringLiteral("*.json")}, QDir::Files, QDir::Time);
     for (const QFileInfo &info : files) {
         const QString hash = info.completeBaseName();
-        snapshots.append(QJsonObject{
-            {QStringLiteral("hash"), hash},
-            {QStringLiteral("short"), historyShortHash(hash)},
-            {QStringLiteral("path"), info.absoluteFilePath()},
-            {QStringLiteral("bytes"), info.size()},
-            {QStringLiteral("savedAt"), info.lastModified().toUTC().toString(Qt::ISODate)},
+        snapshots.append(drift::HistorySnapshot{
+            .hash = hash,
+            .shortHash = historyShortHash(hash),
+            .path = info.absoluteFilePath(),
+            .bytes = info.size(),
+            .savedAt = info.lastModified().toUTC().toString(Qt::ISODate),
         });
     }
-    return ok({{QStringLiteral("snapshots"), snapshots}, {QStringLiteral("n"), snapshots.size()}});
+    return {.ok = true, .snapshots = snapshots};
 }
 
-QJsonObject AppController::restoreSnapshot(const QString &hash)
+drift::HistoryJump AppController::restoreSnapshot(const QString &hash)
 {
     using namespace drift::mcp;
     const QString needle = hash.trimmed();
     if (needle.size() < 8)
-        return err("bad_args", QStringLiteral("hash required"));
+        return {.error = QStringLiteral("bad_args"), .detail = QStringLiteral("hash required")};
 
     flushUndoHistoryTrim(); // resolve against the stack as it will stay
     const int onStack = historyIndexForHash(needle);
@@ -1584,18 +1589,20 @@ QJsonObject AppController::restoreSnapshot(const QString &hash)
         }
     }
     if (matches != 1 || path.isEmpty())
-        return err("not_found", QStringLiteral("No snapshot matches that hash"));
+        return {.error = QStringLiteral("not_found"), .detail = QStringLiteral("No snapshot matches that hash")};
 
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly))
-        return err("bad_args", QStringLiteral("Could not read snapshot"));
+        return {.error = QStringLiteral("bad_args"), .detail = QStringLiteral("Could not read snapshot")};
     const QByteArray json = file.readAll();
     const QString fileHash = QString::fromLatin1(
         QCryptographicHash::hash(json, QCryptographicHash::Sha256).toHex());
     // Snapshots are hashed without transcripts; keep the session's so restoring one never loses them.
     const auto transcripts = m_project.transcripts();
-    if (const auto applied = applyProjectJson(json); !applied)
-        return err("bad_args", applied.error().isEmpty() ? QStringLiteral("Snapshot refused") : applied.error());
+    if (const auto applied = applyProjectJson(json); !applied) {
+        return {.error = QStringLiteral("bad_args"),
+                .detail = applied.error().isEmpty() ? QStringLiteral("Snapshot refused") : applied.error()};
+    }
     for (auto it = transcripts.cbegin(); it != transcripts.cend(); ++it) {
         if (!m_project.transcript(it.key()))
             m_project.setTranscript(it.key(), it.value());
@@ -1604,23 +1611,26 @@ QJsonObject AppController::restoreSnapshot(const QString &hash)
         mcp()->setPendingChangeLabel(QStringLiteral("Restore snapshot"));
         mcp()->bumpEditRevision();
     }
-    return ok({{QStringLiteral("index"), 0},
-               {QStringLiteral("hash"), fileHash},
-               {QStringLiteral("short"), historyShortHash(fileHash)},
-               {QStringLiteral("reset"), true}});
+    return {
+        .ok = true,
+        .index = 0,
+        .hash = fileHash,
+        .shortHash = historyShortHash(fileHash),
+        .reset = true,
+    };
 }
 
-QJsonObject AppController::setProjectHistorySteps(int steps)
+drift::HistoryLimitResult AppController::setProjectHistorySteps(int steps)
 {
     return setHistoryLimit(false, steps, std::nullopt);
 }
 
-QJsonObject AppController::setProjectHistoryPersist(bool persist)
+drift::HistoryLimitResult AppController::setProjectHistoryPersist(bool persist)
 {
     return setHistoryLimit(false, std::nullopt, persist);
 }
 
-QJsonObject AppController::resetProjectHistory()
+drift::HistoryLimitResult AppController::resetProjectHistory()
 {
     return setHistoryLimit(true, std::nullopt, std::nullopt);
 }

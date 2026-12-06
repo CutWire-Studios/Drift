@@ -94,6 +94,148 @@ struct TransformParent;
 #include "engine/audio/AudioRecorder.h"
 #include "ui/manip/DragSession.h"
 
+namespace drift {
+
+// Replies of the history ops. Every reply has ok, and a failed one has error and detail (empty
+// when there is none). MCP keeps its JSON shapes in McpDispatcherExtended, which also writes the
+// snapshot hash as "short" (not a C++ name).
+struct HistorySettings
+{
+    Q_GADGET
+    Q_PROPERTY(QString mode MEMBER mode FINAL)
+    Q_PROPERTY(int steps MEMBER steps FINAL)
+    Q_PROPERTY(QString source MEMBER source FINAL)
+public:
+    QString mode;
+    int steps = 0;
+    QString source;
+    bool operator==(const HistorySettings &) const = default;
+};
+
+struct HistoryStats
+{
+    Q_GADGET
+    Q_PROPERTY(bool ok MEMBER ok FINAL)
+    Q_PROPERTY(int steps MEMBER steps FINAL)
+    Q_PROPERTY(int undoable MEMBER undoable FINAL)
+    Q_PROPERTY(int redoable MEMBER redoable FINAL)
+    Q_PROPERTY(int snapshots MEMBER snapshots FINAL)
+    Q_PROPERTY(bool saved_with_project MEMBER savedWithProject FINAL)
+    Q_PROPERTY(int history_only_media MEMBER historyOnlyMedia FINAL)
+    Q_PROPERTY(QStringList history_only_media_paths MEMBER historyOnlyMediaPaths FINAL)
+    Q_PROPERTY(drift::HistorySettings settings MEMBER settings FINAL)
+    // Zero unless the caller asked for the size; MCP leaves the key out then.
+    Q_PROPERTY(double json_bytes MEMBER jsonBytes FINAL)
+public:
+    bool ok = false;
+    int steps = 0;
+    int undoable = 0;
+    int redoable = 0;
+    int snapshots = 0;
+    bool savedWithProject = false;
+    int historyOnlyMedia = 0;
+    QStringList historyOnlyMediaPaths;
+    HistorySettings settings;
+    double jsonBytes = 0;
+    bool operator==(const HistoryStats &) const = default;
+};
+
+struct HistorySnapshot
+{
+    Q_GADGET
+    Q_PROPERTY(QString hash MEMBER hash FINAL)
+    Q_PROPERTY(QString shortHash MEMBER shortHash FINAL)
+    Q_PROPERTY(QString path MEMBER path FINAL)
+    Q_PROPERTY(qint64 bytes MEMBER bytes FINAL)
+    Q_PROPERTY(QString savedAt MEMBER savedAt FINAL)
+public:
+    QString hash;
+    QString shortHash;
+    QString path;
+    qint64 bytes = 0;
+    QString savedAt;
+    bool operator==(const HistorySnapshot &) const = default;
+};
+
+struct HistorySnapshotList
+{
+    Q_GADGET
+    Q_PROPERTY(bool ok MEMBER ok FINAL)
+    Q_PROPERTY(QList<drift::HistorySnapshot> snapshots MEMBER snapshots FINAL)
+public:
+    bool ok = false;
+    QList<HistorySnapshot> snapshots;
+    bool operator==(const HistorySnapshotList &) const = default;
+};
+
+struct HistoryTake
+{
+    Q_GADGET
+    Q_PROPERTY(bool ok MEMBER ok FINAL)
+    Q_PROPERTY(QString error MEMBER error FINAL)
+    Q_PROPERTY(QString detail MEMBER detail FINAL)
+    Q_PROPERTY(QString hash MEMBER hash FINAL)
+    Q_PROPERTY(QString shortHash MEMBER shortHash FINAL)
+    Q_PROPERTY(QString path MEMBER path FINAL)
+    Q_PROPERTY(int index MEMBER index FINAL)
+    Q_PROPERTY(bool existed MEMBER existed FINAL)
+    Q_PROPERTY(qint64 bytes MEMBER bytes FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+public:
+    bool ok = false;
+    QString error;
+    QString detail;
+    QString hash;
+    QString shortHash;
+    QString path;
+    int index = 0;
+    bool existed = false;
+    qint64 bytes = 0;
+    QString label;
+    bool operator==(const HistoryTake &) const = default;
+};
+
+// A jump to a history version, or a restore of a snapshot (which resets the history to it).
+struct HistoryJump
+{
+    Q_GADGET
+    Q_PROPERTY(bool ok MEMBER ok FINAL)
+    Q_PROPERTY(QString error MEMBER error FINAL)
+    Q_PROPERTY(QString detail MEMBER detail FINAL)
+    Q_PROPERTY(int index MEMBER index FINAL)
+    Q_PROPERTY(QString hash MEMBER hash FINAL)
+    Q_PROPERTY(QString shortHash MEMBER shortHash FINAL)
+    Q_PROPERTY(bool reset MEMBER reset FINAL)
+public:
+    bool ok = false;
+    QString error;
+    QString detail;
+    int index = 0;
+    QString hash;
+    QString shortHash;
+    bool reset = false;
+    bool operator==(const HistoryJump &) const = default;
+};
+
+struct HistoryLimitResult
+{
+    Q_GADGET
+    Q_PROPERTY(bool ok MEMBER ok FINAL)
+    Q_PROPERTY(QString error MEMBER error FINAL)
+    Q_PROPERTY(QString detail MEMBER detail FINAL)
+    Q_PROPERTY(drift::HistorySettings settings MEMBER settings FINAL)
+    Q_PROPERTY(int stepsKept MEMBER stepsKept FINAL)
+public:
+    bool ok = false;
+    QString error;
+    QString detail;
+    HistorySettings settings;
+    int stepsKept = 0;
+    bool operator==(const HistoryLimitResult &) const = default;
+};
+
+} // namespace drift
+
 // QML-facing controller over the core project model and undo stack.
 class AppController : public QObject
 {
@@ -1771,18 +1913,18 @@ public:
     // how many steps went.
     Q_INVOKABLE int clearUndoHistory(int keepLast);
     // History snapshots on disk, and this project's own history limit (the Settings values apply
-    // until it is set). Replies are the MCP shapes: {ok, ...} or {ok:false, error, detail}.
-    Q_INVOKABLE QJsonObject historyStats(bool size = false);
-    Q_INVOKABLE QJsonObject historySettings() const;
-    Q_INVOKABLE QJsonObject takeSnapshot(const QString &label = {});
-    Q_INVOKABLE QJsonObject listSnapshots() const;
-    Q_INVOKABLE QJsonObject restoreSnapshot(const QString &hash);
-    Q_INVOKABLE QJsonObject setProjectHistorySteps(int steps);
-    Q_INVOKABLE QJsonObject setProjectHistoryPersist(bool persist);
-    Q_INVOKABLE QJsonObject resetProjectHistory();
+    // until it is set).
+    Q_INVOKABLE drift::HistoryStats historyStats(bool size = false);
+    Q_INVOKABLE drift::HistorySettings historySettings() const;
+    Q_INVOKABLE drift::HistoryTake takeSnapshot(const QString &label = {});
+    Q_INVOKABLE drift::HistorySnapshotList listSnapshots() const;
+    Q_INVOKABLE drift::HistoryJump restoreSnapshot(const QString &hash);
+    Q_INVOKABLE drift::HistoryLimitResult setProjectHistorySteps(int steps);
+    Q_INVOKABLE drift::HistoryLimitResult setProjectHistoryPersist(bool persist);
+    Q_INVOKABLE drift::HistoryLimitResult resetProjectHistory();
     // Unset optionals leave that part of the project's setting as it is.
-    QJsonObject setHistoryLimit(bool reset, std::optional<int> steps, std::optional<bool> persist);
-    QJsonObject jumpToHistory(int index, const QString &hash);
+    drift::HistoryLimitResult setHistoryLimit(bool reset, std::optional<int> steps, std::optional<bool> persist);
+    drift::HistoryJump jumpToHistory(int index, const QString &hash);
     Q_INVOKABLE void moveEffect(int trackIndex, int clipIndex, int fromIndex, int toIndex);
     Q_INVOKABLE bool setEffectParam(int trackIndex, int clipIndex, int effectIndex, const QString &key,
                                     double value);

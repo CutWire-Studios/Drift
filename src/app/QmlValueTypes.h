@@ -29,6 +29,7 @@
 #include "app/editor/keymap/Keymap.h"
 #include "app/editor/ProjectFolderController.h"
 #include "app/editor/InterchangeController.h"
+#include "app/editor/AppController.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -922,4 +923,53 @@ struct MissingAddonQml
     Q_GADGET
     QML_FOREIGN(drift::MissingAddon)
     QML_VALUE_TYPE(missingAddon)
+};
+
+struct HistorySettingsQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::HistorySettings)
+    QML_VALUE_TYPE(historySettings)
+};
+
+struct HistoryStatsQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::HistoryStats)
+    QML_VALUE_TYPE(historyStats)
+};
+
+struct HistorySnapshotQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::HistorySnapshot)
+    QML_VALUE_TYPE(historySnapshot)
+};
+
+struct HistorySnapshotListQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::HistorySnapshotList)
+    QML_VALUE_TYPE(historySnapshotList)
+};
+
+struct HistoryTakeQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::HistoryTake)
+    QML_VALUE_TYPE(historyTake)
+};
+
+struct HistoryJumpQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::HistoryJump)
+    QML_VALUE_TYPE(historyJump)
+};
+
+struct HistoryLimitResultQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::HistoryLimitResult)
+    QML_VALUE_TYPE(historyLimitResult)
 };

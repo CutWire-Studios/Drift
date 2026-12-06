@@ -182,6 +182,67 @@ QString findNewClipId(const QSet<QString> &before, const QSet<QString> &after)
     return {};
 }
 
+// The history replies keep their MCP shapes here: a failure is {ok:false, error, detail} with the
+// detail only when there is one, as err() always wrote it.
+QJsonObject historyFailure(const QString &error, const QString &detail)
+{
+    QJsonObject out{{QStringLiteral("ok"), false}, {QStringLiteral("error"), error}};
+    if (!detail.isEmpty())
+        out.insert(QStringLiteral("detail"), detail);
+    return out;
+}
+
+QJsonObject historyJumpJson(const drift::HistoryJump &jump)
+{
+    if (!jump.ok)
+        return historyFailure(jump.error, jump.detail);
+    QJsonObject out{{QStringLiteral("ok"), true},
+                    {QStringLiteral("index"), jump.index},
+                    {QStringLiteral("hash"), jump.hash},
+                    {QStringLiteral("short"), jump.shortHash}};
+    if (jump.reset)
+        out.insert(QStringLiteral("reset"), true);
+    return out;
+}
+
+QJsonObject historyTakeJson(const drift::HistoryTake &take)
+{
+    if (!take.ok)
+        return historyFailure(take.error, take.detail);
+    return QJsonObject{{QStringLiteral("ok"), true},
+                       {QStringLiteral("hash"), take.hash},
+                       {QStringLiteral("short"), take.shortHash},
+                       {QStringLiteral("path"), take.path},
+                       {QStringLiteral("index"), take.index},
+                       {QStringLiteral("existed"), take.existed},
+                       {QStringLiteral("bytes"), qint64(take.bytes)},
+                       {QStringLiteral("label"), take.label}};
+}
+
+QJsonObject historyLimitJson(const drift::HistoryLimitResult &result)
+{
+    if (!result.ok)
+        return historyFailure(result.error, result.detail);
+    return QJsonObject{{QStringLiteral("ok"), true},
+                       {QStringLiteral("mode"), result.settings.mode},
+                       {QStringLiteral("steps"), result.settings.steps},
+                       {QStringLiteral("source"), result.settings.source},
+                       {QStringLiteral("steps_kept"), result.stepsKept}};
+}
+
+QJsonObject historySnapshotListJson(const drift::HistorySnapshotList &list)
+{
+    QJsonArray snapshots;
+    for (const drift::HistorySnapshot &snapshot : list.snapshots) {
+        snapshots.append(QJsonObject{{QStringLiteral("hash"), snapshot.hash},
+                                     {QStringLiteral("short"), snapshot.shortHash},
+                                     {QStringLiteral("path"), snapshot.path},
+                                     {QStringLiteral("bytes"), qint64(snapshot.bytes)},
+                                     {QStringLiteral("savedAt"), snapshot.savedAt}});
+    }
+    return ok({{QStringLiteral("snapshots"), snapshots}, {QStringLiteral("n"), snapshots.size()}});
+}
+
 QJsonObject replyMintedClips(AppController *c, const QSet<QString> &before)
 {
     QJsonArray ids;
@@ -4024,14 +4085,14 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
     if (tool == QLatin1String("undo_to")) {
         const QString hash = argString(args, QStringLiteral("hash"));
         if (!hash.isEmpty())
-            return m_controller->jumpToHistory(-1, hash);
+            return historyJumpJson(m_controller->jumpToHistory(-1, hash));
         if (!args.contains(QStringLiteral("index")))
             return err("bad_args", QStringLiteral("index or hash required"));
-        return m_controller->jumpToHistory(jsonInt(args.value(QStringLiteral("index")), -1), {});
+        return historyJumpJson(m_controller->jumpToHistory(jsonInt(args.value(QStringLiteral("index")), -1), {}));
     }
 
     if (tool == QLatin1String("take_snapshot"))
-        return m_controller->takeSnapshot(argString(args, QStringLiteral("label")));
+        return historyTakeJson(m_controller->takeSnapshot(argString(args, QStringLiteral("label"))));
 
     if (tool == QLatin1String("clear_history"))
         return m_controller->mcp()->clearHistory(jsonInt(args.value(QStringLiteral("keep_last")), 0));
@@ -4044,21 +4105,26 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         std::optional<bool> persist;
         if (args.contains(QStringLiteral("persist")))
             persist = jsonBool(args.value(QStringLiteral("persist")), true);
-        return m_controller->setHistoryLimit(jsonBool(args.value(QStringLiteral("reset")), false),
-                                                    steps, persist);
+        return historyLimitJson(m_controller->setHistoryLimit(jsonBool(args.value(QStringLiteral("reset")), false),
+                                                              steps, persist));
     }
 
-    if (tool == QLatin1String("history_stats"))
-        return m_controller->historyStats(jsonBool(args.value(QStringLiteral("size")), false));
+    if (tool == QLatin1String("history_stats")) {
+        const bool size = jsonBool(args.value(QStringLiteral("size")), false);
+        QJsonObject reply = gadgetToJson(m_controller->historyStats(size));
+        if (!size)
+            reply.remove(QStringLiteral("json_bytes"));
+        return reply;
+    }
 
     if (tool == QLatin1String("list_snapshots"))
-        return m_controller->listSnapshots();
+        return historySnapshotListJson(m_controller->listSnapshots());
 
     if (tool == QLatin1String("restore_snapshot")) {
         const QString hash = argString(args, QStringLiteral("hash"));
         if (hash.isEmpty())
             return err("bad_args", QStringLiteral("hash required"));
-        return m_controller->restoreSnapshot(hash);
+        return historyJumpJson(m_controller->restoreSnapshot(hash));
     }
 
     if (tool == QLatin1String("set_ripple")) {
