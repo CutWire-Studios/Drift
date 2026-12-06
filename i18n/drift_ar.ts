@@ -5851,6 +5851,10 @@
         <translation>تم تغيير لون الإشارة المرجعية</translation>
     </message>
     <message>
+        <source>marker %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>No video at the current time</source>
         <translation>لا يوجد فيديو في الوقت الحالي</translation>
     </message>
@@ -32145,6 +32149,13 @@ If playback stutters, try another.</source>
     </message>
 </context>
 <context>
+    <name>TimelineBookmarkMarker</name>
+    <message>
+        <source>Bookmark</source>
+        <translation type="unfinished">إشارة مرجعية</translation>
+    </message>
+</context>
+<context>
     <name>TimelineClipContextMenu</name>
     <message>
         <source>Move to track</source>
@@ -32567,6 +32578,13 @@ If playback stutters, try another.</source>
     </message>
 </context>
 <context>
+    <name>TimelineMarkerNameEditor</name>
+    <message>
+        <source>Marker name</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>TimelineNewTrackGhostClip</name>
     <message>
         <source>Importing…</source>
@@ -32700,24 +32718,8 @@ If playback stutters, try another.</source>
         <translation>تحديد جميع المقاطع</translation>
     </message>
     <message>
-        <source>Rename bookmark</source>
-        <translation>إعادة تسمية الإشارة المرجعية</translation>
-    </message>
-    <message>
         <source>Rename</source>
         <translation>إعادة التسمية</translation>
-    </message>
-    <message>
-        <source>Label</source>
-        <translation>التسمية</translation>
-    </message>
-    <message>
-        <source>Bookmark name</source>
-        <translation>اسم الإشارة المرجعية</translation>
-    </message>
-    <message>
-        <source>Bookmark</source>
-        <translation>إشارة مرجعية</translation>
     </message>
     <message>
         <source>Convert to subtitle?</source>

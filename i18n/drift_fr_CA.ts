@@ -5807,6 +5807,10 @@
         <translation>Couleur du repère modifiée</translation>
     </message>
     <message>
+        <source>marker %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>No video at the current time</source>
         <translation>Pas de vidéo à cette heure</translation>
     </message>
@@ -31672,6 +31676,13 @@ En cas de saccades à la lecture, essayez un autre mode.</translation>
     </message>
 </context>
 <context>
+    <name>TimelineBookmarkMarker</name>
+    <message>
+        <source>Bookmark</source>
+        <translation type="unfinished">Repère</translation>
+    </message>
+</context>
+<context>
     <name>TimelineClipContextMenu</name>
     <message>
         <source>Move to track</source>
@@ -32090,6 +32101,13 @@ En cas de saccades à la lecture, essayez un autre mode.</translation>
     </message>
 </context>
 <context>
+    <name>TimelineMarkerNameEditor</name>
+    <message>
+        <source>Marker name</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>TimelineNewTrackGhostClip</name>
     <message>
         <source>Importing…</source>
@@ -32223,24 +32241,8 @@ En cas de saccades à la lecture, essayez un autre mode.</translation>
         <translation>Sélectionner tous les clips</translation>
     </message>
     <message>
-        <source>Rename bookmark</source>
-        <translation>Renommer la repère</translation>
-    </message>
-    <message>
         <source>Rename</source>
         <translation>Renommer</translation>
-    </message>
-    <message>
-        <source>Label</source>
-        <translation>Étiquette</translation>
-    </message>
-    <message>
-        <source>Bookmark name</source>
-        <translation>Nom de la repère</translation>
-    </message>
-    <message>
-        <source>Bookmark</source>
-        <translation>Repère</translation>
     </message>
     <message>
         <source>Convert to subtitle?</source>

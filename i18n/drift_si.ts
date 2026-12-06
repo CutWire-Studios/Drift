@@ -5803,6 +5803,10 @@
         <translation>පොත් සලකුණු වර්ණය වෙනස් කරන ලදී</translation>
     </message>
     <message>
+        <source>marker %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>No video at the current time</source>
         <translation>වත්මන් වේලාවේ වීඩියෝවක් නැත</translation>
     </message>
@@ -31669,6 +31673,13 @@ If playback stutters, try another.</source>
     </message>
 </context>
 <context>
+    <name>TimelineBookmarkMarker</name>
+    <message>
+        <source>Bookmark</source>
+        <translation type="unfinished">පොත් සලකුණ</translation>
+    </message>
+</context>
+<context>
     <name>TimelineClipContextMenu</name>
     <message>
         <source>Move to track</source>
@@ -32087,6 +32098,13 @@ If playback stutters, try another.</source>
     </message>
 </context>
 <context>
+    <name>TimelineMarkerNameEditor</name>
+    <message>
+        <source>Marker name</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>TimelineNewTrackGhostClip</name>
     <message>
         <source>Importing…</source>
@@ -32220,24 +32238,8 @@ If playback stutters, try another.</source>
         <translation>සියලු ක්ලිප් තෝරන්න</translation>
     </message>
     <message>
-        <source>Rename bookmark</source>
-        <translation>පොත් සලකුණේ නම වෙනස් කරන්න</translation>
-    </message>
-    <message>
         <source>Rename</source>
         <translation>නම වෙනස් කරන්න</translation>
-    </message>
-    <message>
-        <source>Label</source>
-        <translation>ලේබලය</translation>
-    </message>
-    <message>
-        <source>Bookmark name</source>
-        <translation>පොත් සලකුණේ නම</translation>
-    </message>
-    <message>
-        <source>Bookmark</source>
-        <translation>පොත් සලකුණ</translation>
     </message>
     <message>
         <source>Convert to subtitle?</source>

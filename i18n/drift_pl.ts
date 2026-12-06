@@ -5818,6 +5818,10 @@
         <translation>Zmieniono kolor zakładki</translation>
     </message>
     <message>
+        <source>marker %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>No video at the current time</source>
         <translation>Brak wideo w bieżącym czasie</translation>
     </message>
@@ -31789,6 +31793,13 @@ Jeśli odtwarzanie się zacina, spróbuj innego.</translation>
     </message>
 </context>
 <context>
+    <name>TimelineBookmarkMarker</name>
+    <message>
+        <source>Bookmark</source>
+        <translation type="unfinished">Zakładka</translation>
+    </message>
+</context>
+<context>
     <name>TimelineClipContextMenu</name>
     <message>
         <source>Move to track</source>
@@ -32208,6 +32219,13 @@ Jeśli odtwarzanie się zacina, spróbuj innego.</translation>
     </message>
 </context>
 <context>
+    <name>TimelineMarkerNameEditor</name>
+    <message>
+        <source>Marker name</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>TimelineNewTrackGhostClip</name>
     <message>
         <source>Importing…</source>
@@ -32341,24 +32359,8 @@ Jeśli odtwarzanie się zacina, spróbuj innego.</translation>
         <translation>Wybierz wszystkie klipy</translation>
     </message>
     <message>
-        <source>Rename bookmark</source>
-        <translation>Zmień nazwę zakładki</translation>
-    </message>
-    <message>
         <source>Rename</source>
         <translation>Zmień nazwę</translation>
-    </message>
-    <message>
-        <source>Label</source>
-        <translation>Etykieta</translation>
-    </message>
-    <message>
-        <source>Bookmark name</source>
-        <translation>Nazwa zakładki</translation>
-    </message>
-    <message>
-        <source>Bookmark</source>
-        <translation>Zakładka</translation>
     </message>
     <message>
         <source>Convert to subtitle?</source>

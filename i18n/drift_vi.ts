@@ -5796,6 +5796,10 @@
         <translation>Đã đổi màu dấu trang</translation>
     </message>
     <message>
+        <source>marker %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>No video at the current time</source>
         <translation>Không có video ở điểm hiện tại</translation>
     </message>
@@ -31551,6 +31555,13 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
     </message>
 </context>
 <context>
+    <name>TimelineBookmarkMarker</name>
+    <message>
+        <source>Bookmark</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>TimelineClipContextMenu</name>
     <message>
         <source>Move to track</source>
@@ -31968,6 +31979,13 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
     </message>
 </context>
 <context>
+    <name>TimelineMarkerNameEditor</name>
+    <message>
+        <source>Marker name</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>TimelineNewTrackGhostClip</name>
     <message>
         <source>Importing…</source>
@@ -32101,24 +32119,8 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
         <translation>Chọn tất cả clip</translation>
     </message>
     <message>
-        <source>Rename bookmark</source>
-        <translation>Đổi tên dấu trang</translation>
-    </message>
-    <message>
         <source>Rename</source>
         <translation>Đổi tên</translation>
-    </message>
-    <message>
-        <source>Label</source>
-        <translation>Nhãn</translation>
-    </message>
-    <message>
-        <source>Bookmark name</source>
-        <translation>Tên dấu trang</translation>
-    </message>
-    <message>
-        <source>Bookmark</source>
-        <translation>Dấu trang</translation>
     </message>
     <message>
         <source>Convert to subtitle?</source>

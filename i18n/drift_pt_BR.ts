@@ -5803,6 +5803,10 @@
         <translation>Cor do marcador alterada</translation>
     </message>
     <message>
+        <source>marker %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>No video at the current time</source>
         <translation>Nenhum vídeo no tempo atual</translation>
     </message>
@@ -31669,6 +31673,13 @@ Se a reprodução travar, experimente outro.</translation>
     </message>
 </context>
 <context>
+    <name>TimelineBookmarkMarker</name>
+    <message>
+        <source>Bookmark</source>
+        <translation type="unfinished">Marcador</translation>
+    </message>
+</context>
+<context>
     <name>TimelineClipContextMenu</name>
     <message>
         <source>Move to track</source>
@@ -32087,6 +32098,13 @@ Se a reprodução travar, experimente outro.</translation>
     </message>
 </context>
 <context>
+    <name>TimelineMarkerNameEditor</name>
+    <message>
+        <source>Marker name</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>TimelineNewTrackGhostClip</name>
     <message>
         <source>Importing…</source>
@@ -32220,24 +32238,8 @@ Se a reprodução travar, experimente outro.</translation>
         <translation>Selecionar todos os clipes</translation>
     </message>
     <message>
-        <source>Rename bookmark</source>
-        <translation>Renomear marcador</translation>
-    </message>
-    <message>
         <source>Rename</source>
         <translation>Renomear</translation>
-    </message>
-    <message>
-        <source>Label</source>
-        <translation>Rótulo</translation>
-    </message>
-    <message>
-        <source>Bookmark name</source>
-        <translation>Nome do marcador</translation>
-    </message>
-    <message>
-        <source>Bookmark</source>
-        <translation>Marcador</translation>
     </message>
     <message>
         <source>Convert to subtitle?</source>

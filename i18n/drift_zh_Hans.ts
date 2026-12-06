@@ -5788,6 +5788,10 @@
         <translation>标记颜色已更改</translation>
     </message>
     <message>
+        <source>marker %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>No video at the current time</source>
         <translation>当前时间没有视频</translation>
     </message>
@@ -31551,6 +31555,13 @@ If playback stutters, try another.</source>
     </message>
 </context>
 <context>
+    <name>TimelineBookmarkMarker</name>
+    <message>
+        <source>Bookmark</source>
+        <translation type="unfinished">标记</translation>
+    </message>
+</context>
+<context>
     <name>TimelineClipContextMenu</name>
     <message>
         <source>Move to track</source>
@@ -31968,6 +31979,13 @@ If playback stutters, try another.</source>
     </message>
 </context>
 <context>
+    <name>TimelineMarkerNameEditor</name>
+    <message>
+        <source>Marker name</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>TimelineNewTrackGhostClip</name>
     <message>
         <source>Importing…</source>
@@ -32101,24 +32119,8 @@ If playback stutters, try another.</source>
         <translation>全选片段</translation>
     </message>
     <message>
-        <source>Rename bookmark</source>
-        <translation>重命名标记</translation>
-    </message>
-    <message>
         <source>Rename</source>
         <translation>重命名</translation>
-    </message>
-    <message>
-        <source>Label</source>
-        <translation>标签</translation>
-    </message>
-    <message>
-        <source>Bookmark name</source>
-        <translation>标记名称</translation>
-    </message>
-    <message>
-        <source>Bookmark</source>
-        <translation>标记</translation>
     </message>
     <message>
         <source>Convert to subtitle?</source>

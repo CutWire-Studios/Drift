@@ -5807,6 +5807,10 @@
         <translation>Nabago ang kulay ng bookmark</translation>
     </message>
     <message>
+        <source>marker %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>No video at the current time</source>
         <translation>Walang video sa kasalukuyang oras</translation>
     </message>
@@ -31670,6 +31674,13 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
     </message>
 </context>
 <context>
+    <name>TimelineBookmarkMarker</name>
+    <message>
+        <source>Bookmark</source>
+        <translation type="unfinished">Bookmark</translation>
+    </message>
+</context>
+<context>
     <name>TimelineClipContextMenu</name>
     <message>
         <source>Move to track</source>
@@ -32088,6 +32099,13 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
     </message>
 </context>
 <context>
+    <name>TimelineMarkerNameEditor</name>
+    <message>
+        <source>Marker name</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>TimelineNewTrackGhostClip</name>
     <message>
         <source>Importing…</source>
@@ -32221,24 +32239,8 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
         <translation>Piliin ang lahat ng clip</translation>
     </message>
     <message>
-        <source>Rename bookmark</source>
-        <translation>Palitan ang pangalan ng bookmark</translation>
-    </message>
-    <message>
         <source>Rename</source>
         <translation>Palitan ang pangalan</translation>
-    </message>
-    <message>
-        <source>Label</source>
-        <translation>Label</translation>
-    </message>
-    <message>
-        <source>Bookmark name</source>
-        <translation>Pangalan ng bookmark</translation>
-    </message>
-    <message>
-        <source>Bookmark</source>
-        <translation>Bookmark</translation>
     </message>
     <message>
         <source>Convert to subtitle?</source>

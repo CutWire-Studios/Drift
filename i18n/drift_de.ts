@@ -5819,6 +5819,10 @@
         <translation>Lesezeichen-Farbe geändert</translation>
     </message>
     <message>
+        <source>marker %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>No video at the current time</source>
         <translation>Kein Video an der aktuellen Zeit</translation>
     </message>
@@ -31670,6 +31674,13 @@ Wenn die Wiedergabe ruckelt, probiere eine andere Option.</translation>
     </message>
 </context>
 <context>
+    <name>TimelineBookmarkMarker</name>
+    <message>
+        <source>Bookmark</source>
+        <translation type="unfinished">Lesezeichen</translation>
+    </message>
+</context>
+<context>
     <name>TimelineClipContextMenu</name>
     <message>
         <source>Move to track</source>
@@ -32088,6 +32099,13 @@ Wenn die Wiedergabe ruckelt, probiere eine andere Option.</translation>
     </message>
 </context>
 <context>
+    <name>TimelineMarkerNameEditor</name>
+    <message>
+        <source>Marker name</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>TimelineNewTrackGhostClip</name>
     <message>
         <source>Importing…</source>
@@ -32221,24 +32239,8 @@ Wenn die Wiedergabe ruckelt, probiere eine andere Option.</translation>
         <translation>Alle Clips auswählen</translation>
     </message>
     <message>
-        <source>Rename bookmark</source>
-        <translation>Lesezeichen umbenennen</translation>
-    </message>
-    <message>
         <source>Rename</source>
         <translation>Umbenennen</translation>
-    </message>
-    <message>
-        <source>Label</source>
-        <translation>Bezeichnung</translation>
-    </message>
-    <message>
-        <source>Bookmark name</source>
-        <translation>Lesezeichenname</translation>
-    </message>
-    <message>
-        <source>Bookmark</source>
-        <translation>Lesezeichen</translation>
     </message>
     <message>
         <source>Convert to subtitle?</source>

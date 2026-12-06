@@ -5803,6 +5803,10 @@
         <translation>Colore del segnalibro modificato</translation>
     </message>
     <message>
+        <source>marker %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>No video at the current time</source>
         <translation>Nessun video alla posizione corrente</translation>
     </message>
@@ -31669,6 +31673,13 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
 </context>
 <context>
+    <name>TimelineBookmarkMarker</name>
+    <message>
+        <source>Bookmark</source>
+        <translation type="unfinished">Segnalibro</translation>
+    </message>
+</context>
+<context>
     <name>TimelineClipContextMenu</name>
     <message>
         <source>Move to track</source>
@@ -32087,6 +32098,13 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     </message>
 </context>
 <context>
+    <name>TimelineMarkerNameEditor</name>
+    <message>
+        <source>Marker name</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>TimelineNewTrackGhostClip</name>
     <message>
         <source>Importing…</source>
@@ -32220,24 +32238,8 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
         <translation>Seleziona tutte le clip</translation>
     </message>
     <message>
-        <source>Rename bookmark</source>
-        <translation>Rinomina segnalibro</translation>
-    </message>
-    <message>
         <source>Rename</source>
         <translation>Rinomina</translation>
-    </message>
-    <message>
-        <source>Label</source>
-        <translation>Etichetta</translation>
-    </message>
-    <message>
-        <source>Bookmark name</source>
-        <translation>Nome segnalibro</translation>
-    </message>
-    <message>
-        <source>Bookmark</source>
-        <translation>Segnalibro</translation>
     </message>
     <message>
         <source>Convert to subtitle?</source>
