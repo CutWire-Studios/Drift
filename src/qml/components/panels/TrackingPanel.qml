@@ -56,7 +56,7 @@ PanelFrame {
     })
 
     function refresh() {
-        const selectedId = EditorState.selectedClipData.id || ""
+        const selectedId = EditorState.selectedClipData.id
         if (ShellBridge.trackerFollowerId !== "" && selectedId !== ShellBridge.trackerFollowerId) {
             ShellBridge.trackerHostId = ""
             ShellBridge.trackerFollowerId = ""
@@ -72,9 +72,9 @@ PanelFrame {
                              ? EditorState.tracking.videoUnder(selectedId) : ({})
         drivers = selectedKind && selectedKind !== "video" && selectedId !== ""
                   ? EditorState.tracking.trackersDriving(selectedId) : []
-        const clip = target.kind === "clip" ? EditorState.clipAt(target.track, target.clip) : ({})
-        clipStart = clip.start || 0
-        clipDuration = clip.duration || 0
+        const clip = target.kind === "clip" ? EditorState.clipAt(target.track, target.clip) : null
+        clipStart = clip ? clip.start : 0
+        clipDuration = clip ? clip.duration : 0
         clipId = target.kind === "clip" ? EditorState.masking.clipIdAt(target.track, target.clip) : ""
         if (target.kind === "clip")
             trackerList.refresh(target.track, target.clip)

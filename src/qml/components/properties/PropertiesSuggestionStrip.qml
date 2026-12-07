@@ -15,7 +15,7 @@ Rectangle {
         void EditorState.selectedClipData
         void EditorState.tracks
         const data = EditorState.selectedClipData
-        if (EditorState.selectedTrack < 0 || EditorState.selectedClip < 0 || !data || !data.kind)
+        if (EditorState.selectedTrack < 0 || EditorState.selectedClip < 0 || data.id === "")
             return null
         const list = ClipSuggestions.suggest({
             editor: EditorState, addons: Addons, tracks: EditorState.tracks,

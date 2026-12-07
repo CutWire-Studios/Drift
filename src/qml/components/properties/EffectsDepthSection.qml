@@ -8,9 +8,9 @@ Column {
     width: parent.width
     spacing: Theme.spacingSm
 
-    readonly property var hostData: {
+    readonly property clipView hostData: {
         void clipDataRevision
-        return EditorState.selectedClipData || ({})
+        return EditorState.selectedClipData
     }
     readonly property bool usesDepthEffect: {
         void clipDataRevision
@@ -36,9 +36,9 @@ Column {
         // to it, which depth estimation redirects through.
         targetTrack: EditorState.selectedTrack
         targetClip: EditorState.selectedClip
-        targetId: depthSection.hostData.depthClipId || ""
-        hasDepth: depthSection.hostData.hasDepth === true
-        canDepth: depthSection.hostData.canDepth === true
+        targetId: depthSection.hostData.depthClipId
+        hasDepth: depthSection.hostData.hasDepth
+        canDepth: depthSection.hostData.canDepth
         cannotText: qsTr("Depth effects follow one clip's depth. Add this to a clip rather than to an adjustment layer.")
         missingText: qsTr("These effects need the clip's depth, so it has to be estimated first. It runs in the background and takes roughly half a second per frame.")
     }

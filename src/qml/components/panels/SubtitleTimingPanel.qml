@@ -52,8 +52,8 @@ PanelFrame {
 
     readonly property int track: EditorState.selectedTrack
     readonly property int clipIndex: EditorState.selectedClip
-    readonly property var clipData: EditorState.selectedClipData
-    readonly property bool hasClip: track >= 0 && clipIndex >= 0 && Object.keys(clipData).length > 0
+    readonly property clipView clipData: EditorState.selectedClipData
+    readonly property bool hasClip: track >= 0 && clipIndex >= 0 && clipData.id !== ""
     readonly property bool isSubtitle: hasClip && clipData.kind === "subtitle"
     readonly property bool active: shown && isSubtitle
     readonly property int selectedCount: EditorState.subtitles.selectedCues.length

@@ -42,7 +42,12 @@ CollapsibleSection {
         width: parent.width
         visible: !!inspector.selectedLook && (inspector.selectedLook.params || []).length > 0
         specs: inspector.selectedLook ? (inspector.selectedLook.params || []) : []
-        values: inspector.textStyle.lookParams || ({})
+        values: {
+            const byId = ({})
+            for (const entry of inspector.textStyle.lookParams)
+                byId[entry.key] = entry.value
+            return byId
+        }
         onChanged: (id, value) => EditorState.setTextLookParam(
                        EditorState.selectedTrack, EditorState.selectedClip, id, value)
         onPreviewChanged: (id, value) => EditorState.previewSetTextLookParam(

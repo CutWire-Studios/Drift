@@ -6,14 +6,14 @@ Item {
     id: root
 
     property int clipDataRevision: 0
-    readonly property var clipData: {
+    readonly property clipView clipData: {
         void clipDataRevision
         return EditorState.selectedClipData
     }
-    readonly property bool hasSelection: !!clipData && Object.keys(clipData).length > 0
-    readonly property string clipKind: hasSelection ? (clipData.kind || "") : ""
+    readonly property bool hasSelection: clipData.id !== ""
+    readonly property string clipKind: hasSelection ? clipData.kind : ""
     // Read straight from a media file: stream choice, denoise and transcription need one.
-    readonly property bool fileAudio: (clipKind === "audio" || clipKind === "video") && !clipData.sequenceId
+    readonly property bool fileAudio: (clipKind === "audio" || clipKind === "video") && clipData.sequenceId === ""
     readonly property var propVolume: { "key": "volume", "label": qsTr("Volume"), "def": 1.0, "decimals": 2 }
 
     // "Recommended" packs by display width like openai-whisper does; the numbered entries cap
@@ -58,7 +58,7 @@ Item {
             id: audioVolumeRow
             width: root.width
             propDef: root.propVolume
-            keyframeList: (root.clipData.keyframes && root.clipData.keyframes.volume && root.clipData.keyframes.volume.points) || []
+            keyframeList: root.clipData.keyframes.volume.points
             useSlider: true
             editableWhilePlaying: true
             sliderFrom: 0
@@ -75,8 +75,7 @@ Item {
 
             readonly property real panValue: {
                 void root.clipDataRevision
-                return (root.clipData && root.clipData.pan !== undefined)
-                       ? root.clipData.pan : 0.0
+                return root.clipData.pan
             }
 
             readonly property string panText: {
@@ -204,8 +203,7 @@ Item {
                 valueRole: "index"
                 model: audioTrackSection.audioTrackModel
                 currentIndex: {
-                    const currentIdx = (root.clipData && root.clipData.audioStreamIndex !== undefined)
-                                       ? root.clipData.audioStreamIndex : 0
+                    const currentIdx = root.clipData.audioStreamIndex
                     for (let i = 0; i < audioTrackSection.audioTrackModel.length; ++i) {
                         if (audioTrackSection.audioTrackModel[i].index === currentIdx)
                             return i
@@ -284,10 +282,9 @@ Item {
                 tooltipBody: qsTr("Cleans hiss, hum and background noise from speech.")
                 enabled: !EditorState.denoise.running
                 onClicked: {
-                    const data = EditorState.selectedClipData
                     ShellBridge.main.openDenoise(
                         EditorState.selectedTrack, EditorState.selectedClip,
-                        data.duration !== undefined ? data.duration : 0)
+                        EditorState.selectedClipData.duration)
                 }
             }
 

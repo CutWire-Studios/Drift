@@ -333,8 +333,8 @@ public:
     bool operator==(const TransformParentRef &) const = default;
 };
 
-// One clip with everything the inspectors show. An empty `kind` means no clip (tests build clips
-// without ids, so `id` is no test). Times are timeline
+// One clip with everything the inspectors show. An empty `id` means no clip in QML (C++ tests build clips
+// without ids and test `kind`). Times are timeline
 // seconds except inPoint/outPoint/sourceDuration (source seconds). A media clip reports the
 // effects, mask and face/depth state of the adjustments pinned to it. The kind-specific sections
 // (vector, model3d, pdf, procedural, generator) and textScript only mean something for that kind

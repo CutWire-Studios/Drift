@@ -17,8 +17,8 @@ PanelFrame {
     property var liveLines: []
     property string liveKey: ""
 
-    readonly property var clipData: EditorState.selectedClipData
-    readonly property bool hasProcedural: !!clipData && clipData.kind === "procedural" && !!clipData.procedural
+    readonly property clipView clipData: EditorState.selectedClipData
+    readonly property bool hasProcedural: clipData.kind === "procedural"
 
     function levelColor(level) {
         switch (level) {
@@ -31,7 +31,7 @@ PanelFrame {
     }
 
     function pollLive() {
-        if (!hasProcedural || !clipData.id) {
+        if (!hasProcedural || clipData.id === "") {
             applyLive([])
             return
         }

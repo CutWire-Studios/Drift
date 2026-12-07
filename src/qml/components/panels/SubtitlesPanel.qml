@@ -28,13 +28,13 @@ PanelFrame {
 
     readonly property int track: EditorState.selectedTrack
     readonly property int clipIndex: EditorState.selectedClip
-    readonly property var clipData: EditorState.selectedClipData
-    readonly property bool isSubtitle: (clipData?.kind ?? "") === "subtitle"
-    readonly property real clipStart: clipData?.start || 0
-    readonly property real clipDuration: clipData?.duration || 0
+    readonly property clipView clipData: EditorState.selectedClipData
+    readonly property bool isSubtitle: clipData.kind === "subtitle"
+    readonly property real clipStart: clipData.start
+    readonly property real clipDuration: clipData.duration
     readonly property real timeOffset: timelineTimes ? clipStart : 0
     readonly property bool captionTargetReady: {
-        const kind = clipData?.kind ?? ""
+        const kind = clipData.kind
         return kind === "video" || kind === "audio"
     }
     readonly property bool canGenerate: captionTargetReady && Addons.hasKind("whisper-model")

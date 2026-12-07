@@ -9,7 +9,7 @@ Item {
     property int trackIndex: -1
     property int clipIndex: -1
 
-    readonly property var clipData: {
+    readonly property clipView clipData: {
         void EditorState.selectionRevision
         void EditorState.tracksRevision
         return EditorState.selectedClipData

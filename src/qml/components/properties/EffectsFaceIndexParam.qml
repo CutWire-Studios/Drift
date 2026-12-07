@@ -11,8 +11,7 @@ Column {
     readonly property int current: Math.round(Number(row.paramData.value) || 0)
     readonly property int count: {
         void inspector.clipDataRevision
-        const data = EditorState.selectedClipData
-        const faces = data ? (data.faceTrackFaceCount || 0) : 0
+        const faces = EditorState.selectedClipData.faceTrackFaceCount
         const most = Math.round(row.paramData.max || 0) + 1
         return Math.min(most, Math.max(faces, current + 1))
     }

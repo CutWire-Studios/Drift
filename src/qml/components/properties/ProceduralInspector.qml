@@ -8,16 +8,13 @@ Item {
     id: root
 
     property int clipDataRevision: 0
-    readonly property var clipData: {
+    readonly property clipView clipData: {
         void clipDataRevision
         return EditorState.selectedClipData
     }
-    readonly property bool hasProcedural: !!clipData && clipData.kind === "procedural" && !!clipData.procedural
-    readonly property var procedural: hasProcedural ? clipData.procedural : ({
-                                                          "packageId": "", "packageName": "", "seed": 0,
-                                                          "params": [], "packageMissing": false
-                                                      })
-    readonly property var params: procedural.params || []
+    readonly property bool hasProcedural: clipData.id !== "" && clipData.kind === "procedural"
+    readonly property proceduralClipView procedural: clipData.procedural
+    readonly property list<effectParamRow> params: procedural.params
     property var packages: []
     readonly property int packageIndex: {
         for (let i = 0; i < packages.length; i++) {
@@ -46,7 +43,7 @@ Item {
     }
 
     function pollDiagnostics() {
-        if (hasProcedural && clipData.id)
+        if (hasProcedural)
             diagnostics = EditorState.proceduralDiagnostics(clipData.id)
     }
 
@@ -185,7 +182,7 @@ Item {
                 delegate: Column {
                     id: paramRow
                     required property int index
-                    readonly property var paramData: root.params[index] || ({})
+                    readonly property effectParamRow paramData: root.params[index]
                     width: root.width
                     spacing: 4
 
@@ -217,19 +214,19 @@ Item {
                         visible: paramRow.paramData.type === "int" || paramRow.paramData.type === "float"
                         width: parent.width
                         propDef: ({
-                            key: paramRow.paramData.prop || "",
+                            key: paramRow.paramData.prop,
                             label: paramRow.paramData.label,
                             def: paramRow.paramData.value,
                             decimals: paramRow.paramData.type === "int" ? 0
-                                      : (paramRow.paramData.step || 0) >= 1 ? 0
+                                      : paramRow.paramData.step >= 1 ? 0
                                       : Math.abs(paramRow.paramData.max - paramRow.paramData.min) >= 10 ? 1 : 2
                         })
-                        keyframeList: (paramRow.paramData.keyframes && paramRow.paramData.keyframes.points) || []
+                        keyframeList: paramRow.paramData.keyframes.points
                         useSlider: true
                         editableWhilePlaying: true
                         sliderFrom: paramRow.paramData.min
                         sliderTo: paramRow.paramData.max
-                        sliderStep: paramRow.paramData.step || 0
+                        sliderStep: paramRow.paramData.step
                     }
                 }
             }

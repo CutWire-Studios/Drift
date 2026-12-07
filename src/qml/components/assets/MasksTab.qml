@@ -16,7 +16,7 @@ Item {
     // selectedClipData is not re-notified when the selection moves, so the binding has to be
     // poked by hand — the same dance the properties inspectors do.
     property int clipDataRevision: 0
-    readonly property var clipData: {
+    readonly property clipView clipData: {
         void clipDataRevision
         return EditorState.selectedClipData
     }
@@ -29,7 +29,7 @@ Item {
         function onAssetFavoritesChanged() { root.favoritesTick++ }
     }
 
-    readonly property string clipKind: (clipData && clipData.kind) || ""
+    readonly property string clipKind: clipData.kind
     // Audio has no picture to cut into, and text and subtitles are composited from their own
     // styling rather than a masked layer.
     readonly property bool hasVisualSelection: EditorState.selectedClip >= 0
@@ -125,8 +125,7 @@ Item {
                     const data = EditorState.selectedClipData
                     ShellBridge.main.openSegmentation(
                         EditorState.selectedTrack, EditorState.selectedClip,
-                        data.start !== undefined ? data.start : 0,
-                        data.duration !== undefined ? data.duration : 0)
+                        data.start, data.duration)
                 }
             }
 

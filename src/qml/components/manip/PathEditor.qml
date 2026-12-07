@@ -35,7 +35,7 @@ ManipOverlay {
     property previewBox frameData
     property string clipId: ""
     property string draftTarget: "shape"
-    property bool animated: backend === "shape" && !!((EditorState.selectedClipData || ({})).shapeStyle || ({})).pathAnimated
+    property bool animated: backend === "shape" && EditorState.selectedClipData.shapeStyle.pathAnimated
     property bool loupeEnabled: true
     property Item loupeSource: canvas ? canvas : Window.contentItem
 

@@ -19,7 +19,7 @@ Column {
         const url = FileDialogs.saveFile(
             qsTr("Export Subtitles"),
             [qsTr("SubRip subtitles (*.srt)"), qsTr("WebVTT subtitles (*.vtt)")],
-            (editor.clipData && editor.clipData.name) ? editor.clipData.name : EditorState.projectFile.projectName,
+            editor.clipData.name.length > 0 ? editor.clipData.name : EditorState.projectFile.projectName,
             "srt")
         if (url != "")
             EditorState.subtitles.exportFile(editor.trackIndex, editor.clipIndex, url, header.timelineTimes)
@@ -135,7 +135,7 @@ Column {
                 const url = FileDialogs.saveFile(
                     qsTr("Export Subtitles"),
                     [qsTr("SubRip subtitles (*.srt)"), qsTr("WebVTT subtitles (*.vtt)")],
-                    (editor.clipData && editor.clipData.name) ? editor.clipData.name : EditorState.projectFile.projectName,
+                    editor.clipData.name.length > 0 ? editor.clipData.name : EditorState.projectFile.projectName,
                     "srt")
                 if (url != "")
                     EditorState.subtitles.exportFile(

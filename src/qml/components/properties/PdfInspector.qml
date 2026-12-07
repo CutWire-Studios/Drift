@@ -7,20 +7,14 @@ Item {
     id: root
 
     property int clipDataRevision: 0
-    readonly property var clipData: {
+    readonly property clipView clipData: {
         void clipDataRevision
         return EditorState.selectedClipData
     }
-    readonly property bool hasSelection: !!clipData && Object.keys(clipData).length > 0
-    readonly property bool hasPdf: hasSelection && clipData.kind === "pdf" && !!clipData.pdf
-    readonly property var pdf: hasPdf ? clipData.pdf : ({
-                                            "path": "", "pageCount": 0, "firstPage": 1, "lastPage": 0,
-                                            "layout": "column", "gridColumns": 2, "gap": 12,
-                                            "scrollX": 0, "scrollY": 0, "zoom": 1,
-                                            "addonAvailable": true
-                                        })
-    readonly property var keyframes: (root.pdf && root.pdf.keyframes) || ({})
-    readonly property int pageCount: root.pdf.pageCount || 0
+    readonly property bool hasSelection: clipData.id !== ""
+    readonly property bool hasPdf: hasSelection && clipData.kind === "pdf"
+    readonly property pdfSourceView pdf: clipData.pdf
+    readonly property int pageCount: root.pdf.pageCount
     readonly property var layoutIds: ["column", "row", "grid"]
     readonly property int shownPages: {
         if (root.pageCount <= 0)
@@ -35,12 +29,16 @@ Item {
     readonly property int rowUnits: root.pdf.layout === "column" ? root.shownPages
                                   : root.pdf.layout === "grid" ? Math.ceil(root.shownPages / Math.max(1, root.pdf.gridColumns)) : 1
 
-    function knob(key, label, def) {
-        return { "key": "pdf." + key, "label": label, "def": Number(root.pdf[key]) || def, "decimals": 2 }
+    function knob(key, label, value) {
+        return { "key": "pdf." + key, "label": label, "def": value, "decimals": 2 }
     }
     function knobKeyframes(key) {
-        const entry = root.keyframes[key]
-        return (entry && entry.points) || []
+        const keys = root.pdf.keyframes
+        for (let i = 0; i < keys.length; ++i) {
+            if (keys[i].prop === key)
+                return keys[i].points
+        }
+        return []
     }
 
     function refresh() {
@@ -90,7 +88,7 @@ Item {
         Column {
             width: parent.width
             spacing: Theme.spacingSm
-            visible: !root.pdf.addonAvailable
+            visible: root.hasPdf && !root.pdf.addonAvailable
 
             ThemedLabel {
                 width: parent.width
@@ -244,7 +242,7 @@ Item {
 
             PropertyKeyframeRow {
                 width: parent.width
-                propDef: root.knob("scrollX", qsTr("Scroll X"), 0)
+                propDef: root.knob("scrollX", qsTr("Scroll X"), root.pdf.scrollX)
                 keyframeList: root.knobKeyframes("scrollX")
                 useSlider: true
                 sliderFrom: 0
@@ -252,7 +250,7 @@ Item {
             }
             PropertyKeyframeRow {
                 width: parent.width
-                propDef: root.knob("scrollY", qsTr("Scroll Y"), 0)
+                propDef: root.knob("scrollY", qsTr("Scroll Y"), root.pdf.scrollY)
                 keyframeList: root.knobKeyframes("scrollY")
                 useSlider: true
                 sliderFrom: 0
@@ -260,7 +258,7 @@ Item {
             }
             PropertyKeyframeRow {
                 width: parent.width
-                propDef: root.knob("zoom", qsTr("Zoom"), 1)
+                propDef: root.knob("zoom", qsTr("Zoom"), root.pdf.zoom)
                 keyframeList: root.knobKeyframes("zoom")
                 useSlider: true
                 sliderFrom: 0.1

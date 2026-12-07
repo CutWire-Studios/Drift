@@ -26,7 +26,7 @@ Column {
         width: parent.width
         text: {
             if (dialog.clipAttrs.hasSpeed) {
-                const spd = (dialog.clipAttrs.speed || 1.0).toFixed(2)
+                const spd = dialog.clipAttrs.speed.toFixed(2)
                 const rev = dialog.clipAttrs.reverse ? qsTr(", reverse") : ""
                 const curve = dialog.clipAttrs.hasSpeedCurve ? qsTr(", speed curve") : ""
                 return qsTr("Speed / Retime (%1x%2%3)").arg(spd).arg(rev).arg(curve)
@@ -42,13 +42,13 @@ Column {
         id: videoEffectsCheck
         width: parent.width
         text: {
-            const count = dialog.clipAttrs.effectCount || 0
+            const count = dialog.clipAttrs.effectCount
             return count > 0
                 ? qsTr("Video Effects (%n effect(s))", "", count)
                 : qsTr("Video Effects (none)")
         }
         checked: dialog.pasteEffects
-        enabled: (dialog.clipAttrs.effectCount || 0) > 0
+        enabled: dialog.clipAttrs.effectCount > 0
         onToggled: dialog.pasteEffects = checked
     }
 }

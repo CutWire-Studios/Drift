@@ -45,12 +45,12 @@ Item {
 
     function targetClip() {
         const clip = EditorState.clipAt(root.trackIndex, root.clipIndex)
-        return (clip && clip.id === root.clipId) ? clip : null
+        return clip.id === root.clipId ? clip : null
     }
 
     function cuesOf() {
         const clip = root.targetClip()
-        return (clip && clip.subtitleCues) ? clip.subtitleCues : []
+        return clip ? clip.subtitleCues : []
     }
 
     function cueAt(index) {
@@ -82,7 +82,7 @@ Item {
         const track = EditorState.selectedTrack
         const clip = EditorState.selectedClip
         const data = EditorState.clipAt(track, clip)
-        if (!data || data.kind !== "subtitle")
+        if (data.kind !== "subtitle")
             return
         root.commit()
         root.trackIndex = track
@@ -97,7 +97,7 @@ Item {
         if (!c)
             return
         root.cueIndex = index
-        field.text = c.text || ""
+        field.text = c.text
         field.cursorPosition = field.length
         EditorState.selectedSubtitleCue = index
         EditorState.seekToSubtitleCue(root.trackIndex, root.clipIndex, index)
@@ -114,7 +114,7 @@ Item {
         if (!root.active)
             return
         const c = root.cueAt(root.cueIndex)
-        if (c && field.text !== (c.text || ""))
+        if (c && field.text !== c.text)
             root.patchCue({ text: field.text })
     }
 
@@ -143,7 +143,7 @@ Item {
         if (!c)
             return
         const step = frames * root.frameStep
-        const dur = root.targetClip().duration || 0
+        const dur = root.targetClip().duration
         if (edge === "start")
             root.patchCue({ start: Math.max(0, Math.min(c.start + step, c.end - root.frameStep)) })
         else

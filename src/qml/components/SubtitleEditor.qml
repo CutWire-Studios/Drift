@@ -8,7 +8,7 @@ import Drift
 Item {
     id: root
 
-    property var clipData: null
+    property clipView clipData
     property var formatSeconds: (function (v) { return Number(v || 0).toFixed(2) })
     property int trackIndex: EditorState.selectedTrack
     property int clipIndex: EditorState.selectedClip
@@ -27,10 +27,10 @@ Item {
     readonly property double localPlayhead: {
         void EditorState.inspectorPlayheadSeconds
         void root.clipData
-        return clipData ? EditorState.subtitleLocalPlayheadSeconds(trackIndex, clipIndex) : -1
+        return clipData.id !== "" ? EditorState.subtitleLocalPlayheadSeconds(trackIndex, clipIndex) : -1
     }
-    readonly property double clipDuration: (clipData && clipData.duration) ? clipData.duration : 0
-    readonly property var cues: (clipData && clipData.subtitleCues) ? clipData.subtitleCues : []
+    readonly property double clipDuration: clipData.duration
+    readonly property list<subtitleCueView> cues: clipData.subtitleCues
     readonly property int activeCueIndex: EditorState.subtitles.activeCue
     readonly property var selectedCue: (selectedCueIndex >= 0 && selectedCueIndex < cues.length)
                                        ? cues[selectedCueIndex] : null

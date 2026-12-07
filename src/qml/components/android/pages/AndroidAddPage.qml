@@ -31,7 +31,7 @@ Item {
     // Call after a tab has added a clip: the new clip is the selection.
     function adopt() {
         const added = EditorState.clipAt(EditorState.selectedTrack, EditorState.selectedClip)
-        if (!added.id)
+        if (added.id === "")
             return
         if (root.clipId !== "" && root.clipId !== added.id) {
             root.discard()

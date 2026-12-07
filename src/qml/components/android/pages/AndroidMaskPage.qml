@@ -14,7 +14,7 @@ AndroidAddPage {
     readonly property var masks: EditorState.maskCatalog()
 
     Component.onCompleted: root.targetId = EditorState.clipAt(EditorState.selectedTrack,
-                                                              EditorState.selectedClip).id || ""
+                                                              EditorState.selectedClip).id
 
     readonly property var tools: [
         { id: "rect", label: qsTr("Rectangle"), draw: true },
@@ -38,9 +38,9 @@ AndroidAddPage {
     // The mask a tool just made is the new selection; take it over from whatever the page held.
     function adoptToolMask() {
         const sel = EditorState.clipAt(EditorState.selectedTrack, EditorState.selectedClip)
-        if (!sel.id || sel.id === root.targetId || sel.id === root.clipId)
+        if (sel.id === "" || sel.id === root.targetId || sel.id === root.clipId)
             return
-        if (String(sel.adjustmentKind || "").toLowerCase() !== "mask")
+        if (sel.adjustmentKind.toLowerCase() !== "mask")
             return
         root.adopt()
     }

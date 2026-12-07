@@ -126,8 +126,8 @@ ToolWindow {
 
     function openFor(track, clip) {
         root.forAsset = false
-        root.labAssetId = EditorState.clipAt(track, clip).assetId || ""
-        root.openTarget(EditorState.clipAt(track, clip).id || "")
+        root.labAssetId = EditorState.clipAt(track, clip).assetId
+        root.openTarget(EditorState.clipAt(track, clip).id)
     }
 
     function openForAsset(assetId) {

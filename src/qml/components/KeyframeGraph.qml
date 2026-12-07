@@ -25,7 +25,7 @@ Item {
     property bool keyframesTab: false
 
     readonly property bool hasClip: EditorState.selectedTrack >= 0 && EditorState.selectedClip >= 0
-    readonly property var clipData: {
+    readonly property clipView clipData: {
         void EditorState.selectedClipData
         return EditorState.selectedClipData
     }
@@ -34,15 +34,13 @@ Item {
     // "afx.<effectIndex>.<paramKey>"; the label, range and color all come from the effect's own
     // param spec on the selected clip.
     function effectParam(id) {
-        if (!clipData)
+        if (clipData.id === "")
             return null
         const audio = id.substring(0, 4) === "afx."
         if (!audio && id.substring(0, 3) !== "fx.")
             return null
         const stack = audio ? clipData.audioEffects : clipData.effects
         const start = audio ? 4 : 3
-        if (!stack)
-            return null
         const dot = id.indexOf(".", start)
         if (dot < 0)
             return null
@@ -51,7 +49,7 @@ Item {
         if (isNaN(effectIndex) || effectIndex < 0 || effectIndex >= stack.length)
             return null
         const effect = stack[effectIndex]
-        const params = effect.params || []
+        const params = effect.params
         for (let i = 0; i < params.length; ++i) {
             if (params[i].key === key)
                 return { effect: effect, param: params[i] }
@@ -60,7 +58,7 @@ Item {
     }
 
     // Spelled-out names for the one-to-three character property chips.
-    readonly property bool cameraClip: !!clipData && clipData.kind === "adjustment" && clipData.adjustmentKind === "camera"
+    readonly property bool cameraClip: clipData.id !== "" && clipData.kind === "adjustment" && clipData.adjustmentKind === "camera"
 
     function propertyLabel(id) {
         if (cameraClip) {
@@ -141,7 +139,7 @@ Item {
     }
     // Volume and audio effects only exist on clips that carry audio; the rest are visual.
     function supportsProperty(id) {
-        if (!clipData)
+        if (clipData.id === "")
             return false
         if (cameraClip && (id === "scaleX" || id === "scaleY"))
             return false
@@ -226,8 +224,8 @@ Item {
         return n
     }
 
-    readonly property real clipStart: clipData.start || 0
-    readonly property real clipDuration: Math.max(0.1, clipData.duration || 1)
+    readonly property real clipStart: clipData.start
+    readonly property real clipDuration: Math.max(0.1, clipData.duration)
 
     // Beat detection results for whatever range was last analyzed. Analysis is explicit
     // (the gutter buttons) because it renders the timeline mix — never on selection change.
@@ -289,7 +287,7 @@ Item {
     // the chips with it. A clip with nothing animated gets a slim empty lane so the toggle shows.
     // Hosts gate on `shown`, not `visible`: visible reads back false while a hidden parent (the
     // Loader that only becomes visible once this is) holds it, which would never open the lane.
-    readonly property bool shown: keyframesTab && hasClip && !!clipData
+    readonly property bool shown: keyframesTab && hasClip && clipData.id !== ""
 
     height: shown ? (hasKeys ? laneHeight : emptyHeight) : 0
     visible: shown

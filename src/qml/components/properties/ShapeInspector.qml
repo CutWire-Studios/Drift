@@ -9,26 +9,16 @@ Item {
     // The pen tool lives on the desktop preview; the phone shell has no tool to enter.
     property bool canEditPath: true
     property int clipDataRevision: 0
-    readonly property var clipData: {
+    readonly property clipView clipData: {
         void clipDataRevision
         return EditorState.selectedClipData
     }
-    readonly property bool hasSelection: !!clipData && Object.keys(clipData).length > 0
-    readonly property string clipKind: hasSelection ? (clipData.kind || "") : ""
+    readonly property bool hasSelection: clipData.id !== ""
+    readonly property string clipKind: hasSelection ? clipData.kind : ""
 
-    readonly property bool hasShapeStyle: hasSelection && clipKind === "shape" && !!clipData.shapeStyle
-    readonly property var shapeStyle: hasShapeStyle ? clipData.shapeStyle : ({
-                                                                       "kind": "rectangle",
-                                                                       "layers": [],
-                                                                       "cornerRadius": 0,
-                                                                       "points": 5,
-                                                                       "innerRatio": 0.5,
-                                                                       "headSize": 0.4,
-                                                                       "thickness": 0.4,
-                                                                       "tailX": 0.25,
-                                                                       "tailSize": 0.2
-                                                                   })
-    readonly property var layers: (shapeStyle && shapeStyle.layers) || []
+    readonly property bool hasShapeStyle: hasSelection && clipKind === "shape"
+    readonly property shapeStyleView shapeStyle: clipData.shapeStyle
+    readonly property list<shadingLayerView> layers: shapeStyle.layers
     readonly property var shapeCatalog: EditorState.builtinShapes()
     // Which rows are open, keyed by layer id so it survives reorders and delegate rebuilds.
     property var expandedLayerIds: ({})
@@ -45,7 +35,7 @@ Item {
         "bubble": ["speech-bubble", "speech-bubble-rect", "thought-bubble", "callout"]
     })
     readonly property bool isPath: shapeStyle.kind === "path"
-    readonly property var pathKeyTimes: shapeStyle.pathKeyTimes || []
+    readonly property list<real> pathKeyTimes: shapeStyle.pathKeyTimes
     readonly property string pointsLabel: shapeStyle.kind === "polygon" ? qsTr("Sides")
                                           : shapeStyle.kind === "gear" ? qsTr("Teeth") : qsTr("Points")
     function shapeHas(family) {
@@ -56,12 +46,24 @@ Item {
         EditorState.setShapeStyle(EditorState.selectedTrack, EditorState.selectedClip, [{ "key": key, "value": value }])
     }
     function knob(key, label, decimals) {
-        return { "key": "shape." + key, "label": label, "def": Number(root.shapeStyle[key]) || 0, "decimals": decimals }
+        const s = root.shapeStyle
+        const def = key === "cornerRadius" ? s.cornerRadius
+                  : key === "points" ? s.points
+                  : key === "innerRatio" ? s.innerRatio
+                  : key === "sweep" ? s.sweep
+                  : key === "headSize" ? s.headSize
+                  : key === "thickness" ? s.thickness
+                  : key === "tailX" ? s.tailX
+                  : s.tailSize
+        return { "key": "shape." + key, "label": label, "def": def, "decimals": decimals }
     }
     function knobKeyframes(key) {
-        const keys = root.shapeStyle && root.shapeStyle.keyframes
-        const entry = keys && keys[key]
-        return (entry && entry.points) || []
+        const keys = root.shapeStyle.keyframes
+        for (let i = 0; i < keys.length; ++i) {
+            if (keys[i].prop === key)
+                return keys[i].points
+        }
+        return []
     }
     function setLayerExpanded(id, on) {
         const next = Object.assign({}, root.expandedLayerIds)
@@ -258,7 +260,7 @@ Item {
                     delegate: Row {
                         id: keyRow
                         required property int index
-                        readonly property real keyTime: root.pathKeyTimes[index] || 0
+                        readonly property real keyTime: root.pathKeyTimes[index]
                         width: parent.width
                         spacing: Theme.spacingSm
 

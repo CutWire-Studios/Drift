@@ -6,7 +6,7 @@ import Drift
 Column {
     id: root
 
-    property var clipData: ({})
+    property clipView clipData
     property int revision: 0
 
     readonly property int layerTrack: EditorState.selectedTrack

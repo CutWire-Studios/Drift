@@ -78,7 +78,7 @@ Item {
 
     function start(trackIndex, clipIndex, selectAllText) {
         const data = EditorState.clipAt(trackIndex, clipIndex)
-        if (!data || data.kind !== "text")
+        if (data.kind !== "text")
             return
         if (root.active)
             root.commit()
@@ -97,7 +97,7 @@ Item {
         root.editTrack = trackIndex
         root.editClip = clipIndex
         root.active = true
-        proxy.text = data.textContent || ""
+        proxy.text = data.textContent
         if (selectAllText)
             proxy.selectAll()
         else

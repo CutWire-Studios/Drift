@@ -5,15 +5,15 @@ Item {
     id: root
 
     property int clipDataRevision: 0
-    readonly property var clipData: {
+    readonly property clipView clipData: {
         void clipDataRevision
         return EditorState.selectedClipData
     }
-    readonly property bool hasSelection: !!clipData && Object.keys(clipData).length > 0
-    readonly property string clipKind: hasSelection ? (clipData.kind || "") : ""
+    readonly property bool hasSelection: clipData.id !== ""
+    readonly property string clipKind: hasSelection ? clipData.kind : ""
     // Composites (and audio separated from one) read a nested timeline, which the Speed ramp
     // preview and the reverse render cannot decode.
-    readonly property bool nestedSource: hasSelection && !!clipData.sequenceId
+    readonly property bool nestedSource: hasSelection && clipData.sequenceId !== ""
 
     // A host that must close its own edit group before the ramp window opens sets rampHandled
     // and does the opening itself on rampRequested.
@@ -55,7 +55,7 @@ Item {
         // are meaningless while one is attached.
         property bool hasSpeedCurve: {
             void root.clipDataRevision
-            return !!root.clipData.hasSpeedCurve
+            return root.clipData.hasSpeedCurve
         }
 
         Flow {
@@ -106,7 +106,7 @@ Item {
                         text: modelData.label
                         enabled: !speedColumn.hasSpeedCurve
                         selected: !speedColumn.hasSpeedCurve
-                                  && Math.abs((root.clipData.speed || 1) - modelData.value) < 0.01
+                                  && Math.abs(root.clipData.speed - modelData.value) < 0.01
                         onClicked: EditorState.setClipSpeed(
                                        EditorState.selectedTrack, EditorState.selectedClip,
                                        modelData.value)
@@ -129,11 +129,11 @@ Item {
             from: Math.log(0.25)
             to: Math.log(100)
             stepSize: 0.01
-            value: Math.log(root.clipData.speed || 1.0)
+            value: Math.log(root.clipData.speed)
             valueText: speedColumn.hasSpeedCurve ? qsTr("Ramp") : ""
             valueFormatter: function (v) { return Math.exp(v).toFixed(2) + "×" }
             valueEditable: !speedColumn.hasSpeedCurve
-            editValue: root.clipData.speed || 1
+            editValue: root.clipData.speed
             editFrom: 0.25
             editTo: 100
             editUnit: "x"
@@ -157,7 +157,7 @@ Item {
             valueFormatter: function (v) { return Math.exp(v).toFixed(2) }
             Binding on value {
                 when: !speedSlider.pressed
-                value: Math.log(root.clipData.speed || 1.0)
+                value: Math.log(root.clipData.speed)
             }
             onMoved: EditorState.previewSetClipSpeed(
                          EditorState.selectedTrack, EditorState.selectedClip, Math.exp(value))
@@ -196,7 +196,7 @@ Item {
                 enabled: !speedColumn.hasSpeedCurve && !EditorState.playing
                 Binding on value {
                     when: !speedField.activeFocus
-                    value: root.clipData.speed || 1
+                    value: root.clipData.speed
                 }
                 onEdited: v => EditorState.setClipSpeed(
                               EditorState.selectedTrack, EditorState.selectedClip, v)
@@ -226,7 +226,7 @@ Item {
             text: qsTr("Reverse")
             selected: {
                 void root.clipDataRevision
-                return !!root.clipData.reverse
+                return root.clipData.reverse
             }
             // Turning reverse off is free. Turning it on may need a rendered copy first, which
             // requestClipReverse decides and confirms through ReverseProgressDialog.
@@ -253,7 +253,7 @@ Item {
             visible: {
                 void root.clipDataRevision
                 void EditorState.reverseRendering
-                return root.clipKind === "video" && !!root.clipData.reverse
+                return root.clipKind === "video" && root.clipData.reverse
                        && !EditorState.clipHasReverseProxy(EditorState.selectedTrack,
                                                            EditorState.selectedClip)
             }

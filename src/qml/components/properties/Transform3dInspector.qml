@@ -11,16 +11,16 @@ Item {
 
     property int clipDataRevision: 0
     property int liveRevision: 0
-    readonly property var clipData: {
+    readonly property clipView clipData: {
         void clipDataRevision
         return EditorState.selectedClipData
     }
-    readonly property bool hasSelection: !!clipData && Object.keys(clipData).length > 0
-    readonly property string clipKind: hasSelection ? (clipData.kind || "") : ""
+    readonly property bool hasSelection: clipData.id !== ""
+    readonly property string clipKind: hasSelection ? clipData.kind : ""
     readonly property bool isCamera: clipKind === "adjustment" && clipData.adjustmentKind === "camera"
     readonly property bool isModel3d: clipKind === "model3d"
     readonly property bool isText: clipKind === "text" || clipKind === "subtitle"
-    readonly property bool is3d: hasSelection && !isCamera && (isModel3d || !!clipData.layer3d)
+    readonly property bool is3d: hasSelection && !isCamera && (isModel3d || clipData.layer3d)
     readonly property bool canMake3d: hasSelection && !isCamera && !isModel3d && !clipData.layer3d
                                       && clipKind !== "adjustment" && clipKind !== "audio"
     readonly property bool blendIsNormal: !hasSelection || (clipData.blendMode || "normal") === "normal"
@@ -57,7 +57,7 @@ Item {
         void liveRevision
         return valueAt("scaleX", 1)
     }
-    readonly property real depthScaleNow: valueAt("model3d.modelScaleZ", Number((clipData.model3d || {}).modelScaleZ) || 1)
+    readonly property real depthScaleNow: valueAt("model3d.modelScaleZ", clipData.model3d.modelScaleZ || 1)
     readonly property previewSelectionPositions positions: {
         void clipDataRevision
         void liveRevision
@@ -67,10 +67,25 @@ Item {
     }
 
     function keysOf(name) {
-        const entry = name.startsWith("model3d.")
-                      ? ((clipData.model3d || {}).keyframes || {})[name.slice(8)]
-                      : (clipData.keyframes || {})[name]
-        return (entry && entry.points) || []
+        const kf = clipData.keyframes
+        switch (name) {
+        case "positionX": return kf.positionX.points
+        case "positionY": return kf.positionY.points
+        case "z": return kf.z.points
+        case "anchorX": return kf.anchorX.points
+        case "anchorY": return kf.anchorY.points
+        case "anchorZ": return kf.anchorZ.points
+        case "rotationX": return kf.rotationX.points
+        case "rotationY": return kf.rotationY.points
+        case "rotation": return kf.rotation.points
+        case "scaleX": return kf.scaleX.points
+        case "scaleY": return kf.scaleY.points
+        case "model3d.modelScaleZ": {
+            const entry = clipData.model3d.keyframes.find(e => e.prop === "modelScaleZ")
+            return entry ? entry.points : []
+        }
+        }
+        return []
     }
     function keyedAt(names) {
         const t = EditorState.inspectorPlayheadSeconds
@@ -416,7 +431,7 @@ Item {
                 Binding on checked {
                     value: {
                         void root.clipDataRevision
-                        return !!root.clipData.depthOcclude
+                        return root.clipData.depthOcclude
                     }
                 }
                 onToggled: EditorState.setClipDepthOcclude(EditorState.selectedTrack,
@@ -428,7 +443,7 @@ Item {
                 width: parent.width
                 propDef: ({ "key": "perspective", "label": qsTr("Perspective"),
                             "def": Math.round(root.canvasH / 2 / 0.24), "decimals": 0 })
-                keyframeList: root.keysOf("perspective")
+                keyframeList: root.clipData.keyframes.perspective.points
                 useSlider: true
                 sliderFrom: 200
                 sliderTo: 8000

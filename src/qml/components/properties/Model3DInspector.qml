@@ -7,27 +7,26 @@ Item {
     id: root
 
     property int clipDataRevision: 0
-    readonly property var clipData: {
+    readonly property clipView clipData: {
         void clipDataRevision
         return EditorState.selectedClipData
     }
-    readonly property bool hasSelection: !!clipData && Object.keys(clipData).length > 0
-    readonly property bool hasModel: hasSelection && clipData.kind === "model3d" && !!clipData.model3d
-    readonly property var model3d: hasModel ? clipData.model3d : ({
-                                                 "path": "", "animations": [], "animation": 0,
-                                                 "loop": "loop", "offset": 0, "ambient": 0.35,
-                                                 "modelScale": 1, "modelScaleZ": 1
-                                             })
-    readonly property bool isSplat: !!(root.model3d && root.model3d.isSplat)
-    readonly property var animations: (root.model3d && root.model3d.animations) || []
-    readonly property var keyframes: (root.model3d && root.model3d.keyframes) || ({})
+    readonly property bool hasSelection: clipData.id !== ""
+    readonly property bool hasModel: hasSelection && clipData.kind === "model3d"
+    readonly property model3dSourceView model3d: clipData.model3d
+    readonly property bool isSplat: root.model3d.isSplat
+    readonly property list<model3dAnimationView> animations: root.model3d.animations
 
-    function knob(key, label, decimals) {
-        return { "key": "model3d." + key, "label": label, "def": Number(root.model3d[key]) || 0, "decimals": decimals }
+    function knob(key, label, decimals, value) {
+        return { "key": "model3d." + key, "label": label, "def": value, "decimals": decimals }
     }
     function knobKeyframes(key) {
-        const entry = root.keyframes[key]
-        return (entry && entry.points) || []
+        const keys = root.model3d.keyframes
+        for (let i = 0; i < keys.length; ++i) {
+            if (keys[i].prop === key)
+                return keys[i].points
+        }
+        return []
     }
 
     function refresh() {
@@ -109,7 +108,7 @@ Item {
             Row {
                 width: parent.width
                 spacing: Theme.spacingXs
-                visible: !!root.model3d.warning
+                visible: root.model3d.warning.length > 0
                 IconGlyph {
                     glyph: Theme.icons.warning
                     iconSize: 12
@@ -120,7 +119,7 @@ Item {
                     width: parent.width - 12 - parent.spacing
                     opacity: 0.8
                     wrapMode: Text.Wrap
-                    text: root.model3d.warning || ""
+                    text: root.model3d.warning
                 }
             }
         }
@@ -215,7 +214,7 @@ Item {
 
             PropertyKeyframeRow {
                 width: parent.width
-                propDef: root.knob("modelScale", qsTr("Scale"), 2)
+                propDef: root.knob("modelScale", qsTr("Scale"), 2, root.model3d.modelScale)
                 keyframeList: root.knobKeyframes("modelScale")
                 useSlider: true
                 sliderFrom: 0.1
@@ -224,7 +223,7 @@ Item {
 
             PropertyKeyframeRow {
                 width: parent.width
-                propDef: root.knob("modelScaleZ", qsTr("Depth scale"), 2)
+                propDef: root.knob("modelScaleZ", qsTr("Depth scale"), 2, root.model3d.modelScaleZ)
                 keyframeList: root.knobKeyframes("modelScaleZ")
                 useSlider: true
                 sliderFrom: 0.1

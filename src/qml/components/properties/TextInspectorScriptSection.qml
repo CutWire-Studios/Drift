@@ -12,7 +12,7 @@ CollapsibleSection {
 
     readonly property list<textScriptPresetView> presets: EditorState.textScriptPresets()
     readonly property bool scripted: inspector.hasSelection && inspector.clipKind === "text"
-                                     && (inspector.clipData.textScript || "").length > 0
+                                     && inspector.clipData.textScript.length > 0
     property textScriptStatusView status: ({})
     property string loadedClipId: ""
 
@@ -35,7 +35,7 @@ CollapsibleSection {
             status = ({})
             return
         }
-        const wanted = inspector.clipData.textScript || ""
+        const wanted = inspector.clipData.textScript
         if (loadedClipId !== inspector.clipData.id || (!editor.activeFocus && editor.text !== wanted)) {
             loadedClipId = inspector.clipData.id
             editor.text = wanted

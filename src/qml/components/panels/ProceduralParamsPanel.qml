@@ -14,8 +14,8 @@ PanelFrame {
 
     property bool shown: true
 
-    readonly property var clipData: EditorState.selectedClipData
-    readonly property bool hasProcedural: !!clipData && clipData.kind === "procedural" && !!clipData.procedural
+    readonly property clipView clipData: EditorState.selectedClipData
+    readonly property bool hasProcedural: clipData.kind === "procedural"
 
     Flickable {
         id: flick

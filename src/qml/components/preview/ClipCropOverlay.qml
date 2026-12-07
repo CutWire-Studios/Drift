@@ -17,7 +17,7 @@ Item {
 
     property var box: null
     property int clipRevision: 0
-    readonly property var clipData: { void clipRevision; return EditorState.selectedClipData }
+    readonly property clipView clipData: { void clipRevision; return EditorState.selectedClipData }
 
     property alias aspect: frame.aspect
     readonly property alias cropFrame: frame
@@ -25,20 +25,16 @@ Item {
     property bool hostedByPage: false
 
     readonly property int sourceW: {
-        if (!clipData || !clipData.sourceWidth)
+        if (clipData.sourceWidth === 0)
             return 0
-        return (Math.abs(clipData.sourceRotation || 0) % 180) === 90 ? clipData.sourceHeight : clipData.sourceWidth
+        return (Math.abs(clipData.sourceRotation) % 180) === 90 ? clipData.sourceHeight : clipData.sourceWidth
     }
     readonly property int sourceH: {
-        if (!clipData || !clipData.sourceHeight)
+        if (clipData.sourceHeight === 0)
             return 0
-        return (Math.abs(clipData.sourceRotation || 0) % 180) === 90 ? clipData.sourceWidth : clipData.sourceHeight
+        return (Math.abs(clipData.sourceRotation) % 180) === 90 ? clipData.sourceWidth : clipData.sourceHeight
     }
-    readonly property rect sourceFrame: {
-        const f = clipData && clipData.sourceFrame
-        return Qt.rect(f ? Number(f.x || 0) : 0, f ? Number(f.y || 0) : 0,
-                       f ? Number(f.width || 1) : 1, f ? Number(f.height || 1) : 1)
-    }
+    readonly property rect sourceFrame: clipData.sourceFrame
     property real cropX: 0
     property real cropY: 0
     property real cropW: 0
@@ -82,7 +78,7 @@ Item {
     function commit() {
         const sw = root.sourceW
         const sh = root.sourceH
-        if (!root.clipData || !root.clipData.id || sw <= 0 || sh <= 0)
+        if (root.clipData.id === "" || sw <= 0 || sh <= 0)
             return
         const w = Math.max(1, Math.min(sw, cropW))
         const h = Math.max(1, Math.min(sh, cropH))

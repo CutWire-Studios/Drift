@@ -8,12 +8,12 @@ Item {
     property int clipDataRevision: 0
     property bool sourceBoxRatioLocked: true
     readonly property real labelSize: Theme.touchInput && Theme.compact ? Theme.fontSizeSm : Theme.fontSizeXs
-    readonly property var clipData: {
+    readonly property clipView clipData: {
         void clipDataRevision
         return EditorState.selectedClipData
     }
-    readonly property bool hasSelection: !!clipData && Object.keys(clipData).length > 0
-    readonly property string clipKind: hasSelection ? (clipData.kind || "") : ""
+    readonly property bool hasSelection: clipData.id !== ""
+    readonly property string clipKind: hasSelection ? clipData.kind : ""
     readonly property int projectW: {
         void EditorState.tracks
         return Math.max(1, EditorState.projectFile.projectWidth())
@@ -79,7 +79,7 @@ Item {
     }
 
     function currentSourceFrame() {
-        if (!root.hasSelection || !root.clipData.sourceFrame)
+        if (!root.hasSelection)
             return { "x": 0, "y": 0, "width": 1, "height": 1 }
         const frame = root.clipData.sourceFrame
         return {
@@ -712,7 +712,7 @@ Item {
         Column {
             width: root.width
             spacing: 4
-            visible: root.clipData.path !== undefined && root.clipData.path.length > 0
+            visible: root.clipData.path.length > 0
 
             Text {
                 text: qsTr("File")

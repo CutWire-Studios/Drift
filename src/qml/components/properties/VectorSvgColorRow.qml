@@ -14,7 +14,7 @@ Column {
         return !animated || EditorState.clipPropertyKeyframesEnabled(EditorState.selectedTrack, EditorState.selectedClip,
                                                                      keyframeKey + ".r")
     }
-    readonly property bool overridden: host.svgSlots[slotKey] !== undefined
+    readonly property bool overridden: host.svgSlotValue(slotKey) !== undefined
     readonly property string hex: {
         void host.clipDataRevision
         if (animated) {
@@ -24,7 +24,7 @@ Column {
             return Qt.rgba(ch("r"), ch("g"), ch("b"), ch("a")).toString()
         }
         if (overridden)
-            return String(host.svgSlots[slotKey])
+            return String(host.svgSlotValue(slotKey))
         const own = host.svgDocumentValue(prop)
         return own.length > 0 && own !== "none" && own.indexOf("url(") < 0 ? own : "#ff000000"
     }

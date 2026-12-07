@@ -53,9 +53,9 @@ Column {
         EditorState.setStyleLayer(EditorState.selectedTrack, EditorState.selectedClip, row.layerId, patch)
     }
     function keyframes(field) {
-        const keys = row.styleData && row.styleData.keyframes
-        const entry = keys && keys["layer." + row.layerId + "." + field]
-        return (entry && entry.points) || []
+        const name = "layer." + row.layerId + "." + field
+        const entry = (row.styleData.keyframes || []).find(e => e.prop === name)
+        return entry ? entry.points : []
     }
     function prop(field, label, decimals) {
         return { "key": row.keyPrefix + ".layer." + row.layerId + "." + field, "label": label,

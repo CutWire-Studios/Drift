@@ -5,61 +5,22 @@ Item {
     id: root
 
     property int clipDataRevision: 0
-    readonly property var clipData: {
+    readonly property clipView clipData: {
         void clipDataRevision
         return EditorState.selectedClipData
     }
-    readonly property bool hasSelection: !!clipData && Object.keys(clipData).length > 0
-    readonly property string clipKind: hasSelection ? (clipData.kind || "") : ""
+    readonly property bool hasSelection: clipData.id !== ""
+    readonly property string clipKind: hasSelection ? clipData.kind : ""
     // Bumped when the renderer starts or stops drawing a clip's solid text flat.
     property int solidFallbackTick: 0
     readonly property string solid3dFallbackReason: {
         void solidFallbackTick
-        return hasTextStyle && textStyle.solid3d && textStyle.solid3d.enabled === true
+        return hasTextStyle && textStyle.solid3d.enabled === true
                 ? EditorState.solid3dFallbackReason(EditorState.selectedTrack, EditorState.selectedClip) : ""
     }
     readonly property bool hasTextStyle: hasSelection
                                          && (clipKind === "text" || clipKind === "subtitle" || clipKind === "generator")
-                                         && !!clipData.textStyle
-    readonly property var textStyle: hasTextStyle ? clipData.textStyle : ({
-                                                                       "fontFamily": "Inter",
-                                                                       "pixelSize": 64,
-                                                                       "fontWeight": 700,
-                                                                       "italic": false,
-                                                                       "layers": [],
-                                                                       "lookId": "",
-                                                                       "lookParams": ({}),
-                                                                       "pathBend": 0,
-                                                                       "align": "center",
-                                                                       "valign": "middle",
-                                                                       "wordWrap": true,
-                                                                       "scroll": "none",
-                                                                       "scrollEnterOffscreen": true,
-                                                                       "scrollExitOffscreen": true,
-                                                                       "lineHeight": 1.2,
-                                                                       "letterSpacing": 0,
-                                                                       "boxEnabled": false,
-                                                                       "boxColor": "#80000000",
-                                                                       "boxPadding": 8,
-                                                                       "boxRadius": 0,
-                                                                       "boxFrame": false,
-                                                                       "packId": "",
-                                                                       "wordHighlight": { "enabled": false, "color": "#ffe62828", "padding": 6, "radius": 4 },
-                                                                       "underlineEnabled": false,
-                                                                       "underlineColor": "#ffe62828",
-                                                                       "underlineWidth": 6,
-                                                                       "underlineOffset": 4,
-                                                                       "strikethroughEnabled": false,
-                                                                       "accent": { "rule": "none", "n": 2, "phase": 0,
-                                                                                   "colorEnabled": false, "color": "#ffffd640",
-                                                                                   "sizeScale": 1, "outlineEnabled": false,
-                                                                                   "outlineWidth": 0, "outlineColor": "#ff000000",
-                                                                                   "highlight": { "enabled": false, "color": "#ffe62828", "padding": 6, "radius": 4 } },
-                                                                       "animation": { "in": { "preset": "", "enabled": true, "custom": false },
-                                                                                      "out": { "preset": "", "enabled": true, "custom": false },
-                                                                                      "loop": { "preset": "", "enabled": true, "custom": false },
-                                                                                      "custom": false }
-                                                                   })
+    readonly property textStyleView textStyle: clipData.textStyle
 
     // The selected family's real weight ladder — never an invented one. Single-weight display faces
     // (Anton, Bebas Neue, Pacifico...) expose exactly one entry and no italic.
@@ -98,7 +59,7 @@ Item {
                                              "Spoken word (karaoke)"]
 
     // ----- Layers / looks --------------------------------------------------
-    readonly property var layers: (textStyle && textStyle.layers) || []
+    readonly property list<shadingLayerView> layers: textStyle.layers
     // The fill the Type section's colour swatch edits: the front-most enabled fill, or the
     // front-most fill at all when every fill is hidden.
     readonly property var frontFill: {
@@ -107,21 +68,21 @@ Item {
             const l = root.layers[i]
             if (l.kind !== "fill")
                 continue
-            if (l.enabled !== false)
+            if (l.enabled)
                 return l
             if (!fallback)
                 fallback = l
         }
         return fallback
     }
-    readonly property string frontFillPaintKind: frontFill && frontFill.paint ? (frontFill.paint.kind || "solid") : "solid"
+    readonly property string frontFillPaintKind: frontFill ? frontFill.paint.kind : "solid"
     readonly property string frontFillColor: {
-        if (!root.frontFill || !root.frontFill.paint)
+        if (!root.frontFill)
             return "#ffffffff"
         const p = root.frontFill.paint
         if (root.frontFillPaintKind === "gradient") {
-            const stops = p.gradient && p.gradient.stops
-            return stops && stops.length > 0 ? stops[0].color : "#ffffffff"
+            const stops = p.gradient.stops
+            return stops.length > 0 ? stops[0].color : "#ffffffff"
         }
         return p.color || "#ffffffff"
     }
@@ -134,7 +95,7 @@ Item {
         return null
     }
     readonly property string lookSampleText: {
-        const words = String((root.hasSelection && root.clipData.textContent) || "").trim().split(/\s+/)
+        const words = root.clipData.textContent.trim().split(/\s+/)
         const sample = words.length > 0 ? words[0] : ""
         return sample.length > 0 ? sample : qsTr("Aa")
     }
@@ -168,10 +129,12 @@ Item {
         const rest = filtered.filter(p => !EditorState.isAssetFavorite("textAnim", p.id))
         return [{ "id": "", "label": qsTr("None") }].concat(favs, rest)
     }
-    readonly property var animation: (textStyle && textStyle.animation) || ({})
-    readonly property var slotData: animation[animSlot] || ({ "preset": "", "enabled": true, "custom": false })
+    readonly property textAnimationSetView animation: textStyle.animation
+    readonly property textAnimationSlotView slotData: animSlot === "out" ? animation.out
+                                                      : animSlot === "loop" ? animation.loop
+                                                      : animation.in
     readonly property bool selectedPresetIsUser: slotHasPreset && slotData.preset.indexOf("user:") === 0
-    readonly property bool slotHasPreset: !!slotData.preset && slotData.preset.length > 0
+    readonly property bool slotHasPreset: slotData.preset.length > 0
     readonly property var selectedPreset: {
         for (let i = 0; i < root.animPresets.length; ++i) {
             if (root.animPresets[i].id === root.slotData.preset)
@@ -213,7 +176,7 @@ Item {
     property real contentFieldHeight: 96
     property string contentClipId: ""
     readonly property bool contentDirty: root.clipKind === "text"
-                                         && textPage.contentField.text !== (root.clipData.textContent || "")
+                                         && textPage.contentField.text !== root.clipData.textContent
 
     readonly property bool animPreviewRunning: previewStopTimer.running
     function stopAnimPreview() {
@@ -349,12 +312,12 @@ Item {
         previewStopTimer.restart()
     }
     function revertCustomAnimation() {
-        const slots = ["in", "out", "loop"]
-        for (let i = 0; i < slots.length; ++i) {
-            const s = root.animation[slots[i]]
-            if (s && s.custom)
-                EditorState.clearTextAnimationSlot(EditorState.selectedTrack, EditorState.selectedClip, slots[i])
-        }
+        if (root.animation.in.custom)
+            EditorState.clearTextAnimationSlot(EditorState.selectedTrack, EditorState.selectedClip, "in")
+        if (root.animation.out.custom)
+            EditorState.clearTextAnimationSlot(EditorState.selectedTrack, EditorState.selectedClip, "out")
+        if (root.animation.loop.custom)
+            EditorState.clearTextAnimationSlot(EditorState.selectedTrack, EditorState.selectedClip, "loop")
     }
 
     height: contentCol.height
@@ -364,25 +327,32 @@ Item {
     // back inside textStyle.keyframes with times already on the timeline, like a mask's. `def`
     // tracks the static scalar so an unkeyed row shows the value the clip actually renders with.
     function textKeyframes(key) {
-        const keys = root.textStyle && root.textStyle.keyframes
-        const entry = keys && keys[key]
-        return (entry && entry.points) || []
+        const keys = root.textStyle.keyframes
+        for (let i = 0; i < keys.length; ++i) {
+            if (keys[i].prop === key)
+                return keys[i].points
+        }
+        return []
     }
     function textProp(key, label, decimals) {
-        return { "key": "text." + key, "label": label, "def": Number(root.textStyle[key]),
-                 "decimals": decimals }
+        const s = root.textStyle
+        const def = key === "lineHeight" ? s.lineHeight
+                  : key === "letterSpacing" ? s.letterSpacing
+                  : key === "pathBend" ? s.pathBend
+                  : s.pixelSize
+        return { "key": "text." + key, "label": label, "def": def, "decimals": decimals }
     }
 
     function refreshFields() {
         if (root.hasSelection) {
             // A different clip replaces the field outright, unapplied typing included — the same
             // rule as the subtitle cue editor. The same clip's edits leave focused typing alone.
-            const id = root.clipData.id || ""
+            const id = root.clipData.id
             if (id !== root.contentClipId) {
                 root.contentClipId = id
-                textPage.contentField.text = root.clipData.textContent || ""
+                textPage.contentField.text = root.clipData.textContent
             } else if (!textPage.contentField.activeFocus) {
-                textPage.contentField.text = root.clipData.textContent || ""
+                textPage.contentField.text = root.clipData.textContent
             }
         }
         if (!root.hasTextStyle)

@@ -211,7 +211,7 @@ Item {
 
     function openClip(track, index) {
         const clip = EditorState.clipAt(track, index)
-        if (!clip || (clip.kind !== "video" && clip.kind !== "image"))
+        if (clip.kind !== "video" && clip.kind !== "image")
             return
         root.straightenBase = null
         root.autoFit = LayoutMemory.layoutNumber("crop/straightenAutoFit", 1) !== 0
@@ -229,16 +229,16 @@ Item {
         root.rotationDegrees = clip.sourceRotation
         root.rotationOverride = -1
         root.effectiveRotation = clip.orientation
-        root.clipFlipH = !!clip.flipH
-        root.clipFlipV = !!clip.flipV
+        root.clipFlipH = clip.flipH
+        root.clipFlipV = clip.flipV
         root.durationSeconds = clip.sourceDuration
-        root.filmstripPath = clip.filmstripPath || ""
+        root.filmstripPath = clip.filmstripPath
         root.inSeconds = clip.inPoint
         root.outSeconds = clip.outPoint
         const frame = clip.sourceFrame
         root.cropX = frame.x; root.cropY = frame.y
         root.cropW = frame.width; root.cropH = frame.height
-        root.cropAngle = clip.sourceFrameAngle || 0
+        root.cropAngle = clip.sourceFrameAngle
         root.openedAngle = root.cropAngle
         root.frameResetPending = false
         root.clipTrack = track
@@ -250,7 +250,7 @@ Item {
     // Quarter turns clockwise. The crop frame lives in the turned picture, so it turns with it.
     function rotateClip(steps) {
         const clip = EditorState.clipAt(root.clipTrack, root.clipIndex)
-        if (!clip || clip.id !== root.clipId)
+        if (clip.id !== root.clipId)
             return
         root.straightenBase = null
         const next = ((root.effectiveRotation + steps * 90) % 360 + 360) % 360
@@ -268,13 +268,13 @@ Item {
 
     function flipClip(horizontal) {
         const clip = EditorState.clipAt(root.clipTrack, root.clipIndex)
-        if (!clip || clip.id !== root.clipId)
+        if (clip.id !== root.clipId)
             return
         EditorState.setClipFlip(root.clipTrack, root.clipIndex,
-                                horizontal ? !clip.flipH : !!clip.flipH,
-                                horizontal ? !!clip.flipV : !clip.flipV)
-        root.clipFlipH = !!EditorState.clipAt(root.clipTrack, root.clipIndex).flipH
-        root.clipFlipV = !!EditorState.clipAt(root.clipTrack, root.clipIndex).flipV
+                                horizontal ? !clip.flipH : clip.flipH,
+                                horizontal ? clip.flipV : !clip.flipV)
+        root.clipFlipH = EditorState.clipAt(root.clipTrack, root.clipIndex).flipH
+        root.clipFlipV = EditorState.clipAt(root.clipTrack, root.clipIndex).flipV
     }
 
     function restartClipPreview() {

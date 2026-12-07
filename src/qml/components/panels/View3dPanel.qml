@@ -14,13 +14,12 @@ PanelFrame {
 
     property bool shown: false
 
-    readonly property var clipData: {
+    readonly property clipView clipData: {
         void EditorState.selectionRevision
         void EditorState.tracksRevision
         return EditorState.selectedClipData
     }
-    readonly property bool hasLightable: !!clipData && clipData.kind === "model3d"
-                                         && !!clipData.model3d && !clipData.model3d.isSplat
+    readonly property bool hasLightable: clipData.kind === "model3d" && !clipData.model3d.isSplat
 
     component Heading: Text {
         color: Theme.c.view3dPanel.foregroundMuted

@@ -25,8 +25,8 @@ PanelFrame {
 
     readonly property int track: EditorState.selectedTrack
     readonly property int clipIndex: EditorState.selectedClip
-    readonly property var clipData: EditorState.selectedClipData
-    readonly property bool isSubtitle: (clipData?.kind ?? "") === "subtitle"
+    readonly property clipView clipData: EditorState.selectedClipData
+    readonly property bool isSubtitle: clipData.kind === "subtitle"
     readonly property bool clipMismatch: externalChange && (loadedTrack !== track || loadedClip !== clipIndex)
     readonly property bool canApply: dirty && parseResult.count > 0 && !clipMismatch && isSubtitle
     readonly property var errorLines: {

@@ -234,10 +234,7 @@ Item {
                                 && Addons.runtimeAvailable()
     property bool runtimeReady: Addons.runtimeAvailable()
 
-    readonly property string captionClipKind: {
-        const data = EditorState.selectedClipData
-        return (data && data.kind) ? data.kind : ""
-    }
+    readonly property string captionClipKind: EditorState.selectedClipData.kind
     readonly property bool captionTargetReady: captionClipKind === "video"
                                                || captionClipKind === "audio"
 

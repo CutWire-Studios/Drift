@@ -5,20 +5,19 @@ Item {
     id: root
 
     property int clipDataRevision: 0
-    readonly property var clipData: {
+    readonly property clipView clipData: {
         void clipDataRevision
         return EditorState.selectedClipData
     }
-    readonly property bool hasSelection: !!clipData && Object.keys(clipData).length > 0
-    readonly property string clipKind: hasSelection ? (clipData.kind || "") : ""
-    readonly property bool stabilizing: !!(clipData && clipData.stabilizing)
-    readonly property bool stabilized: !!(clipData && clipData.stabilized)
-    readonly property bool stale: !!(clipData && clipData.stabilizeStale)
+    readonly property bool hasSelection: clipData.id !== ""
+    readonly property string clipKind: hasSelection ? clipData.kind : ""
+    readonly property bool stabilizing: clipData.stabilizing
+    readonly property bool stabilized: clipData.stabilized
+    readonly property bool stale: clipData.stabilizeStale
     readonly property bool available: EditorState.stabilize.available
-    readonly property string stabilizeMode: (clipData && clipData.stabilizeMode)
-                                            ? clipData.stabilizeMode : "bake"
+    readonly property string stabilizeMode: clipData.stabilizeMode
     readonly property bool keyframeMode: root.stabilizeMode === "keyframes"
-    readonly property bool appliedAsKeyframes: root.stabilized && !!clipData
+    readonly property bool appliedAsKeyframes: root.stabilized
                                                && clipData.stabilizeAppliedMode === "keyframes"
     readonly property var modeIds: ["bake", "keyframes"]
     readonly property var modeLabels: [qsTr("Render a new video"), qsTr("Animate with keyframes")]
@@ -159,13 +158,10 @@ Item {
                 stepSize: 1
                 enabled: !root.stabilizing && root.available
                 valueFormatter: function (v) { return String(Math.round(v)) }
-                value: (root.clipData && root.clipData.stabilizeSmoothing !== undefined)
-                       ? root.clipData.stabilizeSmoothing : 15
+                value: root.clipData.stabilizeSmoothing
                 onDragEnded: {
-                    if (root.clipData) {
-                        EditorState.stabilize.setSmoothing(
-                             EditorState.selectedTrack, EditorState.selectedClip, liveValue)
-                    }
+                    EditorState.stabilize.setSmoothing(
+                         EditorState.selectedTrack, EditorState.selectedClip, liveValue)
                 }
             }
 
@@ -181,11 +177,10 @@ Item {
                 valueFormatter: function (v) { return String(Math.round(v)) }
                 Binding on value {
                     when: !stabilizeSmoothingSlider.pressed
-                    value: (root.clipData && root.clipData.stabilizeSmoothing !== undefined)
-                           ? root.clipData.stabilizeSmoothing : 15
+                    value: root.clipData.stabilizeSmoothing
                 }
                 onPressedChanged: {
-                    if (!pressed && root.clipData) {
+                    if (!pressed) {
                         EditorState.stabilize.setSmoothing(
                              EditorState.selectedTrack, EditorState.selectedClip, value)
                     }
@@ -216,7 +211,7 @@ Item {
             ThemedSwitch {
                 id: stabilizeTripodSwitch
                 text: qsTr("Tripod mode")
-                checked: root.clipData ? !!root.clipData.stabilizeTripod : false
+                checked: root.clipData.stabilizeTripod
                 enabled: !root.stabilizing && root.available
                 onToggled: EditorState.stabilize.setTripod(
                                EditorState.selectedTrack, EditorState.selectedClip, checked)
@@ -286,7 +281,7 @@ Item {
             width: parent.width
             wrapMode: Text.WordWrap
             visible: root.stabilizing
-            text: (root.clipData && root.clipData.stabilizeStatus)
+            text: root.clipData.stabilizeStatus !== ""
                   ? root.clipData.stabilizeStatus
                   : qsTr("Stabilizing…")
             color: Theme.c.stabilizeInspector.foregroundMuted
@@ -297,8 +292,7 @@ Item {
         ThemedProgressBar {
             visible: root.stabilizing
             width: parent.width
-            value: (root.clipData && root.clipData.stabilizeProgress)
-                   ? root.clipData.stabilizeProgress : 0
+            value: root.clipData.stabilizeProgress
         }
 
         ThemedButton {

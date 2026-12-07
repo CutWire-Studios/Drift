@@ -5,16 +5,16 @@ Item {
     id: root
 
     property int clipDataRevision: 0
-    readonly property var clipData: {
+    readonly property clipView clipData: {
         void clipDataRevision
         return EditorState.selectedClipData
     }
-    readonly property bool hasSelection: !!clipData && Object.keys(clipData).length > 0
-    readonly property string clipKind: hasSelection ? (clipData.kind || "") : ""
+    readonly property bool hasSelection: clipData.id !== ""
+    readonly property string clipKind: hasSelection ? clipData.kind : ""
     // The tab is only offered for a mask adjustment (this is its payload) or a video-effects one
     // (where a mask scopes where the chain lands). Masks are added from the assets panel and
     // edited by selecting the mask clip, so a media clip never reaches here.
-    readonly property string maskShape: (clipData.mask && clipData.mask.shape) || "none"
+    readonly property string maskShape: clipData.mask.shape
     // Media is a raster mask whose pixels are the coverage map (see core/Mask.h). The parametric
     // geometry does place it, but a segmentation matte is full-frame by construction and nudging
     // its rect only ever crops the subject, so the sliders stay hidden and invert plus removal
@@ -26,7 +26,7 @@ Item {
         void clipDataRevision
         return EditorState.masking.featherLimit(EditorState.selectedTrack, EditorState.selectedClip)
     }
-    readonly property bool aspectLocked: !!(clipData.mask && clipData.mask.lockAspect)
+    readonly property bool aspectLocked: clipData.mask.lockAspect
 
     height: contentCol.height
     implicitHeight: contentCol.height
@@ -81,9 +81,9 @@ Item {
                 "freeform": qsTr("Polygon")
             })
             displayText: labels[model[currentIndex]] || model[currentIndex]
-            currentIndex: Math.max(0, model.indexOf((root.clipData.mask && root.clipData.mask.shape) || "none"))
+            currentIndex: Math.max(0, model.indexOf(root.clipData.mask.shape))
             onActivated: {
-                const mask = Object.assign({}, root.clipData.mask || {})
+                const mask = root.clipData.mask
                 mask.shape = model[currentIndex]
                 EditorState.setClipMask(EditorState.selectedTrack, EditorState.selectedClip, mask)
             }
@@ -120,9 +120,9 @@ Item {
                     "intersect": qsTr("Intersect")
                 })
                 displayText: labels[model[currentIndex]] || model[currentIndex]
-                currentIndex: Math.max(0, model.indexOf((root.clipData.mask && root.clipData.mask.op) || "add"))
+                currentIndex: Math.max(0, model.indexOf(root.clipData.mask.op))
                 onActivated: {
-                    const mask = Object.assign({}, root.clipData.mask || {})
+                    const mask = root.clipData.mask
                     mask.op = model[currentIndex]
                     EditorState.setClipMask(EditorState.selectedTrack, EditorState.selectedClip, mask)
                 }
@@ -155,7 +155,7 @@ Item {
             variant: "destructive"
             glyph: Theme.icons.trash
             onClicked: {
-                const mask = Object.assign({}, root.clipData.mask || {})
+                const mask = root.clipData.mask
                 mask.shape = "none"
                 EditorState.setClipMask(EditorState.selectedTrack, EditorState.selectedClip, mask)
             }
@@ -211,9 +211,12 @@ Item {
                 propDef: modelData
                 // Key times come back on the timeline already, keyed by the bare scalar name.
                 keyframeList: {
-                    const keys = root.clipData.mask && root.clipData.mask.keyframes
-                    const entry = keys && keys[modelData.key.substring(5)]
-                    return (entry && entry.points) || []
+                    const prop = modelData.key.substring(5)
+                    for (const entry of root.clipData.mask.keyframes) {
+                        if (entry.prop === prop)
+                            return entry.points
+                    }
+                    return []
                 }
                 useSlider: true
                 percent: modelData.percent === true
@@ -245,7 +248,7 @@ Item {
             ThemedSwitch {
                 checked: root.aspectLocked
                 onToggled: {
-                    const mask = Object.assign({}, root.clipData.mask || {})
+                    const mask = root.clipData.mask
                     mask.lockAspect = checked
                     EditorState.setClipMask(EditorState.selectedTrack, EditorState.selectedClip, mask)
                 }
@@ -279,9 +282,9 @@ Item {
                     "luma": qsTr("Luma (brightness)")
                 })
                 displayText: labels[model[currentIndex]] || model[currentIndex]
-                currentIndex: Math.max(0, model.indexOf((root.clipData.mask && root.clipData.mask.mediaChannel) || model[0]))
+                currentIndex: Math.max(0, model.indexOf(root.clipData.mask.mediaChannel))
                 onActivated: {
-                    const mask = Object.assign({}, root.clipData.mask || {})
+                    const mask = root.clipData.mask
                     mask.mediaChannel = model[currentIndex]
                     EditorState.setClipMask(EditorState.selectedTrack, EditorState.selectedClip, mask)
                 }
@@ -316,9 +319,9 @@ Item {
                     "fill": qsTr("Fill")
                 })
                 displayText: labels[model[currentIndex]] || model[currentIndex]
-                currentIndex: Math.max(0, model.indexOf((root.clipData.mask && root.clipData.mask.mediaFit) || model[0]))
+                currentIndex: Math.max(0, model.indexOf(root.clipData.mask.mediaFit))
                 onActivated: {
-                    const mask = Object.assign({}, root.clipData.mask || {})
+                    const mask = root.clipData.mask
                     mask.mediaFit = model[currentIndex]
                     EditorState.setClipMask(EditorState.selectedTrack, EditorState.selectedClip, mask)
                 }
@@ -355,9 +358,9 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
             }
             ThemedSwitch {
-                checked: !!(root.clipData.mask && root.clipData.mask.invert)
+                checked: root.clipData.mask.invert
                 onToggled: {
-                    const mask = Object.assign({}, root.clipData.mask || {})
+                    const mask = root.clipData.mask
                     mask.invert = checked
                     EditorState.setClipMask(EditorState.selectedTrack, EditorState.selectedClip, mask)
                 }

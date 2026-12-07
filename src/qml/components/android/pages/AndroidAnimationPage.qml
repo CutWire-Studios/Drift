@@ -12,25 +12,22 @@ Item {
     property string edge: "in"
     property int clipDataRevision: 0
 
-    readonly property var clipData: {
+    readonly property clipView clipData: {
         void clipDataRevision
         return EditorState.selectedClipData
     }
-    readonly property bool hasClip: !!clipData && clipData.duration !== undefined
-    readonly property string clipKind: hasClip ? (clipData.kind || "") : ""
+    readonly property bool hasClip: clipData.id !== ""
+    readonly property string clipKind: clipData.kind
     readonly property bool supportsAnim: hasClip && clipKind !== "audio" && clipKind !== "subtitle"
-    readonly property real clipDuration: hasClip ? clipData.duration : 0
+    readonly property real clipDuration: clipData.duration
     readonly property real maxLength: Math.max(0.1, Math.min(10, clipDuration))
 
     readonly property bool isIn: edge === "in"
     readonly property string animKey: isIn ? "animIn" : "animOut"
-    readonly property real fadeIn: hasClip ? (clipData.fadeIn || 0) : 0
-    readonly property real fadeOut: hasClip ? (clipData.fadeOut || 0) : 0
+    readonly property real fadeIn: clipData.fadeIn
+    readonly property real fadeOut: clipData.fadeOut
     readonly property string fadeCurve: hasClip ? ((isIn ? clipData.fadeInCurve : clipData.fadeOutCurve) || "smooth") : "smooth"
-    readonly property var anim: {
-        const a = hasClip ? clipData[animKey] : null
-        return a ? a : { kind: "none", duration: 0.5, curve: "smooth" }
-    }
+    readonly property clipAnimView anim: isIn ? clipData.animIn : clipData.animOut
     readonly property string animKind: anim.kind || "none"
     readonly property var kindModel: {
         const base = [{ id: "none", label: qsTr("None") }].concat(

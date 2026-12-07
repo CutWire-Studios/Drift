@@ -13,11 +13,11 @@ Item {
     id: root
 
     property int clipDataRevision: 0
-    readonly property var clipData: {
+    readonly property clipView clipData: {
         void clipDataRevision
         return EditorState.selectedClipData
     }
-    readonly property bool hasSelection: !!clipData && Object.keys(clipData).length > 0
+    readonly property bool hasSelection: clipData.id !== ""
     readonly property bool isCamera: hasSelection && clipData.kind === "adjustment"
                                      && clipData.adjustmentKind === "camera"
 
@@ -30,7 +30,7 @@ Item {
         return Math.max(1, EditorState.projectFile.projectHeight())
     }
     readonly property real defaultZoom: canvasH * 0.5 / 0.24
-    readonly property bool aiming: hasSelection && !!clipData.aimAtTarget
+    readonly property bool aiming: hasSelection && clipData.aimAtTarget
 
     readonly property var propPosX: { "key": "positionX", "label": qsTr("Position X"), "def": root.canvasW / 2, "decimals": 0 }
     readonly property var propPosY: { "key": "positionY", "label": qsTr("Position Y"), "def": root.canvasH / 2, "decimals": 0 }
@@ -58,10 +58,6 @@ Item {
         EditorState.showKeyframeGraphProperty("perspective")
         EditorState.setClipKeyframe(EditorState.selectedTrack, EditorState.selectedClip, "perspective",
                                     EditorState.playheadSeconds, zoom)
-    }
-
-    function keysFor(name) {
-        return (clipData.keyframes && clipData.keyframes[name] && clipData.keyframes[name].points) || []
     }
 
     implicitHeight: column.implicitHeight
@@ -105,7 +101,7 @@ Item {
             PropertyKeyframeRow {
                 width: parent.width
                 propDef: root.propPosX
-                keyframeList: root.keysFor("positionX")
+                keyframeList: root.clipData.keyframes.positionX.points
                 useSlider: true
                 sliderFrom: -root.canvasW * 2
                 sliderTo: root.canvasW * 3
@@ -114,7 +110,7 @@ Item {
             PropertyKeyframeRow {
                 width: parent.width
                 propDef: root.propPosY
-                keyframeList: root.keysFor("positionY")
+                keyframeList: root.clipData.keyframes.positionY.points
                 useSlider: true
                 sliderFrom: -root.canvasH * 2
                 sliderTo: root.canvasH * 3
@@ -123,7 +119,7 @@ Item {
             PropertyKeyframeRow {
                 width: parent.width
                 propDef: root.propPosZ
-                keyframeList: root.keysFor("z")
+                keyframeList: root.clipData.keyframes.z.points
                 useSlider: true
                 sliderFrom: -8000
                 sliderTo: 4000
@@ -141,7 +137,7 @@ Item {
                 id: cameraRotationXRow
                 width: parent.width
                 propDef: root.propRotX
-                keyframeList: root.keysFor("rotationX")
+                keyframeList: root.clipData.keyframes.rotationX.points
                 useSlider: true
                 sliderFrom: -180
                 sliderTo: 180
@@ -150,7 +146,7 @@ Item {
             PropertyKeyframeRow {
                 width: parent.width
                 propDef: root.propRotY
-                keyframeList: root.keysFor("rotationY")
+                keyframeList: root.clipData.keyframes.rotationY.points
                 useSlider: true
                 sliderFrom: -180
                 sliderTo: 180
@@ -159,7 +155,7 @@ Item {
             PropertyKeyframeRow {
                 width: parent.width
                 propDef: root.propRotZ
-                keyframeList: root.keysFor("rotation")
+                keyframeList: root.clipData.keyframes.rotation.points
                 useSlider: true
                 sliderFrom: -180
                 sliderTo: 180
@@ -187,7 +183,7 @@ Item {
                 visible: root.aiming
                 width: parent.width
                 propDef: root.propPoiX
-                keyframeList: root.keysFor("anchorX")
+                keyframeList: root.clipData.keyframes.anchorX.points
                 useSlider: true
                 sliderFrom: -root.canvasW * 2
                 sliderTo: root.canvasW * 3
@@ -197,7 +193,7 @@ Item {
                 visible: root.aiming
                 width: parent.width
                 propDef: root.propPoiY
-                keyframeList: root.keysFor("anchorY")
+                keyframeList: root.clipData.keyframes.anchorY.points
                 useSlider: true
                 sliderFrom: -root.canvasH * 2
                 sliderTo: root.canvasH * 3
@@ -207,7 +203,7 @@ Item {
                 visible: root.aiming
                 width: parent.width
                 propDef: root.propPoiZ
-                keyframeList: root.keysFor("anchorZ")
+                keyframeList: root.clipData.keyframes.anchorZ.points
                 useSlider: true
                 sliderFrom: -4000
                 sliderTo: 4000
@@ -224,7 +220,7 @@ Item {
                 id: cameraZoomRow
                 width: parent.width
                 propDef: root.propZoom
-                keyframeList: root.keysFor("perspective")
+                keyframeList: root.clipData.keyframes.perspective.points
                 useSlider: true
                 sliderFrom: 200
                 sliderTo: 8000

@@ -39,9 +39,9 @@ Column {
     spacing: Theme.spacingMd
 
     function keyframes(field) {
-        const keys = root.styleData && root.styleData.keyframes
-        const entry = keys && keys["layer." + root.layerId + ".gradient." + field]
-        return (entry && entry.points) || []
+        const name = "layer." + root.layerId + ".gradient." + field
+        const entry = (root.styleData.keyframes || []).find(e => e.prop === name)
+        return entry ? entry.points : []
     }
     function prop(field, label, decimals) {
         return { "key": root.keyPrefix + ".layer." + root.layerId + ".gradient." + field, "label": label,

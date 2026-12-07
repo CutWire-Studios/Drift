@@ -15,8 +15,7 @@ Column {
     // could do here to make it apply.
     readonly property bool hasInputLog: {
         void clipDataRevision
-        const data = EditorState.selectedClipData
-        return !!data && data.hasInputLog === true
+        return EditorState.selectedClipData.hasInputLog
     }
 
     visible: autoZoomSection.hasInputLog

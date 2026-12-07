@@ -12,10 +12,7 @@ Item {
     property string resultText: ""
     property bool resultOk: true
 
-    readonly property string clipKind: {
-        const data = EditorState.selectedClipData
-        return (data && data.kind) ? data.kind : ""
-    }
+    readonly property string clipKind: EditorState.selectedClipData.kind
     readonly property bool clipUsable: clipKind === "video" || clipKind === "audio"
     readonly property bool busy: EditorState.tts.running || EditorState.voices.encoding
     readonly property bool canGenerate: ready && !busy && scriptField.text.trim().length > 0

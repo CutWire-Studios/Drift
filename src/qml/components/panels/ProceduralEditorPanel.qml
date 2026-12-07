@@ -21,9 +21,8 @@ PanelFrame {
     property string pendingOpen: ""
     property var packages: EditorState.proceduralPackages()
 
-    readonly property var clipData: EditorState.selectedClipData
-    readonly property string selectedPackage: !!clipData && clipData.kind === "procedural" && !!clipData.procedural
-                                              ? clipData.procedural.packageId : ""
+    readonly property clipView clipData: EditorState.selectedClipData
+    readonly property string selectedPackage: clipData.kind === "procedural" ? clipData.procedural.packageId : ""
     readonly property bool hasPackage: ProceduralEditor.packageId.length > 0
     readonly property bool editable: hasPackage && !ProceduralEditor.readOnly
     readonly property int packageIndex: {

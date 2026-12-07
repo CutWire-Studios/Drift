@@ -28,7 +28,7 @@ Item {
     }
     readonly property bool transformClipSelected: {
         void EditorState.selectionRevision
-        const data = root.hasSelection ? EditorState.selectedClipData : ({})
+        const data = EditorState.selectedClipData
         return data.kind === "adjustment" && data.adjustmentKind === "transform"
     }
 
@@ -39,8 +39,7 @@ Item {
 
     readonly property bool textClipSelected: {
         void EditorState.selectionRevision
-        const data = root.hasSelection ? EditorState.selectedClipData : ({})
-        return data.kind === "text"
+        return EditorState.selectedClipData.kind === "text"
     }
 
     // The strip runs the full width of an edge-to-edge window, so in landscape the system
@@ -148,7 +147,7 @@ Item {
         case "split": {
             const clip = EditorState.clipAt(EditorState.selectedTrack, EditorState.selectedClip)
             const t = EditorState.playheadSeconds
-            if (clip && t > clip.start && t < clip.start + clip.duration)
+            if (clip.id !== "" && t > clip.start && t < clip.start + clip.duration)
                 EditorState.splitClipAt(EditorState.selectedTrack, EditorState.selectedClip, t)
             else
                 Toasts.info(qsTr("Move the playhead over the clip to split it"))

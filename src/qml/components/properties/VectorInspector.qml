@@ -7,18 +7,13 @@ Item {
 
     property int clipDataRevision: 0
     readonly property real labelSize: Theme.touchInput && Theme.compact ? Theme.fontSizeSm : Theme.fontSizeXs
-    readonly property var clipData: {
+    readonly property clipView clipData: {
         void clipDataRevision
         return EditorState.selectedClipData
     }
-    readonly property bool hasSelection: !!clipData && Object.keys(clipData).length > 0
-    readonly property bool hasVector: hasSelection && clipData.kind === "vector" && !!clipData.vector
-    readonly property var vector: hasVector ? clipData.vector : ({
-                                                  "kind": "lottie", "inline": true, "path": "",
-                                                  "width": 0, "height": 0, "fps": 0, "durationSec": 0,
-                                                  "title": "", "fit": "contain", "loop": "hold",
-                                                  "offset": 0, "slots": ({})
-                                              })
+    readonly property bool hasSelection: clipData.id !== ""
+    readonly property bool hasVector: hasSelection && clipData.kind === "vector"
+    readonly property vectorSourceView vector: clipData.vector
     // Declared slots and the parse report are read once per change, not per binding: both parse
     // the document.
     property list<vectorSlotView> slotRows
@@ -33,8 +28,6 @@ Item {
                 return root.svgElements[i]
         return null
     }
-    readonly property var svgSlots: (root.vector && root.vector.slots) || ({})
-    readonly property var svgKeyframes: (root.vector && root.vector.keyframes) || ({})
     // The slot editor takes plain values keyed by id; a slot with no override stays absent.
     readonly property var slotValues: {
         const out = {}
@@ -69,23 +62,45 @@ Item {
     function svgSlotKey(prop) {
         return "svg." + (root.svgTarget.length > 0 ? root.svgTarget + "." : "") + prop
     }
+    // The slot's override, undefined when there is none.
+    function svgSlotValue(key) {
+        const entries = root.vector.slotValues
+        for (let i = 0; i < entries.length; ++i) {
+            if (entries[i].key === key)
+                return entries[i].value
+        }
+        return undefined
+    }
     function svgKeyframeList(prop, channel) {
-        const entry = root.svgKeyframes[root.svgSlotKey(prop) + (channel ? "." + channel : "")]
-        return (entry && entry.points) || []
+        const key = root.svgSlotKey(prop) + (channel ? "." + channel : "")
+        const keys = root.vector.keyframes
+        for (let i = 0; i < keys.length; ++i) {
+            if (keys[i].prop === key)
+                return keys[i].points
+        }
+        return []
     }
     // The element's own attribute as written, for the row's fallback when nothing overrides it.
     function svgDocumentValue(attr) {
-        return root.svgElement ? String(root.svgElement[attr] || "") : ""
+        const e = root.svgElement
+        if (!e)
+            return ""
+        return attr === "fill" ? e.fill
+             : attr === "stroke" ? e.stroke
+             : attr === "strokeWidth" ? e.strokeWidth
+             : e.opacity
     }
     function resetSvgTarget() {
         const prefix = root.svgSlotKey("")
-        for (const key in root.svgSlots) {
+        const keys = root.vector.slotValues.map(e => e.key)
+        for (const key of keys) {
             if (key.startsWith(prefix) && key.substring(prefix.length).indexOf(".") < 0)
                 root.setSlot(key, null)
         }
     }
     function resetSvgAll() {
-        for (const key in root.svgSlots) {
+        const keys = root.vector.slotValues.map(e => e.key)
+        for (const key of keys) {
             if (key.startsWith("svg."))
                 root.setSlot(key, null)
         }
@@ -136,7 +151,7 @@ Item {
                     const timing = v.durationSec > 0
                                    ? qsTr("%1 s at %2 fps").arg(Number(v.durationSec).toFixed(2)).arg(Math.round(v.fps))
                                    : qsTr("still")
-                    const where = v.inline ? qsTr("inline document") : v.path
+                    const where = v.isInline ? qsTr("inline document") : v.path
                     return [v.title, size, timing, where].filter(s => s && s.length > 0).join(" · ")
                 }
             }
@@ -269,8 +284,8 @@ Item {
                 PropertyKeyframeRow {
                     width: (parent.width - parent.spacing) / 2
                     propDef: { "key": "vector." + root.svgSlotKey("strokeWidth"), "label": qsTr("Stroke width"),
-                               "def": root.svgSlots[root.svgSlotKey("strokeWidth")] !== undefined
-                                      ? Number(root.svgSlots[root.svgSlotKey("strokeWidth")])
+                               "def": root.svgSlotValue(root.svgSlotKey("strokeWidth")) !== undefined
+                                      ? Number(root.svgSlotValue(root.svgSlotKey("strokeWidth")))
                                       : (parseFloat(root.svgDocumentValue("strokeWidth")) || 1),
                                "decimals": 1 }
                     keyframeList: root.svgKeyframeList("strokeWidth", "")
@@ -281,8 +296,8 @@ Item {
                 PropertyKeyframeRow {
                     width: (parent.width - parent.spacing) / 2
                     propDef: { "key": "vector." + root.svgSlotKey("opacity"), "label": qsTr("Opacity"),
-                               "def": root.svgSlots[root.svgSlotKey("opacity")] !== undefined
-                                      ? Number(root.svgSlots[root.svgSlotKey("opacity")])
+                               "def": root.svgSlotValue(root.svgSlotKey("opacity")) !== undefined
+                                      ? Number(root.svgSlotValue(root.svgSlotKey("opacity")))
                                       : (root.svgDocumentValue("opacity").length > 0 ? parseFloat(root.svgDocumentValue("opacity")) : 1),
                                "decimals": 2 }
                     keyframeList: root.svgKeyframeList("opacity", "")
@@ -300,8 +315,8 @@ Item {
                 ThemedCheckBox {
                     visible: root.svgTarget.length > 0
                     text: qsTr("Visible")
-                    checked: root.svgSlots[root.svgSlotKey("visible")] === undefined
-                             || Number(root.svgSlots[root.svgSlotKey("visible")]) >= 0.5
+                    checked: root.svgSlotValue(root.svgSlotKey("visible")) === undefined
+                             || Number(root.svgSlotValue(root.svgSlotKey("visible"))) >= 0.5
                     onToggled: root.setSlot(root.svgSlotKey("visible"), checked ? 1 : 0)
                 }
                 ThemedButton {

@@ -6,11 +6,11 @@ Item {
     id: root
 
     property int clipDataRevision: 0
-    readonly property var clipData: {
+    readonly property clipView clipData: {
         void clipDataRevision
         return EditorState.selectedClipData
     }
-    readonly property bool hasSelection: !!clipData && Object.keys(clipData).length > 0
+    readonly property bool hasSelection: clipData.id !== ""
 
     height: contentCol.height
 

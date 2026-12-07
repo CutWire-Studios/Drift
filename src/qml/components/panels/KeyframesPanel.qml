@@ -33,7 +33,7 @@ PanelFrame {
     readonly property int track: EditorState.selectedTrack
     readonly property int clipIndex: EditorState.selectedClip
     readonly property bool hasClip: track >= 0 && clipIndex >= 0
-                                    && Object.keys(EditorState.selectedClipData).length > 0
+                                    && EditorState.selectedClipData.id !== ""
     readonly property real playhead: EditorState.playheadSeconds
     readonly property bool focusWithin: ShellBridge.focusWithin(root, focusItem)
     readonly property bool wantsActions: shown && (focusWithin || hover.hovered)
@@ -106,8 +106,8 @@ PanelFrame {
 
     function updateClipSpan() {
         const data = EditorState.selectedClipData
-        timeViewObject.clipStart = data.start || 0
-        timeViewObject.clipDuration = Math.max(0.1, data.duration || 1)
+        timeViewObject.clipStart = data.start
+        timeViewObject.clipDuration = Math.max(0.1, data.duration)
     }
 
     function onClipSwitched() {

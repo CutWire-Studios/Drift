@@ -14,12 +14,12 @@ Item {
     signal saveEffectPresetRequested(int effectIndex)
 
     property int clipDataRevision: 0
-    readonly property var clipData: {
+    readonly property clipView clipData: {
         void clipDataRevision
         return EditorState.selectedClipData
     }
-    readonly property bool hasSelection: !!clipData && Object.keys(clipData).length > 0
-    readonly property string clipKind: hasSelection ? (clipData.kind || "") : ""
+    readonly property bool hasSelection: clipData.id !== ""
+    readonly property string clipKind: hasSelection ? clipData.kind : ""
     // Depend on clipDataRevision the same way clipData does: the Repeater is keyed on
     // selectedEffects.length, so a same-length param edit would otherwise leave stale delegates.
     readonly property list<effectView> selectedEffects: {
@@ -192,7 +192,7 @@ Item {
                 Text {
                     width: parent.width
                     wrapMode: Text.WordWrap
-                    visible: effectCard.effectData.catalogId === "motion.smooth" && root.clipData.framesCoverProject === true
+                    visible: effectCard.effectData.catalogId === "motion.smooth" && root.clipData.framesCoverProject
                     opacity: effectCard.effectEnabled ? 1 : 0.45
                     text: qsTr("This clip already has a frame for every project frame, so Motion Smoothing adds nothing here. It helps footage with a lower frame rate than the project, or slowed down.")
                     color: Theme.c.effectsInspector.warning

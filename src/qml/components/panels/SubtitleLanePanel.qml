@@ -22,15 +22,15 @@ PanelFrame {
     readonly property alias timeView: timeViewObject
     readonly property int track: EditorState.selectedTrack
     readonly property int clipIndex: EditorState.selectedClip
-    readonly property var clipData: EditorState.selectedClipData
-    readonly property bool hasClip: track >= 0 && clipIndex >= 0 && Object.keys(clipData).length > 0
+    readonly property clipView clipData: EditorState.selectedClipData
+    readonly property bool hasClip: track >= 0 && clipIndex >= 0 && clipData.id !== ""
     readonly property bool isSubtitle: hasClip && clipData.kind === "subtitle"
-    readonly property real clipStart: clipData.start || 0
-    readonly property real clipDuration: clipData.duration || 0
+    readonly property real clipStart: clipData.start
+    readonly property real clipDuration: clipData.duration
     readonly property var committedCues: {
         void EditorState.tracksRevision
         void cuesRevision
-        return isSubtitle && clipData.subtitleCues ? copyCues(clipData.subtitleCues) : []
+        return isSubtitle ? copyCues(clipData.subtitleCues) : []
     }
     readonly property mediaExtent mediaRange: {
         void EditorState.tracksRevision

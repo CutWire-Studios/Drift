@@ -21,30 +21,26 @@ Column {
                              && Addons.runtimeAvailable()
 
     // Landmarks are baked onto the media clip, and the selection here is the adjustment
-    // pinned to it — clipToMap reports the linked clip's state for exactly this.
+    // pinned to it — clipToView reports the linked clip's state for exactly this.
     property bool canTrack: {
         void clipDataRevision
-        const data = EditorState.selectedClipData
-        return data && data.canFaceTrack === true
+        return EditorState.selectedClipData.canFaceTrack
     }
     property bool hasTrack: {
         void clipDataRevision
-        const data = EditorState.selectedClipData
-        return data && data.hasFaceTrack === true
+        return EditorState.selectedClipData.hasFaceTrack
     }
     // A track baked before contours existed still drives the warps, so it is not stale in
     // general — only the Beauty effects have nothing to work with, and they pass through.
     property bool trackHasContours: {
         void clipDataRevision
-        const data = EditorState.selectedClipData
-        return data && data.faceTrackHasContours === true
+        return EditorState.selectedClipData.faceTrackHasContours
     }
     // Same idea as contours: a pre-mesh track still drives warps and makeup, but the 3D
     // Face Mesh effect has nothing to warp until the clip is scanned again.
     property bool trackHasMesh: {
         void clipDataRevision
-        const data = EditorState.selectedClipData
-        return data && data.faceTrackHasMesh === true
+        return EditorState.selectedClipData.faceTrackHasMesh
     }
 
     readonly property var beautyIds: ["face_retouch", "face_teeth_whiten", "face_eyeliner",

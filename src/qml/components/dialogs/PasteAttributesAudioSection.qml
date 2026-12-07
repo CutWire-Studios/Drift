@@ -26,13 +26,13 @@ Column {
         id: audioEffectsCheck
         width: parent.width
         text: {
-            const count = dialog.clipAttrs.audioEffectCount || 0
+            const count = dialog.clipAttrs.audioEffectCount
             return count > 0
                 ? qsTr("Audio Effects (%n effect(s))", "", count)
                 : qsTr("Audio Effects (none)")
         }
         checked: dialog.pasteAudioEffects
-        enabled: (dialog.clipAttrs.audioEffectCount || 0) > 0
+        enabled: dialog.clipAttrs.audioEffectCount > 0
         onToggled: dialog.pasteAudioEffects = checked
     }
 }

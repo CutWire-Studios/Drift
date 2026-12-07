@@ -8,12 +8,12 @@ Item {
     property int clipDataRevision: 0
     property int transitionDataRevision: 0
 
-    readonly property var clipData: {
+    readonly property clipView clipData: {
         void clipDataRevision
         return EditorState.selectedClipData
     }
-    readonly property bool hasSelection: !!clipData && Object.keys(clipData).length > 0
-    readonly property string clipKind: hasSelection ? (clipData.kind || "") : ""
+    readonly property bool hasSelection: clipData.id !== ""
+    readonly property string clipKind: hasSelection ? clipData.kind : ""
 
     readonly property int transitionEditTrack: EditorState.selectedTransitionTrack >= 0
                                                  ? EditorState.selectedTransitionTrack

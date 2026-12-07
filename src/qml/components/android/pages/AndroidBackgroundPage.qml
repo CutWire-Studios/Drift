@@ -61,7 +61,7 @@ Item {
         const t = EditorState.selectedTrack
         const c = EditorState.selectedClip
         const clip = EditorState.clipAt(t, c)
-        if (!clip.id)
+        if (clip.id === "")
             return
         root.imageClipId = clip.id
         if (duration > 0)

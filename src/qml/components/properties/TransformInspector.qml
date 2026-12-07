@@ -5,18 +5,18 @@ Item {
     id: root
 
     property int clipDataRevision: 0
-    readonly property var clipData: {
+    readonly property clipView clipData: {
         void clipDataRevision
         return EditorState.selectedClipData
     }
-    readonly property bool hasSelection: !!clipData && Object.keys(clipData).length > 0
-    readonly property string clipKind: hasSelection ? (clipData.kind || "") : ""
+    readonly property bool hasSelection: clipData.id !== ""
+    readonly property string clipKind: hasSelection ? clipData.kind : ""
     // A model clip is always a 3D layer: its rect is the model's bounding-box front face.
     readonly property bool isModel3d: clipKind === "model3d"
     readonly property bool isTransformLayer: clipKind === "adjustment"
                                              && clipData.adjustmentKind === "transform"
     // The transform clips over this one, innermost first; the nearest names its frame.
-    readonly property var transformParents: hasSelection ? (clipData.transformParents || []) : []
+    readonly property list<transformParentRef> transformParents: hasSelection ? clipData.transformParents : []
     readonly property string parentName: transformParents.length > 0
                                          ? (transformParents[0].name || qsTr("Transform")) : ""
     readonly property int canvasW: {
@@ -36,7 +36,7 @@ Item {
     readonly property var propWidth: { "key": "scaleX", "label": qsTr("Width"), "def": 1.0, "decimals": 0 }
     readonly property var propHeight: { "key": "scaleY", "label": qsTr("Height"), "def": 1.0, "decimals": 0 }
     readonly property var propRotation: ({ "key": "rotation",
-                                           "label": (clipData && clipData.layer3d) ? qsTr("Rotation Z") : qsTr("Rotation"),
+                                           "label": clipData.layer3d ? qsTr("Rotation Z") : qsTr("Rotation"),
                                            "def": 0.0, "decimals": 1 })
 
     // Link X and Y keyframes and motion curves together for synchronized 2D paths
@@ -65,12 +65,10 @@ Item {
     // Scale is presented as a single control, but the project stores its animation as two
     // independent scaleX/scaleY curves. Keep the navigation and add/remove button in sync
     // with either curve, including clips that were keyed while the dimensions were unlinked.
-    readonly property var scaleWidthKeys: (clipData && clipData.keyframes && clipData.keyframes.scaleX
-                                           && clipData.keyframes.scaleX.points) || []
-    readonly property var scaleHeightKeys: (clipData && clipData.keyframes && clipData.keyframes.scaleY
-                                            && clipData.keyframes.scaleY.points) || []
+    readonly property list<keyframePointView> scaleWidthKeys: clipData.keyframes.scaleX.points
+    readonly property list<keyframePointView> scaleHeightKeys: clipData.keyframes.scaleY.points
     readonly property var scaleKeyTimes: {
-        const times = scaleWidthKeys.concat(scaleHeightKeys).map(k => Number(k.seconds)).filter(t => isFinite(t))
+        const times = [...scaleWidthKeys, ...scaleHeightKeys].map(k => Number(k.seconds)).filter(t => isFinite(t))
         times.sort((a, b) => a - b)
         return times.filter((t, i) => i === 0 || t - times[i - 1] > 1 / 30)
     }
@@ -97,14 +95,13 @@ Item {
                                            key, EditorState.inspectorPlayheadSeconds, def)
     }
 
-    function keyedAtPlayhead(key) {
-        const points = (clipData.keyframes && clipData.keyframes[key] && clipData.keyframes[key].points) || []
+    function keyedAtPlayhead(points) {
         const t = EditorState.inspectorPlayheadSeconds
         return points.some(p => Math.abs(p.seconds - t) <= 1 / 30)
     }
 
-    readonly property bool widthKeyed: keyedAtPlayhead("scaleX")
-    readonly property bool heightKeyed: keyedAtPlayhead("scaleY")
+    readonly property bool widthKeyed: keyedAtPlayhead(clipData.keyframes.scaleX.points)
+    readonly property bool heightKeyed: keyedAtPlayhead(clipData.keyframes.scaleY.points)
 
     function beginScaleDrag() {
         scaleDragStart = {
@@ -263,7 +260,7 @@ Item {
             PropertyKeyframeRow {
                 width: parent.width
                 propDef: root.propX
-                keyframeList: (root.clipData.keyframes && root.clipData.keyframes.positionX && root.clipData.keyframes.positionX.points) || []
+                keyframeList: root.clipData.keyframes.positionX.points
                 linkedPropKey: root.positionLinked ? "positionY" : ""
                 useSlider: true
                 sliderFrom: -root.canvasW
@@ -281,7 +278,7 @@ Item {
             PropertyKeyframeRow {
                 width: parent.width
                 propDef: root.propY
-                keyframeList: (root.clipData.keyframes && root.clipData.keyframes.positionY && root.clipData.keyframes.positionY.points) || []
+                keyframeList: root.clipData.keyframes.positionY.points
                 linkedPropKey: root.positionLinked ? "positionX" : ""
                 resetGroup: Theme.phone ? "position" : ""
                 useSlider: true
@@ -291,9 +288,8 @@ Item {
             }
 
             WorkspaceLink {
-                readonly property var keys: (root.clipData.keyframes && root.clipData.keyframes.positionX
-                                             && root.clipData.keyframes.positionX.points) || []
-                active: keys.length >= 2 && !!root.clipData.id
+                readonly property list<keyframePointView> keys: root.clipData.keyframes.positionX.points
+                active: keys.length >= 2 && root.clipData.id !== ""
                 label: qsTr("Follow an object…")
                 target: ({ panel: "tracking", followerId: root.clipData.id })
             }
@@ -588,7 +584,7 @@ Item {
                 visible: !root.sizeLinked
                 width: parent.width
                 propDef: root.propWidth
-                keyframeList: (root.clipData.keyframes && root.clipData.keyframes.scaleX && root.clipData.keyframes.scaleX.points) || []
+                keyframeList: root.clipData.keyframes.scaleX.points
                 useSlider: true
                 displayFactor: root.frameW
                 sliderFrom: 1 / root.frameW
@@ -599,7 +595,7 @@ Item {
                 visible: !root.sizeLinked
                 width: parent.width
                 propDef: root.propHeight
-                keyframeList: (root.clipData.keyframes && root.clipData.keyframes.scaleY && root.clipData.keyframes.scaleY.points) || []
+                keyframeList: root.clipData.keyframes.scaleY.points
                 useSlider: true
                 displayFactor: root.frameH
                 sliderFrom: 1 / root.frameH
@@ -660,7 +656,7 @@ Item {
                 width: parent.width
                 propDef: root.propOpacity
                 resetGroup: "opacity"
-                keyframeList: (root.clipData.keyframes && root.clipData.keyframes.opacity && root.clipData.keyframes.opacity.points) || []
+                keyframeList: root.clipData.keyframes.opacity.points
                 useSlider: true
                 sliderFrom: 0
                 sliderTo: 1
@@ -678,7 +674,7 @@ Item {
                 width: parent.width
                 propDef: root.propRotation
                 resetGroup: "rotation"
-                keyframeList: (root.clipData.keyframes && root.clipData.keyframes.rotation && root.clipData.keyframes.rotation.points) || []
+                keyframeList: root.clipData.keyframes.rotation.points
                 useSlider: true
                 sliderFrom: -180
                 sliderTo: 180
@@ -724,7 +720,7 @@ Item {
                 Binding on checked {
                     value: {
                         void root.clipDataRevision
-                        return !!root.clipData.layer3d
+                        return root.clipData.layer3d
                     }
                 }
                 onToggled: EditorState.setClipLayer3d(EditorState.selectedTrack,
@@ -732,7 +728,7 @@ Item {
             }
 
             WorkspaceLink {
-                active: !!root.clipData.layer3d || root.isModel3d
+                active: root.clipData.layer3d || root.isModel3d
                 label: qsTr("Open 3D workspace ↗")
                 target: ({ panel: "viewport3d" })
             }

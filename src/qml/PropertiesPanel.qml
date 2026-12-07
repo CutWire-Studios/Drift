@@ -45,21 +45,21 @@ PanelFrame {
     property int savePresetEffectIndex: -1
     signal browseAudioEffectsRequested()
 
-    // selectedClipData is a QVariantMap; key the binding on an explicit revision
-    // so nested fields such as effects refresh after project edits.
+    // Key the selectedClipData binding on an explicit revision so nested fields such as
+    // effects refresh after project edits.
     property int clipDataRevision: 0
-    readonly property var clipData: {
+    readonly property clipView clipData: {
         void clipDataRevision
         return EditorState.selectedClipData
     }
-    readonly property bool hasSelection: !!root.clipData && Object.keys(root.clipData).length > 0
+    readonly property bool hasSelection: root.clipData.id !== ""
     readonly property transitionView transition: EditorState.selectedTransitionData
     readonly property bool hasTransitionSelection: transition.id !== ""
     readonly property int transitionTabIndex: tabIndexOf("transition")
-    readonly property string clipKind: hasSelection ? (root.clipData.kind || "") : ""
+    readonly property string clipKind: hasSelection ? root.clipData.kind : ""
     // What the selected clip supports, from AppController's inspectorCaps(). Tabs list the caps
     // they need in `tabs` below.
-    readonly property var caps: hasSelection ? (root.clipData.caps || []) : []
+    readonly property list<string> caps: hasSelection ? root.clipData.caps : []
 
     // Inspector view state that outlives the tab being unloaded.
     QtObject {
@@ -663,7 +663,7 @@ PanelFrame {
                                 effectPresetNameDialog.openWith(
                                     effectIndex < 0 ? qsTr("Save effect preset")
                                                     : qsTr("Save effect as preset"),
-                                    root.hasSelection ? (root.clipData.name || "") : "")
+                                    root.hasSelection ? root.clipData.name : "")
                             }
                         }
                     }
@@ -703,7 +703,7 @@ PanelFrame {
             visible: active
             sourceComponent: Component {
                 SubtitleEditor {
-                    clipData: root.hasSelection ? root.clipData : null
+                    clipData: root.clipData
                     formatSeconds: root.formatSeconds
                     compactEdit: root.sheetMode
                     onCueEditRequested: index => root.cueEditRequested(index)

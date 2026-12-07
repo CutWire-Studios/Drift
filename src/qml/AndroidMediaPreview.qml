@@ -120,7 +120,7 @@ Item {
 
     function openClip(track, index) {
         const clip = EditorState.clipAt(track, index)
-        if (!clip || (clip.kind !== "video" && clip.kind !== "image")) {
+        if (clip.kind !== "video" && clip.kind !== "image") {
             root.closed()
             return
         }
@@ -132,7 +132,7 @@ Item {
         root.kind = clip.kind
         root.sourcePath = clip.path
         root.assetName = clip.name
-        root.filmstripPath = clip.filmstripPath || ""
+        root.filmstripPath = clip.filmstripPath
         root.durationSeconds = clip.sourceDuration
         root.sourceWidth = clip.sourceWidth
         root.sourceHeight = clip.sourceHeight

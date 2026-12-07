@@ -815,7 +815,7 @@ EditorWindow {
 
     function openCrop(track: int, clip: int): void {
         if (workspace.pool.sourceLabShown) {
-            EditorState.sourceLab.load(EditorState.clipAt(track, clip).assetId ?? "")
+            EditorState.sourceLab.load(EditorState.clipAt(track, clip).assetId)
             return
         }
         // Same reason as openMediaPreview: the secondary window paints black on Android.
@@ -1600,7 +1600,7 @@ EditorWindow {
     function dispatchPanelAction(id) {
         const track = EditorState.selectedTrack
         const clip = EditorState.selectedClip
-        const kind = EditorState.selectedClipData.kind ?? ""
+        const kind = EditorState.selectedClipData.kind
         const hasClip = track >= 0 && clip >= 0 && kind !== ""
         switch (id) {
         case "importMedia":

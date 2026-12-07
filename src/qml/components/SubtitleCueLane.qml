@@ -24,17 +24,17 @@ Item {
     // composer from it.
     signal cueTapped(int index)
 
-    readonly property var clipData: {
+    readonly property clipView clipData: {
         void EditorState.selectedClipData
         return EditorState.selectedClipData
     }
-    readonly property bool isSubtitle: !!clipData && clipData.kind === "subtitle"
-    readonly property var cues: {
+    readonly property bool isSubtitle: clipData.kind === "subtitle"
+    readonly property list<subtitleCueView> cues: {
         void EditorState.tracksRevision
-        return (clipData && clipData.subtitleCues) ? clipData.subtitleCues : []
+        return clipData.subtitleCues
     }
-    readonly property real clipStart: clipData ? (clipData.start || 0) : 0
-    readonly property real clipDuration: clipData ? (clipData.duration || 0) : 0
+    readonly property real clipStart: clipData.start
+    readonly property real clipDuration: clipData.duration
 
     // Voice waveform is locked to video/audio clips on the timeline — never to the
     // selected subtitle clip's start/duration (resizing subtitles must not stretch it).

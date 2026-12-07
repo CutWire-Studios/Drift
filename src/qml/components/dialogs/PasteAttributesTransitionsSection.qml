@@ -6,7 +6,7 @@ Column {
     required property var dialog
     width: parent.width
     spacing: Theme.spacingSm
-    visible: (dialog.clipAttrs.transitionCount || 0) > 0
+    visible: dialog.clipAttrs.transitionCount > 0
 
     ThemedLabel {
         text: qsTr("Transitions")
@@ -17,7 +17,7 @@ Column {
 
     ThemedCheckBox {
         width: parent.width
-        text: qsTr("Transitions (%n transition(s))", "", dialog.clipAttrs.transitionCount || 0)
+        text: qsTr("Transitions (%n transition(s))", "", dialog.clipAttrs.transitionCount)
         checked: dialog.pasteTransitions
         onToggled: dialog.pasteTransitions = checked
     }

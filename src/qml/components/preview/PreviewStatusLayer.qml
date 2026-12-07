@@ -140,7 +140,7 @@ Item {
         show: !(EditorState.playback.hasFrame
                 || (!root.compact && EditorState.trackCount === 0)
                 || !EditorState.playback.gpuCompositorReady)
-        message: EditorState.activeAudioClipAtPlayhead().path
+        message: EditorState.activeAudioClipAtPlayhead().id !== ""
                  ? qsTr("Audio only") : qsTr("No clip at the current time")
     }
 }
