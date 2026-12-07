@@ -1,19 +1,20 @@
 import QtQuick
 import Drift
 // Paint editor for a fill or stroke layer of a text or shape clip: solid colour, gradient, image
-// texture or a shader effect. Every write goes through setStyleLayer with a partial paint patch.
+// texture or a shader effect. Every write sends the whole layer with the edited paint through setStyleLayer.
 Column {
     id: root
 
     property string layerId: ""
-    property var paint: ({})
+    property shadingLayerView layer
     property var styleData: ({})
     property string keyPrefix: "text"
 
-    readonly property string kind: (paint && paint.kind) || "solid"
+    readonly property textPaintView paint: layer.paint
+    readonly property string kind: paint.kind || "solid"
     readonly property var effects: EditorState.textPaintEffects()
-    readonly property var effect: (paint && paint.effect) || ({})
-    readonly property var texture: (paint && paint.texture) || ({})
+    readonly property textShaderEffectView effect: paint.effect
+    readonly property textTextureView texture: paint.texture
     readonly property bool videoSource: root.texture.source === "video"
     readonly property string textureAsset: root.texture.asset || ""
     readonly property string textureName: {
@@ -34,46 +35,85 @@ Column {
     // The stored effect params are typed ({id: {type, value}}); the slot editor takes plain values.
     readonly property var effectValues: {
         const out = {}
-        const params = root.effect.params || {}
-        for (const key in params) {
-            const entry = params[key]
-            out[key] = entry && entry.value !== undefined ? entry.value : entry
-        }
+        const params = root.effect.params
+        for (let i = 0; i < params.length; ++i)
+            out[params[i].key] = params[i].value
         return out
     }
 
     spacing: Theme.spacingMd
 
-    function setPaint(patch) {
-        EditorState.setStyleLayer(EditorState.selectedTrack, EditorState.selectedClip, root.layerId,
-                                  { "paint": patch })
+    function sendPaint(paint, preview) {
+        let layer = root.layer
+        layer.paint = paint
+        if (preview)
+            EditorState.previewSetStyleLayer(EditorState.selectedTrack, EditorState.selectedClip, root.layerId, layer)
+        else
+            EditorState.setStyleLayer(EditorState.selectedTrack, EditorState.selectedClip, root.layerId, layer)
     }
-    function previewPaint(patch) {
-        EditorState.previewSetStyleLayer(EditorState.selectedTrack, EditorState.selectedClip, root.layerId,
-                                         { "paint": patch })
+    function setPaintKey(key, value) {
+        let paint = root.paint
+        paint[key] = value
+        root.sendPaint(paint, false)
     }
-    function effectParamPatch(id, value) {
+    function previewPaintKey(key, value) {
+        let paint = root.paint
+        paint[key] = value
+        root.sendPaint(paint, true)
+    }
+    // `values` is a set of texture fields written together, such as a source with its path and asset.
+    function setTextureKeys(values) {
+        let paint = root.paint
+        let texture = paint.texture
+        for (const key in values)
+            texture[key] = values[key]
+        paint.texture = texture
+        root.sendPaint(paint, false)
+    }
+    function setEffectId(id) {
+        let paint = root.paint
+        let effect = paint.effect
+        effect.id = id
+        effect.params = []
+        paint.effect = effect
+        root.sendPaint(paint, false)
+    }
+    function setEffectParam(id, value, preview) {
         let type = "scalar"
         const specs = root.effectSpec ? root.effectSpec.params : []
         for (let i = 0; i < specs.length; ++i) {
             if (specs[i].id === id)
                 type = specs[i].type
         }
-        const params = {}
-        params[id] = { "type": type, "value": value }
-        return { "effect": { "id": root.effectSpec ? root.effectSpec.id : root.effect.id, "params": params } }
+        let paint = root.paint
+        let effect = paint.effect
+        if (root.effectSpec)
+            effect.id = root.effectSpec.id
+        const params = []
+        let found = false
+        for (let i = 0; i < effect.params.length; ++i) {
+            const entry = effect.params[i]
+            found = found || entry.key === id
+            params.push({ "key": entry.key, "type": entry.key === id ? type : entry.type,
+                          "value": entry.key === id ? value : entry.value })
+        }
+        if (!found)
+            params.push({ "key": id, "type": type, "value": value })
+        effect.params = params
+        paint.effect = effect
+        root.sendPaint(paint, preview)
     }
     function chooseTexture() {
         const url = FileDialogs.openFile(qsTr("Texture Image"), [qsTr("Images (*.png *.jpg *.jpeg *.webp)")])
         if (url != "")
-            root.setPaint({ "texture": { "path": url.toString().replace(/^file:\/\//, "") } })
+            root.setTextureKeys({ "path": url.toString().replace(/^file:\/\//, "") })
     }
 
     BinAssetPicker {
         id: binPicker
         currentAssetId: root.textureAsset
         importTitle: qsTr("Texture Video")
-        onPicked: assetId => root.setPaint({ "texture": { "asset": assetId, "path": "" } })
+        onPicked: assetId => root.setTextureKeys({ "asset": assetId, "path": "" })
     }
 
     Row {
@@ -94,7 +134,7 @@ Column {
                 readonly property var kinds: ["solid", "gradient", "texture", "effect"]
                 model: [qsTr("Solid"), qsTr("Gradient"), qsTr("Texture"), qsTr("Effect")]
                 currentIndex: Math.max(0, kinds.indexOf(root.kind))
-                onActivated: root.setPaint({ "kind": kinds[currentIndex] })
+                onActivated: root.setPaintKey("kind", kinds[currentIndex])
             }
         }
 
@@ -109,11 +149,11 @@ Column {
                 font.family: Theme.fontFamily
             }
             ColorSwatchField {
-                hex: (root.paint && root.paint.color) || "#ffffffff"
+                hex: root.paint.color || "#ffffffff"
                 tooltip: qsTr("Choose the paint colour")
                 livePreview: true
-                onPreviewed: value => root.previewPaint({ "color": value })
-                onEdited: value => root.setPaint({ "color": value })
+                onPreviewed: value => root.previewPaintKey("color", value)
+                onEdited: value => root.setPaintKey("color", value)
             }
         }
     }
@@ -122,7 +162,7 @@ Column {
         width: parent.width
         visible: root.kind === "gradient"
         layerId: root.layerId
-        gradient: (root.paint && root.paint.gradient) || ({})
+        layer: root.layer
         styleData: root.styleData
         keyPrefix: root.keyPrefix
     }
@@ -138,13 +178,13 @@ Column {
                 text: qsTr("Image")
                 checked: !root.videoSource
                 tooltip: qsTr("Fill from a still image")
-                onClicked: root.setPaint({ "texture": { "source": "image", "path": "", "asset": "" } })
+                onClicked: root.setTextureKeys({ "source": "image", "path": "", "asset": "" })
             }
             ThemedToggleButton {
                 text: qsTr("Video")
                 checked: root.videoSource
                 tooltip: qsTr("Show a playing video through the text")
-                onClicked: root.setPaint({ "texture": { "source": "video", "path": "", "asset": "" } })
+                onClicked: root.setTextureKeys({ "source": "video", "path": "", "asset": "" })
             }
         }
 
@@ -188,13 +228,13 @@ Column {
                         text: qsTr("Tile")
                         checked: root.texture.tile === true
                         tooltip: qsTr("Repeat the image across the layer")
-                        onClicked: root.setPaint({ "texture": { "tile": true } })
+                        onClicked: root.setTextureKeys({ "tile": true })
                     }
                     ThemedToggleButton {
                         text: qsTr("Cover")
                         checked: root.texture.tile !== true
                         tooltip: qsTr("Stretch one copy of the image, or fit the video, over the layer")
-                        onClicked: root.setPaint({ "texture": { "tile": false } })
+                        onClicked: root.setTextureKeys({ "tile": false })
                     }
                 }
             }
@@ -220,7 +260,7 @@ Column {
                         when: !textureScaleField.activeFocus
                         value: root.texture.scale !== undefined ? Number(root.texture.scale) : 1
                     }
-                    onEdited: v => root.setPaint({ "texture": { "scale": v } })
+                    onEdited: v => root.setTextureKeys({ "scale": v })
                 }
             }
         }
@@ -246,7 +286,7 @@ Column {
                     when: !textureAngleField.activeFocus
                     value: Number(root.texture.angle) || 0
                 }
-                onEdited: v => root.setPaint({ "texture": { "angle": v } })
+                onEdited: v => root.setTextureKeys({ "angle": v })
             }
         }
 
@@ -276,7 +316,7 @@ Column {
                         when: !videoOffsetField.activeFocus
                         value: Number(root.texture.videoOffset) || 0
                     }
-                    onEdited: v => root.setPaint({ "texture": { "videoOffset": v } })
+                    onEdited: v => root.setTextureKeys({ "videoOffset": v })
                 }
             }
 
@@ -301,7 +341,7 @@ Column {
                         when: !videoSpeedField.activeFocus
                         value: root.texture.videoSpeed !== undefined ? Number(root.texture.videoSpeed) : 1
                     }
-                    onEdited: v => root.setPaint({ "texture": { "videoSpeed": v } })
+                    onEdited: v => root.setTextureKeys({ "videoSpeed": v })
                 }
             }
         }
@@ -311,7 +351,7 @@ Column {
             text: qsTr("Loop")
             checked: root.texture.videoLoop !== false
             tooltip: qsTr("Restart the video when it ends, otherwise hold its last frame")
-            onClicked: root.setPaint({ "texture": { "videoLoop": root.texture.videoLoop === false } })
+            onClicked: root.setTextureKeys({ "videoLoop": root.texture.videoLoop === false })
         }
     }
 
@@ -339,7 +379,7 @@ Column {
                     }
                     return 0
                 }
-                onActivated: root.setPaint({ "effect": { "id": root.effects[currentIndex].id, "params": ({}) } })
+                onActivated: root.setEffectId(root.effects[currentIndex].id)
             }
         }
 
@@ -347,8 +387,8 @@ Column {
             width: parent.width
             specs: root.effectSpec ? root.effectSpec.params : []
             values: root.effectValues
-            onChanged: (id, value) => root.setPaint(root.effectParamPatch(id, value))
-            onPreviewChanged: (id, value) => root.previewPaint(root.effectParamPatch(id, value))
+            onChanged: (id, value) => root.setEffectParam(id, value, false)
+            onPreviewChanged: (id, value) => root.setEffectParam(id, value, true)
             onDragStarted: EditorState.beginPreviewDrag(qsTr("Adjust paint effect"))
             onDragEnded: EditorState.commitPreviewDrag()
         }

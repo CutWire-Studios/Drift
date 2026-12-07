@@ -13,14 +13,21 @@ Item {
         GradientStopEditor {
             width: (parent.width - parent.spacing) / 2
             layerId: "l1"
-            gradient: ({ "kind": "linear", "angle": 90,
-                          "stops": [{ "pos": 0, "color": "#fff97316" }, { "pos": 0.5, "color": "#ffffffff" },
-                                    { "pos": 1, "color": "#ffec4899" }] })
+            layer: ({ "id": "l1", "kind": "fill",
+                      "paint": { "kind": "gradient",
+                                 "gradient": { "kind": "linear", "angle": 90,
+                                               "stops": [{ "pos": 0, "color": "#fff97316" },
+                                                         { "pos": 0.5, "color": "#ffffffff" },
+                                                         { "pos": 1, "color": "#ffec4899" }] } } })
         }
         GradientStopEditor {
             width: (parent.width - parent.spacing) / 2
             layerId: "l2"
-            gradient: ({ "kind": "radial", "stops": [{ "pos": 0, "color": "#ff22c55e" }, { "pos": 1, "color": "#ff3b82f6" }] })
+            layer: ({ "id": "l2", "kind": "fill",
+                      "paint": { "kind": "gradient",
+                                 "gradient": { "kind": "radial",
+                                               "stops": [{ "pos": 0, "color": "#ff22c55e" },
+                                                         { "pos": 1, "color": "#ff3b82f6" }] } } })
         }
     }
 }

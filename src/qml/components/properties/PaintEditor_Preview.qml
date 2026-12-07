@@ -13,19 +13,21 @@ Item {
         PaintEditor {
             width: (parent.width - parent.spacing * 2) / 3
             layerId: "l1"
-            paint: ({ "kind": "solid", "color": "#ff3b82f6" })
+            layer: ({ "id": "l1", "kind": "fill", "paint": { "kind": "solid", "color": "#ff3b82f6" } })
         }
         PaintEditor {
             width: (parent.width - parent.spacing * 2) / 3
             layerId: "l2"
-            paint: ({ "kind": "gradient",
-                      "gradient": { "kind": "linear", "angle": 45,
-                                    "stops": [{ "pos": 0, "color": "#fff97316" }, { "pos": 1, "color": "#ffec4899" }] } })
+            layer: ({ "id": "l2", "kind": "fill",
+                      "paint": { "kind": "gradient",
+                                 "gradient": { "kind": "linear", "angle": 45,
+                                               "stops": [{ "pos": 0, "color": "#fff97316" },
+                                                         { "pos": 1, "color": "#ffec4899" }] } } })
         }
         PaintEditor {
             width: (parent.width - parent.spacing * 2) / 3
             layerId: "l3"
-            paint: ({ "kind": "texture", "texture": { "path": "" } })
+            layer: ({ "id": "l3", "kind": "fill", "paint": { "kind": "texture", "texture": { "path": "" } } })
         }
     }
 }

@@ -1,19 +1,20 @@
 import QtQuick
 import Drift
 // Gradient paint editor for one shading layer of a text or shape clip: a live preview bar,
-// draggable stop chips, a preset strip and the mapping controls. Stop drags stream through
-// previewSetStyleLayer and are closed as a single undo step; everything else commits directly.
+// draggable stop chips, a preset strip and the mapping controls. Every edit commits directly
+// through setStyleLayer.
 Column {
     id: root
 
     property string layerId: ""
-    property var gradient: ({})
+    property shadingLayerView layer
+    readonly property textGradientView gradient: layer.paint.gradient
     // The whole style, for the keyframe rows (their points live in styleData.keyframes).
     property var styleData: ({})
     // "text" or "shape": the keyframe prop prefix the clip's style answers to.
     property string keyPrefix: "text"
 
-    readonly property var stops: (gradient && gradient.stops) || []
+    readonly property var stops: gradient.stops
     readonly property var presets: EditorState.textGradientPresets()
     property bool presetsFavoritesOnly: false
     property int favoritesTick: 0
@@ -50,13 +51,14 @@ Column {
     function cloneStops(list) {
         return list.map(s => ({ "pos": Number(s.pos), "color": String(s.color) }))
     }
-    function commitGradient(patch) {
-        EditorState.setStyleLayer(EditorState.selectedTrack, EditorState.selectedClip, root.layerId,
-                                  { "paint": { "gradient": patch } })
-    }
-    function previewGradient(patch) {
-        EditorState.previewSetStyleLayer(EditorState.selectedTrack, EditorState.selectedClip, root.layerId,
-                                         { "paint": { "gradient": patch } })
+    function commitGradient(key, value) {
+        let layer = root.layer
+        let paint = layer.paint
+        let gradient = paint.gradient
+        gradient[key] = value
+        paint.gradient = gradient
+        layer.paint = paint
+        EditorState.setStyleLayer(EditorState.selectedTrack, EditorState.selectedClip, root.layerId, layer)
     }
     function toQtColor(hex) {
         const h = String(hex).replace("#", "")
@@ -95,14 +97,14 @@ Column {
             }
         }
         sorted.push({ "pos": at, "color": color })
-        root.commitGradient({ "stops": sorted })
+        root.commitGradient("stops", sorted)
     }
     function removeStop(index) {
         if (root.stops.length <= 2)
             return
         const next = root.cloneStops(root.stops)
         next.splice(index, 1)
-        root.commitGradient({ "stops": next })
+        root.commitGradient("stops", next)
     }
 
     GradientPreviewBar {
@@ -206,7 +208,7 @@ Column {
                 readonly property var kinds: ["linear", "radial", "sweep"]
                 model: [qsTr("Linear"), qsTr("Radial"), qsTr("Sweep")]
                 currentIndex: Math.max(0, kinds.indexOf(root.gradient.kind || "linear"))
-                onActivated: root.commitGradient({ "kind": kinds[currentIndex] })
+                onActivated: root.commitGradient("kind", kinds[currentIndex])
             }
         }
 
@@ -245,7 +247,7 @@ Column {
                 readonly property var spaces: ["block", "line", "word", "glyph", "accentRun"]
                 model: [qsTr("Block"), qsTr("Line"), qsTr("Word"), qsTr("Glyph"), qsTr("Accent run")]
                 currentIndex: Math.max(0, spaces.indexOf(root.gradient.space || "block"))
-                onActivated: root.commitGradient({ "space": spaces[currentIndex] })
+                onActivated: root.commitGradient("space", spaces[currentIndex])
             }
         }
 
@@ -289,7 +291,7 @@ Column {
                     when: !speedField.activeFocus
                     value: Number(root.gradient.offsetSpeed) || 0
                 }
-                onEdited: v => root.commitGradient({ "offsetSpeed": v })
+                onEdited: v => root.commitGradient("offsetSpeed", v)
             }
         }
 
@@ -308,13 +310,13 @@ Column {
                     text: qsTr("Repeat")
                     checked: root.gradient.repeat === true
                     tooltip: qsTr("Tile the gradient past its ends instead of clamping")
-                    onClicked: root.commitGradient({ "repeat": !(root.gradient.repeat === true) })
+                    onClicked: root.commitGradient("repeat", !(root.gradient.repeat === true))
                 }
                 ThemedToggleButton {
                     text: qsTr("OKLab")
                     checked: root.gradient.oklab === true
                     tooltip: qsTr("Blend stops in OKLab for even, muddy-free transitions")
-                    onClicked: root.commitGradient({ "oklab": !(root.gradient.oklab === true) })
+                    onClicked: root.commitGradient("oklab", !(root.gradient.oklab === true))
                 }
             }
         }
@@ -338,7 +340,7 @@ Column {
                 return
             const next = root.cloneStops(root.stops)
             next[targetIndex].color = toHex(selectedColor)
-            root.commitGradient({ "stops": next })
+            root.commitGradient("stops", next)
         }
     }
 }

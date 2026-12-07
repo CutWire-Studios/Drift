@@ -6,7 +6,7 @@ import Drift
 Column {
     id: row
 
-    property var layerData: ({})
+    property shadingLayerView layerData
     // The style map the layer belongs to; its `keyframes` feed the diamonds.
     property var styleData: ({})
     // "text" or "shape": the keyframe prop prefix the clip's style answers to.
@@ -49,8 +49,29 @@ Column {
     width: parent ? parent.width : 200
     spacing: 6
 
-    function setLayer(patch) {
-        EditorState.setStyleLayer(EditorState.selectedTrack, EditorState.selectedClip, row.layerId, patch)
+    function setLayer(key, value) {
+        let layer = row.layerData
+        layer[key] = value
+        EditorState.setStyleLayer(EditorState.selectedTrack, EditorState.selectedClip, row.layerId, layer)
+    }
+    function previewLayer(key, value) {
+        let layer = row.layerData
+        layer[key] = value
+        EditorState.previewSetStyleLayer(EditorState.selectedTrack, EditorState.selectedClip, row.layerId, layer)
+    }
+    function setLayerColor(value) {
+        let layer = row.layerData
+        let paint = layer.paint
+        paint.color = value
+        layer.paint = paint
+        EditorState.setStyleLayer(EditorState.selectedTrack, EditorState.selectedClip, row.layerId, layer)
+    }
+    function previewLayerColor(value) {
+        let layer = row.layerData
+        let paint = layer.paint
+        paint.color = value
+        layer.paint = paint
+        EditorState.previewSetStyleLayer(EditorState.selectedTrack, EditorState.selectedClip, row.layerId, layer)
     }
     function keyframes(field) {
         const name = "layer." + row.layerId + "." + field
@@ -100,7 +121,7 @@ Column {
                     model: row.blendLabels
                     sections: row.blendSections
                     currentIndex: Math.max(0, row.blendModes.indexOf(row.layerData.blend || "normal"))
-                    onActivated: row.setLayer({ "blend": row.blendModes[currentIndex] })
+                    onActivated: row.setLayer("blend", row.blendModes[currentIndex])
                 }
             }
         }
@@ -110,7 +131,7 @@ Column {
             text: qsTr("Knockout")
             checked: row.layerData.knockout === true
             tooltip: qsTr("Cut the text out of everything beneath it, such as a background box, instead of painting it")
-            onClicked: row.setLayer({ "knockout": row.layerData.knockout !== true })
+            onClicked: row.setLayer("knockout", row.layerData.knockout !== true)
         }
 
         // Fill and stroke carry a full paint; the back layers are colour only.
@@ -118,7 +139,7 @@ Column {
             width: parent.width - parent.leftPadding - parent.rightPadding
             visible: row.kind === "fill" || row.kind === "stroke"
             layerId: row.layerId
-            paint: row.paint
+            layer: row.layerData
             styleData: row.styleData
             keyPrefix: row.keyPrefix
         }
@@ -153,7 +174,7 @@ Column {
                     model: row.strokeAlignLabels
                     tooltip: qsTr("Centre the stroke on the outline, grow it outward, or keep it inside")
                     currentIndex: Math.max(0, row.strokeAligns.indexOf(row.layerData.strokeAlign || "outside"))
-                    onActivated: row.setLayer({ "strokeAlign": row.strokeAligns[currentIndex] })
+                    onActivated: row.setLayer("strokeAlign", row.strokeAligns[currentIndex])
                 }
             }
         }
@@ -177,7 +198,7 @@ Column {
                     width: parent.width
                     model: row.dashLabels
                     currentIndex: Math.max(0, row.dashes.indexOf(row.layerData.dash || "solid"))
-                    onActivated: row.setLayer({ "dash": row.dashes[currentIndex] })
+                    onActivated: row.setLayer("dash", row.dashes[currentIndex])
                 }
             }
 
@@ -212,7 +233,7 @@ Column {
                     model: row.joinLabels
                     tooltip: qsTr("How the stroke turns a corner: sharp, rounded or cut off")
                     currentIndex: Math.max(0, row.joins.indexOf(row.layerData.join || "round"))
-                    onActivated: row.setLayer({ "join": row.joins[currentIndex] })
+                    onActivated: row.setLayer("join", row.joins[currentIndex])
                 }
             }
 
@@ -230,7 +251,7 @@ Column {
                     model: row.capLabels
                     tooltip: qsTr("How the stroke ends on open paths and dashes: flat, rounded or squared off")
                     currentIndex: Math.max(0, row.caps.indexOf(row.layerData.cap || "round"))
-                    onActivated: row.setLayer({ "cap": row.caps[currentIndex] })
+                    onActivated: row.setLayer("cap", row.caps[currentIndex])
                 }
             }
         }
@@ -256,7 +277,7 @@ Column {
                     when: !miterLimitField.activeFocus
                     value: row.layerData.miterLimit === undefined ? 4 : Number(row.layerData.miterLimit)
                 }
-                onEdited: v => row.setLayer({ "miterLimit": Math.max(1, Math.min(100, v)) })
+                onEdited: v => row.setLayer("miterLimit", Math.max(1, Math.min(100, v)))
             }
         }
 
@@ -363,7 +384,7 @@ Column {
                     ThemedSwitch {
                         anchors.verticalCenter: parent.verticalCenter
                         checked: parent.boilFrames > 0
-                        onToggled: row.setLayer({ "sketchBoilFrames": checked ? 2 : 0 })
+                        onToggled: row.setLayer("sketchBoilFrames", checked ? 2 : 0)
                     }
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
@@ -386,7 +407,7 @@ Column {
                             when: !boilFramesField.activeFocus
                             value: parent.boilFrames || 2
                         }
-                        onEdited: v => row.setLayer({ "sketchBoilFrames": Math.max(1, Math.min(24, Math.round(v))) })
+                        onEdited: v => row.setLayer("sketchBoilFrames", Math.max(1, Math.min(24, Math.round(v))))
                     }
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
@@ -414,9 +435,8 @@ Column {
                 hex: row.paint.color || "#ff000000"
                 tooltip: qsTr("Choose the layer colour")
                 livePreview: true
-                onPreviewed: value => EditorState.previewSetStyleLayer(EditorState.selectedTrack, EditorState.selectedClip,
-                                                                       row.layerId, { "paint": { "color": value } })
-                onEdited: value => row.setLayer({ "paint": { "color": value } })
+                onPreviewed: value => row.previewLayerColor(value)
+                onEdited: value => row.setLayerColor(value)
             }
         }
 
@@ -487,7 +507,7 @@ Column {
                 model: [qsTr("Stacked"), qsTr("Long shadow")]
                 tooltip: qsTr("Stack darkening copies, or sweep one long shadow that can fade out")
                 currentIndex: row.longShadow ? 1 : 0
-                onActivated: row.setLayer({ "extrudeMode": currentIndex === 1 ? "long" : "extrude" })
+                onActivated: row.setLayer("extrudeMode", currentIndex === 1 ? "long" : "extrude")
             }
         }
 
@@ -528,7 +548,7 @@ Column {
                         when: !extrudeAngleField.activeFocus
                         value: Number(row.layerData.extrudeAngle) || 0
                     }
-                    onEdited: v => row.setLayer({ "extrudeAngle": v })
+                    onEdited: v => row.setLayer("extrudeAngle", v)
                 }
             }
         }
@@ -562,10 +582,9 @@ Column {
                 }
                 onMoved: {
                     if (pressed)
-                        EditorState.previewSetStyleLayer(EditorState.selectedTrack, EditorState.selectedClip,
-                                                        row.layerId, { "extrudeDarken": value })
+                        row.previewLayer("extrudeDarken", value)
                     else
-                        row.setLayer({ "extrudeDarken": value })
+                        row.setLayer("extrudeDarken", value)
                 }
                 onPressedChanged: {
                     if (pressed)
@@ -590,9 +609,8 @@ Column {
                 hex: row.layerData.extrudeColorEnd || row.paint.color || "#ff000000"
                 tooltip: qsTr("The colour the shadow ramps to at its tail; lower its alpha to fade out")
                 livePreview: true
-                onPreviewed: value => EditorState.previewSetStyleLayer(EditorState.selectedTrack, EditorState.selectedClip,
-                                                                       row.layerId, { "extrudeColorEnd": value })
-                onEdited: value => row.setLayer({ "extrudeColorEnd": value })
+                onPreviewed: value => row.previewLayer("extrudeColorEnd", value)
+                onEdited: value => row.setLayer("extrudeColorEnd", value)
             }
         }
 
@@ -620,10 +638,9 @@ Column {
                 }
                 onMoved: {
                     if (pressed)
-                        EditorState.previewSetStyleLayer(EditorState.selectedTrack, EditorState.selectedClip,
-                                                        row.layerId, { "extrudeFade": value })
+                        row.previewLayer("extrudeFade", value)
                     else
-                        row.setLayer({ "extrudeFade": value })
+                        row.setLayer("extrudeFade", value)
                 }
                 onPressedChanged: {
                     if (pressed)
