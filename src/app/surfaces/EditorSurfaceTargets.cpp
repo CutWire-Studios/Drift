@@ -120,22 +120,22 @@ void EditorSurfaceTargets::refreshStrips() const
     m_strips.clear();
     int videos = 0;
     int audios = 0;
-    const QVariantList tracks = m_app->tracks();
+    const QList<TrackView> tracks = m_app->tracks();
     for (int i = 0; i < tracks.size(); ++i) {
-        const QVariantMap t = tracks.at(i).toMap();
-        const QString type = t.value(QStringLiteral("type")).toString();
+        const TrackView &t = tracks.at(i);
+        const QString &type = t.type;
         if (type == QLatin1String("video"))
             ++videos;
         else if (type == QLatin1String("audio"))
             ++audios;
         else
             continue;
-        if (!t.value(QStringLiteral("hasAudio")).toBool())
+        if (!t.hasAudio)
             continue;
         const bool video = type == QLatin1String("video");
-        QString name = t.value(QStringLiteral("name")).toString();
+        QString name = t.name;
         if (name.isEmpty()) {
-            const int number = t.value(QStringLiteral("number")).toInt();
+            const int number = t.number;
             name = QLatin1String(video ? "V" : "A") + QString::number(number > 0 ? number : (video ? videos : audios));
         }
         m_strips.append({i, name});
@@ -250,10 +250,10 @@ QString EditorSurfaceTargets::idForProperty(const QString &key, double min, doub
     if (parts.size() < 3)
         return {};
     const int index = parts.at(1).toInt();
-    const QVariantList effects = m_app->selectedClipEffects();
+    const QList<EffectView> effects = m_app->selectedClipEffects();
     if (index < 0 || index >= effects.size())
         return {};
-    const QString catalogId = effects.at(index).toMap().value(QStringLiteral("catalogId")).toString();
+    const QString catalogId = effects.at(index).catalogId;
     if (catalogId.isEmpty())
         return {};
     return QStringLiteral("effect:") + catalogId + QLatin1Char(':') + parts.mid(2).join(QLatin1Char('.'))
@@ -267,9 +267,9 @@ bool EditorSurfaceTargets::selectionValid() const
 
 bool EditorSurfaceTargets::resolveEffectKey(const QString &catalogId, const QString &param, QString *propKey) const
 {
-    const QVariantList effects = m_app->selectedClipEffects();
+    const QList<EffectView> effects = m_app->selectedClipEffects();
     for (int i = 0; i < effects.size(); ++i) {
-        if (effects.at(i).toMap().value(QStringLiteral("catalogId")).toString() == catalogId) {
+        if (effects.at(i).catalogId == catalogId) {
             *propKey = QStringLiteral("fx.%1.%2").arg(i).arg(param);
             return true;
         }
@@ -334,11 +334,11 @@ bool EditorSurfaceTargets::trigger(const QString &id)
             const int track = stripTrack(parts.at(2).toInt());
             if (track < 0)
                 return true;
-            const QVariantMap t = m_app->tracks().at(track).toMap();
+            const TrackView t = m_app->tracks().at(track);
             if (parts.at(1) == QLatin1String("mute"))
-                m_app->setTrackMuted(track, !t.value(QStringLiteral("muted")).toBool());
+                m_app->setTrackMuted(track, !t.muted);
             else if (parts.at(1) == QLatin1String("solo"))
-                m_app->setTrackSolo(track, !t.value(QStringLiteral("solo")).toBool());
+                m_app->setTrackSolo(track, !t.solo);
             return true;
         }
     }
@@ -406,12 +406,12 @@ void EditorSurfaceTargets::setAbsolute(const QString &id, double n)
     }
     if (id.startsWith(QLatin1String("color."))) {
         ColorController *color = m_app->color();
-        if (!color || !color->target().value(QStringLiteral("hasTarget")).toBool())
+        if (!color || !color->target().hasTarget)
             return;
         const QStringList p = id.split(QLatin1Char('.'));
         if (beginGesture(QStringLiteral("color"), [color] { color->commitEdit(); }))
             color->beginEdit(tr("Adjust with control surface"));
-        const QVariantMap params = color->target().value(QStringLiteral("params")).toMap();
+        const ColorTarget target = color->target();
         if (p.size() == 2) {
             for (const ColorSpec &s : kColorSliders) {
                 if (p.at(1) == QLatin1String(s.id))
@@ -424,7 +424,7 @@ void EditorSurfaceTargets::setAbsolute(const QString &id, double n)
             color->setParam(p.at(1) + QStringLiteral("Luma"), v);
             return;
         }
-        const QVariantList vec = params.value(p.at(1)).toList();
+        const QVariantList vec = target.param(p.at(1)).toList();
         double x = vec.size() > 0 ? vec.at(0).toDouble() : 0.0;
         double y = vec.size() > 1 ? vec.at(1).toDouble() : 0.0;
         (p.at(2) == QLatin1String("x") ? x : y) = v;
@@ -501,7 +501,7 @@ double EditorSurfaceTargets::current(const QString &id) const
         if (p.at(1) == QLatin1String("pan"))
             return (m_app->trackPan(track) + 1.0) / 2.0;
         if (p.at(1) == QLatin1String("mute"))
-            return m_app->tracks().at(track).toMap().value(QStringLiteral("muted")).toBool() ? 1.0 : 0.0;
+            return m_app->tracks().at(track).muted ? 1.0 : 0.0;
         if (p.at(1) == QLatin1String("solo"))
             return m_app->trackSolo(track) ? 1.0 : 0.0;
         return kNan;
@@ -530,21 +530,20 @@ double EditorSurfaceTargets::current(const QString &id) const
             return kNan;
     } else if (id.startsWith(QLatin1String("color."))) {
         ColorController *color = m_app->color();
-        const QVariantMap target = color ? color->target() : QVariantMap();
-        if (!target.value(QStringLiteral("hasTarget")).toBool())
+        const ColorTarget target = color ? color->target() : ColorTarget();
+        if (!target.hasTarget)
             return kNan;
-        const QVariantMap params = target.value(QStringLiteral("params")).toMap();
         const QStringList p = id.split(QLatin1Char('.'));
         if (p.size() == 2) {
             for (const ColorSpec &s : kColorSliders) {
                 if (p.at(1) == QLatin1String(s.id))
-                    return std::clamp((params.value(p.at(1)).toDouble() - s.min) / (s.max - s.min), 0.0, 1.0);
+                    return std::clamp((target.param(p.at(1)).toDouble() - s.min) / (s.max - s.min), 0.0, 1.0);
             }
             return kNan;
         }
         if (p.at(2) == QLatin1String("luma"))
-            return (params.value(p.at(1) + QStringLiteral("Luma")).toDouble() + 1.0) / 2.0;
-        const QVariantList vec = params.value(p.at(1)).toList();
+            return (target.param(p.at(1) + QStringLiteral("Luma")).toDouble() + 1.0) / 2.0;
+        const QVariantList vec = target.param(p.at(1)).toList();
         const int axis = p.at(2) == QLatin1String("x") ? 0 : 1;
         return ((axis < vec.size() ? vec.at(axis).toDouble() : 0.0) + 1.0) / 2.0;
     } else {
@@ -556,12 +555,12 @@ double EditorSurfaceTargets::current(const QString &id) const
                                           m_app->playheadSeconds(), kNan);
     if (key.startsWith(QLatin1String("fx.")) && std::isnan(value)) {
         const QStringList kp = key.split(QLatin1Char('.'));
-        const QVariantList effects = m_app->selectedClipEffects();
+        const QList<EffectView> effects = m_app->selectedClipEffects();
         const int index = kp.at(1).toInt();
         if (index >= 0 && index < effects.size()) {
-            for (const QVariant &pv : effects.at(index).toMap().value(QStringLiteral("params")).toList()) {
-                if (pv.toMap().value(QStringLiteral("key")).toString() == kp.mid(2).join(QLatin1Char('.')))
-                    value = pv.toMap().value(QStringLiteral("value")).toDouble();
+            for (const EffectParamRow &param : effects.at(index).params) {
+                if (param.key == kp.mid(2).join(QLatin1Char('.')))
+                    value = param.value.toDouble();
             }
         }
     }

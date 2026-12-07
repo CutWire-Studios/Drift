@@ -33,14 +33,6 @@ double dist2(const QPointF &a, const QPointF &b)
     return d.x() * d.x() + d.y() * d.y();
 }
 
-QVariantList numbers(std::initializer_list<double> v)
-{
-    QVariantList out;
-    for (double d : v)
-        out.append(d);
-    return out;
-}
-
 } // namespace
 
 CurveGraphModel::CurveGraphModel(QObject *parent) : QObject(parent) {}
@@ -138,11 +130,11 @@ void CurveGraphModel::setupCubic(bool unitRange)
     m_deleteOff = false;
     m_hue = false;
     m_entryUnit = QString();
-    m_snapX = numbers({0, 0.25, 0.5, 0.75, 1});
-    m_snapY = numbers({0, 0.25, 0.5, 0.75, 1});
-    m_gridXList = numbers({0.25, 0.5, 0.75});
-    m_gridYList = unitRange ? numbers({0.25, 0.5, 0.75}) : numbers({0, 0.25, 0.5, 0.75, 1});
-    m_emphasisYList = numbers({0, 1});
+    m_snapX = {0, 0.25, 0.5, 0.75, 1};
+    m_snapY = {0, 0.25, 0.5, 0.75, 1};
+    m_gridX = {0.25, 0.5, 0.75};
+    m_gridY = unitRange ? QList<double>({0.25, 0.5, 0.75}) : QList<double>({0, 0.25, 0.5, 0.75, 1});
+    m_emphasisY = {0, 1};
     m_gridLabelSuffix.clear();
     setCubic({1.0 / 3.0, 1.0 / 3.0, 2.0 / 3.0, 2.0 / 3.0});
     resetView();
@@ -166,11 +158,11 @@ void CurveGraphModel::setupPolyline()
     m_deleteOff = false;
     m_hue = false;
     m_entryUnit = QString();
-    m_snapX = numbers({0, 0.25, 0.5, 0.75, 1});
-    m_snapY = numbers({0, 0.25, 0.5, 0.75, 1});
-    m_gridXList = numbers({0.25, 0.5, 0.75});
-    m_gridYList = numbers({0.25, 0.5, 0.75});
-    m_emphasisYList = {};
+    m_snapX = {0, 0.25, 0.5, 0.75, 1};
+    m_snapY = {0, 0.25, 0.5, 0.75, 1};
+    m_gridX = {0.25, 0.5, 0.75};
+    m_gridY = {0.25, 0.5, 0.75};
+    m_emphasisY = {};
     m_gridLabelSuffix.clear();
     m_points = {GraphPoint{0, 0}, GraphPoint{1, 1}};
     applyLocks();
@@ -195,11 +187,11 @@ void CurveGraphModel::setupSpeed(double minSpeed, double maxSpeed)
     m_deleteOff = false;
     m_hue = false;
     m_entryUnit = QStringLiteral("×");
-    m_snapX = numbers({0, 0.25, 0.5, 0.75, 1});
-    m_snapY = numbers({0.1, 0.5, 1, 2, 5, 10, 25, 100});
-    m_gridXList = {};
-    m_gridYList = numbers({0.1, 0.5, 1, 2, 5, 10, 25, 100});
-    m_emphasisYList = numbers({1});
+    m_snapX = {0, 0.25, 0.5, 0.75, 1};
+    m_snapY = {0.1, 0.5, 1, 2, 5, 10, 25, 100};
+    m_gridX = {};
+    m_gridY = {0.1, 0.5, 1, 2, 5, 10, 25, 100};
+    m_emphasisY = {1};
     m_gridLabelSuffix = QStringLiteral("×");
     m_points = {GraphPoint{0, 1}, GraphPoint{1, 1}};
     applyLocks();
@@ -226,10 +218,10 @@ void CurveGraphModel::setupColor(bool hue, std::function<double(double)> eval)
     m_eval = std::move(eval);
     m_entryUnit = QStringLiteral("/255");
     m_snapX = {};
-    m_snapY = numbers({0, 1});
-    m_gridXList = {};
-    m_gridYList = {};
-    m_emphasisYList = {};
+    m_snapY = {0, 1};
+    m_gridX = {};
+    m_gridY = {};
+    m_emphasisY = {};
     m_gridLabelSuffix.clear();
     m_points = {GraphPoint{0, hue ? 0.5 : 0.0}, GraphPoint{1, hue ? 0.5 : 1.0}};
     applyLocks();
@@ -250,9 +242,9 @@ void CurveGraphModel::setupSamples()
     m_marqueeOk = false;
     m_deleteOff = false;
     m_points.clear();
-    m_gridXList = numbers({0.25, 0.5, 0.75});
-    m_gridYList = numbers({0, 0.25, 0.5, 0.75, 1});
-    m_emphasisYList = numbers({0, 1});
+    m_gridX = {0.25, 0.5, 0.75};
+    m_gridY = {0, 0.25, 0.5, 0.75, 1};
+    m_emphasisY = {0, 1};
     m_gridLabelSuffix.clear();
     resetView();
     emit setupChanged();
@@ -270,69 +262,62 @@ void CurveGraphModel::applyLocks()
     }
 }
 
-void CurveGraphModel::setCubic(const QVariantList &h)
+void CurveGraphModel::setCubic(const QList<double> &h)
 {
     if (dragging() || h.size() < 4)
         return;
     GraphPoint a;
     a.x = 0.0;
     a.y = 0.0;
-    a.t.outDx = h[0].toDouble();
-    a.t.outDy = h[1].toDouble();
+    a.t.outDx = h[0];
+    a.t.outDy = h[1];
     GraphPoint b;
     b.x = 1.0;
     b.y = 1.0;
-    b.t.inDx = h[2].toDouble() - 1.0;
-    b.t.inDy = h[3].toDouble() - 1.0;
+    b.t.inDx = h[2] - 1.0;
+    b.t.inDy = h[3] - 1.0;
     const QList<GraphPoint> next{a, b};
     m_points = next;
     applyLocks();
     bump();
 }
 
-QVariantList CurveGraphModel::cubic() const
+QList<double> CurveGraphModel::cubic() const
 {
     if (m_points.size() < 2)
-        return numbers({0.42, 0, 0.58, 1});
+        return {0.42, 0, 0.58, 1};
     const GraphPoint &a = m_points[0];
     const GraphPoint &b = m_points[1];
-    return numbers({a.t.outDx, a.t.outDy, 1.0 + b.t.inDx, 1.0 + b.t.inDy});
+    return {a.t.outDx, a.t.outDy, 1.0 + b.t.inDx, 1.0 + b.t.inDy};
 }
 
-void CurveGraphModel::setPoints(const QVariantList &list)
+void CurveGraphModel::setPoints(const QList<CurveGraphPoint> &list)
 {
     if (dragging())
         return;
     QList<GraphPoint> next;
-    for (const QVariant &v : list) {
-        const QVariantMap m = v.toMap();
+    next.reserve(list.size());
+    for (const CurveGraphPoint &v : list) {
         GraphPoint p;
-        p.x = m.value(QStringLiteral("x")).toDouble();
-        p.y = m.value(QStringLiteral("y")).toDouble();
-        p.t.inDx = m.value(QStringLiteral("inDx")).toDouble();
-        p.t.inDy = m.value(QStringLiteral("inDy")).toDouble();
-        p.t.outDx = m.value(QStringLiteral("outDx")).toDouble();
-        p.t.outDy = m.value(QStringLiteral("outDy")).toDouble();
-        p.smooth = m.value(QStringLiteral("smooth")).toBool();
-        p.tag = m.value(QStringLiteral("tag")).toString();
+        p.x = v.x;
+        p.y = v.y;
+        p.t.inDx = v.inDx;
+        p.t.inDy = v.inDy;
+        p.t.outDx = v.outDx;
+        p.t.outDy = v.outDy;
+        p.smooth = v.smooth;
+        p.tag = v.tag;
         next.append(p);
     }
     setGraphPoints(next);
 }
 
-QVariantList CurveGraphModel::points() const
+QList<CurveGraphPoint> CurveGraphModel::points() const
 {
-    QVariantList out;
-    for (const GraphPoint &p : m_points) {
-        out.append(QVariantMap{{QStringLiteral("x"), p.x},
-                               {QStringLiteral("y"), p.y},
-                               {QStringLiteral("inDx"), p.t.inDx},
-                               {QStringLiteral("inDy"), p.t.inDy},
-                               {QStringLiteral("outDx"), p.t.outDx},
-                               {QStringLiteral("outDy"), p.t.outDy},
-                               {QStringLiteral("smooth"), p.smooth},
-                               {QStringLiteral("tag"), p.tag}});
-    }
+    QList<CurveGraphPoint> out;
+    out.reserve(m_points.size());
+    for (const GraphPoint &p : m_points)
+        out.append(CurveGraphPoint{p.x, p.y, p.t.inDx, p.t.inDy, p.t.outDx, p.t.outDy, p.smooth, p.tag});
     return out;
 }
 
@@ -350,14 +335,9 @@ void CurveGraphModel::setGraphPoints(const QList<GraphPoint> &points)
     bump();
 }
 
-void CurveGraphModel::setSamples(const QVariantList &samples)
+void CurveGraphModel::setSamples(const QList<QPointF> &samples)
 {
-    QList<QPointF> next;
-    for (const QVariant &v : samples) {
-        const QVariantMap m = v.toMap();
-        next.append({m.value(QStringLiteral("x")).toDouble(), m.value(QStringLiteral("y")).toDouble()});
-    }
-    m_samples = next;
+    m_samples = samples;
     bump();
 }
 
@@ -588,23 +568,16 @@ QList<QPointF> CurveGraphModel::fillPath() const
     return out;
 }
 
-QVariantMap CurveGraphModel::knobAt(const QString &kind, int index, bool out, const QPointF &px, bool selected,
-                                    bool smooth, bool fixed) const
+CurveGraphKnob CurveGraphModel::knobAt(const QString &kind, int index, bool out, const QPointF &px, bool selected,
+                                       bool smooth, bool fixed) const
 {
-    return {{QStringLiteral("kind"), kind},
-            {QStringLiteral("index"), index},
-            {QStringLiteral("out"), out},
-            {QStringLiteral("x"), px.x()},
-            {QStringLiteral("y"), px.y()},
-            {QStringLiteral("selected"), selected},
-            {QStringLiteral("smooth"), smooth},
-            {QStringLiteral("hot"), index == m_hover && kind != QLatin1String("anchor")},
-            {QStringLiteral("fixed"), fixed}};
+    return {kind, index, out, px.x(), px.y(), selected, smooth, index == m_hover && kind != QLatin1String("anchor"),
+            fixed};
 }
 
-QVariantList CurveGraphModel::knobs() const
+QList<CurveGraphKnob> CurveGraphModel::knobs() const
 {
-    QVariantList out;
+    QList<CurveGraphKnob> out;
     for (int i = 0; i < m_points.size(); ++i) {
         const GraphPoint &p = m_points[i];
         const QPointF px = toPx(p.x, p.y);
@@ -628,9 +601,9 @@ QVariantList CurveGraphModel::knobs() const
     return out;
 }
 
-QVariantList CurveGraphModel::arms() const
+QList<CurveGraphArm> CurveGraphModel::arms() const
 {
-    QVariantList out;
+    QList<CurveGraphArm> out;
     for (int i = 0; i < m_points.size(); ++i) {
         if (!handlesShown(i))
             continue;
@@ -638,42 +611,30 @@ QVariantList CurveGraphModel::arms() const
         for (const bool o : {false, true}) {
             if (!handleActive(i, o))
                 continue;
-            out.append(QVariant::fromValue(QVariantList{a, handlePos(i, o)}));
+            out.append(CurveGraphArm{a, handlePos(i, o)});
         }
     }
     return out;
 }
 
-QVariantList CurveGraphModel::gridLines() const
+QList<CurveGraphGridLine> CurveGraphModel::gridLines() const
 {
-    QVariantList out;
+    QList<CurveGraphGridLine> out;
     const auto fmt = [this](double v) {
         return m_gridLabelSuffix.isEmpty() ? QString() : QString::number(v) + m_gridLabelSuffix;
     };
-    for (const QVariant &v : m_gridXList) {
-        const double x = v.toDouble();
+    for (const double x : m_gridX) {
         if (x < m_vx0 - 1e-9 || x > m_vx1 + 1e-9)
             continue;
         const double px = toPx(x, m_yMin).x();
-        out.append(QVariantMap{{QStringLiteral("x1"), px},
-                               {QStringLiteral("y1"), m_plot.top()},
-                               {QStringLiteral("x2"), px},
-                               {QStringLiteral("y2"), m_plot.bottom()},
-                               {QStringLiteral("label"), QString()},
-                               {QStringLiteral("emphasis"), false}});
+        out.append(CurveGraphGridLine{px, m_plot.top(), px, m_plot.bottom(), QString(), false});
     }
-    for (const QVariant &v : m_gridYList) {
-        const double y = v.toDouble();
+    for (const double y : m_gridY) {
         const double u = yToU(y);
         if (u < m_vu0 - 1e-9 || u > m_vu1 + 1e-9)
             continue;
         const double py = toPx(m_xMin, y).y();
-        out.append(QVariantMap{{QStringLiteral("x1"), m_plot.left()},
-                               {QStringLiteral("y1"), py},
-                               {QStringLiteral("x2"), m_plot.right()},
-                               {QStringLiteral("y2"), py},
-                               {QStringLiteral("label"), fmt(y)},
-                               {QStringLiteral("emphasis"), m_emphasisYList.contains(y)}});
+        out.append(CurveGraphGridLine{m_plot.left(), py, m_plot.right(), py, fmt(y), m_emphasisY.contains(y)});
     }
     return out;
 }
@@ -1015,10 +976,7 @@ void CurveGraphModel::snapValue(double &x, double &y, bool lockX, bool lockY, bo
     if (noSnap || !m_snap)
         return;
     if (!lockX && !m_snapX.isEmpty()) {
-        QList<double> targets;
-        for (const QVariant &v : m_snapX)
-            targets.append(v.toDouble());
-        const AxisHit hit = snapAxis({x}, targets, toleranceInUnits(m_plot.width() / xSpan()));
+        const AxisHit hit = snapAxis({x}, m_snapX, toleranceInUnits(m_plot.width() / xSpan()));
         if (hit.snapped) {
             x = hit.target;
             m_guideX = toPx(x, m_yMin).x();
@@ -1026,8 +984,8 @@ void CurveGraphModel::snapValue(double &x, double &y, bool lockX, bool lockY, bo
     }
     if (!lockY && !m_snapY.isEmpty()) {
         QList<double> targets;
-        for (const QVariant &v : m_snapY)
-            targets.append(yToU(v.toDouble()));
+        for (const double v : m_snapY)
+            targets.append(yToU(v));
         const AxisHit hit = snapAxis({yToU(y)}, targets, toleranceInUnits(m_plot.height() / uSpan()));
         if (hit.snapped) {
             y = uToY(hit.target);

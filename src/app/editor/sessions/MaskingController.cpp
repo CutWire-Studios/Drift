@@ -135,18 +135,6 @@ bool canBecomeSequenceMask(const drift::Clip &clip)
     return false;
 }
 
-QVector<QPointF> verticesFrom(const QVariantList &points)
-{
-    QVector<QPointF> vertices;
-    vertices.reserve(points.size());
-    for (const QVariant &point : points) {
-        const QVariantMap map = point.toMap();
-        vertices.append(QPointF(map.value(QStringLiteral("x")).toDouble(),
-                                map.value(QStringLiteral("y")).toDouble()));
-    }
-    return vertices;
-}
-
 // The closed loops of a stroke worth filling, in the pixels of a matte `matteWidth` wide.
 QVector<QVector<QPointF>> strokeLoops(const BrushPreviewStroke &stroke, const QVector<QPointF> &pixels, int matteWidth)
 {
@@ -175,12 +163,9 @@ const QStringList kMaskKeys{QStringLiteral("name"), QStringLiteral("op"), QStrin
                             QStringLiteral("roundness"),
                             QStringLiteral("mediaChannel"), QStringLiteral("lockAspect")};
 
-QVariantMap targetMap(const QString &kind, int trackIndex, int clipIndex, const QString &name)
+MaskTargetView targetView(const QString &kind, int trackIndex, int clipIndex, const QString &name)
 {
-    return QVariantMap{{QStringLiteral("kind"), kind},
-                       {QStringLiteral("track"), trackIndex},
-                       {QStringLiteral("clip"), clipIndex},
-                       {QStringLiteral("name"), name}};
+    return MaskTargetView{kind, trackIndex, clipIndex, name};
 }
 
 } // namespace
@@ -354,17 +339,13 @@ QString MaskingController::brushPreset() const
     return {};
 }
 
-QVariantList MaskingController::brushPresets() const
+QList<BrushPresetView> MaskingController::brushPresets() const
 {
     const QStringList names = {tr("Hard"), tr("Soft"), tr("Detail")};
-    QVariantList out;
+    QList<BrushPresetView> out;
     int i = 0;
-    for (const BrushPreset &p : kBrushPresets) {
-        out.append(QVariantMap{{QStringLiteral("id"), QString::fromLatin1(p.id)},
-                               {QStringLiteral("name"), names.at(i++)},
-                               {QStringLiteral("size"), p.size},
-                               {QStringLiteral("hardness"), p.hardness}});
-    }
+    for (const BrushPreset &p : kBrushPresets)
+        out.append(BrushPresetView{QString::fromLatin1(p.id), names.at(i++), p.size, p.hardness});
     return out;
 }
 
@@ -557,15 +538,12 @@ void MaskingController::convertClipToMask(int trackIndex, int clipIndex)
     m_app->selectClipById(addedId);
 }
 
-QList<QPair<int, int>> MaskingController::sequenceMaskSources(const QVariantList &clipRefs) const
+QList<QPair<int, int>> MaskingController::sequenceMaskSources(const QList<ClipRefView> &clipRefs) const
 {
     const drift::Project &project = m_app->m_project;
     QList<QPair<int, int>> pairs;
-    for (const QVariant &ref : clipRefs) {
-        const QVariantMap map = ref.toMap();
-        pairs.append(qMakePair(map.value(QStringLiteral("track"), -1).toInt(),
-                               map.value(QStringLiteral("clip"), -1).toInt()));
-    }
+    for (const ClipRefView &ref : clipRefs)
+        pairs.append(qMakePair(ref.track, ref.clip));
     if (clipRefs.isEmpty()) {
         pairs = m_app->m_selection;
         if (pairs.isEmpty() && m_app->m_selectedTrack >= 0 && m_app->m_selectedClip >= 0)
@@ -585,7 +563,7 @@ QList<QPair<int, int>> MaskingController::sequenceMaskSources(const QVariantList
     return valid;
 }
 
-bool MaskingController::canConvertClipsToSequenceMask(const QVariantList &clipRefs) const
+bool MaskingController::canConvertClipsToSequenceMask(const QList<ClipRefView> &clipRefs) const
 {
     const drift::Project &project = m_app->m_project;
     if (!project.activeSequenceId().isEmpty())
@@ -599,7 +577,7 @@ bool MaskingController::canConvertClipsToSequenceMask(const QVariantList &clipRe
     return trackBelow(project, lowest) >= 0;
 }
 
-bool MaskingController::convertClipsToSequenceMask(const QVariantList &clipRefs)
+bool MaskingController::convertClipsToSequenceMask(const QList<ClipRefView> &clipRefs)
 {
     if (!canConvertClipsToSequenceMask(clipRefs))
         return false;
@@ -778,81 +756,80 @@ QString MaskingController::moveMaskToEffectLayer(const QString &maskAdjustmentId
     return layerId;
 }
 
-QVariantMap MaskingController::maskTarget() const
+MaskTargetView MaskingController::maskTarget() const
 {
     const drift::Project &project = m_app->m_project;
     const int trackIndex = m_app->m_selectedTrack;
     const int clipIndex = m_app->m_selectedClip;
     if (!m_app->isValidClipIndex(trackIndex, clipIndex))
-        return targetMap(QStringLiteral("none"), -1, -1, {});
+        return targetView(QStringLiteral("none"), -1, -1, {});
 
     const drift::Track &track = project.tracks().at(trackIndex);
     const drift::Clip &clip = track.clips.at(clipIndex);
     if (clip.type != drift::ClipType::Adjustment) {
         if (track.type != drift::TrackType::Video)
-            return targetMap(QStringLiteral("none"), -1, -1, {});
-        return targetMap(QStringLiteral("clip"), trackIndex, clipIndex, clip.name);
+            return targetView(QStringLiteral("none"), -1, -1, {});
+        return targetView(QStringLiteral("clip"), trackIndex, clipIndex, clip.name);
     }
 
     if (track.isAdjustmentLane()) {
         if (clip.adjustmentKind != drift::AdjustmentKind::Mask)
-            return targetMap(QStringLiteral("none"), -1, -1, {});
+            return targetView(QStringLiteral("none"), -1, -1, {});
         const int parent = drift::adjustmentLaneParentIndex(project, trackIndex);
         if (parent < 0)
-            return targetMap(QStringLiteral("none"), -1, -1, {});
+            return targetView(QStringLiteral("none"), -1, -1, {});
         const drift::Track &host = project.tracks().at(parent);
         if (!clip.linkedClipId.isEmpty()) {
             for (int c = 0; c < host.clips.size(); ++c) {
                 if (host.clips.at(c).id == clip.linkedClipId)
-                    return targetMap(QStringLiteral("clip"), parent, c, host.clips.at(c).name);
+                    return targetView(QStringLiteral("clip"), parent, c, host.clips.at(c).name);
             }
-            return targetMap(QStringLiteral("none"), -1, -1, {});
+            return targetView(QStringLiteral("none"), -1, -1, {});
         }
         for (int c = 0; c < host.clips.size(); ++c) {
             const drift::Clip &media = host.clips.at(c);
             if (media.type != drift::ClipType::Adjustment && media.containsTime(m_app->m_playheadUs))
-                return targetMap(QStringLiteral("clip"), parent, c, media.name);
+                return targetView(QStringLiteral("clip"), parent, c, media.name);
         }
-        return targetMap(QStringLiteral("none"), -1, -1, {});
+        return targetView(QStringLiteral("none"), -1, -1, {});
     }
 
     if (clip.adjustmentKind != drift::AdjustmentKind::Mask
         && clip.adjustmentKind != drift::AdjustmentKind::VideoEffects) {
-        return targetMap(QStringLiteral("none"), -1, -1, {});
+        return targetView(QStringLiteral("none"), -1, -1, {});
     }
-    return targetMap(QStringLiteral("adjustment"), trackIndex, clipIndex, maskLabel(clip.mask));
+    return targetView(QStringLiteral("adjustment"), trackIndex, clipIndex, maskLabel(clip.mask));
 }
 
-QVariantList MaskingController::maskStack(int trackIndex, int clipIndex) const
+QList<MaskStackRowView> MaskingController::maskStack(int trackIndex, int clipIndex) const
 {
     const drift::Project &project = m_app->m_project;
-    QVariantList out;
+    QList<MaskStackRowView> out;
     if (!m_app->isValidClipIndex(trackIndex, clipIndex))
         return out;
     const drift::Clip &target = project.tracks().at(trackIndex).clips.at(clipIndex);
 
     const auto entry = [this](const drift::Clip &adjustment, int t, int c, bool pinned) {
         const drift::Mask &mask = adjustment.mask;
-        const bool selected = t == m_app->m_selectedTrack && c == m_app->m_selectedClip;
-        return QVariantMap{
-            {QStringLiteral("track"), t},
-            {QStringLiteral("clip"), c},
-            {QStringLiteral("id"), adjustment.id},
-            {QStringLiteral("name"), maskLabel(mask)},
-            {QStringLiteral("shape"), drift::maskShapeToString(mask.shape)},
-            {QStringLiteral("op"), drift::maskOpToString(mask.op)},
-            {QStringLiteral("invert"), mask.invert},
-            {QStringLiteral("enabled"), mask.enabled},
-            {QStringLiteral("feather"), mask.feather},
-            {QStringLiteral("roundness"), mask.roundness},
-            {QStringLiteral("mediaChannel"), drift::maskMediaChannelToString(mask.mediaChannel)},
-            {QStringLiteral("isMedia"), mask.isMedia()},
-            {QStringLiteral("mediaSource"), mediaSourceKind(mask)},
-            {QStringLiteral("pinned"), pinned},
-            {QStringLiteral("pathAnimated"), !mask.pathKeys.isEmpty()},
-            {QStringLiteral("pathKeyCount"), int(mask.pathKeys.size())},
-            {QStringLiteral("selected"), selected},
-        };
+        MaskStackRowView row;
+        row.track = t;
+        row.clip = c;
+        row.id = adjustment.id;
+        row.name = maskLabel(mask);
+        row.shape = drift::maskShapeToString(mask.shape);
+        row.op = drift::maskOpToString(mask.op);
+        row.invert = mask.invert;
+        row.enabled = mask.enabled;
+        row.feather = mask.feather;
+        row.roundness = mask.roundness;
+        row.mediaChannel = drift::maskMediaChannelToString(mask.mediaChannel);
+        row.isMedia = mask.isMedia();
+        row.mediaSource = mediaSourceKind(mask);
+        row.pinned = pinned;
+        row.pathAnimated = !mask.pathKeys.isEmpty();
+        row.pathKeyCount = int(mask.pathKeys.size());
+        row.selected = t == m_app->m_selectedTrack && c == m_app->m_selectedClip;
+        return row;
     };
 
     if (target.type != drift::ClipType::Adjustment) {
@@ -911,13 +888,13 @@ void MaskingController::addShapeMask(int trackIndex, int clipIndex, const QStrin
     m_app->selectClipById(addedId);
 }
 
-void MaskingController::brushStroke(int trackIndex, int clipIndex, const QVariantList &points, bool erase)
+void MaskingController::brushStroke(int trackIndex, int clipIndex, const QList<QPointF> &points, bool erase)
 {
     if (!isBrushTarget(trackIndex, clipIndex) || points.isEmpty())
         return;
 
     BrushPreviewStroke stroke;
-    stroke.points = verticesFrom(points);
+    stroke.points = points;
     stroke.pressures = QVector<double>(stroke.points.size(), 1.0);
     stroke.erase = erase;
     stroke.size = m_brushSize;
@@ -1323,17 +1300,16 @@ void MaskingController::applyCover(int trackIndex, int clipIndex,
     commitBrushMatte(trackIndex, clipIndex, image, undoText);
 }
 
-bool MaskingController::fillOutline(const QString &clipId, const QVariantList &points, bool erase,
+bool MaskingController::fillOutline(const QString &clipId, const QList<QPointF> &points, bool erase,
                                     const QString &undoText)
 {
     int t = -1;
     int c = -1;
-    const QVector<QPointF> outline = verticesFrom(points);
-    if (outline.size() < 3 || !findBrushTarget(clipId, &t, &c))
+    if (points.size() < 3 || !findBrushTarget(clipId, &t, &c))
         return false;
-    applyCover(t, c, [&outline](const QSize &size) {
+    applyCover(t, c, [&points](const QSize &size) {
         QVector<QPointF> pixels;
-        for (const QPointF &p : outline)
+        for (const QPointF &p : points)
             pixels.append(QPointF(p.x() * size.width(), p.y() * size.height()));
         QImage cover(size, QImage::Format_Grayscale8);
         cover.fill(0);
@@ -1343,12 +1319,12 @@ bool MaskingController::fillOutline(const QString &clipId, const QVariantList &p
     return true;
 }
 
-bool MaskingController::lassoFill(const QString &clipId, const QVariantList &points, bool erase)
+bool MaskingController::lassoFill(const QString &clipId, const QList<QPointF> &points, bool erase)
 {
     return fillOutline(clipId, points, erase, tr("Lasso selection"));
 }
 
-bool MaskingController::scissorsFill(const QString &clipId, const QVariantList &points, bool erase)
+bool MaskingController::scissorsFill(const QString &clipId, const QList<QPointF> &points, bool erase)
 {
     return fillOutline(clipId, points, erase, tr("Scissors selection"));
 }
@@ -1421,19 +1397,17 @@ QPointF MaskingController::scissorsSnap(double x, double y) const
     return QPointF(snapped.x() / double(size.width()), snapped.y() / double(size.height()));
 }
 
-QVariantList MaskingController::scissorsPath(double x0, double y0, double x1, double y1) const
+QList<QPointF> MaskingController::scissorsPath(double x0, double y0, double x1, double y1) const
 {
-    QVariantList result;
+    QList<QPointF> result;
     if (m_edgeMap.isNull())
         return result;
     const QSize size = m_edgeMap.size();
     const QVector<QPoint> path = m_edgeMap.path(QPoint(qRound(x0 * size.width()), qRound(y0 * size.height())),
                                                 QPoint(qRound(x1 * size.width()), qRound(y1 * size.height())));
     result.reserve(path.size());
-    for (const QPoint &p : path) {
-        result.append(QVariantMap{{QStringLiteral("x"), p.x() / double(size.width())},
-                                  {QStringLiteral("y"), p.y() / double(size.height())}});
-    }
+    for (const QPoint &p : path)
+        result.append(QPointF(p.x() / double(size.width()), p.y() / double(size.height())));
     return result;
 }
 
@@ -1742,14 +1716,14 @@ void MaskingController::resetMask(int trackIndex, int clipIndex)
     m_app->finishEdit(tr("Mask reset"));
 }
 
-void MaskingController::addPolygonMask(int trackIndex, int clipIndex, const QVariantList &points)
+void MaskingController::addPolygonMask(int trackIndex, int clipIndex, const QList<drift::MaskVertexView> &points)
 {
     if (!m_app->isValidClipIndex(trackIndex, clipIndex) || points.size() < 3)
         return;
 
     drift::Mask mask;
     mask.shape = drift::MaskShape::Freeform;
-    mask.vertices = drift::appdetail::maskVerticesFromVariant(points);
+    mask.vertices = drift::MaskVertexView::toShapes(points);
 
     const drift::Project before = m_app->m_project;
     if (m_app->m_project.tracks().at(trackIndex).clips.at(clipIndex).type == drift::ClipType::Adjustment) {
@@ -1770,9 +1744,9 @@ void MaskingController::addPolygonMask(int trackIndex, int clipIndex, const QVar
     m_app->selectClipById(addedId);
 }
 
-QVariantList MaskingController::maskPathKeyTimes(int trackIndex, int clipIndex) const
+QList<double> MaskingController::maskPathKeyTimes(int trackIndex, int clipIndex) const
 {
-    QVariantList out;
+    QList<double> out;
     if (!isPolygonAdjustment(trackIndex, clipIndex))
         return out;
     const drift::Clip &clip = m_app->m_project.tracks().at(trackIndex).clips.at(clipIndex);
@@ -1803,9 +1777,10 @@ void MaskingController::setMaskPathAnimated(int trackIndex, int clipIndex, bool 
     m_app->finishEdit(animated ? tr("Mask shape animated") : tr("Mask shape static"));
 }
 
-void MaskingController::setMaskPathKey(int trackIndex, int clipIndex, double atSeconds, const QVariantList &points)
+void MaskingController::setMaskPathKey(int trackIndex, int clipIndex, double atSeconds,
+                                       const QList<drift::MaskVertexView> &points)
 {
-    const QVector<drift::ShapeVertex> vertices = drift::appdetail::maskVerticesFromVariant(points);
+    const QVector<drift::ShapeVertex> vertices = drift::MaskVertexView::toShapes(points);
     if (vertices.size() < 3 || !isPolygonAdjustment(trackIndex, clipIndex))
         return;
 
@@ -1819,9 +1794,9 @@ void MaskingController::setMaskPathKey(int trackIndex, int clipIndex, double atS
 }
 
 void MaskingController::previewSetMaskPathKey(int trackIndex, int clipIndex, double atSeconds,
-                                              const QVariantList &points)
+                                              const QList<drift::MaskVertexView> &points)
 {
-    const QVector<drift::ShapeVertex> vertices = drift::appdetail::maskVerticesFromVariant(points);
+    const QVector<drift::ShapeVertex> vertices = drift::MaskVertexView::toShapes(points);
     if (vertices.size() < 3 || !isPolygonAdjustment(trackIndex, clipIndex))
         return;
 
@@ -1874,7 +1849,7 @@ void MaskingController::toggleMaskPathKeyAtPlayhead(const QString &clipId)
                 return;
             }
             setMaskPathKey(t, c, m_app->playheadSeconds(),
-                           drift::appdetail::maskVerticesToVariant(clip.mask.resolvedAt(maskUs).vertices));
+                           drift::MaskVertexView::fromShapes(clip.mask.resolvedAt(maskUs).vertices));
             return;
         }
     }
@@ -1993,18 +1968,18 @@ void MaskingController::setClipShape(int trackIndex, int clipIndex, const QStrin
     m_app->selectClipById(hostId);
 }
 
-QVariantMap MaskingController::reframe(int trackIndex, int clipIndex) const
+ReframeView MaskingController::reframe(int trackIndex, int clipIndex) const
 {
-    QVariantMap out{{QStringLiteral("zoom"), 1.0}, {QStringLiteral("x"), 0.5}, {QStringLiteral("y"), 0.5}};
+    ReframeView out;
     if (!isFramedClip(trackIndex, clipIndex))
         return out;
     const QRectF frame = m_app->m_project.tracks().at(trackIndex).clips.at(clipIndex).sourceFrame;
     const QSizeF widest = widestWindow(frame);
     const double freeX = 1.0 - frame.width();
     const double freeY = 1.0 - frame.height();
-    out[QStringLiteral("zoom")] = std::clamp(widest.width() / frame.width(), 1.0, kMaxReframeZoom);
-    out[QStringLiteral("x")] = freeX > 1e-6 ? 1.0 - frame.x() / freeX : 0.5;
-    out[QStringLiteral("y")] = freeY > 1e-6 ? 1.0 - frame.y() / freeY : 0.5;
+    out.zoom = std::clamp(widest.width() / frame.width(), 1.0, kMaxReframeZoom);
+    out.x = freeX > 1e-6 ? 1.0 - frame.x() / freeX : 0.5;
+    out.y = freeY > 1e-6 ? 1.0 - frame.y() / freeY : 0.5;
     return out;
 }
 
@@ -2059,17 +2034,17 @@ void MaskingController::nudgeReframe(int trackIndex, int clipIndex, double dx, d
     if (!isFramedClip(trackIndex, clipIndex))
         return;
     const QRectF frame = m_app->m_project.tracks().at(trackIndex).clips.at(clipIndex).sourceFrame;
-    const QVariantMap state = reframe(trackIndex, clipIndex);
+    const ReframeView state = reframe(trackIndex, clipIndex);
     const double freeX = 1.0 - frame.width();
     const double freeY = 1.0 - frame.height();
-    const double x = freeX > 1e-6 ? state.value(QStringLiteral("x")).toDouble() + dx * frame.width() / freeX : 0.5;
-    const double y = freeY > 1e-6 ? state.value(QStringLiteral("y")).toDouble() + dy * frame.height() / freeY : 0.5;
-    setReframe(trackIndex, clipIndex, state.value(QStringLiteral("zoom")).toDouble(), x, y);
+    const double x = freeX > 1e-6 ? state.x + dx * frame.width() / freeX : 0.5;
+    const double y = freeY > 1e-6 ? state.y + dy * frame.height() / freeY : 0.5;
+    setReframe(trackIndex, clipIndex, state.zoom, x, y);
 }
 
 void MaskingController::centerReframe(int trackIndex, int clipIndex)
 {
-    setReframe(trackIndex, clipIndex, reframe(trackIndex, clipIndex).value(QStringLiteral("zoom")).toDouble(), 0.5, 0.5);
+    setReframe(trackIndex, clipIndex, reframe(trackIndex, clipIndex).zoom, 0.5, 0.5);
 }
 
 void MaskingController::showWholeVideo(int trackIndex, int clipIndex)

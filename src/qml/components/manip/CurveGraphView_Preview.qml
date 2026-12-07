@@ -47,7 +47,8 @@ Item {
             width: 340
             height: 200
             backend: "samples"
-            onSetupDone: graph.setSamples([0, 0.05, 0.2, 0.5, 0.8, 0.95, 1])
+            onSetupDone: graph.setSamples([Qt.point(0, 0), Qt.point(1 / 6, 0.05), Qt.point(2 / 6, 0.2), Qt.point(3 / 6, 0.5),
+                                           Qt.point(4 / 6, 0.8), Qt.point(5 / 6, 0.95), Qt.point(1, 1)])
         }
         CurveGraphView {
             width: 340

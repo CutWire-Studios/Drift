@@ -15,8 +15,11 @@
 #include <QtMath>
 
 #include <algorithm>
+#include <type_traits>
 
 namespace drift {
+
+static_assert(std::is_aggregate_v<Bookmark>);
 
 namespace {
 

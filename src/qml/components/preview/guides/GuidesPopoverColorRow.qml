@@ -4,7 +4,7 @@ import Drift
 Row {
     id: styleRow
 
-    required property var item
+    required property guideItem item
     signal colorEdited(string hex)
     signal opacityEdited(real value)
 

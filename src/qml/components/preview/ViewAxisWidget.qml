@@ -9,7 +9,7 @@ Item {
     id: widget
 
     readonly property real radius: Theme.c.viewAxisWidget.radius
-    readonly property var axes: {
+    readonly property list<previewViewAxis> axes: {
         void EditorState.preview.viewRevision
         return EditorState.preview.axes()
     }

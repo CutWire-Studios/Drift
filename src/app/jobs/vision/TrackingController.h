@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/jobs/vision/TrackingValues.h"
 #include "core/base/Time.h"
 #include "core/project/Project.h"
 
@@ -8,7 +9,6 @@
 #include <QPointF>
 #include <QString>
 #include <QVariant>
-#include <QVariantList>
 #include <QVariantMap>
 #include <QVector>
 
@@ -40,27 +40,13 @@ public:
     QString busyTrackerId() const { return m_busyTrackerId; }
     TrackerListModel *trackerList() const { return m_trackerList; }
 
-    // [{id, name, kind: "point"|"planar", solve, minConfidence, pointCount, referenceSeconds,
-    //   targets: [{clipId, mode, name, center, via: "clip"|"camera", zoom}], sampleRange: [startSec, endSec]}]. Seconds are timeline.
-    // sampleRange is empty when nothing is tracked yet.
-    Q_INVOKABLE QVariantList trackers(int trackIndex, int clipIndex) const;
-    // What the overlay draws at a timeline time: {points: [{x, y, confidence, userKey, patternW,
-    // patternH, searchW, searchH, has}], region: [{x, y}], trail: [[{x, y}], ...]}. Positions are
-    // normalized to the clip frame. region is the planar outline mapped through the homography
-    // (the reference outline when untracked there); empty for point trackers. trail is the
-    // tracked path over +-10 frames, one list per point.
-    Q_INVOKABLE QVariantMap trackerFrame(int trackIndex, int clipIndex, const QString &id,
-                                         double timelineSeconds) const;
-    // Per bucket over the clip's timeline span: -1 = no data, else the lowest confidence in it.
-    // Planar trackers store no confidence, so a tracked bucket reads 1.
-    Q_INVOKABLE QVariantList confidenceStrip(int trackIndex, int clipIndex, const QString &id,
-                                             int buckets) const;
+    Q_INVOKABLE QList<drift::TrackerInfo> trackers(int trackIndex, int clipIndex) const;
 
     // Normalized position at the playhead. Reference = the playhead's source time. Returns the id,
     // or an empty string when the clip cannot be tracked. Selects nothing.
     Q_INVOKABLE QString addPointTracker(int trackIndex, int clipIndex, double x, double y);
     // region: >= 4 normalized {x, y}.
-    Q_INVOKABLE QString addPlanarTracker(int trackIndex, int clipIndex, const QVariantList &region);
+    Q_INVOKABLE QString addPlanarTracker(int trackIndex, int clipIndex, const QList<QPointF> &region);
     // Point trackers hold up to 4 points; more points allow rotation and scale solves.
     Q_INVOKABLE void addTrackerPoint(int trackIndex, int clipIndex, const QString &id, double x, double y);
     // A user correction at the playhead: writes a key sample there. Later tracking restarts from
@@ -73,12 +59,12 @@ public:
     // Planar: redefines the outline at the playhead. That frame becomes the new reference and the
     // existing homographies are dropped.
     Q_INVOKABLE void setTrackerRegion(int trackIndex, int clipIndex, const QString &id,
-                                      const QVariantList &region);
+                                      const QList<QPointF> &region);
     // Planar: one corner dragged at the playhead. Off the reference frame it only moves the outline
     // there, through a homography that keeps the other frames' homographies; at the reference, or
     // with none yet, it is setTrackerRegion.
     Q_INVOKABLE void correctPlanarCorners(int trackIndex, int clipIndex, const QString &id,
-                                          const QVariantList &region);
+                                          const QList<QPointF> &region);
     // key: name | solve | minConfidence | patternSize | searchSize. The sizes are a normalized
     // width; the height follows so the box is square in pixels.
     Q_INVOKABLE void setTrackerProperty(int trackIndex, int clipIndex, const QString &id,
@@ -95,9 +81,8 @@ public:
                            bool singleFrame);
     Q_INVOKABLE void cancel();
 
-    // [{clipId, name, kind: "mask"|"clip"}]: masks pinned to this clip, then the other picture
-    // clips overlapping its span.
-    Q_INVOKABLE QVariantList targetCandidates(int trackIndex, int clipIndex) const;
+    // Masks pinned to this clip, then the other picture clips overlapping its span.
+    Q_INVOKABLE QList<drift::TrackerCandidate> targetCandidates(int trackIndex, int clipIndex) const;
     // mode: "mask" | "followClip" | "stabilize". Adding is idempotent (an existing target just changes mode).
     // Applies straight away.
     Q_INVOKABLE void setTarget(int trackIndex, int clipIndex, const QString &id,
@@ -113,9 +98,9 @@ public:
 
     // The same calls addressed by the tracked clip's id, so callers need not keep (track, clip) in
     // step with the timeline. They do nothing (or return empty) when the id names no clip.
-    Q_INVOKABLE QVariantList trackers(const QString &clipId) const;
+    Q_INVOKABLE QList<drift::TrackerInfo> trackers(const QString &clipId) const;
     Q_INVOKABLE QString addPointTracker(const QString &clipId, double x, double y);
-    Q_INVOKABLE QString addPlanarTracker(const QString &clipId, const QVariantList &region);
+    Q_INVOKABLE QString addPlanarTracker(const QString &clipId, const QList<QPointF> &region);
     Q_INVOKABLE void addTrackerPoint(const QString &clipId, const QString &id, double x, double y);
     Q_INVOKABLE void setTrackerProperty(const QString &clipId, const QString &id, const QString &key,
                                         const QVariant &value);
@@ -157,9 +142,8 @@ public:
     // The mask was dragged at the playhead: writes the tracker's key there so the track passes where
     // the mask now is, and regenerates the mask's keys. Single-point trackers only.
     Q_INVOKABLE void correctFromMask(const QString &maskClipId);
-    // {clipId, track, clip, name} of the topmost video clip below the follower's track that covers
-    // the playhead; empty when there is none.
-    Q_INVOKABLE QVariantMap videoUnder(const QString &followerClipId) const;
+    // The topmost video clip below the follower's track that covers the playhead; empty when there is none.
+    Q_INVOKABLE drift::TrackerClipRef videoUnder(const QString &followerClipId) const;
     // A point tracker on `hostClipId` at (x, y) that makes `followerClipId` follow it. One undo step
     // tr("Follow object"). Returns the tracker id, or empty.
     Q_INVOKABLE QString followWithNewTracker(const QString &hostClipId, const QString &followerClipId, double x,
@@ -168,10 +152,10 @@ public:
     // outline for planar, a rectangle around the point for point trackers), makes it a "mask" target
     // and applies. One undo step tr("Add mask"). Returns the mask clip id, or empty.
     Q_INVOKABLE QString addMaskForTracker(const QString &clipId, const QString &trackerId);
-    // {track, clip, name} of the clip with this id; empty when there is none.
-    Q_INVOKABLE QVariantMap clipRefById(const QString &clipId) const;
-    // [{trackerId, trackerName, hostClipId, hostName, mode}] for every tracker that drives this clip.
-    Q_INVOKABLE QVariantList trackersDriving(const QString &clipId) const;
+    // The clip with this id; empty when there is none.
+    Q_INVOKABLE drift::TrackerClipRef clipRefById(const QString &clipId) const;
+    // Every tracker that drives this clip.
+    Q_INVOKABLE QList<drift::TrackerDriver> trackersDriving(const QString &clipId) const;
 
     // {trackerId, trackState: "none"|"partial"|"full", solve} of the tracker driving this mask
     // adjustment (wherever it lives); trackerId is empty when none does. "full" = samples span the
@@ -191,7 +175,9 @@ public:
         bool has = false;
         bool ghost = false;
     };
-    // trackerFrame as plain data, for the items that draw it without crossing a QVariantMap.
+    // What the overlay draws at a timeline time. Positions are normalized to the clip frame. region
+    // is the planar outline mapped through the homography (the reference outline when untracked
+    // there); empty for point trackers. trails are the tracked path over +-10 frames, one per point.
     struct FrameView
     {
         QVector<FramePoint> points;
@@ -203,6 +189,8 @@ public:
     };
     FrameView frameView(int trackIndex, int clipIndex, const QString &id, double timelineSeconds) const;
     FrameView frameView(const QString &clipId, const QString &id, double timelineSeconds) const;
+    // Per bucket over the clip's timeline span: -1 = no data, else the lowest confidence in it.
+    // Planar trackers store no confidence, so a tracked bucket reads 1.
     QVector<double> confidenceBuckets(int trackIndex, int clipIndex, const QString &id, int buckets) const;
     QVector<double> confidenceBuckets(const QString &clipId, const QString &id, int buckets) const;
     bool locateClip(const QString &clipId, int *trackIndex, int *clipIndex) const;

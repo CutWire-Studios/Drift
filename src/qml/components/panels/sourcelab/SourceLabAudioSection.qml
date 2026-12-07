@@ -5,7 +5,7 @@ SourceLabSection {
     id: root
 
     readonly property var lab: EditorState.sourceLab
-    readonly property var recipe: root.lab.recipe
+    readonly property sourceLabRecipe recipe: root.lab.recipe
     readonly property real lufs: root.recipe.normalizeLufs ?? NaN
     readonly property bool normalizing: !isNaN(root.lufs)
     readonly property var presets: [

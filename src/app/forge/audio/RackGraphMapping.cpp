@@ -52,65 +52,68 @@ bool routed(const Rack &rack, const QString &to, const QString &knob)
                        [&](const ModRoute &r) { return r.to == to && r.knob == knob; });
 }
 
-QVariantMap audioPort(const QString &id, const QString &label, bool connected = true)
+NodePortView audioPort(const QString &id, const QString &label, bool connected = true)
 {
-    return {{"id", id}, {"label", label}, {"type", "audio"}, {"connected", connected}};
+    return {id, label, QStringLiteral("audio"), connected};
 }
 
-QVariantMap valueFields(const ForgeDoc &doc, const KnobValue &v, bool asBool)
+// Sets the exposed name (a bound value) or the number/flag the control holds.
+void setValue(NodePortView &port, const ForgeDoc &doc, const KnobValue &v, bool asBool)
 {
-    QVariantMap m;
     if (v.bound()) {
-        m["exposed"] = v.param;
+        port.hasExposed = true;
+        port.exposed = v.param;
         const ParamDef *p = doc.param(v.param);
-        m["value"] = p ? p->defaultValue.toVariant() : QVariant(v.number);
+        port.value = p ? p->defaultValue.toVariant() : QVariant(v.number);
     } else {
-        m["value"] = asBool ? QVariant(v.truthy()) : QVariant(v.number);
+        port.value = asBool ? QVariant(v.truthy()) : QVariant(v.number);
     }
-    return m;
 }
 
-QVariantMap knobInput(const ForgeDoc &doc, const QString &id, const KnobSpec &k, const KnobValue &v, bool connected,
-                      bool routable)
+NodePortView knobInput(const ForgeDoc &doc, const QString &id, const KnobSpec &k, const KnobValue &v, bool connected,
+                       bool routable)
 {
-    QVariantMap m{{"id", id}, {"label", QString::fromLatin1(k.label)}, {"connected", connected}};
+    NodePortView m{id, QString::fromLatin1(k.label), QString(), connected};
     switch (k.scale) {
     case Scale::Toggle:
-        m["widget"] = "toggle";
-        m["type"] = "bool";
-        m["hidePort"] = true;
+        m.widget = QStringLiteral("toggle");
+        m.type = QStringLiteral("bool");
+        m.hidePort = true;
         break;
-    case Scale::Choice: {
-        m["widget"] = "choice";
-        m["type"] = "float";
-        m["hidePort"] = true;
-        QVariantList options;
+    case Scale::Choice:
+        m.widget = QStringLiteral("choice");
+        m.type = QStringLiteral("float");
+        m.hidePort = true;
+        m.hasOptions = true;
         for (size_t i = 0; i < k.options.size(); ++i)
-            options.append(QVariantMap{{"value", int(i)}, {"label", QString::fromLatin1(k.options[i])}});
-        m["options"] = options;
+            m.options.append({int(i), QString::fromLatin1(k.options[i])});
         break;
-    }
     default:
-        m["widget"] = "slider";
-        m["type"] = routable ? "mod" : "float";
-        m["hidePort"] = !routable;
-        m["min"] = k.min;
-        m["max"] = k.max;
+        m.widget = QStringLiteral("slider");
+        m.type = routable ? QStringLiteral("mod") : QStringLiteral("float");
+        m.hidePort = !routable;
+        m.hasMin = true;
+        m.min = k.min;
+        m.hasMax = true;
+        m.max = k.max;
         break;
     }
-    const QVariantMap fields = valueFields(doc, v, k.scale == Scale::Toggle);
-    for (auto it = fields.begin(); it != fields.end(); ++it)
-        m[it.key()] = it.value();
+    setValue(m, doc, v, k.scale == Scale::Toggle);
     return m;
 }
 
-QVariantMap plainInput(const QString &id, const QString &label, const QString &widget, const QVariant &value,
-                       const QVariantList &options = {})
+NodePortView plainInput(const QString &id, const QString &label, const QString &widget, const QVariant &value,
+                        const QList<NodePortChoice> &options = {})
 {
-    QVariantMap m{{"id", id}, {"label", label}, {"type", widget == "toggle" ? "bool" : "float"},
-                  {"connected", false}, {"hidePort", true}, {"widget", widget}, {"value", value}};
-    if (!options.isEmpty())
-        m["options"] = options;
+    NodePortView m{id, label, widget == QLatin1String("toggle") ? QStringLiteral("bool") : QStringLiteral("float"),
+                   false};
+    m.hidePort = true;
+    m.widget = widget;
+    m.value = value;
+    if (!options.isEmpty()) {
+        m.hasOptions = true;
+        m.options = options;
+    }
     return m;
 }
 
@@ -122,13 +125,13 @@ KnobValue knobOr(const QMap<QString, KnobValue> &knobs, const KnobSpec &k)
     return k.scale == Scale::Toggle ? KnobValue::flag(k.defaultValue > 0.5f) : KnobValue::num(k.defaultValue);
 }
 
-QVariantList irOptions(const ForgeDoc &doc)
+QList<NodePortChoice> irOptions(const ForgeDoc &doc)
 {
-    QVariantList out;
+    QList<NodePortChoice> out;
     for (const QString &name : kBuiltinIrs)
-        out.append(QVariantMap{{"value", QStringLiteral("builtin:") + name}, {"label", capitalized(name)}});
+        out.append({QStringLiteral("builtin:") + name, capitalized(name)});
     for (const ForgeAsset &a : doc.assets)
-        out.append(QVariantMap{{"value", a.id}, {"label", a.name.isEmpty() ? a.id : a.name}});
+        out.append({a.id, a.name.isEmpty() ? a.id : a.name});
     return out;
 }
 
@@ -173,29 +176,34 @@ NodeItem splitNode(const ForgeDoc &doc, const RackItem &item)
     n.width = kNodeWidth;
     n.inputs.append(audioPort(QStringLiteral("in"), QStringLiteral("In")));
     n.inputs.append(plainInput(QStringLiteral("mode"), QStringLiteral("Mode"), QStringLiteral("choice"), item.mode,
-                               {QVariantMap{{"value", "parallel"}, {"label", "Parallel"}},
-                                QVariantMap{{"value", "bands"}, {"label", "Bands"}}}));
+                               {{QStringLiteral("parallel"), QStringLiteral("Parallel")},
+                                {QStringLiteral("bands"), QStringLiteral("Bands")}}));
     if (item.mode == QLatin1String("parallel") && item.lanes.size() == 2) {
         n.inputs.append(plainInput(QStringLiteral("crossfade"), QStringLiteral("Blend lanes"),
                                    QStringLiteral("toggle"), item.crossfade));
         if (item.crossfade) {
-            QVariantMap blend{{"id", "blend"}, {"label", "Blend"}, {"type", "float"}, {"connected", false},
-                              {"hidePort", true}, {"widget", "slider"}, {"min", 0}, {"max", 1}};
-            const QVariantMap fields = valueFields(doc, item.blend.value_or(KnobValue::num(0.5)), false);
-            for (auto it = fields.begin(); it != fields.end(); ++it)
-                blend[it.key()] = it.value();
+            NodePortView blend{QStringLiteral("blend"), QStringLiteral("Blend"), QStringLiteral("float"), false};
+            blend.hidePort = true;
+            blend.widget = QStringLiteral("slider");
+            blend.hasMin = true;
+            blend.min = 0;
+            blend.hasMax = true;
+            blend.max = 1;
+            setValue(blend, doc, item.blend.value_or(KnobValue::num(0.5)), false);
             n.inputs.append(blend);
         }
     }
     if (item.mode == QLatin1String("bands") && item.crossovers) {
         for (int i = 0; i < item.crossovers->size(); ++i) {
-            QVariantMap c{{"id", QStringLiteral("crossover%1").arg(i)},
-                          {"label", QStringLiteral("Crossover %1").arg(i + 1)},
-                          {"type", "float"}, {"connected", false}, {"hidePort", true},
-                          {"widget", "slider"}, {"min", 20}, {"max", 20000}};
-            const QVariantMap fields = valueFields(doc, item.crossovers->at(i), false);
-            for (auto it = fields.begin(); it != fields.end(); ++it)
-                c[it.key()] = it.value();
+            NodePortView c{QStringLiteral("crossover%1").arg(i), QStringLiteral("Crossover %1").arg(i + 1),
+                           QStringLiteral("float"), false};
+            c.hidePort = true;
+            c.widget = QStringLiteral("slider");
+            c.hasMin = true;
+            c.min = 20;
+            c.hasMax = true;
+            c.max = 20000;
+            setValue(c, doc, item.crossovers->at(i), false);
             n.inputs.append(c);
         }
     }
@@ -234,17 +242,17 @@ NodeItem modulatorNode(const ForgeDoc &doc, const Rack &rack, const Modulator &m
         for (const KnobSpec &k : spec->knobs)
             n.inputs.append(knobInput(doc, QString::fromLatin1(k.id), k, knobOr(m.knobs, k), false, false));
     if (m.type == QLatin1String("envelope")) {
-        QVariantList options{QVariantMap{{"value", "input"}, {"label", "Input"}}};
+        QList<NodePortChoice> options{{QStringLiteral("input"), QStringLiteral("Input")}};
         walkRack(rack.chain, [&](const RackItem &item, int) {
             if (!item.isSplit())
-                options.append(QVariantMap{{"value", item.id}, {"label", pedalLabel(item)}});
+                options.append({item.id, pedalLabel(item)});
         });
         n.inputs.append(plainInput(QStringLiteral("source"), QStringLiteral("Listens to"), QStringLiteral("choice"),
                                    m.source.isEmpty() ? QStringLiteral("input") : m.source, options));
     }
-    n.outputs.append(QVariantMap{{"id", "out"}, {"label", "Modulation"}, {"type", "mod"},
-                                 {"connected", std::any_of(rack.routes.cbegin(), rack.routes.cend(),
-                                                           [&](const ModRoute &r) { return r.from == m.id; })}});
+    n.outputs.append({QStringLiteral("out"), QStringLiteral("Modulation"), QStringLiteral("mod"),
+                      std::any_of(rack.routes.cbegin(), rack.routes.cend(),
+                                  [&](const ModRoute &r) { return r.from == m.id; })});
     return n;
 }
 
@@ -660,9 +668,9 @@ QString portType(const ForgeDoc &doc, const QString &node, const QString &port, 
     for (const NodeItem &n : buildNodes(doc)) {
         if (n.nodeId != node)
             continue;
-        for (const QVariant &v : isOutput ? n.outputs : n.inputs)
-            if (v.toMap().value("id").toString() == port)
-                return v.toMap().value("type").toString();
+        for (const NodePortView &p : isOutput ? n.outputs : n.inputs)
+            if (p.id == port)
+                return p.type;
     }
     return {};
 }

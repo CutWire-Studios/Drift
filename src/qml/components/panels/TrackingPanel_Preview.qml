@@ -18,7 +18,7 @@ Item {
             EditorState.tracking.addPointTracker(EditorState.selectedTrack, EditorState.selectedClip, 0.35, 0.45)
             ShellBridge.selectedTrackerId = EditorState.tracking.addPlanarTracker(
                 EditorState.selectedTrack, EditorState.selectedClip,
-                [{ x: 0.55, y: 0.3 }, { x: 0.85, y: 0.3 }, { x: 0.85, y: 0.6 }, { x: 0.55, y: 0.6 }])
+                [Qt.point(0.55, 0.3), Qt.point(0.85, 0.3), Qt.point(0.85, 0.6), Qt.point(0.55, 0.6)])
             root.trackersAdded = true
         }
     }

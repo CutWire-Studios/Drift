@@ -1,13 +1,15 @@
 #pragma once
 
 #include <QHash>
+#include <QList>
 #include <QObject>
 #include <QPointer>
-#include <QVariantList>
 #include <QVariantMap>
 
 #include <functional>
 #include <memory>
+
+#include "app/online/marketplace/MarketItem.h"
 
 class DownloadCenter;
 
@@ -44,11 +46,11 @@ public:
     Q_INVOKABLE QString state(const QString &id) const;
     // Downloads the sound if needed, imports it into the media bin and fires ready(id, binAssetId).
     // Safe to call again while a download is running.
-    Q_INVOKABLE void install(const QVariantMap &item);
+    Q_INVOKABLE void install(const MarketItem &item);
     // Absolute path of the downloaded FLAC, empty when it is not on disk.
     Q_INVOKABLE QString localPath(const QString &id) const;
     // item.extra.peaks is 64 base64 bytes; QML draws 0-1 levels.
-    Q_INVOKABLE QVariantList peaksOf(const QVariantMap &item) const;
+    Q_INVOKABLE QList<double> peaksOf(const MarketItem &item) const;
 
 signals:
     void revisionChanged();
@@ -74,6 +76,6 @@ private:
     DownloadCenter *m_center = nullptr;
     QHash<QString, QString> m_states;
     QHash<QString, std::shared_ptr<Install>> m_installs;
-    QHash<QString, QVariantMap> m_items;
+    QHash<QString, MarketItem> m_items;
     int m_revision = 0;
 };

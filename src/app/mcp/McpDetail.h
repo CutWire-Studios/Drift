@@ -17,6 +17,7 @@
 #include "engine/audio/AudioMixer.h"
 #include "engine/audio/analysis/AudioOnsets.h"
 #include "engine/ml/vision/detection/SceneDetect.h"
+#include "app/jobs/vision/SceneValues.h"
 
 #include <QVariant>
 #include <QVector>
@@ -117,24 +118,22 @@ inline bool findClipById(const drift::Project &project, const QString &clipId, i
     return false;
 }
 
-inline QVariantList sceneRowsFromAnalysis(const drift::SceneAnalysis &analysis)
+inline QList<drift::SceneRow> sceneRowsFromAnalysis(const drift::SceneAnalysis &analysis)
 {
-    QVariantList rows;
+    QList<drift::SceneRow> rows;
     rows.reserve(analysis.scenes.size());
     for (int i = 0; i < analysis.scenes.size(); ++i) {
         const drift::Scene &scene = analysis.scenes.at(i);
-        rows.append(QVariantMap{
-            {QStringLiteral("index"), i},
-            {QStringLiteral("sourceStart"), drift::usToSeconds(scene.sourceIn)},
-            {QStringLiteral("sourceEnd"), drift::usToSeconds(scene.sourceOut)},
-            {QStringLiteral("duration"), drift::usToSeconds(scene.duration())},
-            {QStringLiteral("thumbnailSeconds"), drift::usToSeconds(scene.thumbnailUs)},
-            {QStringLiteral("motion"), scene.motion},
-            {QStringLiteral("loudness"), scene.loudness},
-            {QStringLiteral("objects"), scene.objects},
-            {QStringLiteral("score"), scene.score},
-            {QStringLiteral("labels"), scene.labels},
-        });
+        rows.append({.index = i,
+                     .sourceStart = drift::usToSeconds(scene.sourceIn),
+                     .sourceEnd = drift::usToSeconds(scene.sourceOut),
+                     .duration = drift::usToSeconds(scene.duration()),
+                     .thumbnailSeconds = drift::usToSeconds(scene.thumbnailUs),
+                     .motion = scene.motion,
+                     .loudness = scene.loudness,
+                     .objects = scene.objects,
+                     .score = scene.score,
+                     .labels = scene.labels});
     }
     return rows;
 }

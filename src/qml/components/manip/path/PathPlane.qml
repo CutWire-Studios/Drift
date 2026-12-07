@@ -8,14 +8,14 @@ Item {
     id: plane
 
     // PreviewController::trackerFrameOf / maskEditorState / maskingFrame data.
-    property var frame: ({})
+    property previewBox frame
     property real sx: 1
     property real sy: 1
 
     readonly property real canvasW: Math.max(1, frame.canvasWidth || 1)
     readonly property real canvasH: Math.max(1, frame.canvasHeight || 1)
     readonly property bool is3d: (frame.rotationX || 0) !== 0 || (frame.rotationY || 0) !== 0
-                                 || (frame.z || 0) !== 0 || frame.anchorX !== undefined || frame.anchorY !== undefined
+                                 || (frame.z || 0) !== 0 || frame.hasAnchorX || frame.hasAnchorY
     readonly property bool hasParent: frame.parentActive === true
 
     visible: false

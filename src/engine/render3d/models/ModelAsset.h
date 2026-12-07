@@ -173,7 +173,7 @@ std::shared_ptr<const ModelAsset> loadModelAsset(const QString &path, QString *w
 std::shared_ptr<const ModelAsset> loadModelAssetCached(const QString &path);
 
 // Warning recorded for the most recent failed (or warned) load of `path`. Empty when the last
-// successful load of that path had no notes. Used by effectToMap to surface Draco / missing-file
+// successful load of that path had no notes. Used by paramSpecToRow to surface Draco / missing-file
 // messages in the inspector without re-parsing.
 QString modelAssetWarning(const QString &path);
 

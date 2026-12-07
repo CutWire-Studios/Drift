@@ -8,6 +8,7 @@
 #include "core/base/Time.h"
 
 #include <QColor>
+#include <QtCore/qobjectdefs.h>
 #include <QDateTime>
 #include <QHash>
 #include <QJsonObject>
@@ -19,13 +20,25 @@
 
 namespace drift {
 
+// QML and MCP read a bookmark as {seconds, label, color}, with color "" when unset.
 struct Bookmark
 {
+    Q_GADGET
+    Q_PROPERTY(double seconds READ seconds FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+    Q_PROPERTY(QString color READ colorName FINAL)
+public:
     TimeUs timeUs = 0;
     QString label;
     // Empty/invalid means the theme's own marker colour. Set, it tints this one flag, so a
     // timeline can be read in sections at a glance rather than as one undifferentiated row.
     QColor color;
+
+    double seconds() const { return usToSeconds(timeUs); }
+    // Empty when unset: the marker falls back to the theme colour rather than carrying a
+    // resolved one, so a theme change recolours every uncoloured flag with it.
+    QString colorName() const { return color.isValid() ? color.name() : QString(); }
+    bool operator==(const Bookmark &) const = default;
 };
 
 // How the canvas area behind/around clips is filled.

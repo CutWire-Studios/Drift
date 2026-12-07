@@ -101,7 +101,7 @@ PanelFrame {
         onCountChanged: Qt.callLater(positionViewAtEnd)
 
         delegate: TextEdit {
-            required property var modelData
+            required property proceduralConsoleLine modelData
             width: output.width
             padding: Theme.spacingXs
             leftPadding: Theme.spacingMd

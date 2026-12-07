@@ -23,7 +23,7 @@ Item {
     height: implicitHeight
 
     readonly property bool selected: ThemeManager.selection === themeId
-    readonly property var swatch: {
+    readonly property themePreviewColors swatch: {
         const _side = ThemeManager.effectiveVariant
         return ThemeManager.previewColors(systemEntry ? "system" : themeId)
     }

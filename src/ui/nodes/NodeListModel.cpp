@@ -104,13 +104,9 @@ int NodeListModel::rowOfNode(const QString &id) const
     return m_rows.value(id, -1);
 }
 
-QVariantMap NodeListModel::get(int row) const
+NodeItem NodeListModel::get(int row) const
 {
-    QVariantMap out;
     if (row < 0 || row >= m_nodes.size())
-        return out;
-    const QHash<int, QByteArray> names = roleNames();
-    for (auto it = names.begin(); it != names.end(); ++it)
-        out.insert(QString::fromUtf8(it.value()), data(index(row), it.key()));
-    return out;
+        return {};
+    return m_nodes.at(row);
 }

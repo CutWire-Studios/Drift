@@ -117,9 +117,9 @@ private slots:
         QCOMPARE(items.size(), 4);
         const NodeItem *pedal = find(items, f.created[0]);
         bool connected = false;
-        for (const QVariant &v : pedal->inputs)
-            if (v.toMap().value("id").toString() == QLatin1String("cutoff"))
-                connected = v.toMap().value("connected").toBool();
+        for (const NodePortView &p : pedal->inputs)
+            if (p.id == QLatin1String("cutoff"))
+                connected = p.connected;
         QVERIFY(connected);
         QVERIFY(!rg::canConnect(doc, lfo.created[0], "out", f.created[0], "cutoff"));
     }

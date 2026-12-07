@@ -166,8 +166,7 @@ ThemedDialog {
     function applyVideoCodecDefaults(codec) {
         if (!codec)
             return
-        if (codec.defaultCrf !== undefined)
-            crf = codec.defaultCrf
+        crf = codec.defaultCrf
         if (codec.defaultPreset)
             videoPreset = codec.defaultPreset
         if (codec.lossless)
@@ -206,9 +205,7 @@ ThemedDialog {
 
         var defaults = EditorState.exportDefaultSettings()
         var remembered = EditorState.lastExportSettings()
-        var hasRemembered = !!(remembered
-                               && (remembered.scaleId || remembered.videoCodecId
-                                   || remembered.audioCodecId || remembered.gifExport))
+        var hasRemembered = EditorState.hasLastExportSettings()
         var src = hasRemembered ? remembered : defaults
 
         // Always open on Video unless the last export was audio-only or GIF.
@@ -217,7 +214,7 @@ ThemedDialog {
         videoCodecId = firstAvailableId(videoCodecs, src.videoCodecId || defaults.videoCodecId || "h264")
         audioCodecId = firstAvailableId(audioCodecs, src.audioCodecId || defaults.audioCodecId || "aac")
         rateControl = src.rateControl || defaults.rateControl || "crf"
-        crf = (src.crf !== undefined && src.crf !== null) ? src.crf : (defaults.crf || 18)
+        crf = src.crf
         if (videoCodecId === "h264")
             crf = Math.max(1, crf)
         videoBitrateKbps = src.videoBitrateKbps || defaults.videoBitrateKbps || 12000
@@ -235,8 +232,8 @@ ThemedDialog {
         }
         syncAudioBitrateChoice()
 
-        var restoredNum = (src.fpsNum !== undefined && src.fpsNum !== null) ? src.fpsNum : 0
-        var restoredDen = (src.fpsDen !== undefined && src.fpsDen !== null) ? src.fpsDen : 1
+        var restoredNum = src.fpsNum
+        var restoredDen = src.fpsDen
         if (!(restoredNum > 0) || !(restoredDen > 0)) {
             restoredNum = 0
             restoredDen = 1
@@ -251,7 +248,7 @@ ThemedDialog {
         exportWorkAreaOnly = EditorState.workAreaActive
                 && (remembered.exportWorkAreaOnly === true)
 
-        var meta = EditorState.projectFile.projectMetadata || {}
+        var meta = EditorState.projectFile.projectMetadata
         tagTitleField.text = meta.title || EditorState.projectFile.projectName || ""
         tagArtistField.text = meta.author || ""
         tagAlbumField.text = ""
@@ -263,10 +260,6 @@ ThemedDialog {
                 if (scaleOptions[i].id === src.scaleId) {
                     scaleId = scaleOptions[i].id
                     targetHeight = scaleOptions[i].targetHeight
-                    // Keep the remembered bitrate when Advanced was customized; otherwise use
-                    // the chip's suggested bitrate for that scale.
-                    if (src.videoBitrateKbps === undefined || src.videoBitrateKbps === null)
-                        videoBitrateKbps = scaleOptions[i].videoBitrateKbps || videoBitrateKbps
                     restoredScale = true
                     break
                 }

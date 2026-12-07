@@ -415,9 +415,9 @@ QString activeDecodeLabel()
                          : QStringLiteral("%1 — %2: %3").arg(base, failed, why);
 }
 
-QVariantMap systemRow(const QString &label, const QString &value)
+drift::DiagnosticsEntry systemRow(const QString &label, const QString &value)
 {
-    return {{QStringLiteral("label"), label}, {QStringLiteral("value"), value}};
+    return {.label = label, .value = value};
 }
 
 QString supportLabel(bool ok)
@@ -497,24 +497,17 @@ QString zeroCopyLabel()
     return trReport("Not engaged");
 }
 
-QVariantMap hintRow(const QString &id, const QString &title, const QString &detail,
-                    const QString &command = {}, const QString &action = {})
+drift::DiagnosticsHint hintRow(const QString &id, const QString &title, const QString &detail,
+                               const QString &command = {}, const QString &action = {})
 {
-    QVariantMap m{{QStringLiteral("id"), id},
-                  {QStringLiteral("title"), title},
-                  {QStringLiteral("detail"), detail}};
-    if (!command.isEmpty())
-        m.insert(QStringLiteral("command"), command);
-    if (!action.isEmpty())
-        m.insert(QStringLiteral("action"), action);
-    return m;
+    return {.id = id, .title = title, .detail = detail, .command = command, .action = action};
 }
 
 } // namespace
 
-QVariantMap DebugReport::collect()
+drift::DebugInfo DebugReport::collect()
 {
-    QVariantMap info;
+    drift::DebugInfo info;
     const QString package = packageKind();
     const drift::hwaccel::Backend backend = activeDecodeBackend();
     const AVHWDeviceType backendType = drift::hwaccel::deviceType(backend);
@@ -536,21 +529,16 @@ QVariantMap DebugReport::collect()
         {"HEVC", AV_CODEC_ID_HEVC},
     };
 
-    QVariantList codecs;
     for (const CodecSpec &spec : kCodecs) {
         const AVCodec *software = avcodec_find_decoder(spec.id);
         const AVCodec *hardware = drift::hwaccel::findDecoder(spec.id, backendType, nullptr);
         if (!hardware && mediaCodecOk)
             hardware = drift::hwaccel::findMediaCodecDecoder(spec.id);
-        QVariantMap row;
-        row.insert(QStringLiteral("name"), QString::fromLatin1(spec.name));
-        row.insert(QStringLiteral("software"), software != nullptr);
-        row.insert(QStringLiteral("hardware"), hwDecodeOk && hardware != nullptr);
-        row.insert(QStringLiteral("softwareDecoder"),
-                   software ? QString::fromUtf8(software->name) : QString());
-        row.insert(QStringLiteral("hardwareDecoder"),
-                   hardware ? QString::fromUtf8(hardware->name) : QString());
-        codecs.append(row);
+        info.codecs.append({.name = QString::fromLatin1(spec.name),
+                            .software = software != nullptr,
+                            .hardware = hwDecodeOk && hardware != nullptr,
+                            .softwareName = software ? QString::fromUtf8(software->name) : QString(),
+                            .hardwareName = hardware ? QString::fromUtf8(hardware->name) : QString()});
     }
 
     // Software names match Exporter's catalog. Hardware is the first available
@@ -595,21 +583,19 @@ QVariantMap DebugReport::collect()
         return names;
     };
 
-    QVariantList encoders;
     for (const EncoderSpec &spec : kEncoders) {
         const AVCodec *software = findNamedEncoder(spec.softwareNames);
         const QStringList hw = hwEncoders(spec.hwIdPrefix);
-        QVariantMap row;
-        row.insert(QStringLiteral("name"), QString::fromLatin1(spec.name));
-        row.insert(QStringLiteral("software"), software != nullptr);
-        row.insert(QStringLiteral("hardware"), !hw.isEmpty());
-        row.insert(QStringLiteral("softwareEncoder"),
-                   software ? QString::fromUtf8(software->name) : QString());
-        row.insert(QStringLiteral("hardwareEncoder"), hw.join(QStringLiteral(", ")));
-        encoders.append(row);
+        info.encoders.append({.name = QString::fromLatin1(spec.name),
+                              .software = software != nullptr,
+                              .hardware = !hw.isEmpty(),
+                              .softwareName = software ? QString::fromUtf8(software->name) : QString(),
+                              .hardwareName = hw.join(QStringLiteral(", "))});
     }
 
-    QVariantList system;
+    info.system.key = QStringLiteral("system");
+    info.system.title = QStringLiteral("System");
+    QList<drift::DiagnosticsEntry> &system = info.system.entries;
     system.append(systemRow(trReport("Drift"), QStringLiteral(DRIFT_VERSION)));
     system.append(systemRow(trReport("Package"), package));
     if (const QString flatpakId = qEnvironmentVariable("FLATPAK_ID"); !flatpakId.isEmpty())
@@ -705,7 +691,7 @@ QVariantMap DebugReport::collect()
         system.append(systemRow(QStringLiteral("DRIFT_NO_MEDIACODEC"), trReport("Set")));
 #endif
 
-    QVariantList hints;
+    QList<drift::DiagnosticsHint> &hints = info.hints;
     if (package == QLatin1String("Flatpak")) {
         const bool hasX264 = findNamedEncoder(kH264Enc) != nullptr;
         if (!flatpakExtensionMounted(QStringLiteral("codecs-extra")) && !hasX264) {
@@ -786,71 +772,48 @@ QVariantMap DebugReport::collect()
             {}, QStringLiteral("addons")));
     }
 
-    info.insert(QStringLiteral("codecs"), codecs);
-    info.insert(QStringLiteral("encoders"), encoders);
-    info.insert(QStringLiteral("system"), system);
-    info.insert(QStringLiteral("hints"), hints);
-    info.insert(QStringLiteral("version"), QStringLiteral(DRIFT_VERSION));
-    info.insert(QStringLiteral("package"), package);
-    info.insert(QStringLiteral("hardwareDecodeAvailable"), hwDecodeOk);
-    info.insert(QStringLiteral("hardwareDecodeBackend"),
-                backend != drift::hwaccel::Backend::None
-                    ? QString::fromLatin1(drift::hwaccel::name(backend))
-                : mediaCodecOk ? QStringLiteral("mediacodec")
-                               : QString::fromLatin1(drift::hwaccel::name(backend)));
+    info.version = QStringLiteral(DRIFT_VERSION);
+    info.package = package;
+    info.hardwareDecodeAvailable = hwDecodeOk;
+    info.hardwareDecodeBackend = backend != drift::hwaccel::Backend::None
+        ? QString::fromLatin1(drift::hwaccel::name(backend))
+        : mediaCodecOk ? QStringLiteral("mediacodec")
+                       : QString::fromLatin1(drift::hwaccel::name(backend));
     return info;
 }
 
-QString DebugReport::formatPlainText(const QVariantMap &info)
+QString DebugReport::formatPlainText(const drift::DebugInfo &info)
 {
     QString text;
     text += QStringLiteral("CutWire Drift debug report\n\n");
 
-    text += QStringLiteral("## System\n");
-    const QVariantList system = info.value(QStringLiteral("system")).toList();
-    for (const QVariant &entry : system) {
-        const QVariantMap row = entry.toMap();
-        text += QStringLiteral("- %1: %2\n")
-                    .arg(row.value(QStringLiteral("label")).toString(),
-                         row.value(QStringLiteral("value")).toString());
-    }
+    text += QStringLiteral("## %1\n").arg(info.system.title);
+    for (const drift::DiagnosticsEntry &row : info.system.entries)
+        text += QStringLiteral("- %1: %2\n").arg(row.label, row.value);
 
     auto appendCodecTable = [&](const QString &heading, const QString &swHeader, const QString &hwHeader,
-                                const QString &listKey, const QString &swNameKey, const QString &hwNameKey) {
+                                const QList<drift::CodecRow> &rows) {
         text += QStringLiteral("\n## %1\n").arg(heading);
         text += QStringLiteral("| Codec | %1 | %2 | SW | HW |\n").arg(swHeader, hwHeader);
         text += QStringLiteral("| --- | --- | --- | --- | --- |\n");
-        const QVariantList rows = info.value(listKey).toList();
-        for (const QVariant &entry : rows) {
-            const QVariantMap row = entry.toMap();
-            const QString hardware = row.value(QStringLiteral("hardwareUnavailable")).toBool()
-                                         ? trReport("Unavailable")
-                                         : supportLabel(row.value(QStringLiteral("hardware")).toBool());
+        for (const drift::CodecRow &row : rows) {
             text += QStringLiteral("| %1 | %2 | %3 | %4 | %5 |\n")
-                        .arg(row.value(QStringLiteral("name")).toString(),
-                             supportLabel(row.value(QStringLiteral("software")).toBool()), hardware,
-                             row.value(swNameKey).toString(), row.value(hwNameKey).toString());
+                        .arg(row.name, supportLabel(row.software), supportLabel(row.hardware),
+                             row.softwareName, row.hardwareName);
         }
     };
 
     appendCodecTable(QStringLiteral("Video decoders"), QStringLiteral("Software"), QStringLiteral("Hardware"),
-                     QStringLiteral("codecs"), QStringLiteral("softwareDecoder"),
-                     QStringLiteral("hardwareDecoder"));
+                     info.codecs);
     appendCodecTable(QStringLiteral("Video encoders"), QStringLiteral("Software"), QStringLiteral("Hardware"),
-                     QStringLiteral("encoders"), QStringLiteral("softwareEncoder"),
-                     QStringLiteral("hardwareEncoder"));
+                     info.encoders);
 
-    const QVariantList hints = info.value(QStringLiteral("hints")).toList();
-    if (!hints.isEmpty()) {
+    if (!info.hints.isEmpty()) {
         text += QStringLiteral("\n## Hints\n");
-        for (const QVariant &entry : hints) {
-            const QVariantMap row = entry.toMap();
-            text += QStringLiteral("- %1: %2\n")
-                        .arg(row.value(QStringLiteral("title")).toString(),
-                             row.value(QStringLiteral("detail")).toString());
-            const QString command = row.value(QStringLiteral("command")).toString();
-            if (!command.isEmpty())
-                text += QStringLiteral("  `%1`\n").arg(command);
+        for (const drift::DiagnosticsHint &row : info.hints) {
+            text += QStringLiteral("- %1: %2\n").arg(row.title, row.detail);
+            if (!row.command.isEmpty())
+                text += QStringLiteral("  `%1`\n").arg(row.command);
         }
     }
     return text;

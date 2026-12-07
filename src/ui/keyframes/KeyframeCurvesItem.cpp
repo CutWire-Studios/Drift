@@ -77,6 +77,30 @@ void KeyframeCurvesItem::setController(QObject *controller)
     emit controllerSourceChanged();
 }
 
+void KeyframeCurvesItem::setDotStyle(ThemeGroupKeyframesKeyDot *style)
+{
+    if (m_dotStyle == style)
+        return;
+    if (m_dotStyle)
+        m_dotStyle->disconnect(this);
+    m_dotStyle = style;
+    if (m_dotStyle)
+        connect(m_dotStyle, &ThemeGroupKeyframesKeyDot::changed, this, [this] { update(); });
+    emit keysChanged();
+}
+
+void KeyframeCurvesItem::setHandleStyle(ThemeGroupKeyframeGraphTangentHandle *style)
+{
+    if (m_handleStyle == style)
+        return;
+    if (m_handleStyle)
+        m_handleStyle->disconnect(this);
+    m_handleStyle = style;
+    if (m_handleStyle)
+        connect(m_handleStyle, &ThemeGroupKeyframeGraphTangentHandle::changed, this, [this] { update(); });
+    emit keysChanged();
+}
+
 void KeyframeCurvesItem::geometryChange(const QRectF &newGeometry, const QRectF &oldGeometry)
 {
     QQuickPaintedItem::geometryChange(newGeometry, oldGeometry);
@@ -96,19 +120,15 @@ qreal KeyframeCurvesItem::graphHeight() const
 void KeyframeCurvesItem::paintHandles(QPainter *painter, double gh) const
 {
     const int fi = m_model ? m_model->focusedIndex() : -1;
-    if (fi < 0 || fi >= m_series.size())
+    if (fi < 0 || fi >= m_series.size() || !m_handleStyle)
         return;
     const Series &entry = m_series.at(fi);
-    const auto number = [this](const char *key, qreal fallback) {
-        const QVariant v = m_handleStyleMap.value(QLatin1String(key));
-        return v.isValid() ? v.toReal() : fallback;
-    };
-    const qreal radius = number("radius", 4);
-    const qreal borderWidth = number("borderWidth", 1.5);
-    const QPen leader(entry.color, number("leaderWidth", 1), Qt::SolidLine, Qt::RoundCap);
+    const qreal radius = m_handleStyle->radius();
+    const qreal borderWidth = m_handleStyle->borderWidth();
+    const QPen leader(entry.color, m_handleStyle->leaderWidth(), Qt::SolidLine, Qt::RoundCap);
     const QPen ring(entry.color, borderWidth);
-    const QColor background = m_handleStyleMap.value(QStringLiteral("background")).value<QColor>();
-    const qreal leaderOpacity = number("leaderOpacity", 0.55);
+    const QColor background = m_handleStyle->background();
+    const qreal leaderOpacity = m_handleStyle->leaderOpacity();
     const double w = width();
 
     const QList<Point> points = sortedPoints(entry.points);
@@ -166,7 +186,7 @@ void KeyframeCurvesItem::paint(QPainter *painter)
         paintHandles(painter, gh);
     if (!m_showKeys)
         return;
-    const KeyframeDot::Style style = KeyframeDot::Style::fromMap(m_dotStyleMap);
+    const KeyframeDot::Style style = KeyframeDot::Style::fromTheme(m_dotStyle);
     m_tween.setDuration(m_animationDuration);
     for (int s = 0; s < m_series.size(); ++s) {
         const Series &entry = m_series.at(s);

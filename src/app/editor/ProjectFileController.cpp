@@ -190,8 +190,8 @@ void ProjectFileController::sweepExtractionDirs()
         live.insert(slash < 0 ? rest : rest.left(slash));
     };
 
-    for (const QVariant &entry : recentProjects()) {
-        const QString path = entry.toMap().value(QStringLiteral("path")).toString();
+    for (const drift::RecentProject &entry : recentProjects()) {
+        const QString path = entry.path;
         const auto info = drift::bundle::readManifest(path);
         if (!info) {
             unreadableRecent = true;
@@ -304,8 +304,8 @@ void ProjectFileController::sweepBrushMattes()
     for (const QString &path : m_app->historyMediaPaths())
         live.insert(QFileInfo(path).absoluteFilePath());
 
-    for (const QVariant &entry : recentProjects()) {
-        const auto info = drift::bundle::readManifest(entry.toMap().value(QStringLiteral("path")).toString());
+    for (const drift::RecentProject &entry : recentProjects()) {
+        const auto info = drift::bundle::readManifest(entry.path);
         if (!info)
             return;
         for (const drift::bundle::MediaEntry &media : info->media)
@@ -343,14 +343,14 @@ void ProjectFileController::setProjectName(const QString &name)
     emit projectMetadataChanged();
 }
 
-QVariantMap ProjectFileController::projectMetadata() const
+drift::ProjectMetadata ProjectFileController::projectMetadata() const
 {
-    return QVariantMap{
-        {QStringLiteral("title"), m_app->m_project.name()},
-        {QStringLiteral("author"), m_app->m_project.author()},
-        {QStringLiteral("description"), m_app->m_project.description()},
-        {QStringLiteral("createdAt"), m_app->m_project.createdAt().toLocalTime()},
-        {QStringLiteral("modifiedAt"), m_app->m_project.modifiedAt().toLocalTime()},
+    return drift::ProjectMetadata{
+        .title = m_app->m_project.name(),
+        .author = m_app->m_project.author(),
+        .description = m_app->m_project.description(),
+        .createdAt = m_app->m_project.createdAt().toLocalTime(),
+        .modifiedAt = m_app->m_project.modifiedAt().toLocalTime(),
     };
 }
 
@@ -471,29 +471,26 @@ void ProjectFileController::setProjectSetup(int width, int height, int fps)
         m_app->m_playback.syncDisplayCadence();
 }
 
-QVariantMap ProjectFileController::background() const
+drift::ProjectBackground ProjectFileController::background() const
 {
     const drift::Background &bg = m_app->m_project.background();
-    QVariantMap map;
-    map.insert(QStringLiteral("kind"), drift::backgroundKindToString(bg.kind));
-    map.insert(QStringLiteral("color"), bg.color.name(QColor::HexArgb));
-    map.insert(QStringLiteral("blurStrength"), bg.blurStrength);
-    return map;
+    return drift::ProjectBackground{
+        .kind = drift::backgroundKindToString(bg.kind),
+        .color = bg.color.name(QColor::HexArgb),
+        .blurStrength = bg.blurStrength,
+    };
 }
 
-void ProjectFileController::setBackground(const QVariantMap &background)
+// Whole value: the caller starts from background() and changes what it means to, as the MCP
+// patch does. An unparsable colour keeps the current one.
+void ProjectFileController::setBackground(const drift::ProjectBackground &background)
 {
     drift::Background bg = m_app->m_project.background();
-    if (background.contains(QStringLiteral("kind"))) {
-        bg.kind = drift::backgroundKindFromString(background.value(QStringLiteral("kind")).toString());
-    }
-    if (background.contains(QStringLiteral("color"))) {
-        const QColor color(background.value(QStringLiteral("color")).toString());
-        if (color.isValid())
-            bg.color = color;
-    }
-    if (background.contains(QStringLiteral("blurStrength")))
-        bg.blurStrength = qBound(0.0, background.value(QStringLiteral("blurStrength")).toDouble(), 200.0);
+    bg.kind = drift::backgroundKindFromString(background.kind);
+    const QColor color(background.color);
+    if (color.isValid())
+        bg.color = color;
+    bg.blurStrength = qBound(0.0, background.blurStrength, 200.0);
 
     const drift::Background &current = m_app->m_project.background();
     if (current.kind == bg.kind && current.color == bg.color
@@ -1371,7 +1368,7 @@ void ProjectFileController::finishLoad(int generation, const QUrl &url,
         setCurrentProjectPath(result->originalPath);
         setDirty(true);
         m_recoveryAvailable = false;
-        m_recoveryInfo.clear();
+        m_recoveryInfo = {};
         emit recoveryChanged();
         m_app->setProjectLayoutChosen(true);
         const QString message = tr("Recovered unsaved work");
@@ -1568,15 +1565,15 @@ void ProjectFileController::finishLoad(int generation, const QUrl &url,
 
 void ProjectFileController::reportMissingAddons(const QList<drift::bundle::AddonRef> &addons)
 {
-    QVariantList missing;
+    QList<drift::MissingAddon> missing;
     for (const drift::bundle::AddonRef &addon : addons) {
         if (drift::addon::installedAddon(addon.id))
             continue;
-        missing.append(QVariantMap{
-            {QStringLiteral("id"), addon.id},
-            {QStringLiteral("name"), addon.name.isEmpty() ? addon.id : addon.name},
-            {QStringLiteral("version"), addon.version},
-            {QStringLiteral("kinds"), addon.kinds},
+        missing.append(drift::MissingAddon{
+            .id = addon.id,
+            .name = addon.name.isEmpty() ? addon.id : addon.name,
+            .version = addon.version,
+            .kinds = addon.kinds,
         });
     }
     if (!missing.isEmpty())
@@ -2005,7 +2002,7 @@ void ProjectFileController::exportBundleCopy(const QUrl &url)
     });
 }
 
-QVariantList ProjectFileController::recentProjects() const
+QList<drift::RecentProject> ProjectFileController::recentProjects() const
 {
     QSettings settings;
     const QStringList paths = settings.value(QStringLiteral("recentProjects")).toStringList();
@@ -2013,7 +2010,7 @@ QVariantList ProjectFileController::recentProjects() const
     const QString thumbDir = QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
                                  .filePath(QStringLiteral("thumbs"));
     bool idsChanged = false;
-    QVariantList out;
+    QList<drift::RecentProject> out;
     for (const QString &path : paths) {
         const bool isContent = path.startsWith(QLatin1String("content://"), Qt::CaseInsensitive);
         QString id = ids.value(path).toString();
@@ -2031,24 +2028,24 @@ QVariantList ProjectFileController::recentProjects() const
         if (isContent) {
             // QFileInfo knows nothing about a document id, so every Android recent used to render
             // as "(missing)". The provider is the only thing that can answer either question.
-            out.append(QVariantMap{
-                {QStringLiteral("path"), path},
-                {QStringLiteral("name"), AndroidUri::displayName(QUrl(path))},
-                {QStringLiteral("exists"), projectLocationExists(path)},
-                {QStringLiteral("thumbnail"), thumbnail},
-                {QStringLiteral("modified"), QDateTime()},
-                {QStringLiteral("sizeBytes"), qint64(0)},
+            out.append(drift::RecentProject{
+                .path = path,
+                .name = AndroidUri::displayName(QUrl(path)),
+                .exists = projectLocationExists(path),
+                .thumbnail = thumbnail,
+                .modified = QDateTime(),
+                .sizeBytes = 0,
             });
             continue;
         }
         const QFileInfo info(path);
-        out.append(QVariantMap{
-            {QStringLiteral("path"), path},
-            {QStringLiteral("name"), info.fileName()},
-            {QStringLiteral("exists"), info.exists()},
-            {QStringLiteral("thumbnail"), thumbnail},
-            {QStringLiteral("modified"), info.exists() ? info.lastModified() : QDateTime()},
-            {QStringLiteral("sizeBytes"), info.exists() ? info.size() : qint64(0)},
+        out.append(drift::RecentProject{
+            .path = path,
+            .name = info.fileName(),
+            .exists = info.exists(),
+            .thumbnail = thumbnail,
+            .modified = info.exists() ? info.lastModified() : QDateTime(),
+            .sizeBytes = info.exists() ? info.size() : qint64(0),
         });
     }
     if (idsChanged)
@@ -2361,7 +2358,7 @@ void ProjectFileController::deleteRecoveryFile()
         QFile::remove(path);
     if (m_recoveryAvailable) {
         m_recoveryAvailable = false;
-        m_recoveryInfo.clear();
+        m_recoveryInfo = {};
         emit recoveryChanged();
     }
 }
@@ -2376,10 +2373,10 @@ void ProjectFileController::detectRecoveryFile()
 
     const QJsonObject root = QJsonDocument::fromJson(readRecoveryJson(path).value_or(QByteArray())).object();
     const QJsonObject meta = root.value(QStringLiteral("__recovery")).toObject();
-    m_recoveryInfo = QVariantMap{
-        {QStringLiteral("originalPath"), meta.value(QStringLiteral("originalPath")).toString()},
-        {QStringLiteral("projectName"), meta.value(QStringLiteral("projectName")).toString()},
-        {QStringLiteral("savedAt"), meta.value(QStringLiteral("savedAt")).toString()},
+    m_recoveryInfo = drift::RecoveryInfo{
+        .originalPath = meta.value(QStringLiteral("originalPath")).toString(),
+        .projectName = meta.value(QStringLiteral("projectName")).toString(),
+        .savedAt = meta.value(QStringLiteral("savedAt")).toString(),
     };
     m_recoveryAvailable = true;
     emit recoveryChanged();
@@ -2398,7 +2395,7 @@ void ProjectFileController::restoreAutosave()
         return;
     }
 
-    const QString originalPath = m_recoveryInfo.value(QStringLiteral("originalPath")).toString();
+    const QString originalPath = m_recoveryInfo.originalPath;
     const int generation = ++m_loadGeneration;
     (void)QtConcurrent::run([this, path, originalPath, generation]() {
         auto result = std::make_shared<LoadResult>();
@@ -2428,7 +2425,7 @@ void ProjectFileController::setIsolatedSession(bool isolated)
     // instance must not offer it.
     if (isolated && m_recoveryAvailable) {
         m_recoveryAvailable = false;
-        m_recoveryInfo.clear();
+        m_recoveryInfo = {};
         emit recoveryChanged();
     }
 }

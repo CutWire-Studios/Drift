@@ -9,8 +9,6 @@
 #include "core/project/Track.h"
 
 #include <QSizeF>
-#include <QVariantList>
-#include <QVariantMap>
 
 #include <algorithm>
 #include <cmath>
@@ -50,9 +48,9 @@ QList<QPointF> MaskEditSession::livePoints() const
     return positionsOf(m_vertices);
 }
 
-QVariantList MaskEditSession::liveVertices() const
+QList<drift::MaskVertexView> MaskEditSession::liveVertices() const
 {
-    return drift::appdetail::maskVerticesToVariant(m_vertices);
+    return drift::MaskVertexView::fromShapes(m_vertices);
 }
 
 QPointF MaskEditSession::bounds(const QList<QPointF> &points, QSizeF *size)
@@ -191,7 +189,7 @@ void MaskEditSession::write(bool includeRotation)
             const Ref ref = find(m_clipId);
             if (ref.track >= 0) {
                 m_owner->previewSetMaskPathKey(ref.track, ref.clip, m_app->playheadSeconds(),
-                                               drift::appdetail::maskVerticesToVariant(m_vertices));
+                                               drift::MaskVertexView::fromShapes(m_vertices));
             }
             return;
         }

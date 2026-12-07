@@ -283,17 +283,12 @@ QtObject {
     readonly property color gizmoUniform: ThemeManager.tokens.semantic.gizmo.uniform
     readonly property color gizmoHot: ThemeManager.tokens.semantic.gizmo.hot
 
-    // A token group as a plain object, for C++ items whose style property is a QVariantMap.
-    function plainMap(group) {
-        const out = {}
-        for (const key of group.keys())
-            out[key] = group[key]
-        return out
-    }
-
     // --- Colors: keyframe curves ------------------------------------------------
     readonly property var keyframeCurveColors: ThemeManager.tokens.semantic.keyframe.curves
-    readonly property var keyframeCurveRamp: ThemeManager.tokens.semantic.keyframe.ramp
+    readonly property list<color> keyframeCurveRamp: ThemeManager.tokens.semantic.keyframe.ramp
+    // The curve colours as KeyframeRowsModel takes them, one entry per property that has its own.
+    readonly property list<keyframeLaneColor> keyframeLaneColors: keyframeCurveColors.keys().map(
+        k => ({ "prop": k, "color": keyframeCurveColors[k] }))
     function keyframeCurveColor(prop) {
         if (!prop)
             return keyframeCurveRamp[0]
@@ -435,10 +430,10 @@ QtObject {
     readonly property real assetCardWidth: ThemeManager.tokens.metrics.assetCardWidth
     readonly property real assetCardGap: ThemeManager.tokens.metrics.assetCardGap
 
-    readonly property var categoryColors: ThemeManager.tokens.semantic.category
+    readonly property list<color> categoryColors: ThemeManager.tokens.semantic.category
     function categoryColor(index) {
         const colors = categoryColors
-        if (!colors || colors.length === 0)
+        if (colors.length === 0)
             return primary
         return colors[Math.abs(index) % colors.length]
     }

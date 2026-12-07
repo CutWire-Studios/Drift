@@ -1,11 +1,61 @@
 #pragma once
 
 #include <QHash>
+#include <QList>
 #include <QObject>
 #include <QStringList>
 #include <QVariantList>
 
 namespace drift {
+
+struct KeymapPreset
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString name MEMBER name FINAL)
+public:
+    QString id;
+    QString name;
+    bool operator==(const KeymapPreset &) const = default;
+};
+
+struct KeymapCategory
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+    Q_PROPERTY(QString scope MEMBER scope FINAL)
+    Q_PROPERTY(bool local MEMBER local FINAL)
+public:
+    QString id;
+    QString label;
+    QString scope;
+    bool local = false;
+    bool operator==(const KeymapCategory &) const = default;
+};
+
+struct KeymapAction
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+    Q_PROPERTY(QString shortcut MEMBER shortcut FINAL)
+    Q_PROPERTY(QStringList shortcuts MEMBER shortcuts FINAL)
+    Q_PROPERTY(QString category MEMBER category FINAL)
+    Q_PROPERTY(QString categoryLabel MEMBER categoryLabel FINAL)
+    Q_PROPERTY(QString scope MEMBER scope FINAL)
+    Q_PROPERTY(bool modified MEMBER modified FINAL)
+public:
+    QString id;
+    QString label;
+    QString shortcut;
+    QStringList shortcuts;
+    QString category;
+    QString categoryLabel;
+    QString scope;
+    bool modified = false;
+    bool operator==(const KeymapAction &) const = default;
+};
 
 // Preset bindings plus the user's overrides on top, per action and per scope.
 //
@@ -14,9 +64,9 @@ namespace drift {
 class Keymap : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString presetId READ presetId NOTIFY changed FINAL)
-    Q_PROPERTY(QVariantList presets READ presets CONSTANT FINAL)
-    Q_PROPERTY(QVariantList categories READ categories CONSTANT FINAL)
-    Q_PROPERTY(QVariantList actions READ actions NOTIFY changed FINAL)
+    Q_PROPERTY(QList<drift::KeymapPreset> presets READ presets CONSTANT FINAL)
+    Q_PROPERTY(QList<drift::KeymapCategory> categories READ categories CONSTANT FINAL)
+    Q_PROPERTY(QList<drift::KeymapAction> actions READ actions NOTIFY changed FINAL)
     // Distinct non-arrow chords across every scope: one Shortcut item each in QML.
     Q_PROPERTY(QStringList chords READ chords NOTIFY changed FINAL)
     Q_PROPERTY(bool hasOverrides READ hasOverrides NOTIFY changed FINAL)
@@ -25,9 +75,9 @@ public:
     explicit Keymap(QObject *parent = nullptr);
 
     QString presetId() const { return m_presetId; }
-    QVariantList presets() const;
-    QVariantList categories() const;
-    QVariantList actions() const;
+    QList<KeymapPreset> presets() const;
+    QList<KeymapCategory> categories() const;
+    QList<KeymapAction> actions() const;
     QStringList chords() const { return m_chords; }
     bool hasOverrides() const { return !m_overrides.isEmpty(); }
 

@@ -7,10 +7,24 @@ ToolWindow {
     id: root
 
     readonly property var interchange: EditorState.interchange
-    readonly property var importFormats: interchange.formats.filter(f => f.canImport)
-    readonly property var exportFormats: interchange.formats.filter(f => f.canExport)
-    readonly property var analysis: interchange.analysis
-    readonly property bool hasAnalysis: Object.keys(root.analysis).length > 0
+    readonly property var importFormats: {
+        const out = []
+        for (let i = 0; i < interchange.formats.length; ++i) {
+            if (interchange.formats[i].canImport)
+                out.push(interchange.formats[i])
+        }
+        return out
+    }
+    readonly property var exportFormats: {
+        const out = []
+        for (let i = 0; i < interchange.formats.length; ++i) {
+            if (interchange.formats[i].canExport)
+                out.push(interchange.formats[i])
+        }
+        return out
+    }
+    readonly property interchangeAnalysis analysis: interchange.analysis
+    readonly property bool hasAnalysis: root.analysis.analysed
 
     property string tab: "import"
     property string importFormatId: ""

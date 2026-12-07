@@ -82,7 +82,7 @@ Popup {
                 // actually opens here, so anything listed is something that runs. Rows carry
                 // `warn`/`note` for a backend that decodes on a GPU other than the one drawing,
                 // which the delegate marks and the dialog below explains.
-                readonly property var modes: EditorState.playback.decodeModes
+                readonly property list<decodeModeOption> modes: EditorState.playback.decodeModes
                 readonly property var values: modes.map(function (m) { return m.id })
                 model: modes
                 textRole: "label"

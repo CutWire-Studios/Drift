@@ -11,14 +11,14 @@ import Drift
 Item {
     id: root
 
-    required property var page
+    required property marketPage page
     required property var view
     property bool compact: Theme.compact
 
     readonly property real sidePadding: compact ? Theme.androidPagePadding : Theme.pagePadding
     readonly property alias flick: flickable
     property var categories: ({})
-    readonly property var sections: page.sections || []
+    readonly property list<marketSection> sections: page.sections
     readonly property bool singleFill: sections.length === 1 && isFill(sections[0].type)
 
     function isFill(type) {
@@ -29,15 +29,15 @@ Item {
         const known = ["hero", "notice", "shelf", "grid", "chips", "stock-browser", "sfx-browser", "downloads"]
         if (known.indexOf(section.type) < 0)
             return false
-        if (section.source && Object.keys(Marketplace.source(section.source.id)).length === 0)
+        if (section.source.id !== "" && Marketplace.source(section.source.id).id === "")
             return false
         return true
     }
 
     function gridCategory(gridId) {
         for (let i = 0; i < sections.length; ++i) {
-            if (sections[i].id === gridId && sections[i].source)
-                return sections[i].source.category || ""
+            if (sections[i].id === gridId)
+                return sections[i].source.category
         }
         return ""
     }
@@ -77,7 +77,7 @@ Item {
 
                 delegate: Loader {
                     id: entry
-                    required property var modelData
+                    required property marketSection modelData
                     readonly property bool fills: root.isFill(modelData.type)
                     width: column.width
                     height: fills ? (root.singleFill ? root.height : Math.max(360, root.height - Theme.spacing3xl))

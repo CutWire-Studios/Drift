@@ -360,36 +360,126 @@ void AppController::releaseTransientCaches()
 }
 
 
-QVariantList AppController::exportPresets() const
+namespace {
+
+// The engine's settings fields are the dialog's, with the fps clamp Exporter::settingsFromMap
+// applies to a map: a nonsensical rate falls back to the project rate.
+ExportSettings exportSettingsOf(const drift::ExportOptions &o)
 {
-    QVariantList out;
+    ExportSettings s;
+    s.targetHeight = o.targetHeight;
+    s.fpsNum = o.fpsNum;
+    s.fpsDen = o.fpsDen;
+    if (s.fpsNum <= 0 || s.fpsDen <= 0) {
+        s.fpsNum = 0;
+        s.fpsDen = 1;
+    } else if (static_cast<int64_t>(s.fpsNum) > static_cast<int64_t>(kMaxExportFps) * s.fpsDen) {
+        s.fpsNum = kMaxExportFps;
+        s.fpsDen = 1;
+    }
+    s.videoCodecId = o.videoCodecId;
+    s.rateControl = o.rateControl;
+    s.crf = o.crf;
+    s.videoBitrateKbps = o.videoBitrateKbps;
+    s.videoPreset = o.videoPreset;
+    s.audioCodecId = o.audioCodecId;
+    s.audioBitrateKbps = o.audioBitrateKbps;
+    s.audioOnly = o.audioOnly;
+    s.gifExport = o.gifExport;
+    s.metadataTitle = o.metadataTitle;
+    s.metadataArtist = o.metadataArtist;
+    s.metadataAlbum = o.metadataAlbum;
+    s.metadataComment = o.metadataComment;
+    s.startUs = o.startUs;
+    s.endUs = o.endUs;
+    return s;
+}
+
+} // namespace
+
+QList<drift::ExportPreset> AppController::exportPresets() const
+{
+    QList<drift::ExportPreset> out;
     for (const ExportScalePreset &preset : Exporter::scalePresets()) {
-        out.append(QVariantMap{
-            {QStringLiteral("id"), preset.id},
-            {QStringLiteral("label"), preset.label},
-        });
+        drift::ExportPreset item;
+        item.id = preset.id;
+        item.label = preset.label;
+        out.append(item);
     }
     return out;
 }
 
-QVariantList AppController::exportScaleOptions() const
+QList<drift::ExportScaleOption> AppController::exportScaleOptions() const
 {
-    return Exporter::scaleOptions(m_project.width(), m_project.height());
+    QList<drift::ExportScaleOption> out;
+    for (const QVariant &v : Exporter::scaleOptions(m_project.width(), m_project.height())) {
+        const QVariantMap m = v.toMap();
+        drift::ExportScaleOption item;
+        item.id = m.value(QStringLiteral("id")).toString();
+        item.label = m.value(QStringLiteral("label")).toString();
+        item.targetHeight = m.value(QStringLiteral("targetHeight")).toInt();
+        item.width = m.value(QStringLiteral("width")).toInt();
+        item.height = m.value(QStringLiteral("height")).toInt();
+        item.videoBitrateKbps = m.value(QStringLiteral("videoBitrateKbps")).toInt();
+        out.append(item);
+    }
+    return out;
 }
 
-QVariantList AppController::exportFrameRateOptions() const
+QList<drift::ExportFrameRateOption> AppController::exportFrameRateOptions() const
 {
-    return Exporter::frameRateOptions(m_project.fps());
+    QList<drift::ExportFrameRateOption> out;
+    for (const QVariant &v : Exporter::frameRateOptions(m_project.fps())) {
+        const QVariantMap m = v.toMap();
+        drift::ExportFrameRateOption item;
+        item.id = m.value(QStringLiteral("id")).toString();
+        item.label = m.value(QStringLiteral("label")).toString();
+        item.fpsNum = m.value(QStringLiteral("fpsNum")).toInt();
+        item.fpsDen = m.value(QStringLiteral("fpsDen")).toInt();
+        out.append(item);
+    }
+    return out;
 }
 
-QVariantList AppController::exportVideoCodecs() const
+QList<drift::ExportVideoCodec> AppController::exportVideoCodecs() const
 {
-    return Exporter::videoCodecs();
+    QList<drift::ExportVideoCodec> out;
+    for (const QVariant &v : Exporter::videoCodecs()) {
+        const QVariantMap m = v.toMap();
+        drift::ExportVideoCodec item;
+        item.id = m.value(QStringLiteral("id")).toString();
+        item.label = m.value(QStringLiteral("label")).toString();
+        item.available = m.value(QStringLiteral("available")).toBool();
+        item.hardware = m.value(QStringLiteral("hardware")).toBool();
+        item.encoderName = m.value(QStringLiteral("encoderName")).toString();
+        item.supportsCrf = m.value(QStringLiteral("supportsCrf")).toBool();
+        item.supportsBitrate = m.value(QStringLiteral("supportsBitrate")).toBool();
+        item.lossless = m.value(QStringLiteral("lossless")).toBool();
+        item.supportsPreset = m.value(QStringLiteral("supportsPreset")).toBool();
+        item.presets = m.value(QStringLiteral("presets")).toStringList();
+        item.defaultPreset = m.value(QStringLiteral("defaultPreset")).toString();
+        item.defaultCrf = m.value(QStringLiteral("defaultCrf")).toInt();
+        item.container = m.value(QStringLiteral("container")).toString();
+        item.hasAlpha = m.value(QStringLiteral("hasAlpha")).toBool();
+        out.append(item);
+    }
+    return out;
 }
 
-QVariantList AppController::exportAudioCodecs() const
+QList<drift::ExportAudioCodec> AppController::exportAudioCodecs() const
 {
-    return Exporter::audioCodecs();
+    QList<drift::ExportAudioCodec> out;
+    for (const QVariant &v : Exporter::audioCodecs()) {
+        const QVariantMap m = v.toMap();
+        drift::ExportAudioCodec item;
+        item.id = m.value(QStringLiteral("id")).toString();
+        item.label = m.value(QStringLiteral("label")).toString();
+        item.available = m.value(QStringLiteral("available")).toBool();
+        item.lossless = m.value(QStringLiteral("lossless")).toBool();
+        item.container = m.value(QStringLiteral("container")).toString();
+        out.append(item);
+    }
+    return out;
 }
 
 bool AppController::exportGifAvailable() const
@@ -397,76 +487,82 @@ bool AppController::exportGifAvailable() const
     return Exporter::gifAvailable();
 }
 
-QVariantMap AppController::estimateExportSize(const QVariantMap &settings) const
+drift::ExportSizeForecast AppController::estimateExportSize(const drift::ExportOptions &settings) const
 {
-    const ExportSettings s = Exporter::settingsFromMap(settings);
+    const ExportSettings s = exportSettingsOf(settings);
     const QSize size = Exporter::scaledSize(m_project.width(), m_project.height(), s.targetHeight);
     const double fps = s.fpsNum > 0 && s.fpsDen > 0 ? static_cast<double>(s.fpsNum) / s.fpsDen : m_project.fps();
     const double seconds = static_cast<double>(renderedDurationUs(m_project, s)) / 1e6;
     const ExportSizeEstimate e = Exporter::estimateSize(s, size.width(), size.height(), fps, seconds);
-    return QVariantMap{{QStringLiteral("bytes"), e.bytes}, {QStringLiteral("approximate"), e.approximate}};
+    drift::ExportSizeForecast out;
+    out.bytes = e.bytes;
+    out.approximate = e.approximate;
+    return out;
 }
 
-QVariantMap AppController::exportDefaultSettings() const
+drift::ExportOptions AppController::exportDefaultSettings() const
 {
     const ExportSettings s = Exporter::defaultSettings();
-    return QVariantMap{
-        {QStringLiteral("targetHeight"), s.targetHeight},
-        {QStringLiteral("fpsNum"), s.fpsNum},
-        {QStringLiteral("fpsDen"), s.fpsDen},
-        {QStringLiteral("videoCodecId"), s.videoCodecId},
-        {QStringLiteral("rateControl"), s.rateControl},
-        {QStringLiteral("crf"), s.crf},
-        {QStringLiteral("videoBitrateKbps"), s.videoBitrateKbps},
-        {QStringLiteral("videoPreset"), s.videoPreset},
-        {QStringLiteral("audioCodecId"), s.audioCodecId},
-        {QStringLiteral("audioBitrateKbps"), s.audioBitrateKbps},
-        {QStringLiteral("audioOnly"), s.audioOnly},
-        {QStringLiteral("gifExport"), s.gifExport},
-    };
+    drift::ExportOptions o;
+    o.targetHeight = s.targetHeight;
+    o.fpsNum = s.fpsNum;
+    o.fpsDen = s.fpsDen;
+    o.videoCodecId = s.videoCodecId;
+    o.rateControl = s.rateControl;
+    o.crf = s.crf;
+    o.videoBitrateKbps = s.videoBitrateKbps;
+    o.videoPreset = s.videoPreset;
+    o.audioCodecId = s.audioCodecId;
+    o.audioBitrateKbps = s.audioBitrateKbps;
+    o.audioOnly = s.audioOnly;
+    o.gifExport = s.gifExport;
+    return o;
 }
 
-QVariantMap AppController::lastExportSettings() const
+bool AppController::hasLastExportSettings() const
 {
     QSettings settings;
     settings.beginGroup(QStringLiteral("export"));
-    if (!settings.contains(QStringLiteral("videoCodecId"))
-        && !settings.contains(QStringLiteral("audioCodecId"))
-        && !settings.contains(QStringLiteral("scaleId"))) {
-        return {};
-    }
+    return settings.contains(QStringLiteral("videoCodecId"))
+           || settings.contains(QStringLiteral("audioCodecId"))
+           || settings.contains(QStringLiteral("scaleId"));
+}
 
+drift::ExportOptions AppController::lastExportSettings() const
+{
     // A relaunch re-parses the INI and hands every value back as a QString, so the
     // types have to be restored here. QML sees these directly, and in JavaScript the
     // string "false" is truthy — an untyped audioOnly would put the export dialog in
     // audio mode on every launch after the first.
-    QVariantMap out;
-    const auto takeString = [&](const QString &key) {
+    drift::ExportOptions out = exportDefaultSettings();
+    QSettings settings;
+    settings.beginGroup(QStringLiteral("export"));
+    const auto takeString = [&](const QString &key, QString &field) {
         if (settings.contains(key))
-            out.insert(key, settings.value(key).toString());
+            field = settings.value(key).toString();
     };
-    const auto takeInt = [&](const QString &key) {
+    const auto takeInt = [&](const QString &key, int &field) {
         if (settings.contains(key))
-            out.insert(key, settings.value(key).toInt());
+            field = settings.value(key).toInt();
     };
-    const auto takeBool = [&](const QString &key) {
+    const auto takeBool = [&](const QString &key, bool &field) {
         if (settings.contains(key))
-            out.insert(key, settings.value(key).toBool());
+            field = settings.value(key).toBool();
     };
-    takeString(QStringLiteral("scaleId"));
-    takeInt(QStringLiteral("targetHeight"));
-    takeInt(QStringLiteral("fpsNum"));
-    takeInt(QStringLiteral("fpsDen"));
-    takeString(QStringLiteral("videoCodecId"));
-    takeString(QStringLiteral("rateControl"));
-    takeInt(QStringLiteral("crf"));
-    takeInt(QStringLiteral("videoBitrateKbps"));
-    takeString(QStringLiteral("videoPreset"));
-    takeString(QStringLiteral("audioCodecId"));
-    takeInt(QStringLiteral("audioBitrateKbps"));
-    takeBool(QStringLiteral("audioOnly"));
-    takeBool(QStringLiteral("gifExport"));
-    takeBool(QStringLiteral("exportWorkAreaOnly"));
+    takeString(QStringLiteral("scaleId"), out.scaleId);
+    takeInt(QStringLiteral("targetHeight"), out.targetHeight);
+    takeInt(QStringLiteral("fpsNum"), out.fpsNum);
+    takeInt(QStringLiteral("fpsDen"), out.fpsDen);
+    takeString(QStringLiteral("videoCodecId"), out.videoCodecId);
+    takeString(QStringLiteral("rateControl"), out.rateControl);
+    takeInt(QStringLiteral("crf"), out.crf);
+    takeInt(QStringLiteral("videoBitrateKbps"), out.videoBitrateKbps);
+    takeString(QStringLiteral("videoPreset"), out.videoPreset);
+    takeString(QStringLiteral("audioCodecId"), out.audioCodecId);
+    takeInt(QStringLiteral("audioBitrateKbps"), out.audioBitrateKbps);
+    takeBool(QStringLiteral("audioOnly"), out.audioOnly);
+    takeBool(QStringLiteral("gifExport"), out.gifExport);
+    takeBool(QStringLiteral("exportWorkAreaOnly"), out.exportWorkAreaOnly);
     return out;
 }
 
@@ -478,7 +574,7 @@ QString AppController::lastExportFolder() const
     return folder;
 }
 
-void AppController::rememberExportChoice(const QString &outputPath, const QVariantMap &settings)
+void AppController::rememberExportChoice(const QString &outputPath, const drift::ExportOptions &settings)
 {
     QSettings store;
     if (!outputPath.isEmpty()) {
@@ -489,24 +585,20 @@ void AppController::rememberExportChoice(const QString &outputPath, const QVaria
     }
 
     store.beginGroup(QStringLiteral("export"));
-    const auto put = [&](const QString &key) {
-        if (settings.contains(key))
-            store.setValue(key, settings.value(key));
-    };
-    put(QStringLiteral("scaleId"));
-    put(QStringLiteral("targetHeight"));
-    put(QStringLiteral("fpsNum"));
-    put(QStringLiteral("fpsDen"));
-    put(QStringLiteral("videoCodecId"));
-    put(QStringLiteral("rateControl"));
-    put(QStringLiteral("crf"));
-    put(QStringLiteral("videoBitrateKbps"));
-    put(QStringLiteral("videoPreset"));
-    put(QStringLiteral("audioCodecId"));
-    put(QStringLiteral("audioBitrateKbps"));
-    put(QStringLiteral("audioOnly"));
-    put(QStringLiteral("gifExport"));
-    put(QStringLiteral("exportWorkAreaOnly"));
+    store.setValue(QStringLiteral("scaleId"), settings.scaleId);
+    store.setValue(QStringLiteral("targetHeight"), settings.targetHeight);
+    store.setValue(QStringLiteral("fpsNum"), settings.fpsNum);
+    store.setValue(QStringLiteral("fpsDen"), settings.fpsDen);
+    store.setValue(QStringLiteral("videoCodecId"), settings.videoCodecId);
+    store.setValue(QStringLiteral("rateControl"), settings.rateControl);
+    store.setValue(QStringLiteral("crf"), settings.crf);
+    store.setValue(QStringLiteral("videoBitrateKbps"), settings.videoBitrateKbps);
+    store.setValue(QStringLiteral("videoPreset"), settings.videoPreset);
+    store.setValue(QStringLiteral("audioCodecId"), settings.audioCodecId);
+    store.setValue(QStringLiteral("audioBitrateKbps"), settings.audioBitrateKbps);
+    store.setValue(QStringLiteral("audioOnly"), settings.audioOnly);
+    store.setValue(QStringLiteral("gifExport"), settings.gifExport);
+    store.setValue(QStringLiteral("exportWorkAreaOnly"), settings.exportWorkAreaOnly);
     store.endGroup();
 }
 
@@ -554,15 +646,15 @@ void AppController::exportProject(const QUrl &outputUrl)
 
 void AppController::exportWithPreset(const QUrl &outputUrl, const QString &presetId, const QString &bakes)
 {
-    QVariantMap map = exportDefaultSettings();
+    drift::ExportOptions options = exportDefaultSettings();
     if (const ExportScalePreset *preset = Exporter::scalePresetById(presetId)) {
-        map.insert(QStringLiteral("scaleId"), preset->id);
-        map.insert(QStringLiteral("targetHeight"), preset->targetHeight);
-        map.insert(QStringLiteral("videoBitrateKbps"), preset->videoBitrateKbps);
+        options.scaleId = preset->id;
+        options.targetHeight = preset->targetHeight;
+        options.videoBitrateKbps = preset->videoBitrateKbps;
     }
     if (!bakes.isEmpty())
-        map.insert(QStringLiteral("bakes"), bakes);
-    exportWithSettings(outputUrl, map);
+        options.bakes = bakes;
+    exportWithSettings(outputUrl, options);
 }
 
 QList<QPair<drift::TimeUs, drift::TimeUs>> AppController::exportReviewSpans() const
@@ -592,14 +684,12 @@ QList<QPair<drift::TimeUs, drift::TimeUs>> AppController::exportReviewSpans() co
     return reviewSpans;
 }
 
-void AppController::exportWithSettings(const QUrl &outputUrl, const QVariantMap &settings,
+void AppController::exportWithSettings(const QUrl &outputUrl, const drift::ExportOptions &settings,
                                        bool rememberChoice)
 {
-    ExportSettings exportSettings = Exporter::settingsFromMap(settings);
-    // "bakes": "all" (default) | "fresh" (skip stale bakes) | "none"; "useBakes": false is "none".
-    const QString bakeMode = settings.value(QStringLiteral("useBakes"), true).toBool()
-        ? settings.value(QStringLiteral("bakes"), QStringLiteral("all")).toString()
-        : QStringLiteral("none");
+    ExportSettings exportSettings = exportSettingsOf(settings);
+    // "bakes": "all" (default) | "fresh" (skip stale bakes) | "none"; useBakes false is "none".
+    const QString bakeMode = settings.useBakes ? settings.bakes : QStringLiteral("none");
     exportSettings.useBakes = bakeMode != QLatin1String("none");
     if (exportSettings.useBakes) {
         exportSettings.bakes = m_bakes->exportPool(bakeMode != QLatin1String("fresh"), exportReviewSpans());
@@ -787,12 +877,12 @@ void AppController::recordExport(const QUrl &url, double durationSeconds, qint64
     emit exportHistoryChanged();
 }
 
-QVariantList AppController::exportHistory() const
+QList<drift::ExportHistoryEntry> AppController::exportHistory() const
 {
     const QVariantList history = QSettings().value(QStringLiteral("exports/history")).toList();
-    QVariantList out;
+    QList<drift::ExportHistoryEntry> out;
     for (const QVariant &entry : history) {
-        QVariantMap map = entry.toMap();
+        const QVariantMap map = entry.toMap();
         const QUrl url(map.value(QStringLiteral("uri")).toString());
         bool exists;
 #ifdef Q_OS_ANDROID
@@ -803,10 +893,18 @@ QVariantList AppController::exportHistory() const
             exists = QFileInfo::exists(url.toLocalFile());
         if (!exists)
             continue;
-        const QString thumb = QUrl(map.value(QStringLiteral("thumbnail")).toString()).toLocalFile();
+        drift::ExportHistoryEntry item;
+        item.uri = map.value(QStringLiteral("uri")).toString();
+        item.name = map.value(QStringLiteral("name")).toString();
+        item.created = map.value(QStringLiteral("created")).toString();
+        item.durationSeconds = map.value(QStringLiteral("durationSeconds")).toDouble();
+        item.sizeBytes = map.value(QStringLiteral("sizeBytes")).toLongLong();
+        item.mime = map.value(QStringLiteral("mime")).toString();
+        item.thumbnail = map.value(QStringLiteral("thumbnail")).toString();
+        const QString thumb = QUrl(item.thumbnail).toLocalFile();
         if (!thumb.isEmpty() && !QFileInfo::exists(thumb))
-            map.insert(QStringLiteral("thumbnail"), QString());
-        out.append(map);
+            item.thumbnail.clear();
+        out.append(item);
     }
     return out;
 }
@@ -1011,12 +1109,12 @@ void copyToClipboard(const QString &text)
 
 } // namespace
 
-QVariantMap AppController::debugInfo() const
+drift::DebugInfo AppController::debugInfo() const
 {
     return DebugReport::collect();
 }
 
-QVariantMap AppController::playbackDiagnostics() const
+drift::PlaybackDiagnosticsInfo AppController::playbackDiagnostics() const
 {
     return PlaybackDiagnostics::collect(*m_playback.stats(), &m_project,
                                         m_playback.displayRefreshRate());
@@ -1053,11 +1151,12 @@ void AppController::startPlaybackBenchmark()
     // the reader pool and the GL runtime — is already called from the compositor's own worker
     // threads, so this adds no new threading assumption.
     QThreadPool::globalInstance()->start([this, timelineClip, canvas] {
-        QVariantMap out;
-        out.insert(QStringLiteral("reference"), PlaybackDiagnostics::benchmarkClip({}, canvas));
+        QList<drift::BenchmarkResult> out;
+        out.append(PlaybackDiagnostics::benchmarkClip({}, canvas));
+        out.last().key = QStringLiteral("reference");
         if (!timelineClip.isEmpty()) {
-            out.insert(QStringLiteral("timeline"),
-                       PlaybackDiagnostics::benchmarkClip(timelineClip, canvas));
+            out.append(PlaybackDiagnostics::benchmarkClip(timelineClip, canvas));
+            out.last().key = QStringLiteral("timeline");
         }
         QMetaObject::invokeMethod(
             this,
@@ -1070,19 +1169,11 @@ void AppController::startPlaybackBenchmark()
     });
 }
 
-void AppController::copyDiagnosticsReport(const QVariantMap &benchmarkInfo)
+void AppController::copyDiagnosticsReport(const QList<drift::BenchmarkResult> &benchmarks)
 {
-    QVariantMap playbackInfo = playbackDiagnostics();
-    // The benchmark's sections ride along; its "rows" key, if it ever grows one, must not
-    // displace the ones just collected.
-    for (auto it = benchmarkInfo.cbegin(); it != benchmarkInfo.cend(); ++it) {
-        if (it.key() != QStringLiteral("rows"))
-            playbackInfo.insert(it.key(), it.value());
-    }
-
     QString report = DebugReport::formatPlainText(DebugReport::collect());
     report += QLatin1Char('\n');
-    report += PlaybackDiagnostics::formatPlainText(playbackInfo);
+    report += PlaybackDiagnostics::formatPlainText(playbackDiagnostics(), benchmarks);
     copyToClipboard(report);
 }
 
@@ -1379,7 +1470,7 @@ QString historyShortHash(const QString &hash)
 
 } // namespace
 
-QJsonObject AppController::jumpToHistory(int index, const QString &hash)
+drift::HistoryJump AppController::jumpToHistory(int index, const QString &hash)
 {
     flushUndoHistoryTrim(); // history indices as they will stay
     using namespace drift::mcp;
@@ -1387,12 +1478,12 @@ QJsonObject AppController::jumpToHistory(int index, const QString &hash)
     if (!hash.trimmed().isEmpty()) {
         target = historyIndexForHash(hash);
         if (target < 0)
-            return err("not_found", QStringLiteral("No history entry matches that hash"));
+            return {.error = QStringLiteral("not_found"), .detail = QStringLiteral("No history entry matches that hash")};
     } else if (index < 0) {
-        return err("bad_args", QStringLiteral("index or hash required"));
+        return {.error = QStringLiteral("bad_args"), .detail = QStringLiteral("index or hash required")};
     }
     if (target < 0 || target > m_undoStack.count())
-        return err("bad_args", QStringLiteral("index out of range"));
+        return {.error = QStringLiteral("bad_args"), .detail = QStringLiteral("index out of range")};
     // Same as AppController::undo()/redo(): the selection is carried across by clip id, or the
     // jump leaves it on whatever clip now sits at the old indices.
     captureSelectionClipIds();
@@ -1406,27 +1497,31 @@ QJsonObject AppController::jumpToHistory(int index, const QString &hash)
     // Redoing forward can take the applied steps past the limit again; settle it before replying.
     flushUndoHistoryTrim();
     const QString at = historyHashAt(m_undoStack.index());
-    return ok({{QStringLiteral("index"), m_undoStack.index()},
-               {QStringLiteral("hash"), at},
-               {QStringLiteral("short"), historyShortHash(at)}});
+    return {
+        .ok = true,
+        .index = m_undoStack.index(),
+        .hash = at,
+        .shortHash = historyShortHash(at),
+    };
 }
 
-QJsonObject AppController::historySettings() const
+drift::HistorySettings AppController::historySettings() const
 {
-    return {{QStringLiteral("mode"), effectiveUndoHistoryMode()},
-            // Steps that can be undone at most: 0 with history off, -1 with no limit.
-            {QStringLiteral("steps"), undoHistoryCap()},
-            {QStringLiteral("source"), hasProjectHistorySettings() ? QStringLiteral("project")
-                                                                          : QStringLiteral("global")}};
+    return {
+        .mode = effectiveUndoHistoryMode(),
+        // Steps that can be undone at most: 0 with history off, -1 with no limit.
+        .steps = undoHistoryCap(),
+        .source = hasProjectHistorySettings() ? QStringLiteral("project") : QStringLiteral("global"),
+    };
 }
 
-QJsonObject AppController::setHistoryLimit(bool reset, std::optional<int> steps, std::optional<bool> persist)
+drift::HistoryLimitResult AppController::setHistoryLimit(bool reset, std::optional<int> steps, std::optional<bool> persist)
 {
-    using namespace drift::mcp;
     if (!reset && !steps && !persist)
-        return err("bad_args", QStringLiteral("steps, persist or reset required"));
+        return {.error = QStringLiteral("bad_args"), .detail = QStringLiteral("steps, persist or reset required")};
     if (steps && *steps < -1)
-        return err("bad_args", QStringLiteral("steps must be -1 (no limit), 0 (no history) or more"));
+        return {.error = QStringLiteral("bad_args"),
+                .detail = QStringLiteral("steps must be -1 (no limit), 0 (no history) or more")};
     const int stepsBefore = m_projectHistorySteps;
     const int persistBefore = m_projectHistoryPersist;
     if (reset) {
@@ -1442,14 +1537,11 @@ QJsonObject AppController::setHistoryLimit(bool reset, std::optional<int> steps,
         m_projectFile->setDirty(true);
     scheduleUndoHistoryTrim();
     flushUndoHistoryTrim();
-    QJsonObject reply = historySettings();
-    reply.insert(QStringLiteral("steps_kept"), m_undoStack.count());
-    return ok(reply);
+    return {.ok = true, .settings = historySettings(), .stepsKept = m_undoStack.count()};
 }
 
-QJsonObject AppController::historyStats(bool size)
+drift::HistoryStats AppController::historyStats(bool size)
 {
-    using namespace drift::mcp;
     flushUndoHistoryTrim();
     const drift::HistoryCapture capture = drift::captureHistory(m_undoStack);
     // Project snapshots held in memory (a step's before and after, shared where a step reuses
@@ -1473,15 +1565,16 @@ QJsonObject AppController::historyStats(bool size)
     const int mediaCount = media.size();
     if (media.size() > 20)
         media = media.mid(0, 20);
-    QJsonObject reply{
-        {QStringLiteral("steps"), m_undoStack.count()},
-        {QStringLiteral("undoable"), m_undoStack.index()},
-        {QStringLiteral("redoable"), m_undoStack.count() - m_undoStack.index()},
-        {QStringLiteral("snapshots"), int(states.size())},
-        {QStringLiteral("saved_with_project"), persistsUndoHistory()},
-        {QStringLiteral("history_only_media"), mediaCount},
-        {QStringLiteral("history_only_media_paths"), QJsonArray::fromStringList(media)},
-        {QStringLiteral("settings"), historySettings()},
+    drift::HistoryStats reply{
+        .ok = true,
+        .steps = m_undoStack.count(),
+        .undoable = m_undoStack.index(),
+        .redoable = m_undoStack.count() - m_undoStack.index(),
+        .snapshots = int(states.size()),
+        .savedWithProject = persistsUndoHistory(),
+        .historyOnlyMedia = mediaCount,
+        .historyOnlyMediaPaths = media,
+        .settings = historySettings(),
     };
     if (size) {
         // Serialises every state on this thread, so only on request: the history as uncompressed
@@ -1490,12 +1583,12 @@ QJsonObject AppController::historyStats(bool size)
         const drift::HistoryDocument document = drift::historyToJson(capture);
         const qint64 bytes =
             document.json.isEmpty() ? 0 : QJsonDocument(document.json).toJson(QJsonDocument::Compact).size();
-        reply.insert(QStringLiteral("json_bytes"), double(bytes));
+        reply.jsonBytes = double(bytes);
     }
-    return ok(reply);
+    return reply;
 }
 
-QJsonObject AppController::takeSnapshot(const QString &label)
+drift::HistoryTake AppController::takeSnapshot(const QString &label)
 {
     flushUndoHistoryTrim(); // history indices as they will stay
     using namespace drift::mcp;
@@ -1503,63 +1596,66 @@ QJsonObject AppController::takeSnapshot(const QString &label)
     const QByteArray json = historyJsonAt(current);
     const QString hash = historyHashAt(current);
     if (json.isEmpty() || hash.isEmpty())
-        return err("bad_args", QStringLiteral("Nothing to snapshot"));
+        return {.error = QStringLiteral("bad_args"), .detail = QStringLiteral("Nothing to snapshot")};
 
     const QString dir = historySnapshotDir();
     if (!QDir().mkpath(dir))
-        return err("bad_args", QStringLiteral("Could not create history folder"));
+        return {.error = QStringLiteral("bad_args"), .detail = QStringLiteral("Could not create history folder")};
     const QString path = dir + QLatin1Char('/') + hash + QStringLiteral(".json");
     bool existed = QFile::exists(path);
     if (!existed) {
         QSaveFile file(path);
         if (!file.open(QIODevice::WriteOnly))
-            return err("bad_args", QStringLiteral("Could not write snapshot"));
+            return {.error = QStringLiteral("bad_args"), .detail = QStringLiteral("Could not write snapshot")};
         file.write(json);
         if (!file.commit())
-            return err("bad_args", QStringLiteral("Could not write snapshot"));
+            return {.error = QStringLiteral("bad_args"), .detail = QStringLiteral("Could not write snapshot")};
         pruneHistorySnapshots();
     }
-    QJsonObject extra{{QStringLiteral("hash"), hash},
-                      {QStringLiteral("short"), historyShortHash(hash)},
-                      {QStringLiteral("path"), path},
-                      {QStringLiteral("index"), current},
-                      {QStringLiteral("existed"), existed},
-                      {QStringLiteral("bytes"), json.size()}};
+    drift::HistoryTake reply{
+        .ok = true,
+        .hash = hash,
+        .shortHash = historyShortHash(hash),
+        .path = path,
+        .index = current,
+        .existed = existed,
+        .bytes = json.size(),
+    };
     if (!label.trimmed().isEmpty())
-        extra.insert(QStringLiteral("label"), label.trimmed());
+        reply.label = label.trimmed();
     else if (current > 0)
-        extra.insert(QStringLiteral("label"), m_undoStack.text(current - 1));
+        reply.label = m_undoStack.text(current - 1);
     else
-        extra.insert(QStringLiteral("label"), QStringLiteral("Origin"));
-    return ok(extra);
+        reply.label = QStringLiteral("Origin");
+    return reply;
 }
 
-QJsonObject AppController::listSnapshots() const
+drift::HistorySnapshotList AppController::listSnapshots() const
 {
     using namespace drift::mcp;
-    QJsonArray snapshots;
+    QList<drift::HistorySnapshot> snapshots;
     QDir dir(historySnapshotDir());
     const QFileInfoList files =
         dir.entryInfoList({QStringLiteral("*.json")}, QDir::Files, QDir::Time);
     for (const QFileInfo &info : files) {
         const QString hash = info.completeBaseName();
-        snapshots.append(QJsonObject{
-            {QStringLiteral("hash"), hash},
-            {QStringLiteral("short"), historyShortHash(hash)},
-            {QStringLiteral("path"), info.absoluteFilePath()},
-            {QStringLiteral("bytes"), info.size()},
-            {QStringLiteral("savedAt"), info.lastModified().toUTC().toString(Qt::ISODate)},
+        snapshots.append(drift::HistorySnapshot{
+            .hash = hash,
+            .shortHash = historyShortHash(hash),
+            .path = info.absoluteFilePath(),
+            .bytes = info.size(),
+            .savedAt = info.lastModified().toUTC().toString(Qt::ISODate),
         });
     }
-    return ok({{QStringLiteral("snapshots"), snapshots}, {QStringLiteral("n"), snapshots.size()}});
+    return {.ok = true, .snapshots = snapshots};
 }
 
-QJsonObject AppController::restoreSnapshot(const QString &hash)
+drift::HistoryJump AppController::restoreSnapshot(const QString &hash)
 {
     using namespace drift::mcp;
     const QString needle = hash.trimmed();
     if (needle.size() < 8)
-        return err("bad_args", QStringLiteral("hash required"));
+        return {.error = QStringLiteral("bad_args"), .detail = QStringLiteral("hash required")};
 
     flushUndoHistoryTrim(); // resolve against the stack as it will stay
     const int onStack = historyIndexForHash(needle);
@@ -1584,18 +1680,20 @@ QJsonObject AppController::restoreSnapshot(const QString &hash)
         }
     }
     if (matches != 1 || path.isEmpty())
-        return err("not_found", QStringLiteral("No snapshot matches that hash"));
+        return {.error = QStringLiteral("not_found"), .detail = QStringLiteral("No snapshot matches that hash")};
 
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly))
-        return err("bad_args", QStringLiteral("Could not read snapshot"));
+        return {.error = QStringLiteral("bad_args"), .detail = QStringLiteral("Could not read snapshot")};
     const QByteArray json = file.readAll();
     const QString fileHash = QString::fromLatin1(
         QCryptographicHash::hash(json, QCryptographicHash::Sha256).toHex());
     // Snapshots are hashed without transcripts; keep the session's so restoring one never loses them.
     const auto transcripts = m_project.transcripts();
-    if (const auto applied = applyProjectJson(json); !applied)
-        return err("bad_args", applied.error().isEmpty() ? QStringLiteral("Snapshot refused") : applied.error());
+    if (const auto applied = applyProjectJson(json); !applied) {
+        return {.error = QStringLiteral("bad_args"),
+                .detail = applied.error().isEmpty() ? QStringLiteral("Snapshot refused") : applied.error()};
+    }
     for (auto it = transcripts.cbegin(); it != transcripts.cend(); ++it) {
         if (!m_project.transcript(it.key()))
             m_project.setTranscript(it.key(), it.value());
@@ -1604,23 +1702,26 @@ QJsonObject AppController::restoreSnapshot(const QString &hash)
         mcp()->setPendingChangeLabel(QStringLiteral("Restore snapshot"));
         mcp()->bumpEditRevision();
     }
-    return ok({{QStringLiteral("index"), 0},
-               {QStringLiteral("hash"), fileHash},
-               {QStringLiteral("short"), historyShortHash(fileHash)},
-               {QStringLiteral("reset"), true}});
+    return {
+        .ok = true,
+        .index = 0,
+        .hash = fileHash,
+        .shortHash = historyShortHash(fileHash),
+        .reset = true,
+    };
 }
 
-QJsonObject AppController::setProjectHistorySteps(int steps)
+drift::HistoryLimitResult AppController::setProjectHistorySteps(int steps)
 {
     return setHistoryLimit(false, steps, std::nullopt);
 }
 
-QJsonObject AppController::setProjectHistoryPersist(bool persist)
+drift::HistoryLimitResult AppController::setProjectHistoryPersist(bool persist)
 {
     return setHistoryLimit(false, std::nullopt, persist);
 }
 
-QJsonObject AppController::resetProjectHistory()
+drift::HistoryLimitResult AppController::resetProjectHistory()
 {
     return setHistoryLimit(true, std::nullopt, std::nullopt);
 }

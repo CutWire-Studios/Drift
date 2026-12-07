@@ -172,8 +172,8 @@ private slots:
         s.handle({"/1/push1", {1}}, from);
         QCOMPARE(t.triggered.last(), QString("playPause"));
         bool seen = false;
-        for (const QVariant &c : m.devices().first().toMap().value("controls").toList())
-            seen |= c.toMap().value("id").toString() == "/1/fader1";
+        for (const drift::SurfaceDeviceControl &c : m.devices().first().controls)
+            seen |= c.id == "/1/fader1";
         QVERIFY(seen);
     }
 

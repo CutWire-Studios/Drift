@@ -113,16 +113,19 @@ void JNICALL nativeGyro(JNIEnv *, jclass, jfloat x, jfloat y, jfloat z)
 // "name\tgyro\trumble" per controller.
 void JNICALL nativeDevices(JNIEnv *, jclass, jobjectArray rows)
 {
-    QVariantList devices;
+    QList<GamepadDevice> devices;
     QJniEnvironment env;
     const jsize count = env->GetArrayLength(rows);
     for (jsize i = 0; i < count; ++i) {
         const QStringList fields = QJniObject(env->GetObjectArrayElement(rows, i)).toString().split(QLatin1Char('\t'));
         if (fields.size() < 3)
             continue;
-        devices.append(QVariantMap{{QStringLiteral("id"), i}, {QStringLiteral("name"), fields.at(0)},
-                                   {QStringLiteral("gyro"), fields.at(1) == QLatin1String("1")},
-                                   {QStringLiteral("rumble"), fields.at(2) == QLatin1String("1")}});
+        GamepadDevice device;
+        device.id = i;
+        device.name = fields.at(0);
+        device.gyro = fields.at(1) == QLatin1String("1");
+        device.rumble = fields.at(2) == QLatin1String("1");
+        devices.append(device);
     }
     QMetaObject::invokeMethod(qApp, [devices] {
         if (g_android)
@@ -221,12 +224,12 @@ bool Gamepad::acceptsInput() const
 
 bool Gamepad::hasGyro() const
 {
-    return std::any_of(m_devices.cbegin(), m_devices.cend(), [](const QVariant &d) { return d.toMap().value(QStringLiteral("gyro")).toBool(); });
+    return std::any_of(m_devices.cbegin(), m_devices.cend(), [](const GamepadDevice &d) { return d.gyro; });
 }
 
 bool Gamepad::hasRumble() const
 {
-    return std::any_of(m_devices.cbegin(), m_devices.cend(), [](const QVariant &d) { return d.toMap().value(QStringLiteral("rumble")).toBool(); });
+    return std::any_of(m_devices.cbegin(), m_devices.cend(), [](const GamepadDevice &d) { return d.rumble; });
 }
 
 void Gamepad::setCapturing(bool capturing)
@@ -409,7 +412,7 @@ void Gamepad::ingestGyro(double x, double y, double z)
     m_stateDirty = true;
 }
 
-void Gamepad::ingestDevices(const QVariantList &devices)
+void Gamepad::ingestDevices(const QList<GamepadDevice> &devices)
 {
     if (devices == m_devices)
         return;

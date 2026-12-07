@@ -5,7 +5,7 @@ import Drift
 // One effect preset in the effects browser.
 Column {
     id: root
-    required property var modelData
+    required property effectCatalogItem modelData
     required property real cardSize
     readonly property bool phone: Theme.touchInput && Theme.compact
     signal applyRequested(string effectId)
@@ -138,7 +138,7 @@ Column {
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad | PointerDevice.Stylus
             onActiveChanged: {
                 if (active)
-                    PlatformDrag.start({ "application/x-drift-effect": root.modelData.id },
+                    PlatformDrag.start([{ key: "application/x-drift-effect", value: root.modelData.id }],
                                        Qt.point(root.width / 2, root.cardSize / 2))
             }
         }

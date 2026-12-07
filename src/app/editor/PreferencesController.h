@@ -1,9 +1,26 @@
 #pragma once
 
+#include <QList>
 #include <QObject>
 #include <QStringList>
 #include <QUrl>
 #include <QVariantList>
+
+namespace drift {
+
+// One row of the UI language list. The empty id is "System default".
+struct UiLanguage
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+public:
+    QString id;
+    QString label;
+    bool operator==(const UiLanguage &) const = default;
+};
+
+} // namespace drift
 
 // App-wide QSettings preferences and persisted UI layout. Reached from QML as
 // EditorState.preferences. Nothing here reads the open project.
@@ -153,7 +170,7 @@ class PreferencesController : public QObject
     // needsUiLanguagePrompt is true only on a brand-new install, before the first-launch chooser
     // (or a later language pick from the header / Android Settings) has written ui/languageChosen.
     Q_PROPERTY(QString uiLanguage READ uiLanguage WRITE setUiLanguage NOTIFY uiLanguageChanged FINAL)
-    Q_PROPERTY(QVariantList uiLanguages READ uiLanguages NOTIFY uiLanguageChanged FINAL)
+    Q_PROPERTY(QList<drift::UiLanguage> uiLanguages READ uiLanguages NOTIFY uiLanguageChanged FINAL)
     Q_PROPERTY(bool needsUiLanguagePrompt READ needsUiLanguagePrompt NOTIFY uiLanguageChanged FINAL)
     // QSettings("ui/scale"), 0.75, 0.8, 0.9, then 1.0..2.0 in 0.25 steps. Extra scale on top of
     // the OS display scale, except where applyStoredUiScale is given the OS scale (Windows): there
@@ -349,7 +366,7 @@ public:
     Q_INVOKABLE void clearCache();
 
     QString uiLanguage() const { return m_uiLanguage; }
-    QVariantList uiLanguages() const;
+    QList<drift::UiLanguage> uiLanguages() const;
     bool needsUiLanguagePrompt() const { return m_needsUiLanguagePrompt; }
     void setUiLanguage(const QString &language);
     // First-launch chooser: persist the pick and never ask again. Settings uses setUiLanguage.

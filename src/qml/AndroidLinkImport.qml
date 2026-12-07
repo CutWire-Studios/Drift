@@ -13,14 +13,14 @@ AndroidBottomSheet {
     // "" | "resolving" | "choosing" | "downloading" | "done" | "failed"
     property string state: ""
     property string sourceUrl: ""
-    property var item: ({})
+    property marketItem item
     property string jobId: ""
     property string importedAssetId: ""
     property string message: ""
     property string failureCode: ""
     property bool canRetry: false
 
-    readonly property var variants: item.variants || []
+    readonly property list<marketVariant> variants: item.variants
 
     title: qsTr("Open link")
 
@@ -59,7 +59,7 @@ AndroidBottomSheet {
             return
         }
         const found = StockInstaller.resolvedItem
-        if (!found || !found.id) {
+        if (found.id === "") {
             root.state = "failed"
             root.message = qsTr("The marketplace didn’t recognise this link.")
             return
@@ -81,7 +81,7 @@ AndroidBottomSheet {
         root.state = "downloading"
         StockInstaller.download(root.item.source, root.item.id, variantId,
                                 FileDialogs.supportsDirectoryPicker() ? dir : "",
-                                root.item.title || "", root.item.media_kind || root.item.mediaKind || "")
+                                root.item.title, root.item.mediaKind)
     }
 
     onClosed: if (root.state === "resolving") StockInstaller.cancelResolve()

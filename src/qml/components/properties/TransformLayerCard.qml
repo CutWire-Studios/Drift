@@ -10,7 +10,7 @@ Column {
     property int revision: 0
 
     readonly property int layerTrack: EditorState.selectedTrack
-    readonly property var tracks: EditorState.tracks
+    readonly property list<trackView> tracks: EditorState.tracks
     readonly property var options: {
         void revision
         void tracks

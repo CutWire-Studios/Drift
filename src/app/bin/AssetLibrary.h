@@ -1,5 +1,7 @@
 #pragma once
 
+#include "app/bin/AssetView.h"
+#include "app/bin/ImageSequenceView.h"
 #include "engine/encode/proxies/ProxyLocation.h"
 #include "core/project/media/MediaAsset.h"
 
@@ -83,10 +85,10 @@ public:
     // copy stage, so they join the imported paths as they are and count as materialized. urls may
     // be empty when sequencePaths is not.
     Q_INVOKABLE bool importUrlsAsync(const QList<QUrl> &urls, const QStringList &sequencePaths = {});
-    // Numbered still-image runs among the local-file URLs. One map per sequence: displayName,
-    // frameCount, skippedAfterGap, pattern, start and consumedUrls (QUrls equal to the inputs, so
-    // a caller can filter them out). Stats files only, so it is cheap enough for the GUI thread.
-    Q_INVOKABLE QVariantList detectImageSequences(const QList<QUrl> &urls) const;
+    // Numbered still-image runs among the local-file URLs, one per sequence. consumedUrls are
+    // QUrls equal to the inputs, so a caller can filter them out. Stats files only, so it is cheap
+    // enough for the GUI thread.
+    Q_INVOKABLE QList<drift::ImageSequenceView> detectImageSequences(const QList<QUrl> &urls) const;
     // The asset path for a detected sequence played at `fps`.
     Q_INVOKABLE QString imageSequenceImportPath(const QString &pattern, int start, double fps) const;
     bool importing() const { return m_importing; }
@@ -128,7 +130,7 @@ public:
     // Registers media the app rendered itself (freeze frames and the like). The asset is already
     // complete, so this skips the probe and thumbnail jobs the import path runs. Returns its id.
     QString addGeneratedAsset(drift::MediaAsset asset);
-    Q_INVOKABLE QVariantMap assetAt(int index) const;
+    Q_INVOKABLE drift::AssetView assetAt(int index) const;
     Q_INVOKABLE QString assetIdAt(int index) const;
     Q_INVOKABLE int indexOfId(const QString &id) const;
     Q_INVOKABLE QString thumbnailAt(int index) const;

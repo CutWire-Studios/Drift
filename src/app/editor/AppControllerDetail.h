@@ -1,6 +1,8 @@
 #pragma once
 
 #include "core/project/clip/Clip.h"
+#include "app/editor/GraphicClipViews.h"
+#include "app/editor/MaskView.h"
 #include "core/effects/Mask.h"
 #include "core/project/Project.h"
 #include "core/project/Transition.h"
@@ -31,7 +33,20 @@ void clearClipLayout(drift::Clip &clip);
 void refreshClipFrame(const drift::Project &project, drift::Clip &clip);
 // A text, shape or sticker box: the frame is the box and the position its centre.
 void setClipFrameBox(drift::Clip &clip, double x, double y, double w, double h);
-QVariantMap maskToMap(const drift::Mask &m, drift::TimeUs timelineStart = 0);
+MaskView maskToView(const drift::Mask &m, drift::TimeUs timelineStart = 0);
+// The shape, vector, model and PDF views as MCP and the clip map write them: the serializer output
+// minus the keys the old maps only wrote in some cases, with the renamed fields under their MCP
+// names. A result writes its report's keys flat, beside the clip's id (when set), track and index
+// (when >= 0) and its non-empty error lists.
+QVariantMap shapeStyleViewToVariant(const ShapeStyleView &view);
+QVariantMap vectorSourceViewToVariant(const VectorSourceView &view);
+QVariantMap vectorSlotViewToVariant(const VectorSlotView &view);
+QVariantMap vectorInspectViewToVariant(const VectorInspectView &view);
+QVariantMap vectorClipResultToVariant(const VectorClipResult &result);
+QVariantMap model3dSourceViewToVariant(const Model3dSourceView &view);
+QVariantMap model3dInspectViewToVariant(const Model3dInspectView &view);
+QVariantMap model3dClipResultToVariant(const Model3dClipResult &result);
+QVariantMap pdfSourceViewToVariant(const PdfSourceView &view);
 // A mask vertex as the {x, y, inX, inY, outX, outY, mode} map QML and MCP exchange; x/y is the
 // anchor, so code that only reads a point's position keeps working. The reverse also takes a bare
 // [x, y] pair, and anything without handles becomes a corner.
@@ -42,7 +57,6 @@ QVector<drift::ShapeVertex> maskVerticesFromVariant(const QVariantList &list);
 QVariantList transformToList(const QTransform &t);
 // A 2D homography as a 4x4 on (x, y, z, w) that leaves z alone: what a QtQuick Matrix4x4 needs.
 QMatrix4x4 liftHomography(const QTransform &t);
-QTransform previewBoxParent(const QVariantMap &box);
 std::optional<drift::ClipType> placeableClipType(const QString &kind);
 bool isClipTargetedKind(const QString &kind);
 QVariantMap rejectDrop(const QString &message = QString());

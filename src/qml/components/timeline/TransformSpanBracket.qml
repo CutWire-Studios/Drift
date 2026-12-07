@@ -9,7 +9,7 @@ Item {
     id: root
 
     // Supplied by the header column.
-    property var tracks: []
+    property list<trackView> tracks
     property int layerIndex: -1
     property real contentY: 0
     property real indentStep: 8

@@ -135,10 +135,10 @@ EditorWindow {
         // the probe lands; this guards the case where it never does, and the audio-first case,
         // where there are no dimensions to infer from at all.
         const asset = AssetLibrary.assetAt(assetIndex)
-        if (!asset || !(asset.width > 0) || !(asset.height > 0))
+        if (asset.id === "" || !(asset.width > 0) || !(asset.height > 0))
             return false
         const setup = EditorState.suggestedProjectSetupForAsset(assetIndex)
-        if (!setup || !setup.width || !setup.height)
+        if (!setup.width || !setup.height)
             return false
         EditorState.projectFile.setProjectSetup(setup.width, setup.height, setup.fps)
         EditorState.markProjectLayoutChosen()
@@ -213,7 +213,7 @@ EditorWindow {
                     return
                 const index = AssetLibrary.count - added
                 const asset = AssetLibrary.assetAt(index)
-                const kind = asset ? asset.kind : ""
+                const kind = asset.kind
                 if (mode === "crop" ? kind === "audio" : kind === "image") {
                     Toasts.info(mode === "crop" ? qsTr("Pick a video or image to crop.")
                                                 : qsTr("Pick a video or audio file to trim."))
@@ -319,7 +319,7 @@ EditorWindow {
         case "toVideo":
             window.beginQuickEdit(null, function(index) {
                 const asset = AssetLibrary.assetAt(index)
-                if (asset && asset.kind === "image") {
+                if (asset.kind === "image") {
                     window._stillSeconds = 5
                     stillDurationDialog.open()
                 } else {
@@ -630,9 +630,9 @@ EditorWindow {
         target: StockInstaller
         function onDownloadImported(itemId, name) {
             const job = StockInstaller.downloadInfo(itemId)
-            const path = job && job.filePath ? String(job.filePath) : ""
+            const path = job.filePath
             // A download the user steered to their own folder is already somewhere they chose.
-            if (path === "" || (job.destinationDir && String(job.destinationDir).length > 0))
+            if (path === "" || job.destinationDir.length > 0)
                 return
             EditorState.saveToGallery(path, name)
         }
@@ -1047,11 +1047,11 @@ EditorWindow {
         // tried to load an empty URL, which failed with "That project location isn't valid" and
         // left the user in an empty editor instead of on the home screen.
         const intent = FileDialogs.takeLaunchIntent()
-        if (intent && intent.kind && intent.kind !== "view") {
+        if (intent.kind && intent.kind !== "view") {
             window.routeIncomingIntent(intent)
             return
         }
-        let launched = intent && intent.urls && intent.urls.length > 0
+        let launched = intent.urls.length > 0
                        ? String(intent.urls[0]) : ""
         // A .driftfx opened from a file manager installs over whatever startup does next.
         if (launched !== "" && Addons.isUserPackage(launched)) {

@@ -1,5 +1,6 @@
 #include "engine/platform/AndroidUri.h"
 #include "app/editor/appcontroller/AppControllerInternal.h"
+#include "app/mcp/GadgetJson.h"
 #include "engine/packages/effects/EffectCatalog.h"
 #include "app/mcp/McpController.h"
 
@@ -35,7 +36,7 @@ void applyLegacyTextAnimationPatch(drift::TextAnimationSet *set, const QString &
     if (m.isEmpty())
         return;
     drift::TextAnimationSlot *slot = which == QLatin1String("animIn") ? &set->in : &set->out;
-    QVariantMap current = legacyTextAnimationMap(*slot);
+    QVariantMap current = drift::mcp::gadgetToVariant(legacyTextAnimationToView(*slot)).toMap();
     for (auto it = m.constBegin(); it != m.constEnd(); ++it)
         current.insert(it.key(), *it);
     const QString kind = current.value(QStringLiteral("kind")).toString();
@@ -117,19 +118,12 @@ void applyWordAccentPatch(drift::WordAccent *accent, const QVariantMap &m)
     applyTextHighlightPatch(&accent->highlight, m.value(QStringLiteral("highlight")).toMap());
 }
 
-QList<drift::SubtitleCue> subtitleCuesFromMap(const QVariantList &list)
+QList<drift::SubtitleCue> subtitleCuesFromViews(const QList<drift::SubtitleCueView> &views)
 {
     QList<drift::SubtitleCue> cues;
-    cues.reserve(list.size());
-    for (const QVariant &value : list) {
-        const QVariantMap map = value.toMap();
-        drift::SubtitleCue cue;
-        cue.startUs = drift::secondsToUs(map.value(QStringLiteral("start")).toDouble());
-        cue.endUs = drift::secondsToUs(map.value(QStringLiteral("end")).toDouble());
-        cue.text = map.value(QStringLiteral("text")).toString();
-        cue.source = map.value(QStringLiteral("source")).toString();
-        cues.append(cue);
-    }
+    cues.reserve(views.size());
+    for (const drift::SubtitleCueView &view : views)
+        cues.append({drift::secondsToUs(view.start), drift::secondsToUs(view.end), view.text, view.source});
     drift::sortSubtitleCues(cues);
     return cues;
 }
@@ -472,7 +466,7 @@ void AppController::previewSetClipFade(int trackIndex, int clipIndex, double fad
     emitPreviewFrame();
 }
 
-void AppController::previewSetClipMask(int trackIndex, int clipIndex, const QVariantMap &maskMap)
+void AppController::previewSetClipMask(int trackIndex, int clipIndex, const drift::MaskView &mask)
 {
     if (trackIndex < 0 || trackIndex >= m_project.tracks().size())
         return;
@@ -483,7 +477,7 @@ void AppController::previewSetClipMask(int trackIndex, int clipIndex, const QVar
 
     beginImplicitPreviewDrag(tr("Mask changed"));
 
-    writeClipMask(trackIndex, clipIndex, maskFromMap(maskMap));
+    writeClipMask(trackIndex, clipIndex, maskFromView(mask));
     emitPreviewEdit(trackIndex, clipIndex, {QStringLiteral("mask.*")});
 }
 
@@ -894,7 +888,7 @@ void AppController::endInlineTextEdit(bool commit)
     emit inlineEditGeometryChanged();
 }
 
-QVariantList AppController::inlineCaretQuad() const
+QList<QPointF> AppController::inlineCaretQuad() const
 {
     FrameCompositor::TextEditGeometry geometry;
     QTransform toCanvas;
@@ -907,26 +901,26 @@ QVariantList AppController::inlineCaretQuad() const
     // The bar the painter draws: 2 project px or 0.06 em, whichever is wider.
     const double width = qMax(2.0 * scale, 0.06 * geometry.set->paragraph->emPx);
     const QRectF bar(caret.x() - width * 0.5, caret.y(), width, caret.height());
-    QVariantList quad;
+    QList<QPointF> quad;
     for (const QPointF &corner : {bar.topLeft(), bar.topRight(), bar.bottomRight(), bar.bottomLeft()})
         quad.append(toCanvas.map(corner));
     return quad;
 }
 
-QVariantList AppController::inlineSelectionQuads() const
+QList<QPolygonF> AppController::inlineSelectionQuads() const
 {
     FrameCompositor::TextEditGeometry geometry;
     QTransform toCanvas;
     double scale = 1.0;
     if (m_inlineEdit.selStart < 0 || !inlineEditLayout(&geometry, &toCanvas, &scale))
         return {};
-    QVariantList quads;
+    QList<QPolygonF> quads;
     for (const QRectF &rect : drift::text::selectionRects(*geometry.set, inlineRenderedPos(m_inlineEdit.selStart),
                                                           inlineRenderedPos(m_inlineEdit.selEnd))) {
-        QVariantList quad;
+        QPolygonF quad;
         for (const QPointF &corner : {rect.topLeft(), rect.topRight(), rect.bottomRight(), rect.bottomLeft()})
             quad.append(toCanvas.map(corner));
-        quads.append(QVariant(quad));
+        quads.append(quad);
     }
     return quads;
 }
@@ -945,17 +939,17 @@ int AppController::inlineHitTest(const QPointF &canvasPoint) const
     return inlineModelPos(drift::text::hitTest(*geometry.set, toLocal.map(canvasPoint)));
 }
 
-QVariantMap AppController::inlineWordAt(int pos) const
+drift::InlineWordView AppController::inlineWordAt(int pos) const
 {
     FrameCompositor::TextEditGeometry geometry;
     QTransform toCanvas;
     double scale = 1.0;
-    QVariantMap out{{QStringLiteral("start"), pos}, {QStringLiteral("end"), pos}};
+    drift::InlineWordView out{pos, pos};
     if (!inlineEditLayout(&geometry, &toCanvas, &scale))
         return out;
     const std::pair<int, int> word = drift::text::wordAt(*geometry.set, inlineRenderedPos(pos));
-    out.insert(QStringLiteral("start"), inlineModelPos(word.first));
-    out.insert(QStringLiteral("end"), inlineModelPos(word.second));
+    out.start = inlineModelPos(word.first);
+    out.end = inlineModelPos(word.second);
     return out;
 }
 
@@ -986,9 +980,9 @@ int AppController::inlineLineEdge(int pos, bool toEnd) const
     return inlineModelPos(drift::text::lineEdge(*geometry.set, inlineRenderedPos(pos), toEnd));
 }
 
-void AppController::setSubtitleCues(int trackIndex, int clipIndex, const QVariantList &cues)
+void AppController::setSubtitleCues(int trackIndex, int clipIndex, const QList<drift::SubtitleCueView> &cues)
 {
-    commitSubtitleCues(trackIndex, clipIndex, subtitleCuesFromMap(cues), tr("Subtitles updated"));
+    commitSubtitleCues(trackIndex, clipIndex, subtitleCuesFromViews(cues), tr("Subtitles updated"));
 }
 
 void AppController::commitSubtitleCues(int trackIndex, int clipIndex, QList<drift::SubtitleCue> cues,
@@ -1012,7 +1006,7 @@ void AppController::commitSubtitleCues(int trackIndex, int clipIndex, QList<drif
     finishEdit(undoText);
 }
 
-void AppController::previewSetSubtitleCues(int trackIndex, int clipIndex, const QVariantList &cues)
+void AppController::previewSetSubtitleCues(int trackIndex, int clipIndex, const QList<drift::SubtitleCueView> &cues)
 {
     if (trackIndex < 0 || trackIndex >= m_project.tracks().size())
         return;
@@ -1028,7 +1022,7 @@ void AppController::previewSetSubtitleCues(int trackIndex, int clipIndex, const 
     if (!m_previewDragActive)
         beginPreviewDrag(tr("Adjust subtitle timing"));
 
-    clip.subtitleCues = subtitleCuesFromMap(cues);
+    clip.subtitleCues = subtitleCuesFromViews(cues);
     drift::refreshSubtitleClipName(clip.name, clip.subtitleCues);
     emitPreviewFrame();
 }
@@ -1324,30 +1318,19 @@ void AppController::applyTextPreset(int trackIndex, int clipIndex, const QString
     finishEdit(tr("Text preset applied"));
 }
 
-QVariantList AppController::textPresets() const
+QList<drift::TextPresetView> AppController::textPresets() const
 {
-    QVariantList out;
-    for (const drift::TextPreset &preset : drift::textPresets()) {
-        out.append(QVariantMap{
-            {QStringLiteral("id"), preset.id},
-            {QStringLiteral("label"), preset.label},
-            {QStringLiteral("sampleText"), preset.sampleText},
-            {QStringLiteral("style"), textStyleToMap(preset.style, 0)},
-        });
-    }
+    QList<drift::TextPresetView> out;
+    for (const drift::TextPreset &preset : drift::textPresets())
+        out.append({preset.id, preset.label, preset.sampleText, textStyleToView(preset.style, 0)});
     return out;
 }
 
-QVariantList AppController::userTextPresets() const
+QList<drift::TextPresetView> AppController::userTextPresets() const
 {
-    QVariantList out;
-    for (const drift::TextPreset &preset : drift::TextPresetStore::instance().presets()) {
-        out.append(QVariantMap{
-            {QStringLiteral("id"), preset.id},
-            {QStringLiteral("label"), preset.label},
-            {QStringLiteral("style"), textStyleToMap(preset.style, 0)},
-        });
-    }
+    QList<drift::TextPresetView> out;
+    for (const drift::TextPreset &preset : drift::TextPresetStore::instance().presets())
+        out.append({preset.id, preset.label, QString(), textStyleToView(preset.style, 0)});
     return out;
 }
 
@@ -1482,40 +1465,24 @@ bool AppController::importUserTextPreset(const QUrl &fileUrl)
     return true;
 }
 
-QVariantList AppController::fontCategories() const
+QList<drift::FontCategoryView> AppController::fontCategories() const
 {
-    QVariantList out;
-    for (const auto &category : ::fontCategories()) {
-        out.append(QVariantMap{
-            {QStringLiteral("id"), category.first},
-            {QStringLiteral("label"), category.second},
-        });
-    }
+    QList<drift::FontCategoryView> out;
+    for (const auto &category : ::fontCategories())
+        out.append({category.first, category.second});
     return out;
 }
 
-QVariantList AppController::fontCatalog() const
+QList<drift::FontFamilyView> AppController::fontCatalog() const
 {
-    QVariantList out;
+    QList<drift::FontFamilyView> out;
     QMap<QString, QString> labels;
     for (const auto &category : ::fontCategories())
         labels.insert(category.first, category.second);
 
-    for (const FontFamilyEntry &entry : ::fontCatalog()) {
-        QVariantList weights;
-        for (int weight : entry.weights())
-            weights.append(weight);
-
-        out.append(QVariantMap{
-            {QStringLiteral("id"), entry.id},
-            {QStringLiteral("family"), entry.family},
-            {QStringLiteral("qtFamily"), entry.qtFamily},
-            {QStringLiteral("category"), entry.category},
-            {QStringLiteral("categoryLabel"), labels.value(entry.category, entry.category)},
-            {QStringLiteral("weights"), weights},
-            {QStringLiteral("hasItalic"), entry.hasItalic()},
-        });
-    }
+    for (const FontFamilyEntry &entry : ::fontCatalog())
+        out.append({entry.id, entry.family, entry.qtFamily, entry.category,
+                    labels.value(entry.category, entry.category), entry.weights(), entry.hasItalic()});
     return out;
 }
 

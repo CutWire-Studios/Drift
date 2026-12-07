@@ -3,7 +3,6 @@
 #include <QList>
 #include <QObject>
 #include <QPointF>
-#include <QVariantList>
 #include <QtQml/qqmlregistration.h>
 
 // A polyline placed one click at a time in frame pixels (the polygon mask tool and the planar
@@ -45,8 +44,8 @@ public:
     Q_INVOKABLE void moveHover(const QPointF &p, bool constrain45);
     Q_INVOKABLE void undo();
     Q_INVOKABLE void clear();
-    // [{x, y}] divided by the frame size (at least 1 px); `clamp` limits each to 0..1.
-    Q_INVOKABLE QVariantList normalized(double frameW, double frameH, bool clamp = false) const;
+    // The points divided by the frame size (at least 1 px); `clamp` limits each to 0..1.
+    Q_INVOKABLE QList<QPointF> normalized(double frameW, double frameH, bool clamp = false) const;
 
 signals:
     void pointsChanged();

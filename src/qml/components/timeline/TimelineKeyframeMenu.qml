@@ -68,7 +68,7 @@ Item {
             return
         const first = refs[0]
         const segment = EditorState.keyframeSegmentEasing(trackIndex, clipIndex, first.prop, first.seconds)
-        if (segment && segment.spec)
+        if (segment.spec.kind !== "")
             EditorState.keyframes.setSegmentsEasing(trackIndex, clipIndex, refs.slice(1), segment.spec)
     }
 

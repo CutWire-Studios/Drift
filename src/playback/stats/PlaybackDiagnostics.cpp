@@ -27,17 +27,15 @@ QString trDiag(const char *text)
     return QCoreApplication::translate("PlaybackDiagnostics", text);
 }
 
-QVariantMap row(const QString &label, const QString &value)
+drift::DiagnosticsEntry row(const QString &label, const QString &value)
 {
-    return {{QStringLiteral("label"), label}, {QStringLiteral("value"), value}};
+    return {.label = label, .value = value};
 }
 
-// Matches DebugReport's hint shape so the dialog can render both with one delegate.
-QVariantMap hint(const QString &id, const QString &title, const QString &detail)
+// DebugReport's hint type, so the dialog can render both with one delegate.
+drift::DiagnosticsHint hint(const QString &id, const QString &title, const QString &detail)
 {
-    return {{QStringLiteral("id"), id},
-            {QStringLiteral("title"), title},
-            {QStringLiteral("detail"), detail}};
+    return {.id = id, .title = title, .detail = detail};
 }
 
 QString msText(double ms)
@@ -84,29 +82,28 @@ QString PlaybackDiagnostics::bundledBenchmarkClip()
     return ok ? out : QString{};
 }
 
-QVariantMap PlaybackDiagnostics::benchmarkClip(const QString &path, const QSize &canvas)
+drift::BenchmarkResult PlaybackDiagnostics::benchmarkClip(const QString &path, const QSize &canvas)
 {
-    QVariantMap out;
+    drift::BenchmarkResult out;
     const QString file = path.isEmpty() ? bundledBenchmarkClip() : path;
-    out.insert(QStringLiteral("path"), file);
+    out.path = file;
     if (file.isEmpty()) {
-        out.insert(QStringLiteral("error"), trDiag("No clip to measure."));
+        out.error = trDiag("No clip to measure.");
         return out;
     }
 
     const MediaInfo info = MediaProbe::probe(file);
     const StreamInfo *video = info.ok ? firstVideoStream(info) : nullptr;
     if (!video) {
-        out.insert(QStringLiteral("error"), trDiag("That file has no video stream."));
+        out.error = trDiag("That file has no video stream.");
         return out;
     }
-    out.insert(QStringLiteral("source"),
-               QStringLiteral("%1 %2x%3 @ %4 fps")
-                   .arg(video->codecName)
-                   .arg(video->width)
-                   .arg(video->height)
-                   .arg(video->fps, 0, 'f', 2));
-    out.insert(QStringLiteral("sourceFps"), video->fps);
+    out.source = QStringLiteral("%1 %2x%3 @ %4 fps")
+                     .arg(video->codecName)
+                     .arg(video->width)
+                     .arg(video->height)
+                     .arg(video->fps, 0, 'f', 2);
+    out.sourceFps = video->fps;
 
     const int w = canvas.width() > 0 ? canvas.width() : video->width;
     const int h = canvas.height() > 0 ? canvas.height() : video->height;
@@ -124,7 +121,7 @@ QVariantMap PlaybackDiagnostics::benchmarkClip(const QString &path, const QSize 
 
     ClipReader reader;
     if (!reader.open(file) || !reader.hasVideo()) {
-        out.insert(QStringLiteral("error"), trDiag("Could not open that file for decoding."));
+        out.error = trDiag("Could not open that file for decoding.");
         return out;
     }
 
@@ -169,12 +166,12 @@ QVariantMap PlaybackDiagnostics::benchmarkClip(const QString &path, const QSize 
         return reader.readVideoFrameAt(at, image, w, h);
     });
 
-    out.insert(QStringLiteral("decodePerFrameMs"), previewMs);
-    out.insert(QStringLiteral("readbackPerFrameMs"), rgbaMs);
-    out.insert(QStringLiteral("readbackCostMs"), qMax(0.0, rgbaMs - previewMs));
-    out.insert(QStringLiteral("hardware"), reader.hardwareAccelActive());
-    out.insert(QStringLiteral("decoder"), reader.videoDecoderName());
-    out.insert(QStringLiteral("uploadPath"), GpuCompositor::previewUploadPathId());
+    out.decodePerFrameMs = previewMs;
+    out.readbackPerFrameMs = rgbaMs;
+    out.readbackCostMs = qMax(0.0, rgbaMs - previewMs);
+    out.hardware = reader.hardwareAccelActive();
+    out.decoder = reader.videoDecoderName();
+    out.uploadPath = GpuCompositor::previewUploadPathId();
 
     // Stage 3: the whole preview frame — decode, upload and composite — through the same call
     // playback makes. Minus stage 1, this is what compositing and getting onto the GPU cost.
@@ -200,20 +197,24 @@ QVariantMap PlaybackDiagnostics::benchmarkClip(const QString &path, const QSize 
         const double compositeMs = sweep([&](drift::TimeUs at) {
             return compositor.compositeToTextureAt(at, options).isValid();
         });
-        out.insert(QStringLiteral("compositePerFrameMs"), compositeMs);
-        out.insert(QStringLiteral("compositeCostMs"), qMax(0.0, compositeMs - previewMs));
+        out.hasComposite = true;
+        out.compositePerFrameMs = compositeMs;
+        out.compositeCostMs = qMax(0.0, compositeMs - previewMs);
         // The budget this has to fit inside to play without dropping anything.
-        out.insert(QStringLiteral("frameBudgetMs"), 1000.0 / fps);
+        out.frameBudgetMs = 1000.0 / fps;
     }
     return out;
 }
 
-QVariantMap PlaybackDiagnostics::collect(const PlaybackStats &stats, const drift::Project *project,
-                                         double refreshRate)
+drift::PlaybackDiagnosticsInfo PlaybackDiagnostics::collect(const PlaybackStats &stats,
+                                                            const drift::Project *project,
+                                                            double refreshRate)
 {
-    QVariantMap info;
-    QVariantList rows;
-    QVariantList hints;
+    drift::PlaybackDiagnosticsInfo info;
+    info.playback.key = QStringLiteral("playback");
+    info.playback.title = QStringLiteral("Playback");
+    QList<drift::DiagnosticsEntry> &rows = info.playback.entries;
+    QList<drift::DiagnosticsHint> &hints = info.hints;
 
     const int projectFps = project ? qMax(1, project->fps()) : 0;
     const drift::gl::GlStatusInfo gl = GpuCompositor::status();
@@ -235,7 +236,6 @@ QVariantMap PlaybackDiagnostics::collect(const PlaybackStats &stats, const drift
                     QString::number(ClipReader::hardwareFallbackCount())));
 
     rows.append(stats.reportRows());
-    info.insert(QStringLiteral("rows"), rows);
 
     // --- hints: each names one of the mechanisms that produce the same symptom ---
 
@@ -343,71 +343,50 @@ QVariantMap PlaybackDiagnostics::collect(const PlaybackStats &stats, const drift
                                  "decoded on the CPU.")));
     }
 
-    info.insert(QStringLiteral("hints"), hints);
     return info;
 }
 
-QString PlaybackDiagnostics::formatPlainText(const QVariantMap &info)
+QString PlaybackDiagnostics::formatPlainText(const drift::PlaybackDiagnosticsInfo &info,
+                                             const QList<drift::BenchmarkResult> &benchmarks)
 {
     QString out;
     out += QStringLiteral("# Drift playback diagnostics\n\n");
 
-    const QVariantList rows = info.value(QStringLiteral("rows")).toList();
-    if (!rows.isEmpty()) {
-        out += QStringLiteral("## Playback\n\n");
-        for (const QVariant &v : rows) {
-            const QVariantMap m = v.toMap();
-            out += QStringLiteral("- %1: %2\n")
-                       .arg(m.value(QStringLiteral("label")).toString(),
-                            m.value(QStringLiteral("value")).toString());
+    if (!info.playback.entries.isEmpty()) {
+        out += QStringLiteral("## %1\n\n").arg(info.playback.title);
+        for (const drift::DiagnosticsEntry &m : info.playback.entries)
+            out += QStringLiteral("- %1: %2\n").arg(m.label, m.value);
+        out += QLatin1Char('\n');
+    }
+
+    for (const drift::BenchmarkResult &b : benchmarks) {
+        out += QStringLiteral("## %1\n\n")
+                   .arg(b.key == QLatin1String("reference") ? QStringLiteral("Reference clip (1080p60)")
+                                                            : QStringLiteral("Timeline clip"));
+        if (!b.error.isEmpty()) {
+            out += QStringLiteral("- %1\n\n").arg(b.error);
+            continue;
+        }
+        out += QStringLiteral("- Source: %1\n").arg(b.source);
+        out += QStringLiteral("- Decoder: %1 (%2)\n")
+                   .arg(b.decoder,
+                        b.hardware ? QStringLiteral("hardware") : QStringLiteral("software"));
+        out += QStringLiteral("- Preview upload: %1\n").arg(b.uploadPath);
+        out += QStringLiteral("- Decode: %1\n").arg(msText(b.decodePerFrameMs));
+        out += QStringLiteral("- Decode + readback to CPU: %1 (readback costs %2)\n")
+                   .arg(msText(b.readbackPerFrameMs), msText(b.readbackCostMs));
+        if (b.hasComposite) {
+            out += QStringLiteral("- Full composite: %1 (compositing costs %2)\n")
+                       .arg(msText(b.compositePerFrameMs), msText(b.compositeCostMs));
+            out += QStringLiteral("- Frame budget at this rate: %1\n").arg(msText(b.frameBudgetMs));
         }
         out += QLatin1Char('\n');
     }
 
-    const auto appendBenchmark = [&out](const QString &title, const QVariantMap &b) {
-        if (b.isEmpty())
-            return;
-        out += QStringLiteral("## %1\n\n").arg(title);
-        if (b.contains(QStringLiteral("error"))) {
-            out += QStringLiteral("- %1\n\n").arg(b.value(QStringLiteral("error")).toString());
-            return;
-        }
-        out += QStringLiteral("- Source: %1\n").arg(b.value(QStringLiteral("source")).toString());
-        out += QStringLiteral("- Decoder: %1 (%2)\n")
-                   .arg(b.value(QStringLiteral("decoder")).toString(),
-                        b.value(QStringLiteral("hardware")).toBool() ? QStringLiteral("hardware")
-                                                                     : QStringLiteral("software"));
-        out += QStringLiteral("- Preview upload: %1\n")
-                   .arg(b.value(QStringLiteral("uploadPath")).toString());
-        out += QStringLiteral("- Decode: %1\n")
-                   .arg(msText(b.value(QStringLiteral("decodePerFrameMs")).toDouble()));
-        out += QStringLiteral("- Decode + readback to CPU: %1 (readback costs %2)\n")
-                   .arg(msText(b.value(QStringLiteral("readbackPerFrameMs")).toDouble()),
-                        msText(b.value(QStringLiteral("readbackCostMs")).toDouble()));
-        if (b.contains(QStringLiteral("compositePerFrameMs"))) {
-            out += QStringLiteral("- Full composite: %1 (compositing costs %2)\n")
-                       .arg(msText(b.value(QStringLiteral("compositePerFrameMs")).toDouble()),
-                            msText(b.value(QStringLiteral("compositeCostMs")).toDouble()));
-            out += QStringLiteral("- Frame budget at this rate: %1\n")
-                       .arg(msText(b.value(QStringLiteral("frameBudgetMs")).toDouble()));
-        }
-        out += QLatin1Char('\n');
-    };
-
-    appendBenchmark(QStringLiteral("Reference clip (1080p60)"),
-                    info.value(QStringLiteral("reference")).toMap());
-    appendBenchmark(QStringLiteral("Timeline clip"),
-                    info.value(QStringLiteral("timeline")).toMap());
-
-    const QVariantList hints = info.value(QStringLiteral("hints")).toList();
-    if (!hints.isEmpty()) {
+    if (!info.hints.isEmpty()) {
         out += QStringLiteral("## Findings\n\n");
-        for (const QVariant &v : hints) {
-            const QVariantMap m = v.toMap();
-            out += QStringLiteral("- **%1** — %2\n")
-                       .arg(m.value(QStringLiteral("title")).toString(),
-                            m.value(QStringLiteral("detail")).toString());
-        }
+        for (const drift::DiagnosticsHint &m : info.hints)
+            out += QStringLiteral("- **%1** — %2\n").arg(m.title, m.detail);
     }
     return out;
 }

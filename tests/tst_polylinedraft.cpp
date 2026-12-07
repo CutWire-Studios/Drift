@@ -91,13 +91,13 @@ void PolylineDraftTest::normalizesAndClamps()
     PolylineDraft draft;
     draft.add({50, 25}, false);
     draft.add({250, -20}, false);
-    QVariantList n = draft.normalized(100, 50);
-    QCOMPARE(n.at(0).toMap().value("x").toDouble(), 0.5);
-    QCOMPARE(n.at(0).toMap().value("y").toDouble(), 0.5);
-    QCOMPARE(n.at(1).toMap().value("x").toDouble(), 2.5);
+    QList<QPointF> n = draft.normalized(100, 50);
+    QCOMPARE(n.at(0).x(), 0.5);
+    QCOMPARE(n.at(0).y(), 0.5);
+    QCOMPARE(n.at(1).x(), 2.5);
     n = draft.normalized(100, 50, true);
-    QCOMPARE(n.at(1).toMap().value("x").toDouble(), 1.0);
-    QCOMPARE(n.at(1).toMap().value("y").toDouble(), 0.0);
+    QCOMPARE(n.at(1).x(), 1.0);
+    QCOMPARE(n.at(1).y(), 0.0);
 }
 
 QTEST_APPLESS_MAIN(PolylineDraftTest)

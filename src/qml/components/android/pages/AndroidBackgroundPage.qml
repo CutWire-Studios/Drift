@@ -20,11 +20,16 @@ Item {
         "#34c759", "#00c7be", "#0a84ff", "#5e5ce6", "#bf5af2", "#ff2d55",
         "#1c1c1e", "#f2f2f7", "#5d4037", "#1b5e20", "#0d47a1", "#4a148c"
     ]
-    readonly property var background: EditorState.projectFile.background
+    readonly property projectBackground background: EditorState.projectFile.background
     readonly property string currentHex: background.color || "#ff000000"
 
+    // The project setter takes the whole background, so each change starts from the current one.
+    function setBackgroundFields(fields) {
+        EditorState.projectFile.setBackground(Object.assign({}, EditorState.projectFile.background, fields))
+    }
+
     function setColor(hex) {
-        EditorState.projectFile.setBackground({ kind: "color", color: hex })
+        setBackgroundFields({ kind: "color", color: hex })
     }
 
     function discardImage() {
@@ -96,9 +101,9 @@ Item {
                     onClicked: {
                         root.section = modelData.id
                         if (modelData.id === "blur" && root.background.kind !== "blur")
-                            EditorState.projectFile.setBackground({ kind: "blur" })
+                            root.setBackgroundFields({ kind: "blur" })
                         else if (modelData.id === "color" && root.background.kind !== "color")
-                            EditorState.projectFile.setBackground({ kind: "color" })
+                            root.setBackgroundFields({ kind: "color" })
                     }
                 }
             }
@@ -167,7 +172,7 @@ Item {
             stepSize: 1
             valueFormatter: function (v) { return Math.round(v) }
             value: root.background.blurStrength || 20
-            onDragEnded: EditorState.projectFile.setBackground({ kind: "blur", blurStrength: blurRow.liveValue })
+            onDragEnded: root.setBackgroundFields({ kind: "blur", blurStrength: blurRow.liveValue })
         }
 
         Column {

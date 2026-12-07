@@ -10,15 +10,15 @@ import Drift
 Item {
     id: root
 
-    required property var port
+    required property nodePortView port
     required property string nodeId
     required property var controller
 
     readonly property var value: port.value
-    readonly property real from: port.min !== undefined && port.min !== null ? Number(port.min) : 0
-    readonly property real to: port.max !== undefined && port.max !== null ? Number(port.max) : 1
+    readonly property real from: port.hasMin ? port.min : 0
+    readonly property real to: port.hasMax ? port.max : 1
     readonly property string kind: {
-        if (port.widget)
+        if (port.widget !== "")
             return port.widget
         switch (port.type) {
         case "float": return "slider"
@@ -93,7 +93,7 @@ Item {
             id: slider
             from: root.from
             to: root.to
-            stepSize: root.port.step ? Number(root.port.step) : 0
+            stepSize: root.port.hasStep ? root.port.step : 0
             valueFormatter: (v) => Number(v).toFixed(stepSize >= 1 ? 0 : 2)
             Binding on value {
                 value: Number(root.value ?? 0)
@@ -114,8 +114,8 @@ Item {
                 id: dial
                 height: parent.height
                 width: height
-                from: root.port.min !== undefined && root.port.min !== null ? root.from : 0
-                to: root.port.max !== undefined && root.port.max !== null ? root.to : 360
+                from: root.port.hasMin ? root.from : 0
+                to: root.port.hasMax ? root.to : 360
                 Binding on value {
                     value: Number(root.value ?? 0)
                     when: !dial.pressed
@@ -159,7 +159,7 @@ Item {
                     width: (parent.width - parent.spacing) / 2
                     height: parent.height
                     decimals: 2
-                    step: root.port.step ? Number(root.port.step) : 0.01
+                    step: root.port.hasStep ? root.port.step : 0.01
                     font.pixelSize: Theme.fontSizeXs
                     topPadding: 0
                     bottomPadding: 0
@@ -244,7 +244,7 @@ Item {
 
         ThemedComboBox {
             id: combo
-            readonly property var items: root.port.options ?? []
+            readonly property var items: root.port.options
             readonly property int currentFor: {
                 for (let i = 0; i < items.length; ++i)
                     if (root.optionValue(items[i]) === root.value)

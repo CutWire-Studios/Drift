@@ -39,10 +39,8 @@ QtObject {
     }
 
     function mimeData(kind, payload, label) {
-        const data = {}
-        data[mimeKey(kind)] = String(payload)
-        data[labelKey] = label || ""
-        return data
+        return [{ key: mimeKey(kind), value: String(payload) },
+                { key: labelKey, value: label || "" }]
     }
 
     function allKeys() {

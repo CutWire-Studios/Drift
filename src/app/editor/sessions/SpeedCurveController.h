@@ -7,7 +7,6 @@
 #include <QObject>
 #include <QSize>
 #include <QString>
-#include <QVariantList>
 
 class AppController;
 
@@ -19,7 +18,7 @@ class SpeedCurveController : public QObject
     Q_OBJECT
 
     Q_PROPERTY(bool active READ active NOTIFY sessionChanged FINAL)
-    Q_PROPERTY(QVariantList points READ points NOTIFY curveChanged FINAL)
+    Q_PROPERTY(QList<drift::SpeedPoint> points READ points NOTIFY curveChanged FINAL)
     Q_PROPERTY(int revision READ revision NOTIFY frameChanged FINAL)
     Q_PROPERTY(QSize frameSize READ frameSize NOTIFY frameChanged FINAL)
     Q_PROPERTY(double sourceStart READ sourceStart NOTIFY sessionChanged FINAL)
@@ -40,8 +39,8 @@ public:
     explicit SpeedCurveController(AppController *app, QObject *parent = nullptr);
 
     bool active() const { return m_active; }
-    QVariantList points() const;
-    Q_INVOKABLE void setPoints(const QVariantList &points);
+    QList<drift::SpeedPoint> points() const { return m_curve.points(); }
+    Q_INVOKABLE void setPoints(const QList<drift::SpeedPoint> &points);
     int revision() const { return m_revision; }
     QSize frameSize() const { return m_player.frameSize(); }
     double sourceStart() const;

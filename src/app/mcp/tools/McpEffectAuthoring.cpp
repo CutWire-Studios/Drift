@@ -464,20 +464,20 @@ QJsonObject importPackage(AppController *controller, const QJsonObject &args)
     if (!manager)
         return err("bad_args", QStringLiteral("Addon manager is only available in the running editor"));
 
-    const QVariantMap info = manager->inspectUserPackage(QUrl::fromLocalFile(path));
-    if (info.contains(QStringLiteral("error")))
-        return err("bad_package", info.value(QStringLiteral("error")).toString());
+    const AddonFileInfo info = manager->inspectUserPackage(QUrl::fromLocalFile(path));
+    if (!info.error.isEmpty())
+        return err("bad_package", info.error);
 
-    const QString addonKind = info.value(QStringLiteral("kind")).toString();
+    const QString addonKind = info.kind;
     const auto kind = forge::packageKindForAddon(addonKind);
     if (!kind)
         return err("bad_package", QStringLiteral("unsupported package kind %1").arg(addonKind));
 
-    const QString folder = info.value(QStringLiteral("folder")).toString();
+    const QString folder = info.folder;
     const QString destination = QDir(forge::userRoot(*kind)).filePath(folder);
     if (QFileInfo::exists(destination) && !args.value(QStringLiteral("overwrite")).toBool())
         return err("exists", QStringLiteral("%1 is already installed in My Effects; pass overwrite:true to replace it")
-                                 .arg(info.value(QStringLiteral("name")).toString()));
+                                 .arg(info.name));
 
     QString installError;
     QEventLoop loop;

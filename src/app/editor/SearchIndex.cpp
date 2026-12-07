@@ -1,4 +1,8 @@
 #include "app/editor/SearchIndex.h"
+#include "app/editor/EffectCatalogViews.h"
+
+#include "app/editor/CatalogViews.h"
+#include "app/mcp/GadgetJson.h"
 
 #include <QCoreApplication>
 #include <QFile>
@@ -85,6 +89,16 @@ QVariantList listCall(QObject *obj, const char *method)
     return out;
 }
 
+// The typed catalogs are gadget lists; the reply type has to be named to invoke them.
+template<typename T>
+QList<T> typedListCall(QObject *obj, const char *method)
+{
+    QList<T> out;
+    if (obj)
+        QMetaObject::invokeMethod(obj, method, Q_RETURN_ARG(QList<T>, out));
+    return out;
+}
+
 bool boolCall(QObject *obj, const char *method)
 {
     bool out = false;
@@ -93,10 +107,9 @@ bool boolCall(QObject *obj, const char *method)
     return out;
 }
 
-QString firstNonEmpty(const QVariantMap &map, const char *first, const char *second)
+QString firstNonEmpty(const QString &first, const QString &second)
 {
-    const QString value = map.value(QLatin1String(first)).toString();
-    return value.isEmpty() ? map.value(QLatin1String(second)).toString() : value;
+    return first.isEmpty() ? second : first;
 }
 
 QString translated(const QJsonObject &object, const char *key)
@@ -528,42 +541,34 @@ void SearchIndex::addEditorCatalogs()
     const QString selectClip = tr("Select a clip first");
     const QString addHint = tr("Add at playhead");
 
-    for (const QVariant &v : listCall(m_editor, "effectCatalog")) {
-        const QVariantMap e = v.toMap();
-        const QString id = e.value(QLatin1String("id")).toString();
-        addRow({QStringLiteral("effect"), firstNonEmpty(e, "displayName", "label"),
-                e.value(QLatin1String("categoryLabel")).toString(),
+    for (const EffectCatalogItem &e : typedListCall<EffectCatalogItem>(m_editor, "effectCatalog")) {
+        addRow({QStringLiteral("effect"), firstNonEmpty(e.displayName, e.label),
+                e.categoryLabel,
                 hasClip ? applyHint : tr("Add as adjustment clip"), {},
-                QStringLiteral("apply:effect:") + id, true},
-               id + QLatin1Char(' ') + e.value(QLatin1String("keywords")).toStringList().join(QLatin1Char(' '))
-                   + QLatin1Char(' ') + e.value(QLatin1String("description")).toString());
+                QStringLiteral("apply:effect:") + e.id, true},
+               e.id + QLatin1Char(' ') + e.keywords.join(QLatin1Char(' '))
+                   + QLatin1Char(' ') + e.description);
     }
 
-    for (const QVariant &v : listCall(m_editor, "effectTemplateCatalog")) {
-        const QVariantMap e = v.toMap();
-        const QString id = e.value(QLatin1String("id")).toString();
-        addRow({QStringLiteral("template"), firstNonEmpty(e, "displayName", "label"),
-                e.value(QLatin1String("categoryLabel")).toString(), hasClip ? applyHint : selectClip, {},
-                QStringLiteral("apply:template:") + id, hasClip},
-               id);
+    for (const EffectTemplateItem &e : typedListCall<EffectTemplateItem>(m_editor, "effectTemplateCatalog")) {
+        addRow({QStringLiteral("template"), firstNonEmpty(e.displayName, e.label),
+                e.categoryLabel, hasClip ? applyHint : selectClip, {},
+                QStringLiteral("apply:template:") + e.id, hasClip},
+               e.id);
     }
 
-    for (const QVariant &v : listCall(m_editor, "userEffectPresets")) {
-        const QVariantMap e = v.toMap();
-        const QString id = e.value(QLatin1String("id")).toString();
-        addRow({QStringLiteral("stack"), e.value(QLatin1String("label")).toString(),
-                e.value(QLatin1String("labels")).toStringList().join(QStringLiteral(", ")),
-                hasClip ? applyHint : selectClip, {}, QStringLiteral("apply:stack:") + id, hasClip},
+    for (const UserEffectPreset &e : typedListCall<UserEffectPreset>(m_editor, "userEffectPresets")) {
+        addRow({QStringLiteral("stack"), e.label,
+                e.labels.join(QStringLiteral(", ")),
+                hasClip ? applyHint : selectClip, {}, QStringLiteral("apply:stack:") + e.id, hasClip},
                QStringLiteral("preset"));
     }
 
-    for (const QVariant &v : listCall(m_editor, "audioEffectCatalog")) {
-        const QVariantMap e = v.toMap();
-        const QString id = e.value(QLatin1String("id")).toString();
-        addRow({QStringLiteral("audioEffect"), firstNonEmpty(e, "displayName", "label"),
-                e.value(QLatin1String("categoryLabel")).toString(), hasClip ? applyHint : selectClip, {},
-                QStringLiteral("apply:audioEffect:") + id, hasClip},
-               id);
+    for (const AudioEffectItem &e : typedListCall<AudioEffectItem>(m_editor, "audioEffectCatalog")) {
+        addRow({QStringLiteral("audioEffect"), firstNonEmpty(e.displayName, e.label),
+                e.categoryLabel, hasClip ? applyHint : selectClip, {},
+                QStringLiteral("apply:audioEffect:") + e.id, hasClip},
+               e.id);
     }
 
     // A transition goes on the cut after the selected clip.
@@ -573,14 +578,24 @@ void SearchIndex::addEditorCatalogs()
         QMetaObject::invokeMethod(m_editor, "hasTransitionPartner", Q_RETURN_ARG(bool, canTransition),
                                   Q_ARG(int, track), Q_ARG(int, clip));
     }
+    // Read without naming the gadget type, like the mask catalog below.
+    const auto kindRows = [](const QVariant &list) {
+        QVariantList rows;
+        for (const QVariant &v : list.toList())
+            rows.append(drift::mcp::gadgetToVariant(v.metaType().metaObject(), v.constData()));
+        return rows;
+    };
     if (canTransition) {
-        QVariantList kinds;
-        QMetaObject::invokeMethod(m_editor, "transitionKindsForTrack", Q_RETURN_ARG(QVariantList, kinds),
+        QVariant kinds;
+        QMetaObject::invokeMethod(m_editor, "transitionKindsForTrack", Q_RETURN_ARG(QVariant, kinds),
                                   Q_ARG(int, track));
-        for (const QVariant &k : std::as_const(kinds))
+        for (const QVariant &k : kindRows(kinds))
             fitting.insert(k.toMap().value(QLatin1String("kind")).toString());
     }
-    for (const QVariant &v : listCall(m_editor, "transitionKinds")) {
+    QVariant allKinds;
+    if (m_editor)
+        QMetaObject::invokeMethod(m_editor, "transitionKinds", Q_RETURN_ARG(QVariant, allKinds));
+    for (const QVariant &v : kindRows(allKinds)) {
         const QVariantMap e = v.toMap();
         const QString kind = e.value(QLatin1String("kind")).toString();
         const bool enabled = canTransition && fitting.contains(kind);
@@ -595,8 +610,12 @@ void SearchIndex::addEditorCatalogs()
     // Same rule as MasksTab: audio has no picture, text and subtitles are styled, not masked.
     const bool maskable = hasClip && clipKind != QLatin1String("audio") && clipKind != QLatin1String("text")
                           && clipKind != QLatin1String("subtitle");
-    for (const QVariant &v : listCall(m_editor, "maskCatalog")) {
-        const QVariantMap e = v.toMap();
+    // Read without naming the gadget type: this file is built without the app's MaskView.
+    QVariant catalog;
+    if (m_editor)
+        QMetaObject::invokeMethod(m_editor, "maskCatalog", Q_RETURN_ARG(QVariant, catalog));
+    for (const QVariant &v : catalog.toList()) {
+        const QVariantMap e = drift::mcp::gadgetToVariant(v.metaType().metaObject(), v.constData()).toMap();
         const QString id = e.value(QLatin1String("id")).toString();
         addRow({QStringLiteral("mask"), e.value(QLatin1String("label")).toString(), {},
                 maskable ? applyHint : tr("Select a video, image, text or shape clip"), {},
@@ -604,20 +623,20 @@ void SearchIndex::addEditorCatalogs()
                id);
     }
 
-    for (const QVariant &v : listCall(m_editor, "builtinShapes")) {
-        const QVariantMap e = v.toMap();
-        const QString id = e.value(QLatin1String("id")).toString();
-        addRow({QStringLiteral("shape"), e.value(QLatin1String("label")).toString(), {}, addHint, {},
-                QStringLiteral("apply:shape:") + id, true},
-               id);
+    QList<drift::ShapeView> shapes;
+    if (m_editor)
+        QMetaObject::invokeMethod(m_editor, "builtinShapes", Q_RETURN_ARG(QList<drift::ShapeView>, shapes));
+    for (const drift::ShapeView &e : std::as_const(shapes)) {
+        addRow({QStringLiteral("shape"), e.label, {}, addHint, {}, QStringLiteral("apply:shape:") + e.id, true},
+               e.id);
     }
 
-    for (const QVariant &v : listCall(m_editor, "builtinStickers")) {
-        const QVariantMap e = v.toMap();
-        const QString id = e.value(QLatin1String("id")).toString();
-        addRow({QStringLiteral("sticker"), e.value(QLatin1String("label")).toString(), {}, addHint, {},
-                QStringLiteral("apply:sticker:") + id, true},
-               id);
+    QList<drift::StickerView> stickers;
+    if (m_editor)
+        QMetaObject::invokeMethod(m_editor, "builtinStickers", Q_RETURN_ARG(QList<drift::StickerView>, stickers));
+    for (const drift::StickerView &e : std::as_const(stickers)) {
+        addRow({QStringLiteral("sticker"), e.label, {}, addHint, {}, QStringLiteral("apply:sticker:") + e.id, true},
+               e.id);
     }
 
     QVariantList textStyles = listCall(m_editor, "textPresets");

@@ -198,16 +198,18 @@ QString ProjectFolderController::errorText() const
     return {};
 }
 
-QVariantList ProjectFolderController::problems() const
+QList<drift::FolderProblem> ProjectFolderController::problems() const
 {
-    QVariantList out;
+    QList<drift::FolderProblem> out;
     for (const Problem &p : m_problems) {
-        out.append(QVariantMap{{QStringLiteral("file"), p.file},
-                               {QStringLiteral("line"), p.line},
-                               {QStringLiteral("column"), p.column},
-                               {QStringLiteral("message"), p.message},
-                               {QStringLiteral("severity"), p.severity},
-                               {QStringLiteral("text"), positionText(p)}});
+        out.append(drift::FolderProblem{
+            .file = p.file,
+            .line = p.line,
+            .column = p.column,
+            .message = p.message,
+            .severity = p.severity,
+            .text = positionText(p),
+        });
     }
     return out;
 }
@@ -467,23 +469,24 @@ void ProjectFolderController::detachScript(const QString &script)
     m_file->detachGenerated({}, script);
 }
 
-QVariantMap ProjectFolderController::templateInfo(const QUrl &dataFile) const
+drift::FolderTemplateInfo ProjectFolderController::templateInfo(const QUrl &dataFile) const
 {
-    QVariantMap out;
     if (!active())
-        return out;
+        return {};
     const FolderContents contents = readFolderContents(m_path);
     TemplateSpec spec;
     QList<Problem> problems;
     if (!readTemplate(contents.templateJson, &spec, &problems))
-        return out;
-    QVariantList params;
+        return {};
+    QList<drift::FolderTemplateParam> params;
     for (const TemplateParam &p : spec.params) {
-        params.append(QVariantMap{{QStringLiteral("name"), p.name},
-                                  {QStringLiteral("type"), p.type},
-                                  {QStringLiteral("label"), p.label},
-                                  {QStringLiteral("default"), p.defaultValue.toVariant()},
-                                  {QStringLiteral("options"), p.options}});
+        params.append(drift::FolderTemplateParam{
+            .name = p.name,
+            .type = p.type,
+            .label = p.label,
+            .defaultValue = p.defaultValue.toVariant(),
+            .options = p.options,
+        });
     }
     QByteArray override;
     if (dataFile.isLocalFile()) {
@@ -494,12 +497,13 @@ QVariantMap ProjectFolderController::templateInfo(const QUrl &dataFile) const
     const auto rowsResult = templateRows(contents, spec, override, dataFile.toLocalFile());
     const QJsonArray rows = rowsResult.value_or(QJsonArray());
     const QString error = rowsResult ? QString() : rowsResult.error();
-    out.insert(QStringLiteral("params"), params);
-    out.insert(QStringLiteral("rowCount"), int(rows.size()));
-    out.insert(QStringLiteral("dataError"), error);
-    out.insert(QStringLiteral("output"), spec.outputPattern);
-    out.insert(QStringLiteral("dataFile"), spec.dataFile);
-    return out;
+    return drift::FolderTemplateInfo{
+        .params = params,
+        .rowCount = int(rows.size()),
+        .dataError = error,
+        .output = spec.outputPattern,
+        .dataFile = spec.dataFile,
+    };
 }
 
 void ProjectFolderController::renderTemplate(const QUrl &dataFile, const QString &outputPattern, int row, bool all)

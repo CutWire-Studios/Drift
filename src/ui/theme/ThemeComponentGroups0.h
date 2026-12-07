@@ -3,6 +3,7 @@
 #pragma once
 
 #include <QColor>
+#include <QList>
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -24,7 +25,7 @@ public:
     QColor foregroundError() const { return m_foregroundError; }
     QColor icon() const { return m_icon; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -50,7 +51,7 @@ public:
     qreal accentOpacity() const { return m_accentOpacity; }
     qreal mutedOpacity() const { return m_mutedOpacity; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -73,7 +74,7 @@ public:
 
     QColor foregroundMuted() const { return m_foregroundMuted; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -95,7 +96,7 @@ public:
 
     QColor icon() const { return m_icon; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -141,7 +142,7 @@ public:
     qreal stripRadius() const { return m_stripRadius; }
     QColor trimShade() const { return m_trimShade; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -181,7 +182,7 @@ public:
     QColor icon() const { return m_icon; }
     qreal radius() const { return m_radius; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -208,7 +209,7 @@ public:
     QColor foreground() const { return m_foreground; }
     QColor foregroundMuted() const { return m_foregroundMuted; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -233,7 +234,7 @@ public:
     QColor background() const { return m_background; }
     qreal backgroundOpacity() const { return m_backgroundOpacity; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -282,7 +283,7 @@ public:
     QColor waveFill() const { return m_waveFill; }
     QColor waveStroke() const { return m_waveStroke; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -319,7 +320,7 @@ public:
     QColor background() const { return m_background; }
     QColor foreground() const { return m_foreground; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -354,7 +355,7 @@ public:
     QColor foreground() const { return m_foreground; }
     QColor foregroundDisabled() const { return m_foregroundDisabled; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -392,7 +393,7 @@ public:
     QColor divider() const { return m_divider; }
     qreal radius() const { return m_radius; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -433,7 +434,7 @@ public:
     QColor icon() const { return m_icon; }
     qreal radius() const { return m_radius; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -462,7 +463,7 @@ public:
 
     QColor foregroundMuted() const { return m_foregroundMuted; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -516,7 +517,7 @@ public:
     QColor value() const { return m_value; }
     QColor warn() const { return m_warn; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -554,7 +555,7 @@ public:
 
     QColor foregroundMuted() const { return m_foregroundMuted; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -578,7 +579,7 @@ public:
     QColor dark() const { return m_dark; }
     QColor light() const { return m_light; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -609,7 +610,7 @@ public:
     qreal borderWidth() const { return m_borderWidth; }
     QColor foreground() const { return m_foreground; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -635,7 +636,7 @@ public:
 
     QColor light() const { return m_light; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -659,7 +660,7 @@ public:
     QColor backgroundHover() const { return m_backgroundHover; }
     qreal radius() const { return m_radius; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -692,7 +693,7 @@ public:
     QColor icon() const { return m_icon; }
     qreal radius() const { return m_radius; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -723,7 +724,7 @@ public:
     QColor foregroundMuted() const { return m_foregroundMuted; }
     QColor warning() const { return m_warning; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -749,7 +750,7 @@ public:
     QColor destructive() const { return m_destructive; }
     QColor foregroundMuted() const { return m_foregroundMuted; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -772,7 +773,7 @@ public:
 
     QColor foregroundMuted() const { return m_foregroundMuted; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -796,7 +797,7 @@ public:
     QColor backgroundHover() const { return m_backgroundHover; }
     qreal radius() const { return m_radius; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -819,7 +820,7 @@ public:
 
     QColor icon() const { return m_icon; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -845,7 +846,7 @@ public:
     QColor backgroundSelected() const { return m_backgroundSelected; }
     QColor foreground() const { return m_foreground; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -871,7 +872,7 @@ public:
     QColor foreground() const { return m_foreground; }
     QColor foregroundMuted() const { return m_foregroundMuted; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -900,7 +901,7 @@ public:
     QColor foregroundMuted() const { return m_foregroundMuted; }
     qreal radius() const { return m_radius; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -933,7 +934,7 @@ public:
     qreal borderWidthFocus() const { return m_borderWidthFocus; }
     qreal radius() const { return m_radius; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -961,7 +962,7 @@ public:
     QColor background() const { return m_background; }
     qreal backgroundOpacity() const { return m_backgroundOpacity; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -992,7 +993,7 @@ public:
     QColor foregroundMuted() const { return m_foregroundMuted; }
     qreal radius() const { return m_radius; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -1020,7 +1021,7 @@ public:
     QColor foregroundMuted() const { return m_foregroundMuted; }
     QColor link() const { return m_link; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -1043,7 +1044,7 @@ public:
 
     QColor accent() const { return m_accent; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -1077,7 +1078,7 @@ public:
     qreal opacityContext() const { return m_opacityContext; }
     qreal opacityGrid() const { return m_opacityGrid; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -1115,7 +1116,7 @@ public:
     QColor foregroundMuted() const { return m_foregroundMuted; }
     qreal radius() const { return m_radius; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -1148,7 +1149,7 @@ public:
     qreal borderWidth() const { return m_borderWidth; }
     QColor crosshair() const { return m_crosshair; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -1185,7 +1186,7 @@ public:
     QColor tint() const { return m_tint; }
     qreal tintOpacity() const { return m_tintOpacity; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -1225,7 +1226,7 @@ public:
     QColor eraseStroke() const { return m_eraseStroke; }
     QColor stroke() const { return m_stroke; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -1259,7 +1260,7 @@ public:
     qreal opacity() const { return m_opacity; }
     qreal radius() const { return m_radius; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -1286,7 +1287,7 @@ public:
     qreal accentOpacity() const { return m_accentOpacity; }
     qreal mutedOpacity() const { return m_mutedOpacity; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -1313,7 +1314,7 @@ public:
     QColor foregroundMuted() const { return m_foregroundMuted; }
     QColor icon() const { return m_icon; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -1337,7 +1338,7 @@ public:
 
     QColor foregroundMuted() const { return m_foregroundMuted; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -1359,7 +1360,7 @@ public:
 
     QColor foregroundMuted() const { return m_foregroundMuted; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -1389,7 +1390,7 @@ public:
     QColor foregroundMuted() const { return m_foregroundMuted; }
     qreal radius() const { return m_radius; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -1421,7 +1422,7 @@ public:
     qreal borderWidth() const { return m_borderWidth; }
     qreal radius() const { return m_radius; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -1446,7 +1447,7 @@ public:
 
     QColor foregroundMuted() const { return m_foregroundMuted; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -1472,7 +1473,7 @@ public:
     QColor divider() const { return m_divider; }
     QColor foregroundMuted() const { return m_foregroundMuted; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -1496,7 +1497,7 @@ public:
 
     QColor foregroundMuted() const { return m_foregroundMuted; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -1524,7 +1525,7 @@ public:
     QColor stale() const { return m_stale; }
     QColor text() const { return m_text; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -1549,7 +1550,7 @@ public:
 
     QColor foreground() const { return m_foreground; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -1571,7 +1572,7 @@ public:
 
     QColor foregroundMuted() const { return m_foregroundMuted; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -1595,7 +1596,7 @@ public:
     QColor background() const { return m_background; }
     QColor label() const { return m_label; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -1628,7 +1629,7 @@ public:
     QColor iconDisabled() const { return m_iconDisabled; }
     qreal radius() const { return m_radius; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -1655,7 +1656,7 @@ public:
 
     qreal mutedOpacity() const { return m_mutedOpacity; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -1707,7 +1708,7 @@ public:
     QColor success() const { return m_success; }
     QColor warning() const { return m_warning; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -1746,7 +1747,7 @@ public:
     QColor background() const { return m_background; }
     qreal radius() const { return m_radius; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -1769,7 +1770,7 @@ public:
 
     QColor background() const { return m_background; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -1791,7 +1792,7 @@ public:
 
     QColor foreground() const { return m_foreground; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -1827,7 +1828,7 @@ public:
     QColor icon() const { return m_icon; }
     qreal radius() const { return m_radius; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -1870,7 +1871,7 @@ public:
     qreal radius() const { return m_radius; }
     QColor scrim() const { return m_scrim; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -1901,7 +1902,7 @@ public:
     QColor foregroundMuted() const { return m_foregroundMuted; }
     QColor icon() const { return m_icon; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -1924,7 +1925,7 @@ public:
 
     QColor foreground() const { return m_foreground; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -1954,7 +1955,7 @@ public:
     QColor fill() const { return m_fill; }
     qreal radius() const { return m_radius; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -1986,7 +1987,7 @@ public:
     QColor marker() const { return m_marker; }
     qreal radius() const { return m_radius; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -2013,7 +2014,7 @@ public:
     QColor foreground() const { return m_foreground; }
     QColor marker() const { return m_marker; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -2036,7 +2037,7 @@ public:
 
     QColor foregroundMuted() const { return m_foregroundMuted; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -2074,7 +2075,7 @@ public:
     QColor foregroundSelected() const { return m_foregroundSelected; }
     qreal radius() const { return m_radius; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -2120,7 +2121,7 @@ public:
     QColor icon() const { return m_icon; }
     qreal radius() const { return m_radius; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -2182,7 +2183,7 @@ public:
     QColor valueBlack() const { return m_valueBlack; }
     QColor valueBlackClear() const { return m_valueBlackClear; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -2230,7 +2231,7 @@ public:
     qreal radius() const { return m_radius; }
     QColor scrim() const { return m_scrim; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -2279,7 +2280,7 @@ public:
     QColor selectionBackground() const { return m_selectionBackground; }
     QColor selectionForeground() const { return m_selectionForeground; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -2316,7 +2317,7 @@ public:
     QColor foreground() const { return m_foreground; }
     qreal radius() const { return m_radius; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -2350,7 +2351,7 @@ public:
     QColor foreground() const { return m_foreground; }
     qreal radius() const { return m_radius; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -2387,7 +2388,7 @@ public:
     QColor textBackground() const { return m_textBackground; }
     QColor videoBackground() const { return m_videoBackground; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -2416,7 +2417,7 @@ public:
     QColor background() const { return m_background; }
     qreal radius() const { return m_radius; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -2443,7 +2444,7 @@ public:
     QColor tick() const { return m_tick; }
     qreal tickOpacity() const { return m_tickOpacity; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -2469,7 +2470,7 @@ public:
     QColor foreground() const { return m_foreground; }
     qreal radius() const { return m_radius; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -2494,7 +2495,7 @@ public:
     qreal borderWidth() const { return m_borderWidth; }
     QColor foreground() const { return m_foreground; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -2517,7 +2518,7 @@ public:
 
     QColor icon() const { return m_icon; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -2545,7 +2546,7 @@ public:
     qreal radius() const { return m_radius; }
     qreal width() const { return m_width; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -2578,7 +2579,7 @@ public:
     QColor loopForeground() const { return m_loopForeground; }
     qreal radius() const { return m_radius; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -2606,7 +2607,7 @@ public:
     QColor accent() const { return m_accent; }
     QColor foregroundMuted() const { return m_foregroundMuted; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -2641,7 +2642,7 @@ public:
     QColor transform() const { return m_transform; }
     QColor video() const { return m_video; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -2669,7 +2670,7 @@ public:
 
     QColor foregroundMuted() const { return m_foregroundMuted; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -2691,7 +2692,7 @@ public:
 
     qreal mutedOpacity() const { return m_mutedOpacity; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -2713,7 +2714,7 @@ public:
 
     QColor foregroundMuted() const { return m_foregroundMuted; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -2739,7 +2740,7 @@ public:
     QColor borderPaused() const { return m_borderPaused; }
     qreal borderWidth() const { return m_borderWidth; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -2767,7 +2768,7 @@ public:
     qreal radius() const { return m_radius; }
     QColor recording() const { return m_recording; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -2791,7 +2792,7 @@ public:
 
     QColor foreground() const { return m_foreground; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 

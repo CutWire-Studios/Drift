@@ -5,7 +5,7 @@ SourceLabSection {
     id: root
 
     readonly property var lab: EditorState.sourceLab
-    readonly property var recipe: root.lab.recipe
+    readonly property sourceLabRecipe recipe: root.lab.recipe
     readonly property var crop: root.recipe.crop ?? Qt.rect(0, 0, 1, 1)
     readonly property bool rotated: {
         const index = AssetLibrary.indexOfId(root.lab.currentAssetId)

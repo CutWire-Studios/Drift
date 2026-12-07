@@ -22,7 +22,7 @@ PanelFrame {
         const c = root.lab.recipe.crop
         return !c || (c.x === 0 && c.y === 0 && c.width === 1 && c.height === 1)
     }
-    readonly property var plan: {
+    readonly property sourceLabPlan plan: {
         void root.lab.recipe
         void root.lab.currentAssetId
         return root.hasAsset ? root.lab.plan(root.summaryMode, exportOptions.options) : ({})

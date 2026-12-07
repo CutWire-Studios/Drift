@@ -5,7 +5,7 @@ import Drift
 // One download in the downloads window: file, progress, retry and cancel.
 Rectangle {
     id: root
-    required property var modelData
+    required property downloadJob modelData
     width: ListView.view ? ListView.view.width : 0
     height: rowLayout.implicitHeight + Theme.spacingXl * 2
     color: rowHover.hovered ? Theme.c.downloadsJobRow.backgroundHover : "transparent"

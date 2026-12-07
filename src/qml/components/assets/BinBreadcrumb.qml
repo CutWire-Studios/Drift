@@ -38,7 +38,7 @@ Row {
         while (id !== "" && !visited.has(id)) {
             visited.add(id)
             const folder = BinFolderModel.folderById(id)
-            if (!folder || Object.keys(folder).length === 0)
+            if (folder.id === "")
                 break
             chain.unshift(folder)
             id = folder.parentId

@@ -230,7 +230,7 @@ QVector<int> TrackerOverlayItem::targets() const
     return out;
 }
 
-QVariantMap TrackerOverlayItem::hitTest(double x, double y, double minSide) const
+TrackerHitView TrackerOverlayItem::hitTest(double x, double y, double minSide) const
 {
     using namespace drift::trackerview;
     const QPointF at(x, y);
@@ -240,12 +240,12 @@ QVariantMap TrackerOverlayItem::hitTest(double x, double y, double minSide) cons
             continue;
         const QSizeF box = boxPx(p, false);
         if (pointHit(at, pointPos(i), box.width(), box.height(), minSide))
-            return {{QStringLiteral("kind"), QStringLiteral("point")}, {QStringLiteral("index"), i}};
+            return {QStringLiteral("point"), i};
     }
-    return {{QStringLiteral("kind"), QString()}, {QStringLiteral("index"), -1}};
+    return {};
 }
 
-QVariantMap TrackerOverlayItem::pointInfo(int index) const
+TrackerPointView TrackerOverlayItem::pointInfo(int index) const
 {
     using namespace drift::trackerview;
     if (index < 0 || index >= m_frame.points.size())
@@ -254,30 +254,30 @@ QVariantMap TrackerOverlayItem::pointInfo(int index) const
     const QPointF c = pointPos(index);
     const QSizeF pattern = boxPx(p, false);
     const QSizeF search = boxPx(p, true);
-    QString tint = QStringLiteral("warn");
+    TrackerPointView out;
+    out.x = c.x();
+    out.y = c.y();
+    out.pw = pattern.width();
+    out.ph = pattern.height();
+    out.sw = search.width();
+    out.sh = search.height();
+    out.nx = c.x() / std::max(1.0, width());
+    out.ny = c.y() / std::max(1.0, height());
+    out.boxW = pattern.width() / std::max(1.0, width());
+    out.confidence = p.confidence;
     if (p.has) {
         switch (tintFor(p.confidence, m_minConfidence)) {
-        case Tint::Bad: tint = QStringLiteral("bad"); break;
-        case Tint::Good: tint = QStringLiteral("good"); break;
+        case Tint::Bad: out.tint = QStringLiteral("bad"); break;
+        case Tint::Good: out.tint = QStringLiteral("good"); break;
         case Tint::Warn: break;
         }
     }
-    return {{QStringLiteral("x"), c.x()},
-            {QStringLiteral("y"), c.y()},
-            {QStringLiteral("pw"), pattern.width()},
-            {QStringLiteral("ph"), pattern.height()},
-            {QStringLiteral("sw"), search.width()},
-            {QStringLiteral("sh"), search.height()},
-            {QStringLiteral("nx"), c.x() / std::max(1.0, width())},
-            {QStringLiteral("ny"), c.y() / std::max(1.0, height())},
-            {QStringLiteral("boxW"), pattern.width() / std::max(1.0, width())},
-            {QStringLiteral("confidence"), p.confidence},
-            {QStringLiteral("tint"), tint},
-            {QStringLiteral("has"), p.has},
-            {QStringLiteral("ghost"), p.ghost},
-            {QStringLiteral("userKey"), p.userKey},
-            {QStringLiteral("shown"), p.has || p.ghost},
-            {QStringLiteral("selected"), m_selected.isEmpty() || m_selected.contains(index)}};
+    out.has = p.has;
+    out.ghost = p.ghost;
+    out.userKey = p.userKey;
+    out.shown = p.has || p.ghost;
+    out.selected = m_selected.isEmpty() || m_selected.contains(index);
+    return out;
 }
 
 bool TrackerOverlayItem::beginDrag(const QString &kind, int index, double x, double y, bool extend)
@@ -382,10 +382,7 @@ QString TrackerOverlayItem::endDrag()
         int c = -1;
         if (m_tracking->locateClip(m_clipId, &t, &c)) {
             if (drag == Drag::Corner) {
-                QVariantList region;
-                for (const QPointF &p : corners)
-                    region.append(QVariantMap{{QStringLiteral("x"), p.x()}, {QStringLiteral("y"), p.y()}});
-                m_tracking->correctPlanarCorners(t, c, m_trackerId, region);
+                m_tracking->correctPlanarCorners(t, c, m_trackerId, corners);
             } else if (drag == Drag::Pattern || drag == Drag::Search) {
                 m_tracking->setTrackerProperty(t, c, m_trackerId,
                                                drag == Drag::Pattern ? QStringLiteral("patternSize")

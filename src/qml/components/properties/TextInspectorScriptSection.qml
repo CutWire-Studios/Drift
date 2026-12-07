@@ -10,10 +10,10 @@ CollapsibleSection {
     id: root
     property var inspector
 
-    readonly property var presets: EditorState.textScriptPresets()
+    readonly property list<textScriptPresetView> presets: EditorState.textScriptPresets()
     readonly property bool scripted: inspector.hasSelection && inspector.clipKind === "text"
                                      && (inspector.clipData.textScript || "").length > 0
-    property var status: ({})
+    property textScriptStatusView status: ({})
     property string loadedClipId: ""
 
     title: qsTr("Script")
@@ -139,7 +139,7 @@ CollapsibleSection {
         Row {
             width: parent.width
             spacing: Theme.spacingXs
-            visible: !!root.status.error && root.status.error.length > 0
+            visible: root.status.error.length > 0
             IconGlyph {
                 glyph: Theme.icons.warning
                 iconSize: 12
@@ -151,7 +151,7 @@ CollapsibleSection {
                 width: parent.width - 12 - parent.spacing
                 wrapMode: Text.Wrap
                 color: Theme.c.proceduralInspector.foregroundError
-                text: root.status.error || ""
+                text: root.status.error
             }
         }
 
@@ -159,8 +159,8 @@ CollapsibleSection {
             width: parent.width
             wrapMode: Text.Wrap
             opacity: 0.8
-            visible: !!root.status.text && root.status.text.length > 0 && !(root.status.error && root.status.error.length > 0)
-            text: qsTr("Now: %1").arg(root.status.text || "")
+            visible: root.status.text.length > 0 && root.status.error.length === 0
+            text: qsTr("Now: %1").arg(root.status.text)
         }
 
         ThemedLabel {

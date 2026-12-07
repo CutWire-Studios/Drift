@@ -23,7 +23,7 @@ Rectangle {
     property real splitFraction: 0.5
 
     readonly property var preview: EditorState.assetPreview
-    readonly property var recipe: EditorState.sourceLab.recipe
+    readonly property sourceLabRecipe recipe: EditorState.sourceLab.recipe
     readonly property bool compareActive: root.mode !== "off" && !root.isAudio
     readonly property bool enhanceActive: root.compareActive && root.tool === "enhance" && root.assetId.length > 0
     readonly property bool enhanceBusy: root.restoreState.loading === true

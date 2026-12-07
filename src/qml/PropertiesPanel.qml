@@ -53,8 +53,8 @@ PanelFrame {
         return EditorState.selectedClipData
     }
     readonly property bool hasSelection: !!root.clipData && Object.keys(root.clipData).length > 0
-    readonly property var transition: EditorState.selectedTransitionData
-    readonly property bool hasTransitionSelection: !!transition && Object.keys(transition).length > 0
+    readonly property transitionView transition: EditorState.selectedTransitionData
+    readonly property bool hasTransitionSelection: transition.id !== ""
     readonly property int transitionTabIndex: tabIndexOf("transition")
     readonly property string clipKind: hasSelection ? (root.clipData.kind || "") : ""
     // What the selected clip supports, from AppController's inspectorCaps(). Tabs list the caps

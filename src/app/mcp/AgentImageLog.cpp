@@ -227,30 +227,27 @@ int AgentImageLog::entryForCall(int callId) const
     return -1;
 }
 
-QVariantMap AgentImageLog::toMap(const Entry &e) const
+AgentImageView AgentImageLog::toView(const Entry &e) const
 {
-    QVariantList times;
-    for (double t : e.times)
-        times.append(t);
-    return {{QStringLiteral("entryId"), e.id},
-            {QStringLiteral("callId"), e.callId},
-            {QStringLiteral("tool"), e.tool},
-            {QStringLiteral("args"), e.args},
-            {QStringLiteral("time"), e.time},
-            {QStringLiteral("path"), e.path},
-            {QStringLiteral("url"), QUrl::fromLocalFile(e.path)},
-            {QStringLiteral("imageWidth"), e.width},
-            {QStringLiteral("imageHeight"), e.height},
-            {QStringLiteral("times"), times},
-            {QStringLiteral("rangeStart"), e.rangeStart},
-            {QStringLiteral("rangeEnd"), e.rangeEnd}};
+    return {.entryId = e.id,
+            .callId = e.callId,
+            .tool = e.tool,
+            .args = e.args,
+            .time = e.time,
+            .path = e.path,
+            .url = QUrl::fromLocalFile(e.path),
+            .imageWidth = e.width,
+            .imageHeight = e.height,
+            .times = e.times,
+            .rangeStart = e.rangeStart,
+            .rangeEnd = e.rangeEnd};
 }
 
-QVariantMap AgentImageLog::entry(int entryId) const
+AgentImageView AgentImageLog::entry(int entryId) const
 {
     for (const Entry &e : m_entries) {
         if (e.id == entryId)
-            return toMap(e);
+            return toView(e);
     }
     return {};
 }

@@ -361,6 +361,7 @@ ThemeComponents::ThemeComponents(QQmlPropertyMap *source, QObject *parent)
     , m_phoneRemote(new ThemeGroupPhoneRemote(this))
     , m_playbackStatsLine(new ThemeGroupPlaybackStatsLine(this))
     , m_playbackStatsOverlay(new ThemeGroupPlaybackStatsOverlay(this))
+    , m_portItem(new ThemeGroupPortItem(this))
     , m_preview3DFlyDeadZone(new ThemeGroupPreview3DFlyDeadZone(this))
     , m_preview3DFlyHint(new ThemeGroupPreview3DFlyHint(this))
     , m_previewBakeBadge(new ThemeGroupPreviewBakeBadge(this))
@@ -651,11 +652,6 @@ ThemeComponents::ThemeComponents(QQmlPropertyMap *source, QObject *parent)
     , m_workspaceDesigner(new ThemeGroupWorkspaceDesigner(this))
     , m_workspaceLink(new ThemeGroupWorkspaceLink(this))
 {
-}
-
-QVariant ThemeComponents::portItem() const
-{
-    return m_source->value(QStringLiteral("portItem"));
 }
 
 QStringList ThemeComponents::keys() const
@@ -1646,6 +1642,7 @@ void ThemeComponents::load(const QVariantMap &group)
     m_phoneRemote->load(group.value(QStringLiteral("phoneRemote")).toMap());
     m_playbackStatsLine->load(group.value(QStringLiteral("playbackStatsLine")).toMap());
     m_playbackStatsOverlay->load(group.value(QStringLiteral("playbackStatsOverlay")).toMap());
+    m_portItem->load(group.value(QStringLiteral("portItem")).toMap());
     m_preview3DFlyDeadZone->load(group.value(QStringLiteral("preview3DFlyDeadZone")).toMap());
     m_preview3DFlyHint->load(group.value(QStringLiteral("preview3DFlyHint")).toMap());
     m_previewBakeBadge->load(group.value(QStringLiteral("previewBakeBadge")).toMap());

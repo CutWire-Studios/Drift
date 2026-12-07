@@ -3,7 +3,7 @@
 #include <QObject>
 #include <QSet>
 #include <QStringList>
-#include <QVariantList>
+#include <QList>
 
 #include <functional>
 #include <memory>
@@ -30,13 +30,28 @@ public:
     virtual void setGyroEnabled(bool enabled) = 0;
 };
 
+struct GamepadDevice
+{
+    Q_GADGET
+    Q_PROPERTY(int id MEMBER id FINAL)
+    Q_PROPERTY(QString name MEMBER name FINAL)
+    Q_PROPERTY(bool gyro MEMBER gyro FINAL)
+    Q_PROPERTY(bool rumble MEMBER rumble FINAL)
+public:
+    int id = 0;
+    QString name;
+    bool gyro = false;
+    bool rumble = false;
+    bool operator==(const GamepadDevice &) const = default;
+};
+
 class Gamepad : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(bool available READ available CONSTANT FINAL)
     Q_PROPERTY(bool connected READ connected NOTIFY devicesChanged FINAL)
     // {id, name, gyro, rumble} per attached controller.
-    Q_PROPERTY(QVariantList devices READ devices NOTIFY devicesChanged FINAL)
+    Q_PROPERTY(QList<GamepadDevice> devices READ devices NOTIFY devicesChanged FINAL)
     Q_PROPERTY(bool hasGyro READ hasGyro NOTIFY devicesChanged FINAL)
     Q_PROPERTY(bool hasRumble READ hasRumble NOTIFY devicesChanged FINAL)
     // The shortcut capture field is listening: presses must not also run the actions they are bound to.
@@ -69,7 +84,7 @@ public:
 
     bool available() const;
     bool connected() const { return !m_devices.isEmpty(); }
-    QVariantList devices() const { return m_devices; }
+    QList<GamepadDevice> devices() const { return m_devices; }
     bool hasGyro() const;
     bool hasRumble() const;
     bool capturing() const { return m_capturing; }
@@ -118,7 +133,7 @@ public:
     void ingestAxes(double lx, double ly, double rx, double ry, double lt, double rt);
     void ingestButton(const QString &name, bool down);
     void ingestGyro(double x, double y, double z);
-    void ingestDevices(const QVariantList &devices);
+    void ingestDevices(const QList<GamepadDevice> &devices);
 
 signals:
     void capturingChanged();
@@ -134,7 +149,7 @@ private:
 
     std::unique_ptr<GamepadBackend> m_backend;
     QTimer *m_poll = nullptr;
-    QVariantList m_devices;
+    QList<GamepadDevice> m_devices;
     QSet<QString> m_pressed;
     bool m_capturing = false;
     bool m_enabled = true;

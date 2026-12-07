@@ -6,7 +6,7 @@ import Drift
 Item {
     id: gapItem
 
-    required property var modelData
+    required property timelineGap modelData
     property int trackIndex: -1
     property real pxPerSecond: 1
     property bool multiSelectActive: false

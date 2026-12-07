@@ -164,7 +164,7 @@ struct EffectParamSpec
         params.insert(key, defaultVariant());
     }
 
-    // What effectToMap and the QML inspectors switch on.
+    // What paramSpecToRow and the QML inspectors switch on.
     QString typeName() const
     {
         switch (type) {

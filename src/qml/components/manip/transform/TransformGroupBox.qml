@@ -9,7 +9,7 @@ Item {
     id: group
 
     required property var manip
-    required property var boxes
+    required property list<previewBox> boxes
 
     readonly property Item stage: manip.stage
     readonly property real sx: stage.width / Math.max(1, boxes.length > 0 ? boxes[0].canvasWidth : 1)

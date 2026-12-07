@@ -144,7 +144,7 @@ PanelFrame {
         if (isNaN(t) || cueIndex >= EditorState.subtitles.count)
             return
         const value = Math.max(0, t - timeOffset)
-        const list = EditorState.subtitles.cues(track, clipIndex)
+        const list = EditorState.subtitles.cues(track, clipIndex).map(c => Object.assign({}, c))
         const cue = list[cueIndex]
         const other = column === "start" ? cue.end : cue.start
         if (column === "start" ? value >= other : value <= other)
@@ -164,7 +164,7 @@ PanelFrame {
         cancelEdit()
         if (cueIndex >= EditorState.subtitles.count)
             return
-        const list = EditorState.subtitles.cues(track, clipIndex)
+        const list = EditorState.subtitles.cues(track, clipIndex).map(c => Object.assign({}, c))
         if (list[cueIndex].text === text)
             return
         list[cueIndex].text = text

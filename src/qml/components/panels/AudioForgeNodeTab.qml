@@ -11,9 +11,9 @@ Item {
     id: root
 
     readonly property string nodeId: AudioForge.selection.length === 1 ? AudioForge.selection[0] : ""
-    property var info: ({})
+    property audioNodeInfo info
     property string status: ""
-    readonly property var controls: (info.inputs ?? []).filter(p => p.type !== "audio")
+    readonly property var controls: info.inputs.filter(p => p.type !== "audio")
 
     function refresh() {
         info = nodeId.length > 0 ? AudioForge.nodeInfo(nodeId) : ({})
@@ -80,7 +80,7 @@ Item {
                     font.weight: Font.Medium
                 }
                 ThemedButton {
-                    visible: root.info.deletable === true
+                    visible: root.info.deletable
                     variant: "ghost"
                     text: qsTr("Delete")
                     onClicked: AudioForge.deleteSelection()
@@ -104,20 +104,20 @@ Item {
                     text: qsTr("Bypass")
                 }
                 ThemedSwitch {
-                    visible: root.info.bypass !== undefined && root.info.bypass.exposed === undefined
-                    checked: !!(root.info.bypass ?? {}).value
+                    visible: !root.info.bypass.hasExposed
+                    checked: !!root.info.bypass.value
                     onToggled: AudioForge.setBypass(root.nodeId, checked)
                 }
                 Caption {
-                    visible: root.info.bypass !== undefined && root.info.bypass.exposed !== undefined
+                    visible: root.info.bypass.hasExposed
                     Layout.fillWidth: true
-                    text: qsTr("Slider: %1").arg((root.info.bypass ?? {}).exposed ?? "")
+                    text: qsTr("Slider: %1").arg(root.info.bypass.exposed)
                 }
-                Item { Layout.fillWidth: true; visible: !(root.info.bypass ?? {}).exposed }
+                Item { Layout.fillWidth: true; visible: !root.info.bypass.hasExposed }
                 ThemedButton {
                     variant: "ghost"
-                    text: (root.info.bypass ?? {}).exposed === undefined ? qsTr("Expose") : qsTr("Unexpose")
-                    onClicked: (root.info.bypass ?? {}).exposed === undefined
+                    text: !root.info.bypass.hasExposed ? qsTr("Expose") : qsTr("Unexpose")
+                    onClicked: !root.info.bypass.hasExposed
                                ? AudioForge.exposeInput(root.nodeId, "bypass")
                                : AudioForge.unexposeInput(root.nodeId, "bypass")
                 }
@@ -129,7 +129,7 @@ Item {
                 RowLayout {
                     id: inputRow
                     required property int index
-                    readonly property var port: root.controls[index]
+                    readonly property nodePortView port: root.controls[index]
                     Layout.fillWidth: true
                     spacing: Theme.spacingSm
 
@@ -144,14 +144,14 @@ Item {
                     NodeInputControl {
                         Layout.fillWidth: true
                         Layout.preferredHeight: Theme.controlHeightSm
-                        visible: !inputRow.port.connected && inputRow.port.exposed === undefined
+                        visible: !inputRow.port.connected && !inputRow.port.hasExposed
                         port: inputRow.port
                         nodeId: root.nodeId
                         controller: AudioForge
                     }
                     Text {
                         Layout.fillWidth: true
-                        visible: inputRow.port.connected || inputRow.port.exposed !== undefined
+                        visible: inputRow.port.connected || inputRow.port.hasExposed
                         text: inputRow.port.connected ? qsTr("Modulated")
                                                       : qsTr("Slider: %1").arg(inputRow.port.exposed)
                         elide: Text.ElideRight
@@ -162,8 +162,8 @@ Item {
                     ThemedButton {
                         visible: inputRow.port.exposable === true && !inputRow.port.connected
                         variant: "ghost"
-                        text: inputRow.port.exposed === undefined ? qsTr("Expose") : qsTr("Unexpose")
-                        onClicked: inputRow.port.exposed === undefined
+                        text: !inputRow.port.hasExposed ? qsTr("Expose") : qsTr("Unexpose")
+                        onClicked: !inputRow.port.hasExposed
                                    ? AudioForge.exposeInput(root.nodeId, inputRow.port.id)
                                    : AudioForge.unexposeInput(root.nodeId, inputRow.port.id)
                     }
@@ -171,7 +171,7 @@ Item {
             }
 
             ThemedButton {
-                visible: root.info.isConvolution === true
+                visible: root.info.isConvolution
                 text: qsTr("Import recording…")
                 onClicked: Qt.callLater(() => {
                     const url = FileDialogs.openFile(qsTr("Import impulse response"), [qsTr("WAV audio (*.wav)")])
@@ -180,7 +180,7 @@ Item {
                 })
             }
             Caption {
-                visible: root.info.isConvolution === true
+                visible: root.info.isConvolution
                 text: qsTr("A short WAV recording of a room, spring or plate. Its length sets the reverb tail.")
             }
 
@@ -191,11 +191,11 @@ Item {
 
                 Caption { text: qsTr("Lane levels") }
                 Repeater {
-                    model: root.info.lanes ?? []
+                    model: root.info.lanes
 
                     RowLayout {
                         id: laneRow
-                        required property var modelData
+                        required property audioLaneView modelData
                         Layout.fillWidth: true
                         spacing: Theme.spacingSm
 
@@ -226,12 +226,12 @@ Item {
 
                     ThemedButton {
                         text: qsTr("Add lane")
-                        enabled: root.info.canAddLane === true
+                        enabled: root.info.canAddLane
                         onClicked: AudioForge.addLane(root.nodeId)
                     }
                     ThemedButton {
                         text: qsTr("Remove last lane")
-                        enabled: root.info.canRemoveLane === true
+                        enabled: root.info.canRemoveLane
                         onClicked: {
                             const lanes = root.info.lanes
                             AudioForge.removeLane(root.nodeId, lanes[lanes.length - 1].id)
@@ -241,7 +241,7 @@ Item {
             }
 
             ColumnLayout {
-                visible: root.info.steps !== undefined
+                visible: root.info.hasSteps
                 Layout.fillWidth: true
                 spacing: Theme.spacingSm
 
@@ -251,7 +251,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 96
 
-                    readonly property var steps: root.info.steps ?? []
+                    readonly property var steps: root.info.steps
 
                     function setAt(x, y) {
                         const n = steps.length
@@ -309,14 +309,14 @@ Item {
                     }
                     ThemedButton {
                         text: qsTr("More steps")
-                        enabled: stepEditor.steps.length < (root.info.maxSteps ?? 16)
+                        enabled: stepEditor.steps.length < root.info.maxSteps
                         onClicked: AudioForge.setSteps(root.nodeId, stepEditor.steps.concat([0.5]), false)
                     }
                 }
             }
 
             ColumnLayout {
-                visible: (root.info.routes ?? []).length > 0
+                visible: root.info.routes.length > 0
                 Layout.fillWidth: true
                 spacing: Theme.spacingSm
 
@@ -324,11 +324,11 @@ Item {
                     text: root.info.kind === "modulator" ? qsTr("Moves") : qsTr("Moved by")
                 }
                 Repeater {
-                    model: root.info.routes ?? []
+                    model: root.info.routes
 
                     ColumnLayout {
                         id: routeRow
-                        required property var modelData
+                        required property audioRouteView modelData
                         Layout.fillWidth: true
                         spacing: 2
 
@@ -364,7 +364,7 @@ Item {
                             ThemedSlider {
                                 id: depth
                                 Layout.fillWidth: true
-                                visible: routeRow.modelData.exposed === undefined
+                                visible: !routeRow.modelData.hasExposed
                                 from: -1
                                 to: 1
                                 valueFormatter: (v) => Number(v).toFixed(2)
@@ -376,7 +376,7 @@ Item {
                             }
                             Text {
                                 Layout.fillWidth: true
-                                visible: routeRow.modelData.exposed !== undefined
+                                visible: routeRow.modelData.hasExposed
                                 text: qsTr("Slider: %1").arg(routeRow.modelData.exposed ?? "")
                                 elide: Text.ElideRight
                                 color: Theme.c.forgePanel.foreground

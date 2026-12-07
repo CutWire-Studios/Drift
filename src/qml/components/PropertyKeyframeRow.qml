@@ -8,8 +8,8 @@ import Drift
 Column {
     id: root
 
-    required property var propDef       // {key, label, def, decimals}
-    required property var keyframeList  // [{seconds, value}, ...] for this property
+    required property keyframePropDef propDef
+    required property list<keyframePointView> keyframeList
     property string aspectPartnerKey: "" // when set, edits also scale this property by the ratio taken at edit start
     property real aspectPartnerDef: 0
     property real aspectRatio: 1
@@ -46,7 +46,7 @@ Column {
     // An animated property is tinted with its curve colour so the row, its chip and its curve on
     // the keyframe strip read as one series. Clicking the label switches the animation off without
     // discarding the keys — the property then holds its first key's value.
-    readonly property bool animated: !!keyframeList && keyframeList.length > 0
+    readonly property bool animated: keyframeList.length > 0
     readonly property bool keyframesEnabled: {
         void valueRevision
         return EditorState.clipPropertyKeyframesEnabled(
@@ -155,7 +155,7 @@ Column {
     // a binding depends on what it actually read, so a row with no keys never re-evaluates for
     // playback at all.
     function valueAtPlayhead() {
-        if (!liveSynced && (!keyframeList || keyframeList.length === 0))
+        if (!liveSynced && keyframeList.length === 0)
             return propDef.def
         return EditorState.propertyValueAt(EditorState.selectedTrack, EditorState.selectedClip,
                                            propDef.key, EditorState.inspectorPlayheadSeconds,
@@ -163,7 +163,7 @@ Column {
     }
 
     function keyframeAtPlayhead() {
-        if (!keyframeList || keyframeList.length === 0)
+        if (keyframeList.length === 0)
             return null
 
         const t = EditorState.inspectorPlayheadSeconds
@@ -305,7 +305,7 @@ Column {
     }
 
     readonly property bool hasPrevKeyframe: {
-        if (!keyframeList || keyframeList.length === 0)
+        if (keyframeList.length === 0)
             return false
         const t = EditorState.inspectorPlayheadSeconds
         const tolerance = 1 / 30
@@ -317,7 +317,7 @@ Column {
     }
 
     readonly property bool hasNextKeyframe: {
-        if (!keyframeList || keyframeList.length === 0)
+        if (keyframeList.length === 0)
             return false
         const t = EditorState.inspectorPlayheadSeconds
         const tolerance = 1 / 30
@@ -329,7 +329,7 @@ Column {
     }
 
     function goToPrevKeyframe() {
-        if (!keyframeList || keyframeList.length === 0)
+        if (keyframeList.length === 0)
             return
         const t = EditorState.playheadSeconds
         const tolerance = 1 / 30
@@ -347,7 +347,7 @@ Column {
     }
 
     function goToNextKeyframe() {
-        if (!keyframeList || keyframeList.length === 0)
+        if (keyframeList.length === 0)
             return
         const t = EditorState.playheadSeconds
         const tolerance = 1 / 30

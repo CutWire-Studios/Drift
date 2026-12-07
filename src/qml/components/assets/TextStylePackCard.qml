@@ -5,7 +5,7 @@ import Drift
 // One built-in text style pack card.
 Column {
     id: root
-    required property var modelData
+    required property textPresetView modelData
     required property real cardSize
     // Set by the phone's add page: tap adds, hold opens the card menu.
     property bool pickerMode: false

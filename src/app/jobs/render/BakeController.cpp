@@ -259,37 +259,37 @@ void BakeController::recomputeStale()
 
 // --- QML model --------------------------------------------------------------
 
-QVariantMap BakeController::bakeMap(const drift::Bake &bake, const QString &state, quint64 bytes) const
+drift::BakeEntry BakeController::bakeEntry(const drift::Bake &bake, const QString &state, quint64 bytes) const
 {
     const double fps = qMax(1, bake.fps);
-    return {
-        {QStringLiteral("id"), bake.id},
-        {QStringLiteral("start"), double(bake.startFrame) / fps},
-        {QStringLiteral("end"), double(bake.endFrame) / fps},
-        {QStringLiteral("startFrame"), bake.startFrame},
-        {QStringLiteral("endFrame"), bake.endFrame},
-        {QStringLiteral("state"), state},
-        {QStringLiteral("progress"), state == QLatin1String("baking") ? m_progress : 0.0},
-        {QStringLiteral("bytes"), double(bytes)},
-        {QStringLiteral("quality"), bake.preset},
-        {QStringLiteral("qualityLabel"), qualityLabel(bake.preset)},
-        {QStringLiteral("width"), bake.width},
-        {QStringLiteral("height"), bake.height},
+    return drift::BakeEntry{
+        .id = bake.id,
+        .start = double(bake.startFrame) / fps,
+        .end = double(bake.endFrame) / fps,
+        .startFrame = bake.startFrame,
+        .endFrame = bake.endFrame,
+        .state = state,
+        .progress = state == QLatin1String("baking") ? m_progress : 0.0,
+        .bytes = double(bytes),
+        .quality = bake.preset,
+        .qualityLabel = qualityLabel(bake.preset),
+        .width = bake.width,
+        .height = bake.height,
     };
 }
 
-QVariantList BakeController::bakes() const
+QList<drift::BakeEntry> BakeController::bakes() const
 {
     if (m_detached || !m_index)
         return {};
-    QList<QVariantMap> rows;
+    QList<drift::BakeEntry> rows;
     bool sawActive = false;
     const auto bytes = bakeBytes(*m_index);
     for (const drift::Bake &bake : m_index->bakes) {
         const bool baking = m_busy && !m_activePreIds.contains(bake.id) && bake.startFrame >= m_activeStart
             && bake.endFrame <= m_activeEnd;
         sawActive = sawActive || baking;
-        rows.append(bakeMap(bake, baking                           ? QStringLiteral("baking")
+        rows.append(bakeEntry(bake, baking                           ? QStringLiteral("baking")
                                   : m_staleIds.contains(bake.id) ? QStringLiteral("stale")
                                                                  : QStringLiteral("fresh"),
                               bytes.value(bake.id)));
@@ -303,23 +303,19 @@ QVariantList BakeController::bakes() const
         pending.width = m_app->m_project.width();
         pending.height = m_app->m_project.height();
         pending.preset = bakeQuality();
-        rows.append(bakeMap(pending, QStringLiteral("baking"), 0));
+        rows.append(bakeEntry(pending, QStringLiteral("baking"), 0));
     }
-    std::stable_sort(rows.begin(), rows.end(), [](const QVariantMap &a, const QVariantMap &b) {
-        return a.value(QStringLiteral("start")).toDouble() < b.value(QStringLiteral("start")).toDouble();
+    std::stable_sort(rows.begin(), rows.end(), [](const drift::BakeEntry &a, const drift::BakeEntry &b) {
+        return a.start < b.start;
     });
-    QVariantList out;
-    out.reserve(rows.size());
-    for (const QVariantMap &row : std::as_const(rows))
-        out.append(row);
-    return out;
+    return rows;
 }
 
-QVariantList BakeController::staleBakesIn(double startSeconds, double endSeconds)
+QList<drift::BakeEntry> BakeController::staleBakesIn(double startSeconds, double endSeconds)
 {
     if (m_staleTimer.isActive())
         recomputeStale();
-    QVariantList out;
+    QList<drift::BakeEntry> out;
     if (m_detached || !m_index)
         return out;
     const auto bytes = bakeBytes(*m_index);
@@ -328,7 +324,7 @@ QVariantList BakeController::staleBakesIn(double startSeconds, double endSeconds
             continue;
         const double fps = qMax(1, bake.fps);
         if (double(bake.startFrame) / fps < endSeconds && double(bake.endFrame) / fps > startSeconds)
-            out.append(bakeMap(bake, QStringLiteral("stale"), bytes.value(bake.id)));
+            out.append(bakeEntry(bake, QStringLiteral("stale"), bytes.value(bake.id)));
     }
     return out;
 }

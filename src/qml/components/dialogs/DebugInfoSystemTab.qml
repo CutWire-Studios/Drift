@@ -15,16 +15,12 @@ Column {
             {
                 title: qsTr("Video decoders"),
                 headers: [qsTr("Codec Name"), qsTr("Software Decoding"), qsTr("Hardware Decoding")],
-                rows: dialog.info.codecs || [],
-                softwareKey: "softwareDecoder",
-                hardwareKey: "hardwareDecoder"
+                rows: dialog.info.codecs
             },
             {
                 title: qsTr("Video encoders"),
                 headers: [qsTr("Codec Name"), qsTr("Software Encoding"), qsTr("Hardware Encoding")],
-                rows: dialog.info.encoders || [],
-                softwareKey: "softwareEncoder",
-                hardwareKey: "hardwareEncoder"
+                rows: dialog.info.encoders
             }
         ]
 
@@ -100,20 +96,20 @@ Column {
                         model: tableBlock.modelData.rows
 
                         Row {
-                            id: codecRow
-                            required property var modelData
+                            id: codecLine
+                            required property codecRow modelData
                             required property int index
 
                             width: parent.width
                             height: Theme.controlHeight
 
                             readonly property bool striped: index % 2 === 1
-                            readonly property var row: modelData
+                            readonly property codecRow row: modelData
 
                             Rectangle {
                                 width: tableCol.width / 3
                                 height: parent.height
-                                color: codecRow.striped ? Theme.c.debugInfoSystemTab.stripe : "transparent"
+                                color: codecLine.striped ? Theme.c.debugInfoSystemTab.stripe : "transparent"
 
                                 Rectangle {
                                     anchors.right: parent.right
@@ -139,15 +135,15 @@ Column {
                                     wrapMode: Text.NoWrap
                                     elide: Text.ElideRight
                                     verticalAlignment: Text.AlignVCenter
-                                    text: codecRow.row.name || ""
+                                    text: codecLine.row.name
 
                                     HoverHandler { id: codecHover }
                                     ThemedToolTip {
                                         visible: codecHover.hovered && text.length > 0
                                         text: {
                                             const parts = []
-                                            const sw = codecRow.row[tableBlock.modelData.softwareKey]
-                                            const hw = codecRow.row[tableBlock.modelData.hardwareKey]
+                                            const sw = codecLine.row.softwareName
+                                            const hw = codecLine.row.hardwareName
                                             if (sw)
                                                 parts.push(qsTr("Software: %1").arg(sw))
                                             if (hw)
@@ -160,8 +156,8 @@ Column {
 
                             Repeater {
                                 model: [
-                                    dialog.cellState(codecRow.row, false),
-                                    dialog.cellState(codecRow.row, true)
+                                    dialog.cellState(codecLine.row, false),
+                                    dialog.cellState(codecLine.row, true)
                                 ]
 
                                 Rectangle {
@@ -169,8 +165,8 @@ Column {
                                     required property string modelData
 
                                     width: tableCol.width / 3
-                                    height: codecRow.height
-                                    color: dialog.cellFill(modelData, codecRow.striped)
+                                    height: codecLine.height
+                                    color: dialog.cellFill(modelData, codecLine.striped)
 
                                     Rectangle {
                                         anchors.right: parent.right
@@ -212,7 +208,7 @@ Column {
     Column {
         width: parent.width
         spacing: Theme.spacingLg
-        visible: (dialog.info.hints || []).length > 0
+        visible: dialog.info.hints.length > 0
         height: visible ? implicitHeight : 0
 
         ThemedLabel {
@@ -224,10 +220,10 @@ Column {
         }
 
         Repeater {
-            model: dialog.info.hints || []
+            model: dialog.info.hints
 
             Rectangle {
-                required property var modelData
+                required property diagnosticsHint modelData
 
                 width: parent.width
                 implicitHeight: hintCol.height + Theme.spacingLg * 2
@@ -248,24 +244,24 @@ Column {
                         size: "sm"
                         tone: "default"
                         font.weight: Font.Medium
-                        text: modelData.title || ""
+                        text: modelData.title
                     }
 
                     ThemedLabel {
                         width: parent.width
                         size: "sm"
-                        text: modelData.detail || ""
+                        text: modelData.detail
                     }
 
                     ThemedLabel {
                         width: parent.width
                         size: "xs"
                         tone: "default"
-                        visible: !!(modelData.command)
+                        visible: modelData.command !== ""
                         height: visible ? implicitHeight : 0
                         font.family: Theme.monoFontFamily
                         wrapMode: Text.WrapAnywhere
-                        text: modelData.command || ""
+                        text: modelData.command
                     }
 
                     ThemedButton {
@@ -297,10 +293,10 @@ Column {
         spacing: 0
 
         Repeater {
-            model: dialog.info.system || []
+            model: dialog.info.system.entries
 
             Item {
-                required property var modelData
+                required property diagnosticsEntry modelData
                 required property int index
 
                 width: parent.width
@@ -318,7 +314,7 @@ Column {
                     anchors.verticalCenter: parent.verticalCenter
                     leftPadding: Theme.spacingLg
                     size: "xs"
-                    text: modelData.label || ""
+                    text: modelData.label
                 }
 
                 ThemedLabel {
@@ -330,7 +326,7 @@ Column {
                     size: "xs"
                     tone: "default"
                     wrapMode: Text.WordWrap
-                    text: modelData.value || ""
+                    text: modelData.value
                 }
             }
         }

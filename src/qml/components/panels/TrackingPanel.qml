@@ -33,10 +33,10 @@ PanelFrame {
     property bool clipAtPlayhead: false
     // A clip that can follow a tracker (text, sticker, image on another track) is selected instead of a video.
     property bool followerSelected: false
-    // The video under the selected follower at the playhead ({clipId, name}, empty when none), and the
-    // trackers already driving the selected clip.
-    property var videoUnderFollower: ({})
-    property var drivers: []
+    // The video under the selected follower at the playhead (track -1 when none), and the trackers
+    // already driving the selected clip.
+    property trackerClipRef videoUnderFollower
+    property list<trackerDriver> drivers
     // Set when a drag has just replaced the samples after the playhead; cleared by the next track.
     property string correctedId: ""
     readonly property string placeMode: ShellBridge.trackerPlaceMode
@@ -264,7 +264,7 @@ PanelFrame {
             spacing: Theme.spacingLg
 
             EmptyState {
-                visible: !root.hasTarget && !(root.followerSelected && root.videoUnderFollower.clipId !== undefined)
+                visible: !root.hasTarget && !(root.followerSelected && root.videoUnderFollower.track >= 0)
                 compact: true
                 title: qsTr("No clip selected")
                 hint: root.target.kind === "adjustment"
@@ -275,7 +275,7 @@ PanelFrame {
             }
 
             Column {
-                visible: root.followerSelected && root.videoUnderFollower.clipId !== undefined
+                visible: root.followerSelected && root.videoUnderFollower.track >= 0
                          && root.drivers.length === 0
                 width: parent.width
                 spacing: Theme.spacingSm
@@ -305,7 +305,7 @@ PanelFrame {
 
                 delegate: RowLayout {
                     id: driverRow
-                    required property var modelData
+                    required property trackerDriver modelData
                     width: column.width
                     spacing: Theme.spacingSm
 
@@ -856,7 +856,7 @@ PanelFrame {
 
                             delegate: ColumnLayout {
                                 id: targetRow
-                                required property var modelData
+                                required property trackerTargetView modelData
                                 required property int index
                                 readonly property bool stabilize: modelData.mode === "stabilize"
                                 visible: !stabilize || index === trackerRow.stabilizeIndex
@@ -1022,13 +1022,13 @@ PanelFrame {
 
                         ThemedContextMenu {
                             id: targetMenu
-                            property var candidates: []
+                            property list<trackerCandidate> candidates
 
                             Instantiator {
                                 model: targetMenu.candidates
 
                                 delegate: ThemedMenuItem {
-                                    required property var modelData
+                                    required property trackerCandidate modelData
                                     text: modelData.kind === "mask" ? qsTr("Mask: %1").arg(modelData.name)
                                                                     : qsTr("Make follow: %1").arg(modelData.name)
                                     onTriggered: EditorState.tracking.setTarget(root.clipId,

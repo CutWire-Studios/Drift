@@ -2,7 +2,8 @@
 
 #include <QObject>
 #include <QPointer>
-#include <QVariantMap>
+
+#include "app/online/marketplace/MarketItem.h"
 
 class CommunityInstaller;
 class DownloadCenter;
@@ -32,13 +33,13 @@ public:
     // destDir only applies to stock, which saves to a folder the user picks (empty: app data).
     // A Drift Assets item installs its design variantId; the others ignore it unless the
     // source offers variants (stock resolutions).
-    Q_INVOKABLE void install(const QVariantMap &item, const QString &variantId = QString(),
+    Q_INVOKABLE void install(const MarketItem &item, const QString &variantId = QString(),
                              const QString &destDir = QString());
     // none | installing | installed | update | failed
-    Q_INVOKABLE QString installState(const QVariantMap &item, const QString &variantId = QString()) const;
-    // path, assetId and anything else the installer recorded; empty when not installed.
-    Q_INVOKABLE QVariantMap installResult(const QVariantMap &item, const QString &variantId = QString()) const;
-    Q_INVOKABLE QString installedPath(const QVariantMap &item, const QString &variantId = QString()) const;
+    Q_INVOKABLE QString installState(const MarketItem &item, const QString &variantId = QString()) const;
+    // What the installer recorded; empty when not installed.
+    Q_INVOKABLE MarketInstallResult installResult(const MarketItem &item, const QString &variantId = QString()) const;
+    Q_INVOKABLE QString installedPath(const MarketItem &item, const QString &variantId = QString()) const;
 
 signals:
     void revisionChanged();

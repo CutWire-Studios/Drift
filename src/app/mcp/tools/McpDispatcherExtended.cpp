@@ -1,7 +1,10 @@
 #include "engine/encode/export/Exporter.h"
 #include "core/project/media/SourceFrameFit.h"
+#include "app/mcp/GadgetJson.h"
 #include "app/mcp/tools/McpCatalog.h"
 #include "app/mcp/McpDetail.h"
+#include "app/mcp/GadgetJson.h"
+#include "app/editor/AppControllerDetail.h"
 #include "app/jobs/vision/SceneDetectController.h"
 #include "app/editor/PreferencesController.h"
 #include "engine/encode/proxies/ProxyLocation.h"
@@ -13,6 +16,7 @@
 #include "app/editor/sessions/TeleprompterController.h"
 #include "app/editor/sessions/MaskingController.h"
 #include "app/jobs/vision/SegmentationController.h"
+#include "app/mcp/GadgetJson.h"
 #include "app/mcp/McpController.h"
 #include "app/mcp/tools/McpDispatcher.h"
 #include "app/jobs/capture/CaptureController.h"
@@ -27,6 +31,7 @@
 #include "core/text/TextPresetStore.h"
 #include "core/text/TextStyle.h"
 #include "core/text/TextLook.h"
+#include "app/editor/TextCatalogViews.h"
 #include "app/mcp/tools/McpEffectAuthoring.h"
 #include "app/mcp/tools/McpProceduralAuthoring.h"
 #include "app/mcp/tools/McpProjectFolder.h"
@@ -86,12 +91,22 @@ QJsonObject unknownTextPresetId(AppController *controller, const QString &raw)
     QStringList ids;
     for (const drift::TextPreset &preset : drift::textPresets())
         ids.append(preset.id);
-    for (const QVariant &v : controller->userTextPresets())
-        ids.append(v.toMap().value(QStringLiteral("id")).toString());
+    for (const drift::TextPresetView &preset : controller->userTextPresets())
+        ids.append(preset.id);
     const QStringList nearest = nearestStrings(raw, ids, 3);
     return err("not_found", QStringLiteral("Unknown text preset \"%1\"%2. Call list_text_presets or list_user_text_presets")
                                 .arg(raw, nearest.isEmpty() ? QString()
                                                             : QStringLiteral("; did you mean %1?").arg(nearest.join(QStringLiteral(", ")))));
+}
+
+// The keyed options and patches the controller takes as KeyValueEntry lists.
+QList<drift::KeyValueEntry> entriesFromMap(const QVariantMap &map)
+{
+    QList<drift::KeyValueEntry> entries;
+    entries.reserve(map.size());
+    for (auto it = map.cbegin(); it != map.cend(); ++it)
+        entries.append(drift::KeyValueEntry{it.key(), it.value()});
+    return entries;
 }
 
 int jsonInt(const QJsonValue &v, int fallback = -1)
@@ -160,12 +175,9 @@ QSet<QString> maskClipIds(const drift::Project &p)
 QSet<QString> clipIdSet(AppController *c)
 {
     QSet<QString> ids;
-    const auto tracks = c->tracks();
-    for (int t = 0; t < tracks.size(); ++t) {
-        const auto clips = tracks.at(t).toMap().value(QStringLiteral("clips")).toList();
-        for (const QVariant &clip : clips)
-            ids.insert(clip.toMap().value(QStringLiteral("id")).toString());
-    }
+    for (const TrackView &track : c->tracks())
+        for (const TrackClipEntry &clip : track.clips)
+            ids.insert(clip.id);
     return ids;
 }
 
@@ -176,6 +188,67 @@ QString findNewClipId(const QSet<QString> &before, const QSet<QString> &after)
             return id;
     }
     return {};
+}
+
+// The history replies keep their MCP shapes here: a failure is {ok:false, error, detail} with the
+// detail only when there is one, as err() always wrote it.
+QJsonObject historyFailure(const QString &error, const QString &detail)
+{
+    QJsonObject out{{QStringLiteral("ok"), false}, {QStringLiteral("error"), error}};
+    if (!detail.isEmpty())
+        out.insert(QStringLiteral("detail"), detail);
+    return out;
+}
+
+QJsonObject historyJumpJson(const drift::HistoryJump &jump)
+{
+    if (!jump.ok)
+        return historyFailure(jump.error, jump.detail);
+    QJsonObject out{{QStringLiteral("ok"), true},
+                    {QStringLiteral("index"), jump.index},
+                    {QStringLiteral("hash"), jump.hash},
+                    {QStringLiteral("short"), jump.shortHash}};
+    if (jump.reset)
+        out.insert(QStringLiteral("reset"), true);
+    return out;
+}
+
+QJsonObject historyTakeJson(const drift::HistoryTake &take)
+{
+    if (!take.ok)
+        return historyFailure(take.error, take.detail);
+    return QJsonObject{{QStringLiteral("ok"), true},
+                       {QStringLiteral("hash"), take.hash},
+                       {QStringLiteral("short"), take.shortHash},
+                       {QStringLiteral("path"), take.path},
+                       {QStringLiteral("index"), take.index},
+                       {QStringLiteral("existed"), take.existed},
+                       {QStringLiteral("bytes"), qint64(take.bytes)},
+                       {QStringLiteral("label"), take.label}};
+}
+
+QJsonObject historyLimitJson(const drift::HistoryLimitResult &result)
+{
+    if (!result.ok)
+        return historyFailure(result.error, result.detail);
+    return QJsonObject{{QStringLiteral("ok"), true},
+                       {QStringLiteral("mode"), result.settings.mode},
+                       {QStringLiteral("steps"), result.settings.steps},
+                       {QStringLiteral("source"), result.settings.source},
+                       {QStringLiteral("steps_kept"), result.stepsKept}};
+}
+
+QJsonObject historySnapshotListJson(const drift::HistorySnapshotList &list)
+{
+    QJsonArray snapshots;
+    for (const drift::HistorySnapshot &snapshot : list.snapshots) {
+        snapshots.append(QJsonObject{{QStringLiteral("hash"), snapshot.hash},
+                                     {QStringLiteral("short"), snapshot.shortHash},
+                                     {QStringLiteral("path"), snapshot.path},
+                                     {QStringLiteral("bytes"), qint64(snapshot.bytes)},
+                                     {QStringLiteral("savedAt"), snapshot.savedAt}});
+    }
+    return ok({{QStringLiteral("snapshots"), snapshots}, {QStringLiteral("n"), snapshots.size()}});
 }
 
 QJsonObject replyMintedClips(AppController *c, const QSet<QString> &before)
@@ -326,6 +399,15 @@ QJsonObject compactFontItem(const QVariantMap &item)
             {QStringLiteral("cat"), item.value(QStringLiteral("category")).toString()}};
 }
 
+template<typename T>
+QVariantList gadgetRows(const QList<T> &items)
+{
+    QVariantList out;
+    for (const T &item : items)
+        out.append(drift::mcp::gadgetToVariant(item));
+    return out;
+}
+
 // q is matched against every string field of the source row (so emoji keywords count even
 // though the compact row drops them); limit ≤ 0 means unlimited.
 QJsonObject filterCatalog(const QVariantList &list, const QString &q, int limit, const char *key,
@@ -349,56 +431,84 @@ QJsonObject filterCatalog(const QVariantList &list, const QString &q, int limit,
     return ok({{QString::fromUtf8(key), out}, {QStringLiteral("n"), n}});
 }
 
-QVariantList fadeCurvePointsFromJson(const QJsonArray &points)
+QList<FadeCurvePoint> fadeCurvePointsFromJson(const QJsonArray &points)
 {
-    QVariantList out;
+    QList<FadeCurvePoint> out;
     for (const QJsonValue &entry : points) {
         const QJsonObject map = entry.toObject();
-        out.append(QVariantMap{
-            {QStringLiteral("t"), jsonNumber(map.value(QStringLiteral("t")), 0)},
-            {QStringLiteral("g"), jsonNumber(map.value(QStringLiteral("g")), 0)},
-        });
+        out.append(FadeCurvePoint{jsonNumber(map.value(QStringLiteral("t")), 0), jsonNumber(map.value(QStringLiteral("g")), 0)});
     }
     return out;
 }
 
-QJsonArray fadeCurvePointsToJson(const QVariantList &points)
+QJsonArray fadeCurvePointsToJson(const QList<FadeCurvePoint> &points)
 {
     QJsonArray out;
-    for (const QVariant &entry : points) {
-        const QVariantMap map = entry.toMap();
-        out.append(QJsonObject{
-            {QStringLiteral("t"), map.value(QStringLiteral("t")).toDouble()},
-            {QStringLiteral("g"), map.value(QStringLiteral("g")).toDouble()},
-        });
-    }
+    for (const FadeCurvePoint &point : points)
+        out.append(gadgetToJson(point));
     return out;
 }
 
-QVariantList segmentationPointsFromJson(const QJsonArray &points)
+QList<drift::SegmentPoint> segmentationPointsFromJson(const QJsonArray &points)
 {
-    QVariantList out;
+    QList<drift::SegmentPoint> out;
     for (const QJsonValue &entry : points) {
         const QJsonObject map = entry.toObject();
-        out.append(QVariantMap{
-            {QStringLiteral("x"), jsonNumber(map.value(QStringLiteral("x")), 0)},
-            {QStringLiteral("y"), jsonNumber(map.value(QStringLiteral("y")), 0)},
-            {QStringLiteral("include"), jsonBool(map.value(QStringLiteral("include")), true)},
+        out.append(drift::SegmentPoint{
+            .x = jsonNumber(map.value(QStringLiteral("x")), 0),
+            .y = jsonNumber(map.value(QStringLiteral("y")), 0),
+            .include = jsonBool(map.value(QStringLiteral("include")), true),
         });
     }
     return out;
 }
 
-QVariantList subtitleCuesFromJson(const QJsonArray &cues)
+QList<drift::SubtitleCueView> subtitleCuesFromJson(const QJsonArray &cues)
 {
-    QVariantList out;
+    QList<drift::SubtitleCueView> out;
     for (const QJsonValue &entry : cues) {
         const QJsonObject cue = entry.toObject();
-        out.append(QVariantMap{
-            {QStringLiteral("start"), jsonNumber(cue.value(QStringLiteral("start")), 0)},
-            {QStringLiteral("end"), jsonNumber(cue.value(QStringLiteral("end")), 0)},
-            {QStringLiteral("text"), cue.value(QStringLiteral("text")).toString()},
-        });
+        out.append({jsonNumber(cue.value(QStringLiteral("start")), 0), jsonNumber(cue.value(QStringLiteral("end")), 0),
+                    cue.value(QStringLiteral("text")).toString()});
+    }
+    return out;
+}
+
+// The keys the old map builders left out of a spec row: unit and group when empty, the scalar range
+// off scalars and the enum values off enums. The default goes out as "default".
+QVariantList paramSpecsJson(const QList<drift::TextParamSpecView> &specs)
+{
+    const QString scalar = drift::textAnimParamTypeToString(drift::TextAnimParamSpec::Type::Scalar);
+    const QString enumType = drift::textAnimParamTypeToString(drift::TextAnimParamSpec::Type::Enum);
+    QVariantList out;
+    for (const drift::TextParamSpecView &spec : specs) {
+        QVariantMap m = gadgetToVariant(spec).toMap();
+        const QVariant defaultValue = m.take(QStringLiteral("defaultValue"));
+        m.insert(QStringLiteral("default"), defaultValue);
+        if (spec.unit.isEmpty())
+            m.remove(QStringLiteral("unit"));
+        if (spec.group.isEmpty())
+            m.remove(QStringLiteral("group"));
+        if (spec.type != scalar) {
+            m.remove(QStringLiteral("min"));
+            m.remove(QStringLiteral("max"));
+            m.remove(QStringLiteral("step"));
+        }
+        if (spec.type != enumType)
+            m.remove(QStringLiteral("values"));
+        out.append(m);
+    }
+    return out;
+}
+
+template<typename T>
+QJsonArray paramCatalogJson(const QList<T> &rows)
+{
+    QJsonArray out;
+    for (const T &row : rows) {
+        QVariantMap m = gadgetToVariant(row).toMap();
+        m.insert(QStringLiteral("params"), paramSpecsJson(row.params));
+        out.append(QJsonObject::fromVariantMap(m));
     }
     return out;
 }
@@ -484,19 +594,19 @@ QJsonObject McpDispatcher::opSnapClipsToBeats(const QJsonObject &args)
                {QStringLiteral("n"), moved.size()}});
 }
 
-QJsonObject McpDispatcher::resolveCamera(const QJsonObject &args, double at, QVariantMap *state)
+QJsonObject McpDispatcher::resolveCamera(const QJsonObject &args, double at, CameraState *state)
 {
     if (args.contains(QStringLiteral("clip"))) {
         const ClipRef ref = resolveClip(args);
         if (!ref.valid())
             return clipRefError(args);
         *state = m_controller->cameraStateAt(at, ref.track, ref.clip);
-        if (!state->value(QStringLiteral("active")).toBool())
+        if (!state->active)
             return err("type_mismatch", QStringLiteral("%1 is not a camera clip; add_camera makes one").arg(ref.id));
         return {};
     }
     *state = m_controller->cameraStateAt(at);
-    if (state->value(QStringLiteral("active")).toBool())
+    if (state->active)
         return {};
     if (!m_controller->hasCameraTrack())
         return err("not_found", QStringLiteral("There is no scene camera; call add_camera first"));
@@ -505,20 +615,20 @@ QJsonObject McpDispatcher::resolveCamera(const QJsonObject &args, double at, QVa
 
 namespace {
 
-drift::SceneCamera3d cameraFromState(const QVariantMap &state)
+drift::SceneCamera3d cameraFromState(const CameraState &state)
 {
     drift::SceneCamera3d camera;
-    camera.positionX = state.value(QStringLiteral("x")).toDouble();
-    camera.positionY = state.value(QStringLiteral("y")).toDouble();
-    camera.positionZ = state.value(QStringLiteral("z")).toDouble();
-    camera.rotationX = state.value(QStringLiteral("rotationX")).toDouble();
-    camera.rotationY = state.value(QStringLiteral("rotationY")).toDouble();
-    camera.rotationZ = state.value(QStringLiteral("rotation")).toDouble();
-    camera.aimAtTarget = state.value(QStringLiteral("aim")).toBool();
-    camera.targetX = state.value(QStringLiteral("poiX")).toDouble();
-    camera.targetY = state.value(QStringLiteral("poiY")).toDouble();
-    camera.targetZ = state.value(QStringLiteral("poiZ")).toDouble();
-    camera.zoom = state.value(QStringLiteral("zoom")).toDouble();
+    camera.positionX = state.x;
+    camera.positionY = state.y;
+    camera.positionZ = state.z;
+    camera.rotationX = state.rotationX;
+    camera.rotationY = state.rotationY;
+    camera.rotationZ = state.rotation;
+    camera.aimAtTarget = state.aim;
+    camera.targetX = state.poiX;
+    camera.targetY = state.poiY;
+    camera.targetZ = state.poiZ;
+    camera.zoom = state.zoom;
     return camera;
 }
 
@@ -549,18 +659,18 @@ QJsonObject McpDispatcher::opGetCameraState(const QJsonObject &args)
 {
     const double at = args.contains(QStringLiteral("at")) ? jsonNumber(args.value(QStringLiteral("at")), 0)
                                                           : m_controller->playheadSeconds();
-    QVariantMap state;
+    CameraState state;
     if (args.contains(QStringLiteral("clip"))) {
         if (const QJsonObject bad = resolveCamera(args, at, &state); !bad.isEmpty())
             return bad;
     } else {
         state = m_controller->cameraStateAt(at);
     }
-    if (!state.value(QStringLiteral("active")).toBool())
+    if (!state.active)
         return ok({{QStringLiteral("active"), false}, {QStringLiteral("at"), at}});
     const drift::SceneCamera3d camera = cameraFromState(state);
-    const int track = state.value(QStringLiteral("track")).toInt();
-    const int index = state.value(QStringLiteral("clip")).toInt();
+    const int track = state.track;
+    const int index = state.clip;
     return ok({{QStringLiteral("active"), true},
                {QStringLiteral("at"), at},
                {QStringLiteral("clip"), m_controller->mcp()->clipId(track, index)},
@@ -574,18 +684,18 @@ QJsonObject McpDispatcher::opGetCameraState(const QJsonObject &args)
                {QStringLiteral("aimAtTarget"), camera.aimAtTarget},
                {QStringLiteral("poi"), QJsonArray{camera.targetX, camera.targetY, camera.targetZ}},
                {QStringLiteral("zoom"), camera.zoom},
-               {QStringLiteral("focalLength"), state.value(QStringLiteral("focalLength")).toDouble()},
-               {QStringLiteral("fov"), state.value(QStringLiteral("fov")).toDouble()},
+               {QStringLiteral("focalLength"), state.focalLength},
+               {QStringLiteral("fov"), state.fov},
                {QStringLiteral("eye"), eyeArray(camera)}});
 }
 
 QJsonObject McpDispatcher::opResetCamera(const QJsonObject &args)
 {
-    QVariantMap state;
+    CameraState state;
     if (const QJsonObject bad = resolveCamera(args, m_controller->playheadSeconds(), &state); !bad.isEmpty())
         return bad;
-    const int track = state.value(QStringLiteral("track")).toInt();
-    const int index = state.value(QStringLiteral("clip")).toInt();
+    const int track = state.track;
+    const int index = state.clip;
     if (!m_controller->preview()->resetSceneCamera(track, index))
         return err("failed", QStringLiteral("Could not reset the camera"));
     return ok({{QStringLiteral("clip"), m_controller->mcp()->clipId(track, index)}});
@@ -597,11 +707,11 @@ QJsonObject McpDispatcher::opCameraLookAt(const QJsonObject &args)
         return err("bad_args", QStringLiteral("target required: a clip id or {x,y,z}"));
     const double at = args.contains(QStringLiteral("at")) ? jsonNumber(args.value(QStringLiteral("at")), 0)
                                                           : m_controller->playheadSeconds();
-    QVariantMap state;
+    CameraState state;
     if (const QJsonObject bad = resolveCamera(args, at, &state); !bad.isEmpty())
         return bad;
-    const int track = state.value(QStringLiteral("track")).toInt();
-    const int index = state.value(QStringLiteral("clip")).toInt();
+    const int track = state.track;
+    const int index = state.clip;
 
     QVector3D target;
     const QJsonValue targetValue = args.value(QStringLiteral("target"));
@@ -668,7 +778,7 @@ QJsonObject McpDispatcher::opCameraLookAt(const QJsonObject &args)
         m_controller->setClipKeyframe(track, index, prop, at, value);
     m_controller->mcp()->endBatch(QStringLiteral("Camera look at"), true);
 
-    const QVariantMap after = m_controller->cameraStateAt(at, track, index);
+    const CameraState after = m_controller->cameraStateAt(at, track, index);
     const drift::SceneCamera3d result = cameraFromState(after);
     return ok({{QStringLiteral("clip"), m_controller->mcp()->clipId(track, index)},
                {QStringLiteral("at"), at},
@@ -701,13 +811,13 @@ QJsonObject McpDispatcher::opCameraMove(const QJsonObject &args)
     if (easing != QLatin1String("ease") && easing != QLatin1String("linear"))
         return err("bad_args", QStringLiteral("easing must be ease or linear"));
 
-    QVariantMap state;
+    CameraState state;
     if (const QJsonObject bad = resolveCamera(args, start, &state); !bad.isEmpty())
         return bad;
-    const int track = state.value(QStringLiteral("track")).toInt();
-    const int index = state.value(QStringLiteral("clip")).toInt();
-    const double clipStart = state.value(QStringLiteral("start")).toDouble();
-    const double clipEnd = clipStart + state.value(QStringLiteral("dur")).toDouble();
+    const int track = state.track;
+    const int index = state.clip;
+    const double clipStart = state.start;
+    const double clipEnd = clipStart + state.dur;
     if (start < clipStart - 1e-6 || end > clipEnd + 1e-6)
         return err("bad_args", QStringLiteral("start..end must fall inside the camera clip (%1..%2 s)")
                                    .arg(clipStart).arg(clipEnd));
@@ -968,27 +1078,25 @@ QJsonObject McpDispatcher::opBakes(const QString &tool, const QJsonObject &args)
     const int fps = qMax(1, m_controller->project()->fps());
     const auto bakeIds = [bakes]() {
         QStringList ids;
-        for (const QVariant &row : bakes->bakes())
-            ids.append(row.toMap().value(QStringLiteral("id")).toString());
+        for (const drift::BakeEntry &row : bakes->bakes())
+            ids.append(row.id);
         return ids;
     };
 
     if (tool == QLatin1String("list_bakes")) {
         bakes->refreshStale();
         QJsonArray rows;
-        for (const QVariant &v : bakes->bakes()) {
-            const QVariantMap m = v.toMap();
-            const QString state = m.value(QStringLiteral("state")).toString();
-            QJsonObject row{{QStringLiteral("id"), m.value(QStringLiteral("id")).toString()},
-                            {QStringLiteral("start"), m.value(QStringLiteral("start")).toDouble()},
-                            {QStringLiteral("end"), m.value(QStringLiteral("end")).toDouble()},
-                            {QStringLiteral("state"), state},
-                            {QStringLiteral("bytes"), m.value(QStringLiteral("bytes")).toDouble()},
-                            {QStringLiteral("quality"), qualityName(m.value(QStringLiteral("quality")).toInt())},
-                            {QStringLiteral("width"), m.value(QStringLiteral("width")).toInt()},
-                            {QStringLiteral("height"), m.value(QStringLiteral("height")).toInt()}};
-            if (state == QLatin1String("baking"))
-                row.insert(QStringLiteral("progress"), m.value(QStringLiteral("progress")).toDouble());
+        for (const drift::BakeEntry &b : bakes->bakes()) {
+            QJsonObject row{{QStringLiteral("id"), b.id},
+                            {QStringLiteral("start"), b.start},
+                            {QStringLiteral("end"), b.end},
+                            {QStringLiteral("state"), b.state},
+                            {QStringLiteral("bytes"), b.bytes},
+                            {QStringLiteral("quality"), qualityName(b.quality)},
+                            {QStringLiteral("width"), b.width},
+                            {QStringLiteral("height"), b.height}};
+            if (b.state == QLatin1String("baking"))
+                row.insert(QStringLiteral("progress"), b.progress);
             rows.append(row);
         }
         QJsonObject out{{QStringLiteral("bakes"), rows},
@@ -1108,14 +1216,14 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         AssetLibrary *lib = m_controller->assetLibrary();
         QHash<QString, int> counts;
         for (int i = 0; lib && i < lib->count(); ++i)
-            ++counts[lib->assetAt(i).value(QStringLiteral("folderId")).toString()];
+            ++counts[lib->assetAt(i).folderId];
         QJsonArray out;
         for (int i = 0; i < folders->count(); ++i) {
-            const QVariantMap f = folders->folderAt(i);
-            const QString id = f.value(QStringLiteral("id")).toString();
+            const drift::BinFolder f = folders->folderAt(i);
+            const QString id = f.id;
             out.append(QJsonObject{{QStringLiteral("id"), id},
-                                   {QStringLiteral("name"), f.value(QStringLiteral("name")).toString()},
-                                   {QStringLiteral("parentId"), f.value(QStringLiteral("parentId")).toString()},
+                                   {QStringLiteral("name"), f.name},
+                                   {QStringLiteral("parentId"), f.parentId},
                                    {QStringLiteral("count"), counts.value(id)}});
         }
         return ok({{QStringLiteral("folders"), out}});
@@ -1173,9 +1281,9 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         QStringList subtree{folder};
         for (int n = 0; n < subtree.size(); ++n) {
             for (int i = 0; i < folders->count(); ++i) {
-                const QVariantMap f = folders->folderAt(i);
-                const QString id = f.value(QStringLiteral("id")).toString();
-                if (f.value(QStringLiteral("parentId")).toString() == subtree.at(n) && !subtree.contains(id))
+                const drift::BinFolder f = folders->folderAt(i);
+                const QString id = f.id;
+                if (f.parentId == subtree.at(n) && !subtree.contains(id))
                     subtree.append(id);
             }
         }
@@ -1183,7 +1291,7 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         QStringList assets;
         QJsonArray inUse;
         for (int i = 0; lib && i < lib->count(); ++i) {
-            if (!subtree.contains(lib->assetAt(i).value(QStringLiteral("folderId")).toString()))
+            if (!subtree.contains(lib->assetAt(i).folderId))
                 continue;
             assets.append(lib->assetIdAt(i));
             if (m_controller->clipCountForAsset(i) > 0)
@@ -1850,16 +1958,16 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         const int index = jsonInt(args.value(QStringLiteral("index")));
         if (index < 0)
             return err("bad_args", QStringLiteral("index required"));
-        const QVariantList marks = m_controller->bookmarks();
+        const QList<drift::Bookmark> marks = m_controller->bookmarks();
         if (index >= marks.size())
             return err("not_found", QStringLiteral("No bookmark at index %1 (%2 bookmarks)").arg(index).arg(marks.size()));
-        const QVariantMap current = marks.at(index).toMap();
+        const drift::Bookmark &current = marks.at(index);
         const double at = args.contains(QStringLiteral("at"))
                               ? jsonNumber(args.value(QStringLiteral("at")), 0)
-                              : current.value(QStringLiteral("seconds")).toDouble();
+                              : current.seconds();
         const QString label = args.contains(QStringLiteral("label"))
                                   ? args.value(QStringLiteral("label")).toString()
-                                  : current.value(QStringLiteral("label")).toString();
+                                  : current.label;
         m_controller->updateBookmark(index, at, label);
         return ok({{QStringLiteral("index"), index}, {QStringLiteral("at"), at}, {QStringLiteral("label"), label}});
     }
@@ -1982,13 +2090,20 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         const ClipRef ref = resolveClip(args);
         if (!ref.valid())
             return clipRefError(args);
-        QVariantMap mask = args.value(QStringLiteral("mask")).toObject().toVariantMap();
-        // lockAspect is the user's editing preference, not part of the look: an agent that builds a
-        // mask from scratch must not clear it (jmn8718/Drift#78).
-        if (!mask.contains(QStringLiteral("lockAspect")))
-            mask.insert(QStringLiteral("lockAspect"),
-                        m_controller->clipAt(ref.track, ref.clip).value(QStringLiteral("mask")).toMap()
-                            .value(QStringLiteral("lockAspect")).toBool());
+        // The keys sent define the mask; omitted ones take their defaults. lockAspect is the user's
+        // editing preference, not part of the look, so an omitted one keeps the clip's current
+        // value: an agent that builds a mask from scratch must not clear it (jmn8718/Drift#78).
+        QJsonObject patch = args.value(QStringLiteral("mask")).toObject();
+        drift::MaskView mask;
+        if (!patch.contains(QStringLiteral("lockAspect")))
+            mask.lockAspect = m_controller->clipMaskView(ref.track, ref.clip).lockAspect;
+        if (patch.contains(QStringLiteral("points"))) {
+            mask.points = drift::MaskVertexView::fromShapes(
+                drift::appdetail::maskVerticesFromVariant(patch.value(QStringLiteral("points")).toArray().toVariantList()));
+            patch.remove(QStringLiteral("points"));
+        }
+        patch.remove(QStringLiteral("keyframes"));
+        drift::mcp::gadgetPatchFromJson(&drift::MaskView::staticMetaObject, &mask, patch);
         m_controller->setClipMask(ref.track, ref.clip, mask);
         return ok(clipFeedback(ref));
     }
@@ -1997,7 +2112,7 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         const drift::Project *project = m_controller->project();
         if (!project->activeSequenceId().isEmpty())
             return err("bad_args", QStringLiteral("use_as_mask works on the main timeline only; call open_composite({main:true}) first"));
-        QVariantList refs;
+        QList<ClipRefView> refs;
         QStringList seen;
         for (const QJsonValue &v : args.value(QStringLiteral("clips")).toArray()) {
             const QString id = v.toString().trimmed();
@@ -2016,7 +2131,7 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
                 return err("type_mismatch", QStringLiteral("%1 is a %2 clip; only video, image, text, shape, vector and PDF clips can become a mask")
                                                 .arg(id, drift::clipTypeToString(clip.type)));
             seen.append(id);
-            refs.append(QVariantMap{{QStringLiteral("track"), at.first}, {QStringLiteral("clip"), at.second}});
+            refs.append(ClipRefView{at.first, at.second});
         }
         if (refs.isEmpty())
             return err("bad_args", QStringLiteral("clips must name at least one clip"));
@@ -2225,7 +2340,7 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
             layer.remove(QStringLiteral("id"));
             m_controller->setStyleLayer(ref.track, ref.clip, id, layer);
         } else if (m_controller->clipAt(ref.track, ref.clip).value(QStringLiteral("kind")).toString() == QLatin1String("shape")) {
-            m_controller->setShapeStyle(ref.track, ref.clip, QVariantMap{{QStringLiteral("layer"), layer}});
+            m_controller->setShapeStyle(ref.track, ref.clip, {drift::KeyValueEntry{QStringLiteral("layer"), layer}});
         } else {
             m_controller->setTextStyle(ref.track, ref.clip, QVariantMap{{QStringLiteral("layer"), layer}});
         }
@@ -2252,10 +2367,10 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
 
     if (tool == QLatin1String("list_title_templates")) {
         QJsonArray templates;
-        for (const QVariant &v : m_controller->titleTemplates()) {
-            QVariantMap m = v.toMap();
-            m.remove(QStringLiteral("elements"));
-            templates.append(QJsonObject::fromVariantMap(m));
+        for (const drift::TitleTemplateView &tpl : m_controller->titleTemplates()) {
+            QJsonObject row = gadgetToJson(tpl);
+            row.remove(QStringLiteral("elements"));
+            templates.append(row);
         }
         return ok({{QStringLiteral("templates"), templates}});
     }
@@ -2274,7 +2389,7 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
     }
 
     if (tool == QLatin1String("list_text_looks")) {
-        return ok({{QStringLiteral("looks"), QJsonArray::fromVariantList(m_controller->textLooks())}});
+        return ok({{QStringLiteral("looks"), paramCatalogJson(m_controller->textLooks())}});
     }
 
     if (tool == QLatin1String("apply_text_look")) {
@@ -2294,7 +2409,10 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
             for (auto it = params.constBegin(); it != params.constEnd(); ++it)
                 m_controller->setTextLookParam(ref.track, ref.clip, it.key(), it.value());
         } else {
-            m_controller->applyTextLook(ref.track, ref.clip, look, params);
+            QList<drift::KeyValueEntry> entries;
+            for (auto it = params.constBegin(); it != params.constEnd(); ++it)
+                entries.append({it.key(), it.value()});
+            m_controller->applyTextLook(ref.track, ref.clip, look, entries);
         }
         return ok(clipFeedback(ref, {{QStringLiteral("look"), look}}));
     }
@@ -2302,11 +2420,18 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
     if (tool == QLatin1String("list_text_animations")) {
         const QString q = args.value(QStringLiteral("q")).toString().trimmed().toLower();
         QJsonArray presets;
-        for (const QVariant &v : m_controller->textAnimationPresets(args.value(QStringLiteral("which")).toString())) {
-            const QVariantMap m = v.toMap();
-            if (!q.isEmpty() && !m.value(QStringLiteral("id")).toString().contains(q)
-                && !m.value(QStringLiteral("label")).toString().toLower().contains(q))
+        for (const drift::TextAnimationPresetView &preset : m_controller->textAnimationPresets(args.value(QStringLiteral("which")).toString())) {
+            if (!q.isEmpty() && !preset.id.contains(q) && !preset.label.toLower().contains(q))
                 continue;
+            QVariantMap m = gadgetToVariant(preset).toMap();
+            m.insert(QStringLiteral("slots"), m.take(QStringLiteral("slotNames")));
+            m.insert(QStringLiteral("params"), paramSpecsJson(preset.params));
+            QVariantMap flags;
+            for (const drift::KeyValueEntry &flag : preset.flags)
+                flags.insert(flag.key, flag.value);
+            m.insert(QStringLiteral("flags"), flags);
+            for (const char *key : {"durationLocked", "unitLocked", "orderLocked", "easeLocked"})
+                m.remove(QLatin1String(key));
             presets.append(QJsonObject::fromVariantMap(m));
         }
         return ok({{QStringLiteral("presets"), presets}, {QStringLiteral("n"), presets.size()}});
@@ -2350,12 +2475,11 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         const QString path = args.value(QStringLiteral("path")).toString();
         if (path.isEmpty())
             return err("bad_args", QStringLiteral("path required"));
-        const QVariantMap result = m_controller->importTextAnimationPreset(QUrl::fromLocalFile(path),
-                                                                           args.value(QStringLiteral("which")).toString());
-        if (!result.value(QStringLiteral("ok")).toBool())
-            return err("bad_args", result.value(QStringLiteral("error")).toString());
-        return ok({{QStringLiteral("id"), result.value(QStringLiteral("id")).toString()},
-                   {QStringLiteral("unsupported"), QJsonArray::fromStringList(result.value(QStringLiteral("unsupported")).toStringList())}});
+        const drift::TextAnimationImportView result =
+            m_controller->importTextAnimationPreset(QUrl::fromLocalFile(path), args.value(QStringLiteral("which")).toString());
+        if (!result.ok)
+            return err("bad_args", result.error);
+        return ok({{QStringLiteral("id"), result.id}, {QStringLiteral("unsupported"), QJsonArray::fromStringList(result.unsupported)}});
     }
 
     if (tool == QLatin1String("apply_text_style_to_all")) {
@@ -2386,7 +2510,7 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
             if (const auto parsed = drift::contoursFromSvgPath(style.value(QStringLiteral("path")).toString(), &contours, nullptr); !parsed)
                 return err("bad_args", QStringLiteral("path: %1").arg(parsed.error()));
         }
-        m_controller->setShapeStyle(ref.track, ref.clip, style);
+        m_controller->setShapeStyle(ref.track, ref.clip, entriesFromMap(style));
         return ok(clipFeedback(ref));
     }
 
@@ -2407,11 +2531,11 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
             if (args.contains(QLatin1String(key)))
                 opts.insert(QString::fromUtf8(key), args.value(QLatin1String(key)).toVariant());
         }
-        const QVariantMap reply = m_controller->addVectorClip(
-            source, jsonInt(args.value(QStringLiteral("track"))), at, opts);
-        if (!reply.value(QStringLiteral("ok")).toBool())
-            return err("bad_args", reply.value(QStringLiteral("error")).toString());
-        QJsonObject out = QJsonObject::fromVariantMap(reply);
+        const drift::VectorClipResult reply = m_controller->addVectorClip(
+            source, jsonInt(args.value(QStringLiteral("track"))), at, entriesFromMap(opts));
+        if (!reply.report.ok)
+            return err("bad_args", reply.report.error);
+        QJsonObject out = QJsonObject::fromVariantMap(drift::appdetail::vectorClipResultToVariant(reply));
         out.insert(QStringLiteral("n"), 1);
         return out;
     }
@@ -2422,10 +2546,10 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
             const ClipRef ref = resolveClip(args);
             if (!ref.valid())
                 return clipRefError(args);
-            const QVariantMap report = m_controller->inspectVectorClip(ref.track, ref.clip);
-            if (!report.value(QStringLiteral("ok")).toBool())
-                return err("bad_args", report.value(QStringLiteral("error")).toString());
-            return QJsonObject::fromVariantMap(report);
+            const drift::VectorInspectView report = m_controller->inspectVectorClip(ref.track, ref.clip);
+            if (!report.ok)
+                return err("bad_args", report.error);
+            return QJsonObject::fromVariantMap(drift::appdetail::vectorInspectViewToVariant(report));
         }
         QString source = argString(args, QStringLiteral("json"));
         QString kind = QStringLiteral("lottie");
@@ -2439,10 +2563,10 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         }
         if (source.isEmpty())
             return err("bad_args", QStringLiteral("json, svg, path or clip required"));
-        const QVariantMap report = m_controller->inspectVector(source, kind);
-        if (!report.value(QStringLiteral("ok")).toBool())
-            return err("bad_args", report.value(QStringLiteral("error")).toString());
-        return QJsonObject::fromVariantMap(report);
+        const drift::VectorInspectView report = m_controller->inspectVector(source, kind);
+        if (!report.ok)
+            return err("bad_args", report.error);
+        return QJsonObject::fromVariantMap(drift::appdetail::vectorInspectViewToVariant(report));
     }
 
     if (tool == QLatin1String("set_lottie_source")) {
@@ -2461,11 +2585,11 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         }
         if (source.isEmpty())
             return err("bad_args", QStringLiteral("json, svg or path required"));
-        const QVariantMap reply = m_controller->setVectorSource(ref.track, ref.clip, source,
-                                                                {{QStringLiteral("kind"), kind}});
-        if (!reply.value(QStringLiteral("ok")).toBool())
-            return err("bad_args", reply.value(QStringLiteral("error")).toString());
-        QJsonObject out = QJsonObject::fromVariantMap(reply);
+        const drift::VectorClipResult reply = m_controller->setVectorSource(
+            ref.track, ref.clip, source, {drift::KeyValueEntry{QStringLiteral("kind"), kind}});
+        if (!reply.report.ok)
+            return err("bad_args", reply.report.error);
+        QJsonObject out = QJsonObject::fromVariantMap(drift::appdetail::vectorClipResultToVariant(reply));
         out.insert(QStringLiteral("track"), ref.track);
         out.insert(QStringLiteral("index"), ref.clip);
         return out;
@@ -2480,7 +2604,7 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
             if (args.contains(QLatin1String(key)))
                 opts.insert(QString::fromUtf8(key), args.value(QLatin1String(key)).toVariant());
         }
-        const QString error = m_controller->setVectorOptions(ref.track, ref.clip, opts);
+        const QString error = m_controller->setVectorOptions(ref.track, ref.clip, entriesFromMap(opts));
         if (!error.isEmpty())
             return err("bad_args", error);
         return ok(clipFeedback(ref));
@@ -2508,9 +2632,11 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
             return clipRefError(args);
         if (m_controller->clipAt(ref.track, ref.clip).value(QStringLiteral("kind")).toString() != QLatin1String("vector"))
             return err("bad_args", QStringLiteral("not a vector clip"));
-        const QVariantList rows = m_controller->vectorSlots(ref.track, ref.clip);
-        return ok({{QStringLiteral("slots"), QJsonArray::fromVariantList(rows)},
-                   {QStringLiteral("n"), rows.size()}});
+        const QList<drift::VectorSlotView> rows = m_controller->vectorSlots(ref.track, ref.clip);
+        QJsonArray slotRows;
+        for (const drift::VectorSlotView &row : rows)
+            slotRows.append(QJsonObject::fromVariantMap(drift::appdetail::vectorSlotViewToVariant(row)));
+        return ok({{QStringLiteral("slots"), slotRows}, {QStringLiteral("n"), rows.size()}});
     }
 
     if (tool == QLatin1String("get_lottie_source")) {
@@ -2543,11 +2669,11 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
                 opts.insert(QString::fromUtf8(key), args.value(QLatin1String(key)).toVariant());
         }
         insertModel3dLights(args, &opts);
-        const QVariantMap reply = m_controller->addModel3dClip(
-            path, jsonInt(args.value(QStringLiteral("track"))), at, opts);
-        if (!reply.value(QStringLiteral("ok")).toBool())
-            return err("bad_args", reply.value(QStringLiteral("error")).toString());
-        QJsonObject out = QJsonObject::fromVariantMap(reply);
+        const drift::Model3dClipResult reply = m_controller->addModel3dClip(
+            path, jsonInt(args.value(QStringLiteral("track"))), at, entriesFromMap(opts));
+        if (!reply.report.ok)
+            return err("bad_args", reply.report.error);
+        QJsonObject out = QJsonObject::fromVariantMap(drift::appdetail::model3dClipResultToVariant(reply));
         out.insert(QStringLiteral("n"), 1);
         return out;
     }
@@ -2558,18 +2684,18 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
             const ClipRef ref = resolveClip(args);
             if (!ref.valid())
                 return clipRefError(args);
-            const QVariantMap report = m_controller->inspectModel3dClip(ref.track, ref.clip);
-            if (!report.value(QStringLiteral("ok")).toBool())
-                return err("bad_args", report.value(QStringLiteral("error")).toString());
-            return QJsonObject::fromVariantMap(report);
+            const drift::Model3dClipResult report = m_controller->inspectModel3dClip(ref.track, ref.clip);
+            if (!report.report.ok)
+                return err("bad_args", report.report.error);
+            return QJsonObject::fromVariantMap(drift::appdetail::model3dClipResultToVariant(report));
         }
         const QString path = argString(args, QStringLiteral("path"));
         if (path.isEmpty())
             return err("bad_args", QStringLiteral("path or clip required"));
-        const QVariantMap report = m_controller->inspectModel3d(path);
-        if (!report.value(QStringLiteral("ok")).toBool())
-            return err("bad_args", report.value(QStringLiteral("error")).toString());
-        return QJsonObject::fromVariantMap(report);
+        const drift::Model3dInspectView report = m_controller->inspectModel3d(path);
+        if (!report.ok)
+            return err("bad_args", report.error);
+        return QJsonObject::fromVariantMap(drift::appdetail::model3dInspectViewToVariant(report));
     }
 
     if (tool == QLatin1String("set_model3d_source")) {
@@ -2579,10 +2705,10 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         const QString path = argString(args, QStringLiteral("path"));
         if (path.isEmpty())
             return err("bad_args", QStringLiteral("path required"));
-        const QVariantMap reply = m_controller->setModel3dSource(ref.track, ref.clip, path);
-        if (!reply.value(QStringLiteral("ok")).toBool())
-            return err("bad_args", reply.value(QStringLiteral("error")).toString());
-        QJsonObject out = QJsonObject::fromVariantMap(reply);
+        const drift::Model3dClipResult reply = m_controller->setModel3dSource(ref.track, ref.clip, path);
+        if (!reply.report.ok)
+            return err("bad_args", reply.report.error);
+        QJsonObject out = QJsonObject::fromVariantMap(drift::appdetail::model3dClipResultToVariant(reply));
         out.insert(QStringLiteral("track"), ref.track);
         out.insert(QStringLiteral("index"), ref.clip);
         return out;
@@ -2599,7 +2725,7 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
                 opts.insert(QString::fromUtf8(key), args.value(QLatin1String(key)).toVariant());
         }
         insertModel3dLights(args, &opts);
-        const QString error = m_controller->setModel3dOptions(ref.track, ref.clip, opts);
+        const QString error = m_controller->setModel3dOptions(ref.track, ref.clip, entriesFromMap(opts));
         if (!error.isEmpty())
             return err("bad_args", error);
         return ok(clipFeedback(ref));
@@ -2612,30 +2738,35 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
             const ClipRef ref = resolveClip(args);
             if (!ref.valid())
                 return clipRefError(args);
-            const QVariantMap report = m_controller->inspectPdfClip(ref.track, ref.clip);
-            if (!report.value(QStringLiteral("ok")).toBool())
-                return err("bad_args", report.value(QStringLiteral("error")).toString());
-            return QJsonObject::fromVariantMap(report);
+            const drift::PdfClipInspectView report = m_controller->inspectPdfClip(ref.track, ref.clip);
+            if (!report.ok)
+                return err("bad_args", report.error);
+            QJsonObject out = QJsonObject::fromVariantMap(drift::appdetail::pdfSourceViewToVariant(report.pdf));
+            out.insert(QStringLiteral("ok"), true);
+            out.insert(QStringLiteral("addonId"), report.addonId);
+            return out;
         }
         const QString path = argString(args, QStringLiteral("path"));
         if (path.isEmpty())
             return err("bad_args", QStringLiteral("path or clip required"));
-        const QVariantMap report = m_controller->inspectPdf(path);
-        if (!report.value(QStringLiteral("ok")).toBool())
-            return err("bad_args", report.value(QStringLiteral("error")).toString());
-        return QJsonObject::fromVariantMap(report);
+        const drift::PdfInspectView report = m_controller->inspectPdf(path);
+        if (!report.ok)
+            return err("bad_args", report.error);
+        QJsonObject out = drift::mcp::gadgetToJson(report);
+        out.remove(QStringLiteral("error"));
+        return out;
     }
 
     if (tool == QLatin1String("set_pdf_options")) {
         const ClipRef ref = resolveClip(args);
         if (!ref.valid())
             return clipRefError(args);
-        QVariantMap opts;
+        QList<drift::KeyValueEntry> entries;
         for (const char *key : {"firstPage", "lastPage", "layout", "gridColumns", "gap"}) {
             if (args.contains(QLatin1String(key)))
-                opts.insert(QString::fromUtf8(key), args.value(QLatin1String(key)).toVariant());
+                entries.append(drift::KeyValueEntry{QString::fromUtf8(key), args.value(QLatin1String(key)).toVariant()});
         }
-        const QString error = m_controller->setPdfOptions(ref.track, ref.clip, opts);
+        const QString error = m_controller->setPdfOptions(ref.track, ref.clip, entries);
         if (!error.isEmpty())
             return err("bad_args", error);
         return ok(clipFeedback(ref));
@@ -2643,10 +2774,10 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
 
     // --- shapes ---
     if (tool == QLatin1String("list_shapes"))
-        return filterCatalog(m_controller->builtinShapes(), argString(args, QStringLiteral("q")), 0, "shapes", compactShapeItem);
+        return filterCatalog(gadgetRows(m_controller->builtinShapes()), argString(args, QStringLiteral("q")), 0, "shapes", compactShapeItem);
 
     if (tool == QLatin1String("list_stickers"))
-        return filterCatalog(m_controller->builtinStickers(), argString(args, QStringLiteral("q")), 0, "stickers");
+        return filterCatalog(gadgetRows(m_controller->builtinStickers()), argString(args, QStringLiteral("q")), 0, "stickers");
 
     if (tool == QLatin1String("list_emoji")) {
         const QString q = argString(args, QStringLiteral("q"));
@@ -2654,12 +2785,12 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         if (q.isEmpty() && group.isEmpty())
             return err("bad_args", QStringLiteral("q or group required; groups: %1")
                                        .arg(m_controller->emojiGroups().join(QStringLiteral(", "))));
-        QVariantList pool;
-        for (const QVariant &v : m_controller->emojiCatalog()) {
-            if (group.isEmpty() || v.toMap().value(QStringLiteral("group")).toString().compare(group, Qt::CaseInsensitive) == 0)
-                pool.append(v);
+        QList<drift::EmojiView> pool;
+        for (const drift::EmojiView &emoji : m_controller->emojiCatalog()) {
+            if (group.isEmpty() || emoji.group.compare(group, Qt::CaseInsensitive) == 0)
+                pool.append(emoji);
         }
-        QJsonObject out = filterCatalog(pool, q, qBound(1, jsonInt(args.value(QStringLiteral("limit")), 50), 2000),
+        QJsonObject out = filterCatalog(gadgetRows(pool), q, qBound(1, jsonInt(args.value(QStringLiteral("limit")), 50), 2000),
                                         "emoji", compactEmojiItem);
         out.insert(QStringLiteral("groups"), QJsonArray::fromStringList(m_controller->emojiGroups()));
         return out;
@@ -2668,11 +2799,10 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
     if (tool == QLatin1String("list_text_presets")) {
         // Flatten the searchable facts so q can match the font or an animation id too.
         QVariantList rows;
-        for (const QVariant &v : m_controller->textPresets()) {
-            QVariantMap row = v.toMap();
-            const QVariantMap style = row.value(QStringLiteral("style")).toMap();
-            row.insert(QStringLiteral("font"), style.value(QStringLiteral("fontFamily")));
-            row.insert(QStringLiteral("accentRule"), style.value(QStringLiteral("accent")).toMap().value(QStringLiteral("rule")));
+        for (const drift::TextPresetView &preset : m_controller->textPresets()) {
+            QVariantMap row = gadgetToVariant(preset).toMap();
+            row.insert(QStringLiteral("font"), preset.style.fontFamily);
+            row.insert(QStringLiteral("accentRule"), preset.style.accent.rule);
             rows.append(row);
         }
         return filterCatalog(rows, argString(args, QStringLiteral("q")), 0, "presets", compactTextPresetItem);
@@ -2681,18 +2811,17 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
     if (tool == QLatin1String("list_gradient_presets")) {
         const QString q = argString(args, QStringLiteral("q"));
         QJsonArray presets;
-        for (const QVariant &v : m_controller->textGradientPresets()) {
-            const QVariantMap m = v.toMap();
-            if (!q.isEmpty() && !m.value(QStringLiteral("id")).toString().contains(q, Qt::CaseInsensitive)
-                && !m.value(QStringLiteral("label")).toString().contains(q, Qt::CaseInsensitive))
+        for (const drift::TextGradientPresetView &preset : m_controller->textGradientPresets()) {
+            if (!q.isEmpty() && !preset.id.contains(q, Qt::CaseInsensitive)
+                && !preset.label.contains(q, Qt::CaseInsensitive))
                 continue;
-            presets.append(QJsonObject::fromVariantMap(m));
+            presets.append(gadgetToJson(preset));
         }
         return ok({{QStringLiteral("presets"), presets}, {QStringLiteral("n"), presets.size()}});
     }
 
     if (tool == QLatin1String("list_text_effects")) {
-        const QJsonArray effects = QJsonArray::fromVariantList(m_controller->textPaintEffects());
+        const QJsonArray effects = paramCatalogJson(m_controller->textPaintEffects());
         return ok({{QStringLiteral("effects"), effects}, {QStringLiteral("n"), effects.size()}});
     }
 
@@ -2739,15 +2868,13 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         if (!QFileInfo::exists(path))
             return err("not_found", QStringLiteral("%1 does not exist").arg(path));
         QSet<QString> before;
-        for (const QVariant &v : m_controller->userTextPresets())
-            before.insert(v.toMap().value(QStringLiteral("id")).toString());
+        for (const drift::TextPresetView &preset : m_controller->userTextPresets())
+            before.insert(preset.id);
         if (!m_controller->importUserTextPreset(QUrl::fromLocalFile(path)))
             return err("bad_args", QStringLiteral("%1 is not a text preset file").arg(path));
-        for (const QVariant &v : m_controller->userTextPresets()) {
-            const QVariantMap m = v.toMap();
-            const QString id = m.value(QStringLiteral("id")).toString();
-            if (!before.contains(id))
-                return ok({{QStringLiteral("id"), id}, {QStringLiteral("label"), m.value(QStringLiteral("label")).toString()}});
+        for (const drift::TextPresetView &preset : m_controller->userTextPresets()) {
+            if (!before.contains(preset.id))
+                return ok({{QStringLiteral("id"), preset.id}, {QStringLiteral("label"), preset.label}});
         }
         return ok({{QStringLiteral("replaced"), true}});
     }
@@ -2785,8 +2912,8 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
             return err("not_found", QStringLiteral("No such asset"));
         const int degrees = jsonInt(args.value(QStringLiteral("degrees")), 0);
         const bool changed = m_controller->setAssetRotation(index, degrees);
-        const QVariantMap asset = m_controller->assetLibrary()->assetAt(index);
-        return ok({{QStringLiteral("asset"), asset.value(QStringLiteral("id")).toString()},
+        const drift::AssetView asset = m_controller->assetLibrary()->assetAt(index);
+        return ok({{QStringLiteral("asset"), asset.id},
                    {QStringLiteral("index"), index}, {QStringLiteral("degrees"), degrees},
                    {QStringLiteral("changed"), changed}});
     }
@@ -2803,9 +2930,13 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
                                      {QStringLiteral("rotationCorrection"), clip.value(QStringLiteral("rotationCorrection")).toInt()}}));
     }
 
-    if (tool == QLatin1String("list_fonts"))
-        return filterCatalog(m_controller->fontCatalog(), argString(args, QStringLiteral("q")),
+    if (tool == QLatin1String("list_fonts")) {
+        QVariantList families;
+        for (const drift::FontFamilyView &family : m_controller->fontCatalog())
+            families.append(gadgetToVariant(family));
+        return filterCatalog(families, argString(args, QStringLiteral("q")),
                              qBound(1, jsonInt(args.value(QStringLiteral("limit")), 100), 2000), "fonts", compactFontItem);
+    }
 
     if (tool == QLatin1String("add_shape")) {
         const QString shapeId = argString(args, QStringLiteral("shape"));
@@ -2925,12 +3056,10 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
     if (tool == QLatin1String("list_whisper_languages")) {
         // Rows key the language by "code", which compactCatalogItem would drop.
         QJsonArray languages;
-        for (const QVariant &v : m_controller->whisperLanguages()) {
-            const QVariantMap row = v.toMap();
-            QJsonObject o{{QStringLiteral("label"), row.value(QStringLiteral("label")).toString()}};
-            const QString code = row.value(QStringLiteral("code")).toString();
-            if (!code.isEmpty())
-                o.insert(QStringLiteral("id"), code);
+        for (const drift::WhisperLanguageView &language : m_controller->whisperLanguages()) {
+            QJsonObject o{{QStringLiteral("label"), language.label}};
+            if (!language.code.isEmpty())
+                o.insert(QStringLiteral("id"), language.code);
             languages.append(o);
         }
         return ok({{QStringLiteral("languages"), languages}});
@@ -3250,7 +3379,7 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
     }
 
     if (tool == QLatin1String("list_effect_templates"))
-        return ok({{QStringLiteral("templates"), compactCatalogList(m_controller->effectTemplateCatalog())}});
+        return ok({{QStringLiteral("templates"), compactCatalogList(drift::mcp::gadgetListToVariant(m_controller->effectTemplateCatalog()))}});
 
     if (tool == QLatin1String("apply_effect_template")) {
         const ClipRef ref = resolveClip(args);
@@ -3500,12 +3629,17 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
 
     if (tool == QLatin1String("list_capture_devices")) {
         CaptureController *capture = m_controller->capture();
+        QJsonArray cameras;
+        for (const drift::CameraDevice &camera : capture->cameras())
+            cameras.append(drift::mcp::gadgetToJson(camera));
+        QJsonArray audioInputs;
+        for (const drift::AudioInputDevice &input : capture->audioInputs())
+            audioInputs.append(drift::mcp::gadgetToJson(input));
         return ok({{QStringLiteral("screen"), capture->screenAvailable()},
                    {QStringLiteral("camera"), capture->cameraAvailable()},
                    {QStringLiteral("platformChoosesScreen"), capture->platformChoosesScreen()},
-                   {QStringLiteral("cameras"), QJsonArray::fromVariantList(capture->cameras())},
-                   {QStringLiteral("audioInputs"),
-                    QJsonArray::fromVariantList(capture->audioInputs())},
+                   {QStringLiteral("cameras"), cameras},
+                   {QStringLiteral("audioInputs"), audioInputs},
                    {QStringLiteral("systemAudioInput"), capture->systemAudioInput()},
                    {QStringLiteral("systemAudio"), capture->systemAudioAvailable()}});
     }
@@ -3968,14 +4102,14 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
     if (tool == QLatin1String("undo_to")) {
         const QString hash = argString(args, QStringLiteral("hash"));
         if (!hash.isEmpty())
-            return m_controller->jumpToHistory(-1, hash);
+            return historyJumpJson(m_controller->jumpToHistory(-1, hash));
         if (!args.contains(QStringLiteral("index")))
             return err("bad_args", QStringLiteral("index or hash required"));
-        return m_controller->jumpToHistory(jsonInt(args.value(QStringLiteral("index")), -1), {});
+        return historyJumpJson(m_controller->jumpToHistory(jsonInt(args.value(QStringLiteral("index")), -1), {}));
     }
 
     if (tool == QLatin1String("take_snapshot"))
-        return m_controller->takeSnapshot(argString(args, QStringLiteral("label")));
+        return historyTakeJson(m_controller->takeSnapshot(argString(args, QStringLiteral("label"))));
 
     if (tool == QLatin1String("clear_history"))
         return m_controller->mcp()->clearHistory(jsonInt(args.value(QStringLiteral("keep_last")), 0));
@@ -3988,21 +4122,26 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         std::optional<bool> persist;
         if (args.contains(QStringLiteral("persist")))
             persist = jsonBool(args.value(QStringLiteral("persist")), true);
-        return m_controller->setHistoryLimit(jsonBool(args.value(QStringLiteral("reset")), false),
-                                                    steps, persist);
+        return historyLimitJson(m_controller->setHistoryLimit(jsonBool(args.value(QStringLiteral("reset")), false),
+                                                              steps, persist));
     }
 
-    if (tool == QLatin1String("history_stats"))
-        return m_controller->historyStats(jsonBool(args.value(QStringLiteral("size")), false));
+    if (tool == QLatin1String("history_stats")) {
+        const bool size = jsonBool(args.value(QStringLiteral("size")), false);
+        QJsonObject reply = gadgetToJson(m_controller->historyStats(size));
+        if (!size)
+            reply.remove(QStringLiteral("json_bytes"));
+        return reply;
+    }
 
     if (tool == QLatin1String("list_snapshots"))
-        return m_controller->listSnapshots();
+        return historySnapshotListJson(m_controller->listSnapshots());
 
     if (tool == QLatin1String("restore_snapshot")) {
         const QString hash = argString(args, QStringLiteral("hash"));
         if (hash.isEmpty())
             return err("bad_args", QStringLiteral("hash required"));
-        return m_controller->restoreSnapshot(hash);
+        return historyJumpJson(m_controller->restoreSnapshot(hash));
     }
 
     if (tool == QLatin1String("set_ripple")) {
@@ -4190,7 +4329,7 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
     }
 
     if (tool == QLatin1String("list_user_text_presets"))
-        return ok({{QStringLiteral("presets"), compactCatalogList(m_controller->userTextPresets())}});
+        return ok({{QStringLiteral("presets"), compactCatalogList(drift::mcp::gadgetListToVariant(m_controller->userTextPresets()))}});
 
     if (tool == QLatin1String("save_text_preset")) {
         const ClipRef ref = resolveClip(args);
@@ -4207,15 +4346,13 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
 
     if (tool == QLatin1String("list_user_effect_presets")) {
         QJsonArray presets;
-        for (const QVariant &v : m_controller->userEffectPresets()) {
-            const QVariantMap m = v.toMap();
+        for (const UserEffectPreset &preset : m_controller->userEffectPresets()) {
             presets.append(QJsonObject{
-                {QStringLiteral("id"), m.value(QStringLiteral("id")).toString()},
-                {QStringLiteral("label"), m.value(QStringLiteral("label")).toString()},
-                {QStringLiteral("effectCount"), m.value(QStringLiteral("effectCount")).toInt()},
-                {QStringLiteral("audioEffectCount"), m.value(QStringLiteral("audioEffectCount")).toInt()},
-                {QStringLiteral("labels"),
-                 QJsonArray::fromStringList(m.value(QStringLiteral("labels")).toStringList())},
+                {QStringLiteral("id"), preset.id},
+                {QStringLiteral("label"), preset.label},
+                {QStringLiteral("effectCount"), int(preset.effectCount)},
+                {QStringLiteral("audioEffectCount"), int(preset.audioEffectCount)},
+                {QStringLiteral("labels"), QJsonArray::fromStringList(preset.labels)},
             });
         }
         return ok({{QStringLiteral("presets"), presets}});
@@ -4259,8 +4396,8 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         || tool == QLatin1String("export_effect_preset")) {
         const QString preset = argString(args, QStringLiteral("preset"));
         bool found = false;
-        for (const QVariant &v : m_controller->userEffectPresets())
-            found = found || v.toMap().value(QStringLiteral("id")).toString() == preset;
+        for (const UserEffectPreset &item : m_controller->userEffectPresets())
+            found = found || item.id == preset;
         if (!found)
             return err("not_found", QStringLiteral("No effect preset \"%1\"; see list_user_effect_presets").arg(preset));
         if (tool == QLatin1String("rename_effect_preset")) {
@@ -4291,21 +4428,26 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         if (!QFileInfo::exists(path))
             return err("not_found", QStringLiteral("%1 does not exist").arg(path));
         QSet<QString> before;
-        for (const QVariant &v : m_controller->userEffectPresets())
-            before.insert(v.toMap().value(QStringLiteral("id")).toString());
+        for (const UserEffectPreset &item : m_controller->userEffectPresets())
+            before.insert(item.id);
         if (!m_controller->importUserEffectPreset(QUrl::fromLocalFile(path)))
             return err("bad_args", QStringLiteral("%1 is not an effect preset file").arg(path));
-        for (const QVariant &v : m_controller->userEffectPresets()) {
-            const QVariantMap m = v.toMap();
-            const QString id = m.value(QStringLiteral("id")).toString();
-            if (!before.contains(id))
-                return ok({{QStringLiteral("id"), id}, {QStringLiteral("label"), m.value(QStringLiteral("label")).toString()}});
+        for (const UserEffectPreset &item : m_controller->userEffectPresets()) {
+            if (!before.contains(item.id))
+                return ok({{QStringLiteral("id"), item.id}, {QStringLiteral("label"), item.label}});
         }
         return ok({{QStringLiteral("replaced"), true}});
     }
 
     if (tool == QLatin1String("list_export_presets"))
-        return ok({{QStringLiteral("presets"), compactCatalogList(m_controller->exportPresets())}});
+    {
+        QJsonArray presets;
+        for (const drift::ExportPreset &preset : m_controller->exportPresets()) {
+            presets.append(compactCatalogItem(QVariantMap{{QStringLiteral("id"), preset.id},
+                                                          {QStringLiteral("label"), preset.label}}));
+        }
+        return ok({{QStringLiteral("presets"), presets}});
+    }
 
     if (tool == QLatin1String("export_with_preset")) {
         if (m_controller->exportInProgress())
@@ -4318,8 +4460,10 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         const QString bakeMode = args.value(QStringLiteral("bakes")).toString(QStringLiteral("fresh"));
         // The preset carries no range (the whole timeline) but does set the output height.
         const ExportScalePreset *scale = Exporter::scalePresetById(preset);
-        QJsonObject reply = bakeReuseReply(bakeMode, QVariantMap{{QStringLiteral("bakes"), bakeMode},
-                                                                 {QStringLiteral("targetHeight"), scale ? scale->targetHeight : 0}});
+        drift::ExportOptions reviewed;
+        reviewed.bakes = bakeMode;
+        reviewed.targetHeight = scale ? scale->targetHeight : 0;
+        QJsonObject reply = bakeReuseReply(bakeMode, reviewed);
         m_controller->setExportRequestedByAgent(true);
         m_controller->exportWithPreset(QUrl::fromLocalFile(path), preset, bakeMode);
         m_controller->setExportRequestedByAgent(false);
@@ -4452,16 +4596,22 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         const double at = args.contains(QStringLiteral("at"))
                               ? jsonNumber(args.value(QStringLiteral("at")), m_controller->playheadSeconds())
                               : m_controller->playheadSeconds();
-        QVariantMap opts;
-        for (const char *key : {"duration", "seed", "name", "params"}) {
-            if (args.contains(QLatin1String(key)))
-                opts.insert(QString::fromUtf8(key), args.value(QLatin1String(key)).toVariant());
+        drift::GeneratorClipOptions opts;
+        opts.duration = args.value(QStringLiteral("duration")).toVariant().toDouble();
+        if (args.contains(QStringLiteral("seed"))) {
+            opts.seeded = true;
+            opts.seed = args.value(QStringLiteral("seed")).toVariant().toInt();
         }
-        const QVariantMap reply = m_controller->addGeneratorClip(
+        opts.name = args.value(QStringLiteral("name")).toVariant().toString();
+        const QVariantMap params = args.value(QStringLiteral("params")).toVariant().toMap();
+        for (auto it = params.cbegin(); it != params.cend(); ++it)
+            opts.params.append(drift::KeyValueEntry{it.key(), it.value()});
+        const drift::GeneratorClipResult reply = m_controller->addGeneratorClip(
             id, args.contains(QStringLiteral("track")) ? jsonInt(args.value(QStringLiteral("track")), -1) : -1, at, opts);
-        if (!reply.value(QStringLiteral("ok")).toBool())
-            return err("bad_args", reply.value(QStringLiteral("error")).toString());
-        QJsonObject out = QJsonObject::fromVariantMap(reply);
+        if (!reply.ok)
+            return err("bad_args", reply.error);
+        QJsonObject out = drift::mcp::gadgetToJson(reply);
+        out.remove(QStringLiteral("error"));
         out.insert(QStringLiteral("n"), 1);
         return out;
     }
@@ -4536,12 +4686,12 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
             return err("bad_args", QStringLiteral("script or preset required (an empty script switches scripting off)"));
         if (!m_controller->setTextScript(ref.track, ref.clip, script))
             return err("type_mismatch", QStringLiteral("clip is not a text clip"));
-        const QVariantMap status = m_controller->textScriptStatus(ref.track, ref.clip);
-        QJsonObject out{{QStringLiteral("ok"), status.value(QStringLiteral("error")).toString().isEmpty()},
+        const drift::TextScriptStatusView status = m_controller->textScriptStatus(ref.track, ref.clip);
+        QJsonObject out{{QStringLiteral("ok"), status.error.isEmpty()},
                         {QStringLiteral("n"), 1},
-                        {QStringLiteral("text"), status.value(QStringLiteral("text")).toString()}};
-        if (!status.value(QStringLiteral("error")).toString().isEmpty())
-            out.insert(QStringLiteral("error"), status.value(QStringLiteral("error")).toString());
+                        {QStringLiteral("text"), status.text}};
+        if (!status.error.isEmpty())
+            out.insert(QStringLiteral("error"), status.error);
         return out;
     }
     if (tool == QLatin1String("add_procedural"))
@@ -4560,15 +4710,14 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
     if (tool == QLatin1String("list_themes")) {
         ThemeManager *themes = ThemeManager::shared();
         QJsonArray list;
-        for (const QVariant &v : themes->themes()) {
-            const QVariantMap row = v.toMap();
+        for (const ThemePickerEntry &row : themes->themes()) {
             list.append(QJsonObject{
-                {QStringLiteral("id"), row.value(QStringLiteral("id")).toString()},
-                {QStringLiteral("name"), row.value(QStringLiteral("name")).toString()},
-                {QStringLiteral("variant"), row.value(QStringLiteral("variant")).toString()},
-                {QStringLiteral("builtIn"), row.value(QStringLiteral("builtIn")).toBool()},
-                {QStringLiteral("hasVariants"), row.value(QStringLiteral("hasVariants")).toBool()},
-                {QStringLiteral("hasOverrides"), row.value(QStringLiteral("hasOverrides")).toBool()},
+                {QStringLiteral("id"), row.id},
+                {QStringLiteral("name"), row.name},
+                {QStringLiteral("variant"), row.variant},
+                {QStringLiteral("builtIn"), row.builtIn},
+                {QStringLiteral("hasVariants"), row.hasVariants},
+                {QStringLiteral("hasOverrides"), row.hasOverrides},
             });
         }
         QJsonObject result{{QStringLiteral("themes"), list},
@@ -4881,7 +5030,7 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         }
         return ok({{QStringLiteral("active"), true},
                    {QStringLiteral("angles"),
-                    QJsonArray::fromVariantList(m_controller->multicamAngles())}});
+                    QJsonArray::fromVariantList(drift::mcp::gadgetListToVariant(m_controller->multicamAngles()))}});
     }
 
     if (tool == QLatin1String("switch_angle")) {

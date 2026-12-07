@@ -101,32 +101,30 @@ bool AppController::setTextScript(int trackIndex, int clipIndex, const QString &
     return true;
 }
 
-QVariantMap AppController::textScriptStatus(int trackIndex, int clipIndex) const
+drift::TextScriptStatusView AppController::textScriptStatus(int trackIndex, int clipIndex) const
 {
     if (!isValidClipIndex(trackIndex, clipIndex))
         return {};
     const drift::Clip &clip = m_project.tracks().at(trackIndex).clips.at(clipIndex);
     if (clip.type != drift::ClipType::Text)
         return {};
-    QVariantMap out{{QStringLiteral("script"), clip.textScript}, {QStringLiteral("text"), QString()},
-                    {QStringLiteral("error"), QString()}};
+    drift::TextScriptStatusView out;
+    out.valid = true;
+    out.script = clip.textScript;
     if (clip.textScript.isEmpty())
         return out;
     const bool inside = m_playheadUs >= clip.timelineStart && m_playheadUs < clip.timelineStart + clip.timelineDuration;
     const drift::ScriptedText result = drift::scriptedTextAt(m_project, clip, inside ? m_playheadUs : clip.timelineStart);
-    out.insert(QStringLiteral("text"), result.text);
-    out.insert(QStringLiteral("error"), result.error);
+    out.text = result.text;
+    out.error = result.error;
     return out;
 }
 
-QVariantList AppController::textScriptPresets() const
+QList<drift::TextScriptPresetView> AppController::textScriptPresets() const
 {
-    QVariantList out;
-    for (const drift::TextScriptPreset &preset : drift::textScriptPresets()) {
-        out.append(QVariantMap{{QStringLiteral("id"), preset.id},
-                               {QStringLiteral("label"), preset.label},
-                               {QStringLiteral("script"), preset.script}});
-    }
+    QList<drift::TextScriptPresetView> out;
+    for (const drift::TextScriptPreset &preset : drift::textScriptPresets())
+        out.append({preset.id, preset.label, preset.script});
     return out;
 }
 
@@ -325,17 +323,13 @@ void AppController::cancelSubtitleGeneration()
         m_subtitleGenCancel.storeRelaxed(1);
 }
 
-QVariantList AppController::whisperLanguages()
+QList<drift::WhisperLanguageView> AppController::whisperLanguages()
 {
-    QVariantList out;
-    QVariantMap autoRow;
-    autoRow.insert(QStringLiteral("code"), QString());
-    autoRow.insert(QStringLiteral("label"), tr("Auto-detect"));
-    out.append(autoRow);
-
-    const QVariantList langs = drift::WhisperTranscriber::instance().supportedLanguages();
-    for (const QVariant &row : langs)
-        out.append(row);
+    QList<drift::WhisperLanguageView> out{{QString(), tr("Auto-detect")}};
+    for (const QVariant &row : drift::WhisperTranscriber::instance().supportedLanguages()) {
+        const QVariantMap language = row.toMap();
+        out.append({language.value(QStringLiteral("code")).toString(), language.value(QStringLiteral("label")).toString()});
+    }
     return out;
 }
 
@@ -896,20 +890,15 @@ void AppController::endMulticamSession()
     emit multicamFramesChanged();
 }
 
-QVariantList AppController::multicamAngles() const
+QList<MulticamAngleView> AppController::multicamAngles() const
 {
-    QVariantList out;
+    QList<MulticamAngleView> out;
     out.reserve(m_multicamSnaps.size());
     const int active = multicamActiveAngle();
     for (int i = 0; i < m_multicamSnaps.size(); ++i) {
         const MulticamAngleSnap &snap = m_multicamSnaps.at(i);
-        out.append(QVariantMap{
-            {QStringLiteral("trackIndex"), snap.trackIndex},
-            {QStringLiteral("label"), tr("Angle %1").arg(i + 1)},
-            {QStringLiteral("clipName"), snap.original.name},
-            {QStringLiteral("hasClip"), snap.original.containsTime(m_playheadUs)},
-            {QStringLiteral("active"), i == active},
-        });
+        out.append({snap.trackIndex, tr("Angle %1").arg(i + 1), snap.original.name,
+                    snap.original.containsTime(m_playheadUs), i == active});
     }
     return out;
 }
@@ -933,9 +922,9 @@ int AppController::multicamActiveAngle() const
                                   m_playheadUs, 0);
 }
 
-QVariantList AppController::multicamProgramClips() const
+QList<MulticamProgramClip> AppController::multicamProgramClips() const
 {
-    QVariantList out;
+    QList<MulticamProgramClip> out;
     if (m_multicamSnaps.isEmpty())
         return out;
     const QList<drift::MulticamInterval> intervals =
@@ -944,12 +933,8 @@ QVariantList AppController::multicamProgramClips() const
         QString name;
         if (interval.angle >= 0 && interval.angle < m_multicamSnaps.size())
             name = m_multicamSnaps.at(interval.angle).original.name;
-        out.append(QVariantMap{
-            {QStringLiteral("start"), drift::usToSeconds(interval.startUs)},
-            {QStringLiteral("duration"), drift::usToSeconds(interval.endUs - interval.startUs)},
-            {QStringLiteral("name"), name},
-            {QStringLiteral("angle"), interval.angle},
-        });
+        out.append({drift::usToSeconds(interval.startUs), drift::usToSeconds(interval.endUs - interval.startUs),
+                    name, interval.angle});
     }
     return out;
 }
@@ -1079,7 +1064,7 @@ bool AppController::multicamCanSetUp() const
 
     int cameras = 0;
     for (int i = 0; i < m_assetLibrary->count(); ++i) {
-        if (m_assetLibrary->assetAt(i).value(QStringLiteral("kind")).toString()
+        if (m_assetLibrary->assetAt(i).kind
             == QStringLiteral("video")) {
             ++cameras;
         }
@@ -1094,7 +1079,7 @@ void AppController::setUpMulticamFromAssets()
 
     QList<int> cameras;
     for (int i = 0; i < m_assetLibrary->count(); ++i) {
-        if (m_assetLibrary->assetAt(i).value(QStringLiteral("kind")).toString()
+        if (m_assetLibrary->assetAt(i).kind
             == QStringLiteral("video")) {
             cameras.append(i);
         }
@@ -1111,15 +1096,15 @@ void AppController::setUpMulticamFromAssets()
     QList<QPair<int, int>> added;
     for (int n = 0; n < cameras.size(); ++n) {
         const int assetIndex = cameras.at(n);
-        const QVariantMap asset = m_assetLibrary->assetAt(assetIndex);
+        const drift::AssetView asset = m_assetLibrary->assetAt(assetIndex);
         m_assetLibrary->ensureMedia(assetIndex);
 
         drift::Clip clip;
         clip.id = newClipId();
         clip.assetId = m_assetLibrary->assetIdAt(assetIndex);
         clip.type = drift::ClipType::Video;
-        clip.name = asset.value(QStringLiteral("name")).toString();
-        clip.path = asset.value(QStringLiteral("path")).toString();
+        clip.name = asset.name;
+        clip.path = asset.path;
         clip.thumbnailPath = m_assetLibrary->thumbnailAt(assetIndex);
         clip.filmstripPath = m_assetLibrary->filmstripAt(assetIndex);
         clip.timelineStart = 0;

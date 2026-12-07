@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/forge/compiler/Compiler.h"
+#include "app/forge/ForgeViews.h"
 #include "app/forge/doc/ForgeDoc.h"
 #include "ui/nodes/NodeGraphController.h"
 
@@ -19,9 +20,8 @@ QList<NodeItem> nodeItems(const ForgeDoc &doc, const QMap<QString, QString> &nod
 QList<EdgeItem> edgeItems(const ForgeDoc &doc);
 QList<NodeGraphController::CatalogEntry> catalogEntries(Kind kind);
 
-// Select, toggle, number, code, labels and curve-like options of a node, as the Node tab edits them:
-// {id, label, kind, value, choices[{value, label}], min, max, step, exposed}.
-QVariantList nodeOptionList(const ForgeDoc &doc, const QString &nodeId);
+// Select, toggle, number, code, labels and curve-like options of a node, as the Node tab edits them.
+QList<ForgeNodeOption> nodeOptionList(const ForgeDoc &doc, const QString &nodeId);
 
 // A literal in the shape GlRuntime binds for its socket type: double, QVector2D or QVector4D.
 QVariant literalUniform(const QJsonValue &literal, SocketType type);

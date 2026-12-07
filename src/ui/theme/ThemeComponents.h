@@ -3,6 +3,7 @@
 #pragma once
 
 #include <QColor>
+#include <QList>
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -356,6 +357,7 @@ class ThemeGroupPhonePairing;
 class ThemeGroupPhoneRemote;
 class ThemeGroupPlaybackStatsLine;
 class ThemeGroupPlaybackStatsOverlay;
+class ThemeGroupPortItem;
 class ThemeGroupPreview3DFlyDeadZone;
 class ThemeGroupPreview3DFlyHint;
 class ThemeGroupPreviewBakeBadge;
@@ -1004,9 +1006,7 @@ class ThemeComponents : public QObject
     Q_PROPERTY(ThemeGroupPhoneRemote *phoneRemote READ phoneRemote CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupPlaybackStatsLine *playbackStatsLine READ playbackStatsLine CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupPlaybackStatsOverlay *playbackStatsOverlay READ playbackStatsOverlay CONSTANT FINAL)
-    // A key in this group is a C++ keyword, which moc rejects as a property name,
-    // so it stays the untyped ThemeManager.components.portItem map.
-    Q_PROPERTY(QVariant portItem READ portItem CONSTANT FINAL)
+    Q_PROPERTY(ThemeGroupPortItem *portItem READ portItem CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupPreview3DFlyDeadZone *preview3DFlyDeadZone READ preview3DFlyDeadZone CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupPreview3DFlyHint *preview3DFlyHint READ preview3DFlyHint CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupPreviewBakeBadge *previewBakeBadge READ previewBakeBadge CONSTANT FINAL)
@@ -1645,7 +1645,7 @@ public:
     ThemeGroupPhoneRemote *phoneRemote() const { return m_phoneRemote; }
     ThemeGroupPlaybackStatsLine *playbackStatsLine() const { return m_playbackStatsLine; }
     ThemeGroupPlaybackStatsOverlay *playbackStatsOverlay() const { return m_playbackStatsOverlay; }
-    QVariant portItem() const;
+    ThemeGroupPortItem *portItem() const { return m_portItem; }
     ThemeGroupPreview3DFlyDeadZone *preview3DFlyDeadZone() const { return m_preview3DFlyDeadZone; }
     ThemeGroupPreview3DFlyHint *preview3DFlyHint() const { return m_preview3DFlyHint; }
     ThemeGroupPreviewBakeBadge *previewBakeBadge() const { return m_previewBakeBadge; }
@@ -1936,7 +1936,7 @@ public:
     ThemeGroupWorkspaceDesigner *workspaceDesigner() const { return m_workspaceDesigner; }
     ThemeGroupWorkspaceLink *workspaceLink() const { return m_workspaceLink; }
 
-    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
     Q_INVOKABLE QStringList keys() const;
     void load(const QVariantMap &group);
 
@@ -2290,6 +2290,7 @@ private:
     ThemeGroupPhoneRemote *m_phoneRemote = nullptr;
     ThemeGroupPlaybackStatsLine *m_playbackStatsLine = nullptr;
     ThemeGroupPlaybackStatsOverlay *m_playbackStatsOverlay = nullptr;
+    ThemeGroupPortItem *m_portItem = nullptr;
     ThemeGroupPreview3DFlyDeadZone *m_preview3DFlyDeadZone = nullptr;
     ThemeGroupPreview3DFlyHint *m_preview3DFlyHint = nullptr;
     ThemeGroupPreviewBakeBadge *m_previewBakeBadge = nullptr;

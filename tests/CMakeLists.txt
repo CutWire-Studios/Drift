@@ -32,6 +32,8 @@ qt_add_executable(tst_keyframeview
     ../src/app/editor/sessions/KeyframeRows.cpp
     ../src/app/editor/sessions/KeyframeSelection.cpp
     ../src/app/editor/sessions/KeyframeTimeView.cpp
+    ../src/app/editor/sessions/KeyframePointView.h
+    ../src/app/editor/sessions/KeyframeViews.h
     ../src/ui/manip/DragSession.cpp)
 target_include_directories(tst_keyframeview PRIVATE ../src)
 target_link_libraries(tst_keyframeview PRIVATE Qt6::Test Qt6::Core driftcore)
@@ -124,6 +126,8 @@ qt_add_executable(tst_input
     ../src/app/editor/keymap/KeymapCatalog.h
     ../src/app/editor/keymap/KeymapCatalog.cpp
     ../src/app/editor/keymap/KeymapPresets.h
+    ../src/app/editor/sessions/KeyframePointView.h
+    ../src/app/editor/sessions/KeyframeViews.h
     ../src/app/editor/keymap/KeymapPresets.cpp)
 target_include_directories(tst_input PRIVATE ../src)
 target_link_libraries(tst_input PRIVATE Qt6::Test Qt6::Core Qt6::Gui driftcore)
@@ -257,6 +261,8 @@ qt_add_executable(tst_marketplace
     ../src/app/online/market/MarketIdentity.cpp
     ../src/app/online/marketplace/MarketTransport.cpp
     ../src/app/online/marketplace/MarketplaceManifest.cpp
+    ../src/app/online/marketplace/MarketItem.cpp
+    ../src/app/qmldata/KeyValueEntry.h
     ../src/app/online/marketplace/MarketSourceBrowser.cpp
     ../src/app/online/marketplace/MarketInstall.cpp
     ../src/app/online/marketplace/StockInstaller.cpp
@@ -364,6 +370,11 @@ qt_add_executable(tst_mcp
     ../src/playback/preview/ClipPreviewImageStore.cpp
     ../src/ui/imageproviders/multicam/MulticamImageStore.cpp
     ../src/app/editor/AppController.cpp
+    ../src/app/editor/GuideViews.h
+    ../src/app/editor/EffectCatalogViews.h
+    ../src/app/editor/EffectViews.h
+    ../src/app/editor/TimelineViews.h
+    ../src/app/mcp/GadgetJson.cpp
     ../src/app/surfaces/EditorSurfaceTargets.cpp
     ../src/app/editor/appcontroller/AppControllerClipModel.cpp
     ../src/app/editor/appcontroller/AppControllerInternal.cpp
@@ -378,6 +389,8 @@ qt_add_executable(tst_mcp
     ../src/app/editor/appcontroller/AppControllerEffects.cpp
     ../src/app/editor/appcontroller/AppControllerTracks.cpp
     ../src/app/editor/appcontroller/AppControllerTitleTemplates.cpp
+    ../src/app/editor/TextCatalogViews.h
+    ../src/app/editor/TextStyleViews.h
     ../src/app/editor/keymap/Keymap.h
     ../src/app/editor/keymap/Keymap.cpp
     ../src/app/editor/keymap/KeymapCatalog.h
@@ -477,6 +490,8 @@ qt_add_executable(tst_mcp
     ../src/app/online/marketplace/MarketSourceBrowser.cpp
     ../src/app/online/marketplace/MarketplaceManifest.cpp
     ../src/app/online/marketplace/CommunityInstaller.cpp
+    ../src/app/online/marketplace/MarketItem.cpp
+    ../src/app/qmldata/KeyValueEntry.h
     ../src/app/online/marketplace/MarketInstallRouter.cpp
     ../src/app/online/assets/SfxLibrary.cpp
     ../src/app/online/downloads/DownloadCenter.cpp
@@ -487,6 +502,10 @@ qt_add_executable(tst_mcp
     ../src/app/mcp/transport/McpStdio.cpp
     ../src/app/mcp/transport/McpBridge.cpp
     ../src/app/mcp/transport/McpStdioServer.cpp
+    ../src/app/editor/MaskView.h
+    ../src/app/editor/CatalogViews.h
+    ../src/app/editor/GraphicClipViews.h
+    ../src/app/editor/ClipRefView.h
 )
 target_include_directories(tst_mcp PRIVATE ../src)
 target_link_libraries(tst_mcp PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Network Qt6::Multimedia Qt6::Concurrent driftcore driftengine driftsurfaces)
@@ -627,7 +646,7 @@ qt_add_resources(tst_workspacestore "workspace_presets"
 )
 add_test(NAME WorkspaceStore COMMAND tst_workspacestore)
 
-qt_add_executable(tst_searchindex tst_searchindex.cpp ../src/app/editor/SearchIndex.cpp)
+qt_add_executable(tst_searchindex tst_searchindex.cpp ../src/app/editor/SearchIndex.cpp ../src/app/mcp/GadgetJson.cpp)
 target_include_directories(tst_searchindex PRIVATE ../src)
 target_link_libraries(tst_searchindex PRIVATE Qt6::Test Qt6::Core)
 target_compile_definitions(tst_searchindex PRIVATE DRIFT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")

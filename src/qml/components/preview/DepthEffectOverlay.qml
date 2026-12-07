@@ -13,22 +13,23 @@ import Drift
 Item {
     id: root
 
-    property var editorState: ({})
-    readonly property bool hasFrame: !!editorState.hasFrame
+    property depthEditorState editorState
+    readonly property previewBox frame: editorState.frame
+    readonly property bool hasFrame: frame.hasFrame
 
     // True while a handle is being dragged: rebuilding the delegates mid-drag would destroy the
     // one holding the grab.
     property bool interacting: false
 
-    readonly property real canvasW: Math.max(1, editorState.canvasWidth || 1)
-    readonly property real canvasH: Math.max(1, editorState.canvasHeight || 1)
+    readonly property real canvasW: Math.max(1, frame.canvasWidth || 1)
+    readonly property real canvasH: Math.max(1, frame.canvasHeight || 1)
     readonly property real sx: root.width / canvasW
     readonly property real sy: root.height / canvasH
 
     // Current values per handle, read by the delegates by index. The Repeater's model only
     // changes when the set of handles does, so a value edit moves the knobs without recreating
     // them.
-    property var handleValues: []
+    property list<depthEffectHandle> handleValues
     property string handleSignature: ""
 
     function refreshOverlay() {
@@ -37,7 +38,7 @@ Item {
             return
         const next = EditorState.preview.depthEffectEditorState()
         editorState = next
-        const handles = handlesFor(next)
+        const handles = next.handles
         const signature = handles.map(h => h.kind + ":" + h.effect + ":" + (h.light || 0)).join("|")
         handleValues = handles
         if (signature === handleSignature)
@@ -52,34 +53,6 @@ Item {
         EditorState.commitPreviewDrag()
         interacting = false
         Qt.callLater(refreshOverlay)
-    }
-
-    // One flat list of handles across every depth effect on the stack.
-    function handlesFor(state) {
-        const out = []
-        for (const effect of state.effects || []) {
-            const p = effect.params || {}
-            if (effect.catalogId === "depth.relight") {
-                for (let n = 1; n <= 4; n++) {
-                    const k = "light" + n + "_"
-                    if (!p[k + "enabled"])
-                        continue
-                    out.push({
-                        kind: "light", effect: effect.index, light: n,
-                        x: Number(p[k + "x"]), y: Number(p[k + "y"]), z: Number(p[k + "z"]),
-                        color: p[k + "color"] || Theme.c.depthEffectOverlay.light,
-                        spot: Number(p[k + "cone"]) < 179.5,
-                        aimX: Number(p[k + "aimX"]), aimY: Number(p[k + "aimY"])
-                    })
-                }
-            } else if (effect.catalogId === "depth.focus") {
-                out.push({
-                    kind: "focus", effect: effect.index,
-                    x: Number(p.focusX), y: Number(p.focusY), follow: !!p.autoFocus
-                })
-            }
-        }
-        return out
     }
 
     // Through the keyframe path the inspector's sliders use: a static value when the parameter is
@@ -133,24 +106,24 @@ Item {
     Item {
         id: clipFrame
         visible: root.hasFrame
-        x: (root.editorState.x || 0) * root.sx
-        y: (root.editorState.y || 0) * root.sy
-        width: Math.max(1, (root.editorState.width || root.canvasW) * root.sx)
-        height: Math.max(1, (root.editorState.height || root.canvasH) * root.sy)
+        x: (root.frame.x || 0) * root.sx
+        y: (root.frame.y || 0) * root.sy
+        width: Math.max(1, (root.frame.width || root.canvasW) * root.sx)
+        height: Math.max(1, (root.frame.height || root.canvasH) * root.sy)
         transformOrigin: Item.Center
         // A tilted clip frame goes through the clip's perspective instead of the flat spin.
-        readonly property bool is3d: (root.editorState.rotationX || 0) !== 0
-                                     || (root.editorState.rotationY || 0) !== 0
-                                     || (root.editorState.z || 0) !== 0
-                                     || root.editorState.anchorX !== undefined || root.editorState.anchorY !== undefined
-        rotation: is3d ? 0 : (root.editorState.rotation || 0)
+        readonly property bool is3d: (root.frame.rotationX || 0) !== 0
+                                     || (root.frame.rotationY || 0) !== 0
+                                     || (root.frame.z || 0) !== 0
+                                     || root.frame.hasAnchorX || root.frame.hasAnchorY
+        rotation: is3d ? 0 : (root.frame.rotation || 0)
         transform: Matrix4x4 {
             matrix: clipFrame.is3d
-                    ? EditorState.preview.clipPoseMatrix(root.editorState, root.editorState.x || 0,
-                                                        root.editorState.y || 0,
-                                                        root.editorState.width || root.canvasW,
-                                                        root.editorState.height || root.canvasH,
-                                                        root.editorState.rotation || 0,
+                    ? EditorState.preview.clipPoseMatrix(root.frame, root.frame.x || 0,
+                                                        root.frame.y || 0,
+                                                        root.frame.width || root.canvasW,
+                                                        root.frame.height || root.canvasH,
+                                                        root.frame.rotation || 0,
                                                         root.sx, root.sy)
                     : Qt.matrix4x4()
         }
@@ -161,9 +134,9 @@ Item {
             delegate: Item {
                 id: handle
                 required property int index
-                required property var modelData
+                required property depthEffectHandle modelData
                 // Values from the latest refresh; modelData only fixes which handle this is.
-                readonly property var values: root.handleValues[index] || modelData
+                readonly property depthEffectHandle values: index < root.handleValues.length ? root.handleValues[index] : modelData
 
                 readonly property bool isLight: modelData.kind === "light"
                 readonly property string prefix: "light" + modelData.light + "_"

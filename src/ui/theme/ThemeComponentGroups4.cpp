@@ -19,6 +19,13 @@ bool store(T &slot, const T &value)
 [[maybe_unused]] bool assign(bool &slot, const QVariant &value) { return store(slot, value.toBool()); }
 [[maybe_unused]] bool assign(QString &slot, const QVariant &value) { return store(slot, value.toString()); }
 [[maybe_unused]] bool assign(QVariantList &slot, const QVariant &value) { return store(slot, value.toList()); }
+[[maybe_unused]] bool assign(QList<QColor> &slot, const QVariant &value)
+{
+    QList<QColor> colors;
+    for (const QVariant &item : value.toList())
+        colors.append(item.value<QColor>());
+    return store(slot, colors);
+}
 
 } // namespace
 
@@ -1270,6 +1277,78 @@ void ThemeGroupPlaybackStatsOverlay::load(const QVariantMap &group)
     dirty |= assign(m_border, group.value(QStringLiteral("border")));
     dirty |= assign(m_borderWidth, group.value(QStringLiteral("borderWidth")));
     dirty |= assign(m_radius, group.value(QStringLiteral("radius")));
+    if (dirty)
+        emit changed();
+}
+
+ThemeGroupPortItem::ThemeGroupPortItem(QObject *parent)
+    : QObject(parent)
+{
+}
+
+QColor ThemeGroupPortItem::colorFor(const QString &key, const QColor &fallback) const
+{
+    if (key == QLatin1StringView("audio"))
+        return m_audio;
+    if (key == QLatin1StringView("bool"))
+        return m_bool;
+    if (key == QLatin1StringView("color"))
+        return m_color;
+    if (key == QLatin1StringView("fill"))
+        return m_fill;
+    if (key == QLatin1StringView("float"))
+        return m_float;
+    if (key == QLatin1StringView("image"))
+        return m_image;
+    if (key == QLatin1StringView("int"))
+        return m_int;
+    if (key == QLatin1StringView("mod"))
+        return m_mod;
+    if (key == QLatin1StringView("other"))
+        return m_other;
+    if (key == QLatin1StringView("vec2"))
+        return m_vec2;
+    if (key == QLatin1StringView("vec3"))
+        return m_vec3;
+    if (key == QLatin1StringView("vec4"))
+        return m_vec4;
+    return fallback;
+}
+
+QStringList ThemeGroupPortItem::keys() const
+{
+    return {
+        QStringLiteral("audio"),
+        QStringLiteral("borderWidth"),
+        QStringLiteral("color"),
+        QStringLiteral("fill"),
+        QStringLiteral("image"),
+        QStringLiteral("mod"),
+        QStringLiteral("other"),
+        QStringLiteral("ringBorderWidth"),
+        QStringLiteral("vec2"),
+        QStringLiteral("vec3"),
+        QStringLiteral("vec4"),
+    };
+}
+
+void ThemeGroupPortItem::load(const QVariantMap &group)
+{
+    bool dirty = false;
+    dirty |= assign(m_audio, group.value(QStringLiteral("audio")));
+    dirty |= assign(m_borderWidth, group.value(QStringLiteral("borderWidth")));
+    dirty |= assign(m_color, group.value(QStringLiteral("color")));
+    dirty |= assign(m_fill, group.value(QStringLiteral("fill")));
+    dirty |= assign(m_image, group.value(QStringLiteral("image")));
+    dirty |= assign(m_mod, group.value(QStringLiteral("mod")));
+    dirty |= assign(m_other, group.value(QStringLiteral("other")));
+    dirty |= assign(m_ringBorderWidth, group.value(QStringLiteral("ringBorderWidth")));
+    dirty |= assign(m_vec2, group.value(QStringLiteral("vec2")));
+    dirty |= assign(m_vec3, group.value(QStringLiteral("vec3")));
+    dirty |= assign(m_vec4, group.value(QStringLiteral("vec4")));
+    dirty |= assign(m_bool, group.value(QStringLiteral("bool")));
+    dirty |= assign(m_float, group.value(QStringLiteral("float")));
+    dirty |= assign(m_int, group.value(QStringLiteral("int")));
     if (dirty)
         emit changed();
 }

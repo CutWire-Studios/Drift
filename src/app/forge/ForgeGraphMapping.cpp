@@ -10,37 +10,45 @@ namespace drift::forge {
 
 namespace {
 
-QVariantMap inputItem(const ForgeDoc &doc, const ForgeNode &node, const InputDef &in, bool connected)
+NodePortView inputItem(const ForgeDoc &doc, const ForgeNode &node, const InputDef &in, bool connected)
 {
-    QVariantMap m{{"id", in.id}, {"label", in.label}, {"type", socketTypeName(in.type)}, {"connected", connected}};
-    if (!in.widget.isEmpty())
-        m["widget"] = in.widget;
-    if (in.min)
-        m["min"] = *in.min;
-    if (in.max)
-        m["max"] = *in.max;
-    if (in.step)
-        m["step"] = *in.step;
-    else if (in.integer)
-        m["step"] = 1;
+    NodePortView m{in.id, in.label, socketTypeName(in.type), connected};
+    m.widget = in.widget;
+    if (in.min) {
+        m.hasMin = true;
+        m.min = *in.min;
+    }
+    if (in.max) {
+        m.hasMax = true;
+        m.max = *in.max;
+    }
+    if (in.step) {
+        m.hasStep = true;
+        m.step = *in.step;
+    } else if (in.integer) {
+        m.hasStep = true;
+        m.step = 1;
+    }
     if (in.widget == QLatin1String("angle")) {
-        m["min"] = in.min.value_or(0);
-        m["max"] = in.max.value_or(360);
+        m.hasMin = true;
+        m.min = in.min.value_or(0);
+        m.hasMax = true;
+        m.max = in.max.value_or(360);
     }
     if (in.widget == QLatin1String("choice")) {
-        QVariantList options;
+        m.hasOptions = true;
         const QJsonArray labels = node.data.value("labels").toArray();
         for (int i = 0; i < labels.size(); ++i)
-            options.append(QVariantMap{{"value", i}, {"label", labels.at(i).toString()}});
-        m["options"] = options;
+            m.options.append({i, labels.at(i).toString()});
     }
     const QJsonValue stored = node.inputs.value(in.id);
     if (isParamRef(stored)) {
-        m["exposed"] = paramRefNames(stored).join(QStringLiteral(", "));
+        m.hasExposed = true;
+        m.exposed = paramRefNames(stored).join(QStringLiteral(", "));
         if (const ParamDef *p = doc.param(paramRefNames(stored).value(0)))
-            m["value"] = p->defaultValue.toVariant();
+            m.value = p->defaultValue.toVariant();
     } else {
-        m["value"] = (stored.isUndefined() ? in.defaultValue : stored).toVariant();
+        m.value = (stored.isUndefined() ? in.defaultValue : stored).toVariant();
     }
     return m;
 }
@@ -104,8 +112,7 @@ QList<NodeItem> nodeItems(const ForgeDoc &doc, const QMap<QString, QString> &nod
             bool connected = false;
             for (const ForgeEdge &e : doc.edges)
                 connected = connected || (e.from == n.id && e.fromSocket == o.id);
-            item.outputs.append(QVariantMap{{"id", o.id}, {"label", o.label}, {"type", socketTypeName(o.type)},
-                                            {"connected", connected}});
+            item.outputs.append({o.id, o.label, socketTypeName(o.type), connected});
         }
         for (const InputDef &in : def->inputs) {
             bool connected = false;
@@ -153,9 +160,9 @@ QList<NodeGraphController::CatalogEntry> catalogEntries(Kind kind)
     return out;
 }
 
-QVariantList nodeOptionList(const ForgeDoc &doc, const QString &nodeId)
+QList<ForgeNodeOption> nodeOptionList(const ForgeDoc &doc, const QString &nodeId)
 {
-    QVariantList out;
+    QList<ForgeNodeOption> out;
     const ForgeNode *n = doc.node(nodeId);
     const NodeDef *def = n ? nodeDef(n->type) : nullptr;
     if (!def)
@@ -165,19 +172,23 @@ QVariantList nodeOptionList(const ForgeDoc &doc, const QString &nodeId)
         {OptionKind::Code, "code"},     {OptionKind::Labels, "labels"}, {OptionKind::Curve, "curve"},
         {OptionKind::Gradient, "gradient"}, {OptionKind::Region, "region"}, {OptionKind::Asset, "asset"}};
     for (const OptionDef &o : def->options) {
-        QVariantMap m{{"id", o.id}, {"label", o.label}, {"kind", kinds.value(o.kind)}, {"exposable", o.exposable()}};
-        QVariantList choices;
+        ForgeNodeOption m;
+        m.id = o.id;
+        m.label = o.label;
+        m.kind = kinds.value(o.kind);
+        m.exposable = o.exposable();
         for (const SelectChoice &c : o.choices)
-            choices.append(QVariantMap{{"value", c.value}, {"label", c.label}});
-        m["choices"] = choices;
-        m["min"] = o.min;
-        m["max"] = o.max;
-        m["step"] = o.step.value_or(0);
+            m.choices.append({c.value, c.label});
+        m.min = o.min;
+        m.max = o.max;
+        m.step = o.step.value_or(0);
         const QJsonValue stored = n->data.value(o.id);
-        if (isParamRef(stored))
-            m["exposed"] = paramRefNames(stored).join(QStringLiteral(", "));
-        else
-            m["value"] = (stored.isUndefined() ? o.defaultValue : stored).toVariant();
+        if (isParamRef(stored)) {
+            m.hasExposed = true;
+            m.exposed = paramRefNames(stored).join(QStringLiteral(", "));
+        } else {
+            m.value = (stored.isUndefined() ? o.defaultValue : stored).toVariant();
+        }
         out.append(m);
     }
     return out;

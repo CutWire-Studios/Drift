@@ -314,7 +314,7 @@ Item {
     // Beat analysis is triggered from AndroidMoreToolsSheet (the beat toggle, which sets
     // beatGridVisible / onsetsVisible and calls analyzeBeats over the whole timeline);
     // this panel only draws what came back.
-    readonly property var beatData: EditorState.beatAnalysis
+    readonly property beatAnalysisView beatData: EditorState.beatAnalysis
     readonly property bool beatGridOn: EditorState.beatGridVisible && !!beatData
                                        && !!beatData.beats && beatData.beats.length > 0
     readonly property bool onsetsOn: EditorState.onsetsVisible && !!beatData
@@ -425,7 +425,7 @@ Item {
         return m.toString().padStart(2, "0") + ":" + s.toString().padStart(2, "0")
     }
 
-    readonly property var tracks: EditorState.tracks
+    readonly property list<trackView> tracks: EditorState.tracks
     // What the scene-graph clip renderer reads from this panel, bound once here instead of once
     // per clip.
     TimelineViewState {
@@ -728,7 +728,7 @@ Item {
 
     function assetDurationSeconds(assetIndex) {
         const asset = AssetLibrary.assetAt(assetIndex)
-        if (!asset)
+        if (asset.id === "")
             return 5.0
         if (asset.kind === "image" || !(asset.durationSeconds > 0))
             return 5.0

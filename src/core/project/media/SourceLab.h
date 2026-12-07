@@ -5,9 +5,11 @@
 #include <QJsonObject>
 #include <QList>
 #include <QString>
+#include <QtCore/qobjectdefs.h>
 
 #include <algorithm>
 #include <cmath>
+#include <type_traits>
 
 namespace drift {
 
@@ -15,6 +17,14 @@ namespace drift {
 // non-destructive trim: an asset can hold many ranges.
 struct SourceRange
 {
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(double in READ inSeconds FINAL)
+    Q_PROPERTY(double out READ outSeconds FINAL)
+    Q_PROPERTY(int rating MEMBER rating FINAL)
+    Q_PROPERTY(QString name MEMBER name FINAL)
+    Q_PROPERTY(QString note MEMBER note FINAL)
+public:
     QString id;
     TimeUs inUs = 0;
     TimeUs outUs = 0;
@@ -22,15 +32,30 @@ struct SourceRange
     int rating = 0;
     QString name;
     QString note;
+
+    double inSeconds() const { return usToSeconds(inUs); }
+    double outSeconds() const { return usToSeconds(outUs); }
+    bool operator==(const SourceRange &) const = default;
 };
+static_assert(std::is_aggregate_v<SourceRange>);
 
 struct SourceMarker
 {
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(double time READ timeSeconds FINAL)
+    Q_PROPERTY(QString name MEMBER name FINAL)
+    Q_PROPERTY(QString note MEMBER note FINAL)
+public:
     QString id;
     TimeUs timeUs = 0;
     QString name;
     QString note;
+
+    double timeSeconds() const { return usToSeconds(timeUs); }
+    bool operator==(const SourceMarker &) const = default;
 };
+static_assert(std::is_aggregate_v<SourceMarker>);
 
 inline QJsonObject toJson(const SourceRange &range)
 {

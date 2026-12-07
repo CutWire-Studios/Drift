@@ -84,7 +84,7 @@ Column {
             // compositors (notably Mutter) then deliver drop Y far from
             // the grab point. Center on the thumbnail like effect cards.
             if (frame.dragActive && !root.isFolder)
-                PlatformDrag.start({ "text/plain": root.assetIndex.toString() },
+                PlatformDrag.start([{ key: "text/plain", value: root.assetIndex.toString() }],
                                    Qt.point(root.width / 2, root.cardSize * 9 / 32))
         }
     }

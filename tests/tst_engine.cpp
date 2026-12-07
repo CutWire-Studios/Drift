@@ -355,6 +355,7 @@ private slots:
     void debugReportListsCommonCodecs();
     void decodeBackendOrderFollowsTheRenderGpu();
     void playbackDiagnosticsReportsStagesAndFindings();
+    void diagnosticsReportTextIsPinned();
     void presentRingKeepsResizedTexturesAliveForTheSceneGraph();
     void presentRingDoesNotRedrawTheTextureOnScreen();
     void debugReportListsEveryAvailableHardwareEncoder();
@@ -8027,17 +8028,15 @@ void EngineTest::presentRingDoesNotRedrawTheTextureOnScreen()
 // machine with both NVENC and AMF reported only NVENC — which reads as "AMD H.264 is missing".
 void EngineTest::debugReportListsEveryAvailableHardwareEncoder()
 {
-    const QVariantMap info = DebugReport::collect();
-    const QVariantList encoders = info.value(QStringLiteral("encoders")).toList();
-    QVERIFY(!encoders.isEmpty());
+    const drift::DebugInfo info = DebugReport::collect();
+    QVERIFY(!info.encoders.isEmpty());
 
-    for (const QVariant &row : encoders) {
-        const QVariantMap m = row.toMap();
-        const QString listed = m.value(QStringLiteral("hardwareEncoder")).toString();
-        QCOMPARE(m.value(QStringLiteral("hardware")).toBool(), !listed.isEmpty());
+    for (const drift::CodecRow &row : info.encoders) {
+        const QString listed = row.hardwareName;
+        QCOMPARE(row.hardware, !listed.isEmpty());
 
         // Every available hardware encoder whose id matches this codec family has to appear.
-        const QString family = m.value(QStringLiteral("name")).toString().toLower();
+        const QString family = row.name.toLower();
         const QString prefix = family == QStringLiteral("hevc") ? QStringLiteral("h265") : family;
         QStringList expected;
         for (const QVariant &v : Exporter::videoCodecs()) {
@@ -8140,13 +8139,12 @@ void EngineTest::playbackDiagnosticsReportsStagesAndFindings()
     // 50 fps on a 60 Hz display: 1.2 refreshes per frame, so frames cannot be shown for equal
     // lengths of time however fast they are produced. This is the finding that separates a
     // cadence problem from a throughput one, and it is the whole reason the report exists.
-    const QVariantMap info = PlaybackDiagnostics::collect(stats, &project, 60.0);
-    const QVariantList rows = info.value(QStringLiteral("rows")).toList();
-    QVERIFY(!rows.isEmpty());
+    const drift::PlaybackDiagnosticsInfo info = PlaybackDiagnostics::collect(stats, &project, 60.0);
+    QVERIFY(!info.playback.entries.isEmpty());
 
     QStringList labels;
-    for (const QVariant &v : rows)
-        labels << v.toMap().value(QStringLiteral("label")).toString();
+    for (const drift::DiagnosticsEntry &row : info.playback.entries)
+        labels << row.label;
     QVERIFY(labels.contains(QStringLiteral("Project frame rate")));
     // Exactly one. Both the collector and PlaybackStats used to emit a row under this label,
     // so every pasted report answered the question twice, with different words for "unknown".
@@ -8156,19 +8154,18 @@ void EngineTest::playbackDiagnosticsReportsStagesAndFindings()
     QVERIFY(labels.contains(QStringLiteral("Displayed frames")));
 
     QStringList hintIds;
-    for (const QVariant &v : info.value(QStringLiteral("hints")).toList())
-        hintIds << v.toMap().value(QStringLiteral("id")).toString();
+    for (const drift::DiagnosticsHint &hint : info.hints)
+        hintIds << hint.id;
     QVERIFY2(hintIds.contains(QStringLiteral("cadence-beat")), qPrintable(hintIds.join(u',')));
 
     // A rate that does divide the refresh evenly must not trip it, or the finding is noise.
     project.setFps(30);
     QStringList evenIds;
-    for (const QVariant &v :
-         PlaybackDiagnostics::collect(stats, &project, 60.0).value(QStringLiteral("hints")).toList())
-        evenIds << v.toMap().value(QStringLiteral("id")).toString();
+    for (const drift::DiagnosticsHint &hint : PlaybackDiagnostics::collect(stats, &project, 60.0).hints)
+        evenIds << hint.id;
     QVERIFY(!evenIds.contains(QStringLiteral("cadence-beat")));
 
-    const QString text = PlaybackDiagnostics::formatPlainText(info);
+    const QString text = PlaybackDiagnostics::formatPlainText(info, {});
     QVERIFY(text.startsWith(QStringLiteral("# Drift playback diagnostics")));
     QVERIFY(text.contains(QStringLiteral("Display refresh")));
 
@@ -8190,12 +8187,127 @@ void EngineTest::playbackDiagnosticsReportsStagesAndFindings()
     QVERIFY(enc.waitForFinished(30000));
     QVERIFY(QFileInfo::exists(clip));
 
-    const QVariantMap bench = PlaybackDiagnostics::benchmarkClip(clip, QSize(320, 240));
-    QVERIFY2(!bench.contains(QStringLiteral("error")),
-             qPrintable(bench.value(QStringLiteral("error")).toString()));
-    QVERIFY(bench.value(QStringLiteral("decodePerFrameMs")).toDouble() > 0.0);
-    QVERIFY(bench.value(QStringLiteral("readbackPerFrameMs")).toDouble() > 0.0);
-    QVERIFY(bench.value(QStringLiteral("sourceFps")).toDouble() > 0.0);
+    const drift::BenchmarkResult bench = PlaybackDiagnostics::benchmarkClip(clip, QSize(320, 240));
+    QVERIFY2(bench.error.isEmpty(), qPrintable(bench.error));
+    QVERIFY(bench.decodePerFrameMs > 0.0);
+    QVERIFY(bench.readbackPerFrameMs > 0.0);
+    QVERIFY(bench.sourceFps > 0.0);
+}
+
+// The copied report is pasted into bug reports and read by people and scripts that know its
+// layout, so its text is pinned against fixed sections rather than whatever this machine has.
+void EngineTest::diagnosticsReportTextIsPinned()
+{
+    drift::DebugInfo debug;
+    debug.system = {.key = QStringLiteral("system"),
+                    .title = QStringLiteral("System"),
+                    .entries = {{.label = QStringLiteral("OS"), .value = QStringLiteral("Test Linux")},
+                                {.label = QStringLiteral("CPU"), .value = QStringLiteral("Test CPU")}}};
+    debug.codecs = {{.name = QStringLiteral("H264"), .software = true, .hardware = true,
+                     .softwareName = QStringLiteral("h264"), .hardwareName = QStringLiteral("h264_vaapi")},
+                    {.name = QStringLiteral("AV1"), .software = true, .hardware = false,
+                     .softwareName = QStringLiteral("libdav1d")}};
+    debug.encoders = {{.name = QStringLiteral("H264"), .software = true, .hardware = true,
+                       .softwareName = QStringLiteral("libx264"),
+                       .hardwareName = QStringLiteral("h264_nvenc, h264_vaapi")},
+                      {.name = QStringLiteral("VP8")}};
+    debug.hints = {{.id = QStringLiteral("one"), .title = QStringLiteral("First hint"),
+                    .detail = QStringLiteral("Do the first thing."),
+                    .command = QStringLiteral("flatpak install x")},
+                   {.id = QStringLiteral("two"), .title = QStringLiteral("Second hint"),
+                    .detail = QStringLiteral("Do the second thing."), .action = QStringLiteral("addons")}};
+    const QString codecTables = QStringLiteral(
+        "\n## Video decoders\n"
+        "| Codec | Software | Hardware | SW | HW |\n"
+        "| --- | --- | --- | --- | --- |\n"
+        "| H264 | Supported | Supported | h264 | h264_vaapi |\n"
+        "| AV1 | Supported | Not supported | libdav1d |  |\n"
+        "\n## Video encoders\n"
+        "| Codec | Software | Hardware | SW | HW |\n"
+        "| --- | --- | --- | --- | --- |\n"
+        "| H264 | Supported | Supported | libx264 | h264_nvenc, h264_vaapi |\n"
+        "| VP8 | Not supported | Not supported |  |  |\n");
+    const QString debugHead = QStringLiteral("CutWire Drift debug report\n\n"
+                                             "## System\n"
+                                             "- OS: Test Linux\n"
+                                             "- CPU: Test CPU\n");
+    QCOMPARE(DebugReport::formatPlainText(debug),
+             debugHead + codecTables
+                 + QStringLiteral("\n## Hints\n"
+                                  "- First hint: Do the first thing.\n"
+                                  "  `flatpak install x`\n"
+                                  "- Second hint: Do the second thing.\n"));
+    debug.hints.clear();
+    QCOMPARE(DebugReport::formatPlainText(debug), debugHead + codecTables);
+
+    drift::PlaybackDiagnosticsInfo playback;
+    playback.playback = {.key = QStringLiteral("playback"),
+                         .title = QStringLiteral("Playback"),
+                         .entries = {{.label = QStringLiteral("Renderer"), .value = QStringLiteral("Test GL")},
+                                     {.label = QStringLiteral("Frames dropped"), .value = QStringLiteral("3")}}};
+    playback.hints = {{.id = QStringLiteral("cadence-beat"), .title = QStringLiteral("Cadence"),
+                       .detail = QStringLiteral("Motion judders.")}};
+    const QList<drift::BenchmarkResult> benchmarks{
+        {.key = QStringLiteral("reference"),
+         .path = QStringLiteral("/tmp/bench.mp4"),
+         .source = QStringLiteral("h264 1920x1080 @ 60.00 fps"),
+         .sourceFps = 60.0,
+         .decoder = QStringLiteral("h264"),
+         .hardware = false,
+         .uploadPath = QStringLiteral("cpu-roundtrip"),
+         .decodePerFrameMs = 4.5,
+         .readbackPerFrameMs = 6.25,
+         .readbackCostMs = 1.75,
+         .hasComposite = true,
+         .compositePerFrameMs = 8.0,
+         .compositeCostMs = 3.5,
+         .frameBudgetMs = 1000.0 / 60.0},
+        {.key = QStringLiteral("timeline"),
+         .path = QStringLiteral("/tmp/clip.mov"),
+         .error = QStringLiteral("That file has no video stream.")},
+    };
+    QCOMPARE(PlaybackDiagnostics::formatPlainText(playback, benchmarks),
+             QStringLiteral("# Drift playback diagnostics\n\n"
+                            "## Playback\n\n"
+                            "- Renderer: Test GL\n"
+                            "- Frames dropped: 3\n"
+                            "\n"
+                            "## Reference clip (1080p60)\n\n"
+                            "- Source: h264 1920x1080 @ 60.00 fps\n"
+                            "- Decoder: h264 (software)\n"
+                            "- Preview upload: cpu-roundtrip\n"
+                            "- Decode: 4.50 ms\n"
+                            "- Decode + readback to CPU: 6.25 ms (readback costs 1.75 ms)\n"
+                            "- Full composite: 8.00 ms (compositing costs 3.50 ms)\n"
+                            "- Frame budget at this rate: 16.67 ms\n"
+                            "\n"
+                            "## Timeline clip\n\n"
+                            "- That file has no video stream.\n\n"
+                            "## Findings\n\n"
+                            "- **Cadence** — Motion judders.\n"));
+
+    // No live rows, no findings, no timeline clip, and no GPU compositor to time.
+    const QList<drift::BenchmarkResult> bare{
+        {.key = QStringLiteral("reference"),
+         .path = QStringLiteral("/tmp/bench.mp4"),
+         .source = QStringLiteral("vp9 1280x720 @ 30.00 fps"),
+         .sourceFps = 30.0,
+         .decoder = QStringLiteral("vp9_vaapi"),
+         .hardware = true,
+         .uploadPath = QStringLiteral("vaapi"),
+         .decodePerFrameMs = 2.0,
+         .readbackPerFrameMs = 2.0,
+         .readbackCostMs = 0.0},
+    };
+    QCOMPARE(PlaybackDiagnostics::formatPlainText(drift::PlaybackDiagnosticsInfo{}, bare),
+             QStringLiteral("# Drift playback diagnostics\n\n"
+                            "## Reference clip (1080p60)\n\n"
+                            "- Source: vp9 1280x720 @ 30.00 fps\n"
+                            "- Decoder: vp9_vaapi (hardware)\n"
+                            "- Preview upload: vaapi\n"
+                            "- Decode: 2.00 ms\n"
+                            "- Decode + readback to CPU: 2.00 ms (readback costs —)\n"
+                            "\n"));
 }
 
 void EngineTest::decodeBackendOrderFollowsTheRenderGpu()
@@ -8612,19 +8724,12 @@ void EngineTest::d3d11InteropUploadsAFrameWithoutBlanking()
 
 void EngineTest::debugReportListsCommonCodecs()
 {
-    const QVariantMap info = DebugReport::collect();
-    const QVariantList codecs = info.value(QStringLiteral("codecs")).toList();
-    QCOMPARE(codecs.size(), 5);
+    const drift::DebugInfo info = DebugReport::collect();
+    QCOMPARE(info.codecs.size(), 5);
 
     QStringList names;
-    for (const QVariant &entry : codecs) {
-        const QVariantMap row = entry.toMap();
-        names.append(row.value(QStringLiteral("name")).toString());
-        QVERIFY(row.contains(QStringLiteral("software")));
-        QVERIFY(row.contains(QStringLiteral("hardware")));
-        QVERIFY(row.contains(QStringLiteral("softwareDecoder")));
-        QVERIFY(row.contains(QStringLiteral("hardwareDecoder")));
-    }
+    for (const drift::CodecRow &row : info.codecs)
+        names.append(row.name);
     QCOMPARE(names, (QStringList{
                          QStringLiteral("H264"),
                          QStringLiteral("VP9"),
@@ -8633,13 +8738,12 @@ void EngineTest::debugReportListsCommonCodecs()
                          QStringLiteral("HEVC"),
                      }));
 
-    QVERIFY(!info.value(QStringLiteral("system")).toList().isEmpty());
-    QVERIFY(!info.value(QStringLiteral("package")).toString().isEmpty());
-    QVERIFY(info.contains(QStringLiteral("hardwareDecodeAvailable")));
+    QVERIFY(!info.system.entries.isEmpty());
+    QVERIFY(!info.package.isEmpty());
 
     QStringList systemLabels;
-    for (const QVariant &entry : info.value(QStringLiteral("system")).toList())
-        systemLabels.append(entry.toMap().value(QStringLiteral("label")).toString());
+    for (const drift::DiagnosticsEntry &row : info.system.entries)
+        systemLabels.append(row.label);
     QVERIFY(systemLabels.contains(QStringLiteral("Preview decode")));
     QVERIFY(systemLabels.contains(QStringLiteral("Active decode")));
     QVERIFY(systemLabels.contains(QStringLiteral("Window platform")));
@@ -8649,48 +8753,34 @@ void EngineTest::debugReportListsCommonCodecs()
     // exactly like one from a healthy machine, which is what made issue #139
     // impossible to triage from the outside.
     QVERIFY(systemLabels.contains(QStringLiteral("GPU compositor")));
-    for (const QVariant &entry : info.value(QStringLiteral("system")).toList()) {
-        const QVariantMap row = entry.toMap();
-        const QString label = row.value(QStringLiteral("label")).toString();
-        if (label.startsWith(QStringLiteral("OpenGL")) || label == QStringLiteral("GPU compositor"))
-            qInfo() << qPrintable(label) << "=" << qPrintable(row.value(QStringLiteral("value")).toString());
+    for (const drift::DiagnosticsEntry &row : info.system.entries) {
+        if (row.label.startsWith(QStringLiteral("OpenGL")) || row.label == QStringLiteral("GPU compositor"))
+            qInfo() << qPrintable(row.label) << "=" << qPrintable(row.value);
     }
 
-    const QVariantList encoders = info.value(QStringLiteral("encoders")).toList();
-    QCOMPARE(encoders.size(), 5);
-    for (const QVariant &entry : encoders) {
-        const QVariantMap row = entry.toMap();
-        QVERIFY(!row.value(QStringLiteral("hardwareUnavailable")).toBool());
-        QVERIFY(row.contains(QStringLiteral("hardware")));
-        QVERIFY(row.contains(QStringLiteral("software")));
-        QVERIFY(row.contains(QStringLiteral("softwareEncoder")));
-        QVERIFY(row.contains(QStringLiteral("hardwareEncoder")));
-        if (row.value(QStringLiteral("hardware")).toBool())
-            QVERIFY(!row.value(QStringLiteral("hardwareEncoder")).toString().isEmpty());
+    QCOMPARE(info.encoders.size(), 5);
+    for (const drift::CodecRow &row : info.encoders) {
+        if (row.hardware)
+            QVERIFY(!row.hardwareName.isEmpty());
         else
-            QVERIFY(row.value(QStringLiteral("hardwareEncoder")).toString().isEmpty());
+            QVERIFY(row.hardwareName.isEmpty());
     }
 
     bool sawGpu = false;
-    const QVariantList system = info.value(QStringLiteral("system")).toList();
-    for (const QVariant &entry : system) {
-        const QString label = entry.toMap().value(QStringLiteral("label")).toString();
-        if (label.startsWith(QLatin1String("GPU")))
+    for (const drift::DiagnosticsEntry &row : info.system.entries) {
+        if (row.label.startsWith(QLatin1String("GPU")))
             sawGpu = true;
     }
     QVERIFY(sawGpu);
 
-    QVERIFY(info.contains(QStringLiteral("hints")));
-    const QVariantList hints = info.value(QStringLiteral("hints")).toList();
     QStringList hintIds;
-    for (const QVariant &entry : hints) {
-        const QVariantMap row = entry.toMap();
-        QVERIFY(row.contains(QStringLiteral("id")));
-        QVERIFY(row.contains(QStringLiteral("title")));
-        QVERIFY(row.contains(QStringLiteral("detail")));
-        hintIds.append(row.value(QStringLiteral("id")).toString());
+    for (const drift::DiagnosticsHint &hint : info.hints) {
+        QVERIFY(!hint.id.isEmpty());
+        QVERIFY(!hint.title.isEmpty());
+        QVERIFY(!hint.detail.isEmpty());
+        hintIds.append(hint.id);
     }
-    if (info.value(QStringLiteral("package")).toString() != QLatin1String("Flatpak")) {
+    if (info.package != QLatin1String("Flatpak")) {
         QVERIFY(!hintIds.contains(QStringLiteral("codecs-extra")));
         QVERIFY(!hintIds.contains(QStringLiteral("vaapi-nvidia")));
     }

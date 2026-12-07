@@ -12,7 +12,7 @@ Rectangle {
     border.width: Theme.c.scenesShotRow.borderWidth
     border.color: rowMouse.containsMouse ? Theme.c.scenesShotRow.borderHover : "transparent"
 
-    required property var modelData
+    required property sceneRow modelData
 
     Row {
         anchors.fill: parent

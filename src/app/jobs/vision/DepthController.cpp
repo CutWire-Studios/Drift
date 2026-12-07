@@ -257,7 +257,7 @@ void DepthController::cancel(const QString &clipId)
     }
 }
 
-QVariantMap DepthController::job(const QString &clipId) const
+drift::DepthJob DepthController::job(const QString &clipId) const
 {
     const QJsonArray jobs = m_app->m_jobs->jobs();
     for (qsizetype i = jobs.size() - 1; i >= 0; --i) {
@@ -266,13 +266,12 @@ QVariantMap DepthController::job(const QString &clipId) const
             || job.value(QStringLiteral("target")).toString() != clipId) {
             continue;
         }
-        return {{QStringLiteral("active"), job.value(QStringLiteral("active")).toBool()},
-                {QStringLiteral("progress"), job.value(QStringLiteral("progress")).toDouble()},
-                {QStringLiteral("status"), job.value(QStringLiteral("status")).toString()},
-                {QStringLiteral("error"), job.value(QStringLiteral("error"))
-                                              .toObject()
-                                              .value(QStringLiteral("message"))
-                                              .toString()}};
+        return drift::DepthJob{
+            .active = job.value(QStringLiteral("active")).toBool(),
+            .progress = job.value(QStringLiteral("progress")).toDouble(),
+            .status = job.value(QStringLiteral("status")).toString(),
+            .error = job.value(QStringLiteral("error")).toObject().value(QStringLiteral("message")).toString(),
+        };
     }
     return {};
 }

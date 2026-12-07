@@ -8,6 +8,64 @@
 #include "core/animation/FadeShape.h"
 #include "core/animation/Keyframe.h"
 
+// Empty time between two clips, in seconds.
+struct TimelineGap
+{
+    Q_GADGET
+    Q_PROPERTY(double start MEMBER start FINAL)
+    Q_PROPERTY(double end MEMBER end FINAL)
+public:
+    double start = 0.0;
+    double end = 0.0;
+    bool operator==(const TimelineGap &) const = default;
+};
+
+// An overlap or transition between a clip and its transition partner, in seconds.
+struct TransitionRegion
+{
+    Q_GADGET
+    Q_PROPERTY(int leftClip MEMBER leftClip FINAL)
+    Q_PROPERTY(int rightClip MEMBER rightClip FINAL)
+    Q_PROPERTY(double start MEMBER start FINAL)
+    Q_PROPERTY(double end MEMBER end FINAL)
+    Q_PROPERTY(double cut MEMBER cut FINAL)
+    Q_PROPERTY(bool hasTransition MEMBER hasTransition FINAL)
+    Q_PROPERTY(bool overlap MEMBER overlap FINAL)
+    Q_PROPERTY(double maxDuration MEMBER maxDuration FINAL)
+    Q_PROPERTY(QString transitionId MEMBER transitionId FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+    Q_PROPERTY(QString kind MEMBER kind FINAL)
+public:
+    int leftClip = -1;
+    int rightClip = -1;
+    double start = 0.0;
+    double end = 0.0;
+    // Touching clips: the cut. Overlapping clips: the midpoint of the overlap. Always set, so
+    // a cut with no transition yet (start == end) still has a position.
+    double cut = 0.0;
+    bool hasTransition = false;
+    // The clips physically overlap, so the window is the overlap and only its start can move.
+    bool overlap = false;
+    // Longest duration setTransitionDuration / a project reload will keep.
+    double maxDuration = 0.0;
+    QString transitionId;
+    QString label;
+    QString kind;
+    bool operator==(const TransitionRegion &) const = default;
+};
+
+// One effect in a clip's stack as the timeline shows it: its label, and whether it is switched on.
+struct EffectBadge
+{
+    Q_GADGET
+    Q_PROPERTY(QString label MEMBER label FINAL)
+    Q_PROPERTY(bool enabled MEMBER enabled FINAL)
+public:
+    QString label;
+    bool enabled = true;
+    bool operator==(const EffectBadge &) const = default;
+};
+
 // One track's clips, exposed as roles.
 //
 // The timeline delegate used to read its clip out of AppController::tracks() — a QVariantList of
@@ -23,15 +81,15 @@ class TimelineClipsModel : public QAbstractListModel
     // Per-track decorations derived from the clips. Computed in C++ once per edit, and only
     // re-announced when they actually differ, so the Repeaters over them do not rebuild on every
     // edit the way the JS-array models they replace did.
-    Q_PROPERTY(QVariantList gaps READ gaps NOTIFY decorationsChanged FINAL)
-    Q_PROPERTY(QVariantList transitionRegions READ transitionRegions NOTIFY decorationsChanged FINAL)
-    Q_PROPERTY(QVariantList adjustmentLanes READ adjustmentLanes NOTIFY decorationsChanged FINAL)
+    Q_PROPERTY(QList<TimelineGap> gaps READ gaps NOTIFY decorationsChanged FINAL)
+    Q_PROPERTY(QList<TransitionRegion> transitionRegions READ transitionRegions NOTIFY decorationsChanged FINAL)
+    Q_PROPERTY(QList<int> adjustmentLanes READ adjustmentLanes NOTIFY decorationsChanged FINAL)
 
 public:
-    // Role names are the clip-map keys the timeline strip already read, so TimelineClipItem's
-    // `clipData.<key>` reads carry over unchanged.
+    // Role names are the row's field names. `clipId` rather than `id`: a delegate cannot declare
+    // `required property ... id`, and TimelineClipItem's required roles are its clip's properties.
     enum Role {
-        IdRole = Qt::UserRole + 1,
+        ClipIdRole = Qt::UserRole + 1,
         NameRole,
         PathRole,
         KindRole,
@@ -64,8 +122,9 @@ public:
         LoopRole,
         LoopPeriodRole,
         LoopPhaseRole,
-        EnabledRole,
+        ClipEnabledRole,
         GeneratedByRole,
+        SequenceIdRole,
     };
     Q_ENUM(Role)
 
@@ -97,8 +156,8 @@ public:
         QString fadeOutCurve;
         QVariantList fadeOutShape;
         QVariantList fadeOutHandles;
-        QVariantList effects;
-        QVariantList audioEffects;
+        QList<EffectBadge> effects;
+        QList<EffectBadge> audioEffects;
         QVariantList volumeKeys;
         // Every time this clip carries a keyframe at, on any of its own curves, in seconds from
         // its own start (drift::clipKeyTimes). One entry per distinct time, not per property:
@@ -112,6 +171,8 @@ public:
         bool enabled = true;
         // The project-folder script that made this clip; it is locked while set.
         QString generatedBy;
+        // The nested timeline a composite (or the audio separated from one) plays; empty otherwise.
+        QString sequenceId;
 
         // Not roles: typed copies for the scene-graph renderer, derived from the fields above so
         // any change to them already arrives as a changed row.
@@ -128,38 +189,9 @@ public:
         bool packageMissing = false;
     };
 
-    // Empty time between two clips, in seconds.
-    struct Gap
-    {
-        double start = 0.0;
-        double end = 0.0;
-        bool operator==(const Gap &) const = default;
-    };
-
-    // An overlap or transition between a clip and its transition partner, in seconds.
-    struct TransitionRegion
-    {
-        int leftClip = -1;
-        int rightClip = -1;
-        double start = 0.0;
-        double end = 0.0;
-        // Touching clips: the cut. Overlapping clips: the midpoint of the overlap. Always set, so
-        // a cut with no transition yet (start == end) still has a position.
-        double cut = 0.0;
-        bool hasTransition = false;
-        // The clips physically overlap, so the window is the overlap and only its start can move.
-        bool overlap = false;
-        // Longest duration setTransitionDuration / a project reload will keep.
-        double maxDuration = 0.0;
-        QString transitionId;
-        QString label;
-        QString kind;
-        bool operator==(const TransitionRegion &) const = default;
-    };
-
     struct Decorations
     {
-        QList<Gap> gaps;
+        QList<TimelineGap> gaps;
         QList<TransitionRegion> transitions;
         QList<int> adjustmentLanes;
         bool operator==(const Decorations &) const = default;
@@ -175,9 +207,9 @@ public:
 
     void setDecorations(Decorations decorations);
     const Decorations &decorations() const { return m_decorations; }
-    QVariantList gaps() const;
-    QVariantList transitionRegions() const;
-    QVariantList adjustmentLanes() const;
+    const QList<TimelineGap> &gaps() const { return m_decorations.gaps; }
+    const QList<TransitionRegion> &transitionRegions() const { return m_decorations.transitions; }
+    const QList<int> &adjustmentLanes() const { return m_decorations.adjustmentLanes; }
 
     int rowCount(const QModelIndex &parent = QModelIndex()) const override;
     QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override;

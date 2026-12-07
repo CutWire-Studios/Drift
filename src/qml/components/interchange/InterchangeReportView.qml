@@ -10,7 +10,15 @@ Item {
     property string emptyText: qsTr("Nothing is lost.")
     property var collapsed: ({})
 
-    readonly property var issues: root.report.issues ?? []
+    readonly property var issues: {
+        const src = root.report.issues
+        const out = []
+        if (src) {
+            for (let i = 0; i < src.length; ++i)
+                out.push(src[i])
+        }
+        return out
+    }
     readonly property real fps: {
         const v = EditorState.projectFile.projectFps()
         return v > 0 ? v : 30

@@ -9,13 +9,13 @@ import Drift
 Item {
     id: handle
 
-    required property var modelData
+    required property previewBox modelData
     required property int index
     required property var manip
 
     readonly property Item stage: manip.stage
     // Latest geometry; the model itself is only swapped when the set of clips changes.
-    readonly property var box: manip.overlayClips[index] || modelData
+    readonly property previewBox box: index < manip.overlayClips.length ? manip.overlayClips[index] : modelData
 
     readonly property bool selected: EditorState.selectedTrack === box.track
                                      && EditorState.selectedClip === box.clip
@@ -71,7 +71,7 @@ Item {
     readonly property bool tilted: poseRotX !== 0 || poseRotY !== 0 || poseZ !== 0
     // Drawn through the clip's pose matrix, so its outline and grips land on the rendered quad:
     // tilted, or turning about an anchor that is not the centre.
-    readonly property bool is3d: tilted || box.anchorX !== undefined || box.anchorY !== undefined
+    readonly property bool is3d: tilted || box.hasAnchorX || box.hasAnchorY
     // A camera reframes every box, flat ones included, so the outline and grips have to go through
     // the pose matrix rather than straight onto the canvas.
     readonly property bool viaCamera: box.cameraActive === true
@@ -124,8 +124,10 @@ Item {
                                                          "rotationY": handle.poseRotY,
                                                          "z": handle.poseZ,
                                                          "perspective": handle.posePerspective,
+                                                         "hasAnchorX": handle.livePivotX > -1e11 || handle.box.hasAnchorX,
                                                          "anchorX": handle.livePivotX > -1e11 ? handle.livePivotX
                                                                                               : handle.box.anchorX,
+                                                         "hasAnchorY": handle.livePivotY > -1e11 || handle.box.hasAnchorY,
                                                          "anchorY": handle.livePivotY > -1e11 ? handle.livePivotY
                                                                                               : handle.box.anchorY,
                                                          "anchorZ": handle.box.anchorZ,
@@ -176,13 +178,17 @@ Item {
     readonly property string typedUnit: g && g.kind === "rotate" ? "°" : "px"
 
     // The box as it stood at the grab, in the shape the snapping calls take.
-    function grabBox() {
-        return Object.assign({}, handle.box, {
-            "x": handle.dragStartX, "y": handle.dragStartY,
-            "width": handle.dragStartW, "height": handle.dragStartH,
-            "rotation": handle.layoutRotation,
-            "rotationX": handle.poseRotX, "rotationY": handle.poseRotY, "z": handle.poseZ
-        })
+    function grabBox(): previewBox {
+        let b = handle.box
+        b.x = handle.dragStartX
+        b.y = handle.dragStartY
+        b.width = handle.dragStartW
+        b.height = handle.dragStartH
+        b.rotation = handle.layoutRotation
+        b.rotationX = handle.poseRotX
+        b.rotationY = handle.poseRotY
+        b.z = handle.poseZ
+        return b
     }
 
     function scenePoint(scenePos) {
@@ -408,7 +414,7 @@ Item {
         liveW = w
         liveH = h
         // A pivot that is not the centre is part of the pose, so it has to follow the resize.
-        if (box.anchorX !== undefined || box.anchorY !== undefined) {
+        if (box.hasAnchorX || box.hasAnchorY) {
             livePivotX = offX * kw
             livePivotY = offY * kh
         }
@@ -653,7 +659,7 @@ Item {
                 const p = handle.scenePoint(eventPoint.scenePosition)
                 const hit = EditorState.preview.clipAtCanvasPoint(p.x / handle.sx, p.y / handle.sy,
                                                                   handle.manip.viewport)
-                if (hit && hit.track !== undefined) {
+                if (hit.track >= 0) {
                     EditorState.selectClip(hit.track, hit.clip)
                     Haptics.select()
                     return

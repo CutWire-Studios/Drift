@@ -1,5 +1,7 @@
 #pragma once
 
+#include "engine/diagnostics/DebugReport.h"
+
 #include <QObject>
 #include <QString>
 #include <QTimer>
@@ -99,8 +101,8 @@ public:
     // One line with every figure, for DRIFT_PLAYBACK_STATS runs.
     QString summaryLine() const;
 
-    // Flat {label, value} rows for the diagnostics report, matching DebugReport's shape.
-    QVariantList reportRows() const;
+    // Flat rows for the diagnostics report, matching DebugReport's shape.
+    QList<drift::DiagnosticsEntry> reportRows() const;
 
     // While inactive the counters still accumulate — they are nearly free — but the change
     // signal is not emitted, so no binding re-evaluates. The overlay turns this on.

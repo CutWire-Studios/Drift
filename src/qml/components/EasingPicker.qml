@@ -52,7 +52,7 @@ Column {
                                                  root.keySeconds)
     }
     readonly property bool hasSegment: !!current.hasSegment
-    readonly property var spec: current.spec ? current.spec : null
+    readonly property var spec: current.spec && current.spec.kind ? current.spec : null
     readonly property var baseSpec: draft ? draft : spec
     readonly property var shownSpec: dragSpec ? dragSpec : baseSpec
     readonly property string kind: baseSpec ? baseSpec.kind : ""
@@ -563,7 +563,7 @@ Column {
                 tooltip: qsTr("Paste easing")
                 onClicked: {
                     const pasted = EditorState.easingFromClipboard()
-                    if (Object.keys(pasted).length > 0)
+                    if (pasted.kind !== "")
                         root.apply(pasted)
                 }
             }

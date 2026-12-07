@@ -18,6 +18,24 @@ class AssetLibrary;
 class Haptics;
 class TimelineClipsModel;
 
+// What the panel's drop rules need about one clip, read by TimelineTrackArea.
+struct TimelineClipInfo
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(double start MEMBER start FINAL)
+    Q_PROPERTY(double duration MEMBER duration FINAL)
+    Q_PROPERTY(QString kind MEMBER kind FINAL)
+    Q_PROPERTY(QString adjustmentKind MEMBER adjustmentKind FINAL)
+public:
+    QString id;
+    double start = 0.0;
+    double duration = 0.0;
+    QString kind;
+    QString adjustmentKind;
+    bool operator==(const TimelineClipInfo &) const = default;
+};
+
 // The clips of one track, filtered to those that need a QML overlay right now: the selected ones
 // (trim handles, fade dots, the context menu) and, with a pointer, the one under it (so its trim
 // strips can be approached). Everything else is drawn by TimelineTrackItem alone.
@@ -115,7 +133,7 @@ public:
     // Re-applies the drag at the last pointer position, after the view scrolled under it.
     Q_INVOKABLE void refreshDrag();
     // What the panel's drop rules need about a clip: id, start, duration, kind.
-    Q_INVOKABLE QVariantMap clipInfo(int index) const;
+    Q_INVOKABLE TimelineClipInfo clipInfo(int index) const;
 
     // Exposes the drawn clips to assistive technology as children of the track item.
     static void installAccessibility();

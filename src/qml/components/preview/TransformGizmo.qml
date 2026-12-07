@@ -38,7 +38,7 @@ Item {
     property string axisLock: ""
     property bool lockPlane: false
     property bool lockFlip: false
-    readonly property var guides: dragging !== "" && axisLock !== ""
+    readonly property list<gizmoLockGuide> guides: dragging !== "" && axisLock !== ""
         ? EditorState.preview.gizmoLockGuides(startPose || box, sx, dragOptions(undefined), viewport) : []
 
     signal dragStarted(bool touch)
@@ -98,15 +98,14 @@ Item {
 
     function dragOptions(typed) {
         const base = EditorState.preview.gizmoOrientation
-        const options = {
+        return {
             snap: snapOn || (heldModifiers & Qt.ControlModifier) !== 0,
             axis: axisLock,
             plane: lockPlane,
-            orientation: lockFlip ? (base === "local" ? "world" : "local") : ""
+            orientation: lockFlip ? (base === "local" ? "world" : "local") : "",
+            hasTyped: typed !== undefined,
+            typed: typed !== undefined ? typed : 0
         }
-        if (typed !== undefined)
-            options.typed = typed
-        return options
     }
 
     function signed(value, digits) {
@@ -114,7 +113,7 @@ Item {
     }
 
     function readout(p) {
-        if (!p || p.amount === undefined)
+        if (!p)
             return ""
         const tool = EditorState.preview.gizmoTool
         const axis = (axisLock !== "" ? axisLock : (dragging === "xy" ? "" : dragging)).toUpperCase()
@@ -205,7 +204,7 @@ Item {
         delegate: Item {
             id: guide
 
-            required property var modelData
+            required property gizmoLockGuide modelData
             readonly property real angle: Math.atan2(modelData.y2 - modelData.y1, modelData.x2 - modelData.x1) * 180 / Math.PI
 
             x: modelData.x1

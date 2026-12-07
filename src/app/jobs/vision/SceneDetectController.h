@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/jobs/vision/SceneValues.h"
 #include "core/project/clip/Clip.h"
 #include "engine/ml/vision/detection/SceneDetect.h"
 
@@ -7,7 +8,7 @@
 #include <QObject>
 #include <QSharedPointer>
 #include <QString>
-#include <QVariantList>
+#include <QVariantMap>
 
 #include <functional>
 
@@ -21,7 +22,7 @@ class SceneDetectController : public QObject
 {
     Q_OBJECT
 
-    Q_PROPERTY(QVariantList list READ list NOTIFY listChanged FINAL)
+    Q_PROPERTY(QList<drift::SceneRow> list READ list NOTIFY listChanged FINAL)
     Q_PROPERTY(QString clipId READ clipId NOTIFY listChanged FINAL)
     // Source file the live analysis describes, so the panel can ask for thumbnails.
     Q_PROPERTY(QString clipPath READ clipPath NOTIFY listChanged FINAL)
@@ -33,7 +34,7 @@ class SceneDetectController : public QObject
 public:
     explicit SceneDetectController(AppController *app, QObject *parent = nullptr);
 
-    QVariantList list() const { return m_scenes; }
+    QList<drift::SceneRow> list() const { return m_scenes; }
     QString clipId() const { return m_sceneClipId; }
     QString clipPath() const { return m_sceneClipPath; }
     int clipRotationCorrection() const { return m_sceneClipRotationCorrection; }
@@ -55,7 +56,7 @@ public:
     // Map a moment in a clip's source to where it lands on the timeline, through trim, speed
     // and reverse.
     static double sourceToTimeline(const drift::Clip &clip, double sourceSeconds);
-    static bool sceneMatches(const QVariantMap &scene, const QString &label, double minScore);
+    static bool sceneMatches(const drift::SceneRow &scene, const QString &label, double minScore);
     // Timeline seconds of every detected boundary inside the clip that was analysed.
     QList<double> cutTimes(double minScore, const QString &label) const;
     // Failure comes back as {error: code, message}; success as {clips, at}.
@@ -101,7 +102,7 @@ private:
     AppController *m_app = nullptr;
     // Only one clip's analysis is live at a time — the panel shows the
     // selected clip — so this needs no cache of its own beyond the on-disk one.
-    QVariantList m_scenes;
+    QList<drift::SceneRow> m_scenes;
     QString m_sceneClipId;
     QString m_sceneClipPath;
     int m_sceneClipRotationCorrection = 0;

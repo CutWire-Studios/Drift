@@ -40,7 +40,7 @@ Item {
     // selected subtitle clip's start/duration (resizing subtitles must not stretch it).
     // Computed in C++: reading EditorState.tracks here made Qt deep-convert every clip map in
     // the project into JS on every edit, to arrive at two numbers.
-    readonly property var mediaWaveformRange: {
+    readonly property mediaExtent mediaWaveformRange: {
         void EditorState.tracksRevision
         return EditorState.mediaExtentSeconds()
     }

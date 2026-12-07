@@ -22,7 +22,7 @@ Item {
     readonly property string clipKind: hasSelection ? (clipData.kind || "") : ""
     // Depend on clipDataRevision the same way clipData does: the Repeater is keyed on
     // selectedEffects.length, so a same-length param edit would otherwise leave stale delegates.
-    readonly property var selectedEffects: {
+    readonly property list<effectView> selectedEffects: {
         void clipDataRevision
         return EditorState.selectedClipEffects
     }
@@ -55,7 +55,7 @@ Item {
                                             effectIndex, false)
     }
 
-    // Hue params (effectToMap's `hue` flag) are degrees on the keyframe stack but are picked as a
+    // Hue params (effectToView's `hue` flag) are degrees on the keyframe stack but are picked as a
     // colour. Only the hue survives the round trip: saturation and brightness are the shader's
     // business (chroma key's Tolerance), so the swatch always shows the pure, fully saturated hue.
     function hueToHex(hue) {
@@ -117,7 +117,7 @@ Item {
         }
 
         // Integer models keep delegates alive across preview ticks that rebuild
-        // selectedClipEffects as a fresh QVariantList (same as AudioEffectsInspector).
+        // selectedClipEffects as a fresh list (same as AudioEffectsInspector).
         SearchAnchor {
             searchId: "effects-settings"
             title: qsTr("Effect settings")
@@ -128,9 +128,9 @@ Item {
             delegate: Column {
                 id: effectCard
                 required property int index
-                readonly property var effectData: root.selectedEffects[index] || ({})
-                readonly property var effectParams: effectData.params || []
-                readonly property bool effectEnabled: effectData.enabled !== false
+                readonly property effectView effectData: root.selectedEffects[index]
+                readonly property list<effectParamRow> effectParams: effectData.params
+                readonly property bool effectEnabled: effectData.enabled
                 width: root.width
                 spacing: 6
 
@@ -210,7 +210,7 @@ Item {
                         delegate: Column {
                             id: paramRow
                             required property int index
-                            readonly property var paramData: effectCard.effectParams[index] || ({})
+                            readonly property effectParamRow paramData: effectCard.effectParams[index]
                             width: root.width
                             spacing: 4
                             // Out of the layout entirely when folded away, or the outer column
@@ -221,10 +221,9 @@ Item {
                             // Folding for packages that declare "group" on their parameters (the
                             // relight effect's four lights): the group's first row carries the
                             // header, and every row of a closed group collapses to nothing.
-                            readonly property string group: paramData.group || ""
+                            readonly property string group: paramData.group
                             readonly property bool groupStart: group !== ""
-                                && (index === 0
-                                    || ((effectCard.effectParams[index - 1] || {}).group || "") !== group)
+                                && (index === 0 || effectCard.effectParams[index - 1].group !== group)
                             readonly property bool groupOpen: effectCard.isGroupOpen(group)
 
                             EffectsParamGroupHeader {
@@ -310,17 +309,16 @@ Item {
                                         label: paramRow.paramData.label,
                                         def: paramRow.paramData.value,
                                         decimals: paramRow.paramData.type === "int" ? 0
-                                                  : (paramRow.paramData.step || 0) >= 1 ? 0
+                                                  : paramRow.paramData.step >= 1 ? 0
                                                   : Math.abs(paramRow.paramData.max
                                                              - paramRow.paramData.min) >= 10 ? 1 : 2
                                     })
-                                    keyframeList: (paramRow.paramData.keyframes
-                                                   && paramRow.paramData.keyframes.points) || []
+                                    keyframeList: paramRow.paramData.keyframes.points
                                     useSlider: true
                                     editableWhilePlaying: true
                                     sliderFrom: paramRow.paramData.min
                                     sliderTo: paramRow.paramData.max
-                                    sliderStep: paramRow.paramData.step || 0
+                                    sliderStep: paramRow.paramData.step
                                     sliderGradient: root.trackGradient(paramRow.paramData.track)
                                 }
                             }

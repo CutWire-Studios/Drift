@@ -55,7 +55,7 @@ QuickSetupPage {
                     id: card
 
                     required property var modelData
-                    readonly property var swatch: {
+                    readonly property themePreviewColors swatch: {
                         const _variant = ThemeManager.effectiveVariant
                         return ThemeManager.previewColors(modelData.id)
                     }

@@ -13,6 +13,73 @@
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
+// The stored JSON of each channel's curve; an empty string is the identity curve. A channel
+// outside the current mode is simply unused.
+struct CurveChannels
+{
+    Q_GADGET
+    Q_PROPERTY(QString master MEMBER master FINAL)
+    Q_PROPERTY(QString r MEMBER r FINAL)
+    Q_PROPERTY(QString g MEMBER g FINAL)
+    Q_PROPERTY(QString b MEMBER b FINAL)
+    Q_PROPERTY(QString hue MEMBER hue FINAL)
+    Q_PROPERTY(QString sat MEMBER sat FINAL)
+    Q_PROPERTY(QString lum MEMBER lum FINAL)
+public:
+    QString master;
+    QString r;
+    QString g;
+    QString b;
+    QString hue;
+    QString sat;
+    QString lum;
+    Q_INVOKABLE QString json(const QString &channel) const
+    {
+        if (channel == QLatin1String("master")) return master;
+        if (channel == QLatin1String("r")) return r;
+        if (channel == QLatin1String("g")) return g;
+        if (channel == QLatin1String("b")) return b;
+        if (channel == QLatin1String("hue")) return hue;
+        if (channel == QLatin1String("sat")) return sat;
+        if (channel == QLatin1String("lum")) return lum;
+        return {};
+    }
+    bool operator==(const CurveChannels &) const = default;
+};
+
+// The swatch colour of each channel's curve and handles.
+struct CurveChannelColors
+{
+    Q_GADGET
+    Q_PROPERTY(QColor master MEMBER master FINAL)
+    Q_PROPERTY(QColor r MEMBER r FINAL)
+    Q_PROPERTY(QColor g MEMBER g FINAL)
+    Q_PROPERTY(QColor b MEMBER b FINAL)
+    Q_PROPERTY(QColor hue MEMBER hue FINAL)
+    Q_PROPERTY(QColor sat MEMBER sat FINAL)
+    Q_PROPERTY(QColor lum MEMBER lum FINAL)
+public:
+    QColor master;
+    QColor r;
+    QColor g;
+    QColor b;
+    QColor hue;
+    QColor sat;
+    QColor lum;
+    Q_INVOKABLE QColor colorOf(const QString &channel) const
+    {
+        if (channel == QLatin1String("master")) return master;
+        if (channel == QLatin1String("r")) return r;
+        if (channel == QLatin1String("g")) return g;
+        if (channel == QLatin1String("b")) return b;
+        if (channel == QLatin1String("hue")) return hue;
+        if (channel == QLatin1String("sat")) return sat;
+        if (channel == QLatin1String("lum")) return lum;
+        return {};
+    }
+    bool operator==(const CurveChannelColors &) const = default;
+};
+
 // The curve editor's plot: grid, every channel's curve and the selected channel's handles, drawn from
 // the same evaluator the grade bakes (so a hue curve wraps at red and per-point eases show). The
 // interaction is CurveGraphModel's: click adds, drag moves, a drag off the plot deletes on release
@@ -24,10 +91,10 @@ class CurvePlot : public QQuickPaintedItem
     Q_OBJECT
     QML_ELEMENT
 
-    Q_PROPERTY(QVariantMap curves READ curves WRITE setCurves NOTIFY curvesChanged FINAL)
+    Q_PROPERTY(CurveChannels curves READ curves WRITE setCurves NOTIFY curvesChanged FINAL)
     Q_PROPERTY(QString channel READ channel WRITE setChannel NOTIFY channelChanged FINAL)
     Q_PROPERTY(bool hueMode READ hueMode WRITE setHueMode NOTIFY hueModeChanged FINAL)
-    Q_PROPERTY(QVariantMap channelColors MEMBER m_channelColors NOTIFY styleChanged FINAL)
+    Q_PROPERTY(CurveChannelColors channelColors MEMBER m_channelColors NOTIFY styleChanged FINAL)
     Q_PROPERTY(QColor gridColor MEMBER m_gridColor NOTIFY styleChanged FINAL)
     Q_PROPERTY(qreal gridOpacity MEMBER m_gridOpacity NOTIFY styleChanged FINAL)
     Q_PROPERTY(qreal gridLineWidth MEMBER m_gridLineWidth NOTIFY styleChanged FINAL)
@@ -51,8 +118,8 @@ class CurvePlot : public QQuickPaintedItem
 public:
     explicit CurvePlot(QQuickItem *parent = nullptr);
 
-    QVariantMap curves() const { return m_curves; }
-    void setCurves(const QVariantMap &curves);
+    CurveChannels curves() const { return m_curves; }
+    void setCurves(const CurveChannels &curves);
     QString channel() const { return m_channel; }
     void setChannel(const QString &channel);
     bool hueMode() const { return m_hue; }
@@ -116,7 +183,7 @@ private:
     bool recentlyAdded(int idx) const;
     static int deviceOf(const QMouseEvent *event);
 
-    QVariantMap m_curves;
+    CurveChannels m_curves;
     QString m_channel = QStringLiteral("master");
     bool m_hue = false;
     QHash<QString, Parsed> m_parsed;
@@ -128,7 +195,7 @@ private:
     QPointF m_lastPos;
     int m_pressDevice = 0;
 
-    QVariantMap m_channelColors;
+    CurveChannelColors m_channelColors;
     QColor m_gridColor;
     qreal m_gridOpacity = 1;
     qreal m_gridLineWidth = 1;

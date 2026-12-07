@@ -15,7 +15,6 @@
 #include "engine/encode/proxies/ReverseProxyCache.h"
 
 #include <QSettings>
-#include <QVariantMap>
 
 #ifdef Q_OS_ANDROID
 #include <QCoreApplication>
@@ -545,25 +544,19 @@ QString PlaybackEngine::decodeMode() const
     return m_decodeMode;
 }
 
-QVariantList PlaybackEngine::decodeModes() const
+QList<drift::DecodeModeOption> PlaybackEngine::decodeModes() const
 {
-    QVariantList modes;
-    auto append = [&modes](const QString &id, const QString &label, bool warn = false,
-                           const QString &note = {}) {
-        modes.append(QVariantMap{{QStringLiteral("id"), id},
-                                 {QStringLiteral("label"), label},
-                                 {QStringLiteral("warn"), warn},
-                                 {QStringLiteral("note"), note}});
-    };
-    append(QStringLiteral("auto"), tr("Auto"));
-    append(QStringLiteral("software"), tr("Software"));
+    QList<drift::DecodeModeOption> modes;
+    modes.append({.id = QStringLiteral("auto"), .label = tr("Auto")});
+    modes.append({.id = QStringLiteral("software"), .label = tr("Software")});
     // Only backends whose device opens here, so every listed choice is one that runs.
     for (const drift::hwaccel::Backend backend : drift::hwaccel::availableDecodeBackends()) {
         const drift::hwaccel::RenderMatchInfo match = drift::hwaccel::describeRenderMatch(backend);
         const bool warn = match.match == drift::hwaccel::RenderMatch::Mismatch;
-        append(kHwPrefix + drift::hwaccel::id(backend),
-               tr("Hardware (%1)").arg(QString::fromLatin1(drift::hwaccel::name(backend))), warn,
-               warn ? offGpuDecodeNote(backend, match) : QString());
+        modes.append({.id = kHwPrefix + drift::hwaccel::id(backend),
+                      .label = tr("Hardware (%1)").arg(QString::fromLatin1(drift::hwaccel::name(backend))),
+                      .warn = warn,
+                      .note = warn ? offGpuDecodeNote(backend, match) : QString()});
     }
     return modes;
 }

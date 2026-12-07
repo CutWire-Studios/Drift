@@ -125,6 +125,15 @@ bool paramModified(const drift::EffectParamSpec &spec, const QVariant &value)
 }
 
 // The groups holding a param off its default, and the HSL bands ("Red", "Orange", ...) among them.
+// A param map as the keyed entries ColorTarget::param looks up.
+QList<KeyValueEntry> keyValuesOf(const QVariantMap &values)
+{
+    QList<KeyValueEntry> out;
+    for (auto it = values.cbegin(); it != values.cend(); ++it)
+        out.append({it.key(), it.value()});
+    return out;
+}
+
 void modifiedOf(const EffectPresetEntry &def, const QVariantMap &params, QStringList *groups, QStringList *hslBands)
 {
     for (const drift::EffectParamSpec &spec : def.meta.parameters) {
@@ -234,7 +243,7 @@ QString ColorController::hostIdFor(const QString &clipId) const
     return host ? host->id : QString();
 }
 
-QVariantMap ColorController::buildTarget() const
+ColorTarget ColorController::buildTarget() const
 {
     int t = -1;
     int c = -1;
@@ -251,51 +260,44 @@ QVariantMap ColorController::buildTarget() const
     if (source && !standalone)
         timelineGrade = standaloneGradeOverlapping(m_app->m_project, source->timelineStart, source->timelineEnd());
 
-    QVariantMap out;
-    out.insert(QStringLiteral("hasTarget"), gradable);
-    out.insert(QStringLiteral("selectionCount"), m_app->selectionCount());
-    out.insert(QStringLiteral("canApplyToAll"), gradable && !standalone);
-    out.insert(QStringLiteral("timelineGradeId"), timelineGrade ? timelineGrade->id : QString());
-    out.insert(QStringLiteral("timelineGradeName"), timelineGrade ? timelineGrade->name : QString());
-    out.insert(QStringLiteral("gradeEnabled"), grade ? grade->enabled : true);
-    out.insert(QStringLiteral("label"), source ? source->name : QString());
-    out.insert(QStringLiteral("sourceClipId"), m_sourceClipId);
-    out.insert(QStringLiteral("hasGrade"), grade != nullptr);
-    out.insert(QStringLiteral("gradeIndex"), gradeIndex);
+    ColorTarget out;
+    out.hasTarget = gradable;
+    out.selectionCount = m_app->selectionCount();
+    out.canApplyToAll = gradable && !standalone;
+    out.timelineGradeId = timelineGrade ? timelineGrade->id : QString();
+    out.timelineGradeName = timelineGrade ? timelineGrade->name : QString();
+    out.gradeEnabled = grade ? grade->enabled : true;
+    out.label = source ? source->name : QString();
+    out.sourceClipId = m_sourceClipId;
+    out.hasGrade = grade != nullptr;
+    out.gradeIndex = gradeIndex;
     if (const EffectPresetEntry *def = effectDefForId(kGradeId)) {
         const QVariantMap params = paramValuesOf(grade, *def, relUs);
-        out.insert(QStringLiteral("params"), params);
-        out.insert(QStringLiteral("animatedKeys"), animatedKeysOf(grade, *def));
-        QStringList modifiedGroups;
-        QStringList modifiedHslBands;
-        modifiedOf(*def, params, &modifiedGroups, &modifiedHslBands);
-        out.insert(QStringLiteral("modifiedGroups"), modifiedGroups);
-        out.insert(QStringLiteral("modifiedHslBands"), modifiedHslBands);
+        out.params = keyValuesOf(params);
+        out.animatedKeys = animatedKeysOf(grade, *def);
+        modifiedOf(*def, params, &out.modifiedGroups, &out.modifiedHslBands);
         const QString lookId = params.value(QStringLiteral("look")).toString();
         const std::optional<drift::LookEntry> look = lookId.isEmpty() ? std::nullopt : drift::lookForId(lookId);
-        out.insert(QStringLiteral("lookMissing"), !lookId.isEmpty() && !look);
-        out.insert(QStringLiteral("lookLabel"), lookId.isEmpty() ? tr("None")
-                                                : look ? look->label : tr("Missing LUT"));
+        out.lookMissing = !lookId.isEmpty() && !look;
+        out.lookLabel = lookId.isEmpty() ? tr("None") : look ? look->label : tr("Missing LUT");
     }
 
-    QVariantList finishing;
     for (const QString &id : kFinishingIds) {
         const EffectPresetEntry *def = effectDefForId(id);
         if (!def)
             continue;
         const int index = effectIndexOf(host, id);
         const drift::Effect *effect = index >= 0 ? &host->effects.at(index) : nullptr;
-        QVariantMap entry;
-        entry.insert(QStringLiteral("id"), id);
-        entry.insert(QStringLiteral("label"), def->meta.displayName);
-        entry.insert(QStringLiteral("present"), effect != nullptr);
-        entry.insert(QStringLiteral("index"), index);
-        entry.insert(QStringLiteral("enabled"), effect ? effect->enabled : false);
-        entry.insert(QStringLiteral("params"), paramValuesOf(effect, *def, relUs));
-        entry.insert(QStringLiteral("animatedKeys"), animatedKeysOf(effect, *def));
-        finishing.append(entry);
+        ColorTargetFinishing entry;
+        entry.id = id;
+        entry.label = def->meta.displayName;
+        entry.present = effect != nullptr;
+        entry.index = index;
+        entry.enabled = effect ? effect->enabled : false;
+        entry.params = keyValuesOf(paramValuesOf(effect, *def, relUs));
+        entry.animatedKeys = animatedKeysOf(effect, *def);
+        out.finishing.append(entry);
     }
-    out.insert(QStringLiteral("finishing"), finishing);
     return out;
 }
 
@@ -311,17 +313,17 @@ void ColorController::refreshTarget()
     m_sourceClipId = selected;
 
     publishTarget();
-    warmLook(m_target.value(QStringLiteral("params")).toMap().value(QStringLiteral("look")).toString());
+    warmLook(m_target.param(QStringLiteral("look")).toString());
     applyBypass();
     requestThumbnails();
 }
 
 void ColorController::publishTarget()
 {
-    QVariantMap next = buildTarget();
-    bool animated = !next.value(QStringLiteral("animatedKeys")).toStringList().isEmpty();
-    for (const QVariant &entry : next.value(QStringLiteral("finishing")).toList())
-        animated = animated || !entry.toMap().value(QStringLiteral("animatedKeys")).toStringList().isEmpty();
+    ColorTarget next = buildTarget();
+    bool animated = !next.animatedKeys.isEmpty();
+    for (const ColorTargetFinishing &entry : next.finishing)
+        animated = animated || !entry.animatedKeys.isEmpty();
     m_targetAnimated = animated;
     if (next != m_target) {
         m_target = next;
@@ -331,17 +333,10 @@ void ColorController::publishTarget()
 
 void ColorController::rebuildLooks()
 {
-    QVariantList list;
-    list.append(QVariantMap{{QStringLiteral("id"), QString()},
-                            {QStringLiteral("label"), tr("None")},
-                            {QStringLiteral("category"), QString()},
-                            {QStringLiteral("userInstalled"), false}});
-    for (const drift::LookEntry &look : drift::lookCatalog()) {
-        list.append(QVariantMap{{QStringLiteral("id"), look.id},
-                                {QStringLiteral("label"), look.label},
-                                {QStringLiteral("category"), look.category},
-                                {QStringLiteral("userInstalled"), look.userInstalled}});
-    }
+    QList<ColorLookEntry> list;
+    list.append({QString(), tr("None"), QString(), false});
+    for (const drift::LookEntry &look : drift::lookCatalog())
+        list.append({look.id, look.label, look.category, look.userInstalled});
     m_looks = list;
     emit looksChanged();
     publishTarget();
@@ -677,31 +672,26 @@ void ColorController::refreshForKind(const QString &kind)
 
 // ---- Finishing ---------------------------------------------------------------------------
 
-QVariantList ColorController::finishingCatalog() const
+QList<ColorFinishingEntry> ColorController::finishingCatalog() const
 {
-    QVariantList list;
+    QList<ColorFinishingEntry> list;
     for (const QString &id : kFinishingIds) {
         if (const EffectPresetEntry *def = effectDefForId(id))
-            list.append(QVariantMap{{QStringLiteral("id"), id}, {QStringLiteral("label"), def->meta.displayName}});
+            list.append({id, def->meta.displayName});
     }
     return list;
 }
 
-QVariantList ColorController::finishingParamSpecs(const QString &id) const
+QList<ColorFinishingParam> ColorController::finishingParamSpecs(const QString &id) const
 {
-    QVariantList list;
+    QList<ColorFinishingParam> list;
     const EffectPresetEntry *def = kFinishingIds.contains(id) ? effectDefForId(id) : nullptr;
     if (!def)
         return list;
     for (const drift::EffectParamSpec &spec : def->meta.parameters) {
-        list.append(QVariantMap{{QStringLiteral("key"), spec.key},
-                                {QStringLiteral("label"), spec.label},
-                                {QStringLiteral("type"), spec.typeName()},
-                                {QStringLiteral("min"), spec.min},
-                                {QStringLiteral("max"), spec.max},
-                                {QStringLiteral("default"), spec.isColor() ? QVariant(spec.defaultColorHex) : spec.defaultVariant()},
-                                {QStringLiteral("step"), spec.step},
-                                {QStringLiteral("group"), spec.group}});
+        list.append({spec.key, spec.label, spec.typeName(), spec.min, spec.max,
+                     spec.isColor() ? QVariant(spec.defaultColorHex) : spec.defaultVariant(), spec.step,
+                     spec.group});
     }
     return list;
 }
@@ -872,7 +862,7 @@ void ColorController::selectTimelineGrade()
 {
     int t = -1;
     int c = -1;
-    if (locate(m_target.value(QStringLiteral("timelineGradeId")).toString(), &t, &c))
+    if (locate(m_target.timelineGradeId, &t, &c))
         m_app->selectClip(t, c);
 }
 

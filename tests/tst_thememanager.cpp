@@ -221,12 +221,11 @@ void ThemeManagerTest::graphiteAndFrostAreBuiltins()
     QCOMPARE(available.count(QStringLiteral("graphite")), 1);
 
     QStringList builtInIds;
-    for (const QVariant &row : manager.themes()) {
-        const QVariantMap map = row.toMap();
-        if (map.value(QStringLiteral("builtIn")).toBool())
-            builtInIds.append(map.value(QStringLiteral("id")).toString());
+    for (const ThemePickerEntry &row : manager.themes()) {
+        if (row.builtIn)
+            builtInIds.append(row.id);
         else
-            QVERIFY(map.value(QStringLiteral("id")).toString() != QLatin1String("graphite"));
+            QVERIFY(row.id != QLatin1String("graphite"));
     }
     QCOMPARE(builtInIds, (QStringList{QStringLiteral("dark"), QStringLiteral("light"),
                                       QStringLiteral("graphite"), QStringLiteral("frost")}));
@@ -540,6 +539,15 @@ void compareTypedGroup(const QObject *typed, const QQmlPropertyMap *map, const Q
         if (!expected.isValid() || untyped.contains(where))
             continue;
         const QVariant actual = typed->property(key.toLatin1().constData());
+        // A colour token whose key is a C++ keyword has no property, only colorFor().
+        if (!actual.isValid() && typed->metaObject()->indexOfMethod("colorFor(QString,QColor)") >= 0) {
+            QColor color;
+            QVERIFY(QMetaObject::invokeMethod(const_cast<QObject *>(typed), "colorFor", Q_RETURN_ARG(QColor, color),
+                                              Q_ARG(QString, key), Q_ARG(QColor, QColor())));
+            QVERIFY2(color.isValid(), qPrintable(where + QStringLiteral(" has no typed property")));
+            QCOMPARE(color, expected.value<QColor>());
+            continue;
+        }
         QVERIFY2(actual.isValid(), qPrintable(where + QStringLiteral(" has no typed property")));
         if (auto *childMap = qobject_cast<QQmlPropertyMap *>(expected.value<QObject *>())) {
             const QObject *childTyped = actual.value<QObject *>();
@@ -549,12 +557,18 @@ void compareTypedGroup(const QObject *typed, const QQmlPropertyMap *map, const Q
                 return;
             continue;
         }
-        if (actual.typeId() == QMetaType::QColor)
+        if (actual.typeId() == QMetaType::QColor) {
             QCOMPARE(actual.value<QColor>(), expected.value<QColor>());
-        else if (actual.typeId() == QMetaType::QReal)
+        } else if (actual.metaType() == QMetaType::fromType<QList<QColor>>()) {
+            QList<QColor> colors;
+            for (const QVariant &item : expected.toList())
+                colors.append(item.value<QColor>());
+            QCOMPARE(actual.value<QList<QColor>>(), colors);
+        } else if (actual.typeId() == QMetaType::QReal) {
             QCOMPARE(actual.toReal(), expected.toReal());
-        else
+        } else {
             QCOMPARE(actual, expected);
+        }
     }
 }
 } // namespace
@@ -892,15 +906,14 @@ void ThemeManagerTest::dualVariantFollowsToggle()
     QVERIFY(!manager.appearanceFollowsTheme());
     QCOMPARE(manager.effectiveVariant(), QStringLiteral("dark"));
     QCOMPARE(tokenColor(manager, "semantic.surface.app"), QColor(QStringLiteral("#111111")));
-    const QVariantMap themes = [&]() {
-        for (const QVariant &row : manager.themes()) {
-            const QVariantMap map = row.toMap();
-            if (map.value(QStringLiteral("id")).toString() == QLatin1String("dual"))
-                return map;
+    const ThemePickerEntry dual = [&]() {
+        for (const ThemePickerEntry &row : manager.themes()) {
+            if (row.id == QLatin1String("dual"))
+                return row;
         }
-        return QVariantMap{};
+        return ThemePickerEntry{};
     }();
-    QCOMPARE(themes.value(QStringLiteral("hasVariants")).toBool(), true);
+    QCOMPARE(dual.hasVariants, true);
 
     manager.setVariant(QStringLiteral("light"));
     QCOMPARE(manager.selection(), QStringLiteral("dual"));

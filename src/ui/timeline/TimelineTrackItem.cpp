@@ -494,7 +494,7 @@ QHash<int, QByteArray> ActiveClipsModel::roleNames() const
 bool ActiveClipsModel::filterAcceptsRow(int sourceRow, const QModelIndex &sourceParent) const
 {
     const QModelIndex idx = sourceModel()->index(sourceRow, 0, sourceParent);
-    return m_ids.contains(idx.data(TimelineClipsModel::IdRole).toString());
+    return m_ids.contains(idx.data(TimelineClipsModel::ClipIdRole).toString());
 }
 
 void ActiveClipsModel::announceSourceIndexes()
@@ -723,18 +723,12 @@ bool TimelineTrackItem::lifted() const
     return (m_drag.moving || m_drag.armed) && m_drag.touch;
 }
 
-QVariantMap TimelineTrackItem::clipInfo(int index) const
+TimelineClipInfo TimelineTrackItem::clipInfo(int index) const
 {
     if (!m_clips || index < 0 || index >= m_clips->rows().size())
         return {};
     const TimelineClipsModel::Row &row = m_clips->rows().at(index);
-    return {
-        {QStringLiteral("id"), row.id},
-        {QStringLiteral("start"), row.start},
-        {QStringLiteral("duration"), row.duration},
-        {QStringLiteral("kind"), row.kind},
-        {QStringLiteral("adjustmentKind"), row.adjustmentKind},
-    };
+    return {row.id, row.start, row.duration, row.kind, row.adjustmentKind};
 }
 
 void TimelineTrackItem::setLivePreview(const QString &clipId, bool active, double start,
@@ -839,7 +833,7 @@ double TimelineTrackItem::edgeMargin(double clipWidth) const
 {
     if (!m_viewState)
         return 14.0;
-    const TimelineViewState::Style &s = m_viewState->styleValues();
+    const TimelineViewStyle &s = m_viewState->styleValues();
     if (clipWidth < s.clipControlsMinWidth)
         return 0.0;
     return m_viewState->touchMode() ? std::min(s.edgeMarginTouch, clipWidth / 4.0)
@@ -850,14 +844,14 @@ double TimelineTrackItem::hotspotExtra() const
 {
     if (!m_viewState)
         return 10.0;
-    const TimelineViewState::Style &s = m_viewState->styleValues();
+    const TimelineViewStyle &s = m_viewState->styleValues();
     return m_viewState->touchMode() ? s.trimHotspotExtraTouch : s.trimHotspotExtraDesktop;
 }
 
 QRectF TimelineTrackItem::effectiveRect(int index, double *inPoint, double *outPoint) const
 {
     const TimelineClipsModel::Row &row = m_clips->rows().at(index);
-    const TimelineViewState::Style &s = m_viewState->styleValues();
+    const TimelineViewStyle &s = m_viewState->styleValues();
     const double pps = m_viewState->pxPerSecond();
 
     double start = row.start;
@@ -973,7 +967,7 @@ void TimelineTrackItem::build()
         }
         std::sort(spans.begin(), spans.end(),
                   [](const QRectF &a, const QRectF &b) { return a.left() < b.left(); });
-        const TimelineViewState::Style &gapStyle = m_viewState->styleValues();
+        const TimelineViewStyle &gapStyle = m_viewState->styleValues();
         if (!spans.isEmpty() && spans.first().left() >= 8.0) {
             const QRectF lead(0.0, spans.first().top(), spans.first().left(), spans.first().height());
             appendDotGrid(m_under, lead.adjusted(3.0, 3.0, -3.0, -3.0), gapStyle.gapOutline, m_originX,
@@ -1010,7 +1004,7 @@ void TimelineTrackItem::appendClip(int index, const QRectF &baseRect, bool selec
                                    bool lifted)
 {
     const TimelineClipsModel::Row &row = m_clips->rows().at(index);
-    const TimelineViewState::Style &s = m_viewState->styleValues();
+    const TimelineViewStyle &s = m_viewState->styleValues();
     const double pps = m_viewState->pxPerSecond();
     const double ox = m_originX;
 
@@ -1277,8 +1271,8 @@ void TimelineTrackItem::appendClip(int index, const QRectF &baseRect, bool selec
 
     // An adjustment is its stack: one chip per effect it carries, as many as fit, and a "+N" for
     // the rest. Falls through to a plain label when it carries none or the lane is too short.
-    const QVariantList &stack = row.adjustmentKind == QLatin1String("audioEffects") ? row.audioEffects
-                                                                                    : row.effects;
+    const QList<EffectBadge> &stack = row.adjustmentKind == QLatin1String("audioEffects") ? row.audioEffects
+                                                                                          : row.effects;
     const QFont chipFont = labelFont(m_fontFamily, s.fontSizeTiny, true);
     const QFontMetricsF chipMetrics(chipFont);
     const double chipH = std::min(contentRect.height() - 4.0, chipMetrics.height());
@@ -1288,8 +1282,8 @@ void TimelineTrackItem::appendClip(int index, const QRectF &baseRect, bool selec
         const double gap = 3.0;
         const double right = rect.right() - 4.0;
         const double chipTop = contentRect.center().y() - chipH / 2.0;
-        const auto labelOf = [this](const QVariantMap &fx) {
-            const QString label = fx.value(QStringLiteral("label")).toString();
+        const auto labelOf = [this](const EffectBadge &fx) {
+            const QString label = fx.label;
             return label.isEmpty() ? tr("Effect") : label;
         };
         const auto moreLabel = [](qsizetype count) { return QStringLiteral("+%1").arg(count); };
@@ -1299,7 +1293,7 @@ void TimelineTrackItem::appendClip(int index, const QRectF &baseRect, bool selec
             const qsizetype rest = stack.size() - shown - 1;
             const double reserve =
                 rest > 0 ? chipMetrics.horizontalAdvance(moreLabel(rest)) + s.spacingMd + gap : 0.0;
-            const double w = chipMetrics.horizontalAdvance(labelOf(stack.at(shown).toMap())) + s.spacingMd;
+            const double w = chipMetrics.horizontalAdvance(labelOf(stack.at(shown))) + s.spacingMd;
             if (x + w + reserve > right)
                 break;
             x += w + gap;
@@ -1309,9 +1303,9 @@ void TimelineTrackItem::appendClip(int index, const QRectF &baseRect, bool selec
             x = rect.left() + 4.0;
             QStringList hidden;
             for (int i = 0; i < stack.size(); ++i) {
-                const QVariantMap fx = stack.at(i).toMap();
+                const EffectBadge &fx = stack.at(i);
                 const QString label = labelOf(fx);
-                const bool enabled = fx.value(QStringLiteral("enabled"), true).toBool();
+                const bool enabled = fx.enabled;
                 const QString tip = enabled ? label : tr("%1 (off)").arg(label);
                 if (i >= shown) {
                     hidden.append(tip);
@@ -1481,7 +1475,7 @@ void TimelineTrackItem::appendKeyframeMarkers(int index, const QRectF &rect, dou
                                              double keySize, ClipVisual *visual)
 {
     const TimelineClipsModel::Row &row = m_clips->rows().at(index);
-    const TimelineViewState::Style &s = m_viewState->styleValues();
+    const TimelineViewStyle &s = m_viewState->styleValues();
     const double pps = m_viewState->pxPerSecond();
     const double ox = m_originX;
     const double half = keySize / 2.0;
@@ -1530,7 +1524,7 @@ void TimelineTrackItem::buildWaveform(int index, const QRectF &area, double clip
     const TimelineClipsModel::Row &row = m_clips->rows().at(index);
     if (!m_editor || row.path.isEmpty() || area.height() <= 0.0)
         return;
-    const TimelineViewState::Style &s = m_viewState->styleValues();
+    const TimelineViewStyle &s = m_viewState->styleValues();
     const double ox = m_originX;
 
     const timelinelayout::Span span =
@@ -2025,7 +2019,7 @@ void TimelineTrackItem::mousePressEvent(QMouseEvent *event)
 
 void TimelineTrackItem::beginMove()
 {
-    const TimelineViewState::Style &s = m_viewState->styleValues();
+    const TimelineViewStyle &s = m_viewState->styleValues();
     const double pps = m_viewState->pxPerSecond();
     const TimelineClipsModel::Row &row = m_clips->rows().at(m_drag.clipIndex);
 
@@ -2054,7 +2048,7 @@ void TimelineTrackItem::applyDrag(const QPointF &scenePos)
     if (!m_drag.moving)
         return;
 
-    const TimelineViewState::Style &s = m_viewState->styleValues();
+    const TimelineViewStyle &s = m_viewState->styleValues();
     const QPointF delta = pos - m_drag.pressItemPos;
     m_drag.rect.moveLeft(std::max(m_drag.minX, m_drag.pressRect.left() + delta.x()));
     m_drag.rect.moveTop(std::clamp(m_drag.pressRect.top() + delta.y(), m_drag.minY, m_drag.maxY));

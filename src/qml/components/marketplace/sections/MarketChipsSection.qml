@@ -5,16 +5,16 @@ import Drift
 Item {
     id: root
 
-    required property var section
+    required property marketSection section
     required property var host
 
-    readonly property var categories: Marketplace.source((root.section.source || ({})).id || "").categories || []
+    readonly property list<marketCategory> categories: Marketplace.source(root.section.source.id).categories
     readonly property string selected: root.host.categoryFor(root.section.target)
     readonly property string topSelected: selected.split("/")[0]
-    readonly property var subcategories: {
+    readonly property list<marketSubcategory> subcategories: {
         for (let i = 0; i < categories.length; ++i) {
             if (categories[i].id === topSelected)
-                return categories[i].children || []
+                return categories[i].children
         }
         return []
     }
@@ -50,7 +50,7 @@ Item {
                 Repeater {
                     model: root.categories
                     delegate: ThemedChip {
-                        required property var modelData
+                        required property marketCategory modelData
                         required property int index
                         anchors.verticalCenter: parent.verticalCenter
                         text: modelData.label
@@ -83,7 +83,7 @@ Item {
                 Repeater {
                     model: root.subcategories
                     delegate: ThemedChip {
-                        required property var modelData
+                        required property marketSubcategory modelData
                         anchors.verticalCenter: parent.verticalCenter
                         text: modelData.label
                         variant: "secondary"

@@ -5,7 +5,7 @@ import Drift
 Item {
     id: root
 
-    required property var row
+    required property keyframeRow row
     required property int track
     required property int clipIndex
     required property real playhead
@@ -18,13 +18,13 @@ Item {
 
     readonly property real rowHeight: Theme.controlHeightSm + Theme.spacingMd
     readonly property bool isGroup: row.type === "group"
-    readonly property bool empty: row.type === undefined
+    readonly property bool empty: row.type === ""
     readonly property color accent: Theme.keyframeCurveColor(isGroup || empty ? "" : row.keyProp)
     readonly property real halfFrame: {
         void EditorState.tracksRevision
         return 0.5 / Math.max(1, EditorState.projectFile.projectFps())
     }
-    readonly property bool hasKeys: !isGroup && !!row.keys && row.keys.length > 0
+    readonly property bool hasKeys: !isGroup && row.keys.length > 0
     readonly property bool keyHere: {
         void row
         return !isGroup && rowsModel.refsAt(rowIndex, displayPlayhead, halfFrame).length > 0
@@ -154,10 +154,10 @@ Item {
             buttonSize: 20
             iconSize: 14
             glyph: Theme.icons.clock
-            active: !root.empty && !!root.row.animated && !!root.row.enabled
+            active: !root.empty && root.row.animated && root.row.enabled
             enabled: root.hasKeys
             tooltip: !root.hasKeys
-                     ? qsTr("%1 has no keyframes yet").arg(root.row.label ?? "")
+                     ? qsTr("%1 has no keyframes yet").arg(root.row.label)
                      : (root.row.enabled
                         ? qsTr("Stop animating %1 (keys are kept)").arg(root.row.label)
                         : qsTr("Animate %1").arg(root.row.label))
@@ -169,7 +169,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             width: Math.max(24, parent.width - scrubber.width - nav.width - curveCheck.width
                                 - 20 - parent.spacing * 4)
-            text: root.isGroup ? "" : (root.row.label ?? "")
+            text: root.isGroup ? "" : root.row.label
             elide: Text.ElideRight
             color: root.hasKeys && root.row.enabled ? Theme.c.keyframesTreeRow.foreground
                                                     : Theme.c.keyframesTreeRow.foregroundMuted

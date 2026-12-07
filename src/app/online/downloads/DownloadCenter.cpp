@@ -94,50 +94,50 @@ DownloadCenter::Job DownloadCenter::job(const QString &id) const
     return it == m_jobs.constEnd() ? Job() : it->job;
 }
 
-QVariantMap DownloadCenter::jobMap(const QString &id) const
+DownloadJob DownloadCenter::jobView(const QString &id) const
 {
     const auto it = m_jobs.constFind(id);
-    return it == m_jobs.constEnd() ? QVariantMap() : toMap(*it);
+    return it == m_jobs.constEnd() ? DownloadJob() : toView(*it);
 }
 
-QVariantMap DownloadCenter::toMap(const Entry &entry)
+DownloadJob DownloadCenter::toView(const Entry &entry)
 {
     const Job &job = entry.job;
     const bool finished = isFinished(job.status);
-    return {
-        {QStringLiteral("id"), job.id},
-        {QStringLiteral("itemId"), job.id},
-        {QStringLiteral("kind"), job.kind},
-        {QStringLiteral("title"), job.title.isEmpty() ? job.id : job.title},
-        {QStringLiteral("mediaKind"), job.mediaKind},
-        {QStringLiteral("status"), job.status},
-        {QStringLiteral("phase"), job.phase},
-        {QStringLiteral("progress"), job.progress},
-        {QStringLiteral("bytesReceived"), job.bytesReceived},
-        {QStringLiteral("bytesTotal"), job.bytesTotal},
-        {QStringLiteral("speed"), entry.speed},
-        {QStringLiteral("error"), job.error},
-        {QStringLiteral("errorMessage"), job.error},
-        {QStringLiteral("errorCode"), job.errorCode},
-        {QStringLiteral("retryable"), job.retryable && (job.status == QLatin1String("failed") || job.status == QLatin1String("cancelled"))},
-        {QStringLiteral("cancellable"), job.cancellable && !finished},
-        {QStringLiteral("running"), !finished && job.status != QLatin1String("waiting")},
-        {QStringLiteral("finished"), finished},
-        {QStringLiteral("startedAt"), job.startedAt},
-        {QStringLiteral("finishedAt"), job.finishedAt},
-        {QStringLiteral("result"), job.result},
-        {QStringLiteral("filePath"), job.result.value(QStringLiteral("path"))},
-        {QStringLiteral("assetId"), job.result.value(QStringLiteral("assetId"))},
-        {QStringLiteral("destinationDir"), job.result.value(QStringLiteral("destinationDir"))},
-    };
+    DownloadJob view;
+    view.id = job.id;
+    view.itemId = job.id;
+    view.kind = job.kind;
+    view.title = job.title.isEmpty() ? job.id : job.title;
+    view.mediaKind = job.mediaKind;
+    view.status = job.status;
+    view.phase = job.phase;
+    view.progress = job.progress;
+    view.bytesReceived = job.bytesReceived;
+    view.bytesTotal = job.bytesTotal;
+    view.speed = entry.speed;
+    view.error = job.error;
+    view.errorMessage = job.error;
+    view.errorCode = job.errorCode;
+    view.retryable = job.retryable && (job.status == QLatin1String("failed") || job.status == QLatin1String("cancelled"));
+    view.cancellable = job.cancellable && !finished;
+    view.running = !finished && job.status != QLatin1String("waiting");
+    view.finished = finished;
+    view.startedAt = job.startedAt;
+    view.finishedAt = job.finishedAt;
+    view.result = job.result;
+    view.filePath = job.result.value(QStringLiteral("path"));
+    view.assetId = job.result.value(QStringLiteral("assetId"));
+    view.destinationDir = job.result.value(QStringLiteral("destinationDir"));
+    return view;
 }
 
-QVariantList DownloadCenter::jobs() const
+QList<DownloadJob> DownloadCenter::jobs() const
 {
-    QVariantList out;
+    QList<DownloadJob> out;
     out.reserve(m_order.size());
     for (const QString &id : m_order)
-        out.append(toMap(m_jobs.value(id)));
+        out.append(toView(m_jobs.value(id)));
     return out;
 }
 

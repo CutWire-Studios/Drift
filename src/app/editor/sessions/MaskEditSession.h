@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/editor/MaskView.h"
 #include "core/effects/Mask.h"
 #include "core/geom/BezierPath.h"
 #include "core/shapes/ShapeVertex.h"
@@ -9,7 +10,6 @@
 #include <QPointF>
 #include <QRectF>
 #include <QString>
-#include <QVariantList>
 #include <QVector>
 
 class AppController;
@@ -33,7 +33,7 @@ class MaskEditSession : public QObject
     Q_PROPERTY(double snapGuideX READ snapGuideX NOTIFY snapGuidesChanged FINAL)
     Q_PROPERTY(double snapGuideY READ snapGuideY NOTIFY snapGuidesChanged FINAL)
     Q_PROPERTY(QList<QPointF> livePoints READ livePoints NOTIFY liveChanged FINAL)
-    Q_PROPERTY(QVariantList liveVertices READ liveVertices NOTIFY liveChanged FINAL)
+    Q_PROPERTY(QList<drift::MaskVertexView> liveVertices READ liveVertices NOTIFY liveChanged FINAL)
     Q_PROPERTY(QList<int> selectedPoints READ selectedPoints NOTIFY selectionChanged FINAL)
     Q_PROPERTY(QString selectionClipId READ selectionClipId NOTIFY selectionChanged FINAL)
 
@@ -51,7 +51,7 @@ public:
     double snapGuideY() const { return m_snapGuideY; }
     // Anchor positions only; liveVertices carries the handles and tangent mode as well.
     QList<QPointF> livePoints() const;
-    QVariantList liveVertices() const;
+    QList<drift::MaskVertexView> liveVertices() const;
     QList<int> selectedPoints() const { return m_selected; }
     QString selectionClipId() const { return m_selClipId; }
 

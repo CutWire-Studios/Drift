@@ -1345,6 +1345,7 @@ endif()
 
 add_library(driftsurfaces STATIC
     src/app/surfaces/ControlSurfaceManager.h
+    src/app/surfaces/SurfaceGadgets.h
     src/app/surfaces/ControlSurfaceManager.cpp
     src/app/surfaces/FaderScale.h
     src/app/surfaces/SurfaceTargets.h
@@ -1394,6 +1395,7 @@ target_include_directories(driftapp PUBLIC src)
 # src/app/QmlForeignTypes.h, src/app/QmlValueTypes.h and src/ui/qmltypes/CoreValueTypes.h.
 qt_extract_metatypes(driftcore)
 qt_extract_metatypes(driftsurfaces)
+qt_extract_metatypes(driftengine)
 qt_extract_metatypes(driftapp)
 target_link_libraries(driftapp PUBLIC
     Qt6::Quick
@@ -1452,6 +1454,7 @@ qt_add_executable(drift
     src/app/jobs/vision/SegmentationPlan.h
     src/app/mcp/McpDetail.h
     src/app/editor/AppControllerDetail.h
+    src/app/editor/MaskView.h
     src/app/editor/EditorState.h
     src/app/editor/LayoutStore.h
     src/app/editor/LayoutStore.cpp
@@ -1460,6 +1463,7 @@ qt_add_executable(drift
     src/app/editor/SearchIndex.h
     src/app/editor/SearchIndex.cpp
     src/app/platform/FileDialogs.h
+    src/app/platform/LaunchIntent.h
     src/app/platform/FileDialogs.cpp
     src/app/platform/CrashHandler.h
     src/app/crash/CrashBundle.h
@@ -1551,6 +1555,8 @@ target_sources(driftapp PRIVATE
     src/app/online/CloudProviders.cpp
     src/app/online/marketplace/MarketplaceManifest.h
     src/app/online/marketplace/MarketplaceManifest.cpp
+    src/app/online/marketplace/MarketItem.h
+    src/app/online/marketplace/MarketItem.cpp
     src/app/online/marketplace/MarketInstall.h
     src/app/online/marketplace/MarketInstall.cpp
     src/app/online/marketplace/StockInstaller.h
@@ -1566,7 +1572,16 @@ target_sources(driftapp PRIVATE
     src/app/online/assets/SfxLibrary.h
     src/app/online/assets/SfxLibrary.cpp
     src/app/editor/AppController.h
+    src/app/editor/GuideViews.h
+    src/app/editor/EffectCatalogViews.h
+    src/app/editor/EffectViews.h
+    src/app/editor/TimelineViews.h
+    src/app/editor/AssetDropViews.h
+    src/app/editor/WaveformChannelPeaks.h
     src/app/editor/AppController.cpp
+    src/app/editor/TextCatalogViews.h
+    src/app/editor/TextStyleViews.h
+    src/app/editor/CameraState.h
     src/app/editor/appcontroller/AppControllerInternal.h
     src/app/editor/appcontroller/AppControllerClipModel.cpp
     src/app/editor/appcontroller/AppControllerInternal.cpp
@@ -1590,10 +1605,13 @@ target_sources(driftapp PRIVATE
     src/app/editor/appcontroller/AppControllerProject.cpp
     src/app/editor/appcontroller/AppControllerTextLayers.cpp
     src/app/mcp/AgentImageLog.h
+    src/app/mcp/ToolLogEntry.h
+    src/app/mcp/AudioResultViews.h
     src/app/mcp/AgentImageLog.cpp
     src/app/mcp/McpController.h
     src/app/mcp/McpController.cpp
     src/app/editor/PreferencesController.h
+    src/app/editor/LoudnessOutcome.h
     src/app/editor/PreferencesController.cpp
     src/app/GraphicsApiChoice.h
     src/app/GraphicsApiChoice.cpp
@@ -1611,6 +1629,8 @@ target_sources(driftapp PRIVATE
     src/app/editor/sessions/CurveEditorController.cpp
     src/app/editor/sessions/KeyframeController.h
     src/app/editor/sessions/KeyframeController.cpp
+    src/app/editor/sessions/KeyframePointView.h
+    src/app/editor/sessions/KeyframeViews.h
     src/app/editor/sessions/KeyframeRows.h
     src/app/editor/sessions/KeyframeRows.cpp
     src/app/editor/sessions/KeyframeRowsModel.h
@@ -1648,17 +1668,20 @@ target_sources(driftapp PRIVATE
     src/app/jobs/vision/SegmentationController.cpp
     src/app/jobs/vision/SceneDetectController.h
     src/app/jobs/vision/SceneDetectController.cpp
+    src/app/jobs/vision/SceneValues.h
     src/app/jobs/vision/DepthController.h
     src/app/jobs/vision/DepthController.cpp
     src/app/jobs/render/BakeController.h
     src/app/jobs/render/BakeController.cpp
     src/app/jobs/render/BakeFingerprint.h
+    src/app/jobs/render/BakeValues.h
     src/app/jobs/render/BakeFingerprint.cpp
     src/app/jobs/capture/CaptureController.h
     src/app/jobs/capture/CaptureController.cpp
     src/app/jobs/audio/DenoiseController.h
     src/app/jobs/audio/DenoiseController.cpp
     src/app/jobs/audio/AudioAlignController.h
+    src/app/jobs/audio/DuckValues.h
     src/app/jobs/audio/AudioAlignController.cpp
     src/app/jobs/vision/RestoreController.h
     src/app/jobs/vision/RestoreController.cpp
@@ -1668,6 +1691,7 @@ target_sources(driftapp PRIVATE
     src/app/jobs/vision/StabilizeController.cpp
     src/app/jobs/vision/TrackingController.h
     src/app/jobs/vision/TrackingController.cpp
+    src/app/jobs/vision/TrackingValues.h
     src/app/jobs/vision/TrackerListModel.h
     src/app/jobs/vision/TrackerListModel.cpp
     src/app/bin/MediaBinController.h
@@ -1680,6 +1704,9 @@ target_sources(driftapp PRIVATE
     src/app/jobs/audio/VoiceLibrary.cpp
     src/app/bin/AssetLibrary.h
     src/app/bin/AssetLibrary.cpp
+    src/app/bin/AssetView.h
+    src/app/bin/ImageSequenceView.h
+    src/app/bin/MediaBinHealth.h
     src/app/bin/BinFolderListModel.h
     src/app/bin/BinFolderListModel.cpp
     src/app/editor/TimelineClipsModel.h
@@ -1702,6 +1729,7 @@ target_sources(driftapp PRIVATE
     src/playback/stats/PerfLog.cpp
     src/ui/preview/Outliner3dModel.h
     src/ui/preview/Outliner3dModel.cpp
+    src/ui/preview/PreviewBox.h
     src/ui/preview/PreviewController.h
     src/ui/preview/PreviewController.cpp
     src/ui/timeline/ClipThumbnailStore.h
@@ -1749,6 +1777,13 @@ target_sources(driftapp PRIVATE
     src/app/mcp/GadgetJson.h
     src/app/mcp/GadgetJson.cpp
     src/app/qmldata/KeyValueEntry.h
+    src/app/qmldata/EasingViews.h
+    src/app/qmldata/KeyframePropDef.h
+    src/app/editor/CatalogViews.h
+    src/app/editor/GraphicClipViews.h
+    src/app/editor/ClipRefView.h
+    src/app/editor/ExportGadgets.h
+    src/app/editor/AudioDeviceGadgets.h
     src/app/forge/PackageInstaller.h
     src/app/forge/PackageInstaller.cpp
     src/app/forge/ForgeDraft.h
@@ -2149,6 +2184,7 @@ qt_add_qml_module(drift
         src/ui/nodes/EdgeListModel.cpp
         src/ui/nodes/NodeGraphController.h
         src/ui/nodes/NodeGraphController.cpp
+        src/app/forge/ForgeViews.h
         src/app/forge/ForgeGraphMapping.h
         src/app/forge/ForgeGraphMapping.cpp
         src/app/forge/ForgeController.h

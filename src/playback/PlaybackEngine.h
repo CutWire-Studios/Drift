@@ -21,6 +21,23 @@
 namespace drift {
 class BakeIndex;
 class BakeReaderPool;
+
+// One row of the preview decoder picker. `warn` marks a backend that decodes on a GPU other than
+// the one drawing, and `note` is the sentence explaining it (empty when `warn` is false).
+struct DecodeModeOption
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+    Q_PROPERTY(bool warn MEMBER warn FINAL)
+    Q_PROPERTY(QString note MEMBER note FINAL)
+public:
+    QString id;
+    QString label;
+    bool warn = false;
+    QString note;
+    bool operator==(const DecodeModeOption &) const = default;
+};
 }
 class AudioOutputChannel;
 
@@ -50,7 +67,7 @@ class PlaybackEngine : public QObject
     Q_PROPERTY(QString previewQuality READ previewQuality WRITE setPreviewQuality NOTIFY previewQualityChanged FINAL)
     Q_PROPERTY(double playbackRate READ playbackRate WRITE setPlaybackRate NOTIFY playbackRateChanged FINAL)
     Q_PROPERTY(QString decodeMode READ decodeMode WRITE setDecodeMode NOTIFY decodeModeChanged FINAL)
-    Q_PROPERTY(QVariantList decodeModes READ decodeModes NOTIFY decodeModesChanged FINAL)
+    Q_PROPERTY(QList<drift::DecodeModeOption> decodeModes READ decodeModes NOTIFY decodeModesChanged FINAL)
     Q_PROPERTY(bool useProxies READ useProxies WRITE setUseProxies NOTIFY useProxiesChanged FINAL)
     Q_PROPERTY(int proxySize READ proxySize WRITE setProxySize NOTIFY proxySizeChanged FINAL)
     // Live playback counters for the diagnostics report and the preview overlay. Constant
@@ -137,11 +154,9 @@ public:
     // clip. A backend this machine does not have resolves back to "auto".
     QString decodeMode() const;
     void setDecodeMode(const QString &mode);
-    // Picker model: {id, label, warn, note} rows, hardware entries only for backends that open
-    // here. `warn` marks a backend that decodes on a GPU other than the one drawing, and `note`
-    // is the sentence explaining it. A property rather than a plain call because the verdict
+    // Picker model, hardware entries only for backends that open here. A property rather than a plain call because the verdict
     // needs the GL context, which may come up after the picker is built.
-    QVariantList decodeModes() const;
+    QList<drift::DecodeModeOption> decodeModes() const;
     // Preview proxies (ReverseProxyCache preview entries). proxySize is the proxy's short side:
     // 360, 540, 720 or 1080. Proxies built at another size stop matching until rebuilt.
     bool useProxies() const;

@@ -153,7 +153,7 @@ PanelFrame {
         Instantiator {
             model: AudioForge.recentProjects
             delegate: ThemedMenuItem {
-                required property var modelData
+                required property forgeRecentProject modelData
                 text: modelData.name
                 onTriggered: AudioForge.open(modelData.id)
             }

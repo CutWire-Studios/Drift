@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QJsonObject>
+#include <QList>
 #include <QMetaObject>
 #include <QVariant>
 
@@ -17,6 +18,16 @@ template<typename T>
 QVariant gadgetToVariant(const T &gadget)
 {
     return gadgetToVariant(&T::staticMetaObject, &gadget);
+}
+
+template<typename T>
+QVariantList gadgetListToVariant(const QList<T> &items)
+{
+    QVariantList out;
+    out.reserve(items.size());
+    for (const T &item : items)
+        out.append(gadgetToVariant(item));
+    return out;
 }
 
 template<typename T>

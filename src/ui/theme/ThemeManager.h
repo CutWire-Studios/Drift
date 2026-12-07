@@ -15,6 +15,51 @@ class QJSEngine;
 class QQmlEngine;
 class ThemeTokens;
 
+// One row of the theme picker and of the MCP list_themes reply.
+struct ThemePickerEntry
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString name MEMBER name FINAL)
+    Q_PROPERTY(QString variant MEMBER variant FINAL)
+    Q_PROPERTY(bool builtIn MEMBER builtIn FINAL)
+    Q_PROPERTY(bool hasOverrides MEMBER hasOverrides FINAL)
+    Q_PROPERTY(bool trusted MEMBER trusted FINAL)
+    Q_PROPERTY(QString path MEMBER path FINAL)
+    Q_PROPERTY(bool hasVariants MEMBER hasVariants FINAL)
+    Q_PROPERTY(bool translucent MEMBER translucent FINAL)
+public:
+    QString id;
+    QString name;
+    QString variant;
+    bool builtIn = false;
+    bool hasOverrides = false;
+    bool trusted = false;
+    QString path;
+    bool hasVariants = false;
+    bool translucent = false;
+    bool operator==(const ThemePickerEntry &) const = default;
+};
+
+// The swatch colours of a theme. Each is the token's own value (a colour), and is undefined
+// when the theme does not exist.
+struct ThemePreviewColors
+{
+    Q_GADGET
+    Q_PROPERTY(QVariant surface MEMBER surface FINAL)
+    Q_PROPERTY(QVariant panel MEMBER panel FINAL)
+    Q_PROPERTY(QVariant accent MEMBER accent FINAL)
+    Q_PROPERTY(QVariant foreground MEMBER foreground FINAL)
+    Q_PROPERTY(QVariant primary MEMBER primary FINAL)
+public:
+    QVariant surface;
+    QVariant panel;
+    QVariant accent;
+    QVariant foreground;
+    QVariant primary;
+    bool operator==(const ThemePreviewColors &) const = default;
+};
+
 // One JSON theme document, exposed as a fixed set of QQmlPropertyMaps.
 //
 // The map objects themselves stay put across loadTheme() / setVariant(). Values
@@ -52,7 +97,7 @@ class ThemeManager : public QObject
     // True when a single-variant user theme is on screen. Theme.darkMode then
     // follows effectiveVariant, and the light/dark toggle leaves the theme.
     Q_PROPERTY(bool appearanceFollowsTheme READ appearanceFollowsTheme NOTIFY appearanceFollowsThemeChanged FINAL)
-    Q_PROPERTY(QVariantList themes READ themes NOTIFY availableThemesChanged FINAL)
+    Q_PROPERTY(QList<ThemePickerEntry> themes READ themes NOTIFY availableThemesChanged FINAL)
     Q_PROPERTY(QString lastError READ lastError NOTIFY lastErrorChanged FINAL)
     // Set when the theme on screen declares a newer schemaVersion than this
     // build reads. It still loads; unknown keys are ignored.
@@ -97,7 +142,7 @@ public:
     QString selection() const { return m_selection; }
     QString effectiveVariant() const { return m_effectiveVariant; }
     bool appearanceFollowsTheme() const { return m_userTheme && !m_hasVariants; }
-    QVariantList themes() const;
+    QList<ThemePickerEntry> themes() const;
     QString lastError() const { return m_lastError; }
     QString lastWarning() const { return m_lastWarning; }
     QString fontFamily() const { return m_fontFamily; }
@@ -147,7 +192,7 @@ public:
     Q_INVOKABLE QUrl themesFolderUrl() const;
     // surface, panel, accent, foreground, primary for the swatch. Dual-variant
     // themes preview the side setVariant last requested.
-    Q_INVOKABLE QVariantMap previewColors(const QString &id) const;
+    Q_INVOKABLE ThemePreviewColors previewColors(const QString &id) const;
     // File URL of qml/<slot>.qml when the current theme is a trusted folder
     // theme that contains that file. Empty for built-ins, single-file themes,
     // untrusted themes, and missing slots.
@@ -183,7 +228,7 @@ private:
     void setLastError(const QString &error);
     void writeSelection() const;
     void restorePersisted();
-    QVariantMap themeRecord(const QString &id, const QString &path, bool builtIn) const;
+    ThemePickerEntry themeRecord(const QString &id, const QString &path, bool builtIn) const;
     QString importLocal(const QString &path, bool replace);
     [[nodiscard]] Expected<> installDirectory(const QString &sourceDir, const QString &id, bool replace) const;
     [[nodiscard]] Expected<> installJsonFile(const QString &sourceFile, const QString &id, bool replace) const;

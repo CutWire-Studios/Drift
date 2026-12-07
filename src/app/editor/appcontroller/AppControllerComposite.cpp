@@ -1406,33 +1406,26 @@ void AppController::selectTransformChildren(int trackIndex, int clipIndex)
         setSelection(children);
 }
 
-QVariantList AppController::sequenceTabs() const
+QList<SequenceRef> AppController::sequenceTabs() const
 {
     QHash<QString, QString> names;
     for (const drift::MediaAsset &asset : m_project.assets()) {
         if (asset.kind == drift::MediaKind::Composite)
             names.insert(asset.sequenceId, asset.name);
     }
-    QVariantList tabs;
-    for (const QString &id : m_project.openSequenceTabs()) {
-        tabs.append(QVariantMap{
-            {QStringLiteral("id"), id},
-            {QStringLiteral("name"), names.value(id, tr("Composite"))},
-        });
-    }
+    QList<SequenceRef> tabs;
+    for (const QString &id : m_project.openSequenceTabs())
+        tabs.append({id, names.value(id, tr("Composite"))});
     return tabs;
 }
 
-QVariantList AppController::compositeSequences() const
+QList<SequenceRef> AppController::compositeSequences() const
 {
-    QVariantList sequences;
+    QList<SequenceRef> sequences;
     for (const drift::MediaAsset &asset : m_project.assets()) {
         if (asset.kind != drift::MediaKind::Composite || !m_project.hasSequence(asset.sequenceId))
             continue;
-        sequences.append(QVariantMap{
-            {QStringLiteral("id"), asset.sequenceId},
-            {QStringLiteral("name"), asset.name},
-        });
+        sequences.append({asset.sequenceId, asset.name});
     }
     return sequences;
 }
@@ -2145,25 +2138,14 @@ void AppController::setClipAnimation(int trackIndex, int clipIndex, const QStrin
     finishEdit(tr("Clip animation updated"));
 }
 
-QVariantList AppController::clipAnimationKinds() const
+QList<drift::ClipAnimationKindView> AppController::clipAnimationKinds() const
 {
-    QVariantList out;
-    for (const drift::ClipAnimationKindInfo &info : drift::clipAnimationKinds()) {
-        out.append(QVariantMap{
-            {QStringLiteral("id"), info.id},
-            {QStringLiteral("label"), QCoreApplication::translate("ClipAnimation", info.label)},
-            {QStringLiteral("directions"), QStringList{QStringLiteral("in"), QStringLiteral("out")}},
-        });
-    }
-    for (const AnimationPresetEntry &entry : animationCatalog()) {
-        out.append(QVariantMap{
-            {QStringLiteral("id"), entry.meta.id},
-            {QStringLiteral("label"), entry.meta.displayName},
-            {QStringLiteral("category"), entry.meta.category},
-            {QStringLiteral("directions"), entry.directions},
-            {QStringLiteral("package"), true},
-        });
-    }
+    QList<drift::ClipAnimationKindView> out;
+    for (const drift::ClipAnimationKindInfo &info : drift::clipAnimationKinds())
+        out.append({info.id, QCoreApplication::translate("ClipAnimation", info.label), {},
+                    {QStringLiteral("in"), QStringLiteral("out")}, false});
+    for (const AnimationPresetEntry &entry : animationCatalog())
+        out.append({entry.meta.id, entry.meta.displayName, entry.meta.category, entry.directions, true});
     return out;
 }
 

@@ -9,7 +9,7 @@ Item {
 
     // Track model (EditorState.tracks) and the timeline's live vertical scroll,
     // so headers stay aligned with their rows.
-    property var tracks: []
+    property list<trackView> tracks
     property real contentY: 0
     // Desktop passes EditorState.preferences.trackLabelsWidth; Android a narrower fixed value.
     property real labelsWidth: Theme.trackLabelsWidth

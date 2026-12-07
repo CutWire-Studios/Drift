@@ -9,6 +9,11 @@ SettingsPage {
 
     readonly property var previewQualities: ["full", "half", "quarter", "eighth", "auto"]
 
+    // The project setter takes the whole background, so each change starts from the current one.
+    function setBackgroundFields(fields) {
+        EditorState.projectFile.setBackground(Object.assign({}, EditorState.projectFile.background, fields))
+    }
+
     SettingsGroupHeader {
         text: qsTr("Guides")
         query: page.query
@@ -44,7 +49,7 @@ SettingsPage {
                 model: EditorState.guideSets
 
                 ThemedCheckBox {
-                    required property var modelData
+                    required property guideSetView modelData
                     width: parent.width
                     text: modelData.name
                     checked: modelData.active
@@ -82,7 +87,7 @@ SettingsPage {
                 }
                 return 0
             }
-            onActivated: EditorState.projectFile.setBackground({ kind: model[currentIndex].id })
+            onActivated: page.setBackgroundFields({ kind: model[currentIndex].id })
         }
     }
 
@@ -96,7 +101,7 @@ SettingsPage {
 
         ColorSwatchField {
             hex: EditorState.projectFile.background.color || "#ff000000"
-            onEdited: value => EditorState.projectFile.setBackground({ kind: "color", color: value })
+            onEdited: value => page.setBackgroundFields({ kind: "color", color: value })
         }
     }
 
@@ -119,7 +124,7 @@ SettingsPage {
             value: EditorState.projectFile.background.blurStrength || 20
             onPressedChanged: {
                 if (!pressed)
-                    EditorState.projectFile.setBackground({ kind: "blur", blurStrength: value })
+                    page.setBackgroundFields({ kind: "blur", blurStrength: value })
             }
         }
     }
@@ -159,7 +164,7 @@ SettingsPage {
                 id: decodeCombo
                 width: Theme.c.settingsRow.controlWidth
                 textRole: "label"
-                readonly property var modes: EditorState.playback.decodeModes
+                readonly property list<decodeModeOption> modes: EditorState.playback.decodeModes
                 readonly property var values: modes.map(function (m) { return m.id })
                 model: modes
                 currentIndex: Math.max(0, values.indexOf(EditorState.playback.decodeMode))

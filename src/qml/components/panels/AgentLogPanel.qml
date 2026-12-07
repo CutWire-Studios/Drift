@@ -119,7 +119,7 @@ PanelFrame {
 
         delegate: Rectangle {
             id: row
-            required property var modelData
+            required property toolLogEntry modelData
             readonly property bool expanded: root.expandedId === modelData.id
             readonly property bool failed: !modelData.pending && !modelData.ok
             readonly property int imageId: EditorState.mcp.imageLog.count >= 0

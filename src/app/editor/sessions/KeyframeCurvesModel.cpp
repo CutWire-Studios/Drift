@@ -34,7 +34,7 @@ void KeyframeCurvesModel::setSelection(KeyframeSelection *selection)
     emit selectionChanged();
 }
 
-void KeyframeCurvesModel::setExternalSeries(const QVariantList &series)
+void KeyframeCurvesModel::setExternalSeries(const QList<drift::KeyframeCurveSeries> &series)
 {
     m_external = true;
     m_externalList = series;
@@ -52,7 +52,7 @@ void KeyframeCurvesModel::setNormalize(bool normalize)
     emit changed();
 }
 
-void KeyframeCurvesModel::setCurveShown(const QVariantMap &shown)
+void KeyframeCurvesModel::setCurveShown(const QStringList &shown)
 {
     if (m_curveShown == shown)
         return;
@@ -110,10 +110,13 @@ void KeyframeCurvesModel::setFrozen(bool frozen)
     emit changed();
 }
 
-QVariantList KeyframeCurvesModel::series() const
+QList<drift::KeyframeCurveSeries> KeyframeCurvesModel::series() const
 {
     if (!m_seriesCacheValid) {
-        m_seriesCache = toList(m_series);
+        m_seriesCache.clear();
+        m_seriesCache.reserve(m_series.size());
+        for (const Series &s : m_series)
+            m_seriesCache.append(toView(s));
         m_seriesCacheValid = true;
     }
     return m_seriesCache;
@@ -154,34 +157,31 @@ void KeyframeCurvesModel::setShowHandles(bool show)
     emit changed();
 }
 
-QVariantList KeyframeCurvesModel::gridTicks() const
+QList<drift::KeyframeGridTick> KeyframeCurvesModel::gridTicks() const
 {
-    const QVariantMap label = labelRange();
-    QVariantList out;
-    for (const Tick &t : KeyframeCurves::gridTicks({label.value(QStringLiteral("min")).toDouble(),
-                                                    label.value(QStringLiteral("max")).toDouble()},
-                                                   label.value(QStringLiteral("labelled")).toBool()))
-        out.append(QVariantMap{{QStringLiteral("frac"), t.frac}, {QStringLiteral("text"), t.text}});
+    const drift::KeyframeLabelRange label = labelRange();
+    QList<drift::KeyframeGridTick> out;
+    for (const Tick &t : KeyframeCurves::gridTicks({label.min, label.max}, label.labelled))
+        out.append(drift::KeyframeGridTick{t.frac, t.text});
     return out;
 }
 
-QVariantMap KeyframeCurvesModel::labelRange() const
+drift::KeyframeLabelRange KeyframeCurvesModel::labelRange() const
 {
     if (!m_normalize)
-        return {{QStringLiteral("min"), m_vMin}, {QStringLiteral("max"), m_vMax}, {QStringLiteral("labelled"), true},
-                {QStringLiteral("color"), QVariant()}};
+        return {.min = m_vMin, .max = m_vMax, .labelled = true};
     if (const Series *s = focusedSeries())
-        return {{QStringLiteral("min"), s->valueMin}, {QStringLiteral("max"), s->valueMax},
-                {QStringLiteral("labelled"), true}, {QStringLiteral("color"), s->color}};
-    return {{QStringLiteral("min"), 0.0}, {QStringLiteral("max"), 1.0}, {QStringLiteral("labelled"), false},
-            {QStringLiteral("color"), QVariant()}};
+        return {.min = s->valueMin, .max = s->valueMax, .labelled = true, .hasColor = true, .color = s->color};
+    return {.min = 0.0, .max = 1.0, .labelled = false};
 }
 
 void KeyframeCurvesModel::rebuild()
 {
     m_base.clear();
     if (m_external) {
-        m_base = seriesFromList(m_externalList);
+        m_base.reserve(m_externalList.size());
+        for (const drift::KeyframeCurveSeries &view : std::as_const(m_externalList))
+            m_base.append(seriesFromView(view));
         for (int i = 0; i < m_base.size(); ++i) {
             Series &s = m_base[i];
             s.rowIndex = i;
@@ -194,10 +194,10 @@ void KeyframeCurvesModel::rebuild()
         return;
     }
     if (m_rows) {
-        const QList<KeyframeRows::Row> &rows = m_rows->list();
+        const QList<drift::KeyframeRow> &rows = m_rows->list();
         for (int i = 0; i < rows.size(); ++i) {
-            const KeyframeRows::Row &r = rows.at(i);
-            if (r.isGroup() || r.kind == QLatin1String("color") || !m_curveShown.value(r.keyProp).toBool())
+            const drift::KeyframeRow &r = rows.at(i);
+            if (r.isGroup() || r.kind == QLatin1String("color") || !m_curveShown.contains(r.keyProp))
                 continue;
             const bool stepped = r.kind == QLatin1String("bool") || r.kind == QLatin1String("enum")
                                  || r.kind == QLatin1String("int");
@@ -210,21 +210,23 @@ void KeyframeCurvesModel::rebuild()
                                               : r.label;
                 s.color = m_rows->colorFor(id);
                 s.enabled = r.enabled;
-                for (const QVariant &k : r.trackKeys.value(id)) {
-                    Point p = pointFromMap(k.toMap());
-                    if (stepped)
-                        p.hold = true;
-                    s.points.append(p);
+                for (const drift::KeyframeTrackKeys &tk : r.trackKeys) {
+                    if (tk.track != id)
+                        continue;
+                    for (const drift::KeyframePointView &k : tk.keys) {
+                        Point p = pointFromView(k);
+                        if (stepped)
+                            p.hold = true;
+                        s.points.append(p);
+                    }
                 }
                 s.baseValue = !s.points.isEmpty() ? s.points.first().value
                               : m_rows->keyframes() ? m_rows->keyframes()->baseValue(m_rows->track(), m_rows->clip(), id)
                                                     : 0.0;
-                const Range range = valueRange(id, s.points, s.baseValue, r.entry.value(QStringLiteral("hasRange")).toBool(),
-                                               r.entry.value(QStringLiteral("min")).toDouble(),
-                                               r.entry.value(QStringLiteral("max")).toDouble());
+                const Range range = valueRange(id, s.points, s.baseValue, r.hasRange, r.min, r.max);
                 s.ownMin = s.valueMin = range.min;
                 s.ownMax = s.valueMax = range.max;
-                s.fixedRange = hasFixedRange(id, r.entry.value(QStringLiteral("hasRange")).toBool());
+                s.fixedRange = hasFixedRange(id, r.hasRange);
                 m_base.append(s);
             }
         }

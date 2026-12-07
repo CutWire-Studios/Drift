@@ -21,7 +21,7 @@ Item {
     readonly property bool hasAudio: clipKind === "audio" || clipKind === "video"
                                      || (clipKind === "adjustment"
                                          && clipData.adjustmentKind === "audioEffects")
-    readonly property var selectedAudioEffects: EditorState.selectedClipAudioEffects
+    readonly property list<effectView> selectedAudioEffects: EditorState.selectedClipAudioEffects
     readonly property var audioFxCatalog: hasAudio ? EditorState.audioEffectCatalog() : []
 
     height: contentCol.height
@@ -122,7 +122,7 @@ Item {
         }
 
         // Integer models: previewSet* rebuilds selectedClipAudioEffects as a new
-        // QVariantList on every tick. A list model would regenerate delegates and
+        // list on every tick. A list model would regenerate delegates and
         // destroy the pressed slider; a count only changes when effects are added/removed.
         SearchAnchor {
             searchId: "audiofx-settings"
@@ -134,9 +134,9 @@ Item {
             delegate: Column {
                 id: audioEffectCard
                 required property int index
-                readonly property var effectData: root.selectedAudioEffects[index] || ({})
-                readonly property var effectParams: effectData.params || []
-                readonly property bool effectEnabled: effectData.enabled !== false
+                readonly property effectView effectData: root.selectedAudioEffects[index]
+                readonly property list<effectParamRow> effectParams: effectData.params
+                readonly property bool effectEnabled: effectData.enabled
                 width: root.width
                 spacing: 6
 
@@ -155,12 +155,11 @@ Item {
                         delegate: Column {
                             id: audioParamRow
                             required property int index
-                            readonly property var paramData: audioEffectCard.effectParams[index] || ({})
+                            readonly property effectParamRow paramData: audioEffectCard.effectParams[index]
                             width: root.width
                             spacing: 4
 
-                            readonly property var keyframeList: (paramData.keyframes
-                                                                 && paramData.keyframes.points) || []
+                            readonly property list<keyframePointView> keyframeList: paramData.keyframes.points
                             readonly property bool animated: keyframeList.length > 0
 
                             // Switches key the playhead like the video inspector's: animated, a

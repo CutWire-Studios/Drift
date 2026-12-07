@@ -208,16 +208,16 @@ void AddonManager::setRefreshing(bool refreshing)
     emit refreshingChanged();
 }
 
-QVariantList AddonManager::catalog() const
+QList<AddonRow> AddonManager::catalog() const
 {
-    QVariantList rows;
+    QList<AddonRow> rows;
     const QList<AddonCatalog::IndexRow> index = indexRows();
     const QString platformKey = currentPlatform();
     const QString mediaBase = mediaBaseUrl();
     const QList<InstalledAddon> &installedList = installedAddons();
 
     const auto requirementRows = [&](const QJsonObject &entry) {
-        QVariantList out;
+        QList<AddonRequirement> out;
         for (const QJsonValue &value : entry.value(QStringLiteral("requires")).toArray()) {
             const QJsonObject requirement = value.toObject();
             const QString kind = requirement.value(QStringLiteral("kind")).toString();
@@ -236,73 +236,68 @@ QVariantList AddonManager::catalog() const
             }
             if (provider.isEmpty())
                 provider = AddonCatalog::pickProvider(requirement, index, platformKey).value_or(QString());
-            out.append(QVariantMap{
-                {QStringLiteral("id"), provider},
-                {QStringLiteral("name"), provider.isEmpty() ? kind : addonName(provider)},
-                {QStringLiteral("kind"), kind},
-                {QStringLiteral("installed"), installed},
-                {QStringLiteral("reason"), requirement.value(QStringLiteral("reason")).toString()},
-            });
+            out.append(AddonRequirement{provider, provider.isEmpty() ? kind : addonName(provider), kind, installed,
+                                        requirement.value(QStringLiteral("reason")).toString()});
         }
         return out;
     };
     const auto recommendRows = [&](const QJsonObject &entry) {
-        QVariantList out;
+        QList<AddonRecommendation> out;
         for (const QJsonValue &value : entry.value(QStringLiteral("recommends")).toArray()) {
             const QJsonObject recommendation = value.toObject();
             const QString target = recommendation.value(QStringLiteral("id")).toString();
-            out.append(QVariantMap{
-                {QStringLiteral("id"), target},
-                {QStringLiteral("name"), addonName(target)},
-                {QStringLiteral("reason"), recommendation.value(QStringLiteral("reason")).toString()},
-                {QStringLiteral("installed"), installedAddon(target) != nullptr},
-            });
+            out.append(AddonRecommendation{target, addonName(target),
+                                           recommendation.value(QStringLiteral("reason")).toString(),
+                                           installedAddon(target) != nullptr});
         }
         return out;
     };
     const auto imageRows = [&](const QJsonObject &entry) {
-        QVariantList out;
+        QList<AddonImage> out;
         for (const QJsonValue &value : entry.value(QStringLiteral("images")).toArray()) {
             const QJsonObject image = value.toObject();
-            out.append(QVariantMap{
-                {QStringLiteral("src"), mediaBase + image.value(QStringLiteral("src")).toString()},
-                {QStringLiteral("caption"), image.value(QStringLiteral("caption")).toString()},
-                {QStringLiteral("width"), image.value(QStringLiteral("width")).toInt()},
-                {QStringLiteral("height"), image.value(QStringLiteral("height")).toInt()},
-            });
+            out.append(AddonImage{mediaBase + image.value(QStringLiteral("src")).toString(),
+                                  image.value(QStringLiteral("caption")).toString(),
+                                  image.value(QStringLiteral("width")).toInt(),
+                                  image.value(QStringLiteral("height")).toInt()});
         }
         return out;
     };
-    const auto storeFields = [&](QVariantMap &row, const QJsonObject &entry, const QString &id) {
+    const auto storeFields = [&](AddonRow &row, const QJsonObject &entry, const QString &id) {
         // The catalog can rename or re-describe an addon without a repack, so its text wins over
         // what the package carries.
-        for (const QLatin1String key : {QLatin1String("name"), QLatin1String("description"),
-                                        QLatin1String("details")}) {
-            const QString text = entry.value(key).toString();
-            if (!text.isEmpty())
-                row.insert(key, text);
-        }
-        const QString description = row.value(QStringLiteral("description")).toString();
+        const QString name = entry.value(QStringLiteral("name")).toString();
+        if (!name.isEmpty())
+            row.name = name;
+        const QString description = entry.value(QStringLiteral("description")).toString();
+        if (!description.isEmpty())
+            row.description = description;
+        const QString details = entry.value(QStringLiteral("details")).toString();
+        if (!details.isEmpty())
+            row.details = details;
+
         const QString tagline = entry.value(QStringLiteral("tagline")).toString();
-        const QJsonArray categories = entry.value(QStringLiteral("categories")).toArray();
-        row.insert(QStringLiteral("categories"),
-                   entry.isEmpty() ? QVariant(QStringList{QStringLiteral("other")})
-                                   : QVariant(categories.toVariantList()));
-        row.insert(QStringLiteral("tagline"), tagline.isEmpty() ? description : tagline);
-        row.insert(QStringLiteral("summary"), entry.value(QStringLiteral("summary")).toString());
-        row.insert(QStringLiteral("useCases"), entry.value(QStringLiteral("useCases")).toArray().toVariantList());
-        row.insert(QStringLiteral("howTo"), entry.value(QStringLiteral("howTo")).toArray().toVariantList());
-        row.insert(QStringLiteral("unlocks"), entry.value(QStringLiteral("unlocks")).toArray().toVariantList());
-        row.insert(QStringLiteral("requires"), requirementRows(entry));
-        row.insert(QStringLiteral("recommends"), recommendRows(entry));
-        row.insert(QStringLiteral("images"), imageRows(entry));
-        row.insert(QStringLiteral("icon"), entry.value(QStringLiteral("icon")).toString());
-        row.insert(QStringLiteral("accent"), entry.value(QStringLiteral("accent")).toString());
-        row.insert(QStringLiteral("keywords"), entry.value(QStringLiteral("keywords")).toArray().toVariantList());
-        row.insert(QStringLiteral("links"), entry.value(QStringLiteral("links")).toArray().toVariantList());
+        if (entry.isEmpty()) {
+            row.categories = {QStringLiteral("other")};
+        } else {
+            for (const QJsonValue &category : entry.value(QStringLiteral("categories")).toArray())
+                row.categories.append(category.toString());
+        }
+        row.tagline = tagline.isEmpty() ? row.description : tagline;
+        row.summary = entry.value(QStringLiteral("summary")).toString();
+        row.useCases = entry.value(QStringLiteral("useCases")).toArray().toVariantList();
+        row.howTo = entry.value(QStringLiteral("howTo")).toArray().toVariantList();
+        row.unlocks = entry.value(QStringLiteral("unlocks")).toArray().toVariantList();
+        row.requirements = requirementRows(entry);
+        row.recommends = recommendRows(entry);
+        row.images = imageRows(entry);
+        row.icon = entry.value(QStringLiteral("icon")).toString();
+        row.accent = entry.value(QStringLiteral("accent")).toString();
+        row.keywords = entry.value(QStringLiteral("keywords")).toArray().toVariantList();
+        row.links = entry.value(QStringLiteral("links")).toArray().toVariantList();
         const QString match = entry.value(QStringLiteral("match")).toString();
-        row.insert(QStringLiteral("family"), match.isEmpty() ? id : match);
-        row.insert(QStringLiteral("order"), entry.value(QStringLiteral("order")).toInt(1000));
+        row.family = match.isEmpty() ? id : match;
+        row.order = entry.value(QStringLiteral("order")).toInt(1000);
     };
 
     for (const QJsonObject &addon : m_remote) {
@@ -337,29 +332,28 @@ QVariantList AddonManager::catalog() const
         const QJsonArray platforms = addon.value(QStringLiteral("platforms")).toArray();
         const QString platform = platforms.isEmpty() ? QString() : platforms.at(0).toString();
 
-        QVariantMap row{
-            {QStringLiteral("id"), id},
-            {QStringLiteral("unofficial"), installed && installed->unofficial},
-            {QStringLiteral("system"), installed && installed->system},
-            {QStringLiteral("name"), addon.value(QStringLiteral("name")).toString()},
-            {QStringLiteral("description"), addon.value(QStringLiteral("description")).toString()},
-            {QStringLiteral("details"), addon.value(QStringLiteral("details")).toString()},
-            {QStringLiteral("author"), addon.value(QStringLiteral("author")).toString()},
-            {QStringLiteral("license"), addon.value(QStringLiteral("license")).toString()},
-            {QStringLiteral("kind"), addon.value(QStringLiteral("kind")).toString()},
-            // A pack can provide several kinds; `kind` is only the headline one. The category
-            // filter needs all of them or an Acceleration pack that also ships an EP disappears.
-            {QStringLiteral("kinds"), kindsOf(addon)},
-            {QStringLiteral("version"), version},
-            {QStringLiteral("installedVersion"), installed ? installed->version : QString()},
-            {QStringLiteral("downloadSize"), addon.value(QStringLiteral("downloadSize")).toDouble()},
-            {QStringLiteral("installedSize"), addon.value(QStringLiteral("installedSize")).toDouble()},
-            {QStringLiteral("items"), items},
-            {QStringLiteral("state"), state},
-            {QStringLiteral("error"), m_failures.value(id)},
-            {QStringLiteral("platform"), platform},
-            {QStringLiteral("minAppVersion"), minAppVersion},
-        };
+        AddonRow row;
+        row.id = id;
+        row.unofficial = installed && installed->unofficial;
+        row.system = installed && installed->system;
+        row.name = addon.value(QStringLiteral("name")).toString();
+        row.description = addon.value(QStringLiteral("description")).toString();
+        row.details = addon.value(QStringLiteral("details")).toString();
+        row.author = addon.value(QStringLiteral("author")).toString();
+        row.license = addon.value(QStringLiteral("license")).toString();
+        row.kind = addon.value(QStringLiteral("kind")).toString();
+        // A pack can provide several kinds; `kind` is only the headline one. The category
+        // filter needs all of them or an Acceleration pack that also ships an EP disappears.
+        row.kinds = kindsOf(addon);
+        row.version = version;
+        row.installedVersion = installed ? installed->version : QString();
+        row.downloadSize = addon.value(QStringLiteral("downloadSize")).toDouble();
+        row.installedSize = addon.value(QStringLiteral("installedSize")).toDouble();
+        row.items = items;
+        row.state = state;
+        row.error = m_failures.value(id);
+        row.platform = platform;
+        row.minAppVersion = minAppVersion;
         storeFields(row, storeEntry, id);
         rows.append(row);
     }
@@ -374,80 +368,70 @@ QVariantList AddonManager::catalog() const
         QStringList kinds;
         for (const InstalledProvide &provide : installed.provides)
             kinds.append(provide.kind);
-        QVariantMap row{
-            {QStringLiteral("id"), installed.id},
-            // Baked into the install rather than added from a file by the user.
-            {QStringLiteral("custom"), !installed.system},
-            {QStringLiteral("system"), installed.system},
-            {QStringLiteral("unofficial"), installed.unofficial},
-            {QStringLiteral("name"), installed.name},
-            {QStringLiteral("description"), QString()},
-            {QStringLiteral("details"), QString()},
-            {QStringLiteral("author"), QString()},
-            {QStringLiteral("license"), QString()},
-            {QStringLiteral("kind"), kinds.value(0)},
-            {QStringLiteral("kinds"), kinds},
-            {QStringLiteral("version"), installed.version},
-            {QStringLiteral("installedVersion"), installed.version},
-            {QStringLiteral("downloadSize"), 0.0},
-            {QStringLiteral("installedSize"), double(installed.sizeBytes)},
-            {QStringLiteral("items"), 0},
-            {QStringLiteral("state"), QStringLiteral("installed")},
-            {QStringLiteral("error"), QString()},
-            {QStringLiteral("platform"), QString()},
-            {QStringLiteral("minAppVersion"), QString()},
-        };
+        AddonRow row;
+        row.id = installed.id;
+        // Baked into the install rather than added from a file by the user.
+        row.custom = !installed.system;
+        row.system = installed.system;
+        row.unofficial = installed.unofficial;
+        row.name = installed.name;
+        row.kind = kinds.value(0);
+        row.kinds = kinds;
+        row.version = installed.version;
+        row.installedVersion = installed.version;
+        row.installedSize = double(installed.sizeBytes);
+        row.state = QStringLiteral("installed");
+        row.fromFile = true;
         storeFields(row, QJsonObject(), installed.id);
-        row.insert(QStringLiteral("categories"), QStringList());
+        row.categories.clear();
         rows.append(row);
     }
     return rows;
 }
 
-QVariantList AddonManager::categories() const
+QList<AddonCategory> AddonManager::categories() const
 {
-    QList<QJsonObject> sorted;
-    for (const QJsonValue &value : m_catalog.categories())
-        sorted.append(value.toObject());
-    std::stable_sort(sorted.begin(), sorted.end(), [](const QJsonObject &a, const QJsonObject &b) {
-        return a.value(QStringLiteral("order")).toInt() < b.value(QStringLiteral("order")).toInt();
-    });
-    QVariantList out;
-    for (const QJsonObject &category : sorted)
-        out.append(category.toVariantMap());
+    QList<AddonCategory> out;
+    for (const QJsonValue &value : m_catalog.categories()) {
+        const QJsonObject category = value.toObject();
+        out.append({category.value(QStringLiteral("id")).toString(), category.value(QStringLiteral("title")).toString(),
+                    category.value(QStringLiteral("subtitle")).toString(),
+                    category.value(QStringLiteral("icon")).toString(), category.value(QStringLiteral("order")).toInt()});
+    }
+    std::stable_sort(out.begin(), out.end(),
+                     [](const AddonCategory &a, const AddonCategory &b) { return a.order < b.order; });
 
-    const QVariantList rows = catalog();
-    const bool usesOther = std::any_of(rows.cbegin(), rows.cend(), [](const QVariant &row) {
-        return row.toMap().value(QStringLiteral("categories")).toStringList().contains(QStringLiteral("other"));
+    const QList<AddonRow> rows = catalog();
+    const bool usesOther = std::any_of(rows.cbegin(), rows.cend(), [](const AddonRow &row) {
+        return row.categories.contains(QStringLiteral("other"));
     });
     if (usesOther)
-        out.append(QVariantMap{{QStringLiteral("id"), QStringLiteral("other")},
-                               {QStringLiteral("title"), QStringLiteral("Other")}});
+        out.append({QStringLiteral("other"), QStringLiteral("Other"), {}, {}, 0});
     return out;
 }
 
-QVariantList AddonManager::collections() const
+QList<AddonCollection> AddonManager::collections() const
 {
     QSet<QString> present;
-    for (const QVariant &row : catalog())
-        present.insert(row.toMap().value(QStringLiteral("id")).toString());
-    QVariantList out;
+    for (const AddonRow &row : catalog())
+        present.insert(row.id);
+    QList<AddonCollection> out;
     for (const QJsonValue &value : m_catalog.collections()) {
-        QJsonObject collection = value.toObject();
-        QJsonArray kept;
+        const QJsonObject collection = value.toObject();
+        QStringList kept;
         for (const QJsonValue &id : collection.value(QStringLiteral("addons")).toArray()) {
             if (present.contains(id.toString()))
-                kept.append(id);
+                kept.append(id.toString());
         }
         if (kept.isEmpty())
             continue;
-        collection.insert(QStringLiteral("addons"), kept);
-        out.append(collection.toVariantMap());
+        out.append({collection.value(QStringLiteral("id")).toString(),
+                    collection.value(QStringLiteral("title")).toString(), kept});
     }
     return out;
 }
 
-QVariantMap AddonManager::queue() const
+AddonQueue AddonManager::queue() const
 {
     QStringList ids;
     if (!m_extractingId.isEmpty())
@@ -461,24 +445,22 @@ QVariantMap AddonManager::queue() const
     ids += m_awaitingFreshIndex;
     ids += m_queue;
 
-    double size = 0;
+    AddonQueue out;
     for (const QJsonObject &addon : m_remote) {
         if (ids.contains(addon.value(QStringLiteral("id")).toString()))
-            size += addon.value(QStringLiteral("downloadSize")).toDouble();
+            out.downloadSize += addon.value(QStringLiteral("downloadSize")).toDouble();
     }
-    return {
-        {QStringLiteral("ids"), ids},
-        {QStringLiteral("count"), int(ids.size())},
-        {QStringLiteral("downloadSize"), size},
-        {QStringLiteral("active"), !m_transfers.isEmpty() || !m_awaitingFreshIndex.isEmpty()},
-    };
+    out.ids = ids;
+    out.count = int(ids.size());
+    out.active = !m_transfers.isEmpty() || !m_awaitingFreshIndex.isEmpty();
+    return out;
 }
 
-QVariantMap AddonManager::entry(const QString &id) const
+AddonRow AddonManager::entry(const QString &id) const
 {
-    for (const QVariant &row : catalog()) {
-        if (row.toMap().value(QStringLiteral("id")).toString() == id)
-            return row.toMap();
+    for (const AddonRow &row : catalog()) {
+        if (row.id == id)
+            return row;
     }
     return {};
 }
@@ -585,9 +567,9 @@ QString AddonManager::firstAddonForKind(const QString &kind) const
     return {};
 }
 
-QVariantList AddonManager::missingEssentialAddons() const
+QList<AddonEssential> AddonManager::missingEssentialAddons() const
 {
-    QVariantList rows;
+    QList<AddonEssential> rows;
     for (const QString &id : kEssentialAddonIds) {
         if (installedAddon(id))
             continue;
@@ -596,48 +578,41 @@ QVariantList AddonManager::missingEssentialAddons() const
                 continue;
             const QString description =
                 m_catalog.entryFor(id).value(QStringLiteral("description")).toString();
-            rows.append(QVariantMap{
-                {QStringLiteral("id"), id},
-                {QStringLiteral("name"), addonName(id)},
-                {QStringLiteral("version"), addon.value(QStringLiteral("version")).toString()},
-                {QStringLiteral("description"),
-                 description.isEmpty() ? addon.value(QStringLiteral("description")).toString()
-                                       : description},
-                {QStringLiteral("downloadSize"), addon.value(QStringLiteral("downloadSize")).toDouble()},
-            });
+            AddonEssential essential;
+            essential.id = id;
+            essential.name = addonName(id);
+            essential.version = addon.value(QStringLiteral("version")).toString();
+            essential.description = description.isEmpty() ? addon.value(QStringLiteral("description")).toString()
+                                                          : description;
+            essential.downloadSize = addon.value(QStringLiteral("downloadSize")).toDouble();
+            rows.append(essential);
             break;
         }
     }
     return rows;
 }
 
-QVariantList AddonManager::quickSetupAddons() const
+QList<AddonQuickSetup> AddonManager::quickSetupAddons() const
 {
-    const QVariantList rows = catalog();
-    QVariantList entries;
+    const QList<AddonRow> rows = catalog();
+    QList<AddonQuickSetup> entries;
     const auto append = [&](const QString &id, bool required) {
-        QVariantMap entry{
-            {QStringLiteral("id"), id},
-            {QStringLiteral("name"), id},
-            {QStringLiteral("description"), QString()},
-            {QStringLiteral("sizeBytes"), 0.0},
-            {QStringLiteral("state"), installedAddon(id) ? QStringLiteral("installed") : QStringLiteral("available")},
-            {QStringLiteral("error"), QString()},
-            {QStringLiteral("installed"), installedAddon(id) != nullptr},
-            {QStringLiteral("required"), required},
-        };
-        for (const QVariant &row : rows) {
-            const QVariantMap map = row.toMap();
-            if (map.value(QStringLiteral("id")).toString() != id)
+        AddonQuickSetup entry;
+        entry.id = id;
+        entry.name = id;
+        entry.state = installedAddon(id) ? QStringLiteral("installed") : QStringLiteral("available");
+        entry.installed = installedAddon(id) != nullptr;
+        entry.required = required;
+        for (const AddonRow &row : rows) {
+            if (row.id != id)
                 continue;
-            const QString state = map.value(QStringLiteral("state")).toString();
-            entry[QStringLiteral("name")] = map.value(QStringLiteral("name"));
-            entry[QStringLiteral("description")] = map.value(QStringLiteral("description"));
-            entry[QStringLiteral("sizeBytes")] = map.value(QStringLiteral("downloadSize"));
-            entry[QStringLiteral("state")] = state;
-            entry[QStringLiteral("error")] = map.value(QStringLiteral("error"));
-            entry[QStringLiteral("installed")] = state == QLatin1String("installed")
-                                                 || state == QLatin1String("update-available");
+            entry.name = row.name;
+            entry.description = row.description;
+            entry.sizeBytes = row.downloadSize;
+            entry.state = row.state;
+            entry.error = row.error;
+            entry.installed = row.state == QLatin1String("installed")
+                              || row.state == QLatin1String("update-available");
             break;
         }
         entries.append(entry);
@@ -649,20 +624,19 @@ QVariantList AddonManager::quickSetupAddons() const
     return entries;
 }
 
-QVariantList AddonManager::updatableAddons() const
+QList<AddonUpdate> AddonManager::updatableAddons() const
 {
-    QVariantList rows;
-    for (const QVariant &row : catalog()) {
-        const QVariantMap map = row.toMap();
-        if (map.value(QStringLiteral("state")).toString() != QLatin1String("update-available"))
+    QList<AddonUpdate> rows;
+    for (const AddonRow &row : catalog()) {
+        if (row.state != QLatin1String("update-available"))
             continue;
-        rows.append(QVariantMap{
-            {QStringLiteral("id"), map.value(QStringLiteral("id"))},
-            {QStringLiteral("name"), map.value(QStringLiteral("name"))},
-            {QStringLiteral("version"), map.value(QStringLiteral("version"))},
-            {QStringLiteral("installedVersion"), map.value(QStringLiteral("installedVersion"))},
-            {QStringLiteral("downloadSize"), map.value(QStringLiteral("downloadSize"))},
-        });
+        AddonUpdate update;
+        update.id = row.id;
+        update.name = row.name;
+        update.version = row.version;
+        update.installedVersion = row.installedVersion;
+        update.downloadSize = row.downloadSize;
+        rows.append(update);
     }
     return rows;
 }
@@ -672,20 +646,17 @@ bool AddonManager::runtimeAvailable() const
     return drift::ort::available();
 }
 
-QVariantList AddonManager::accelerationOptions() const
+QList<AddonAcceleration> AddonManager::accelerationOptions() const
 {
     // "auto" and "cpu" are always offered: auto is the default, and CPU is what every runtime can
     // do, so being able to pick it is how a user rules the GPU out when chasing a bad result.
     const QStringList installed = drift::ort::selectableVariants();
     const auto row = [&](const QString &value, const QString &label) {
-        return QVariantMap{{QStringLiteral("value"), value},
-                           {QStringLiteral("label"), label},
-                           {QStringLiteral("available"), value == QLatin1String("auto")
-                                                             || installed.contains(value)}};
+        return AddonAcceleration{value, label, value == QLatin1String("auto") || installed.contains(value)};
     };
 
-    QVariantList rows{row(QStringLiteral("auto"), tr("Automatic (recommended)")),
-                      row(QStringLiteral("cpu"), tr("Processor (CPU)"))};
+    QList<AddonAcceleration> rows{row(QStringLiteral("auto"), tr("Automatic (recommended)")),
+                                  row(QStringLiteral("cpu"), tr("Processor (CPU)"))};
     for (const QString &variant : installed) {
         if (variant == QLatin1String("cpu"))
             continue;
@@ -756,21 +727,19 @@ bool AddonManager::runtimeRestartRequired() const
     return m_runtimeRestartRequired;
 }
 
-QVariantList AddonManager::fallbackAccelerationOptions(const QString &failed) const
+QList<AddonAcceleration> AddonManager::fallbackAccelerationOptions(const QString &failed) const
 {
     const QString active = drift::ort::activeVariant();
-    QVariantList rows;
-    for (const QVariant &option : accelerationOptions()) {
-        const QVariantMap row = option.toMap();
-        const QString value = row.value(QStringLiteral("value")).toString();
-        if (value == failed || !row.value(QStringLiteral("available")).toBool())
+    QList<AddonAcceleration> rows;
+    for (const AddonAcceleration &option : accelerationOptions()) {
+        if (option.value == failed || !option.available)
             continue;
         // A different core only loads on the next launch, which is no use to the job waiting.
-        const bool usableNow = value == QLatin1String("auto") || value == QLatin1String("cpu")
-            || drift::ort::coreVariantFor(value) == active
-            || !drift::ort::pluginEpNameForVariant(value).isEmpty();
+        const bool usableNow = option.value == QLatin1String("auto") || option.value == QLatin1String("cpu")
+            || drift::ort::coreVariantFor(option.value) == active
+            || !drift::ort::pluginEpNameForVariant(option.value).isEmpty();
         if (usableNow)
-            rows.append(row);
+            rows.append(option);
     }
     return rows;
 }
@@ -962,34 +931,23 @@ AddonCatalog::Plan AddonManager::planFor(const QStringList &ids) const
     return plan;
 }
 
-QVariantMap AddonManager::planInstall(const QStringList &ids) const
+AddonPlan AddonManager::planInstall(const QStringList &ids) const
 {
     const AddonCatalog::Plan plan = planFor(ids);
-    QVariantList added;
+    AddonPlan out;
     for (const AddonCatalog::Added &a : plan.added) {
-        added.append(QVariantMap{{QStringLiteral("id"), a.id},
-                                 {QStringLiteral("name"), addonName(a.id)},
-                                 {QStringLiteral("reason"), a.reason},
-                                 {QStringLiteral("forName"), addonName(a.forId)}});
+        out.added.append(AddonPlanAdded{a.id, addonName(a.id), a.reason, addonName(a.forId)});
     }
-    QVariantList missing;
     for (const AddonCatalog::Missing &m : plan.missing) {
-        missing.append(QVariantMap{{QStringLiteral("forId"), m.forId},
-                                   {QStringLiteral("forName"), addonName(m.forId)},
-                                   {QStringLiteral("requirement"), m.requirement}});
+        out.missing.append(AddonPlanMissing{m.forId, addonName(m.forId), m.requirement});
     }
-    double size = 0;
     for (const QJsonObject &addon : m_remote) {
         if (plan.ids.contains(addon.value(QStringLiteral("id")).toString()))
-            size += addon.value(QStringLiteral("downloadSize")).toDouble();
+            out.downloadSize += addon.value(QStringLiteral("downloadSize")).toDouble();
     }
-    return {
-        {QStringLiteral("ids"), plan.ids},
-        {QStringLiteral("added"), added},
-        {QStringLiteral("missing"), missing},
-        {QStringLiteral("downloadSize"), size},
-        {QStringLiteral("count"), int(plan.ids.size())},
-    };
+    out.ids = plan.ids;
+    out.count = int(plan.ids.size());
+    return out;
 }
 
 void AddonManager::installMany(const QStringList &ids)
@@ -1386,7 +1344,18 @@ void AddonManager::reloadForKinds(const QStringList &kinds)
     }
 }
 
-QVariantMap AddonManager::inspectUserPackage(const QUrl &url)
+namespace {
+
+AddonFileInfo refusedFile(const QString &error)
+{
+    AddonFileInfo info;
+    info.error = error;
+    return info;
+}
+
+} // namespace
+
+AddonFileInfo AddonManager::inspectUserPackage(const QUrl &url)
 {
     QFile::remove(m_userPackagePath);
     m_userPackagePath.clear();
@@ -1396,29 +1365,29 @@ QVariantMap AddonManager::inspectUserPackage(const QUrl &url)
     // does not reliably support.
     const auto source = AndroidUri::openForRead(url);
     if (!source)
-        return {{QStringLiteral("error"), tr("Could not open that file.")}};
+        return refusedFile(tr("Could not open that file."));
     const QString staged = QDir(addonDownloadCacheDir()).filePath(QStringLiteral("user-import.driftfx"));
     QFile out(staged);
     if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate) || out.write(source->readAll()) < 0)
-        return {{QStringLiteral("error"), tr("Could not read that file.")}};
+        return refusedFile(tr("Could not read that file."));
     out.close();
 
     const auto info = readManifest(staged, Container::User);
     if (!info) {
         QFile::remove(staged);
-        return {{QStringLiteral("error"), tr("This is not a Drift effect file (%1).").arg(info.error())}};
+        return refusedFile(tr("This is not a Drift effect file (%1).").arg(info.error()));
     }
     m_userPackagePath = staged;
     const PackageProvide &provide = info->provides.first();
-    return {
-        {QStringLiteral("id"), info->id},
-        {QStringLiteral("folder"), info->files.first().path.mid(provide.root.size() + 1).section(QLatin1Char('/'), 0, 0)},
-        {QStringLiteral("name"), info->name},
-        {QStringLiteral("kind"), info->provides.first().kind},
-        {QStringLiteral("version"), info->version},
-        {QStringLiteral("author"), info->author},
-        {QStringLiteral("description"), info->description},
-    };
+    AddonFileInfo out;
+    out.id = info->id;
+    out.folder = info->files.first().path.mid(provide.root.size() + 1).section(QLatin1Char('/'), 0, 0);
+    out.name = info->name;
+    out.kind = info->provides.first().kind;
+    out.version = info->version;
+    out.author = info->author;
+    out.description = info->description;
+    return out;
 }
 
 bool AddonManager::isUserPackage(const QUrl &url) const
@@ -1559,21 +1528,21 @@ QString AddonManager::installUserPackageFile(const QString &path)
     return error;
 }
 
-QVariantMap AddonManager::inspectAddonFile(const QUrl &url)
+AddonFileInfo AddonManager::inspectAddonFile(const QUrl &url)
 {
     if (m_addonFileBusy)
-        return {{QStringLiteral("error"), tr("Another addon is still installing.")}};
+        return refusedFile(tr("Another addon is still installing."));
     discardAddonFile();
 
     QString path;
     {
         const auto source = AndroidUri::openForRead(url);
         if (!source)
-            return {{QStringLiteral("error"), tr("Could not open that file.")}};
+            return refusedFile(tr("Could not open that file."));
         const QByteArray head = source->peek(8);
         if (head == QByteArrayLiteral("DRIFTFX\0")) {
-            QVariantMap info = inspectUserPackage(url);
-            info.insert(QStringLiteral("type"), QStringLiteral("driftfx"));
+            AddonFileInfo info = inspectUserPackage(url);
+            info.type = QStringLiteral("driftfx");
             return info;
         }
         if (head == QByteArrayLiteral("DRIFTPKG"))
@@ -1581,7 +1550,7 @@ QVariantMap AddonManager::inspectAddonFile(const QUrl &url)
         else if (drift::zip::looksLikeZip(head))
             m_addonFileType = QStringLiteral("zip");
         else
-            return {{QStringLiteral("error"), tr("This is not a Drift addon, a .driftfx or a Drift Forge zip.")}};
+            return refusedFile(tr("This is not a Drift addon, a .driftfx or a Drift Forge zip."));
 
         if (url.isLocalFile()) {
             path = url.toLocalFile();
@@ -1590,13 +1559,13 @@ QVariantMap AddonManager::inspectAddonFile(const QUrl &url)
             path = QDir(addonDownloadCacheDir()).filePath(QStringLiteral("addon-import.") + m_addonFileType);
             QFile out(path);
             if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate))
-                return {{QStringLiteral("error"), tr("Could not read that file.")}};
+                return refusedFile(tr("Could not read that file."));
             while (!source->atEnd()) {
                 const QByteArray chunk = source->read(1 << 20);
                 if (chunk.isEmpty() || out.write(chunk) != chunk.size()) {
                     out.close();
                     QFile::remove(path);
-                    return {{QStringLiteral("error"), tr("Could not read that file.")}};
+                    return refusedFile(tr("Could not read that file."));
                 }
             }
             m_addonFileOwned = true;
@@ -1699,22 +1668,22 @@ QVariantMap AddonManager::inspectAddonFile(const QUrl &url)
                     const bool copied = QFile::copy(path, staged);
                     discardAddonFile();
                     if (!copied)
-                        return {{QStringLiteral("error"), tr("Could not read that file.")}};
+                        return refusedFile(tr("Could not read that file."));
                     const QString id = effect.value(QStringLiteral("id")).toString(folder);
                     m_userPackagePath = staged;
                     m_userPackageZipFolder = folder;
                     m_userPackageZipKind = kind;
                     m_userPackageZipName = effect.value(QStringLiteral("displayName")).toString(id);
-                    return {
-                        {QStringLiteral("type"), QStringLiteral("driftfx")},
-                        {QStringLiteral("id"), id},
-                        {QStringLiteral("folder"), folder},
-                        {QStringLiteral("name"), m_userPackageZipName},
-                        {QStringLiteral("kind"), kind},
-                        {QStringLiteral("version"), meta.value(QStringLiteral("version")).toString()},
-                        {QStringLiteral("author"), meta.value(QStringLiteral("author")).toString()},
-                        {QStringLiteral("description"), effect.value(QStringLiteral("description")).toString()},
-                    };
+                    AddonFileInfo out;
+                    out.type = QStringLiteral("driftfx");
+                    out.id = id;
+                    out.folder = folder;
+                    out.name = m_userPackageZipName;
+                    out.kind = kind;
+                    out.version = meta.value(QStringLiteral("version")).toString();
+                    out.author = meta.value(QStringLiteral("author")).toString();
+                    out.description = effect.value(QStringLiteral("description")).toString();
+                    return out;
                 }
             } else if (found > 1) {
                 error = QStringLiteral("it holds more than one effect; install them one at a time");
@@ -1728,7 +1697,7 @@ QVariantMap AddonManager::inspectAddonFile(const QUrl &url)
     const auto compatible = info ? checkCompatible(*info) : Expected<>();
     if (!info || !compatible) {
         discardAddonFile();
-        return {{QStringLiteral("error"), tr("Drift cannot use this file: %1.").arg(info ? compatible.error() : error)}};
+        return refusedFile(tr("Drift cannot use this file: %1.").arg(info ? compatible.error() : error));
     }
 
     m_addonFileId = info->id;
@@ -1744,15 +1713,15 @@ QVariantMap AddonManager::inspectAddonFile(const QUrl &url)
         }
     }
 
-    return {
-        {QStringLiteral("type"), m_addonFileType},
-        {QStringLiteral("name"), m_addonFileName},
-        {QStringLiteral("version"), info->version},
-        {QStringLiteral("author"), info->author},
-        {QStringLiteral("description"), info->description},
-        {QStringLiteral("nativeCode"), hasNativeCode(*info)},
-        {QStringLiteral("replaces"), replaces},
-    };
+    AddonFileInfo out;
+    out.type = m_addonFileType;
+    out.name = m_addonFileName;
+    out.version = info->version;
+    out.author = info->author;
+    out.description = info->description;
+    out.nativeCode = hasNativeCode(*info);
+    out.replaces = replaces;
+    return out;
 }
 
 void AddonManager::installAddonFile(bool acceptUnverified)
@@ -1927,9 +1896,9 @@ bool isCustomEffectKind(const QString &kind)
 
 } // namespace
 
-QVariantList AddonManager::customEffects() const
+QList<AddonCustomEffect> AddonManager::customEffects() const
 {
-    QVariantList out;
+    QList<AddonCustomEffect> out;
     for (const auto &[kind, manifestName] : kCustomEffectKinds) {
         const QDir root(customEffectsDir(kind));
         // Dot folders are staging for an import in progress.
@@ -1948,14 +1917,14 @@ QVariantList AddonManager::customEffects() const
                     break;
                 }
             }
-            out.append(QVariantMap{
-                {QStringLiteral("kind"), QString(kind)},
-                {QStringLiteral("folder"), folder},
-                {QStringLiteral("name"), json.value(QStringLiteral("displayName")).toString(folder)},
-                {QStringLiteral("description"), json.value(QStringLiteral("description")).toString()},
-                {QStringLiteral("category"), json.value(QStringLiteral("category")).toString()},
-                {QStringLiteral("thumbnail"), thumbnail},
-            });
+            AddonCustomEffect effect;
+            effect.kind = QString(kind);
+            effect.folder = folder;
+            effect.name = json.value(QStringLiteral("displayName")).toString(folder);
+            effect.description = json.value(QStringLiteral("description")).toString();
+            effect.category = json.value(QStringLiteral("category")).toString();
+            effect.thumbnail = thumbnail;
+            out.append(effect);
         }
     }
     return out;

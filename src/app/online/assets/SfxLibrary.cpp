@@ -70,11 +70,10 @@ QString SfxLibrary::state(const QString &id) const
     return localPath(id).isEmpty() ? QStringLiteral("none") : QStringLiteral("installed");
 }
 
-QVariantList SfxLibrary::peaksOf(const QVariantMap &item) const
+QList<double> SfxLibrary::peaksOf(const MarketItem &item) const
 {
-    QVariantList peaks;
-    const QString encoded = item.value(QStringLiteral("extra")).toMap().value(QStringLiteral("peaks")).toString();
-    for (const char b : QByteArray::fromBase64(encoded.toLatin1()))
+    QList<double> peaks;
+    for (const char b : QByteArray::fromBase64(item.extra.peaks.toLatin1()))
         peaks.append(static_cast<unsigned char>(b) / 255.0);
     return peaks;
 }
@@ -110,16 +109,16 @@ void SfxLibrary::publishStatus(const std::shared_ptr<Install> &install, const QS
     m_center->upsert(job);
 }
 
-void SfxLibrary::install(const QVariantMap &item)
+void SfxLibrary::install(const MarketItem &item)
 {
-    const QString id = item.value(QStringLiteral("id")).toString();
+    const QString id = item.id;
     if (!validId(id) || m_installs.contains(id))
         return;
     m_items.insert(id, item);
 
     auto install = std::make_shared<Install>();
     install->id = id;
-    install->title = item.value(QStringLiteral("title")).toString();
+    install->title = item.title;
     install->dir = installRoot() + QLatin1Char('/') + id;
     if (!localPath(id).isEmpty()) {
         install->path = localPath(id);

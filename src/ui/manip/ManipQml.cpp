@@ -53,25 +53,15 @@ ManipModifiers ManipService::fromQtFlags(int modifiers) const
     return ManipModifiers::fromQtFlags(modifiers);
 }
 
-QVariantMap ManipService::snapValue(double value, const QVariantList &targets, double screenPerUnit,
-                                    bool noSnap) const
+SnapValueResult ManipService::snapValue(double value, const QList<double> &targets, double screenPerUnit,
+                                        bool noSnap) const
 {
-    QVariantMap out{{QStringLiteral("value"), value},
-                    {QStringLiteral("snapped"), false},
-                    {QStringLiteral("target"), -1.0}};
     if (noSnap)
-        return out;
-    QList<double> list;
-    list.reserve(targets.size());
-    for (const QVariant &t : targets)
-        list.append(t.toDouble());
-    const AxisHit hit = drift::manip::snapAxis({value}, list, toleranceInUnits(screenPerUnit));
-    if (hit.snapped) {
-        out[QStringLiteral("value")] = value + hit.delta;
-        out[QStringLiteral("snapped")] = true;
-        out[QStringLiteral("target")] = hit.target;
-    }
-    return out;
+        return {value, false, -1.0};
+    const AxisHit hit = drift::manip::snapAxis({value}, targets, toleranceInUnits(screenPerUnit));
+    if (!hit.snapped)
+        return {value, false, -1.0};
+    return {value + hit.delta, true, hit.target};
 }
 
 double ManipService::constrainAngle(double degrees, double stepDeg) const

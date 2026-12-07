@@ -15,6 +15,30 @@ namespace drift::farm {
 
 class RenderQueue;
 
+// A farm worker as the render queue dialog lists it.
+struct FarmWorker
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString name MEMBER name FINAL)
+    Q_PROPERTY(QString gpu MEMBER gpu FINAL)
+    Q_PROPERTY(QString state MEMBER state FINAL)
+    Q_PROPERTY(QString task MEMBER task FINAL)
+    Q_PROPERTY(double fraction MEMBER fraction FINAL)
+    Q_PROPERTY(double fps MEMBER fps FINAL)
+    Q_PROPERTY(int tasksDone MEMBER tasksDone FINAL)
+public:
+    QString id;
+    QString name;
+    QString gpu;
+    QString state; // "idle" or "busy"
+    QString task;  // the job and chunk being rendered, empty when idle
+    double fraction = 0.0;
+    double fps = 0.0;
+    int tasksDone = 0;
+    bool operator==(const FarmWorker &) const = default;
+};
+
 // Hands the queue's farm-targeted jobs to workers over HTTP. A job is prepared once (media hashed,
 // add-ons listed, project copied), then either split into chunks that workers render in parallel
 // and that are joined losslessly here, or, where splitting is not safe, rendered whole by one
@@ -31,7 +55,7 @@ class FarmCoordinator : public QObject
     Q_PROPERTY(QString address READ address NOTIFY runningChanged FINAL)
     Q_PROPERTY(QString token READ token NOTIFY tokenChanged FINAL)
     Q_PROPERTY(QString lastError READ lastError NOTIFY runningChanged FINAL)
-    Q_PROPERTY(QVariantList workers READ workers NOTIFY workersChanged FINAL)
+    Q_PROPERTY(QList<FarmWorker> workers READ workers NOTIFY workersChanged FINAL)
 
 public:
     explicit FarmCoordinator(RenderQueue *queue, QObject *parent = nullptr);
@@ -52,7 +76,7 @@ public:
     QString address() const;
     QString token() const { return m_token; }
     QString lastError() const { return m_error; }
-    QVariantList workers() const;
+    QList<FarmWorker> workers() const;
 
     Q_INVOKABLE bool start(int port);
     Q_INVOKABLE void stop();

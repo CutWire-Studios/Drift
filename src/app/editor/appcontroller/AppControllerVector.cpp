@@ -175,54 +175,89 @@ QStringList applyModel3dOptions(drift::Clip &clip, const QVariantMap &opts, doub
     return unknown;
 }
 
-QVariantMap inspectModel3dPath(const QString &path)
+drift::Model3dInspectView inspectModel3dPath(const QString &path)
 {
+    drift::Model3dInspectView out;
     if (isSplatSourcePath(path)) {
         const auto loadedSplat = drift::model3d::loadSplatSceneCached(path);
-        if (!loadedSplat)
-            return {{QStringLiteral("ok"), false},
-                    {QStringLiteral("error"), loadedSplat.error().isEmpty() ? QStringLiteral("could not load splat") : loadedSplat.error()}};
+        if (!loadedSplat) {
+            out.error = loadedSplat.error().isEmpty() ? QStringLiteral("could not load splat") : loadedSplat.error();
+            return out;
+        }
         const auto &splat = *loadedSplat;
-        QVariantMap out{
-            {QStringLiteral("ok"), true},
-            {QStringLiteral("path"), path},
-            {QStringLiteral("splat"), true},
-            {QStringLiteral("animations"), QVariantList()},
-            {QStringLiteral("splatCount"), splat->count},
-        };
+        out.ok = true;
+        out.path = path;
+        out.splat = true;
+        out.splatCount = splat->count;
+        out.lodLevel = splat->lodLevel;
         if (splat->lodLevel >= 0) {
-            out.insert(QStringLiteral("lodLevel"), splat->lodLevel);
-            out.insert(QStringLiteral("lodLevels"), splat->lodLevels);
-            out.insert(QStringLiteral("totalSplatCount"), splat->totalCount);
+            out.lodLevels = splat->lodLevels;
+            out.totalSplatCount = splat->totalCount;
         }
         return out;
     }
     const auto asset = drift::loadModelAssetCached(path);
     if (!asset) {
-        QString error = drift::modelAssetWarning(path);
-        if (error.isEmpty())
-            error = QStringLiteral("could not load model");
-        return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), error}};
+        out.error = drift::modelAssetWarning(path);
+        if (out.error.isEmpty())
+            out.error = QStringLiteral("could not load model");
+        return out;
     }
-    QVariantList animations;
-    for (const drift::ModelAnimationInfo &info : asset->animations) {
-        animations.append(QVariantMap{
-            {QStringLiteral("name"), info.name},
-            {QStringLiteral("durationSec"), drift::usToSeconds(info.durationUs)},
-        });
-    }
-    QVariantMap out{
-        {QStringLiteral("ok"), true},
-        {QStringLiteral("path"), path},
-        {QStringLiteral("animations"), animations},
-        {QStringLiteral("vertexCount"), asset->vertexCount()},
-        {QStringLiteral("primitiveCount"), asset->primitives.size()},
-        {QStringLiteral("materialCount"), asset->materials.size()},
-        {QStringLiteral("textureCount"), asset->images.size()},
-    };
-    if (!asset->warning.isEmpty())
-        out.insert(QStringLiteral("warning"), asset->warning);
+    out.ok = true;
+    out.path = path;
+    for (const drift::ModelAnimationInfo &info : asset->animations)
+        out.animations.append({info.name, drift::usToSeconds(info.durationUs)});
+    out.vertexCount = asset->vertexCount();
+    out.primitiveCount = int(asset->primitives.size());
+    out.materialCount = int(asset->materials.size());
+    out.textureCount = int(asset->images.size());
+    out.warning = asset->warning;
     return out;
+}
+
+drift::VectorInspectView vectorInspectToView(const drift::vec::InspectReport &report)
+{
+    drift::VectorInspectView view;
+    view.ok = report.ok;
+    view.error = report.error;
+    view.kind = drift::vectorKindToString(report.kind);
+    view.unsupported = report.unsupported;
+    if (!report.ok)
+        return view;
+    view.version = report.version;
+    view.title = report.title;
+    view.fps = report.fps;
+    view.durationSec = drift::usToSeconds(report.durationUs);
+    view.width = report.width;
+    view.height = report.height;
+    for (const drift::vec::VectorLayerInfo &l : report.layers)
+        view.layers.append({l.name, l.width, l.height, l.inSec, l.outSec});
+    for (const drift::vec::VectorSlotInfo &slot : report.slotInfos)
+        view.slotInfos.append({slot.id, drift::vectorSlotTypeToString(slot.type), {}});
+    for (const drift::vec::VectorNamedProperty &p : report.namedProperties)
+        view.namedProperties.append({p.node, p.type});
+    view.fonts = report.fonts;
+    for (const drift::vec::VectorMarker &m : report.markers)
+        view.markers.append({m.name, m.t0, m.t1});
+    view.expressions = report.expressions;
+    view.hints = report.hints;
+    for (const drift::vec::VectorSvgElement &e : report.svgElements)
+        view.elements.append({e.id, e.tag, e.classes, e.inDefs, e.fill, e.stroke, e.strokeWidth, e.opacity});
+    return view;
+}
+
+drift::VectorInspectView vectorInspectFailure(const QString &error)
+{
+    drift::VectorInspectView view;
+    view.error = error;
+    return view;
+}
+
+drift::Model3dInspectView model3dInspectFailure(const QString &error)
+{
+    drift::Model3dInspectView view;
+    view.error = error;
+    return view;
 }
 
 // Parses an agent-supplied value against the slot's declared type. Colours take "#rrggbb",
@@ -308,8 +343,9 @@ void seedFreeformMask(drift::Mask &mask)
 
 } // namespace
 
-void AppController::setShapeStyle(int trackIndex, int clipIndex, const QVariantMap &m)
+void AppController::setShapeStyle(int trackIndex, int clipIndex, const QList<drift::KeyValueEntry> &patch)
 {
+    const QVariantMap m = entriesToMap(patch);
     if (trackIndex < 0 || trackIndex >= m_project.tracks().size())
         return;
     if (clipIndex < 0 || clipIndex >= m_project.tracks().at(trackIndex).clips.size())
@@ -322,8 +358,8 @@ void AppController::setShapeStyle(int trackIndex, int clipIndex, const QVariantM
         && !m.contains(QStringLiteral("contours"))
         && m_project.tracks().at(trackIndex).clips.at(clipIndex).shapeStyle.kind != drift::ShapeKind::Path) {
         convertShapeToPath(trackIndex, clipIndex);
-        QVariantMap rest = m;
-        rest.remove(QStringLiteral("kind"));
+        QList<drift::KeyValueEntry> rest = patch;
+        rest.removeIf([](const drift::KeyValueEntry &entry) { return entry.key == QLatin1String("kind"); });
         if (!rest.isEmpty())
             setShapeStyle(trackIndex, clipIndex, rest);
         return;
@@ -368,23 +404,23 @@ bool AppController::vectorSupportAvailable() const
 #endif
 }
 
-QVariantMap AppController::inspectVector(const QString &source, const QString &kind) const
+drift::VectorInspectView AppController::inspectVector(const QString &source, const QString &kind) const
 {
     drift::VectorSource probe;
     const QString error = resolveVectorInput(source, kind, &probe);
     if (!error.isEmpty())
-        return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), error}};
-    return drift::vec::inspectVector(drift::vec::vectorSourceBytes(probe), probe.kind).toJson().toVariantMap();
+        return vectorInspectFailure(error);
+    return vectorInspectToView(drift::vec::inspectVector(drift::vec::vectorSourceBytes(probe), probe.kind));
 }
 
-QVariantMap AppController::inspectVectorClip(int trackIndex, int clipIndex) const
+drift::VectorInspectView AppController::inspectVectorClip(int trackIndex, int clipIndex) const
 {
     if (!isValidClipIndex(trackIndex, clipIndex)
         || m_project.tracks().at(trackIndex).clips.at(clipIndex).type != drift::ClipType::Vector) {
-        return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), QStringLiteral("not a vector clip")}};
+        return vectorInspectFailure(QStringLiteral("not a vector clip"));
     }
     const drift::VectorSource &v = m_project.tracks().at(trackIndex).clips.at(clipIndex).vector;
-    return drift::vec::inspectVector(drift::vec::vectorSourceBytes(v), v.kind).toJson().toVariantMap();
+    return vectorInspectToView(drift::vec::inspectVector(drift::vec::vectorSourceBytes(v), v.kind));
 }
 
 QString AppController::vectorSourceText(int trackIndex, int clipIndex) const
@@ -396,67 +432,84 @@ QString AppController::vectorSourceText(int trackIndex, int clipIndex) const
         drift::vec::vectorSourceBytes(m_project.tracks().at(trackIndex).clips.at(clipIndex).vector));
 }
 
-QVariantMap AppController::inspectModel3d(const QString &path) const
+drift::Model3dInspectView AppController::inspectModel3d(const QString &path) const
 {
     if (path.isEmpty() || !QFileInfo::exists(path))
-        return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), QStringLiteral("file not found")}};
+        return model3dInspectFailure(QStringLiteral("file not found"));
     return inspectModel3dPath(path);
 }
 
-QVariantMap AppController::inspectModel3dClip(int trackIndex, int clipIndex) const
+drift::Model3dClipResult AppController::inspectModel3dClip(int trackIndex, int clipIndex) const
 {
+    drift::Model3dClipResult out;
     if (!isValidClipIndex(trackIndex, clipIndex)
         || m_project.tracks().at(trackIndex).clips.at(clipIndex).type != drift::ClipType::Model3d) {
-        return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), QStringLiteral("not a 3D model clip")}};
+        out.report = model3dInspectFailure(QStringLiteral("not a 3D model clip"));
+        return out;
     }
     const drift::Clip &clip = m_project.tracks().at(trackIndex).clips.at(clipIndex);
-    QVariantMap out = inspectModel3dPath(clip.model3d.path);
-    out.insert(QStringLiteral("model3d"), model3dSourceToMap(clip.model3d, clip.timelineStart));
+    out.report = inspectModel3dPath(clip.model3d.path);
+    out.model3d = model3dSourceToView(clip.model3d, clip.timelineStart);
     return out;
 }
 
-QVariantMap AppController::inspectPdf(const QString &path) const
+drift::PdfInspectView AppController::inspectPdf(const QString &path) const
 {
-    if (path.isEmpty() || !QFileInfo::exists(path))
-        return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), QStringLiteral("file not found")}};
-    if (!AssetLibrary::isPdfPath(path))
-        return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), QStringLiteral("not a .pdf file")}};
+    drift::PdfInspectView out;
+    if (path.isEmpty() || !QFileInfo::exists(path)) {
+        out.error = QStringLiteral("file not found");
+        return out;
+    }
+    if (!AssetLibrary::isPdfPath(path)) {
+        out.error = QStringLiteral("not a .pdf file");
+        return out;
+    }
     drift::PdfSource source;
     source.path = QFileInfo(path).absoluteFilePath();
     drift::probePdfSource(source);
-    return {{QStringLiteral("ok"), true},
-            {QStringLiteral("path"), source.path},
-            {QStringLiteral("pageCount"), source.pageCount},
-            {QStringLiteral("addonAvailable"), drift::pdfium::available()},
-            {QStringLiteral("addonId"), QString::fromLatin1(drift::pdfium::kPdfiumKind)}};
-}
-
-QVariantMap AppController::inspectPdfClip(int trackIndex, int clipIndex) const
-{
-    if (!isValidClipIndex(trackIndex, clipIndex)
-        || m_project.tracks().at(trackIndex).clips.at(clipIndex).type != drift::ClipType::Pdf) {
-        return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), QStringLiteral("not a PDF clip")}};
-    }
-    const drift::Clip &clip = m_project.tracks().at(trackIndex).clips.at(clipIndex);
-    QVariantMap out = pdfSourceToMap(clip.pdf, clip.timelineStart);
-    out.insert(QStringLiteral("ok"), true);
-    out.insert(QStringLiteral("addonId"), QString::fromLatin1(drift::pdfium::kPdfiumKind));
+    out.ok = true;
+    out.path = source.path;
+    out.pageCount = source.pageCount;
+    out.addonAvailable = drift::pdfium::available();
+    out.addonId = QString::fromLatin1(drift::pdfium::kPdfiumKind);
     return out;
 }
 
-QVariantMap AppController::addModel3dClip(const QString &path, int trackIndex, double atSeconds,
-                                          const QVariantMap &opts)
+drift::PdfClipInspectView AppController::inspectPdfClip(int trackIndex, int clipIndex) const
 {
-    if (path.isEmpty() || !QFileInfo::exists(path))
-        return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), QStringLiteral("file not found")}};
-    if (!AssetLibrary::isModelPath(path))
-        return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), QStringLiteral("only .glb files and Gaussian splats (.sog, .ply, .zip, meta.json) are supported")}};
+    drift::PdfClipInspectView out;
+    if (!isValidClipIndex(trackIndex, clipIndex)
+        || m_project.tracks().at(trackIndex).clips.at(clipIndex).type != drift::ClipType::Pdf) {
+        out.error = QStringLiteral("not a PDF clip");
+        return out;
+    }
+    const drift::Clip &clip = m_project.tracks().at(trackIndex).clips.at(clipIndex);
+    out.ok = true;
+    out.addonId = QString::fromLatin1(drift::pdfium::kPdfiumKind);
+    out.pdf = pdfSourceToView(clip.pdf, clip.timelineStart);
+    return out;
+}
+
+drift::Model3dClipResult AppController::addModel3dClip(const QString &path, int trackIndex, double atSeconds,
+                                                       const QList<drift::KeyValueEntry> &entries)
+{
+    drift::Model3dClipResult out;
+    if (path.isEmpty() || !QFileInfo::exists(path)) {
+        out.report = model3dInspectFailure(QStringLiteral("file not found"));
+        return out;
+    }
+    if (!AssetLibrary::isModelPath(path)) {
+        out.report = model3dInspectFailure(QStringLiteral("only .glb files and Gaussian splats (.sog, .ply, .zip, meta.json) are supported"));
+        return out;
+    }
     drift::Model3dSource model;
     model.path = QFileInfo(path).absoluteFilePath();
     probeModel3dSource(model);
     if (!model.hasAabb()) {
-        return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), model3dLoadError(model.path)}};
+        out.report = model3dInspectFailure(model3dLoadError(model.path));
+        return out;
     }
+    const QVariantMap opts = entriesToMap(entries);
 
     const drift::Project before = m_project;
 
@@ -473,8 +526,10 @@ QVariantMap AppController::addModel3dClip(const QString &path, int trackIndex, d
         target = drift::ensureFreeTrackForClipType(m_project, drift::ClipType::Model3d, startUs,
                                                    duration, true);
     }
-    if (target < 0)
-        return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), QStringLiteral("no graphic track")}};
+    if (target < 0) {
+        out.report = model3dInspectFailure(QStringLiteral("no graphic track"));
+        return out;
+    }
 
     drift::Track &track = m_project.tracks()[target];
     const drift::TimeUs start = drift::resolveClipStart(m_project, track, -1, startUs, duration,
@@ -501,35 +556,39 @@ QVariantMap AppController::addModel3dClip(const QString &path, int trackIndex, d
     finishEdit(tr("3D model added"));
     selectClip(target, newClipIndex);
 
-    QVariantMap out = inspectModel3dPath(clip.model3d.path);
-    out.insert(QStringLiteral("id"), clip.id);
-    out.insert(QStringLiteral("track"), target);
-    out.insert(QStringLiteral("index"), newClipIndex);
-    out.insert(QStringLiteral("model3d"), model3dSourceToMap(clip.model3d, clip.timelineStart));
-    if (!unknown.isEmpty())
-        out.insert(QStringLiteral("unknownOptions"), unknown);
+    out.report = inspectModel3dPath(clip.model3d.path);
+    out.id = clip.id;
+    out.track = target;
+    out.index = newClipIndex;
+    out.model3d = model3dSourceToView(clip.model3d, clip.timelineStart);
+    out.unknownOptions = unknown;
     return out;
 }
 
-QVariantMap AppController::addProceduralClip(const QString &packageId, int trackIndex, double atSeconds,
-                                             const QVariantMap &opts)
+drift::ProceduralClipResult AppController::addProceduralClip(const QString &packageId, int trackIndex,
+                                                             double atSeconds,
+                                                             const drift::ProceduralClipOptions &opts)
 {
+    drift::ProceduralClipResult out;
     const drift::ProceduralPackage package = proceduralForId(packageId);
-    if (!package.valid)
-        return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), tr("unknown procedural package")}};
-    const QVariantMap initial = opts.value(QStringLiteral("params")).toMap();
-    for (auto it = initial.constBegin(); it != initial.constEnd(); ++it) {
+    if (!package.valid) {
+        out.error = tr("unknown procedural package");
+        return out;
+    }
+    for (const drift::KeyValueEntry &param : opts.params) {
         const bool known = std::any_of(package.parameters.cbegin(), package.parameters.cend(),
-                                       [&](const drift::EffectParamSpec &spec) { return spec.key == it.key(); });
-        if (!known)
-            return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), tr("unknown param \"%1\"").arg(it.key())}};
+                                       [&](const drift::EffectParamSpec &spec) { return spec.key == param.key; });
+        if (!known) {
+            out.error = tr("unknown param \"%1\"").arg(param.key);
+            return out;
+        }
     }
 
     const drift::Project before = m_project;
 
     drift::TimeUs duration = drift::imageClipDurationUs();
-    if (opts.value(QStringLiteral("duration")).toDouble() > 0.0)
-        duration = drift::secondsToUs(opts.value(QStringLiteral("duration")).toDouble());
+    if (opts.duration > 0.0)
+        duration = drift::secondsToUs(opts.duration);
     duration = qMax(duration, drift::minClipDurationUs(m_project.fps()));
 
     const drift::TimeUs startUs = atSeconds < 0.0 ? m_playheadUs : drift::secondsToUs(atSeconds);
@@ -539,8 +598,10 @@ QVariantMap AppController::addProceduralClip(const QString &packageId, int track
         target = drift::ensureFreeTrackForClipType(m_project, drift::ClipType::Procedural, startUs,
                                                    duration, true);
     }
-    if (target < 0)
-        return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), QStringLiteral("no graphic track")}};
+    if (target < 0) {
+        out.error = QStringLiteral("no graphic track");
+        return out;
+    }
 
     drift::Track &track = m_project.tracks()[target];
     const drift::TimeUs start = drift::resolveClipStart(m_project, track, -1, startUs, duration,
@@ -552,10 +613,10 @@ QVariantMap AppController::addProceduralClip(const QString &packageId, int track
     clip.procedural.packageId = package.id;
     for (const drift::EffectParamSpec &spec : package.parameters)
         spec.insertDefault(clip.procedural.parameters);
-    for (auto it = initial.constBegin(); it != initial.constEnd(); ++it)
-        clip.procedural.parameters.insert(it.key(), it.value());
-    clip.procedural.seed = opts.value(QStringLiteral("seed")).toInt();
-    clip.name = opts.value(QStringLiteral("name")).toString();
+    for (const drift::KeyValueEntry &param : opts.params)
+        clip.procedural.parameters.insert(param.key, param.value);
+    clip.procedural.seed = opts.seed;
+    clip.name = opts.name;
     if (clip.name.isEmpty())
         clip.name = package.displayName.isEmpty() ? package.id : package.displayName;
     clip.timelineStart = start;
@@ -571,23 +632,22 @@ QVariantMap AppController::addProceduralClip(const QString &packageId, int track
     finishEdit(tr("Procedural clip added"));
     selectClip(target, newClipIndex);
 
-    return {{QStringLiteral("ok"), true},
-            {QStringLiteral("id"), clip.id},
-            {QStringLiteral("track"), target},
-            {QStringLiteral("index"), newClipIndex}};
+    out.ok = true;
+    out.id = clip.id;
+    out.track = target;
+    out.index = newClipIndex;
+    return out;
 }
 
-QVariantList AppController::proceduralPackages() const
+QList<drift::ProceduralPackageView> AppController::proceduralPackages() const
 {
-    QVariantList out;
+    QList<drift::ProceduralPackageView> out;
     for (const drift::ProceduralPackage &package : proceduralCatalog()) {
         if (!package.valid)
             continue;
-        out.append(QVariantMap{{QStringLiteral("id"), package.id},
-                               {QStringLiteral("name"), package.displayName.isEmpty() ? package.id : package.displayName},
-                               {QStringLiteral("description"), package.description},
-                               {QStringLiteral("category"), package.category},
-                               {QStringLiteral("thumbnail"), package.thumbnailPath}});
+        out.append(drift::ProceduralPackageView{package.id,
+                                                package.displayName.isEmpty() ? package.id : package.displayName,
+                                                package.description, package.category, package.thumbnailPath});
     }
     return out;
 }
@@ -726,65 +786,77 @@ bool AppController::setProceduralSeed(int trackIndex, int clipIndex, int seed)
     return true;
 }
 
-QVariantMap AppController::proceduralDiagnostics(const QString &clipId) const
+drift::ProceduralDiagnosticsView AppController::proceduralDiagnostics(const QString &clipId) const
 {
+    drift::ProceduralDiagnosticsView out;
     drift::ProceduralClipReport report;
     if (!drift::ProceduralDiagnostics::shared().clip(clipId.toStdString(), &report))
-        return {{QStringLiteral("known"), false}};
-    const auto toList = [](const std::vector<std::string> &lines) {
-        QStringList out;
-        for (const std::string &line : lines)
-            out << QString::fromStdString(line);
         return out;
+    const auto toList = [](const std::vector<std::string> &lines) {
+        QStringList list;
+        for (const std::string &line : lines)
+            list << QString::fromStdString(line);
+        return list;
     };
-    return {{QStringLiteral("known"), true},
-            {QStringLiteral("packageId"), QString::fromStdString(report.packageId)},
-            {QStringLiteral("error"), QString::fromStdString(report.error)},
-            {QStringLiteral("errors"), report.scene ? toList(report.scene->errors) : QStringList()},
-            {QStringLiteral("log"), report.scene ? toList(report.scene->log) : QStringList()},
-            {QStringLiteral("serial"), QVariant::fromValue<qulonglong>(report.serial)}};
+    out.known = true;
+    out.packageId = QString::fromStdString(report.packageId);
+    out.error = QString::fromStdString(report.error);
+    if (report.scene) {
+        out.errors = toList(report.scene->errors);
+        out.log = toList(report.scene->log);
+    }
+    out.serial = report.serial;
+    return out;
 }
 
-QVariantMap AppController::setModel3dSource(int trackIndex, int clipIndex, const QString &path,
-                                            const QVariantMap &opts)
+drift::Model3dClipResult AppController::setModel3dSource(int trackIndex, int clipIndex, const QString &path,
+                                                         const QList<drift::KeyValueEntry> &opts)
 {
+    drift::Model3dClipResult out;
     if (!isValidClipIndex(trackIndex, clipIndex)
-        || m_project.tracks().at(trackIndex).clips.at(clipIndex).type != drift::ClipType::Model3d)
-        return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), QStringLiteral("not a 3D model clip")}};
-    if (path.isEmpty() || !QFileInfo::exists(path))
-        return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), QStringLiteral("file not found")}};
-    if (!AssetLibrary::isModelPath(path))
-        return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), QStringLiteral("only .glb files and Gaussian splats (.sog, .ply, .zip, meta.json) are supported")}};
+        || m_project.tracks().at(trackIndex).clips.at(clipIndex).type != drift::ClipType::Model3d) {
+        out.report = model3dInspectFailure(QStringLiteral("not a 3D model clip"));
+        return out;
+    }
+    if (path.isEmpty() || !QFileInfo::exists(path)) {
+        out.report = model3dInspectFailure(QStringLiteral("file not found"));
+        return out;
+    }
+    if (!AssetLibrary::isModelPath(path)) {
+        out.report = model3dInspectFailure(QStringLiteral("only .glb files and Gaussian splats (.sog, .ply, .zip, meta.json) are supported"));
+        return out;
+    }
 
     // Pose, light and keyframes carry over; the animation index is clamped to the new file.
     drift::Model3dSource model = m_project.tracks().at(trackIndex).clips.at(clipIndex).model3d;
     model.path = QFileInfo(path).absoluteFilePath();
     probeModel3dSource(model);
     if (!model.hasAabb()) {
-        return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), model3dLoadError(model.path)}};
+        out.report = model3dInspectFailure(model3dLoadError(model.path));
+        return out;
     }
 
     const drift::Project before = m_project;
     drift::Clip &clip = m_project.tracks()[trackIndex].clips[clipIndex];
     clip.path = model.path;
     clip.model3d = model;
-    const QStringList unknown = applyModel3dOptions(clip, opts, m_project.height());
+    const QStringList unknown = applyModel3dOptions(clip, entriesToMap(opts), m_project.height());
     pushProjectEdit(before, tr("3D model replaced"));
     finishEdit(tr("3D model replaced"));
 
-    QVariantMap out = inspectModel3dPath(clip.model3d.path);
-    out.insert(QStringLiteral("id"), clip.id);
-    out.insert(QStringLiteral("model3d"), model3dSourceToMap(clip.model3d, clip.timelineStart));
-    if (!unknown.isEmpty())
-        out.insert(QStringLiteral("unknownOptions"), unknown);
+    out.report = inspectModel3dPath(clip.model3d.path);
+    out.id = clip.id;
+    out.model3d = model3dSourceToView(clip.model3d, clip.timelineStart);
+    out.unknownOptions = unknown;
     return out;
 }
 
-QString AppController::setModel3dOptions(int trackIndex, int clipIndex, const QVariantMap &opts)
+QString AppController::setModel3dOptions(int trackIndex, int clipIndex, const QList<drift::KeyValueEntry> &entries)
 {
     if (!isValidClipIndex(trackIndex, clipIndex)
         || m_project.tracks().at(trackIndex).clips.at(clipIndex).type != drift::ClipType::Model3d)
         return QStringLiteral("not a 3D model clip");
+    const QVariantMap opts = entriesToMap(entries);
     if (opts.isEmpty())
         return QStringLiteral("nothing to change");
     const drift::Project before = m_project;
@@ -801,17 +873,21 @@ QString AppController::setModel3dOptions(int trackIndex, int clipIndex, const QV
     return {};
 }
 
-QVariantMap AppController::addVectorClip(const QString &source, int trackIndex, double atSeconds,
-                                         const QVariantMap &opts)
+drift::VectorClipResult AppController::addVectorClip(const QString &source, int trackIndex, double atSeconds,
+                                                     const QList<drift::KeyValueEntry> &entries)
 {
+    drift::VectorClipResult out;
+    const QVariantMap opts = entriesToMap(entries);
     drift::VectorSource vector;
     QString error = resolveVectorInput(source, opts.value(QStringLiteral("kind")).toString(), &vector);
     if (error.isEmpty()) {
         if (const auto probed = drift::vec::probeVectorSource(vector); !probed)
             error = QStringLiteral("document did not parse: ") + probed.error();
     }
-    if (!error.isEmpty())
-        return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), error}};
+    if (!error.isEmpty()) {
+        out.report = vectorInspectFailure(error);
+        return out;
+    }
     const drift::vec::InspectReport report =
         drift::vec::inspectVector(drift::vec::vectorSourceBytes(vector), vector.kind);
 
@@ -830,8 +906,10 @@ QVariantMap AppController::addVectorClip(const QString &source, int trackIndex, 
         target = drift::ensureFreeTrackForClipType(m_project, drift::ClipType::Vector, wantStart,
                                                    duration, true);
     }
-    if (target < 0)
-        return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), QStringLiteral("no graphic track")}};
+    if (target < 0) {
+        out.report = vectorInspectFailure(QStringLiteral("no graphic track"));
+        return out;
+    }
 
     drift::Track &track = m_project.tracks()[target];
     const drift::TimeUs startUs = atSeconds < 0.0 ? m_playheadUs : drift::secondsToUs(atSeconds);
@@ -877,21 +955,24 @@ QVariantMap AppController::addVectorClip(const QString &source, int trackIndex, 
     finishEdit(tr("Animation added"));
     selectClip(target, newClipIndex);
 
-    QVariantMap out = report.toJson().toVariantMap();
-    out.insert(QStringLiteral("id"), clip.id);
-    out.insert(QStringLiteral("track"), target);
-    out.insert(QStringLiteral("index"), newClipIndex);
-    if (!slotErrors.isEmpty())
-        out.insert(QStringLiteral("slotErrors"), slotErrors);
+    out.report = vectorInspectToView(report);
+    out.id = clip.id;
+    out.track = target;
+    out.index = newClipIndex;
+    out.slotErrors = slotErrors;
     return out;
 }
 
-QVariantMap AppController::setVectorSource(int trackIndex, int clipIndex, const QString &source,
-                                           const QVariantMap &opts)
+drift::VectorClipResult AppController::setVectorSource(int trackIndex, int clipIndex, const QString &source,
+                                                       const QList<drift::KeyValueEntry> &entries)
 {
+    drift::VectorClipResult out;
     if (!isValidClipIndex(trackIndex, clipIndex)
-        || m_project.tracks().at(trackIndex).clips.at(clipIndex).type != drift::ClipType::Vector)
-        return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), QStringLiteral("not a vector clip")}};
+        || m_project.tracks().at(trackIndex).clips.at(clipIndex).type != drift::ClipType::Vector) {
+        out.report = vectorInspectFailure(QStringLiteral("not a vector clip"));
+        return out;
+    }
+    const QVariantMap opts = entriesToMap(entries);
 
     drift::VectorSource vector = m_project.tracks().at(trackIndex).clips.at(clipIndex).vector;
     QString error = resolveVectorInput(source, opts.value(QStringLiteral("kind")).toString(), &vector);
@@ -899,8 +980,10 @@ QVariantMap AppController::setVectorSource(int trackIndex, int clipIndex, const 
         if (const auto probed = drift::vec::probeVectorSource(vector); !probed)
             error = QStringLiteral("document did not parse: ") + probed.error();
     }
-    if (!error.isEmpty())
-        return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), error}};
+    if (!error.isEmpty()) {
+        out.report = vectorInspectFailure(error);
+        return out;
+    }
     const drift::vec::InspectReport report =
         drift::vec::inspectVector(drift::vec::vectorSourceBytes(vector), vector.kind);
 
@@ -926,13 +1009,14 @@ QVariantMap AppController::setVectorSource(int trackIndex, int clipIndex, const 
     pushProjectEdit(before, tr("Animation replaced"));
     finishEdit(tr("Animation replaced"));
 
-    QVariantMap out = report.toJson().toVariantMap();
-    out.insert(QStringLiteral("id"), clip.id);
+    out.report = vectorInspectToView(report);
+    out.id = clip.id;
     return out;
 }
 
-QString AppController::setVectorOptions(int trackIndex, int clipIndex, const QVariantMap &opts)
+QString AppController::setVectorOptions(int trackIndex, int clipIndex, const QList<drift::KeyValueEntry> &entries)
 {
+    const QVariantMap opts = entriesToMap(entries);
     if (!isValidClipIndex(trackIndex, clipIndex)
         || m_project.tracks().at(trackIndex).clips.at(clipIndex).type != drift::ClipType::Vector)
         return QStringLiteral("not a vector clip");
@@ -950,11 +1034,12 @@ QString AppController::setVectorOptions(int trackIndex, int clipIndex, const QVa
     return {};
 }
 
-QString AppController::setPdfOptions(int trackIndex, int clipIndex, const QVariantMap &opts)
+QString AppController::setPdfOptions(int trackIndex, int clipIndex, const QList<drift::KeyValueEntry> &entries)
 {
     if (!isValidClipIndex(trackIndex, clipIndex)
         || m_project.tracks().at(trackIndex).clips.at(clipIndex).type != drift::ClipType::Pdf)
         return QStringLiteral("not a PDF clip");
+    const QVariantMap opts = entriesToMap(entries);
     static const QStringList kKeys = {QStringLiteral("firstPage"), QStringLiteral("lastPage"),
                                       QStringLiteral("layout"), QStringLiteral("gridColumns"),
                                       QStringLiteral("gap")};
@@ -1028,7 +1113,7 @@ QString AppController::setVectorSlot(int trackIndex, int clipIndex, const QStrin
     return {};
 }
 
-QVariantList AppController::vectorSlots(int trackIndex, int clipIndex) const
+QList<drift::VectorSlotView> AppController::vectorSlots(int trackIndex, int clipIndex) const
 {
     if (!isValidClipIndex(trackIndex, clipIndex)
         || m_project.tracks().at(trackIndex).clips.at(clipIndex).type != drift::ClipType::Vector)
@@ -1036,12 +1121,12 @@ QVariantList AppController::vectorSlots(int trackIndex, int clipIndex) const
     const drift::VectorSource &v = m_project.tracks().at(trackIndex).clips.at(clipIndex).vector;
     const drift::vec::InspectReport report =
         drift::vec::inspectVector(drift::vec::vectorSourceBytes(v), v.kind);
-    QVariantList out;
+    QList<drift::VectorSlotView> out;
     const auto row = [&](const QString &id, drift::VectorSlotValue::Type type) {
-        QVariantMap entry{{QStringLiteral("id"), id}, {QStringLiteral("type"), drift::vectorSlotTypeToString(type)}};
+        drift::VectorSlotView entry{id, drift::vectorSlotTypeToString(type), {}};
         auto it = v.slotValues.constFind(id);
         if (it != v.slotValues.constEnd())
-            entry.insert(QStringLiteral("value"), vectorSlotValueToVariant(*it));
+            entry.value = vectorSlotValueToVariant(*it);
         out.append(entry);
     };
     if (v.kind == drift::VectorKind::Svg) {
@@ -1060,7 +1145,7 @@ QVariantList AppController::vectorSlots(int trackIndex, int clipIndex) const
     return out;
 }
 
-void AppController::setClipMask(int trackIndex, int clipIndex, const QVariantMap &maskMap)
+void AppController::setClipMask(int trackIndex, int clipIndex, const drift::MaskView &mask)
 {
     if (trackIndex < 0 || trackIndex >= m_project.tracks().size())
         return;
@@ -1070,9 +1155,28 @@ void AppController::setClipMask(int trackIndex, int clipIndex, const QVariantMap
         return;
 
     const drift::Project before = m_project;
-    writeClipMask(trackIndex, clipIndex, maskFromMap(maskMap));
+    writeClipMask(trackIndex, clipIndex, maskFromView(mask));
     pushProjectEdit(before, tr("Mask changed"));
     finishEdit(tr("Clip mask updated"));
+}
+
+drift::MaskView AppController::clipMaskView(int trackIndex, int clipIndex) const
+{
+    if (trackIndex < 0 || trackIndex >= m_project.tracks().size())
+        return {};
+    const drift::Track &track = m_project.tracks().at(trackIndex);
+    if (clipIndex < 0 || clipIndex >= track.clips.size())
+        return {};
+
+    const drift::Clip &clip = track.clips.at(clipIndex);
+    if (clip.type != drift::ClipType::Adjustment) {
+        const QList<drift::ClipRef> pinned = drift::linkedMaskAdjustments(m_project, trackIndex, clipIndex);
+        if (!pinned.isEmpty()) {
+            const drift::ClipRef &first = pinned.constFirst();
+            return drift::appdetail::maskToView(m_project.tracks().at(first.trackIndex).clips.at(first.clipIndex).mask);
+        }
+    }
+    return drift::appdetail::maskToView(clip.mask);
 }
 
 // Selecting a mask adjustment and selecting the clip it masks are both ways of reaching the same
@@ -1090,7 +1194,7 @@ void AppController::writeClipMask(int trackIndex, int clipIndex, const drift::Ma
     seedFreeformMask(seeded);
 
     drift::Clip &clip = track.clips[clipIndex];
-    // maskFromMap never carries animation, so keep what is already there.
+    // maskFromView never carries animation, so keep what is already there.
     std::optional<drift::Mask> existing;
     if (clip.type == drift::ClipType::Adjustment) {
         existing = clip.mask;
@@ -1102,7 +1206,7 @@ void AppController::writeClipMask(int trackIndex, int clipIndex, const drift::Ma
             existing = m_project.tracks().at(first.trackIndex).clips.at(first.clipIndex).mask;
         }
     }
-    // maskFromMap never carries frame fixes either, and a cutout edited from the inspector must keep them.
+    // maskFromView never carries frame fixes either, and a cutout edited from the inspector must keep them.
     if (existing && seeded.mediaPatches.isEmpty() && seeded.isMedia())
         seeded.mediaPatches = existing->mediaPatches;
     if (existing && mask.keyframes.isEmpty() && mask.pathKeys.isEmpty()) {
@@ -1162,7 +1266,7 @@ void AppController::selectClipById(const QString &clipId)
         selectClip(foundTrack, foundClip);
 }
 
-QVariantList AppController::maskCatalog() const
+QList<drift::MaskCatalogEntry> AppController::maskCatalog() const
 {
     // Ordered as the inspector's shape combo lists them, so the two read alike.
     const QList<QPair<QString, QString>> entries = {
@@ -1172,10 +1276,12 @@ QVariantList AppController::maskCatalog() const
         {QStringLiteral("freeform"), tr("Freeform")},
     };
 
-    QVariantList out;
+    QList<drift::MaskCatalogEntry> out;
     for (const auto &entry : entries) {
-        out.append(QVariantMap{{QStringLiteral("id"), entry.first},
-                               {QStringLiteral("label"), entry.second}});
+        drift::MaskCatalogEntry row;
+        row.id = entry.first;
+        row.label = entry.second;
+        out.append(row);
     }
     return out;
 }
@@ -1577,7 +1683,7 @@ bool AppController::setTransitionParam(int trackIndex, const QString &transition
     return true;
 }
 
-QVariantMap AppController::transitionBetweenClips(int trackIndex, int clipIndex) const
+TransitionView AppController::transitionBetweenClips(int trackIndex, int clipIndex) const
 {
     if (trackIndex < 0 || trackIndex >= m_project.tracks().size())
         return {};
@@ -1591,7 +1697,7 @@ QVariantMap AppController::transitionBetweenClips(int trackIndex, int clipIndex)
     const QString toId = track.clips.at(partnerIndex).id;
     for (const drift::Transition &transition : track.transitions) {
         if (transition.fromClipId == fromId && transition.toClipId == toId)
-            return transitionToMap(m_project, track, transition);
+            return transitionToView(m_project, track, transition);
     }
     return {};
 }
@@ -1604,66 +1710,47 @@ bool AppController::hasTransitionPartner(int trackIndex, int clipIndex) const
     return trackAllowsTransitions(track.type) && findTransitionPartnerIndex(track, clipIndex) >= 0;
 }
 
-QVariantList AppController::transitionKindsForTrack(int trackIndex) const
+QList<TransitionKindView> AppController::transitionKindsForTrack(int trackIndex) const
 {
-    const QVariantList all = transitionKinds();
+    const QList<TransitionKindView> all = transitionKinds();
     if (trackIndex < 0 || trackIndex >= m_project.tracks().size()
         || m_project.tracks().at(trackIndex).type != drift::TrackType::Audio)
         return all;
-    QVariantList audible;
-    for (const QVariant &kind : all) {
-        if (transitionKindFitsTrack(drift::TrackType::Audio, kind.toMap().value(QStringLiteral("kind")).toString()))
+    QList<TransitionKindView> audible;
+    for (const TransitionKindView &kind : all) {
+        if (transitionKindFitsTrack(drift::TrackType::Audio, kind.kind))
             audible.append(kind);
     }
     return audible;
 }
 
-QVariantList AppController::transitionKinds() const
+QList<TransitionKindView> AppController::transitionKinds() const
 {
     const QList<TransitionPresetEntry> &catalog = transitionCatalog();
 
-    QVariantList result;
+    QList<TransitionKindView> result;
     result.reserve(catalog.size());
     for (const TransitionPresetEntry &def : catalog) {
-        QVariantList params;
-        for (const drift::EffectParamSpec &p : def.meta.parameters) {
-            params.append(QVariantMap{
-                {QStringLiteral("key"), p.key},
-                {QStringLiteral("label"), p.label},
-                {QStringLiteral("min"), p.min},
-                {QStringLiteral("max"), p.max},
-                {QStringLiteral("default"), p.defaultValue},
-                {QStringLiteral("isBoolean"), p.isBoolean()},
-                {QStringLiteral("type"), p.typeName()},
-            });
-        }
-        result.append(QVariantMap{
-            {QStringLiteral("kind"), def.meta.id},
-            {QStringLiteral("label"), def.meta.displayName},
-            {QStringLiteral("audioCurve"), def.audioCurve.isEmpty() ? QStringLiteral("crossfade") : def.audioCurve},
-            {QStringLiteral("category"), def.meta.category},
-            {QStringLiteral("previewStripPath"), def.previewStripPath},
-            {QStringLiteral("previewFrames"), def.previewFrames},
-            {QStringLiteral("user"), isUserPackageDir(def.gpu.packageDir, QStringLiteral("transitions"))},
-            {QStringLiteral("params"), params},
-        });
+        TransitionKindView kind;
+        kind.kind = def.meta.id;
+        kind.label = def.meta.displayName;
+        kind.audioCurve = def.audioCurve.isEmpty() ? QStringLiteral("crossfade") : def.audioCurve;
+        kind.category = def.meta.category;
+        kind.previewStripPath = def.previewStripPath;
+        kind.previewFrames = def.previewFrames;
+        kind.user = isUserPackageDir(def.gpu.packageDir, QStringLiteral("transitions"));
+        kind.params = catalogParams(def.meta.parameters);
+        result.append(kind);
     }
     return result;
 }
 
-QVariantList AppController::transitionCategories() const
+QList<CatalogCategory> AppController::transitionCategories() const
 {
-    QVariantList out;
-    for (const auto &entry : ::transitionCategories()) {
-        out.append(QVariantMap{
-            {QStringLiteral("id"), entry.first},
-            {QStringLiteral("label"), entry.second},
-        });
-    }
-    return out;
+    return categoryList(::transitionCategories());
 }
 
-QVariantMap AppController::selectedTransitionData() const
+TransitionView AppController::selectedTransitionData() const
 {
     if (m_selectedTransitionTrack < 0 || m_selectedTransitionLeftClip < 0)
         return {};
@@ -1672,7 +1759,7 @@ QVariantMap AppController::selectedTransitionData() const
 
 void AppController::selectTransition(int trackIndex, int leftClipIndex)
 {
-    if (transitionBetweenClips(trackIndex, leftClipIndex).isEmpty())
+    if (transitionBetweenClips(trackIndex, leftClipIndex).id.isEmpty())
         return;
 
     m_selectedTransitionTrack = trackIndex;
@@ -1925,14 +2012,14 @@ void AppController::addTransitionAtPlayhead()
         return;
     }
 
-    if (!transitionBetweenClips(trackIndex, left).isEmpty()) {
+    if (!transitionBetweenClips(trackIndex, left).id.isEmpty()) {
         selectTransition(trackIndex, left);
         return;
     }
 
     QStringList valid;
-    for (const QVariant &entry : transitionKindsForTrack(trackIndex))
-        valid.append(entry.toMap().value(QStringLiteral("kind")).toString());
+    for (const TransitionKindView &entry : transitionKindsForTrack(trackIndex))
+        valid.append(entry.kind);
     QString kind = QStringLiteral("crossfade");
     for (const QString &recent : m_preferences->recentTransitions()) {
         if (valid.contains(recent)) {
@@ -1955,30 +2042,35 @@ void AppController::clearTransitionSelection()
     emit selectedTransitionDataChanged();
 }
 
-QVariantMap AppController::addGeneratorClip(const QString &id, int trackIndex, double atSeconds, const QVariantMap &opts)
+drift::GeneratorClipResult AppController::addGeneratorClip(const QString &id, int trackIndex, double atSeconds,
+                                                           const drift::GeneratorClipOptions &opts)
 {
+    drift::GeneratorClipResult out;
     const drift::GeneratorPreset *preset = drift::generatorPreset(id);
     const drift::GeneratorKind *kind = drift::generatorKind(preset ? preset->kindId : id);
-    if (!kind)
-        return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), tr("unknown generator \"%1\"").arg(id)}};
+    if (!kind) {
+        out.error = tr("unknown generator \"%1\"").arg(id);
+        return out;
+    }
 
-    const QVariantMap initial = opts.value(QStringLiteral("params")).toMap();
-    for (auto it = initial.constBegin(); it != initial.constEnd(); ++it) {
+    for (const drift::KeyValueEntry &param : opts.params) {
         const bool known = std::any_of(kind->parameters.cbegin(), kind->parameters.cend(), [&](const drift::EffectParamSpec &spec) {
-            return spec.key == it.key() || it.key().startsWith(spec.key + QLatin1Char('.'));
+            return spec.key == param.key || param.key.startsWith(spec.key + QLatin1Char('.'));
         });
-        if (!known)
-            return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), tr("unknown param \"%1\"").arg(it.key())}};
+        if (!known) {
+            out.error = tr("unknown param \"%1\"").arg(param.key);
+            return out;
+        }
     }
 
     QMap<QString, QVariant> params = drift::generatorDefaultParameters(*kind, preset ? preset->params : QMap<QString, QVariant>{});
-    for (auto it = initial.constBegin(); it != initial.constEnd(); ++it)
-        params.insert(it.key(), it.value());
+    for (const drift::KeyValueEntry &param : opts.params)
+        params.insert(param.key, param.value);
 
-    double durationSec = opts.value(QStringLiteral("duration")).toDouble();
+    double durationSec = opts.duration;
     if (durationSec <= 0.0)
         durationSec = preset && preset->durationSec > 0.0 ? preset->durationSec : kind->defaultDurationSec;
-    if (opts.value(QStringLiteral("duration")).toDouble() <= 0.0 && kind->id == QLatin1String("gen.countdown"))
+    if (opts.duration <= 0.0 && kind->id == QLatin1String("gen.countdown"))
         durationSec = params.value(QStringLiteral("from")).toDouble() * params.value(QStringLiteral("interval")).toDouble();
 
     const drift::Project before = m_project;
@@ -1989,8 +2081,10 @@ QVariantMap AppController::addGeneratorClip(const QString &id, int trackIndex, d
         || !m_project.tracks().at(target).allowsClipType(drift::ClipType::Generator)) {
         target = drift::ensureFreeTrackForClipType(m_project, drift::ClipType::Generator, startUs, duration, true);
     }
-    if (target < 0)
-        return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), QStringLiteral("no graphic track")}};
+    if (target < 0) {
+        out.error = QStringLiteral("no graphic track");
+        return out;
+    }
 
     drift::Track &track = m_project.tracks()[target];
     const drift::TimeUs start = drift::resolveClipStart(m_project, track, -1, startUs, duration, m_snapEnabled, m_playheadUs);
@@ -2000,9 +2094,8 @@ QVariantMap AppController::addGeneratorClip(const QString &id, int trackIndex, d
     clip.type = drift::ClipType::Generator;
     clip.procedural.packageId = kind->id;
     clip.procedural.parameters = params;
-    clip.procedural.seed = opts.contains(QStringLiteral("seed")) ? opts.value(QStringLiteral("seed")).toInt()
-                                                                  : int(qHash(clip.id) & 0x7fffffff) % 100000;
-    clip.name = opts.value(QStringLiteral("name")).toString();
+    clip.procedural.seed = opts.seeded ? opts.seed : int(qHash(clip.id) & 0x7fffffff) % 100000;
+    clip.name = opts.name;
     if (clip.name.isEmpty())
         clip.name = preset ? preset->label : kind->label;
     clip.timelineStart = start;
@@ -2020,42 +2113,33 @@ QVariantMap AppController::addGeneratorClip(const QString &id, int trackIndex, d
     finishEdit(tr("Generator added"));
     selectClip(target, newClipIndex);
 
-    return {{QStringLiteral("ok"), true},
-            {QStringLiteral("id"), clip.id},
-            {QStringLiteral("track"), target},
-            {QStringLiteral("index"), newClipIndex},
-            {QStringLiteral("kind"), kind->id}};
+    out.ok = true;
+    out.id = clip.id;
+    out.track = target;
+    out.index = newClipIndex;
+    out.kind = kind->id;
+    return out;
 }
 
-QVariantList AppController::generatorCatalog() const
+QList<drift::GeneratorView> AppController::generatorCatalog() const
 {
-    QVariantList out;
-    for (const drift::GeneratorKind &kind : drift::generatorKinds()) {
-        out.append(QVariantMap{{QStringLiteral("id"), kind.id},
-                               {QStringLiteral("label"), kind.label},
-                               {QStringLiteral("category"), kind.category},
-                               {QStringLiteral("description"), kind.description},
-                               {QStringLiteral("kindId"), kind.id},
-                               {QStringLiteral("preset"), false}});
-    }
+    QList<drift::GeneratorView> out;
+    for (const drift::GeneratorKind &kind : drift::generatorKinds())
+        out.append(drift::GeneratorView{kind.id, kind.label, kind.category, kind.description, kind.id, false});
     for (const drift::GeneratorPreset &preset : drift::generatorPresets()) {
         const drift::GeneratorKind *kind = drift::generatorKind(preset.kindId);
-        out.append(QVariantMap{{QStringLiteral("id"), preset.id},
-                               {QStringLiteral("label"), preset.label},
-                               {QStringLiteral("category"), preset.category},
-                               {QStringLiteral("description"), kind ? kind->description : QString()},
-                               {QStringLiteral("kindId"), preset.kindId},
-                               {QStringLiteral("preset"), true}});
+        out.append(drift::GeneratorView{preset.id, preset.label, preset.category,
+                                        kind ? kind->description : QString(), preset.kindId, true});
     }
     return out;
 }
 
-QVariantList AppController::generatorCategories() const
+QList<drift::GeneratorCategoryView> AppController::generatorCategories() const
 {
-    return {QVariantMap{{QStringLiteral("id"), QStringLiteral("background")}, {QStringLiteral("label"), tr("Backgrounds")}},
-            QVariantMap{{QStringLiteral("id"), QStringLiteral("pattern")}, {QStringLiteral("label"), tr("Test patterns")}},
-            QVariantMap{{QStringLiteral("id"), QStringLiteral("leader")}, {QStringLiteral("label"), tr("Leaders")}},
-            QVariantMap{{QStringLiteral("id"), QStringLiteral("particles")}, {QStringLiteral("label"), tr("Particles")}}};
+    return {drift::GeneratorCategoryView{QStringLiteral("background"), tr("Backgrounds")},
+            drift::GeneratorCategoryView{QStringLiteral("pattern"), tr("Test patterns")},
+            drift::GeneratorCategoryView{QStringLiteral("leader"), tr("Leaders")},
+            drift::GeneratorCategoryView{QStringLiteral("particles"), tr("Particles")}};
 }
 
 bool AppController::setProceduralTextParam(int trackIndex, int clipIndex, const QString &key, const QString &value)

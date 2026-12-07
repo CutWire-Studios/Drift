@@ -5,7 +5,7 @@ import Drift
 // One audio effect preset in the audio FX browser.
 Column {
     id: root
-    required property var modelData
+    required property audioEffectItem modelData
     required property real cardSize
     signal applyRequested(string effectId)
     signal searchClearRequested()
@@ -102,7 +102,7 @@ Column {
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad | PointerDevice.Stylus
             onActiveChanged: {
                 if (active)
-                    PlatformDrag.start({ "application/x-drift-audio-effect": root.modelData.id },
+                    PlatformDrag.start([{ key: "application/x-drift-audio-effect", value: root.modelData.id }],
                                        Qt.point(root.width / 2, root.cardSize / 2))
             }
         }

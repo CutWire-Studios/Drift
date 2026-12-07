@@ -319,7 +319,7 @@ Item {
                 Instantiator {
                     model: EditorState.cameraMovePresets()
                     delegate: ThemedMenuItem {
-                        required property var modelData
+                        required property cameraMovePreset modelData
                         text: modelData.label
                         onTriggered: EditorState.addCameraMove(modelData.id)
                     }

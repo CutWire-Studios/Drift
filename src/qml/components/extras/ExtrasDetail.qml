@@ -8,7 +8,7 @@ Rectangle {
     required property var store
     property string addonId: ""
 
-    property var row: ({})
+    property addonRow row: Addons.entry("")
     property var plan: ({})
     property bool detailsOpen: false
 
@@ -26,7 +26,7 @@ Rectangle {
     readonly property real sidePadding: store.compact ? Theme.androidPagePadding : Theme.pagePadding
 
     function reload() {
-        row = root.addonId.length > 0 ? Addons.entry(root.addonId) : ({})
+        row = Addons.entry(root.addonId)
         plan = root.installable ? Addons.planInstall([root.addonId]) : ({})
     }
 

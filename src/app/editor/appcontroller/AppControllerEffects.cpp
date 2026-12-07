@@ -50,49 +50,63 @@ drift::KeyframeTrack<T> rescaleKeyframeTrackTimes(const drift::KeyframeTrack<T> 
 }
 } // namespace
 
-QVariantList AppController::effectCatalog() const
+namespace drift::appcontroller_detail {
+
+QList<EffectCatalogParam> catalogParams(const QList<drift::EffectParamSpec> &specs)
 {
-    QVariantList out;
-    for (const EffectPresetEntry &def : ::effectCatalog()) {
-        QVariantList params;
-        for (const drift::EffectParamSpec &p : def.meta.parameters) {
-            params.append(QVariantMap{
-                {QStringLiteral("key"), p.key},
-                {QStringLiteral("label"), p.label},
-                {QStringLiteral("min"), p.min},
-                {QStringLiteral("max"), p.max},
-                {QStringLiteral("default"), p.defaultValue},
-                {QStringLiteral("isBoolean"), p.isBoolean()},
-                {QStringLiteral("type"), p.typeName()},
-            });
-        }
-        out.append(QVariantMap{
-            {QStringLiteral("id"), def.meta.id},
-            {QStringLiteral("label"), def.meta.displayName},
-            {QStringLiteral("displayName"), def.meta.displayName},
-            {QStringLiteral("category"), def.meta.category},
-            {QStringLiteral("categoryLabel"), effectCategoryLabel(def.meta.category)},
-            {QStringLiteral("description"), def.meta.description},
-            {QStringLiteral("keywords"), def.meta.keywords},
-            {QStringLiteral("compositorOnly"), def.meta.compositorOnly},
-            {QStringLiteral("thumbnailPath"), def.thumbnailPath},
-            {QStringLiteral("user"), isUserPackageDir(def.gpu.packageDir, QStringLiteral("effects"))},
-            {QStringLiteral("params"), params},
-        });
+    QList<EffectCatalogParam> out;
+    for (const drift::EffectParamSpec &p : specs) {
+        EffectCatalogParam param;
+        param.key = p.key;
+        param.label = p.label;
+        param.min = p.min;
+        param.max = p.max;
+        param.defaultValue = p.defaultValue;
+        param.isBoolean = p.isBoolean();
+        param.type = p.typeName();
+        out.append(param);
     }
     return out;
 }
 
-QVariantList AppController::effectCategories() const
+QList<CatalogCategory> categoryList(const QList<QPair<QString, QString>> &categories)
 {
-    QVariantList out;
-    for (const auto &entry : ::effectCategories()) {
-        out.append(QVariantMap{
-            {QStringLiteral("id"), entry.first},
-            {QStringLiteral("label"), entry.second},
-        });
+    QList<CatalogCategory> out;
+    for (const auto &entry : categories) {
+        CatalogCategory category;
+        category.id = entry.first;
+        category.label = entry.second;
+        out.append(category);
     }
     return out;
+}
+
+} // namespace drift::appcontroller_detail
+
+QList<EffectCatalogItem> AppController::effectCatalog() const
+{
+    QList<EffectCatalogItem> out;
+    for (const EffectPresetEntry &def : ::effectCatalog()) {
+        EffectCatalogItem item;
+        item.id = def.meta.id;
+        item.label = def.meta.displayName;
+        item.displayName = def.meta.displayName;
+        item.category = def.meta.category;
+        item.categoryLabel = effectCategoryLabel(def.meta.category);
+        item.description = def.meta.description;
+        item.keywords = def.meta.keywords;
+        item.compositorOnly = def.meta.compositorOnly;
+        item.thumbnailPath = def.thumbnailPath;
+        item.user = isUserPackageDir(def.gpu.packageDir, QStringLiteral("effects"));
+        item.params = catalogParams(def.meta.parameters);
+        out.append(item);
+    }
+    return out;
+}
+
+QList<CatalogCategory> AppController::effectCategories() const
+{
+    return categoryList(::effectCategories());
 }
 namespace {
 
@@ -404,18 +418,18 @@ void resetTemplateDerivedClip(drift::Clip &clip, double opacity)
 
 } // namespace
 
-QVariantList AppController::effectTemplateCatalog() const
+QList<EffectTemplateItem> AppController::effectTemplateCatalog() const
 {
-    QVariantList out;
+    QList<EffectTemplateItem> out;
     for (const EffectTemplateEntry &entry : ::effectTemplateCatalog()) {
-        QVariantList layers;
+        QList<EffectTemplateLayerItem> layers;
         for (const EffectTemplateLayer &layer : entry.layers) {
-            layers.append(QVariantMap{
-                {QStringLiteral("effectId"), layer.effectId},
-            });
+            EffectTemplateLayerItem item;
+            item.effectId = layer.effectId;
+            layers.append(item);
         }
 
-        QVariantList effectThumbnails;
+        QStringList effectThumbnails;
         QSet<QString> seenEffectIds;
         const auto appendEffectThumb = [&](const QString &effectId) {
             if (effectId.isEmpty() || seenEffectIds.contains(effectId))
@@ -433,33 +447,26 @@ QVariantList AppController::effectTemplateCatalog() const
                 appendEffectThumb(layer.effectId);
         }
 
-        out.append(QVariantMap{
-            {QStringLiteral("id"), entry.id},
-            {QStringLiteral("label"), entry.displayName},
-            {QStringLiteral("displayName"), entry.displayName},
-            {QStringLiteral("category"), entry.category},
-            {QStringLiteral("categoryLabel"), effectTemplateCategoryLabel(entry.category)},
-            {QStringLiteral("sync"), entry.sync},
-            {QStringLiteral("thumbnailPath"), entry.thumbnailPath},
-            {QStringLiteral("effectThumbnails"), effectThumbnails},
-            {QStringLiteral("effectCount"), seenEffectIds.size()},
-            {QStringLiteral("requiresSegmentation"), entry.requiresSegmentation},
-            {QStringLiteral("layers"), layers},
-        });
+        EffectTemplateItem item;
+        item.id = entry.id;
+        item.label = entry.displayName;
+        item.displayName = entry.displayName;
+        item.category = entry.category;
+        item.categoryLabel = effectTemplateCategoryLabel(entry.category);
+        item.sync = entry.sync;
+        item.thumbnailPath = entry.thumbnailPath;
+        item.effectThumbnails = effectThumbnails;
+        item.effectCount = seenEffectIds.size();
+        item.requiresSegmentation = entry.requiresSegmentation;
+        item.layers = layers;
+        out.append(item);
     }
     return out;
 }
 
-QVariantList AppController::effectTemplateCategories() const
+QList<CatalogCategory> AppController::effectTemplateCategories() const
 {
-    QVariantList out;
-    for (const auto &entry : ::effectTemplateCategories()) {
-        out.append(QVariantMap{
-            {QStringLiteral("id"), entry.first},
-            {QStringLiteral("label"), entry.second},
-        });
-    }
-    return out;
+    return categoryList(::effectTemplateCategories());
 }
 
 bool AppController::beatAnalysisReadyForClip(const drift::Clip &clip, const QString &sync) const
@@ -469,8 +476,8 @@ bool AppController::beatAnalysisReadyForClip(const drift::Clip &clip, const QStr
     if (m_beatAnalysis.isEmpty() || audioLayoutFingerprint() != m_beatAudioFingerprint)
         return false;
 
-    const double rangeStart = m_beatAnalysis.value(QStringLiteral("rangeStart")).toDouble();
-    const double rangeDur = m_beatAnalysis.value(QStringLiteral("rangeDuration")).toDouble();
+    const double rangeStart = m_beatAnalysis.rangeStart;
+    const double rangeDur = m_beatAnalysis.rangeDuration;
     const double clipStart = drift::usToSeconds(clip.timelineStart);
     const double clipEnd =
         drift::usToSeconds(clip.timelineStart + clip.timelineDuration);
@@ -1179,9 +1186,9 @@ QString clipDisplayName(const drift::Clip &clip)
 
 } // namespace
 
-QVariantList AppController::effectClipCandidates(int trackIndex, int clipIndex) const
+QList<EffectClipTarget> AppController::effectClipCandidates(int trackIndex, int clipIndex) const
 {
-    QVariantList out;
+    QList<EffectClipTarget> out;
     const drift::ClipRef host = sourceClipRef(trackIndex, clipIndex);
     if (host.trackIndex < 0 || host.trackIndex >= m_project.tracks().size())
         return out;
@@ -1201,18 +1208,20 @@ QVariantList AppController::effectClipCandidates(int trackIndex, int clipIndex) 
                 continue;
             if (clip.timelineEnd() <= start || clip.timelineStart >= end)
                 continue;
-            out.append(QVariantMap{{QStringLiteral("id"), clip.id},
-                                   {QStringLiteral("name"), clipDisplayName(clip)},
-                                   {QStringLiteral("track"), t},
-                                   {QStringLiteral("clip"), c},
-                                   {QStringLiteral("hasDepth"), !clip.depthPath.isEmpty()}});
+            EffectClipTarget candidate;
+            candidate.id = clip.id;
+            candidate.name = clipDisplayName(clip);
+            candidate.track = t;
+            candidate.clip = c;
+            candidate.hasDepth = !clip.depthPath.isEmpty();
+            out.append(candidate);
         }
     }
     return out;
 }
 
-QVariantMap AppController::effectClipTarget(int trackIndex, int clipIndex, int effectIndex,
-                                            const QString &key) const
+EffectClipTarget AppController::effectClipTarget(int trackIndex, int clipIndex, int effectIndex,
+                                                 const QString &key) const
 {
     const drift::ClipRef host = sourceClipRef(trackIndex, clipIndex);
     if (host.trackIndex < 0 || host.trackIndex >= m_project.tracks().size())
@@ -1225,36 +1234,23 @@ QVariantMap AppController::effectClipTarget(int trackIndex, int clipIndex, int e
         return {};
     const QString chosen = stack->effects.at(effectIndex).parameters.value(key).toString();
 
-    const auto describe = [&](int t, int c, bool isExplicit) {
-        const drift::Clip &clip = m_project.tracks().at(t).clips.at(c);
-        return QVariantMap{{QStringLiteral("explicit"), isExplicit},
-                           {QStringLiteral("id"), clip.id},
-                           {QStringLiteral("name"), clipDisplayName(clip)},
-                           {QStringLiteral("track"), t},
-                           {QStringLiteral("clip"), c},
-                           {QStringLiteral("hasDepth"), !clip.depthPath.isEmpty()}};
-    };
-
     // A chosen clip that no longer exists (deleted, or split into new ids) falls back to
     // automatic, exactly as the renderer does.
     int t = -1;
     int c = -1;
-    if (!chosen.isEmpty() && findClipById(m_project, chosen, &t, &c))
-        return describe(t, c, true);
+    if (!chosen.isEmpty() && findClipById(m_project, chosen, &t, &c)) {
+        const drift::Clip &clip = m_project.tracks().at(t).clips.at(c);
+        return {clip.id, clipDisplayName(clip), t, c, !clip.depthPath.isEmpty(), true};
+    }
 
     // Automatic: the nearest clip beneath at the playhead, or at the start when the playhead is
     // outside this clip.
     const drift::Clip &self = m_project.tracks().at(host.trackIndex).clips.at(host.clipIndex);
     const drift::TimeUs at = self.containsTime(m_playheadUs) ? m_playheadUs : self.timelineStart;
-    const QVariantList candidates = effectClipCandidates(host.trackIndex, host.clipIndex);
-    for (const QVariant &v : candidates) {
-        const QVariantMap m = v.toMap();
-        const drift::Clip &clip =
-            m_project.tracks().at(m.value(QStringLiteral("track")).toInt())
-                .clips.at(m.value(QStringLiteral("clip")).toInt());
-        if (clip.containsTime(at))
-            return describe(m.value(QStringLiteral("track")).toInt(),
-                            m.value(QStringLiteral("clip")).toInt(), false);
+    const QList<EffectClipTarget> candidates = effectClipCandidates(host.trackIndex, host.clipIndex);
+    for (const EffectClipTarget &candidate : candidates) {
+        if (m_project.tracks().at(candidate.track).clips.at(candidate.clip).containsTime(at))
+            return candidate;
     }
     return {};
 }
@@ -1362,24 +1358,24 @@ bool AppController::setEffectStringParam(int trackIndex, int clipIndex, int effe
     return true;
 }
 
-QVariantList AppController::facePropLibrary() const
+QList<FacePropItem> AppController::facePropLibrary() const
 {
-    QVariantList out;
+    QList<FacePropItem> out;
     for (const FacePropEntry &entry : facePropsSnapshot()) {
-        out.append(QVariantMap{
-            {QStringLiteral("id"), entry.id},
-            {QStringLiteral("name"), entry.label},
-            {QStringLiteral("thumbnailPath"), entry.thumbnailPath},
-            {QStringLiteral("description"), entry.description},
-            {QStringLiteral("license"), entry.license},
-            {QStringLiteral("modelPath"), entry.path},
-            {QStringLiteral("removable"), entry.userInstalled},
-        });
+        FacePropItem item;
+        item.id = entry.id;
+        item.name = entry.label;
+        item.thumbnailPath = entry.thumbnailPath;
+        item.description = entry.description;
+        item.license = entry.license;
+        item.modelPath = entry.path;
+        item.removable = entry.userInstalled;
+        out.append(item);
     }
     return out;
 }
 
-QVariantMap AppController::importFaceProps(const QUrl &url)
+FacePropImportReply AppController::importFaceProps(const QUrl &url)
 {
     QString path = url.isLocalFile() ? url.toLocalFile() : url.toString();
 #ifdef Q_OS_ANDROID
@@ -1429,10 +1425,10 @@ QVariantMap AppController::importFaceProps(const QUrl &url)
         // A re-import replaces files an effect may already be drawing.
         emitPreviewFrame();
     }
-    return {
-        {QStringLiteral("installed"), result.installedIds},
-        {QStringLiteral("errors"), result.errors},
-    };
+    FacePropImportReply reply;
+    reply.installed = result.installedIds;
+    reply.errors = result.errors;
+    return reply;
 }
 
 bool AppController::removeFaceProp(const QString &propId)
@@ -1544,47 +1540,28 @@ bool AppController::applyFaceProp(int trackIndex, int clipIndex, int effectIndex
     return true;
 }
 
-QVariantList AppController::audioEffectCatalog() const
+QList<AudioEffectItem> AppController::audioEffectCatalog() const
 {
-    QVariantList out;
+    QList<AudioEffectItem> out;
     for (const AudioEffectEntry &def : ::audioEffectCatalog()) {
-        QVariantList params;
-        for (const drift::EffectParamSpec &p : def.parameters) {
-            params.append(QVariantMap{
-                {QStringLiteral("key"), p.key},
-                {QStringLiteral("label"), p.label},
-                {QStringLiteral("min"), p.min},
-                {QStringLiteral("max"), p.max},
-                {QStringLiteral("default"), p.defaultValue},
-                {QStringLiteral("isBoolean"), p.isBoolean()},
-                {QStringLiteral("type"), p.typeName()},
-            });
-        }
-        out.append(QVariantMap{
-            {QStringLiteral("id"), def.id},
-            {QStringLiteral("label"), def.displayName},
-            {QStringLiteral("displayName"), def.displayName},
-            {QStringLiteral("category"), def.category},
-            {QStringLiteral("categoryLabel"), audioEffectCategoryLabel(def.category)},
-            {QStringLiteral("icon"), def.icon},
-            {QStringLiteral("thumbnailPath"), def.thumbnailPath},
-            {QStringLiteral("user"), isUserPackageDir(def.packageDir, QStringLiteral("audio-effects"))},
-            {QStringLiteral("params"), params},
-        });
+        AudioEffectItem item;
+        item.id = def.id;
+        item.label = def.displayName;
+        item.displayName = def.displayName;
+        item.category = def.category;
+        item.categoryLabel = audioEffectCategoryLabel(def.category);
+        item.icon = def.icon;
+        item.thumbnailPath = def.thumbnailPath;
+        item.user = isUserPackageDir(def.packageDir, QStringLiteral("audio-effects"));
+        item.params = catalogParams(def.parameters);
+        out.append(item);
     }
     return out;
 }
 
-QVariantList AppController::audioEffectCategories() const
+QList<CatalogCategory> AppController::audioEffectCategories() const
 {
-    QVariantList out;
-    for (const auto &entry : ::audioEffectCategories()) {
-        out.append(QVariantMap{
-            {QStringLiteral("id"), entry.first},
-            {QStringLiteral("label"), entry.second},
-        });
-    }
-    return out;
+    return categoryList(::audioEffectCategories());
 }
 
 void AppController::addAudioEffect(int trackIndex, int clipIndex, const QString &effectId)
@@ -2363,9 +2340,9 @@ void AppController::pasteAttributes(const QVariantMap &options)
     }
 }
 
-QVariantList AppController::userEffectPresets() const
+QList<UserEffectPreset> AppController::userEffectPresets() const
 {
-    QVariantList out;
+    QList<UserEffectPreset> out;
     for (const drift::EffectStackPreset &preset : drift::EffectStackStore::instance().presets()) {
         // The card has no thumbnail to draw, so it lists what is in the stack instead.
         QStringList labels;
@@ -2377,13 +2354,13 @@ QVariantList AppController::userEffectPresets() const
             const AudioEffectEntry *def = audioEffectDefForId(effect.catalogId);
             labels.append(def ? def->displayName : effect.catalogId);
         }
-        out.append(QVariantMap{
-            {QStringLiteral("id"), preset.id},
-            {QStringLiteral("label"), preset.label},
-            {QStringLiteral("effectCount"), preset.effects.size()},
-            {QStringLiteral("audioEffectCount"), preset.audioEffects.size()},
-            {QStringLiteral("labels"), labels},
-        });
+        UserEffectPreset item;
+        item.id = preset.id;
+        item.label = preset.label;
+        item.effectCount = preset.effects.size();
+        item.audioEffectCount = preset.audioEffects.size();
+        item.labels = labels;
+        out.append(item);
     }
     return out;
 }

@@ -132,12 +132,12 @@ Item {
     property bool animFavoritesOnly: false
     property int favoritesTick: 0
     property int userAnimTick: 0
-    readonly property var animPresets: {
+    readonly property list<textAnimationPresetView> animPresets: {
         void root.animSlot
         void root.userAnimTick
         return EditorState.textAnimationPresets(root.animSlot)
     }
-    readonly property var animCategories: {
+    readonly property list<textAnimationCategoryView> animCategories: {
         void root.animSlot
         void root.userAnimTick
         return EditorState.textAnimationCategories(root.animSlot)
@@ -164,7 +164,10 @@ Item {
         }
         return null
     }
-    readonly property var presetFlags: (selectedPreset && selectedPreset.flags) || ({})
+    readonly property bool presetDurationLocked: !!selectedPreset && selectedPreset.durationLocked
+    readonly property bool presetUnitLocked: !!selectedPreset && selectedPreset.unitLocked
+    readonly property bool presetOrderLocked: !!selectedPreset && selectedPreset.orderLocked
+    readonly property bool presetEaseLocked: !!selectedPreset && selectedPreset.easeLocked
     readonly property var commonAnimParamIds: ["duration", "stagger", "unit", "order", "ease", "period"]
     readonly property var presetOwnParams: selectedPreset
                                            ? (selectedPreset.params || []).filter(p => root.commonAnimParamIds.indexOf(p.id) < 0)
@@ -212,12 +215,12 @@ Item {
             return
         const result = EditorState.importTextAnimationPreset(url, root.animSlot)
         if (!result.ok) {
-            Toasts.error(result.error || qsTr("Couldn’t import that animation."))
+            Toasts.error(result.error.length > 0 ? result.error : qsTr("Couldn’t import that animation."))
             return
         }
         root.animFavoritesOnly = false
         root.animCategory = "imported"
-        if (result.unsupported && result.unsupported.length > 0)
+        if (result.unsupported.length > 0)
             Toasts.warning(qsTr("Imported, but some features aren’t supported: %1").arg(result.unsupported.join(", ")))
         else
             Toasts.info(qsTr("Animation imported."))
