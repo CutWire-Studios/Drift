@@ -1742,19 +1742,18 @@ QJsonObject McpDispatcher::opRenameAsset(const QJsonObject &args)
 
 QJsonObject McpDispatcher::transformSpanJson(int track) const
 {
-    const QVariantMap coverage = m_controller->transformLayerCoverage(track);
+    const TransformLayerCoverage coverage = m_controller->transformLayerCoverage(track);
     QJsonArray covers;
-    for (const QVariant &i : coverage.value(QStringLiteral("covers")).toList())
-        covers.append(i.toInt());
-    return {{QStringLiteral("end"), coverage.value(QStringLiteral("endIndex"), -1).toInt()},
-            {QStringLiteral("covers"), covers}};
+    for (const int i : coverage.covers)
+        covers.append(i);
+    return {{QStringLiteral("end"), coverage.endIndex}, {QStringLiteral("covers"), covers}};
 }
 
 QJsonArray McpDispatcher::transformedBy(int track) const
 {
     QJsonArray out;
-    for (const QVariant &layer : m_controller->transformLayersCovering(track))
-        out.append(layer.toInt());
+    for (const int layer : m_controller->transformLayersCovering(track))
+        out.append(layer);
     return out;
 }
 
@@ -1818,7 +1817,7 @@ QJsonObject McpDispatcher::opAddCamera(const QJsonObject &args)
 QJsonObject McpDispatcher::opSetTransformSpan(const QJsonObject &args)
 {
     const int track = jsonInt(args.value(QStringLiteral("track")));
-    const QVariantList options = m_controller->transformSpanOptions(track);
+    const QList<TransformSpanOption> options = m_controller->transformSpanOptions(track);
     if (track < 0 || track >= m_controller->tracks().size()
         || !m_controller->tracks().at(track).isTransformLayer)
         return err("not_found", QStringLiteral("track %1 is not a transform layer").arg(track));
@@ -1833,11 +1832,10 @@ QJsonObject McpDispatcher::opSetTransformSpan(const QJsonObject &args)
         return err("bad_args", QStringLiteral("end or end_clip required"));
     }
     QStringList valid;
-    for (const QVariant &option : options) {
-        const QVariantMap o = option.toMap();
-        valid << QString::number(o.value(QStringLiteral("endIndex")).toInt());
-        if (o.value(QStringLiteral("endIndex")).toInt() == end) {
-            m_controller->setTransformSpan(track, o.value(QStringLiteral("endId")).toString());
+    for (const TransformSpanOption &o : options) {
+        valid << QString::number(o.endIndex);
+        if (o.endIndex == end) {
+            m_controller->setTransformSpan(track, o.endId);
             return ok({{QStringLiteral("track"), track}, {QStringLiteral("span"), transformSpanJson(track)}});
         }
     }

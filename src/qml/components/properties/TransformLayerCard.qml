@@ -11,7 +11,7 @@ Column {
 
     readonly property int layerTrack: EditorState.selectedTrack
     readonly property list<trackView> tracks: EditorState.tracks
-    readonly property var options: {
+    readonly property list<transformSpanOption> options: {
         void revision
         void tracks
         return layerTrack >= 0 ? EditorState.transformSpanOptions(layerTrack) : []

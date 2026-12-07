@@ -4358,14 +4358,13 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         const QJsonArray ids = args.value(QStringLiteral("clips")).toArray();
         if (ids.isEmpty())
             return err("bad_args", QStringLiteral("clips required"));
-        QVariantList pairs;
+        QList<ClipRefView> pairs;
         for (const QJsonValue &v : ids) {
             const QString id = v.toString().trimmed();
             const QPair<int, int> loc = m_controller->mcp()->locateClip(id);
             if (loc.first < 0)
                 return clipRefError(QJsonObject{{QStringLiteral("clip"), id}});
-            pairs.append(QVariantMap{{QStringLiteral("track"), loc.first},
-                                     {QStringLiteral("clip"), loc.second}});
+            pairs.append({loc.first, loc.second});
         }
         m_controller->setSelection(pairs);
         return ok({{QStringLiteral("n"), pairs.size()}});

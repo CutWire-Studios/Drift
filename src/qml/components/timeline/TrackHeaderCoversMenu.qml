@@ -12,13 +12,13 @@ ThemedContextMenu {
     title: qsTr("Covers")
     enabled: transformLayer
     readonly property int layerIndex: trackIndex
-    property var options: []
+    property list<transformSpanOption> options: []
     onAboutToShow: options = EditorState.transformSpanOptions(layerIndex)
 
     Instantiator {
         model: coversMenu.options
         delegate: ThemedMenuItem {
-            required property var modelData
+            required property transformSpanOption modelData
             text: coversMenu.column.spanOptionLabel(modelData)
             icon.name: modelData.current ? Theme.icons.check : ""
             onTriggered: EditorState.setTransformSpan(coversMenu.layerIndex, modelData.endId)

@@ -1936,15 +1936,11 @@ bool AppController::setClipSourceFrame(const QString &clipId, double x, double y
     return false;
 }
 
-QVariantMap AppController::fitSourceFrameToStraighten(double x, double y, double w, double h, double angle,
-                                                      int srcW, int srcH) const
+QRectF AppController::fitSourceFrameToStraighten(double x, double y, double w, double h, double angle,
+                                                 int srcW, int srcH) const
 {
     const QRectF base = drift::normalizedSourceFrame(x, y, w, h);
-    const QRectF fit = drift::fitCropInsideRotation(base, drift::normalizedSourceAngle(angle), srcW, srcH);
-    return {{QStringLiteral("x"), fit.x()},
-            {QStringLiteral("y"), fit.y()},
-            {QStringLiteral("width"), fit.width()},
-            {QStringLiteral("height"), fit.height()}};
+    return drift::fitCropInsideRotation(base, drift::normalizedSourceAngle(angle), srcW, srcH);
 }
 
 int AppController::assetIndexForClip(const drift::Clip &clip) const
@@ -2093,15 +2089,12 @@ QList<EffectView> AppController::selectedClipAudioEffects() const
     return selectedClipEffectsCache().audioEffects;
 }
 
-QVariantList AppController::selection() const
+QList<ClipRefView> AppController::selection() const
 {
-    QVariantList out;
-    for (const QPair<int, int> &pair : m_selection) {
-        out.append(QVariantMap{
-            {QStringLiteral("track"), pair.first},
-            {QStringLiteral("clip"), pair.second},
-        });
-    }
+    QList<ClipRefView> out;
+    out.reserve(m_selection.size());
+    for (const QPair<int, int> &pair : m_selection)
+        out.append({pair.first, pair.second});
     return out;
 }
 

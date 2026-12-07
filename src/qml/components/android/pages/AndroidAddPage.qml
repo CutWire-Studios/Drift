@@ -43,16 +43,16 @@ Item {
 
     function select(id) {
         const at = EditorState.locateClip(id)
-        if (at.length === 2)
-            EditorState.selectClip(at[0], at[1])
+        if (at.track >= 0)
+            EditorState.selectClip(at.track, at.clip)
     }
 
     function discard() {
         if (root.clipId === "")
             return
         const at = EditorState.locateClip(root.clipId)
-        if (at.length === 2) {
-            EditorState.selectClip(at[0], at[1])
+        if (at.track >= 0) {
+            EditorState.selectClip(at.track, at.clip)
             EditorState.deleteSelectedClip()
         }
         root.clipId = ""

@@ -27,6 +27,7 @@
 #include "app/editor/TextStyleViews.h"
 #include "app/editor/CatalogViews.h"
 #include "app/editor/GraphicClipViews.h"
+#include "app/editor/ClipViews.h"
 #include "app/editor/MaskView.h"
 #include "app/editor/ProjectFileController.h"
 #include "app/editor/keymap/Keymap.h"
@@ -2478,4 +2479,53 @@ struct BeatAnalysisViewQml
     Q_GADGET
     QML_FOREIGN(BeatAnalysisView)
     QML_VALUE_TYPE(beatAnalysisView)
+};
+
+struct TrimPreviewQml
+{
+    Q_GADGET
+    QML_FOREIGN(TrimPreview)
+    QML_VALUE_TYPE(trimPreview)
+};
+
+struct ClipTimeRangeQml
+{
+    Q_GADGET
+    QML_FOREIGN(ClipTimeRange)
+    QML_VALUE_TYPE(clipTimeRange)
+};
+
+struct TrackChoiceQml
+{
+    Q_GADGET
+    QML_FOREIGN(TrackChoice)
+    QML_VALUE_TYPE(trackChoice)
+};
+
+struct ReplaceCandidateQml
+{
+    Q_GADGET
+    QML_FOREIGN(ReplaceCandidate)
+    QML_VALUE_TYPE(replaceCandidate)
+};
+
+struct TransformSpanOptionQml
+{
+    Q_GADGET
+    QML_FOREIGN(TransformSpanOption)
+    QML_VALUE_TYPE(transformSpanOption)
+};
+
+struct TransformLayerCoverageQml
+{
+    Q_GADGET
+    QML_FOREIGN(TransformLayerCoverage)
+    QML_VALUE_TYPE(transformLayerCoverage)
+};
+
+struct AudioStreamViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(AudioStreamView)
+    QML_VALUE_TYPE(audioStreamView)
 };

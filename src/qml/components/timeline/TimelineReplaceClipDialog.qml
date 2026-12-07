@@ -9,7 +9,7 @@ ThemedDialog {
 
     property int trackIndex: -1
     property int clipIndex: -1
-    property var candidates: []
+    property list<replaceCandidate> candidates: []
     property var shown: []
 
     title: qsTr("Replace with…")

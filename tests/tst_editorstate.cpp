@@ -1090,8 +1090,8 @@ void setUpTwoClipSelection(AssetLibrary &library, AppController &state)
     state.addClipFromAssetAt(0, 0, 1.0);
     state.addClipFromAssetAt(0, 0, 10.0);
     QCOMPARE(state.project()->tracks().at(0).clips.size(), 2);
-    state.setSelection({QVariantMap{{QStringLiteral("track"), 0}, {QStringLiteral("clip"), 0}},
-                        QVariantMap{{QStringLiteral("track"), 0}, {QStringLiteral("clip"), 1}}});
+    state.setSelection({ClipRefView{0, 0},
+                        ClipRefView{0, 1}});
 }
 
 // A timeline T with one locked track holding a text clip, its bin item unused, main open.
@@ -1600,8 +1600,8 @@ void EditorStateTest::transformTogetherWrapsTheSelection()
     AssetLibrary library;
     AppController state(&library);
     setUpTransformTracks(state);
-    state.setSelection({QVariantMap{{QStringLiteral("track"), 0}, {QStringLiteral("clip"), 0}},
-                        QVariantMap{{QStringLiteral("track"), 1}, {QStringLiteral("clip"), 0}}});
+    state.setSelection({ClipRefView{0, 0},
+                        ClipRefView{1, 0}});
     QVERIFY(state.canTransformSelectionTogether());
     state.triggerAction(QStringLiteral("transformTogether"));
 
@@ -1666,15 +1666,15 @@ void EditorStateTest::transformSpanOptionsAndValidation()
     state.addTransformTrack();
     QCOMPARE(state.project()->tracks().at(0).spanEndTrackId, QStringLiteral("s3"));
 
-    QVariantList options = state.transformSpanOptions(0);
+    QList<TransformSpanOption> options = state.transformSpanOptions(0);
     QCOMPARE(options.size(), 3);
-    QCOMPARE(options.at(0).toMap().value(QStringLiteral("kind")).toString(), QStringLiteral("only"));
-    QCOMPARE(options.at(1).toMap().value(QStringLiteral("kind")).toString(), QStringLiteral("range"));
-    QCOMPARE(options.at(2).toMap().value(QStringLiteral("kind")).toString(), QStringLiteral("all"));
-    QVERIFY(options.at(2).toMap().value(QStringLiteral("current")).toBool());
+    QCOMPARE(options.at(0).kind, QStringLiteral("only"));
+    QCOMPARE(options.at(1).kind, QStringLiteral("range"));
+    QCOMPARE(options.at(2).kind, QStringLiteral("all"));
+    QVERIFY(options.at(2).current);
 
     QVERIFY(state.setTransformSpan(0, QStringLiteral("s1")));
-    QCOMPARE(state.transformLayerCoverage(0).value(QStringLiteral("count")).toInt(), 1);
+    QCOMPARE(state.transformLayerCoverage(0).count, 1);
     QVERIFY(!state.setTransformSpan(0, QStringLiteral("nope")));
     state.undo();
     QCOMPARE(state.project()->tracks().at(0).spanEndTrackId, QStringLiteral("s3"));
@@ -1684,13 +1684,13 @@ void EditorStateTest::transformSpanOptionsAndValidation()
     state.setTransformSpan(2, QStringLiteral("s3"));
     options = state.transformSpanOptions(0);
     QStringList ends;
-    for (const QVariant &option : options)
-        ends << option.toMap().value(QStringLiteral("endId")).toString();
+    for (const TransformSpanOption &option : options)
+        ends << option.endId;
     QCOMPARE(ends, (QStringList{QStringLiteral("s1"), QStringLiteral("s3")}));
-    QVariantList inner;
-    for (const QVariant &option : state.transformSpanOptions(2))
-        inner << option.toMap().value(QStringLiteral("endId"));
-    QCOMPARE(inner, (QVariantList{QStringLiteral("s2"), QStringLiteral("s3")}));
+    QStringList inner;
+    for (const TransformSpanOption &option : state.transformSpanOptions(2))
+        inner << option.endId;
+    QCOMPARE(inner, (QStringList{QStringLiteral("s2"), QStringLiteral("s3")}));
 }
 
 void EditorStateTest::transformLayerEntryPoints()
@@ -1807,21 +1807,18 @@ void EditorStateTest::pasteSelectsWhatItPastedWhenATrackIsAdded()
     state.project()->tracks().append(text);
     state.project()->ensureTrackIds();
 
-    state.setSelection({QVariantMap{{QStringLiteral("track"), 0}, {QStringLiteral("clip"), 0}},
-                        QVariantMap{{QStringLiteral("track"), 3}, {QStringLiteral("clip"), 0}}});
+    state.setSelection({ClipRefView{0, 0},
+                        ClipRefView{3, 0}});
     state.copySelection();
     state.removeTrack(3);
     state.setPlayheadSeconds(3.0);
     state.pasteAtPlayhead();
 
-    const QVariantList selection = state.selection();
+    const QList<ClipRefView> selection = state.selection();
     QCOMPARE(selection.size(), 2);
     QSet<drift::ClipType> kinds;
-    for (const QVariant &entry : selection) {
-        const QVariantMap pair = entry.toMap();
-        const drift::Clip &clip = state.project()->tracks()
-                                      .at(pair.value(QStringLiteral("track")).toInt())
-                                      .clips.at(pair.value(QStringLiteral("clip")).toInt());
+    for (const ClipRefView &pair : selection) {
+        const drift::Clip &clip = state.project()->tracks().at(pair.track).clips.at(pair.clip);
         QVERIFY(clip.id != QStringLiteral("a") && clip.id != QStringLiteral("caption"));
         kinds.insert(clip.type);
     }
@@ -1992,8 +1989,8 @@ void EditorStateTest::dissolveCompositeRoundTrip()
     state.project()->tracks().append(second);
     state.project()->ensureTrackIds();
     QCOMPARE(state.project()->tracks().size(), 2);
-    state.setSelection({QVariantMap{{QStringLiteral("track"), 0}, {QStringLiteral("clip"), 0}},
-                        QVariantMap{{QStringLiteral("track"), 1}, {QStringLiteral("clip"), 0}}});
+    state.setSelection({ClipRefView{0, 0},
+                        ClipRefView{1, 0}});
     state.makeCompositeFromSelection();
     QCOMPARE(state.project()->sequenceIds().size(), 1);
     QCOMPARE(library.count(), 2);
@@ -2048,8 +2045,8 @@ void EditorStateTest::dissolveCompositeKeepsTrackNumbers()
     second.clips.append(moved);
     state.project()->tracks().append(second);
     state.project()->ensureTrackIds();
-    state.setSelection({QVariantMap{{QStringLiteral("track"), 0}, {QStringLiteral("clip"), 0}},
-                        QVariantMap{{QStringLiteral("track"), 1}, {QStringLiteral("clip"), 0}}});
+    state.setSelection({ClipRefView{0, 0},
+                        ClipRefView{1, 0}});
     state.makeCompositeFromSelection();
     // Inside the composite, its tracks are numbered on their own.
     const QString sequenceId = state.project()->sequenceIds().constFirst();
@@ -6399,18 +6396,18 @@ void EditorStateTest::fitSourceFrameToStraightenInvokable()
 {
     AssetLibrary library;
     AppController state(&library);
-    const QVariantMap fit = state.fitSourceFrameToStraighten(0, 0, 1, 1, 5, 1920, 1080);
+    const QRectF fit = state.fitSourceFrameToStraighten(0, 0, 1, 1, 5, 1920, 1080);
     const QRectF expected = drift::fitCropInsideRotation(QRectF(0, 0, 1, 1), 5, 1920, 1080);
     QVERIFY(expected.width() < 1.0);
-    QCOMPARE(fit.value(QStringLiteral("x")).toDouble(), expected.x());
-    QCOMPARE(fit.value(QStringLiteral("y")).toDouble(), expected.y());
-    QCOMPARE(fit.value(QStringLiteral("width")).toDouble(), expected.width());
-    QCOMPARE(fit.value(QStringLiteral("height")).toDouble(), expected.height());
+    QCOMPARE(fit.x(), expected.x());
+    QCOMPARE(fit.y(), expected.y());
+    QCOMPARE(fit.width(), expected.width());
+    QCOMPARE(fit.height(), expected.height());
 
     // Unknown source size: the box comes back unchanged.
-    const QVariantMap same = state.fitSourceFrameToStraighten(0.1, 0.2, 0.5, 0.5, 5, 0, 0);
-    QCOMPARE(same.value(QStringLiteral("x")).toDouble(), 0.1);
-    QCOMPARE(same.value(QStringLiteral("height")).toDouble(), 0.5);
+    const QRectF same = state.fitSourceFrameToStraighten(0.1, 0.2, 0.5, 0.5, 5, 0, 0);
+    QCOMPARE(same.x(), 0.1);
+    QCOMPARE(same.height(), 0.5);
 }
 
 void EditorStateTest::exportFrameRatePersistsAcrossSessions()
@@ -7868,9 +7865,9 @@ static void appendSubtitleLane(drift::Project &project)
     }
 }
 
-static QVariantMap clipPair(int track, int clip)
+static ClipRefView clipPair(int track, int clip)
 {
-    return {{QStringLiteral("track"), track}, {QStringLiteral("clip"), clip}};
+    return {track, clip};
 }
 
 void EditorStateTest::mergeSelectedSubtitleClips()
@@ -9687,9 +9684,9 @@ void EditorStateTest::previewTrimMatchesTheCommittedTrim()
                     state.project()->tracks()[0].clips.append(clip);
                 }
 
-                const QVariantMap preview = side == 0 ? state.previewTrimLeft(0, 1, probe)
+                const TrimPreview preview = side == 0 ? state.previewTrimLeft(0, 1, probe)
                                                       : state.previewTrimRight(0, 1, probe);
-                QVERIFY(preview.value(QStringLiteral("ok")).toBool());
+                QVERIFY(preview.ok);
 
                 const int outcome = side == 0 ? state.trimClipLeft(0, 1, probe)
                                               : state.trimClipRight(0, 1, probe);
@@ -11138,7 +11135,7 @@ void EditorStateTest::dissolveLastInstanceOfLockedTimelineRefused()
         state.openCompositeClip(0, 0);
         state.setTrackLocked(0, true);
         state.openSequence(QString());
-        state.setSelection({QVariantMap{{QStringLiteral("track"), 0}, {QStringLiteral("clip"), 0}}});
+        state.setSelection({ClipRefView{0, 0}});
         QCOMPARE(state.selectionCount(), 1);
 
         state.dissolveComposite(0, 0);
@@ -13534,10 +13531,10 @@ void EditorStateTest::multiTrackAudioSelectionAndExtraction()
     state.selectClip(0, 0);
 
     // Check clip audio streams
-    const QVariantList streams = state.clipAudioStreams(0, 0);
+    const QList<AudioStreamView> streams = state.clipAudioStreams(0, 0);
     QCOMPARE(streams.size(), 2);
-    QCOMPARE(streams[0].toMap().value(QStringLiteral("title")).toString(), QStringLiteral("Desktop"));
-    QCOMPARE(streams[1].toMap().value(QStringLiteral("title")).toString(), QStringLiteral("Mic"));
+    QCOMPARE(streams[0].title, QStringLiteral("Desktop"));
+    QCOMPARE(streams[1].title, QStringLiteral("Mic"));
     QCOMPARE(state.clipAudioStreamCount(0, 0), 2);
 
     // Initial audioStreamIndex should be 0
@@ -17084,8 +17081,8 @@ void EditorStateTest::multiClipMoveCrossTracks()
 
     // Verify selection follows to Track 0
     QCOMPARE(state.selection().size(), 2);
-    QCOMPARE(state.selection().at(0).toMap().value("track").toInt(), 0);
-    QCOMPARE(state.selection().at(1).toMap().value("track").toInt(), 0);
+    QCOMPARE(state.selection().at(0).track, 0);
+    QCOMPARE(state.selection().at(1).track, 0);
 
     // Undo restores to Track 1
     state.undo();
@@ -18048,9 +18045,9 @@ void EditorStateTest::edgeTrimSnapCanBeSuspended()
     state.setSnapEnabled(true);
     state.setPlayheadSeconds(2.5);
 
-    QCOMPARE(state.previewTrimRight(0, 0, 2.51).value(QStringLiteral("duration")).toDouble(), 2.5);
-    const QVariantMap raw = state.previewTrimRight(0, 0, 2.51, false);
-    QVERIFY(qAbs(raw.value(QStringLiteral("duration")).toDouble() - 2.51) < 1e-6);
+    QCOMPARE(state.previewTrimRight(0, 0, 2.51).duration, 2.5);
+    const TrimPreview raw = state.previewTrimRight(0, 0, 2.51, false);
+    QVERIFY(qAbs(raw.duration - 2.51) < 1e-6);
 
     state.beginTrimGesture(0, 0, 1);
     state.commitTrim(0, 0, 1, 2.51, false);
@@ -18066,9 +18063,9 @@ void EditorStateTest::edgeTrimRipplesFollowers()
     appendFollowerPair(*state.project());
     state.setRippleEnabled(true);
 
-    const QVariantMap preview = state.previewTrimRight(0, 0, 3.0);
-    QCOMPARE(preview.value(QStringLiteral("rippleDelta")).toDouble(), -1.0);
-    QStringList previewIds = preview.value(QStringLiteral("rippleIds")).toStringList();
+    const TrimPreview preview = state.previewTrimRight(0, 0, 3.0);
+    QCOMPARE(preview.rippleDelta, -1.0);
+    QStringList previewIds = preview.rippleIds;
     previewIds.sort();
     QCOMPARE(previewIds, (QStringList{QStringLiteral("follow-audio"), QStringLiteral("follow-video")}));
 

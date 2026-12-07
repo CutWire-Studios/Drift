@@ -15,6 +15,7 @@
 #include "app/editor/CatalogViews.h"
 #include "app/editor/GraphicClipViews.h"
 #include "app/editor/ClipRefView.h"
+#include "app/editor/ClipViews.h"
 #include "app/editor/MaskView.h"
 #include "app/editor/AssetDropViews.h"
 #include "app/editor/WaveformChannelPeaks.h"
@@ -42,6 +43,7 @@
 #include <QObject>
 #include <QPair>
 #include <QPolygonF>
+#include <QRectF>
 #include <QSet>
 #include <QStringList>
 #include <QTransform>
@@ -507,7 +509,7 @@ class AppController : public QObject
     Q_PROPERTY(bool multicamCanSetUp READ multicamCanSetUp NOTIFY multicamChanged FINAL)
     Q_PROPERTY(int selectedTrack READ selectedTrack NOTIFY selectionChanged FINAL)
     Q_PROPERTY(int selectedClip READ selectedClip NOTIFY selectionChanged FINAL)
-    Q_PROPERTY(QVariantList selection READ selection NOTIFY selectionChanged FINAL)
+    Q_PROPERTY(QList<ClipRefView> selection READ selection NOTIFY selectionChanged FINAL)
     // Change token and size for the selection, so a clip delegate can ask "am I selected?" and
     // "is this a multi-selection?" without the whole selection being rebuilt into QVariantMaps
     // once per delegate — which made a marquee over N clips cost O(N^2) per mouse move.
@@ -717,7 +719,7 @@ public:
     double loudnessProgress() const { return m_loudnessProgress; }
     int selectedTrack() const { return m_selectedTrack; }
     int selectedClip() const { return m_selectedClip; }
-    QVariantList selection() const;
+    QList<ClipRefView> selection() const;
     int selectionRevision() const { return m_selectionRevision; }
     int selectionCount() const { return m_selection.size(); }
 
@@ -882,10 +884,10 @@ public:
     Q_INVOKABLE bool setClipSourceFrame(const QString &clipId, double x, double y, double w, double h,
                                         double angle = qQNaN());
     // The crop box (normalised) fitted inside the source turned by `angle` (drift::fitCropInsideRotation),
-    // as {x, y, width, height}. srcW/srcH are the displayed source size; the box comes back unchanged
+    // as a rect. srcW/srcH are the displayed source size; the box comes back unchanged
     // when they are unknown (<= 0).
-    Q_INVOKABLE QVariantMap fitSourceFrameToStraighten(double x, double y, double w, double h,
-                                                       double angle, int srcW, int srcH) const;
+    Q_INVOKABLE QRectF fitSourceFrameToStraighten(double x, double y, double w, double h,
+                                                  double angle, int srcW, int srcH) const;
     Q_INVOKABLE bool trackAcceptsAsset(int trackIndex, int assetIndex) const;
     Q_INVOKABLE QString trackTypeForAsset(int assetIndex) const;
     // The same two questions asked of a bare media kind ("video", "audio", "image", ...) rather
@@ -1096,11 +1098,11 @@ public:
     Q_INVOKABLE void markProjectLayoutChosen();
     Q_INVOKABLE void selectClip(int trackIndex, int clipIndex);
     Q_INVOKABLE void selectClipUnderPlayhead();
-    // [track, clip] of the clip with this id, or [] when it is gone. Indices shift as clips are
+    // Where the clip with this id is, or track and clip -1 when it is gone. Indices shift as clips are
     // added and removed; ids do not.
-    Q_INVOKABLE QVariantList locateClip(const QString &clipId) const;
+    Q_INVOKABLE ClipRefView locateClip(const QString &clipId) const;
     Q_INVOKABLE void addToSelection(int trackIndex, int clipIndex);
-    Q_INVOKABLE void setSelection(const QVariantList &pairs);
+    Q_INVOKABLE void setSelection(const QList<ClipRefView> &pairs);
     Q_INVOKABLE void selectAllClips();
     Q_INVOKABLE void clearSelection();
     Q_INVOKABLE QVariantMap clipAt(int trackIndex, int clipIndex) const;
@@ -1130,11 +1132,10 @@ public:
     Q_INVOKABLE void moveClip(int trackIndex, int clipIndex, double newStart);
     Q_INVOKABLE void moveClipToTrack(int trackIndex, int clipIndex, int newTrackIndex, double newStart);
     Q_INVOKABLE void moveClipToNewTrack(int trackIndex, int clipIndex, int insertIndex, double newStart);
-    // Other tracks that would take this clip, as {index, name}; name is the user's label or empty.
-    Q_INVOKABLE QVariantList compatibleTracksForClip(int trackIndex, int clipIndex) const;
-    // Library assets this clip's media can be swapped for, as {assetIndex, name, kind, duration,
-    // thumbnail}. Empty for anything that is not a plain video, image or audio clip.
-    Q_INVOKABLE QVariantList replaceCandidatesForClip(int trackIndex, int clipIndex) const;
+    // Other tracks that would take this clip; name is the user's label or empty.
+    Q_INVOKABLE QList<TrackChoice> compatibleTracksForClip(int trackIndex, int clipIndex) const;
+    // Library assets this clip's media can be swapped for. Empty for anything that is not a plain video, image or audio clip.
+    Q_INVOKABLE QList<ReplaceCandidate> replaceCandidatesForClip(int trackIndex, int clipIndex) const;
     Q_INVOKABLE bool replaceClipMedia(int trackIndex, int clipIndex, int assetIndex);
     // Shifts every clip on `trackIndex` starting at/after `gapStartSeconds` left by the
     // width of the gap immediately following that position, closing it. Linked partner
@@ -1218,10 +1219,9 @@ public:
     // a heavy project cost far more than the edit itself. The commit on release runs the very
     // same computation, so the clip lands exactly where the preview showed it.
     //
-    // Returns { ok, changed, outcome, start, duration, inPoint, outPoint } in seconds, or
-    // { ok: false } for an out-of-range clip.
-    Q_INVOKABLE QVariantMap previewTrimLeft(int trackIndex, int clipIndex, double newStart, bool snap = true) const;
-    Q_INVOKABLE QVariantMap previewTrimRight(int trackIndex, int clipIndex, double newEnd, bool snap = true) const;
+    // `ok` is false for an out-of-range clip.
+    Q_INVOKABLE TrimPreview previewTrimLeft(int trackIndex, int clipIndex, double newStart, bool snap = true) const;
+    Q_INVOKABLE TrimPreview previewTrimRight(int trackIndex, int clipIndex, double newEnd, bool snap = true) const;
     // Slip preview for the timeline gesture. sourceDeltaSeconds is source time, + = later in the
     // media (slipClip's meaning). Changes nothing. Returns
     // { ok, reason, applied, limit, inPoint, outPoint, loopOffset, start, duration, id, linkId,
@@ -1654,18 +1654,15 @@ public:
     // Sets the last track the layer at `trackIndex` covers; `endTrackId` must be one of
     // transformSpanOptions. One undo step. False when refused.
     Q_INVOKABLE bool setTransformSpan(int trackIndex, const QString &endTrackId);
-    // The valid span ends for the layer at `trackIndex`, top to bottom:
-    // [{endId, endIndex, firstIndex, count, kind: "only" | "range" | "all", current}]. An end never
+    // The valid span ends for the layer at `trackIndex`, top to bottom. An end never
     // cuts through a nested layer's span or reaches past an enclosing layer's end.
-    Q_INVOKABLE QVariantList transformSpanOptions(int trackIndex) const;
-    // {endIndex, endId, covers: [track indexes], count, depth} for the layer at `trackIndex`.
-    Q_INVOKABLE QVariantMap transformLayerCoverage(int trackIndex) const;
-    // The clips on covered tracks overlapping clips[clipIndex] of the layer, as [{track, clip}].
-    Q_INVOKABLE QVariantList transformLayerCoveredClips(int trackIndex, int clipIndex) const;
+    Q_INVOKABLE QList<TransformSpanOption> transformSpanOptions(int trackIndex) const;
+    // The tracks the layer at `trackIndex` covers.
+    Q_INVOKABLE TransformLayerCoverage transformLayerCoverage(int trackIndex) const;
+    // The clips on covered tracks overlapping clips[clipIndex] of the layer.
+    Q_INVOKABLE QList<ClipRefView> transformLayerCoveredClips(int trackIndex, int clipIndex) const;
     // The layers covering `trackIndex`, outermost first.
-    Q_INVOKABLE QVariantList transformLayersCovering(int trackIndex) const;
-    // What the layers over `trackIndex` do at the playhead: {active, affine, parent: [9], matrix, opacity}.
-    Q_INVOKABLE QVariantMap transformParentAt(int trackIndex) const;
+    Q_INVOKABLE QList<int> transformLayersCovering(int trackIndex) const;
     // Selects the innermost transform clip over the selected clip (Shift+G).
     Q_INVOKABLE void selectTransformParent();
     // Selects the clips the transform clip at (trackIndex, clipIndex) moves.
@@ -1687,7 +1684,7 @@ public:
     Q_INVOKABLE bool flattenComposite(int trackIndex, int clipIndex);
     Q_INVOKABLE void separateAllAudioTracks(int trackIndex, int clipIndex);
     Q_INVOKABLE void separateAllAudioTracksFromSelection();
-    Q_INVOKABLE QVariantList clipAudioStreams(int trackIndex, int clipIndex) const;
+    Q_INVOKABLE QList<AudioStreamView> clipAudioStreams(int trackIndex, int clipIndex) const;
     Q_INVOKABLE int clipAudioStreamCount(int trackIndex, int clipIndex) const;
     Q_INVOKABLE void setClipAudioStreamIndex(int trackIndex, int clipIndex, int streamIndex);
     Q_INVOKABLE bool canUnlinkSelection() const;
@@ -2189,7 +2186,7 @@ public:
     static QString projectMediaDir(const QString &projectId);
     Q_INVOKABLE void previewClipRange(int trackIndex, int clipIndex);
     Q_INVOKABLE void clearPreviewRange();
-    Q_INVOKABLE QVariantMap clipTimelineRange(int track, int clip) const;
+    Q_INVOKABLE ClipTimeRange clipTimelineRange(int track, int clip) const;
     Q_INVOKABLE void copySelection();
     Q_INVOKABLE void cutSelection();
     Q_INVOKABLE void pasteAtPlayhead();
@@ -2516,7 +2513,7 @@ protected:
     TrimComputation computeTrimLeft(int trackIndex, int clipIndex, double newStart, bool snap = true) const;
     TrimComputation computeTrimRight(int trackIndex, int clipIndex, double newEnd, bool snap = true) const;
     int applyTrim(int trackIndex, int clipIndex, const TrimComputation &computed, int side);
-    QVariantMap trimPreviewToMap(int trackIndex, int clipIndex, const TrimComputation &computed) const;
+    TrimPreview trimPreviewFor(int trackIndex, int clipIndex, const TrimComputation &computed) const;
 
     void notifyTracksChanged();
 

@@ -1624,7 +1624,7 @@ void AppController::selectClipUnderPlayhead()
     }
 }
 
-QVariantList AppController::locateClip(const QString &clipId) const
+ClipRefView AppController::locateClip(const QString &clipId) const
 {
     const QList<drift::Track> &tracks = m_project.tracks();
     for (int t = 0; t < tracks.size(); ++t) {
@@ -1656,15 +1656,12 @@ void AppController::addToSelection(int trackIndex, int clipIndex)
     notifySelectionChanged();
 }
 
-void AppController::setSelection(const QVariantList &pairs)
+void AppController::setSelection(const QList<ClipRefView> &pairs)
 {
     QList<QPair<int, int>> next;
-    for (const QVariant &value : pairs) {
-        const QVariantMap map = value.toMap();
-        const int trackIndex = map.value(QStringLiteral("track")).toInt();
-        const int clipIndex = map.value(QStringLiteral("clip")).toInt();
+    for (const ClipRefView &ref : pairs) {
         // Match click-select: bring linked A/V partners along.
-        for (const QPair<int, int> &pair : selectionWithLinkedPartners(m_project, trackIndex, clipIndex)) {
+        for (const QPair<int, int> &pair : selectionWithLinkedPartners(m_project, ref.track, ref.clip)) {
             if (!next.contains(pair) && !m_project.tracks().at(pair.first).locked)
                 next.append(pair);
         }
@@ -1685,15 +1682,11 @@ void AppController::setSelection(const QVariantList &pairs)
 
 void AppController::selectAllClips()
 {
-    QVariantList pairs;
+    QList<ClipRefView> pairs;
     for (int t = 0; t < m_project.tracks().size(); ++t) {
         const int clipCount = m_project.tracks().at(t).clips.size();
-        for (int c = 0; c < clipCount; ++c) {
-            pairs.append(QVariantMap{
-                {QStringLiteral("track"), t},
-                {QStringLiteral("clip"), c},
-            });
-        }
+        for (int c = 0; c < clipCount; ++c)
+            pairs.append({t, c});
     }
     setSelection(pairs);
 }
@@ -2847,35 +2840,32 @@ static QStringList rippleFollowerIds(const drift::Project &project, int trackInd
     return QStringList(moved.cbegin(), moved.cend());
 }
 
-QVariantMap AppController::trimPreviewToMap(int trackIndex, int clipIndex,
-                                            const TrimComputation &c) const
+TrimPreview AppController::trimPreviewFor(int trackIndex, int clipIndex, const TrimComputation &c) const
 {
     if (!c.ok)
-        return QVariantMap{{QStringLiteral("ok"), false}};
-    const QStringList rippleIds = c.changed && c.rippleDelta != 0
-                                      ? rippleFollowerIds(m_project, trackIndex, clipIndex, c.rippleFrom)
-                                      : QStringList();
-    return QVariantMap{
-        {QStringLiteral("rippleIds"), rippleIds},
-        {QStringLiteral("rippleDelta"), drift::usToSeconds(c.rippleDelta)},
-        {QStringLiteral("ok"), true},
-        {QStringLiteral("changed"), c.changed},
-        {QStringLiteral("outcome"), c.outcome},
-        {QStringLiteral("start"), drift::usToSeconds(c.clip.timelineStart)},
-        {QStringLiteral("duration"), drift::usToSeconds(c.clip.timelineDuration)},
-        {QStringLiteral("inPoint"), drift::usToSeconds(c.clip.srcIn)},
-        {QStringLiteral("outPoint"), drift::usToSeconds(c.clip.srcOut)},
-    };
+        return {};
+    TrimPreview preview;
+    preview.ok = true;
+    preview.changed = c.changed;
+    preview.outcome = c.outcome;
+    preview.start = drift::usToSeconds(c.clip.timelineStart);
+    preview.duration = drift::usToSeconds(c.clip.timelineDuration);
+    preview.inPoint = drift::usToSeconds(c.clip.srcIn);
+    preview.outPoint = drift::usToSeconds(c.clip.srcOut);
+    if (c.changed && c.rippleDelta != 0)
+        preview.rippleIds = rippleFollowerIds(m_project, trackIndex, clipIndex, c.rippleFrom);
+    preview.rippleDelta = drift::usToSeconds(c.rippleDelta);
+    return preview;
 }
 
-QVariantMap AppController::previewTrimLeft(int trackIndex, int clipIndex, double newStart, bool snap) const
+TrimPreview AppController::previewTrimLeft(int trackIndex, int clipIndex, double newStart, bool snap) const
 {
-    return trimPreviewToMap(trackIndex, clipIndex, computeTrimLeft(trackIndex, clipIndex, newStart, snap));
+    return trimPreviewFor(trackIndex, clipIndex, computeTrimLeft(trackIndex, clipIndex, newStart, snap));
 }
 
-QVariantMap AppController::previewTrimRight(int trackIndex, int clipIndex, double newEnd, bool snap) const
+TrimPreview AppController::previewTrimRight(int trackIndex, int clipIndex, double newEnd, bool snap) const
 {
-    return trimPreviewToMap(trackIndex, clipIndex, computeTrimRight(trackIndex, clipIndex, newEnd, snap));
+    return trimPreviewFor(trackIndex, clipIndex, computeTrimRight(trackIndex, clipIndex, newEnd, snap));
 }
 
 // Writes a computed trim back to the project and brings everything that hangs off the clip with
@@ -4194,9 +4184,9 @@ void AppController::splitSelectedClipRight()
     splitClipRightAt(m_selectedTrack, m_selectedClip, playheadSeconds());
 }
 
-QVariantList AppController::compatibleTracksForClip(int trackIndex, int clipIndex) const
+QList<TrackChoice> AppController::compatibleTracksForClip(int trackIndex, int clipIndex) const
 {
-    QVariantList result;
+    QList<TrackChoice> result;
     if (!isValidClipIndex(trackIndex, clipIndex))
         return result;
     const drift::Clip &clip = m_project.tracks().at(trackIndex).clips.at(clipIndex);
@@ -4205,7 +4195,7 @@ QVariantList AppController::compatibleTracksForClip(int trackIndex, int clipInde
         // Nested lanes have no row or label of their own to pick.
         if (i == trackIndex || track.isAdjustmentLane() || !track.acceptsClip(clip))
             continue;
-        result.append(QVariantMap{{QStringLiteral("index"), i}, {QStringLiteral("name"), track.name}});
+        result.append({i, track.name});
     }
     return result;
 }
@@ -4241,9 +4231,9 @@ std::optional<drift::ClipType> replacementClipType(const drift::Project &project
 
 } // namespace
 
-QVariantList AppController::replaceCandidatesForClip(int trackIndex, int clipIndex) const
+QList<ReplaceCandidate> AppController::replaceCandidatesForClip(int trackIndex, int clipIndex) const
 {
-    QVariantList result;
+    QList<ReplaceCandidate> result;
     if (!m_assetLibrary || !isValidClipIndex(trackIndex, clipIndex))
         return result;
     const drift::Track &track = m_project.tracks().at(trackIndex);
@@ -4255,13 +4245,7 @@ QVariantList AppController::replaceCandidatesForClip(int trackIndex, int clipInd
         if (!asset || !replacementClipType(m_project, m_assetLibrary, track, clip, *asset))
             continue;
         const drift::AssetView info = m_assetLibrary->assetAt(i);
-        result.append(QVariantMap{
-            {QStringLiteral("assetIndex"), i},
-            {QStringLiteral("name"), asset->name},
-            {QStringLiteral("kind"), info.kind},
-            {QStringLiteral("duration"), info.duration},
-            {QStringLiteral("thumbnail"), asset->thumbnailPath},
-        });
+        result.append({i, asset->name, info.kind, info.duration, asset->thumbnailPath});
     }
     return result;
 }

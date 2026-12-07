@@ -1051,7 +1051,7 @@ void AppController::clearPreviewRange()
     m_playback.clearPreviewRange();
 }
 
-QVariantMap AppController::clipTimelineRange(int track, int clip) const
+ClipTimeRange AppController::clipTimelineRange(int track, int clip) const
 {
     if (track < 0 || track >= m_project.tracks().size())
         return {};
@@ -1059,8 +1059,7 @@ QVariantMap AppController::clipTimelineRange(int track, int clip) const
     if (clip < 0 || clip >= t.clips.size())
         return {};
     const drift::Clip &c = t.clips.at(clip);
-    return {{QStringLiteral("startSeconds"), drift::usToSeconds(c.timelineStart)},
-            {QStringLiteral("endSeconds"), drift::usToSeconds(c.timelineStart + c.timelineDuration)}};
+    return {drift::usToSeconds(c.timelineStart), drift::usToSeconds(c.timelineStart + c.timelineDuration)};
 }
 
 void AppController::freezeFrameAtPlayhead()

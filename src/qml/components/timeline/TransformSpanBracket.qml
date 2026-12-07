@@ -110,7 +110,7 @@ Item {
         space: root
         cursor: Qt.SizeVerCursor
 
-        property var options: []
+        property list<transformSpanOption> options: []
         property int snapEnd: -1
         property int snapCount: 0
 

@@ -5609,7 +5609,7 @@ void McpTest::applyAtomicRollsBack()
     QCOMPARE(int(state.undoHistory().size()), stepsNow);
     QVERIFY(!state.projectFile()->hasUnsavedChanges());
     QCOMPARE(state.selection().size(), 1);
-    QCOMPARE(state.selection().constFirst().toMap().value(QStringLiteral("clip")).toInt(), 2);
+    QCOMPARE(state.selection().constFirst().clip, 2);
     QCOMPARE(state.project()->tracks().at(0).clips.at(2).id, selected);
     state.setAllowClipOverlap(false);
 
@@ -14226,7 +14226,7 @@ void McpTest::removeAssetRefusesLockedTimeline()
     // Dissolving the last instance of a locked composite is refused; a retimed one keeps apply_failed.
     state.selectClip(0, 0);
     QCOMPARE(state.selectedClip(), 0);
-    state.setSelection({QVariantMap{{QStringLiteral("track"), 0}, {QStringLiteral("clip"), 0}}});
+    state.setSelection({ClipRefView{0, 0}});
     QVERIFY(state.canMakeCompositeFromSelection());
     state.makeCompositeFromSelection();
     const drift::Clip composite = state.project()->tracks().at(0).clips.at(0);

@@ -26,9 +26,9 @@ Item {
         const c = EditorState.selectedClip
         return c >= 0 && c < clips.length ? clips[c] : null
     }
-    readonly property var covered: {
+    readonly property list<int> covered: {
         const dep = tracks.length
-        return layerClip ? (EditorState.transformLayerCoverage(layerIndex).covers || []) : []
+        return layerClip ? EditorState.transformLayerCoverage(layerIndex).covers : []
     }
 
     visible: layerClip !== null && draggingTrack !== layerIndex

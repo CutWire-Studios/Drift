@@ -176,7 +176,7 @@ Item {
             spacing: Theme.spacingSm
             visible: root.fileAudio && audioTrackModel.length > 1
 
-            property var audioTrackModel: {
+            property list<audioStreamView> audioTrackModel: {
                 void root.clipDataRevision
                 if (EditorState.selectedTrack < 0 || EditorState.selectedClip < 0)
                     return []
