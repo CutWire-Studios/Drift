@@ -98,6 +98,23 @@ Point pointFromMap(const QVariantMap &map)
     return p;
 }
 
+Point pointFromView(const drift::KeyframePointView &view)
+{
+    Point p;
+    p.seconds = view.seconds;
+    p.value = view.value;
+    p.inDx = view.inDx;
+    p.inDy = view.inDy;
+    p.outDx = view.outDx;
+    p.outDy = view.outDy;
+    p.corner = view.corner;
+    p.hold = view.hold;
+    p.fn = drift::easingFnFromString(view.fn);
+    p.fnAmplitude = view.fnAmp;
+    p.fnPeriod = view.fnPeriod;
+    return p;
+}
+
 QVariantMap toMap(const Point &p)
 {
     return {{QStringLiteral("seconds"), p.seconds},

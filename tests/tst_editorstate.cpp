@@ -6519,34 +6519,34 @@ void EditorStateTest::keyframeRowsListEffectParamsAndChannels()
     const int track = state.selectedTrack();
     const int clip = state.selectedClip();
 
-    auto findRow = [](const QVariantList &rows, const QString &prop) {
-        for (const QVariant &row : rows) {
-            if (row.toMap().value(QStringLiteral("prop")).toString() == prop)
-                return row.toMap();
+    auto findRow = [](const QList<drift::KeyframePropEntry> &rows, const QString &prop) {
+        for (const drift::KeyframePropEntry &row : rows) {
+            if (row.prop == prop)
+                return row;
         }
-        return QVariantMap{};
+        return drift::KeyframePropEntry{};
     };
 
     // A fresh clip offers the transform group, unanimated.
-    const QVariantList fresh = state.keyframes()->animatableProperties(track, clip);
-    const QVariantMap x = findRow(fresh, QStringLiteral("positionX"));
-    QCOMPARE(x.value(QStringLiteral("group")).toString(), QStringLiteral("transform"));
-    QCOMPARE(x.value(QStringLiteral("animated")).toBool(), false);
+    const QList<drift::KeyframePropEntry> fresh = state.keyframes()->animatableProperties(track, clip);
+    const drift::KeyframePropEntry x = findRow(fresh, QStringLiteral("positionX"));
+    QCOMPARE(x.group, QStringLiteral("transform"));
+    QCOMPARE(x.animated, false);
     QVERIFY(state.keyframes()->animatableProperties(track, 99).isEmpty());
 
     // An un-keyed effect param is listed under its effect's group, and a colour expands to four channels.
     state.addEffect(track, clip, QStringLiteral("adjust.contrast"));
     state.addEffect(track, clip, QStringLiteral("stylize.vignette"));
-    const QVariantList rows = state.keyframes()->animatableProperties(track, clip);
-    const QVariantMap contrast = findRow(rows, QStringLiteral("fx.0.contrast"));
-    QCOMPARE(contrast.value(QStringLiteral("group")).toString(), QStringLiteral("fx.0"));
-    QCOMPARE(contrast.value(QStringLiteral("kind")).toString(), QStringLiteral("scalar"));
-    QCOMPARE(contrast.value(QStringLiteral("animated")).toBool(), false);
-    QCOMPARE(contrast.value(QStringLiteral("keyProp")).toString(), QStringLiteral("fx.0.contrast"));
+    const QList<drift::KeyframePropEntry> rows = state.keyframes()->animatableProperties(track, clip);
+    const drift::KeyframePropEntry contrast = findRow(rows, QStringLiteral("fx.0.contrast"));
+    QCOMPARE(contrast.group, QStringLiteral("fx.0"));
+    QCOMPARE(contrast.kind, QStringLiteral("scalar"));
+    QCOMPARE(contrast.animated, false);
+    QCOMPARE(contrast.keyProp, QStringLiteral("fx.0.contrast"));
 
-    const QVariantMap color = findRow(rows, QStringLiteral("fx.1.color"));
-    QCOMPARE(color.value(QStringLiteral("kind")).toString(), QStringLiteral("color"));
-    QCOMPARE(color.value(QStringLiteral("tracks")).toStringList(),
+    const drift::KeyframePropEntry color = findRow(rows, QStringLiteral("fx.1.color"));
+    QCOMPARE(color.kind, QStringLiteral("color"));
+    QCOMPARE(color.tracks,
              (QStringList{QStringLiteral("fx.1.color.r"), QStringLiteral("fx.1.color.g"),
                           QStringLiteral("fx.1.color.b"), QStringLiteral("fx.1.color.a")}));
 }
@@ -6604,9 +6604,9 @@ void EditorStateTest::keyframeBatchOpsAreOneUndoStep()
     const int xCount = state.clipKeyframes(track, clip, x).size();
     const int rotationCount = state.clipKeyframes(track, clip, rotation).size();
 
-    QVariantList refs;
-    refs << QVariantMap{{QStringLiteral("prop"), x}, {QStringLiteral("seconds"), 1.0}};
-    refs << QVariantMap{{QStringLiteral("prop"), rotation}, {QStringLiteral("seconds"), 1.0}};
+    QList<drift::KeyframeRef> refs;
+    refs << drift::KeyframeRef{x, 1.0};
+    refs << drift::KeyframeRef{rotation, 1.0};
     state.keyframes()->removeKeys(track, clip, refs);
     QCOMPARE(state.clipKeyframes(track, clip, x).size(), xCount - 1);
     QCOMPARE(state.clipKeyframes(track, clip, rotation).size(), rotationCount - 1);
@@ -6630,7 +6630,7 @@ void EditorStateTest::keyframeAddMirrorsPositionAndKeysScaleAlone()
 
     const auto keyAt = [](const QList<drift::KeyframePointView> &keys, double seconds) {
         for (const drift::KeyframePointView &key : keys) {
-            if (qAbs(key.toMap().value(QStringLiteral("seconds")).toDouble() - seconds) < 1e-3)
+            if (qAbs(key.seconds - seconds) < 1e-3)
                 return drift::mcp::gadgetToVariant(key).toMap();
         }
         return QVariantMap{};
@@ -6693,7 +6693,7 @@ void EditorStateTest::keyframeMoveKeepsTangentsAndHold()
 
     const auto keyAt = [](const QList<drift::KeyframePointView> &keys, double seconds) {
         for (const drift::KeyframePointView &key : keys) {
-            if (qAbs(key.toMap().value(QStringLiteral("seconds")).toDouble() - seconds) < 1e-3)
+            if (qAbs(key.seconds - seconds) < 1e-3)
                 return drift::mcp::gadgetToVariant(key).toMap();
         }
         return QVariantMap{};
@@ -6707,10 +6707,10 @@ void EditorStateTest::keyframeMoveKeepsTangentsAndHold()
     const QVariantMap before = keyAt(state.clipKeyframes(track, clip, rotation), 1.0);
     QVERIFY(!before.isEmpty());
 
-    const QVariantList refs = state.keyframes()->moveKeys(
-        track, clip, {QVariantMap{{QStringLiteral("prop"), rotation}, {QStringLiteral("seconds"), 1.0}}}, 0.25);
+    const QList<drift::KeyframeRef> refs = state.keyframes()->moveKeys(
+        track, clip, {drift::KeyframeRef{rotation, 1.0}}, 0.25);
     QCOMPARE(refs.size(), 1);
-    QCOMPARE(refs.first().toMap().value(QStringLiteral("seconds")).toDouble(), 1.25);
+    QCOMPARE(refs.first().seconds, 1.25);
 
     const QList<drift::KeyframePointView> keys = state.clipKeyframes(track, clip, rotation);
     QVERIFY(keyAt(keys, 1.0).isEmpty());
@@ -6732,7 +6732,7 @@ void EditorStateTest::keyframePreviewMoveRoundTripKeepsKeys()
 
     const auto keyAt = [](const QList<drift::KeyframePointView> &keys, double seconds) {
         for (const drift::KeyframePointView &key : keys) {
-            if (qAbs(key.toMap().value(QStringLiteral("seconds")).toDouble() - seconds) < 1e-3)
+            if (qAbs(key.seconds - seconds) < 1e-3)
                 return drift::mcp::gadgetToVariant(key).toMap();
         }
         return QVariantMap{};
@@ -6748,7 +6748,7 @@ void EditorStateTest::keyframePreviewMoveRoundTripKeepsKeys()
     QVERIFY(!first.isEmpty());
     QVERIFY(!second.isEmpty());
 
-    const QVariantList press{QVariantMap{{QStringLiteral("prop"), rotation}, {QStringLiteral("seconds"), 1.0}}};
+    const QList<drift::KeyframeRef> press{drift::KeyframeRef{rotation, 1.0}};
     // Landing on the key at 2.0 overwrites it while the drag is live.
     state.keyframes()->previewMoveKeys(track, clip, press, 1.0);
     QVERIFY(keyAt(state.clipKeyframes(track, clip, rotation), 1.0).isEmpty());
@@ -6775,7 +6775,7 @@ void EditorStateTest::keyframePreviewMoveIsOneUndoStep()
 
     const auto keyAt = [](const QList<drift::KeyframePointView> &keys, double seconds) {
         for (const drift::KeyframePointView &key : keys) {
-            if (qAbs(key.toMap().value(QStringLiteral("seconds")).toDouble() - seconds) < 1e-3)
+            if (qAbs(key.seconds - seconds) < 1e-3)
                 return drift::mcp::gadgetToVariant(key).toMap();
         }
         return QVariantMap{};
@@ -6786,7 +6786,7 @@ void EditorStateTest::keyframePreviewMoveIsOneUndoStep()
     state.setClipKeyframe(track, clip, rotation, 3.0, 30.0);
     const int count = state.clipKeyframes(track, clip, rotation).size();
 
-    const QVariantList press{QVariantMap{{QStringLiteral("prop"), rotation}, {QStringLiteral("seconds"), 1.0}}};
+    const QList<drift::KeyframeRef> press{drift::KeyframeRef{rotation, 1.0}};
     state.keyframes()->previewMoveKeys(track, clip, press, 0.25);
     state.keyframes()->previewMoveKeys(track, clip, press, 0.5);
     state.keyframes()->previewMoveKeys(track, clip, press, 0.75);
@@ -6811,7 +6811,7 @@ void EditorStateTest::keyframePreviewStretchScalesOffsetAndTangent()
 
     const auto keyAt = [](const QList<drift::KeyframePointView> &keys, double seconds) {
         for (const drift::KeyframePointView &key : keys) {
-            if (qAbs(key.toMap().value(QStringLiteral("seconds")).toDouble() - seconds) < 1e-3)
+            if (qAbs(key.seconds - seconds) < 1e-3)
                 return drift::mcp::gadgetToVariant(key).toMap();
         }
         return QVariantMap{};
@@ -6825,7 +6825,7 @@ void EditorStateTest::keyframePreviewStretchScalesOffsetAndTangent()
     QVERIFY(second.value(QStringLiteral("outDx")).toDouble() > 0.0);
 
     const auto ref = [&rotation](double seconds) {
-        return QVariantMap{{QStringLiteral("prop"), rotation}, {QStringLiteral("seconds"), seconds}};
+        return drift::KeyframeRef{rotation, seconds};
     };
     state.keyframes()->previewStretchKeys(track, clip, {ref(1.0), ref(2.0)}, 1.0, 2.0);
     state.commitPreviewDrag();
@@ -6865,11 +6865,11 @@ void EditorStateTest::keyframeRowsModelDiffsRebuildsAndNavigates()
     QCOMPARE(model.index(0, 0).data(KeyframeRowsModel::RowKeyRole).toString(), QStringLiteral("g:transform"));
     int rotationRow = -1;
     for (int i = 0; i < model.rowCount(); ++i) {
-        if (model.rowAt(i).value(QStringLiteral("prop")).toString() == QLatin1String("rotation"))
+        if (model.rowAt(i).prop == QLatin1String("rotation"))
             rotationRow = i;
     }
     QVERIFY(rotationRow > 0);
-    QCOMPARE(model.rowAt(rotationRow).value(QStringLiteral("keys")).toList().size(), 2);
+    QCOMPARE(model.rowAt(rotationRow).keys.size(), 2);
 
     const int rowsBefore = model.rowCount();
     const int insertedBefore = inserted.count();
@@ -6884,8 +6884,8 @@ void EditorStateTest::keyframeRowsModelDiffsRebuildsAndNavigates()
     QCOMPARE(model.refsAt(rotationRow, 1.0, 1e-4).size(), 1);
     QVERIFY(model.allVisibleKeyRefs().size() >= 2);
 
-    const QVariantList targets = model.targetIndices({QStringLiteral("rotation")}, QString());
-    QCOMPARE(targets, QVariantList{rotationRow});
+    const QList<int> targets = model.targetIndices({QStringLiteral("rotation")}, QString());
+    QCOMPARE(targets, QList<int>{rotationRow});
     QVERIFY(model.targetsHaveKeys(targets));
     QVERIFY(model.allTargetsKeyed(targets, 1.0, 0.01));
     QVERIFY(!model.allTargetsKeyed(targets, 1.5, 0.01));
@@ -6919,11 +6919,10 @@ void EditorStateTest::keyframeMoveReportsCollisions()
     state.setClipKeyframe(track, clip, rotation, 2.0, 20.0);
 
     QSignalSpy spy(state.keyframes(), &KeyframeController::collisionsChanged);
-    const QVariantList press{QVariantMap{{QStringLiteral("prop"), rotation}, {QStringLiteral("seconds"), 1.0}}};
+    const QList<drift::KeyframeRef> press{drift::KeyframeRef{rotation, 1.0}};
     state.keyframes()->previewMoveKeys(track, clip, press, 1.0);
     QCOMPARE(state.keyframes()->collisions().size(), 1);
-    QVERIFY(state.keyframes()->collidesWith(QVariantList{QVariantMap{{QStringLiteral("prop"), rotation},
-                                                                       {QStringLiteral("seconds"), 2.0}}}));
+    QVERIFY(state.keyframes()->collidesWith({drift::KeyframeRef{rotation, 2.0}}));
     state.keyframes()->previewMoveKeys(track, clip, press, 0.5);
     QVERIFY(state.keyframes()->collisions().isEmpty());
     QVERIFY(spy.count() >= 2);
@@ -6954,12 +6953,12 @@ void EditorStateTest::keyframeNudgesFoldIntoOneUndoStep()
     interaction.setProperty("clip", clip);
     interaction.setProperty("fps", double(fps));
     interaction.attach(nullptr, nullptr, nullptr, state.keyframes());
-    selection.replace({QVariantMap{{QStringLiteral("prop"), rotation}, {QStringLiteral("seconds"), 1.0}}});
+    selection.replace({drift::KeyframeRef{rotation, 1.0}});
     for (int i = 0; i < 3; ++i) {
         QVERIFY(interaction.nudge(1, 0, false));
         QCOMPARE(selection.count(), 1);
     }
-    QVERIFY(qAbs(selection.refs().first().toMap().value(QStringLiteral("seconds")).toDouble() - (1.0 + 3 * step)) < 1e-4);
+    QVERIFY(qAbs(selection.refs().first().seconds - (1.0 + 3 * step)) < 1e-4);
     QVERIFY(state.previewDragActive());
     state.drag()->commit();
     QVERIFY(!state.previewDragActive());
@@ -6996,9 +6995,9 @@ void EditorStateTest::keyframeScaleMoveLeavesPositionKeysAlone()
     QVERIFY(has(x, 1.0) && has(x, 2.0) && has(scaleX, 1.0) && has(scaleY, 1.0));
 
     const auto ref = [](const QString &prop, double seconds) {
-        return QVariantMap{{QStringLiteral("prop"), prop}, {QStringLiteral("seconds"), seconds}};
+        return drift::KeyframeRef{prop, seconds};
     };
-    const QVariantList scale{ref(scaleX, 1.0), ref(scaleY, 1.0)};
+    const QList<drift::KeyframeRef> scale{ref(scaleX, 1.0), ref(scaleY, 1.0)};
     state.keyframes()->previewMoveKeys(track, clip, scale, 0.5);
     state.keyframes()->previewMoveKeys(track, clip, scale, 0.75);
     QVERIFY(has(scaleX, 1.75) && has(scaleY, 1.75));
@@ -7046,7 +7045,7 @@ void EditorStateTest::keyframeCurvesModelHitTestsMarqueesAndFits()
     QVERIFY(qAbs(curves.screenY(10.0, 0) - (8 + 100 - 100.0 / 12)) < 1e-6);
     QVERIFY(qAbs(curves.valueForY(curves.screenY(15.0, 0) - 8, 0) - 15.0) < 1e-6);
 
-    selection.replace({QVariantMap{{QStringLiteral("prop"), rotation}, {QStringLiteral("seconds"), 2.0}}});
+    selection.replace({drift::KeyframeRef{rotation, 2.0}});
     curves.fitValues(true);
     QVERIFY(qAbs(curves.vMin() - 18.0) < 1e-9 && qAbs(curves.vMax() - 22.0) < 1e-9);
     selection.clear();
@@ -7076,7 +7075,7 @@ void EditorStateTest::keyframeScaleMathMatchesTheCanvasBox()
     const int track = state.selectedTrack();
     const int clip = state.selectedClip();
     state.beginPreviewDrag(QStringLiteral("Scale"));
-    state.keyframes()->previewScale(track, clip, QVariantMap{{QStringLiteral("scaleX"), 1.0}, {QStringLiteral("scaleY"), 0.5}}, 2.0);
+    state.keyframes()->previewScale(track, clip, drift::KeyframeScale{1.0, 0.5}, 2.0);
     state.commitPreviewDrag();
     const drift::Clip &scaled = state.project()->tracks().at(track).clips.at(clip);
     QCOMPARE(scaled.scaleX.evaluateAt(0), 2.0);
@@ -7099,7 +7098,7 @@ void EditorStateTest::keyframeCopyPasteRemapsEffectsAndSkipsOutOfRange()
     state.setClipKeyframe(track, source, contrast, 1.5, 0.7);
 
     const auto ref = [](const QString &prop, double seconds) {
-        return QVariantMap{{QStringLiteral("prop"), prop}, {QStringLiteral("seconds"), seconds}};
+        return drift::KeyframeRef{prop, seconds};
     };
     QCOMPARE(state.keyframes()->copyKeys(track, source, {ref(x, 1.0), ref(contrast, 1.5)}), 2);
     QCOMPARE(state.keyframes()->clipboardCount(), 2);
@@ -7116,7 +7115,7 @@ void EditorStateTest::keyframeCopyPasteRemapsEffectsAndSkipsOutOfRange()
 
     const auto keyAt = [](const QList<drift::KeyframePointView> &keys, double seconds) {
         for (const drift::KeyframePointView &key : keys) {
-            if (qAbs(key.toMap().value(QStringLiteral("seconds")).toDouble() - seconds) < 1e-3)
+            if (qAbs(key.seconds - seconds) < 1e-3)
                 return drift::mcp::gadgetToVariant(key).toMap();
         }
         return QVariantMap{};
@@ -7124,7 +7123,7 @@ void EditorStateTest::keyframeCopyPasteRemapsEffectsAndSkipsOutOfRange()
     const int xBefore = state.clipKeyframes(track, target, x).size();
     const int contrastBefore = state.clipKeyframes(track, target, remappedContrast).size();
 
-    const QVariantList pasted = state.keyframes()->pasteKeys(track, target, start + 0.5);
+    const QList<drift::KeyframeRef> pasted = state.keyframes()->pasteKeys(track, target, start + 0.5);
     QCOMPARE(pasted.size(), 2);
     const QVariantMap xKey = keyAt(state.clipKeyframes(track, target, x), start + 0.5);
     QVERIFY(!xKey.isEmpty());
@@ -7139,9 +7138,9 @@ void EditorStateTest::keyframeCopyPasteRemapsEffectsAndSkipsOutOfRange()
     QCOMPARE(state.clipKeyframes(track, target, remappedContrast).size(), contrastBefore);
 
     // Only x fits before the clip's end, so the contrast key is skipped and nothing else is written.
-    const QVariantList partial = state.keyframes()->pasteKeys(track, target, end - 0.25);
+    const QList<drift::KeyframeRef> partial = state.keyframes()->pasteKeys(track, target, end - 0.25);
     QCOMPARE(partial.size(), 1);
-    QCOMPARE(partial.first().toMap().value(QStringLiteral("prop")).toString(), x);
+    QCOMPARE(partial.first().prop, x);
     QVERIFY(!keyAt(state.clipKeyframes(track, target, x), end - 0.25).isEmpty());
     QCOMPARE(state.clipKeyframes(track, target, remappedContrast).size(), contrastBefore);
 }

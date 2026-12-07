@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/editor/sessions/KeyframeViews.h"
 #include "ui/keyframes/KeyframeDot.h"
 
 #include <QColor>
@@ -63,16 +64,11 @@ protected:
     void geometryChange(const QRectF &newGeometry, const QRectF &oldGeometry) override;
 
 private:
-    struct Ref
-    {
-        QString prop;
-        double seconds = 0;
-    };
     struct Dot
     {
         double seconds = 0;
         bool hold = false;
-        QList<Ref> refs;
+        QList<drift::KeyframeRef> refs;
     };
     struct Lane
     {

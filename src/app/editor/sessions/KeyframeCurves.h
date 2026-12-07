@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/editor/sessions/KeyframePointView.h"
 #include "core/animation/Easing.h"
 
 #include <QColor>
@@ -71,6 +72,7 @@ struct Tick
 constexpr double kDefaultHandleSeconds = 0.12;
 
 Point pointFromMap(const QVariantMap &map);
+Point pointFromView(const drift::KeyframePointView &view);
 QVariantMap toMap(const Point &point);
 Series seriesFromMap(const QVariantMap &map);
 QVariantMap toMap(const Series &series);

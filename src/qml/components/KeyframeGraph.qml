@@ -584,7 +584,7 @@ Item {
             root.focusedProp = props[0]
         }
         onContextRequested: (x, y, hit) => {
-            if (hit.dot)
+            if (hit.hasDot)
                 root.openKeyMenu(hit, x, y)
         }
     }

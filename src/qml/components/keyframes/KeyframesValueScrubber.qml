@@ -7,16 +7,16 @@ import Drift
 Item {
     id: root
 
-    required property var row
+    required property keyframeRow row
     required property int track
     required property int clipIndex
     required property real playhead
 
     readonly property bool isScale: row.type === "scale"
-    readonly property string kind: row.kind ?? ""
+    readonly property string kind: row.kind
     readonly property bool scrubbable: isScale || kind === "scalar" || kind === "int"
     readonly property bool locked: EditorState.playing
-    readonly property string label: row.label ?? ""
+    readonly property string label: row.label
 
     readonly property int canvasW: {
         void EditorState.tracksRevision
@@ -34,7 +34,7 @@ Item {
     property bool typing: false
     readonly property bool editing: typing || dragging
     property real liveValue: 0
-    property var scaleStart: null
+    property keyframeScale scaleStart
     property real pressX: 0
     property real startValue: 0
 

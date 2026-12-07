@@ -48,7 +48,6 @@ Item {
         onContextRequested: (x, y, hit) => {
             if (hit.row < 0)
                 return
-            hit.rowData = root.panel.rows[hit.row]
             root.contextRequested(x, y, hit)
         }
         onPlayheadRequested: (seconds) => EditorState.playheadSeconds = seconds

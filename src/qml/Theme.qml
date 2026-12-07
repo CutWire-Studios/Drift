@@ -294,6 +294,9 @@ QtObject {
     // --- Colors: keyframe curves ------------------------------------------------
     readonly property var keyframeCurveColors: ThemeManager.tokens.semantic.keyframe.curves
     readonly property var keyframeCurveRamp: ThemeManager.tokens.semantic.keyframe.ramp
+    // The curve colours as KeyframeRowsModel takes them, one entry per property that has its own.
+    readonly property list<keyframeLaneColor> keyframeLaneColors: keyframeCurveColors.keys().map(
+        k => ({ "prop": k, "color": keyframeCurveColors[k] }))
     function keyframeCurveColor(prop) {
         if (!prop)
             return keyframeCurveRamp[0]

@@ -98,24 +98,19 @@ void KeyframeLanesItem::reloadLanes()
     m_lanes.clear();
     if (!m_rows)
         return;
-    const QList<KeyframeRows::Row> &rows = m_rows->list();
+    const QList<drift::KeyframeRow> &rows = m_rows->list();
     m_lanes.reserve(rows.size());
     for (int i = 0; i < rows.size(); ++i) {
-        const KeyframeRows::Row &row = rows.at(i);
+        const drift::KeyframeRow &row = rows.at(i);
         Lane lane;
         lane.group = row.isGroup();
         lane.enabled = row.enabled;
         lane.keyProp = row.keyProp;
-        for (const QVariant &d : KeyframeRows::laneDots(rows, i)) {
-            const QVariantMap map = d.toMap();
+        for (const drift::KeyframeLaneDot &d : KeyframeRows::laneDots(rows, i)) {
             Dot dot;
-            dot.seconds = map.value(QStringLiteral("seconds")).toDouble();
-            dot.hold = map.value(QStringLiteral("hold")).toBool();
-            for (const QVariant &r : map.value(QStringLiteral("refs")).toList()) {
-                const QVariantMap rm = r.toMap();
-                dot.refs.append({rm.value(QStringLiteral("prop")).toString(),
-                                 rm.value(QStringLiteral("seconds")).toDouble()});
-            }
+            dot.seconds = d.seconds;
+            dot.hold = d.hold;
+            dot.refs = d.refs;
             lane.dots.append(dot);
         }
         m_lanes.append(lane);
@@ -179,11 +174,11 @@ void KeyframeLanesItem::paint(QPainter *painter)
             state.hold = dot.hold;
             state.disabled = !lane.group && !lane.enabled;
             state.selected = m_selection && !dot.refs.isEmpty()
-                             && std::all_of(dot.refs.cbegin(), dot.refs.cend(), [this](const Ref &r) {
+                             && std::all_of(dot.refs.cbegin(), dot.refs.cend(), [this](const drift::KeyframeRef &r) {
                                     return m_selection->has(r.prop, r.seconds);
                                 });
             state.collides = m_controller
-                             && std::any_of(dot.refs.cbegin(), dot.refs.cend(), [this](const Ref &r) {
+                             && std::any_of(dot.refs.cbegin(), dot.refs.cend(), [this](const drift::KeyframeRef &r) {
                                     return m_controller->collides(r.prop, r.seconds);
                                 });
             state.hovered = m_dotHoverRow == i && std::abs(m_dotHoverSeconds - dot.seconds) < KeyframeRows::kTimeEps;

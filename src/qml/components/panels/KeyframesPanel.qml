@@ -17,12 +17,11 @@ PanelFrame {
     property bool normalize: false
     property bool showHandles: false
     property bool animatedOnly: false
-    property var collapsed: ({})
     property var curveShown: ({})
     property string focusedProp: ""
     property int hoverRow: -1
     readonly property alias rowsModel: rowsModelObject
-    readonly property var rows: rowsModelObject.rows
+    readonly property list<keyframeRow> rows: rowsModelObject.rows
 
     readonly property alias timeView: timeViewObject
     readonly property alias selection: selectionObject
@@ -123,9 +122,8 @@ PanelFrame {
     }
 
     function toggleCollapsed(group) {
-        const next = Object.assign({}, collapsed)
-        next[group] = !next[group]
-        collapsed = next
+        rowsModelObject.toggleCollapsed(group)
+        scheduleRebuild()
     }
 
     function setCurveShown(prop, on) {
@@ -178,7 +176,7 @@ PanelFrame {
 
     function fitSelection() {
         const span = selectionObject.span()
-        if (span)
+        if (span.present)
             timeViewObject.fitRange(span.start, span.end)
         if (mode === "curves")
             curvesView.fitValues(true)
@@ -278,7 +276,6 @@ PanelFrame {
     onTrackChanged: Qt.callLater(onClipSwitched)
     onClipIndexChanged: Qt.callLater(onClipSwitched)
     onAnimatedOnlyChanged: scheduleRebuild()
-    onCollapsedChanged: scheduleRebuild()
     function applyPanelRequest() {
         const request = ShellBridge.panelRequest
         if (!request || request.panel !== "keyframes")
@@ -322,8 +319,7 @@ PanelFrame {
         sizeLinked: EditorState.sizeLinked
         animatedOnly: root.animatedOnly
         scaleLabel: qsTr("Scale")
-        collapsed: root.collapsed
-        curveColors: Theme.plainMap(Theme.keyframeCurveColors)
+        curveColors: Theme.keyframeLaneColors
         curveRamp: Theme.keyframeCurveRamp
     }
 
@@ -415,10 +411,9 @@ PanelFrame {
             delegate: KeyframesTreeRow {
                 id: delegate
                 required property int index
-                required property var rowData
+                required property keyframeRow rowData
                 width: treeList.width
-                // Empty while the row outlives a shrinking list, until the ListView removes it.
-                row: delegate.rowData ?? ({})
+                row: delegate.rowData
                 rowsModel: rowsModelObject
                 rowIndex: delegate.index
                 track: root.track

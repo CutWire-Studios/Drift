@@ -32,6 +32,8 @@ qt_add_executable(tst_keyframeview
     ../src/app/editor/sessions/KeyframeRows.cpp
     ../src/app/editor/sessions/KeyframeSelection.cpp
     ../src/app/editor/sessions/KeyframeTimeView.cpp
+    ../src/app/editor/sessions/KeyframePointView.h
+    ../src/app/editor/sessions/KeyframeViews.h
     ../src/ui/manip/DragSession.cpp)
 target_include_directories(tst_keyframeview PRIVATE ../src)
 target_link_libraries(tst_keyframeview PRIVATE Qt6::Test Qt6::Core driftcore)
@@ -124,6 +126,8 @@ qt_add_executable(tst_input
     ../src/app/editor/keymap/KeymapCatalog.h
     ../src/app/editor/keymap/KeymapCatalog.cpp
     ../src/app/editor/keymap/KeymapPresets.h
+    ../src/app/editor/sessions/KeyframePointView.h
+    ../src/app/editor/sessions/KeyframeViews.h
     ../src/app/editor/keymap/KeymapPresets.cpp)
 target_include_directories(tst_input PRIVATE ../src)
 target_link_libraries(tst_input PRIVATE Qt6::Test Qt6::Core Qt6::Gui driftcore)
@@ -461,6 +465,7 @@ qt_add_executable(tst_mcp
     ../src/playback/stats/PlaybackDiagnostics.cpp
     ../src/playback/preview/ClipPreviewPlayer.cpp
     ../src/app/mcp/tools/McpDispatcher.cpp
+    ../src/app/mcp/GadgetJson.cpp
     ../src/app/mcp/tools/McpDispatcherExtended.cpp
     ../src/ui/theme/ThemeManager.cpp
     ${DRIFT_THEME_TOKEN_SOURCES}

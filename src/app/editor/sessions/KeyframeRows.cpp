@@ -12,173 +12,144 @@ bool sameKey(const QString &a, double sa, const QString &b, double sb)
     return a == b && qRound64(sa * 1e6) == qRound64(sb * 1e6);
 }
 
-QVariantList visibleKeys(const QVariantMap &entry, const QVariantList &keys, double clipStart)
+// A transform lane with one key at the clip's start and nothing animated is just the static value.
+QList<drift::KeyframePointView> visibleKeys(bool animated, const QString &group, const QList<drift::KeyframePointView> &keys,
+                                     double clipStart)
 {
-    if (!entry.value(QStringLiteral("animated")).toBool()
-        && entry.value(QStringLiteral("group")).toString() == QLatin1String("transform") && keys.size() == 1
-        && std::abs(secondsOf(keys.first()) - clipStart) < kTimeEps)
+    if (!animated && group == QLatin1String("transform") && keys.size() == 1
+        && std::abs(keys.first().seconds - clipStart) < kTimeEps)
         return {};
     return keys;
 }
 
-Row propRow(const QVariantMap &e)
+drift::KeyframeRow propRow(const drift::KeyframePropEntry &e)
 {
-    Row r;
+    drift::KeyframeRow r;
     r.type = QStringLiteral("prop");
-    r.entry = e;
-    r.group = e.value(QStringLiteral("group")).toString();
-    r.label = e.value(QStringLiteral("label")).toString();
-    r.prop = e.value(QStringLiteral("prop")).toString();
-    r.keyProp = e.value(QStringLiteral("keyProp")).toString();
-    r.kind = e.value(QStringLiteral("kind")).toString();
-    r.tracks = e.value(QStringLiteral("tracks")).toStringList();
-    r.animated = e.value(QStringLiteral("animated")).toBool();
-    r.enabled = e.value(QStringLiteral("enabled")).toBool();
+    r.group = e.group;
+    r.label = e.label;
+    r.groupLabel = e.groupLabel;
+    r.prop = e.prop;
+    r.keyProp = e.keyProp;
+    r.kind = e.kind;
+    r.tracks = e.tracks;
+    r.animated = e.animated;
+    r.enabled = e.enabled;
+    r.min = e.min;
+    r.max = e.max;
+    r.hasRange = e.hasRange;
+    r.decimals = e.decimals;
+    r.step = e.step;
+    r.base = e.base;
     return r;
 }
 
-void fillKeys(Row &row, const Options &opts)
+void fillKeys(drift::KeyframeRow &row, const Options &opts)
 {
-    QList<QVariantList> lists;
-    const QVariantMap *source = &row.entry;
+    QList<QList<drift::KeyframePointView>> lists;
     for (const QString &track : std::as_const(row.tracks)) {
-        QVariantList own = visibleKeys(*source, opts.keysFor ? opts.keysFor(track) : QVariantList(),
-                                       opts.clipStart);
-        row.trackKeys.insert(track, own);
+        QList<drift::KeyframePointView> own = visibleKeys(row.animated, row.group,
+                                                   opts.keysFor ? opts.keysFor(track) : QList<drift::KeyframePointView>(),
+                                                   opts.clipStart);
         lists.append(own);
+        row.trackKeys.append(drift::KeyframeTrackKeys{track, own});
     }
     row.keys = unionKeys(lists);
 }
 
+const QList<drift::KeyframePointView> *keysOf(const drift::KeyframeRow &row, const QString &track)
+{
+    for (const drift::KeyframeTrackKeys &tk : row.trackKeys) {
+        if (tk.track == track)
+            return &tk.keys;
+    }
+    return nullptr;
+}
+
 } // namespace
 
-double secondsOf(const QVariant &key)
+double secondsOf(const drift::KeyframePointView &key)
 {
-    return key.toMap().value(QStringLiteral("seconds")).toDouble();
+    return key.seconds;
 }
 
-QVariantMap makeRef(const QString &prop, double seconds)
+drift::KeyframeRef makeRef(const QString &prop, double seconds)
 {
-    return {{QStringLiteral("prop"), prop}, {QStringLiteral("seconds"), seconds}};
+    return drift::KeyframeRef{prop, seconds};
 }
 
-QString Row::rowKey() const
+QList<drift::KeyframePointView> unionKeys(const QList<QList<drift::KeyframePointView>> &lists)
 {
-    return isGroup() ? QStringLiteral("g:") + group : QStringLiteral("p:") + group + QLatin1Char(':') + prop;
-}
-
-QVariantMap Row::toMap() const
-{
-    QVariantMap m = entry;
-    m.insert(QStringLiteral("type"), type);
-    m.insert(QStringLiteral("group"), group);
-    m.insert(QStringLiteral("label"), label);
-    if (isGroup()) {
-        QVariantList kids;
-        for (const Row &c : children)
-            kids.append(c.toMap());
-        m.insert(QStringLiteral("count"), count);
-        m.insert(QStringLiteral("collapsed"), collapsed);
-        m.insert(QStringLiteral("children"), kids);
-        return m;
-    }
-    if (type == QLatin1String("scale")) {
-        m.insert(QStringLiteral("kind"), kind);
-        m.insert(QStringLiteral("prop"), prop);
-        m.insert(QStringLiteral("tracks"), tracks);
-        m.insert(QStringLiteral("keyProp"), keyProp);
-        m.insert(QStringLiteral("animated"), animated);
-        m.insert(QStringLiteral("enabled"), enabled);
-        m.insert(QStringLiteral("entries"), entries);
-    }
-    QVariantMap tk;
-    for (auto it = trackKeys.constBegin(); it != trackKeys.constEnd(); ++it)
-        tk.insert(it.key(), it.value());
-    m.insert(QStringLiteral("trackKeys"), tk);
-    m.insert(QStringLiteral("keys"), keys);
-    return m;
-}
-
-QVariantList unionKeys(const QList<QVariantList> &lists)
-{
-    QVariantList all;
-    for (const QVariantList &l : lists)
+    QList<drift::KeyframePointView> all;
+    for (const QList<drift::KeyframePointView> &l : lists)
         all.append(l);
     std::stable_sort(all.begin(), all.end(),
-                     [](const QVariant &a, const QVariant &b) { return secondsOf(a) < secondsOf(b); });
-    QVariantList out;
-    for (const QVariant &k : std::as_const(all)) {
-        if (out.isEmpty() || secondsOf(k) - secondsOf(out.last()) > kTimeEps)
+                     [](const drift::KeyframePointView &a, const drift::KeyframePointView &b) { return a.seconds < b.seconds; });
+    QList<drift::KeyframePointView> out;
+    for (const drift::KeyframePointView &k : std::as_const(all)) {
+        if (out.isEmpty() || k.seconds - out.last().seconds > kTimeEps)
             out.append(k);
     }
     return out;
 }
 
-QList<Row> build(const QVariantList &entries, const Options &opts)
+QList<drift::KeyframeRow> build(const QList<drift::KeyframePropEntry> &entries, const Options &opts)
 {
     struct Group
     {
         QString group;
         QString label;
-        QList<QVariantMap> items;
+        QList<drift::KeyframePropEntry> items;
     };
     QList<Group> groups;
     QHash<QString, int> byGroup;
-    for (const QVariant &v : entries) {
-        const QVariantMap e = v.toMap();
-        const QString g = e.value(QStringLiteral("group")).toString();
-        if (!byGroup.contains(g)) {
-            byGroup.insert(g, groups.size());
-            groups.append(Group{g, e.value(QStringLiteral("groupLabel")).toString(), {}});
+    for (const drift::KeyframePropEntry &e : entries) {
+        if (!byGroup.contains(e.group)) {
+            byGroup.insert(e.group, groups.size());
+            groups.append(Group{e.group, e.groupLabel, {}});
         }
-        groups[byGroup.value(g)].items.append(e);
+        groups[byGroup.value(e.group)].items.append(e);
     }
 
-    const auto findProp = [](const QList<QVariantMap> &items, const QString &prop) -> const QVariantMap * {
-        for (const QVariantMap &i : items) {
-            if (i.value(QStringLiteral("prop")).toString() == prop)
+    const auto findProp = [](const QList<drift::KeyframePropEntry> &items, const QString &prop) -> const drift::KeyframePropEntry * {
+        for (const drift::KeyframePropEntry &i : items) {
+            if (i.prop == prop)
                 return &i;
         }
         return nullptr;
     };
 
-    QList<Row> out;
+    QList<drift::KeyframeRow> out;
     for (const Group &grp : std::as_const(groups)) {
         const bool isCollapsed = opts.collapsed.contains(grp.group);
-        QList<Row> items;
+        QList<drift::KeyframeRow> items;
         bool scaleInserted = false;
-        const QVariantMap *w = findProp(grp.items, QStringLiteral("scaleX"));
-        const QVariantMap *h = findProp(grp.items, QStringLiteral("scaleY"));
+        const drift::KeyframePropEntry *w = findProp(grp.items, QStringLiteral("scaleX"));
+        const drift::KeyframePropEntry *h = findProp(grp.items, QStringLiteral("scaleY"));
         const bool hasSize = opts.sizeLinked && grp.group == QLatin1String("transform") && w && h;
-        for (const QVariantMap &e : grp.items) {
-            const QString prop = e.value(QStringLiteral("prop")).toString();
-            if (hasSize && (prop == QLatin1String("scaleX") || prop == QLatin1String("scaleY"))) {
+        for (const drift::KeyframePropEntry &e : grp.items) {
+            if (hasSize && (e.prop == QLatin1String("scaleX") || e.prop == QLatin1String("scaleY"))) {
                 if (scaleInserted)
                     continue;
                 scaleInserted = true;
-                const bool animated = w->value(QStringLiteral("animated")).toBool()
-                                      || h->value(QStringLiteral("animated")).toBool();
+                const bool animated = w->animated || h->animated;
                 if (opts.animatedOnly && !animated)
                     continue;
-                Row r;
+                drift::KeyframeRow r;
                 r.type = QStringLiteral("scale");
                 r.label = opts.scaleLabel.isEmpty() ? QStringLiteral("Scale") : opts.scaleLabel;
                 r.group = grp.group;
+                r.groupLabel = grp.label;
                 r.kind = QStringLiteral("scalar");
                 r.prop = QStringLiteral("scale");
                 r.tracks = {QStringLiteral("scaleX"), QStringLiteral("scaleY")};
                 r.keyProp = QStringLiteral("scaleX");
                 r.animated = animated;
-                r.enabled = w->value(QStringLiteral("enabled")).toBool()
-                            && h->value(QStringLiteral("enabled")).toBool();
-                r.entries = {*w, *h};
-                r.entry = {{QStringLiteral("group"), grp.group},
-                           {QStringLiteral("groupLabel"), grp.label},
-                           {QStringLiteral("animated"), animated}};
+                r.enabled = w->enabled && h->enabled;
                 items.append(r);
                 continue;
             }
-            if (opts.animatedOnly && !e.value(QStringLiteral("animated")).toBool())
+            if (opts.animatedOnly && !e.animated)
                 continue;
             items.append(propRow(e));
         }
@@ -186,11 +157,11 @@ QList<Row> build(const QVariantList &entries, const Options &opts)
             continue;
 
         int count = 0;
-        for (Row &item : items) {
+        for (drift::KeyframeRow &item : items) {
             fillKeys(item, opts);
             count += item.keys.size();
         }
-        Row g;
+        drift::KeyframeRow g;
         g.type = QStringLiteral("group");
         g.group = grp.group;
         g.label = grp.label;
@@ -204,62 +175,56 @@ QList<Row> build(const QVariantList &entries, const Options &opts)
     return out;
 }
 
-QVariantList refsForRowAt(const Row &row, double seconds, double tolerance)
+QList<drift::KeyframeRef> refsForRowAt(const drift::KeyframeRow &row, double seconds, double tolerance)
 {
-    QVariantList refs;
+    QList<drift::KeyframeRef> refs;
     const QStringList tracks = row.tracks.isEmpty() ? QStringList{row.prop} : row.tracks;
     for (const QString &track : tracks) {
-        const auto it = row.trackKeys.constFind(track);
-        if (it == row.trackKeys.constEnd())
+        const QList<drift::KeyframePointView> *keys = keysOf(row, track);
+        if (!keys)
             continue;
         int best = -1;
         double bestDist = tolerance;
-        for (int j = 0; j < it->size(); ++j) {
-            const double d = std::abs(secondsOf(it->at(j)) - seconds);
+        for (int j = 0; j < keys->size(); ++j) {
+            const double d = std::abs(keys->at(j).seconds - seconds);
             if (d <= bestDist) {
                 bestDist = d;
                 best = j;
             }
         }
         if (best >= 0)
-            refs.append(makeRef(track, secondsOf(it->at(best))));
+            refs.append(makeRef(track, keys->at(best).seconds));
     }
     return refs;
 }
 
-QVariantList laneDots(const QList<Row> &rows, int index)
+QList<drift::KeyframeLaneDot> laneDots(const QList<drift::KeyframeRow> &rows, int index)
 {
     if (index < 0 || index >= rows.size())
         return {};
-    const Row &row = rows.at(index);
-    QVariantList out;
-    const auto dot = [](double seconds, const QVariantList &refs, bool hold) {
-        return QVariantMap{{QStringLiteral("seconds"), seconds},
-                           {QStringLiteral("refs"), refs},
-                           {QStringLiteral("hold"), hold}};
+    const drift::KeyframeRow &row = rows.at(index);
+    QList<drift::KeyframeLaneDot> out;
+    const auto dot = [](double seconds, const QList<drift::KeyframeRef> &refs, bool hold) {
+        return drift::KeyframeLaneDot{seconds, refs, hold};
     };
     if (!row.isGroup()) {
-        for (const QVariant &k : row.keys) {
-            const double s = secondsOf(k);
-            out.append(dot(s, refsForRowAt(row, s), k.toMap().value(QStringLiteral("hold")).toBool()));
-        }
+        for (const drift::KeyframePointView &k : row.keys)
+            out.append(dot(k.seconds, refsForRowAt(row, k.seconds), k.hold));
         return out;
     }
     struct Item
     {
         double seconds;
-        QVariantList refs;
+        QList<drift::KeyframeRef> refs;
     };
     QList<Item> all;
-    for (const Row &child : row.children) {
-        for (const QVariant &k : child.keys) {
-            const double s = secondsOf(k);
-            all.append({s, refsForRowAt(child, s)});
-        }
+    for (const drift::KeyframeRow &child : row.children) {
+        for (const drift::KeyframePointView &k : child.keys)
+            all.append({k.seconds, refsForRowAt(child, k.seconds)});
     }
     std::stable_sort(all.begin(), all.end(), [](const Item &a, const Item &b) { return a.seconds < b.seconds; });
     double lastSeconds = 0;
-    QVariantList lastRefs;
+    QList<drift::KeyframeRef> lastRefs;
     bool open = false;
     const auto flush = [&]() {
         if (open)
@@ -279,20 +244,20 @@ QVariantList laneDots(const QList<Row> &rows, int index)
     return out;
 }
 
-QList<double> allKeyTimes(const QList<Row> &rows)
+QList<double> allKeyTimes(const QList<drift::KeyframeRow> &rows)
 {
     QList<double> times;
-    for (const Row &r : rows) {
+    for (const drift::KeyframeRow &r : rows) {
         if (r.isGroup()) {
             if (!r.collapsed)
                 continue;
-            for (const Row &c : r.children) {
-                for (const QVariant &k : c.keys)
-                    times.append(secondsOf(k));
+            for (const drift::KeyframeRow &c : r.children) {
+                for (const drift::KeyframePointView &k : c.keys)
+                    times.append(k.seconds);
             }
         } else {
-            for (const QVariant &k : r.keys)
-                times.append(secondsOf(k));
+            for (const drift::KeyframePointView &k : r.keys)
+                times.append(k.seconds);
         }
     }
     return times;
@@ -318,51 +283,47 @@ double nextKeyTime(const QList<double> &times, double t)
     return best;
 }
 
-QVariantMap hitTest(const QList<Row> &rows, const Axis &axis, double x, double y, double contentY,
-                    double rowHeight, double slop)
+Hit hitTest(const QList<drift::KeyframeRow> &rows, const Axis &axis, double x, double y, double contentY,
+            double rowHeight, double slop)
 {
     const int idx = int(std::floor((y + contentY) / rowHeight));
     if (idx < 0 || idx >= rows.size())
-        return {{QStringLiteral("row"), -1}};
-    const QVariantList dots = laneDots(rows, idx);
-    QVariantMap best;
+        return {};
+    const QList<drift::KeyframeLaneDot> dots = laneDots(rows, idx);
+    const drift::KeyframeLaneDot *best = nullptr;
     double bestDist = slop + 0.5;
-    for (const QVariant &d : dots) {
-        const QVariantMap m = d.toMap();
-        const double dist = std::abs(axis.xFor(m.value(QStringLiteral("seconds")).toDouble()) - x);
+    for (const drift::KeyframeLaneDot &d : dots) {
+        const double dist = std::abs(axis.xFor(d.seconds) - x);
         if (dist < bestDist) {
             bestDist = dist;
-            best = m;
+            best = &d;
         }
     }
-    QVariantMap out;
-    out.insert(QStringLiteral("row"), idx);
-    if (!best.isEmpty()) {
-        out.insert(QStringLiteral("dot"), best);
-        out.insert(QStringLiteral("refs"), best.value(QStringLiteral("refs")));
-        out.insert(QStringLiteral("seconds"), best.value(QStringLiteral("seconds")));
+    Hit out;
+    out.row = idx;
+    if (best) {
+        out.hasDot = true;
+        out.dot = *best;
+        out.refs = best->refs;
+        out.seconds = best->seconds;
     } else {
-        out.insert(QStringLiteral("dot"), QVariant());
-        out.insert(QStringLiteral("refs"), QVariantList());
-        out.insert(QStringLiteral("seconds"), axis.secondsFor(x));
+        out.seconds = axis.secondsFor(x);
     }
     return out;
 }
 
-QVariantList marqueeRefs(const QList<Row> &rows, const Axis &axis, double x0, double x1, double y0,
-                         double y1, double contentY, double rowHeight, const QVariantList &base)
+QList<drift::KeyframeRef> marqueeRefs(const QList<drift::KeyframeRow> &rows, const Axis &axis, double x0, double x1, double y0,
+                               double y1, double contentY, double rowHeight, const QList<drift::KeyframeRef> &base)
 {
     const double s0 = axis.secondsFor(x0);
     const double s1 = axis.secondsFor(x1);
     const int first = int(std::floor((y0 + contentY) / rowHeight));
     const int last = int(std::floor((y1 + contentY) / rowHeight));
-    QVariantList refs = base;
+    QList<drift::KeyframeRef> refs = base;
     for (int r = std::max(0, first); r <= last && r < rows.size(); ++r) {
-        for (const QVariant &d : laneDots(rows, r)) {
-            const QVariantMap m = d.toMap();
-            const double s = m.value(QStringLiteral("seconds")).toDouble();
-            if (s >= s0 && s <= s1)
-                refs.append(m.value(QStringLiteral("refs")).toList());
+        for (const drift::KeyframeLaneDot &d : laneDots(rows, r)) {
+            if (d.seconds >= s0 && d.seconds <= s1)
+                refs.append(d.refs);
         }
     }
     return refs;

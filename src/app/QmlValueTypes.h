@@ -14,6 +14,7 @@
 #include "app/bin/SourceLabController.h"
 #include "app/editor/sessions/KeyframePointView.h"
 #include "app/qmldata/KeyframePropDef.h"
+#include "app/editor/sessions/KeyframeViews.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -340,4 +341,77 @@ struct KeyframePropDefQml
     QML_FOREIGN(drift::KeyframePropDef)
     QML_VALUE_TYPE(keyframePropDef)
     QML_STRUCTURED_VALUE
+};
+
+struct KeyframeCollapseQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::KeyframeCollapse)
+    QML_VALUE_TYPE(keyframeCollapse)
+};
+
+struct KeyframeLaneColorQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::KeyframeLaneColor)
+    QML_VALUE_TYPE(keyframeLaneColor)
+    QML_STRUCTURED_VALUE
+};
+
+struct KeyframeRefQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::KeyframeRef)
+    QML_VALUE_TYPE(keyframeRef)
+    QML_STRUCTURED_VALUE
+};
+
+struct KeyframeScaleQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::KeyframeScale)
+    QML_VALUE_TYPE(keyframeScale)
+    QML_STRUCTURED_VALUE
+};
+
+struct KeyframeSpanQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::KeyframeSpan)
+    QML_VALUE_TYPE(keyframeSpan)
+};
+
+struct KeyframeRangeQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::KeyframeRange)
+    QML_VALUE_TYPE(keyframeRange)
+};
+
+struct KeyframeLaneDotQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::KeyframeLaneDot)
+    QML_VALUE_TYPE(keyframeLaneDot)
+};
+
+struct KeyframeHitInfoQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::KeyframeHitInfo)
+    QML_VALUE_TYPE(keyframeHitInfo)
+};
+
+struct KeyframePropEntryQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::KeyframePropEntry)
+    QML_VALUE_TYPE(keyframePropEntry)
+};
+
+struct KeyframeRowQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::KeyframeRow)
+    QML_VALUE_TYPE(keyframeRow)
 };

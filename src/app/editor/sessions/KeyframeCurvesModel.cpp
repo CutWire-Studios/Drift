@@ -194,9 +194,9 @@ void KeyframeCurvesModel::rebuild()
         return;
     }
     if (m_rows) {
-        const QList<KeyframeRows::Row> &rows = m_rows->list();
+        const QList<drift::KeyframeRow> &rows = m_rows->list();
         for (int i = 0; i < rows.size(); ++i) {
-            const KeyframeRows::Row &r = rows.at(i);
+            const drift::KeyframeRow &r = rows.at(i);
             if (r.isGroup() || r.kind == QLatin1String("color") || !m_curveShown.value(r.keyProp).toBool())
                 continue;
             const bool stepped = r.kind == QLatin1String("bool") || r.kind == QLatin1String("enum")
@@ -210,21 +210,23 @@ void KeyframeCurvesModel::rebuild()
                                               : r.label;
                 s.color = m_rows->colorFor(id);
                 s.enabled = r.enabled;
-                for (const QVariant &k : r.trackKeys.value(id)) {
-                    Point p = pointFromMap(k.toMap());
-                    if (stepped)
-                        p.hold = true;
-                    s.points.append(p);
+                for (const drift::KeyframeTrackKeys &tk : r.trackKeys) {
+                    if (tk.track != id)
+                        continue;
+                    for (const drift::KeyframePointView &k : tk.keys) {
+                        Point p = pointFromView(k);
+                        if (stepped)
+                            p.hold = true;
+                        s.points.append(p);
+                    }
                 }
                 s.baseValue = !s.points.isEmpty() ? s.points.first().value
                               : m_rows->keyframes() ? m_rows->keyframes()->baseValue(m_rows->track(), m_rows->clip(), id)
                                                     : 0.0;
-                const Range range = valueRange(id, s.points, s.baseValue, r.entry.value(QStringLiteral("hasRange")).toBool(),
-                                               r.entry.value(QStringLiteral("min")).toDouble(),
-                                               r.entry.value(QStringLiteral("max")).toDouble());
+                const Range range = valueRange(id, s.points, s.baseValue, r.hasRange, r.min, r.max);
                 s.ownMin = s.valueMin = range.min;
                 s.ownMax = s.valueMax = range.max;
-                s.fixedRange = hasFixedRange(id, r.entry.value(QStringLiteral("hasRange")).toBool());
+                s.fixedRange = hasFixedRange(id, r.hasRange);
                 m_base.append(s);
             }
         }
