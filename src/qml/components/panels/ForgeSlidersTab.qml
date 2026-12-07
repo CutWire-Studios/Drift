@@ -113,7 +113,7 @@ Item {
                     visible: !!p
 
                     function patch(values, coalesce) {
-                        root.forge.updateParam(p.identifier, values, coalesce === true)
+                        root.forge.updateParam(p.identifier, Object.keys(values).map(k => ({ key: k, value: values[k] })), coalesce === true)
                     }
 
                     ColumnLayout {

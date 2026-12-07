@@ -10,7 +10,7 @@ Item {
     id: root
 
     readonly property string nodeId: Forge.selection.length === 1 ? Forge.selection[0] : ""
-    property var info: ({})
+    property forgeNodeInfo info
     property var options: []
     property string status: ""
 
@@ -20,7 +20,7 @@ Item {
     }
 
     function optionText(o) {
-        return o.exposed !== undefined ? qsTr("Slider: %1").arg(o.exposed) : ""
+        return o.hasExposed ? qsTr("Slider: %1").arg(o.exposed) : ""
     }
 
     onNodeIdChanged: refresh()
@@ -129,7 +129,7 @@ Item {
                 RowLayout {
                     id: optionRow
                     required property int index
-                    readonly property var option: root.options[index]
+                    readonly property forgeNodeOption option: root.options[index]
                     Layout.fillWidth: true
                     spacing: Theme.spacingSm
 
@@ -259,7 +259,7 @@ Item {
 
             Text {
                 Layout.fillWidth: true
-                text: option.exposed !== undefined ? qsTr("Slider: %1").arg(option.exposed)
+                text: option.hasExposed ? qsTr("Slider: %1").arg(option.exposed)
                                                    : qsTr("Not exposed")
                 elide: Text.ElideRight
                 color: Theme.c.forgePanel.foreground
@@ -268,8 +268,8 @@ Item {
             }
             ThemedButton {
                 variant: "ghost"
-                text: option.exposed === undefined ? qsTr("Expose") : qsTr("Unexpose")
-                onClicked: option.exposed === undefined
+                text: !option.hasExposed ? qsTr("Expose") : qsTr("Unexpose")
+                onClicked: !option.hasExposed
                            ? Forge.exposeOption(root.nodeId, option.id)
                            : Forge.unexposeOption(root.nodeId, option.id)
             }

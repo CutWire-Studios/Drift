@@ -444,18 +444,21 @@ void AudioForgeController::triggerNodeAction(const QString &id, const QString &a
     }
 }
 
-QVariantMap AudioForgeController::nodeInfo(const QString &id) const
+AudioNodeInfo AudioForgeController::nodeInfo(const QString &id) const
 {
     const int row = nodes()->rowOfNode(id);
     if (row < 0)
         return {};
     const NodeItem node = nodes()->get(row);
     Rack rack = rackOf(m_doc);
-    QList<NodePortView> inputs = node.inputs;
-    for (NodePortView &in : inputs)
+    AudioNodeInfo out;
+    out.id = id;
+    out.title = node.title;
+    out.deletable = node.deletable;
+    out.type = node.type;
+    out.inputs = node.inputs;
+    for (NodePortView &in : out.inputs)
         in.exposable = rg::valuePathOf(m_doc, id, in.id).has_value();
-    QVariantMap out{{"id", id}, {"title", node.title}, {"deletable", node.deletable},
-                    {"inputs", QVariant::fromValue(inputs)}, {"type", node.type}};
 
     const auto describeRoute = [&](const ModRoute &r, bool towardsTarget) {
         QString label;
@@ -471,62 +474,60 @@ QVariantMap AudioForgeController::nodeInfo(const QString &id) const
             if (const auto *spec = drift::audiofx::pedalSpec(target->type.toStdString()))
                 if (const auto *k = drift::audiofx::findKnob(*spec, r.knob.toStdString()))
                     knobLabel = QString::fromLatin1(k->label);
-        QVariantMap m{{"id", r.id}, {"label", label}, {"knob", r.knob}, {"knobLabel", knobLabel},
-                      {"depth", r.depth.bound() ? (m_doc.param(r.depth.param) ? m_doc.param(r.depth.param)->defaultValue.toDouble() : 0)
-                                                : r.depth.number}};
-        if (r.depth.bound())
-            m["exposed"] = r.depth.param;
+        AudioRouteView m;
+        m.id = r.id;
+        m.label = label;
+        m.knob = r.knob;
+        m.knobLabel = knobLabel;
+        m.depth = r.depth.bound() ? (m_doc.param(r.depth.param) ? m_doc.param(r.depth.param)->defaultValue.toDouble() : 0)
+                                  : r.depth.number;
+        if (r.depth.bound()) {
+            m.hasExposed = true;
+            m.exposed = r.depth.param;
+        }
         return m;
     };
 
     if (id == QLatin1String(rg::kInputId)) {
-        out["kind"] = "input";
+        out.kind = QStringLiteral("input");
     } else if (id == QLatin1String(rg::kOutputId)) {
-        out["kind"] = "output";
+        out.kind = QStringLiteral("output");
     } else if (!rg::splitOfMerge(id).isEmpty()) {
-        out["kind"] = "merge";
-        out["split"] = rg::splitOfMerge(id);
+        out.kind = QStringLiteral("merge");
+        out.split = rg::splitOfMerge(id);
     } else if (const RackItem *pedal = pedalAt(rack, id)) {
-        out["kind"] = "pedal";
+        out.kind = QStringLiteral("pedal");
         const KnobValue bypass = getValue(m_doc, ValuePath::bypassOf(id)).value_or(KnobValue());
-        QVariantMap b{{"value", bypass.bound() ? false : bypass.truthy()}};
-        if (bypass.bound())
-            b["exposed"] = bypass.param;
-        out["bypass"] = b;
-        QVariantList routes;
+        out.bypass.value = bypass.bound() ? false : bypass.truthy();
+        if (bypass.bound()) {
+            out.bypass.hasExposed = true;
+            out.bypass.exposed = bypass.param;
+        }
         for (const ModRoute &r : std::as_const(rack.routes))
             if (r.to == id)
-                routes.append(describeRoute(r, false));
-        out["routes"] = routes;
-        out["isConvolution"] = pedal->type == QLatin1String("convolution");
-        out["ir"] = pedal->ir;
+                out.routes.append(describeRoute(r, false));
+        out.isConvolution = pedal->type == QLatin1String("convolution");
+        out.ir = pedal->ir;
     } else if (const RackItem *split = splitAt(rack, id)) {
-        out["kind"] = "split";
-        out["mode"] = split->mode;
-        QVariantList lanes;
+        out.kind = QStringLiteral("split");
+        out.mode = split->mode;
         for (size_t i = 0; i < split->lanes.size(); ++i)
-            lanes.append(QVariantMap{{"id", split->lanes[i].id}, {"label", tr("Lane %1").arg(i + 1)},
-                                     {"gain", split->lanes[i].gain}});
-        out["lanes"] = lanes;
-        out["canAddLane"] = int(split->lanes.size()) < drift::audiofx::kMaxSplitLanes;
-        out["canRemoveLane"] = split->lanes.size() > 2;
+            out.lanes.append({split->lanes[i].id, tr("Lane %1").arg(i + 1), split->lanes[i].gain});
+        out.canAddLane = int(split->lanes.size()) < drift::audiofx::kMaxSplitLanes;
+        out.canRemoveLane = split->lanes.size() > 2;
     } else {
         for (const Modulator &m : std::as_const(rack.modulators)) {
             if (m.id != id)
                 continue;
-            out["kind"] = "modulator";
-            out["modulatorType"] = m.type;
-            QVariantList routes;
+            out.kind = QStringLiteral("modulator");
+            out.modulatorType = m.type;
             for (const ModRoute &r : std::as_const(rack.routes))
                 if (r.from == id)
-                    routes.append(describeRoute(r, true));
-            out["routes"] = routes;
+                    out.routes.append(describeRoute(r, true));
             if (m.steps) {
-                QVariantList steps;
-                for (double s : *m.steps)
-                    steps.append(s);
-                out["steps"] = steps;
-                out["maxSteps"] = drift::audiofx::kMaxSteps;
+                out.hasSteps = true;
+                out.steps = *m.steps;
+                out.maxSteps = drift::audiofx::kMaxSteps;
             }
         }
     }
@@ -581,13 +582,10 @@ void AudioForgeController::setLaneGain(const QString &split, const QString &lane
     commit(drift::forge::setLaneGain(m_doc, split, lane, gain), tr("Edit lane"), key);
 }
 
-void AudioForgeController::setSteps(const QString &modulator, const QVariantList &steps, bool coalesce)
+void AudioForgeController::setSteps(const QString &modulator, const QList<double> &steps, bool coalesce)
 {
-    QList<double> values;
-    for (const QVariant &v : steps)
-        values.append(v.toDouble());
     const QString key = coalesce ? burstKey(QStringLiteral("steps:%1").arg(modulator)) : QString();
-    commit(drift::forge::setSteps(m_doc, modulator, values), tr("Edit steps"), key);
+    commit(drift::forge::setSteps(m_doc, modulator, steps), tr("Edit steps"), key);
 }
 
 void AudioForgeController::setRouteDepth(const QString &route, double depth, bool coalesce)
@@ -632,19 +630,22 @@ QString AudioForgeController::importIr(const QString &node, const QUrl &url)
     return {};
 }
 
-void AudioForgeController::updateParam(const QString &id, const QVariantMap &patch, bool coalesce)
+void AudioForgeController::updateParam(const QString &id, const QList<drift::KeyValueEntry> &patch, bool coalesce)
 {
-    const OpResult r = drift::forge::updateParam(m_doc, id, QJsonObject::fromVariantMap(patch));
+    QJsonObject json;
+    for (const drift::KeyValueEntry &e : patch)
+        json.insert(e.key, QJsonValue::fromVariant(e.value));
+    const OpResult r = drift::forge::updateParam(m_doc, id, json);
     if (!r.ok()) {
         emit message(r.error);
         return;
     }
-    const QString renamed = patch.value(QStringLiteral("identifier")).toString();
+    const QString renamed = json.value(QStringLiteral("identifier")).toString();
     if (!renamed.isEmpty() && renamed != id && m_values.contains(id))
         m_values.insert(renamed, m_values.take(id));
-    if (patch.contains(QStringLiteral("default")))
+    if (json.contains(QStringLiteral("default")))
         m_values.remove(id);
-    const QString key = coalesce ? burstKey(QStringLiteral("param:%1:%2").arg(id, patch.keys().join(','))) : QString();
+    const QString key = coalesce ? burstKey(QStringLiteral("param:%1:%2").arg(id, json.keys().join(','))) : QString();
     commit(r.doc, tr("Edit slider"), key);
 }
 

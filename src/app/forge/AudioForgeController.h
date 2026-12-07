@@ -5,6 +5,7 @@
 #include "app/forge/audio/Rack.h"
 #include "app/forge/compiler/PackageFiles.h"
 #include "app/forge/doc/ForgeDoc.h"
+#include "app/qmldata/KeyValueEntry.h"
 #include "core/base/Expected.h"
 #include "ui/nodes/NodeGraphController.h"
 
@@ -91,22 +92,21 @@ public:
     // Palette: the graph panel places the node at the centre of its view.
     Q_INVOKABLE void requestAddNode(const QString &type) { emit addNodeRequested(type); }
 
-    // Everything the Node tab shows about one node: {id, kind, title, deletable, inputs, bypass, ir,
-    // irOptions, lanes, mode, steps, source, routes, ...}. Empty for an unknown node.
-    Q_INVOKABLE QVariantMap nodeInfo(const QString &id) const;
+    // Everything the Node tab shows about one node. Empty for an unknown node.
+    Q_INVOKABLE AudioNodeInfo nodeInfo(const QString &id) const;
     Q_INVOKABLE void setBypass(const QString &node, bool on);
     Q_INVOKABLE void exposeInput(const QString &node, const QString &input);
     Q_INVOKABLE void unexposeInput(const QString &node, const QString &input);
     Q_INVOKABLE void addLane(const QString &split);
     Q_INVOKABLE void removeLane(const QString &split, const QString &lane);
     Q_INVOKABLE void setLaneGain(const QString &split, const QString &lane, double gain, bool coalesce);
-    Q_INVOKABLE void setSteps(const QString &modulator, const QVariantList &steps, bool coalesce);
+    Q_INVOKABLE void setSteps(const QString &modulator, const QList<double> &steps, bool coalesce);
     Q_INVOKABLE void setRouteDepth(const QString &route, double depth, bool coalesce);
     Q_INVOKABLE void removeRoute(const QString &route);
     // Adds the recording as the pedal's impulse response. Empty on success, otherwise why it was refused.
     Q_INVOKABLE QString importIr(const QString &node, const QUrl &file);
 
-    Q_INVOKABLE void updateParam(const QString &id, const QVariantMap &patch, bool coalesce = false);
+    Q_INVOKABLE void updateParam(const QString &id, const QList<drift::KeyValueEntry> &patch, bool coalesce = false);
     Q_INVOKABLE void moveParam(const QString &id, int delta);
     Q_INVOKABLE void removeParam(const QString &id);
     Q_INVOKABLE void setPreviewValue(const QString &name, const QVariant &value);

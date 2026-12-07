@@ -160,9 +160,9 @@ QList<NodeGraphController::CatalogEntry> catalogEntries(Kind kind)
     return out;
 }
 
-QVariantList nodeOptionList(const ForgeDoc &doc, const QString &nodeId)
+QList<ForgeNodeOption> nodeOptionList(const ForgeDoc &doc, const QString &nodeId)
 {
-    QVariantList out;
+    QList<ForgeNodeOption> out;
     const ForgeNode *n = doc.node(nodeId);
     const NodeDef *def = n ? nodeDef(n->type) : nullptr;
     if (!def)
@@ -172,19 +172,23 @@ QVariantList nodeOptionList(const ForgeDoc &doc, const QString &nodeId)
         {OptionKind::Code, "code"},     {OptionKind::Labels, "labels"}, {OptionKind::Curve, "curve"},
         {OptionKind::Gradient, "gradient"}, {OptionKind::Region, "region"}, {OptionKind::Asset, "asset"}};
     for (const OptionDef &o : def->options) {
-        QVariantMap m{{"id", o.id}, {"label", o.label}, {"kind", kinds.value(o.kind)}, {"exposable", o.exposable()}};
-        QVariantList choices;
+        ForgeNodeOption m;
+        m.id = o.id;
+        m.label = o.label;
+        m.kind = kinds.value(o.kind);
+        m.exposable = o.exposable();
         for (const SelectChoice &c : o.choices)
-            choices.append(QVariantMap{{"value", c.value}, {"label", c.label}});
-        m["choices"] = choices;
-        m["min"] = o.min;
-        m["max"] = o.max;
-        m["step"] = o.step.value_or(0);
+            m.choices.append({c.value, c.label});
+        m.min = o.min;
+        m.max = o.max;
+        m.step = o.step.value_or(0);
         const QJsonValue stored = n->data.value(o.id);
-        if (isParamRef(stored))
-            m["exposed"] = paramRefNames(stored).join(QStringLiteral(", "));
-        else
-            m["value"] = (stored.isUndefined() ? o.defaultValue : stored).toVariant();
+        if (isParamRef(stored)) {
+            m.hasExposed = true;
+            m.exposed = paramRefNames(stored).join(QStringLiteral(", "));
+        } else {
+            m.value = (stored.isUndefined() ? o.defaultValue : stored).toVariant();
+        }
         out.append(m);
     }
     return out;

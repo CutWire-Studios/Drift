@@ -1494,3 +1494,40 @@ struct NodeQuickAddEntryQml
     QML_FOREIGN(NodeQuickAddEntry)
     QML_VALUE_TYPE(nodeQuickAddEntry)
 };
+
+struct ForgeNodeOptionQml
+{
+    Q_GADGET
+    QML_FOREIGN(ForgeNodeOption)
+    QML_VALUE_TYPE(forgeNodeOption)
+};
+
+struct ForgeNodeInfoQml
+{
+    Q_GADGET
+    QML_FOREIGN(ForgeNodeInfo)
+    QML_VALUE_TYPE(forgeNodeInfo)
+    QML_STRUCTURED_VALUE
+};
+
+struct AudioNodeInfoQml
+{
+    Q_GADGET
+    QML_FOREIGN(AudioNodeInfo)
+    QML_VALUE_TYPE(audioNodeInfo)
+    QML_STRUCTURED_VALUE
+};
+
+struct AudioRouteViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(AudioRouteView)
+    QML_VALUE_TYPE(audioRouteView)
+};
+
+struct AudioLaneViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(AudioLaneView)
+    QML_VALUE_TYPE(audioLaneView)
+};

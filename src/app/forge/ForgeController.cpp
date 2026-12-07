@@ -593,23 +593,26 @@ void ForgeController::triggerNodeAction(const QString &id, const QString &action
     }
 }
 
-QVariantMap ForgeController::nodeInfo(const QString &id) const
+ForgeNodeInfo ForgeController::nodeInfo(const QString &id) const
 {
     const ForgeNode *n = m_doc.node(id);
     const NodeDef *def = n ? nodeDef(n->type) : nullptr;
     if (!def)
         return {};
     const int row = nodes()->rowOfNode(id);
-    return {{"id", id},
-            {"type", def->type},
-            {"title", def->label},
-            {"category", def->category},
-            {"description", def->description},
-            {"deletable", !def->output},
-            {"inputs", row >= 0 ? QVariant::fromValue(nodes()->get(row).inputs) : QVariant(QVariantList())}};
+    ForgeNodeInfo info;
+    info.id = id;
+    info.type = def->type;
+    info.title = def->label;
+    info.category = def->category;
+    info.description = def->description;
+    info.deletable = !def->output;
+    if (row >= 0)
+        info.inputs = nodes()->get(row).inputs;
+    return info;
 }
 
-QVariantList ForgeController::nodeOptions(const QString &id) const
+QList<ForgeNodeOption> ForgeController::nodeOptions(const QString &id) const
 {
     return nodeOptionList(m_doc, id);
 }
@@ -648,19 +651,22 @@ void ForgeController::unexposeOption(const QString &node, const QString &option)
     commit(drift::forge::unexposeOption(m_doc, node, option), tr("Unexpose slider"));
 }
 
-void ForgeController::updateParam(const QString &id, const QVariantMap &patch, bool coalesce)
+void ForgeController::updateParam(const QString &id, const QList<drift::KeyValueEntry> &patch, bool coalesce)
 {
-    const OpResult r = drift::forge::updateParam(m_doc, id, QJsonObject::fromVariantMap(patch));
+    QJsonObject json;
+    for (const drift::KeyValueEntry &e : patch)
+        json.insert(e.key, QJsonValue::fromVariant(e.value));
+    const OpResult r = drift::forge::updateParam(m_doc, id, json);
     if (!r.ok()) {
         emit message(r.error);
         return;
     }
-    const QString renamed = patch.value(QStringLiteral("identifier")).toString();
+    const QString renamed = json.value(QStringLiteral("identifier")).toString();
     if (!renamed.isEmpty() && renamed != id && m_values.contains(id))
         m_values.insert(renamed, m_values.take(id));
-    if (patch.contains(QStringLiteral("default")))
+    if (json.contains(QStringLiteral("default")))
         m_values.remove(id);
-    const QString key = coalesce ? burstKey(QStringLiteral("param:%1:%2").arg(id, patch.keys().join(','))) : QString();
+    const QString key = coalesce ? burstKey(QStringLiteral("param:%1:%2").arg(id, json.keys().join(','))) : QString();
     commit(r.doc, tr("Edit slider"), key);
 }
 

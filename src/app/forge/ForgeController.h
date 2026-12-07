@@ -6,6 +6,7 @@
 #include "app/forge/compiler/Compiler.h"
 #include "app/forge/compiler/PackageFiles.h"
 #include "app/forge/doc/ForgeDoc.h"
+#include "app/qmldata/KeyValueEntry.h"
 #include "core/base/Expected.h"
 #include "ui/nodes/NodeGraphController.h"
 
@@ -104,15 +105,15 @@ public:
     // Palette: the graph panel places the node at the centre of its view.
     Q_INVOKABLE void requestAddNode(const QString &type) { emit addNodeRequested(type); }
 
-    Q_INVOKABLE QVariantMap nodeInfo(const QString &id) const;
-    Q_INVOKABLE QVariantList nodeOptions(const QString &id) const;
+    Q_INVOKABLE ForgeNodeInfo nodeInfo(const QString &id) const;
+    Q_INVOKABLE QList<ForgeNodeOption> nodeOptions(const QString &id) const;
     Q_INVOKABLE void setNodeOption(const QString &node, const QString &option, const QVariant &value, bool coalesce);
     Q_INVOKABLE void exposeInput(const QString &node, const QString &input);
     Q_INVOKABLE void unexposeInput(const QString &node, const QString &input);
     Q_INVOKABLE void exposeOption(const QString &node, const QString &option);
     Q_INVOKABLE void unexposeOption(const QString &node, const QString &option);
 
-    Q_INVOKABLE void updateParam(const QString &id, const QVariantMap &patch, bool coalesce = false);
+    Q_INVOKABLE void updateParam(const QString &id, const QList<drift::KeyValueEntry> &patch, bool coalesce = false);
     Q_INVOKABLE void moveParam(const QString &id, int delta);
     Q_INVOKABLE void removeParam(const QString &id);
     Q_INVOKABLE void setPreviewValue(const QString &name, const QVariant &value);
