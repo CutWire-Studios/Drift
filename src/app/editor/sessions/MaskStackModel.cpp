@@ -5,6 +5,8 @@
 #include "app/editor/sessions/MaskingController.h"
 #include "app/jobs/vision/TrackingController.h"
 
+#include <QMetaProperty>
+
 #include <cmath>
 
 namespace {
