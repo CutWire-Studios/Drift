@@ -665,6 +665,7 @@ struct TextGradientStopViewQml
     Q_GADGET
     QML_FOREIGN(drift::TextGradientStopView)
     QML_VALUE_TYPE(textGradientStopView)
+    QML_STRUCTURED_VALUE
 };
 
 struct TextGradientPresetViewQml
@@ -786,6 +787,7 @@ struct TextGradientViewQml
     Q_GADGET
     QML_FOREIGN(drift::TextGradientView)
     QML_VALUE_TYPE(textGradientView)
+    QML_STRUCTURED_VALUE
 };
 
 struct TextTextureViewQml
@@ -793,6 +795,7 @@ struct TextTextureViewQml
     Q_GADGET
     QML_FOREIGN(drift::TextTextureView)
     QML_VALUE_TYPE(textTextureView)
+    QML_STRUCTURED_VALUE
 };
 
 struct TextShaderEffectViewQml
@@ -807,6 +810,7 @@ struct TextPaintViewQml
     Q_GADGET
     QML_FOREIGN(drift::TextPaintView)
     QML_VALUE_TYPE(textPaintView)
+    QML_STRUCTURED_VALUE
 };
 
 struct ShadingLayerViewQml
@@ -814,6 +818,7 @@ struct ShadingLayerViewQml
     Q_GADGET
     QML_FOREIGN(drift::ShadingLayerView)
     QML_VALUE_TYPE(shadingLayerView)
+    QML_STRUCTURED_VALUE
 };
 
 struct TextHighlightViewQml
