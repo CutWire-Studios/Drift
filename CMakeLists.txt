@@ -1660,6 +1660,7 @@ target_sources(driftapp PRIVATE
     src/app/jobs/vision/SegmentationController.cpp
     src/app/jobs/vision/SceneDetectController.h
     src/app/jobs/vision/SceneDetectController.cpp
+    src/app/jobs/vision/SceneValues.h
     src/app/jobs/vision/DepthController.h
     src/app/jobs/vision/DepthController.cpp
     src/app/jobs/render/BakeController.h

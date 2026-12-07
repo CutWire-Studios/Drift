@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/base/Expected.h"
+#include "app/jobs/vision/SceneValues.h"
 #include "app/mcp/AgentImageLog.h"
 #include "core/effects/EffectStackStore.h"
 #include "core/project/Project.h"
@@ -274,7 +275,7 @@ public:
                               int limit, int trackIndex = -1, int clipIndex = -1) const;
     // Rows for a clip's scene analysis: the live one when it is the last scanned clip, else the
     // on-disk cache. Empty when it was never scanned.
-    QVariantList sceneRows(int trackIndex, int clipIndex, const drift::Clip **clip) const;
+    QList<drift::SceneRow> sceneRows(int trackIndex, int clipIndex, const drift::Clip **clip) const;
     QJsonObject describeClip(int topCount, int trackIndex = -1, int clipIndex = -1) const;
     QJsonObject findScenes(const QString &label, double minScore, int trackIndex,
                               int limit) const;

@@ -2904,7 +2904,7 @@ QJsonObject McpController::detectScenes(int trackIndex, int clipIndex, double th
     return ok({{QStringLiteral("started"), true}, {QStringLiteral("clip"), clip.id}});
 }
 
-QVariantList McpController::sceneRows(int trackIndex, int clipIndex, const drift::Clip **clip) const
+QList<drift::SceneRow> McpController::sceneRows(int trackIndex, int clipIndex, const drift::Clip **clip) const
 {
     *clip = nullptr;
     if (trackIndex < 0 || clipIndex < 0) {
@@ -2914,7 +2914,7 @@ QVariantList McpController::sceneRows(int trackIndex, int clipIndex, const drift
                     *clip = &candidate;
             }
         }
-        return *clip ? m_app->scenes()->list() : QVariantList{};
+        return *clip ? m_app->scenes()->list() : QList<drift::SceneRow>{};
     }
     const auto &tracks = m_app->m_project.tracks();
     if (trackIndex >= tracks.size() || clipIndex >= tracks.at(trackIndex).clips.size())
@@ -2935,7 +2935,7 @@ QJsonObject McpController::listScenes(const QString &label, double minScore,
 {
     using namespace drift::mcp;
     const drift::Clip *clip = nullptr;
-    const QVariantList scenes = sceneRows(trackIndex, clipIndex, &clip);
+    const QList<drift::SceneRow> scenes = sceneRows(trackIndex, clipIndex, &clip);
     if (trackIndex >= 0 && !clip)
         return err("not_found", QStringLiteral("no clip at track %1 index %2").arg(trackIndex).arg(clipIndex));
     if (scenes.isEmpty()) {
@@ -2943,43 +2943,37 @@ QJsonObject McpController::listScenes(const QString &label, double minScore,
                                      : QStringLiteral("No scene analysis yet — call detect_scenes first"));
     }
 
-    QList<QVariantMap> rows;
-    for (const QVariant &value : scenes) {
-        const QVariantMap scene = value.toMap();
+    QList<drift::SceneRow> rows;
+    for (const drift::SceneRow &scene : scenes) {
         if (SceneDetectController::sceneMatches(scene, label, minScore))
             rows.append(scene);
     }
 
     if (sort.compare(QLatin1String("score"), Qt::CaseInsensitive) == 0) {
-        std::sort(rows.begin(), rows.end(), [](const QVariantMap &a, const QVariantMap &b) {
-            return a.value(QStringLiteral("score")).toDouble()
-                   > b.value(QStringLiteral("score")).toDouble();
-        });
+        std::sort(rows.begin(), rows.end(),
+                  [](const drift::SceneRow &a, const drift::SceneRow &b) { return a.score > b.score; });
     }
 
     QJsonArray out;
-    for (const QVariantMap &scene : std::as_const(rows)) {
+    for (const drift::SceneRow &scene : std::as_const(rows)) {
         if (limit > 0 && out.size() >= limit)
             break;
-        const double sourceStart = scene.value(QStringLiteral("sourceStart")).toDouble();
-        const double sourceEnd = scene.value(QStringLiteral("sourceEnd")).toDouble();
         QJsonArray labels;
-        for (const QString &name : scene.value(QStringLiteral("labels")).toStringList())
+        for (const QString &name : scene.labels)
             labels.append(name);
         out.append(QJsonObject{
-            {QStringLiteral("index"), scene.value(QStringLiteral("index")).toInt()},
-            {QStringLiteral("start"), sourceStart},
-            {QStringLiteral("end"), sourceEnd},
-            {QStringLiteral("duration"), scene.value(QStringLiteral("duration")).toDouble()},
-            {QStringLiteral("timeline_start"), SceneDetectController::sourceToTimeline(*clip, sourceStart)},
-            {QStringLiteral("timeline_end"), SceneDetectController::sourceToTimeline(*clip, sourceEnd)},
-            {QStringLiteral("thumb"), scene.value(QStringLiteral("thumbnailSeconds")).toDouble()},
-            {QStringLiteral("timeline_thumb"),
-             SceneDetectController::sourceToTimeline(*clip, scene.value(QStringLiteral("thumbnailSeconds")).toDouble())},
-            {QStringLiteral("motion"), scene.value(QStringLiteral("motion")).toDouble()},
-            {QStringLiteral("loudness"), scene.value(QStringLiteral("loudness")).toDouble()},
-            {QStringLiteral("objects"), scene.value(QStringLiteral("objects")).toDouble()},
-            {QStringLiteral("score"), scene.value(QStringLiteral("score")).toDouble()},
+            {QStringLiteral("index"), scene.index},
+            {QStringLiteral("start"), scene.sourceStart},
+            {QStringLiteral("end"), scene.sourceEnd},
+            {QStringLiteral("duration"), scene.duration},
+            {QStringLiteral("timeline_start"), SceneDetectController::sourceToTimeline(*clip, scene.sourceStart)},
+            {QStringLiteral("timeline_end"), SceneDetectController::sourceToTimeline(*clip, scene.sourceEnd)},
+            {QStringLiteral("thumb"), scene.thumbnailSeconds},
+            {QStringLiteral("timeline_thumb"), SceneDetectController::sourceToTimeline(*clip, scene.thumbnailSeconds)},
+            {QStringLiteral("motion"), scene.motion},
+            {QStringLiteral("loudness"), scene.loudness},
+            {QStringLiteral("objects"), scene.objects},
+            {QStringLiteral("score"), scene.score},
             {QStringLiteral("labels"), labels},
         });
     }
@@ -2994,7 +2988,7 @@ QJsonObject McpController::describeClip(int topCount, int trackIndex, int clipIn
 {
     using namespace drift::mcp;
     const drift::Clip *clip = nullptr;
-    const QVariantList scenes = sceneRows(trackIndex, clipIndex, &clip);
+    const QList<drift::SceneRow> scenes = sceneRows(trackIndex, clipIndex, &clip);
     if (trackIndex >= 0 && !clip)
         return err("not_found", QStringLiteral("no clip at track %1 index %2").arg(trackIndex).arg(clipIndex));
     if (scenes.isEmpty()) {
@@ -3012,16 +3006,14 @@ QJsonObject McpController::describeClip(int topCount, int trackIndex, int clipIn
     QHash<QString, int> labelScenes;
     QHash<QString, double> labelSeconds;
 
-    for (const QVariant &value : scenes) {
-        const QVariantMap scene = value.toMap();
-        const double duration = scene.value(QStringLiteral("duration")).toDouble();
-        shortest = qMin(shortest, duration);
-        longest = qMax(longest, duration);
-        totalScore += scene.value(QStringLiteral("score")).toDouble();
-        totalDuration += duration;
-        for (const QString &name : scene.value(QStringLiteral("labels")).toStringList()) {
+    for (const drift::SceneRow &scene : scenes) {
+        shortest = qMin(shortest, scene.duration);
+        longest = qMax(longest, scene.duration);
+        totalScore += scene.score;
+        totalDuration += scene.duration;
+        for (const QString &name : scene.labels) {
             labelScenes[name] += 1;
-            labelSeconds[name] += duration;
+            labelSeconds[name] += scene.duration;
         }
     }
 
@@ -3036,29 +3028,25 @@ QJsonObject McpController::describeClip(int topCount, int trackIndex, int clipIn
                                   {QStringLiteral("seconds"), labelSeconds.value(name)}});
     }
 
-    QList<QVariantMap> ranked;
-    for (const QVariant &value : scenes)
-        ranked.append(value.toMap());
-    std::sort(ranked.begin(), ranked.end(), [](const QVariantMap &a, const QVariantMap &b) {
-        return a.value(QStringLiteral("score")).toDouble()
-               > b.value(QStringLiteral("score")).toDouble();
-    });
+    QList<drift::SceneRow> ranked = scenes;
+    std::sort(ranked.begin(), ranked.end(),
+              [](const drift::SceneRow &a, const drift::SceneRow &b) { return a.score > b.score; });
 
     QJsonArray top;
-    for (const QVariantMap &scene : std::as_const(ranked)) {
+    for (const drift::SceneRow &scene : std::as_const(ranked)) {
         if (top.size() >= qMax(0, topCount))
             break;
         top.append(QJsonObject{
-            {QStringLiteral("index"), scene.value(QStringLiteral("index")).toInt()},
-            {QStringLiteral("start"), scene.value(QStringLiteral("sourceStart")).toDouble()},
-            {QStringLiteral("duration"), scene.value(QStringLiteral("duration")).toDouble()},
-            {QStringLiteral("score"), scene.value(QStringLiteral("score")).toDouble()},
+            {QStringLiteral("index"), scene.index},
+            {QStringLiteral("start"), scene.sourceStart},
+            {QStringLiteral("duration"), scene.duration},
+            {QStringLiteral("score"), scene.score},
         });
     }
 
     bool objectsScanned = false;
-    for (const QVariant &value : scenes) {
-        if (!value.toMap().value(QStringLiteral("labels")).toStringList().isEmpty()) {
+    for (const drift::SceneRow &scene : scenes) {
+        if (!scene.labels.isEmpty()) {
             objectsScanned = true;
             break;
         }
