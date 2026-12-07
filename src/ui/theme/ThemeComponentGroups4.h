@@ -1972,6 +1972,34 @@ private:
     qreal m_radius = 0;
 };
 
+class ThemeGroupTextInspectorSolidSection : public QObject
+{
+    Q_OBJECT
+    QML_ANONYMOUS
+    Q_PROPERTY(QColor foreground READ foreground NOTIFY changed FINAL)
+    Q_PROPERTY(QColor foregroundMuted READ foregroundMuted NOTIFY changed FINAL)
+    Q_PROPERTY(QColor warning READ warning NOTIFY changed FINAL)
+
+public:
+    explicit ThemeGroupTextInspectorSolidSection(QObject *parent);
+
+    QColor foreground() const { return m_foreground; }
+    QColor foregroundMuted() const { return m_foregroundMuted; }
+    QColor warning() const { return m_warning; }
+
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
+    Q_INVOKABLE QStringList keys() const;
+    void load(const QVariantMap &group);
+
+signals:
+    void changed();
+
+private:
+    QColor m_foreground;
+    QColor m_foregroundMuted;
+    QColor m_warning;
+};
+
 class ThemeGroupTextStylePackCard : public QObject
 {
     Q_OBJECT

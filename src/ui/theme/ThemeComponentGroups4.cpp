@@ -1679,6 +1679,30 @@ void ThemeGroupTextContentResizeGrip::load(const QVariantMap &group)
         emit changed();
 }
 
+ThemeGroupTextInspectorSolidSection::ThemeGroupTextInspectorSolidSection(QObject *parent)
+    : QObject(parent)
+{
+}
+
+QStringList ThemeGroupTextInspectorSolidSection::keys() const
+{
+    return {
+        QStringLiteral("foreground"),
+        QStringLiteral("foregroundMuted"),
+        QStringLiteral("warning"),
+    };
+}
+
+void ThemeGroupTextInspectorSolidSection::load(const QVariantMap &group)
+{
+    bool dirty = false;
+    dirty |= assign(m_foreground, group.value(QStringLiteral("foreground")));
+    dirty |= assign(m_foregroundMuted, group.value(QStringLiteral("foregroundMuted")));
+    dirty |= assign(m_warning, group.value(QStringLiteral("warning")));
+    if (dirty)
+        emit changed();
+}
+
 ThemeGroupTextStylePackCard::ThemeGroupTextStylePackCard(QObject *parent)
     : QObject(parent)
 {

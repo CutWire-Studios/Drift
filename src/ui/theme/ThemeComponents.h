@@ -103,6 +103,7 @@ class ThemeGroupAudioMixerStrip;
 class ThemeGroupAudioSheetPanel;
 class ThemeGroupAutoSelectIllustration;
 class ThemeGroupBakesDialogRow;
+class ThemeGroupBinAssetPicker;
 class ThemeGroupBinBreadcrumb;
 class ThemeGroupBlendCard;
 class ThemeGroupBlendingInspector;
@@ -466,6 +467,8 @@ class ThemeGroupSubtitleLane;
 class ThemeGroupSubtitleLaneCue;
 class ThemeGroupSubtitleTextPanel;
 class ThemeGroupSubtitleTimingPanel;
+class ThemeGroupSubtitleWordChip;
+class ThemeGroupSubtitleWordPopover;
 class ThemeGroupSubtitlesTab;
 class ThemeGroupSurfaceLearn;
 class ThemeGroupTeleprompterOverlay;
@@ -484,6 +487,8 @@ class ThemeGroupTextInspectorDecorations;
 class ThemeGroupTextInspectorFontSection;
 class ThemeGroupTextInspectorLookSection;
 class ThemeGroupTextInspectorPresetSection;
+class ThemeGroupTextInspectorRolesSection;
+class ThemeGroupTextInspectorSolidSection;
 class ThemeGroupTextInspectorSpacingSection;
 class ThemeGroupTextLookPicker;
 class ThemeGroupTextLookTile;
@@ -752,6 +757,7 @@ class ThemeComponents : public QObject
     Q_PROPERTY(ThemeGroupAudioSheetPanel *audioSheetPanel READ audioSheetPanel CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupAutoSelectIllustration *autoSelectIllustration READ autoSelectIllustration CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupBakesDialogRow *bakesDialogRow READ bakesDialogRow CONSTANT FINAL)
+    Q_PROPERTY(ThemeGroupBinAssetPicker *binAssetPicker READ binAssetPicker CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupBinBreadcrumb *binBreadcrumb READ binBreadcrumb CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupBlendCard *blendCard READ blendCard CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupBlendingInspector *blendingInspector READ blendingInspector CONSTANT FINAL)
@@ -1115,6 +1121,8 @@ class ThemeComponents : public QObject
     Q_PROPERTY(ThemeGroupSubtitleLaneCue *subtitleLaneCue READ subtitleLaneCue CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupSubtitleTextPanel *subtitleTextPanel READ subtitleTextPanel CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupSubtitleTimingPanel *subtitleTimingPanel READ subtitleTimingPanel CONSTANT FINAL)
+    Q_PROPERTY(ThemeGroupSubtitleWordChip *subtitleWordChip READ subtitleWordChip CONSTANT FINAL)
+    Q_PROPERTY(ThemeGroupSubtitleWordPopover *subtitleWordPopover READ subtitleWordPopover CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupSubtitlesTab *subtitlesTab READ subtitlesTab CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupSurfaceLearn *surfaceLearn READ surfaceLearn CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupTeleprompterOverlay *teleprompterOverlay READ teleprompterOverlay CONSTANT FINAL)
@@ -1133,6 +1141,8 @@ class ThemeComponents : public QObject
     Q_PROPERTY(ThemeGroupTextInspectorFontSection *textInspectorFontSection READ textInspectorFontSection CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupTextInspectorLookSection *textInspectorLookSection READ textInspectorLookSection CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupTextInspectorPresetSection *textInspectorPresetSection READ textInspectorPresetSection CONSTANT FINAL)
+    Q_PROPERTY(ThemeGroupTextInspectorRolesSection *textInspectorRolesSection READ textInspectorRolesSection CONSTANT FINAL)
+    Q_PROPERTY(ThemeGroupTextInspectorSolidSection *textInspectorSolidSection READ textInspectorSolidSection CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupTextInspectorSpacingSection *textInspectorSpacingSection READ textInspectorSpacingSection CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupTextLookPicker *textLookPicker READ textLookPicker CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupTextLookTile *textLookTile READ textLookTile CONSTANT FINAL)
@@ -1391,6 +1401,7 @@ public:
     ThemeGroupAudioSheetPanel *audioSheetPanel() const { return m_audioSheetPanel; }
     ThemeGroupAutoSelectIllustration *autoSelectIllustration() const { return m_autoSelectIllustration; }
     ThemeGroupBakesDialogRow *bakesDialogRow() const { return m_bakesDialogRow; }
+    ThemeGroupBinAssetPicker *binAssetPicker() const { return m_binAssetPicker; }
     ThemeGroupBinBreadcrumb *binBreadcrumb() const { return m_binBreadcrumb; }
     ThemeGroupBlendCard *blendCard() const { return m_blendCard; }
     ThemeGroupBlendingInspector *blendingInspector() const { return m_blendingInspector; }
@@ -1754,6 +1765,8 @@ public:
     ThemeGroupSubtitleLaneCue *subtitleLaneCue() const { return m_subtitleLaneCue; }
     ThemeGroupSubtitleTextPanel *subtitleTextPanel() const { return m_subtitleTextPanel; }
     ThemeGroupSubtitleTimingPanel *subtitleTimingPanel() const { return m_subtitleTimingPanel; }
+    ThemeGroupSubtitleWordChip *subtitleWordChip() const { return m_subtitleWordChip; }
+    ThemeGroupSubtitleWordPopover *subtitleWordPopover() const { return m_subtitleWordPopover; }
     ThemeGroupSubtitlesTab *subtitlesTab() const { return m_subtitlesTab; }
     ThemeGroupSurfaceLearn *surfaceLearn() const { return m_surfaceLearn; }
     ThemeGroupTeleprompterOverlay *teleprompterOverlay() const { return m_teleprompterOverlay; }
@@ -1772,6 +1785,8 @@ public:
     ThemeGroupTextInspectorFontSection *textInspectorFontSection() const { return m_textInspectorFontSection; }
     ThemeGroupTextInspectorLookSection *textInspectorLookSection() const { return m_textInspectorLookSection; }
     ThemeGroupTextInspectorPresetSection *textInspectorPresetSection() const { return m_textInspectorPresetSection; }
+    ThemeGroupTextInspectorRolesSection *textInspectorRolesSection() const { return m_textInspectorRolesSection; }
+    ThemeGroupTextInspectorSolidSection *textInspectorSolidSection() const { return m_textInspectorSolidSection; }
     ThemeGroupTextInspectorSpacingSection *textInspectorSpacingSection() const { return m_textInspectorSpacingSection; }
     ThemeGroupTextLookPicker *textLookPicker() const { return m_textLookPicker; }
     ThemeGroupTextLookTile *textLookTile() const { return m_textLookTile; }
@@ -2036,6 +2051,7 @@ private:
     ThemeGroupAudioSheetPanel *m_audioSheetPanel = nullptr;
     ThemeGroupAutoSelectIllustration *m_autoSelectIllustration = nullptr;
     ThemeGroupBakesDialogRow *m_bakesDialogRow = nullptr;
+    ThemeGroupBinAssetPicker *m_binAssetPicker = nullptr;
     ThemeGroupBinBreadcrumb *m_binBreadcrumb = nullptr;
     ThemeGroupBlendCard *m_blendCard = nullptr;
     ThemeGroupBlendingInspector *m_blendingInspector = nullptr;
@@ -2399,6 +2415,8 @@ private:
     ThemeGroupSubtitleLaneCue *m_subtitleLaneCue = nullptr;
     ThemeGroupSubtitleTextPanel *m_subtitleTextPanel = nullptr;
     ThemeGroupSubtitleTimingPanel *m_subtitleTimingPanel = nullptr;
+    ThemeGroupSubtitleWordChip *m_subtitleWordChip = nullptr;
+    ThemeGroupSubtitleWordPopover *m_subtitleWordPopover = nullptr;
     ThemeGroupSubtitlesTab *m_subtitlesTab = nullptr;
     ThemeGroupSurfaceLearn *m_surfaceLearn = nullptr;
     ThemeGroupTeleprompterOverlay *m_teleprompterOverlay = nullptr;
@@ -2417,6 +2435,8 @@ private:
     ThemeGroupTextInspectorFontSection *m_textInspectorFontSection = nullptr;
     ThemeGroupTextInspectorLookSection *m_textInspectorLookSection = nullptr;
     ThemeGroupTextInspectorPresetSection *m_textInspectorPresetSection = nullptr;
+    ThemeGroupTextInspectorRolesSection *m_textInspectorRolesSection = nullptr;
+    ThemeGroupTextInspectorSolidSection *m_textInspectorSolidSection = nullptr;
     ThemeGroupTextInspectorSpacingSection *m_textInspectorSpacingSection = nullptr;
     ThemeGroupTextLookPicker *m_textLookPicker = nullptr;
     ThemeGroupTextLookTile *m_textLookTile = nullptr;

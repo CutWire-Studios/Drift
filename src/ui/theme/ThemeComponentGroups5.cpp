@@ -435,6 +435,44 @@ void ThemeGroupAutoSelectIllustration::load(const QVariantMap &group)
         emit changed();
 }
 
+ThemeGroupBinAssetPicker::ThemeGroupBinAssetPicker(QObject *parent)
+    : QObject(parent)
+{
+}
+
+QStringList ThemeGroupBinAssetPicker::keys() const
+{
+    return {
+        QStringLiteral("background"),
+        QStringLiteral("border"),
+        QStringLiteral("borderWidth"),
+        QStringLiteral("foreground"),
+        QStringLiteral("foregroundMuted"),
+        QStringLiteral("radius"),
+        QStringLiteral("rowHover"),
+        QStringLiteral("rowRadius"),
+        QStringLiteral("rowSelected"),
+        QStringLiteral("warning"),
+    };
+}
+
+void ThemeGroupBinAssetPicker::load(const QVariantMap &group)
+{
+    bool dirty = false;
+    dirty |= assign(m_background, group.value(QStringLiteral("background")));
+    dirty |= assign(m_border, group.value(QStringLiteral("border")));
+    dirty |= assign(m_borderWidth, group.value(QStringLiteral("borderWidth")));
+    dirty |= assign(m_foreground, group.value(QStringLiteral("foreground")));
+    dirty |= assign(m_foregroundMuted, group.value(QStringLiteral("foregroundMuted")));
+    dirty |= assign(m_radius, group.value(QStringLiteral("radius")));
+    dirty |= assign(m_rowHover, group.value(QStringLiteral("rowHover")));
+    dirty |= assign(m_rowRadius, group.value(QStringLiteral("rowRadius")));
+    dirty |= assign(m_rowSelected, group.value(QStringLiteral("rowSelected")));
+    dirty |= assign(m_warning, group.value(QStringLiteral("warning")));
+    if (dirty)
+        emit changed();
+}
+
 ThemeGroupCamera3dPanel::ThemeGroupCamera3dPanel(QObject *parent)
     : QObject(parent)
 {
@@ -1721,6 +1759,38 @@ void ThemeGroupSubtitleEditorPanel::load(const QVariantMap &group)
         emit changed();
 }
 
+ThemeGroupSubtitleWordPopover::ThemeGroupSubtitleWordPopover(QObject *parent)
+    : QObject(parent)
+{
+}
+
+QStringList ThemeGroupSubtitleWordPopover::keys() const
+{
+    return {
+        QStringLiteral("background"),
+        QStringLiteral("border"),
+        QStringLiteral("borderWidth"),
+        QStringLiteral("emojiHover"),
+        QStringLiteral("foreground"),
+        QStringLiteral("foregroundMuted"),
+        QStringLiteral("radius"),
+    };
+}
+
+void ThemeGroupSubtitleWordPopover::load(const QVariantMap &group)
+{
+    bool dirty = false;
+    dirty |= assign(m_background, group.value(QStringLiteral("background")));
+    dirty |= assign(m_border, group.value(QStringLiteral("border")));
+    dirty |= assign(m_borderWidth, group.value(QStringLiteral("borderWidth")));
+    dirty |= assign(m_emojiHover, group.value(QStringLiteral("emojiHover")));
+    dirty |= assign(m_foreground, group.value(QStringLiteral("foreground")));
+    dirty |= assign(m_foregroundMuted, group.value(QStringLiteral("foregroundMuted")));
+    dirty |= assign(m_radius, group.value(QStringLiteral("radius")));
+    if (dirty)
+        emit changed();
+}
+
 ThemeGroupTextAnimPresetTile::ThemeGroupTextAnimPresetTile(QObject *parent)
     : QObject(parent)
 {
@@ -1818,6 +1888,26 @@ QStringList ThemeGroupTextInspectorPresetSection::keys() const
 }
 
 void ThemeGroupTextInspectorPresetSection::load(const QVariantMap &group)
+{
+    bool dirty = false;
+    dirty |= assign(m_foregroundMuted, group.value(QStringLiteral("foregroundMuted")));
+    if (dirty)
+        emit changed();
+}
+
+ThemeGroupTextInspectorRolesSection::ThemeGroupTextInspectorRolesSection(QObject *parent)
+    : QObject(parent)
+{
+}
+
+QStringList ThemeGroupTextInspectorRolesSection::keys() const
+{
+    return {
+        QStringLiteral("foregroundMuted"),
+    };
+}
+
+void ThemeGroupTextInspectorRolesSection::load(const QVariantMap &group)
 {
     bool dirty = false;
     dirty |= assign(m_foregroundMuted, group.value(QStringLiteral("foregroundMuted")));

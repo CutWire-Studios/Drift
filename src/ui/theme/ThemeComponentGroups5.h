@@ -515,6 +515,55 @@ private:
     qreal m_mutedOpacity = 0;
 };
 
+class ThemeGroupBinAssetPicker : public QObject
+{
+    Q_OBJECT
+    QML_ANONYMOUS
+    Q_PROPERTY(QColor background READ background NOTIFY changed FINAL)
+    Q_PROPERTY(QColor border READ border NOTIFY changed FINAL)
+    Q_PROPERTY(qreal borderWidth READ borderWidth NOTIFY changed FINAL)
+    Q_PROPERTY(QColor foreground READ foreground NOTIFY changed FINAL)
+    Q_PROPERTY(QColor foregroundMuted READ foregroundMuted NOTIFY changed FINAL)
+    Q_PROPERTY(qreal radius READ radius NOTIFY changed FINAL)
+    Q_PROPERTY(QColor rowHover READ rowHover NOTIFY changed FINAL)
+    Q_PROPERTY(qreal rowRadius READ rowRadius NOTIFY changed FINAL)
+    Q_PROPERTY(QColor rowSelected READ rowSelected NOTIFY changed FINAL)
+    Q_PROPERTY(QColor warning READ warning NOTIFY changed FINAL)
+
+public:
+    explicit ThemeGroupBinAssetPicker(QObject *parent);
+
+    QColor background() const { return m_background; }
+    QColor border() const { return m_border; }
+    qreal borderWidth() const { return m_borderWidth; }
+    QColor foreground() const { return m_foreground; }
+    QColor foregroundMuted() const { return m_foregroundMuted; }
+    qreal radius() const { return m_radius; }
+    QColor rowHover() const { return m_rowHover; }
+    qreal rowRadius() const { return m_rowRadius; }
+    QColor rowSelected() const { return m_rowSelected; }
+    QColor warning() const { return m_warning; }
+
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
+    Q_INVOKABLE QStringList keys() const;
+    void load(const QVariantMap &group);
+
+signals:
+    void changed();
+
+private:
+    QColor m_background;
+    QColor m_border;
+    qreal m_borderWidth = 0;
+    QColor m_foreground;
+    QColor m_foregroundMuted;
+    qreal m_radius = 0;
+    QColor m_rowHover;
+    qreal m_rowRadius = 0;
+    QColor m_rowSelected;
+    QColor m_warning;
+};
+
 class ThemeGroupCamera3dPanel : public QObject
 {
     Q_OBJECT
@@ -2084,6 +2133,46 @@ private:
     qreal m_ruleWidth = 0;
 };
 
+class ThemeGroupSubtitleWordPopover : public QObject
+{
+    Q_OBJECT
+    QML_ANONYMOUS
+    Q_PROPERTY(QColor background READ background NOTIFY changed FINAL)
+    Q_PROPERTY(QColor border READ border NOTIFY changed FINAL)
+    Q_PROPERTY(qreal borderWidth READ borderWidth NOTIFY changed FINAL)
+    Q_PROPERTY(QColor emojiHover READ emojiHover NOTIFY changed FINAL)
+    Q_PROPERTY(QColor foreground READ foreground NOTIFY changed FINAL)
+    Q_PROPERTY(QColor foregroundMuted READ foregroundMuted NOTIFY changed FINAL)
+    Q_PROPERTY(qreal radius READ radius NOTIFY changed FINAL)
+
+public:
+    explicit ThemeGroupSubtitleWordPopover(QObject *parent);
+
+    QColor background() const { return m_background; }
+    QColor border() const { return m_border; }
+    qreal borderWidth() const { return m_borderWidth; }
+    QColor emojiHover() const { return m_emojiHover; }
+    QColor foreground() const { return m_foreground; }
+    QColor foregroundMuted() const { return m_foregroundMuted; }
+    qreal radius() const { return m_radius; }
+
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
+    Q_INVOKABLE QStringList keys() const;
+    void load(const QVariantMap &group);
+
+signals:
+    void changed();
+
+private:
+    QColor m_background;
+    QColor m_border;
+    qreal m_borderWidth = 0;
+    QColor m_emojiHover;
+    QColor m_foreground;
+    QColor m_foregroundMuted;
+    qreal m_radius = 0;
+};
+
 class ThemeGroupTextAnimPresetTile : public QObject
 {
     Q_OBJECT
@@ -2186,6 +2275,28 @@ class ThemeGroupTextInspectorPresetSection : public QObject
 
 public:
     explicit ThemeGroupTextInspectorPresetSection(QObject *parent);
+
+    QColor foregroundMuted() const { return m_foregroundMuted; }
+
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
+    Q_INVOKABLE QStringList keys() const;
+    void load(const QVariantMap &group);
+
+signals:
+    void changed();
+
+private:
+    QColor m_foregroundMuted;
+};
+
+class ThemeGroupTextInspectorRolesSection : public QObject
+{
+    Q_OBJECT
+    QML_ANONYMOUS
+    Q_PROPERTY(QColor foregroundMuted READ foregroundMuted NOTIFY changed FINAL)
+
+public:
+    explicit ThemeGroupTextInspectorRolesSection(QObject *parent);
 
     QColor foregroundMuted() const { return m_foregroundMuted; }
 

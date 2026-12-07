@@ -1927,6 +1927,52 @@ private:
     QColor m_selectionForeground;
 };
 
+class ThemeGroupSubtitleWordChip : public QObject
+{
+    Q_OBJECT
+    QML_ANONYMOUS
+    Q_PROPERTY(QColor backgroundHover READ backgroundHover NOTIFY changed FINAL)
+    Q_PROPERTY(QColor backgroundSelected READ backgroundSelected NOTIFY changed FINAL)
+    Q_PROPERTY(QColor border READ border NOTIFY changed FINAL)
+    Q_PROPERTY(QColor borderSelected READ borderSelected NOTIFY changed FINAL)
+    Q_PROPERTY(qreal borderWidth READ borderWidth NOTIFY changed FINAL)
+    Q_PROPERTY(QColor dot READ dot NOTIFY changed FINAL)
+    Q_PROPERTY(QColor foreground READ foreground NOTIFY changed FINAL)
+    Q_PROPERTY(QColor foregroundHidden READ foregroundHidden NOTIFY changed FINAL)
+    Q_PROPERTY(qreal radius READ radius NOTIFY changed FINAL)
+
+public:
+    explicit ThemeGroupSubtitleWordChip(QObject *parent);
+
+    QColor backgroundHover() const { return m_backgroundHover; }
+    QColor backgroundSelected() const { return m_backgroundSelected; }
+    QColor border() const { return m_border; }
+    QColor borderSelected() const { return m_borderSelected; }
+    qreal borderWidth() const { return m_borderWidth; }
+    QColor dot() const { return m_dot; }
+    QColor foreground() const { return m_foreground; }
+    QColor foregroundHidden() const { return m_foregroundHidden; }
+    qreal radius() const { return m_radius; }
+
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
+    Q_INVOKABLE QStringList keys() const;
+    void load(const QVariantMap &group);
+
+signals:
+    void changed();
+
+private:
+    QColor m_backgroundHover;
+    QColor m_backgroundSelected;
+    QColor m_border;
+    QColor m_borderSelected;
+    qreal m_borderWidth = 0;
+    QColor m_dot;
+    QColor m_foreground;
+    QColor m_foregroundHidden;
+    qreal m_radius = 0;
+};
+
 class ThemeGroupTextAssetsTab : public QObject
 {
     Q_OBJECT

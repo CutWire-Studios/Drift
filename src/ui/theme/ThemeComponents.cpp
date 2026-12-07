@@ -107,6 +107,7 @@ ThemeComponents::ThemeComponents(QQmlPropertyMap *source, QObject *parent)
     , m_audioSheetPanel(new ThemeGroupAudioSheetPanel(this))
     , m_autoSelectIllustration(new ThemeGroupAutoSelectIllustration(this))
     , m_bakesDialogRow(new ThemeGroupBakesDialogRow(this))
+    , m_binAssetPicker(new ThemeGroupBinAssetPicker(this))
     , m_binBreadcrumb(new ThemeGroupBinBreadcrumb(this))
     , m_blendCard(new ThemeGroupBlendCard(this))
     , m_blendingInspector(new ThemeGroupBlendingInspector(this))
@@ -470,6 +471,8 @@ ThemeComponents::ThemeComponents(QQmlPropertyMap *source, QObject *parent)
     , m_subtitleLaneCue(new ThemeGroupSubtitleLaneCue(this))
     , m_subtitleTextPanel(new ThemeGroupSubtitleTextPanel(this))
     , m_subtitleTimingPanel(new ThemeGroupSubtitleTimingPanel(this))
+    , m_subtitleWordChip(new ThemeGroupSubtitleWordChip(this))
+    , m_subtitleWordPopover(new ThemeGroupSubtitleWordPopover(this))
     , m_subtitlesTab(new ThemeGroupSubtitlesTab(this))
     , m_surfaceLearn(new ThemeGroupSurfaceLearn(this))
     , m_teleprompterOverlay(new ThemeGroupTeleprompterOverlay(this))
@@ -488,6 +491,8 @@ ThemeComponents::ThemeComponents(QQmlPropertyMap *source, QObject *parent)
     , m_textInspectorFontSection(new ThemeGroupTextInspectorFontSection(this))
     , m_textInspectorLookSection(new ThemeGroupTextInspectorLookSection(this))
     , m_textInspectorPresetSection(new ThemeGroupTextInspectorPresetSection(this))
+    , m_textInspectorRolesSection(new ThemeGroupTextInspectorRolesSection(this))
+    , m_textInspectorSolidSection(new ThemeGroupTextInspectorSolidSection(this))
     , m_textInspectorSpacingSection(new ThemeGroupTextInspectorSpacingSection(this))
     , m_textLookPicker(new ThemeGroupTextLookPicker(this))
     , m_textLookTile(new ThemeGroupTextLookTile(this))
@@ -748,6 +753,7 @@ QStringList ThemeComponents::keys() const
         QStringLiteral("audioSheetPanel"),
         QStringLiteral("autoSelectIllustration"),
         QStringLiteral("bakesDialogRow"),
+        QStringLiteral("binAssetPicker"),
         QStringLiteral("binBreadcrumb"),
         QStringLiteral("blendCard"),
         QStringLiteral("blendingInspector"),
@@ -1111,6 +1117,8 @@ QStringList ThemeComponents::keys() const
         QStringLiteral("subtitleLaneCue"),
         QStringLiteral("subtitleTextPanel"),
         QStringLiteral("subtitleTimingPanel"),
+        QStringLiteral("subtitleWordChip"),
+        QStringLiteral("subtitleWordPopover"),
         QStringLiteral("subtitlesTab"),
         QStringLiteral("surfaceLearn"),
         QStringLiteral("teleprompterOverlay"),
@@ -1129,6 +1137,8 @@ QStringList ThemeComponents::keys() const
         QStringLiteral("textInspectorFontSection"),
         QStringLiteral("textInspectorLookSection"),
         QStringLiteral("textInspectorPresetSection"),
+        QStringLiteral("textInspectorRolesSection"),
+        QStringLiteral("textInspectorSolidSection"),
         QStringLiteral("textInspectorSpacingSection"),
         QStringLiteral("textLookPicker"),
         QStringLiteral("textLookTile"),
@@ -1388,6 +1398,7 @@ void ThemeComponents::load(const QVariantMap &group)
     m_audioSheetPanel->load(group.value(QStringLiteral("audioSheetPanel")).toMap());
     m_autoSelectIllustration->load(group.value(QStringLiteral("autoSelectIllustration")).toMap());
     m_bakesDialogRow->load(group.value(QStringLiteral("bakesDialogRow")).toMap());
+    m_binAssetPicker->load(group.value(QStringLiteral("binAssetPicker")).toMap());
     m_binBreadcrumb->load(group.value(QStringLiteral("binBreadcrumb")).toMap());
     m_blendCard->load(group.value(QStringLiteral("blendCard")).toMap());
     m_blendingInspector->load(group.value(QStringLiteral("blendingInspector")).toMap());
@@ -1751,6 +1762,8 @@ void ThemeComponents::load(const QVariantMap &group)
     m_subtitleLaneCue->load(group.value(QStringLiteral("subtitleLaneCue")).toMap());
     m_subtitleTextPanel->load(group.value(QStringLiteral("subtitleTextPanel")).toMap());
     m_subtitleTimingPanel->load(group.value(QStringLiteral("subtitleTimingPanel")).toMap());
+    m_subtitleWordChip->load(group.value(QStringLiteral("subtitleWordChip")).toMap());
+    m_subtitleWordPopover->load(group.value(QStringLiteral("subtitleWordPopover")).toMap());
     m_subtitlesTab->load(group.value(QStringLiteral("subtitlesTab")).toMap());
     m_surfaceLearn->load(group.value(QStringLiteral("surfaceLearn")).toMap());
     m_teleprompterOverlay->load(group.value(QStringLiteral("teleprompterOverlay")).toMap());
@@ -1769,6 +1782,8 @@ void ThemeComponents::load(const QVariantMap &group)
     m_textInspectorFontSection->load(group.value(QStringLiteral("textInspectorFontSection")).toMap());
     m_textInspectorLookSection->load(group.value(QStringLiteral("textInspectorLookSection")).toMap());
     m_textInspectorPresetSection->load(group.value(QStringLiteral("textInspectorPresetSection")).toMap());
+    m_textInspectorRolesSection->load(group.value(QStringLiteral("textInspectorRolesSection")).toMap());
+    m_textInspectorSolidSection->load(group.value(QStringLiteral("textInspectorSolidSection")).toMap());
     m_textInspectorSpacingSection->load(group.value(QStringLiteral("textInspectorSpacingSection")).toMap());
     m_textLookPicker->load(group.value(QStringLiteral("textLookPicker")).toMap());
     m_textLookTile->load(group.value(QStringLiteral("textLookTile")).toMap());
