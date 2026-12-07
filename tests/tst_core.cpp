@@ -1519,7 +1519,7 @@ void CoreTest::subtitleCueWordsRoundTripAndLegacy()
     QJsonObject json = project.toJson();
     QCOMPARE(json.value(QStringLiteral("version")).toInt(), 46);
     const auto parsed = drift::Project::fromJson(json);
-    QVERIFY2(parsed.has_value(), qPrintable(parsed.error()));
+    QVERIFY2(parsed.has_value(), parsed ? "" : qPrintable(parsed.error()));
     drift::Project loaded = *parsed;
     const auto &cues = loaded.tracks()[0].clips[0].subtitleCues;
     QCOMPARE(cues[0].words, withWords.words);
@@ -1541,7 +1541,7 @@ void CoreTest::subtitleCueWordsRoundTripAndLegacy()
     json.insert(QStringLiteral("tracks"), QJsonArray{trackJson});
     json.insert(QStringLiteral("version"), 35);
     const auto legacyParsed = drift::Project::fromJson(json);
-    QVERIFY2(legacyParsed.has_value(), qPrintable(legacyParsed.error()));
+    QVERIFY2(legacyParsed.has_value(), legacyParsed ? "" : qPrintable(legacyParsed.error()));
     loaded = *legacyParsed;
     QVERIFY(loaded.tracks()[0].clips[0].subtitleCues[0].words.isEmpty());
     QCOMPARE(loaded.tracks()[0].clips[0].subtitleCues[0].text, QStringLiteral("Hello world"));
@@ -1645,7 +1645,7 @@ void CoreTest::captionCueStyleRoundTrip()
     project.tracks()[0].clips.append(clip);
 
     const auto parsed = drift::Project::fromJson(project.toJson());
-    QVERIFY2(parsed.has_value(), qPrintable(parsed.error()));
+    QVERIFY2(parsed.has_value(), parsed ? "" : qPrintable(parsed.error()));
     const drift::Project &loaded = *parsed;
     const auto &cues = loaded.tracks()[0].clips[0].subtitleCues;
     QCOMPARE(cues[0].styleId, QStringLiteral("hormozi"));
@@ -1766,7 +1766,7 @@ void CoreTest::captionEmojiOnePerPageAndLocks()
     clip.subtitleCues = cues;
     project.tracks()[0].clips.append(clip);
     const auto parsed = drift::Project::fromJson(project.toJson());
-    QVERIFY2(parsed.has_value(), qPrintable(parsed.error()));
+    QVERIFY2(parsed.has_value(), parsed ? "" : qPrintable(parsed.error()));
     const drift::Project &loaded = *parsed;
     const QList<drift::CueWord> &back = loaded.tracks()[0].clips[0].subtitleCues[0].words;
     QVERIFY(back[0].locked && back[2].locked && !back[1].locked);
@@ -9038,7 +9038,7 @@ void CoreTest::textSolid3dFormat45Loads()
     json.insert(QStringLiteral("version"), 45);
     QVERIFY(!QJsonDocument(json).toJson().contains("solid3d"));
     const auto parsed = drift::Project::fromJson(json);
-    QVERIFY2(parsed.has_value(), qPrintable(parsed.error()));
+    QVERIFY2(parsed.has_value(), parsed ? "" : qPrintable(parsed.error()));
     const drift::Project &loaded = *parsed;
     const drift::Clip &read = loaded.tracks().at(0).clips.at(0);
     QCOMPARE(read.textContent, QStringLiteral("Hello"));
