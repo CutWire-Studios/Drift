@@ -341,3 +341,62 @@ public:
     bool isEmpty() const { return rangeDuration <= 0.0; }
     bool operator==(const BeatAnalysisView &) const = default;
 };
+
+// What a slip would do (previewSlipClip). Only `ok` and `reason` are set when the slip is refused.
+// Times are seconds; the frame urls are empty for clips without a picture.
+struct SlipPreview
+{
+    Q_GADGET
+    Q_PROPERTY(bool ok MEMBER ok FINAL)
+    Q_PROPERTY(QString reason MEMBER reason FINAL)
+    Q_PROPERTY(double applied MEMBER applied FINAL)
+    Q_PROPERTY(int limit MEMBER limit FINAL)
+    Q_PROPERTY(double inPoint MEMBER inPoint FINAL)
+    Q_PROPERTY(double outPoint MEMBER outPoint FINAL)
+    Q_PROPERTY(double loopOffset MEMBER loopOffset FINAL)
+    Q_PROPERTY(bool looped MEMBER looped FINAL)
+    Q_PROPERTY(double start MEMBER start FINAL)
+    Q_PROPERTY(double duration MEMBER duration FINAL)
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString linkId MEMBER linkId FINAL)
+    Q_PROPERTY(bool follow MEMBER follow FINAL)
+    Q_PROPERTY(QString firstFrameUrl MEMBER firstFrameUrl FINAL)
+    Q_PROPERTY(QString lastFrameUrl MEMBER lastFrameUrl FINAL)
+    Q_PROPERTY(double firstFrameSourceSeconds MEMBER firstFrameSourceSeconds FINAL)
+    Q_PROPERTY(double lastFrameSourceSeconds MEMBER lastFrameSourceSeconds FINAL)
+public:
+    bool ok = false;
+    QString reason;
+    double applied = 0.0;
+    int limit = 0;
+    double inPoint = 0.0;
+    double outPoint = 0.0;
+    double loopOffset = 0.0;
+    bool looped = false;
+    double start = 0.0;
+    double duration = 0.0;
+    QString id;
+    QString linkId;
+    bool follow = false;
+    QString firstFrameUrl;
+    QString lastFrameUrl;
+    double firstFrameSourceSeconds = 0.0;
+    double lastFrameSourceSeconds = 0.0;
+    bool operator==(const SlipPreview &) const = default;
+};
+
+// The outcome of a slip (commitSlipClip). `limit` is -1 or 1 when the media's start or end stopped it.
+struct SlipOutcome
+{
+    Q_GADGET
+    Q_PROPERTY(bool ok MEMBER ok FINAL)
+    Q_PROPERTY(QString reason MEMBER reason FINAL)
+    Q_PROPERTY(double applied MEMBER applied FINAL)
+    Q_PROPERTY(int limit MEMBER limit FINAL)
+public:
+    bool ok = false;
+    QString reason;
+    double applied = 0.0;
+    int limit = 0;
+    bool operator==(const SlipOutcome &) const = default;
+};

@@ -2372,6 +2372,20 @@ struct PdfClipInspectViewQml
     QML_VALUE_TYPE(pdfClipInspectView)
 };
 
+struct SlipPreviewQml
+{
+    Q_GADGET
+    QML_FOREIGN(SlipPreview)
+    QML_VALUE_TYPE(slipPreview)
+};
+
+struct SlipOutcomeQml
+{
+    Q_GADGET
+    QML_FOREIGN(SlipOutcome)
+    QML_VALUE_TYPE(slipOutcome)
+};
+
 struct TransitionHandlesQml
 {
     Q_GADGET

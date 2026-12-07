@@ -9745,25 +9745,25 @@ void EditorStateTest::previewSlipMatchesCommit()
             buildSlipProject(state, link);
             const QString label = QStringLiteral("link=%1 delta=%2").arg(link).arg(delta);
 
-            const QVariantMap p = state.previewSlipClip(0, 0, delta);
-            QVERIFY2(p.value(QStringLiteral("ok")).toBool(), qPrintable(label));
-            QCOMPARE(p.value(QStringLiteral("follow")).toBool(), link == 1);
-            QCOMPARE(p.value(QStringLiteral("start")).toDouble(), 2.0);
-            QCOMPARE(p.value(QStringLiteral("duration")).toDouble(), 3.0);
+            const SlipPreview p = state.previewSlipClip(0, 0, delta);
+            QVERIFY2(p.ok, qPrintable(label));
+            QCOMPARE(p.follow, link == 1);
+            QCOMPARE(p.start, 2.0);
+            QCOMPARE(p.duration, 3.0);
             // A preview changes nothing.
             QCOMPARE(state.project()->tracks().at(0).clips.at(0).srcIn, drift::secondsToUs(3.0));
 
             const int steps = state.undoHistory().size();
-            const QVariantMap r = state.commitSlipClip(0, 0, delta);
-            QVERIFY2(r.value(QStringLiteral("ok")).toBool(), qPrintable(label));
+            const SlipOutcome r = state.commitSlipClip(0, 0, delta);
+            QVERIFY2(r.ok, qPrintable(label));
             const drift::Clip &after = state.project()->tracks().at(0).clips.at(0);
-            QCOMPARE(drift::usToSeconds(after.srcIn), p.value(QStringLiteral("inPoint")).toDouble());
-            QCOMPARE(drift::usToSeconds(after.srcOut), p.value(QStringLiteral("outPoint")).toDouble());
-            QCOMPARE(r.value(QStringLiteral("applied")).toDouble(), p.value(QStringLiteral("applied")).toDouble());
-            QCOMPARE(r.value(QStringLiteral("limit")).toInt(), p.value(QStringLiteral("limit")).toInt());
+            QCOMPARE(drift::usToSeconds(after.srcIn), p.inPoint);
+            QCOMPARE(drift::usToSeconds(after.srcOut), p.outPoint);
+            QCOMPARE(r.applied, p.applied);
+            QCOMPARE(r.limit, p.limit);
             QCOMPARE(after.timelineStart, drift::secondsToUs(2.0));
             QCOMPARE(after.timelineDuration, drift::secondsToUs(3.0));
-            const bool moved = p.value(QStringLiteral("applied")).toDouble() != 0.0;
+            const bool moved = p.applied != 0.0;
             QCOMPARE(state.undoHistory().size(), steps + (moved ? 1 : 0));
             if (link != 0) {
                 const drift::Clip &audio = state.project()->tracks().at(1).clips.at(0);
@@ -9828,12 +9828,12 @@ void EditorStateTest::previewSlipRefusesWhatSlipRefuses()
         text.type = drift::ClipType::Text;
         text.timelineDuration = drift::secondsToUs(2.0);
         state.project()->tracks()[0].clips.append(text);
-        const QVariantMap p = state.previewSlipClip(0, 0, 1.0);
-        QVERIFY(!p.value(QStringLiteral("ok")).toBool());
-        QCOMPARE(p.value(QStringLiteral("reason")).toString(), QStringLiteral("no_media"));
+        const SlipPreview p = state.previewSlipClip(0, 0, 1.0);
+        QVERIFY(!p.ok);
+        QCOMPARE(p.reason, QStringLiteral("no_media"));
         const int steps = state.undoHistory().size();
-        const QVariantMap r = state.commitSlipClip(0, 0, 1.0);
-        QVERIFY(!r.value(QStringLiteral("ok")).toBool());
+        const SlipOutcome r = state.commitSlipClip(0, 0, 1.0);
+        QVERIFY(!r.ok);
         QCOMPARE(state.lastMessage(), QStringLiteral("Only video, audio and composite clips can be slipped"));
         QCOMPARE(state.undoHistory().size(), steps);
     }
@@ -9842,9 +9842,9 @@ void EditorStateTest::previewSlipRefusesWhatSlipRefuses()
         AppController state(&library);
         buildSlipProject(state);
         state.project()->tracks()[0].locked = true;
-        const QVariantMap p = state.previewSlipClip(0, 0, 1.0);
-        QVERIFY(!p.value(QStringLiteral("ok")).toBool());
-        QCOMPARE(p.value(QStringLiteral("reason")).toString(), QStringLiteral("locked"));
+        const SlipPreview p = state.previewSlipClip(0, 0, 1.0);
+        QVERIFY(!p.ok);
+        QCOMPARE(p.reason, QStringLiteral("locked"));
         const int steps = state.undoHistory().size();
         state.commitSlipClip(0, 0, 1.0);
         QCOMPARE(state.lastMessage(), QStringLiteral("Track is locked"));
@@ -9856,9 +9856,9 @@ void EditorStateTest::previewSlipRefusesWhatSlipRefuses()
         AssetLibrary library;
         AppController state(&library);
         buildSlipProject(state);
-        const QVariantMap r = state.commitSlipClip(0, 0, 100.0);
-        QVERIFY(r.value(QStringLiteral("ok")).toBool());
-        QCOMPARE(r.value(QStringLiteral("limit")).toInt(), 1);
+        const SlipOutcome r = state.commitSlipClip(0, 0, 100.0);
+        QVERIFY(r.ok);
+        QCOMPARE(r.limit, 1);
         QCOMPARE(state.lastMessage(), QStringLiteral("Reached the end of the media"));
     }
 }
@@ -9871,10 +9871,10 @@ void EditorStateTest::previewSlipFrameUrls()
     buildSlipProject(state, 1);
     state.project()->setFps(30);
 
-    QVariantMap p = state.previewSlipClip(0, 0, 1.0);
-    QVERIFY(p.value(QStringLiteral("ok")).toBool());
-    const QString first = p.value(QStringLiteral("firstFrameUrl")).toString();
-    const QString last = p.value(QStringLiteral("lastFrameUrl")).toString();
+    SlipPreview p = state.previewSlipClip(0, 0, 1.0);
+    QVERIFY(p.ok);
+    const QString first = p.firstFrameUrl;
+    const QString last = p.lastFrameUrl;
     QVERIFY(first.startsWith(scheme));
     QVERIFY(last.startsWith(scheme));
     drift::SlipFrameRequest req;
@@ -9887,17 +9887,17 @@ void EditorStateTest::previewSlipFrameUrls()
     // Reversed, the clip starts on the source's later end.
     state.project()->tracks()[0].clips[0].reverse = true;
     p = state.previewSlipClip(0, 0, 1.0);
-    QVERIFY(drift::parseSlipFrameId(p.value(QStringLiteral("firstFrameUrl")).toString().mid(scheme.size()), &req));
+    QVERIFY(drift::parseSlipFrameId(p.firstFrameUrl.mid(scheme.size()), &req));
     QVERIFY(qAbs(req.sourceUs - drift::secondsToUs(7.0)) <= drift::secondsToUs(1.0 / 30.0) + 1);
     // The captions name the source time of the frame each url shows: later media first.
-    QVERIFY(qAbs(p.value(QStringLiteral("firstFrameSourceSeconds")).toDouble() - 7.0) <= 1.0 / 30.0 + 1e-6);
-    QVERIFY(qAbs(p.value(QStringLiteral("lastFrameSourceSeconds")).toDouble() - 4.0) <= 1.0 / 30.0 + 1e-6);
+    QVERIFY(qAbs(p.firstFrameSourceSeconds - 7.0) <= 1.0 / 30.0 + 1e-6);
+    QVERIFY(qAbs(p.lastFrameSourceSeconds - 4.0) <= 1.0 / 30.0 + 1e-6);
 
     // The clip's crop and straighten angle ride along.
     state.project()->tracks()[0].clips[0].sourceFrame = QRectF(0.25, 0.1, 0.5, 0.8);
     state.project()->tracks()[0].clips[0].sourceFrameAngle = 3.5;
     p = state.previewSlipClip(0, 0, 1.0);
-    QVERIFY(drift::parseSlipFrameId(p.value(QStringLiteral("firstFrameUrl")).toString().mid(scheme.size()), &req));
+    QVERIFY(drift::parseSlipFrameId(p.firstFrameUrl.mid(scheme.size()), &req));
     QCOMPARE(req.frame, QRectF(0.25, 0.1, 0.5, 0.8));
     QCOMPARE(req.angle, 3.5);
     state.project()->tracks()[0].clips[0].sourceFrame = QRectF(0, 0, 1, 1);
@@ -9905,16 +9905,16 @@ void EditorStateTest::previewSlipFrameUrls()
 
     // Audio has no picture.
     p = state.previewSlipClip(1, 0, 1.0);
-    QVERIFY(p.value(QStringLiteral("ok")).toBool());
-    QVERIFY(p.value(QStringLiteral("firstFrameUrl")).toString().isEmpty());
-    QVERIFY(p.value(QStringLiteral("lastFrameUrl")).toString().isEmpty());
+    QVERIFY(p.ok);
+    QVERIFY(p.firstFrameUrl.isEmpty());
+    QVERIFY(p.lastFrameUrl.isEmpty());
 
     // So does a composite (it has no path).
     state.project()->tracks()[0].clips[0].type = drift::ClipType::Composite;
     state.project()->tracks()[0].clips[0].path.clear();
     p = state.previewSlipClip(0, 0, 0.0);
-    QVERIFY(p.value(QStringLiteral("ok")).toBool());
-    QVERIFY(p.value(QStringLiteral("firstFrameUrl")).toString().isEmpty());
+    QVERIFY(p.ok);
+    QVERIFY(p.firstFrameUrl.isEmpty());
 }
 
 void EditorStateTest::slipFrameIdRoundTrips()

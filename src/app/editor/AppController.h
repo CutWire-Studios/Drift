@@ -1224,11 +1224,8 @@ public:
     Q_INVOKABLE TrimPreview previewTrimLeft(int trackIndex, int clipIndex, double newStart, bool snap = true) const;
     Q_INVOKABLE TrimPreview previewTrimRight(int trackIndex, int clipIndex, double newEnd, bool snap = true) const;
     // Slip preview for the timeline gesture. sourceDeltaSeconds is source time, + = later in the
-    // media (slipClip's meaning). Changes nothing. Returns
-    // { ok, reason, applied, limit, inPoint, outPoint, loopOffset, start, duration, id, linkId,
-    //   follow, firstFrameUrl, lastFrameUrl, firstFrameSourceSeconds, lastFrameSourceSeconds }
-    // (seconds; urls empty for audio and composite clips).
-    Q_INVOKABLE QVariantMap previewSlipClip(int trackIndex, int clipIndex, double sourceDeltaSeconds) const;
+    // media (slipClip's meaning). Changes nothing.
+    Q_INVOKABLE SlipPreview previewSlipClip(int trackIndex, int clipIndex, double sourceDeltaSeconds) const;
     // The slip tool's drag: dxSeconds is how far the pointer moved along the timeline (+ = right).
     // The media slides with the pointer, as in Premiere and Resolve: dragging right shows earlier
     // media (later for a reversed clip). Rounded to whole project frames of timeline time, then
@@ -1236,8 +1233,7 @@ public:
     // (srcOut-srcIn)/timelineDuration otherwise, so ramps use their average).
     Q_INVOKABLE double slipDeltaForDrag(int trackIndex, int clipIndex, double dxSeconds) const;
     // The release: slipClip, plus a status message when refused or stopped at a media end.
-    // Returns { ok, reason, applied, limit }.
-    Q_INVOKABLE QVariantMap commitSlipClip(int trackIndex, int clipIndex, double sourceDeltaSeconds);
+    Q_INVOKABLE SlipOutcome commitSlipClip(int trackIndex, int clipIndex, double sourceDeltaSeconds);
 
     // Opens and closes a trim drag. Scoping the gesture lets a repeated pointer position be
     // rejected before any work is done, and lets the caller find out whether the edge ever

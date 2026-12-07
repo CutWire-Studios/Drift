@@ -21,7 +21,8 @@ Item {
     property real duration: 0
     property real lastPx: NaN
     property real lastDelta: 0
-    property var preview: null
+    property slipPreview preview
+    property bool hasPreview: false
 
     readonly property real fps: {
         void EditorState.tracksRevision
@@ -52,7 +53,7 @@ Item {
         Haptics.reset()
         lastPx = NaN
         lastDelta = 0
-        preview = null
+        hasPreview = false
         dragStarted = false
         active = true
         ShellBridge.slipDragActive = true
@@ -87,6 +88,7 @@ Item {
         lastDelta = EditorState.slipDeltaForDrag(at[0], at[1], dxPx / panel.pxPerSecond)
         const p = EditorState.previewSlipClip(at[0], at[1], lastDelta)
         preview = p
+        hasPreview = true
         if (!p.ok) {
             renderer.setLivePreview(clipId, false, 0, 0, 0, 0)
             panel.clearTrimFollow()
@@ -114,7 +116,7 @@ Item {
         ShellBridge.slipDragActive = false
         active = false
         dragStarted = false
-        preview = null
+        hasPreview = false
     }
 
     function finish(moved) {
@@ -138,7 +140,7 @@ Item {
 
     readonly property string readout: {
         const p = gesture.preview
-        if (!p)
+        if (!gesture.hasPreview)
             return ""
         if (!p.ok)
             return p.reason === "locked" ? qsTr("Track is locked")
@@ -164,7 +166,7 @@ Item {
     }
 
     Rectangle {
-        visible: gesture.active && gesture.preview !== null
+        visible: gesture.active && gesture.hasPreview
         x: gesture.start * gesture.panel.pxPerSecond + 4
         y: 2
         z: 30

@@ -3102,11 +3102,14 @@ AppController::SlipComputation AppController::computeSlip(int trackIndex, int cl
     return out;
 }
 
-QVariantMap AppController::previewSlipClip(int trackIndex, int clipIndex, double sourceDeltaSeconds) const
+SlipPreview AppController::previewSlipClip(int trackIndex, int clipIndex, double sourceDeltaSeconds) const
 {
     const SlipComputation comp = computeSlip(trackIndex, clipIndex, drift::secondsToUs(sourceDeltaSeconds));
-    if (!comp.ok)
-        return QVariantMap{{QStringLiteral("ok"), false}, {QStringLiteral("reason"), comp.reason}};
+    SlipPreview out;
+    if (!comp.ok) {
+        out.reason = comp.reason;
+        return out;
+    }
     const drift::Clip &c = comp.clip;
     QString firstUrl;
     QString lastUrl;
@@ -3125,26 +3128,24 @@ QVariantMap AppController::previewSlipClip(int trackIndex, int clipIndex, double
         firstSourceUs = c.timelineToSourceUs(c.timelineStart);
         lastSourceUs = c.timelineToSourceUs(qMax(c.timelineStart, c.timelineEnd() - frameUs));
     }
-    return QVariantMap{
-        {QStringLiteral("ok"), true},
-        {QStringLiteral("reason"), QString()},
-        {QStringLiteral("applied"), drift::usToSeconds(comp.appliedUs)},
-        {QStringLiteral("limit"), comp.limit},
-        {QStringLiteral("inPoint"), drift::usToSeconds(c.srcIn)},
-        {QStringLiteral("outPoint"), drift::usToSeconds(c.srcOut)},
-        {QStringLiteral("loopOffset"), drift::usToSeconds(c.loopOffsetUs)},
-        {QStringLiteral("looped"), c.loops()},
-        {QStringLiteral("start"), drift::usToSeconds(c.timelineStart)},
-        {QStringLiteral("duration"), drift::usToSeconds(c.timelineDuration)},
-        {QStringLiteral("id"), c.id},
-        {QStringLiteral("linkId"), c.linkId},
-        {QStringLiteral("follow"), comp.partnersFollow && !c.linkId.isEmpty()},
-        {QStringLiteral("firstFrameUrl"), firstUrl},
-        {QStringLiteral("lastFrameUrl"), lastUrl},
-        // The source time of the frame each url shows (reverse, loops and speed accounted for).
-        {QStringLiteral("firstFrameSourceSeconds"), drift::usToSeconds(firstSourceUs)},
-        {QStringLiteral("lastFrameSourceSeconds"), drift::usToSeconds(lastSourceUs)},
-    };
+    out.ok = true;
+    out.applied = drift::usToSeconds(comp.appliedUs);
+    out.limit = comp.limit;
+    out.inPoint = drift::usToSeconds(c.srcIn);
+    out.outPoint = drift::usToSeconds(c.srcOut);
+    out.loopOffset = drift::usToSeconds(c.loopOffsetUs);
+    out.looped = c.loops();
+    out.start = drift::usToSeconds(c.timelineStart);
+    out.duration = drift::usToSeconds(c.timelineDuration);
+    out.id = c.id;
+    out.linkId = c.linkId;
+    out.follow = comp.partnersFollow && !c.linkId.isEmpty();
+    out.firstFrameUrl = firstUrl;
+    out.lastFrameUrl = lastUrl;
+    // The source time of the frame each url shows (reverse, loops and speed accounted for).
+    out.firstFrameSourceSeconds = drift::usToSeconds(firstSourceUs);
+    out.lastFrameSourceSeconds = drift::usToSeconds(lastSourceUs);
+    return out;
 }
 
 double AppController::slipDeltaForDrag(int trackIndex, int clipIndex, double dxSeconds) const
@@ -3162,7 +3163,7 @@ double AppController::slipDeltaForDrag(int trackIndex, int clipIndex, double dxS
     return delta == 0.0 ? 0.0 : delta;
 }
 
-QVariantMap AppController::commitSlipClip(int trackIndex, int clipIndex, double sourceDeltaSeconds)
+SlipOutcome AppController::commitSlipClip(int trackIndex, int clipIndex, double sourceDeltaSeconds)
 {
     const SlipResult r = slipClip(trackIndex, clipIndex, drift::secondsToUs(sourceDeltaSeconds));
     const bool ok = r.error.isEmpty();
@@ -3174,12 +3175,12 @@ QVariantMap AppController::commitSlipClip(int trackIndex, int clipIndex, double 
     } else if (r.limit != 0) {
         setLastMessage(r.limit < 0 ? tr("Reached the start of the media") : tr("Reached the end of the media"));
     }
-    return QVariantMap{
-        {QStringLiteral("ok"), ok},
-        {QStringLiteral("reason"), r.reason},
-        {QStringLiteral("applied"), drift::usToSeconds(r.appliedUs)},
-        {QStringLiteral("limit"), r.limit},
-    };
+    SlipOutcome out;
+    out.ok = ok;
+    out.reason = r.reason;
+    out.applied = drift::usToSeconds(r.appliedUs);
+    out.limit = r.limit;
+    return out;
 }
 
 AppController::SlipResult AppController::slipClip(int trackIndex, int clipIndex, drift::TimeUs deltaUs)
