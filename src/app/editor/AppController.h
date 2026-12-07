@@ -2047,9 +2047,9 @@ public:
     Q_INVOKABLE void pasteEffectsFromClipboard(int trackIndex, int clipIndex);
 
     Q_INVOKABLE bool canPasteAttributes() const;
-    Q_INVOKABLE QVariantMap clipboardAttributes() const;
+    Q_INVOKABLE ClipboardAttributes clipboardAttributes() const;
     Q_INVOKABLE void requestPasteAttributes();
-    Q_INVOKABLE void pasteAttributes(const QVariantMap &options);
+    Q_INVOKABLE void pasteAttributes(const PasteAttributeOptions &options);
 
     Q_INVOKABLE QList<UserEffectPreset> userEffectPresets() const;
     Q_INVOKABLE QString saveEffectAsPreset(int trackIndex, int clipIndex, int effectIndex,

@@ -2529,3 +2529,19 @@ struct AudioStreamViewQml
     QML_FOREIGN(AudioStreamView)
     QML_VALUE_TYPE(audioStreamView)
 };
+
+struct ClipboardAttributesQml
+{
+    Q_GADGET
+    QML_FOREIGN(ClipboardAttributes)
+    QML_VALUE_TYPE(clipboardAttributes)
+    QML_STRUCTURED_VALUE
+};
+
+struct PasteAttributeOptionsQml
+{
+    Q_GADGET
+    QML_FOREIGN(PasteAttributeOptions)
+    QML_VALUE_TYPE(pasteAttributeOptions)
+    QML_STRUCTURED_VALUE
+};

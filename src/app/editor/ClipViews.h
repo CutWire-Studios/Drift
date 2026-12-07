@@ -143,3 +143,69 @@ public:
     int sampleRate = 0;
     bool operator==(const AudioStreamView &) const = default;
 };
+
+// What the clip on the clipboard carries that Paste Attributes could apply, and how many clips it
+// would go to. Only `hasClip` (false) is set when the clipboard is empty.
+struct ClipboardAttributes
+{
+    Q_GADGET
+    Q_PROPERTY(bool hasClip MEMBER hasClip FINAL)
+    Q_PROPERTY(QString clipName MEMBER clipName FINAL)
+    Q_PROPERTY(bool isVisual MEMBER isVisual FINAL)
+    Q_PROPERTY(bool hasTransform MEMBER hasTransform FINAL)
+    Q_PROPERTY(bool isAudioOrVideo MEMBER isAudioOrVideo FINAL)
+    Q_PROPERTY(bool hasSpeed MEMBER hasSpeed FINAL)
+    Q_PROPERTY(double speed MEMBER speed FINAL)
+    Q_PROPERTY(bool hasSpeedCurve MEMBER hasSpeedCurve FINAL)
+    Q_PROPERTY(bool reverse MEMBER reverse FINAL)
+    Q_PROPERTY(bool hasVolume MEMBER hasVolume FINAL)
+    Q_PROPERTY(bool hasEffects MEMBER hasEffects FINAL)
+    Q_PROPERTY(int effectCount MEMBER effectCount FINAL)
+    Q_PROPERTY(bool hasAudioEffects MEMBER hasAudioEffects FINAL)
+    Q_PROPERTY(int audioEffectCount MEMBER audioEffectCount FINAL)
+    Q_PROPERTY(bool hasTransitions MEMBER hasTransitions FINAL)
+    Q_PROPERTY(int transitionCount MEMBER transitionCount FINAL)
+    Q_PROPERTY(int targetClipCount MEMBER targetClipCount FINAL)
+public:
+    bool hasClip = false;
+    QString clipName;
+    bool isVisual = false;
+    bool hasTransform = false;
+    bool isAudioOrVideo = false;
+    bool hasSpeed = false;
+    double speed = 1.0;
+    bool hasSpeedCurve = false;
+    bool reverse = false;
+    bool hasVolume = false;
+    bool hasEffects = false;
+    int effectCount = 0;
+    bool hasAudioEffects = false;
+    int audioEffectCount = 0;
+    bool hasTransitions = false;
+    int transitionCount = 0;
+    int targetClipCount = 0;
+    bool operator==(const ClipboardAttributes &) const = default;
+};
+
+// Which attributes Paste Attributes applies. `replaceEffects` replaces the targets' effect stacks
+// instead of adding to them.
+struct PasteAttributeOptions
+{
+    Q_GADGET
+    Q_PROPERTY(bool transform MEMBER transform FINAL)
+    Q_PROPERTY(bool speed MEMBER speed FINAL)
+    Q_PROPERTY(bool volume MEMBER volume FINAL)
+    Q_PROPERTY(bool effects MEMBER effects FINAL)
+    Q_PROPERTY(bool audioEffects MEMBER audioEffects FINAL)
+    Q_PROPERTY(bool transitions MEMBER transitions FINAL)
+    Q_PROPERTY(bool replaceEffects MEMBER replaceEffects FINAL)
+public:
+    bool transform = false;
+    bool speed = false;
+    bool volume = false;
+    bool effects = false;
+    bool audioEffects = false;
+    bool transitions = false;
+    bool replaceEffects = false;
+    bool operator==(const PasteAttributeOptions &) const = default;
+};

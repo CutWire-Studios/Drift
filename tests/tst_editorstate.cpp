@@ -17357,9 +17357,9 @@ void EditorStateTest::pasteAttributesToMultipleClips()
     state.copySelection();
     QVERIFY(state.canPasteAttributes());
 
-    QVariantMap summary = state.clipboardAttributes();
-    QCOMPARE(summary.value(QStringLiteral("hasClip")).toBool(), true);
-    QCOMPARE(summary.value(QStringLiteral("hasTransform")).toBool(), true);
+    ClipboardAttributes summary = state.clipboardAttributes();
+    QCOMPARE(summary.hasClip, true);
+    QCOMPARE(summary.hasTransform, true);
 
     // Select target clips 1 and 2
     state.selectClip(track, 1);
@@ -17367,7 +17367,7 @@ void EditorStateTest::pasteAttributesToMultipleClips()
     QCOMPARE(state.selection().size(), 2);
 
     summary = state.clipboardAttributes();
-    QCOMPARE(summary.value(QStringLiteral("targetClipCount")).toInt(), 2);
+    QCOMPARE(summary.targetClipCount, 2);
 
     // Initial check on Target1 and Target2: their flipH is false, blendMode is normal.
     // Copied out by value: pasteAttributes detaches the clip list, so references
@@ -17380,8 +17380,8 @@ void EditorStateTest::pasteAttributesToMultipleClips()
     QCOMPARE(t2Before.blendMode, drift::BlendMode::Normal);
 
     // Paste attributes with transform only
-    QVariantMap options;
-    options.insert(QStringLiteral("transform"), true);
+    PasteAttributeOptions options;
+    options.transform = true;
     state.pasteAttributes(options);
 
     // Verify both Target1 and Target2 received the transform
