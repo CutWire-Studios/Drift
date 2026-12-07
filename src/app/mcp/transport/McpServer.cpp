@@ -202,14 +202,17 @@ bool McpServer::start()
     bool ok = false;
     quint16 port = 0;
     QEventLoop loop;
+    // `loop` is the context, not `this`: a queued call posted just before the timeout still runs
+    // after disconnect() (Qt only checks the connection when posting), and would write into this
+    // returned frame. ~QObject drops the loop's posted events, so the stale call dies with it.
     QMetaObject::Connection listeningConn = QObject::connect(
-        m_http, &McpHttp::listening, this, [&](quint16 p) {
+        m_http, &McpHttp::listening, &loop, [&](quint16 p) {
             ok = true;
             port = p;
             loop.quit();
         });
     QMetaObject::Connection failedConn = QObject::connect(
-        m_http, &McpHttp::failed, this, [&](const QString &error) {
+        m_http, &McpHttp::failed, &loop, [&](const QString &error) {
             m_error = error;
             loop.quit();
         });
