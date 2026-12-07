@@ -2483,8 +2483,8 @@ QJsonObject McpController::performance() const
     for (const PerformanceKnob &knob : performanceKnobs())
         settings.insert(QLatin1String(knob.key), (prefs->*knob.get)());
     QJsonArray decodeModes;
-    for (const QVariant &mode : playback.decodeModes())
-        decodeModes.append(mode.toMap().value(QStringLiteral("id")).toString());
+    for (const drift::DecodeModeOption &mode : playback.decodeModes())
+        decodeModes.append(mode.id);
     return ok({{QStringLiteral("settings"), settings},
                // What the automatic (0) frame cache resolves to on this machine.
                {QStringLiteral("frame_cache_budget_mib"),

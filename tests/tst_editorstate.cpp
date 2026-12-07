@@ -5906,18 +5906,17 @@ void EditorStateTest::decodeModePickerListsOnlyWorkingBackends()
     AppController state(&library);
     PlaybackEngine *playback = state.playback();
 
-    const QVariantList modes = playback->decodeModes();
+    const QList<drift::DecodeModeOption> modes = playback->decodeModes();
     QVERIFY(modes.size() >= 2);
-    QCOMPARE(modes.at(0).toMap().value(QStringLiteral("id")).toString(), QStringLiteral("auto"));
-    QCOMPARE(modes.at(1).toMap().value(QStringLiteral("id")).toString(), QStringLiteral("software"));
+    QCOMPARE(modes.at(0).id, QStringLiteral("auto"));
+    QCOMPARE(modes.at(1).id, QStringLiteral("software"));
 
     QStringList hardwareIds;
     for (qsizetype i = 2; i < modes.size(); ++i) {
-        const QVariantMap row = modes.at(i).toMap();
-        const QString id = row.value(QStringLiteral("id")).toString();
-        QVERIFY(id.startsWith(QStringLiteral("hw:")));
-        QVERIFY(!row.value(QStringLiteral("label")).toString().isEmpty());
-        hardwareIds.append(id);
+        const drift::DecodeModeOption &row = modes.at(i);
+        QVERIFY(row.id.startsWith(QStringLiteral("hw:")));
+        QVERIFY(!row.label.isEmpty());
+        hardwareIds.append(row.id);
     }
     QCOMPARE(hardwareIds.size(), drift::hwaccel::availableDecodeBackends().size());
 
@@ -5953,20 +5952,18 @@ void EditorStateTest::decodeModePickerMarksOffGpuBackends()
     AppController state(&library);
     PlaybackEngine *playback = state.playback();
 
-    const QVariantList modes = playback->decodeModes();
+    const QList<drift::DecodeModeOption> modes = playback->decodeModes();
     QVERIFY(modes.size() >= 2);
     // Auto and Software decode wherever they land; neither can be on the wrong GPU.
-    QVERIFY(!modes.at(0).toMap().value(QStringLiteral("warn")).toBool());
-    QVERIFY(!modes.at(1).toMap().value(QStringLiteral("warn")).toBool());
+    QVERIFY(!modes.at(0).warn);
+    QVERIFY(!modes.at(1).warn);
 
     for (qsizetype i = 2; i < modes.size(); ++i) {
-        const QVariantMap row = modes.at(i).toMap();
-        const bool warn = row.value(QStringLiteral("warn")).toBool();
-        const QString note = row.value(QStringLiteral("note")).toString();
+        const drift::DecodeModeOption &row = modes.at(i);
         // NVDEC is the one backend bound to a vendor, so on an Intel renderer it is the one
         // that must warn — and every warning has to come with something to show the user.
-        QCOMPARE(warn, row.value(QStringLiteral("id")).toString() == QStringLiteral("hw:nvdec"));
-        QCOMPARE(note.isEmpty(), !warn);
+        QCOMPARE(row.warn, row.id == QStringLiteral("hw:nvdec"));
+        QCOMPARE(row.note.isEmpty(), !row.warn);
     }
 }
 

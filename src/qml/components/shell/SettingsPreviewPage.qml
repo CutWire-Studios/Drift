@@ -164,7 +164,7 @@ SettingsPage {
                 id: decodeCombo
                 width: Theme.c.settingsRow.controlWidth
                 textRole: "label"
-                readonly property var modes: EditorState.playback.decodeModes
+                readonly property list<decodeModeOption> modes: EditorState.playback.decodeModes
                 readonly property var values: modes.map(function (m) { return m.id })
                 model: modes
                 currentIndex: Math.max(0, values.indexOf(EditorState.playback.decodeMode))
