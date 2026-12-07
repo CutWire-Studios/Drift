@@ -346,6 +346,7 @@ private slots:
     void clipDetail();
     void tracks();
     void effectStack();
+    void effectParamRows();
     void effectCatalog();
     void transitions();
     void bookmarks();
@@ -476,6 +477,50 @@ void McpGoldenTest::effectStack()
     expectGolden(QStringLiteral("effect_stack_host"),
                  QJsonObject{{QStringLiteral("effects"), host.value(QStringLiteral("effects"))},
                              {QStringLiteral("audioEffects"), host.value(QStringLiteral("audioEffects"))}});
+}
+
+// Effect rows with a parameter of every kind the inspector switches on (vec2 wheel, curve, look,
+// enum, hue, colour with alpha and swatches, clip, file, a keyed float) and an audio effect row.
+// Built on a fixture of its own so the shared project stays as the other goldens expect it.
+void McpGoldenTest::effectParamRows()
+{
+    GoldenFixture fixture;
+    const QString error = fixture.build();
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    drift::mcp::McpDispatcher &d = fixture.dispatcher;
+    const QString clip = fixture.clipId(QStringLiteral("video-next"));
+    const auto apply = [&d](const QString &op, const QJsonObject &args) {
+        const QJsonObject reply = d.applyOne(op, args);
+        QVERIFY2(reply.value(QStringLiteral("ok")).toBool(true) && !reply.contains(QStringLiteral("error")),
+                 qPrintable(op + QStringLiteral(": ") + dump(reply)));
+    };
+    for (const char *effect : {"color.grade", "key.chroma", "builtin.effects.privacy_blur", "stylize.outline",
+                               "depth.occlude", "face_props"})
+        apply(QStringLiteral("add_effect"), {{QStringLiteral("clip"), clip}, {QStringLiteral("effect"), QString::fromLatin1(effect)}});
+    apply(QStringLiteral("set_effect_param"), {{QStringLiteral("clip"), clip}, {QStringLiteral("index"), 5},
+                                               {QStringLiteral("key"), QStringLiteral("model")},
+                                               {QStringLiteral("value"), QStringLiteral("/drift-golden/media/prop.glb")}});
+    apply(QStringLiteral("set_keyframe"), {{QStringLiteral("clip"), clip}, {QStringLiteral("prop"), QStringLiteral("fx.0.exposure")},
+                                           {QStringLiteral("at"), 5.5}, {QStringLiteral("value"), 1.0}});
+    apply(QStringLiteral("set_keyframe"), {{QStringLiteral("clip"), clip}, {QStringLiteral("prop"), QStringLiteral("fx.0.exposure")},
+                                           {QStringLiteral("at"), 6.0}, {QStringLiteral("value"), -1.0}});
+    apply(QStringLiteral("add_audio_effect"), {{QStringLiteral("clip"), fixture.clipId(QStringLiteral("audio"))},
+                                               {QStringLiteral("effect"), QStringLiteral("space.autopan")}});
+
+    const auto row = [&d](const QString &id) {
+        const QJsonObject reply = d.inspect({{QStringLiteral("clip"), id}, {QStringLiteral("verbose"), true}});
+        return reply.value(QStringLiteral("tracks")).toArray().at(0).toObject().value(QStringLiteral("items")).toArray().at(0).toObject();
+    };
+    expectGolden(QStringLiteral("effect_param_rows"), row(clip).value(QStringLiteral("effects")));
+    // The audio row's thumbnail is the package's absolute path on this machine.
+    QJsonArray audio = row(fixture.clipId(QStringLiteral("audio"))).value(QStringLiteral("audioEffects")).toArray();
+    for (qsizetype i = 0; i < audio.size(); ++i) {
+        QJsonObject effect = audio.at(i).toObject();
+        QVERIFY(effect.contains(QStringLiteral("thumbnailPath")));
+        effect.remove(QStringLiteral("thumbnailPath"));
+        audio[i] = effect;
+    }
+    expectGolden(QStringLiteral("audio_effect_param_rows"), audio);
 }
 
 void McpGoldenTest::effectCatalog()
