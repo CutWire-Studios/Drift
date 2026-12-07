@@ -1556,7 +1556,7 @@ public:
     Q_INVOKABLE QStringList systemFontFamilies() const;
     Q_INVOKABLE QStringList userFonts() const;
     // {min, max, default} of the family's wght axis, or an empty map for a static family.
-    Q_INVOKABLE QVariantMap fontVariableWeight(const QString &family) const;
+    Q_INVOKABLE drift::FontVariableWeight fontVariableWeight(const QString &family) const;
     // The families the file provides (empty on failure, with a toast).
     Q_INVOKABLE QStringList importFontFile(const QUrl &fileUrl);
     Q_INVOKABLE bool removeUserFont(const QString &family);

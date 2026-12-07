@@ -252,14 +252,11 @@ Item {
                 }
                 NumberRow { label: qsTr("Size"); from: 8; to: 800; unit: "px"; value: root.values.pixelSize || 64; onPicked: v => root.set("pixelSize", v) }
                 NumberRow {
-                    readonly property var axis: {
-                        const info = EditorState.fontVariableWeight(root.values.fontFamily || "")
-                        return info && info.min !== undefined ? info : null
-                    }
+                    readonly property fontVariableWeight axis: EditorState.fontVariableWeight(root.values.fontFamily || "")
                     label: qsTr("Weight")
-                    from: axis ? axis.min : 100
-                    to: axis ? axis.max : 900
-                    step: axis ? 1 : 100
+                    from: axis.variable ? axis.min : 100
+                    to: axis.variable ? axis.max : 900
+                    step: axis.variable ? 1 : 100
                     value: root.values.fontWeight || 700
                     onPicked: v => root.set("fontWeight", v)
                 }

@@ -163,6 +163,22 @@ public:
     bool operator==(const FontCategoryView &) const = default;
 };
 
+// The wght axis of a variable-weight family; `variable` is false for a static one.
+struct FontVariableWeight
+{
+    Q_GADGET
+    Q_PROPERTY(bool variable MEMBER variable FINAL)
+    Q_PROPERTY(int min MEMBER min FINAL)
+    Q_PROPERTY(int max MEMBER max FINAL)
+    Q_PROPERTY(int defaultWeight MEMBER defaultWeight FINAL)
+public:
+    bool variable = false;
+    int min = 0;
+    int max = 0;
+    int defaultWeight = 0;
+    bool operator==(const FontVariableWeight &) const = default;
+};
+
 struct FontFamilyView
 {
     Q_GADGET
@@ -173,7 +189,7 @@ struct FontFamilyView
     Q_PROPERTY(QString categoryLabel MEMBER categoryLabel FINAL)
     Q_PROPERTY(QList<int> weights MEMBER weights FINAL)
     Q_PROPERTY(bool hasItalic MEMBER hasItalic FINAL)
-    Q_PROPERTY(QVariantMap variableWeight MEMBER variableWeight FINAL)
+    Q_PROPERTY(drift::FontVariableWeight variableWeight MEMBER variableWeight FINAL)
 public:
     QString id;
     QString family;
@@ -182,8 +198,7 @@ public:
     QString categoryLabel;
     QList<int> weights;
     bool hasItalic = false;
-    // {min, max, default} of a variable-weight family; empty for a static one.
-    QVariantMap variableWeight;
+    FontVariableWeight variableWeight;
     bool operator==(const FontFamilyView &) const = default;
 };
 

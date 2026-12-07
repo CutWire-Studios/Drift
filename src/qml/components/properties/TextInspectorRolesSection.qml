@@ -140,14 +140,14 @@ CollapsibleSection {
             spacing: 4
             RoleLabel { text: qsTr("Weight") }
             Row {
-                visible: !!inspector.variableWeight
+                visible: inspector.variableWeight.variable
                 width: parent.width
                 spacing: 4
                 ThemedNumberField {
                     id: roleWeightField
                     width: parent.width - (resetWeight.visible ? resetWeight.width + parent.spacing : 0)
-                    from: inspector.variableWeight ? inspector.variableWeight.min : 1
-                    to: inspector.variableWeight ? inspector.variableWeight.max : 1000
+                    from: inspector.variableWeight.variable ? inspector.variableWeight.min : 1
+                    to: inspector.variableWeight.variable ? inspector.variableWeight.max : 1000
                     step: 1
                     onEdited: v => root.setRole({ "weight": Math.round(v) })
                     Binding on value {
@@ -167,11 +167,11 @@ CollapsibleSection {
                 }
             }
             ThemedSlider {
-                visible: !!inspector.variableWeight
+                visible: inspector.variableWeight.variable
                 id: roleWeightSlider
                 width: parent.width
-                from: inspector.variableWeight ? inspector.variableWeight.min : 1
-                to: inspector.variableWeight ? inspector.variableWeight.max : 1000
+                from: inspector.variableWeight.variable ? inspector.variableWeight.min : 1
+                to: inspector.variableWeight.variable ? inspector.variableWeight.max : 1000
                 stepSize: 1
                 valueFormatter: function (v) { return String(Math.round(v)) }
                 Binding on value {
@@ -181,7 +181,7 @@ CollapsibleSection {
                 onMoved: root.setRole({ "weight": Math.round(value) })
             }
             ThemedComboBox {
-                visible: !inspector.variableWeight
+                visible: !inspector.variableWeight.variable
                 width: parent.width
                 model: [qsTr("Same as text")].concat(inspector.availableWeights.map(
                                                         w => inspector.weightLabels[w] || String(w)))

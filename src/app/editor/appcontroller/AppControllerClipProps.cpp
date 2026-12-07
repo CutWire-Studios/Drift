@@ -1754,16 +1754,12 @@ QStringList AppController::userFonts() const
     return ::userFontFamilies();
 }
 
-QVariantMap AppController::fontVariableWeight(const QString &family) const
+drift::FontVariableWeight AppController::fontVariableWeight(const QString &family) const
 {
     const FontWeightRange range = fontWeightRange(family);
     if (!range.variable)
         return {};
-    return QVariantMap{
-        {QStringLiteral("min"), range.min},
-        {QStringLiteral("max"), range.max},
-        {QStringLiteral("default"), range.def},
-    };
+    return {true, range.min, range.max, range.def};
 }
 
 QStringList AppController::importFontFile(const QUrl &fileUrl)

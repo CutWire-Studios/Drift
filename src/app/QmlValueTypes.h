@@ -821,6 +821,13 @@ struct ShadingLayerViewQml
     QML_STRUCTURED_VALUE
 };
 
+struct FontVariableWeightQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::FontVariableWeight)
+    QML_VALUE_TYPE(fontVariableWeight)
+};
+
 struct TextRoleUnderlineViewQml
 {
     Q_GADGET
