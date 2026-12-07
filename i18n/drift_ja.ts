@@ -627,6 +627,10 @@
         <translation>テキストを編集</translation>
     </message>
     <message>
+        <source>Captions</source>
+        <translation type="unfinished">キャプション</translation>
+    </message>
+    <message>
         <source>Text style</source>
         <translation>テキストスタイル</translation>
     </message>
@@ -962,6 +966,10 @@
     <message>
         <source>Subtitles</source>
         <translation>字幕</translation>
+    </message>
+    <message>
+        <source>Captions</source>
+        <translation type="unfinished">キャプション</translation>
     </message>
     <message>
         <source>Details</source>
@@ -1305,6 +1313,20 @@
     <message>
         <source>Export finished.</source>
         <translation>エクスポートが完了しました。</translation>
+    </message>
+    <message>
+        <source>This project uses a font that isn&apos;t installed: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>This project uses %n font(s) that aren&apos;t installed</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation type="unfinished">詳細</translation>
     </message>
     <message>
         <source>Couldn&apos;t create the shareable copy: %1</source>
@@ -2407,6 +2429,10 @@
         <translation>エフェクトプリセットを保存</translation>
     </message>
     <message>
+        <source>Save as title template</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Convert to subtitle?</source>
         <translation>字幕に変換しますか?</translation>
     </message>
@@ -2449,6 +2475,10 @@
     <message>
         <source>Bookmark</source>
         <translation>ブックマーク</translation>
+    </message>
+    <message>
+        <source>My lower third</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>My look</source>
@@ -3184,6 +3214,22 @@
     <message>
         <source>Find in cues</source>
         <translation>キュー内で検索</translation>
+    </message>
+    <message>
+        <source>Add a line after the selected cue</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Merge the selected cue with the next</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Split the selected cue at the playhead word</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Toggle a line break at the playhead word</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Stop shuttle</source>
@@ -4454,6 +4500,10 @@
         <translation>長さを更新しました</translation>
     </message>
     <message>
+        <source>Word styles updated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Text updated</source>
         <translation>テキストを更新しました</translation>
     </message>
@@ -4564,6 +4614,10 @@
     <message>
         <source>Blend mode updated</source>
         <translation>ブレンドモードを更新しました</translation>
+    </message>
+    <message>
+        <source>Preserve pitch changed</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Clip speed updated</source>
@@ -5398,6 +5452,14 @@
         <translation>エフェクトを追加しました</translation>
     </message>
     <message>
+        <source>This style uses “%1”, which isn’t installed — it won’t show. Open Extras to install it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This style uses %1 effects that aren’t installed — they won’t show. Open Extras to install them.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Apply effect template</source>
         <translation>エフェクトテンプレートを適用</translation>
     </message>
@@ -5756,6 +5818,14 @@
         <translation>ワークエリアをクリアしました</translation>
     </message>
     <message>
+        <source>Set work area</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Work area set</source>
+        <translation type="unfinished">ワークエリアを設定しました</translation>
+    </message>
+    <message>
         <source>Add bookmark</source>
         <translation>ブックマークを追加</translation>
     </message>
@@ -6010,6 +6080,10 @@
     <message>
         <source>Imported</source>
         <translation>インポート済み</translation>
+    </message>
+    <message>
+        <source>Shader</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Apply text look</source>
@@ -6312,6 +6386,26 @@
         <translation>%1 を挿入</translation>
     </message>
     <message>
+        <source>A template needs a name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No folder to save templates in</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select text or shape clips to save as a template</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not write %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Saved template %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Slip tool</source>
         <translation type="unfinished"></translation>
     </message>
@@ -6326,6 +6420,18 @@
     <message>
         <source>Reached the end of the media</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Duration</source>
+        <translation type="unfinished">長さ</translation>
+    </message>
+    <message>
+        <source>Period</source>
+        <translation type="unfinished">周期</translation>
+    </message>
+    <message>
+        <source>Ease</source>
+        <translation type="unfinished">イーズ</translation>
     </message>
 </context>
 <context>
@@ -6655,6 +6761,10 @@
         <translation>字幕</translation>
     </message>
     <message>
+        <source>Captions</source>
+        <translation type="unfinished">キャプション</translation>
+    </message>
+    <message>
         <source>Speech</source>
         <translation>スピーチ</translation>
     </message>
@@ -6705,6 +6815,10 @@
     <message>
         <source>Generate captions from speech, or import a subtitle file.</source>
         <translation>音声からキャプションを生成するか、字幕ファイルをインポートします。</translation>
+    </message>
+    <message>
+        <source>Animated caption styles for the selected subtitle clip.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Turn text into a voiceover, or clone a voice.</source>
@@ -8222,6 +8336,23 @@
     </message>
 </context>
 <context>
+    <name>AutoZoomSection</name>
+    <message>
+        <source>This recording knows where the pointer went. Zooming to it makes a full screen readable.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Zoom to clicks</source>
+        <translation type="unfinished">クリックにズーム</translation>
+    </message>
+    <message numerus="yes">
+        <source>Added %n zoom keyframe(s). Shape them in the keyframe graph.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>AutoZoomSection_Preview</name>
     <message>
         <source>Bound to the selection</source>
@@ -8465,6 +8596,29 @@
     <message>
         <source>Start on the first downbeat and keep every cut on the music&apos;s strong beats</source>
         <translation>最初のダウンビートから開始し、すべてのカットを音楽の強拍に合わせます</translation>
+    </message>
+</context>
+<context>
+    <name>BinAssetPicker</name>
+    <message>
+        <source>Import Media</source>
+        <translation type="unfinished">メディアをインポート</translation>
+    </message>
+    <message>
+        <source>Media in the project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Missing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No video or image in the bin yet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Import file…</source>
+        <translation type="unfinished">ファイルをインポート…</translation>
     </message>
 </context>
 <context>
@@ -8767,6 +8921,278 @@
     <message>
         <source>Camera position</source>
         <translation>カメラ位置</translation>
+    </message>
+</context>
+<context>
+    <name>CaptionCustomizePanel</name>
+    <message>
+        <source>As transcribed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Page</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Words build up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>One word at a time</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Karaoke line</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>As typed</source>
+        <translation type="unfinished">入力どおり</translation>
+    </message>
+    <message>
+        <source>UPPERCASE</source>
+        <translation type="unfinished">大文字</translation>
+    </message>
+    <message>
+        <source>lowercase</source>
+        <translation type="unfinished">小文字</translation>
+    </message>
+    <message>
+        <source>Title Case</source>
+        <translation type="unfinished">タイトルケース</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation type="unfinished">オフ</translation>
+    </message>
+    <message>
+        <source>Above the line</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Inline</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation type="unfinished">なし</translation>
+    </message>
+    <message>
+        <source>Back to styles</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Customize %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save as style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save caption style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Colours</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation type="unfinished">テキスト</translation>
+    </message>
+    <message>
+        <source>Active word</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Active word background</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Background</source>
+        <translation type="unfinished">背景</translation>
+    </message>
+    <message>
+        <source>Emphasis 1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Emphasis 2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Emphasis 3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Words and lines</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paging</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Words per line</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lines per page</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Max characters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Letter case</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hide punctuation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Font</source>
+        <translation type="unfinished">フォント</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation type="unfinished">サイズ</translation>
+    </message>
+    <message>
+        <source>Weight</source>
+        <translation type="unfinished">太さ</translation>
+    </message>
+    <message>
+        <source>Animation</source>
+        <translation type="unfinished">アニメーション</translation>
+    </message>
+    <message>
+        <source>Entrance</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Emphasis and emoji</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Emoji</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Automatic emphasis</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Re-run emphasis</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Emphasis updated. Words you set by hand were kept.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Position</source>
+        <translation type="unfinished">位置</translation>
+    </message>
+    <message>
+        <source>Place captions vertically</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation type="unfinished">高さ</translation>
+    </message>
+    <message>
+        <source>Style saved under Mine.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CaptionStyleCell</name>
+    <message>
+        <source>No style</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CaptionStyleController</name>
+    <message>
+        <source>All</source>
+        <translation type="unfinished">すべて</translation>
+    </message>
+    <message>
+        <source>Trending</source>
+        <translation type="unfinished">トレンド</translation>
+    </message>
+    <message>
+        <source>Word pop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Karaoke</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Box / Pill</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Minimal</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Emoji</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cinematic</source>
+        <translation type="unfinished">シネマティック</translation>
+    </message>
+    <message>
+        <source>Mine</source>
+        <translation type="unfinished">マイアイテム</translation>
+    </message>
+    <message>
+        <source>Addons</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set caption style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Emphasise captions</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Customize captions</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CaptionStyleGallery</name>
+    <message>
+        <source>No style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Custom</source>
+        <translation type="unfinished">カスタム</translation>
+    </message>
+    <message>
+        <source>Customize</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No subtitle clip selected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select a subtitle clip, or generate captions from a clip&apos;s audio, to pick a style.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -9824,10 +10250,6 @@
     <message>
         <source>Copied to clipboard</source>
         <translation>クリップボードにコピーしました</translation>
-    </message>
-    <message>
-        <source>Unavailable</source>
-        <translation>利用不可</translation>
     </message>
     <message>
         <source>Playback</source>
@@ -11167,6 +11589,10 @@
     <message>
         <source>Background</source>
         <translation>背景</translation>
+    </message>
+    <message>
+        <source>Text &amp; Titles</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Other</source>
@@ -12980,6 +13406,14 @@
         <translation>システムフォント</translation>
     </message>
     <message>
+        <source>Favourites</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Recent</source>
+        <translation type="unfinished">最近使用</translation>
+    </message>
+    <message>
         <source>Search fonts</source>
         <translation>フォントを検索</translation>
     </message>
@@ -12993,6 +13427,14 @@
 </context>
 <context>
     <name>FontPickerFamilyRow</name>
+    <message>
+        <source>Remove from favourites</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add to favourites</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message>
         <source>Remove font</source>
         <translation>フォントを削除</translation>
@@ -15939,6 +16381,20 @@
     <message>
         <source>Review captions</source>
         <translation>キャプションを確認</translation>
+    </message>
+    <message>
+        <source>This project uses a font that isn&apos;t installed: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>This project uses %n font(s) that aren&apos;t installed</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation type="unfinished">詳細</translation>
     </message>
     <message>
         <source>Couldn&apos;t create the shareable copy: %1</source>
@@ -19014,6 +19470,29 @@
     </message>
 </context>
 <context>
+    <name>MissingFontsDialog</name>
+    <message>
+        <source>Missing fonts</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation type="unfinished">OK</translation>
+    </message>
+    <message>
+        <source>This project uses fonts that are not installed on this device. They show in a fallback font until you install them or import them from the font picker.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Provides: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Used by %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>MixerChannelName</name>
     <message>
         <source> (recording)</source>
@@ -19633,12 +20112,20 @@
 <context>
     <name>PaintEditor</name>
     <message>
+        <source>Missing media</source>
+        <translation type="unfinished">見つからないメディア</translation>
+    </message>
+    <message>
         <source>Texture Image</source>
         <translation>テクスチャ画像</translation>
     </message>
     <message>
         <source>Images (*.png *.jpg *.jpeg *.webp)</source>
         <translation>画像 (*.png *.jpg *.jpeg *.webp)</translation>
+    </message>
+    <message>
+        <source>Texture Video</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Paint</source>
@@ -19669,6 +20156,30 @@
         <translation>ペイントのカラーを選択</translation>
     </message>
     <message>
+        <source>Image</source>
+        <translation type="unfinished">画像</translation>
+    </message>
+    <message>
+        <source>Fill from a still image</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Video</source>
+        <translation type="unfinished">ビデオ</translation>
+    </message>
+    <message>
+        <source>Show a playing video through the text</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Change video…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose video…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Change image…</source>
         <translation>画像の変更…</translation>
     </message>
@@ -19679,6 +20190,10 @@
     <message>
         <source>No image</source>
         <translation>画像なし</translation>
+    </message>
+    <message>
+        <source>No video</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Fit</source>
@@ -19697,8 +20212,8 @@
         <translation>カバー</translation>
     </message>
     <message>
-        <source>Stretch one copy of the image over the layer</source>
-        <translation>画像の 1 つをレイヤー全体に伸ばす</translation>
+        <source>Stretch one copy of the image, or fit the video, over the layer</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Scale</source>
@@ -19707,6 +20222,22 @@
     <message>
         <source>Angle</source>
         <translation>角度</translation>
+    </message>
+    <message>
+        <source>Start at</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Speed</source>
+        <translation type="unfinished">速度</translation>
+    </message>
+    <message>
+        <source>Loop</source>
+        <translation type="unfinished">ループ</translation>
+    </message>
+    <message>
+        <source>Restart the video when it ends, otherwise hold its last frame</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Adjust paint effect</source>
@@ -20977,6 +21508,13 @@ If playback stutters, try another.</source>
     </message>
 </context>
 <context>
+    <name>ProjectDependencies</name>
+    <message>
+        <source>Captions</source>
+        <translation type="unfinished">キャプション</translation>
+    </message>
+</context>
+<context>
     <name>ProjectFileController</name>
     <message>
         <source>New project</source>
@@ -21149,6 +21687,14 @@ If playback stutters, try another.</source>
         <translation>
             <numerusform>%n 個のメディアファイルが見つかりませんでした。</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Added fonts from the project: %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not embedded: %1. The font&apos;s licence forbids it, so it has to be installed where the project is opened.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>%1 isn’t a project folder (there is no project.json in it)</source>
@@ -21623,6 +22169,14 @@ If playback stutters, try another.</source>
     <message>
         <source>Edit caption lines and their timing.</source>
         <translation>キャプションの行とタイミングを編集します。</translation>
+    </message>
+    <message>
+        <source>Captions</source>
+        <translation type="unfinished">キャプション</translation>
+    </message>
+    <message>
+        <source>Pick an animated caption style.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Transform</source>
@@ -26247,6 +26801,14 @@ If playback stutters, try another.</source>
         <translation>ブレンド</translation>
     </message>
     <message>
+        <source>Knockout</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cut the text out of everything beneath it, such as a background box, instead of painting it</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Width</source>
         <translation>幅</translation>
     </message>
@@ -26351,8 +26913,28 @@ If playback stutters, try another.</source>
         <translation>広がり</translation>
     </message>
     <message>
+        <source>Mode</source>
+        <translation type="unfinished">モード</translation>
+    </message>
+    <message>
+        <source>Stacked</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Long shadow</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stack darkening copies, or sweep one long shadow that can fade out</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Depth</source>
         <translation>深さ</translation>
+    </message>
+    <message>
+        <source>Length</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Angle</source>
@@ -26365,6 +26947,22 @@ If playback stutters, try another.</source>
     <message>
         <source>Adjust extrude</source>
         <translation>押し出しを調整</translation>
+    </message>
+    <message>
+        <source>Tail colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The colour the shadow ramps to at its tail; lower its alpha to fade out</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fade</source>
+        <translation type="unfinished">フェード</translation>
+    </message>
+    <message>
+        <source>Adjust long shadow</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -27094,6 +27692,17 @@ If playback stutters, try another.</source>
     <message>
         <source>Remove shortcut %1 from %2</source>
         <translation>%2 からショートカット %1 を削除</translation>
+    </message>
+</context>
+<context>
+    <name>SlipFramesOverlay</name>
+    <message>
+        <source>First frame %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Last frame %1</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -28535,6 +29144,10 @@ If playback stutters, try another.</source>
         <translation>ランプ</translation>
     </message>
     <message>
+        <source>Preserve pitch</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Speed ramp</source>
         <translation>スピードランプ</translation>
     </message>
@@ -29125,6 +29738,30 @@ If playback stutters, try another.</source>
         <translation>字幕テキストを編集</translation>
     </message>
     <message>
+        <source>Edit caption word</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Toggle caption line break</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Split subtitle</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Merge subtitles</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove caption word</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add subtitle</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Shift subtitles</source>
         <translation>字幕をシフト</translation>
     </message>
@@ -29186,8 +29823,12 @@ If playback stutters, try another.</source>
         <translation>この字幕を削除</translation>
     </message>
     <message>
-        <source>Add a subtitle after this one</source>
-        <translation>この後に字幕を追加</translation>
+        <source>Add line</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Merge</source>
+        <translation type="unfinished">結合</translation>
     </message>
 </context>
 <context>
@@ -29229,6 +29870,17 @@ If playback stutters, try another.</source>
     <message>
         <source>Text</source>
         <translation>テキスト</translation>
+    </message>
+</context>
+<context>
+    <name>SubtitleCueGridRow</name>
+    <message>
+        <source>Add line</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Merge</source>
+        <translation type="unfinished">結合</translation>
     </message>
 </context>
 <context>
@@ -29885,6 +30537,85 @@ If playback stutters, try another.</source>
     </message>
 </context>
 <context>
+    <name>SubtitleWordPopover</name>
+    <message>
+        <source>Start</source>
+        <translation type="unfinished">開始</translation>
+    </message>
+    <message>
+        <source>End</source>
+        <translation type="unfinished">終了</translation>
+    </message>
+    <message>
+        <source>Emphasis</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto</source>
+        <translation type="unfinished">自動</translation>
+    </message>
+    <message>
+        <source>Base</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>E1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>E2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>E3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Look</source>
+        <translation type="unfinished">ルック</translation>
+    </message>
+    <message>
+        <source>B</source>
+        <translation type="unfinished">B</translation>
+    </message>
+    <message>
+        <source>I</source>
+        <translation type="unfinished">I</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation type="unfinished">リセット</translation>
+    </message>
+    <message>
+        <source>Emoji</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show word</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hide word</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Line break here</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Split cue here</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Merge with next</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove word</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>SubtitlesPanel</name>
     <message>
         <source>Captions</source>
@@ -29956,6 +30687,14 @@ If playback stutters, try another.</source>
     <message>
         <source>Shorter captions are timed by splitting each phrase evenly, so they can drift slightly out of sync with the speech.</source>
         <translation>短いキャプションは各フレーズを均等に分割してタイミングを取るため、音声とわずかにずれることがあります。</translation>
+    </message>
+    <message>
+        <source>Highlight key words</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add emoji</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Auto captions</source>
@@ -30234,6 +30973,10 @@ If playback stutters, try another.</source>
 <context>
     <name>TextAnimPresetFrame</name>
     <message>
+        <source>Shader</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>None</source>
         <translation>なし</translation>
     </message>
@@ -30243,6 +30986,17 @@ If playback stutters, try another.</source>
     <message>
         <source>None</source>
         <translation>なし</translation>
+    </message>
+</context>
+<context>
+    <name>TextAnimPresetTile_Preview</name>
+    <message>
+        <source>Fade</source>
+        <translation type="unfinished">フェード</translation>
+    </message>
+    <message>
+        <source>Glyph Rise</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -30282,6 +31036,70 @@ If playback stutters, try another.</source>
     <message>
         <source>Import a text style…</source>
         <translation>テキストスタイルをインポート…</translation>
+    </message>
+    <message>
+        <source>Lower thirds</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Titles</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Chapters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Calls to action</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Quotes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Credits</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Callouts</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>End cards</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Search title templates</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save the selected text and shapes as a template…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select text or shape clips on the timeline to save them as a template</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>My templates</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No templates found</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No title template matches “%1”.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save as title template</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>My lower third</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Style some text, then use “Save style…” in the properties Text tab to keep it here.</source>
@@ -30532,6 +31350,14 @@ If playback stutters, try another.</source>
         <source>Choose accent highlight colour</source>
         <translation>アクセントハイライトの色を選択</translation>
     </message>
+    <message>
+        <source>Glide</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>With a karaoke accent, slide the pill from the previous word to the next over this time. 0 snaps</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>TextInspectorAnimAdvanced</name>
@@ -30695,6 +31521,14 @@ If playback stutters, try another.</source>
     <message>
         <source>Choose background colour</source>
         <translation>背景色を選択</translation>
+    </message>
+    <message>
+        <source>Whole frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Make the background cover the clip&apos;s whole frame, not just the text. Pair it with a knockout fill to cut the text out of it</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Padding</source>
@@ -30975,6 +31809,133 @@ If playback stutters, try another.</source>
     </message>
 </context>
 <context>
+    <name>TextInspectorRolesSection</name>
+    <message>
+        <source>Active</source>
+        <translation type="unfinished">アクティブ</translation>
+    </message>
+    <message>
+        <source>Emphasis 1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Emphasis 2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Emphasis 3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Word roles</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose how each word role looks: the spoken word and the emphasis levels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Active only shows when the word rule is Spoken word (karaoke).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Colour</source>
+        <translation type="unfinished">カラー</translation>
+    </message>
+    <message>
+        <source>Choose role colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scale</source>
+        <translation type="unfinished">スケール</translation>
+    </message>
+    <message>
+        <source>Weight</source>
+        <translation type="unfinished">太さ</translation>
+    </message>
+    <message>
+        <source>Same as text</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Italic</source>
+        <translation type="unfinished">斜体</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation type="unfinished">オフ</translation>
+    </message>
+    <message>
+        <source>On</source>
+        <translation type="unfinished">オン</translation>
+    </message>
+    <message>
+        <source>Font</source>
+        <translation type="unfinished">フォント</translation>
+    </message>
+    <message>
+        <source>Use the text&apos;s font</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Outline</source>
+        <translation type="unfinished">アウトライン</translation>
+    </message>
+    <message>
+        <source>Choose role outline colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Width</source>
+        <translation type="unfinished">幅</translation>
+    </message>
+    <message>
+        <source>Pill</source>
+        <translation type="unfinished">ピル</translation>
+    </message>
+    <message>
+        <source>Choose role pill colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Padding</source>
+        <translation type="unfinished">パディング</translation>
+    </message>
+    <message>
+        <source>Radius</source>
+        <translation type="unfinished">半径</translation>
+    </message>
+    <message>
+        <source>Glide</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Underline</source>
+        <translation type="unfinished">下線</translation>
+    </message>
+    <message>
+        <source>Choose role underline colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Offset</source>
+        <translation type="unfinished">オフセット</translation>
+    </message>
+    <message>
+        <source>Sweep across the word</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Animation</source>
+        <translation type="unfinished">アニメーション</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation type="unfinished">なし</translation>
+    </message>
+</context>
+<context>
     <name>TextInspectorScriptSection</name>
     <message>
         <source>Script</source>
@@ -31054,6 +32015,140 @@ If playback stutters, try another.</source>
     <message>
         <source>End with the text fully outside the frame; off, it settles where the box lays it out</source>
         <translation>テキストを完全にフレーム外で終了します。オフの場合、ボックスのレイアウト位置に落ち着きます</translation>
+    </message>
+</context>
+<context>
+    <name>TextInspectorSolidSection</name>
+    <message>
+        <source>3D text</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Extrude the letters into a real bevelled solid, lit and shaded in 3D</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Draw the text as a solid instead of flat</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Drawn flat: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adjust 3D text</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto</source>
+        <translation type="unfinished">自動</translation>
+    </message>
+    <message>
+        <source>Derive this colour from the text colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Depth</source>
+        <translation type="unfinished">深さ</translation>
+    </message>
+    <message>
+        <source>How far the letters extrude, as a share of the font size</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bevel size</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Width of the rounded or cut edge, as a share of the font size</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bevel smoothness</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Segments in a round bevel; 0 reads as a chamfer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bevel profile</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Chamfer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Round</source>
+        <translation type="unfinished">ラウンド</translation>
+    </message>
+    <message>
+        <source>Side colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose side colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bevel colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose bevel colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Metallic</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>How much the surface reflects like metal</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Roughness</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Low is glossy, high is matte</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Light direction</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Which side the light comes from; positive is from the right</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Light height</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>How high the light sits; positive is from above</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Light intensity</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ambient light</source>
+        <translation type="unfinished">環境光</translation>
+    </message>
+    <message>
+        <source>Base light that reaches every face, including those turned from the key light</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>TextInspectorSolidSection_Preview</name>
+    <message>
+        <source>Emoji have no outline to extrude.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -31181,6 +32276,13 @@ If playback stutters, try another.</source>
     <message>
         <source>Percentage loader</source>
         <translation>パーセントローダー</translation>
+    </message>
+</context>
+<context>
+    <name>TextSolid</name>
+    <message>
+        <source>Emoji have no outline to extrude.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -31312,6 +32414,10 @@ If playback stutters, try another.</source>
     <message>
         <source>Bend</source>
         <translation>ベンド</translation>
+    </message>
+    <message>
+        <source>Font weight</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -31599,6 +32705,10 @@ If playback stutters, try another.</source>
     <message>
         <source>Freeze frame</source>
         <translation>フリーズフレーム</translation>
+    </message>
+    <message>
+        <source>Save as title template…</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Detach audio</source>
@@ -32029,6 +33139,10 @@ If playback stutters, try another.</source>
         <translation>エフェクトプリセットを保存</translation>
     </message>
     <message>
+        <source>Save as title template</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Add new track</source>
         <translation>新しいトラックを追加</translation>
     </message>
@@ -32161,8 +33275,53 @@ If playback stutters, try another.</source>
         <translation>クリップ名</translation>
     </message>
     <message>
+        <source>My lower third</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>My look</source>
         <translation>マイスタイル</translation>
+    </message>
+</context>
+<context>
+    <name>TimelineRegionBar</name>
+    <message>
+        <source>Click or drag to seek, Alt-drag to set the work area</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>TimelineRegionBar_Preview</name>
+    <message>
+        <source>playhead: %1 s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>drawing: %1 - %2 s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>drawing: idle (hold Alt and drag)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>work area: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>none</source>
+        <translation type="unfinished">なし</translation>
+    </message>
+</context>
+<context>
+    <name>TimelineRegionContextMenu</name>
+    <message>
+        <source>Loop playback in region</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear region</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -32185,13 +33344,6 @@ If playback stutters, try another.</source>
     </message>
 </context>
 <context>
-    <name>TimelineSeekStrip</name>
-    <message>
-        <source>Click or drag to seek</source>
-        <translation>クリックまたはドラッグしてシーク</translation>
-    </message>
-</context>
-<context>
     <name>TimelineSequenceTabs</name>
     <message>
         <source>Main</source>
@@ -32200,6 +33352,37 @@ If playback stutters, try another.</source>
     <message>
         <source>New timeline</source>
         <translation>新規タイムライン</translation>
+    </message>
+</context>
+<context>
+    <name>TimelineSlipGesture</name>
+    <message>
+        <source>In %1 · Out %2 (%3)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Start of the media</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>End of the media</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Repeat starts at %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Track is locked</source>
+        <translation type="unfinished">トラックはロックされています</translation>
+    </message>
+    <message>
+        <source>This clip has no media to slip</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This clip can&apos;t be slipped</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -32632,8 +33815,32 @@ If playback stutters, try another.</source>
 <context>
     <name>TitleTemplateCard</name>
     <message>
+        <source>Add at playhead</source>
+        <translation type="unfinished">再生ヘッド位置に追加</translation>
+    </message>
+    <message>
         <source>%1 — click to add at the playhead, then type over the text.</source>
         <translation>%1 — クリックで再生ヘッドに追加し、テキストを上書き入力します。</translation>
+    </message>
+    <message>
+        <source>Remove from favorites</source>
+        <translation type="unfinished">お気に入りから削除</translation>
+    </message>
+    <message>
+        <source>Add to favorites</source>
+        <translation type="unfinished">お気に入りに追加</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation type="unfinished">削除</translation>
+    </message>
+    <message>
+        <source>Delete title template</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove “%1” from your saved templates? Titles already on the timeline are not affected.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -35992,6 +37199,10 @@ If playback stutters, try another.</source>
         <translation>テキスト</translation>
     </message>
     <message>
+        <source>Captions</source>
+        <translation type="unfinished">キャプション</translation>
+    </message>
+    <message>
         <source>Speech</source>
         <translation>スピーチ</translation>
     </message>
@@ -36698,48 +37909,6 @@ If the window is blank or black, your graphics driver is most likely outdated or
         <translation>Drift は %1 秒間実行されていますが、ウィンドウにはまだ何も描画されていません。
 
 ウィンドウが空白または黒い場合、グラフィックスドライバーが古いか不具合がある可能性が高いです。GPU ベンダー (AMD、NVIDIA または Intel) の Web サイトからアップデートして、再度 Drift を起動してください。</translation>
-    </message>
-</context>
-<context>
-    <name>SlipFramesOverlay</name>
-    <message>
-        <source>First frame %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Last frame %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
-    <name>TimelineSlipGesture</name>
-    <message>
-        <source>In %1 · Out %2 (%3)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Start of the media</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>End of the media</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Repeat starts at %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Track is locked</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>This clip has no media to slip</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>This clip can&apos;t be slipped</source>
-        <translation type="unfinished"></translation>
     </message>
 </context>
 </TS>

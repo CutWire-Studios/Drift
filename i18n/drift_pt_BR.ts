@@ -3087,6 +3087,10 @@
         <translation>Ferramenta de seleção</translation>
     </message>
     <message>
+        <source>Slip tool</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Zoom timeline to fit project</source>
         <translation>Ajustar zoom da linha do tempo ao projeto</translation>
     </message>
@@ -3661,6 +3665,18 @@
     <message>
         <source>Trim updated</source>
         <translation>Clipe aparado</translation>
+    </message>
+    <message>
+        <source>Only video, audio and composite clips can be slipped</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reached the start of the media</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reached the end of the media</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Clip duplicated</source>
@@ -4625,6 +4641,10 @@
     <message>
         <source>Blend mode updated</source>
         <translation>Modo de mesclagem atualizado</translation>
+    </message>
+    <message>
+        <source>Preserve pitch changed</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Clip speed updated</source>
@@ -5828,6 +5848,14 @@
     <message>
         <source>Work area cleared</source>
         <translation>Área de trabalho limpa</translation>
+    </message>
+    <message>
+        <source>Set work area</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Work area set</source>
+        <translation type="unfinished">Área de trabalho definida</translation>
     </message>
     <message>
         <source>Add bookmark</source>
@@ -8343,6 +8371,24 @@
     </message>
 </context>
 <context>
+    <name>AutoZoomSection</name>
+    <message>
+        <source>This recording knows where the pointer went. Zooming to it makes a full screen readable.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Zoom to clicks</source>
+        <translation type="unfinished">Zoom nos cliques</translation>
+    </message>
+    <message numerus="yes">
+        <source>Added %n zoom keyframe(s). Shape them in the keyframe graph.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>AutoZoomSection_Preview</name>
     <message>
         <source>Bound to the selection</source>
@@ -9105,13 +9151,6 @@
 </context>
 <context>
     <name>CaptionStyleCell</name>
-    <message>
-        <source>No style</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
-    <name>CaptionStyleCell_Preview</name>
     <message>
         <source>No style</source>
         <translation type="unfinished"></translation>
@@ -10255,10 +10294,6 @@
     <message>
         <source>Copied to clipboard</source>
         <translation>Copiado para a área de transferência</translation>
-    </message>
-    <message>
-        <source>Unavailable</source>
-        <translation>Indisponível</translation>
     </message>
     <message>
         <source>Playback</source>
@@ -27771,6 +27806,17 @@ Se a reprodução travar, experimente outro.</translation>
     </message>
 </context>
 <context>
+    <name>SlipFramesOverlay</name>
+    <message>
+        <source>First frame %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Last frame %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>SoundEffectDialog</name>
     <message>
         <source>Sound effect</source>
@@ -29209,6 +29255,10 @@ Se a reprodução travar, experimente outro.</translation>
     <message>
         <source>Ramp</source>
         <translation>Rampa</translation>
+    </message>
+    <message>
+        <source>Preserve pitch</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Speed ramp</source>
@@ -33356,6 +33406,47 @@ Se a reprodução travar, experimente outro.</translation>
     </message>
 </context>
 <context>
+    <name>TimelineRegionBar</name>
+    <message>
+        <source>Click or drag to seek, Alt-drag to set the work area</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>TimelineRegionBar_Preview</name>
+    <message>
+        <source>playhead: %1 s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>drawing: %1 - %2 s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>drawing: idle (hold Alt and drag)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>work area: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>none</source>
+        <translation type="unfinished">nenhum</translation>
+    </message>
+</context>
+<context>
+    <name>TimelineRegionContextMenu</name>
+    <message>
+        <source>Loop playback in region</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear region</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>TimelineReplaceClipDialog</name>
     <message>
         <source>Replace with…</source>
@@ -33375,13 +33466,6 @@ Se a reprodução travar, experimente outro.</translation>
     </message>
 </context>
 <context>
-    <name>TimelineSeekStrip</name>
-    <message>
-        <source>Click or drag to seek</source>
-        <translation>Clique ou arraste para mover o cursor de reprodução</translation>
-    </message>
-</context>
-<context>
     <name>TimelineSequenceTabs</name>
     <message>
         <source>Main</source>
@@ -33390,6 +33474,37 @@ Se a reprodução travar, experimente outro.</translation>
     <message>
         <source>New timeline</source>
         <translation>Nova linha do tempo</translation>
+    </message>
+</context>
+<context>
+    <name>TimelineSlipGesture</name>
+    <message>
+        <source>Track is locked</source>
+        <translation type="unfinished">A faixa está bloqueada</translation>
+    </message>
+    <message>
+        <source>This clip has no media to slip</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This clip can&apos;t be slipped</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>In %1 · Out %2 (%3)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Repeat starts at %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Start of the media</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>End of the media</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -33502,6 +33617,14 @@ Se a reprodução travar, experimente outro.</translation>
     <message>
         <source>Click a clip to split it there. Fast for chopping out the parts you do not need.</source>
         <translation>Clique em um clipe para dividi-lo nesse ponto. Rápido para remover as partes desnecessárias.</translation>
+    </message>
+    <message>
+        <source>Slip</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Drag a clip to change which part of its media it shows, without moving it or changing its length.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Pull the sound out of a video onto its own track to edit it separately.</source>
