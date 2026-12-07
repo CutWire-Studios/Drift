@@ -849,6 +849,8 @@ void McpGoldenTest::textScriptStatus()
     QVERIFY(!id.isEmpty());
     expectGolden(QStringLiteral("set_text_script_ok"),
                  d.applyOne(QStringLiteral("set_text_script"), {{QStringLiteral("clip"), id}, {QStringLiteral("script"), QStringLiteral("return \"a\" + \"b\"")}}));
+    // The inspect row carries the script only on a text clip that has one.
+    expectGolden(QStringLiteral("clip_detail_text_script_verbose"), verboseRow(d, id));
     expectGolden(QStringLiteral("set_text_script_error"),
                  d.applyOne(QStringLiteral("set_text_script"), {{QStringLiteral("clip"), id}, {QStringLiteral("script"), QStringLiteral("return nope.x")}}));
 }
@@ -1031,6 +1033,10 @@ void McpGoldenTest::pdfClips()
     expectGolden(QStringLiteral("inspect_pdf_clip"),
                  scrubbed(d.applyOne(QStringLiteral("inspect_pdf"), {{QStringLiteral("clip"), id}}), dir.path()));
     expectGolden(QStringLiteral("pdf_source"), scrubbed(verboseRow(d, id).value(QStringLiteral("pdf")), dir.path()));
+    // The compact row: no thumbnail path, and only the pdf section of the kind sections.
+    expectGolden(QStringLiteral("clip_detail_pdf"),
+                 scrubbed(d.inspect({{QStringLiteral("clip"), id}}).value(QStringLiteral("tracks")).toArray().at(0).toObject()
+                              .value(QStringLiteral("items")).toArray().at(0).toObject(), dir.path()));
 }
 
 // A freeform mask with a keyed feather, on a fixture of its own so these edits stay out of the
