@@ -84,13 +84,14 @@ Rectangle {
             topPadding: root.store.compact ? Theme.spacingSm : 0
 
             component Section: Column {
+                id: section
                 property string heading: ""
                 default property alias content: holder.data
                 width: parent.width
                 spacing: Theme.spacingMd
 
                 ThemedLabel {
-                    text: parent.heading
+                    text: section.heading
                     tone: "default"
                     size: "base"
                     font.weight: Font.Medium

@@ -87,6 +87,7 @@ CollapsibleSection {
     }
 
     Row {
+        id: roleRow
         width: parent.width
         spacing: Theme.spacingSm
 
@@ -95,7 +96,7 @@ CollapsibleSection {
             delegate: ThemedToggleButton {
                 required property int index
                 required property string modelData
-                width: Math.floor((parent.width - parent.spacing * 3) / 4)
+                width: Math.floor((roleRow.width - roleRow.spacing * 3) / 4)
                 text: modelData
                 checked: root.role === index + 1
                 onClicked: root.role = index + 1
