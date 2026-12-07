@@ -9923,9 +9923,9 @@ void McpTest::setTextStyleSolid3dMerges()
     r = set({{QStringLiteral("sideColor"), QString()}});
     QVERIFY(r.value(QStringLiteral("ok")).toBool());
     QVERIFY(!state.project()->tracks().at(track).clips.at(clip).textStyle.solid3d.sideColor.isValid());
-    const QVariantMap solid3d = state.clipAt(track, clip).textStyle.solid3d;
-    QCOMPARE(solid3d.value(QStringLiteral("depth")).toDouble(), 0.5);
-    QVERIFY(!solid3d.contains(QStringLiteral("sideColor")));
+    const drift::TextSolidView solid3d = state.clipAt(track, clip).textStyle.solid3d;
+    QCOMPARE(solid3d.depth, 0.5);
+    QVERIFY(solid3d.sideColor.isEmpty());
 }
 
 void McpTest::textKeyframesThroughSetKeyframe()

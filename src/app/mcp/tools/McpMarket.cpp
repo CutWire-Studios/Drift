@@ -755,7 +755,7 @@ QJsonObject marketInstall(const McpMarketContext &ctx, const QJsonObject &args)
         out.insert(QStringLiteral("job"), job);
         return out;
     }
-    QVariantMap raw = info.result;
+    QVariantMap raw = downloadResultJson(info.result).toVariantMap();
     if (raw.isEmpty())
         raw = gadgetToVariant(ctx.router->installResult(item, variant)).toMap();
     QJsonObject out = ok({{QStringLiteral("result"), installedResult(family, item, raw)}});
