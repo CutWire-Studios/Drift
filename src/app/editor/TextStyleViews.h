@@ -142,6 +142,9 @@ struct ShadingLayerView
     Q_PROPERTY(int extrudeSteps MEMBER extrudeSteps FINAL)
     Q_PROPERTY(double extrudeAngle MEMBER extrudeAngle FINAL)
     Q_PROPERTY(double extrudeDarken MEMBER extrudeDarken FINAL)
+    Q_PROPERTY(QString extrudeMode MEMBER extrudeMode FINAL)
+    Q_PROPERTY(double extrudeFade MEMBER extrudeFade FINAL)
+    Q_PROPERTY(QString extrudeColorEnd MEMBER extrudeColorEnd FINAL)
 public:
     QString id;
     QString kind;
@@ -171,6 +174,10 @@ public:
     int extrudeSteps = 8;
     double extrudeAngle = 45.0;
     double extrudeDarken = 0.5;
+    // "long" is one swept shadow; the tail colour is empty when it follows the layer colour.
+    QString extrudeMode = QStringLiteral("extrude");
+    double extrudeFade = 0.0;
+    QString extrudeColorEnd;
     bool operator==(const ShadingLayerView &) const = default;
 };
 

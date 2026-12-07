@@ -582,6 +582,9 @@ drift::ShadingLayerView shadingLayerToView(const drift::TextShadingLayer &layer)
     view.extrudeSteps = layer.extrudeSteps;
     view.extrudeAngle = layer.extrudeAngle;
     view.extrudeDarken = layer.extrudeDarken;
+    view.extrudeMode = layer.extrudeLong ? QStringLiteral("long") : QStringLiteral("extrude");
+    view.extrudeFade = layer.extrudeFade;
+    view.extrudeColorEnd = layer.extrudeColorEnd.isValid() ? layer.extrudeColorEnd.name(QColor::HexArgb) : QString();
     return view;
 }
 
@@ -619,6 +622,15 @@ QVariantMap shadingLayerViewToVariant(const drift::ShadingLayerView &view)
     if (view.kind != drift::textLayerKindToString(drift::TextLayerKind::Extrude)) {
         for (const char *key : {"extrudeSteps", "extrudeAngle", "extrudeDarken"})
             m.remove(QLatin1String(key));
+    }
+    if (view.kind != drift::textLayerKindToString(drift::TextLayerKind::Extrude) || view.extrudeMode != QLatin1String("long")) {
+        for (const char *key : {"extrudeMode", "extrudeFade", "extrudeColorEnd"})
+            m.remove(QLatin1String(key));
+    } else {
+        if (view.extrudeFade == 0.0)
+            m.remove(QStringLiteral("extrudeFade"));
+        if (view.extrudeColorEnd.isEmpty())
+            m.remove(QStringLiteral("extrudeColorEnd"));
     }
     return m;
 }
