@@ -167,22 +167,33 @@ QStringList AudioForgeController::categories() const
     return kindInfo(Kind::Audio).categories;
 }
 
-QVariantList AudioForgeController::params() const
+QList<ForgeParamView> AudioForgeController::params() const
 {
-    QVariantList out;
+    const QJsonObject values = previewValues();
+    QList<ForgeParamView> out;
     for (const ParamDef &p : m_doc.params) {
-        QVariantMap m = paramToJson(p).toVariantMap();
-        m["used"] = paramUsers(m_doc, p.identifier);
-        out.append(m);
+        ForgeParamView v;
+        v.identifier = p.identifier;
+        v.displayName = p.displayName;
+        v.type = paramTypeName(p.type);
+        v.min = p.min;
+        v.max = p.max;
+        v.defaultValue = p.defaultValue.toVariant();
+        v.group = p.group.value_or(QString());
+        v.options = p.options.value_or(QStringList());
+        v.alpha = p.alpha.value_or(false);
+        v.used = paramUsers(m_doc, p.identifier);
+        v.preview = values.value(p.identifier).toVariant();
+        out.append(v);
     }
     return out;
 }
 
-QVariantMap AudioForgeController::previewValues() const
+QJsonObject AudioForgeController::previewValues() const
 {
-    QVariantMap out;
+    QJsonObject out;
     for (const ParamDef &p : m_doc.params)
-        out[p.identifier] = (m_values.contains(p.identifier) ? m_values.value(p.identifier) : p.defaultValue).toVariant();
+        out[p.identifier] = m_values.contains(p.identifier) ? m_values.value(p.identifier) : p.defaultValue;
     return out;
 }
 
@@ -251,7 +262,7 @@ void AudioForgeController::refresh(bool republish)
     if (republish) {
         emit metaChanged();
         emit paramsChanged();
-        emit previewValuesChanged();
+        emit paramRowsChanged();
         schedulePreview();
     }
     emit historyChanged();
@@ -662,24 +673,20 @@ void AudioForgeController::removeParam(const QString &id)
 void AudioForgeController::setPreviewValue(const QString &name, const QVariant &value)
 {
     m_values.insert(name, QJsonValue::fromVariant(value));
-    emit previewValuesChanged();
+    emit paramRowsChanged();
     applyPatch();
 }
 
 void AudioForgeController::resetPreviewValues()
 {
     m_values.clear();
-    emit previewValuesChanged();
+    emit paramRowsChanged();
     applyPatch();
 }
 
 void AudioForgeController::addPreset(const QString &name)
 {
-    QJsonObject values;
-    const QVariantMap current = previewValues();
-    for (auto it = current.begin(); it != current.end(); ++it)
-        values.insert(it.key(), QJsonValue::fromVariant(it.value()));
-    commit(savePreset(m_doc, name, values), tr("Save preset"));
+    commit(savePreset(m_doc, name, previewValues()), tr("Save preset"));
 }
 
 void AudioForgeController::applyPreset(const QString &name)
@@ -690,7 +697,7 @@ void AudioForgeController::applyPreset(const QString &name)
         m_values.clear();
         for (auto it = p.values.begin(); it != p.values.end(); ++it)
             m_values.insert(it.key(), it.value());
-        emit previewValuesChanged();
+        emit paramRowsChanged();
         applyPatch();
         return;
     }

@@ -1608,6 +1608,13 @@ struct ForgeMetaViewQml
     QML_VALUE_TYPE(forgeMetaView)
 };
 
+struct ForgeParamViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(ForgeParamView)
+    QML_VALUE_TYPE(forgeParamView)
+};
+
 struct ForgeCompileErrorQml
 {
     Q_GADGET

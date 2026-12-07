@@ -2,6 +2,7 @@
 
 #include <QString>
 #include <QStringList>
+#include <QVariant>
 #include "ui/nodes/NodeListModel.h"
 
 #include <QtCore/qobjectdefs.h>
@@ -30,6 +31,35 @@ public:
     QStringList directions;
     double defaultDurationMs = 0;
     bool operator==(const ForgeMetaView &) const = default;
+};
+
+struct ForgeParamView
+{
+    Q_GADGET
+    Q_PROPERTY(QString identifier MEMBER identifier FINAL)
+    Q_PROPERTY(QString displayName MEMBER displayName FINAL)
+    Q_PROPERTY(QString type MEMBER type FINAL)
+    Q_PROPERTY(double min MEMBER min FINAL)
+    Q_PROPERTY(double max MEMBER max FINAL)
+    Q_PROPERTY(QVariant defaultValue MEMBER defaultValue FINAL)
+    Q_PROPERTY(QString group MEMBER group FINAL)
+    Q_PROPERTY(QStringList options MEMBER options FINAL)
+    Q_PROPERTY(bool alpha MEMBER alpha FINAL)
+    Q_PROPERTY(int used MEMBER used FINAL)
+    Q_PROPERTY(QVariant preview MEMBER preview FINAL)
+public:
+    QString identifier;
+    QString displayName;
+    QString type;
+    double min = 0;
+    double max = 1;
+    QVariant defaultValue;
+    QString group;
+    QStringList options;
+    bool alpha = false;
+    int used = 0;
+    QVariant preview;
+    bool operator==(const ForgeParamView &) const = default;
 };
 
 struct ForgeCompileError

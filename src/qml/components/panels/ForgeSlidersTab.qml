@@ -102,15 +102,14 @@ Item {
                 Rectangle {
                     id: card
                     required property int index
-                    readonly property var p: root.forge.params[index]
-                    readonly property string type: p ? p.type : ""
+                    readonly property forgeParamView p: root.forge.params[index]
+                    readonly property string type: p.type
                     readonly property bool numeric: type === "float" || type === "int" || type === "seed"
-                    readonly property var preview: p ? root.forge.previewValues[p.identifier] : undefined
+                    readonly property var preview: p.preview
                     Layout.fillWidth: true
                     implicitHeight: body.implicitHeight + 2 * Theme.spacingMd
                     radius: Theme.c.nodeDelegate.radius
                     color: Theme.c.forgePanel.rowBackground
-                    visible: !!p
 
                     function patch(values, coalesce) {
                         root.forge.updateParam(p.identifier, Object.keys(values).map(k => ({ key: k, value: values[k] })), coalesce === true)
@@ -134,7 +133,7 @@ Item {
                                 font.pixelSize: Theme.fontSizeXs
                                 placeholderText: qsTr("Label")
                                 Binding on text {
-                                    value: card.p ? card.p.displayName : ""
+                                    value: card.p.displayName
                                     when: !nameField.activeFocus
                                 }
                                 onTextEdited: card.patch({ "displayName": text }, true)
@@ -175,10 +174,10 @@ Item {
                                 font.pixelSize: Theme.fontSizeXs
                                 placeholderText: qsTr("identifier")
                                 Binding on text {
-                                    value: card.p ? card.p.identifier : ""
+                                    value: card.p.identifier
                                     when: !idField.activeFocus
                                 }
-                                onEditingFinished: if (card.p && text !== card.p.identifier) card.patch({ "identifier": text })
+                                onEditingFinished: if (text !== card.p.identifier) card.patch({ "identifier": text })
                             }
                         }
 
@@ -189,9 +188,9 @@ Item {
 
                             Repeater {
                                 model: [
-                                    { "key": "min", "label": qsTr("Min") },
-                                    { "key": "max", "label": qsTr("Max") },
-                                    { "key": "default", "label": qsTr("Default") }
+                                    { "key": "min", "prop": "min", "label": qsTr("Min") },
+                                    { "key": "max", "prop": "max", "label": qsTr("Max") },
+                                    { "key": "default", "prop": "defaultValue", "label": qsTr("Default") }
                                 ]
 
                                 ColumnLayout {
@@ -213,7 +212,7 @@ Item {
                                         decimals: card.type === "float" ? 3 : 0
                                         step: card.type === "float" ? 0.01 : 1
                                         Binding on value {
-                                            value: card.p ? Number(card.p[numberCell.modelData.key]) : 0
+                                            value: Number(card.p[numberCell.modelData.prop])
                                             when: !numberCell.activeFocus
                                         }
                                         onEdited: (v) => {
@@ -238,7 +237,7 @@ Item {
                                 font.pixelSize: Theme.fontSizeXs
                             }
                             ThemedSwitch {
-                                checked: !!(card.p && card.p["default"])
+                                checked: !!card.p.defaultValue
                                 onToggled: card.patch({ "default": checked })
                             }
                         }
@@ -255,7 +254,7 @@ Item {
                                 font.pixelSize: Theme.fontSizeXs
                             }
                             ColorSwatchField {
-                                hex: card.p && card.type === "color" ? root.qmlColor(String(card.p["default"])) : "#ffffffff"
+                                hex: card.type === "color" ? root.qmlColor(String(card.p.defaultValue)) : "#ffffffff"
                                 onEdited: (h) => card.patch({ "default": root.hexColor(h, !!card.p.alpha) })
                             }
                         }
@@ -271,7 +270,7 @@ Item {
                                 font.pixelSize: Theme.fontSizeXs
                                 placeholderText: qsTr("Comma-separated options")
                                 Binding on text {
-                                    value: card.p && card.p.options ? card.p.options.join(", ") : ""
+                                    value: card.p.options.join(", ")
                                     when: !optionsField.activeFocus
                                 }
                                 onEditingFinished: {
@@ -297,7 +296,7 @@ Item {
                                 implicitHeight: Theme.controlHeightSm
                                 font.pixelSize: Theme.fontSizeXs
                                 Binding on text {
-                                    value: card.p && card.p.group ? card.p.group : ""
+                                    value: card.p.group
                                     when: !groupField.activeFocus
                                 }
                                 onEditingFinished: card.patch({ "group": text.length > 0 ? text : null })
@@ -341,7 +340,7 @@ Item {
 
                         Text {
                             Layout.fillWidth: true
-                            visible: card.p && card.p.used === 0
+                            visible: card.p.used === 0
                             text: qsTr("Nothing uses this slider.")
                             color: Theme.c.forgePanel.foregroundMuted
                             font.family: Theme.fontFamily
@@ -359,8 +358,8 @@ Item {
         ThemedSlider {
             id: slider
             property var card: null
-            from: card && card.p ? Number(card.p.min) : 0
-            to: card && card.p ? Number(card.p.max) : 1
+            from: card ? Number(card.p.min) : 0
+            to: card ? Number(card.p.max) : 1
             stepSize: card && card.type !== "float" ? 1 : 0
             Binding on value {
                 value: Number(card ? card.preview : 0)
@@ -387,7 +386,7 @@ Item {
             property var card: null
             implicitHeight: Theme.controlHeightSm
             font.pixelSize: Theme.fontSizeXs
-            model: card && card.p && card.p.options ? card.p.options : []
+            model: card ? card.p.options : []
             currentIndex: card ? Math.round(Number(card.preview)) : 0
             onActivated: (i) => root.forge.setPreviewValue(card.p.identifier, i)
         }

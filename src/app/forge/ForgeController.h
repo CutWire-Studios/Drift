@@ -13,6 +13,7 @@
 #include <QElapsedTimer>
 #include <QHash>
 #include <QImage>
+#include <QJsonObject>
 #include <QUrl>
 #include <QPointF>
 #include <QTimer>
@@ -35,8 +36,7 @@ class ForgeController : public NodeGraphController
     Q_PROPERTY(bool dirty READ dirty NOTIFY dirtyChanged FINAL)
     Q_PROPERTY(ForgeMetaView meta READ meta NOTIFY metaChanged FINAL)
     Q_PROPERTY(QStringList categories READ categories NOTIFY kindChanged FINAL)
-    Q_PROPERTY(QVariantList params READ params NOTIFY paramsChanged FINAL)
-    Q_PROPERTY(QVariantMap previewValues READ previewValues NOTIFY previewValuesChanged FINAL)
+    Q_PROPERTY(QList<ForgeParamView> params READ params NOTIFY paramRowsChanged FINAL)
     Q_PROPERTY(QStringList presetNames READ presetNames NOTIFY paramsChanged FINAL)
     Q_PROPERTY(QList<ForgePass> passes READ passes NOTIFY compiled FINAL)
     Q_PROPERTY(QList<ForgeCompileError> compileErrors READ compileErrors NOTIFY compiled FINAL)
@@ -61,8 +61,8 @@ public:
     bool dirty() const { return m_dirty; }
     ForgeMetaView meta() const;
     QStringList categories() const;
-    QVariantList params() const;
-    QVariantMap previewValues() const;
+    QList<ForgeParamView> params() const;
+    QJsonObject previewValues() const;
     QStringList presetNames() const;
     QList<ForgePass> passes() const { return m_passes; }
     QList<ForgeCompileError> compileErrors() const;
@@ -151,7 +151,7 @@ signals:
     void metaChanged();
     void dirtyChanged();
     void paramsChanged();
-    void previewValuesChanged();
+    void paramRowsChanged();
     void compiled();
     void previewTargetChanged();
     void targetChanged();

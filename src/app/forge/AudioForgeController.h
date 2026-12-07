@@ -33,8 +33,7 @@ class AudioForgeController : public NodeGraphController
     Q_PROPERTY(bool dirty READ dirty NOTIFY dirtyChanged FINAL)
     Q_PROPERTY(ForgeMetaView meta READ meta NOTIFY metaChanged FINAL)
     Q_PROPERTY(QStringList categories READ categories CONSTANT FINAL)
-    Q_PROPERTY(QVariantList params READ params NOTIFY paramsChanged FINAL)
-    Q_PROPERTY(QVariantMap previewValues READ previewValues NOTIFY previewValuesChanged FINAL)
+    Q_PROPERTY(QList<ForgeParamView> params READ params NOTIFY paramRowsChanged FINAL)
     Q_PROPERTY(QStringList presetNames READ presetNames NOTIFY paramsChanged FINAL)
     Q_PROPERTY(QStringList validation READ validation NOTIFY validationChanged FINAL)
     Q_PROPERTY(bool valid READ valid NOTIFY validationChanged FINAL)
@@ -54,8 +53,8 @@ public:
     bool dirty() const { return m_dirty; }
     ForgeMetaView meta() const;
     QStringList categories() const;
-    QVariantList params() const;
-    QVariantMap previewValues() const;
+    QList<ForgeParamView> params() const;
+    QJsonObject previewValues() const;
     QStringList presetNames() const;
     QStringList validation() const { return m_problems + m_stageErrors; }
     bool valid() const { return m_problems.isEmpty() && m_stageErrors.isEmpty(); }
@@ -140,7 +139,7 @@ signals:
     void metaChanged();
     void dirtyChanged();
     void paramsChanged();
-    void previewValuesChanged();
+    void paramRowsChanged();
     void validationChanged();
     void targetChanged();
     void loopingChanged();
