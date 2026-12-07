@@ -1368,3 +1368,17 @@ struct UpdateDownloadJobQml
     QML_FOREIGN(UpdateDownloadJob)
     QML_VALUE_TYPE(updateDownloadJob)
 };
+
+struct AddonCategoryQml
+{
+    Q_GADGET
+    QML_FOREIGN(AddonCategory)
+    QML_VALUE_TYPE(addonCategory)
+};
+
+struct AddonCollectionQml
+{
+    Q_GADGET
+    QML_FOREIGN(AddonCollection)
+    QML_VALUE_TYPE(addonCollection)
+};

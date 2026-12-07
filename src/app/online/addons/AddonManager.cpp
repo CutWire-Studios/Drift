@@ -389,45 +389,44 @@ QList<AddonRow> AddonManager::catalog() const
     return rows;
 }
 
-QVariantList AddonManager::categories() const
+QList<AddonCategory> AddonManager::categories() const
 {
-    QList<QJsonObject> sorted;
-    for (const QJsonValue &value : m_catalog.categories())
-        sorted.append(value.toObject());
-    std::stable_sort(sorted.begin(), sorted.end(), [](const QJsonObject &a, const QJsonObject &b) {
-        return a.value(QStringLiteral("order")).toInt() < b.value(QStringLiteral("order")).toInt();
-    });
-    QVariantList out;
-    for (const QJsonObject &category : sorted)
-        out.append(category.toVariantMap());
+    QList<AddonCategory> out;
+    for (const QJsonValue &value : m_catalog.categories()) {
+        const QJsonObject category = value.toObject();
+        out.append({category.value(QStringLiteral("id")).toString(), category.value(QStringLiteral("title")).toString(),
+                    category.value(QStringLiteral("subtitle")).toString(),
+                    category.value(QStringLiteral("icon")).toString(), category.value(QStringLiteral("order")).toInt()});
+    }
+    std::stable_sort(out.begin(), out.end(),
+                     [](const AddonCategory &a, const AddonCategory &b) { return a.order < b.order; });
 
     const QList<AddonRow> rows = catalog();
     const bool usesOther = std::any_of(rows.cbegin(), rows.cend(), [](const AddonRow &row) {
         return row.categories.contains(QStringLiteral("other"));
     });
     if (usesOther)
-        out.append(QVariantMap{{QStringLiteral("id"), QStringLiteral("other")},
-                               {QStringLiteral("title"), QStringLiteral("Other")}});
+        out.append({QStringLiteral("other"), QStringLiteral("Other"), {}, {}, 0});
     return out;
 }
 
-QVariantList AddonManager::collections() const
+QList<AddonCollection> AddonManager::collections() const
 {
     QSet<QString> present;
     for (const AddonRow &row : catalog())
         present.insert(row.id);
-    QVariantList out;
+    QList<AddonCollection> out;
     for (const QJsonValue &value : m_catalog.collections()) {
-        QJsonObject collection = value.toObject();
-        QJsonArray kept;
+        const QJsonObject collection = value.toObject();
+        QStringList kept;
         for (const QJsonValue &id : collection.value(QStringLiteral("addons")).toArray()) {
             if (present.contains(id.toString()))
-                kept.append(id);
+                kept.append(id.toString());
         }
         if (kept.isEmpty())
             continue;
-        collection.insert(QStringLiteral("addons"), kept);
-        out.append(collection.toVariantMap());
+        out.append({collection.value(QStringLiteral("id")).toString(),
+                    collection.value(QStringLiteral("title")).toString(), kept});
     }
     return out;
 }

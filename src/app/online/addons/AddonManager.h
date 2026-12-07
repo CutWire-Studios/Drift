@@ -148,6 +148,38 @@ public:
     bool operator==(const AddonRow &) const = default;
 };
 
+// A store category (catalog `categories`). subtitle and icon are empty when the catalog gives none.
+struct AddonCategory
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString title MEMBER title FINAL)
+    Q_PROPERTY(QString subtitle MEMBER subtitle FINAL)
+    Q_PROPERTY(QString icon MEMBER icon FINAL)
+    Q_PROPERTY(int order MEMBER order FINAL)
+public:
+    QString id;
+    QString title;
+    QString subtitle;
+    QString icon;
+    int order = 0;
+    bool operator==(const AddonCategory &) const = default;
+};
+
+// A store shelf (catalog `collections`): addon ids in shelf order.
+struct AddonCollection
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString title MEMBER title FINAL)
+    Q_PROPERTY(QStringList addons MEMBER addons FINAL)
+public:
+    QString id;
+    QString title;
+    QStringList addons;
+    bool operator==(const AddonCollection &) const = default;
+};
+
 struct AddonQueue
 {
     Q_GADGET
@@ -339,8 +371,8 @@ class AddonManager : public QObject
     Q_PROPERTY(QList<AddonRow> catalog READ catalog NOTIFY catalogChanged FINAL)
     // Store metadata. `categories` is the catalog's list in order, plus {id:"other", title:"Other"}
     // when some row has no catalog entry; `collections` keeps only addon ids that have a row.
-    Q_PROPERTY(QVariantList categories READ categories NOTIFY catalogChanged FINAL)
-    Q_PROPERTY(QVariantList collections READ collections NOTIFY catalogChanged FINAL)
+    Q_PROPERTY(QList<AddonCategory> categories READ categories NOTIFY catalogChanged FINAL)
+    Q_PROPERTY(QList<AddonCollection> collections READ collections NOTIFY catalogChanged FINAL)
     // {ids, count, downloadSize, active}: everything pending or running, in install order.
     Q_PROPERTY(AddonQueue queue READ queue NOTIFY queueChanged FINAL)
     Q_PROPERTY(QString status READ status NOTIFY statusChanged FINAL)
@@ -367,8 +399,8 @@ public:
     // family, order. Entries marked hidden produce no row. system is true for an addon read from
     // the read-only system root (drift::addon::systemAddonsDir()), which cannot be removed.
     QList<AddonRow> catalog() const;
-    QVariantList categories() const;
-    QVariantList collections() const;
+    QList<AddonCategory> categories() const;
+    QList<AddonCollection> collections() const;
     AddonQueue queue() const;
     QString status() const;
     bool refreshing() const;

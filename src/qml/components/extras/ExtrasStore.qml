@@ -44,7 +44,7 @@ Item {
     }
     readonly property var updateRows: rows.filter(r => r.state === "update-available")
     readonly property var customRows: rows.filter(r => !!r.custom)
-    readonly property var categoryList: (Addons.categories || []).filter(c =>
+    readonly property list<addonCategory> categoryList: Addons.categories.filter(c =>
         rows.some(r => (r.categories || []).indexOf(c.id) !== -1))
 
     readonly property var sections: {
@@ -57,12 +57,12 @@ Item {
         for (const c of categoryList) {
             if (c.id === "engines-runtimes" || c.id === "other")
                 continue
-            list.push({ id: c.id, title: c.title, icon: c.icon || "" })
+            list.push({ id: c.id, title: c.title, icon: c.icon })
         }
         for (const id of ["engines-runtimes", "other"]) {
             const c = categoryList.find(x => x.id === id)
             if (c)
-                tail.push({ id: c.id, title: c.title, icon: c.icon || "" })
+                tail.push({ id: c.id, title: c.title, icon: c.icon })
         }
         if (customRows.length > 0)
             tail.push({ id: "custom", title: qsTr("Custom"), glyph: Theme.icons.puzzle })
@@ -87,8 +87,8 @@ Item {
         if (searching || section !== "discover")
             return []
         const out = []
-        for (const c of (Addons.collections || [])) {
-            const items = (c.addons || []).map(id => byId[id]).filter(r => !!r)
+        for (const c of Addons.collections) {
+            const items = c.addons.map(id => byId[id]).filter(r => !!r)
             if (items.length > 0)
                 out.push({ id: c.id, title: c.title, rows: items })
         }
@@ -104,8 +104,8 @@ Item {
         case "updates": return { title: qsTr("Updates"), subtitle: qsTr("Newer versions of what you have installed.") }
         case "custom": return { title: qsTr("Custom"), subtitle: qsTr("Packs you installed from a file.") }
         }
-        const c = (Addons.categories || []).find(x => x.id === section)
-        return c ? { title: c.title, subtitle: c.subtitle || "" } : { title: "", subtitle: "" }
+        const c = Addons.categories.find(x => x.id === section)
+        return c ? { title: c.title, subtitle: c.subtitle } : { title: "", subtitle: "" }
     }
 
     readonly property int selectableInView: viewRows.filter(r => isSelectable(r)).length
@@ -120,7 +120,7 @@ Item {
         for (const k of (row.keywords || []))
             fields.push(k)
         for (const id of (row.categories || [])) {
-            const c = (Addons.categories || []).find(x => x.id === id)
+            const c = Addons.categories.find(x => x.id === id)
             if (c)
                 fields.push(c.title)
         }
@@ -180,7 +180,7 @@ Item {
             openDetail(Addons.firstAddonForKind(target.slice(5)))
         } else if (target === "installed" || target === "updates" || target === "custom") {
             section = target
-        } else if ((Addons.categories || []).some(c => c.id === target)) {
+        } else if (Addons.categories.some(c => c.id === target)) {
             section = target
         } else {
             section = "discover"
