@@ -4,16 +4,16 @@ import Drift
 // animation; the gallery turns the hover into a live preview on the clip.
 Column {
     id: root
-    required property var modelData
+    property captionStyleCell style
+    property bool isNone: false
     required property real cardSize
     property bool selected: false
     signal picked()
     signal previewRequested()
     signal previewEnded()
 
-    readonly property bool isNone: !!modelData.none
     property int hoverMs: 0
-    readonly property bool animating: hover.hovered && !isNone && !!modelData.animated
+    readonly property bool animating: hover.hovered && !isNone && style.animated
 
     width: cardSize
     spacing: Theme.spacingSm
@@ -40,7 +40,7 @@ Column {
     TextStylePackThumb {
         width: parent.width
         height: Math.round(width * 0.55)
-        presetId: root.isNone ? "" : root.modelData.id
+        presetId: root.isNone ? "" : root.style.id
         query: root.animating ? "?t=" + root.hoverMs + "&word=" + (Math.floor(root.hoverMs / 450) % 5) : ""
         emptyLabel: qsTr("No style")
         selected: root.selected
@@ -70,7 +70,7 @@ Column {
 
     Text {
         width: parent.width
-        text: root.isNone ? qsTr("No style") : root.modelData.label
+        text: root.isNone ? qsTr("No style") : root.style.label
         elide: Text.ElideRight
         horizontalAlignment: Text.AlignHCenter
         color: root.selected || hover.hovered ? Theme.c.textStylePackCard.foregroundHover

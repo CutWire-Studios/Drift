@@ -27,21 +27,13 @@ constexpr Chip kChips[] = {
     {"addons", QT_TRANSLATE_NOOP("CaptionStyleController", "Addons")},
 };
 
-QVariantMap cell(const drift::TextPreset &p)
+drift::CaptionStyleCell cell(const drift::TextPreset &p)
 {
     const bool animated = p.style.accent.rule == drift::WordAccentRule::Karaoke
                           || p.style.caption.chunking == drift::CaptionChunking::Accumulate
                           || p.style.caption.chunking == drift::CaptionChunking::SingleWord
                           || p.style.hasFragmentAnimation();
-    return {
-        {QStringLiteral("id"), p.id},
-        {QStringLiteral("label"), p.label},
-        {QStringLiteral("sampleText"), p.sampleText},
-        {QStringLiteral("tags"), p.tags},
-        {QStringLiteral("builtIn"), p.builtIn},
-        {QStringLiteral("fromAddon"), p.fromAddon},
-        {QStringLiteral("animated"), animated},
-    };
+    return {p.id, p.label, p.sampleText, p.tags, p.builtIn, p.fromAddon, animated};
 }
 
 drift::WordRoleStyle &roleAt(drift::TextStyle &style, int role)
@@ -82,17 +74,15 @@ drift::Clip *CaptionStyleController::subtitleClip(int track, int clip) const
     return &t.clips[clip];
 }
 
-QVariantList CaptionStyleController::chips() const
+QList<drift::CaptionChipView> CaptionStyleController::chips() const
 {
-    QVariantList out;
-    for (const Chip &chip : kChips) {
-        out.append(QVariantMap{{QStringLiteral("id"), QLatin1String(chip.id)},
-                               {QStringLiteral("label"), tr(chip.label)}});
-    }
+    QList<drift::CaptionChipView> out;
+    for (const Chip &chip : kChips)
+        out.append({QLatin1String(chip.id), tr(chip.label)});
     return out;
 }
 
-QVariantList CaptionStyleController::styles(const QString &chip, const QString &search) const
+QList<drift::CaptionStyleCell> CaptionStyleController::styles(const QString &chip, const QString &search) const
 {
     QList<drift::TextPreset> pool;
     if (chip == QLatin1String("mine")) {
@@ -110,7 +100,7 @@ QVariantList CaptionStyleController::styles(const QString &chip, const QString &
             pool += drift::TextPresetStore::instance().presets();
     }
     const QString needle = search.trimmed();
-    QVariantList out;
+    QList<drift::CaptionStyleCell> out;
     for (const drift::TextPreset &p : pool) {
         if (needle.isEmpty() || p.label.contains(needle, Qt::CaseInsensitive)
             || p.tags.join(QLatin1Char(' ')).contains(needle, Qt::CaseInsensitive))
@@ -209,7 +199,7 @@ int CaptionStyleController::runEmphasis(int track, int clip, int fromCue, int to
     return changed;
 }
 
-QVariantMap CaptionStyleController::customization(int track, int clip) const
+drift::CaptionCustomization CaptionStyleController::customization(int track, int clip) const
 {
     const drift::Clip *c = subtitleClip(track, clip);
     if (!c)
@@ -217,26 +207,26 @@ QVariantMap CaptionStyleController::customization(int track, int clip) const
     const drift::TextStyle &s = c->textStyle;
     const drift::WordRoleStyle active = drift::textRoleStyle(s, drift::kRoleActive);
     return {
-        {QStringLiteral("textColor"), s.primaryColor().name(QColor::HexArgb)},
-        {QStringLiteral("activeColor"), colorOf(active)},
-        {QStringLiteral("activeBgEnabled"), active.highlight.enabled},
-        {QStringLiteral("activeBg"), active.highlight.color.name(QColor::HexArgb)},
-        {QStringLiteral("emphasis1"), colorOf(drift::textRoleStyle(s, 2))},
-        {QStringLiteral("emphasis2"), colorOf(drift::textRoleStyle(s, 3))},
-        {QStringLiteral("emphasis3"), colorOf(drift::textRoleStyle(s, 4))},
-        {QStringLiteral("chunking"), drift::captionChunkingToString(s.caption.chunking)},
-        {QStringLiteral("wordsPerLine"), s.caption.wordsPerLine},
-        {QStringLiteral("linesPerPage"), s.caption.linesPerPage},
-        {QStringLiteral("maxChars"), s.caption.maxChars},
-        {QStringLiteral("hidePunctuation"), s.caption.hidePunctuation},
-        {QStringLiteral("caseOverride"), drift::textCaseToString(s.caption.caseOverride)},
-        {QStringLiteral("fontFamily"), s.fontFamily},
-        {QStringLiteral("fontWeight"), s.fontWeight},
-        {QStringLiteral("pixelSize"), s.pixelSize},
-        {QStringLiteral("animationIn"), s.animation.in.presetId},
-        {QStringLiteral("emoji"), drift::captionEmojiToString(s.caption.emoji)},
-        {QStringLiteral("autoEmphasis"), s.caption.autoEmphasis},
-        {QStringLiteral("positionY"), s.caption.positionY},
+        .textColor = s.primaryColor().name(QColor::HexArgb),
+        .activeColor = colorOf(active),
+        .activeBgEnabled = active.highlight.enabled,
+        .activeBg = active.highlight.color.name(QColor::HexArgb),
+        .emphasis1 = colorOf(drift::textRoleStyle(s, 2)),
+        .emphasis2 = colorOf(drift::textRoleStyle(s, 3)),
+        .emphasis3 = colorOf(drift::textRoleStyle(s, 4)),
+        .chunking = drift::captionChunkingToString(s.caption.chunking),
+        .wordsPerLine = s.caption.wordsPerLine,
+        .linesPerPage = s.caption.linesPerPage,
+        .maxChars = s.caption.maxChars,
+        .hidePunctuation = s.caption.hidePunctuation,
+        .caseOverride = drift::textCaseToString(s.caption.caseOverride),
+        .fontFamily = s.fontFamily,
+        .fontWeight = s.fontWeight,
+        .pixelSize = s.pixelSize,
+        .animationIn = s.animation.in.presetId,
+        .emoji = drift::captionEmojiToString(s.caption.emoji),
+        .autoEmphasis = s.caption.autoEmphasis,
+        .positionY = s.caption.positionY,
     };
 }
 

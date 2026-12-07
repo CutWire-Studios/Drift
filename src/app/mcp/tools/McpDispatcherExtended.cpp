@@ -4439,10 +4439,10 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
     }
 
     if (tool == QLatin1String("list_caption_styles")) {
-        const QVariantList styles = m_controller->captions()->styles(
+        const QList<drift::CaptionStyleCell> styles = m_controller->captions()->styles(
             argString(args, QStringLiteral("chip")).isEmpty() ? QStringLiteral("all") : argString(args, QStringLiteral("chip")),
             argString(args, QStringLiteral("q")));
-        return ok({{QStringLiteral("styles"), QJsonArray::fromVariantList(styles)}, {QStringLiteral("n"), styles.size()}});
+        return ok({{QStringLiteral("styles"), QJsonArray::fromVariantList(drift::mcp::gadgetListToVariant(styles))}, {QStringLiteral("n"), styles.size()}});
     }
 
     if (tool == QLatin1String("run_caption_emphasis")) {

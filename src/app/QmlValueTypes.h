@@ -78,6 +78,7 @@
 #include "app/platform/Gamepad.h"
 #include "app/surfaces/SurfaceGadgets.h"
 #include "app/editor/sessions/SubtitleController.h"
+#include "app/editor/sessions/CaptionStyleController.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -2673,4 +2674,25 @@ struct ClipViewQml
     Q_GADGET
     QML_FOREIGN(ClipView)
     QML_VALUE_TYPE(clipView)
+};
+
+struct CaptionChipViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::CaptionChipView)
+    QML_VALUE_TYPE(captionChipView)
+};
+
+struct CaptionStyleCellQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::CaptionStyleCell)
+    QML_VALUE_TYPE(captionStyleCell)
+};
+
+struct CaptionCustomizationQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::CaptionCustomization)
+    QML_VALUE_TYPE(captionCustomization)
 };

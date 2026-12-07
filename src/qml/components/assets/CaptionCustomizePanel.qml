@@ -13,10 +13,10 @@ Item {
     signal closeRequested()
 
     property int revision: 0
-    readonly property var values: {
+    readonly property captionCustomization values: {
         void root.revision
         void EditorState.tracksRevision
-        return root.active ? EditorState.captions.customization(root.trackIndex, root.clipIndex) : ({})
+        return EditorState.captions.customization(root.active ? root.trackIndex : -1, root.active ? root.clipIndex : -1)
     }
     readonly property var chunkingIds: ["cues", "page", "accumulate", "singleWord", "karaokeLine"]
     readonly property var chunkingLabels: [qsTr("As transcribed"), qsTr("Page"), qsTr("Words build up"),

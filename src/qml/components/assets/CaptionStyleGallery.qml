@@ -25,15 +25,16 @@ Item {
     }
 
     property int stylesTick: 0
-    readonly property var chips: EditorState.captions.chips()
-    readonly property var cells: {
+    readonly property list<captionChipView> chips: EditorState.captions.chips()
+    readonly property list<captionStyleCell> styles: {
         void root.stylesTick
-        return [{ id: "", label: qsTr("No style"), none: true }].concat(EditorState.captions.styles(root.chip))
+        return EditorState.captions.styles(root.chip)
     }
+    property captionStyleCell blank
     readonly property string appliedLabel: {
-        for (let i = 0; i < root.cells.length; ++i) {
-            if (root.cells[i].id === root.appliedId && !root.cells[i].none)
-                return root.cells[i].label
+        for (let i = 0; i < root.styles.length; ++i) {
+            if (root.styles[i].id === root.appliedId)
+                return root.styles[i].label
         }
         return qsTr("Custom")
     }
@@ -67,7 +68,7 @@ Item {
                 Repeater {
                     model: root.chips
                     delegate: ThemedChip {
-                        required property var modelData
+                        required property captionChipView modelData
                         anchors.verticalCenter: parent.verticalCenter
                         text: modelData.label
                         variant: "outline"
@@ -111,17 +112,19 @@ Item {
         ScrollBar.vertical: AppScrollBar { }
         cellWidth: Math.floor(width / columnCount)
         cellHeight: Math.round(cardSize * 0.55) + Theme.spacingSm + Math.ceil(labelMetrics.height) + Theme.assetCardGap
-        model: root.cells
+        model: root.styles.length + 1
 
         delegate: CaptionStyleCell {
+            isNone: index === 0
+            style: isNone ? root.blank : root.styles[index - 1]
             cardSize: grid.cardSize
-            selected: modelData.none ? (root.appliedId === "" || root.appliedId === "subtitle")
-                                     : root.appliedId === modelData.id
+            selected: isNone ? (root.appliedId === "" || root.appliedId === "subtitle")
+                             : root.appliedId === style.id
             onPicked: {
-                if (EditorState.captions.applyStyle(root.trackIndex, root.clipIndex, modelData.id))
+                if (EditorState.captions.applyStyle(root.trackIndex, root.clipIndex, style.id))
                     root.applied()
             }
-            onPreviewRequested: EditorState.captions.previewStyle(root.trackIndex, root.clipIndex, modelData.id)
+            onPreviewRequested: EditorState.captions.previewStyle(root.trackIndex, root.clipIndex, style.id)
             onPreviewEnded: EditorState.captions.endPreview()
         }
     }
