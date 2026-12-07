@@ -10,6 +10,7 @@
 #include <QVariantMap>
 
 #include "app/qmldata/KeyValueEntry.h"
+#include "core/project/SubtitleCue.h"
 
 // Catalog rows the text and title producers hand to QML and MCP. MCP writes them with
 // drift::mcp::gadgetToVariant; the conditional keys the old maps left out (unit, group, the
@@ -199,6 +200,96 @@ public:
     FontVariableWeight variableWeight;
     bool operator==(const FontFamilyView &) const = default;
 };
+
+// The look a person or an agent gave one caption word; `hasStyle` is false for a word with none.
+struct CueWordStyleView
+{
+    Q_GADGET
+    Q_PROPERTY(QString color MEMBER color FINAL)
+    Q_PROPERTY(double scale MEMBER scale FINAL)
+    Q_PROPERTY(bool bold MEMBER bold FINAL)
+    Q_PROPERTY(bool italic MEMBER italic FINAL)
+public:
+    QString color;
+    double scale = 1.0;
+    bool bold = false;
+    bool italic = false;
+    bool operator==(const CueWordStyleView &) const = default;
+};
+
+// One word of a cue, times in seconds relative to the cue. role -1 inherits the style's own rule,
+// confidence -1 is unknown; MCP writes role, emoji, hidden, locked, confidence and style only when
+// they are set.
+struct CueWordView
+{
+    Q_GADGET
+    Q_PROPERTY(double start MEMBER start FINAL)
+    Q_PROPERTY(double end MEMBER end FINAL)
+    Q_PROPERTY(QString text MEMBER text FINAL)
+    Q_PROPERTY(int role MEMBER role FINAL)
+    Q_PROPERTY(QString emoji MEMBER emoji FINAL)
+    Q_PROPERTY(bool hidden MEMBER hidden FINAL)
+    Q_PROPERTY(bool locked MEMBER locked FINAL)
+    Q_PROPERTY(double confidence MEMBER confidence FINAL)
+    Q_PROPERTY(bool hasStyle MEMBER hasStyle FINAL)
+    Q_PROPERTY(drift::CueWordStyleView style MEMBER style FINAL)
+public:
+    double start = 0.0;
+    double end = 0.0;
+    QString text;
+    int role = -1;
+    QString emoji;
+    bool hidden = false;
+    bool locked = false;
+    double confidence = -1.0;
+    bool hasStyle = false;
+    CueWordStyleView style;
+    bool operator==(const CueWordView &) const = default;
+};
+
+inline QList<CueWordView> cueWordViews(const QList<CueWord> &words)
+{
+    QList<CueWordView> out;
+    out.reserve(words.size());
+    for (const CueWord &w : words) {
+        CueWordView view;
+        view.start = usToSeconds(w.startUs);
+        view.end = usToSeconds(w.endUs);
+        view.text = w.text;
+        view.role = w.role >= 0 ? w.role : -1;
+        view.emoji = w.emoji;
+        view.hidden = w.hidden;
+        view.locked = w.locked;
+        view.confidence = w.confidence >= 0.f ? double(w.confidence) : -1.0;
+        if (w.style && !w.style->isDefault()) {
+            view.hasStyle = true;
+            view.style = {w.style->color, w.style->scale, w.style->bold, w.style->italic};
+        }
+        out.append(view);
+    }
+    return out;
+}
+
+inline QList<CueWord> cueWordsFromViews(const QList<CueWordView> &views)
+{
+    QList<CueWord> words;
+    words.reserve(views.size());
+    for (const CueWordView &view : views) {
+        CueWord w;
+        w.startUs = secondsToUs(view.start);
+        w.endUs = secondsToUs(view.end);
+        w.text = view.text;
+        w.role = view.role;
+        w.emoji = view.emoji;
+        w.hidden = view.hidden;
+        w.locked = view.locked;
+        w.confidence = float(view.confidence);
+        if (view.hasStyle)
+            w.style = WordStyleOverride{view.style.color, view.style.scale, view.style.bold, view.style.italic};
+        words.append(w);
+    }
+    return words;
+}
 
 // Start and end are seconds relative to the clip, the units the subtitle editor and MCP use.
 struct SubtitleCueView

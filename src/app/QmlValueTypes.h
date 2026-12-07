@@ -2696,3 +2696,26 @@ struct CaptionCustomizationQml
     QML_FOREIGN(drift::CaptionCustomization)
     QML_VALUE_TYPE(captionCustomization)
 };
+
+struct CueWordStyleViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::CueWordStyleView)
+    QML_VALUE_TYPE(cueWordStyleView)
+    QML_STRUCTURED_VALUE
+};
+
+struct CueWordViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::CueWordView)
+    QML_VALUE_TYPE(cueWordView)
+    QML_STRUCTURED_VALUE
+};
+
+struct SubtitleWordHitQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::SubtitleWordHit)
+    QML_VALUE_TYPE(subtitleWordHit)
+};

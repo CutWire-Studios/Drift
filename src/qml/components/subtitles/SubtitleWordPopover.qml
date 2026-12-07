@@ -12,10 +12,10 @@ Popup {
     property int clipIndex: EditorState.selectedClip
     property int cue: -1
     property int word: -1
-    property var info: ({})
+    property cueWordView info
     property var emojis: []
     readonly property var subs: EditorState.subtitles
-    readonly property var style: info.style ?? ({})
+    readonly property cueWordStyleView style: info.style
 
     function openFor(trackNumber, clipNumber, cueIndex, wordIndex) {
         track = trackNumber
@@ -28,7 +28,7 @@ Popup {
 
     function refresh() {
         info = subs.wordAt(track, clipIndex, cue, word)
-        if (!info.text)
+        if (info.text === "")
             close()
     }
 
@@ -37,7 +37,7 @@ Popup {
     }
 
     function patchStyle(values) {
-        patch({ style: Object.assign({ color: style.color ?? "", scale: style.scale ?? 1 }, style, values) })
+        patch({ style: Object.assign({}, style, values) })
     }
 
     function finish(done) {
@@ -82,7 +82,7 @@ Popup {
 
         Text {
             width: parent.width
-            text: root.info.text ?? ""
+            text: root.info.text
             elide: Text.ElideRight
             color: Theme.c.subtitleWordPopover.foreground
             font.family: Theme.fontFamily
@@ -98,7 +98,7 @@ Popup {
                 SectionLabel { text: qsTr("Start") }
                 ThemedTextField {
                     width: 100
-                    text: (root.info.start ?? 0).toFixed(3)
+                    text: root.info.start.toFixed(3)
                     onEditingFinished: {
                         const v = parseFloat(text)
                         if (!isNaN(v))
@@ -111,7 +111,7 @@ Popup {
                 SectionLabel { text: qsTr("End") }
                 ThemedTextField {
                     width: 100
-                    text: (root.info.end ?? 0).toFixed(3)
+                    text: root.info.end.toFixed(3)
                     onEditingFinished: {
                         const v = parseFloat(text)
                         if (!isNaN(v))
@@ -139,7 +139,7 @@ Popup {
                     ThemedChip {
                         required property var modelData
                         text: modelData.label
-                        selected: (root.info.role ?? -1) === modelData.role
+                        selected: root.info.role === modelData.role
                         onClicked: root.patch({ role: modelData.role })
                     }
                 }
@@ -170,7 +170,7 @@ Popup {
                 }
                 ThemedChip {
                     text: qsTr("Reset")
-                    visible: root.info.style !== undefined
+                    visible: root.info.hasStyle
                     onClicked: root.patch({ style: {} })
                 }
             }
@@ -200,7 +200,7 @@ Popup {
                             width: side
                             height: side
                             radius: Theme.c.subtitleWordChip.radius
-                            color: (root.info.emoji ?? "") === modelData || cellArea.containsMouse
+                            color: root.info.emoji === modelData || cellArea.containsMouse
                                    ? Theme.c.subtitleWordPopover.emojiHover : "transparent"
                             Text {
                                 anchors.centerIn: parent
@@ -212,7 +212,7 @@ Popup {
                                 anchors.fill: parent
                                 anchors.margins: -Math.max(0, (Theme.androidMinTouchTarget - cell.side) / 2)
                                 hoverEnabled: true
-                                onClicked: root.patch({ emoji: (root.info.emoji ?? "") === cell.modelData ? "" : cell.modelData })
+                                onClicked: root.patch({ emoji: root.info.emoji === cell.modelData ? "" : cell.modelData })
                             }
                         }
                     }

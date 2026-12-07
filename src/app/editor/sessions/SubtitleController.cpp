@@ -358,16 +358,16 @@ bool SubtitleController::editCue(int track, int clip, int cue, const QString &un
     return true;
 }
 
-QVariantMap SubtitleController::wordAt(int track, int clip, int cue, int word) const
+drift::CueWordView SubtitleController::wordAt(int track, int clip, int cue, int word) const
 {
     const drift::Clip *c = subtitleClip(track, clip);
     if (!c || cue < 0 || cue >= c->subtitleCues.size())
         return {};
-    const QVariantList words = drift::cueWordsToVariants(drift::cueWordsOrEstimated(c->subtitleCues.at(cue)));
-    return word >= 0 && word < words.size() ? words.at(word).toMap() : QVariantMap{};
+    const QList<drift::CueWordView> words = drift::cueWordViews(drift::cueWordsOrEstimated(c->subtitleCues.at(cue)));
+    return word >= 0 && word < words.size() ? words.at(word) : drift::CueWordView{};
 }
 
-QVariantMap SubtitleController::wordAtCanvasPoint(int track, int clip, double x, double y) const
+drift::SubtitleWordHit SubtitleController::wordAtCanvasPoint(int track, int clip, double x, double y) const
 {
     const drift::Clip *c = subtitleClip(track, clip);
     if (!c)
@@ -375,7 +375,7 @@ QVariantMap SubtitleController::wordAtCanvasPoint(int track, int clip, double x,
     const FrameCompositor::SubtitleWordHit hit = FrameCompositor::subtitleWordAt(
         *c, m_app->m_playheadUs, m_app->m_project.width(), m_app->m_project.height(),
         m_app->m_playback.previewRenderScale(), QPointF(x, y));
-    return {{QStringLiteral("cue"), hit.cue}, {QStringLiteral("word"), hit.word}};
+    return {hit.cue, hit.word};
 }
 
 QStringList SubtitleController::emojiChoices() const

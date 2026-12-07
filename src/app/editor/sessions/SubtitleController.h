@@ -28,6 +28,18 @@ public:
     QString part;
     bool operator==(const SubtitleCueHit &) const = default;
 };
+
+// The caption word under a canvas point; -1 and -1 when there is none.
+struct SubtitleWordHit
+{
+    Q_GADGET
+    Q_PROPERTY(int cue MEMBER cue FINAL)
+    Q_PROPERTY(int word MEMBER word FINAL)
+public:
+    int cue = -1;
+    int word = -1;
+    bool operator==(const SubtitleWordHit &) const = default;
+};
 } // namespace drift
 
 class AppController;
@@ -76,8 +88,8 @@ public:
                                bool timelineTimes);
     Q_INVOKABLE QString detectFormat(const QString &text) const;
 
-    Q_INVOKABLE QVariantMap wordAt(int track, int clip, int cue, int word) const;
-    Q_INVOKABLE QVariantMap wordAtCanvasPoint(int track, int clip, double x, double y) const;
+    Q_INVOKABLE drift::CueWordView wordAt(int track, int clip, int cue, int word) const;
+    Q_INVOKABLE drift::SubtitleWordHit wordAtCanvasPoint(int track, int clip, double x, double y) const;
     Q_INVOKABLE QStringList emojiChoices() const;
     Q_INVOKABLE int playheadWord(int track, int clip, int cue) const;
     Q_INVOKABLE bool setWord(int track, int clip, int cue, int word, const QVariantMap &patch);
