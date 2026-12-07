@@ -71,12 +71,23 @@ struct TextTextureView
     Q_PROPERTY(double angle MEMBER angle FINAL)
     Q_PROPERTY(QList<double> offset MEMBER offset FINAL)
     Q_PROPERTY(bool tile MEMBER tile FINAL)
+    Q_PROPERTY(QString source MEMBER source FINAL)
+    Q_PROPERTY(QString asset MEMBER asset FINAL)
+    Q_PROPERTY(double videoOffset MEMBER videoOffset FINAL)
+    Q_PROPERTY(double videoSpeed MEMBER videoSpeed FINAL)
+    Q_PROPERTY(bool videoLoop MEMBER videoLoop FINAL)
 public:
     QString path;
     double scale = 1.0;
     double angle = 0.0;
     QList<double> offset; // [x, y]
     bool tile = true;
+    // "image" or "video". The video fields only apply to a video fill, `asset` to one from the bin.
+    QString source = QStringLiteral("image");
+    QString asset;
+    double videoOffset = 0.0;
+    double videoSpeed = 1.0;
+    bool videoLoop = true;
     bool operator==(const TextTextureView &) const = default;
 };
 

@@ -555,6 +555,11 @@ drift::ShadingLayerView shadingLayerToView(const drift::TextShadingLayer &layer)
     view.paint.texture.angle = paint.texture.angle;
     view.paint.texture.offset = {paint.texture.offset.x(), paint.texture.offset.y()};
     view.paint.texture.tile = paint.texture.tile;
+    view.paint.texture.source = drift::textTextureSourceToString(paint.texture.source);
+    view.paint.texture.asset = paint.texture.assetId;
+    view.paint.texture.videoOffset = paint.texture.videoOffsetSec;
+    view.paint.texture.videoSpeed = paint.texture.videoSpeed;
+    view.paint.texture.videoLoop = paint.texture.videoLoop;
     view.paint.effect.id = paint.effect.id;
     for (auto it = paint.effect.params.constBegin(); it != paint.effect.params.constEnd(); ++it)
         view.paint.effect.params.append({it.key(), drift::vectorSlotTypeToString(it->type), slotValueToVariant(*it)});
@@ -600,6 +605,16 @@ QVariantMap shadingLayerViewToVariant(const drift::ShadingLayerView &view)
         paint.remove(QStringLiteral("texture"));
     if (view.paint.kind != drift::textPaintKindToString(drift::TextPaintKind::Effect))
         paint.remove(QStringLiteral("effect"));
+    if (paint.contains(QStringLiteral("texture"))) {
+        QVariantMap texture = paint.value(QStringLiteral("texture")).toMap();
+        if (view.paint.texture.source != QLatin1String("video")) {
+            for (const char *key : {"source", "asset", "videoOffset", "videoSpeed", "videoLoop"})
+                texture.remove(QLatin1String(key));
+        } else if (view.paint.texture.asset.isEmpty()) {
+            texture.remove(QStringLiteral("asset"));
+        }
+        paint.insert(QStringLiteral("texture"), texture);
+    }
     m.insert(QStringLiteral("paint"), paint);
     if (view.kind != drift::textLayerKindToString(drift::TextLayerKind::Stroke)) {
         for (const char *key : {"strokeAlign", "dash", "join", "miterLimit", "dashOffset"})
