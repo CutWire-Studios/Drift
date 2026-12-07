@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/project/clip/Clip.h"
+#include "app/editor/AssetDropViews.h"
 #include "app/editor/GraphicClipViews.h"
 #include "app/editor/MaskView.h"
 #include "core/effects/Mask.h"
@@ -59,7 +60,7 @@ QVariantList transformToList(const QTransform &t);
 QMatrix4x4 liftHomography(const QTransform &t);
 std::optional<drift::ClipType> placeableClipType(const QString &kind);
 bool isClipTargetedKind(const QString &kind);
-QVariantMap rejectDrop(const QString &message = QString());
+drift::AssetDropPlan rejectDrop(const QString &message = QString());
 // Carry keyframe times from a clip onto the retimed copy through the source moment each key sits on.
 void remapKeyframesForRetime(drift::Clip &dst, const drift::Clip &src);
 
