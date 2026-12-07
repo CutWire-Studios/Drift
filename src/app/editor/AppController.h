@@ -6,6 +6,7 @@
 #include "engine/audio/analysis/AudioOnsets.h"
 #include "engine/media/thumbnails/FilmstripTileCache.h"
 #include "engine/media/waveforms/WaveformBlockCache.h"
+#include "app/bin/AssetView.h"
 #include "app/editor/EffectCatalogViews.h"
 #include "app/editor/EffectViews.h"
 #include "app/editor/TimelineViews.h"
