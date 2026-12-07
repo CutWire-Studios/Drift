@@ -6560,9 +6560,9 @@ void EditorStateTest::textRoleEditRoundTrip()
 
     state.patchTextStyle(track, clip, QVariantMap{{"accent", QVariantMap{{"rule", QStringLiteral("firstWord")},
                                                                        {"colorEnabled", true}}}});
-    const QVariantList before = state.textRoleStyles(track, clip);
+    const QList<drift::TextRoleStyleView> before = state.textRoleStyles(track, clip);
     QCOMPARE(before.size(), 5);
-    QCOMPARE(before.at(2).toMap().value("colorEnabled").toBool(), true);
+    QCOMPARE(before.at(2).colorEnabled, true);
 
     state.setTextRoleKey(track, clip, 3,
                          QVariantMap{{"scale", 1.5}, {"italic", 1}, {"emphasisAnimation", QStringLiteral("pop-overshoot")},

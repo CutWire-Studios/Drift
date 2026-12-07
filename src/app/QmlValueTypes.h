@@ -821,6 +821,20 @@ struct ShadingLayerViewQml
     QML_STRUCTURED_VALUE
 };
 
+struct TextRoleUnderlineViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::TextRoleUnderlineView)
+    QML_VALUE_TYPE(textRoleUnderlineView)
+};
+
+struct TextRoleStyleViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::TextRoleStyleView)
+    QML_VALUE_TYPE(textRoleStyleView)
+};
+
 struct TextHighlightViewQml
 {
     Q_GADGET

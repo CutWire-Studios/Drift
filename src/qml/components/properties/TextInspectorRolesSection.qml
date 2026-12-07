@@ -6,18 +6,13 @@ CollapsibleSection {
     property var inspector
     property int role: 2
     readonly property var roleLabels: [qsTr("Active"), qsTr("Emphasis 1"), qsTr("Emphasis 2"), qsTr("Emphasis 3")]
-    readonly property var roleStyles: {
+    readonly property list<textRoleStyleView> roleStyles: {
         void inspector.clipDataRevision
         return inspector.hasTextStyle
                 ? EditorState.textRoleStyles(EditorState.selectedTrack, EditorState.selectedClip) : []
     }
-    readonly property var r: roleStyles.length > root.role ? roleStyles[root.role] : ({
-        "colorEnabled": false, "color": "#ffffffff", "scale": 1, "weight": 0, "italic": -1,
-        "fontFamily": "", "strokeEnabled": false, "strokeColor": "#ff000000", "strokeWidth": 0,
-        "highlight": { "enabled": false, "color": "#ffe62828", "padding": 6, "radius": 4, "tweenMs": 0 },
-        "underline": { "enabled": false, "color": "#ffffffff", "width": 3, "offset": 4, "sweep": false },
-        "emphasisAnimation": ""
-    })
+    property textRoleStyleView defaultRole
+    readonly property textRoleStyleView r: roleStyles.length > root.role ? roleStyles[root.role] : defaultRole
     readonly property var animPresets: EditorState.textAnimationPresets("in").filter(p => !p.shader)
     readonly property var animIds: [""].concat(animPresets.map(p => p.id))
 

@@ -740,21 +740,6 @@ drift::TextHighlightView textHighlightToView(const drift::TextHighlight &h)
     return view;
 }
 
-QVariantMap textHighlightToMap(const drift::TextHighlight &h)
-{
-    QVariantMap map{
-        {QStringLiteral("enabled"), h.enabled},
-        {QStringLiteral("color"), h.color.name(QColor::HexArgb)},
-        {QStringLiteral("padding"), h.padding},
-        {QStringLiteral("radius"), h.radius},
-    };
-    if (h.tweenMs > 0) {
-        map.insert(QStringLiteral("tweenMs"), h.tweenMs);
-        map.insert(QStringLiteral("ease"), drift::textEaseSpecToJson(h.ease).toVariant());
-    }
-    return map;
-}
-
 void applyTextHighlightPatch(drift::TextHighlight *highlight, const QVariantMap &m)
 {
     if (m.contains(QStringLiteral("enabled")))

@@ -149,9 +149,6 @@ bool applyLayerStackPatch(QList<drift::TextShadingLayer> &stack, const QVariantM
 int naturalLayerIndex(const QList<drift::TextShadingLayer> &layers, drift::TextLayerKind kind);
 
 drift::TextHighlightView textHighlightToView(const drift::TextHighlight &h);
-// The per-role highlight inside the textRoleStyles rows.
-QVariantMap textHighlightToMap(const drift::TextHighlight &h);
-
 void applyTextHighlightPatch(drift::TextHighlight *highlight, const QVariantMap &m);
 
 drift::WordAccentView wordAccentToView(const drift::WordAccent &a);

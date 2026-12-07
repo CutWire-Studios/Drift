@@ -167,33 +167,6 @@ void materializeWordRoles(drift::TextStyle &s)
     s.roles = full;
 }
 
-QList<QVariantMap> textRoleStylesToMaps(const drift::TextStyle &s)
-{
-    QList<QVariantMap> out;
-    for (int i = 0; i < drift::kWordRoleCount; ++i) {
-        const drift::WordRoleStyle r = drift::textRoleStyle(s, i);
-        out.append(QVariantMap{
-            {QStringLiteral("colorEnabled"), r.colorEnabled},
-            {QStringLiteral("color"), r.color.name(QColor::HexArgb)},
-            {QStringLiteral("scale"), r.scale},
-            {QStringLiteral("weight"), r.weight},
-            {QStringLiteral("italic"), r.italic},
-            {QStringLiteral("fontFamily"), r.fontFamily},
-            {QStringLiteral("strokeEnabled"), r.strokeEnabled},
-            {QStringLiteral("strokeColor"), r.strokeColor.name(QColor::HexArgb)},
-            {QStringLiteral("strokeWidth"), r.strokeWidth},
-            {QStringLiteral("highlight"), textHighlightToMap(r.highlight)},
-            {QStringLiteral("underline"), QVariantMap{{QStringLiteral("enabled"), r.underline.enabled},
-                                                      {QStringLiteral("color"), r.underline.color.name(QColor::HexArgb)},
-                                                      {QStringLiteral("width"), r.underline.width},
-                                                      {QStringLiteral("offset"), r.underline.offset},
-                                                      {QStringLiteral("sweep"), r.underline.sweep}}},
-            {QStringLiteral("emphasisAnimation"), r.emphasisAnimation},
-        });
-    }
-    return out;
-}
-
 QList<drift::SubtitleCue> subtitleCuesFromViews(const QList<drift::SubtitleCueView> &views)
 {
     QList<drift::SubtitleCue> cues;
@@ -1306,16 +1279,36 @@ void AppController::previewSetTextRoleKey(int trackIndex, int clipIndex, int rol
     previewPatchTextStyle(trackIndex, clipIndex, QVariantMap{{QStringLiteral("roleEdit"), edit}});
 }
 
-QVariantList AppController::textRoleStyles(int trackIndex, int clipIndex) const
+QList<drift::TextRoleStyleView> AppController::textRoleStyles(int trackIndex, int clipIndex) const
 {
     if (trackIndex < 0 || trackIndex >= m_project.tracks().size())
         return {};
     const drift::Track &track = m_project.tracks().at(trackIndex);
     if (clipIndex < 0 || clipIndex >= track.clips.size())
         return {};
-    QVariantList out;
-    for (const QVariantMap &m : textRoleStylesToMaps(track.clips.at(clipIndex).textStyle))
-        out.append(m);
+    const drift::TextStyle &style = track.clips.at(clipIndex).textStyle;
+    QList<drift::TextRoleStyleView> out;
+    for (int i = 0; i < drift::kWordRoleCount; ++i) {
+        const drift::WordRoleStyle r = drift::textRoleStyle(style, i);
+        drift::TextRoleStyleView v;
+        v.colorEnabled = r.colorEnabled;
+        v.color = r.color.name(QColor::HexArgb);
+        v.scale = r.scale;
+        v.weight = r.weight;
+        v.italic = r.italic;
+        v.fontFamily = r.fontFamily;
+        v.strokeEnabled = r.strokeEnabled;
+        v.strokeColor = r.strokeColor.name(QColor::HexArgb);
+        v.strokeWidth = r.strokeWidth;
+        v.highlight = textHighlightToView(r.highlight);
+        v.underline.enabled = r.underline.enabled;
+        v.underline.color = r.underline.color.name(QColor::HexArgb);
+        v.underline.width = r.underline.width;
+        v.underline.offset = r.underline.offset;
+        v.underline.sweep = r.underline.sweep;
+        v.emphasisAnimation = r.emphasisAnimation;
+        out.append(v);
+    }
     return out;
 }
 

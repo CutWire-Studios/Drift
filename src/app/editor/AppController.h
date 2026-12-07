@@ -1468,7 +1468,7 @@ public:
     // with highlight / underline as nested maps. One undo step; the preview variant has none.
     Q_INVOKABLE void setTextRoleKey(int trackIndex, int clipIndex, int role, const QVariantMap &patch);
     Q_INVOKABLE void previewSetTextRoleKey(int trackIndex, int clipIndex, int role, const QVariantMap &patch);
-    Q_INVOKABLE QVariantList textRoleStyles(int trackIndex, int clipIndex) const;
+    Q_INVOKABLE QList<drift::TextRoleStyleView> textRoleStyles(int trackIndex, int clipIndex) const;
     // Why the clip's solid (3D) text is drawn flat at its last rendered frame, or empty when it is
     // solid or not solid text. solid3dFallbackChanged fires when that changes for a clip.
     Q_INVOKABLE QString solid3dFallbackReason(int trackIndex, int clipIndex) const;

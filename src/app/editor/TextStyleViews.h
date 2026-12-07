@@ -484,4 +484,55 @@ public:
     bool operator==(const TextPresetView &) const = default;
 };
 
+// The underline of a word role.
+struct TextRoleUnderlineView
+{
+    Q_GADGET
+    Q_PROPERTY(bool enabled MEMBER enabled FINAL)
+    Q_PROPERTY(QString color MEMBER color FINAL)
+    Q_PROPERTY(double width MEMBER width FINAL)
+    Q_PROPERTY(double offset MEMBER offset FINAL)
+    Q_PROPERTY(bool sweep MEMBER sweep FINAL)
+public:
+    bool enabled = false;
+    QString color = QStringLiteral("#ffffffff");
+    double width = 3.0;
+    double offset = 4.0;
+    bool sweep = false;
+    bool operator==(const TextRoleUnderlineView &) const = default;
+};
+
+// One word role's style as the Word roles section edits it (textRoleStyles lists them all). The
+// defaults are what the section shows when there is no clip.
+struct TextRoleStyleView
+{
+    Q_GADGET
+    Q_PROPERTY(bool colorEnabled MEMBER colorEnabled FINAL)
+    Q_PROPERTY(QString color MEMBER color FINAL)
+    Q_PROPERTY(double scale MEMBER scale FINAL)
+    Q_PROPERTY(int weight MEMBER weight FINAL)
+    Q_PROPERTY(int italic MEMBER italic FINAL)
+    Q_PROPERTY(QString fontFamily MEMBER fontFamily FINAL)
+    Q_PROPERTY(bool strokeEnabled MEMBER strokeEnabled FINAL)
+    Q_PROPERTY(QString strokeColor MEMBER strokeColor FINAL)
+    Q_PROPERTY(double strokeWidth MEMBER strokeWidth FINAL)
+    Q_PROPERTY(drift::TextHighlightView highlight MEMBER highlight FINAL)
+    Q_PROPERTY(drift::TextRoleUnderlineView underline MEMBER underline FINAL)
+    Q_PROPERTY(QString emphasisAnimation MEMBER emphasisAnimation FINAL)
+public:
+    bool colorEnabled = false;
+    QString color = QStringLiteral("#ffffffff");
+    double scale = 1.0;
+    int weight = 0;
+    int italic = -1;
+    QString fontFamily;
+    bool strokeEnabled = false;
+    QString strokeColor = QStringLiteral("#ff000000");
+    double strokeWidth = 0.0;
+    TextHighlightView highlight{false, QStringLiteral("#ffe62828"), 6.0, 4.0, 0, {}};
+    TextRoleUnderlineView underline;
+    QString emphasisAnimation;
+    bool operator==(const TextRoleStyleView &) const = default;
+};
+
 } // namespace drift
