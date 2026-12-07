@@ -82,6 +82,8 @@
 #include "TestZip.h"
 #include "app/bin/AssetLibrary.h"
 #include "engine/EngineTuning.h"
+#include "engine/decode/hw/HwAccel.h"
+#include "engine/decode/readers/ClipReader.h"
 #include "app/bin/MediaBinController.h"
 #include "app/online/downloads/DownloadCenter.h"
 #include "app/online/assets/DriftAssetStore.h"
@@ -373,6 +375,7 @@ private slots:
     void rebakeAllStaleQueuesNothingWhileBusy();
     void proxyLocationPreference();
     void performanceSettingsRoundTrip();
+    void getPerformanceReplyShape();
     void binFolderOps();
     void removeAssetRefusesLockedTimeline();
 };
@@ -15638,6 +15641,38 @@ void McpTest::performanceSettingsRoundTrip()
     QCOMPARE(r.value(QStringLiteral("settings")).toObject().value(QStringLiteral("read_ahead_ms")).toInt(), drift::tuning::Defaults::readAheadMs);
     QCOMPARE(r.value(QStringLiteral("settings")).toObject().value(QStringLiteral("reader_history_mib")).toInt(), 64);
     QVERIFY(drift::mcp::undoExemptOps().contains(QStringLiteral("set_performance")));
+}
+
+// get_performance's top level is read by agents as-is: the key set, the value types and the
+// decode_modes ids (auto, software, then one hw:<backend> per backend that opens here).
+void McpTest::getPerformanceReplyShape()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const QJsonObject r = dispatcher.applyOne(QStringLiteral("get_performance"), {});
+
+    QStringList keys = r.keys();
+    keys.sort();
+    QCOMPARE(keys, (QStringList{QStringLiteral("decode_modes"), QStringLiteral("frame_cache_budget_mib"),
+                                QStringLiteral("ok"), QStringLiteral("settings")}));
+    QVERIFY(r.value(QStringLiteral("ok")).isBool());
+    QVERIFY(r.value(QStringLiteral("ok")).toBool());
+    QVERIFY(r.value(QStringLiteral("settings")).isObject());
+
+    const QJsonValue budget = r.value(QStringLiteral("frame_cache_budget_mib"));
+    QVERIFY(budget.isDouble());
+    QCOMPARE(budget.toDouble(),
+             double(ClipReader::cacheStats().budgetBytes / qsizetype(drift::tuning::kMiB)));
+
+    QVERIFY(r.value(QStringLiteral("decode_modes")).isArray());
+    const QJsonArray modes = r.value(QStringLiteral("decode_modes")).toArray();
+    QJsonArray expected{QStringLiteral("auto"), QStringLiteral("software")};
+    for (const drift::hwaccel::Backend backend : drift::hwaccel::availableDecodeBackends())
+        expected.append(QStringLiteral("hw:") + drift::hwaccel::id(backend));
+    for (const QJsonValue &mode : modes)
+        QVERIFY(mode.isString());
+    QCOMPARE(modes, expected);
 }
 
 // #54: validate_project names what is wrong, by kind, without changing anything.

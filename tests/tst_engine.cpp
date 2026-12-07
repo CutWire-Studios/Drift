@@ -355,6 +355,7 @@ private slots:
     void debugReportListsCommonCodecs();
     void decodeBackendOrderFollowsTheRenderGpu();
     void playbackDiagnosticsReportsStagesAndFindings();
+    void diagnosticsReportTextIsPinned();
     void presentRingKeepsResizedTexturesAliveForTheSceneGraph();
     void presentRingDoesNotRedrawTheTextureOnScreen();
     void debugReportListsEveryAvailableHardwareEncoder();
@@ -8196,6 +8197,144 @@ void EngineTest::playbackDiagnosticsReportsStagesAndFindings()
     QVERIFY(bench.value(QStringLiteral("decodePerFrameMs")).toDouble() > 0.0);
     QVERIFY(bench.value(QStringLiteral("readbackPerFrameMs")).toDouble() > 0.0);
     QVERIFY(bench.value(QStringLiteral("sourceFps")).toDouble() > 0.0);
+}
+
+// The copied report is pasted into bug reports and read by people and scripts that know its
+// layout, so its text is pinned against fixed sections rather than whatever this machine has.
+void EngineTest::diagnosticsReportTextIsPinned()
+{
+    const auto row = [](const QString &label, const QString &value) {
+        return QVariantMap{{QStringLiteral("label"), label}, {QStringLiteral("value"), value}};
+    };
+    const auto codec = [](const QString &name, bool software, bool hardware, const QString &swKey,
+                          const QString &sw, const QString &hwKey, const QString &hw) {
+        return QVariantMap{{QStringLiteral("name"), name},
+                           {QStringLiteral("software"), software},
+                           {QStringLiteral("hardware"), hardware},
+                           {swKey, sw},
+                           {hwKey, hw}};
+    };
+    const QString swDec = QStringLiteral("softwareDecoder");
+    const QString hwDec = QStringLiteral("hardwareDecoder");
+    const QString swEnc = QStringLiteral("softwareEncoder");
+    const QString hwEnc = QStringLiteral("hardwareEncoder");
+
+    QVariantMap debug{
+        {QStringLiteral("system"),
+         QVariantList{row(QStringLiteral("OS"), QStringLiteral("Test Linux")),
+                      row(QStringLiteral("CPU"), QStringLiteral("Test CPU"))}},
+        {QStringLiteral("codecs"),
+         QVariantList{codec(QStringLiteral("H264"), true, true, swDec, QStringLiteral("h264"), hwDec,
+                            QStringLiteral("h264_vaapi")),
+                      codec(QStringLiteral("AV1"), true, false, swDec, QStringLiteral("libdav1d"), hwDec,
+                            QString())}},
+        {QStringLiteral("encoders"),
+         QVariantList{codec(QStringLiteral("H264"), true, true, swEnc, QStringLiteral("libx264"), hwEnc,
+                            QStringLiteral("h264_nvenc, h264_vaapi")),
+                      codec(QStringLiteral("VP8"), false, false, swEnc, QString(), hwEnc, QString())}},
+        {QStringLiteral("hints"),
+         QVariantList{QVariantMap{{QStringLiteral("id"), QStringLiteral("one")},
+                                  {QStringLiteral("title"), QStringLiteral("First hint")},
+                                  {QStringLiteral("detail"), QStringLiteral("Do the first thing.")},
+                                  {QStringLiteral("command"), QStringLiteral("flatpak install x")}},
+                      QVariantMap{{QStringLiteral("id"), QStringLiteral("two")},
+                                  {QStringLiteral("title"), QStringLiteral("Second hint")},
+                                  {QStringLiteral("detail"), QStringLiteral("Do the second thing.")},
+                                  {QStringLiteral("action"), QStringLiteral("addons")}}}},
+    };
+    const QString codecTables = QStringLiteral(
+        "\n## Video decoders\n"
+        "| Codec | Software | Hardware | SW | HW |\n"
+        "| --- | --- | --- | --- | --- |\n"
+        "| H264 | Supported | Supported | h264 | h264_vaapi |\n"
+        "| AV1 | Supported | Not supported | libdav1d |  |\n"
+        "\n## Video encoders\n"
+        "| Codec | Software | Hardware | SW | HW |\n"
+        "| --- | --- | --- | --- | --- |\n"
+        "| H264 | Supported | Supported | libx264 | h264_nvenc, h264_vaapi |\n"
+        "| VP8 | Not supported | Not supported |  |  |\n");
+    const QString debugHead = QStringLiteral("CutWire Drift debug report\n\n"
+                                             "## System\n"
+                                             "- OS: Test Linux\n"
+                                             "- CPU: Test CPU\n");
+    QCOMPARE(DebugReport::formatPlainText(debug),
+             debugHead + codecTables
+                 + QStringLiteral("\n## Hints\n"
+                                  "- First hint: Do the first thing.\n"
+                                  "  `flatpak install x`\n"
+                                  "- Second hint: Do the second thing.\n"));
+    debug.insert(QStringLiteral("hints"), QVariantList{});
+    QCOMPARE(DebugReport::formatPlainText(debug), debugHead + codecTables);
+
+    QVariantMap playback{
+        {QStringLiteral("rows"),
+         QVariantList{row(QStringLiteral("Renderer"), QStringLiteral("Test GL")),
+                      row(QStringLiteral("Frames dropped"), QStringLiteral("3"))}},
+        {QStringLiteral("hints"),
+         QVariantList{QVariantMap{{QStringLiteral("id"), QStringLiteral("cadence-beat")},
+                                  {QStringLiteral("title"), QStringLiteral("Cadence")},
+                                  {QStringLiteral("detail"), QStringLiteral("Motion judders.")}}}},
+        {QStringLiteral("reference"),
+         QVariantMap{{QStringLiteral("path"), QStringLiteral("/tmp/bench.mp4")},
+                     {QStringLiteral("source"), QStringLiteral("h264 1920x1080 @ 60.00 fps")},
+                     {QStringLiteral("sourceFps"), 60.0},
+                     {QStringLiteral("decodePerFrameMs"), 4.5},
+                     {QStringLiteral("readbackPerFrameMs"), 6.25},
+                     {QStringLiteral("readbackCostMs"), 1.75},
+                     {QStringLiteral("hardware"), false},
+                     {QStringLiteral("decoder"), QStringLiteral("h264")},
+                     {QStringLiteral("uploadPath"), QStringLiteral("cpu-roundtrip")},
+                     {QStringLiteral("compositePerFrameMs"), 8.0},
+                     {QStringLiteral("compositeCostMs"), 3.5},
+                     {QStringLiteral("frameBudgetMs"), 1000.0 / 60.0}}},
+        {QStringLiteral("timeline"),
+         QVariantMap{{QStringLiteral("path"), QStringLiteral("/tmp/clip.mov")},
+                     {QStringLiteral("error"), QStringLiteral("That file has no video stream.")}}},
+    };
+    QCOMPARE(PlaybackDiagnostics::formatPlainText(playback),
+             QStringLiteral("# Drift playback diagnostics\n\n"
+                            "## Playback\n\n"
+                            "- Renderer: Test GL\n"
+                            "- Frames dropped: 3\n"
+                            "\n"
+                            "## Reference clip (1080p60)\n\n"
+                            "- Source: h264 1920x1080 @ 60.00 fps\n"
+                            "- Decoder: h264 (software)\n"
+                            "- Preview upload: cpu-roundtrip\n"
+                            "- Decode: 4.50 ms\n"
+                            "- Decode + readback to CPU: 6.25 ms (readback costs 1.75 ms)\n"
+                            "- Full composite: 8.00 ms (compositing costs 3.50 ms)\n"
+                            "- Frame budget at this rate: 16.67 ms\n"
+                            "\n"
+                            "## Timeline clip\n\n"
+                            "- That file has no video stream.\n\n"
+                            "## Findings\n\n"
+                            "- **Cadence** — Motion judders.\n"));
+
+    // No live rows, no findings, no timeline clip, and no GPU compositor to time.
+    const QVariantMap bare{
+        {QStringLiteral("rows"), QVariantList{}},
+        {QStringLiteral("hints"), QVariantList{}},
+        {QStringLiteral("reference"),
+         QVariantMap{{QStringLiteral("path"), QStringLiteral("/tmp/bench.mp4")},
+                     {QStringLiteral("source"), QStringLiteral("vp9 1280x720 @ 30.00 fps")},
+                     {QStringLiteral("sourceFps"), 30.0},
+                     {QStringLiteral("decodePerFrameMs"), 2.0},
+                     {QStringLiteral("readbackPerFrameMs"), 2.0},
+                     {QStringLiteral("readbackCostMs"), 0.0},
+                     {QStringLiteral("hardware"), true},
+                     {QStringLiteral("decoder"), QStringLiteral("vp9_vaapi")},
+                     {QStringLiteral("uploadPath"), QStringLiteral("vaapi")}}},
+    };
+    QCOMPARE(PlaybackDiagnostics::formatPlainText(bare),
+             QStringLiteral("# Drift playback diagnostics\n\n"
+                            "## Reference clip (1080p60)\n\n"
+                            "- Source: vp9 1280x720 @ 30.00 fps\n"
+                            "- Decoder: vp9_vaapi (hardware)\n"
+                            "- Preview upload: vaapi\n"
+                            "- Decode: 2.00 ms\n"
+                            "- Decode + readback to CPU: 2.00 ms (readback costs —)\n"
+                            "\n"));
 }
 
 void EngineTest::decodeBackendOrderFollowsTheRenderGpu()
