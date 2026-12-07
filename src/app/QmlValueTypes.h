@@ -4,6 +4,10 @@
 
 #include "app/qmldata/KeyValueEntry.h"
 #include "ui/preview/PreviewBox.h"
+#include "app/editor/sessions/MaskEditSession.h"
+#include "app/editor/sessions/MaskingController.h"
+#include "app/editor/sessions/PathEditSession.h"
+#include "ui/preview/TrackerOverlayItem.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -168,4 +172,84 @@ struct MaskEditorStateQml
     Q_GADGET
     QML_FOREIGN(drift::MaskEditorState)
     QML_VALUE_TYPE(maskEditorState)
+};
+
+struct MaskVertexViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(MaskVertexView)
+    QML_VALUE_TYPE(maskVertexView)
+};
+
+struct BrushPresetViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(BrushPresetView)
+    QML_VALUE_TYPE(brushPresetView)
+};
+
+struct ClipRefViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(ClipRefView)
+    QML_VALUE_TYPE(clipRefView)
+    QML_STRUCTURED_VALUE
+};
+
+struct MaskTargetViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(MaskTargetView)
+    QML_VALUE_TYPE(maskTargetView)
+    QML_STRUCTURED_VALUE
+};
+
+struct MaskStackRowViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(MaskStackRowView)
+    QML_VALUE_TYPE(maskStackRowView)
+};
+
+struct ReframeViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(ReframeView)
+    QML_VALUE_TYPE(reframeView)
+};
+
+struct PathHoverViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(PathHoverView)
+    QML_VALUE_TYPE(pathHoverView)
+    QML_STRUCTURED_VALUE
+};
+
+struct PathVertexViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(PathVertexView)
+    QML_VALUE_TYPE(pathVertexView)
+};
+
+struct PathHandleViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(PathHandleView)
+    QML_VALUE_TYPE(pathHandleView)
+};
+
+struct TrackerHitViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(TrackerHitView)
+    QML_VALUE_TYPE(trackerHitView)
+};
+
+struct TrackerPointViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(TrackerPointView)
+    QML_VALUE_TYPE(trackerPointView)
 };

@@ -17,7 +17,7 @@ Column {
         void revision
         return EditorState.masking.clipShape(trackIndex, clipIndex)
     }
-    readonly property var framing: {
+    readonly property reframeView framing: {
         void revision
         return EditorState.masking.reframe(trackIndex, clipIndex)
     }

@@ -28,7 +28,7 @@ ManipOverlay {
     readonly property bool hasFrame: !!editorState.hasFrame
     // The selection's mask target (MaskingController::maskTarget). Assigned, not bound, so it
     // refreshes on the same signals as editorState.
-    property var target: ({ kind: "none" })
+    property maskTargetView target: ({ kind: "none" })
     readonly property bool aiActive: target.kind === "clip"
 
     // The clip the segmentation session is open on, empty when none. Kept here so that closing or

@@ -14,13 +14,127 @@
 #include <QString>
 #include <QThreadPool>
 #include <QVariant>
-#include <QVariantList>
+#include <QList>
 #include <QVector>
 
 #include <functional>
 
 class AppController;
 class MaskStackModel;
+
+// One Brush menu preset: Hard, Soft or Detail.
+struct BrushPresetView
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString name MEMBER name FINAL)
+    Q_PROPERTY(double size MEMBER size FINAL)
+    Q_PROPERTY(double hardness MEMBER hardness FINAL)
+
+public:
+    QString id;
+    QString name;
+    double size = 0;
+    double hardness = 0;
+    bool operator==(const BrushPresetView &) const = default;
+};
+
+// A {track, clip} reference to a clip, as the clip lists of the sequence-mask calls take them.
+struct ClipRefView
+{
+    Q_GADGET
+    Q_PROPERTY(int track MEMBER track FINAL)
+    Q_PROPERTY(int clip MEMBER clip FINAL)
+
+public:
+    int track = -1;
+    int clip = -1;
+    bool operator==(const ClipRefView &) const = default;
+};
+
+// What the Masking panel edits: kind "clip" | "adjustment" | "none", with its track, clip and name.
+struct MaskTargetView
+{
+    Q_GADGET
+    Q_PROPERTY(QString kind MEMBER kind FINAL)
+    Q_PROPERTY(int track MEMBER track FINAL)
+    Q_PROPERTY(int clip MEMBER clip FINAL)
+    Q_PROPERTY(QString name MEMBER name FINAL)
+
+public:
+    QString kind;
+    int track = -1;
+    int clip = -1;
+    QString name;
+    bool operator==(const MaskTargetView &) const = default;
+};
+
+// One mask of the stack under the target, in stack order. The tracker fields come from
+// TrackingController::maskTrackInfo, merged in by MaskStackModel.
+struct MaskStackRowView
+{
+    Q_GADGET
+    Q_PROPERTY(int track MEMBER track FINAL)
+    Q_PROPERTY(int clip MEMBER clip FINAL)
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString name MEMBER name FINAL)
+    Q_PROPERTY(QString shape MEMBER shape FINAL)
+    Q_PROPERTY(QString op MEMBER op FINAL)
+    Q_PROPERTY(bool invert MEMBER invert FINAL)
+    Q_PROPERTY(bool enabled MEMBER enabled FINAL)
+    Q_PROPERTY(double feather MEMBER feather FINAL)
+    Q_PROPERTY(double roundness MEMBER roundness FINAL)
+    Q_PROPERTY(QString mediaChannel MEMBER mediaChannel FINAL)
+    Q_PROPERTY(bool isMedia MEMBER isMedia FINAL)
+    Q_PROPERTY(QString mediaSource MEMBER mediaSource FINAL)
+    Q_PROPERTY(bool pinned MEMBER pinned FINAL)
+    Q_PROPERTY(bool pathAnimated MEMBER pathAnimated FINAL)
+    Q_PROPERTY(int pathKeyCount MEMBER pathKeyCount FINAL)
+    Q_PROPERTY(bool selected MEMBER selected FINAL)
+    Q_PROPERTY(QString trackerId MEMBER trackerId FINAL)
+    Q_PROPERTY(QString trackState MEMBER trackState FINAL)
+    Q_PROPERTY(QString solve MEMBER solve FINAL)
+    Q_PROPERTY(int trackerPoints MEMBER trackerPoints FINAL)
+
+public:
+    int track = -1;
+    int clip = -1;
+    QString id;
+    QString name;
+    QString shape;
+    QString op;
+    bool invert = false;
+    bool enabled = false;
+    double feather = 0;
+    double roundness = 0;
+    QString mediaChannel;
+    bool isMedia = false;
+    QString mediaSource;
+    bool pinned = false;
+    bool pathAnimated = false;
+    int pathKeyCount = 0;
+    bool selected = false;
+    QString trackerId;
+    QString trackState = QStringLiteral("none");
+    QString solve = QStringLiteral("translate");
+    int trackerPoints = 0;
+    bool operator==(const MaskStackRowView &) const = default;
+};
+
+// The Reframe controls: zoom (1 = whole frame) and the content position, 0..1, 0.5 centred.
+struct ReframeView
+{
+    Q_GADGET
+    Q_PROPERTY(double zoom MEMBER zoom FINAL)
+    Q_PROPERTY(double x MEMBER x FINAL)
+    Q_PROPERTY(double y MEMBER y FINAL)
+
+public:
+    double zoom = 1.0;
+    double x = 0.5;
+    double y = 0.5;
+    bool operator==(const ReframeView &) const = default;
+};
 
 // A stroke as the overlay shows it before the matte holds it: points normalized to the clip frame,
 // one pressure (0..1) per point.
@@ -99,7 +213,7 @@ public:
     void setBrushSmoothing(double smoothing);
     QString brushPreset() const;
     // {id, name, size, hardness} for Hard, Soft and Detail.
-    Q_INVOKABLE QVariantList brushPresets() const;
+    Q_INVOKABLE QList<BrushPresetView> brushPresets() const;
     Q_INVOKABLE void applyBrushPreset(const QString &id);
     bool brushPressureSize() const { return m_brushPressureSize; }
     void setBrushPressureSize(bool on);
@@ -133,10 +247,10 @@ public:
 
     // "Use as mask": moves the clips (with their linked partners) into a new composite sequence and
     // lays a Mask-kind lane clip over the video track below them that renders that sequence live,
-    // alpha by default. `clipRefs` is a list of {track, clip} maps; empty means the current
+    // alpha by default. `clipRefs` is a list of {track, clip} refs; empty means the current
     // selection. Main timeline only; video, image, text, shape, vector, PDF and composite clips.
-    Q_INVOKABLE bool canConvertClipsToSequenceMask(const QVariantList &clipRefs = {}) const;
-    Q_INVOKABLE bool convertClipsToSequenceMask(const QVariantList &clipRefs = {});
+    Q_INVOKABLE bool canConvertClipsToSequenceMask(const QList<ClipRefView> &clipRefs = {}) const;
+    Q_INVOKABLE bool convertClipsToSequenceMask(const QList<ClipRefView> &clipRefs = {});
     // The sequence a Sequence-shape mask clip plays, else empty. Open it with AppController::openSequence.
     Q_INVOKABLE QString maskSequenceId(int trackIndex, int clipIndex) const;
 
@@ -151,14 +265,14 @@ public:
     //   clip under the playhead (m_app->m_playheadUs, Clip::containsTime); "none" if there is none
     // - selected adjustment on a standalone adjustment track (Mask or VideoEffects kind) -> kind "adjustment", itself
     // - anything else / no selection -> kind "none"
-    Q_INVOKABLE QVariantMap maskTarget() const;
+    Q_INVOKABLE MaskTargetView maskTarget() const;
 
     // The masks that apply to the target, in stack order. For kind "clip": every Mask-kind adjustment
     // on the clip's track's lanes that is either pinned to it (linkedClipId == clip.id) or unpinned and
     // overlapping the clip's [timelineStart, timelineEnd). For kind "adjustment": the clip itself if its
     // mask.shape != None. Each entry: {track, clip, id, name, shape, op, invert, enabled, feather,
     // mediaChannel, isMedia, pinned, pathAnimated (mask.pathKeys non-empty), pathKeyCount, selected (== current selection)}.
-    Q_INVOKABLE QVariantList maskStack(int trackIndex, int clipIndex) const;
+    Q_INVOKABLE QList<MaskStackRowView> maskStack(int trackIndex, int clipIndex) const;
 
     // "Blur this area": gives the pinned (non-cutout) mask adjustment `maskAdjustmentId` a standalone
     // effects layer carrying `effectId` (a catalog id) over its host clip's span, directly above the
@@ -176,11 +290,11 @@ public:
     Q_INVOKABLE void addShapeMask(int trackIndex, int clipIndex, const QString &shape, double x, double y,
                                   double w, double h);
 
-    // Creates a Freeform mask from >= 3 normalized vertices (QVariantList of {x, y} maps) on the
+    // Creates a Freeform mask from >= 3 normalized vertices (MaskVertexView list) on the
     // target, exactly like addShapeMask does for kinds "clip" / "adjustment" (clip: addLinkedMask +
     // select new adjustment; adjustment: assign its mask directly). Undo text tr("Draw polygon mask").
-    // `points` are {x, y} maps (a polygon of corners) or full vertex maps, see setMaskPathKey.
-    Q_INVOKABLE void addPolygonMask(int trackIndex, int clipIndex, const QVariantList &points);
+    // `points` are corners ({x, y}) or full vertices, see setMaskPathKey.
+    Q_INVOKABLE void addPolygonMask(int trackIndex, int clipIndex, const QList<MaskVertexView> &points);
 
     // Paints one stroke (normalized {x,y} points in the target clip's frame) into the target's brush
     // matte and saves it. `erase` true removes coverage (right-button strokes pass true regardless of
@@ -191,7 +305,7 @@ public:
     // fullFrameMediaMask(newPath), name tr("Brush"), added with addLinkedMask, and the new
     // adjustment gets selected. Updating an existing brush mask sets its mediaPath to the new file.
     // One undo step per stroke: tr("Brush stroke").
-    Q_INVOKABLE void brushStroke(int trackIndex, int clipIndex, const QVariantList &points, bool erase);
+    Q_INVOKABLE void brushStroke(int trackIndex, int clipIndex, const QList<QPointF> &points, bool erase);
     // Live strokes, addressed by the clip's id so a track inserted mid-stroke cannot redirect the paint.
     // x/y are clip-frame pixels and frameW/frameH the frame's size; pressure is 0..1 (1 for a mouse).
     // strokeBegin false when the clip is not a media clip. strokeAdd drops points under 2 px from the last.
@@ -213,18 +327,18 @@ public:
     Q_INVOKABLE void brushFill(int trackIndex, int clipIndex, bool clear);
     // Selection tools that write into the same brush matte as the brush (paint or erase, one undo step
     // each, or the cutout fix when the brush targets an AI cutout). Points are normalized to the clip's
-    // frame as {x, y} maps or points; `clipId` is the target clip.
+    // frame; `clipId` is the target clip.
     // Fills the closed polygon of a freehand lasso.
-    Q_INVOKABLE bool lassoFill(const QString &clipId, const QVariantList &points, bool erase);
+    Q_INVOKABLE bool lassoFill(const QString &clipId, const QList<QPointF> &points, bool erase);
     // Fills the closed livewire outline of the Intelligent Scissors.
-    Q_INVOKABLE bool scissorsFill(const QString &clipId, const QVariantList &points, bool erase);
+    Q_INVOKABLE bool scissorsFill(const QString &clipId, const QList<QPointF> &points, bool erase);
     // Decodes the clip's frame at the playhead and builds its edge costs (reused until the playhead or
     // clip changes). False when the clip has no decodable picture.
     Q_INVOKABLE bool scissorsPrepare(const QString &clipId);
     // The point of the nearest strong edge around (x, y), normalized.
     Q_INVOKABLE QPointF scissorsSnap(double x, double y) const;
     // The lowest-cost edge-following path between two normalized points, as normalized points.
-    Q_INVOKABLE QVariantList scissorsPath(double x0, double y0, double x1, double y1) const;
+    Q_INVOKABLE QList<QPointF> scissorsPath(double x0, double y0, double x1, double y1) const;
     Q_INVOKABLE void scissorsReset();
     // Magic wand: selects the colour region around the normalized (x, y) of the frame at the playhead.
     Q_INVOKABLE bool wandSelect(const QString &clipId, double x, double y, bool erase);
@@ -245,7 +359,7 @@ public:
 
     // Path keys of the mask on adjustment clip (track, clip), as seconds on the TIMELINE
     // (adjustment.timelineStart + key time), ascending.
-    Q_INVOKABLE QVariantList maskPathKeyTimes(int trackIndex, int clipIndex) const;
+    Q_INVOKABLE QList<double> maskPathKeyTimes(int trackIndex, int clipIndex) const;
 
     // Turns shape animation on: adds the first key at the playhead holding the mask's current
     // points (resolved at the playhead). Off: clears pathKeys and keeps the points resolved at the
@@ -256,11 +370,12 @@ public:
     // secondsToUs(atSeconds) - adjustment.timelineStart). If an existing key lies within half a frame,
     // that key is replaced instead of adding a new one. Also sets mask.vertices to the same list when the
     // mask has only that one key (so the static shape and the single key agree). `points` are
-    // {x, y, inX, inY, outX, outY, mode} maps; handles and mode are optional, so {x, y} is a corner.
-    Q_INVOKABLE void setMaskPathKey(int trackIndex, int clipIndex, double atSeconds, const QVariantList &points);
+    // vertices; handles and mode are optional, so {x, y} alone is a corner.
+    Q_INVOKABLE void setMaskPathKey(int trackIndex, int clipIndex, double atSeconds,
+                                    const QList<MaskVertexView> &points);
     // Same, as a live drag: preview edit pattern, committed by EditorState.commitPreviewDrag().
     Q_INVOKABLE void previewSetMaskPathKey(int trackIndex, int clipIndex, double atSeconds,
-                                           const QVariantList &points);
+                                           const QList<MaskVertexView> &points);
     // Removes the key within half a frame of atSeconds.
     Q_INVOKABLE void removeMaskPathKey(int trackIndex, int clipIndex, double atSeconds);
     // Removes the shape key at the playhead of the freeform mask adjustment `clipId`, or adds one holding
@@ -291,7 +406,7 @@ public:
 
     // "Content inside shape": the source window moves while the clip's on-screen box and the shape stay
     // put. {zoom (1 = whole frame, up to 8), x, y (content position, 0..1, 0.5 centred)}.
-    Q_INVOKABLE QVariantMap reframe(int trackIndex, int clipIndex) const;
+    Q_INVOKABLE ReframeView reframe(int trackIndex, int clipIndex) const;
     // Live drag: begins a preview drag if none is active; QML calls EditorState.commitPreviewDrag() on
     // release. NaN x/y keeps the window centre (zoom changes).
     Q_INVOKABLE void previewReframe(int trackIndex, int clipIndex, double zoom, double x, double y);
@@ -313,7 +428,7 @@ signals:
     void brushApplied(const QString &clipId);
 
 private:
-    QList<QPair<int, int>> sequenceMaskSources(const QVariantList &clipRefs) const;
+    QList<QPair<int, int>> sequenceMaskSources(const QList<ClipRefView> &clipRefs) const;
     bool isFramedClip(int trackIndex, int clipIndex) const;
     // Writes the reframed source window onto the clip in place; false when nothing changed.
     bool writeReframe(int trackIndex, int clipIndex, double zoom, double x, double y);
@@ -343,7 +458,7 @@ private:
     void applyCover(int trackIndex, int clipIndex, const std::function<QImage(const QSize &)> &makeCover, bool erase,
                     const QString &undoText);
     bool findBrushTarget(const QString &clipId, int *trackIndex, int *clipIndex) const;
-    bool fillOutline(const QString &clipId, const QVariantList &points, bool erase, const QString &undoText);
+    bool fillOutline(const QString &clipId, const QList<QPointF> &points, bool erase, const QString &undoText);
     // The clip's frame at the playhead, cropped to its source window, at most 1024 px on a side.
     QImage clipFrameAtPlayhead(int trackIndex, int clipIndex, drift::TimeUs *sourceUs = nullptr) const;
     void finishPatchSave(bool ok, const QString &path, const QString &maskClipId, drift::TimeUs mediaUs,

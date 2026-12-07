@@ -1,7 +1,6 @@
 #include "app/editor/sessions/PolylineDraft.h"
 
 #include <QLineF>
-#include <QVariantMap>
 
 #include <algorithm>
 #include <cmath>
@@ -82,11 +81,11 @@ void PolylineDraft::clear()
     emit hoverChanged();
 }
 
-QVariantList PolylineDraft::normalized(double frameW, double frameH, bool clamp) const
+QList<QPointF> PolylineDraft::normalized(double frameW, double frameH, bool clamp) const
 {
     const double w = std::max(1.0, frameW);
     const double h = std::max(1.0, frameH);
-    QVariantList out;
+    QList<QPointF> out;
     out.reserve(m_points.size());
     for (const QPointF &p : m_points) {
         double x = p.x() / w;
@@ -95,7 +94,7 @@ QVariantList PolylineDraft::normalized(double frameW, double frameH, bool clamp)
             x = std::clamp(x, 0.0, 1.0);
             y = std::clamp(y, 0.0, 1.0);
         }
-        out.append(QVariantMap{{"x", x}, {"y", y}});
+        out.append(QPointF(x, y));
     }
     return out;
 }

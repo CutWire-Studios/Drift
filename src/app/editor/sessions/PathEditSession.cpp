@@ -16,17 +16,10 @@ namespace {
 constexpr double kTouchVertexTol = 24.0;
 constexpr double kMouseVertexTol = 8.0;
 
-QVariantMap vertexMap(int c, int v, const QPointF &at, const drift::ShapeVertex &sv, bool selected, bool open)
+PathVertexView vertexView(int c, int v, const QPointF &at, const drift::ShapeVertex &sv, bool selected, bool open)
 {
-    return {{QStringLiteral("c"), c},
-            {QStringLiteral("v"), v},
-            {QStringLiteral("x"), at.x()},
-            {QStringLiteral("y"), at.y()},
-            {QStringLiteral("mode"), int(sv.mode)},
-            {QStringLiteral("smooth"), sv.smooth() || !sv.in.isNull() || !sv.out.isNull()},
-            {QStringLiteral("selected"), selected},
-            {QStringLiteral("first"), v == 0},
-            {QStringLiteral("open"), open}};
+    return {c, v, at.x(), at.y(), int(sv.mode), sv.smooth() || !sv.in.isNull() || !sv.out.isNull(), selected,
+            v == 0, open};
 }
 
 QVector<drift::ShapeContour> scaled(const QVector<drift::ShapeContour> &contours, double w, double h)
@@ -278,44 +271,43 @@ bool PathEditSession::oneShot(const QString &undoText, const std::function<bool(
 
 // ---- pointer ----
 
-QVariantMap PathEditSession::hover(const QPointF &vp, int modifiers, int device)
+PathHoverView PathEditSession::hover(const QPointF &vp, int modifiers, int device)
 {
     m_hover = vp;
     m_hoverMods = modifiersOf(modifiers);
-    QVariantMap out{{QStringLiteral("cursor"), QString()}, {QStringLiteral("kind"), QStringLiteral("none")},
-                    {QStringLiteral("x"), vp.x()},         {QStringLiteral("y"), vp.y()},
-                    {QStringLiteral("c"), -1},             {QStringLiteral("v"), -1},
-                    {QStringLiteral("nearFirst"), false}};
+    PathHoverView out;
+    out.x = vp.x();
+    out.y = vp.y();
     if (!attached() || m_open)
         return out;
     if (penMode()) {
         const bool near = m_core.penNearFirst(vp, closeTolerance(device));
-        out[QStringLiteral("nearFirst")] = near;
-        out[QStringLiteral("cursor")] = near ? QStringLiteral("penClose") : QStringLiteral("polygon");
-        out[QStringLiteral("kind")] = QStringLiteral("pen");
+        out.nearFirst = near;
+        out.cursor = near ? QStringLiteral("penClose") : QStringLiteral("polygon");
+        out.kind = QStringLiteral("pen");
         return out;
     }
     const Core::Hit hit = m_core.hitTest(vp, tolerances(device));
-    out[QStringLiteral("c")] = hit.contour;
-    out[QStringLiteral("v")] = hit.vertex;
-    out[QStringLiteral("x")] = hit.point.x();
-    out[QStringLiteral("y")] = hit.point.y();
+    out.c = hit.contour;
+    out.v = hit.vertex;
+    out.x = hit.point.x();
+    out.y = hit.point.y();
     switch (hit.kind) {
     case Core::HitKind::Vertex:
-        out[QStringLiteral("kind")] = QStringLiteral("vertex");
-        out[QStringLiteral("cursor")] = m_hoverMods.breakTangent ? QStringLiteral("convert") : QStringLiteral("move");
+        out.kind = QStringLiteral("vertex");
+        out.cursor = m_hoverMods.breakTangent ? QStringLiteral("convert") : QStringLiteral("move");
         break;
     case Core::HitKind::Handle:
-        out[QStringLiteral("kind")] = QStringLiteral("handle");
-        out[QStringLiteral("cursor")] = QStringLiteral("move");
+        out.kind = QStringLiteral("handle");
+        out.cursor = QStringLiteral("move");
         break;
     case Core::HitKind::Segment:
-        out[QStringLiteral("kind")] = QStringLiteral("segment");
-        out[QStringLiteral("cursor")] = QStringLiteral("penPlus");
+        out.kind = QStringLiteral("segment");
+        out.cursor = QStringLiteral("penPlus");
         break;
     case Core::HitKind::Inside:
-        out[QStringLiteral("kind")] = QStringLiteral("body");
-        out[QStringLiteral("cursor")] = QStringLiteral("move");
+        out.kind = QStringLiteral("body");
+        out.cursor = QStringLiteral("move");
         break;
     case Core::HitKind::None:
         break;
@@ -637,10 +629,10 @@ QVariantList PathEditSession::draftContoursScaled(double w, double h) const
     return drift::appcontroller_detail::shapeContoursToVariant(scaled(m_core.contours(), w, h));
 }
 
-QVariantList PathEditSession::draftVertices() const
+QList<MaskVertexView> PathEditSession::draftVertices() const
 {
-    return m_core.contours().isEmpty() ? QVariantList()
-                                       : drift::appdetail::maskVerticesToVariant(m_core.contours().first().vertices);
+    return m_core.contours().isEmpty() ? QList<MaskVertexView>()
+                                       : MaskVertexView::fromShapes(m_core.contours().first().vertices);
 }
 
 int PathEditSession::draftContourCount() const
@@ -656,31 +648,26 @@ void PathEditSession::clearDraft()
 
 // ---- drawing ----
 
-QVariantList PathEditSession::vertexList() const
+QList<PathVertexView> PathEditSession::vertexList() const
 {
-    QVariantList out;
+    QList<PathVertexView> out;
     const auto &contours = m_core.contours();
     for (int c = 0; c < contours.size(); ++c) {
         for (int v = 0; v < contours[c].vertices.size(); ++v) {
-            out.append(vertexMap(c, v, m_core.vertexView(c, v), contours[c].vertices[v], m_core.isSelected(c, v),
-                                 !contours[c].closed));
+            out.append(vertexView(c, v, m_core.vertexView(c, v), contours[c].vertices[v], m_core.isSelected(c, v),
+                                  !contours[c].closed));
         }
     }
     return out;
 }
 
-QVariantList PathEditSession::handleList() const
+QList<PathHandleView> PathEditSession::handleList() const
 {
-    QVariantList out;
+    QList<PathHandleView> out;
     for (const Core::HandleView &h : m_core.visibleHandles()) {
-        out.append(QVariantMap{{QStringLiteral("c"), h.c},
-                               {QStringLiteral("v"), h.v},
-                               {QStringLiteral("which"), h.which == drift::geom::TangentHandle::In ? QStringLiteral("in")
-                                                                                                    : QStringLiteral("out")},
-                               {QStringLiteral("x"), h.tip.x()},
-                               {QStringLiteral("y"), h.tip.y()},
-                               {QStringLiteral("ax"), h.anchor.x()},
-                               {QStringLiteral("ay"), h.anchor.y()}});
+        out.append(PathHandleView{h.c, h.v,
+                                  h.which == drift::geom::TangentHandle::In ? QStringLiteral("in") : QStringLiteral("out"),
+                                  h.tip.x(), h.tip.y(), h.anchor.x(), h.anchor.y()});
     }
     return out;
 }

@@ -2646,10 +2646,10 @@ PreviewBox PreviewController::clipFrame(int trackIndex, int clipIndex) const
 
 PreviewBox PreviewController::maskingFrame() const
 {
-    const QVariantMap target = m_app.masking()->maskTarget();
-    const QString kind = target.value(QStringLiteral("kind")).toString();
-    const int trackIndex = target.value(QStringLiteral("track")).toInt();
-    const int clipIndex = target.value(QStringLiteral("clip")).toInt();
+    const MaskTargetView target = m_app.masking()->maskTarget();
+    const QString kind = target.kind;
+    const int trackIndex = target.track;
+    const int clipIndex = target.clip;
     const bool isClip = kind == QStringLiteral("clip");
     const bool isAdjustment = kind == QStringLiteral("adjustment");
     if (!isClip && !isAdjustment) {

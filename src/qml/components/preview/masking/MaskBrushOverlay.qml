@@ -38,7 +38,7 @@ ManipOverlay {
     readonly property bool hasFrame: !!editorState.hasFrame
     // The selection's mask target (MaskingController::maskTarget). Assigned, not bound, so it
     // refreshes on the same signals as editorState.
-    property var target: ({ kind: "none" })
+    property maskTargetView target: ({ kind: "none" })
     readonly property bool clipTarget: target.kind === "clip"
 
     readonly property real canvasW: Math.max(1, editorState.canvasWidth || 1)
@@ -148,7 +148,7 @@ ManipOverlay {
     }
 
     function normalizedPoints(points) {
-        return points.map(q => ({ x: q.x / clipFrame.width, y: q.y / clipFrame.height }))
+        return points.map(q => Qt.point(q.x / clipFrame.width, q.y / clipFrame.height))
     }
 
     function targetClipId() {
@@ -825,7 +825,7 @@ ManipOverlay {
                     model: EditorState.masking.brushPresets()
 
                     ThemedChip {
-                        required property var modelData
+                        required property brushPresetView modelData
                         anchors.verticalCenter: parent.verticalCenter
                         text: modelData.name
                         variant: "outline"

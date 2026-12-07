@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/editor/sessions/MaskEditSession.h"
 #include "ui/manip/DragSession.h"
 #include "ui/manip/PathEditCore.h"
 
@@ -8,13 +9,87 @@
 #include <QRectF>
 #include <QString>
 #include <QTransform>
+#include <QList>
 #include <QVariantList>
-#include <QVariantMap>
 
 #include <functional>
 
 class AppController;
 class MaskingController;
+
+// The pointer hover result: the ToolCursor shape for the point, and what is under it. c and v are -1
+// when no vertex is.
+struct PathHoverView
+{
+    Q_GADGET
+    Q_PROPERTY(QString cursor MEMBER cursor FINAL)
+    Q_PROPERTY(QString kind MEMBER kind FINAL)
+    Q_PROPERTY(double x MEMBER x FINAL)
+    Q_PROPERTY(double y MEMBER y FINAL)
+    Q_PROPERTY(int c MEMBER c FINAL)
+    Q_PROPERTY(int v MEMBER v FINAL)
+    Q_PROPERTY(bool nearFirst MEMBER nearFirst FINAL)
+
+public:
+    QString cursor;
+    QString kind = QStringLiteral("none");
+    double x = 0;
+    double y = 0;
+    int c = -1;
+    int v = -1;
+    bool nearFirst = false;
+    bool operator==(const PathHoverView &) const = default;
+};
+
+// One vertex of the outline being edited; `mode` is the drift::TangentMode value.
+struct PathVertexView
+{
+    Q_GADGET
+    Q_PROPERTY(int c MEMBER c FINAL)
+    Q_PROPERTY(int v MEMBER v FINAL)
+    Q_PROPERTY(double x MEMBER x FINAL)
+    Q_PROPERTY(double y MEMBER y FINAL)
+    Q_PROPERTY(int mode MEMBER mode FINAL)
+    Q_PROPERTY(bool smooth MEMBER smooth FINAL)
+    Q_PROPERTY(bool selected MEMBER selected FINAL)
+    Q_PROPERTY(bool first MEMBER first FINAL)
+    Q_PROPERTY(bool open MEMBER open FINAL)
+
+public:
+    int c = 0;
+    int v = 0;
+    double x = 0;
+    double y = 0;
+    int mode = 0;
+    bool smooth = false;
+    bool selected = false;
+    bool first = false;
+    bool open = false;
+    bool operator==(const PathVertexView &) const = default;
+};
+
+// One tangent handle, drawn from its anchor to its tip.
+struct PathHandleView
+{
+    Q_GADGET
+    Q_PROPERTY(int c MEMBER c FINAL)
+    Q_PROPERTY(int v MEMBER v FINAL)
+    Q_PROPERTY(QString which MEMBER which FINAL)
+    Q_PROPERTY(double x MEMBER x FINAL)
+    Q_PROPERTY(double y MEMBER y FINAL)
+    Q_PROPERTY(double ax MEMBER ax FINAL)
+    Q_PROPERTY(double ay MEMBER ay FINAL)
+
+public:
+    int c = 0;
+    int v = 0;
+    QString which;
+    double x = 0;
+    double y = 0;
+    double ax = 0;
+    double ay = 0;
+    bool operator==(const PathHandleView &) const = default;
+};
 
 // The pen and path editor's session: PathEditCore (the geometry, in viewport px) behind one of three
 // backends. "shape" edits a Path clip's contours, "mask" a Freeform mask adjustment's vertices (through
@@ -86,7 +161,7 @@ public:
     // Pointer, in viewport px. `modifiers` are the event's Qt::KeyboardModifiers and `device` a
     // DragSession.Device; each press picks its own hit size and behaviour from the device.
     // Returns {cursor, kind, x, y, c, v}: the ToolCursor shape for here, and what is under it.
-    Q_INVOKABLE QVariantMap hover(const QPointF &vp, int modifiers, int device);
+    Q_INVOKABLE PathHoverView hover(const QPointF &vp, int modifiers, int device);
     // What the press landed on: "vertex", "handle", "segment", "body", "pen", "right" or "none". "none"
     // in the edit tool leaves the press to the caller (a marquee).
     Q_INVOKABLE QString press(const QPointF &vp, int modifiers, int device, int button);
@@ -117,13 +192,13 @@ public:
     // The drawn outline, for the caller to turn into a clip or mask. Positions are scaled by the
     // frame size for `contoursScaled`, normalized in `vertices`.
     Q_INVOKABLE QVariantList draftContoursScaled(double w, double h) const;
-    Q_INVOKABLE QVariantList draftVertices() const;
+    Q_INVOKABLE QList<MaskVertexView> draftVertices() const;
     Q_INVOKABLE int draftContourCount() const;
     Q_INVOKABLE void clearDraft();
 
     // Drawing, all in viewport px.
-    Q_INVOKABLE QVariantList vertexList() const;
-    Q_INVOKABLE QVariantList handleList() const;
+    Q_INVOKABLE QList<PathVertexView> vertexList() const;
+    Q_INVOKABLE QList<PathHandleView> handleList() const;
     Q_INVOKABLE QString outlineSvg() const { return m_core.outlineSvg(); }
     Q_INVOKABLE QString handleSvg() const { return m_core.handleSvg(); }
     Q_INVOKABLE QString rubberSvg() const;

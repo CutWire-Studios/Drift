@@ -1,13 +1,12 @@
 #pragma once
 
+#include "app/editor/sessions/MaskingController.h"
+
 #include <QAbstractListModel>
 #include <QList>
 #include <QString>
-#include <QVariantList>
-#include <QVariantMap>
 
 class AppController;
-class MaskingController;
 
 // The masks that apply to the Masking panel's target, one row each, in stack order. refresh() re-reads
 // the project and diffs against the current rows, so a delegate only goes away when its mask does and
@@ -24,7 +23,7 @@ class MaskStackModel : public QAbstractListModel
     Q_PROPERTY(QString cutoutFixId READ cutoutFixId NOTIFY summaryChanged FINAL)
     Q_PROPERTY(QString cutoutFixName READ cutoutFixName NOTIFY summaryChanged FINAL)
     // Shape key times (timeline seconds) of the selected freeform mask.
-    Q_PROPERTY(QVariantList shapeKeyTimes READ shapeKeyTimes NOTIFY summaryChanged FINAL)
+    Q_PROPERTY(QList<double> shapeKeyTimes READ shapeKeyTimes NOTIFY summaryChanged FINAL)
     Q_PROPERTY(int shapeKeyCount READ shapeKeyCount NOTIFY summaryChanged FINAL)
     Q_PROPERTY(bool earlierShapeKey READ earlierShapeKey NOTIFY shapeKeyStateChanged FINAL)
     Q_PROPERTY(bool laterShapeKey READ laterShapeKey NOTIFY shapeKeyStateChanged FINAL)
@@ -43,7 +42,7 @@ public:
     QString refineMaskId() const { return m_refineMaskId; }
     QString cutoutFixId() const { return m_cutoutFixId; }
     QString cutoutFixName() const { return m_cutoutFixName; }
-    QVariantList shapeKeyTimes() const { return m_shapeKeyTimes; }
+    QList<double> shapeKeyTimes() const { return m_shapeKeyTimes; }
     int shapeKeyCount() const { return int(m_shapeKeyTimes.size()); }
     bool earlierShapeKey() const { return m_earlier; }
     bool laterShapeKey() const { return m_later; }
@@ -52,7 +51,7 @@ public:
 
     // Re-reads maskTarget() and its mask stack.
     Q_INVOKABLE void refresh();
-    Q_INVOKABLE QVariantMap rowAt(int row) const;
+    Q_INVOKABLE MaskStackRowView rowAt(int row) const;
     // Moves the playhead to the nearest shape key before / after it.
     Q_INVOKABLE void stepShapeKey(bool previous);
     // Adds a key holding the shape on screen at the playhead, or removes the key already there.
@@ -65,8 +64,8 @@ signals:
 private:
     struct Entry
     {
-        QVariantMap map;
-        QVariantList keyTimes;
+        MaskStackRowView row;
+        QList<double> keyTimes;
     };
 
     void updateShapeKeyState();
@@ -79,7 +78,7 @@ private:
     QString m_refineMaskId;
     QString m_cutoutFixId;
     QString m_cutoutFixName;
-    QVariantList m_shapeKeyTimes;
+    QList<double> m_shapeKeyTimes;
     bool m_earlier = false;
     bool m_later = false;
     bool m_onKey = false;

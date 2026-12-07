@@ -49,7 +49,7 @@ ManipOverlay {
     readonly property real canvasW: Math.max(1, ed.canvasWidth || 1)
     readonly property real canvasH: Math.max(1, ed.canvasHeight || 1)
 
-    property var hoverInfo: ({ "kind": "none", "cursor": "", "c": -1, "v": -1, "x": 0, "y": 0, "nearFirst": false })
+    property pathHoverView hoverInfo
     property bool pointBarOpen: false
     property point pointBarAt: Qt.point(0, 0)
 
@@ -442,7 +442,7 @@ ManipOverlay {
         delegate: HandleKnob {
             id: handleKnob
             required property int index
-            readonly property var info: root.hdl[index] || ({ "x": 0, "y": 0 })
+            readonly property pathHandleView info: root.hdl[index]
             enabled: false
             shape: "dot"
             visualSize: root.touch ? 11 : 7
@@ -457,8 +457,7 @@ ManipOverlay {
         delegate: HandleKnob {
             id: vertexKnob
             required property int index
-            readonly property var info: root.vtx[index] || ({ "x": 0, "y": 0, "smooth": false, "selected": false, "first": false,
-                                                               "c": -1, "v": -1 })
+            readonly property pathVertexView info: root.vtx[index]
             readonly property bool closing: root.session.penActive && info.first && root.hoverInfo.nearFirst
             enabled: false
             shape: info.smooth ? "dot" : "square"

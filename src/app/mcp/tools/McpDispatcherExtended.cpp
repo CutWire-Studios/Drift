@@ -1997,7 +1997,7 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         const drift::Project *project = m_controller->project();
         if (!project->activeSequenceId().isEmpty())
             return err("bad_args", QStringLiteral("use_as_mask works on the main timeline only; call open_composite({main:true}) first"));
-        QVariantList refs;
+        QList<ClipRefView> refs;
         QStringList seen;
         for (const QJsonValue &v : args.value(QStringLiteral("clips")).toArray()) {
             const QString id = v.toString().trimmed();
@@ -2016,7 +2016,7 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
                 return err("type_mismatch", QStringLiteral("%1 is a %2 clip; only video, image, text, shape, vector and PDF clips can become a mask")
                                                 .arg(id, drift::clipTypeToString(clip.type)));
             seen.append(id);
-            refs.append(QVariantMap{{QStringLiteral("track"), at.first}, {QStringLiteral("clip"), at.second}});
+            refs.append(ClipRefView{at.first, at.second});
         }
         if (refs.isEmpty())
             return err("bad_args", QStringLiteral("clips must name at least one clip"));

@@ -9,11 +9,57 @@
 #include <QPointF>
 #include <QRectF>
 #include <QString>
-#include <QVariantList>
 #include <QVector>
 
 class AppController;
 class MaskingController;
+
+// A freeform vertex as QML and the mask path keys see it: anchor, both tangent handles and the
+// tangent mode by name. The fields are the {x, y, inX, inY, outX, outY, mode} map it replaces.
+struct MaskVertexView
+{
+    Q_GADGET
+    Q_PROPERTY(double x MEMBER x FINAL)
+    Q_PROPERTY(double y MEMBER y FINAL)
+    Q_PROPERTY(double inX MEMBER inX FINAL)
+    Q_PROPERTY(double inY MEMBER inY FINAL)
+    Q_PROPERTY(double outX MEMBER outX FINAL)
+    Q_PROPERTY(double outY MEMBER outY FINAL)
+    Q_PROPERTY(QString mode MEMBER mode FINAL)
+
+public:
+    double x = 0;
+    double y = 0;
+    double inX = 0;
+    double inY = 0;
+    double outX = 0;
+    double outY = 0;
+    QString mode = QStringLiteral("corner");
+
+    static MaskVertexView fromShape(const drift::ShapeVertex &v)
+    {
+        return {v.p.x(), v.p.y(), v.in.x(), v.in.y(), v.out.x(), v.out.y(), drift::tangentModeToString(v.mode)};
+    }
+    static QList<MaskVertexView> fromShapes(const QVector<drift::ShapeVertex> &vertices)
+    {
+        QList<MaskVertexView> out;
+        out.reserve(vertices.size());
+        for (const drift::ShapeVertex &v : vertices)
+            out.append(fromShape(v));
+        return out;
+    }
+    static QVector<drift::ShapeVertex> toShapes(const QList<MaskVertexView> &vertices)
+    {
+        QVector<drift::ShapeVertex> out;
+        out.reserve(vertices.size());
+        for (const MaskVertexView &v : vertices)
+            out.append(drift::ShapeVertex{QPointF(v.x, v.y), QPointF(v.inX, v.inY), QPointF(v.outX, v.outY),
+                                          drift::tangentModeFromString(v.mode)});
+        return out;
+    }
+
+    bool operator==(const MaskVertexView &) const = default;
+};
 
 // Direct manipulation of one mask adjustment from the preview overlay, addressed by clip id so a
 // track inserted mid-drag cannot redirect a write. QML forwards pointer positions normalized to the
@@ -33,7 +79,7 @@ class MaskEditSession : public QObject
     Q_PROPERTY(double snapGuideX READ snapGuideX NOTIFY snapGuidesChanged FINAL)
     Q_PROPERTY(double snapGuideY READ snapGuideY NOTIFY snapGuidesChanged FINAL)
     Q_PROPERTY(QList<QPointF> livePoints READ livePoints NOTIFY liveChanged FINAL)
-    Q_PROPERTY(QVariantList liveVertices READ liveVertices NOTIFY liveChanged FINAL)
+    Q_PROPERTY(QList<MaskVertexView> liveVertices READ liveVertices NOTIFY liveChanged FINAL)
     Q_PROPERTY(QList<int> selectedPoints READ selectedPoints NOTIFY selectionChanged FINAL)
     Q_PROPERTY(QString selectionClipId READ selectionClipId NOTIFY selectionChanged FINAL)
 
@@ -51,7 +97,7 @@ public:
     double snapGuideY() const { return m_snapGuideY; }
     // Anchor positions only; liveVertices carries the handles and tangent mode as well.
     QList<QPointF> livePoints() const;
-    QVariantList liveVertices() const;
+    QList<MaskVertexView> liveVertices() const;
     QList<int> selectedPoints() const { return m_selected; }
     QString selectionClipId() const { return m_selClipId; }
 

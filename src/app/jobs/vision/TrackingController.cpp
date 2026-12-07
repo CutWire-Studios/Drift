@@ -1837,7 +1837,7 @@ QString TrackingController::addPointTracker(const QString &clipId, double x, dou
     return locateClip(clipId, &t, &c) ? addPointTracker(t, c, x, y) : QString{};
 }
 
-QString TrackingController::addPlanarTracker(const QString &clipId, const QVariantList &region)
+QString TrackingController::addPlanarTracker(const QString &clipId, const QList<QPointF> &region)
 {
     int t = -1;
     int c = -1;
@@ -2462,11 +2462,10 @@ QString TrackingController::addPointTracker(int trackIndex, int clipIndex, doubl
     return id;
 }
 
-QString TrackingController::addPlanarTracker(int trackIndex, int clipIndex, const QVariantList &region)
+QString TrackingController::addPlanarTracker(int trackIndex, int clipIndex, const QList<QPointF> &region)
 {
     const Clip *view = hostView(trackIndex, clipIndex);
-    const QVector<QPointF> outline = parseRegion(region);
-    if (m_busy || !view || view->type != drift::ClipType::Video || view->path.isEmpty() || outline.size() < 4)
+    if (m_busy || !view || view->type != drift::ClipType::Video || view->path.isEmpty() || region.size() < 4)
         return {};
     const drift::Project before = m_app->m_project;
     Clip *host = hostAt(trackIndex, clipIndex);
@@ -2478,7 +2477,7 @@ QString TrackingController::addPlanarTracker(int trackIndex, int clipIndex, cons
     tracker.kind = MotionTracker::Kind::Planar;
     tracker.solve = MotionTracker::Solve::Perspective;
     tracker.referenceUs = host->timelineToSourceUs(playhead);
-    tracker.planarRegion = outline;
+    tracker.planarRegion = region;
     tracker.homographies.insert(tracker.referenceUs, drift::tracking::identityHomography());
     const QString id = tracker.id;
     host->motionTrackers.append(tracker);

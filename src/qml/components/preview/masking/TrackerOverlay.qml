@@ -606,7 +606,7 @@ ManipOverlay {
                 id: pointGrips
                 anchors.fill: parent
                 required property int index
-                readonly property var info: { markers.revision; return markers.pointInfo(index) }
+                readonly property trackerPointView info: { markers.revision; return markers.pointInfo(index) }
                 readonly property bool live: !!info.shown && !!info.selected
                 readonly property real clipRotation: root.editorState.rotation || 0
 
@@ -656,7 +656,7 @@ ManipOverlay {
             delegate: Rectangle {
                 id: badge
                 required property int index
-                readonly property var info: { markers.revision; return markers.pointInfo(index) }
+                readonly property trackerPointView info: { markers.revision; return markers.pointInfo(index) }
                 readonly property color tint: info.tint === "good" ? Theme.c.trackerOverlay.good
                                               : info.tint === "bad" ? Theme.c.trackerOverlay.bad
                                               : Theme.c.trackerOverlay.warn
@@ -684,7 +684,7 @@ ManipOverlay {
         Rectangle {
             id: status
             readonly property int marker: { markers.revision; return root.shownMarker() }
-            readonly property var info: marker >= 0 ? markers.pointInfo(marker) : ({})
+            readonly property trackerPointView info: markers.pointInfo(marker)
             visible: root.canEdit && !EditorState.playing && !root.dragging && marker >= 0 && !!info.shown
             x: Math.max(0, Math.min(clipFrame.width - width, (info.x || 0) - (info.pw || 0) / 2))
             y: Math.min(clipFrame.height - height, (info.y || 0) + Math.max(info.ph || 0, info.sh || 0) / 2 + Theme.spacingXs)

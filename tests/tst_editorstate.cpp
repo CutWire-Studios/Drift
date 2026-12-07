@@ -123,7 +123,9 @@
 #include "app/editor/ProjectFileController.h"
 #include <QPainter>
 #include "core/effects/Mask.h"
+#include "app/editor/sessions/MaskEditSession.h"
 #include "app/editor/sessions/MaskingController.h"
+#include "app/editor/sessions/PathEditSession.h"
 #include "core/project/Track.h"
 
 namespace {
@@ -14908,12 +14910,11 @@ void EditorStateTest::useTextClipAsSequenceMask()
     under.srcOut = under.timelineDuration;
     state.project()->tracks()[1].clips.append(under);
 
-    const QVariantList ref{QVariantMap{{QStringLiteral("track"), 0}, {QStringLiteral("clip"), 0}}};
+    const QList<ClipRefView> ref{ClipRefView{0, 0}};
     QVERIFY(state.masking()->canConvertClipsToSequenceMask(ref));
     // The video clip has no track below it.
-    QVERIFY(!state.masking()->canConvertClipsToSequenceMask(
-        {QVariantMap{{QStringLiteral("track"), 1}, {QStringLiteral("clip"), 0}}}));
-    QVERIFY(!state.masking()->canConvertClipsToSequenceMask({QVariantMap{{QStringLiteral("track"), 5}}}));
+    QVERIFY(!state.masking()->canConvertClipsToSequenceMask({ClipRefView{1, 0}}));
+    QVERIFY(!state.masking()->canConvertClipsToSequenceMask({ClipRefView{5, -1}}));
 
     state.project()->tracks()[0].clips[0].sequenceId = QStringLiteral("nested");
     QVERIFY(!state.masking()->canConvertClipsToSequenceMask(ref));
@@ -15100,15 +15101,15 @@ void EditorStateTest::maskingTargetFollowsSelection()
     appendTwoVideoClips(*state.project());
 
     state.selectClip(0, 0);
-    QCOMPARE(state.masking()->maskTarget().value(QStringLiteral("kind")).toString(), QStringLiteral("clip"));
+    QCOMPARE(state.masking()->maskTarget().kind, QStringLiteral("clip"));
 
     state.masking()->addShapeMask(0, 0, QStringLiteral("rectangle"), 0.5, 0.5, 0.4, 0.4);
     QCOMPARE(state.selectedClipData().value(QStringLiteral("adjustmentKind")).toString(),
              QStringLiteral("mask"));
-    const QVariantMap pinnedTarget = state.masking()->maskTarget();
-    QCOMPARE(pinnedTarget.value(QStringLiteral("kind")).toString(), QStringLiteral("clip"));
-    QCOMPARE(pinnedTarget.value(QStringLiteral("track")).toInt(), 0);
-    QCOMPARE(pinnedTarget.value(QStringLiteral("clip")).toInt(), 0);
+    const MaskTargetView pinnedTarget = state.masking()->maskTarget();
+    QCOMPARE(pinnedTarget.kind, QStringLiteral("clip"));
+    QCOMPARE(pinnedTarget.track, 0);
+    QCOMPARE(pinnedTarget.clip, 0);
 
     state.addAdjustmentClipAt(-1, 6.0, 2.0);
     int adjustmentTrack = -1;
@@ -15125,7 +15126,7 @@ void EditorStateTest::maskingTargetFollowsSelection()
     }
     QVERIFY(adjustmentTrack >= 0);
     state.selectClip(adjustmentTrack, adjustmentClip);
-    QCOMPARE(state.masking()->maskTarget().value(QStringLiteral("kind")).toString(),
+    QCOMPARE(state.masking()->maskTarget().kind,
              QStringLiteral("adjustment"));
 }
 
@@ -15140,26 +15141,25 @@ void EditorStateTest::maskingStackListsPinnedMasks()
     state.masking()->addShapeMask(0, 0, QStringLiteral("rectangle"), 0.3, 0.4, 0.2, 0.1);
     state.masking()->addShapeMask(0, 0, QStringLiteral("ellipse"), 0.6, 0.5, 0.5, 0.25);
 
-    const QVariantList stack = state.masking()->maskStack(0, 0);
+    const QList<MaskStackRowView> stack = state.masking()->maskStack(0, 0);
     QCOMPARE(stack.size(), 2);
-    QVariantMap rectRow;
-    QVariantMap ellipseRow;
-    for (const QVariant &row : stack) {
-        const QString shape = row.toMap().value(QStringLiteral("shape")).toString();
-        if (shape == QLatin1String("rectangle"))
-            rectRow = row.toMap();
-        else if (shape == QLatin1String("ellipse"))
-            ellipseRow = row.toMap();
+    MaskStackRowView rectRow;
+    MaskStackRowView ellipseRow;
+    for (const MaskStackRowView &row : stack) {
+        if (row.shape == QLatin1String("rectangle"))
+            rectRow = row;
+        else if (row.shape == QLatin1String("ellipse"))
+            ellipseRow = row;
     }
-    QVERIFY(!rectRow.isEmpty());
-    QVERIFY(!ellipseRow.isEmpty());
-    QVERIFY(rectRow.value(QStringLiteral("pinned")).toBool());
+    QVERIFY(!rectRow.id.isEmpty());
+    QVERIFY(!ellipseRow.id.isEmpty());
+    QVERIFY(rectRow.pinned);
 
-    const auto maskAt = [&](const QVariantMap &row) {
+    const auto maskAt = [&](const MaskStackRowView &row) {
         return state.project()
             ->tracks()
-            .at(row.value(QStringLiteral("track")).toInt())
-            .clips.at(row.value(QStringLiteral("clip")).toInt())
+            .at(row.track)
+            .clips.at(row.clip)
             .mask;
     };
     const drift::Mask rect = maskAt(rectRow);
@@ -15169,8 +15169,8 @@ void EditorStateTest::maskingStackListsPinnedMasks()
     QCOMPARE(rect.h, 0.1);
     QCOMPARE(maskAt(ellipseRow).w, 0.5);
 
-    const int track = rectRow.value(QStringLiteral("track")).toInt();
-    const int clip = rectRow.value(QStringLiteral("clip")).toInt();
+    const int track = rectRow.track;
+    const int clip = rectRow.clip;
     state.masking()->setMaskProperty(track, clip, QStringLiteral("invert"), true);
     state.masking()->setMaskProperty(track, clip, QStringLiteral("op"), QStringLiteral("subtract"));
     state.masking()->setMaskProperty(track, clip, QStringLiteral("feather"), 12.0);
@@ -15212,9 +15212,9 @@ void EditorStateTest::maskingStandaloneAdjustmentHasOneMask()
     state.masking()->addShapeMask(adjustmentTrack, adjustmentClip, QStringLiteral("rectangle"), 0.5, 0.5, 0.4, 0.4);
     state.masking()->addShapeMask(adjustmentTrack, adjustmentClip, QStringLiteral("ellipse"), 0.5, 0.5, 0.3, 0.3);
 
-    const QVariantList stack = state.masking()->maskStack(adjustmentTrack, adjustmentClip);
+    const QList<MaskStackRowView> stack = state.masking()->maskStack(adjustmentTrack, adjustmentClip);
     QCOMPARE(stack.size(), 1);
-    QCOMPARE(stack.constFirst().toMap().value(QStringLiteral("shape")).toString(), QStringLiteral("ellipse"));
+    QCOMPARE(stack.constFirst().shape, QStringLiteral("ellipse"));
 
     const drift::MaskEditorState editor = state.preview()->maskEditorState();
     QVERIFY(editor.frame.hasFrame);
@@ -15222,9 +15222,12 @@ void EditorStateTest::maskingStandaloneAdjustmentHasOneMask()
 }
 
 namespace {
-QVariantMap maskVertex(double x, double y)
+MaskVertexView maskVertex(double x, double y)
 {
-    return QVariantMap{{QStringLiteral("x"), x}, {QStringLiteral("y"), y}};
+    MaskVertexView v;
+    v.x = x;
+    v.y = y;
+    return v;
 }
 } // namespace
 
@@ -15234,10 +15237,10 @@ void EditorStateTest::maskingPolygonMaskIsCreated()
     AppController state(&library);
     appendTwoVideoClips(*state.project());
 
-    state.masking()->addPolygonMask(0, 0, QVariantList{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2)});
+    state.masking()->addPolygonMask(0, 0, QList<MaskVertexView>{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2)});
     QCOMPARE(drift::linkedMaskAdjustments(*state.project(), 0, 0).size(), 0);
 
-    state.masking()->addPolygonMask(0, 0, QVariantList{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
+    state.masking()->addPolygonMask(0, 0, QList<MaskVertexView>{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
                                                        maskVertex(0.5, 0.8)});
     const QList<drift::ClipRef> pinned = drift::linkedMaskAdjustments(*state.project(), 0, 0);
     QCOMPARE(pinned.size(), 1);
@@ -15255,7 +15258,7 @@ void EditorStateTest::clipShapeReplacesItsMaskAndOriginalRemovesOnlyIt()
     AppController state(&library);
     appendTwoVideoClips(*state.project());
 
-    state.masking()->addPolygonMask(0, 0, QVariantList{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
+    state.masking()->addPolygonMask(0, 0, QList<MaskVertexView>{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
                                                        maskVertex(0.5, 0.8)});
     QCOMPARE(state.masking()->clipShape(0, 0), QStringLiteral("original"));
 
@@ -15319,7 +15322,7 @@ void EditorStateTest::clipReframeKeepsTheBoxAndOneUndoStep()
     QRectF frame = state.project()->tracks().at(0).clips.at(0).sourceFrame;
     QVERIFY(qFuzzyCompare(frame.width(), 0.5));
     QVERIFY(qFuzzyCompare(frame.height(), 0.5));
-    QVERIFY(qFuzzyCompare(state.masking()->reframe(0, 0).value(QStringLiteral("zoom")).toDouble(), 2.0));
+    QVERIFY(qFuzzyCompare(state.masking()->reframe(0, 0).zoom, 2.0));
 
     const int undoBefore = state.undoIndex();
     state.masking()->previewReframe(0, 0, 3.0, 0.5, 0.5);
@@ -15348,7 +15351,7 @@ void EditorStateTest::maskingPathKeysAnimateShape()
     AppController state(&library);
     appendTwoVideoClips(*state.project());
 
-    state.masking()->addPolygonMask(0, 0, QVariantList{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
+    state.masking()->addPolygonMask(0, 0, QList<MaskVertexView>{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
                                                        maskVertex(0.5, 0.8)});
     const QList<drift::ClipRef> pinned = drift::linkedMaskAdjustments(*state.project(), 0, 0);
     QCOMPARE(pinned.size(), 1);
@@ -15365,7 +15368,7 @@ void EditorStateTest::maskingPathKeysAnimateShape()
 
     state.setPlayheadSeconds(1.0);
     state.masking()->setMaskPathKey(track, clip, 1.0,
-                                    QVariantList{maskVertex(0.3, 0.2), maskVertex(0.9, 0.2),
+                                    QList<MaskVertexView>{maskVertex(0.3, 0.2), maskVertex(0.9, 0.2),
                                                  maskVertex(0.6, 0.8)});
     QCOMPARE(maskOf().pathKeys.size(), 2);
     const QVector<drift::ShapeVertex> halfway = maskOf().resolvedAt(drift::secondsToUs(0.5)).vertices;
@@ -15373,15 +15376,15 @@ void EditorStateTest::maskingPathKeysAnimateShape()
     QVERIFY(qFuzzyCompare(halfway.at(0).p.x(), 0.25));
     QVERIFY(qFuzzyCompare(halfway.at(2).p.y(), 0.8));
 
-    const QVariantList times = state.masking()->maskPathKeyTimes(track, clip);
+    const QList<double> times = state.masking()->maskPathKeyTimes(track, clip);
     QCOMPARE(times.size(), 2);
-    QCOMPARE(times.at(0).toDouble(), drift::usToSeconds(start));
-    QCOMPARE(times.at(1).toDouble(), drift::usToSeconds(start) + 1.0);
+    QCOMPARE(times.at(0), drift::usToSeconds(start));
+    QCOMPARE(times.at(1), drift::usToSeconds(start) + 1.0);
 
     // Within half a frame of the existing key: replaced, not added.
     const double nearby = 1.0 + drift::usToSeconds(drift::frameDurationUs(state.projectFile()->projectFps()) / 3);
     state.masking()->setMaskPathKey(track, clip, nearby,
-                                    QVariantList{maskVertex(0.4, 0.2), maskVertex(0.9, 0.2),
+                                    QList<MaskVertexView>{maskVertex(0.4, 0.2), maskVertex(0.9, 0.2),
                                                  maskVertex(0.6, 0.8)});
     QCOMPARE(maskOf().pathKeys.size(), 2);
     QCOMPARE(maskOf().pathKeys.last().at(0).p, QPointF(0.4, 0.2));
@@ -15410,7 +15413,7 @@ void EditorStateTest::maskEditSessionMovesVertexOnStaticMask()
     AssetLibrary library;
     AppController state(&library);
     appendTwoVideoClips(*state.project());
-    state.masking()->addPolygonMask(0, 0, QVariantList{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
+    state.masking()->addPolygonMask(0, 0, QList<MaskVertexView>{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
                                                        maskVertex(0.5, 0.8)});
     MaskEditSession *session = state.masking()->editSession();
     const QString id = pinnedMaskClip(state).id;
@@ -15444,7 +15447,7 @@ void EditorStateTest::maskEditSessionMovesVertexOnPathKeyedMask()
     AssetLibrary library;
     AppController state(&library);
     appendTwoVideoClips(*state.project());
-    state.masking()->addPolygonMask(0, 0, QVariantList{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
+    state.masking()->addPolygonMask(0, 0, QList<MaskVertexView>{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
                                                        maskVertex(0.5, 0.8)});
     const QList<drift::ClipRef> pinned = drift::linkedMaskAdjustments(*state.project(), 0, 0);
     state.masking()->setMaskPathAnimated(pinned.constFirst().trackIndex, pinned.constFirst().clipIndex, true);
@@ -15466,7 +15469,7 @@ void EditorStateTest::pathEditSessionEditsPathKeyedMaskOutline()
     AssetLibrary library;
     AppController state(&library);
     appendTwoVideoClips(*state.project());
-    state.masking()->addPolygonMask(0, 0, QVariantList{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
+    state.masking()->addPolygonMask(0, 0, QList<MaskVertexView>{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
                                                        maskVertex(0.5, 0.8)});
     const QList<drift::ClipRef> pinned = drift::linkedMaskAdjustments(*state.project(), 0, 0);
     state.masking()->setMaskPathAnimated(pinned.constFirst().trackIndex, pinned.constFirst().clipIndex, true);
@@ -15538,9 +15541,9 @@ void EditorStateTest::pathEditSessionEditsShapePathAndCancels()
     };
 
     // A click on the outline's edge adds a point without changing the shape; Delete heals it away.
-    const QVariantMap top = path->hover({200, 0}, 0, 0);
-    QCOMPARE(top.value("kind").toString(), QStringLiteral("segment"));
-    QCOMPARE(top.value("cursor").toString(), QStringLiteral("penPlus"));
+    const PathHoverView top = path->hover({200, 0}, 0, 0);
+    QCOMPARE(top.kind, QStringLiteral("segment"));
+    QCOMPARE(top.cursor, QStringLiteral("penPlus"));
     QCOMPARE(path->press({200, 0}, 0, 0, 1), QStringLiteral("segment"));
     QCOMPARE(path->release({200, 0}, 0), QStringLiteral("insert"));
     QCOMPARE(shapeVertices().size(), count + 1);
@@ -15555,9 +15558,9 @@ void EditorStateTest::pathEditSessionEditsShapePathAndCancels()
     path->setView({0, 0}, {400, 0}, {400, 400}, {0, 400}, 400, 400);
     QVERIFY(path->reload());
     path->clearSelection();
-    const QVariantMap corner = path->vertexList().first().toMap();
-    path->press({corner.value("x").toDouble(), corner.value("y").toDouble()}, int(Qt::AltModifier), 0, 1);
-    QCOMPARE(path->release({corner.value("x").toDouble(), corner.value("y").toDouble()}, int(Qt::AltModifier)),
+    const PathVertexView corner = path->vertexList().first();
+    path->press({corner.x, corner.y}, int(Qt::AltModifier), 0, 1);
+    QCOMPARE(path->release({corner.x, corner.y}, int(Qt::AltModifier)),
              QStringLiteral("convert"));
     const QVariantMap smooth = shapeVertices().first().toMap();
     QVERIFY(smooth.value("outX").toDouble() != 0.0 || smooth.value("outY").toDouble() != 0.0);
@@ -15566,8 +15569,8 @@ void EditorStateTest::pathEditSessionEditsShapePathAndCancels()
     // Esc mid-drag: the shape is exactly as it was.
     const QVariantList beforeDrag = state.shapeContoursAt(track, clip);
     const int undoDepth = state.undoIndex();
-    const QVariantMap v0 = path->vertexList().first().toMap();
-    const QPointF at(v0.value("x").toDouble(), v0.value("y").toDouble());
+    const PathVertexView v0 = path->vertexList().first();
+    const QPointF at(v0.x, v0.y);
     QCOMPARE(path->press(at, 0, 0, 1), QStringLiteral("vertex"));
     path->move(at + QPointF(60, 40), 0);
     QVERIFY(state.drag()->interacting());
@@ -15784,7 +15787,7 @@ void EditorStateTest::maskingInsertPointUpdatesPathKeys()
     AppController state(&library);
     appendTwoVideoClips(*state.project());
 
-    state.masking()->addPolygonMask(0, 0, QVariantList{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
+    state.masking()->addPolygonMask(0, 0, QList<MaskVertexView>{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
                                                        maskVertex(0.5, 0.8)});
     const QList<drift::ClipRef> pinned = drift::linkedMaskAdjustments(*state.project(), 0, 0);
     QCOMPARE(pinned.size(), 1);
@@ -15793,7 +15796,7 @@ void EditorStateTest::maskingInsertPointUpdatesPathKeys()
     state.masking()->setMaskPathAnimated(track, clip, true);
     state.setPlayheadSeconds(1.0);
     state.masking()->setMaskPathKey(track, clip, 1.0,
-                                    QVariantList{maskVertex(0.3, 0.2), maskVertex(0.9, 0.2),
+                                    QList<MaskVertexView>{maskVertex(0.3, 0.2), maskVertex(0.9, 0.2),
                                                  maskVertex(0.6, 0.8)});
     state.insertMaskPoint(0, 0, 1, 0.5, 0.2);
 
@@ -15910,7 +15913,7 @@ void EditorStateTest::maskingBrushStrokeCreatesAndUpdatesAMatte()
     appendTwoVideoClips(*state.project());
     state.selectClip(0, 0);
 
-    const QVariantList firstStroke{maskVertex(0.2, 0.5), maskVertex(0.8, 0.5)};
+    const QList<QPointF> firstStroke{QPointF(0.2, 0.5), QPointF(0.8, 0.5)};
     state.masking()->brushStroke(0, 0, firstStroke, false);
     QVERIFY(state.masking()->waitForBrushSaves());
 
@@ -15922,12 +15925,12 @@ void EditorStateTest::maskingBrushStrokeCreatesAndUpdatesAMatte()
     QVERIFY(firstMask.isMedia());
     QVERIFY(firstMask.mediaPath.endsWith(QStringLiteral(".png")));
     QVERIFY(QFileInfo::exists(firstMask.mediaPath));
-    QCOMPARE(state.masking()->maskTarget().value(QStringLiteral("kind")).toString(),
+    QCOMPARE(state.masking()->maskTarget().kind,
              QStringLiteral("clip"));
     QCOMPARE(state.selectedClipData().value(QStringLiteral("adjustmentKind")).toString(),
              QStringLiteral("mask"));
 
-    state.masking()->brushStroke(0, 0, QVariantList{maskVertex(0.5, 0.2), maskVertex(0.5, 0.8)}, false);
+    state.masking()->brushStroke(0, 0, QList<QPointF>{QPointF(0.5, 0.2), QPointF(0.5, 0.8)}, false);
     QVERIFY(state.masking()->waitForBrushSaves());
 
     const QList<drift::ClipRef> afterSecond = drift::linkedMaskAdjustments(*state.project(), 0, 0);
@@ -15955,8 +15958,8 @@ void EditorStateTest::maskingBrushStrokesChainBeforeSaving()
     appendTwoVideoClips(*state.project());
     state.selectClip(0, 0);
 
-    state.masking()->brushStroke(0, 0, QVariantList{maskVertex(0.2, 0.5), maskVertex(0.4, 0.5)}, false);
-    state.masking()->brushStroke(0, 0, QVariantList{maskVertex(0.8, 0.5), maskVertex(0.9, 0.5)}, false);
+    state.masking()->brushStroke(0, 0, QList<QPointF>{QPointF(0.2, 0.5), QPointF(0.4, 0.5)}, false);
+    state.masking()->brushStroke(0, 0, QList<QPointF>{QPointF(0.8, 0.5), QPointF(0.9, 0.5)}, false);
     QVERIFY(state.masking()->waitForBrushSaves());
 
     const QList<drift::ClipRef> pinned = drift::linkedMaskAdjustments(*state.project(), 0, 0);
@@ -18101,9 +18104,8 @@ void EditorStateTest::trackingPlanarConvertsRectangleToFreeform()
     const QString maskId = fx.addMask(QStringLiteral("clip-0"));
     QVERIFY(!maskId.isEmpty());
 
-    const auto corner = [](double x, double y) { return QVariantMap{{QStringLiteral("x"), x}, {QStringLiteral("y"), y}}; };
     const QString id = state.tracking()->addPlanarTracker(
-        0, 0, QVariantList{corner(0.3, 0.3), corner(0.7, 0.3), corner(0.7, 0.7), corner(0.3, 0.7)});
+        0, 0, QList<QPointF>{QPointF(0.3, 0.3), QPointF(0.7, 0.3), QPointF(0.7, 0.7), QPointF(0.3, 0.7)});
     QVERIFY(!id.isEmpty());
     drift::MotionTracker &tracker = fx.tracker(QStringLiteral("clip-0"), id);
     for (int k = 1; k < 30; ++k)
@@ -18129,7 +18131,7 @@ void EditorStateTest::trackingCorrectPlanarCornersAwayFromReference()
         const QVariantMap map = v.toMap();
         return QPointF(map.value(QStringLiteral("x")).toDouble(), map.value(QStringLiteral("y")).toDouble());
     };
-    const QVariantList reference{corner(0.3, 0.3), corner(0.7, 0.3), corner(0.7, 0.7), corner(0.3, 0.7)};
+    const QList<QPointF> reference{QPointF(0.3, 0.3), QPointF(0.7, 0.3), QPointF(0.7, 0.7), QPointF(0.3, 0.7)};
     const QString id = state.tracking()->addPlanarTracker(0, 0, reference);
     QVERIFY(!id.isEmpty());
     const drift::TimeUs referenceUs = fx.tracker(QStringLiteral("clip-0"), id).referenceUs;
@@ -18145,7 +18147,7 @@ void EditorStateTest::trackingCorrectPlanarCornersAwayFromReference()
     QVERIFY(after.homographies.value(referenceUs) == identity);
     const std::array<double, 9> corrected = after.homographies.value(referenceUs + fx.frame);
     for (int i = 0; i < reference.size(); ++i) {
-        const QPointF mapped = drift::tracking::applyHomography(corrected, point(reference.at(i)));
+        const QPointF mapped = drift::tracking::applyHomography(corrected, reference.at(i));
         QVERIFY(qAbs(mapped.x() - point(moved.at(i)).x()) < 1e-6);
         QVERIFY(qAbs(mapped.y() - point(moved.at(i)).y()) < 1e-6);
     }
@@ -18243,7 +18245,7 @@ void EditorStateTest::maskStackModelListsRolesAndShapeKeys()
     QVERIFY(!model->hasEnabled());
 
     state.selectClip(0, 0);
-    state.masking()->addPolygonMask(0, 0, QVariantList{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
+    state.masking()->addPolygonMask(0, 0, QList<MaskVertexView>{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
                                                        maskVertex(0.5, 0.8)});
     model->refresh();
     QCOMPARE(model->rowCount(), 1);
@@ -18463,7 +18465,7 @@ void EditorStateTest::maskingUndoWaitsForBrushSave()
     appendTwoVideoClips(*state.project());
     state.selectClip(0, 0);
 
-    state.masking()->brushStroke(0, 0, QVariantList{maskVertex(0.2, 0.5), maskVertex(0.8, 0.5)}, false);
+    state.masking()->brushStroke(0, 0, QList<QPointF>{QPointF(0.2, 0.5), QPointF(0.8, 0.5)}, false);
     state.undo();
     QVERIFY(!state.masking()->brushSaving());
     QCOMPARE(drift::linkedMaskAdjustments(*state.project(), 0, 0).size(), 0);
@@ -18490,9 +18492,9 @@ void EditorStateTest::maskingSweepDropsUnreferencedBrushMattes()
     appendTwoVideoClips(*state.project());
     state.selectClip(0, 0);
 
-    state.masking()->brushStroke(0, 0, QVariantList{maskVertex(0.2, 0.5), maskVertex(0.4, 0.5)}, false);
+    state.masking()->brushStroke(0, 0, QList<QPointF>{QPointF(0.2, 0.5), QPointF(0.4, 0.5)}, false);
     QVERIFY(state.masking()->waitForBrushSaves());
-    state.masking()->brushStroke(0, 0, QVariantList{maskVertex(0.6, 0.5), maskVertex(0.8, 0.5)}, false);
+    state.masking()->brushStroke(0, 0, QList<QPointF>{QPointF(0.6, 0.5), QPointF(0.8, 0.5)}, false);
     QVERIFY(state.masking()->waitForBrushSaves());
 
     const QList<drift::ClipRef> pinned = drift::linkedMaskAdjustments(*state.project(), 0, 0);
@@ -18895,8 +18897,7 @@ void EditorStateTest::trackingStabilizeCameraSolvesAPlanarTrack()
     const double H = state.project()->height();
     const QSizeF canvas(W, H);
 
-    const auto corner = [](double x, double y) { return QVariantMap{{QStringLiteral("x"), x}, {QStringLiteral("y"), y}}; };
-    const QVariantList outline{corner(0.3, 0.3), corner(0.7, 0.3), corner(0.7, 0.7), corner(0.3, 0.7)};
+    const QList<QPointF> outline{QPointF(0.3, 0.3), QPointF(0.7, 0.3), QPointF(0.7, 0.7), QPointF(0.3, 0.7)};
     const QString id = state.tracking()->addPlanarTracker(0, 0, outline);
     QVERIFY(!id.isEmpty());
     drift::MotionTracker &tracker = fx.tracker(QStringLiteral("clip-0"), id);
@@ -18932,8 +18933,7 @@ void EditorStateTest::trackingStabilizeCameraSolvesAPlanarTrack()
             && !camera->positionZ.isEmpty());
     for (int k = 0; k < 30; ++k) {
         const drift::tracking::Homography &h = tracker.homographies.value(k * fx.frame);
-        for (const QVariant &entry : outline) {
-            const QPointF ref(entry.toMap().value(QStringLiteral("x")).toDouble(), entry.toMap().value(QStringLiteral("y")).toDouble());
+        for (const QPointF &ref : outline) {
             const QPointF at = drift::tracking::applyHomography(h, ref);
             const QPointF onScreen = throughCamera(state, *camera, k * fx.frame, QPointF(at.x() * W, at.y() * H));
             QVERIFY2(distance(onScreen, QPointF(ref.x() * W, ref.y() * H)) < 1.0, qPrintable(QString::number(k)));
@@ -19356,30 +19356,30 @@ void EditorStateTest::maskStackModelCarriesTrackerRoles()
     const QHash<int, QByteArray> roles = model->roleNames();
     for (const char *name : {"trackerId", "trackState", "solve"})
         QVERIFY2(roles.values().contains(name), name);
-    QVERIFY(model->rowAt(0).value(QStringLiteral("trackerId")).toString().isEmpty());
-    QCOMPARE(model->rowAt(0).value(QStringLiteral("trackState")).toString(), QStringLiteral("none"));
+    QVERIFY(model->rowAt(0).trackerId.isEmpty());
+    QCOMPARE(model->rowAt(0).trackState, QStringLiteral("none"));
 
     const QString id = state.tracking()->addPointTracker(host, 0.5, 0.5);
     state.tracking()->setTarget(host, id, maskId, QStringLiteral("mask"));
     model->refresh();
-    QCOMPARE(model->rowAt(0).value(QStringLiteral("trackerId")).toString(), id);
-    QCOMPARE(model->rowAt(0).value(QStringLiteral("trackState")).toString(), QStringLiteral("none"));
-    QCOMPARE(model->rowAt(0).value(QStringLiteral("solve")).toString(), QStringLiteral("translate"));
+    QCOMPARE(model->rowAt(0).trackerId, id);
+    QCOMPARE(model->rowAt(0).trackState, QStringLiteral("none"));
+    QCOMPARE(model->rowAt(0).solve, QStringLiteral("translate"));
 
     drift::MotionTracker &tracker = fx.tracker(host, id);
     for (int k = 1; k < 30; ++k)
         tracker.points[0].samples.insert(k * fx.frame, drift::TrackSample{QPointF(0.5, 0.5), 0.9f, false});
     model->refresh();
-    QCOMPARE(model->rowAt(0).value(QStringLiteral("trackState")).toString(), QStringLiteral("partial"));
+    QCOMPARE(model->rowAt(0).trackState, QStringLiteral("partial"));
 
     for (int k = 30; k < 60; ++k)
         tracker.points[0].samples.insert(k * fx.frame, drift::TrackSample{QPointF(0.5, 0.5), 0.9f, false});
     model->refresh();
-    QCOMPARE(model->rowAt(0).value(QStringLiteral("trackState")).toString(), QStringLiteral("full"));
+    QCOMPARE(model->rowAt(0).trackState, QStringLiteral("full"));
 
     state.tracking()->setTrackerProperty(host, id, QStringLiteral("solve"), QStringLiteral("translateRotate"));
     model->refresh();
-    QCOMPARE(model->rowAt(0).value(QStringLiteral("solve")).toString(), QStringLiteral("translateRotate"));
+    QCOMPARE(model->rowAt(0).solve, QStringLiteral("translateRotate"));
 }
 
 void EditorStateTest::maskingBlurAreaMovesMaskToEffectLayerInOneUndoStep()

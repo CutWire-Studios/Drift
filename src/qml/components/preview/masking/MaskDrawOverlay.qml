@@ -17,7 +17,7 @@ Item {
     readonly property bool hasFrame: !!editorState.hasFrame
     // The selection's mask target (MaskingController::maskTarget). Assigned, not bound, so it
     // refreshes on the same signals as editorState.
-    property var target: ({ kind: "none" })
+    property maskTargetView target: ({ kind: "none" })
 
     readonly property bool drawTool: EditorState.preview.maskingTool === "rect"
                                      || EditorState.preview.maskingTool === "ellipse"

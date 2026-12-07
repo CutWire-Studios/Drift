@@ -60,7 +60,7 @@ public:
     // or an empty string when the clip cannot be tracked. Selects nothing.
     Q_INVOKABLE QString addPointTracker(int trackIndex, int clipIndex, double x, double y);
     // region: >= 4 normalized {x, y}.
-    Q_INVOKABLE QString addPlanarTracker(int trackIndex, int clipIndex, const QVariantList &region);
+    Q_INVOKABLE QString addPlanarTracker(int trackIndex, int clipIndex, const QList<QPointF> &region);
     // Point trackers hold up to 4 points; more points allow rotation and scale solves.
     Q_INVOKABLE void addTrackerPoint(int trackIndex, int clipIndex, const QString &id, double x, double y);
     // A user correction at the playhead: writes a key sample there. Later tracking restarts from
@@ -115,7 +115,7 @@ public:
     // step with the timeline. They do nothing (or return empty) when the id names no clip.
     Q_INVOKABLE QVariantList trackers(const QString &clipId) const;
     Q_INVOKABLE QString addPointTracker(const QString &clipId, double x, double y);
-    Q_INVOKABLE QString addPlanarTracker(const QString &clipId, const QVariantList &region);
+    Q_INVOKABLE QString addPlanarTracker(const QString &clipId, const QList<QPointF> &region);
     Q_INVOKABLE void addTrackerPoint(const QString &clipId, const QString &id, double x, double y);
     Q_INVOKABLE void setTrackerProperty(const QString &clipId, const QString &id, const QString &key,
                                         const QVariant &value);
