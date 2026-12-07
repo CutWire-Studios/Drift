@@ -4,6 +4,7 @@
 #include "core/base/CacheRoot.h"
 #include "core/project/Project.h"
 #include "engine/encode/export/Exporter.h"
+#include "engine/media/FfmpegPtr.h"
 #include "engine/project/ProjectBundle.h"
 
 #include <QCryptographicHash>
@@ -48,47 +49,42 @@ RenderTask RenderTask::fromJson(const QJsonObject &object)
     return task;
 }
 
-bool loadProjectDocument(const QString &path, drift::Project *out, QString *error)
+Expected<> loadProjectDocument(const QString &path, drift::Project *out)
 {
     QFile file(path);
-    if (!file.open(QIODevice::ReadOnly)) {
-        *error = QStringLiteral("Could not read %1").arg(path);
-        return false;
-    }
+    if (!file.open(QIODevice::ReadOnly))
+        return std::unexpected(QStringLiteral("Could not read %1").arg(path));
     const QByteArray head = file.peek(8);
     QJsonObject root;
     QHash<QString, QString> remap;
     if (head.startsWith("DRIFTPRJ")) {
         file.close();
-        const auto info = drift::bundle::readManifest(path, error);
+        const auto info = drift::bundle::readManifest(path);
         if (!info)
-            return false;
+            return std::unexpected(info.error());
         root = info->document;
         const QString key = QString::fromLatin1(
             QCryptographicHash::hash(QFileInfo(path).canonicalFilePath().toUtf8(), QCryptographicHash::Sha1)
                 .toHex().left(16));
         const QString dest = QDir(drift::cacheRoot()).filePath(QStringLiteral("farm/bundles/") + key);
         QDir().mkpath(dest);
-        if (!drift::bundle::extract(path, dest, {}, &remap, error))
-            return false;
+        if (const auto extracted = drift::bundle::extract(path, dest, {}, &remap); !extracted)
+            return std::unexpected(extracted.error());
     } else {
         QJsonParseError parse;
         const QJsonDocument doc = QJsonDocument::fromJson(file.readAll(), &parse);
-        if (!doc.isObject()) {
-            *error = QStringLiteral("%1 is not a Drift project").arg(QFileInfo(path).fileName());
-            return false;
-        }
+        if (!doc.isObject())
+            return std::unexpected(
+                QStringLiteral("%1 is not a Drift project").arg(QFileInfo(path).fileName()));
         root = doc.object();
     }
-    QString parseError;
-    *out = drift::Project::fromJson(root, &parseError);
-    if (!parseError.isEmpty()) {
-        *error = parseError;
-        return false;
-    }
+    auto parsed = drift::Project::fromJson(root);
+    if (!parsed)
+        return std::unexpected(parsed.error());
+    *out = std::move(*parsed);
     if (!remap.isEmpty())
         ProjectFileController::remapPaths(*out, remap);
-    return true;
+    return {};
 }
 
 QString withContainerSuffix(const QVariantMap &settingsMap, const QString &path)
@@ -105,25 +101,25 @@ QString withContainerSuffix(const QVariantMap &settingsMap, const QString &path)
 
 qint64 countVideoFrames(const QString &path)
 {
-    AVFormatContext *fmt = nullptr;
+    AVFormatContext *rawFmt = nullptr;
     const QByteArray utf8 = path.toUtf8();
-    if (avformat_open_input(&fmt, utf8.constData(), nullptr, nullptr) < 0)
+    const int openRc = avformat_open_input(&rawFmt, utf8.constData(), nullptr, nullptr);
+    const drift::AvFormatInputPtr fmt(rawFmt);
+    if (openRc < 0)
         return -1;
     qint64 frames = -1;
-    if (avformat_find_stream_info(fmt, nullptr) >= 0) {
-        const int index = av_find_best_stream(fmt, AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0);
+    if (avformat_find_stream_info(fmt.get(), nullptr) >= 0) {
+        const int index = av_find_best_stream(fmt.get(), AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0);
         if (index >= 0) {
             frames = 0;
-            AVPacket *pkt = av_packet_alloc();
-            while (av_read_frame(fmt, pkt) >= 0) {
+            const drift::AvPacketPtr pkt(av_packet_alloc());
+            while (av_read_frame(fmt.get(), pkt.get()) >= 0) {
                 if (pkt->stream_index == index)
                     ++frames;
-                av_packet_unref(pkt);
+                av_packet_unref(pkt.get());
             }
-            av_packet_free(&pkt);
         }
     }
-    avformat_close_input(&fmt);
     return frames;
 }
 
@@ -151,8 +147,10 @@ TaskResult runTask(const RenderTask &task, const ProgressFn &progress)
 {
     TaskResult result;
     drift::Project loaded;
-    if (!loadProjectDocument(task.projectPath, &loaded, &result.error))
+    if (const auto r = loadProjectDocument(task.projectPath, &loaded); !r) {
+        result.error = r.error();
         return result;
+    }
     if (!task.pathRemap.isEmpty())
         ProjectFileController::remapPaths(loaded, task.pathRemap);
     if (task.muteAudio) {
@@ -171,7 +169,8 @@ TaskResult runTask(const RenderTask &task, const ProgressFn &progress)
     const QString output = withContainerSuffix(task.settings, task.outputPath);
     result.outputPath = output;
     QDir().mkpath(QFileInfo(output).absolutePath());
-    if (!Exporter::run(project, settings, output, &result.error, progress)) {
+    if (const auto exported = Exporter::run(project, settings, output, progress); !exported) {
+        result.error = exported.error();
         if (result.error.isEmpty())
             result.error = QStringLiteral("Export failed");
         return result;

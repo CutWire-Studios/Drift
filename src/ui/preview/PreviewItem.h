@@ -22,13 +22,13 @@ class PreviewItem : public QQuickItem
     Q_OBJECT
     QML_ELEMENT
 
-    Q_PROPERTY(PlaybackEngine *playback READ playback WRITE setPlayback NOTIFY playbackChanged)
+    Q_PROPERTY(PlaybackEngine *playback READ playback WRITE setPlayback NOTIFY playbackChanged FINAL)
     // PreviewStream: 0 is the scene camera's picture, 1 the editor's free viewpoint. Only a
     // Camera item paces the engine to the display.
-    Q_PROPERTY(int stream READ stream WRITE setStream NOTIFY streamChanged)
-    Q_PROPERTY(int textureId READ textureId WRITE setTextureId NOTIFY frameChanged)
-    Q_PROPERTY(QSize textureSize READ textureSize WRITE setTextureSize NOTIFY frameChanged)
-    Q_PROPERTY(QImage image READ image WRITE setImage NOTIFY frameChanged)
+    Q_PROPERTY(int stream READ stream WRITE setStream NOTIFY streamChanged FINAL)
+    Q_PROPERTY(int textureId READ textureId WRITE setTextureId NOTIFY frameChanged FINAL)
+    Q_PROPERTY(QSize textureSize READ textureSize WRITE setTextureSize NOTIFY frameChanged FINAL)
+    Q_PROPERTY(QImage image READ image WRITE setImage NOTIFY frameChanged FINAL)
 
 public:
     explicit PreviewItem(QQuickItem *parent = nullptr);

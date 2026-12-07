@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/forge/doc/Kinds.h"
+#include "core/base/Expected.h"
 
 #include <QJsonArray>
 #include <QJsonObject>
@@ -141,8 +142,8 @@ struct ForgeDoc
     ParamDef *param(const QString &identifier);
 
     // Applies schema migrations (2 -> 3: "clip" params become "track"). Rejects schema-1 audio documents.
-    static ForgeDoc fromJson(const QJsonObject &json, QString *error = nullptr);
-    static ForgeDoc fromJsonText(const QByteArray &text, QString *error = nullptr);
+    [[nodiscard]] static Expected<ForgeDoc> fromJson(const QJsonObject &json);
+    [[nodiscard]] static Expected<ForgeDoc> fromJsonText(const QByteArray &text);
     QJsonObject toJson() const;
 };
 

@@ -10,7 +10,7 @@ import Drift
 Rectangle {
     id: root
 
-    property var item: ({})
+    property marketItem item
     property bool compact: Theme.compact
     property bool shown: false
 
@@ -34,14 +34,14 @@ Rectangle {
         const w = Number(item.width || 16), h = Number(item.height || 9)
         return Math.min(kind === "image" ? 360 : 260, Math.max(120, body.width * h / Math.max(1, w)))
     }
-    readonly property var variants: item.variants || []
+    readonly property list<marketVariant> variants: item.variants
     property string variantId: ""
     readonly property string installState: {
         void MarketInstall.revision
         return item.id ? MarketInstall.installState(item, variantId) : "none"
     }
     readonly property bool installing: installState === "installing"
-    readonly property var job: {
+    readonly property downloadJob job: {
         void Downloads.revision
         const jobs = Downloads.jobs
         const ids = [item.source + "/" + item.id, "sfx:" + item.id, "drift-asset:" + item.id]
@@ -49,7 +49,7 @@ Rectangle {
             if (ids.indexOf(jobs[i].id) >= 0 || (item.source === "drift-assets" && jobs[i].id.indexOf("drift-asset:" + item.id) === 0))
                 return jobs[i]
         }
-        return ({})
+        return Downloads.jobView("")
     }
     readonly property string failureText: {
         if (installState !== "failed")
@@ -277,10 +277,10 @@ Rectangle {
             Flow {
                 width: parent.width
                 spacing: Theme.spacingSm
-                visible: (root.item.tags || []).length > 0
+                visible: root.item.tags.length > 0
 
                 Repeater {
-                    model: root.item.tags || []
+                    model: root.item.tags
                     delegate: Rectangle {
                         required property string modelData
                         width: tagText.implicitWidth + Theme.spacingXl
@@ -302,7 +302,7 @@ Rectangle {
             Column {
                 width: parent.width
                 spacing: Theme.spacingXs
-                visible: !!root.item.license && !!root.item.license.name
+                visible: root.item.license.name !== ""
 
                 Text {
                     width: parent.width
@@ -313,13 +313,13 @@ Rectangle {
                 }
                 Text {
                     width: parent.width
-                    text: root.item.license ? root.item.license.name : ""
+                    text: root.item.license.name
                     color: licenseUrl ? (licenseHover.hovered ? Theme.c.marketplace.linkHover : Theme.c.marketplace.link)
                                       : Theme.c.marketplace.foreground
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeSm
                     wrapMode: Text.WordWrap
-                    readonly property string licenseUrl: root.item.license && root.item.license.url ? root.item.license.url : ""
+                    readonly property string licenseUrl: root.item.license.url
                     HoverHandler { id: licenseHover; cursorShape: parent.licenseUrl ? Qt.PointingHandCursor : Qt.ArrowCursor }
                     TapHandler {
                         enabled: parent.licenseUrl.length > 0
@@ -329,7 +329,7 @@ Rectangle {
                 Text {
                     width: parent.width
                     visible: text.length > 0
-                    text: root.item.license && root.item.license.attribution ? root.item.license.attribution : ""
+                    text: root.item.license.attribution
                     color: Theme.c.marketplace.foregroundMuted
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeXs

@@ -14,30 +14,36 @@ void KeyframeInteraction::attach(QObject *, QObject *, QObject *, QObject *) {}
 
 namespace {
 
-QVariantMap ref(const QString &prop, double seconds)
+drift::KeyframeRef ref(const QString &prop, double seconds)
 {
     return makeRef(prop, seconds);
 }
 
-QVariantMap key(double seconds, bool hold = false)
+drift::KeyframePointView key(double seconds, bool hold = false)
 {
-    return {{QStringLiteral("seconds"), seconds}, {QStringLiteral("value"), seconds * 10}, {QStringLiteral("hold"), hold}};
+    drift::KeyframePointView point;
+    point.seconds = seconds;
+    point.value = seconds * 10;
+    point.hold = hold;
+    return point;
 }
 
-QVariantMap entry(const QString &prop, const QString &group, bool animated, bool enabled = true)
+drift::KeyframePropEntry entry(const QString &prop, const QString &group, bool animated, bool enabled = true)
 {
-    return {{QStringLiteral("prop"), prop},
-            {QStringLiteral("keyProp"), prop},
-            {QStringLiteral("label"), prop.toUpper()},
-            {QStringLiteral("group"), group},
-            {QStringLiteral("groupLabel"), group.toUpper()},
-            {QStringLiteral("kind"), QStringLiteral("scalar")},
-            {QStringLiteral("tracks"), QStringList{prop}},
-            {QStringLiteral("animated"), animated},
-            {QStringLiteral("enabled"), enabled}};
+    drift::KeyframePropEntry def;
+    def.prop = prop;
+    def.keyProp = prop;
+    def.label = prop.toUpper();
+    def.group = group;
+    def.groupLabel = group.toUpper();
+    def.kind = QStringLiteral("scalar");
+    def.tracks = QStringList{prop};
+    def.animated = animated;
+    def.enabled = enabled;
+    return def;
 }
 
-Options optionsFor(const QHash<QString, QVariantList> &keys)
+Options optionsFor(const QHash<QString, QList<drift::KeyframePointView>> &keys)
 {
     Options o;
     o.keysFor = [keys](const QString &track) { return keys.value(track); };
@@ -92,24 +98,22 @@ struct Rig
             scene.series = {s};
             scene.focusedIndex = 0;
         } else {
-            const QVariantList entries{entry(QStringLiteral("opacity"), QStringLiteral("transform"), true)};
+            const QList<drift::KeyframePropEntry> entries{entry(QStringLiteral("opacity"), QStringLiteral("transform"), true)};
             scene.rows = build(entries, optionsFor({{QStringLiteral("opacity"), {key(1.0), key(2.0), key(3.0)}}}));
         }
 
         KeyframeInteraction::Ops ops;
         ops.scene = [this](KeyframeInteraction::Scene &out) { out = scene; };
-        ops.moveKeys = [this](const QVariantList &refs, double dt) {
+        ops.moveKeys = [this](const QList<drift::KeyframeRef> &refs, double dt) {
             lastMoveRefs = refs;
             lastDt = dt;
             ++moves;
-            QVariantList out;
-            for (const QVariant &r : refs) {
-                const QVariantMap m = r.toMap();
-                out.append(ref(m.value(QStringLiteral("prop")).toString(), m.value(QStringLiteral("seconds")).toDouble() + dt));
-            }
+            QList<drift::KeyframeRef> out;
+            for (const drift::KeyframeRef &r : refs)
+                out.append(ref(r.prop, r.seconds + dt));
             return out;
         };
-        ops.stretchKeys = [this](const QVariantList &refs, double pivot, double factor) {
+        ops.stretchKeys = [this](const QList<drift::KeyframeRef> &refs, double pivot, double factor) {
             stretchPivot = pivot;
             stretchFactor = factor;
             return refs;
@@ -119,8 +123,8 @@ struct Rig
             tangentCorner = corner;
             ++tangentWrites;
         };
-        ops.removeKeys = [this](const QVariantList &refs) { removed = refs; };
-        ops.snapTime = [this](double seconds, const QVariantList &, bool noSnap) {
+        ops.removeKeys = [this](const QList<drift::KeyframeRef> &refs) { removed = refs; };
+        ops.snapTime = [this](double seconds, const QList<drift::KeyframeRef> &, bool noSnap) {
             const double framed = std::round(seconds * 2) / 2;
             if (!noSnap && std::abs(seconds - 1.2) < 0.1)
                 return 1.2;
@@ -144,13 +148,13 @@ struct Rig
     int cancels = 0;
     int moves = 0;
     double lastDt = 0;
-    QVariantList lastMoveRefs;
+    QList<drift::KeyframeRef> lastMoveRefs;
     double stretchPivot = -1;
     double stretchFactor = -1;
     QList<double> tangents;
     bool tangentCorner = false;
     int tangentWrites = 0;
-    QVariantList removed;
+    QList<drift::KeyframeRef> removed;
 };
 
 } // namespace
@@ -208,14 +212,14 @@ void KeyframeViewTest::selectionDedupesByMicrosecond()
 void KeyframeViewTest::selectionToggleSpanAndProps()
 {
     KeyframeSelection sel;
-    QVERIFY(!sel.span().isValid());
+    QVERIFY(!sel.span().present);
     sel.add({ref(QStringLiteral("x"), 2.0), ref(QStringLiteral("y"), 0.5)});
     sel.toggle(ref(QStringLiteral("x"), 3.0));
     sel.toggle(ref(QStringLiteral("y"), 0.5));
     QCOMPARE(sel.count(), 2);
-    const QVariantMap span = sel.span().toMap();
-    QCOMPARE(span.value(QStringLiteral("start")).toDouble(), 2.0);
-    QCOMPARE(span.value(QStringLiteral("end")).toDouble(), 3.0);
+    const drift::KeyframeSpan span = sel.span();
+    QCOMPARE(span.start, 2.0);
+    QCOMPARE(span.end, 3.0);
     QCOMPARE(sel.props(), QStringList{QStringLiteral("x")});
     sel.remove({ref(QStringLiteral("x"), 2.0)});
     QCOMPARE(sel.count(), 1);
@@ -224,7 +228,7 @@ void KeyframeViewTest::selectionToggleSpanAndProps()
 void KeyframeViewTest::selectionPressRules()
 {
     KeyframeSelection sel;
-    const QVariantList hit{ref(QStringLiteral("x"), 1.0)};
+    const QList<drift::KeyframeRef> hit{ref(QStringLiteral("x"), 1.0)};
     QCOMPARE(sel.press(Qt::NoModifier, hit), 1);
     QVERIFY(sel.hasAll(hit));
     QCOMPARE(sel.press(Qt::NoModifier, hit), 2);
@@ -264,21 +268,21 @@ void KeyframeViewTest::timeViewFitRangePads()
 
 void KeyframeViewTest::unionKeysMergesWithinEpsilon()
 {
-    const QVariantList merged = unionKeys({{key(2.0), key(0.5)}, {key(2.00005), key(1.0)}});
+    const QList<drift::KeyframePointView> merged = unionKeys({{key(2.0), key(0.5)}, {key(2.00005), key(1.0)}});
     QCOMPARE(merged.size(), 3);
-    QCOMPARE(secondsOf(merged.at(0)), 0.5);
-    QCOMPARE(secondsOf(merged.at(2)), 2.0);
+    QCOMPARE(merged.at(0).seconds, 0.5);
+    QCOMPARE(merged.at(2).seconds, 2.0);
     QCOMPARE(unionKeys({{key(1.0), key(1.0 + 1.0 / 30.0)}}).size(), 2);
 }
 
 void KeyframeViewTest::buildGroupsRowsAndHidesStaticTransformKey()
 {
-    const QVariantList entries{entry(QStringLiteral("x"), QStringLiteral("transform"), false),
+    const QList<drift::KeyframePropEntry> entries{entry(QStringLiteral("x"), QStringLiteral("transform"), false),
                                entry(QStringLiteral("opacity"), QStringLiteral("transform"), true),
                                entry(QStringLiteral("volume"), QStringLiteral("audio"), false)};
     Options o = optionsFor({{QStringLiteral("x"), {key(0.0)}},
                             {QStringLiteral("opacity"), {key(0.0), key(1.0)}}});
-    const QList<Row> rows = build(entries, o);
+    const QList<drift::KeyframeRow> rows = build(entries, o);
     QCOMPARE(rows.size(), 5);
     QVERIFY(rows.at(0).isGroup());
     QCOMPARE(rows.at(0).count, 2);
@@ -288,36 +292,34 @@ void KeyframeViewTest::buildGroupsRowsAndHidesStaticTransformKey()
     QCOMPARE(rows.at(3).rowKey(), QStringLiteral("g:audio"));
 
     o.animatedOnly = true;
-    const QList<Row> animated = build(entries, o);
+    const QList<drift::KeyframeRow> animated = build(entries, o);
     QCOMPARE(animated.size(), 2);
     QCOMPARE(animated.at(1).prop, QStringLiteral("opacity"));
 }
 
 void KeyframeViewTest::buildMergesLinkedSizeIntoScale()
 {
-    const QVariantList entries{entry(QStringLiteral("scaleX"), QStringLiteral("transform"), true),
+    const QList<drift::KeyframePropEntry> entries{entry(QStringLiteral("scaleX"), QStringLiteral("transform"), true),
                                entry(QStringLiteral("scaleY"), QStringLiteral("transform"), false)};
     Options o = optionsFor({{QStringLiteral("scaleX"), {key(1.0)}}, {QStringLiteral("scaleY"), {key(1.0), key(2.0)}}});
     o.sizeLinked = true;
     o.scaleLabel = QStringLiteral("Scale");
-    const QList<Row> rows = build(entries, o);
+    const QList<drift::KeyframeRow> rows = build(entries, o);
     QCOMPARE(rows.size(), 2);
-    const Row &scale = rows.at(1);
+    const drift::KeyframeRow &scale = rows.at(1);
     QCOMPARE(scale.type, QStringLiteral("scale"));
     QCOMPARE(scale.tracks, (QStringList{QStringLiteral("scaleX"), QStringLiteral("scaleY")}));
     QVERIFY(scale.animated);
     QCOMPARE(scale.keys.size(), 2);
-    const QVariantMap map = scale.toMap();
-    QCOMPARE(map.value(QStringLiteral("keyProp")).toString(), QStringLiteral("scaleX"));
-    QCOMPARE(map.value(QStringLiteral("entries")).toList().size(), 2);
+    QCOMPARE(scale.keyProp, QStringLiteral("scaleX"));
 }
 
 void KeyframeViewTest::buildKeepsCollapsedGroupSummary()
 {
-    const QVariantList entries{entry(QStringLiteral("opacity"), QStringLiteral("transform"), true)};
+    const QList<drift::KeyframePropEntry> entries{entry(QStringLiteral("opacity"), QStringLiteral("transform"), true)};
     Options o = optionsFor({{QStringLiteral("opacity"), {key(0.0), key(1.0)}}});
     o.collapsed.insert(QStringLiteral("transform"));
-    const QList<Row> rows = build(entries, o);
+    const QList<drift::KeyframeRow> rows = build(entries, o);
     QCOMPARE(rows.size(), 1);
     QCOMPARE(rows.first().count, 2);
     QVERIFY(rows.first().collapsed);
@@ -327,28 +329,28 @@ void KeyframeViewTest::buildKeepsCollapsedGroupSummary()
 
 void KeyframeViewTest::laneDotsSummariseGroups()
 {
-    const QVariantList entries{entry(QStringLiteral("opacity"), QStringLiteral("transform"), true),
+    const QList<drift::KeyframePropEntry> entries{entry(QStringLiteral("opacity"), QStringLiteral("transform"), true),
                                entry(QStringLiteral("rotation"), QStringLiteral("transform"), true)};
     const Options o = optionsFor({{QStringLiteral("opacity"), {key(1.0), key(2.0, true)}},
                                   {QStringLiteral("rotation"), {key(1.00005)}}});
-    const QList<Row> rows = build(entries, o);
-    const QVariantList group = laneDots(rows, 0);
+    const QList<drift::KeyframeRow> rows = build(entries, o);
+    const QList<drift::KeyframeLaneDot> group = laneDots(rows, 0);
     QCOMPARE(group.size(), 2);
-    QCOMPARE(group.at(0).toMap().value(QStringLiteral("refs")).toList().size(), 2);
-    const QVariantList own = laneDots(rows, 1);
+    QCOMPARE(group.at(0).refs.size(), 2);
+    const QList<drift::KeyframeLaneDot> own = laneDots(rows, 1);
     QCOMPARE(own.size(), 2);
-    QVERIFY(own.at(1).toMap().value(QStringLiteral("hold")).toBool());
+    QVERIFY(own.at(1).hold);
     QVERIFY(laneDots(rows, 9).isEmpty());
 }
 
 void KeyframeViewTest::refsForRowAtHonoursTolerance()
 {
-    const QVariantList entries{entry(QStringLiteral("opacity"), QStringLiteral("transform"), true)};
-    const QList<Row> rows = build(entries, optionsFor({{QStringLiteral("opacity"), {key(1.0)}}}));
-    const Row &row = rows.at(1);
+    const QList<drift::KeyframePropEntry> entries{entry(QStringLiteral("opacity"), QStringLiteral("transform"), true)};
+    const QList<drift::KeyframeRow> rows = build(entries, optionsFor({{QStringLiteral("opacity"), {key(1.0)}}}));
+    const drift::KeyframeRow &row = rows.at(1);
     QVERIFY(refsForRowAt(row, 1.01).isEmpty());
     QCOMPARE(refsForRowAt(row, 1.01, 0.02).size(), 1);
-    QCOMPARE(secondsOf(QVariant(refsForRowAt(row, 1.00001).first())), 1.0);
+    QCOMPARE(refsForRowAt(row, 1.00001).first().seconds, 1.0);
 }
 
 void KeyframeViewTest::prevAndNextKeyTime()
@@ -362,30 +364,30 @@ void KeyframeViewTest::prevAndNextKeyTime()
 
 void KeyframeViewTest::hitTestPicksNearestDot()
 {
-    const QVariantList entries{entry(QStringLiteral("opacity"), QStringLiteral("transform"), true)};
-    const QList<Row> rows = build(entries, optionsFor({{QStringLiteral("opacity"), {key(1.0), key(2.0)}}}));
+    const QList<drift::KeyframePropEntry> entries{entry(QStringLiteral("opacity"), QStringLiteral("transform"), true)};
+    const QList<drift::KeyframeRow> rows = build(entries, optionsFor({{QStringLiteral("opacity"), {key(1.0), key(2.0)}}}));
     Axis axis;
     axis.pxPerSecond = 100;
     axis.contentX = 0;
-    const QVariantMap hit = hitTest(rows, axis, 103, 40 + 5, 0, 40, 6);
-    QCOMPARE(hit.value(QStringLiteral("row")).toInt(), 1);
-    QCOMPARE(hit.value(QStringLiteral("seconds")).toDouble(), 1.0);
-    QCOMPARE(hit.value(QStringLiteral("refs")).toList().size(), 1);
-    const QVariantMap miss = hitTest(rows, axis, 150, 45, 0, 40, 6);
-    QVERIFY(!miss.value(QStringLiteral("dot")).isValid());
-    QCOMPARE(miss.value(QStringLiteral("seconds")).toDouble(), 1.5);
-    QCOMPARE(hitTest(rows, axis, 10, 500, 0, 40, 6).value(QStringLiteral("row")).toInt(), -1);
+    const KeyframeRows::Hit hit = hitTest(rows, axis, 103, 40 + 5, 0, 40, 6);
+    QCOMPARE(hit.row, 1);
+    QCOMPARE(hit.seconds, 1.0);
+    QCOMPARE(hit.refs.size(), 1);
+    const KeyframeRows::Hit miss = hitTest(rows, axis, 150, 45, 0, 40, 6);
+    QVERIFY(!miss.hasDot);
+    QCOMPARE(miss.seconds, 1.5);
+    QCOMPARE(hitTest(rows, axis, 10, 500, 0, 40, 6).row, -1);
 }
 
 void KeyframeViewTest::marqueeCollectsDotsInBox()
 {
-    const QVariantList entries{entry(QStringLiteral("opacity"), QStringLiteral("transform"), true),
+    const QList<drift::KeyframePropEntry> entries{entry(QStringLiteral("opacity"), QStringLiteral("transform"), true),
                                entry(QStringLiteral("rotation"), QStringLiteral("transform"), true)};
-    const QList<Row> rows = build(entries, optionsFor({{QStringLiteral("opacity"), {key(1.0), key(2.0)}},
+    const QList<drift::KeyframeRow> rows = build(entries, optionsFor({{QStringLiteral("opacity"), {key(1.0), key(2.0)}},
                                                        {QStringLiteral("rotation"), {key(1.0)}}}));
     Axis axis;
-    const QVariantList base{ref(QStringLiteral("z"), 9.0)};
-    const QVariantList refs = marqueeRefs(rows, axis, 50, 150, 45, 125, 0, 40, base);
+    const QList<drift::KeyframeRef> base{ref(QStringLiteral("z"), 9.0)};
+    const QList<drift::KeyframeRef> refs = marqueeRefs(rows, axis, 50, 150, 45, 125, 0, 40, base);
     QCOMPARE(refs.size(), 3);
     QCOMPARE(marqueeRefs(rows, axis, 150, 250, 45, 85, 0, 40, {}).size(), 1);
 }
@@ -584,11 +586,11 @@ void KeyframeViewTest::interactionShiftLocksTheDominantAxis()
     // Mostly horizontal: the value does not change.
     rig.it.move(160, 45, Qt::ShiftModifier);
     QVERIFY(rig.lastDt > 0);
-    QCOMPARE(rig.lastMoveRefs.first().toMap().value(QStringLiteral("dv")).toDouble(), 0.0);
+    QCOMPARE(rig.lastMoveRefs.first().dv, 0.0);
     // Mostly vertical: the time does not change, and the value follows 10 px = 1 unit.
     rig.it.move(105, 10, Qt::ShiftModifier);
     QCOMPARE(rig.lastDt, 0.0);
-    QVERIFY(std::abs(rig.lastMoveRefs.first().toMap().value(QStringLiteral("dv")).toDouble() - 4.0) < 1e-9);
+    QVERIFY(std::abs(rig.lastMoveRefs.first().dv - 4.0) < 1e-9);
     rig.release(105, 10);
     QCOMPARE(rig.commits, 1);
 }
@@ -712,9 +714,9 @@ void KeyframeViewTest::interactionNudgeBurstIsOneUndoStep()
     curves.selection.replace({ref(QStringLiteral("x"), 1.0)});
     QVERIFY(curves.it.nudge(0, 1, false));
     // One px of a 100 px, 10 unit axis is 0.1.
-    QVERIFY(std::abs(curves.lastMoveRefs.first().toMap().value(QStringLiteral("dv")).toDouble() - 0.1) < 1e-9);
+    QVERIFY(std::abs(curves.lastMoveRefs.first().dv - 0.1) < 1e-9);
     QVERIFY(curves.it.nudge(0, 1, true));
-    QVERIFY(std::abs(curves.lastMoveRefs.first().toMap().value(QStringLiteral("dv")).toDouble() - 1.1) < 1e-9);
+    QVERIFY(std::abs(curves.lastMoveRefs.first().dv - 1.1) < 1e-9);
     QCOMPARE(curves.begins, 1);
     curves.session.commit();
 }
@@ -722,7 +724,7 @@ void KeyframeViewTest::interactionNudgeBurstIsOneUndoStep()
 void KeyframeViewTest::interactionEscRestores()
 {
     Rig rig(false);
-    const QVariantList original{ref(QStringLiteral("opacity"), 1.0)};
+    const QList<drift::KeyframeRef> original{ref(QStringLiteral("opacity"), 1.0)};
     QSignalSpy cancelled(&rig.it, &KeyframeInteraction::cancelled);
     rig.press(100, 45);
     rig.it.move(180, 45, 0);
@@ -838,7 +840,7 @@ void KeyframeViewTest::interactionTypedEntryAndKeyboard()
     curves.press(100, 50);
     curves.it.move(100, 40, 0);
     curves.it.applyTyped(8.0);
-    QVERIFY(std::abs(curves.lastMoveRefs.first().toMap().value(QStringLiteral("dv")).toDouble() - 3.0) < 1e-9);
+    QVERIFY(std::abs(curves.lastMoveRefs.first().dv - 3.0) < 1e-9);
     QCOMPARE(curves.commits, 1);
 
     Rig keys(false);

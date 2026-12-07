@@ -32,6 +32,8 @@ qt_add_executable(tst_keyframeview
     ../src/app/editor/sessions/KeyframeRows.cpp
     ../src/app/editor/sessions/KeyframeSelection.cpp
     ../src/app/editor/sessions/KeyframeTimeView.cpp
+    ../src/app/editor/sessions/KeyframePointView.h
+    ../src/app/editor/sessions/KeyframeViews.h
     ../src/ui/manip/DragSession.cpp)
 target_include_directories(tst_keyframeview PRIVATE ../src)
 target_link_libraries(tst_keyframeview PRIVATE Qt6::Test Qt6::Core driftcore)
@@ -124,6 +126,8 @@ qt_add_executable(tst_input
     ../src/app/editor/keymap/KeymapCatalog.h
     ../src/app/editor/keymap/KeymapCatalog.cpp
     ../src/app/editor/keymap/KeymapPresets.h
+    ../src/app/editor/sessions/KeyframePointView.h
+    ../src/app/editor/sessions/KeyframeViews.h
     ../src/app/editor/keymap/KeymapPresets.cpp)
 target_include_directories(tst_input PRIVATE ../src)
 target_link_libraries(tst_input PRIVATE Qt6::Test Qt6::Core Qt6::Gui driftcore)
@@ -171,6 +175,7 @@ qt_add_executable(tst_editorstate
     ../src/app/online/addons/AddonManager.cpp
     ../src/app/mcp/protocol/McpProtocol.cpp
     ../src/ui/theme/ThemeManager.cpp
+    ${DRIFT_THEME_TOKEN_SOURCES}
     ../src/app/online/marketplace/MarketSourceBrowser.cpp
     ../src/app/online/marketplace/MarketTransport.cpp
     ../src/app/online/market/MarketIdentity.cpp
@@ -257,6 +262,8 @@ qt_add_executable(tst_marketplace
     ../src/app/online/market/MarketIdentity.cpp
     ../src/app/online/marketplace/MarketTransport.cpp
     ../src/app/online/marketplace/MarketplaceManifest.cpp
+    ../src/app/online/marketplace/MarketItem.cpp
+    ../src/app/qmldata/KeyValueEntry.h
     ../src/app/online/marketplace/MarketSourceBrowser.cpp
     ../src/app/online/marketplace/MarketInstall.cpp
     ../src/app/online/marketplace/StockInstaller.cpp
@@ -365,6 +372,11 @@ qt_add_executable(tst_mcp
     ../src/playback/preview/ClipPreviewImageStore.cpp
     ../src/ui/imageproviders/multicam/MulticamImageStore.cpp
     ../src/app/editor/AppController.cpp
+    ../src/app/editor/GuideViews.h
+    ../src/app/editor/EffectCatalogViews.h
+    ../src/app/editor/EffectViews.h
+    ../src/app/editor/TimelineViews.h
+    ../src/app/mcp/GadgetJson.cpp
     ../src/app/surfaces/EditorSurfaceTargets.cpp
     ../src/app/editor/appcontroller/AppControllerClipModel.cpp
     ../src/app/editor/appcontroller/AppControllerInternal.cpp
@@ -379,6 +391,8 @@ qt_add_executable(tst_mcp
     ../src/app/editor/appcontroller/AppControllerEffects.cpp
     ../src/app/editor/appcontroller/AppControllerTracks.cpp
     ../src/app/editor/appcontroller/AppControllerTitleTemplates.cpp
+    ../src/app/editor/TextCatalogViews.h
+    ../src/app/editor/TextStyleViews.h
     ../src/app/editor/keymap/Keymap.h
     ../src/app/editor/keymap/Keymap.cpp
     ../src/app/editor/keymap/KeymapCatalog.h
@@ -465,6 +479,7 @@ qt_add_executable(tst_mcp
     ../src/app/mcp/tools/McpDispatcher.cpp
     ../src/app/mcp/tools/McpDispatcherExtended.cpp
     ../src/ui/theme/ThemeManager.cpp
+    ${DRIFT_THEME_TOKEN_SOURCES}
     ../src/app/forge/PackageInstaller.cpp
     ../src/app/mcp/tools/McpEffectAuthoring.cpp
     ../src/app/mcp/tools/McpProceduralAuthoring.cpp
@@ -478,6 +493,8 @@ qt_add_executable(tst_mcp
     ../src/app/online/marketplace/MarketSourceBrowser.cpp
     ../src/app/online/marketplace/MarketplaceManifest.cpp
     ../src/app/online/marketplace/CommunityInstaller.cpp
+    ../src/app/online/marketplace/MarketItem.cpp
+    ../src/app/qmldata/KeyValueEntry.h
     ../src/app/online/marketplace/MarketInstallRouter.cpp
     ../src/app/online/assets/SfxLibrary.cpp
     ../src/app/online/downloads/DownloadCenter.cpp
@@ -488,6 +505,10 @@ qt_add_executable(tst_mcp
     ../src/app/mcp/transport/McpStdio.cpp
     ../src/app/mcp/transport/McpBridge.cpp
     ../src/app/mcp/transport/McpStdioServer.cpp
+    ../src/app/editor/MaskView.h
+    ../src/app/editor/CatalogViews.h
+    ../src/app/editor/GraphicClipViews.h
+    ../src/app/editor/ClipRefView.h
 )
 target_include_directories(tst_mcp PRIVATE ../src)
 target_link_libraries(tst_mcp PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Network Qt6::Multimedia Qt6::Concurrent driftcore driftengine driftsurfaces)
@@ -506,9 +527,38 @@ add_test(NAME Mcp COMMAND tst_mcp)
 drift_copy_effects(tst_mcp)
 drift_copy_transitions(tst_mcp)
 
+qt_add_executable(tst_gadgetjson tst_gadgetjson.cpp ../src/app/mcp/GadgetJson.cpp ../src/app/qmldata/KeyValueEntry.h)
+target_include_directories(tst_gadgetjson PRIVATE ../src)
+target_link_libraries(tst_gadgetjson PRIVATE Qt6::Test Qt6::Gui)
+add_test(NAME GadgetJson COMMAND tst_gadgetjson)
+
+# MCP JSON pinned byte for byte (tests/data/mcp-golden). Links driftapp like tst_editorstate, so
+# every app controller (and the tst_mcp source list's dispatcher and MCP controller) is already in.
+qt_add_executable(tst_mcp_golden
+    tst_mcp_golden.cpp
+    # Compiled here rather than in driftapp, as for tst_editorstate: they read the DRIFT_VERSION/
+    # endpoint defines or carry QML_ELEMENT.
+    ../src/app/online/addons/AddonManager.cpp
+    ../src/app/mcp/protocol/McpProtocol.cpp
+    ../src/ui/theme/ThemeManager.cpp
+    ${DRIFT_THEME_TOKEN_SOURCES}
+    ../src/app/online/marketplace/MarketSourceBrowser.cpp
+    ../src/app/online/marketplace/MarketTransport.cpp
+    ../src/app/online/market/MarketIdentity.cpp
+)
+target_include_directories(tst_mcp_golden PRIVATE ../src)
+target_link_libraries(tst_mcp_golden PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Multimedia Qt6::Concurrent Qt6::Network driftapp driftcore driftengine)
+target_compile_definitions(tst_mcp_golden PRIVATE DRIFT_VERSION="${PROJECT_VERSION}"
+    DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
+add_test(NAME McpGolden COMMAND tst_mcp_golden)
+drift_copy_effects(tst_mcp_golden)
+drift_copy_audio_effects(tst_mcp_golden)
+drift_copy_transitions(tst_mcp_golden)
+
 qt_add_executable(tst_thememanager
     tst_thememanager.cpp
     ../src/ui/theme/ThemeManager.cpp
+    ${DRIFT_THEME_TOKEN_SOURCES}
     ../src/core/base/ZipArchive.cpp
     ../src/engine/platform/AndroidUri.cpp)
 target_include_directories(tst_thememanager PRIVATE ../src)
@@ -553,6 +603,7 @@ qt_add_executable(tst_windowbackdrop
     tst_windowbackdrop.cpp
     ../src/ui/theme/backdrop/WindowBackdrop.cpp
     ../src/ui/theme/ThemeManager.cpp
+    ${DRIFT_THEME_TOKEN_SOURCES}
     ../src/core/base/ZipArchive.cpp
     ../src/engine/platform/AndroidUri.cpp
     ${_drift_windowbackdrop_platform}
@@ -598,7 +649,10 @@ qt_add_resources(tst_workspacestore "workspace_presets"
 )
 add_test(NAME WorkspaceStore COMMAND tst_workspacestore)
 
-qt_add_executable(tst_searchindex tst_searchindex.cpp ../src/app/editor/SearchIndex.cpp)
+# The catalog view headers are sources so moc generates the staticMetaObject of the gadgets
+# SearchIndex reads from the editor's catalogs.
+qt_add_executable(tst_searchindex tst_searchindex.cpp ../src/app/editor/SearchIndex.cpp ../src/app/mcp/GadgetJson.cpp
+    ../src/app/editor/EffectCatalogViews.h ../src/app/editor/CatalogViews.h)
 target_include_directories(tst_searchindex PRIVATE ../src)
 target_link_libraries(tst_searchindex PRIVATE Qt6::Test Qt6::Core)
 target_compile_definitions(tst_searchindex PRIVATE DRIFT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
@@ -779,6 +833,7 @@ if(NOT ANDROID AND NOT EMSCRIPTEN)
         ../src/app/online/addons/AddonManager.cpp
         ../src/app/mcp/protocol/McpProtocol.cpp
         ../src/ui/theme/ThemeManager.cpp
+        ${DRIFT_THEME_TOKEN_SOURCES}
         ../src/app/online/marketplace/MarketSourceBrowser.cpp
         ../src/app/online/marketplace/MarketTransport.cpp
         ../src/app/online/market/MarketIdentity.cpp
@@ -788,3 +843,9 @@ if(NOT ANDROID AND NOT EMSCRIPTEN)
     target_compile_definitions(tst_farm PRIVATE DRIFT_VERSION="${PROJECT_VERSION}")
     add_test(NAME Farm COMMAND tst_farm)
 endif()
+
+if(DRIFT_FUZZ)
+    add_subdirectory(fuzz)
+endif()
+
+drift_directory_warnings()

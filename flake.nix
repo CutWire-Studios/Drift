@@ -62,7 +62,7 @@
           skia = pkgs.stdenv.mkDerivation {
             pname = "skia-drift";
             version = "m148-e7c90ec";
-            # Keep url and hash in step with SKIA_COMMIT/SKIA_SHA256 in build-skia.sh.
+            # Keep url and hash in step with SKIA_COMMIT in build-skia.sh and skia@ in third_party/sources.lock.
             src = pkgs.fetchurl {
               url = "https://github.com/google/skia/archive/e7c90ecca9444fe09598f1630ab7cee2c0ee027a.tar.gz";
               sha256 = "7b5158952ebc4e2ce8de19f036b7613e266705003469579d9e98070ead62fc3b";

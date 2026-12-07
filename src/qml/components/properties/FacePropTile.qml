@@ -6,7 +6,7 @@ Column {
     property var host
     signal menuRequested()
     id: propTile
-    required property var modelData
+    required property facePropItem modelData
     readonly property bool selected: modelData.modelPath === host.modelPath
     width: tileWidth
     spacing: 2
@@ -38,7 +38,7 @@ Column {
         IconGlyph {
             anchors.centerIn: parent
             visible: !propTile.modelData.thumbnailPath || propImage.status === Image.Error
-            glyph: Theme.icons.package
+            glyph: Theme.icons.packageIcon
             iconSize: Theme.iconSizeLg
             iconColor: Theme.c.facePropTile.icon
         }

@@ -12,9 +12,15 @@ Item {
 
     readonly property var recents: EditorState.projectFile.recentProjects
     readonly property string query: searchField.text.trim().toLowerCase()
-    readonly property var shown: root.query.length === 0
-        ? root.recents
-        : root.recents.filter((p) => (p.name || "").toLowerCase().indexOf(root.query) !== -1)
+    readonly property var shown: {
+        const out = []
+        for (let i = 0; i < root.recents.length; ++i) {
+            const p = root.recents[i]
+            if (root.query.length === 0 || (p.name || "").toLowerCase().indexOf(root.query) !== -1)
+                out.push(p)
+        }
+        return out
+    }
 
     Item {
         id: headerBlock

@@ -518,13 +518,13 @@ Item {
 
                 ThemedButton {
                     text: qsTr("Crop…")
-                    visible: root.canCrop && !!ShellBridge.main?.openCrop
+                    visible: root.canCrop && !!ShellBridge.main && !ShellBridge.phoneShell
                     onClicked: ShellBridge.main.openCrop(EditorState.selectedTrack, EditorState.selectedClip)
                 }
 
                 ThemedButton {
                     text: qsTr("Crop on canvas")
-                    visible: root.canCrop && !!ShellBridge.main?.openCrop
+                    visible: root.canCrop && !!ShellBridge.main && !ShellBridge.phoneShell
                     onClicked: EditorState.preview.clipCropMode = !EditorState.preview.clipCropMode
                 }
             }

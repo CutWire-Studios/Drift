@@ -49,8 +49,8 @@ Item {
         dotHoverSeconds: root.hoverSeconds
         borderWidth: Theme.c.panelFrame.borderWidth
         animationDuration: Theme.durationFast
-        laneStyle: Theme.plainMap(Theme.c.keyframesLane)
-        dotStyle: Theme.plainMap(Theme.c.keyframesKeyDot)
+        laneStyle: Theme.c.keyframesLane
+        dotStyle: Theme.c.keyframesKeyDot
     }
 
     Connections {

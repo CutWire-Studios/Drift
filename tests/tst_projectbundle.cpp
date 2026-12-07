@@ -182,11 +182,10 @@ void TestProjectBundle::roundTripsMixedStorage()
     const WriteRequest request = sampleRequest();
     const QString path = m_tmp.filePath(QStringLiteral("round.drift"));
 
-    QString error;
-    QVERIFY2(write(path, request, {}, &error), qPrintable(error));
+    { const auto bundleResult = write(path, request, {}); QVERIFY2(bundleResult, qPrintable(bundleResult.error_or(QString()))); }
 
-    const auto info = readManifest(path, &error);
-    QVERIFY2(info.has_value(), qPrintable(error));
+    const auto info = readManifest(path);
+    QVERIFY2(info.has_value(), qPrintable(info.error_or(QString())));
     QCOMPARE(info->formatVersion, formatVersionString());
     QCOMPARE(info->projectId, QStringLiteral("proj-1"));
     QCOMPARE(info->title, QStringLiteral("Sample"));
@@ -203,7 +202,7 @@ void TestProjectBundle::roundTripsMixedStorage()
 
     const QString dest = m_tmp.filePath(QStringLiteral("out"));
     QHash<QString, QString> remap;
-    QVERIFY2(extract(path, dest, {}, &remap, &error), qPrintable(error));
+    { const auto bundleResult = extract(path, dest, {}, &remap); QVERIFY2(bundleResult, qPrintable(bundleResult.error_or(QString()))); }
 
     // Only the embedded entries move; the referenced one still points at the original file.
     QCOMPARE(remap.size(), 2);
@@ -231,11 +230,10 @@ void TestProjectBundle::dedupesRepeatedPaths()
     request.media.append(duplicate);
 
     const QString path = m_tmp.filePath(QStringLiteral("dedup.drift"));
-    QString error;
-    QVERIFY2(write(path, request, {}, &error), qPrintable(error));
+    { const auto bundleResult = write(path, request, {}); QVERIFY2(bundleResult, qPrintable(bundleResult.error_or(QString()))); }
 
-    const auto info = readManifest(path, &error);
-    QVERIFY2(info.has_value(), qPrintable(error));
+    const auto info = readManifest(path);
+    QVERIFY2(info.has_value(), qPrintable(info.error_or(QString())));
     QCOMPARE(info->media.size(), 4);
     QCOMPARE(info->media.at(0).blob, info->media.at(3).blob);
     QCOMPARE(info->media.at(0).fileName, info->media.at(3).fileName);
@@ -244,7 +242,7 @@ void TestProjectBundle::dedupesRepeatedPaths()
 
     QDir dir(m_tmp.filePath(QStringLiteral("dedup-out")));
     QHash<QString, QString> remap;
-    QVERIFY2(extract(path, dir.path(), {}, &remap, &error), qPrintable(error));
+    { const auto bundleResult = extract(path, dir.path(), {}, &remap); QVERIFY2(bundleResult, qPrintable(bundleResult.error_or(QString()))); }
     QCOMPARE(dir.entryList(QDir::Files).size(), 2);
 }
 
@@ -276,16 +274,15 @@ void TestProjectBundle::keepsDocumentResourceLayout()
                      entry(imgC, docC, true)};
 
     const QString path = m_tmp.filePath(QStringLiteral("layout.drift"));
-    QString error;
-    QVERIFY2(write(path, request, {}, &error), qPrintable(error));
-    const auto info = readManifest(path, &error);
-    QVERIFY2(info.has_value(), qPrintable(error));
+    { const auto bundleResult = write(path, request, {}); QVERIFY2(bundleResult, qPrintable(bundleResult.error_or(QString()))); }
+    const auto info = readManifest(path);
+    QVERIFY2(info.has_value(), qPrintable(info.error_or(QString())));
     QVERIFY(!info->media.at(6).embedded);
     QCOMPARE(info->media.at(6).resourceOf, docC);
 
     const QString dest = m_tmp.filePath(QStringLiteral("layout-out"));
     QHash<QString, QString> remap;
-    QVERIFY2(extract(path, dest, {}, &remap, &error), qPrintable(error));
+    { const auto bundleResult = extract(path, dest, {}, &remap); QVERIFY2(bundleResult, qPrintable(bundleResult.error_or(QString()))); }
 
     // Documents and standalone media are remapped; resources are found beside their document.
     QCOMPARE(remap.size(), 3);
@@ -307,8 +304,7 @@ void TestProjectBundle::compressesTextButNotMedia()
 {
     const WriteRequest request = sampleRequest();
     const QString path = m_tmp.filePath(QStringLiteral("codec.drift"));
-    QString error;
-    QVERIFY2(write(path, request, {}, &error), qPrintable(error));
+    { const auto bundleResult = write(path, request, {}); QVERIFY2(bundleResult, qPrintable(bundleResult.error_or(QString()))); }
 
     // 8 KiB of one repeated character must shrink; the .mp4 of repeated bytes is stored as-is, so
     // the file cannot be smaller than it.
@@ -334,12 +330,11 @@ void TestProjectBundle::longRangeMatchesSpanTheManifest()
     WriteRequest request = sampleRequest();
     request.document.insert(QStringLiteral("copies"), copies);
     const QString path = m_tmp.filePath(QStringLiteral("long-range.drift"));
-    QString error;
-    QVERIFY2(write(path, request, {}, &error), qPrintable(error));
+    { const auto bundleResult = write(path, request, {}); QVERIFY2(bundleResult, qPrintable(bundleResult.error_or(QString()))); }
     QVERIFY(QFileInfo(path).size() < 3 * 1024 * 1024);
 
-    const auto info = readManifest(path, &error);
-    QVERIFY2(info.has_value(), qPrintable(error));
+    const auto info = readManifest(path);
+    QVERIFY2(info.has_value(), qPrintable(info.error_or(QString())));
     const QJsonArray back = info->document.value(QStringLiteral("copies")).toArray();
     QCOMPARE(back.size(), 4);
     QCOMPARE(back.at(3).toString(), QString::fromLatin1(chunk));
@@ -348,34 +343,33 @@ void TestProjectBundle::longRangeMatchesSpanTheManifest()
 void TestProjectBundle::rejectsImplausibleManifestSize()
 {
     const QString path = m_tmp.filePath(QStringLiteral("big-claim.drift"));
-    QString error;
-    QVERIFY2(write(path, sampleRequest(), {}, &error), qPrintable(error));
+    { const auto bundleResult = write(path, sampleRequest(), {}); QVERIFY2(bundleResult, qPrintable(bundleResult.error_or(QString()))); }
     QFile file(path);
     QVERIFY(file.open(QIODevice::ReadWrite));
     // manifestRaw sits at offset 16; claim 4 GiB - 1, far past the decompressed ceiling.
     QVERIFY(file.seek(16));
     QCOMPARE(file.write(QByteArray(4, '\xff')), 4);
     file.close();
-    QVERIFY(!readManifest(path, &error).has_value());
-    QVERIFY(error.contains(QStringLiteral("implausible")));
+    const auto failedInfo = readManifest(path);
+    QVERIFY(!failedInfo.has_value());
+    QVERIFY(failedInfo.error().contains(QStringLiteral("implausible")));
 }
 
 void TestProjectBundle::skipsAlreadyExtractedBlobs()
 {
     const WriteRequest request = sampleRequest();
     const QString path = m_tmp.filePath(QStringLiteral("reopen.drift"));
-    QString error;
-    QVERIFY2(write(path, request, {}, &error), qPrintable(error));
+    { const auto bundleResult = write(path, request, {}); QVERIFY2(bundleResult, qPrintable(bundleResult.error_or(QString()))); }
 
     const QString dest = m_tmp.filePath(QStringLiteral("reopen-out"));
     QHash<QString, QString> remap;
-    QVERIFY2(extract(path, dest, {}, &remap, &error), qPrintable(error));
+    { const auto bundleResult = extract(path, dest, {}, &remap); QVERIFY2(bundleResult, qPrintable(bundleResult.error_or(QString()))); }
 
     const QString target = remap.value(request.media.at(0).originalPath);
     const QDateTime before = QFileInfo(target).lastModified();
 
     QHash<QString, QString> second;
-    QVERIFY2(extract(path, dest, {}, &second, &error), qPrintable(error));
+    { const auto bundleResult = extract(path, dest, {}, &second); QVERIFY2(bundleResult, qPrintable(bundleResult.error_or(QString()))); }
     QCOMPARE(second, remap);
     QCOMPARE(QFileInfo(target).lastModified(), before);
 }
@@ -391,11 +385,10 @@ void TestProjectBundle::degradesMissingMediaToReference()
 
     // Losing one file must not cost the user the edit itself.
     const QString path = m_tmp.filePath(QStringLiteral("missing.drift"));
-    QString error;
-    QVERIFY2(write(path, request, {}, &error), qPrintable(error));
+    { const auto bundleResult = write(path, request, {}); QVERIFY2(bundleResult, qPrintable(bundleResult.error_or(QString()))); }
 
-    const auto info = readManifest(path, &error);
-    QVERIFY2(info.has_value(), qPrintable(error));
+    const auto info = readManifest(path);
+    QVERIFY2(info.has_value(), qPrintable(info.error_or(QString())));
     QCOMPARE(info->media.size(), 4);
     QVERIFY(!info->media.at(3).embedded);
     QCOMPARE(info->media.at(3).originalPath, gone.originalPath);
@@ -405,62 +398,62 @@ void TestProjectBundle::rejectsNewerMajorVersion()
 {
     const WriteRequest request = sampleRequest();
     const QString path = m_tmp.filePath(QStringLiteral("base.drift"));
-    QString error;
-    QVERIFY2(write(path, request, {}, &error), qPrintable(error));
+    { const auto bundleResult = write(path, request, {}); QVERIFY2(bundleResult, qPrintable(bundleResult.error_or(QString()))); }
 
     // A bumped minor still opens; a bumped major does not.
     const QString minor = restamped(path, QStringLiteral("minor.drift"),
                                     QStringLiteral("%1.99.0").arg(kFormatMajor));
     QVERIFY(!minor.isEmpty());
-    QVERIFY2(readManifest(minor, &error).has_value(), qPrintable(error));
+    { const auto minorInfo = readManifest(minor); QVERIFY2(minorInfo.has_value(), qPrintable(minorInfo.error_or(QString()))); }
 
     const QString major = restamped(path, QStringLiteral("major.drift"),
                                     QStringLiteral("%1.0.0").arg(kFormatMajor + 1));
     QVERIFY(!major.isEmpty());
-    QVERIFY(!readManifest(major, &error).has_value());
-    QVERIFY(error.contains(QStringLiteral("newer version")));
+    const auto failedInfo = readManifest(major);
+    QVERIFY(!failedInfo.has_value());
+    QVERIFY(failedInfo.error().contains(QStringLiteral("newer version")));
 }
 
 void TestProjectBundle::rejectsCorruptBlob()
 {
     const WriteRequest request = sampleRequest();
     const QString path = m_tmp.filePath(QStringLiteral("badblob.drift"));
-    QString error;
-    QVERIFY2(write(path, request, {}, &error), qPrintable(error));
+    { const auto bundleResult = write(path, request, {}); QVERIFY2(bundleResult, qPrintable(bundleResult.error_or(QString()))); }
 
     // Past the manifest and inside the first stored blob; the trailer is the last 64 bytes.
     flipByte(path, QFileInfo(path).size() - 64 - 2048);
 
     const QString dest = m_tmp.filePath(QStringLiteral("badblob-out"));
     QHash<QString, QString> remap;
-    QVERIFY(!extract(path, dest, {}, &remap, &error));
-    QVERIFY(!error.isEmpty());
+    const auto failedExtract = extract(path, dest, {}, &remap);
+    QVERIFY(!failedExtract);
+    QVERIFY(!failedExtract.error().isEmpty());
 }
 
 void TestProjectBundle::rejectsCorruptManifest()
 {
     const WriteRequest request = sampleRequest();
     const QString path = m_tmp.filePath(QStringLiteral("badmanifest.drift"));
-    QString error;
-    QVERIFY2(write(path, request, {}, &error), qPrintable(error));
+    { const auto bundleResult = write(path, request, {}); QVERIFY2(bundleResult, qPrintable(bundleResult.error_or(QString()))); }
 
     flipByte(path, 60); // inside the compressed manifest, past the 52-byte header
 
-    QVERIFY(!readManifest(path, &error).has_value());
-    QVERIFY(!error.isEmpty());
+    const auto failedInfo = readManifest(path);
+    QVERIFY(!failedInfo.has_value());
+    QVERIFY(!failedInfo.error().isEmpty());
 }
 
 void TestProjectBundle::rejectsBadMagic()
 {
     const WriteRequest request = sampleRequest();
     const QString path = m_tmp.filePath(QStringLiteral("magic.drift"));
-    QString error;
-    QVERIFY2(write(path, request, {}, &error), qPrintable(error));
+    { const auto bundleResult = write(path, request, {}); QVERIFY2(bundleResult, qPrintable(bundleResult.error_or(QString()))); }
 
     flipByte(path, 0);
 
-    QVERIFY(!readManifest(path, &error).has_value());
-    QVERIFY(error.contains(QStringLiteral("magic")));
+    const auto failedInfo = readManifest(path);
+    QVERIFY(!failedInfo.has_value());
+    QVERIFY(failedInfo.error().contains(QStringLiteral("magic")));
 }
 
 void TestProjectBundle::cancellingWriteKeepsPreviousFile()
@@ -468,8 +461,7 @@ void TestProjectBundle::cancellingWriteKeepsPreviousFile()
     const WriteRequest request = sampleRequest();
     const QString path = m_tmp.filePath(QStringLiteral("cancel.drift"));
 
-    QString error;
-    QVERIFY2(write(path, request, {}, &error), qPrintable(error));
+    { const auto bundleResult = write(path, request, {}); QVERIFY2(bundleResult, qPrintable(bundleResult.error_or(QString()))); }
     const QByteArray before = [&] {
         QFile file(path);
         return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
@@ -477,8 +469,9 @@ void TestProjectBundle::cancellingWriteKeepsPreviousFile()
     QVERIFY(!before.isEmpty());
 
     // QSaveFile stages the rewrite, so an abort must leave the good bundle in place.
-    QVERIFY(!write(path, request, [](qint64, qint64) { return false; }, &error));
-    QCOMPARE(error, QStringLiteral("Cancelled"));
+    const auto cancelled = write(path, request, [](qint64, qint64) { return false; });
+    QVERIFY(!cancelled);
+    QCOMPARE(cancelled.error(), QStringLiteral("Cancelled"));
 
     QFile file(path);
     QVERIFY(file.open(QIODevice::ReadOnly));
@@ -521,9 +514,7 @@ void TestProjectBundle::collectsIntoTypedFolders()
     const QString dest = m_tmp.filePath(QStringLiteral("collect-typed"));
     QVERIFY(QDir().mkpath(dest));
     QHash<QString, QString> remap;
-    QString error;
-    QVERIFY2(collectToFolder(media, subfolders, dest, false, {}, &remap, nullptr, &error),
-             qPrintable(error));
+    { const auto collectResult = collectToFolder(media, subfolders, dest, false, {}, &remap, nullptr); QVERIFY2(collectResult, qPrintable(collectResult.error_or(QString()))); }
 
     // The missing file is skipped; the resource travels with its document but is not remapped.
     QCOMPARE(remap.size(), 3);
@@ -547,10 +538,8 @@ void TestProjectBundle::collectReusesSameBytesAndSuffixesOthers()
     QVERIFY(QDir().mkpath(dest));
 
     QHash<QString, QString> remap;
-    QString error;
-    QVERIFY2(collectToFolder({collectEntry(first), collectEntry(second)}, subfolders, dest, false,
-                             {}, &remap, nullptr, &error),
-             qPrintable(error));
+    { const auto collectResult = collectToFolder({collectEntry(first), collectEntry(second)}, subfolders, dest, false,
+                             {}, &remap, nullptr); QVERIFY2(collectResult, qPrintable(collectResult.error_or(QString()))); }
     const QString firstOut = QDir(dest).filePath(QStringLiteral("Video/take.mp4"));
     const QString secondOut = QDir(dest).filePath(QStringLiteral("Video/take (2).mp4"));
     QCOMPARE(remap.value(first), firstOut);
@@ -559,9 +548,8 @@ void TestProjectBundle::collectReusesSameBytesAndSuffixesOthers()
 
     // Collecting again finds both already there instead of making a third and fourth copy.
     QHash<QString, QString> again;
-    QVERIFY2(collectToFolder({collectEntry(first), collectEntry(second)}, subfolders, dest, false,
-                             {}, &again, nullptr, &error),
-             qPrintable(error));
+    { const auto collectResult = collectToFolder({collectEntry(first), collectEntry(second)}, subfolders, dest, false,
+                             {}, &again, nullptr); QVERIFY2(collectResult, qPrintable(collectResult.error_or(QString()))); }
     QCOMPARE(again, remap);
     QCOMPARE(QDir(QDir(dest).filePath(QStringLiteral("Video"))).entryList(QDir::Files).size(), 2);
 }
@@ -582,9 +570,7 @@ void TestProjectBundle::collectMoveDeletesOriginals()
 
     QHash<QString, QString> remap;
     int undeleted = -1;
-    QString error;
-    QVERIFY2(collectToFolder(media, subfolders, dest, true, {}, &remap, &undeleted, &error),
-             qPrintable(error));
+    { const auto collectResult = collectToFolder(media, subfolders, dest, true, {}, &remap, &undeleted); QVERIFY2(collectResult, qPrintable(collectResult.error_or(QString()))); }
     QCOMPARE(undeleted, 0);
     QVERIFY(!QFileInfo::exists(clip));
     QVERIFY(!QFileInfo::exists(doc));
@@ -605,9 +591,8 @@ void TestProjectBundle::cancelledCollectMoveRestoresOriginals()
     int calls = 0;
     const auto cancelSecond = [&calls](qint64, qint64) { return ++calls < 2; };
     QHash<QString, QString> remap;
-    QString error;
     QVERIFY(!collectToFolder({collectEntry(a), collectEntry(b)}, {}, dest, true, cancelSecond,
-                             &remap, nullptr, &error));
+                             &remap, nullptr));
     QVERIFY(remap.isEmpty());
     QCOMPARE(readAll(a), QByteArray(100, 'a'));
     QCOMPARE(readAll(b), QByteArray(100, 'b'));
@@ -653,12 +638,11 @@ void TestProjectBundle::packagesImageSequenceFrames()
     QCOMPARE(request.media.size(), 6);
 
     const QString path = m_tmp.filePath(QStringLiteral("seq.drift"));
-    QString error;
-    QVERIFY2(write(path, request, {}, &error), qPrintable(error));
+    { const auto bundleResult = write(path, request, {}); QVERIFY2(bundleResult, qPrintable(bundleResult.error_or(QString()))); }
 
     const QString dest = m_tmp.filePath(QStringLiteral("seq-out"));
     QHash<QString, QString> remap;
-    QVERIFY2(extract(path, dest, {}, &remap, &error), qPrintable(error));
+    { const auto bundleResult = extract(path, dest, {}, &remap); QVERIFY2(bundleResult, qPrintable(bundleResult.error_or(QString()))); }
     QCOMPARE(remap.size(), 1);
     const auto unpacked = drift::parseImageSequencePath(remap.value(sequencePath));
     QVERIFY(unpacked.has_value());
@@ -691,10 +675,8 @@ void TestProjectBundle::collectsImageSequenceIntoOneFolder()
     const auto check = [&](const QString &dest, const QString &folderName) {
         QHash<QString, QString> remap;
         int undeleted = -1;
-        QString error;
-        QVERIFY2(collectToFolder(media, subfolders, dest, dest.contains(QLatin1String("move")),
-                                 {}, &remap, &undeleted, &error),
-                 qPrintable(error));
+        { const auto collectResult = collectToFolder(media, subfolders, dest, dest.contains(QLatin1String("move")),
+                                 {}, &remap, &undeleted); QVERIFY2(collectResult, qPrintable(collectResult.error_or(QString()))); }
         QCOMPARE(remap.size(), 1);
         const auto moved = drift::parseImageSequencePath(remap.value(sequencePath));
         QVERIFY(moved.has_value());

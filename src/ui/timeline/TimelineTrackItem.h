@@ -18,6 +18,24 @@ class AssetLibrary;
 class Haptics;
 class TimelineClipsModel;
 
+// What the panel's drop rules need about one clip, read by TimelineTrackArea.
+struct TimelineClipInfo
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(double start MEMBER start FINAL)
+    Q_PROPERTY(double duration MEMBER duration FINAL)
+    Q_PROPERTY(QString kind MEMBER kind FINAL)
+    Q_PROPERTY(QString adjustmentKind MEMBER adjustmentKind FINAL)
+public:
+    QString id;
+    double start = 0.0;
+    double duration = 0.0;
+    QString kind;
+    QString adjustmentKind;
+    bool operator==(const TimelineClipInfo &) const = default;
+};
+
 // The clips of one track, filtered to those that need a QML overlay right now: the selected ones
 // (trim handles, fade dots, the context menu) and, with a pointer, the one under it (so its trim
 // strips can be approached). Everything else is drawn by TimelineTrackItem alone.
@@ -57,24 +75,24 @@ class TimelineTrackItem : public QQuickItem
 {
     Q_OBJECT
 
-    Q_PROPERTY(TimelineViewState *viewState READ viewState WRITE setViewState NOTIFY viewStateChanged)
-    Q_PROPERTY(QObject *clipsModel READ clipsModel WRITE setClipsModel NOTIFY clipsModelChanged)
-    Q_PROPERTY(int trackIndex READ trackIndex WRITE setTrackIndex NOTIFY trackChanged)
-    Q_PROPERTY(QString trackType READ trackType WRITE setTrackType NOTIFY trackChanged)
-    Q_PROPERTY(int clipDisplay READ clipDisplay WRITE setClipDisplay NOTIFY trackChanged)
-    Q_PROPERTY(bool trackDimmed READ trackDimmed WRITE setTrackDimmed NOTIFY trackChanged)
-    Q_PROPERTY(bool showChannelWaveforms READ showChannelWaveforms WRITE setShowChannelWaveforms NOTIFY trackChanged)
-    Q_PROPERTY(QObject *editor READ editor WRITE setEditor NOTIFY servicesChanged)
-    Q_PROPERTY(QObject *assets READ assets WRITE setAssets NOTIFY servicesChanged)
-    Q_PROPERTY(QObject *haptics READ haptics WRITE setHaptics NOTIFY servicesChanged)
-    Q_PROPERTY(QAbstractItemModel *activeClips READ activeClips CONSTANT)
-    Q_PROPERTY(bool dragging READ dragging NOTIFY draggingChanged)
+    Q_PROPERTY(TimelineViewState *viewState READ viewState WRITE setViewState NOTIFY viewStateChanged FINAL)
+    Q_PROPERTY(QObject *clipsModel READ clipsModel WRITE setClipsModel NOTIFY clipsModelChanged FINAL)
+    Q_PROPERTY(int trackIndex READ trackIndex WRITE setTrackIndex NOTIFY trackChanged FINAL)
+    Q_PROPERTY(QString trackType READ trackType WRITE setTrackType NOTIFY trackChanged FINAL)
+    Q_PROPERTY(int clipDisplay READ clipDisplay WRITE setClipDisplay NOTIFY trackChanged FINAL)
+    Q_PROPERTY(bool trackDimmed READ trackDimmed WRITE setTrackDimmed NOTIFY trackChanged FINAL)
+    Q_PROPERTY(bool showChannelWaveforms READ showChannelWaveforms WRITE setShowChannelWaveforms NOTIFY trackChanged FINAL)
+    Q_PROPERTY(QObject *editor READ editor WRITE setEditor NOTIFY servicesChanged FINAL)
+    Q_PROPERTY(QObject *assets READ assets WRITE setAssets NOTIFY servicesChanged FINAL)
+    Q_PROPERTY(QObject *haptics READ haptics WRITE setHaptics NOTIFY servicesChanged FINAL)
+    Q_PROPERTY(QAbstractItemModel *activeClips READ activeClips CONSTANT FINAL)
+    Q_PROPERTY(bool dragging READ dragging NOTIFY draggingChanged FINAL)
     // Touch only: a clip is picked up (held, or being dragged). The panel stops panning for it.
-    Q_PROPERTY(bool lifted READ lifted NOTIFY draggingChanged)
-    Q_PROPERTY(bool lastPressTouch READ lastPressTouch NOTIFY lastPressTouchChanged)
-    Q_PROPERTY(QPointF dragPointer READ dragPointer NOTIFY dragPointerChanged)
-    Q_PROPERTY(QString hoverToolTip READ hoverToolTip NOTIFY hoverToolTipChanged)
-    Q_PROPERTY(QRectF hoverToolTipRect READ hoverToolTipRect NOTIFY hoverToolTipChanged)
+    Q_PROPERTY(bool lifted READ lifted NOTIFY draggingChanged FINAL)
+    Q_PROPERTY(bool lastPressTouch READ lastPressTouch NOTIFY lastPressTouchChanged FINAL)
+    Q_PROPERTY(QPointF dragPointer READ dragPointer NOTIFY dragPointerChanged FINAL)
+    Q_PROPERTY(QString hoverToolTip READ hoverToolTip NOTIFY hoverToolTipChanged FINAL)
+    Q_PROPERTY(QRectF hoverToolTipRect READ hoverToolTipRect NOTIFY hoverToolTipChanged FINAL)
 
 public:
     explicit TimelineTrackItem(QQuickItem *parent = nullptr);
@@ -115,7 +133,7 @@ public:
     // Re-applies the drag at the last pointer position, after the view scrolled under it.
     Q_INVOKABLE void refreshDrag();
     // What the panel's drop rules need about a clip: id, start, duration, kind.
-    Q_INVOKABLE QVariantMap clipInfo(int index) const;
+    Q_INVOKABLE TimelineClipInfo clipInfo(int index) const;
 
     // Exposes the drawn clips to assistive technology as children of the track item.
     static void installAccessibility();

@@ -1,0 +1,83 @@
+name: deps mirror
+
+# Fills the dependency mirror (deps.cutwire.org, an R2 bucket) that the vcpkg lanes download
+# sources and tools from with the original URLs blocked (x-block-origin), that fetch-pinned.sh and
+# CMake try first for everything in third_party/sources.lock, and that the Flatpak manifests list
+# in mirror-urls. Run it by hand after reviewing a builtin-baseline bump in vcpkg.json, a pin in
+# sources.lock or a source bump in the Flatpak manifests, and before merging the bump: until then
+# the lanes cannot find the new archives, and the Lint job's mirror check fails.
+#
+# The seed jobs build the vcpkg manifest from source with the binary cache off, so every source
+# archive and every tool vcpkg fetches lands in vcpkg/downloads, then upload that directory under
+# each file's SHA512. The pinned job downloads the files in third_party/sources.lock and the Flatpak
+# manifests' archive sources from their own URLs, verifies them and uploads them the same way.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  seed:
+    name: Seed ${{ matrix.triplet }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-2022
+            triplet: x64-windows-drift
+          - runner: windows-11-arm
+            triplet: arm64-windows-drift
+          - runner: macos-26
+            triplet: arm64-osx-drift
+          - runner: macos-15-intel
+            triplet: x64-osx-drift
+          - runner: ubuntu-22.04
+            triplet: x64-linux-drift
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Build the manifest from original sources
+        shell: bash
+        run: |
+          baseline=$(python3 -c 'import json; print(json.load(open("vcpkg.json"))["builtin-baseline"])')
+          git init -q vcpkg
+          git -C vcpkg fetch -q --depth 1 https://github.com/microsoft/vcpkg.git "$baseline"
+          git -C vcpkg checkout -q FETCH_HEAD
+          if [ "$RUNNER_OS" = Windows ]; then
+            ./vcpkg/bootstrap-vcpkg.bat -disableMetrics
+          else
+            ./vcpkg/bootstrap-vcpkg.sh -disableMetrics
+          fi
+          ./vcpkg/vcpkg install --triplet ${{ matrix.triplet }} --x-install-root=vcpkg_installed \
+            --binarysource=clear
+
+      - name: Upload downloads to the mirror
+        shell: bash
+        env:
+          R2_ENDPOINT: ${{ vars.R2_ENDPOINT }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: scripts/ci/deps-mirror-upload.sh vcpkg/downloads
+
+  pinned:
+    name: Pinned sources and Flatpak sources
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Download third_party/sources.lock and the Flatpak archive sources
+        run: python3 scripts/ci/mirror-sources.py fetch "${RUNNER_TEMP}/pinned-sources"
+
+      - name: Upload them to the mirror
+        env:
+          R2_ENDPOINT: ${{ vars.R2_ENDPOINT }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          scripts/ci/deps-mirror-upload.sh "${RUNNER_TEMP}/pinned-sources"
+          python3 scripts/ci/mirror-sources.py check

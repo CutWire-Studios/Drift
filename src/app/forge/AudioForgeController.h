@@ -1,9 +1,12 @@
 #pragma once
 
 #include "app/forge/ForgePreview.h"
+#include "app/forge/ForgeViews.h"
 #include "app/forge/audio/Rack.h"
 #include "app/forge/compiler/PackageFiles.h"
 #include "app/forge/doc/ForgeDoc.h"
+#include "app/qmldata/KeyValueEntry.h"
+#include "core/base/Expected.h"
 #include "ui/nodes/NodeGraphController.h"
 
 #include <QElapsedTimer>
@@ -24,22 +27,22 @@ class AudioForgeController : public NodeGraphController
 {
     Q_OBJECT
 
-    Q_PROPERTY(QString kind READ kind CONSTANT)
-    Q_PROPERTY(QString docName READ docName NOTIFY metaChanged)
-    Q_PROPERTY(QString docId READ docId NOTIFY metaChanged)
-    Q_PROPERTY(bool dirty READ dirty NOTIFY dirtyChanged)
-    Q_PROPERTY(QVariantMap meta READ meta NOTIFY metaChanged)
-    Q_PROPERTY(QStringList categories READ categories CONSTANT)
-    Q_PROPERTY(QVariantList params READ params NOTIFY paramsChanged)
-    Q_PROPERTY(QVariantMap previewValues READ previewValues NOTIFY previewValuesChanged)
-    Q_PROPERTY(QStringList presetNames READ presetNames NOTIFY paramsChanged)
-    Q_PROPERTY(QStringList validation READ validation NOTIFY validationChanged)
-    Q_PROPERTY(bool valid READ valid NOTIFY validationChanged)
-    Q_PROPERTY(QString targetDescription READ targetDescription NOTIFY targetChanged)
-    Q_PROPERTY(bool hasTarget READ hasTarget NOTIFY targetChanged)
-    Q_PROPERTY(bool followSelection READ followSelection WRITE setFollowSelection NOTIFY targetChanged)
-    Q_PROPERTY(bool looping READ looping NOTIFY loopingChanged)
-    Q_PROPERTY(QVariantList recentProjects READ recentProjects NOTIFY recentChanged)
+    Q_PROPERTY(QString kind READ kind CONSTANT FINAL)
+    Q_PROPERTY(QString docName READ docName NOTIFY metaChanged FINAL)
+    Q_PROPERTY(QString docId READ docId NOTIFY metaChanged FINAL)
+    Q_PROPERTY(bool dirty READ dirty NOTIFY dirtyChanged FINAL)
+    Q_PROPERTY(ForgeMetaView meta READ meta NOTIFY metaChanged FINAL)
+    Q_PROPERTY(QStringList categories READ categories CONSTANT FINAL)
+    Q_PROPERTY(QVariantList params READ params NOTIFY paramsChanged FINAL)
+    Q_PROPERTY(QVariantMap previewValues READ previewValues NOTIFY previewValuesChanged FINAL)
+    Q_PROPERTY(QStringList presetNames READ presetNames NOTIFY paramsChanged FINAL)
+    Q_PROPERTY(QStringList validation READ validation NOTIFY validationChanged FINAL)
+    Q_PROPERTY(bool valid READ valid NOTIFY validationChanged FINAL)
+    Q_PROPERTY(QString targetDescription READ targetDescription NOTIFY targetChanged FINAL)
+    Q_PROPERTY(bool hasTarget READ hasTarget NOTIFY targetChanged FINAL)
+    Q_PROPERTY(bool followSelection READ followSelection WRITE setFollowSelection NOTIFY targetChanged FINAL)
+    Q_PROPERTY(bool looping READ looping NOTIFY loopingChanged FINAL)
+    Q_PROPERTY(QList<ForgeRecentProject> recentProjects READ recentProjects NOTIFY recentChanged FINAL)
 
 public:
     AudioForgeController(AppController *app, WorkspaceStore *workspaces, QObject *parent = nullptr);
@@ -49,7 +52,7 @@ public:
     QString docName() const { return m_doc.meta.displayName; }
     QString docId() const { return m_doc.meta.id; }
     bool dirty() const { return m_dirty; }
-    QVariantMap meta() const;
+    ForgeMetaView meta() const;
     QStringList categories() const;
     QVariantList params() const;
     QVariantMap previewValues() const;
@@ -61,7 +64,7 @@ public:
     bool followSelection() const { return m_follow; }
     void setFollowSelection(bool on);
     bool looping() const { return m_looping; }
-    QVariantList recentProjects() const { return m_recent; }
+    QList<ForgeRecentProject> recentProjects() const { return m_recent; }
 
     bool canUndo() const override { return m_undo.canUndo(); }
     bool canRedo() const override { return m_undo.canRedo(); }
@@ -83,28 +86,27 @@ public:
     QString addNodeConnected(const QString &type, const QPointF &at, const QString &fromNode,
                              const QString &fromPort, bool fromIsOutput) override;
     void setInputValue(const QString &node, const QString &input, const QVariant &value, bool coalesce) override;
-    QVariantList nodeContextActions(const QString &id) const override;
+    QList<NodeContextAction> nodeContextActions(const QString &id) const override;
     void triggerNodeAction(const QString &id, const QString &action) override;
 
     // Palette: the graph panel places the node at the centre of its view.
     Q_INVOKABLE void requestAddNode(const QString &type) { emit addNodeRequested(type); }
 
-    // Everything the Node tab shows about one node: {id, kind, title, deletable, inputs, bypass, ir,
-    // irOptions, lanes, mode, steps, source, routes, ...}. Empty for an unknown node.
-    Q_INVOKABLE QVariantMap nodeInfo(const QString &id) const;
+    // Everything the Node tab shows about one node. Empty for an unknown node.
+    Q_INVOKABLE AudioNodeInfo nodeInfo(const QString &id) const;
     Q_INVOKABLE void setBypass(const QString &node, bool on);
     Q_INVOKABLE void exposeInput(const QString &node, const QString &input);
     Q_INVOKABLE void unexposeInput(const QString &node, const QString &input);
     Q_INVOKABLE void addLane(const QString &split);
     Q_INVOKABLE void removeLane(const QString &split, const QString &lane);
     Q_INVOKABLE void setLaneGain(const QString &split, const QString &lane, double gain, bool coalesce);
-    Q_INVOKABLE void setSteps(const QString &modulator, const QVariantList &steps, bool coalesce);
+    Q_INVOKABLE void setSteps(const QString &modulator, const QList<double> &steps, bool coalesce);
     Q_INVOKABLE void setRouteDepth(const QString &route, double depth, bool coalesce);
     Q_INVOKABLE void removeRoute(const QString &route);
     // Adds the recording as the pedal's impulse response. Empty on success, otherwise why it was refused.
     Q_INVOKABLE QString importIr(const QString &node, const QUrl &file);
 
-    Q_INVOKABLE void updateParam(const QString &id, const QVariantMap &patch, bool coalesce = false);
+    Q_INVOKABLE void updateParam(const QString &id, const QList<drift::KeyValueEntry> &patch, bool coalesce = false);
     Q_INVOKABLE void moveParam(const QString &id, int delta);
     Q_INVOKABLE void removeParam(const QString &id);
     Q_INVOKABLE void setPreviewValue(const QString &name, const QVariant &value);
@@ -120,9 +122,9 @@ public:
     // Starts a fresh board and switches to the Audio Forge workspace.
     Q_INVOKABLE void createNew();
     // Replies {ok, id, error, code}; code "exists" asks the caller to confirm and call again with overwrite.
-    Q_INVOKABLE QVariantMap install(bool overwrite);
-    Q_INVOKABLE QVariantMap exportDriftfx(const QUrl &path);
-    Q_INVOKABLE QVariantMap exportFolder(const QUrl &dir);
+    Q_INVOKABLE ForgeResult install(bool overwrite);
+    Q_INVOKABLE ForgeResult exportDriftfx(const QUrl &path);
+    Q_INVOKABLE ForgeResult exportFolder(const QUrl &dir);
     // Opens an installed user audio effect that carries its forge.json as a new project, keeping its id.
     Q_INVOKABLE bool openPackage(const QString &kind, const QString &id);
     Q_INVOKABLE bool canEdit(const QString &kind, const QString &id);
@@ -157,7 +159,7 @@ private:
     void refresh(bool republish);
     void scheduleSave();
     QString projectDir(const QString &id) const;
-    bool buildPackage(drift::forge::PackageContents *out, QString *error);
+    [[nodiscard]] Expected<> buildPackage(drift::forge::PackageContents *out);
     QString stageForExport(const drift::forge::PackageContents &contents, const QString &dir) const;
     void activateWorkspace();
 
@@ -200,7 +202,7 @@ private:
     drift::TimeUs m_targetStart = 0;
     drift::TimeUs m_targetEnd = 0;
     bool m_looping = false;
-    QVariantList m_recent;
+    QList<ForgeRecentProject> m_recent;
     QString m_savedId;
     QHash<QString, bool> m_canEdit;
 };

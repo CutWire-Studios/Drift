@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/base/Expected.h"
 #include "core/base/Time.h"
 
 #include <QString>
@@ -22,9 +23,9 @@ namespace drift {
 // Memory is bounded regardless of clip length: frames are gathered a GOP at a time under a byte
 // budget, never a whole clip. onProgress is called with 0..1 and returns false to cancel; on
 // cancel or failure no file is left behind.
-bool renderReversed(const QString &sourcePath, TimeUs coverInUs, TimeUs coverOutUs,
-                    const QString &outPath, QString *errorOut,
-                    const std::function<bool(double)> &onProgress);
+[[nodiscard]] Expected<> renderReversed(const QString &sourcePath, TimeUs coverInUs,
+                                        TimeUs coverOutUs, const QString &outPath,
+                                        const std::function<bool(double)> &onProgress);
 
 // Peak decoded-frame memory held while reversing a batch.
 constexpr qint64 kReverseBatchByteBudget = 256LL * 1024 * 1024;

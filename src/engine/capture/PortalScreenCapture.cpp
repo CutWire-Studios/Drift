@@ -1,5 +1,7 @@
 #include "engine/capture/PortalScreenCapture.h"
 
+#include "core/base/Expected.h"
+
 #include <QCoreApplication>
 #include <QDBusArgument>
 #include <QDBusConnection>
@@ -42,7 +44,7 @@ inline const QDBusArgument &operator>>(const QDBusArgument &argument, DriftPorta
     argument.beginStructure();
     argument >> stream.nodeId >> stream.properties;
     argument.endStructure();
-    return argument;
+    return argument; // NOLINT(bugprone-return-const-ref-from-parameter): the QDBusArgument streaming signature
 }
 
 // Never sent, only received — but QDBusMetaType will not register a type without both directions.
@@ -122,7 +124,7 @@ public:
     {
         m_bus.connect(QLatin1String(kPortalService), m_path, QLatin1String(kRequestIface),
                       QStringLiteral("Response"), this,
-                      SLOT(onResponse(uint, QVariantMap)));
+                      SLOT(onResponse(uint,QVariantMap)));
     }
 
     ~PortalRequest() override
@@ -183,7 +185,7 @@ struct PortalScreenCapture::Impl
     // The Start step's results: pick a stream and open the PipeWire remote for it.
     void onStarted(const QVariantMap &results);
 
-    bool startPipeWire(uint nodeId, int fd, QString *errorOut);
+    [[nodiscard]] Expected<> startPipeWire(uint nodeId, int fd);
     void teardownPipeWire();
     void closeSession();
 };
@@ -352,13 +354,11 @@ const pw_stream_events kStreamEvents = {
 
 } // namespace
 
-bool PortalScreenCapture::Impl::startPipeWire(uint nodeId, int fd, QString *errorOut)
+Expected<> PortalScreenCapture::Impl::startPipeWire(uint nodeId, int fd)
 {
     auto fail = [&](const QString &message) {
-        if (errorOut)
-            *errorOut = message;
         teardownPipeWire();
-        return false;
+        return std::unexpected(message);
     };
 
     // Idempotent and refcounted inside PipeWire, so calling it per session is fine.
@@ -426,7 +426,7 @@ bool PortalScreenCapture::Impl::startPipeWire(uint nodeId, int fd, QString *erro
     if (pw_thread_loop_start(loop) < 0)
         return fail(QStringLiteral("Could not start the capture thread"));
 
-    return true;
+    return {};
 }
 
 void PortalScreenCapture::Impl::teardownPipeWire()
@@ -621,9 +621,8 @@ void PortalScreenCapture::Impl::onStarted(const QVariantMap &results)
                                  "The desktop would not open the screen-sharing stream."));
                              return;
                          }
-                         QString error;
-                         if (!startPipeWire(nodeId, fd, &error)) {
-                             fail(error);
+                         if (const auto r = startPipeWire(nodeId, fd); !r) {
+                             fail(r.error());
                              return;
                          }
                          running = true;

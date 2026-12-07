@@ -125,27 +125,22 @@ bool isEdlData(const QByteArray &data)
     return eventPattern.match(text).hasMatch();
 }
 
-std::optional<Project> readProject(const QString &filePath, QString *error, drift::interchange::InterchangeReport *report)
+Expected<Project> readProject(const QString &filePath, drift::interchange::InterchangeReport *report)
 {
     QFile file(filePath);
     if (!file.open(QIODevice::ReadOnly)) {
-        if (error)
-            *error = QObject::tr("Cannot open file: %1").arg(filePath);
-        return std::nullopt;
+        return std::unexpected(QObject::tr("Cannot open file: %1").arg(filePath));
     }
 
     const QByteArray data = file.readAll();
     const QString sourceDir = QFileInfo(filePath).absolutePath();
-    return readProjectData(data, sourceDir, error, report);
+    return readProjectData(data, sourceDir, report);
 }
 
-std::optional<Project> readProjectData(const QByteArray &data, const QString &sourceDir, QString *error,
-                                      drift::interchange::InterchangeReport *report)
+Expected<Project> readProjectData(const QByteArray &data, const QString &sourceDir, drift::interchange::InterchangeReport *report)
 {
     if (data.isEmpty()) {
-        if (error)
-            *error = QObject::tr("File is empty");
-        return std::nullopt;
+        return std::unexpected(QObject::tr("File is empty"));
     }
 
     using Severity = drift::interchange::InterchangeIssue::Severity;
@@ -161,7 +156,6 @@ std::optional<Project> readProjectData(const QByteArray &data, const QString &so
 
     QString projectName = QStringLiteral("EDL Sequence");
     double fps = 24.0;
-    bool isDropFrame = false;
 
     QList<EdlEvent> events;
     QList<EdlLocator> locators;
@@ -181,10 +175,8 @@ std::optional<Project> readProjectData(const QByteArray &data, const QString &so
         if (line.startsWith(QLatin1String("FCM:"), Qt::CaseInsensitive)) {
             const QString fcm = line.mid(4).trimmed().toUpper();
             if (fcm.contains(QLatin1String("DROP FRAME")) && !fcm.contains(QLatin1String("NON-DROP"))) {
-                isDropFrame = true;
                 fps = 29.97;
             } else if (fcm.contains(QLatin1String("NON-DROP"))) {
-                isDropFrame = false;
                 if (fps == 29.97)
                     fps = 30.0;
             }
@@ -195,13 +187,14 @@ std::optional<Project> readProjectData(const QByteArray &data, const QString &so
         if (line.startsWith(QLatin1Char('*'))) {
             const QString comment = line.mid(1).trimmed();
 
+            // Same 1-240 range VegasReader accepts; anything else keeps the current rate.
             if (comment.startsWith(QLatin1String("FPS:"), Qt::CaseInsensitive)) {
                 const double parsedFps = comment.mid(4).trimmed().toDouble();
-                if (parsedFps > 0.0)
+                if (parsedFps >= 1.0 && parsedFps <= 240.0)
                     fps = parsedFps;
             } else if (comment.startsWith(QLatin1String("TIMEBASE:"), Qt::CaseInsensitive)) {
                 const double parsedFps = comment.mid(9).trimmed().toDouble();
-                if (parsedFps > 0.0)
+                if (parsedFps >= 1.0 && parsedFps <= 240.0)
                     fps = parsedFps;
             } else if (comment.startsWith(QLatin1String("FROM CLIP NAME:"), Qt::CaseInsensitive)) {
                 if (!events.isEmpty())
@@ -267,9 +260,7 @@ std::optional<Project> readProjectData(const QByteArray &data, const QString &so
     }
 
     if (events.isEmpty()) {
-        if (error)
-            *error = QObject::tr("No edit events found in EDL");
-        return std::nullopt;
+        return std::unexpected(QObject::tr("No edit events found in EDL"));
     }
 
     Project project;

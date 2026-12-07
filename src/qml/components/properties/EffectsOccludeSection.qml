@@ -10,7 +10,7 @@ Column {
     width: parent.width
     spacing: Theme.spacingSm
     opacity: card.effectEnabled ? 1 : 0.45
-    readonly property var target: {
+    readonly property effectClipTarget target: {
         void inspector.clipDataRevision
         if (!occludeSection.isOcclude)
             return ({})
@@ -19,13 +19,13 @@ Column {
                                             EditorState.selectedClip,
                                             card.index, "target")
     }
-    readonly property string targetName: target.name || ""
+    readonly property string targetName: target.name
 
     Text {
         width: parent.width
         wrapMode: Text.WordWrap
-        visible: !!occludeSection.target.id
-        text: occludeSection.target.explicit
+        visible: occludeSection.target.id !== ""
+        text: occludeSection.target.isExplicit
               ? qsTr("Anything in “%1” nearer than Distance passes in front of this layer.")
                     .arg(occludeSection.targetName)
               : qsTr("Anything in “%1” (the clip beneath at the playhead) nearer than Distance passes in front of this layer.")
@@ -37,11 +37,11 @@ Column {
 
     EffectsDepthPanel {
         width: parent.width
-        targetTrack: occludeSection.target.track !== undefined ? occludeSection.target.track : -1
-        targetClip: occludeSection.target.clip !== undefined ? occludeSection.target.clip : -1
-        targetId: occludeSection.target.id || ""
-        hasDepth: occludeSection.target.hasDepth === true
-        canDepth: !!occludeSection.target.id
+        targetTrack: occludeSection.target.track
+        targetClip: occludeSection.target.clip
+        targetId: occludeSection.target.id
+        hasDepth: occludeSection.target.hasDepth
+        canDepth: occludeSection.target.id !== ""
         cannotText: qsTr("Place this layer above a video or image clip. It goes behind whatever in that clip is nearer than Distance.")
         missingText: qsTr("“%1” needs its depth estimated before anything in it can pass in front. It runs in the background and takes roughly half a second per frame.")
                          .arg(occludeSection.targetName)

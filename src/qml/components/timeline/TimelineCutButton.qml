@@ -10,13 +10,13 @@ Item {
     // Pointer position in the track row while it is hovered; < 0 otherwise.
     property real hoverX: -1
     property real hoverY: -1
-    required property var region
+    required property timelineTransitionRegion region
 
     // Same height and bottom line as the transition pill it turns into.
     readonly property real pillH: Math.round(clipAreaHeight * 0.4)
     readonly property real pillW: Math.round(pillH * 1.8)
     readonly property real bottomInset: 3
-    readonly property var clips: panel.tracks[trackIndex].clips
+    readonly property list<trackClipEntry> clips: panel.tracks[trackIndex].clips
     readonly property var leftClip: clips[region.leftClip]
     readonly property var rightClip: clips[region.rightClip]
     readonly property bool roomy: !!leftClip && !!rightClip

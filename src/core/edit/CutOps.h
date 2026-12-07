@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/base/Expected.h"
 #include "core/project/clip/Clip.h"
 #include "core/base/Time.h"
 #include "core/project/Transcript.h"
@@ -40,9 +41,8 @@ QList<Clip> packedSegments(const Clip &src, const QList<TimeRangeUs> &kept, Time
 // src.timelineStart. Each range is padded by padUs, clamped to [0, mediaDurationUs], and merged
 // with the previous range when they touch. A reversed clip plays each segment reversed. Clips
 // with a speed ramp are refused: a ramp is shaped over the clip's own range.
-QList<Clip> segmentsFromSourceRanges(const Clip &src, QList<TimeRangeUs> sourceRanges,
-                                     TimeUs mediaDurationUs, TimeUs padUs, TimeUs declickUs,
-                                     QString *error);
+[[nodiscard]] Expected<QList<Clip>> segmentsFromSourceRanges(const Clip &src, QList<TimeRangeUs> sourceRanges,
+                                                             TimeUs mediaDurationUs, TimeUs padUs, TimeUs declickUs);
 
 // Where source span `source` plays on the timeline in `clip` (speed, ramp and reverse aware).
 // False when the span misses the clip's source window.

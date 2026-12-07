@@ -280,19 +280,13 @@ void reloadUserFonts()
     }
 }
 
-QStringList importUserFontFile(const QString &path, QString *error)
+Expected<QStringList> importUserFontFile(const QString &path)
 {
-    auto fail = [&](const QString &message) {
-        if (error)
-            *error = message;
-        return QStringList();
-    };
-
     if (!isFontFile(path))
-        return fail(QCoreApplication::translate("FontCatalog", "Choose a .ttf, .otf or .ttc font file"));
+        return std::unexpected(QCoreApplication::translate("FontCatalog", "Choose a .ttf, .otf or .ttc font file"));
     const QString dirPath = userFontDir();
     if (dirPath.isEmpty() || !QDir().mkpath(dirPath))
-        return fail(QCoreApplication::translate("FontCatalog", "Could not create the fonts folder"));
+        return std::unexpected(QCoreApplication::translate("FontCatalog", "Could not create the fonts folder"));
 
     const QFileInfo source(path);
     const QDir dir(dirPath);
@@ -300,13 +294,13 @@ QStringList importUserFontFile(const QString &path, QString *error)
     for (int n = 2; QFile::exists(target); ++n)
         target = dir.filePath(QStringLiteral("%1-%2.%3").arg(source.completeBaseName()).arg(n).arg(source.suffix()));
     if (!QFile::copy(path, target))
-        return fail(QCoreApplication::translate("FontCatalog", "Could not copy the font file"));
+        return std::unexpected(QCoreApplication::translate("FontCatalog", "Could not copy the font file"));
 
     UserFont font;
     font.path = target;
     if (!registerUserFile(target, &font.families, &font.qtId)) {
         QFile::remove(target);
-        return fail(QCoreApplication::translate("FontCatalog", "That file is not a usable font"));
+        return std::unexpected(QCoreApplication::translate("FontCatalog", "That file is not a usable font"));
     }
     QMutexLocker lock(&g_userMutex);
     g_userFonts.append(font);

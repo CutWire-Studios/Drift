@@ -27,21 +27,17 @@ ProceduralPackage fail(ProceduralPackage pkg, QString *errorOut, const QString &
     return pkg;
 }
 
-bool readCapped(const QString &path, qint64 cap, QByteArray *out, QString *error)
+[[nodiscard]] Expected<QByteArray> readCapped(const QString &path, qint64 cap)
 {
     QFile file(path);
-    if (!file.open(QIODevice::ReadOnly)) {
-        *error = QStringLiteral("cannot open %1").arg(QFileInfo(path).fileName());
-        return false;
-    }
+    if (!file.open(QIODevice::ReadOnly))
+        return std::unexpected(QStringLiteral("cannot open %1").arg(QFileInfo(path).fileName()));
     if (file.size() > cap) {
-        *error = QStringLiteral("%1 exceeds the %2 KiB limit")
-                     .arg(QFileInfo(path).fileName())
-                     .arg(cap / 1024);
-        return false;
+        return std::unexpected(QStringLiteral("%1 exceeds the %2 KiB limit")
+                                   .arg(QFileInfo(path).fileName())
+                                   .arg(cap / 1024));
     }
-    *out = file.readAll();
-    return true;
+    return file.readAll();
 }
 
 std::size_t clampLimit(const QJsonValue &v, std::size_t platform)
@@ -61,10 +57,10 @@ ProceduralPackage ProceduralPackageLoader::loadPackage(const QString &packageDir
         errorOut->clear();
 
     const QDir dir(packageDir);
-    QString error;
-    QByteArray manifestBytes;
-    if (!readCapped(dir.filePath(QStringLiteral("procedural.json")), kMaxManifestBytes, &manifestBytes, &error))
-        return fail(pkg, errorOut, error);
+    const auto manifestRead = readCapped(dir.filePath(QStringLiteral("procedural.json")), kMaxManifestBytes);
+    if (!manifestRead)
+        return fail(pkg, errorOut, manifestRead.error());
+    const QByteArray manifestBytes = *manifestRead;
 
     QJsonParseError parseError;
     const QJsonDocument doc = QJsonDocument::fromJson(manifestBytes, &parseError);
@@ -83,22 +79,24 @@ ProceduralPackage ProceduralPackageLoader::loadPackage(const QString &packageDir
         root.value(QStringLiteral("category")).toString(QStringLiteral("procedural")));
     pkg.order = root.value(QStringLiteral("order")).toInt(0);
 
-    if (!GpuPackageParse::checkNextFeatures(root, &error))
-        return fail(pkg, errorOut, error);
+    if (const auto features = GpuPackageParse::checkNextFeatures(root); !features)
+        return fail(pkg, errorOut, features.error());
     // Params become shader uniforms, so they get the same reserved-name check as GPU effects.
-    if (!GpuPackageParse::parseParameters(root.value(QStringLiteral("parameters")).toArray(),
-                                          &pkg.parameters, /*gpuBackend=*/true, &error, packageDir))
-        return fail(pkg, errorOut, error);
+    if (const auto params = GpuPackageParse::parseParameters(root.value(QStringLiteral("parameters")).toArray(),
+                                                             &pkg.parameters, /*gpuBackend=*/true, packageDir);
+        !params)
+        return fail(pkg, errorOut, params.error());
 
     const drift::ProceduralBudgets budgets = drift::ProceduralBudgets::forPlatform();
     pkg.maxVertices = clampLimit(root.value(QStringLiteral("maxVertices")), budgets.maxVertices);
     pkg.maxInstances = clampLimit(root.value(QStringLiteral("maxInstances")), budgets.maxInstances);
 
-    QByteArray luaBytes;
     if (!QFileInfo::exists(dir.filePath(QStringLiteral("main.lua"))))
         return fail(pkg, errorOut, QStringLiteral("missing main.lua"));
-    if (!readCapped(dir.filePath(QStringLiteral("main.lua")), kMaxLuaBytes, &luaBytes, &error))
-        return fail(pkg, errorOut, error);
+    const auto luaRead = readCapped(dir.filePath(QStringLiteral("main.lua")), kMaxLuaBytes);
+    if (!luaRead)
+        return fail(pkg, errorOut, luaRead.error());
+    const QByteArray luaBytes = *luaRead;
     pkg.luaSource = QString::fromUtf8(luaBytes);
 
     QSet<QString> names;
@@ -131,11 +129,14 @@ ProceduralPackage ProceduralPackageLoader::loadPackage(const QString &packageDir
             return fail(pkg, errorOut, QStringLiteral("%1 has no matching %2").arg(fragName, vertName));
         if (!QFileInfo::exists(dir.filePath(fragName)))
             return fail(pkg, errorOut, QStringLiteral("%1 has no matching %2").arg(vertName, fragName));
-        QByteArray vert;
-        QByteArray frag;
-        if (!readCapped(dir.filePath(vertName), kMaxShaderBytes, &vert, &error)
-            || !readCapped(dir.filePath(fragName), kMaxShaderBytes, &frag, &error))
-            return fail(pkg, errorOut, error);
+        const auto vertRead = readCapped(dir.filePath(vertName), kMaxShaderBytes);
+        if (!vertRead)
+            return fail(pkg, errorOut, vertRead.error());
+        const auto fragRead = readCapped(dir.filePath(fragName), kMaxShaderBytes);
+        if (!fragRead)
+            return fail(pkg, errorOut, fragRead.error());
+        const QByteArray &vert = *vertRead;
+        const QByteArray &frag = *fragRead;
         feed(vertName, vert);
         feed(fragName, frag);
         pkg.shaders.insert(name, {QString::fromUtf8(vert), QString::fromUtf8(frag)});

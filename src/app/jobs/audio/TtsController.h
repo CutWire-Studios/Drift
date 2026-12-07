@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/base/Expected.h"
 #include "engine/ml/speech/tts/ChatterboxTts.h"
 
 #include <QObject>
@@ -14,6 +15,22 @@
 class AppController;
 class VoiceLibrary;
 
+namespace drift {
+
+// A language the local speech model supports, for the language pickers.
+struct LanguageOption
+{
+    Q_GADGET
+    Q_PROPERTY(QString code MEMBER code FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+public:
+    QString code;
+    QString label;
+    bool operator==(const LanguageOption &) const = default;
+};
+
+} // namespace drift
+
 // Local Chatterbox text-to-speech, reached from QML as EditorState.tts. Owns the one shared engine:
 // loading it takes about a minute, so it is loaded once on first use (warmUp() starts that early)
 // and kept. Every job that touches it runs on JobRegistry's single model lane, which is what keeps
@@ -22,18 +39,18 @@ class TtsController : public QObject
 {
     Q_OBJECT
 
-    Q_PROPERTY(bool available READ available NOTIFY availableChanged)
-    Q_PROPERTY(bool modelLoaded READ modelLoaded NOTIFY loadStateChanged)
-    Q_PROPERTY(bool loading READ loading NOTIFY loadStateChanged)
-    Q_PROPERTY(bool running READ running NOTIFY runningChanged)
-    Q_PROPERTY(double progress READ progress NOTIFY progressChanged)
-    Q_PROPERTY(QString status READ status NOTIFY statusChanged)
-    Q_PROPERTY(QString lastVoice READ lastVoice NOTIFY lastUsedChanged)
-    Q_PROPERTY(QString lastLanguage READ lastLanguage NOTIFY lastUsedChanged)
-    Q_PROPERTY(double lastExaggeration READ lastExaggeration NOTIFY lastUsedChanged)
-    Q_PROPERTY(bool sfxRunning READ sfxRunning NOTIFY sfxChanged)
-    Q_PROPERTY(double sfxProgress READ sfxProgress NOTIFY sfxChanged)
-    Q_PROPERTY(QString sfxStatus READ sfxStatus NOTIFY sfxChanged)
+    Q_PROPERTY(bool available READ available NOTIFY availableChanged FINAL)
+    Q_PROPERTY(bool modelLoaded READ modelLoaded NOTIFY loadStateChanged FINAL)
+    Q_PROPERTY(bool loading READ loading NOTIFY loadStateChanged FINAL)
+    Q_PROPERTY(bool running READ running NOTIFY runningChanged FINAL)
+    Q_PROPERTY(double progress READ progress NOTIFY progressChanged FINAL)
+    Q_PROPERTY(QString status READ status NOTIFY statusChanged FINAL)
+    Q_PROPERTY(QString lastVoice READ lastVoice NOTIFY lastUsedChanged FINAL)
+    Q_PROPERTY(QString lastLanguage READ lastLanguage NOTIFY lastUsedChanged FINAL)
+    Q_PROPERTY(double lastExaggeration READ lastExaggeration NOTIFY lastUsedChanged FINAL)
+    Q_PROPERTY(bool sfxRunning READ sfxRunning NOTIFY sfxChanged FINAL)
+    Q_PROPERTY(double sfxProgress READ sfxProgress NOTIFY sfxChanged FINAL)
+    Q_PROPERTY(QString sfxStatus READ sfxStatus NOTIFY sfxChanged FINAL)
 
 public:
     TtsController(AppController *app, QObject *parent = nullptr);
@@ -66,8 +83,8 @@ public:
     Q_INVOKABLE bool generateSfx(const QString &prompt, double duration, double influence, bool loop, bool place);
     Q_INVOKABLE void cancelSfx();
 
-    // [{code, label}] for the languages the model supports.
-    Q_INVOKABLE QVariantList languageOptions() const;
+    // The languages the model supports.
+    Q_INVOKABLE QList<drift::LanguageOption> languageOptions() const;
     Q_INVOKABLE void warmUp();
     Q_INVOKABLE void cancel();
     // Returns the job id, or empty when nothing was started. atSeconds < 0 means the playhead and
@@ -80,7 +97,7 @@ public:
                                                const QString &lang, double exaggeration);
 
     // Model-lane workers only: loads on first use, then reuses the session.
-    bool ensureLoaded(QString *err);
+    [[nodiscard]] Expected<> ensureLoaded();
     drift::ChatterboxTts &engine() { return m_engine; }
 
 public slots:

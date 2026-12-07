@@ -120,14 +120,14 @@ void CurvePlot::loadModel()
                                                                                        : drift::identityCurve(m_hue)));
 }
 
-void CurvePlot::setCurves(const QVariantMap &curves)
+void CurvePlot::setCurves(const CurveChannels &curves)
 {
     if (curves == m_curves)
         return;
     m_curves = curves;
-    for (auto it = curves.cbegin(); it != curves.cend(); ++it) {
-        const QString json = it.value().toString();
-        Parsed &parsed = m_parsed[it.key()];
+    for (const QString &channel : kColorChannels + kHueChannels) {
+        const QString json = curves.json(channel);
+        Parsed &parsed = m_parsed[channel];
         if (!parsed.points.empty() && parsed.json == json)
             continue;
         parsed.json = json;
@@ -145,11 +145,11 @@ void CurvePlot::setHueMode(bool hue)
     m_model.cancelPress();
     m_hue = hue;
     m_parsed.clear();
-    const QVariantMap curves = m_curves;
-    m_curves.clear();
+    const CurveChannels curves = m_curves;
+    m_curves = CurveChannels{};
     configureModel();
     if (!channels().contains(m_channel))
-        m_channel = channels().first();
+        m_channel = channels().constFirst();
     setCurves(curves);
     emit hueModeChanged();
 }
@@ -371,7 +371,7 @@ void CurvePlot::paint(QPainter *painter)
                 path.lineTo(p);
         }
         painter->setOpacity(alpha);
-        painter->setPen(QPen(m_channelColors.value(ch).value<QColor>(), lineWidth, Qt::SolidLine, Qt::FlatCap,
+        painter->setPen(QPen(m_channelColors.colorOf(ch), lineWidth, Qt::SolidLine, Qt::FlatCap,
                              Qt::RoundJoin));
         painter->drawPath(path);
     };
@@ -381,7 +381,7 @@ void CurvePlot::paint(QPainter *painter)
     }
     drawCurve(m_channel, 1.0, m_curveLineWidth);
 
-    const QColor channelColor = m_channelColors.value(m_channel).value<QColor>();
+    const QColor channelColor = m_channelColors.colorOf(m_channel);
     const auto &pts = m_model.graphPoints();
     painter->setOpacity(1.0);
     for (int i = 0; i < pts.size(); ++i) {

@@ -152,13 +152,13 @@ KeyframeInteraction::Hit KeyframeInteraction::dotAt(double x, double y, double r
 {
     Hit hit;
     if (!curves()) {
-        const QVariantMap m = KeyframeRows::hitTest(m_scene.rows, m_scene.axis, x, y, m_contentY, m_rowHeight, radius);
-        hit.row = m.value(QStringLiteral("row"), -1).toInt();
-        hit.seconds = m.value(QStringLiteral("seconds")).toDouble();
-        if (m.value(QStringLiteral("dot")).isValid() && !m.value(QStringLiteral("dot")).isNull()) {
+        const KeyframeRows::Hit m = KeyframeRows::hitTest(m_scene.rows, m_scene.axis, x, y, m_contentY, m_rowHeight, radius);
+        hit.row = m.row;
+        hit.seconds = m.seconds;
+        if (m.hasDot) {
             hit.kind = QStringLiteral("dot");
-            hit.map = m.value(QStringLiteral("dot")).toMap();
-            hit.refs = m.value(QStringLiteral("refs")).toList();
+            hit.dot = m.dot;
+            hit.refs = m.refs;
         }
         return hit;
     }
@@ -193,7 +193,7 @@ KeyframeInteraction::Hit KeyframeInteraction::dotAt(double x, double y, double r
     hit.seconds = p.seconds;
     hit.value = p.value;
     hit.refs = {KeyframeRows::makeRef(entry.prop, p.seconds)};
-    hit.map = {{QStringLiteral("seconds"), p.seconds}, {QStringLiteral("refs"), hit.refs}, {QStringLiteral("hold"), p.hold}};
+    hit.dot = drift::KeyframeLaneDot{p.seconds, hit.refs, p.hold};
     return hit;
 }
 
@@ -248,7 +248,7 @@ KeyframeInteraction::Hit KeyframeInteraction::segmentAt(double x, double y, doub
             const double xb = xFor(b.seconds);
             if (x < xa - radius || x > xb + radius)
                 continue;
-            for (double sx = std::max(xa, x - radius); sx <= std::min(xb, x + radius); sx += 1.0) {
+            for (double sx = std::max(xa, x - radius); sx <= std::min(xb, x + radius); sx += 1.0) { // NOLINT(clang-analyzer-security.FloatLoopCounter): bounded coordinate sweep, not a counter
                 const double seconds = m_scene.axis.secondsFor(sx);
                 const double d = std::hypot(sx - x, screenY(segmentValue(a, b, seconds), entry) - y);
                 if (d < bestDist) {
@@ -289,17 +289,11 @@ KeyframeInteraction::Hit KeyframeInteraction::grabAt(double x, double y) const
     return hit;
 }
 
-QVariantMap KeyframeInteraction::hitMap(const Hit &hit) const
+drift::KeyframeHitInfo KeyframeInteraction::hitMap(const Hit &hit) const
 {
-    QVariantMap m;
-    m.insert(QStringLiteral("row"), hit.row);
-    m.insert(QStringLiteral("dot"), hit.kind == QLatin1String("dot") ? QVariant(hit.map) : QVariant());
-    m.insert(QStringLiteral("refs"), hit.refs);
-    m.insert(QStringLiteral("seconds"), hit.seconds);
-    m.insert(QStringLiteral("value"), hit.value);
-    m.insert(QStringLiteral("entryIndex"), hit.entryIndex);
-    m.insert(QStringLiteral("track"), hit.track);
-    return m;
+    const bool dot = hit.kind == QLatin1String("dot");
+    return drift::KeyframeHitInfo{hit.row, dot, dot ? hit.dot : drift::KeyframeLaneDot{}, hit.refs, hit.seconds, hit.value,
+                           hit.entryIndex, hit.track};
 }
 
 QString KeyframeInteraction::tipFor(const Hit &hit) const
@@ -313,31 +307,27 @@ QString KeyframeInteraction::tipFor(const Hit &hit) const
     }
     if (hit.row < 0 || hit.row >= m_scene.rows.size())
         return {};
-    const KeyframeRows::Row &row = m_scene.rows.at(hit.row);
+    const drift::KeyframeRow &row = m_scene.rows.at(hit.row);
     QString text = row.label + QLatin1Char('\n') + formatTimecode(hit.seconds);
     if (row.isGroup())
         return text + QLatin1Char('\n') + tr("%n key(s)", "", hit.refs.size());
-    const int decimals = row.entry.value(QStringLiteral("decimals"), 2).toInt();
-    for (const QVariant &k : row.keys) {
-        const QVariantMap map = k.toMap();
-        if (std::abs(map.value(QStringLiteral("seconds")).toDouble() - hit.seconds) < KeyframeRows::kTimeEps) {
-            text += QLatin1Char('\n') + QString::number(map.value(QStringLiteral("value")).toDouble(), 'f', decimals);
+    for (const drift::KeyframePointView &k : row.keys) {
+        if (std::abs(k.seconds - hit.seconds) < KeyframeRows::kTimeEps) {
+            text += QLatin1Char('\n') + QString::number(k.value, 'f', row.decimals);
             break;
         }
     }
     return text;
 }
 
-bool KeyframeInteraction::sameRefs(const QVariantList &a, const QVariantList &b)
+bool KeyframeInteraction::sameRefs(const QList<drift::KeyframeRef> &a, const QList<drift::KeyframeRef> &b)
 {
     if (a.size() != b.size())
         return false;
     for (int i = 0; i < a.size(); ++i) {
-        const QVariantMap x = a.at(i).toMap();
-        const QVariantMap y = b.at(i).toMap();
-        if (x.value(QStringLiteral("prop")) != y.value(QStringLiteral("prop"))
-            || keyOf(x.value(QStringLiteral("prop")).toString(), x.value(QStringLiteral("seconds")).toDouble())
-                   != keyOf(y.value(QStringLiteral("prop")).toString(), y.value(QStringLiteral("seconds")).toDouble()))
+        const drift::KeyframeRef &x = a.at(i);
+        const drift::KeyframeRef &y = b.at(i);
+        if (x.prop != y.prop || keyOf(x.prop, x.seconds) != keyOf(y.prop, y.seconds))
             return false;
     }
     return true;
@@ -354,15 +344,14 @@ void KeyframeInteraction::captureValues()
     }
 }
 
-QVariantList KeyframeInteraction::valueRefs(const QVariantList &refs, double upPx, bool overridden,
-                                            double absolute) const
+QList<drift::KeyframeRef> KeyframeInteraction::valueRefs(const QList<drift::KeyframeRef> &refs, double upPx, bool overridden,
+                                                  double absolute) const
 {
-    QVariantList out;
+    QList<drift::KeyframeRef> out;
     out.reserve(refs.size());
-    for (const QVariant &r : refs) {
-        const QVariantMap m = r.toMap();
-        const QString prop = m.value(QStringLiteral("prop")).toString();
-        const double seconds = m.value(QStringLiteral("seconds")).toDouble();
+    for (const drift::KeyframeRef &r : refs) {
+        const QString prop = r.prop;
+        const double seconds = r.seconds;
         double dv = 0;
         const auto range = m_ranges.constFind(prop);
         if (curves() && range != m_ranges.constEnd()) {
@@ -372,8 +361,7 @@ QVariantList KeyframeInteraction::valueRefs(const QVariantList &refs, double upP
                 dv = std::clamp(base + dv, range->min, range->max) - base;
             }
         }
-        out.append(QVariantMap{{QStringLiteral("prop"), prop}, {QStringLiteral("seconds"), seconds},
-                               {QStringLiteral("dv"), dv}});
+        out.append(drift::KeyframeRef{prop, seconds, dv});
     }
     return out;
 }
@@ -599,7 +587,7 @@ void KeyframeInteraction::hover(double x, double y, int device)
     refresh();
     const Hit hit = dotAt(x, y, reach());
     const bool dot = hit.kind == QLatin1String("dot");
-    const QString id = curves() && dot ? keyOf(hit.refs.first().toMap().value(QStringLiteral("prop")).toString(), hit.seconds)
+    const QString id = curves() && dot ? keyOf(hit.refs.first().prop, hit.seconds)
                                        : QString();
     const int row = !curves() && dot ? hit.row : -1;
     const double seconds = !curves() && dot ? hit.seconds : 0.0;
@@ -704,16 +692,14 @@ void KeyframeInteraction::updateKeyDrag(double x, double y, int modifiers)
 void KeyframeInteraction::applyKeyDrag()
 {
     m_dragTime = m_origin + m_dt;
-    const QVariantList refs = valueRefs(m_dragRefs, -m_dyPx, m_useOverride, m_overrideValue);
-    for (const QVariant &r : refs) {
-        const QVariantMap m = r.toMap();
-        if (m.value(QStringLiteral("prop")).toString() == m_pressHit.track
-            && keyOf(m_pressHit.track, m.value(QStringLiteral("seconds")).toDouble()) == keyOf(m_pressHit.track, m_origin)) {
-            m_dragValue = m_pressValue + m.value(QStringLiteral("dv")).toDouble();
+    const QList<drift::KeyframeRef> refs = valueRefs(m_dragRefs, -m_dyPx, m_useOverride, m_overrideValue);
+    for (const drift::KeyframeRef &m : refs) {
+        if (m.prop == m_pressHit.track && keyOf(m_pressHit.track, m.seconds) == keyOf(m_pressHit.track, m_origin)) {
+            m_dragValue = m_pressValue + m.dv;
             break;
         }
     }
-    const QVariantList res = m_ops.moveKeys ? m_ops.moveKeys(refs, m_dt) : QVariantList();
+    const QList<drift::KeyframeRef> res = m_ops.moveKeys ? m_ops.moveKeys(refs, m_dt) : QList<drift::KeyframeRef>();
     if (!res.isEmpty() && m_selection) {
         m_dragResult = res;
         m_selection->replace(res);
@@ -800,7 +786,7 @@ void KeyframeInteraction::finishShape()
 
 void KeyframeInteraction::beginMarquee(int modifiers)
 {
-    m_marqueeBase = (modifiers & Qt::ShiftModifier) && m_selection ? m_selection->refs() : QVariantList();
+    m_marqueeBase = (modifiers & Qt::ShiftModifier) && m_selection ? m_selection->refs() : QList<drift::KeyframeRef>();
     m_mode = Mode::Marquee;
 }
 
@@ -818,7 +804,7 @@ void KeyframeInteraction::updateMarquee(double x, double y)
     const double left = std::max(0.0, x0);
     const double top = std::max(0.0, y0);
     m_marquee = QRectF(left, top, std::min(m_viewWidth, x1) - left, std::min(m_viewHeight, y1) - top);
-    QVariantList refs;
+    QList<drift::KeyframeRef> refs;
     if (curves()) {
         refs = m_marqueeBase;
         for (const Series &s : std::as_const(m_scene.series)) {
@@ -857,13 +843,12 @@ void KeyframeInteraction::beginStretch(bool fromRight, int modifiers, int device
 {
     if (!m_selection)
         return;
-    const QVariant span = m_selection->span();
-    if (!span.isValid())
+    const drift::KeyframeSpan span = m_selection->span();
+    if (!span.present)
         return;
     refresh();
-    const QVariantMap s = span.toMap();
-    const double start = s.value(QStringLiteral("start")).toDouble();
-    const double end = s.value(QStringLiteral("end")).toDouble();
+    const double start = span.start;
+    const double end = span.end;
     m_stretchRefs = m_selection->refs();
     m_edgeSeconds = fromRight ? end : start;
     m_pivot = modsOf(modifiers).fromCenter ? m_playhead : (fromRight ? start : end);
@@ -886,7 +871,7 @@ void KeyframeInteraction::updateStretch(double x, int modifiers)
     if (m_ops.snapTime)
         target = m_ops.snapTime(target, m_stretchRefs, modsOf(modifiers).noSnap);
     const double factor = std::max(0.01, (target - m_pivot) / denom);
-    const QVariantList res = m_ops.stretchKeys ? m_ops.stretchKeys(m_stretchRefs, m_pivot, factor) : QVariantList();
+    const QList<drift::KeyframeRef> res = m_ops.stretchKeys ? m_ops.stretchKeys(m_stretchRefs, m_pivot, factor) : QList<drift::KeyframeRef>();
     if (!res.isEmpty() && m_selection)
         m_selection->replace(res);
 }
@@ -909,7 +894,7 @@ bool KeyframeInteraction::nudge(int dirX, int dirY, bool shift)
         dirY = 0;
     if (dirX == 0 && dirY == 0)
         return false;
-    const QVariantList refs = m_selection->refs();
+    const QList<drift::KeyframeRef> refs = m_selection->refs();
     if (m_nudging && !sameRefs(refs, m_nudgeResult))
         m_session->commit();
     if (!m_nudging) {
@@ -926,11 +911,10 @@ bool KeyframeInteraction::nudge(int dirX, int dirY, bool shift)
     const int step = shift ? 10 : 1;
     m_nudgeDt += dirX * step / std::max(1.0, m_fps);
     m_nudgePx += dirY * step;
-    const QVariantList res = m_ops.moveKeys ? m_ops.moveKeys(valueRefs(m_nudgeBase, m_nudgePx, false, 0), m_nudgeDt)
-                                            : QVariantList();
+    const QList<drift::KeyframeRef> res = m_ops.moveKeys ? m_ops.moveKeys(valueRefs(m_nudgeBase, m_nudgePx, false, 0), m_nudgeDt)
+                                                  : QList<drift::KeyframeRef>();
     if (res.size() == m_nudgeBase.size() && !res.isEmpty()) {
-        m_nudgeDt = res.first().toMap().value(QStringLiteral("seconds")).toDouble()
-                    - m_nudgeBase.first().toMap().value(QStringLiteral("seconds")).toDouble();
+        m_nudgeDt = res.first().seconds - m_nudgeBase.first().seconds;
         m_nudgeResult = res;
         m_selection->replace(res);
     }
@@ -948,11 +932,11 @@ bool KeyframeInteraction::deleteSelected()
     return true;
 }
 
-QVariantList KeyframeInteraction::allRefs() const
+QList<drift::KeyframeRef> KeyframeInteraction::allRefs() const
 {
     KeyframeInteraction *self = const_cast<KeyframeInteraction *>(this);
     self->refresh();
-    QVariantList refs;
+    QList<drift::KeyframeRef> refs;
     if (curves()) {
         for (const Series &s : std::as_const(m_scene.series))
             for (const Point &p : s.points)
@@ -960,8 +944,8 @@ QVariantList KeyframeInteraction::allRefs() const
         return refs;
     }
     for (int i = 0; i < m_scene.rows.size(); ++i)
-        for (const QVariant &d : KeyframeRows::laneDots(m_scene.rows, i))
-            refs.append(d.toMap().value(QStringLiteral("refs")).toList());
+        for (const drift::KeyframeLaneDot &d : KeyframeRows::laneDots(m_scene.rows, i))
+            refs.append(d.refs);
     return refs;
 }
 

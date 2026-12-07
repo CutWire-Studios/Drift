@@ -87,8 +87,7 @@ Ort::Value inputTensor(ONNXTensorElementDataType type, const std::vector<float> 
 // name does not say it.
 int probeScale(const QString &path)
 {
-    QString error;
-    if (!drift::ort::ensureLoaded(&error))
+    if (!drift::ort::ensureLoaded())
         return 0;
     try {
         Ort::SessionOptions opts;
@@ -236,7 +235,7 @@ QList<Restorer::Model> Restorer::models()
     return addons + custom;
 }
 
-std::shared_ptr<Restorer> Restorer::load(const QString &id, QString *error)
+Expected<std::shared_ptr<Restorer>> Restorer::load(const QString &id)
 {
     Model model;
     for (const Model &m : models()) {
@@ -246,8 +245,8 @@ std::shared_ptr<Restorer> Restorer::load(const QString &id, QString *error)
         }
     }
     if (model.path.isEmpty()) {
-        *error = QStringLiteral("The restore model \"%1\" is not installed.").arg(id);
-        return nullptr;
+        return std::unexpected(
+            QStringLiteral("The restore model \"%1\" is not installed.").arg(id));
     }
 
     {
@@ -256,8 +255,8 @@ std::shared_ptr<Restorer> Restorer::load(const QString &id, QString *error)
             return live;
     }
 
-    if (!drift::ort::ensureLoaded(error))
-        return nullptr;
+    if (const auto rt = drift::ort::ensureLoaded(); !rt)
+        return std::unexpected(rt.error());
 
     std::shared_ptr<Restorer> r(new Restorer);
     Ort::Env &env = drift::ort::env();
@@ -272,7 +271,10 @@ std::shared_ptr<Restorer> Restorer::load(const QString &id, QString *error)
     // CPU.
     bool built = true;
     if (drift::ort::variantExplicit()) {
-        built = drift::ort::buildSessions(env, "restore", false, &loadError, build);
+        if (const auto result = drift::ort::buildSessions(env, "restore", false, build); !result) {
+            loadError = result.error();
+            built = false;
+        }
     } else {
         try {
             Ort::SessionOptions opts;
@@ -284,8 +286,8 @@ std::shared_ptr<Restorer> Restorer::load(const QString &id, QString *error)
         }
     }
     if (!built) {
-        *error = QStringLiteral("Failed to load %1: %2").arg(model.name, loadError);
-        return nullptr;
+        return std::unexpected(
+            QStringLiteral("Failed to load %1: %2").arg(model.name, loadError));
     }
 
     Ort::Session &s = *r->d->session;
@@ -294,14 +296,13 @@ std::shared_ptr<Restorer> Restorer::load(const QString &id, QString *error)
     const std::vector<int64_t> shape = info.GetShape();
     if (s.GetInputCount() != 1 || s.GetOutputCount() < 1 || shape.size() != 4
         || (shape[1] > 0 && shape[1] != 3)) {
-        *error = QStringLiteral("%1 is not an image restoration model: it must take one "
-                                "1x3xHxW RGB image.")
-                     .arg(model.name);
-        return nullptr;
+        return std::unexpected(QStringLiteral("%1 is not an image restoration model: it must take "
+                                              "one 1x3xHxW RGB image.")
+                                   .arg(model.name));
     }
     if (!isSupportedType(info.GetElementType())) {
-        *error = QStringLiteral("%1 takes neither float32 nor float16 input.").arg(model.name);
-        return nullptr;
+        return std::unexpected(
+            QStringLiteral("%1 takes neither float32 nor float16 input.").arg(model.name));
     }
     r->d->inputType = info.GetElementType();
     r->d->inName = sessionNames(s, true).front();
@@ -310,8 +311,8 @@ std::shared_ptr<Restorer> Restorer::load(const QString &id, QString *error)
     r->d->fixedH = shape[2] > 0 ? int(shape[2]) : 0;
     r->d->fixedW = shape[3] > 0 ? int(shape[3]) : 0;
     if ((r->d->fixedW && r->d->fixedW <= 2 * kPad) || (r->d->fixedH && r->d->fixedH <= 2 * kPad)) {
-        *error = QStringLiteral("%1 takes a fixed input too small to tile.").arg(model.name);
-        return nullptr;
+        return std::unexpected(
+            QStringLiteral("%1 takes a fixed input too small to tile.").arg(model.name));
     }
 
     qInfo("[restore] loaded %s (%dx)", qUtf8Printable(model.name), model.scale);
@@ -325,7 +326,7 @@ int Restorer::scale() const
     return d->scale;
 }
 
-bool Restorer::process(QImage &frame, const std::function<bool(double)> &progress, QString *error)
+Expected<> Restorer::process(QImage &frame, const std::function<bool(double)> &progress)
 {
     const QImage src = frame.convertToFormat(QImage::Format_RGB888);
     const int W = src.width();
@@ -333,8 +334,8 @@ bool Restorer::process(QImage &frame, const std::function<bool(double)> &progres
     const int s = d->scale;
     QImage dst(W * s, H * s, QImage::Format_RGB888);
     if (dst.isNull()) {
-        *error = QStringLiteral("Not enough memory for a %1x%2 frame.").arg(W * s).arg(H * s);
-        return false;
+        return std::unexpected(
+            QStringLiteral("Not enough memory for a %1x%2 frame.").arg(W * s).arg(H * s));
     }
 
     const int coreW = d->fixedW ? d->fixedW - 2 * kPad : kTile;
@@ -347,7 +348,7 @@ bool Restorer::process(QImage &frame, const std::function<bool(double)> &progres
     for (int y0 = 0; y0 < H; y0 += coreH) {
         for (int x0 = 0; x0 < W; x0 += coreW) {
             if (progress && !progress(double(done++) / tiles))
-                return false;
+                return std::unexpected(QString());
             const int cw = std::min(coreW, W - x0);
             const int ch = std::min(coreH, H - y0);
             // The tile's context, clamped to the frame.
@@ -383,18 +384,18 @@ bool Restorer::process(QImage &frame, const std::function<bool(double)> &progres
                 result = d->session->Run(Ort::RunOptions{nullptr}, &inName, &tensor, 1, &outName,
                                          1);
             } catch (const Ort::Exception &e) {
-                *error = QStringLiteral("Restore model failed: %1").arg(QString::fromUtf8(e.what()));
-                return false;
+                return std::unexpected(
+                    QStringLiteral("Restore model failed: %1").arg(QString::fromUtf8(e.what())));
             }
 
             const auto outInfo = result.front().GetTensorTypeAndShapeInfo();
             const std::vector<int64_t> out = outInfo.GetShape();
             if (out.size() != 4 || out[1] != 3 || out[2] != int64_t(ih) * s
                 || out[3] != int64_t(iw) * s) {
-                *error = QStringLiteral("The restore model returned an unexpected shape; its scale "
-                                        "is not %1x.")
-                             .arg(s);
-                return false;
+                return std::unexpected(
+                    QStringLiteral("The restore model returned an unexpected shape; its scale "
+                                   "is not %1x.")
+                        .arg(s));
             }
             // The output can differ from the input: some exports take float and compute in half.
             const float *o = nullptr;
@@ -407,8 +408,8 @@ bool Restorer::process(QImage &frame, const std::function<bool(double)> &progres
             } else if (outInfo.GetElementType() == ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT) {
                 o = result.front().GetTensorData<float>();
             } else {
-                *error = QStringLiteral("The restore model returned neither float32 nor float16.");
-                return false;
+                return std::unexpected(
+                    QStringLiteral("The restore model returned neither float32 nor float16."));
             }
             const size_t outW = size_t(iw) * size_t(s);
             const size_t outPlane = outW * size_t(ih) * size_t(s);
@@ -429,36 +430,36 @@ bool Restorer::process(QImage &frame, const std::function<bool(double)> &progres
     }
 
     frame = dst;
-    return true;
+    return {};
 }
 
-bool Restorer::loadChain(const QStringList &ids, QList<std::shared_ptr<Restorer>> *chain,
-                         int *scale, QString *error)
+Expected<> Restorer::loadChain(const QStringList &ids, QList<std::shared_ptr<Restorer>> *chain,
+                               int *scale)
 {
     chain->clear();
     int total = 1;
     for (const QString &id : ids) {
         if (id.isEmpty())
             continue;
-        std::shared_ptr<Restorer> restorer = load(id, error);
+        const auto restorer = load(id);
         if (!restorer)
-            return false;
-        total *= restorer->scale();
-        chain->append(restorer);
+            return std::unexpected(restorer.error());
+        total *= (*restorer)->scale();
+        chain->append(*restorer);
     }
     if (scale)
         *scale = total;
-    return true;
+    return {};
 }
 
-bool Restorer::processChain(const QList<std::shared_ptr<Restorer>> &chain, QImage &frame,
-                            const std::function<bool(double)> &progress, QString *error)
+Expected<> Restorer::processChain(const QList<std::shared_ptr<Restorer>> &chain, QImage &frame,
+                                  const std::function<bool(double)> &progress)
 {
     for (const std::shared_ptr<Restorer> &restorer : chain) {
-        if (!restorer->process(frame, progress, error))
-            return false;
+        if (const auto processed = restorer->process(frame, progress); !processed)
+            return processed;
     }
-    return true;
+    return {};
 }
 
 } // namespace drift

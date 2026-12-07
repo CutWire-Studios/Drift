@@ -15,67 +15,55 @@ namespace GpuPackageParse {
 
 namespace {
 
-void fail(QString *errorOut, const QString &message)
-{
-    if (errorOut)
-        *errorOut = message;
-}
-
-bool parsePassInput(const QJsonObject &obj, int maxSourceIndex, drift::GpuEffectPassInput *out,
-                    QString *errorOut)
+[[nodiscard]] Expected<> parsePassInput(const QJsonObject &obj, int maxSourceIndex,
+                                        drift::GpuEffectPassInput *out)
 {
     const QString type = obj.value(QStringLiteral("type")).toString();
     if (type == QLatin1String("source_texture")) {
         out->type = drift::GpuEffectPassInput::Type::SourceTexture;
         out->sourceIndex = obj.value(QStringLiteral("index")).toInt(0);
         if (out->sourceIndex < 0 || out->sourceIndex > maxSourceIndex) {
-            fail(errorOut, QStringLiteral("source_texture index %1 out of range (0..%2)")
+            return std::unexpected(QStringLiteral("source_texture index %1 out of range (0..%2)")
                                .arg(out->sourceIndex)
                                .arg(maxSourceIndex));
-            return false;
         }
-        return true;
+        return {};
     }
     if (type == QLatin1String("buffer")) {
         out->type = drift::GpuEffectPassInput::Type::Buffer;
         out->bufferId = obj.value(QStringLiteral("id")).toString();
         if (out->bufferId.isEmpty()) {
-            fail(errorOut, QStringLiteral("buffer input missing id"));
-            return false;
+            return std::unexpected(QStringLiteral("buffer input missing id"));
         }
-        return true;
+        return {};
     }
     if (type == QLatin1String("texture")) {
         out->type = drift::GpuEffectPassInput::Type::Texture;
         out->textureId = obj.value(QStringLiteral("id")).toString();
         if (out->textureId.isEmpty()) {
-            fail(errorOut, QStringLiteral("texture input missing id"));
-            return false;
+            return std::unexpected(QStringLiteral("texture input missing id"));
         }
-        return true;
+        return {};
     }
-    fail(errorOut, QStringLiteral("unknown pass input type '%1'").arg(type));
-    return false;
+    return std::unexpected(QStringLiteral("unknown pass input type '%1'").arg(type));
 }
 
-bool parsePassOutput(const QJsonObject &obj, drift::GpuEffectPassOutput *out, QString *errorOut)
+[[nodiscard]] Expected<> parsePassOutput(const QJsonObject &obj, drift::GpuEffectPassOutput *out)
 {
     const QString type = obj.value(QStringLiteral("type")).toString();
     if (type == QLatin1String("canvas")) {
         out->type = drift::GpuEffectPassOutput::Type::Canvas;
-        return true;
+        return {};
     }
     if (type == QLatin1String("buffer")) {
         out->type = drift::GpuEffectPassOutput::Type::Buffer;
         out->bufferId = obj.value(QStringLiteral("id")).toString();
         if (out->bufferId.isEmpty()) {
-            fail(errorOut, QStringLiteral("buffer output missing id"));
-            return false;
+            return std::unexpected(QStringLiteral("buffer output missing id"));
         }
-        return true;
+        return {};
     }
-    fail(errorOut, QStringLiteral("unknown pass output type '%1'").arg(type));
-    return false;
+    return std::unexpected(QStringLiteral("unknown pass output type '%1'").arg(type));
 }
 
 // "#rrggbb" or CSS "#rrggbbaa" to the "#rrggbbaa" a gradient stop is stored as.
@@ -99,12 +87,11 @@ bool normalizeRgbaHex(const QString &hex, QString *out)
 
 } // namespace
 
-QString readTextFile(const QString &path, QString *errorOut)
+[[nodiscard]] Expected<QString> readTextFile(const QString &path)
 {
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        fail(errorOut, QStringLiteral("cannot open %1").arg(path));
-        return {};
+        return std::unexpected(QStringLiteral("cannot open %1").arg(path));
     }
     return QString::fromUtf8(file.readAll());
 }
@@ -132,8 +119,8 @@ QVariant jsonToVariant(const QJsonValue &value)
     return value.toVariant();
 }
 
-bool parseParameters(const QJsonArray &params, QList<drift::EffectParamSpec> *out, bool gpuBackend,
-                     QString *errorOut, const QString &packageDir)
+Expected<> parseParameters(const QJsonArray &params, QList<drift::EffectParamSpec> *out, bool gpuBackend,
+                           const QString &packageDir)
 {
     for (const QJsonValue &pv : params) {
         const QJsonObject p = pv.toObject();
@@ -197,9 +184,8 @@ bool parseParameters(const QJsonArray &params, QList<drift::EffectParamSpec> *ou
                          qUtf8Printable(spec.key), qUtf8Printable(type));
                 spec.type = drift::EffectParamType::Color;
             } else {
-                fail(errorOut,
-                     QStringLiteral("parameter '%1' has unknown type '%2'").arg(spec.key, type));
-                return false;
+                return std::unexpected(
+                    QStringLiteral("parameter '%1' has unknown type '%2'").arg(spec.key, type));
             }
         }
         // A point carries its range as [min, min] / [max, max]; the axes share one range here.
@@ -228,9 +214,8 @@ bool parseParameters(const QJsonArray &params, QList<drift::EffectParamSpec> *ou
             spec.defaultH = xywh.size() > 3 ? xywh.at(3).toDouble(1.0) : 1.0;
             spec.regionShape = p.value(QStringLiteral("shape")).toString(QStringLiteral("rect"));
             if (spec.regionShape != QLatin1String("rect") && spec.regionShape != QLatin1String("ellipse")) {
-                fail(errorOut, QStringLiteral("parameter '%1' has an unknown region shape '%2'")
+                return std::unexpected(QStringLiteral("parameter '%1' has an unknown region shape '%2'")
                                    .arg(spec.key, spec.regionShape));
-                return false;
             }
         } else if (spec.type == drift::EffectParamType::Lut) {
             spec.defaultString = defV.toString();
@@ -245,8 +230,7 @@ bool parseParameters(const QJsonArray &params, QList<drift::EffectParamSpec> *ou
             for (const QJsonValue &o : p.value(QStringLiteral("options")).toArray())
                 spec.options.append(o.toString());
             if (spec.options.size() < 2) {
-                fail(errorOut, QStringLiteral("parameter '%1' needs at least two options").arg(spec.key));
-                return false;
+                return std::unexpected(QStringLiteral("parameter '%1' needs at least two options").arg(spec.key));
             }
             spec.min = 0.0;
             spec.max = spec.options.size() - 1;
@@ -262,8 +246,7 @@ bool parseParameters(const QJsonArray &params, QList<drift::EffectParamSpec> *ou
         spec.track = p.value(QStringLiteral("track")).toString();
 
         if (spec.key.isEmpty()) {
-            fail(errorOut, QStringLiteral("parameter missing identifier"));
-            return false;
+            return std::unexpected(QStringLiteral("parameter missing identifier"));
         }
         if (spec.type == drift::EffectParamType::Color) {
             QString hex = p.value(QStringLiteral("defaultValue")).toString();
@@ -282,9 +265,8 @@ bool parseParameters(const QJsonArray &params, QList<drift::EffectParamSpec> *ou
             }
             const QColor color(rgbHex);
             if (!rgbHex.startsWith(QLatin1Char('#')) || !color.isValid()) {
-                fail(errorOut, QStringLiteral("parameter '%1' has an invalid colour default '%2'")
+                return std::unexpected(QStringLiteral("parameter '%1' has an invalid colour default '%2'")
                                    .arg(spec.key, hex));
-                return false;
             }
             // Normalized here so the project file, the swatch and the uniform all agree on one
             // spelling. Alpha survives only when the param declares "alpha": true, as
@@ -296,9 +278,8 @@ bool parseParameters(const QJsonArray &params, QList<drift::EffectParamSpec> *ou
                 const QString swatch = sv.toString();
                 const QColor c(swatch);
                 if (!swatch.startsWith(QLatin1Char('#')) || !c.isValid()) {
-                    fail(errorOut, QStringLiteral("parameter '%1' has an invalid swatch '%2'")
+                    return std::unexpected(QStringLiteral("parameter '%1' has an invalid swatch '%2'")
                                        .arg(spec.key, swatch));
-                    return false;
                 }
                 spec.swatches.append(c.name(QColor::HexRgb));
             }
@@ -323,9 +304,8 @@ bool parseParameters(const QJsonArray &params, QList<drift::EffectParamSpec> *ou
             if (!file.isEmpty()) {
                 spec.defaultString = resolvePackageAsset(packageDir, file);
                 if (spec.defaultString.isEmpty()) {
-                    fail(errorOut, QStringLiteral("parameter '%1' default image '%2' is missing")
+                    return std::unexpected(QStringLiteral("parameter '%1' default image '%2' is missing")
                                        .arg(spec.key, file));
-                    return false;
                 }
             }
         } else if (spec.type == drift::EffectParamType::Gradient) {
@@ -334,9 +314,8 @@ bool parseParameters(const QJsonArray &params, QList<drift::EffectParamSpec> *ou
                 const QJsonObject stop = sv.toObject();
                 QString rgba;
                 if (!normalizeRgbaHex(stop.value(QStringLiteral("color")).toString(), &rgba)) {
-                    fail(errorOut, QStringLiteral("parameter '%1' has an invalid gradient colour '%2'")
+                    return std::unexpected(QStringLiteral("parameter '%1' has an invalid gradient colour '%2'")
                                        .arg(spec.key, stop.value(QStringLiteral("color")).toString()));
-                    return false;
                 }
                 const QJsonObject normalized{
                     {QStringLiteral("position"),
@@ -346,8 +325,7 @@ bool parseParameters(const QJsonArray &params, QList<drift::EffectParamSpec> *ou
                 stops.append(normalized);
             }
             if (stops.isEmpty()) {
-                fail(errorOut, QStringLiteral("parameter '%1' needs at least one gradient stop").arg(spec.key));
-                return false;
+                return std::unexpected(QStringLiteral("parameter '%1' needs at least one gradient stop").arg(spec.key));
             }
             spec.defaultString = QString::fromUtf8(QJsonDocument(stops).toJson(QJsonDocument::Compact));
         } else if (spec.type == drift::EffectParamType::Curve) {
@@ -359,9 +337,8 @@ bool parseParameters(const QJsonArray &params, QList<drift::EffectParamSpec> *ou
                 const QJsonObject point = kv.toObject();
                 const QString ease = point.value(QStringLiteral("ease")).toString(QStringLiteral("linear"));
                 if (!kEases.contains(ease)) {
-                    fail(errorOut, QStringLiteral("parameter '%1' has an unknown curve ease '%2'")
+                    return std::unexpected(QStringLiteral("parameter '%1' has an unknown curve ease '%2'")
                                        .arg(spec.key, ease));
-                    return false;
                 }
                 const QJsonObject normalized{
                     {QStringLiteral("x"), qBound(0.0, point.value(QStringLiteral("x")).toDouble(0.0), 1.0)},
@@ -371,8 +348,7 @@ bool parseParameters(const QJsonArray &params, QList<drift::EffectParamSpec> *ou
                 keys.append(normalized);
             }
             if (keys.isEmpty()) {
-                fail(errorOut, QStringLiteral("parameter '%1' needs at least one curve key").arg(spec.key));
-                return false;
+                return std::unexpected(QStringLiteral("parameter '%1' needs at least one curve key").arg(spec.key));
             }
             spec.defaultString = QString::fromUtf8(QJsonDocument(keys).toJson(QJsonDocument::Compact));
         }
@@ -380,9 +356,7 @@ bool parseParameters(const QJsonArray &params, QList<drift::EffectParamSpec> *ou
         // package can still call a file param something that would collide as a uniform.
         if (gpuBackend && !spec.isFilePath() && !spec.isClip()
             && drift::isReservedGpuUniform(spec.key)) {
-            fail(errorOut,
-                 QStringLiteral("parameter '%1' collides with reserved uniform").arg(spec.key));
-            return false;
+            return std::unexpected(QStringLiteral("parameter '%1' collides with reserved uniform").arg(spec.key));
         }
         out->append(spec);
     }
@@ -393,9 +367,8 @@ bool parseParameters(const QJsonArray &params, QList<drift::EffectParamSpec> *ou
             return o.key == spec.enables && o.isBoolean();
         });
         if (!found) {
-            fail(errorOut, QStringLiteral("parameter '%1' enables '%2', which is not a bool parameter")
+            return std::unexpected(QStringLiteral("parameter '%1' enables '%2', which is not a bool parameter")
                                .arg(spec.key, spec.enables));
-            return false;
         }
     }
     // An audio param's scalars are named after it, so they must not shadow another parameter or
@@ -409,13 +382,12 @@ bool parseParameters(const QJsonArray &params, QList<drift::EffectParamSpec> *ou
                 return o.key == scalar;
             });
             if (taken || (gpuBackend && drift::isReservedGpuUniform(scalar))) {
-                fail(errorOut, QStringLiteral("audio parameter '%1' collides with '%2'")
+                return std::unexpected(QStringLiteral("audio parameter '%1' collides with '%2'")
                                    .arg(spec.key, scalar));
-                return false;
             }
         }
     }
-    return true;
+    return {};
 }
 
 void collectRuntimeParams(const QList<drift::EffectParamSpec> &params, drift::GpuEffectDefinition *out)
@@ -430,7 +402,7 @@ void collectRuntimeParams(const QList<drift::EffectParamSpec> &params, drift::Gp
     }
 }
 
-bool checkNextFeatures(const QJsonObject &root, QString *errorOut)
+Expected<> checkNextFeatures(const QJsonObject &root)
 {
     static const QSet<QString> kSupported{
         QStringLiteral("param:int"),        QStringLiteral("param:point"),
@@ -455,10 +427,9 @@ bool checkNextFeatures(const QJsonObject &root, QString *errorOut)
         unsupported.append(feature);
     }
     if (unsupported.isEmpty())
-        return true;
-    fail(errorOut, QStringLiteral("needs a newer Drift (unsupported: %1)")
+        return {};
+    return std::unexpected(QStringLiteral("needs a newer Drift (unsupported: %1)")
                        .arg(unsupported.join(QLatin1String(", "))));
-    return false;
 }
 
 void parseFixedParams(const QJsonObject &obj, QMap<QString, QVariant> *out)
@@ -467,8 +438,8 @@ void parseFixedParams(const QJsonObject &obj, QMap<QString, QVariant> *out)
         out->insert(it.key(), jsonToVariant(it.value()));
 }
 
-bool loadGpuPipeline(const QJsonObject &root, const QString &packageDir, int maxSourceIndex,
-                     drift::GpuEffectDefinition *out, QString *errorOut)
+Expected<> loadGpuPipeline(const QJsonObject &root, const QString &packageDir, int maxSourceIndex,
+                           drift::GpuEffectDefinition *out)
 {
     const QJsonObject pipeline = root.value(QStringLiteral("pipeline")).toObject();
 
@@ -479,12 +450,10 @@ bool loadGpuPipeline(const QJsonObject &root, const QString &packageDir, int max
         buf.id = b.value(QStringLiteral("id")).toString();
         buf.scale = b.value(QStringLiteral("scale")).toDouble(1.0);
         if (buf.id.isEmpty()) {
-            fail(errorOut, QStringLiteral("intermediate buffer missing id"));
-            return false;
+            return std::unexpected(QStringLiteral("intermediate buffer missing id"));
         }
         if (buf.scale <= 0.0) {
-            fail(errorOut, QStringLiteral("intermediate buffer scale must be > 0"));
-            return false;
+            return std::unexpected(QStringLiteral("intermediate buffer scale must be > 0"));
         }
         const QString format = b.value(QStringLiteral("format")).toString(QStringLiteral("rgba8"));
         if (format == QLatin1String("rgba16f"))
@@ -492,9 +461,8 @@ bool loadGpuPipeline(const QJsonObject &root, const QString &packageDir, int max
         else if (format == QLatin1String("rg16f"))
             buf.format = drift::GpuBufferFormat::Rg16F;
         else if (format != QLatin1String("rgba8")) {
-            fail(errorOut, QStringLiteral("intermediate buffer \"%1\": format must be rgba8, rgba16f or rg16f")
+            return std::unexpected(QStringLiteral("intermediate buffer \"%1\": format must be rgba8, rgba16f or rg16f")
                                .arg(buf.id));
-            return false;
         }
         out->intermediateBuffers.append(buf);
     }
@@ -510,13 +478,11 @@ bool loadGpuPipeline(const QJsonObject &root, const QString &packageDir, int max
         tex.id = t.value(QStringLiteral("id")).toString();
         tex.file = t.value(QStringLiteral("file")).toString();
         if (tex.id.isEmpty() || tex.file.isEmpty()) {
-            fail(errorOut, QStringLiteral("texture needs both id and file"));
-            return false;
+            return std::unexpected(QStringLiteral("texture needs both id and file"));
         }
         tex.path = QDir(packageDir).filePath(tex.file);
         if (!QFileInfo::exists(tex.path)) {
-            fail(errorOut, QStringLiteral("missing texture file '%1'").arg(tex.file));
-            return false;
+            return std::unexpected(QStringLiteral("missing texture file '%1'").arg(tex.file));
         }
         out->textures.append(tex);
     }
@@ -527,8 +493,7 @@ bool loadGpuPipeline(const QJsonObject &root, const QString &packageDir, int max
 
     const QJsonArray passes = pipeline.value(QStringLiteral("passes")).toArray();
     if (passes.isEmpty()) {
-        fail(errorOut, QStringLiteral("pipeline has no passes"));
-        return false;
+        return std::unexpected(QStringLiteral("pipeline has no passes"));
     }
 
     int index = 0;
@@ -538,23 +503,19 @@ bool loadGpuPipeline(const QJsonObject &root, const QString &packageDir, int max
         pass.passIndex = p.value(QStringLiteral("passIndex")).toInt(index);
         pass.fragmentShaderFile = p.value(QStringLiteral("fragmentShader")).toString();
         if (pass.fragmentShaderFile.isEmpty()) {
-            fail(errorOut, QStringLiteral("pass %1 missing fragmentShader").arg(index));
-            return false;
+            return std::unexpected(QStringLiteral("pass %1 missing fragmentShader").arg(index));
         }
 
         const QString shaderPath = QDir(packageDir).filePath(pass.fragmentShaderFile);
         if (!QFileInfo::exists(shaderPath)) {
-            fail(errorOut, QStringLiteral("missing shader file '%1'").arg(pass.fragmentShaderFile));
-            return false;
+            return std::unexpected(QStringLiteral("missing shader file '%1'").arg(pass.fragmentShaderFile));
         }
-        QString shaderError;
-        pass.fragmentShaderSource = readTextFile(shaderPath, &shaderError);
-        if (pass.fragmentShaderSource.isEmpty()) {
-            fail(errorOut,
-                 shaderError.isEmpty() ? QStringLiteral("empty shader '%1'").arg(pass.fragmentShaderFile)
-                                       : shaderError);
-            return false;
-        }
+        const auto shader = readTextFile(shaderPath);
+        if (!shader)
+            return std::unexpected(shader.error());
+        pass.fragmentShaderSource = *shader;
+        if (pass.fragmentShaderSource.isEmpty())
+            return std::unexpected(QStringLiteral("empty shader '%1'").arg(pass.fragmentShaderFile));
 
         const QJsonArray inputs = p.value(QStringLiteral("inputs")).toArray();
         if (inputs.isEmpty()) {
@@ -562,19 +523,15 @@ bool loadGpuPipeline(const QJsonObject &root, const QString &packageDir, int max
         } else {
             for (const QJsonValue &iv : inputs) {
                 drift::GpuEffectPassInput input;
-                if (!parsePassInput(iv.toObject(), maxSourceIndex, &input, errorOut))
-                    return false;
+                if (auto parsed = parsePassInput(iv.toObject(), maxSourceIndex, &input); !parsed)
+                    return parsed;
                 if (input.type == drift::GpuEffectPassInput::Type::Buffer
                     && !bufferIds.contains(input.bufferId)) {
-                    fail(errorOut,
-                         QStringLiteral("pass references unknown buffer '%1'").arg(input.bufferId));
-                    return false;
+                    return std::unexpected(QStringLiteral("pass references unknown buffer '%1'").arg(input.bufferId));
                 }
                 if (input.type == drift::GpuEffectPassInput::Type::Texture
                     && !textureIds.contains(input.textureId)) {
-                    fail(errorOut,
-                         QStringLiteral("pass references unknown texture '%1'").arg(input.textureId));
-                    return false;
+                    return std::unexpected(QStringLiteral("pass references unknown texture '%1'").arg(input.textureId));
                 }
                 pass.inputs.append(input);
             }
@@ -585,18 +542,16 @@ bool loadGpuPipeline(const QJsonObject &root, const QString &packageDir, int max
             if (index == passes.size() - 1) {
                 pass.output.type = drift::GpuEffectPassOutput::Type::Canvas;
             } else {
-                fail(errorOut, QStringLiteral("pass %1 missing output").arg(index));
-                return false;
+                return std::unexpected(QStringLiteral("pass %1 missing output").arg(index));
             }
-        } else if (!parsePassOutput(outputObj, &pass.output, errorOut)) {
-            return false;
+        } else if (auto parsed = parsePassOutput(outputObj, &pass.output); !parsed) {
+            return parsed;
         }
 
         if (pass.output.type == drift::GpuEffectPassOutput::Type::Buffer
             && !bufferIds.contains(pass.output.bufferId)) {
-            fail(errorOut, QStringLiteral("pass output references unknown buffer '%1'")
+            return std::unexpected(QStringLiteral("pass output references unknown buffer '%1'")
                                .arg(pass.output.bufferId));
-            return false;
         }
 
         const QString geometry = p.value(QStringLiteral("geometry")).toString(QStringLiteral("quad"));
@@ -604,31 +559,23 @@ bool loadGpuPipeline(const QJsonObject &root, const QString &packageDir, int max
             // The mesh only covers the face, so the pass has to start from a copy of a frame
             // rather than a static texture.
             if (pass.inputs.first().type == drift::GpuEffectPassInput::Type::Texture) {
-                fail(errorOut,
-                     QStringLiteral("face111 pass %1 needs a source or buffer as input 0").arg(index));
-                return false;
+                return std::unexpected(QStringLiteral("face111 pass %1 needs a source or buffer as input 0").arg(index));
             }
             if (maxSourceIndex > 0) {
-                fail(errorOut, QStringLiteral("face111 passes are only supported in effects"));
-                return false;
+                return std::unexpected(QStringLiteral("face111 passes are only supported in effects"));
             }
             const QJsonArray bounds = p.value(QStringLiteral("templateBounds")).toArray();
             if (bounds.size() != 4) {
-                fail(errorOut,
-                     QStringLiteral("face111 pass %1 needs templateBounds [x, y, w, h]").arg(index));
-                return false;
+                return std::unexpected(QStringLiteral("face111 pass %1 needs templateBounds [x, y, w, h]").arg(index));
             }
             pass.templateBounds = QRectF(bounds.at(0).toDouble(), bounds.at(1).toDouble(),
                                          bounds.at(2).toDouble(), bounds.at(3).toDouble());
             if (!(pass.templateBounds.width() > 0.0) || !(pass.templateBounds.height() > 0.0)) {
-                fail(errorOut,
-                     QStringLiteral("face111 pass %1 templateBounds needs a positive size").arg(index));
-                return false;
+                return std::unexpected(QStringLiteral("face111 pass %1 templateBounds needs a positive size").arg(index));
             }
             pass.geometry = drift::GpuEffectPass::Geometry::Face111;
         } else if (geometry != QLatin1String("quad")) {
-            fail(errorOut, QStringLiteral("pass %1 has unknown geometry '%2'").arg(index).arg(geometry));
-            return false;
+            return std::unexpected(QStringLiteral("pass %1 has unknown geometry '%2'").arg(index).arg(geometry));
         }
 
         out->passes.append(pass);
@@ -642,7 +589,7 @@ bool loadGpuPipeline(const QJsonObject &root, const QString &packageDir, int max
                                        });
 
     out->valid = true;
-    return true;
+    return {};
 }
 
 QString resolvePackageAsset(const QString &packageDir, const QString &relOrAbs)

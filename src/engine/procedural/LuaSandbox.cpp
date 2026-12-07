@@ -136,14 +136,14 @@ void *LuaSandbox::allocate(void *ud, void *ptr, std::size_t osize, std::size_t n
     const std::size_t old = ptr ? osize : 0;
     if (nsize == 0) {
         a->used -= old;
-        std::free(ptr);
+        std::free(ptr); // NOLINT(cppcoreguidelines-no-malloc): lua_Alloc contract is realloc/free
         return nullptr;
     }
     if (nsize > old && a->used + (nsize - old) > a->cap) {
         a->exceeded = true;
         return nullptr;
     }
-    void *p = std::realloc(ptr, nsize);
+    void *p = std::realloc(ptr, nsize); // NOLINT(cppcoreguidelines-no-malloc): lua_Alloc contract is realloc/free
     if (!p)
         return nullptr;
     a->used = a->used - old + nsize;

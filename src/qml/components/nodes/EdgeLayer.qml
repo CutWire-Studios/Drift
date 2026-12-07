@@ -16,7 +16,7 @@ Item {
     readonly property int samples: 24
 
     function portColor(type) {
-        return Theme.c.portItem[type] ?? Theme.c.portItem.other
+        return Theme.c.portItem.colorFor(type, Theme.c.portItem.other)
     }
 
     function _sample(e, t) {

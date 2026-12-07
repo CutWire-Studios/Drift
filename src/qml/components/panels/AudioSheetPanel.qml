@@ -14,8 +14,8 @@ PanelFrame {
     readonly property bool hasClip: EditorState.selectedTrack >= 0 && EditorState.selectedClip >= 0
     readonly property bool hasWorkArea: EditorState.workAreaActive
     readonly property var mcp: EditorState.mcp
-    readonly property var result: mcp.audioSheetResult
-    readonly property bool resultOk: result.ok === true
+    readonly property audioSheetView result: mcp.audioSheetResult
+    readonly property bool resultOk: result.ok
     readonly property bool busy: mcp.audioSheetBusy
 
     property string scope: hasClip ? "clip" : (hasWorkArea ? "workArea" : "timeline")
@@ -32,11 +32,12 @@ PanelFrame {
     property bool astReady: Addons.hasKind("audio-class-model") && runtimeReady
     readonly property bool tagsReady: clapReady || astReady
     readonly property var vocabulary: clapReady ? mcp.audioVocabulary() : []
-    readonly property var searchResult: mcp.audioSearchResult
+    readonly property audioSearchView searchResult: mcp.audioSearchResult
     readonly property bool searchBusy: mcp.audioSearchBusy
-    readonly property var sections: resultOk && result.sections ? result.sections : []
-    readonly property var taggedEvents: resultOk && result.tagged_events ? result.tagged_events : []
-    readonly property var presence: resultOk && result.presence ? result.presence : null
+    readonly property var sections: resultOk ? result.sections : []
+    readonly property var taggedEvents: resultOk ? result.taggedEvents : []
+    readonly property bool hasPresence: resultOk && result.hasPresence
+    readonly property audioSheetPresence presence: result.presence
 
     readonly property var scopes: [
         { id: "workArea", label: qsTr("Work area"), available: root.hasWorkArea },
@@ -107,11 +108,7 @@ PanelFrame {
         const r = root.searchResult
         if (r.closest && r.closest.length > 0)
             return qsTr("Not a sound Drift knows. Closest: %1").arg(r.closest.slice(0, 4).join(", "))
-        return r.detail ?? ""
-    }
-
-    function gapCount(r) {
-        return r.gaps_total ?? (r.gaps ? r.gaps.length : 0)
+        return r.detail
     }
 
     readonly property var stats: {
@@ -120,22 +117,22 @@ PanelFrame {
             return []
         const t = Theme.c.audioSheetPanel
         const rows = []
-        if (r.lufs !== undefined)
+        if (r.hasLufs)
             rows.push({ label: qsTr("Integrated"), value: qsTr("%1 LUFS").arg(r.lufs.toFixed(1)), tone: t.value })
-        if (r.lra_lu !== undefined)
-            rows.push({ label: qsTr("Loudness range"), value: qsTr("%1 LU").arg(r.lra_lu.toFixed(1)), tone: t.value })
-        if (r.true_peak_db !== undefined)
-            rows.push({ label: qsTr("True peak"), value: qsTr("%1 dBTP").arg(r.true_peak_db.toFixed(1)),
-                        tone: r.true_peak_db > -1 ? t.bad : t.value })
-        const gaps = root.gapCount(r)
+        if (r.hasLraLu)
+            rows.push({ label: qsTr("Loudness range"), value: qsTr("%1 LU").arg(r.lraLu.toFixed(1)), tone: t.value })
+        if (r.hasTruePeak)
+            rows.push({ label: qsTr("True peak"), value: qsTr("%1 dBTP").arg(r.truePeakDb.toFixed(1)),
+                        tone: r.truePeakDb > -1 ? t.bad : t.value })
+        const gaps = r.gapCount
         rows.push({ label: qsTr("Gaps"), value: String(gaps), tone: gaps > 0 ? t.warn : t.good })
-        const clips = r.clipping ? r.clipping.runs : 0
+        const clips = r.clipRuns
         rows.push({ label: qsTr("Clipping"), value: String(clips), tone: clips > 0 ? t.bad : t.good })
-        if (r.events !== undefined)
+        if (r.hasEvents)
             rows.push({ label: qsTr("Events"), value: String(r.events), tone: t.value })
-        if (r.sync_counts) {
-            const ok = r.sync_counts.ok ?? 0
-            const off = r.sync_counts.off ?? 0
+        if (r.hasSyncCounts) {
+            const ok = r.syncOk
+            const off = r.syncOff
             rows.push({ label: qsTr("Cuts in sync"), value: qsTr("%1 ok, %2 off").arg(ok).arg(off),
                         tone: off > 0 ? t.warn : t.good })
         }
@@ -350,9 +347,8 @@ PanelFrame {
 
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: root.presence !== null
-                    readonly property var p: root.presence
-                    text: p ? qsTr("Speech %1  ·  Music %2").arg(root.clock(p.speech_seconds)).arg(root.clock(p.music_seconds)) : ""
+                    visible: root.hasPresence
+                    text: root.hasPresence ? qsTr("Speech %1  ·  Music %2").arg(root.clock(root.presence.speechSeconds)).arg(root.clock(root.presence.musicSeconds)) : ""
                     color: Theme.c.audioSheetPanel.label
                     font.family: Theme.monoFontFamily
                     font.pixelSize: Theme.fontSizeXs
@@ -360,7 +356,7 @@ PanelFrame {
 
                 ThemedChip {
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: root.presence !== null
+                    visible: root.hasPresence
                     text: qsTr("Bands")
                     selected: root.showBands
                     onClicked: root.showBands = !root.showBands
@@ -376,7 +372,7 @@ PanelFrame {
 
             Rectangle {
                 id: bandStrip
-                visible: root.showBands && root.presence !== null
+                visible: root.showBands && root.hasPresence
                 width: parent.width
                 height: 18
                 radius: Theme.c.audioSheetPanel.statRadius
@@ -556,7 +552,7 @@ PanelFrame {
         title: root.busy ? qsTr("Analysing audio…")
                          : (root.result.ok === false ? qsTr("Couldn’t build the sheet.")
                                                      : qsTr("No sheet yet."))
-        hint: root.busy ? "" : (root.result.ok === false ? (root.result.detail ?? "")
+        hint: root.busy ? "" : (root.result.ok === false ? root.result.detail
                                                          : qsTr("Pick what to analyse and press Generate to see loudness, spectrogram and sound events laid out against your cuts."))
     }
 

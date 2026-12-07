@@ -13,6 +13,7 @@
 #include <functional>
 #include <memory>
 
+#include "core/base/Expected.h"
 #include "core/base/Time.h"
 
 namespace drift {
@@ -176,13 +177,12 @@ public:
 
     // `outputPath` is a filesystem path, or — on Android — the fully encoded content:// URI of a
     // document the save picker created (AndroidUri::filePath of what FileDialogs returned).
-    static bool run(const drift::Project &project, const ExportSettings &settings, const QString &outputPath,
-                    QString *errorOut, const ProgressFn &onProgress = {});
+    [[nodiscard]] static Expected<> run(const drift::Project &project, const ExportSettings &settings,
+                                        const QString &outputPath, const ProgressFn &onProgress = {});
 
     // Copies a finished export into the shared Movies (or Music) collection and returns the
     // MediaStore URI it now lives at, so the gallery and the share sheet can see it: a file left
-    // in app storage is reachable from neither. Empty with *errorOut set on failure, and always
-    // empty on desktop, where an export already lands wherever the user pointed it.
-    static QUrl publishToGallery(const QUrl &source, const QString &displayName,
-                                 QString *errorOut = nullptr);
+    // in app storage is reachable from neither. Always an empty url on desktop, where an export
+    // already lands wherever the user pointed it.
+    [[nodiscard]] static Expected<QUrl> publishToGallery(const QUrl &source, const QString &displayName);
 };

@@ -86,50 +86,34 @@ void AppController::finalizeGeneratedSubtitles(drift::TimeUs timelineStart,
 }
 
 
-QVariantList AppController::builtinStickers() const
+QList<drift::StickerView> AppController::builtinStickers() const
 {
-    QVariantList out;
-    for (const StickerEntry &entry : ::stickers()) {
-        out.append(QVariantMap{
-            {QStringLiteral("id"), entry.id},
-            {QStringLiteral("label"), entry.label},
-            {QStringLiteral("category"), entry.category},
-            {QStringLiteral("path"), entry.path},
-        });
-    }
+    QList<drift::StickerView> out;
+    for (const StickerEntry &entry : ::stickers())
+        out.append(drift::StickerView{entry.id, entry.label, entry.category, entry.path});
     return out;
 }
 
-QVariantList AppController::builtinStickerCategories() const
+QList<drift::StickerCategoryView> AppController::builtinStickerCategories() const
 {
-    QVariantList out;
-    for (const StickerCategory &category : ::stickerCategories()) {
-        out.append(QVariantMap{
-            {QStringLiteral("id"), category.id},
-            {QStringLiteral("label"), category.label},
-            {QStringLiteral("packId"), category.packId},
-            {QStringLiteral("custom"), category.custom},
-        });
-    }
+    QList<drift::StickerCategoryView> out;
+    for (const StickerCategory &category : ::stickerCategories())
+        out.append(drift::StickerCategoryView{category.id, category.label, category.packId, category.custom});
     return out;
 }
 
-QVariantList AppController::customStickerPacks() const
+QList<drift::StickerPackView> AppController::customStickerPacks() const
 {
-    QVariantList out;
+    QList<drift::StickerPackView> out;
     for (const StickerPack &pack : ::stickerPacks()) {
         if (!pack.custom)
             continue;
-        out.append(QVariantMap{
-            {QStringLiteral("id"), pack.id},
-            {QStringLiteral("name"), pack.name},
-            {QStringLiteral("count"), int(pack.stickers.size())},
-        });
+        out.append(drift::StickerPackView{pack.id, pack.name, int(pack.stickers.size())});
     }
     return out;
 }
 
-QVariantMap AppController::importStickerPack(const QUrl &url)
+drift::StickerPackImportView AppController::importStickerPack(const QUrl &url)
 {
     QString path = url.isLocalFile() ? url.toLocalFile() : url.toString();
 #ifdef Q_OS_ANDROID
@@ -169,17 +153,13 @@ QVariantMap AppController::importStickerPack(const QUrl &url)
     emit stickersChanged();
     setLastMessage(tr("Imported “%1” (%n sticker(s))", "", result.count).arg(result.name),
                    QStringLiteral("success"));
-    return {
-        {QStringLiteral("installed"), result.packId},
-        {QStringLiteral("count"), result.count},
-    };
+    return drift::StickerPackImportView{result.packId, result.count};
 }
 
 bool AppController::removeStickerPack(const QString &packId)
 {
-    QString error;
-    if (!removeUserStickerPack(packId, &error, userStickerPacksDir())) {
-        setLastMessage(error, QStringLiteral("error"));
+    if (const auto removed = removeUserStickerPack(packId, userStickerPacksDir()); !removed) {
+        setLastMessage(removed.error(), QStringLiteral("error"));
         return false;
     }
     reloadStickerCatalog();
@@ -189,49 +169,31 @@ bool AppController::removeStickerPack(const QString &packId)
     return true;
 }
 
-QVariantList AppController::builtinShapes() const
+QList<drift::ShapeView> AppController::builtinShapes() const
 {
-    QVariantList out;
+    QList<drift::ShapeView> out;
     for (const drift::ShapeCatalogEntry &entry : drift::shapeCatalog()) {
-        out.append(QVariantMap{
-            {QStringLiteral("id"), entry.id},
-            {QStringLiteral("label"), entry.label},
-            {QStringLiteral("category"), entry.category},
-            // Several ids share a kind, so the inspector matches a clip's stored kind on this.
-            {QStringLiteral("kind"), drift::shapeKindToString(entry.style.kind)},
-            {QStringLiteral("aspect"), entry.aspect},
-        });
+        // Several ids share a kind, so the inspector matches a clip's stored kind on this.
+        out.append(drift::ShapeView{entry.id, entry.label, entry.category,
+                                    drift::shapeKindToString(entry.style.kind), entry.aspect});
     }
     for (const drift::UserShape &shape : drift::UserShapeStore::instance().all()) {
-        out.append(QVariantMap{
-            {QStringLiteral("id"), shape.id},
-            {QStringLiteral("label"), shape.name},
-            {QStringLiteral("category"), QStringLiteral("mine")},
-            {QStringLiteral("kind"), drift::shapeKindToString(drift::ShapeKind::Path)},
-            {QStringLiteral("aspect"), shape.aspect},
-            {QStringLiteral("user"), true},
-            // image://shape/<thumbnail> is what a card loads; the revision keeps a deleted and
-            // re-saved shape of the same name from showing its predecessor's cached card.
-            {QStringLiteral("thumbnail"), QStringLiteral("%1?r=%2").arg(shape.id).arg(shape.revision)},
-        });
+        // image://shape/<thumbnail> is what a card loads; the revision keeps a deleted and
+        // re-saved shape of the same name from showing its predecessor's cached card.
+        out.append(drift::ShapeView{shape.id, shape.name, QStringLiteral("mine"),
+                                    drift::shapeKindToString(drift::ShapeKind::Path), shape.aspect,
+                                    true, QStringLiteral("%1?r=%2").arg(shape.id).arg(shape.revision)});
     }
     return out;
 }
 
-QVariantList AppController::builtinShapeCategories() const
+QList<drift::ShapeCategoryView> AppController::builtinShapeCategories() const
 {
-    QVariantList out;
-    for (const drift::ShapeCategory &category : drift::shapeCategories()) {
-        out.append(QVariantMap{
-            {QStringLiteral("id"), category.id},
-            {QStringLiteral("label"), category.label},
-        });
-    }
+    QList<drift::ShapeCategoryView> out;
+    for (const drift::ShapeCategory &category : drift::shapeCategories())
+        out.append(drift::ShapeCategoryView{category.id, category.label});
     // Always listed, even when empty: the Shapes tab shows its own empty state for it.
-    out.append(QVariantMap{
-        {QStringLiteral("id"), QStringLiteral("mine")},
-        {QStringLiteral("label"), tr("My shapes")},
-    });
+    out.append(drift::ShapeCategoryView{QStringLiteral("mine"), tr("My shapes")});
     return out;
 }
 
@@ -661,9 +623,8 @@ drift::Clip AppController::buildAdjustmentClip(const QString &effectId, drift::T
 
 void AppController::addAdjustmentClipWithEffect(const QString &effectId, int trackIndex, double atSeconds, double durationSeconds)
 {
-    QString why;
-    if (!effectId.isEmpty() && !effectFitsTrack(-1, effectId, &why)) {
-        setLastMessage(why, QStringLiteral("warning"));
+    if (const auto fits = effectId.isEmpty() ? Expected<>() : effectFitsTrack(-1, effectId); !fits) {
+        setLastMessage(fits.error(), QStringLiteral("warning"));
         return;
     }
     const drift::Project before = m_project;
@@ -932,11 +893,10 @@ void AppController::addStickerClip(const QString &stickerId, double atSeconds, i
 {
     QString path;
     QString label;
-    for (const QVariant &item : builtinStickers()) {
-        const QVariantMap sticker = item.toMap();
-        if (sticker.value(QStringLiteral("id")).toString() == stickerId) {
-            path = sticker.value(QStringLiteral("path")).toString();
-            label = sticker.value(QStringLiteral("label")).toString();
+    for (const drift::StickerView &sticker : builtinStickers()) {
+        if (sticker.id == stickerId) {
+            path = sticker.path;
+            label = sticker.label;
             break;
         }
     }
@@ -947,17 +907,11 @@ void AppController::addStickerClip(const QString &stickerId, double atSeconds, i
                         QStringLiteral("Sticker added"), trackIndex);
 }
 
-QVariantList AppController::emojiCatalog() const
+QList<drift::EmojiView> AppController::emojiCatalog() const
 {
-    QVariantList out;
-    for (const EmojiEntry &entry : ::emojiCatalog()) {
-        out.append(QVariantMap{
-            {QStringLiteral("emoji"), entry.emoji},
-            {QStringLiteral("name"), entry.name},
-            {QStringLiteral("group"), entry.group},
-            {QStringLiteral("keywords"), entry.keywords},
-        });
-    }
+    QList<drift::EmojiView> out;
+    for (const EmojiEntry &entry : ::emojiCatalog())
+        out.append(drift::EmojiView{entry.emoji, entry.name, entry.group, entry.keywords});
     return out;
 }
 
@@ -1066,10 +1020,9 @@ int clipIndexAtTime(const drift::Track &track, drift::TimeUs t)
 namespace drift::appdetail {
 
 
-QVariantMap rejectDrop(const QString &message)
+drift::AssetDropPlan rejectDrop(const QString &message)
 {
-    return {{QStringLiteral("accepted"), false}, {QStringLiteral("mode"), QStringLiteral("none")},
-            {QStringLiteral("message"), message}};
+    return {.mode = QStringLiteral("none"), .message = message};
 }
 
 } // namespace drift::appdetail
@@ -1126,8 +1079,8 @@ int AppController::transitionJunctionAt(int trackIndex, double seconds) const
     return best;
 }
 
-QVariantMap AppController::planAssetDrop(const QString &kind, const QString &payload, int trackIndex,
-                                         double seconds, int newTrackIndex) const
+drift::AssetDropPlan AppController::planAssetDrop(const QString &kind, const QString &payload, int trackIndex,
+                                                  double seconds, int newTrackIndex) const
 {
     const double at = qMax(0.0, seconds);
     const int trackCount = int(m_project.tracks().size());
@@ -1137,19 +1090,14 @@ QVariantMap AppController::planAssetDrop(const QString &kind, const QString &pay
         const double duration = drift::usToSeconds(*type == drift::ClipType::Text
                                                        ? drift::kTextClipDurationUs
                                                        : drift::imageClipDurationUs());
-        QVariantMap plan{{QStringLiteral("accepted"), true},
-                         {QStringLiteral("landingStart"), at},
-                         {QStringLiteral("landingDuration"), duration},
-                         {QStringLiteral("track"), -1},
-                         {QStringLiteral("newTrackIndex"), -1}};
+        drift::AssetDropPlan plan{.accepted = true, .landingStart = at, .landingDuration = duration};
         if (newTrackIndex >= 0 || !onTrack || !trackAcceptsDropKind(trackIndex, kind)) {
-            plan.insert(QStringLiteral("mode"), QStringLiteral("newTrack"));
-            plan.insert(QStringLiteral("newTrackIndex"),
-                        newTrackIndex >= 0 ? qMin(newTrackIndex, trackCount) : 0);
+            plan.mode = QStringLiteral("newTrack");
+            plan.newTrackIndex = newTrackIndex >= 0 ? qMin(newTrackIndex, trackCount) : 0;
             return plan;
         }
-        plan.insert(QStringLiteral("mode"), QStringLiteral("gap"));
-        plan.insert(QStringLiteral("track"), trackIndex);
+        plan.mode = QStringLiteral("gap");
+        plan.track = trackIndex;
         return plan;
     }
 
@@ -1161,8 +1109,7 @@ QVariantMap AppController::planAssetDrop(const QString &kind, const QString &pay
         const int left = transitionJunctionAt(trackIndex, at);
         if (left < 0)
             return rejectDrop(tr("Drop a transition where two clips meet."));
-        return {{QStringLiteral("accepted"), true}, {QStringLiteral("mode"), QStringLiteral("junction")},
-                {QStringLiteral("track"), trackIndex}, {QStringLiteral("clip"), left}};
+        return {.accepted = true, .mode = QStringLiteral("junction"), .track = trackIndex, .clip = left};
     }
 
     if (!isClipTargetedKind(kind))
@@ -1184,40 +1131,38 @@ QVariantMap AppController::planAssetDrop(const QString &kind, const QString &pay
                                   ? tr("Audio effects go on clips with sound.")
                                   : tr("That goes on a video, image, shape or text clip."));
         }
-        return {{QStringLiteral("accepted"), true}, {QStringLiteral("mode"), QStringLiteral("clip")},
-                {QStringLiteral("track"), trackIndex}, {QStringLiteral("clip"), clipIndex}};
+        return {.accepted = true, .mode = QStringLiteral("clip"), .track = trackIndex, .clip = clipIndex};
     }
 
     // Over empty track. An effect there becomes an adjustment layer over whatever is below it,
     // and a mask a mask lane — both only make sense over pictures.
     const bool pictureTrack = track.type == drift::TrackType::Video;
-    QString why;
-    if (pictureTrack && kind == QLatin1String("effect") && !effectFitsTrack(-1, payload, &why))
-        return rejectDrop(why);
+    if (pictureTrack && kind == QLatin1String("effect")) {
+        if (const auto fits = effectFitsTrack(-1, payload); !fits)
+            return rejectDrop(fits.error());
+    }
     if (pictureTrack && (kind == QLatin1String("effect") || kind == QLatin1String("effectStack")
                          || maskKind)) {
         const drift::TimeUs duration = kind == QLatin1String("maskMedia")
                                            ? m_masking->assetMaskDurationUs(payload.toInt())
                                            : drift::imageClipDurationUs();
-        return {{QStringLiteral("accepted"), true}, {QStringLiteral("mode"), QStringLiteral("gap")},
-                {QStringLiteral("track"), trackIndex},
-                {QStringLiteral("landingStart"), at},
-                {QStringLiteral("landingDuration"), drift::usToSeconds(duration)}};
+        return {.accepted = true, .mode = QStringLiteral("gap"), .track = trackIndex,
+                .landingStart = at, .landingDuration = drift::usToSeconds(duration)};
     }
     return rejectDrop(tr("Drop that onto a clip to apply it."));
 }
 
-QVariantMap AppController::dropAsset(const QString &kind, const QString &payload, const QString &label,
-                                     int trackIndex, double seconds, int newTrackIndex)
+drift::AssetDropPlan AppController::dropAsset(const QString &kind, const QString &payload, const QString &label,
+                                              int trackIndex, double seconds, int newTrackIndex)
 {
-    const QVariantMap plan = planAssetDrop(kind, payload, trackIndex, seconds, newTrackIndex);
+    const drift::AssetDropPlan plan = planAssetDrop(kind, payload, trackIndex, seconds, newTrackIndex);
     // A refusal's message is the caller's to show: it knows whether a toast fits.
-    if (!plan.value(QStringLiteral("accepted")).toBool())
+    if (!plan.accepted)
         return plan;
-    const QString mode = plan.value(QStringLiteral("mode")).toString();
-    const int track = plan.value(QStringLiteral("track")).toInt();
-    const int clip = plan.value(QStringLiteral("clip"), -1).toInt();
-    const double at = plan.value(QStringLiteral("landingStart"), qMax(0.0, seconds)).toDouble();
+    const QString &mode = plan.mode;
+    const int track = plan.track;
+    const int clip = plan.clip;
+    const double at = plan.landingStart;
 
     if (const std::optional<drift::ClipType> type = placeableClipType(kind)) {
         // A new track and the clip on it are one edit, so one undo takes both away.
@@ -1225,8 +1170,7 @@ QVariantMap AppController::dropAsset(const QString &kind, const QString &payload
         int target = track;
         if (newTrack) {
             m_mcpController->beginBatch();
-            target = drift::insertTrackAboveForClipType(
-                m_project, plan.value(QStringLiteral("newTrackIndex")).toInt(), *type);
+            target = drift::insertTrackAboveForClipType(m_project, plan.newTrackIndex, *type);
         }
         if (kind == QLatin1String("shape"))
             addShapeClipAt(payload, target, at);
@@ -1245,8 +1189,8 @@ QVariantMap AppController::dropAsset(const QString &kind, const QString &payload
 
     if (mode == QLatin1String("junction")) {
         QString transition = QStringLiteral("crossfade");
-        for (const QVariant &entry : transitionKindsForTrack(track)) {
-            if (entry.toMap().value(QStringLiteral("kind")).toString() == payload)
+        for (const TransitionKindView &entry : transitionKindsForTrack(track)) {
+            if (entry.kind == payload)
                 transition = payload;
         }
         addTransition(track, clip, transition, m_preferences->transitionDurationSeconds());
@@ -1308,12 +1252,12 @@ QVariantMap AppController::dropAsset(const QString &kind, const QString &payload
     return plan;
 }
 
-QVariantMap AppController::cameraStateAtPlayhead() const
+CameraState AppController::cameraStateAtPlayhead() const
 {
     return cameraStateAt(drift::usToSeconds(m_playheadUs));
 }
 
-QVariantMap AppController::cameraStateAt(double seconds, int trackIndex, int clipIndex) const
+CameraState AppController::cameraStateAt(double seconds, int trackIndex, int clipIndex) const
 {
     const QList<drift::Track> &tracks = m_project.tracks();
     const drift::TimeUs timeUs = drift::secondsToUs(seconds);
@@ -1337,31 +1281,31 @@ QVariantMap AppController::cameraStateAt(double seconds, int trackIndex, int cli
         }
     }
     if (!found)
-        return QVariantMap{{QStringLiteral("active"), false}};
+        return {};
     const QSizeF project(m_project.width(), m_project.height());
     const drift::SceneCamera3d camera = drift::sceneCameraFromClip(*found, timeUs, 1.0, project);
     const QVector3D eye = drift::sceneCameraEye(camera);
-    return QVariantMap{
-        {QStringLiteral("active"), true},
-        {QStringLiteral("track"), trackIndex},
-        {QStringLiteral("clip"), clipIndex},
-        {QStringLiteral("start"), drift::usToSeconds(found->timelineStart)},
-        {QStringLiteral("dur"), drift::usToSeconds(found->timelineDuration)},
-        {QStringLiteral("x"), camera.positionX},
-        {QStringLiteral("y"), camera.positionY},
-        {QStringLiteral("z"), camera.positionZ},
-        {QStringLiteral("rotationX"), camera.rotationX},
-        {QStringLiteral("rotationY"), camera.rotationY},
-        {QStringLiteral("rotation"), camera.rotationZ},
-        {QStringLiteral("aim"), camera.aimAtTarget},
-        {QStringLiteral("poiX"), camera.targetX},
-        {QStringLiteral("poiY"), camera.targetY},
-        {QStringLiteral("poiZ"), camera.targetZ},
-        {QStringLiteral("zoom"), camera.zoom},
-        {QStringLiteral("focalLength"), drift::focalLengthFromZoom(camera.zoom, project.height())},
-        {QStringLiteral("fov"), drift::fovFromZoom(camera.zoom, project.height())},
-        {QStringLiteral("eye"), QVariantList{eye.x(), eye.y(), eye.z()}},
-    };
+    CameraState state;
+    state.active = true;
+    state.track = trackIndex;
+    state.clip = clipIndex;
+    state.start = drift::usToSeconds(found->timelineStart);
+    state.dur = drift::usToSeconds(found->timelineDuration);
+    state.x = camera.positionX;
+    state.y = camera.positionY;
+    state.z = camera.positionZ;
+    state.rotationX = camera.rotationX;
+    state.rotationY = camera.rotationY;
+    state.rotation = camera.rotationZ;
+    state.aim = camera.aimAtTarget;
+    state.poiX = camera.targetX;
+    state.poiY = camera.targetY;
+    state.poiZ = camera.targetZ;
+    state.zoom = camera.zoom;
+    state.focalLength = drift::focalLengthFromZoom(camera.zoom, project.height());
+    state.fov = drift::fovFromZoom(camera.zoom, project.height());
+    state.eye = {double(eye.x()), double(eye.y()), double(eye.z())};
+    return state;
 }
 
 double AppController::cameraZoomFromFocalLength(double millimetres) const
@@ -1389,20 +1333,20 @@ void AppController::setCameraAimAtTarget(int trackIndex, int clipIndex, bool ena
 
 namespace {
 
-drift::SceneCamera3d cameraFromMoveState(const QVariantMap &state)
+drift::SceneCamera3d cameraFromMoveState(const CameraState &state)
 {
     drift::SceneCamera3d camera;
-    camera.positionX = state.value(QStringLiteral("x")).toDouble();
-    camera.positionY = state.value(QStringLiteral("y")).toDouble();
-    camera.positionZ = state.value(QStringLiteral("z")).toDouble();
-    camera.rotationX = state.value(QStringLiteral("rotationX")).toDouble();
-    camera.rotationY = state.value(QStringLiteral("rotationY")).toDouble();
-    camera.rotationZ = state.value(QStringLiteral("rotation")).toDouble();
-    camera.aimAtTarget = state.value(QStringLiteral("aim")).toBool();
-    camera.targetX = state.value(QStringLiteral("poiX")).toDouble();
-    camera.targetY = state.value(QStringLiteral("poiY")).toDouble();
-    camera.targetZ = state.value(QStringLiteral("poiZ")).toDouble();
-    camera.zoom = state.value(QStringLiteral("zoom")).toDouble();
+    camera.positionX = state.x;
+    camera.positionY = state.y;
+    camera.positionZ = state.z;
+    camera.rotationX = state.rotationX;
+    camera.rotationY = state.rotationY;
+    camera.rotationZ = state.rotation;
+    camera.aimAtTarget = state.aim;
+    camera.targetX = state.poiX;
+    camera.targetY = state.poiY;
+    camera.targetZ = state.poiZ;
+    camera.zoom = state.zoom;
     return camera;
 }
 
@@ -1440,16 +1384,16 @@ QStringList AppController::cameraMoveIds()
             QStringLiteral("orbit_left"),  QStringLiteral("orbit_right")};
 }
 
-QVariantList AppController::cameraMovePresets() const
+QList<CameraMovePreset> AppController::cameraMovePresets() const
 {
     const QStringList labels = {tr("Dolly in"),    tr("Dolly out"),   tr("Push in (zoom)"), tr("Pull out (zoom)"),
                                 tr("Pan left"),    tr("Pan right"),   tr("Tilt up"),        tr("Tilt down"),
                                 tr("Truck left"),  tr("Truck right"), tr("Crane up"),       tr("Crane down"),
                                 tr("Orbit left"),  tr("Orbit right")};
     const QStringList ids = cameraMoveIds();
-    QVariantList out;
+    QList<CameraMovePreset> out;
     for (int i = 0; i < ids.size(); ++i)
-        out.append(QVariantMap{{QStringLiteral("id"), ids.at(i)}, {QStringLiteral("label"), labels.at(i)}});
+        out.append({ids.at(i), labels.at(i)});
     return out;
 }
 
@@ -1457,7 +1401,7 @@ QVariantMap AppController::applyCameraMove(int track, int index, const QString &
                                            const QString &easing, bool hasAmount, double amountArg,
                                            bool hasCentre, const QVector3D &orbitCentre)
 {
-    const QVariantMap state = cameraStateAt(start, track, index);
+    const CameraState state = cameraStateAt(start, track, index);
     auto amountOr = [&](double fallback) { return hasAmount ? amountArg : fallback; };
 
     const drift::SceneCamera3d from = cameraFromMoveState(state);
@@ -1523,19 +1467,19 @@ bool AppController::addCameraMove(const QString &move)
 {
     if (!cameraMoveIds().contains(move))
         return false;
-    QVariantMap state;
+    CameraState state;
     if (isValidClipIndex(m_selectedTrack, m_selectedClip))
         state = cameraStateAt(drift::usToSeconds(m_playheadUs), m_selectedTrack, m_selectedClip);
-    if (!state.value(QStringLiteral("active")).toBool())
+    if (!state.active)
         state = cameraStateAt(drift::usToSeconds(m_playheadUs));
-    if (!state.value(QStringLiteral("active")).toBool()) {
+    if (!state.active) {
         setLastMessage(tr("Select a camera clip first"));
         return false;
     }
-    const int track = state.value(QStringLiteral("track")).toInt();
-    const int index = state.value(QStringLiteral("clip")).toInt();
-    const double clipStart = state.value(QStringLiteral("start")).toDouble();
-    const double clipEnd = clipStart + state.value(QStringLiteral("dur")).toDouble();
+    const int track = state.track;
+    const int index = state.clip;
+    const double clipStart = state.start;
+    const double clipEnd = clipStart + state.dur;
 
     double start = drift::usToSeconds(m_playheadUs);
     double end = start + 2.0;
@@ -1612,10 +1556,10 @@ bool AppController::shouldConfigureProjectForAsset(int assetIndex) const
         return false;
     if (!m_assetLibrary)
         return false;
-    const QVariantMap asset = m_assetLibrary->assetAt(assetIndex);
-    if (asset.isEmpty())
+    const drift::AssetView asset = m_assetLibrary->assetAt(assetIndex);
+    if (asset.id.isEmpty())
         return false;
-    const QString kind = asset.value(QStringLiteral("kind")).toString();
+    const QString kind = asset.kind;
     if (kind != QStringLiteral("video") && kind != QStringLiteral("image"))
         return false;
 
@@ -1642,45 +1586,43 @@ void AppController::setProjectLayoutChosen(bool chosen)
     emit projectLayoutChosenChanged();
 }
 
-QVariantMap AppController::suggestedProjectSetupForAsset(int assetIndex) const
+drift::AssetSetupSuggestion AppController::suggestedProjectSetupForAsset(int assetIndex) const
 {
-    QVariantMap out{
-        {QStringLiteral("width"), m_project.width()},
-        {QStringLiteral("height"), m_project.height()},
-        {QStringLiteral("fps"), m_project.fps()},
-        {QStringLiteral("aspect"), QStringLiteral("custom")},
-    };
+    drift::AssetSetupSuggestion out{.width = m_project.width(),
+                                    .height = m_project.height(),
+                                    .fps = m_project.fps(),
+                                    .aspect = QStringLiteral("custom")};
     if (!m_assetLibrary)
         return out;
 
-    const QVariantMap asset = m_assetLibrary->assetAt(assetIndex);
-    if (asset.isEmpty())
+    const drift::AssetView asset = m_assetLibrary->assetAt(assetIndex);
+    if (asset.id.isEmpty())
         return out;
 
-    int w = asset.value(QStringLiteral("width")).toInt();
-    int h = asset.value(QStringLiteral("height")).toInt();
-    const int rotation = asset.value(QStringLiteral("effectiveRotation")).toInt();
+    int w = asset.width;
+    int h = asset.height;
+    const int rotation = asset.effectiveRotation;
     if (rotation == 90 || rotation == 270)
         std::swap(w, h);
     if (w > 0 && h > 0) {
-        out.insert(QStringLiteral("width"), w);
-        out.insert(QStringLiteral("height"), h);
+        out.width = w;
+        out.height = h;
         const double ratio = static_cast<double>(w) / static_cast<double>(h);
         if (qAbs(ratio - 16.0 / 9.0) < 0.02)
-            out.insert(QStringLiteral("aspect"), QStringLiteral("16:9"));
+            out.aspect = QStringLiteral("16:9");
         else if (qAbs(ratio - 9.0 / 16.0) < 0.02)
-            out.insert(QStringLiteral("aspect"), QStringLiteral("9:16"));
+            out.aspect = QStringLiteral("9:16");
         else if (qAbs(ratio - 4.0 / 3.0) < 0.02)
-            out.insert(QStringLiteral("aspect"), QStringLiteral("4:3"));
+            out.aspect = QStringLiteral("4:3");
         else if (qAbs(ratio - 1.0) < 0.02)
-            out.insert(QStringLiteral("aspect"), QStringLiteral("1:1"));
+            out.aspect = QStringLiteral("1:1");
         else
-            out.insert(QStringLiteral("aspect"), QStringLiteral("source"));
+            out.aspect = QStringLiteral("source");
     }
-    const double fps = asset.value(QStringLiteral("fps")).toDouble();
+    const double fps = asset.fps;
     if (fps >= 1.0)
-        out.insert(QStringLiteral("fps"), qRound(fps));
-    out.insert(QStringLiteral("name"), asset.value(QStringLiteral("name")).toString());
-    out.insert(QStringLiteral("kind"), asset.value(QStringLiteral("kind")).toString());
+        out.fps = qRound(fps);
+    out.name = asset.name;
+    out.kind = asset.kind;
     return out;
 }

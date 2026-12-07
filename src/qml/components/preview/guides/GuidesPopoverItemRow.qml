@@ -9,7 +9,7 @@ Column {
     required property var items
     required property string setId
     required property bool editable
-    readonly property var item: items[index]
+    readonly property guideItem item: items[index]
 
     function set(key, value) {
         EditorState.setGuideItemProperty(row.setId, row.item.id, key, value)

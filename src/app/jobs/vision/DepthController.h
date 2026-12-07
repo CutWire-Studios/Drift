@@ -6,6 +6,26 @@
 
 class AppController;
 
+namespace drift {
+
+// The newest depth job for a clip. Every field is empty or zero when there is no such job.
+struct DepthJob
+{
+    Q_GADGET
+    Q_PROPERTY(bool active MEMBER active FINAL)
+    Q_PROPERTY(double progress MEMBER progress FINAL)
+    Q_PROPERTY(QString status MEMBER status FINAL)
+    Q_PROPERTY(QString error MEMBER error FINAL)
+public:
+    bool active = false;
+    double progress = 0.0;
+    QString status;
+    QString error;
+    bool operator==(const DepthJob &) const = default;
+};
+
+} // namespace drift
+
 // Depth estimation for a clip, reached from QML as EditorState.depth.
 class DepthController : public QObject
 {
@@ -22,7 +42,7 @@ public:
     Q_INVOKABLE void clear(int trackIndex, int clipIndex);
     Q_INVOKABLE bool available();
     // {active, progress, status, error} of the newest depth job for a clip; empty if there is none.
-    Q_INVOKABLE QVariantMap job(const QString &clipId) const;
+    Q_INVOKABLE drift::DepthJob job(const QString &clipId) const;
     // Normalised depth (0 far, 1 near) under a point of the clip's frame, given in 0..1 frame
     // coordinates, at a timeline time (negative: the playhead). -1 when the clip has no depth.
     Q_INVOKABLE double sampleAt(int trackIndex, int clipIndex, double nx, double ny,

@@ -91,46 +91,36 @@ std::shared_ptr<const drift::audiofx::IrData> loadPackageIr(const QString &packa
     return ir;
 }
 
-std::optional<AudioEffectEntry> loadManifest(const QString &packageDir, QString *errorOut)
+Expected<AudioEffectEntry> loadManifest(const QString &packageDir)
 {
     const QString jsonPath = QDir(packageDir).filePath(QStringLiteral("audio-effect.json"));
-    QString readError;
-    const QString jsonText = GpuPackageParse::readTextFile(jsonPath, &readError);
-    if (jsonText.isEmpty()) {
-        if (errorOut)
-            *errorOut = readError.isEmpty() ? QStringLiteral("empty audio-effect.json") : readError;
-        return std::nullopt;
-    }
+    const auto jsonRead = GpuPackageParse::readTextFile(jsonPath);
+    const QString jsonText = jsonRead.value_or(QString());
+    if (jsonText.isEmpty())
+        return std::unexpected(jsonRead ? QStringLiteral("empty audio-effect.json") : jsonRead.error());
 
     QJsonParseError parseError;
     const QJsonDocument doc = QJsonDocument::fromJson(jsonText.toUtf8(), &parseError);
     if (parseError.error != QJsonParseError::NoError || !doc.isObject()) {
-        if (errorOut)
-            *errorOut = QStringLiteral("invalid JSON: %1").arg(parseError.errorString());
-        return std::nullopt;
+        return std::unexpected(QStringLiteral("invalid JSON: %1").arg(parseError.errorString()));
     }
 
     const QJsonObject root = doc.object();
     const QString backend = root.value(QStringLiteral("backend")).toString();
     if (backend != QLatin1String("juce")) {
-        if (errorOut) {
-            if (backend.isEmpty())
-                *errorOut = QStringLiteral("audio-effect.json missing backend");
-            else if (backend == QLatin1String("avfilter"))
-                *errorOut = QStringLiteral(
-                    "backend 'avfilter' is no longer supported; audio effects are JUCE processors");
-            else
-                *errorOut = QStringLiteral("unsupported backend '%1'").arg(backend);
+        if (backend.isEmpty())
+            return std::unexpected(QStringLiteral("audio-effect.json missing backend"));
+        if (backend == QLatin1String("avfilter")) {
+            return std::unexpected(QStringLiteral(
+                "backend 'avfilter' is no longer supported; audio effects are JUCE processors"));
         }
-        return std::nullopt;
+        return std::unexpected(QStringLiteral("unsupported backend '%1'").arg(backend));
     }
 
     AudioEffectEntry entry;
     entry.id = root.value(QStringLiteral("id")).toString();
     if (entry.id.isEmpty()) {
-        if (errorOut)
-            *errorOut = QStringLiteral("audio-effect.json missing id");
-        return std::nullopt;
+        return std::unexpected(QStringLiteral("audio-effect.json missing id"));
     }
     entry.displayName = root.value(QStringLiteral("displayName")).toString();
     if (entry.displayName.isEmpty())
@@ -143,19 +133,15 @@ std::optional<AudioEffectEntry> loadManifest(const QString &packageDir, QString 
 
     entry.processorId = root.value(QStringLiteral("processor")).toString();
     if (entry.processorId.isEmpty()) {
-        if (errorOut)
-            *errorOut = QStringLiteral("audio-effect.json missing processor");
-        return std::nullopt;
+        return std::unexpected(QStringLiteral("audio-effect.json missing processor"));
     }
 
     // Parameters share the GPU effect param schema (identifier/displayName/min/max/default); reuse
     // the same parser so both catalogs accept identical JSON. GPU-specific rules are off here.
-    QString paramError;
-    if (!GpuPackageParse::parseParameters(root.value(QStringLiteral("parameters")).toArray(),
-                                          &entry.parameters, /*gpu=*/false, &paramError)) {
-        if (errorOut)
-            *errorOut = paramError;
-        return std::nullopt;
+    if (const auto params = GpuPackageParse::parseParameters(root.value(QStringLiteral("parameters")).toArray(),
+                                                             &entry.parameters, /*gpu=*/false);
+        !params) {
+        return std::unexpected(params.error());
     }
 
     std::vector<std::string> paramIds;
@@ -170,9 +156,7 @@ std::optional<AudioEffectEntry> loadManifest(const QString &packageDir, QString 
     if (entry.processorId == QLatin1String("graph")) {
         const QJsonValue graph = root.value(QStringLiteral("graph"));
         if (!graph.isObject()) {
-            if (errorOut)
-                *errorOut = QStringLiteral("processor 'graph' needs a \"graph\" object");
-            return std::nullopt;
+            return std::unexpected(QStringLiteral("processor 'graph' needs a \"graph\" object"));
         }
         const std::string json = QJsonDocument(graph.toObject()).toJson(QJsonDocument::Compact).toStdString();
         std::string graphError;
@@ -181,9 +165,7 @@ std::optional<AudioEffectEntry> loadManifest(const QString &packageDir, QString 
             [&packageDir](const std::string &path, std::string *error) { return loadPackageIr(packageDir, path, error); },
             &graphError);
         if (!entry.graph) {
-            if (errorOut)
-                *errorOut = QStringLiteral("graph: %1").arg(QString::fromStdString(graphError));
-            return std::nullopt;
+            return std::unexpected(QStringLiteral("graph: %1").arg(QString::fromStdString(graphError)));
         }
         // The manifest's prerollMs is a floor; the graph knows its own tails.
         entry.prerollMs = std::max(entry.prerollMs, entry.graph->prerollMs);
@@ -191,9 +173,7 @@ std::optional<AudioEffectEntry> loadManifest(const QString &packageDir, QString 
         entry.graph = drift::audiofx::classicGraph(entry.processorId.toStdString(), std::move(paramIds),
                                                    std::move(paramDefaults));
         if (!entry.graph) {
-            if (errorOut)
-                *errorOut = QStringLiteral("unknown processor '%1'").arg(entry.processorId);
-            return std::nullopt;
+            return std::unexpected(QStringLiteral("unknown processor '%1'").arg(entry.processorId));
         }
     }
 
@@ -233,11 +213,10 @@ QList<AudioEffectEntry> scanDirectories(const QStringList &rootDirs)
             if (!QFileInfo::exists(QDir(packageDir).filePath(QStringLiteral("audio-effect.json"))))
                 continue;
 
-            QString error;
-            const std::optional<AudioEffectEntry> entry = loadManifest(packageDir, &error);
+            const auto entry = loadManifest(packageDir);
             if (!entry) {
                 qWarning("AudioEffectCatalog: skip %s: %s", qPrintable(packageDir),
-                         qPrintable(error.isEmpty() ? QStringLiteral("invalid package") : error));
+                         qPrintable(entry.error().isEmpty() ? QStringLiteral("invalid package") : entry.error()));
                 continue;
             }
             // Higher-priority roots (installed addons, DRIFT_*_DIR) intentionally supersede the
@@ -272,9 +251,9 @@ QStringList defaultAudioEffectSearchPaths()
                                                   QStringLiteral("audio-effects"));
 }
 
-std::optional<AudioEffectEntry> loadAudioEffectPackage(const QString &packageDir, QString *errorOut)
+Expected<AudioEffectEntry> loadAudioEffectPackage(const QString &packageDir)
 {
-    return loadManifest(packageDir, errorOut);
+    return loadManifest(packageDir);
 }
 
 void reloadAudioEffectCatalog(const QStringList &packageRoots)

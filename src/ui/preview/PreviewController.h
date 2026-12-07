@@ -4,6 +4,7 @@
 #include "engine/render3d/scene/SceneCamera3d.h"
 
 #include "core/base/Time.h"
+#include "ui/preview/PreviewBox.h"
 
 #include <QHash>
 #include <QMatrix4x4>
@@ -37,75 +38,75 @@ class PreviewController : public QObject
     Q_OBJECT
 
     // The cameras, models and 3D layers under the playhead, for the 3D Outliner.
-    Q_PROPERTY(Outliner3dModel *outliner READ outliner CONSTANT)
+    Q_PROPERTY(Outliner3dModel *outliner READ outliner CONSTANT FINAL)
 
     // Whether a 3D viewport is showing. The panel sets it while it is visible; MCP can ask for it.
-    Q_PROPERTY(bool viewport3dOpen READ viewport3dOpen WRITE setViewport3dOpen NOTIFY viewport3dOpenChanged)
+    Q_PROPERTY(bool viewport3dOpen READ viewport3dOpen WRITE setViewport3dOpen NOTIFY viewport3dOpenChanged FINAL)
     // In the editor viewport: looking through the scene camera rather than from the free viewpoint.
-    Q_PROPERTY(bool lookThrough READ lookThrough NOTIFY viewChanged)
+    Q_PROPERTY(bool lookThrough READ lookThrough NOTIFY viewChanged FINAL)
     // In the editor viewport: Blender-style fly navigation owns the pointer and the keyboard.
-    Q_PROPERTY(bool flying READ flying WRITE setFlying NOTIFY flyingChanged)
+    Q_PROPERTY(bool flying READ flying WRITE setFlying NOTIFY flyingChanged FINAL)
     // Bumped whenever the 3D viewpoint moves, so overlays drawn through it re-read their geometry.
-    Q_PROPERTY(int viewRevision READ viewRevision NOTIFY viewChanged)
+    Q_PROPERTY(int viewRevision READ viewRevision NOTIFY viewChanged FINAL)
     // The 3D gizmo on a clip that is a 3D layer: which tool ("move", "rotate", "scale") and which axes
     // its handles follow: "world" (the scene's), "local" (the object's own) or "view" (the screen's).
     // Scale always follows the object's own edges whatever this says.
-    Q_PROPERTY(QString gizmoTool READ gizmoTool WRITE setGizmoTool NOTIFY gizmoChanged)
-    Q_PROPERTY(QString gizmoOrientation READ gizmoOrientation WRITE setGizmoOrientation NOTIFY gizmoChanged)
+    Q_PROPERTY(QString gizmoTool READ gizmoTool WRITE setGizmoTool NOTIFY gizmoChanged FINAL)
+    Q_PROPERTY(QString gizmoOrientation READ gizmoOrientation WRITE setGizmoOrientation NOTIFY gizmoChanged FINAL)
     // Editor viewport projection and lens: orthographic (Numpad 5) and the vertical field of view in
     // degrees, 10 to 120 (the default is 32).
-    Q_PROPERTY(bool orthographic READ orthographic WRITE setOrthographic NOTIFY viewChanged)
-    Q_PROPERTY(double editorFov READ editorFov WRITE setEditorFov NOTIFY viewChanged)
+    Q_PROPERTY(bool orthographic READ orthographic WRITE setOrthographic NOTIFY viewChanged FINAL)
+    Q_PROPERTY(double editorFov READ editorFov WRITE setEditorFov NOTIFY viewChanged FINAL)
     // The editor viewport's floor grid (its spacing in px, 0 for automatic) and the gizmo's snap steps:
     // moves by translateSnap px, turns by rotationSnap degrees and scales by scaleSnap (0 for no step).
     // A drag is free unless Ctrl is held (or the phone's Snap chip is on).
-    Q_PROPERTY(bool showGrid READ showGrid WRITE setShowGrid NOTIFY viewChanged)
-    Q_PROPERTY(double gridSize READ gridSize WRITE setGridSize NOTIFY viewChanged)
-    Q_PROPERTY(double translateSnap READ translateSnap WRITE setTranslateSnap NOTIFY gizmoChanged)
-    Q_PROPERTY(double rotationSnap READ rotationSnap WRITE setRotationSnap NOTIFY gizmoChanged)
-    Q_PROPERTY(double scaleSnap READ scaleSnap WRITE setScaleSnap NOTIFY gizmoChanged)
+    Q_PROPERTY(bool showGrid READ showGrid WRITE setShowGrid NOTIFY viewChanged FINAL)
+    Q_PROPERTY(double gridSize READ gridSize WRITE setGridSize NOTIFY viewChanged FINAL)
+    Q_PROPERTY(double translateSnap READ translateSnap WRITE setTranslateSnap NOTIFY gizmoChanged FINAL)
+    Q_PROPERTY(double rotationSnap READ rotationSnap WRITE setRotationSnap NOTIFY gizmoChanged FINAL)
+    Q_PROPERTY(double scaleSnap READ scaleSnap WRITE setScaleSnap NOTIFY gizmoChanged FINAL)
     // Navigation: "blender" (middle-drag orbits, Shift pans, Ctrl dollies) or "maya" (Alt with the
     // left, middle or right button orbits, pans or dollies); the wheel zooms toward the pointer in both.
-    Q_PROPERTY(QString navigationScheme READ navigationScheme WRITE setNavigationScheme NOTIFY navigationChanged)
+    Q_PROPERTY(QString navigationScheme READ navigationScheme WRITE setNavigationScheme NOTIFY navigationChanged FINAL)
     // Fly mode look: "mouse" (locked pointer, raw mouse deltas) or "steer" (the view turns toward
     // the pointer's offset from the centre, for touchpads).
-    Q_PROPERTY(QString flyLook READ flyLook WRITE setFlyLook NOTIFY navigationChanged)
+    Q_PROPERTY(QString flyLook READ flyLook WRITE setFlyLook NOTIFY navigationChanged FINAL)
     // Arms recording: the next play records the scene camera's flight (looking through it), or else
     // the selected clip's stick-driven position, scale and rotation, as keys at the playhead.
-    Q_PROPERTY(bool recordArmed READ recordArmed WRITE setRecordArmed NOTIFY recordingChanged)
-    Q_PROPERTY(bool recording READ recording NOTIFY recordingChanged)
+    Q_PROPERTY(bool recordArmed READ recordArmed WRITE setRecordArmed NOTIFY recordingChanged FINAL)
+    Q_PROPERTY(bool recording READ recording NOTIFY recordingChanged FINAL)
     // 0..1: how far a finished recording is thinned; 0 keeps every frame's key.
-    Q_PROPERTY(double recordSmoothing READ recordSmoothing WRITE setRecordSmoothing NOTIFY recordingChanged)
+    Q_PROPERTY(double recordSmoothing READ recordSmoothing WRITE setRecordSmoothing NOTIFY recordingChanged FINAL)
     // Orbit about the selection's centre when something is selected, else about the view's target.
-    Q_PROPERTY(bool orbitAroundSelection READ orbitAroundSelection WRITE setOrbitAroundSelection NOTIFY navigationChanged)
+    Q_PROPERTY(bool orbitAroundSelection READ orbitAroundSelection WRITE setOrbitAroundSelection NOTIFY navigationChanged FINAL)
     // While looking through the scene camera, orbit/pan/dolly move the camera clip rather than
     // dropping out of look-through.
-    Q_PROPERTY(bool lockCameraToView READ lockCameraToView WRITE setLockCameraToView NOTIFY navigationChanged)
-    Q_PROPERTY(bool guidesEnabled READ guidesEnabled WRITE setGuidesEnabled NOTIFY guidesEnabledChanged)
+    Q_PROPERTY(bool lockCameraToView READ lockCameraToView WRITE setLockCameraToView NOTIFY navigationChanged FINAL)
+    Q_PROPERTY(bool guidesEnabled READ guidesEnabled WRITE setGuidesEnabled NOTIFY guidesEnabledChanged FINAL)
     // Library set whose guides are being dragged on the preview; empty when not editing.
-    Q_PROPERTY(QString guideEditSetId READ guideEditSetId WRITE setGuideEditSetId NOTIFY guideEditSetIdChanged)
-    Q_PROPERTY(bool canvasCropMode READ canvasCropMode WRITE setCanvasCropMode NOTIFY canvasCropModeChanged)
+    Q_PROPERTY(QString guideEditSetId READ guideEditSetId WRITE setGuideEditSetId NOTIFY guideEditSetIdChanged FINAL)
+    Q_PROPERTY(bool canvasCropMode READ canvasCropMode WRITE setCanvasCropMode NOTIFY canvasCropModeChanged FINAL)
     // Phone crop page: the selected clip's source frame is edited on the preview. Exclusive with canvasCropMode.
-    Q_PROPERTY(bool clipCropMode READ clipCropMode WRITE setClipCropMode NOTIFY clipCropModeChanged)
+    Q_PROPERTY(bool clipCropMode READ clipCropMode WRITE setClipCropMode NOTIFY clipCropModeChanged FINAL)
     // Pen/path editing of a custom shape: "" (off), "edit" (the selected Path shape clip's outline) or
     // "draw" (a new path, no clip yet). Exclusive with the other modes; "edit" ends when the selection
     // stops being a Path shape clip.
-    Q_PROPERTY(QString shapePathMode READ shapePathMode WRITE setShapePathMode NOTIFY shapePathModeChanged)
-    Q_PROPERTY(QString maskViewMode READ maskViewMode WRITE setMaskViewMode NOTIFY maskViewModeChanged)
+    Q_PROPERTY(QString shapePathMode READ shapePathMode WRITE setShapePathMode NOTIFY shapePathModeChanged FINAL)
+    Q_PROPERTY(QString maskViewMode READ maskViewMode WRITE setMaskViewMode NOTIFY maskViewModeChanged FINAL)
     // The masking workspace's drawing tool: "" (none), "rect", "ellipse", "polygon", "brush", "ai"
     // or "tracker". Session state, like the rest of this class.
-    Q_PROPERTY(QString maskingTool READ maskingTool WRITE setMaskingTool NOTIFY maskingToolChanged)
-    Q_PROPERTY(bool maskEditMode READ maskEditMode WRITE setMaskEditMode NOTIFY maskEditModeChanged)
+    Q_PROPERTY(QString maskingTool READ maskingTool WRITE setMaskingTool NOTIFY maskingToolChanged FINAL)
+    Q_PROPERTY(bool maskEditMode READ maskEditMode WRITE setMaskEditMode NOTIFY maskEditModeChanged FINAL)
     // Whether the preview should be showing mask handles right now. Selecting a mask clip is
     // itself a request to edit it, so the toggle is only needed to keep the handles up while some
     // *other* clip is selected.
-    Q_PROPERTY(bool maskEditActive READ maskEditActive NOTIFY maskEditActiveChanged)
+    Q_PROPERTY(bool maskEditActive READ maskEditActive NOTIFY maskEditActiveChanged FINAL)
     // The one tool that owns the preview's pointer: "crop", "clipCrop", "shapePath", "guideEdit", "maskDraw", "maskBrush",
     // "maskAi", "tracker", "mask" or "transform", in that order of precedence. The masking tools
     // and the mask editor are 2D tools, so the editor viewport falls through to "transform".
-    Q_PROPERTY(QString activeTool READ activeTool NOTIFY activeToolChanged)
+    Q_PROPERTY(QString activeTool READ activeTool NOTIFY activeToolChanged FINAL)
     // Grips are drawn only while the picture holds still and there is a canvas to put them on.
-    Q_PROPERTY(bool handlesVisible READ handlesVisible NOTIFY handlesVisibleChanged)
+    Q_PROPERTY(bool handlesVisible READ handlesVisible NOTIFY handlesVisibleChanged FINAL)
 
 public:
     explicit PreviewController(AppController &app, QObject *parent = nullptr);
@@ -216,24 +217,24 @@ public:
     Q_INVOKABLE void notifyResized(int viewport);
     // For the corner axis widget: [{axis: "x"|"y"|"z", x, y, depth}] — each world axis's direction
     // on screen (y down) and how far it points toward the viewer, as unit-ish values.
-    Q_INVOKABLE QVariantList axes() const;
+    Q_INVOKABLE QList<drift::PreviewViewAxis> axes() const;
     // In the editor viewport, selects the camera clip when (canvasX, canvasY) is on its drawn body, within
     // `tolerance` canvas px of its eye. False when it is not there.
     Q_INVOKABLE bool pickCamera(double canvasX, double canvasY, double tolerance);
     // In the editor viewport, the scene camera as a gizmo box (kind "camera"): a point at the eye
     // turned as the camera is, which gizmoGeometry/Pick/applyGizmoDrag move and turn. Empty for the
-    // Camera viewport.
-    Q_INVOKABLE QVariantMap cameraBox(int viewport) const;
+    // Camera viewport (kind then empty).
+    Q_INVOKABLE drift::PreviewBox cameraBox(int viewport) const;
     // True while a camera clip covers the playhead: the grips have to be drawn through the camera
     // rather than straight onto the canvas.
     Q_INVOKABLE bool cameraActive() const;
     // Whether any camera clip exists in the project, at any time: with one the scene has one eye.
     Q_INVOKABLE bool projectHasCamera() const;
     // The selected 3D layer's anchor point at the playhead: {localX/Y/Z} in its own frame, {worldX/Y/Z}
-    // through the transform layers over it. Empty when it is not under the playhead.
-    Q_INVOKABLE QVariantMap selectionPositions() const;
+    // through the transform layers over it. Not valid when it is not under the playhead.
+    Q_INVOKABLE drift::PreviewSelectionPositions selectionPositions() const;
     // Every camera clip, in track order: {track, clip, name, start (s), active (under the playhead)}.
-    Q_INVOKABLE QVariantList sceneCameras() const;
+    Q_INVOKABLE QList<drift::SceneCameraEntry> sceneCameras() const;
     // Puts a camera clip back at rest: no pan, dolly or turn, so it frames the canvas head on again.
     // The lens is kept. Without indexes, the camera covering the playhead. One undo step; false
     // when there is no such camera.
@@ -242,109 +243,108 @@ public:
     // The 3D gizmo for a clipsAtPlayhead box (or a live pose of the same shape), in overlay px at
     // `scale` overlay px per canvas px. `size` enlarges the handles for touch. Every call below
     // that takes `viewport` measures through that viewport's view (0 camera, 1 editor).
-    // Geometry: {valid, origin:{x,y}, handles:[{id, kind, alpha, front:[[{x,y}…]…], back:[…], head:[…]}]}.
-    Q_INVOKABLE QVariantMap gizmoGeometry(const QVariantMap &box, double scale, double size, int viewport = 0) const;
-    Q_INVOKABLE QString gizmoPick(const QVariantMap &box, double scale, double size, double x,
+    Q_INVOKABLE drift::GizmoGeometryView gizmoGeometry(const drift::PreviewBox &box, double scale, double size, int viewport = 0) const;
+    Q_INVOKABLE QString gizmoPick(const drift::PreviewBox &box, double scale, double size, double x,
                                   double y, double tolerance, int viewport = 0) const;
     // Drags `handle` from press to now (overlay px) starting at `start`, writes the result to the
     // clip the way the other preview setters do, and returns the new pose in the box's shape, plus
     // amount and amount2 (see DragResult) for a readout.
-    // `options`: snap (bool, steps by the snap settings), axis
-    // ("x", "y" or "z" to constrain), plane (bool, with axis: the plane without it), orientation
-    // ("world", "local" or "view", replacing the gizmo's for the lock), typed (a number that
-    // replaces the pointer: units, degrees or a factor).
-    Q_INVOKABLE QVariantMap applyGizmoDrag(const QVariantMap &start, const QString &handle,
-                                           double pressX, double pressY, double nowX, double nowY,
-                                           const QVariantMap &options, double scale, int viewport = 0);
-    // The guide lines of an axis or plane lock in `options` (as applyGizmoDrag): [{axis ("x"…), x1, y1, x2, y2}] in
-    // overlay px, from the origin to one handle-length along each locked axis.
-    Q_INVOKABLE QVariantList gizmoLockGuides(const QVariantMap &box, double scale, const QVariantMap &options,
-                                             int viewport = 0) const;
+    Q_INVOKABLE drift::PreviewBox applyGizmoDrag(const drift::PreviewBox &start, const QString &handle,
+                                                 double pressX, double pressY, double nowX, double nowY,
+                                                 const drift::GizmoDragOptions &options, double scale,
+                                                 int viewport = 0);
+    // The guide lines of an axis or plane lock in `options` (as applyGizmoDrag), in overlay px, from
+    // the origin to one handle-length along each locked axis.
+    Q_INVOKABLE QList<drift::GizmoLockGuide> gizmoLockGuides(const drift::PreviewBox &box, double scale,
+                                                             const drift::GizmoDragOptions &options,
+                                                             int viewport = 0) const;
     // The 3D gizmo's frame for several 3D layers: a box (kind "group") at the centroid of their
-    // centres in world space, unturned. Empty when none of the boxes can take part.
-    Q_INVOKABLE QVariantMap groupGizmoPivot(const QVariantList &boxes, int viewport = 0) const;
+    // centres in world space, unturned. Kind empty when none of the boxes can take part.
+    Q_INVOKABLE drift::PreviewBox groupGizmoPivot(const QList<drift::PreviewBox> &boxes, int viewport = 0) const;
     // applyGizmoDrag for the frame from groupGizmoPivot: the drag moves, turns or scales the
     // members as one body about the pivot, each from its box at the grab (startBoxes), and the
     // frame's new pose is returned. Scale handles all grow the group uniformly.
-    Q_INVOKABLE QVariantMap applyGroupGizmoDrag(const QVariantMap &pivot, const QVariantList &startBoxes,
-                                                const QString &handle, double pressX, double pressY,
-                                                double nowX, double nowY, const QVariantMap &options, double scale, int viewport = 0);
+    Q_INVOKABLE drift::PreviewBox applyGroupGizmoDrag(const drift::PreviewBox &pivot,
+                                                      const QList<drift::PreviewBox> &startBoxes,
+                                                      const QString &handle, double pressX, double pressY,
+                                                      double nowX, double nowY,
+                                                      const drift::GizmoDragOptions &options, double scale,
+                                                      int viewport = 0);
     // For a clipsAtPlayhead box with a 3D pose: the QtQuick transform of an item laid out at
     // (x, y, w, h) * scale in overlay px, placing its content where the clip renders.
-    Q_INVOKABLE QMatrix4x4 clipPoseMatrix(const QVariantMap &box, double x, double y, double w,
+    Q_INVOKABLE QMatrix4x4 clipPoseMatrix(const drift::PreviewBox &box, double x, double y, double w,
                                           double h, double rotation, double scaleX,
                                           double scaleY, int viewport = 0) const;
 
     // A body drag of a clipsAtPlayhead box from press to now (canvas px), through its pose,
     // parents and the camera, so the grabbed point stays under the pointer. With `snap`, the
     // projected edges and centre pull to the canvas edges, centre lines and visible guides within
-    // `tolerance` canvas px. Returns {valid, x, y, guideX, guideY} with the box's new rect origin;
-    // guides are canvas px, -1 when not engaged. `options` adds {x:[…], y:[…]} target lines (canvas
-    // px; other clips' edges and centres) and {lock:"x"|"y"} to keep the pull off the locked axis.
-    // A rotated box snaps by the bounds of its projected corners.
-    Q_INVOKABLE QVariantMap snapMove(const QVariantMap &box, double pressX, double pressY,
-                                     double nowX, double nowY, double tolerance, bool snap,
-                                     int viewport = 0, const QVariantMap &options = {}) const;
+    // `tolerance` canvas px, and to the target lines in `options`. A rotated box snaps by the bounds
+    // of its projected corners.
+    Q_INVOKABLE drift::PreviewSnapMove snapMove(const drift::PreviewBox &box, double pressX, double pressY,
+                                                double nowX, double nowY, double tolerance, bool snap,
+                                                int viewport = 0,
+                                                const drift::PreviewSnapOptions &options = {}) const;
     // A resize of the box (its rect as it stood at the grab) to `width` x `height`, with the moving
     // edges along `dxSign`/`dySign` (-1 left/top, +1 right/bottom, 0 fixed). `centrePivot` says the
-    // rect grows about its centre rather than the opposite edge. Returns {width, height, guideX,
-    // guideY, distX, distY}: each axis snapped on its own, with how far it was pulled (-1 if not).
-    // `options` adds {x:[…], y:[…]} target lines as for snapMove.
-    Q_INVOKABLE QVariantMap snapResize(const QVariantMap &box, double width, double height,
-                                       int dxSign, int dySign, bool centrePivot,
-                                       double tolerance, int viewport = 0,
-                                       const QVariantMap &options = {}) const;
+    // rect grows about its centre rather than the opposite edge. Each axis snaps on its own; the
+    // target lines in `options` join in as for snapMove.
+    Q_INVOKABLE drift::PreviewSnapResize snapResize(const drift::PreviewBox &box, double width, double height,
+                                                    int dxSign, int dySign, bool centrePivot,
+                                                    double tolerance, int viewport = 0,
+                                                    const drift::PreviewSnapOptions &options = {}) const;
     // Moves several clips as one body from where they stood at the grab (clipsAtPlayhead boxes), all
     // in canvas px: each clip's centre goes to pivot + R(rotationDeg) * S(scaleX, scaleY) * (centre -
     // pivot) + (dx, dy), its size follows the scale and its angle the rotation. Written through the
     // single-clip preview setters, so keyframing and blocked-transform notices behave the same.
-    Q_INVOKABLE void applyGroupTransform(const QVariantList &startBoxes, double pivotX, double pivotY,
+    Q_INVOKABLE void applyGroupTransform(const QList<drift::PreviewBox> &startBoxes, double pivotX, double pivotY,
                                          double scaleX, double scaleY, double rotationDeg, double dx,
                                          double dy);
-    Q_INVOKABLE QVariantList clipsAtPlayhead(int viewport = 0) const;
-    // Topmost visible clip under a canvas point at the playhead, rotation-aware; empty if none.
-    Q_INVOKABLE QVariantMap clipAtCanvasPoint(double canvasX, double canvasY, int viewport = 0) const;
+    Q_INVOKABLE QList<drift::PreviewBox> clipsAtPlayhead(int viewport = 0) const;
+    // Topmost visible clip under a canvas point at the playhead, rotation-aware; track -1 if none.
+    Q_INVOKABLE drift::PreviewBox clipAtCanvasPoint(double canvasX, double canvasY, int viewport = 0) const;
     // Canvas px ↔ the box's own (child) canvas px, through its parent.
-    Q_INVOKABLE QPointF mapToClipSpace(const QVariantMap &box, double x, double y) const;
-    Q_INVOKABLE QPointF mapFromClipSpace(const QVariantMap &box, double x, double y) const;
+    Q_INVOKABLE QPointF mapToClipSpace(const drift::PreviewBox &box, double x, double y) const;
+    Q_INVOKABLE QPointF mapFromClipSpace(const drift::PreviewBox &box, double x, double y) const;
     // The parent as an overlay-px to overlay-px matrix at `scale` overlay px per canvas px.
-    Q_INVOKABLE QMatrix4x4 parentOverlayMatrix(const QVariantMap &box, double scale) const;
+    Q_INVOKABLE QMatrix4x4 parentOverlayMatrix(const drift::PreviewBox &box, double scale) const;
 
     // Asset drops on the preview, the counterpart of AppController's planAssetDrop/dropAsset:
     // plan only says what a drop would do, drop does exactly that.
-    Q_INVOKABLE QVariantMap planDrop(const QString &kind, const QString &payload, double canvasX,
-                                     double canvasY) const;
-    Q_INVOKABLE QVariantMap dropAsset(const QString &kind, const QString &payload,
-                                      const QString &label, double canvasX, double canvasY);
+    Q_INVOKABLE drift::PreviewDropPlan planDrop(const QString &kind, const QString &payload, double canvasX,
+                                                double canvasY) const;
+    Q_INVOKABLE drift::PreviewDropPlan dropAsset(const QString &kind, const QString &payload,
+                                                 const QString &label, double canvasX, double canvasY);
 
     // Everything the mask editor needs, resolved in one call so QML cannot get the three lookups
     // out of step: the host clip's rect at the playhead, and the mask layers on that track
-    // covering it. Empty when the selection names no maskable track.
-    Q_INVOKABLE QVariantMap maskEditorState() const;
+    // covering it. frame.hasFrame is false when the selection names no maskable track.
+    Q_INVOKABLE drift::MaskEditorState maskEditorState() const;
     // The frame the masking overlays place against: the selection's mask target, with `inside`
     // telling whether that target is under the playhead (hasFrame follows it).
-    Q_INVOKABLE QVariantMap maskingFrame() const;
+    Q_INVOKABLE drift::PreviewBox maskingFrame() const;
     // maskingFrame for a given media clip rather than the selection: the frame trackers work in when
-    // an adjustment layer is selected. Empty (hasFrame false) for an invalid clip.
-    Q_INVOKABLE QVariantMap trackerFrameOf(int trackIndex, int clipIndex) const;
+    // an adjustment layer is selected. hasFrame false for an invalid clip.
+    Q_INVOKABLE drift::PreviewBox trackerFrameOf(int trackIndex, int clipIndex) const;
     // What the depth handles need, as one snapshot: the selected media clip's frame on the canvas
     // and every enabled depth effect with a handle (relight, depth of field) on its stack, with
-    // parameters resolved at the playhead. Empty when there is nothing to show.
-    Q_INVOKABLE QVariantMap depthEffectEditorState() const;
+    // parameters resolved at the playhead, as one handle per light or focus point. frame.hasFrame
+    // is false when there is nothing to show.
+    Q_INVOKABLE drift::DepthEditorState depthEffectEditorState() const;
 
     // The selected clip's lights as the 3D view stands them, in canvas px: a model clip's own
-    // lights, or 3D Relight's over a clip's relief. One {effect, light, prefix, x, y, z, zMin, zMax,
-    // spot, aimX, aimY, color} per enabled light: `effect` is the Relight's index on the stack (-1
+    // lights, or 3D Relight's over a clip's relief. One entry per enabled light: `effect` is the
+    // Relight's index on the stack (-1
     // for a model's lights), `prefix` the keyframe key its parameters sit under ("fx.2.light1_",
     // "model3d.light1_"), and z the light's own near/far parameter within [zMin, zMax]. Empty
     // outside the editor viewport or when the clip has nothing to light.
-    Q_INVOKABLE QVariantList depthLights3d() const;
+    Q_INVOKABLE QList<drift::DepthLight3dView> depthLights3d() const;
     // A light dragged to canvas (x, y), kept at the distance from the view it was at, as the
-    // light's {x, y, z} parameters. Empty when the light cannot be found.
-    Q_INVOKABLE QVariantMap moveDepthLight3d(int effectIndex, int light, double canvasX, double canvasY) const;
+    // light's {x, y, z} parameters. Not valid when the light cannot be found.
+    Q_INVOKABLE drift::DepthLight3dMove moveDepthLight3d(int effectIndex, int light, double canvasX, double canvasY) const;
     // Where a spot aimed at canvas (x, y) points, as its {aimX, aimY}: on the relief under the
-    // pointer, or for a model on the plane through its centre. Empty when the pointer is off it.
-    Q_INVOKABLE QVariantMap aimDepthLight3d(int effectIndex, double canvasX, double canvasY) const;
+    // pointer, or for a model on the plane through its centre. Not valid when the pointer is off it.
+    Q_INVOKABLE drift::DepthLight3dAim aimDepthLight3d(int effectIndex, double canvasX, double canvasY) const;
 
     // The viewpoint every preview overlay is drawn through, world -> homogeneous canvas px at
     // project scale: the free view for the editor viewport, else the scene camera when one covers
@@ -379,12 +379,12 @@ private:
     drift::SceneCamera3d sceneCamera(bool *active = nullptr) const;
     QSizeF projectSize() const;
     // A clipsAtPlayhead box as the snapping maths needs it, in canvas px.
-    drift::snap::PlacedClip placedClip(const QVariantMap &box, int viewport) const;
+    drift::snap::PlacedClip placedClip(const drift::PreviewBox &box, int viewport) const;
     // The viewpoint the gizmo is drawn and solved from: the scene camera when one covers the
     // playhead, otherwise none (each clip's own eye).
     drift::gizmo::View gizmoView(int viewport) const;
     // A clip's frame at the playhead: rect, rotation and pose with keyframes evaluated, and its parent transform.
-    QVariantMap clipFrameMap(int trackIndex, int clipIndex) const;
+    drift::PreviewBox clipFrame(int trackIndex, int clipIndex) const;
     // The selected clip's relief in 3D mode, as the compositor lays it out. False when there is none.
     struct SelectedRelief;
     bool selectedRelief(SelectedRelief *out, int viewport = kEditorViewport) const;

@@ -32,10 +32,10 @@ private slots:
         center.upsert(make(QStringLiteral("b"), QStringLiteral("queued")));
         center.upsert(make(QStringLiteral("b"), QStringLiteral("downloading")));
         QCOMPARE(started.size(), 2);
-        const QVariantList jobs = center.jobs();
+        const QList<DownloadJob> jobs = center.jobs();
         QCOMPARE(jobs.size(), 2);
-        QCOMPARE(jobs.at(0).toMap().value(QStringLiteral("id")).toString(), QStringLiteral("b"));
-        QCOMPARE(jobs.at(1).toMap().value(QStringLiteral("id")).toString(), QStringLiteral("a"));
+        QCOMPARE(jobs.at(0).id, QStringLiteral("b"));
+        QCOMPARE(jobs.at(1).id, QStringLiteral("a"));
         QCOMPARE(center.activeCount(), 2);
     }
 
@@ -68,15 +68,15 @@ private slots:
         job.bytesTotal = 10'000'000;
         job.bytesReceived = 1000;
         center.upsert(job);
-        QCOMPARE(center.jobMap(QStringLiteral("a")).value(QStringLiteral("speed")).toDouble(), 0.0);
+        QCOMPARE(center.jobView(QStringLiteral("a")).speed, 0.0);
         QTest::qWait(450);
         job.bytesReceived = 1000 + 450'000;
         center.upsert(job);
-        const double speed = center.jobMap(QStringLiteral("a")).value(QStringLiteral("speed")).toDouble();
+        const double speed = center.jobView(QStringLiteral("a")).speed;
         QVERIFY2(speed > 400'000 && speed < 1'200'000, qPrintable(QString::number(speed)));
         job.status = QStringLiteral("done");
         center.upsert(job);
-        QCOMPARE(center.jobMap(QStringLiteral("a")).value(QStringLiteral("speed")).toDouble(), 0.0);
+        QCOMPARE(center.jobView(QStringLiteral("a")).speed, 0.0);
     }
 
     void clearFinishedKeepsRunning()

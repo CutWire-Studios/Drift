@@ -6,10 +6,17 @@
 
 namespace {
 
-constexpr int FirstRole = Qt::UserRole + 1;
-
-const QList<QByteArray> kKeys = {"id",        "name",     "kind",    "solve",       "minConfidence",
-                                 "pointCount", "referenceSeconds", "targets", "sampleRange"};
+enum Role {
+    IdRole = Qt::UserRole + 1,
+    NameRole,
+    KindRole,
+    SolveRole,
+    MinConfidenceRole,
+    PointCountRole,
+    ReferenceSecondsRole,
+    TargetsRole,
+    SampleRangeRole,
+};
 
 } // namespace
 
@@ -26,29 +33,55 @@ int TrackerListModel::rowCount(const QModelIndex &parent) const
 
 QHash<int, QByteArray> TrackerListModel::roleNames() const
 {
-    QHash<int, QByteArray> names;
-    for (int i = 0; i < kKeys.size(); ++i)
-        names.insert(FirstRole + i, kKeys.at(i));
-    return names;
+    return {{IdRole, "id"},
+            {NameRole, "name"},
+            {KindRole, "kind"},
+            {SolveRole, "solve"},
+            {MinConfidenceRole, "minConfidence"},
+            {PointCountRole, "pointCount"},
+            {ReferenceSecondsRole, "referenceSeconds"},
+            {TargetsRole, "targets"},
+            {SampleRangeRole, "sampleRange"}};
 }
 
 QVariant TrackerListModel::data(const QModelIndex &index, int role) const
 {
-    const int k = role - FirstRole;
-    if (!index.isValid() || index.row() < 0 || index.row() >= m_rows.size() || k < 0 || k >= kKeys.size())
+    if (!index.isValid() || index.row() < 0 || index.row() >= m_rows.size())
         return {};
-    return m_rows.at(index.row()).value(QString::fromLatin1(kKeys.at(k)));
+    const drift::TrackerInfo &row = m_rows.at(index.row());
+    switch (role) {
+    case IdRole:
+        return row.id;
+    case NameRole:
+        return row.name;
+    case KindRole:
+        return row.kind;
+    case SolveRole:
+        return row.solve;
+    case MinConfidenceRole:
+        return row.minConfidence;
+    case PointCountRole:
+        return row.pointCount;
+    case ReferenceSecondsRole:
+        return row.referenceSeconds;
+    case TargetsRole:
+        return QVariant::fromValue(row.targets);
+    case SampleRangeRole:
+        return QVariant::fromValue(row.sampleRange);
+    default:
+        return {};
+    }
 }
 
-QVariantMap TrackerListModel::rowAt(int row) const
+drift::TrackerInfo TrackerListModel::rowAt(int row) const
 {
-    return row >= 0 && row < m_rows.size() ? m_rows.at(row) : QVariantMap{};
+    return row >= 0 && row < m_rows.size() ? m_rows.at(row) : drift::TrackerInfo{};
 }
 
 int TrackerListModel::rowOf(const QString &id) const
 {
     for (int i = 0; i < m_rows.size(); ++i) {
-        if (m_rows.at(i).value(QStringLiteral("id")).toString() == id)
+        if (m_rows.at(i).id == id)
             return i;
     }
     return -1;
@@ -67,15 +100,12 @@ void TrackerListModel::refresh(int trackIndex, int clipIndex)
     m_track = trackIndex;
     m_clip = clipIndex;
 
-    QList<QVariantMap> next;
-    if (trackIndex >= 0 && clipIndex >= 0) {
-        for (const QVariant &v : m_owner->trackers(trackIndex, clipIndex))
-            next.append(v.toMap());
-    }
+    const QList<drift::TrackerInfo> next =
+        trackIndex >= 0 && clipIndex >= 0 ? m_owner->trackers(trackIndex, clipIndex) : QList<drift::TrackerInfo>{};
 
     bool sameIds = next.size() == m_rows.size();
     for (int i = 0; sameIds && i < next.size(); ++i)
-        sameIds = next.at(i).value(QStringLiteral("id")) == m_rows.at(i).value(QStringLiteral("id"));
+        sameIds = next.at(i).id == m_rows.at(i).id;
 
     const int before = int(m_rows.size());
     if (!sameIds) {
@@ -94,20 +124,20 @@ void TrackerListModel::refresh(int trackIndex, int clipIndex)
         emit countChanged();
 
     if (rowOf(m_selectedId) < 0)
-        setSelectedId(m_rows.isEmpty() ? QString() : m_rows.first().value(QStringLiteral("id")).toString());
+        setSelectedId(m_rows.isEmpty() ? QString() : m_rows.first().id);
 }
 
-QVariantList TrackerListModel::candidates(const QString &trackerId) const
+QList<drift::TrackerCandidate> TrackerListModel::candidates(const QString &trackerId) const
 {
     const int row = rowOf(trackerId);
     if (row < 0)
         return {};
     QSet<QString> driven;
-    for (const QVariant &t : m_rows.at(row).value(QStringLiteral("targets")).toList())
-        driven.insert(t.toMap().value(QStringLiteral("clipId")).toString());
-    QVariantList out;
-    for (const QVariant &c : m_owner->targetCandidates(m_track, m_clip)) {
-        if (!driven.contains(c.toMap().value(QStringLiteral("clipId")).toString()))
+    for (const drift::TrackerTargetView &t : m_rows.at(row).targets)
+        driven.insert(t.clipId);
+    QList<drift::TrackerCandidate> out;
+    for (const drift::TrackerCandidate &c : m_owner->targetCandidates(m_track, m_clip)) {
+        if (!driven.contains(c.clipId))
             out.append(c);
     }
     return out;
@@ -116,7 +146,7 @@ QVariantList TrackerListModel::candidates(const QString &trackerId) const
 double TrackerListModel::patternPercent(const QString &trackerId, double timelineSeconds) const
 {
     const int row = rowOf(trackerId);
-    if (row < 0 || m_rows.at(row).value(QStringLiteral("kind")).toString() != QLatin1String("point"))
+    if (row < 0 || m_rows.at(row).kind != QLatin1String("point"))
         return 0.0;
     const TrackingController::FrameView frame = m_owner->frameView(m_track, m_clip, trackerId, timelineSeconds);
     return frame.points.isEmpty() ? 0.0 : frame.points.first().patternW * 100.0;

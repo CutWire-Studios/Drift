@@ -39,7 +39,7 @@ ScrollStrip {
         Repeater {
             model: inspector.animCategories
             delegate: ThemedChip {
-                required property var modelData
+                required property textAnimationCategoryView modelData
                 required property int index
                 anchors.verticalCenter: parent.verticalCenter
                 text: modelData.label

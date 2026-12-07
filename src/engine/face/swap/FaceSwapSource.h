@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/base/Expected.h"
+
 #include <QImage>
 #include <QString>
 
@@ -29,7 +31,7 @@ QImage loadFaceSwapPhoto(const QString &path);
 // Multi-face photos keep every face the detector found, largest first, and the renderer uses the
 // first. There is deliberately no "which face in the photo" control: cropping the photo is a
 // clearer way to say it, and one more index parameter next to faceIndex invites confusing the two.
-bool ingestFaceSwapSource(const QString &photoPath, QString *errorOut);
+[[nodiscard]] Expected<> ingestFaceSwapSource(const QString &photoPath);
 
 // True when this photo already has usable landmarks cached, so the app layer can skip a re-ingest.
 // Touches no models and constructs no session.

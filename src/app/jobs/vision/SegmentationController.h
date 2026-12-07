@@ -16,6 +16,24 @@
 class AppController;
 class EditorStateTest;
 
+namespace drift {
+
+// One prompt point, normalized to the clip frame. include: true keeps what it is on, false carves it out.
+struct SegmentPoint
+{
+    Q_GADGET
+    Q_PROPERTY(double x MEMBER x FINAL)
+    Q_PROPERTY(double y MEMBER y FINAL)
+    Q_PROPERTY(bool include MEMBER include FINAL)
+public:
+    double x = 0.0;
+    double y = 0.0;
+    bool include = true;
+    bool operator==(const SegmentPoint &) const = default;
+};
+
+} // namespace drift
+
 // Cutout pipeline and the interactive prompting session, reached from QML as EditorState.segmentation.
 // The session encodes one reference frame off the GUI thread; point edits after that only re-run
 // the cheap decoder. segmentClip() is the non-interactive path (MCP and the masks tab).
@@ -23,28 +41,28 @@ class SegmentationController : public QObject
 {
     Q_OBJECT
 
-    Q_PROPERTY(bool running READ running NOTIFY runningChanged)
-    Q_PROPERTY(double progress READ progress NOTIFY progressChanged)
-    Q_PROPERTY(QString status READ status NOTIFY statusChanged)
-    Q_PROPERTY(bool sessionActive READ sessionActive NOTIFY sessionChanged)
-    Q_PROPERTY(bool forTemplate READ forTemplate NOTIFY sessionChanged)
-    Q_PROPERTY(bool encoding READ encoding NOTIFY sessionChanged)
+    Q_PROPERTY(bool running READ running NOTIFY runningChanged FINAL)
+    Q_PROPERTY(double progress READ progress NOTIFY progressChanged FINAL)
+    Q_PROPERTY(QString status READ status NOTIFY statusChanged FINAL)
+    Q_PROPERTY(bool sessionActive READ sessionActive NOTIFY sessionChanged FINAL)
+    Q_PROPERTY(bool forTemplate READ forTemplate NOTIFY sessionChanged FINAL)
+    Q_PROPERTY(bool encoding READ encoding NOTIFY sessionChanged FINAL)
     // The session clip is an image: one frame, so the cutout applies to the whole clip.
-    Q_PROPERTY(bool sessionStill READ sessionStill NOTIFY sessionChanged)
-    Q_PROPERTY(int revision READ revision NOTIFY sessionChanged)
-    Q_PROPERTY(QVariantList points READ points NOTIFY sessionChanged)
-    Q_PROPERTY(QString backend READ backend NOTIFY sessionChanged)
-    Q_PROPERTY(bool backendUsesPoints READ backendUsesPoints NOTIFY sessionChanged)
-    Q_PROPERTY(QSize frameSize READ frameSize NOTIFY sessionChanged)
+    Q_PROPERTY(bool sessionStill READ sessionStill NOTIFY sessionChanged FINAL)
+    Q_PROPERTY(int revision READ revision NOTIFY sessionChanged FINAL)
+    Q_PROPERTY(QList<drift::SegmentPoint> points READ points NOTIFY sessionChanged FINAL)
+    Q_PROPERTY(QString backend READ backend NOTIFY sessionChanged FINAL)
+    Q_PROPERTY(bool backendUsesPoints READ backendUsesPoints NOTIFY sessionChanged FINAL)
+    Q_PROPERTY(QSize frameSize READ frameSize NOTIFY sessionChanged FINAL)
     // image://segment URL of the live single-frame mask at the session frame, empty when there is
     // none. The revision in it changes on every update so QML reloads.
-    Q_PROPERTY(QString previewMaskUrl READ previewMaskUrl NOTIFY previewMaskChanged)
-    // Prompt points as [{x, y, include}], normalized to the clip frame.
-    Q_PROPERTY(QVariantList sessionPoints READ sessionPoints NOTIFY sessionPointsChanged)
+    Q_PROPERTY(QString previewMaskUrl READ previewMaskUrl NOTIFY previewMaskChanged FINAL)
+    // Prompt points, normalized to the clip frame.
+    Q_PROPERTY(QList<drift::SegmentPoint> sessionPoints READ sessionPoints NOTIFY sessionPointsChanged FINAL)
     // Timeline seconds of the frame the prompt belongs to.
-    Q_PROPERTY(double sessionFrameSeconds READ sessionFrameSeconds NOTIFY sessionFrameChanged)
+    Q_PROPERTY(double sessionFrameSeconds READ sessionFrameSeconds NOTIFY sessionFrameChanged FINAL)
     // A frame encode or single-frame mask inference is running.
-    Q_PROPERTY(bool previewBusy READ previewBusy NOTIFY previewBusyChanged)
+    Q_PROPERTY(bool previewBusy READ previewBusy NOTIFY previewBusyChanged FINAL)
 
 public:
     explicit SegmentationController(AppController *app, QObject *parent = nullptr);
@@ -57,12 +75,12 @@ public:
     bool encoding() const { return m_segEncoding; }
     bool sessionStill() const { return m_segStill; }
     int revision() const { return m_segRevision; }
-    QVariantList points() const { return m_segPoints; }
+    QList<drift::SegmentPoint> points() const { return m_segPoints; }
     QString backend() const { return m_segBackend; }
     bool backendUsesPoints() const { return m_segBackend == QLatin1String("sam2"); }
     QSize frameSize() const { return m_segFrame.size(); }
     QString previewMaskUrl() const;
-    QVariantList sessionPoints() const { return m_segPoints; }
+    QList<drift::SegmentPoint> sessionPoints() const { return m_segPoints; }
     double sessionFrameSeconds() const { return m_segSeconds; }
     bool previewBusy() const { return m_segEncoding || m_segSeedRunning; }
 
@@ -72,9 +90,9 @@ public:
     // Installed RVM model variants, best first: "mobilenetv3", "resnet50".
     Q_INVOKABLE QStringList rvmQualities();
     Q_INVOKABLE void setBackend(const QString &backend, const QString &quality = {});
-    // points: [{x, y, include}] with x/y normalized to the source frame.
+    // points: x/y normalized to the source frame.
     // outputMode: "clips" (foreground + background on two new tracks) or "mask" (in place).
-    Q_INVOKABLE void segmentClip(int trackIndex, int clipIndex, const QVariantList &points,
+    Q_INVOKABLE void segmentClip(int trackIndex, int clipIndex, const QList<drift::SegmentPoint> &points,
                                  const QString &outputMode, const QString &backend = {},
                                  const QString &quality = {});
     Q_INVOKABLE void cancel();
@@ -136,7 +154,7 @@ private:
     void setPreviewMask(const QImage &mask);
     void setSeedRunning(bool running);
     // promptSourceUs < 0 prompts the clip's first frame.
-    void startCutout(int trackIndex, int clipIndex, const QVariantList &points,
+    void startCutout(int trackIndex, int clipIndex, const QList<drift::SegmentPoint> &points,
                      drift::TimeUs promptSourceUs, const QString &direction,
                      const QString &outputMode, const QString &backend, const QString &quality,
                      const QString &targetAdjustmentId);
@@ -178,5 +196,5 @@ private:
     drift::Sam2Embedding m_segEmbedding;
     QString m_segBackend = QStringLiteral("sam2");
     QString m_segQuality;
-    QVariantList m_segPoints;
+    QList<drift::SegmentPoint> m_segPoints;
 };

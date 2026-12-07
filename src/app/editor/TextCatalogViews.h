@@ -1,0 +1,345 @@
+#pragma once
+
+#include <QtCore/qobjectdefs.h>
+
+#include <QList>
+#include <QString>
+#include <QStringList>
+#include <QVariant>
+#include <QVariantList>
+#include <QVariantMap>
+
+#include "app/qmldata/KeyValueEntry.h"
+
+// Catalog rows the text and title producers hand to QML and MCP. MCP writes them with
+// drift::mcp::gadgetToVariant; the conditional keys the old maps left out (unit, group, the
+// scalar range, enum values) are dropped by the MCP handlers, not here.
+
+namespace drift {
+
+struct TextParamSpecView
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+    Q_PROPERTY(QString type MEMBER type FINAL)
+    Q_PROPERTY(QString unit MEMBER unit FINAL)
+    Q_PROPERTY(QString group MEMBER group FINAL)
+    Q_PROPERTY(QVariant defaultValue MEMBER defaultValue FINAL)
+    Q_PROPERTY(double min MEMBER min FINAL)
+    Q_PROPERTY(double max MEMBER max FINAL)
+    Q_PROPERTY(double step MEMBER step FINAL)
+    Q_PROPERTY(QStringList values MEMBER values FINAL)
+public:
+    QString id;
+    QString label;
+    QString type;
+    QString unit;
+    QString group;
+    QVariant defaultValue;
+    double min = 0.0;
+    double max = 1.0;
+    double step = 0.0;
+    QStringList values;
+    bool operator==(const TextParamSpecView &) const = default;
+};
+
+struct TextLookView
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+    Q_PROPERTY(QList<drift::TextParamSpecView> params MEMBER params FINAL)
+public:
+    QString id;
+    QString label;
+    QList<TextParamSpecView> params;
+    bool operator==(const TextLookView &) const = default;
+};
+
+struct TextEffectView
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+    Q_PROPERTY(QList<drift::TextParamSpecView> params MEMBER params FINAL)
+public:
+    QString id;
+    QString label;
+    QList<TextParamSpecView> params;
+    bool operator==(const TextEffectView &) const = default;
+};
+
+struct TextGradientStopView
+{
+    Q_GADGET
+    Q_PROPERTY(double pos MEMBER pos FINAL)
+    Q_PROPERTY(QString color MEMBER color FINAL)
+public:
+    double pos = 0.0;
+    QString color;
+    bool operator==(const TextGradientStopView &) const = default;
+};
+
+struct TextGradientPresetView
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+    Q_PROPERTY(QString kind MEMBER kind FINAL)
+    Q_PROPERTY(double angle MEMBER angle FINAL)
+    Q_PROPERTY(QList<drift::TextGradientStopView> stops MEMBER stops FINAL)
+public:
+    QString id;
+    QString label;
+    QString kind;
+    double angle = 0.0;
+    QList<TextGradientStopView> stops;
+    bool operator==(const TextGradientPresetView &) const = default;
+};
+
+struct TitleTemplateFieldView
+{
+    Q_GADGET
+    Q_PROPERTY(QString key MEMBER key FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+    Q_PROPERTY(QString text MEMBER text FINAL)
+public:
+    QString key;
+    QString label;
+    QString text;
+    bool operator==(const TitleTemplateFieldView &) const = default;
+};
+
+struct TitleTemplateView
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+    Q_PROPERTY(QString category MEMBER category FINAL)
+    Q_PROPERTY(double duration MEMBER duration FINAL)
+    Q_PROPERTY(QList<drift::TitleTemplateFieldView> fields MEMBER fields FINAL)
+    Q_PROPERTY(QVariantList elements MEMBER elements FINAL)
+    Q_PROPERTY(bool user MEMBER user FINAL)
+    Q_PROPERTY(QString hash MEMBER hash FINAL)
+public:
+    QString id;
+    QString label;
+    QString category;
+    double duration = 0.0;
+    QList<TitleTemplateFieldView> fields;
+    QVariantList elements;
+    // A template the user saved, as opposed to a built-in one; `hash` is its content hash.
+    bool user = false;
+    QString hash;
+    bool operator==(const TitleTemplateView &) const = default;
+};
+
+struct ClipAnimationKindView
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+    Q_PROPERTY(QString category MEMBER category FINAL)
+    Q_PROPERTY(QStringList directions MEMBER directions FINAL)
+    Q_PROPERTY(bool package MEMBER package FINAL)
+public:
+    QString id;
+    QString label;
+    QString category;
+    QStringList directions;
+    bool package = false;
+    bool operator==(const ClipAnimationKindView &) const = default;
+};
+
+struct FontCategoryView
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+public:
+    QString id;
+    QString label;
+    bool operator==(const FontCategoryView &) const = default;
+};
+
+struct FontFamilyView
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString family MEMBER family FINAL)
+    Q_PROPERTY(QString qtFamily MEMBER qtFamily FINAL)
+    Q_PROPERTY(QString category MEMBER category FINAL)
+    Q_PROPERTY(QString categoryLabel MEMBER categoryLabel FINAL)
+    Q_PROPERTY(QList<int> weights MEMBER weights FINAL)
+    Q_PROPERTY(bool hasItalic MEMBER hasItalic FINAL)
+    Q_PROPERTY(QVariantMap variableWeight MEMBER variableWeight FINAL)
+public:
+    QString id;
+    QString family;
+    QString qtFamily;
+    QString category;
+    QString categoryLabel;
+    QList<int> weights;
+    bool hasItalic = false;
+    // {min, max, default} of a variable-weight family; empty for a static one.
+    QVariantMap variableWeight;
+    bool operator==(const FontFamilyView &) const = default;
+};
+
+// Start and end are seconds relative to the clip, the units the subtitle editor and MCP use.
+struct SubtitleCueView
+{
+    Q_GADGET
+    Q_PROPERTY(double start MEMBER start FINAL)
+    Q_PROPERTY(double end MEMBER end FINAL)
+    Q_PROPERTY(QString text MEMBER text FINAL)
+    Q_PROPERTY(QString source MEMBER source FINAL)
+    Q_PROPERTY(QVariantList words MEMBER words FINAL)
+    Q_PROPERTY(QString styleId MEMBER styleId FINAL)
+    Q_PROPERTY(QVariantMap styleOverride MEMBER styleOverride FINAL)
+public:
+    double start = 0.0;
+    double end = 0.0;
+    QString text;
+    QString source;
+    // Per-word timing as cueWordsToVariants writes it; empty for a cue with no word timing.
+    QVariantList words;
+    // The caption style pack the cue switches to ("" = the clip's own) and the partial TextStyle
+    // JSON laid over it.
+    QString styleId;
+    QVariantMap styleOverride;
+    bool operator==(const SubtitleCueView &) const = default;
+};
+
+struct InlineWordView
+{
+    Q_GADGET
+    Q_PROPERTY(int start MEMBER start FINAL)
+    Q_PROPERTY(int end MEMBER end FINAL)
+public:
+    int start = 0;
+    int end = 0;
+    bool operator==(const InlineWordView &) const = default;
+};
+
+// A text animation preset of the gallery. `flags` are the preset's switches by name (MCP writes
+// them as an object); the four *Locked fields repeat the ones the slot controls read, false when
+// unset, and MCP leaves them out. MCP writes `slotNames` as "slots", a name moc and Qt's keyword
+// macros keep from being a property.
+struct TextAnimationPresetView
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+    Q_PROPERTY(QString category MEMBER category FINAL)
+    Q_PROPERTY(QString sampleText MEMBER sampleText FINAL)
+    Q_PROPERTY(QStringList slotNames MEMBER slotNames FINAL)
+    Q_PROPERTY(int order MEMBER order FINAL)
+    Q_PROPERTY(bool builtIn MEMBER builtIn FINAL)
+    Q_PROPERTY(QList<drift::TextParamSpecView> params MEMBER params FINAL)
+    Q_PROPERTY(QList<drift::KeyValueEntry> flags MEMBER flags FINAL)
+    Q_PROPERTY(QStringList report MEMBER report FINAL)
+    Q_PROPERTY(bool durationLocked MEMBER durationLocked FINAL)
+    Q_PROPERTY(bool unitLocked MEMBER unitLocked FINAL)
+    Q_PROPERTY(bool orderLocked MEMBER orderLocked FINAL)
+    Q_PROPERTY(bool easeLocked MEMBER easeLocked FINAL)
+    Q_PROPERTY(bool staggerLocked MEMBER staggerLocked FINAL)
+    Q_PROPERTY(bool shader MEMBER shader FINAL)
+    Q_PROPERTY(bool glyphAware MEMBER glyphAware FINAL)
+    Q_PROPERTY(QString description MEMBER description FINAL)
+public:
+    QString id;
+    QString label;
+    QString category;
+    QString sampleText;
+    QStringList slotNames;
+    int order = 100;
+    bool builtIn = true;
+    QList<TextParamSpecView> params;
+    QList<KeyValueEntry> flags;
+    QStringList report;
+    bool durationLocked = false;
+    bool unitLocked = false;
+    bool orderLocked = false;
+    bool easeLocked = false;
+    bool staggerLocked = false;
+    // A GLSL animation package rather than a built-in or imported preset; `glyphAware` when it
+    // reads the glyph index.
+    bool shader = false;
+    bool glyphAware = false;
+    QString description;
+    bool operator==(const TextAnimationPresetView &) const = default;
+};
+
+struct TextAnimationCategoryView
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+public:
+    QString id;
+    QString label;
+    bool operator==(const TextAnimationCategoryView &) const = default;
+};
+
+// importTextAnimationPreset's outcome: the new preset's id and what the import could not carry
+// over, or `error` when `ok` is false.
+struct TextAnimationImportView
+{
+    Q_GADGET
+    Q_PROPERTY(bool ok MEMBER ok FINAL)
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QStringList unsupported MEMBER unsupported FINAL)
+    Q_PROPERTY(QString error MEMBER error FINAL)
+public:
+    bool ok = false;
+    QString id;
+    QStringList unsupported;
+    QString error;
+    bool operator==(const TextAnimationImportView &) const = default;
+};
+
+struct TextScriptPresetView
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+    Q_PROPERTY(QString script MEMBER script FINAL)
+public:
+    QString id;
+    QString label;
+    QString script;
+    bool operator==(const TextScriptPresetView &) const = default;
+};
+
+// A text clip's script, the text it gives at the playhead (or the clip start when the playhead is
+// outside the clip) and its error. `valid` is false for a clip that is not a text clip.
+struct TextScriptStatusView
+{
+    Q_GADGET
+    Q_PROPERTY(bool valid MEMBER valid FINAL)
+    Q_PROPERTY(QString script MEMBER script FINAL)
+    Q_PROPERTY(QString text MEMBER text FINAL)
+    Q_PROPERTY(QString error MEMBER error FINAL)
+public:
+    bool valid = false;
+    QString script;
+    QString text;
+    QString error;
+    bool operator==(const TextScriptStatusView &) const = default;
+};
+
+// A caption language: an empty `code` is auto-detect.
+struct WhisperLanguageView
+{
+    Q_GADGET
+    Q_PROPERTY(QString code MEMBER code FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+public:
+    QString code;
+    QString label;
+    bool operator==(const WhisperLanguageView &) const = default;
+};
+
+} // namespace drift

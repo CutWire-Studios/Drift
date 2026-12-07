@@ -1,6 +1,7 @@
 #include "engine/encode/bake/BakeReader.h"
 
 #include "engine/encode/bake/BakeFile.h"
+#include "engine/media/FfmpegPtr.h"
 
 #include <QFile>
 
@@ -16,23 +17,16 @@ namespace drift {
 namespace {
 constexpr size_t kCachedFrames = 8;
 
-struct CodecDeleter
+AvFramePtr toNv12(const AVFrame *src)
 {
-    void operator()(AVCodecContext *c) const { avcodec_free_context(&c); }
-};
-
-AVFrame *toNv12(const AVFrame *src)
-{
-    AVFrame *out = av_frame_alloc();
+    AvFramePtr out(av_frame_alloc());
     if (!out)
         return nullptr;
     out->format = AV_PIX_FMT_NV12;
     out->width = src->width;
     out->height = src->height;
-    if (av_frame_get_buffer(out, 0) < 0) {
-        av_frame_free(&out);
+    if (av_frame_get_buffer(out.get(), 0) < 0)
         return nullptr;
-    }
     for (int y = 0; y < src->height; ++y)
         std::memcpy(out->data[0] + y * out->linesize[0], src->data[0] + y * src->linesize[0], size_t(src->width));
     const int cw = (src->width + 1) / 2;
@@ -62,7 +56,7 @@ struct BakeReaderPool::Stream
     quint64 epoch = ~quint64(0);
     QString path;
 
-    std::unique_ptr<AVCodecContext, CodecDeleter> codec;
+    AvCodecContextPtr codec;
     QByteArray extradata;
 
     bool positioned = false;
@@ -96,7 +90,7 @@ bool BakeReaderPool::Stream::openCodec(const Bake &bake)
     const AVCodec *h264 = avcodec_find_decoder(AV_CODEC_ID_H264);
     if (!h264)
         return false;
-    std::unique_ptr<AVCodecContext, CodecDeleter> ctx(avcodec_alloc_context3(h264));
+    AvCodecContextPtr ctx(avcodec_alloc_context3(h264));
     if (!ctx)
         return false;
     ctx->extradata = static_cast<uint8_t *>(av_mallocz(size_t(bake.extradata.size()) + AV_INPUT_BUFFER_PADDING_SIZE));
@@ -137,11 +131,9 @@ bool BakeReaderPool::Stream::loadGop(const BakeGop &gop)
 PreviewVideoFrame BakeReaderPool::Stream::decodeTo(const BakeGop &gop, int target)
 {
     PreviewVideoFrame result;
-    AVPacket *pkt = av_packet_alloc();
-    AVFrame *frame = av_frame_alloc();
+    AvPacketPtr pkt(av_packet_alloc());
+    AvFramePtr frame(av_frame_alloc());
     if (!pkt || !frame) {
-        av_packet_free(&pkt);
-        av_frame_free(&frame);
         positioned = false;
         return result;
     }
@@ -153,7 +145,7 @@ PreviewVideoFrame BakeReaderPool::Stream::decodeTo(const BakeGop &gop, int targe
             pkt->data = reinterpret_cast<uint8_t *>(gopBytes.data()) + packetOffsets[size_t(nextPacket)];
             pkt->size = int(gop.packetSizes[nextPacket]);
             ++nextPacket;
-            rc = avcodec_send_packet(codec.get(), pkt);
+            rc = avcodec_send_packet(codec.get(), pkt.get());
         } else if (!drained) {
             drained = true;
             rc = avcodec_send_packet(codec.get(), nullptr);
@@ -164,19 +156,17 @@ PreviewVideoFrame BakeReaderPool::Stream::decodeTo(const BakeGop &gop, int targe
             positioned = false;
             break;
         }
-        while (avcodec_receive_frame(codec.get(), frame) >= 0) {
+        while (avcodec_receive_frame(codec.get(), frame.get()) >= 0) {
             if (decoded == target) {
-                if (AVFrame *nv12 = toNv12(frame))
-                    result = takePreviewFrame(nv12, 0);
+                if (AvFramePtr nv12 = toNv12(frame.get()))
+                    result = takePreviewFrame(nv12.release(), 0);
             }
             ++decoded;
-            av_frame_unref(frame);
+            av_frame_unref(frame.get());
         }
     }
     if (drained || !result.isValid())
         positioned = false;
-    av_packet_free(&pkt);
-    av_frame_free(&frame);
     return result;
 }
 

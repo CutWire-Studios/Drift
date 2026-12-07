@@ -8,17 +8,17 @@ import Drift
 Item {
     id: root
 
-    required property var section
+    required property marketSection section
     required property var host
 
-    readonly property var source: root.section.source || ({})
+    readonly property marketSourceBinding source: root.section.source
     readonly property real sidePadding: root.host.sidePadding
 
     onVisibleChanged: if (!visible) player.stop()
 
     MarketSourceBrowser {
         id: browser
-        source: root.source.id || ""
+        source: root.source.id
         category: root.host.categoryFor(root.section.id)
         query: searchField.text.trim()
         limit: 50

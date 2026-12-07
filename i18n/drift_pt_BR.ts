@@ -8343,6 +8343,21 @@
     </message>
 </context>
 <context>
+    <name>AutoZoomSection_Preview</name>
+    <message>
+        <source>Bound to the selection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Empty unless the selected clip has a pointer sidecar.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Forced visible</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>BakeController</name>
     <message>
         <source>Pre-rendered sections are of the main timeline. Switch to it to pre-render.</source>
@@ -35431,6 +35446,10 @@ Se a reprodução travar, experimente outro.</translation>
     <message>
         <source>Rotate the clip in 3D and move it in depth, with 3D grips on the preview. Turning it off flattens the clip again.</source>
         <translation>Gire o clipe em 3D e mova-o em profundidade, com alças 3D na pré-visualização. Desativar achata o clipe novamente.</translation>
+    </message>
+    <message>
+        <source>Zoom to clicks</source>
+        <translation type="unfinished">Zoom nos cliques</translation>
     </message>
     <message>
         <source>Reset all</source>

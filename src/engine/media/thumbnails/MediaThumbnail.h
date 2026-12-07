@@ -1,15 +1,12 @@
 #pragma once
 
 #include "core/project/sources/VectorSource.h"
+#include "engine/media/FfmpegPtr.h"
 
 #include <QList>
 
 #include <atomic>
 #include <QString>
-
-struct AVCodecContext;
-struct AVFormatContext;
-struct SwsContext;
 
 class MediaThumbnail
 {
@@ -84,9 +81,9 @@ public:
         bool ensureOpen(const QString &absolutePath);
 
         QString m_path;
-        AVFormatContext *m_fmt = nullptr;
-        AVCodecContext *m_codecCtx = nullptr;
-        SwsContext *m_sws = nullptr;
+        drift::AvFormatInputPtr m_fmt;
+        drift::AvCodecContextPtr m_codecCtx;
+        drift::SwsContextPtr m_sws;
         int m_videoStreamIndex = -1;
     };
 };

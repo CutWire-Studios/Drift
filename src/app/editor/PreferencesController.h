@@ -1,9 +1,26 @@
 #pragma once
 
+#include <QList>
 #include <QObject>
 #include <QStringList>
 #include <QUrl>
 #include <QVariantList>
+
+namespace drift {
+
+// One row of the UI language list. The empty id is "System default".
+struct UiLanguage
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+public:
+    QString id;
+    QString label;
+    bool operator==(const UiLanguage &) const = default;
+};
+
+} // namespace drift
 
 // App-wide QSettings preferences and persisted UI layout. Reached from QML as
 // EditorState.preferences. Nothing here reads the open project.
@@ -14,8 +31,8 @@ class PreferencesController : public QObject
     // App-wide theme preference, backed by QSettings("ui/darkMode"). Until the user
     // toggles once, darkModeOverridden is false and the UI follows the OS colour
     // scheme live; after that the stored choice wins on every launch.
-    Q_PROPERTY(bool darkModeOverridden READ darkModeOverridden NOTIFY darkModePreferenceChanged)
-    Q_PROPERTY(bool darkModePreferred READ darkModePreferred NOTIFY darkModePreferenceChanged)
+    Q_PROPERTY(bool darkModeOverridden READ darkModeOverridden NOTIFY darkModePreferenceChanged FINAL)
+    Q_PROPERTY(bool darkModePreferred READ darkModePreferred NOTIFY darkModePreferenceChanged FINAL)
     // Editor workspace arrangement. In the landscape workspace the preview sits in the
     // three-pane top row, so its size is bounded by that row's *height* — a 9:16 canvas
     // ends up postage-stamp small. The portrait workspace gives the preview a full-height
@@ -24,171 +41,171 @@ class PreferencesController : public QObject
     // the same override rule as the theme above, backed by QSettings("ui/workspaceLayout").
     // The effective layout is resolved in QML so it can track both signals at once.
     Q_PROPERTY(bool workspaceLayoutOverridden READ workspaceLayoutOverridden
-                   NOTIFY workspaceLayoutPreferenceChanged)
+                   NOTIFY workspaceLayoutPreferenceChanged FINAL)
     Q_PROPERTY(QString workspaceLayoutPreferred READ workspaceLayoutPreferred
-                   NOTIFY workspaceLayoutPreferenceChanged)
+                   NOTIFY workspaceLayoutPreferenceChanged FINAL)
     // Off by default. Worth leaving off on a very long timeline: the strip repaints every clip
     // in the project on every edit.
     Q_PROPERTY(bool timelineOverviewVisible READ timelineOverviewVisible
-                   WRITE setTimelineOverviewVisible NOTIFY timelineOverviewVisibleChanged)
+                   WRITE setTimelineOverviewVisible NOTIFY timelineOverviewVisibleChanged FINAL)
     // On by default; hides the keyframe graph above the tracks even on a keyframes tab.
     Q_PROPERTY(bool keyframeStripVisible READ keyframeStripVisible
-                   WRITE setKeyframeStripVisible NOTIFY keyframeStripVisibleChanged)
+                   WRITE setKeyframeStripVisible NOTIFY keyframeStripVisibleChanged FINAL)
     Q_PROPERTY(bool audioMixerVisible READ audioMixerVisible
-                   WRITE setAudioMixerVisible NOTIFY audioMixerVisibleChanged)
+                   WRITE setAudioMixerVisible NOTIFY audioMixerVisibleChanged FINAL)
     // Width the user dragged the mixer to; 0 means size to fit its channel strips.
     Q_PROPERTY(qreal audioMixerWidth READ audioMixerWidth
-                   WRITE setAudioMixerWidth NOTIFY audioMixerWidthChanged)
+                   WRITE setAudioMixerWidth NOTIFY audioMixerWidthChanged FINAL)
     Q_PROPERTY(qreal trackLabelsWidth READ trackLabelsWidth
-                   WRITE setTrackLabelsWidth NOTIFY trackLabelsWidthChanged)
+                   WRITE setTrackLabelsWidth NOTIFY trackLabelsWidthChanged FINAL)
     Q_PROPERTY(qreal androidTrackLabelsWidth READ androidTrackLabelsWidth
-                   WRITE setAndroidTrackLabelsWidth NOTIFY androidTrackLabelsWidthChanged)
+                   WRITE setAndroidTrackLabelsWidth NOTIFY androidTrackLabelsWidthChanged FINAL)
     // Timeline toolbar layout: action ids shown as buttons, then the ones in its More menu.
     // Empty means the QML defaults; ids are validated on the QML side, which owns the registry.
     Q_PROPERTY(QStringList timelineToolbarItems READ timelineToolbarItems
-                   NOTIFY timelineToolbarLayoutChanged)
+                   NOTIFY timelineToolbarLayoutChanged FINAL)
     Q_PROPERTY(QStringList timelineMenuItems READ timelineMenuItems
-                   NOTIFY timelineToolbarLayoutChanged)
+                   NOTIFY timelineToolbarLayoutChanged FINAL)
     // Name patterns (ProxyNaming strings such as "*_proxy") that find proxies made outside Drift
     // beside a source. Seeded with the defaults until the user changes them.
     Q_PROPERTY(QStringList proxyNamePatterns READ proxyNamePatterns WRITE setProxyNamePatterns
-                   NOTIFY proxyNamePatternsChanged)
+                   NOTIFY proxyNamePatternsChanged FINAL)
     // Opt-in: on launch, restore the last open project (saved .drift or unsaved recovery snapshot).
-    Q_PROPERTY(bool reopenLastProject READ reopenLastProject WRITE setReopenLastProject NOTIFY reopenLastProjectChanged)
+    Q_PROPERTY(bool reopenLastProject READ reopenLastProject WRITE setReopenLastProject NOTIFY reopenLastProjectChanged FINAL)
     // Ctrl+K offers "Ask" rows that run a typed sentence as an editing command. QSettings("commandBar/enabled").
-    Q_PROPERTY(bool showRailLabels READ showRailLabels WRITE setShowRailLabels NOTIFY showRailLabelsChanged)
+    Q_PROPERTY(bool showRailLabels READ showRailLabels WRITE setShowRailLabels NOTIFY showRailLabelsChanged FINAL)
     // Personalisation. whatYouMake is "" (not chosen), "youtube", "shorts", "films", "podcasts" or
     // "tutorials". experienceLevel is "first", "some" (default) or "pro". agenticUse is "none",
     // "some" (default) or "lots". Changing the last two rewrites hiddenWorkspaces; the user can
     // still toggle individual workspaces afterwards. "edit" is never hidden.
-    Q_PROPERTY(QString whatYouMake READ whatYouMake WRITE setWhatYouMake NOTIFY whatYouMakeChanged)
-    Q_PROPERTY(QString experienceLevel READ experienceLevel WRITE setExperienceLevel NOTIFY experienceLevelChanged)
-    Q_PROPERTY(QString agenticUse READ agenticUse WRITE setAgenticUse NOTIFY agenticUseChanged)
-    Q_PROPERTY(bool showTips READ showTips WRITE setShowTips NOTIFY showTipsChanged)
-    Q_PROPERTY(QStringList hiddenWorkspaces READ hiddenWorkspaces WRITE setHiddenWorkspaces NOTIFY hiddenWorkspacesChanged)
-    Q_PROPERTY(QStringList studioWorkspaceIds READ studioWorkspaceIds CONSTANT)
-    Q_PROPERTY(bool commandBarEnabled READ commandBarEnabled WRITE setCommandBarEnabled NOTIFY commandBarEnabledChanged)
+    Q_PROPERTY(QString whatYouMake READ whatYouMake WRITE setWhatYouMake NOTIFY whatYouMakeChanged FINAL)
+    Q_PROPERTY(QString experienceLevel READ experienceLevel WRITE setExperienceLevel NOTIFY experienceLevelChanged FINAL)
+    Q_PROPERTY(QString agenticUse READ agenticUse WRITE setAgenticUse NOTIFY agenticUseChanged FINAL)
+    Q_PROPERTY(bool showTips READ showTips WRITE setShowTips NOTIFY showTipsChanged FINAL)
+    Q_PROPERTY(QStringList hiddenWorkspaces READ hiddenWorkspaces WRITE setHiddenWorkspaces NOTIFY hiddenWorkspacesChanged FINAL)
+    Q_PROPERTY(QStringList studioWorkspaceIds READ studioWorkspaceIds CONSTANT FINAL)
+    Q_PROPERTY(bool commandBarEnabled READ commandBarEnabled WRITE setCommandBarEnabled NOTIFY commandBarEnabledChanged FINAL)
     // Which notifications raised during an agent's (MCP) call reach the screen: "all", "problems"
     // (warnings and errors, the default) or "none" (errors only -- an error is never hidden).
     // Applies to what a call raises while it runs; a result landing later (an export) still shows.
-    Q_PROPERTY(QString agentNotifications READ agentNotifications WRITE setAgentNotifications NOTIFY agentNotificationsChanged)
+    Q_PROPERTY(QString agentNotifications READ agentNotifications WRITE setAgentNotifications NOTIFY agentNotificationsChanged FINAL)
     // What an import does with footage that would preview slowly: "ask" (offer proxies in a
     // notification, the default), "always" (create them straight away) or "never".
-    Q_PROPERTY(QString proxySuggestion READ proxySuggestion WRITE setProxySuggestion NOTIFY proxySuggestionChanged)
+    Q_PROPERTY(QString proxySuggestion READ proxySuggestion WRITE setProxySuggestion NOTIFY proxySuggestionChanged FINAL)
     // Where new proxies and reversed renders are saved: "beside" | "cache" | "folder" (proxyFolder).
-    Q_PROPERTY(QString proxyLocation READ proxyLocation WRITE setProxyLocation NOTIFY proxyLocationChanged)
-    Q_PROPERTY(QString proxyFolder READ proxyFolder NOTIFY proxyFolderChanged)
+    Q_PROPERTY(QString proxyLocation READ proxyLocation WRITE setProxyLocation NOTIFY proxyLocationChanged FINAL)
+    Q_PROPERTY(QString proxyFolder READ proxyFolder NOTIFY proxyFolderChanged FINAL)
     // Where new screen and camera recordings are saved: "movies" | "project" | "folder"
     // (recordingFolder). There is deliberately no cache option, unlike proxies: a proxy can be
     // rebuilt, while a recording is the only copy of something that happened once.
     Q_PROPERTY(QString recordingLocation READ recordingLocation WRITE setRecordingLocation NOTIFY
-                   recordingLocationChanged)
-    Q_PROPERTY(QString recordingFolder READ recordingFolder NOTIFY recordingFolderChanged)
+                   recordingLocationChanged FINAL)
+    Q_PROPERTY(QString recordingFolder READ recordingFolder NOTIFY recordingFolderChanged FINAL)
     // Bytes of Drift's own files in proxyFolder; -1 while unknown or without a folder.
-    Q_PROPERTY(qint64 proxyFolderBytes READ proxyFolderBytes NOTIFY proxyFolderBytesChanged)
+    Q_PROPERTY(qint64 proxyFolderBytes READ proxyFolderBytes NOTIFY proxyFolderBytesChanged FINAL)
     // False on Android: the picker returns a tree URI, not a writable path.
-    Q_PROPERTY(bool proxyFolderSupported READ proxyFolderSupported CONSTANT)
+    Q_PROPERTY(bool proxyFolderSupported READ proxyFolderSupported CONSTANT FINAL)
     // Undo history: "project" (saved into the project file), "session" (the default; kept until
     // the project closes, never saved) or "off" (no undo steps at all).
-    Q_PROPERTY(QString undoHistoryMode READ undoHistoryMode WRITE setUndoHistoryMode NOTIFY undoHistoryModeChanged)
+    Q_PROPERTY(QString undoHistoryMode READ undoHistoryMode WRITE setUndoHistoryMode NOTIFY undoHistoryModeChanged FINAL)
     // Most undo steps kept; older ones are dropped, with the media only they referenced. 0 = no limit.
-    Q_PROPERTY(int undoHistoryLimit READ undoHistoryLimit WRITE setUndoHistoryLimit NOTIFY undoHistoryLimitChanged)
+    Q_PROPERTY(int undoHistoryLimit READ undoHistoryLimit WRITE setUndoHistoryLimit NOTIFY undoHistoryLimitChanged FINAL)
     // Preview zero-copy import: VAAPI dma-buf on Linux, D3D11 interop on Windows. Takes effect
     // after restart; hidden when this machine has no decode backend for either.
-    Q_PROPERTY(bool vaapiZeroCopy READ vaapiZeroCopy WRITE setVaapiZeroCopy NOTIFY vaapiZeroCopyChanged)
-    Q_PROPERTY(bool vaapiZeroCopySupported READ vaapiZeroCopySupported CONSTANT)
+    Q_PROPERTY(bool vaapiZeroCopy READ vaapiZeroCopy WRITE setVaapiZeroCopy NOTIFY vaapiZeroCopyChanged FINAL)
+    Q_PROPERTY(bool vaapiZeroCopySupported READ vaapiZeroCopySupported CONSTANT FINAL)
     // Android MediaCodec zero-copy preview. Same shape and the same caveat as the VAAPI pair
     // above: a driver can import the surface and still sample it wrongly, which shows up as a
     // corrupt preview with nothing to catch it — so it is opt-in and takes effect on restart.
     Q_PROPERTY(bool mediaCodecZeroCopy READ mediaCodecZeroCopy WRITE setMediaCodecZeroCopy NOTIFY
-                   mediaCodecZeroCopyChanged)
-    Q_PROPERTY(bool mediaCodecZeroCopySupported READ mediaCodecZeroCopySupported CONSTANT)
+                   mediaCodecZeroCopyChanged FINAL)
+    Q_PROPERTY(bool mediaCodecZeroCopySupported READ mediaCodecZeroCopySupported CONSTANT FINAL)
     // Hybrid-graphics Windows laptops: which GPU Drift asks to run on — "auto", "integrated" or
     // "discrete". The driver picks the GPU when it loads, so this takes effect on the next
     // launch. Hidden on single-GPU machines and off Windows.
-    Q_PROPERTY(QString preferredGpu READ preferredGpu WRITE setPreferredGpu NOTIFY preferredGpuChanged)
-    Q_PROPERTY(bool gpuPreferenceSupported READ gpuPreferenceSupported CONSTANT)
-    Q_PROPERTY(bool gpuPreferenceInSystemSettings READ gpuPreferenceInSystemSettings CONSTANT)
+    Q_PROPERTY(QString preferredGpu READ preferredGpu WRITE setPreferredGpu NOTIFY preferredGpuChanged FINAL)
+    Q_PROPERTY(bool gpuPreferenceSupported READ gpuPreferenceSupported CONSTANT FINAL)
+    Q_PROPERTY(bool gpuPreferenceInSystemSettings READ gpuPreferenceInSystemSettings CONSTANT FINAL)
     // Graphics API the interface is drawn with (GraphicsApiChoice.h), next launch. uiGraphicsApis
     // lists what this platform offers; uiGraphicsApiRevertedFrom names a choice this launch fell
     // back from after it failed to start.
-    Q_PROPERTY(QString uiGraphicsApi READ uiGraphicsApi WRITE setUiGraphicsApi NOTIFY uiGraphicsApiChanged)
-    Q_PROPERTY(QStringList uiGraphicsApis READ uiGraphicsApis CONSTANT)
-    Q_PROPERTY(QString uiGraphicsApiRevertedFrom READ uiGraphicsApiRevertedFrom CONSTANT)
+    Q_PROPERTY(QString uiGraphicsApi READ uiGraphicsApi WRITE setUiGraphicsApi NOTIFY uiGraphicsApiChanged FINAL)
+    Q_PROPERTY(QStringList uiGraphicsApis READ uiGraphicsApis CONSTANT FINAL)
+    Q_PROPERTY(QString uiGraphicsApiRevertedFrom READ uiGraphicsApiRevertedFrom CONSTANT FINAL)
     Q_PROPERTY(bool invertTimelineScroll READ invertTimelineScroll WRITE setInvertTimelineScroll
-                   NOTIFY invertTimelineScrollChanged)
+                   NOTIFY invertTimelineScrollChanged FINAL)
     Q_PROPERTY(bool autoCrossfadeOverlaps READ autoCrossfadeOverlaps WRITE setAutoCrossfadeOverlaps
-                   NOTIFY autoCrossfadeOverlapsChanged)
+                   NOTIFY autoCrossfadeOverlapsChanged FINAL)
     // Timeline toolbar auto-select: while stopped, moving the playhead selects the clip under it.
     Q_PROPERTY(bool autoSelectUnderPlayhead READ autoSelectUnderPlayhead WRITE setAutoSelectUnderPlayhead
-                   NOTIFY autoSelectUnderPlayheadChanged)
+                   NOTIFY autoSelectUnderPlayheadChanged FINAL)
     // Network proxy, QSettings("network/proxy*"). Mode is system, none, http or socks5.
-    Q_PROPERTY(QString networkProxyMode READ networkProxyMode NOTIFY networkProxyChanged)
-    Q_PROPERTY(QString networkProxyHost READ networkProxyHost NOTIFY networkProxyChanged)
-    Q_PROPERTY(int networkProxyPort READ networkProxyPort NOTIFY networkProxyChanged)
-    Q_PROPERTY(QString networkProxyUser READ networkProxyUser NOTIFY networkProxyChanged)
-    Q_PROPERTY(QString networkProxyPassword READ networkProxyPassword NOTIFY networkProxyChanged)
+    Q_PROPERTY(QString networkProxyMode READ networkProxyMode NOTIFY networkProxyChanged FINAL)
+    Q_PROPERTY(QString networkProxyHost READ networkProxyHost NOTIFY networkProxyChanged FINAL)
+    Q_PROPERTY(int networkProxyPort READ networkProxyPort NOTIFY networkProxyChanged FINAL)
+    Q_PROPERTY(QString networkProxyUser READ networkProxyUser NOTIFY networkProxyChanged FINAL)
+    Q_PROPERTY(QString networkProxyPassword READ networkProxyPassword NOTIFY networkProxyChanged FINAL)
     // Recovery snapshot interval for unsaved work, QSettings("editor/autosaveIntervalSeconds").
     // 0 is off; the other choices are 15, 30, 60 and 300. AppController applies it live.
     Q_PROPERTY(int autosaveIntervalSeconds READ autosaveIntervalSeconds WRITE setAutosaveIntervalSeconds
-                   NOTIFY autosaveIntervalSecondsChanged)
+                   NOTIFY autosaveIntervalSecondsChanged FINAL)
     // Length of a still image dropped on the timeline, QSettings("timeline/stillDurationSeconds").
     Q_PROPERTY(double stillDurationSeconds READ stillDurationSeconds WRITE setStillDurationSeconds
-                   NOTIFY stillDurationSecondsChanged)
+                   NOTIFY stillDurationSecondsChanged FINAL)
     // Length of a transition added to a plain cut, QSettings("timeline/transitionDurationSeconds").
     // Transitions on an overlap keep the overlap's length.
     Q_PROPERTY(double transitionDurationSeconds READ transitionDurationSeconds
-                   WRITE setTransitionDurationSeconds NOTIFY transitionDurationSecondsChanged)
+                   WRITE setTransitionDurationSeconds NOTIFY transitionDurationSecondsChanged FINAL)
     // Most recently applied transition kinds, newest first, at most 8. QSettings("timeline/recentTransitions").
-    Q_PROPERTY(QStringList recentTransitions READ recentTransitions NOTIFY recentTransitionsChanged)
+    Q_PROPERTY(QStringList recentTransitions READ recentTransitions NOTIFY recentTransitionsChanged FINAL)
     // Most recently inserted title template ids, newest first, at most 8. QSettings("text/recentTitleTemplates").
-    Q_PROPERTY(QStringList recentTitleTemplates READ recentTitleTemplates NOTIFY recentTitleTemplatesChanged)
+    Q_PROPERTY(QStringList recentTitleTemplates READ recentTitleTemplates NOTIFY recentTitleTemplatesChanged FINAL)
     // Font families last applied through the font picker, newest first, at most 8. QSettings("text/recentFonts").
-    Q_PROPERTY(QStringList recentFonts READ recentFonts NOTIFY recentFontsChanged)
+    Q_PROPERTY(QStringList recentFonts READ recentFonts NOTIFY recentFontsChanged FINAL)
     // Size of the cache folder, minus the subfolders a live disk cache owns. refreshCacheSize and
     // clearCache run off the GUI thread; cacheBusy is true while either is in flight.
-    Q_PROPERTY(qint64 cacheSizeBytes READ cacheSizeBytes NOTIFY cacheSizeChanged)
-    Q_PROPERTY(bool cacheBusy READ cacheBusy NOTIFY cacheSizeChanged)
-    Q_PROPERTY(QString cacheLocation READ cacheLocation NOTIFY cacheLocationChanged)
-    Q_PROPERTY(bool cacheLocationCustom READ cacheLocationCustom NOTIFY cacheLocationChanged)
-    Q_PROPERTY(bool cacheLocationPendingRestart READ cacheLocationPendingRestart NOTIFY cacheLocationChanged)
+    Q_PROPERTY(qint64 cacheSizeBytes READ cacheSizeBytes NOTIFY cacheSizeChanged FINAL)
+    Q_PROPERTY(bool cacheBusy READ cacheBusy NOTIFY cacheSizeChanged FINAL)
+    Q_PROPERTY(QString cacheLocation READ cacheLocation NOTIFY cacheLocationChanged FINAL)
+    Q_PROPERTY(bool cacheLocationCustom READ cacheLocationCustom NOTIFY cacheLocationChanged FINAL)
+    Q_PROPERTY(bool cacheLocationPendingRestart READ cacheLocationPendingRestart NOTIFY cacheLocationChanged FINAL)
     // App-wide interface language, QSettings("ui/language"). Empty means follow the OS locale.
     // "en" is the source catalog (no .qm). Other codes match i18n/drift_<code>.qm.
     // needsUiLanguagePrompt is true only on a brand-new install, before the first-launch chooser
     // (or a later language pick from the header / Android Settings) has written ui/languageChosen.
-    Q_PROPERTY(QString uiLanguage READ uiLanguage WRITE setUiLanguage NOTIFY uiLanguageChanged)
-    Q_PROPERTY(QVariantList uiLanguages READ uiLanguages NOTIFY uiLanguageChanged)
-    Q_PROPERTY(bool needsUiLanguagePrompt READ needsUiLanguagePrompt NOTIFY uiLanguageChanged)
+    Q_PROPERTY(QString uiLanguage READ uiLanguage WRITE setUiLanguage NOTIFY uiLanguageChanged FINAL)
+    Q_PROPERTY(QList<drift::UiLanguage> uiLanguages READ uiLanguages NOTIFY uiLanguageChanged FINAL)
+    Q_PROPERTY(bool needsUiLanguagePrompt READ needsUiLanguagePrompt NOTIFY uiLanguageChanged FINAL)
     // QSettings("ui/scale"), 0.75, 0.8, 0.9, then 1.0..2.0 in 0.25 steps. Extra scale on top of
     // the OS display scale, except where applyStoredUiScale is given the OS scale (Windows): there
     // it is the absolute size, 1.0 being 96 DPI. Applied as QT_SCALE_FACTOR before QApplication;
     // a change needs a restart. 0 applies no factor at all, leaving the OS display scale as is.
-    Q_PROPERTY(double uiScale READ uiScale WRITE setUiScale NOTIFY uiScaleChanged)
-    Q_PROPERTY(double appliedUiScale READ appliedUiScale CONSTANT)
-    Q_PROPERTY(double systemUiScale READ systemUiScale CONSTANT)
-    Q_PROPERTY(bool uiScaleNeedsRestart READ uiScaleNeedsRestart NOTIFY uiScaleChanged)
+    Q_PROPERTY(double uiScale READ uiScale WRITE setUiScale NOTIFY uiScaleChanged FINAL)
+    Q_PROPERTY(double appliedUiScale READ appliedUiScale CONSTANT FINAL)
+    Q_PROPERTY(double systemUiScale READ systemUiScale CONSTANT FINAL)
+    Q_PROPERTY(bool uiScaleNeedsRestart READ uiScaleNeedsRestart NOTIFY uiScaleChanged FINAL)
     // Which shell to build at startup: "auto", "desktop" or "mobile". QSettings("ui/shell").
     // Shell.qml decides once, so a change needs a restart. appliedShell is the shell actually
     // running ("desktop" or "mobile"), after --shell= and DRIFT_SHELL have had their say.
-    Q_PROPERTY(QString interfaceShell READ interfaceShell WRITE setInterfaceShell NOTIFY interfaceShellChanged)
-    Q_PROPERTY(QString appliedShell READ appliedShell CONSTANT)
-    Q_PROPERTY(bool interfaceShellNeedsRestart READ interfaceShellNeedsRestart NOTIFY interfaceShellChanged)
+    Q_PROPERTY(QString interfaceShell READ interfaceShell WRITE setInterfaceShell NOTIFY interfaceShellChanged FINAL)
+    Q_PROPERTY(QString appliedShell READ appliedShell CONSTANT FINAL)
+    Q_PROPERTY(bool interfaceShellNeedsRestart READ interfaceShellNeedsRestart NOTIFY interfaceShellChanged FINAL)
     // Power-user performance knobs, QSettings("performance/*"). The values live in
     // drift::tuning (engine/EngineTuning.h) as atomics so the playback hot paths never read
     // settings; every setter writes them through. 0 means off / unlimited / automatic per knob.
-    Q_PROPERTY(int staleFrameLagMs READ staleFrameLagMs WRITE setStaleFrameLagMs NOTIFY performanceChanged)
-    Q_PROPERTY(int readAheadMs READ readAheadMs WRITE setReadAheadMs NOTIFY performanceChanged)
-    Q_PROPERTY(int targetPoolMax READ targetPoolMax WRITE setTargetPoolMax NOTIFY performanceChanged)
-    Q_PROPERTY(int targetPoolMiB READ targetPoolMiB WRITE setTargetPoolMiB NOTIFY performanceChanged)
-    Q_PROPERTY(int uploadCacheMax READ uploadCacheMax WRITE setUploadCacheMax NOTIFY performanceChanged)
-    Q_PROPERTY(int uploadCacheMiB READ uploadCacheMiB WRITE setUploadCacheMiB NOTIFY performanceChanged)
-    Q_PROPERTY(int readerHistoryMiB READ readerHistoryMiB WRITE setReaderHistoryMiB NOTIFY performanceChanged)
-    Q_PROPERTY(int frameCacheMiB READ frameCacheMiB WRITE setFrameCacheMiB NOTIFY performanceChanged)
-    Q_PROPERTY(bool continuousReadAhead READ continuousReadAhead WRITE setContinuousReadAhead NOTIFY performanceChanged)
-    Q_PROPERTY(bool preferHardwareExport READ preferHardwareExport WRITE setPreferHardwareExport NOTIFY performanceChanged)
+    Q_PROPERTY(int staleFrameLagMs READ staleFrameLagMs WRITE setStaleFrameLagMs NOTIFY performanceChanged FINAL)
+    Q_PROPERTY(int readAheadMs READ readAheadMs WRITE setReadAheadMs NOTIFY performanceChanged FINAL)
+    Q_PROPERTY(int targetPoolMax READ targetPoolMax WRITE setTargetPoolMax NOTIFY performanceChanged FINAL)
+    Q_PROPERTY(int targetPoolMiB READ targetPoolMiB WRITE setTargetPoolMiB NOTIFY performanceChanged FINAL)
+    Q_PROPERTY(int uploadCacheMax READ uploadCacheMax WRITE setUploadCacheMax NOTIFY performanceChanged FINAL)
+    Q_PROPERTY(int uploadCacheMiB READ uploadCacheMiB WRITE setUploadCacheMiB NOTIFY performanceChanged FINAL)
+    Q_PROPERTY(int readerHistoryMiB READ readerHistoryMiB WRITE setReaderHistoryMiB NOTIFY performanceChanged FINAL)
+    Q_PROPERTY(int frameCacheMiB READ frameCacheMiB WRITE setFrameCacheMiB NOTIFY performanceChanged FINAL)
+    Q_PROPERTY(bool continuousReadAhead READ continuousReadAhead WRITE setContinuousReadAhead NOTIFY performanceChanged FINAL)
+    Q_PROPERTY(bool preferHardwareExport READ preferHardwareExport WRITE setPreferHardwareExport NOTIFY performanceChanged FINAL)
     // False inside Flatpak: the sandbox dies with its first process, taking a relaunched child
     // with it, so the UI asks for a manual restart instead.
-    Q_PROPERTY(bool canRestart READ canRestart CONSTANT)
+    Q_PROPERTY(bool canRestart READ canRestart CONSTANT FINAL)
 
 public:
     explicit PreferencesController(QObject *parent = nullptr);
@@ -357,7 +374,7 @@ public:
     Q_INVOKABLE void clearCache();
 
     QString uiLanguage() const { return m_uiLanguage; }
-    QVariantList uiLanguages() const;
+    QList<drift::UiLanguage> uiLanguages() const;
     bool needsUiLanguagePrompt() const { return m_needsUiLanguagePrompt; }
     void setUiLanguage(const QString &language);
     // First-launch chooser: persist the pick and never ask again. Settings uses setUiLanguage.

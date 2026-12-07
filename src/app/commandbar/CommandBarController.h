@@ -3,6 +3,7 @@
 #include "app/commandbar/CommandCatalog.h"
 #include "app/commandbar/CommandPrompt.h"
 #include "app/commandbar/CommandRetriever.h"
+#include "core/base/Expected.h"
 
 #include <QJsonArray>
 #include <QObject>
@@ -33,9 +34,9 @@ class CommandBarController : public QObject
     Q_OBJECT
 
     // Both the llama-runtime and a command-model add-on are installed.
-    Q_PROPERTY(bool available READ available NOTIFY availableChanged)
-    Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
-    Q_PROPERTY(QString lastError READ lastError NOTIFY lastErrorChanged)
+    Q_PROPERTY(bool available READ available NOTIFY availableChanged FINAL)
+    Q_PROPERTY(bool busy READ busy NOTIFY busyChanged FINAL)
+    Q_PROPERTY(QString lastError READ lastError NOTIFY lastErrorChanged FINAL)
 
 public:
     explicit CommandBarController(AppController *app, QObject *parent = nullptr);
@@ -70,7 +71,7 @@ private:
     void toast(const QString &severity, const QString &message, const QString &action = {});
     void finish(const QString &query, const QString &content, const QString &error);
     void execute(const QString &query, const QList<drift::commandbar::ToolCall> &calls);
-    bool applyBatch(const QJsonArray &ops, bool atomic, QString *error);
+    [[nodiscard]] Expected<> applyBatch(const QJsonArray &ops, bool atomic);
     void logCalls(const QJsonArray &ops, int okCount, const QString &error, qint64 ms);
 
     AppController *m_app = nullptr;

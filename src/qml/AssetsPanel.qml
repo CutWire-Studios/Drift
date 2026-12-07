@@ -91,7 +91,7 @@ PanelFrame {
         // (resolution/orientation) — same flow as dragging onto the timeline (see
         // TimelinePanel.qml/AndroidTimeline.qml). For a multi-selection, offer it from the
         // first asset that actually needs it, not always assetIds[0].
-        if (!ShellBridge.main || !ShellBridge.main.configureAndAddAsset) {
+        if (!ShellBridge.main) {
             runAdd()
             return
         }
@@ -181,7 +181,7 @@ PanelFrame {
 
     function requestRenameAsset(assetIndex) {
         const asset = AssetLibrary.assetAt(assetIndex)
-        if (!asset || Object.keys(asset).length === 0)
+        if (asset.id === "")
             return
         root.pendingRenameIndex = assetIndex
         assetRenameField.text = asset.name || ""
@@ -340,7 +340,7 @@ PanelFrame {
                 return true
             visited.add(id)
             const folder = BinFolderModel.folderById(id)
-            if (!folder || Object.keys(folder).length === 0)
+            if (folder.id === "")
                 break
             id = folder.parentId
         }
@@ -364,7 +364,7 @@ PanelFrame {
         while (id !== "" && !visited.has(id)) {
             visited.add(id)
             const folder = BinFolderModel.folderById(id)
-            if (!folder || Object.keys(folder).length === 0)
+            if (folder.id === "")
                 break
             names.unshift(folder.name)
             id = folder.parentId
@@ -620,7 +620,7 @@ PanelFrame {
     // leaves the project. The format follows the name the user picks, not the filter.
     function requestExportAsset(assetIndex) {
         const asset = AssetLibrary.assetAt(assetIndex)
-        if (!asset || asset.kind !== "image")
+        if (asset.id === "" || asset.kind !== "image")
             return
         var url = FileDialogs.saveFile(qsTr("Export Image"), [
             qsTr("PNG image (*.png)"),
@@ -637,7 +637,7 @@ PanelFrame {
     // Copies the file behind a bin row out to disk as is, no transcode.
     function requestSaveAssetAs(assetIndex) {
         const asset = AssetLibrary.assetAt(assetIndex)
-        if (!asset || !asset.path)
+        if (asset.id === "" || asset.path === "")
             return
         const fileName = asset.path.substring(asset.path.lastIndexOf("/") + 1)
         const dot = fileName.lastIndexOf(".")
@@ -1360,7 +1360,7 @@ PanelFrame {
                         importing: root.importing
                         assetVisibleFn: function(kind) { return root.assetVisible(kind) }
                         onPreviewRequested: (assetIndex) => {
-                            if (ShellBridge.main && ShellBridge.main.openMediaPreview)
+                            if (ShellBridge.main)
                                 ShellBridge.main.openMediaPreview(assetIndex)
                         }
                         onAddToTimelineRequested: (assetIds) => root.requestAddToTimeline(assetIds)

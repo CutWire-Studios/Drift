@@ -489,19 +489,20 @@ bool ClapTagger::Impl::ensureLoaded()
     if (loadAttempted)
         return false;
     loadAttempted = true;
-    if (!ort::ensureLoaded(&error))
+    if (const auto rt = ort::ensureLoaded(); !rt) {
+        error = rt.error();
         return false;
+    }
     if (!ensureVocabulary())
         return false;
     const QString dir = resolveModelDir();
     Ort::Env &env = ort::env();
-    QString buildError;
-    const bool built = ort::buildSessions(env, "audio-clap", false, &buildError, [&](Ort::SessionOptions &opts) {
+    const auto built = ort::buildSessions(env, "audio-clap", false, [&](Ort::SessionOptions &opts) {
         session = std::make_unique<Ort::Session>(
             env, ort::ortPath(QDir(dir).filePath(QLatin1String(kModelFile))).c_str(), opts);
     });
     if (!built) {
-        error = QStringLiteral("Failed to load the audio tagging model: ") + buildError;
+        error = QStringLiteral("Failed to load the audio tagging model: ") + built.error();
         session.reset();
         return false;
     }
@@ -785,7 +786,7 @@ ClapSections ClapTagger::sections(const float *pcm, qint64 frames, double window
 
     hop = std::max(hop, std::round((dur - window) / std::max(1, maxWindows - 1) * 100.0) / 100.0);
     std::vector<double> starts;
-    for (double s = 0.0; s <= std::max(dur - window, 0.0) + 1e-6; s += hop)
+    for (double s = 0.0; s <= std::max(dur - window, 0.0) + 1e-6; s += hop) // NOLINT(clang-analyzer-security.FloatLoopCounter): bounded coordinate sweep, not a counter
         starts.push_back(s);
     if (starts.empty() || starts.back() + window < dur - 0.5)
         starts.push_back(std::max(0.0, dur - window));

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/base/Expected.h"
+
 #include <QObject>
 #include <QString>
 #include <QVector>
@@ -25,7 +27,7 @@ public:
     explicit SystemAudioSource(QObject *parent = nullptr) : QObject(parent) {}
     ~SystemAudioSource() override = default;
 
-    virtual bool start(int sampleRate, int channels, QString *errorOut) = 0;
+    [[nodiscard]] virtual Expected<> start(int sampleRate, int channels) = 0;
     virtual void stop() = 0;
     virtual bool active() const = 0;
 

@@ -5,6 +5,7 @@
 #include <QJsonArray>
 #include <QList>
 #include <QVector>
+#include <QtCore/qobjectdefs.h>
 
 namespace drift {
 
@@ -22,6 +23,15 @@ inline constexpr double kMaxCurveSpeed = 100.0;
 // to the point. `corner` breaks the two apart; otherwise they are held collinear.
 struct SpeedPoint
 {
+    Q_GADGET
+    Q_PROPERTY(double pos MEMBER pos FINAL)
+    Q_PROPERTY(double speed MEMBER speed FINAL)
+    Q_PROPERTY(double inDx MEMBER inDx FINAL)
+    Q_PROPERTY(double inDy MEMBER inDy FINAL)
+    Q_PROPERTY(double outDx MEMBER outDx FINAL)
+    Q_PROPERTY(double outDy MEMBER outDy FINAL)
+    Q_PROPERTY(bool corner MEMBER corner FINAL)
+public:
     double pos = 0.0;
     double speed = 1.0;
     double inDx = 0.0;
@@ -29,6 +39,7 @@ struct SpeedPoint
     double outDx = 0.0;
     double outDy = 0.0;
     bool corner = false;
+    bool operator==(const SpeedPoint &) const = default;
 };
 
 // Variable playback rate across a clip.

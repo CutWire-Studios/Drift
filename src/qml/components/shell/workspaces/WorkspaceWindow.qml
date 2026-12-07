@@ -48,7 +48,7 @@ ApplicationWindow {
     minimumHeight: 240
     visibility: Window.Hidden
     color: {
-        const opacity = ThemeManager.window.backgroundOpacity
+        const opacity = ThemeManager.tokens.window.backgroundOpacity
         const multiplier = (opacity === undefined || opacity === null) ? 1 : opacity
         return WindowBackdrop.windowBackground(Theme.c.appWindow.background, multiplier)
     }

@@ -97,11 +97,12 @@ void AutoZoomTest::logRoundTrips()
     QTemporaryDir dir;
     QVERIFY(dir.isValid());
     const QString path = dir.filePath(QStringLiteral("r.input.json"));
-    QString error;
-    QVERIFY2(writeInputLog(path, log, &error), qPrintable(error));
+    const auto written = writeInputLog(path, log);
+    QVERIFY2(written.has_value(), written ? "" : qPrintable(written.error()));
 
     InputLog read;
-    QVERIFY2(readInputLog(path, &read, &error), qPrintable(error));
+    const auto loaded = readInputLog(path, &read);
+    QVERIFY2(loaded.has_value(), loaded ? "" : qPrintable(loaded.error()));
     QCOMPARE(read.events.size(), 3);
     QCOMPARE(read.events.at(0).kind, InputEventKind::Press);
     QCOMPARE(read.events.at(0).button, 1);
@@ -135,11 +136,11 @@ void AutoZoomTest::logRejectsAFutureVersion()
     file.close();
 
     InputLog out;
-    QString error;
     // Reject the future: a newer writer may have changed what a field means, and guessing would
     // put the overlay in the wrong places.
-    QVERIFY(!readInputLog(path, &out, &error));
-    QVERIFY(!error.isEmpty());
+    const auto rejected = readInputLog(path, &out);
+    QVERIFY(!rejected.has_value());
+    QVERIFY(!rejected.error().isEmpty());
 }
 
 void AutoZoomTest::logPathFollowsTheVideo()

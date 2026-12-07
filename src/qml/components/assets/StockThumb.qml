@@ -7,14 +7,14 @@ import Drift
 Rectangle {
     id: root
 
-    required property var item
+    required property marketItem item
     property bool compact: Theme.compact
     property bool current: false
 
     signal openRequested()
 
     readonly property string jobId: item.source + "/" + item.id
-    readonly property var job: {
+    readonly property stockDownloadInfo job: {
         void Downloads.revision
         return StockInstaller.downloadInfo(jobId)
     }

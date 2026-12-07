@@ -11,9 +11,9 @@ class AppController;
 class ScopesController : public QObject
 {
     Q_OBJECT
-    Q_PROPERTY(int serial READ serial NOTIFY serialChanged)
-    Q_PROPERTY(bool parade READ parade WRITE setParade NOTIFY paradeChanged)
-    Q_PROPERTY(bool active READ active NOTIFY activeChanged)
+    Q_PROPERTY(int serial READ serial NOTIFY serialChanged FINAL)
+    Q_PROPERTY(bool parade READ parade WRITE setParade NOTIFY paradeChanged FINAL)
+    Q_PROPERTY(bool active READ active NOTIFY activeChanged FINAL)
 
 public:
     explicit ScopesController(AppController *app, QObject *parent = nullptr);

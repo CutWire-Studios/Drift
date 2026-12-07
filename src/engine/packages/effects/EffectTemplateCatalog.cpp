@@ -127,32 +127,25 @@ std::optional<EffectTemplateTrack> parseTrack(const QJsonObject &trackObj, const
     return track;
 }
 
-std::optional<EffectTemplateEntry> loadManifest(const QString &packageDir, QString *errorOut)
+Expected<EffectTemplateEntry> loadManifest(const QString &packageDir)
 {
     const QString jsonPath = QDir(packageDir).filePath(QStringLiteral("template.json"));
-    QString readError;
-    const QString jsonText = GpuPackageParse::readTextFile(jsonPath, &readError);
-    if (jsonText.isEmpty()) {
-        if (errorOut)
-            *errorOut = readError.isEmpty() ? QStringLiteral("empty template.json") : readError;
-        return std::nullopt;
-    }
+    const auto jsonRead = GpuPackageParse::readTextFile(jsonPath);
+    const QString jsonText = jsonRead.value_or(QString());
+    if (jsonText.isEmpty())
+        return std::unexpected(jsonRead ? QStringLiteral("empty template.json") : jsonRead.error());
 
     QJsonParseError parseError;
     const QJsonDocument doc = QJsonDocument::fromJson(jsonText.toUtf8(), &parseError);
     if (parseError.error != QJsonParseError::NoError || !doc.isObject()) {
-        if (errorOut)
-            *errorOut = QStringLiteral("invalid JSON: %1").arg(parseError.errorString());
-        return std::nullopt;
+        return std::unexpected(QStringLiteral("invalid JSON: %1").arg(parseError.errorString()));
     }
 
     const QJsonObject root = doc.object();
     EffectTemplateEntry entry;
     entry.id = root.value(QStringLiteral("id")).toString();
     if (entry.id.isEmpty()) {
-        if (errorOut)
-            *errorOut = QStringLiteral("template.json missing id");
-        return std::nullopt;
+        return std::unexpected(QStringLiteral("template.json missing id"));
     }
     entry.displayName = root.value(QStringLiteral("displayName")).toString();
     if (entry.displayName.isEmpty())
@@ -211,9 +204,7 @@ std::optional<EffectTemplateEntry> loadManifest(const QString &packageDir, QStri
     const bool hasLayers = !entry.layers.isEmpty();
     const bool hasTracks = !entry.tracks.isEmpty();
     if (!hasLayers && !hasTracks) {
-        if (errorOut)
-            *errorOut = QStringLiteral("no valid layers remain after validation");
-        return std::nullopt;
+        return std::unexpected(QStringLiteral("no valid layers remain after validation"));
     }
 
     entry.packageDir = packageDir;
@@ -245,11 +236,10 @@ QList<EffectTemplateEntry> scanDirectories(const QStringList &rootDirs)
             if (!QFileInfo::exists(QDir(packageDir).filePath(QStringLiteral("template.json"))))
                 continue;
 
-            QString error;
-            const std::optional<EffectTemplateEntry> entry = loadManifest(packageDir, &error);
+            const auto entry = loadManifest(packageDir);
             if (!entry) {
                 qWarning("EffectTemplateCatalog: skip %s: %s", qPrintable(packageDir),
-                         qPrintable(error.isEmpty() ? QStringLiteral("invalid package") : error));
+                         qPrintable(entry.error().isEmpty() ? QStringLiteral("invalid package") : entry.error()));
                 continue;
             }
             // Installed addons supersede the bundled <appDir> copy — expected, so silent.
@@ -331,10 +321,10 @@ QString installUserTemplate(const QString &templateJsonPath, QString *idOut)
 {
     const QString root = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
                          + QStringLiteral("/effect-templates");
-    QString readError;
-    const QString text = GpuPackageParse::readTextFile(templateJsonPath, &readError);
+    const auto textRead = GpuPackageParse::readTextFile(templateJsonPath);
+    const QString text = textRead.value_or(QString());
     if (text.isEmpty())
-        return readError.isEmpty() ? QStringLiteral("empty template") : readError;
+        return textRead ? QStringLiteral("empty template") : textRead.error();
     const QString id = QJsonDocument::fromJson(text.toUtf8()).object().value(QStringLiteral("id")).toString();
     static const QRegularExpression safeId(QStringLiteral("^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"));
     if (!safeId.match(id).hasMatch())
@@ -347,8 +337,8 @@ QString installUserTemplate(const QString &templateJsonPath, QString *idOut)
     QString error;
     if (!QFile::copy(templateJsonPath, QDir(staging).filePath(QStringLiteral("template.json"))))
         error = QStringLiteral("cannot copy the template");
-    else if (!loadManifest(staging, &error))
-        error = error.isEmpty() ? QStringLiteral("invalid template") : error;
+    else if (const auto loaded = loadManifest(staging); !loaded)
+        error = loaded.error().isEmpty() ? QStringLiteral("invalid template") : loaded.error();
     if (!error.isEmpty()) {
         QDir(staging).removeRecursively();
         return error;

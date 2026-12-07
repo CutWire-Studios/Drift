@@ -287,8 +287,10 @@ bool FaceLandmarker::Impl::ensureLoaded()
     }
     // The runtime is an addon too. Unlike the model it cannot be picked up mid-session — the
     // library is loaded once per process — which is why the Addon Manager asks for a restart.
-    if (!drift::ort::ensureLoaded(&error))
+    if (const auto rt = drift::ort::ensureLoaded(); !rt) {
+        error = rt.error();
         return false;
+    }
     loadAttempted = true;
 
     if (!loadConstants(modelDir))
@@ -296,16 +298,15 @@ bool FaceLandmarker::Impl::ensureLoaded()
 
     Ort::Env &ortEnv = drift::ort::env();
     const QDir dir(modelDir);
-    QString buildError;
-    const bool built = drift::ort::buildSessions(
-        ortEnv, "face", false, &buildError, [&](Ort::SessionOptions &opts) {
+    const auto built = drift::ort::buildSessions(
+        ortEnv, "face", false, [&](Ort::SessionOptions &opts) {
             detector = std::make_unique<Ort::Session>(
                 ortEnv, ortPath(dir.filePath(QLatin1String(kDetectorFile))).c_str(), opts);
             landmark = std::make_unique<Ort::Session>(
                 ortEnv, ortPath(dir.filePath(QLatin1String(kLandmarkFile))).c_str(), opts);
         });
     if (!built) {
-        error = QStringLiteral("Failed to load face model: ") + buildError;
+        error = QStringLiteral("Failed to load face model: ") + built.error();
         detector.reset();
         landmark.reset();
         return false;

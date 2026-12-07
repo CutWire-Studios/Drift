@@ -21,6 +21,23 @@
 namespace drift {
 class BakeIndex;
 class BakeReaderPool;
+
+// One row of the preview decoder picker. `warn` marks a backend that decodes on a GPU other than
+// the one drawing, and `note` is the sentence explaining it (empty when `warn` is false).
+struct DecodeModeOption
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+    Q_PROPERTY(bool warn MEMBER warn FINAL)
+    Q_PROPERTY(QString note MEMBER note FINAL)
+public:
+    QString id;
+    QString label;
+    bool warn = false;
+    QString note;
+    bool operator==(const DecodeModeOption &) const = default;
+};
 }
 class AudioOutputChannel;
 
@@ -32,30 +49,30 @@ class PlaybackEngine : public QObject
 
     // The composited frame lives in GPU memory; the preview item wraps this
     // texture directly rather than uploading a QImage every frame.
-    Q_PROPERTY(int previewTextureId READ previewTextureId NOTIFY currentFrameChanged)
-    Q_PROPERTY(QSize previewTextureSize READ previewTextureSize NOTIFY currentFrameChanged)
-    Q_PROPERTY(QImage previewImage READ previewImage NOTIFY currentFrameChanged)
-    Q_PROPERTY(bool hasFrame READ hasFrame NOTIFY currentFrameChanged)
+    Q_PROPERTY(int previewTextureId READ previewTextureId NOTIFY currentFrameChanged FINAL)
+    Q_PROPERTY(QSize previewTextureSize READ previewTextureSize NOTIFY currentFrameChanged FINAL)
+    Q_PROPERTY(QImage previewImage READ previewImage NOTIFY currentFrameChanged FINAL)
+    Q_PROPERTY(bool hasFrame READ hasFrame NOTIFY currentFrameChanged FINAL)
     // The bake the Camera frame was read from, empty when it was composited live.
-    Q_PROPERTY(QString currentFrameBakeId READ currentFrameBakeId NOTIFY currentFrameChanged)
+    Q_PROPERTY(QString currentFrameBakeId READ currentFrameBakeId NOTIFY currentFrameChanged FINAL)
     // hasFrame alone cannot tell "the playhead is over a gap" from "the GPU
     // compositor never started", and the preview used to report the second as the
     // first. These carry the difference. The status is a stable id, not a
     // sentence, so the message retranslates with the rest of the UI.
-    Q_PROPERTY(bool gpuCompositorReady READ gpuCompositorReady NOTIFY gpuCompositorStatusChanged)
-    Q_PROPERTY(QString gpuCompositorStatus READ gpuCompositorStatus NOTIFY gpuCompositorStatusChanged)
+    Q_PROPERTY(bool gpuCompositorReady READ gpuCompositorReady NOTIFY gpuCompositorStatusChanged FINAL)
+    Q_PROPERTY(QString gpuCompositorStatus READ gpuCompositorStatus NOTIFY gpuCompositorStatusChanged FINAL)
     // Raw driver output, e.g. "OpenGL 3.0 — llvmpipe (LLVM 3.6, 128 bits)". Never translated.
-    Q_PROPERTY(QString gpuCompositorDetail READ gpuCompositorDetail NOTIFY gpuCompositorStatusChanged)
-    Q_PROPERTY(bool playing READ isPlaying NOTIFY playingChanged)
-    Q_PROPERTY(QString previewQuality READ previewQuality WRITE setPreviewQuality NOTIFY previewQualityChanged)
-    Q_PROPERTY(double playbackRate READ playbackRate WRITE setPlaybackRate NOTIFY playbackRateChanged)
-    Q_PROPERTY(QString decodeMode READ decodeMode WRITE setDecodeMode NOTIFY decodeModeChanged)
-    Q_PROPERTY(QVariantList decodeModes READ decodeModes NOTIFY decodeModesChanged)
-    Q_PROPERTY(bool useProxies READ useProxies WRITE setUseProxies NOTIFY useProxiesChanged)
-    Q_PROPERTY(int proxySize READ proxySize WRITE setProxySize NOTIFY proxySizeChanged)
+    Q_PROPERTY(QString gpuCompositorDetail READ gpuCompositorDetail NOTIFY gpuCompositorStatusChanged FINAL)
+    Q_PROPERTY(bool playing READ isPlaying NOTIFY playingChanged FINAL)
+    Q_PROPERTY(QString previewQuality READ previewQuality WRITE setPreviewQuality NOTIFY previewQualityChanged FINAL)
+    Q_PROPERTY(double playbackRate READ playbackRate WRITE setPlaybackRate NOTIFY playbackRateChanged FINAL)
+    Q_PROPERTY(QString decodeMode READ decodeMode WRITE setDecodeMode NOTIFY decodeModeChanged FINAL)
+    Q_PROPERTY(QList<drift::DecodeModeOption> decodeModes READ decodeModes NOTIFY decodeModesChanged FINAL)
+    Q_PROPERTY(bool useProxies READ useProxies WRITE setUseProxies NOTIFY useProxiesChanged FINAL)
+    Q_PROPERTY(int proxySize READ proxySize WRITE setProxySize NOTIFY proxySizeChanged FINAL)
     // Live playback counters for the diagnostics report and the preview overlay. Constant
     // because the block itself is owned here for the engine's lifetime; its contents change.
-    Q_PROPERTY(PlaybackStats *stats READ stats CONSTANT)
+    Q_PROPERTY(PlaybackStats *stats READ stats CONSTANT FINAL)
 
 public:
     explicit PlaybackEngine(QObject *parent = nullptr);
@@ -137,11 +154,9 @@ public:
     // clip. A backend this machine does not have resolves back to "auto".
     QString decodeMode() const;
     void setDecodeMode(const QString &mode);
-    // Picker model: {id, label, warn, note} rows, hardware entries only for backends that open
-    // here. `warn` marks a backend that decodes on a GPU other than the one drawing, and `note`
-    // is the sentence explaining it. A property rather than a plain call because the verdict
+    // Picker model, hardware entries only for backends that open here. A property rather than a plain call because the verdict
     // needs the GL context, which may come up after the picker is built.
-    QVariantList decodeModes() const;
+    QList<drift::DecodeModeOption> decodeModes() const;
     // Preview proxies (ReverseProxyCache preview entries). proxySize is the proxy's short side:
     // 360, 540, 720 or 1080. Proxies built at another size stop matching until rebuilt.
     bool useProxies() const;

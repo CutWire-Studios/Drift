@@ -92,11 +92,11 @@ public:
 
     std::atomic<float> gain{1.0f};
 
-    bool start(const QAudioDevice &device, const QAudioFormat &format, const QString &path, int session,
-               QString *error)
+    Expected<> start(const QAudioDevice &device, const QAudioFormat &format, const QString &path,
+                     int session)
     {
-        if (!m_writer.open(path, format.sampleRate(), 2, error))
-            return false;
+        if (const auto opened = m_writer.open(path, format.sampleRate(), 2); !opened)
+            return opened;
 
         m_format = format;
         m_sampleRate = format.sampleRate();
@@ -112,11 +112,10 @@ public:
 
         if (!startSource(device)) {
             m_writer.abort();
-            *error = QStringLiteral("Failed to start audio input stream");
-            return false;
+            return std::unexpected(QStringLiteral("Failed to start audio input stream"));
         }
         m_postTimer.start();
-        return true;
+        return {};
     }
 
     void switchDevice(const QAudioDevice &device)
@@ -141,7 +140,7 @@ public:
         }
     }
 
-    bool stop(qint64 *frames, QString *error)
+    Expected<> stop(qint64 *frames)
     {
         if (m_source) {
             if (!m_paused)
@@ -153,14 +152,13 @@ public:
         *frames = m_totalFrames;
         if (m_failed) {
             m_writer.abort();
-            *error = m_failError;
-            return false;
+            return std::unexpected(m_failError);
         }
-        if (!m_writer.finish(error)) {
+        if (const auto finished = m_writer.finish(); !finished) {
             m_writer.abort();
-            return false;
+            return finished;
         }
-        return true;
+        return {};
     }
 
     void cancel()
@@ -229,8 +227,8 @@ private:
             }
         }
 
-        QString error;
-        if (!m_writer.writeFrames(stereoPcm.data(), frames, &error)) {
+        if (const auto written = m_writer.writeFrames(stereoPcm.data(), frames); !written) {
+            const QString error = written.error();
             qWarning("AudioRecorder: writeFrames failed: %s", qPrintable(error));
             m_failed = true;
             m_failError = error;
@@ -336,9 +334,9 @@ void AudioRecorder::setGain(float gain)
     emit gainChanged(m_gain);
 }
 
-QVariantList AudioRecorder::livePeakColumns(double first, double count, int columns) const
+QList<float> AudioRecorder::livePeakColumns(double first, double count, int columns) const
 {
-    QVariantList list;
+    QList<float> list;
     const qsizetype total = static_cast<qsizetype>(m_livePeaks.size());
     if (columns <= 0 || total == 0) {
         return list;
@@ -451,17 +449,19 @@ bool AudioRecorder::startRecording(int trackIndex, const QString &outputPath, QS
 
     QAudioDevice dev = m_selectedDevice.isNull() ? QMediaDevices::defaultAudioInput() : m_selectedDevice;
     if (dev.isNull()) {
+        const QString error = QStringLiteral("No audio input device available");
         if (errorOut)
-            *errorOut = QStringLiteral("No audio input device available");
-        emit recordingError(*errorOut);
+            *errorOut = error;
+        emit recordingError(error);
         return false;
     }
 
     const QAudioFormat format = negotiateFormat(dev);
     if (!format.isValid()) {
+        const QString error = QStringLiteral("Failed to negotiate supported audio format");
         if (errorOut)
-            *errorOut = QStringLiteral("Failed to negotiate supported audio format");
-        emit recordingError(*errorOut);
+            *errorOut = error;
+        emit recordingError(error);
         return false;
     }
 
@@ -474,7 +474,12 @@ bool AudioRecorder::startRecording(int trackIndex, const QString &outputPath, QS
     m_worker->gain.store(m_gain, std::memory_order_relaxed);
     QMetaObject::invokeMethod(
         m_worker,
-        [&] { started = m_worker->start(dev, format, m_outputPath, m_session, &error); },
+        [&] {
+            const auto result = m_worker->start(dev, format, m_outputPath, m_session);
+            started = result.has_value();
+            if (!result)
+                error = result.error();
+        },
         Qt::BlockingQueuedConnection);
     if (!started) {
         if (errorOut)
@@ -547,13 +552,12 @@ QString AudioRecorder::stopRecording(drift::TimeUs *recordedDurationUsOut)
     m_paused = false;
     ++m_session;
 
-    QString error;
     qint64 frames = 0;
-    bool ok = false;
-    QMetaObject::invokeMethod(m_worker, [&] { ok = m_worker->stop(&frames, &error); }, Qt::BlockingQueuedConnection);
-    if (!ok) {
-        qWarning("AudioRecorder: finish failed: %s", qPrintable(error));
-        emit recordingError(error);
+    Expected<> stopped;
+    QMetaObject::invokeMethod(m_worker, [&] { stopped = m_worker->stop(&frames); }, Qt::BlockingQueuedConnection);
+    if (!stopped) {
+        qWarning("AudioRecorder: finish failed: %s", qPrintable(stopped.error()));
+        emit recordingError(stopped.error());
         emit recordingStateChanged();
         emit pausedChanged(false);
         return {};

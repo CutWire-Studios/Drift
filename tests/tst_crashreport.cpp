@@ -254,8 +254,8 @@ private slots:
         QCOMPARE(names, QStringList({"crash.json", "full.dmp", "drift.log", "system-info.txt"}));
 
         const QString path = dir.path() + "/out.tar.zst";
-        QString error;
-        QVERIFY2(writeTarZst(path, items, &error), qPrintable(error));
+        const auto written = writeTarZst(path, items);
+        QVERIFY2(written, written ? "" : qPrintable(written.error()));
 
         QFile file(path);
         QVERIFY(file.open(QIODevice::ReadOnly));

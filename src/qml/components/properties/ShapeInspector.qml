@@ -53,9 +53,7 @@ Item {
     }
 
     function setShapeKey(key, value) {
-        const patch = {}
-        patch[key] = value
-        EditorState.setShapeStyle(EditorState.selectedTrack, EditorState.selectedClip, patch)
+        EditorState.setShapeStyle(EditorState.selectedTrack, EditorState.selectedClip, [{ "key": key, "value": value }])
     }
     function knob(key, label, decimals) {
         return { "key": "shape." + key, "label": label, "def": Number(root.shapeStyle[key]) || 0, "decimals": decimals }

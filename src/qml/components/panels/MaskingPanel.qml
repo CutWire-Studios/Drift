@@ -28,7 +28,7 @@ PanelFrame {
 
     // What the panel edits and the masks on it. Read from the controller on the selection and
     // playback signals below rather than bound, because each call returns a fresh snapshot.
-    property var target: ({ kind: "none" })
+    property maskTargetView target: ({ kind: "none" })
     property string hostClipId: ""
     readonly property var stackModel: EditorState.masking.stackModel
     readonly property bool hasTarget: target.kind !== "none"
@@ -327,7 +327,7 @@ PanelFrame {
                     model: EditorState.masking.brushPresets()
 
                     delegate: ThemedChip {
-                        required property var modelData
+                        required property brushPresetView modelData
                         text: modelData.name
                         variant: "outline"
                         tooltip: qsTr("%1 brush: %2 % size, %3 % hardness").arg(modelData.name)
@@ -536,7 +536,7 @@ PanelFrame {
             spacing: Theme.spacingSm
 
             property string clipId: ""
-            property var trackers: []
+            property list<trackerInfo> trackers
 
             function refresh() {
                 const t = ShellBridge.trackerTarget()
@@ -572,7 +572,7 @@ PanelFrame {
 
                 delegate: RowLayout {
                     id: trackerOptionRow
-                    required property var modelData
+                    required property trackerInfo modelData
                     width: trackerColumn.width
                     spacing: Theme.spacingSm
 

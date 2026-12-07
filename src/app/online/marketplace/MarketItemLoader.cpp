@@ -50,8 +50,8 @@ void MarketItemLoader::load()
     if (m_call)
         m_call->abort();
     m_call.clear();
-    if (!m_item.isEmpty()) {
-        m_item.clear();
+    if (!m_item.id.isEmpty()) {
+        m_item = {};
         emit itemChanged();
     }
     setError({});
@@ -83,15 +83,15 @@ void MarketItemLoader::load()
             setError(response.problem().message);
             return;
         }
-        QVariantMap item = QJsonDocument::fromJson(response.body).object().toVariantMap();
-        if (item.isEmpty()) {
+        QJsonObject object = QJsonDocument::fromJson(response.body).object();
+        if (object.isEmpty()) {
             setError(tr("That item was not found."));
             return;
         }
-        item.insert(QStringLiteral("source"), source);
-        if (item.value(QStringLiteral("id")).toString().isEmpty())
-            item.insert(QStringLiteral("id"), id);
-        m_item = item;
+        object.insert(QStringLiteral("source"), source);
+        if (object.value(QStringLiteral("id")).toVariant().toString().isEmpty())
+            object.insert(QStringLiteral("id"), id);
+        m_item = MarketItem::fromJson(object);
         emit itemChanged();
     });
 }

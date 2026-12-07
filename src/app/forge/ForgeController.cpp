@@ -223,14 +223,11 @@ void ForgeController::setKind(const QString &name)
     newDoc(name);
 }
 
-QVariantMap ForgeController::meta() const
+ForgeMetaView ForgeController::meta() const
 {
     const ForgeMeta &m = m_doc.meta;
-    QVariantMap out{{"id", m.id},   {"displayName", m.displayName}, {"category", m.category},
-                    {"description", m.description}, {"author", m.author}, {"version", m.version}};
-    out["directions"] = m.directions ? QVariant(*m.directions) : QVariant(QStringList());
-    out["defaultDurationMs"] = m.defaultDurationMs.value_or(0);
-    return out;
+    return {m.id, m.displayName, m.category, m.description, m.author, m.version,
+            m.directions.value_or(QStringList()), m.defaultDurationMs.value_or(0)};
 }
 
 QStringList ForgeController::categories() const
@@ -265,21 +262,21 @@ QStringList ForgeController::presetNames() const
     return out;
 }
 
-QVariantList ForgeController::compileErrors() const
+QList<ForgeCompileError> ForgeController::compileErrors() const
 {
-    QVariantList out;
+    QList<ForgeCompileError> out;
     for (const CompileError &e : m_result.errors)
-        out.append(QVariantMap{{"node", e.node}, {"message", e.message}});
+        out.append(ForgeCompileError{e.node, e.message});
     for (const QString &s : m_stageErrors)
-        out.append(QVariantMap{{"node", QString()}, {"message", s}});
+        out.append(ForgeCompileError{{}, s});
     return out;
 }
 
-QVariantMap ForgeController::previewTarget() const
+ForgePreviewTarget ForgeController::previewTarget() const
 {
     if (!m_previewTarget)
         return {};
-    return {{"node", m_previewTarget->first}, {"output", m_previewTarget->second}};
+    return {m_previewTarget->first, m_previewTarget->second};
 }
 
 QList<NodeGraphController::CatalogEntry> ForgeController::catalog() const
@@ -334,7 +331,7 @@ void ForgeController::refresh(bool recompile)
         m_result = compile(m_doc, opts);
         m_passes.clear();
         for (const CompiledPass &p : m_result.passes)
-            m_passes.append(QVariantMap{{"file", p.file}, {"source", p.source}});
+            m_passes.append(ForgePass{p.file, p.source});
         m_stageErrors.clear();
     }
     nodes()->setNodes(nodeItems(m_doc, m_result.nodeErrors));
@@ -528,15 +525,15 @@ void ForgeController::setInputValue(const QString &node, const QString &input, c
     commit(setInput(m_doc, node, input, QJsonValue::fromVariant(value)), tr("Edit value"), key);
 }
 
-QVariantList ForgeController::nodeContextActions(const QString &id) const
+QList<NodeContextAction> ForgeController::nodeContextActions(const QString &id) const
 {
-    QVariantList out;
+    QList<NodeContextAction> out;
     const ForgeNode *n = m_doc.node(id);
     const NodeDef *def = n ? nodeDef(n->type) : nullptr;
     if (!def)
         return out;
     auto entry = [&](const QString &action, const QString &label, bool enabled = true) {
-        out.append(QVariantMap{{"id", action}, {"label", label}, {"enabled", enabled}});
+        out.append({action, label, enabled});
     };
     for (const InputDef &in : def->inputs) {
         bool connected = false;
@@ -596,23 +593,26 @@ void ForgeController::triggerNodeAction(const QString &id, const QString &action
     }
 }
 
-QVariantMap ForgeController::nodeInfo(const QString &id) const
+ForgeNodeInfo ForgeController::nodeInfo(const QString &id) const
 {
     const ForgeNode *n = m_doc.node(id);
     const NodeDef *def = n ? nodeDef(n->type) : nullptr;
     if (!def)
         return {};
     const int row = nodes()->rowOfNode(id);
-    return {{"id", id},
-            {"type", def->type},
-            {"title", def->label},
-            {"category", def->category},
-            {"description", def->description},
-            {"deletable", !def->output},
-            {"inputs", row >= 0 ? nodes()->get(row).value("inputs") : QVariant(QVariantList())}};
+    ForgeNodeInfo info;
+    info.id = id;
+    info.type = def->type;
+    info.title = def->label;
+    info.category = def->category;
+    info.description = def->description;
+    info.deletable = !def->output;
+    if (row >= 0)
+        info.inputs = nodes()->get(row).inputs;
+    return info;
 }
 
-QVariantList ForgeController::nodeOptions(const QString &id) const
+QList<ForgeNodeOption> ForgeController::nodeOptions(const QString &id) const
 {
     return nodeOptionList(m_doc, id);
 }
@@ -651,19 +651,22 @@ void ForgeController::unexposeOption(const QString &node, const QString &option)
     commit(drift::forge::unexposeOption(m_doc, node, option), tr("Unexpose slider"));
 }
 
-void ForgeController::updateParam(const QString &id, const QVariantMap &patch, bool coalesce)
+void ForgeController::updateParam(const QString &id, const QList<drift::KeyValueEntry> &patch, bool coalesce)
 {
-    const OpResult r = drift::forge::updateParam(m_doc, id, QJsonObject::fromVariantMap(patch));
+    QJsonObject json;
+    for (const drift::KeyValueEntry &e : patch)
+        json.insert(e.key, QJsonValue::fromVariant(e.value));
+    const OpResult r = drift::forge::updateParam(m_doc, id, json);
     if (!r.ok()) {
         emit message(r.error);
         return;
     }
-    const QString renamed = patch.value(QStringLiteral("identifier")).toString();
+    const QString renamed = json.value(QStringLiteral("identifier")).toString();
     if (!renamed.isEmpty() && renamed != id && m_values.contains(id))
         m_values.insert(renamed, m_values.take(id));
-    if (patch.contains(QStringLiteral("default")))
+    if (json.contains(QStringLiteral("default")))
         m_values.remove(id);
-    const QString key = coalesce ? burstKey(QStringLiteral("param:%1:%2").arg(id, patch.keys().join(','))) : QString();
+    const QString key = coalesce ? burstKey(QStringLiteral("param:%1:%2").arg(id, json.keys().join(','))) : QString();
     commit(r.doc, tr("Edit slider"), key);
 }
 
@@ -821,12 +824,12 @@ bool ForgeController::openPackage(const QString &kindName, const QString &id)
     QFile file(QDir(drift::forge::packageDirForId(*pk, id)).filePath(QStringLiteral("forge.json")));
     if (!file.open(QIODevice::ReadOnly))
         return false;
-    QString error;
-    ForgeDoc doc = ForgeDoc::fromJsonText(file.readAll(), &error);
-    if (!error.isEmpty() || doc.kind == Kind::Audio || kindInfo(doc.kind).name != kindName) {
-        emit message(error.isEmpty() ? tr("This package was not made in Forge.") : error);
+    const auto parsed = ForgeDoc::fromJsonText(file.readAll());
+    if (!parsed || parsed->kind == Kind::Audio || kindInfo(parsed->kind).name != kindName) {
+        emit message(parsed ? tr("This package was not made in Forge.") : parsed.error());
         return false;
     }
+    ForgeDoc doc = std::move(*parsed);
     doc.meta.id = id;
     if (m_dirty)
         save();
@@ -925,41 +928,37 @@ QByteArray ForgeController::thumbnailPng(const PackageContents &contents, const 
     return png;
 }
 
-bool ForgeController::buildPackage(PackageContents *out, QString *error)
+Expected<> ForgeController::buildPackage(PackageContents *out)
 {
     if (m_doc.meta.id.isEmpty()) {
         ForgeDoc next = m_doc;
         next.meta.id = exportId(m_doc);
         commit(next, tr("Name the package"));
     }
-    if (const QString problem = exportProblem(m_doc); !problem.isEmpty()) {
-        *error = problem;
-        return false;
-    }
+    if (const QString problem = exportProblem(m_doc); !problem.isEmpty())
+        return std::unexpected(problem);
     const CompileResult compiled = compile(m_doc);
     if (!compiled.ok) {
         QStringList messages;
         for (const CompileError &e : compiled.errors)
             messages << e.message;
-        *error = messages.join(QLatin1Char('\n'));
-        return false;
+        return std::unexpected(messages.join(QLatin1Char('\n')));
     }
     *out = packageContents(m_doc, compiled);
     const QByteArray png = thumbnailPng(*out, compiled);
     if (!png.isEmpty())
         out->files.append({kindInfo(m_doc.kind).previewFile, png});
-    return true;
+    return {};
 }
 
-QVariantMap ForgeController::install(bool overwrite)
+ForgeResult ForgeController::install(bool overwrite)
 {
     const auto fail = [](const QString &text, const char *code = "error") {
-        return QVariantMap{{"ok", false}, {"error", text}, {"code", QString::fromLatin1(code)}};
+        return ForgeResult{.error = text, .code = QString::fromLatin1(code)};
     };
     PackageContents contents;
-    QString error;
-    if (!buildPackage(&contents, &error))
-        return fail(error, "invalid");
+    if (const auto built = buildPackage(&contents); !built)
+        return fail(built.error(), "invalid");
     const drift::forge::PackageKind pk = *drift::forge::packageKind(kind());
     const QString id = m_doc.meta.id;
     const QString target = QDir(drift::forge::userRoot(pk)).filePath(id);
@@ -974,19 +973,19 @@ QVariantMap ForgeController::install(bool overwrite)
     if (!reply.value("ok").toBool())
         return fail(reply.value("detail").toString(reply.value("error").toString()), "install");
     m_canEdit.clear();
-    QVariantMap result{{"ok", true}, {"id", id}};
+    ForgeResult result{.ok = true, .id = id};
     if (reply.contains("warning"))
-        result.insert("warning", reply.value("warning").toString());
+        result.warning = reply.value("warning").toString();
     return result;
 }
 
-QVariantMap ForgeController::exportDriftfx(const QUrl &url)
+ForgeResult ForgeController::exportDriftfx(const QUrl &url)
 {
-    const auto fail = [](const QString &text) { return QVariantMap{{"ok", false}, {"error", text}}; };
+    const auto fail = [](const QString &text) { return ForgeResult{.error = text}; };
     PackageContents contents;
     QString error;
-    if (!buildPackage(&contents, &error))
-        return fail(error);
+    if (const auto built = buildPackage(&contents); !built)
+        return fail(built.error());
     QTemporaryDir tmp;
     const QString dir = tmp.filePath(m_doc.meta.id);
     if (!tmp.isValid() || !(error = stageForExport(contents, dir)).isEmpty())
@@ -1004,18 +1003,19 @@ QVariantMap ForgeController::exportDriftfx(const QUrl &url)
         {"license", QString()},
         {"generator", QStringLiteral("drift-forge")},
     };
-    if (!drift::addon::writeUserPackage(dir, drift::forge::packageKind(kind())->subdir, meta, path, &error))
-        return fail(error);
-    return {{"ok", true}, {"path", path}};
+    if (const auto written = drift::addon::writeUserPackage(dir, drift::forge::packageKind(kind())->subdir, meta, path);
+        !written)
+        return fail(written.error());
+    return {.ok = true, .path = path};
 }
 
-QVariantMap ForgeController::exportFolder(const QUrl &url)
+ForgeResult ForgeController::exportFolder(const QUrl &url)
 {
-    const auto fail = [](const QString &text) { return QVariantMap{{"ok", false}, {"error", text}}; };
+    const auto fail = [](const QString &text) { return ForgeResult{.error = text}; };
     PackageContents contents;
     QString error;
-    if (!buildPackage(&contents, &error))
-        return fail(error);
+    if (const auto built = buildPackage(&contents); !built)
+        return fail(built.error());
     const QString root = url.isLocalFile() ? url.toLocalFile() : url.toString();
     const QString dir = QDir(root).filePath(m_doc.meta.id);
     const QString manifest = drift::forge::packageKind(kind())->manifest;
@@ -1023,7 +1023,7 @@ QVariantMap ForgeController::exportFolder(const QUrl &url)
         return fail(tr("%1 already exists and is not a package folder.").arg(dir));
     if (!(error = stageForExport(contents, dir)).isEmpty())
         return fail(error);
-    return {{"ok", true}, {"path", dir}};
+    return {.ok = true, .path = dir};
 }
 
 QString ForgeController::projectDir(const QString &id) const
@@ -1039,16 +1039,15 @@ bool ForgeController::open(const QString &pathOrId)
         emit message(tr("Cannot open %1").arg(path));
         return false;
     }
-    QString error;
-    const ForgeDoc doc = ForgeDoc::fromJsonText(file.readAll(), &error);
-    if (!error.isEmpty() || doc.kind == Kind::Audio) {
-        emit message(error.isEmpty() ? tr("Audio effects are not supported yet.") : error);
+    const auto parsed = ForgeDoc::fromJsonText(file.readAll());
+    if (!parsed || parsed->kind == Kind::Audio) {
+        emit message(parsed ? tr("Audio effects are not supported yet.") : parsed.error());
         return false;
     }
     if (m_dirty)
         save();
-    replaceDoc(doc);
-    m_savedId = doc.meta.id;
+    replaceDoc(*parsed);
+    m_savedId = parsed->meta.id;
     return true;
 }
 
@@ -1084,7 +1083,7 @@ void ForgeController::refreshRecent()
     struct Entry
     {
         QDateTime modified;
-        QVariantMap data;
+        ForgeRecentProject data;
     };
     QList<Entry> found;
     const QDir root(rootDir() + QStringLiteral("/forge-projects"));
@@ -1096,10 +1095,8 @@ void ForgeController::refreshRecent()
         if (o.value("kind").toString() == QLatin1String("audio"))
             continue;
         const QDateTime modified = QFileInfo(file).lastModified();
-        found.append({modified, {{"id", id},
-                                  {"name", o.value("meta").toObject().value("displayName").toString(id)},
-                                  {"kind", o.value("kind").toString()},
-                                  {"modified", modified.toString(Qt::ISODate)}}});
+        found.append({modified, ForgeRecentProject{id, o.value("meta").toObject().value("displayName").toString(id),
+                                                   o.value("kind").toString(), modified.toString(Qt::ISODate)}});
     }
     std::sort(found.begin(), found.end(), [](const Entry &a, const Entry &b) { return a.modified > b.modified; });
     m_recent.clear();

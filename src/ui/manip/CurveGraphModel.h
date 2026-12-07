@@ -9,8 +9,6 @@
 #include <QPointF>
 #include <QRectF>
 #include <QString>
-#include <QVariantList>
-#include <QVariantMap>
 
 #include <functional>
 
@@ -37,6 +35,90 @@ struct GraphPoint
     }
 };
 
+// A point as QML and the curve windows exchange it: the handle offsets in value units, `smooth` for
+// a Mirrored point, and a free `tag` a host keeps on its points.
+struct CurveGraphPoint
+{
+    Q_GADGET
+    Q_PROPERTY(double x MEMBER x FINAL)
+    Q_PROPERTY(double y MEMBER y FINAL)
+    Q_PROPERTY(double inDx MEMBER inDx FINAL)
+    Q_PROPERTY(double inDy MEMBER inDy FINAL)
+    Q_PROPERTY(double outDx MEMBER outDx FINAL)
+    Q_PROPERTY(double outDy MEMBER outDy FINAL)
+    Q_PROPERTY(bool smooth MEMBER smooth FINAL)
+    Q_PROPERTY(QString tag MEMBER tag FINAL)
+public:
+    double x = 0.0;
+    double y = 0.0;
+    double inDx = 0.0;
+    double inDy = 0.0;
+    double outDx = 0.0;
+    double outDy = 0.0;
+    bool smooth = false;
+    QString tag;
+    bool operator==(const CurveGraphPoint &) const = default;
+};
+
+// A point or handle the view draws, at plot px. `kind` is "point", "anchor" (a fixed cubic end) or
+// "handle" (`out` for the outgoing one).
+struct CurveGraphKnob
+{
+    Q_GADGET
+    Q_PROPERTY(QString kind MEMBER kind FINAL)
+    Q_PROPERTY(int index MEMBER index FINAL)
+    Q_PROPERTY(bool out MEMBER out FINAL)
+    Q_PROPERTY(double x MEMBER x FINAL)
+    Q_PROPERTY(double y MEMBER y FINAL)
+    Q_PROPERTY(bool selected MEMBER selected FINAL)
+    Q_PROPERTY(bool smooth MEMBER smooth FINAL)
+    Q_PROPERTY(bool hot MEMBER hot FINAL)
+    Q_PROPERTY(bool fixed MEMBER fixed FINAL)
+public:
+    QString kind;
+    int index = -1;
+    bool out = false;
+    double x = 0.0;
+    double y = 0.0;
+    bool selected = false;
+    bool smooth = false;
+    bool hot = false;
+    bool fixed = false;
+    bool operator==(const CurveGraphKnob &) const = default;
+};
+
+// A handle arm, from its point to the handle, in plot px.
+struct CurveGraphArm
+{
+    Q_GADGET
+    Q_PROPERTY(QPointF from MEMBER from FINAL)
+    Q_PROPERTY(QPointF to MEMBER to FINAL)
+public:
+    QPointF from;
+    QPointF to;
+    bool operator==(const CurveGraphArm &) const = default;
+};
+
+// A grid line in plot px, with its label (empty for none).
+struct CurveGraphGridLine
+{
+    Q_GADGET
+    Q_PROPERTY(double x1 MEMBER x1 FINAL)
+    Q_PROPERTY(double y1 MEMBER y1 FINAL)
+    Q_PROPERTY(double x2 MEMBER x2 FINAL)
+    Q_PROPERTY(double y2 MEMBER y2 FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+    Q_PROPERTY(bool emphasis MEMBER emphasis FINAL)
+public:
+    double x1 = 0.0;
+    double y1 = 0.0;
+    double x2 = 0.0;
+    double y2 = 0.0;
+    QString label;
+    bool emphasis = false;
+    bool operator==(const CurveGraphGridLine &) const = default;
+};
+
 // The interaction core of every 2D curve editor: the plot rect, the value <-> pixel mapping with an
 // optional zoom/pan, hit-testing of points and handles at a per-press screen reach, the clamping
 // rules of each backend, marquee and nudge, snapping, and the drag session around one gesture.
@@ -50,48 +132,48 @@ class CurveGraphModel : public QObject
 {
     Q_OBJECT
 
-    Q_PROPERTY(QString backend READ backend NOTIFY setupChanged)
-    Q_PROPERTY(QRectF plot READ plot WRITE setPlot NOTIFY layoutChanged)
-    Q_PROPERTY(int revision READ revision NOTIFY changed)
-    Q_PROPERTY(QObject *session READ sessionObject WRITE setSessionObject NOTIFY sessionChanged)
-    Q_PROPERTY(QString undoText MEMBER m_undoText)
-    Q_PROPERTY(bool readOnly READ readOnly WRITE setReadOnly NOTIFY setupChanged)
-    Q_PROPERTY(bool dragging READ dragging NOTIFY changed)
-    Q_PROPERTY(QList<QPointF> curvePath READ curvePath NOTIFY changed)
-    Q_PROPERTY(QList<QPointF> fillPath READ fillPath NOTIFY changed)
-    Q_PROPERTY(QVariantList knobs READ knobs NOTIFY changed)
-    Q_PROPERTY(QVariantList arms READ arms NOTIFY changed)
-    Q_PROPERTY(QVariantList gridLines READ gridLines NOTIFY changed)
-    Q_PROPERTY(QRectF marquee READ marquee NOTIFY changed)
-    Q_PROPERTY(bool marqueeActive READ marqueeActive NOTIFY changed)
-    Q_PROPERTY(QString hudText READ hudText NOTIFY changed)
-    Q_PROPERTY(QString entryUnit READ entryUnit NOTIFY setupChanged)
-    Q_PROPERTY(QPointF pointer READ pointer NOTIFY changed)
-    Q_PROPERTY(double snapGuideX READ snapGuideX NOTIFY changed)
-    Q_PROPERTY(double snapGuideY READ snapGuideY NOTIFY changed)
-    Q_PROPERTY(bool snapEnabled READ snapEnabled WRITE setSnapEnabled NOTIFY snapChanged)
-    Q_PROPERTY(int hot READ hot NOTIFY changed)
-    Q_PROPERTY(bool chipConstrain MEMBER m_chipConstrain)
-    Q_PROPERTY(bool chipBreak MEMBER m_chipBreak)
-    Q_PROPERTY(bool deleteZoneVisible READ deleteZoneVisible NOTIFY changed)
-    Q_PROPERTY(bool deleteZoneActive READ deleteZoneActive NOTIFY changed)
-    Q_PROPERTY(int selectionCount READ selectionCount NOTIFY changed)
-    Q_PROPERTY(int primary READ primary NOTIFY changed)
-    Q_PROPERTY(bool selectedSmooth READ selectedSmooth NOTIFY changed)
-    Q_PROPERTY(bool canDelete READ canDelete NOTIFY changed)
-    Q_PROPERTY(bool hasTangents READ hasTangents NOTIFY setupChanged)
-    Q_PROPERTY(int pointCount READ pointCount NOTIFY changed)
-    Q_PROPERTY(bool zoomX MEMBER m_zoomX NOTIFY setupChanged)
-    Q_PROPERTY(bool zoomY MEMBER m_zoomY NOTIFY setupChanged)
-    Q_PROPERTY(bool zoomed READ zoomed NOTIFY layoutChanged)
-    Q_PROPERTY(QVariantList gridX MEMBER m_gridXList NOTIFY setupChanged)
-    Q_PROPERTY(QVariantList gridY MEMBER m_gridYList NOTIFY setupChanged)
-    Q_PROPERTY(QVariantList emphasisY MEMBER m_emphasisYList NOTIFY setupChanged)
-    Q_PROPERTY(QString gridLabelSuffix MEMBER m_gridLabelSuffix NOTIFY setupChanged)
-    Q_PROPERTY(QVariantList snapTargetsX MEMBER m_snapX NOTIFY setupChanged)
-    Q_PROPERTY(QVariantList snapTargetsY MEMBER m_snapY NOTIFY setupChanged)
-    Q_PROPERTY(double mouseReachPx MEMBER m_mouseReach)
-    Q_PROPERTY(double touchReachPx MEMBER m_touchReach)
+    Q_PROPERTY(QString backend READ backend NOTIFY setupChanged FINAL)
+    Q_PROPERTY(QRectF plot READ plot WRITE setPlot NOTIFY layoutChanged FINAL)
+    Q_PROPERTY(int revision READ revision NOTIFY changed FINAL)
+    Q_PROPERTY(QObject *session READ sessionObject WRITE setSessionObject NOTIFY sessionChanged FINAL)
+    Q_PROPERTY(QString undoText MEMBER m_undoText FINAL)
+    Q_PROPERTY(bool readOnly READ readOnly WRITE setReadOnly NOTIFY setupChanged FINAL)
+    Q_PROPERTY(bool dragging READ dragging NOTIFY changed FINAL)
+    Q_PROPERTY(QList<QPointF> curvePath READ curvePath NOTIFY changed FINAL)
+    Q_PROPERTY(QList<QPointF> fillPath READ fillPath NOTIFY changed FINAL)
+    Q_PROPERTY(QList<drift::manip::CurveGraphKnob> knobs READ knobs NOTIFY changed FINAL)
+    Q_PROPERTY(QList<drift::manip::CurveGraphArm> arms READ arms NOTIFY changed FINAL)
+    Q_PROPERTY(QList<drift::manip::CurveGraphGridLine> gridLines READ gridLines NOTIFY changed FINAL)
+    Q_PROPERTY(QRectF marquee READ marquee NOTIFY changed FINAL)
+    Q_PROPERTY(bool marqueeActive READ marqueeActive NOTIFY changed FINAL)
+    Q_PROPERTY(QString hudText READ hudText NOTIFY changed FINAL)
+    Q_PROPERTY(QString entryUnit READ entryUnit NOTIFY setupChanged FINAL)
+    Q_PROPERTY(QPointF pointer READ pointer NOTIFY changed FINAL)
+    Q_PROPERTY(double snapGuideX READ snapGuideX NOTIFY changed FINAL)
+    Q_PROPERTY(double snapGuideY READ snapGuideY NOTIFY changed FINAL)
+    Q_PROPERTY(bool snapEnabled READ snapEnabled WRITE setSnapEnabled NOTIFY snapChanged FINAL)
+    Q_PROPERTY(int hot READ hot NOTIFY changed FINAL)
+    Q_PROPERTY(bool chipConstrain MEMBER m_chipConstrain FINAL)
+    Q_PROPERTY(bool chipBreak MEMBER m_chipBreak FINAL)
+    Q_PROPERTY(bool deleteZoneVisible READ deleteZoneVisible NOTIFY changed FINAL)
+    Q_PROPERTY(bool deleteZoneActive READ deleteZoneActive NOTIFY changed FINAL)
+    Q_PROPERTY(int selectionCount READ selectionCount NOTIFY changed FINAL)
+    Q_PROPERTY(int primary READ primary NOTIFY changed FINAL)
+    Q_PROPERTY(bool selectedSmooth READ selectedSmooth NOTIFY changed FINAL)
+    Q_PROPERTY(bool canDelete READ canDelete NOTIFY changed FINAL)
+    Q_PROPERTY(bool hasTangents READ hasTangents NOTIFY setupChanged FINAL)
+    Q_PROPERTY(int pointCount READ pointCount NOTIFY changed FINAL)
+    Q_PROPERTY(bool zoomX MEMBER m_zoomX NOTIFY setupChanged FINAL)
+    Q_PROPERTY(bool zoomY MEMBER m_zoomY NOTIFY setupChanged FINAL)
+    Q_PROPERTY(bool zoomed READ zoomed NOTIFY layoutChanged FINAL)
+    Q_PROPERTY(QList<double> gridX MEMBER m_gridX NOTIFY setupChanged FINAL)
+    Q_PROPERTY(QList<double> gridY MEMBER m_gridY NOTIFY setupChanged FINAL)
+    Q_PROPERTY(QList<double> emphasisY MEMBER m_emphasisY NOTIFY setupChanged FINAL)
+    Q_PROPERTY(QString gridLabelSuffix MEMBER m_gridLabelSuffix NOTIFY setupChanged FINAL)
+    Q_PROPERTY(QList<double> snapTargetsX MEMBER m_snapX NOTIFY setupChanged FINAL)
+    Q_PROPERTY(QList<double> snapTargetsY MEMBER m_snapY NOTIFY setupChanged FINAL)
+    Q_PROPERTY(double mouseReachPx MEMBER m_mouseReach FINAL)
+    Q_PROPERTY(double touchReachPx MEMBER m_touchReach FINAL)
 
 public:
     explicit CurveGraphModel(QObject *parent = nullptr);
@@ -120,9 +202,9 @@ public:
     QList<QPointF> curvePath() const;
     // The curve closed down to the plot's bottom edge, for a fill under it.
     QList<QPointF> fillPath() const;
-    QVariantList knobs() const;
-    QVariantList arms() const;
-    QVariantList gridLines() const;
+    QList<CurveGraphKnob> knobs() const;
+    QList<CurveGraphArm> arms() const;
+    QList<CurveGraphGridLine> gridLines() const;
     QRectF marquee() const { return m_marqueeActive ? m_marquee : QRectF(); }
     bool marqueeActive() const { return m_marqueeActive; }
     QString hudText() const;
@@ -159,12 +241,13 @@ public:
     // A read-only curve drawn from samples (function easings, hold).
     Q_INVOKABLE void setupSamples();
 
-    Q_INVOKABLE void setCubic(const QVariantList &handles);
-    Q_INVOKABLE QVariantList cubic() const;
-    // Generic maps {x, y, inDx, inDy, outDx, outDy, smooth, tag}; the ends' locks are set by the backend.
-    Q_INVOKABLE void setPoints(const QVariantList &points);
-    Q_INVOKABLE QVariantList points() const;
-    Q_INVOKABLE void setSamples(const QVariantList &samples);
+    // The two handles as [x1, y1, x2, y2].
+    Q_INVOKABLE void setCubic(const QList<double> &handles);
+    Q_INVOKABLE QList<double> cubic() const;
+    // The ends' locks are set by the backend.
+    Q_INVOKABLE void setPoints(const QList<drift::manip::CurveGraphPoint> &points);
+    Q_INVOKABLE QList<drift::manip::CurveGraphPoint> points() const;
+    Q_INVOKABLE void setSamples(const QList<QPointF> &samples);
 
     const QList<GraphPoint> &graphPoints() const { return m_points; }
     void setGraphPoints(const QList<GraphPoint> &points);
@@ -262,8 +345,8 @@ private:
     void rebuildCurve() const;
     bool outsideZone(const QPointF &px) const;
     void markEdited();
-    QVariantMap knobAt(const QString &kind, int index, bool out, const QPointF &px, bool selected, bool smooth,
-                       bool fixed) const;
+    CurveGraphKnob knobAt(const QString &kind, int index, bool out, const QPointF &px, bool selected, bool smooth,
+                          bool fixed) const;
 
     ManipModifiers modsFrom(int qtFlags) const;
 
@@ -295,11 +378,11 @@ private:
     double m_touchReach = kTouchReachPx;
     QString m_entryUnit;
     QString m_gridLabelSuffix;
-    QVariantList m_gridXList;
-    QVariantList m_gridYList;
-    QVariantList m_emphasisYList;
-    QVariantList m_snapX;
-    QVariantList m_snapY;
+    QList<double> m_gridX;
+    QList<double> m_gridY;
+    QList<double> m_emphasisY;
+    QList<double> m_snapX;
+    QList<double> m_snapY;
 
     QRectF m_plot{0, 0, 100, 100};
     double m_vx0 = 0.0;

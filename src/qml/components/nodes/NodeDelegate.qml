@@ -40,9 +40,9 @@ Item {
 
     function portType(isOutput, id) {
         const list = isOutput ? outputs : inputs
-        for (const p of list)
-            if (p.id === id)
-                return p.type
+        for (let i = 0; i < list.length; ++i)
+            if (list[i].id === id)
+                return list[i].type
         return ""
     }
 
@@ -238,7 +238,7 @@ Item {
         Item {
             id: outRow
             required property int index
-            readonly property var port: root.outputs[index]
+            readonly property nodePortView port: root.outputs[index]
             y: root.bodyTop + index * root.rowH
             width: root.width
             height: root.rowH
@@ -249,7 +249,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 width: parent.width - 2 * root.pad
                 horizontalAlignment: Text.AlignRight
-                text: outRow.port.label ?? outRow.port.id
+                text: outRow.port.label
                 elide: Text.ElideLeft
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeXs
@@ -264,8 +264,8 @@ Item {
         Item {
             id: inRow
             required property int index
-            readonly property var port: root.inputs[index]
-            readonly property bool hasControl: !port.connected && !port.exposed && control.kind !== ""
+            readonly property nodePortView port: root.inputs[index]
+            readonly property bool hasControl: !port.connected && !port.hasExposed && control.kind !== ""
             y: root.bodyTop + (root.outputs.length + index) * root.rowH
             width: root.width
             height: root.rowH
@@ -283,7 +283,7 @@ Item {
             }
 
             Rectangle {
-                visible: !inRow.port.connected && !!inRow.port.exposed
+                visible: !inRow.port.connected && inRow.port.hasExposed
                 x: inLabel.x + Math.min(inLabel.implicitWidth, inLabel.width) + Theme.spacingMd
                 anchors.verticalCenter: parent.verticalCenter
                 width: Math.min(chipText.implicitWidth + 2 * Theme.spacingMd, root.width - x - root.pad)
@@ -296,7 +296,7 @@ Item {
                     anchors.centerIn: parent
                     width: parent.width - 2 * Theme.spacingMd
                     horizontalAlignment: Text.AlignHCenter
-                    text: inRow.port.exposed ?? ""
+                    text: inRow.port.exposed
                     elide: Text.ElideRight
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeXs
@@ -324,14 +324,14 @@ Item {
 
         PortItem {
             required property int index
-            readonly property var info: root.outputs[index]
+            readonly property nodePortView info: root.outputs[index]
             canvas: root.canvas
             node: root
             isOutput: true
             portId: info.id
             portType: info.type
-            connected: !!info.connected
-            label: info.label ?? ""
+            connected: info.connected
+            label: info.label
             x: root.width - radius
             y: root.bodyTop + (index + 0.5) * root.rowH - radius
         }
@@ -342,15 +342,15 @@ Item {
 
         PortItem {
             required property int index
-            readonly property var info: root.inputs[index]
+            readonly property nodePortView info: root.inputs[index]
             canvas: root.canvas
             node: root
             isOutput: false
             visible: !info.hidePort
             portId: info.id
             portType: info.type
-            connected: !!info.connected
-            label: info.label ?? ""
+            connected: info.connected
+            label: info.label
             x: -radius
             y: root.bodyTop + (root.outputs.length + index + 0.5) * root.rowH - radius
         }

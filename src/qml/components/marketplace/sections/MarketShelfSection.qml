@@ -5,11 +5,11 @@ import Drift
 Item {
     id: root
 
-    required property var section
+    required property marketSection section
     required property var host
 
-    readonly property var source: root.section.source || ({})
-    readonly property bool hasSeeAll: !!root.section.seeAll && !!root.section.seeAll.page
+    readonly property marketSourceBinding source: root.section.source
+    readonly property bool hasSeeAll: root.section.seeAll.page !== ""
 
     readonly property bool shown: browser.loading || browser.items.length > 0 || browser.error.length > 0
 
@@ -18,13 +18,13 @@ Item {
 
     MarketSourceBrowser {
         id: browser
-        source: root.source.id || ""
-        category: root.source.category || ""
-        query: root.source.q || ""
-        sort: root.source.sort || ""
-        period: root.source.period || ""
-        provider: root.source.provider || ""
-        filters: root.source.filters || ({})
+        source: root.source.id
+        category: root.source.category
+        query: root.source.q
+        sort: root.source.sort
+        period: root.source.period
+        provider: root.source.provider
+        filters: root.source.filters
         limit: root.section.limit || 12
     }
 
@@ -44,7 +44,7 @@ Item {
                 anchors.right: seeAll.visible ? seeAll.left : parent.right
                 anchors.rightMargin: Theme.spacingMd
                 anchors.verticalCenter: parent.verticalCenter
-                text: root.section.title || ""
+                text: root.section.title
                 color: Theme.c.marketplace.foreground
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeBase
@@ -114,7 +114,7 @@ Item {
                 Repeater {
                     model: browser.items
                     delegate: MarketItemCard {
-                        required property var modelData
+                        required property marketItem modelData
                         item: modelData
                         compact: root.host.compact
                         justAdded: root.host.view.justAddedId === modelData.id

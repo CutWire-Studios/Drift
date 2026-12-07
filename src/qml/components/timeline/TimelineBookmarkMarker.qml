@@ -6,7 +6,7 @@ Item {
     id: bookmarkDelegate
 
     required property int index
-    required property var modelData
+    required property bookmark modelData
     property Item row
     property var panel
 

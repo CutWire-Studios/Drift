@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/base/Expected.h"
 #include "core/base/Time.h"
 
 #include <QJsonObject>
@@ -52,8 +53,8 @@ InputLog inputLogFromJson(const QJsonObject &object);
 
 // Writes via a ".part" file and renames, so a cancelled or crashed recording never leaves a
 // sidecar that looks complete. Mirrors writeFaceTrack.
-bool writeInputLog(const QString &path, const InputLog &log, QString *errorOut);
-bool readInputLog(const QString &path, InputLog *out, QString *errorOut);
+[[nodiscard]] Expected<> writeInputLog(const QString &path, const InputLog &log);
+[[nodiscard]] Expected<> readInputLog(const QString &path, InputLog *out);
 
 // The sidecar that belongs to a recording: the video's path with ".input.json" in place of its
 // suffix. Derived rather than stored so a recording and its log cannot drift apart.

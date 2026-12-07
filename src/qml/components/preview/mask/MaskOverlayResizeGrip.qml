@@ -20,7 +20,7 @@ HandleKnob {
     shape: isCorner ? "square" : "dot"
     space: grip.frame
     visualSize: Theme.touchInput ? 14 : 8
-    cursor: "resize:" + (direction + (grip.overlay.editorState.rotation || 0) + grip.mask.rotation)
+    cursor: "resize:" + (direction + (grip.overlay.frame.rotation || 0) + grip.mask.rotation)
     x: (modelData.dx === 0 ? grip.mask.width / 2 : (modelData.dx < 0 ? 0 : grip.mask.width)) - width / 2
     y: (modelData.dy === 0 ? grip.mask.height / 2 : (modelData.dy < 0 ? 0 : grip.mask.height)) - height / 2
 

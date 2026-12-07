@@ -7,7 +7,7 @@ import Drift
 Item {
     id: root
 
-    required property var item
+    required property marketItem item
     property real cardWidth: Theme.assetCardWidth
     property real previewHeight: 88
     property bool compact: Theme.compact
@@ -49,7 +49,7 @@ Item {
         case "image": return Theme.icons.image
         case "video": return Theme.icons.film
         }
-        return Theme.icons.package
+        return Theme.icons.packageIcon
     }
 
     Loader {

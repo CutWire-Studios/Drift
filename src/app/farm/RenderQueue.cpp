@@ -2,6 +2,7 @@
 
 #include "app/farm/TemplateBatch.h"
 #include "app/farm/WorkerProcess.h"
+#include "app/mcp/GadgetJson.h"
 
 #include <QCoreApplication>
 #include <QDesktopServices>
@@ -211,7 +212,8 @@ QString RenderQueue::addProjectFile(const QString &projectFile, const QString &o
     return job.id;
 }
 
-QString RenderQueue::addCurrent(const QUrl &output, const QVariantMap &settings, const QString &target, bool hold)
+QString RenderQueue::addCurrent(const QUrl &output, const drift::ExportOptions &settings, const QString &target,
+                                bool hold)
 {
     if (!m_snapshot) {
         emit message(tr("There is no project to queue"), QStringLiteral("error"));
@@ -230,14 +232,14 @@ QString RenderQueue::addCurrent(const QUrl &output, const QVariantMap &settings,
         return {};
     }
     file.close();
-    const QString id = addProjectFile(staging, path, settings,
+    const QString id = addProjectFile(staging, path, drift::mcp::gadgetToVariant(settings).toMap(),
                                       target == QLatin1String("farm") ? JobTarget::Farm : JobTarget::Local, hold);
     QFile::remove(staging);
     return id;
 }
 
-QVariantMap RenderQueue::addTemplateBatch(const QString &folder, const QUrl &dataFile, const QString &output, int row,
-                                          bool all, const QString &target)
+TemplateBatchSummary RenderQueue::addTemplateBatch(const QString &folder, const QUrl &dataFile, const QString &output,
+                                                  int row, bool all, const QString &target)
 {
     TemplateBatch batch;
     batch.folder = folder;
@@ -247,9 +249,11 @@ QVariantMap RenderQueue::addTemplateBatch(const QString &folder, const QUrl &dat
     batch.all = all;
     batch.target = target == QLatin1String("farm") ? JobTarget::Farm : JobTarget::Local;
     const TemplateBatchResult result = queueTemplateBatch(*this, batch);
-    return {{QStringLiteral("queued"), int(result.jobs.size())},
-            {QStringLiteral("failures"), result.failures},
-            {QStringLiteral("error"), result.error}};
+    return TemplateBatchSummary{
+        .queued = int(result.jobs.size()),
+        .failures = result.failures,
+        .error = result.error,
+    };
 }
 
 void RenderQueue::start(const QString &id)

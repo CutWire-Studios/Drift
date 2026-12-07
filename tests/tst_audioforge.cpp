@@ -25,10 +25,9 @@ QByteArray readFile(const QString &path)
 
 ForgeDoc load(const QString &name)
 {
-    QString error;
-    const ForgeDoc doc = ForgeDoc::fromJsonText(readFile(kRoot + "/" + name + "/forge.json"), &error);
-    Q_ASSERT(error.isEmpty());
-    return doc;
+    const auto parsed = ForgeDoc::fromJsonText(readFile(kRoot + "/" + name + "/forge.json"));
+    Q_ASSERT(parsed.has_value());
+    return parsed.value_or(ForgeDoc{});
 }
 
 ForgeDoc must(const OpResult &r)

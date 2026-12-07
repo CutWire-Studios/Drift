@@ -22,14 +22,14 @@ ThemedContextMenu {
     property var suggestions: []
     implicitWidth: 240
 
-    readonly property string kind: owner.clipData.kind
+    readonly property string kind: owner.kind
     readonly property bool showSpeed: kind === "video" || kind === "audio"
-    readonly property bool showVolume: (kind === "video" || kind === "audio") && !owner.clipData.sequenceId
+    readonly property bool showVolume: (kind === "video" || kind === "audio") && !owner.sequenceId
     readonly property bool showFreeze: kind === "video"
-            && EditorState.playheadSeconds > owner.clipData.start
-            && EditorState.playheadSeconds < owner.clipData.start + owner.clipData.duration
+            && EditorState.playheadSeconds > owner.start
+            && EditorState.playheadSeconds < owner.start + owner.duration
     readonly property bool showAudioMenu: (kind === "video" || kind === "audio")
-            && !owner.clipData.sequenceId
+            && !owner.sequenceId
 
     function goTarget(extra) {
         return Object.assign(owner.selected ? {} : { track: owner.trackIndex, clip: owner.clipIndex }, extra)
@@ -62,7 +62,7 @@ ThemedContextMenu {
             reframe: typeof owner.panel.requestAutoReframe === "function"
                      ? owner.panel.requestAutoReframe : null
         }, {
-            clipData: owner.clipData, trackType: owner.trackType, trackIndex: owner.trackIndex,
+            clipData: ({ kind: owner.kind, sequenceId: owner.sequenceId }), trackType: owner.trackType, trackIndex: owner.trackIndex,
             clipIndex: owner.clipIndex, selected: owner.selected
         }, 2)
         rebuildSubMenus()
@@ -121,7 +121,7 @@ ThemedContextMenu {
             required property int targetTrack
             onTriggered: EditorState.moveClipToTrack(clipContextMenu.owner.trackIndex,
                                                      clipContextMenu.owner.clipIndex, targetTrack,
-                                                     clipContextMenu.owner.clipData.start || 0)
+                                                     clipContextMenu.owner.start || 0)
         }
     }
     // Deferred: onClosed runs inside the Popup's own close path, and dropping the
@@ -144,9 +144,9 @@ ThemedContextMenu {
                 glyph: Theme.icons.scissors
                 tooltip: qsTr("Split at current time")
                 tooltipActionId: "splitSelection"
-                enabled: EditorState.playheadSeconds > clipContextMenu.owner.clipData.start
-                         && EditorState.playheadSeconds < clipContextMenu.owner.clipData.start
-                                                          + clipContextMenu.owner.clipData.duration
+                enabled: EditorState.playheadSeconds > clipContextMenu.owner.start
+                         && EditorState.playheadSeconds < clipContextMenu.owner.start
+                                                          + clipContextMenu.owner.duration
                 onClicked: {
                     clipContextMenu.close()
                     EditorState.splitClipAt(clipContextMenu.owner.trackIndex, clipContextMenu.owner.clipIndex,
@@ -191,7 +191,7 @@ ThemedContextMenu {
                 }
             }
             IconButton {
-                readonly property bool off: clipContextMenu.owner.clipData.enabled === false
+                readonly property bool off: clipContextMenu.owner.clipEnabled === false
                 glyph: off ? Theme.icons.eye : Theme.icons.eyeOff
                 tooltip: off ? qsTr("Enable clip") : qsTr("Disable clip")
                 tooltipActionId: "toggleClipEnabled"
@@ -228,11 +228,11 @@ ThemedContextMenu {
     ThemedMenuSeparator { visible: clipContextMenu.suggestions.length > 0 }
 
     ThemedMenuItem {
-        text: qsTr("Detach from %1").arg(clipContextMenu.owner.clipData.generatedBy || "")
+        text: qsTr("Detach from %1").arg(clipContextMenu.owner.generatedBy || "")
         icon.name: Theme.icons.unlink
-        visible: (clipContextMenu.owner.clipData.generatedBy || "") !== ""
+        visible: (clipContextMenu.owner.generatedBy || "") !== ""
         height: visible ? implicitHeight : 0
-        onTriggered: EditorState.projectFile.folder.detachClip(clipContextMenu.owner.clipData.id)
+        onTriggered: EditorState.projectFile.folder.detachClip(clipContextMenu.owner.clipId)
     }
     ThemedMenuItem {
         text: qsTr("Properties")
@@ -309,7 +309,7 @@ ThemedContextMenu {
         text: qsTr("Unlink video and audio")
         shortcutId: "unlink"
         icon.name: Theme.icons.unlink
-        visible: !!owner.clipData.linked && EditorState.unlinkAvailable
+        visible: !!owner.linked && EditorState.unlinkAvailable
         onTriggered: EditorState.unlinkSelectedClips()
     }
     ThemedMenuItem {
@@ -378,7 +378,7 @@ ThemedContextMenu {
             WorkspaceMenuItem {
                 text: qsTr("Color grade…")
                 icon.name: Theme.icons.blend
-                visible: clipContextMenu.owner.clipData.kind !== "audio" && clipContextMenu.owner.clipData.kind !== "subtitle"
+                visible: clipContextMenu.owner.kind !== "audio" && clipContextMenu.owner.kind !== "subtitle"
                          && !ShellBridge.phoneShell
                 target: clipContextMenu.goTarget({ panel: "color" })
             }
@@ -469,8 +469,8 @@ ThemedContextMenu {
             ThemedMenuItem {
                 text: qsTr("Auto-cut to beat…")
                 icon.name: Theme.icons.scissors
-                visible: clipContextMenu.owner.clipData.kind === "audio"
-                         && typeof ShellBridge.main?.openBeatCut === "function"
+                visible: clipContextMenu.owner.kind === "audio"
+                         && !!ShellBridge.main && !ShellBridge.phoneShell
                 enabled: EditorState.beatCutTargetCount(clipContextMenu.owner.trackIndex, clipContextMenu.owner.clipIndex) > 0
                 onTriggered: ShellBridge.main.openBeatCut(clipContextMenu.owner.trackIndex, clipContextMenu.owner.clipIndex)
             }
@@ -491,13 +491,13 @@ ThemedContextMenu {
                 text: qsTr("Crop…")
                 icon.name: Theme.icons.crop
                 // Desktop only: AndroidMain has no crop window for timeline clips.
-                visible: typeof ShellBridge.main?.openCrop === "function"
+                visible: !!ShellBridge.main && !ShellBridge.phoneShell
                 onTriggered: ShellBridge.main.openCrop(clipContextMenu.owner.trackIndex, clipContextMenu.owner.clipIndex)
             }
             ThemedMenuItem {
                 text: qsTr("Crop on canvas")
                 icon.name: Theme.icons.crop
-                visible: clipContextMenu.owner.clipData.kind === "video" || clipContextMenu.owner.clipData.kind === "image"
+                visible: clipContextMenu.owner.kind === "video" || clipContextMenu.owner.kind === "image"
                 onTriggered: {
                     EditorState.selectClip(clipContextMenu.owner.trackIndex, clipContextMenu.owner.clipIndex)
                     EditorState.preview.clipCropMode = true
@@ -513,14 +513,14 @@ ThemedContextMenu {
                 text: qsTr("Enhance video…")
                 icon.name: Theme.icons.sparkles
                 // Desktop only: AndroidMain has no restore window.
-                visible: clipContextMenu.owner.clipData.kind === "video"
-                         && typeof ShellBridge.main?.openRestore === "function"
+                visible: clipContextMenu.owner.kind === "video"
+                         && !!ShellBridge.main && !ShellBridge.phoneShell
                 onTriggered: ShellBridge.main.openRestore(clipContextMenu.owner.trackIndex, clipContextMenu.owner.clipIndex)
             }
             ThemedMenuItem {
                 text: qsTr("Stabilize…")
                 icon.name: Theme.icons.locateFixed
-                visible: clipContextMenu.owner.clipData.kind === "video"
+                visible: clipContextMenu.owner.kind === "video"
                 onTriggered: clipContextMenu.openProperties("stabilize")
             }
         }
@@ -533,15 +533,15 @@ ThemedContextMenu {
             Component.onCompleted: clipContextMenu.rebuildMoveToTrackMenu(this)
 
             ThemedMenuItem {
-                text: clipContextMenu.owner.clipData.loop ? qsTr("Stop looping") : qsTr("Loop")
+                text: clipContextMenu.owner.loop ? qsTr("Stop looping") : qsTr("Loop")
                 icon.name: Theme.icons.repeat
-                visible: clipContextMenu.owner.clipData.kind === "video" || clipContextMenu.owner.clipData.kind === "audio"
-                onTriggered: EditorState.setClipLoop(clipContextMenu.owner.trackIndex, clipContextMenu.owner.clipIndex, !clipContextMenu.owner.clipData.loop)
+                visible: clipContextMenu.owner.kind === "video" || clipContextMenu.owner.kind === "audio"
+                onTriggered: EditorState.setClipLoop(clipContextMenu.owner.trackIndex, clipContextMenu.owner.clipIndex, !clipContextMenu.owner.loop)
             }
             ThemedMenuItem {
                 text: qsTr("Split on beats")
                 icon.name: Theme.icons.scissors
-                visible: EditorState.beatsAvailable && clipContextMenu.owner.clipData.kind !== "subtitle"
+                visible: EditorState.beatsAvailable && clipContextMenu.owner.kind !== "subtitle"
                 onTriggered: EditorState.splitSelectionOnBeats(clipContextMenu.owner.trackIndex, clipContextMenu.owner.clipIndex, "beat")
             }
             ThemedMenuItem {
@@ -574,7 +574,7 @@ ThemedContextMenu {
                 readonly property var refs: clipContextMenu.owner.selected ? [] : [{ "track": clipContextMenu.owner.trackIndex, "clip": clipContextMenu.owner.clipIndex }]
                 text: qsTr("Use as mask (nested timeline)")
                 icon.name: Theme.icons.mask
-                visible: clipContextMenu.owner.trackType === "video" && clipContextMenu.owner.clipData.kind !== "adjustment"
+                visible: clipContextMenu.owner.trackType === "video" && clipContextMenu.owner.kind !== "adjustment"
                 enabled: EditorState.masking.canConvertClipsToSequenceMask(refs)
                 onTriggered: EditorState.masking.convertClipsToSequenceMask(refs)
             }
@@ -588,7 +588,7 @@ ThemedContextMenu {
             ThemedMenuItem {
                 text: qsTr("Convert to Apple ProRes 422…")
                 icon.name: Theme.icons.rabbit
-                visible: clipContextMenu.owner.clipData.kind === "video" && clipContextMenu.owner.mediaAssetId.length > 0
+                visible: clipContextMenu.owner.kind === "video" && clipContextMenu.owner.mediaAssetId.length > 0
                          && !clipContextMenu.owner.mediaEditFriendly && !ShellBridge.phoneShell
                 onTriggered: EditorState.bin.convertToProRes([clipContextMenu.owner.mediaAssetId])
             }
@@ -602,20 +602,20 @@ ThemedContextMenu {
             ThemedMenuItem {
                 text: qsTr("Open composite")
                 icon.name: Theme.icons.layers
-                visible: clipContextMenu.owner.clipData.kind === "composite"
+                visible: clipContextMenu.owner.kind === "composite"
                 onTriggered: EditorState.openCompositeClip(clipContextMenu.owner.trackIndex, clipContextMenu.owner.clipIndex)
             }
             ThemedMenuItem {
                 text: qsTr("Flatten composite")
                 icon.name: Theme.icons.film
-                visible: clipContextMenu.owner.clipData.kind === "composite"
+                visible: clipContextMenu.owner.kind === "composite"
                 enabled: !EditorState.exportInProgress
                 onTriggered: EditorState.flattenComposite(clipContextMenu.owner.trackIndex, clipContextMenu.owner.clipIndex)
             }
             ThemedMenuItem {
                 text: qsTr("Dissolve composite")
                 icon.name: Theme.icons.layers
-                visible: clipContextMenu.owner.clipData.kind === "composite"
+                visible: clipContextMenu.owner.kind === "composite"
                 enabled: EditorState.canDissolveComposite(clipContextMenu.owner.trackIndex, clipContextMenu.owner.clipIndex)
                 onTriggered: EditorState.dissolveComposite(clipContextMenu.owner.trackIndex, clipContextMenu.owner.clipIndex)
             }
@@ -697,7 +697,7 @@ ThemedContextMenu {
                 text: qsTr("Move to its own track")
                 icon.name: Theme.icons.layers
                 // Only meaningful for a nested one: a standalone adjustment already has one.
-                visible: clipContextMenu.owner.clipData.kind === "adjustment"
+                visible: clipContextMenu.owner.kind === "adjustment"
                          && clipContextMenu.owner.panel.tracks[clipContextMenu.owner.trackIndex].isAdjustmentLane === true
                 onTriggered: EditorState.moveAdjustmentToOwnTrack(clipContextMenu.owner.trackIndex, clipContextMenu.owner.clipIndex)
             }

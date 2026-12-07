@@ -1316,19 +1316,11 @@ void PreferencesController::installUiTranslators()
         app->installTranslator(&g_appTranslator);
 }
 
-QVariantList PreferencesController::uiLanguages() const
+QList<drift::UiLanguage> PreferencesController::uiLanguages() const
 {
-    QVariantList languages;
-
-    QVariantMap system;
-    system.insert(QStringLiteral("id"), QString());
-    system.insert(QStringLiteral("label"), tr("System default"));
-    languages.append(system);
-
-    QVariantMap english;
-    english.insert(QStringLiteral("id"), QStringLiteral("en"));
-    english.insert(QStringLiteral("label"), languageLabel(QStringLiteral("en")));
-    languages.append(english);
+    QList<drift::UiLanguage> languages;
+    languages.append(drift::UiLanguage{.id = QString(), .label = tr("System default")});
+    languages.append(drift::UiLanguage{.id = QStringLiteral("en"), .label = languageLabel(QStringLiteral("en"))});
 
     QStringList codes;
     const QDir dir(QStringLiteral(":/i18n"));
@@ -1343,12 +1335,8 @@ QVariantList PreferencesController::uiLanguages() const
             codes.append(code);
     }
     codes.sort(Qt::CaseInsensitive);
-    for (const QString &code : codes) {
-        QVariantMap entry;
-        entry.insert(QStringLiteral("id"), code);
-        entry.insert(QStringLiteral("label"), languageLabel(code));
-        languages.append(entry);
-    }
+    for (const QString &code : codes)
+        languages.append(drift::UiLanguage{.id = code, .label = languageLabel(code)});
     return languages;
 }
 

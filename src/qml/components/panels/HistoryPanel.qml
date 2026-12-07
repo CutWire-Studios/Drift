@@ -37,8 +37,8 @@ PanelFrame {
         if (!s || !s.ok)
             return ""
         let text = qsTr("%n step(s)", "", s.steps) + " · " + qsTr("%n state(s) in memory", "", s.snapshots)
-        if (s.json_bytes !== undefined)
-            text += " · " + DownloadFormat.formatBytes(s.json_bytes)
+        if (s.jsonBytes > 0)
+            text += " · " + DownloadFormat.formatBytes(s.jsonBytes)
         return text
     }
 
@@ -193,7 +193,7 @@ PanelFrame {
                         size: "sm"
                         wrapMode: Text.NoWrap
                         elide: Text.ElideRight
-                        text: (root.snapshotLabels[snapshotRow.modelData.hash] || snapshotRow.modelData.short)
+                        text: (root.snapshotLabels[snapshotRow.modelData.hash] || snapshotRow.modelData.shortHash)
                               + " · " + Qt.formatDateTime(new Date(snapshotRow.modelData.savedAt), Locale.ShortFormat)
                               + " · " + DownloadFormat.formatBytes(snapshotRow.modelData.bytes)
                     }

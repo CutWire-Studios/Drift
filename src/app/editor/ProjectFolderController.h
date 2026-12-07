@@ -5,9 +5,13 @@
 #include "engine/projdir/ProjectTemplate.h"
 
 #include <QFuture>
+#include <QList>
 #include <QObject>
 #include <QSet>
+#include <QString>
+#include <QStringList>
 #include <QUrl>
+#include <QVariant>
 #include <QVariantList>
 
 #include <memory>
@@ -20,20 +24,79 @@ class ProjectFileController;
 // A project that lives as a folder of JSON files (docs/project-folder.md). The folder is canonical:
 // GUI edits are written out after a short debounce, and files changed on disk are read back and applied
 // to the open project as one undo step. Reached from QML as EditorState.projectFile.folder.
+namespace drift {
+
+// A row of the folder's problem list; `text` is "file:line:col: message".
+struct FolderProblem
+{
+    Q_GADGET
+    Q_PROPERTY(QString file MEMBER file FINAL)
+    Q_PROPERTY(int line MEMBER line FINAL)
+    Q_PROPERTY(int column MEMBER column FINAL)
+    Q_PROPERTY(QString message MEMBER message FINAL)
+    Q_PROPERTY(QString severity MEMBER severity FINAL)
+    Q_PROPERTY(QString text MEMBER text FINAL)
+public:
+    QString file;
+    int line = 0;
+    int column = 0;
+    QString message;
+    QString severity;
+    QString text;
+    bool operator==(const FolderProblem &) const = default;
+};
+
+struct FolderTemplateParam
+{
+    Q_GADGET
+    Q_PROPERTY(QString name MEMBER name FINAL)
+    Q_PROPERTY(QString type MEMBER type FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+    Q_PROPERTY(QVariant defaultValue MEMBER defaultValue FINAL)
+    Q_PROPERTY(QStringList options MEMBER options FINAL)
+public:
+    QString name;
+    QString type;
+    QString label;
+    // Typed by the parameter's type (text, number, ...), so it stays a QVariant.
+    QVariant defaultValue;
+    QStringList options;
+    bool operator==(const FolderTemplateParam &) const = default;
+};
+
+// Empty when the folder has no readable template.
+struct FolderTemplateInfo
+{
+    Q_GADGET
+    Q_PROPERTY(QList<drift::FolderTemplateParam> params MEMBER params FINAL)
+    Q_PROPERTY(int rowCount MEMBER rowCount FINAL)
+    Q_PROPERTY(QString dataError MEMBER dataError FINAL)
+    Q_PROPERTY(QString output MEMBER output FINAL)
+    Q_PROPERTY(QString dataFile MEMBER dataFile FINAL)
+public:
+    QList<FolderTemplateParam> params;
+    int rowCount = 0;
+    QString dataError;
+    QString output;
+    QString dataFile;
+    bool operator==(const FolderTemplateInfo &) const = default;
+};
+
+} // namespace drift
+
 class ProjectFolderController : public QObject
 {
     Q_OBJECT
 
-    Q_PROPERTY(bool active READ active NOTIFY activeChanged)
-    Q_PROPERTY(QString folderPath READ folderPath NOTIFY activeChanged)
+    Q_PROPERTY(bool active READ active NOTIFY activeChanged FINAL)
+    Q_PROPERTY(QString folderPath READ folderPath NOTIFY activeChanged FINAL)
     // "file:line:col: message" of the first problem, empty when the folder reads cleanly.
-    Q_PROPERTY(QString errorText READ errorText NOTIFY problemsChanged)
-    // [{file, line, column, message, severity}]
-    Q_PROPERTY(QVariantList problems READ problems NOTIFY problemsChanged)
+    Q_PROPERTY(QString errorText READ errorText NOTIFY problemsChanged FINAL)
+    Q_PROPERTY(QList<drift::FolderProblem> problems READ problems NOTIFY problemsChanged FINAL)
     // The folder has a template.json: File > Render with data applies.
-    Q_PROPERTY(bool isTemplate READ isTemplate NOTIFY activeChanged)
-    Q_PROPERTY(bool rendering READ rendering NOTIFY renderingChanged)
-    Q_PROPERTY(QString renderLog READ renderLog NOTIFY renderingChanged)
+    Q_PROPERTY(bool isTemplate READ isTemplate NOTIFY activeChanged FINAL)
+    Q_PROPERTY(bool rendering READ rendering NOTIFY renderingChanged FINAL)
+    Q_PROPERTY(QString renderLog READ renderLog NOTIFY renderingChanged FINAL)
 
 public:
     explicit ProjectFolderController(ProjectFileController *file, QObject *parent = nullptr);
@@ -41,7 +104,7 @@ public:
     bool active() const { return !m_path.isEmpty(); }
     QString folderPath() const { return m_path; }
     QString errorText() const;
-    QVariantList problems() const;
+    QList<drift::FolderProblem> problems() const;
     const QList<drift::projdir::Problem> &problemList() const { return m_problems; }
 
     bool isTemplate() const { return m_isTemplate; }
@@ -75,9 +138,9 @@ public:
     // Detach turns what a script made into plain, editable data: one clip, or everything from `script`.
     Q_INVOKABLE void detachClip(const QString &clipId);
     Q_INVOKABLE void detachScript(const QString &script);
-    // [{name, type, label, default, options}], the row count of `dataFile` (or the template's own data)
-    // and the template's output pattern.
-    Q_INVOKABLE QVariantMap templateInfo(const QUrl &dataFile = QUrl()) const;
+    // The template's parameters, the row count of `dataFile` (or the template's own data) and the
+    // template's output pattern.
+    Q_INVOKABLE drift::FolderTemplateInfo templateInfo(const QUrl &dataFile = QUrl()) const;
     // Renders the template in a headless child process, one output per row (row 0 + all = every row).
     Q_INVOKABLE void renderTemplate(const QUrl &dataFile, const QString &outputPattern, int row, bool all);
     Q_INVOKABLE void dismissError();

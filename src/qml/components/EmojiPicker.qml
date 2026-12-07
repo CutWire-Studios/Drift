@@ -38,13 +38,11 @@ Popup {
 
     function reload() {
         root.loaded = true
-        const catalog = EditorState.emojiCatalog()
-        // Lower-cased once here so the filter is not re-casing 1900 strings per keystroke.
-        for (let i = 0; i < catalog.length; ++i) {
-            catalog[i].name = catalog[i].name.toLowerCase()
-            catalog[i].keywords = catalog[i].keywords.toLowerCase()
-        }
-        root.allEmoji = catalog
+        // Lower-cased once here so the filter is not re-casing 1900 strings per keystroke. Plain
+        // copies: a catalog gadget is a value, so it cannot be written to in place.
+        root.allEmoji = EditorState.emojiCatalog().map(e => ({
+            emoji: e.emoji, name: e.name.toLowerCase(), group: e.group, keywords: e.keywords.toLowerCase()
+        }))
         root.groups = EditorState.emojiGroups()
         root.fontFamily = EditorState.emojiFontFamily()
         root.activeGroup = root.groups.length > 0 ? root.groups[0] : ""

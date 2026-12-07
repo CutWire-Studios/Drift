@@ -337,34 +337,30 @@ QString exportTargetProblem(const QUrl &url, const QString &path)
     return {};
 }
 
-bool commitWriteTarget(const QString &staged, const QUrl &url,
-                       const std::function<bool(qint64, qint64)> &progress, QString *error)
+[[nodiscard]] Expected<> commitWriteTarget(const QString &staged, const QUrl &url,
+                                           const std::function<bool(qint64, qint64)> &progress)
 {
     Q_UNUSED(staged);
     Q_UNUSED(url);
     Q_UNUSED(progress);
-    Q_UNUSED(error);
 #ifdef Q_OS_ANDROID
     if (AndroidUri::isContentUri(url)) {
         constexpr qint64 kChunk = 1024 * 1024;
         QFile src(staged);
         std::unique_ptr<QFile> dst = AndroidUri::openForWrite(url);
         if (!dst || !src.open(QIODevice::ReadOnly)) {
-            *error = QStringLiteral("Could not write to the location you picked");
-            return false;
+            return std::unexpected(QStringLiteral("Could not write to the location you picked"));
         }
 
         const qint64 total = src.size();
         qint64 done = 0;
         for (QByteArray chunk = src.read(kChunk); !chunk.isEmpty(); chunk = src.read(kChunk)) {
             if (dst->write(chunk) != chunk.size()) {
-                *error = dst->errorString();
-                return false;
+                return std::unexpected(dst->errorString());
             }
             done += chunk.size();
             if (progress && !progress(done, total)) {
-                *error = QStringLiteral("Cancelled");
-                return false;
+                return std::unexpected(QStringLiteral("Cancelled"));
             }
         }
         // The staged file is the only other copy, so it must not be unlinked until the
@@ -373,23 +369,20 @@ bool commitWriteTarget(const QString &staged, const QUrl &url,
         // destruction, and a cloud-backed DocumentsProvider commits the upload when the
         // ParcelFileDescriptor closes. Both of those failures used to be reported as success.
         if (src.error() != QFile::NoError) {
-            *error = src.errorString();
-            return false;
+            return std::unexpected(src.errorString());
         }
         if (!dst->flush()) {
-            *error = dst->errorString();
-            return false;
+            return std::unexpected(dst->errorString());
         }
         dst->close();
         if (dst->error() != QFile::NoError) {
-            *error = dst->errorString();
-            return false;
+            return std::unexpected(dst->errorString());
         }
         src.close();
         QFile::remove(staged);
     }
 #endif
-    return true;
+    return {};
 }
 
 // `deleteDestination` disposes of the document the output was headed for, not just the staging
@@ -1056,20 +1049,20 @@ void AppController::endTracksBatch()
 // panel's JS helpers need to answer "which clip is under this x", "where are the gaps", "how
 // tall is the stack". Everything the clip delegate itself renders comes from clipsModel(), so
 // this list stays small enough that QML deep-converting it to JS on every edit does not matter.
-QVariantList AppController::tracks() const
+QList<TrackView> AppController::tracks() const
 {
     // QList is implicitly shared, so handing back the cache is a refcount bump.
     if (m_tracksCacheValid)
         return m_tracksCache;
 
-    QVariantList result;
+    QList<TrackView> result;
     result.reserve(m_project.tracks().size());
 
     for (int ti = 0; ti < m_project.tracks().size(); ++ti) {
         const drift::Track &track = m_project.tracks().at(ti);
+        TrackView row;
 
-        QVariantList clips;
-        clips.reserve(track.clips.size());
+        row.clips.reserve(track.clips.size());
         // Whether the track feeds the mix, for the audio mixer's strip list. Same rule as a
         // clip's waveform bar: an unprobed source gets the benefit of the doubt.
         bool hasAudio = track.type == drift::TrackType::Audio;
@@ -1081,70 +1074,60 @@ QVariantList AppController::tracks() const
                     || (clip.type == drift::ClipType::Video
                         && (!asset || !asset->hasAudioKnown || asset->hasAudio));
             }
-            QVariantMap clipEntry{
-                {QStringLiteral("id"), clip.id},
-                {QStringLiteral("name"), clip.name},
-                {QStringLiteral("start"), drift::usToSeconds(clip.timelineStart)},
-                {QStringLiteral("duration"), drift::usToSeconds(clip.timelineDuration)},
-            };
+            TrackClipEntry entry;
+            entry.id = clip.id;
+            entry.name = clip.name;
+            entry.start = drift::usToSeconds(clip.timelineStart);
+            entry.duration = drift::usToSeconds(clip.timelineDuration);
             if (clip.type == drift::ClipType::Adjustment)
-                clipEntry.insert(QStringLiteral("adjustmentKind"),
-                                 drift::adjustmentKindToString(clip.adjustmentKind));
-            clips.append(clipEntry);
+                entry.adjustmentKind = drift::adjustmentKindToString(clip.adjustmentKind);
+            row.clips.append(entry);
         }
 
-        QString trackAdjustmentKind;
         if (track.isTransformLayer())
-            trackAdjustmentKind = QStringLiteral("transform");
+            row.adjustmentKind = QStringLiteral("transform");
         else if (track.isCameraLayer())
-            trackAdjustmentKind = QStringLiteral("camera");
+            row.adjustmentKind = QStringLiteral("camera");
         else if (track.isAdjustment() && !track.clips.isEmpty())
-            trackAdjustmentKind = drift::adjustmentKindToString(track.clips.constFirst().adjustmentKind);
-        QVariantList coveredBy;
+            row.adjustmentKind = drift::adjustmentKindToString(track.clips.constFirst().adjustmentKind);
         for (const int layer : drift::transformLayersCovering(m_project.tracks(), ti))
-            coveredBy.append(layer);
+            row.transformCoveredBy.append(layer);
 
-        QVariantList transitions;
-        transitions.reserve(track.transitions.size());
+        row.transitions.reserve(track.transitions.size());
         for (const drift::Transition &transition : track.transitions)
-            transitions.append(transitionToMap(m_project, track, transition));
+            row.transitions.append(transitionToView(m_project, track, transition));
 
-        result.append(QVariantMap{
-            {QStringLiteral("id"), track.id},
-            {QStringLiteral("type"), drift::trackTypeToString(track.type)},
-            {QStringLiteral("adjustmentScope"), drift::adjustmentScopeToString(track.adjustmentScope)},
-            {QStringLiteral("parentTrackId"), track.parentTrackId},
-            // The timeline draws a lane inside its parent's row instead of giving it one of its
-            // own, so it needs to tell the two apart without re-deriving the rule.
-            {QStringLiteral("isAdjustmentLane"), track.isAdjustmentLane()},
-            {QStringLiteral("adjustmentKind"), trackAdjustmentKind},
-            // Transform layers: the span a Range track covers, how deeply it nests, and for any
-            // track the layers over it, outermost first.
-            {QStringLiteral("isTransformLayer"), track.isTransformLayer()},
-            // The camera track: no span and no pixels, so the timeline gives it a row and a label
-            // but none of the coverage drawing a Range track gets.
-            {QStringLiteral("isCameraLayer"), track.isCameraLayer()},
-            {QStringLiteral("spanEndTrackId"), track.spanEndTrackId},
-            {QStringLiteral("spanEndIndex"), drift::transformSpanEndIndex(m_project.tracks(), ti)},
-            {QStringLiteral("spanDepth"), track.isTransformLayer() ? coveredBy.size() : 0},
-            {QStringLiteral("transformCoveredBy"), coveredBy},
-            {QStringLiteral("name"), track.name},
-            {QStringLiteral("number"), track.number},
-            {QStringLiteral("clips"), clips},
-            {QStringLiteral("hasAudio"), hasAudio},
-            {QStringLiteral("transitions"), transitions},
-            {QStringLiteral("muted"), track.muted},
-            {QStringLiteral("hidden"), track.hidden},
-            {QStringLiteral("excludeFromExport"), track.excludeFromExport},
-            {QStringLiteral("solo"), track.solo},
-            {QStringLiteral("locked"), track.locked},
-            {QStringLiteral("volume"), track.volume},
-            {QStringLiteral("pan"), track.pan},
-            {QStringLiteral("clipDisplay"), static_cast<int>(track.clipDisplay)},
-            {QStringLiteral("showChannelWaveforms"), track.showChannelWaveforms},
-            {QStringLiteral("heightScale"), track.heightScale},
-            {QStringLiteral("lanesCollapsed"), track.lanesCollapsed},
-        });
+        row.id = track.id;
+        row.type = drift::trackTypeToString(track.type);
+        row.adjustmentScope = drift::adjustmentScopeToString(track.adjustmentScope);
+        row.parentTrackId = track.parentTrackId;
+        // The timeline draws a lane inside its parent's row instead of giving it one of its
+        // own, so it needs to tell the two apart without re-deriving the rule.
+        row.isAdjustmentLane = track.isAdjustmentLane();
+        // Transform layers: the span a Range track covers, how deeply it nests, and for any
+        // track the layers over it, outermost first.
+        row.isTransformLayer = track.isTransformLayer();
+        // The camera track: no span and no pixels, so the timeline gives it a row and a label
+        // but none of the coverage drawing a Range track gets.
+        row.isCameraLayer = track.isCameraLayer();
+        row.spanEndTrackId = track.spanEndTrackId;
+        row.spanEndIndex = drift::transformSpanEndIndex(m_project.tracks(), ti);
+        row.spanDepth = track.isTransformLayer() ? int(row.transformCoveredBy.size()) : 0;
+        row.name = track.name;
+        row.number = track.number;
+        row.hasAudio = hasAudio;
+        row.muted = track.muted;
+        row.hidden = track.hidden;
+        row.excludeFromExport = track.excludeFromExport;
+        row.solo = track.solo;
+        row.locked = track.locked;
+        row.volume = track.volume;
+        row.pan = track.pan;
+        row.clipDisplay = static_cast<int>(track.clipDisplay);
+        row.showChannelWaveforms = track.showChannelWaveforms;
+        row.heightScale = track.heightScale;
+        row.lanesCollapsed = track.lanesCollapsed;
+        result.append(row);
     }
 
     m_tracksCache = result;

@@ -67,10 +67,8 @@ LookImportResult importCubeFiles(const QStringList &paths, const QString &destRo
         const QFileInfo info(path);
         const QString stem = info.completeBaseName();
 
-        CubeLut lut;
-        QString error;
-        if (!loadCubeFile(path, &lut, &error)) {
-            result.errors << QStringLiteral("%1: %2").arg(info.fileName(), error);
+        if (const auto lut = loadCubeFile(path); !lut) {
+            result.errors << QStringLiteral("%1: %2").arg(info.fileName(), lut.error());
             continue;
         }
 

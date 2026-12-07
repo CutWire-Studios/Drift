@@ -33,10 +33,10 @@ void DenoiseController::cancel()
         m_cancel.storeRelaxed(1);
 }
 
-bool DenoiseController::renderAudio(const QString &path, drift::TimeUs srcIn,
-                                    drift::TimeUs span, const QString &outPath,
-                                    const QString &originalPath, double progressFrom,
-                                    double progressTo, QString *errorOut)
+Expected<> DenoiseController::renderAudio(const QString &path, drift::TimeUs srcIn,
+                                          drift::TimeUs span, const QString &outPath,
+                                          const QString &originalPath, double progressFrom,
+                                          double progressTo)
 {
     const auto setProgress = [this](double fraction, const QString &status) {
         QMetaObject::invokeMethod(
@@ -71,8 +71,7 @@ bool DenoiseController::renderAudio(const QString &path, drift::TimeUs srcIn,
         setProgress(span01(f), status);
         return m_cancel.loadRelaxed() == 0;
     };
-    return drift::denoiseAudioRange(path, srcIn, srcIn + span, outPath, errorOut, onProgress,
-                                    originalPath);
+    return drift::denoiseAudioRange(path, srcIn, srcIn + span, outPath, onProgress, originalPath);
 }
 
 // Both entry points share this: validate the clip, latch the busy state, and hand the work to a
@@ -133,8 +132,9 @@ void DenoiseController::preview(int trackIndex, int clipIndex, double atSeconds)
     }
 
     (void)QtConcurrent::run([this, path, from, span, cleanPath, origPath]() {
-        QString error;
-        const bool ok = renderAudio(path, from, span, cleanPath, origPath, 0.0, 1.0, &error);
+        const auto rendered = renderAudio(path, from, span, cleanPath, origPath, 0.0, 1.0);
+        const bool ok = rendered.has_value();
+        const QString error = ok ? QString() : rendered.error();
         QMetaObject::invokeMethod(
             this,
             [this, ok, error, cleanPath, origPath]() {
@@ -212,8 +212,9 @@ void DenoiseController::apply(int trackIndex, int clipIndex)
     }
 
     (void)QtConcurrent::run([this, path, srcIn, span, outPath, clipId]() {
-        QString error;
-        const bool ok = renderAudio(path, srcIn, span, outPath, QString(), 0.0, 1.0, &error);
+        const auto rendered = renderAudio(path, srcIn, span, outPath, QString(), 0.0, 1.0);
+        const bool ok = rendered.has_value();
+        const QString error = ok ? QString() : rendered.error();
         QMetaObject::invokeMethod(
             this,
             [this, ok, error, outPath, clipId]() {

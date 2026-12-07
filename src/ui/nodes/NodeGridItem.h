@@ -11,13 +11,13 @@ class NodeGridItem : public QQuickItem
     Q_OBJECT
     QML_ELEMENT
 
-    Q_PROPERTY(qreal zoom READ zoom WRITE setZoom NOTIFY zoomChanged)
-    Q_PROPERTY(qreal panX READ panX WRITE setPanX NOTIFY panXChanged)
-    Q_PROPERTY(qreal panY READ panY WRITE setPanY NOTIFY panYChanged)
-    Q_PROPERTY(qreal spacing READ spacing WRITE setSpacing NOTIFY spacingChanged)
-    Q_PROPERTY(int majorEvery READ majorEvery WRITE setMajorEvery NOTIFY majorEveryChanged)
-    Q_PROPERTY(QColor minorColor READ minorColor WRITE setMinorColor NOTIFY minorColorChanged)
-    Q_PROPERTY(QColor majorColor READ majorColor WRITE setMajorColor NOTIFY majorColorChanged)
+    Q_PROPERTY(qreal zoom READ zoom WRITE setZoom NOTIFY zoomChanged FINAL)
+    Q_PROPERTY(qreal panX READ panX WRITE setPanX NOTIFY panXChanged FINAL)
+    Q_PROPERTY(qreal panY READ panY WRITE setPanY NOTIFY panYChanged FINAL)
+    Q_PROPERTY(qreal spacing READ spacing WRITE setSpacing NOTIFY spacingChanged FINAL)
+    Q_PROPERTY(int majorEvery READ majorEvery WRITE setMajorEvery NOTIFY majorEveryChanged FINAL)
+    Q_PROPERTY(QColor minorColor READ minorColor WRITE setMinorColor NOTIFY minorColorChanged FINAL)
+    Q_PROPERTY(QColor majorColor READ majorColor WRITE setMajorColor NOTIFY majorColorChanged FINAL)
 
 public:
     explicit NodeGridItem(QQuickItem *parent = nullptr);

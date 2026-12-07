@@ -60,15 +60,13 @@ void MarketInstallRouter::bump(const QString &source, const QString &itemId)
     emit stateChanged(source, itemId);
 }
 
-void MarketInstallRouter::install(const QVariantMap &item, const QString &variantId, const QString &destDir)
+void MarketInstallRouter::install(const MarketItem &item, const QString &variantId, const QString &destDir)
 {
-    const QString source = item.value(QStringLiteral("source")).toString();
-    const QString kind = family(source);
+    const QString kind = family(item.source);
     if (kind == QLatin1String("stock") && m_stock) {
-        m_stock->download(source, item.value(QStringLiteral("id")).toString(), variantId,
-                          destDir.isEmpty() ? QUrl() : QUrl::fromLocalFile(destDir),
-                          item.value(QStringLiteral("title")).toString(),
-                          item.value(QStringLiteral("mediaKind")).toString());
+        m_stock->download(item.source, item.id, variantId,
+                          destDir.isEmpty() ? QUrl() : QUrl::fromLocalFile(destDir), item.title,
+                          item.mediaKind);
     } else if (kind == QLatin1String("drift-assets") && m_assets) {
         m_assets->install(item, variantId);
     } else if (kind == QLatin1String("sfx") && m_sfx) {
@@ -78,13 +76,11 @@ void MarketInstallRouter::install(const QVariantMap &item, const QString &varian
     }
 }
 
-QString MarketInstallRouter::installState(const QVariantMap &item, const QString &variantId) const
+QString MarketInstallRouter::installState(const MarketItem &item, const QString &variantId) const
 {
-    const QString source = item.value(QStringLiteral("source")).toString();
-    const QString kind = family(source);
+    const QString kind = family(item.source);
     if (kind == QLatin1String("stock") && m_center) {
-        const DownloadCenter::Job job = m_center->job(
-            StockInstaller::jobId(source, item.value(QStringLiteral("id")).toString()));
+        const DownloadCenter::Job job = m_center->job(StockInstaller::jobId(item.source, item.id));
         if (job.id.isEmpty() || job.status == QLatin1String("cancelled"))
             return QStringLiteral("none");
         if (job.status == QLatin1String("done"))
@@ -94,34 +90,34 @@ QString MarketInstallRouter::installState(const QVariantMap &item, const QString
     if (kind == QLatin1String("drift-assets") && m_assets)
         return m_assets->itemState(item, variantId);
     if (kind == QLatin1String("sfx") && m_sfx)
-        return m_sfx->state(item.value(QStringLiteral("id")).toString());
+        return m_sfx->state(item.id);
     if (kind == QLatin1String("community") && m_community)
         return m_community->state(item);
     return QStringLiteral("none");
 }
 
-QVariantMap MarketInstallRouter::installResult(const QVariantMap &item, const QString &variantId) const
+MarketInstallResult MarketInstallRouter::installResult(const MarketItem &item, const QString &variantId) const
 {
-    const QString source = item.value(QStringLiteral("source")).toString();
-    const QString kind = family(source);
-    if (kind == QLatin1String("stock") && m_center)
-        return m_center->job(StockInstaller::jobId(source, item.value(QStringLiteral("id")).toString())).result;
-    if (kind == QLatin1String("drift-assets") && m_assets) {
-        const QString path = m_assets->localPath(m_assets->installKey(item, variantId));
-        return path.isEmpty() ? QVariantMap() : QVariantMap{{QStringLiteral("path"), path}};
-    }
-    if (kind == QLatin1String("sfx") && m_sfx) {
-        const QString path = m_sfx->localPath(item.value(QStringLiteral("id")).toString());
-        return path.isEmpty() ? QVariantMap() : QVariantMap{{QStringLiteral("path"), path}};
-    }
+    const QString kind = family(item.source);
     if (kind == QLatin1String("community") && m_community)
         return m_community->result(item);
-    return {};
+    MarketInstallResult out;
+    if (kind == QLatin1String("stock") && m_center) {
+        const QVariantMap result = m_center->job(StockInstaller::jobId(item.source, item.id)).result;
+        out.path = result.value(QStringLiteral("path")).toString();
+        out.assetId = result.value(QStringLiteral("assetId")).toString();
+        out.destinationDir = result.value(QStringLiteral("destinationDir")).toString();
+    } else if (kind == QLatin1String("drift-assets") && m_assets) {
+        out.path = m_assets->localPath(m_assets->installKey(item, variantId));
+    } else if (kind == QLatin1String("sfx") && m_sfx) {
+        out.path = m_sfx->localPath(item.id);
+    }
+    return out;
 }
 
-QString MarketInstallRouter::installedPath(const QVariantMap &item, const QString &variantId) const
+QString MarketInstallRouter::installedPath(const MarketItem &item, const QString &variantId) const
 {
-    return installResult(item, variantId).value(QStringLiteral("path")).toString();
+    return installResult(item, variantId).path;
 }
 
 #include "moc_MarketInstallRouter.cpp"

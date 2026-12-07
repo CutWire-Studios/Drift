@@ -16,6 +16,53 @@
 
 class AppController;
 
+// One line of the Apply / Check output: level is "error", "warning", "log", "shader" or "info".
+struct ProceduralConsoleLine
+{
+    Q_GADGET
+    Q_PROPERTY(QString level MEMBER level FINAL)
+    Q_PROPERTY(QString text MEMBER text FINAL)
+public:
+    QString level;
+    QString text;
+    bool operator==(const ProceduralConsoleLine &) const = default;
+};
+
+struct ProceduralLiveShader
+{
+    Q_GADGET
+    Q_PROPERTY(QString name MEMBER name FINAL)
+    Q_PROPERTY(bool ok MEMBER ok FINAL)
+    Q_PROPERTY(QString log MEMBER log FINAL)
+public:
+    QString name;
+    bool ok = false;
+    QString log;
+    bool operator==(const ProceduralLiveShader &) const = default;
+};
+
+// The last evaluation of a clip; `known` is false when the clip has no report.
+struct ProceduralLiveReport
+{
+    Q_GADGET
+    Q_PROPERTY(bool known MEMBER known FINAL)
+    Q_PROPERTY(QString packageId MEMBER packageId FINAL)
+    Q_PROPERTY(QString error MEMBER error FINAL)
+    Q_PROPERTY(QStringList errors MEMBER errors FINAL)
+    Q_PROPERTY(QStringList log MEMBER log FINAL)
+    Q_PROPERTY(qulonglong serial MEMBER serial FINAL)
+    Q_PROPERTY(QList<ProceduralLiveShader> shaders MEMBER shaders FINAL)
+public:
+    bool known = false;
+    QString packageId;
+    QString error;
+    QStringList errors;
+    QStringList log;
+    qulonglong serial = 0;
+    QList<ProceduralLiveShader> shaders;
+    bool operator==(const ProceduralLiveReport &) const = default;
+};
+
 // Backend of the Procedural workspace (code editor, console), reached from QML as ProceduralEditor.
 // One package is open at a time; the drafts live here so they survive panels being destroyed and
 // recreated. Everything goes through ProceduralAuthoringService, so what Apply does is what the
@@ -24,15 +71,15 @@ class ProceduralEditorController : public QObject
 {
     Q_OBJECT
 
-    Q_PROPERTY(QString packageId READ packageId NOTIFY packageChanged)
-    Q_PROPERTY(QString packageName READ packageName NOTIFY packageChanged)
+    Q_PROPERTY(QString packageId READ packageId NOTIFY packageChanged FINAL)
+    Q_PROPERTY(QString packageName READ packageName NOTIFY packageChanged FINAL)
     // Bundled and addon packages open for reading only; Duplicate makes an editable copy.
-    Q_PROPERTY(bool readOnly READ readOnly NOTIFY packageChanged)
-    Q_PROPERTY(bool dirty READ dirty NOTIFY dirtyChanged)
+    Q_PROPERTY(bool readOnly READ readOnly NOTIFY packageChanged FINAL)
+    Q_PROPERTY(bool dirty READ dirty NOTIFY dirtyChanged FINAL)
     // procedural.json, main.lua, then the shaders by name.
-    Q_PROPERTY(QStringList fileNames READ fileNames NOTIFY packageChanged)
-    // Output of the last Apply / Check: [{level: "error"|"warning"|"log"|"shader"|"info", text}].
-    Q_PROPERTY(QVariantList consoleLines READ consoleLines NOTIFY consoleChanged)
+    Q_PROPERTY(QStringList fileNames READ fileNames NOTIFY packageChanged FINAL)
+    // Output of the last Apply / Check.
+    Q_PROPERTY(QList<ProceduralConsoleLine> consoleLines READ consoleLines NOTIFY consoleChanged FINAL)
 
 public:
     explicit ProceduralEditorController(AppController *app, QObject *parent = nullptr);
@@ -42,7 +89,7 @@ public:
     bool readOnly() const { return !m_id.isEmpty() && !m_user; }
     bool dirty() const;
     QStringList fileNames() const;
-    QVariantList consoleLines() const { return m_console; }
+    QList<ProceduralConsoleLine> consoleLines() const { return m_console; }
 
     // Loads a package's source into the drafts; false (and a console line) when it cannot be read.
     Q_INVOKABLE bool open(const QString &id);
@@ -63,8 +110,7 @@ public:
     // Adds <name>.vert and <name>.frag drafts; they are written on Apply.
     Q_INVOKABLE bool addShaderPair(const QString &name);
     Q_INVOKABLE void clearConsole();
-    // The last evaluation of a clip: {known, packageId, error, errors[], log[], serial, shaders[{name, ok, log}]}.
-    Q_INVOKABLE QVariantMap live(const QString &clipId) const;
+    Q_INVOKABLE ProceduralLiveReport live(const QString &clipId) const;
 
 signals:
     void packageChanged();
@@ -89,5 +135,5 @@ private:
     bool m_user = false;
     QMap<QString, QString> m_original;
     QMap<QString, QString> m_drafts;
-    QVariantList m_console;
+    QList<ProceduralConsoleLine> m_console;
 };

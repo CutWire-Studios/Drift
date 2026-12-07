@@ -42,13 +42,6 @@ quint32 readU32(const char *p)
     return quint32(b[0]) | (quint32(b[1]) << 8) | (quint32(b[2]) << 16) | (quint32(b[3]) << 24);
 }
 
-bool fail(QString *error, const QString &message)
-{
-    if (error)
-        *error = message;
-    return false;
-}
-
 // The extraction directory is joined with these, so a bundle must not be able to name anything
 // outside it.
 bool safeFileName(const QString &name)
@@ -196,55 +189,55 @@ QByteArray compressBytes(const QByteArray &raw, int level, bool longRange = fals
     return out;
 }
 
-bool decompressBytes(const QByteArray &stored, quint64 rawSize, QByteArray *out, QString *error)
+[[nodiscard]] Expected<> decompressBytes(const QByteArray &stored, quint64 rawSize, QByteArray *out)
 {
     QByteArray raw(qsizetype(rawSize), Qt::Uninitialized);
     const size_t written = ZSTD_decompress(raw.data(), size_t(rawSize), stored.constData(),
                                            size_t(stored.size()));
     if (ZSTD_isError(written) || written != size_t(rawSize))
-        return fail(error, QCoreApplication::translate("ProjectBundle", "compressed block is corrupt"));
+        return std::unexpected(QCoreApplication::translate("ProjectBundle", "compressed block is corrupt"));
     *out = raw;
-    return true;
+    return {};
 }
 
 // Reads the header and manifest, verifies the manifest digest, and parses both the info and the
 // blob table. `blobRegion` is where blob offsets are measured from.
-bool readAll(const QString &path, QFile *file, BundleInfo *info, QList<BlobRecord> *blobs,
-             qint64 *blobRegion, QString *error)
+[[nodiscard]] Expected<> readAll(const QString &path, QFile *file, BundleInfo *info,
+                                 QList<BlobRecord> *blobs, qint64 *blobRegion)
 {
     file->setFileName(path);
     if (!file->open(QIODevice::ReadOnly))
-        return fail(error, QCoreApplication::translate("ProjectBundle", "cannot open %1").arg(QFileInfo(path).fileName()));
+        return std::unexpected(QCoreApplication::translate("ProjectBundle", "cannot open %1").arg(QFileInfo(path).fileName()));
 
     const QByteArray header = file->read(kHeaderSize);
     if (header.size() != kHeaderSize)
-        return fail(error, QCoreApplication::translate("ProjectBundle", "file is too short to be a Drift project"));
+        return std::unexpected(QCoreApplication::translate("ProjectBundle", "file is too short to be a Drift project"));
     if (memcmp(header.constData(), kMagic, sizeof(kMagic)) != 0)
-        return fail(error, QCoreApplication::translate("ProjectBundle", "not a Drift project (bad magic)"));
+        return std::unexpected(QCoreApplication::translate("ProjectBundle", "not a Drift project (bad magic)"));
     if (readU32(header.constData() + 8) != kContainerVersion)
-        return fail(error, QCoreApplication::translate("ProjectBundle", "unsupported container revision"));
+        return std::unexpected(QCoreApplication::translate("ProjectBundle", "unsupported container revision"));
 
     const quint32 storedSize = readU32(header.constData() + 12);
     const quint32 rawSize = readU32(header.constData() + 16);
     if (storedSize == 0 || storedSize > kMaxStoredSize || rawSize > kMaxDecompressedSize)
-        return fail(error, QCoreApplication::translate("ProjectBundle", "project manifest has an implausible size"));
+        return std::unexpected(QCoreApplication::translate("ProjectBundle", "project manifest has an implausible size"));
     const QByteArray expectedDigest = header.mid(20, kDigestSize);
 
     const QByteArray stored = file->read(storedSize);
     if (stored.size() != qsizetype(storedSize))
-        return fail(error, QCoreApplication::translate("ProjectBundle", "project file is truncated"));
+        return std::unexpected(QCoreApplication::translate("ProjectBundle", "project file is truncated"));
     *blobRegion = kHeaderSize + qint64(storedSize);
 
     QByteArray manifestJson;
-    if (!decompressBytes(stored, rawSize, &manifestJson, error))
-        return false;
+    if (const auto r = decompressBytes(stored, rawSize, &manifestJson); !r)
+        return r;
     if (QCryptographicHash::hash(manifestJson, QCryptographicHash::Sha256) != expectedDigest)
-        return fail(error, QCoreApplication::translate("ProjectBundle", "project manifest is corrupt"));
+        return std::unexpected(QCoreApplication::translate("ProjectBundle", "project manifest is corrupt"));
 
     QJsonParseError parseError;
     const QJsonDocument document = QJsonDocument::fromJson(manifestJson, &parseError);
     if (!document.isObject())
-        return fail(error, QCoreApplication::translate("ProjectBundle", "project manifest is not valid JSON: %1")
+        return std::unexpected(QCoreApplication::translate("ProjectBundle", "project manifest is not valid JSON: %1")
                                .arg(parseError.errorString()));
     const QJsonObject root = document.object();
 
@@ -253,9 +246,9 @@ bool readAll(const QString &path, QFile *file, BundleInfo *info, QList<BlobRecor
     info->appVersion = format.value(QStringLiteral("appVersion")).toString();
     const int major = info->formatVersion.section(QLatin1Char('.'), 0, 0).toInt();
     if (major <= 0)
-        return fail(error, QCoreApplication::translate("ProjectBundle", "project manifest has no format version"));
+        return std::unexpected(QCoreApplication::translate("ProjectBundle", "project manifest has no format version"));
     if (major > kFormatMajor) {
-        return fail(error, QCoreApplication::translate(
+        return std::unexpected(QCoreApplication::translate(
                                "ProjectBundle",
                                "this project was saved by a newer version of Drift "
                                "(format %1) — update to open it")
@@ -286,9 +279,9 @@ bool readAll(const QString &path, QFile *file, BundleInfo *info, QList<BlobRecor
         blob.compressed =
             object.value(QStringLiteral("codec")).toString() == QLatin1String("zstd");
         if (blob.offset != expectedOffset)
-            return fail(error, QCoreApplication::translate("ProjectBundle", "project blob table is not contiguous"));
+            return std::unexpected(QCoreApplication::translate("ProjectBundle", "project blob table is not contiguous"));
         if (blob.compressed && blob.size > kMaxCompressedBlobSize)
-            return fail(error, QCoreApplication::translate("ProjectBundle", "project blob table is implausible"));
+            return std::unexpected(QCoreApplication::translate("ProjectBundle", "project blob table is implausible"));
         expectedOffset += blob.storedSize;
         blobs->append(blob);
     }
@@ -310,9 +303,9 @@ bool readAll(const QString &path, QFile *file, BundleInfo *info, QList<BlobRecor
         entry.ttcIndex = object.value(QStringLiteral("ttcIndex")).toInt();
         if (entry.embedded) {
             if (entry.blob < 0 || entry.blob >= blobs->size())
-                return fail(error, QCoreApplication::translate("ProjectBundle", "project media entry names no blob"));
+                return std::unexpected(QCoreApplication::translate("ProjectBundle", "project media entry names no blob"));
             if (!safeRelativePath(entry.fileName))
-                return fail(error, QCoreApplication::translate("ProjectBundle", "unsafe file name in project: %1")
+                return std::unexpected(QCoreApplication::translate("ProjectBundle", "unsafe file name in project: %1")
                                        .arg(entry.fileName));
             info->embeddedBytes += blobs->at(entry.blob).size;
         }
@@ -321,15 +314,15 @@ bool readAll(const QString &path, QFile *file, BundleInfo *info, QList<BlobRecor
 
     info->document = root.value(QStringLiteral("document")).toObject();
     if (info->document.isEmpty())
-        return fail(error, QCoreApplication::translate("ProjectBundle", "project file contains no timeline"));
+        return std::unexpected(QCoreApplication::translate("ProjectBundle", "project file contains no timeline"));
 
     // The trailer must account for exactly one digest per blob.
     const qint64 expectedSize =
         *blobRegion + qint64(expectedOffset) + qint64(blobs->size()) * kDigestSize;
     if (file->size() != expectedSize)
-        return fail(error, QCoreApplication::translate("ProjectBundle", "project file is truncated or has trailing data"));
+        return std::unexpected(QCoreApplication::translate("ProjectBundle", "project file is truncated or has trailing data"));
 
-    return true;
+    return {};
 }
 
 } // namespace
@@ -388,19 +381,18 @@ bool isCompressedText(const QByteArray &data)
         && quint8(data[2]) == 0x2F && quint8(data[3]) == 0xFD;
 }
 
-bool decompressText(const QByteArray &stored, QByteArray *out, QString *error)
+Expected<> decompressText(const QByteArray &stored, QByteArray *out)
 {
     if (quint64(stored.size()) > kMaxStoredSize)
-        return fail(error, QCoreApplication::translate("ProjectBundle", "compressed block is too large"));
+        return std::unexpected(QCoreApplication::translate("ProjectBundle", "compressed block is too large"));
     const unsigned long long rawSize = ZSTD_getFrameContentSize(stored.constData(), size_t(stored.size()));
     if (rawSize == ZSTD_CONTENTSIZE_UNKNOWN || rawSize == ZSTD_CONTENTSIZE_ERROR
         || rawSize > kMaxDecompressedSize)
-        return fail(error, QCoreApplication::translate("ProjectBundle", "compressed block is corrupt"));
-    return decompressBytes(stored, rawSize, out, error);
+        return std::unexpected(QCoreApplication::translate("ProjectBundle", "compressed block is corrupt"));
+    return decompressBytes(stored, rawSize, out);
 }
 
-bool write(const QString &path, const WriteRequest &request, const ProgressFn &progress,
-           QString *error)
+Expected<> write(const QString &path, const WriteRequest &request, const ProgressFn &progress)
 {
     QList<MediaEntry> media = request.media;
     QList<BlobRecord> blobs;
@@ -516,7 +508,7 @@ bool write(const QString &path, const WriteRequest &request, const ProgressFn &p
             const QByteArray raw = source.readAll();
             blob.packed = compressBytes(raw, 10);
             if (blob.packed.isEmpty() && !raw.isEmpty())
-                return fail(error, QCoreApplication::translate("ProjectBundle", "cannot compress %1").arg(info.fileName()));
+                return std::unexpected(QCoreApplication::translate("ProjectBundle", "cannot compress %1").arg(info.fileName()));
             blob.digest = QCryptographicHash::hash(raw, QCryptographicHash::Sha256);
             blob.size = quint64(raw.size()); // authoritative: stat can lag a just-written file
             blob.storedSize = quint64(blob.packed.size());
@@ -600,12 +592,12 @@ bool write(const QString &path, const WriteRequest &request, const ProgressFn &p
 
     const QByteArray manifestJson = QJsonDocument(manifest).toJson(QJsonDocument::Compact);
     if (quint64(manifestJson.size()) > kMaxDecompressedSize)
-        return fail(error, QCoreApplication::translate("ProjectBundle", "project is too large to save"));
+        return std::unexpected(QCoreApplication::translate("ProjectBundle", "project is too large to save"));
     const QByteArray manifestStored = compressText(manifestJson, 10);
     if (manifestStored.isEmpty())
-        return fail(error, QCoreApplication::translate("ProjectBundle", "cannot compress the project manifest"));
+        return std::unexpected(QCoreApplication::translate("ProjectBundle", "cannot compress the project manifest"));
     if (quint64(manifestStored.size()) > kMaxStoredSize)
-        return fail(error, QCoreApplication::translate("ProjectBundle", "project is too large to save"));
+        return std::unexpected(QCoreApplication::translate("ProjectBundle", "project is too large to save"));
 
     QSaveFile out(path);
     // Over the documents portal the sibling temp file QSaveFile normally writes may be refused, and
@@ -613,7 +605,7 @@ bool write(const QString &path, const WriteRequest &request, const ProgressFn &p
     // target directly is the correct outcome there; elsewhere the atomic temp-and-rename still runs.
     out.setDirectWriteFallback(true);
     if (!out.open(QIODevice::WriteOnly))
-        return fail(error, QCoreApplication::translate("ProjectBundle", "cannot write %1").arg(QFileInfo(path).fileName()));
+        return std::unexpected(QCoreApplication::translate("ProjectBundle", "cannot write %1").arg(QFileInfo(path).fileName()));
 
     QByteArray header(kHeaderSize, Qt::Uninitialized);
     memcpy(header.data(), kMagic, sizeof(kMagic));
@@ -624,7 +616,7 @@ bool write(const QString &path, const WriteRequest &request, const ProgressFn &p
                                    .constData(),
            kDigestSize);
     if (out.write(header) != kHeaderSize || out.write(manifestStored) != manifestStored.size())
-        return fail(error, QCoreApplication::translate("ProjectBundle", "cannot write the project manifest"));
+        return std::unexpected(QCoreApplication::translate("ProjectBundle", "cannot write the project manifest"));
 
     QByteArray hashes;
     hashes.reserve(blobs.size() * kDigestSize);
@@ -634,85 +626,85 @@ bool write(const QString &path, const WriteRequest &request, const ProgressFn &p
         if (blob.compressed) {
             // Compressed and hashed during planning, so nothing is read or compressed twice.
             if (out.write(blob.packed) != blob.packed.size())
-                return fail(error, QCoreApplication::translate("ProjectBundle", "cannot write project data"));
+                return std::unexpected(QCoreApplication::translate("ProjectBundle", "cannot write project data"));
             hashes.append(blob.digest);
             done += qint64(blob.size);
             if (progress && !progress(done, qint64(totalRaw)))
-                return fail(error, QCoreApplication::translate("ProjectBundle", "Cancelled"));
+                return std::unexpected(QCoreApplication::translate("ProjectBundle", "Cancelled"));
             continue;
         }
 
         if (!blob.inlineData.isEmpty()) {
             if (out.write(blob.inlineData) != blob.inlineData.size())
-                return fail(error, QCoreApplication::translate("ProjectBundle", "cannot write project data"));
+                return std::unexpected(QCoreApplication::translate("ProjectBundle", "cannot write project data"));
             hashes.append(QCryptographicHash::hash(blob.inlineData, QCryptographicHash::Sha256));
             done += qint64(blob.size);
             if (progress && !progress(done, qint64(totalRaw)))
-                return fail(error, QCoreApplication::translate("ProjectBundle", "Cancelled"));
+                return std::unexpected(QCoreApplication::translate("ProjectBundle", "Cancelled"));
             continue;
         }
 
         QFile source(blob.sourcePath);
         if (!source.open(QIODevice::ReadOnly))
-            return fail(error, QCoreApplication::translate("ProjectBundle", "cannot read %1").arg(blob.sourcePath));
+            return std::unexpected(QCoreApplication::translate("ProjectBundle", "cannot read %1").arg(blob.sourcePath));
 
         QCryptographicHash digest(QCryptographicHash::Sha256);
         quint64 remaining = blob.size;
         while (remaining > 0) {
             const QByteArray chunk = source.read(qMin<qint64>(kChunkSize, qint64(remaining)));
             if (chunk.isEmpty())
-                return fail(error, QCoreApplication::translate("ProjectBundle", "%1 changed while saving").arg(blob.sourcePath));
+                return std::unexpected(QCoreApplication::translate("ProjectBundle", "%1 changed while saving").arg(blob.sourcePath));
             digest.addData(chunk);
             if (out.write(chunk) != chunk.size())
-                return fail(error, QCoreApplication::translate("ProjectBundle", "cannot write project data"));
+                return std::unexpected(QCoreApplication::translate("ProjectBundle", "cannot write project data"));
             remaining -= quint64(chunk.size());
             done += chunk.size();
             if (progress && !progress(done, qint64(totalRaw)))
-                return fail(error, QCoreApplication::translate("ProjectBundle", "Cancelled"));
+                return std::unexpected(QCoreApplication::translate("ProjectBundle", "Cancelled"));
         }
         hashes.append(digest.result());
     }
 
     if (out.write(hashes) != hashes.size())
-        return fail(error, QCoreApplication::translate("ProjectBundle", "cannot write project data"));
+        return std::unexpected(QCoreApplication::translate("ProjectBundle", "cannot write project data"));
     if (!out.commit())
-        return fail(error, QCoreApplication::translate("ProjectBundle", "cannot finish writing %1").arg(QFileInfo(path).fileName()));
-    return true;
+        return std::unexpected(QCoreApplication::translate("ProjectBundle", "cannot finish writing %1").arg(QFileInfo(path).fileName()));
+    return {};
 }
 
-std::optional<BundleInfo> readManifest(const QString &path, QString *error)
+Expected<BundleInfo> readManifest(const QString &path)
 {
     QFile file;
     BundleInfo info;
     QList<BlobRecord> blobs;
     qint64 blobRegion = 0;
-    if (!readAll(path, &file, &info, &blobs, &blobRegion, error))
-        return std::nullopt;
+    if (const auto r = readAll(path, &file, &info, &blobs, &blobRegion); !r)
+        return std::unexpected(r.error());
     return info;
 }
 
-bool extract(const QString &path, const QString &destDir, const ProgressFn &progress,
-             QHash<QString, QString> *pathRemap, QString *error)
+Expected<> extract(const QString &path, const QString &destDir, const ProgressFn &progress,
+                   QHash<QString, QString> *pathRemap)
 {
     QFile file;
     BundleInfo info;
     QList<BlobRecord> blobs;
     qint64 blobRegion = 0;
-    if (!readAll(path, &file, &info, &blobs, &blobRegion, error))
-        return false;
+    if (const auto r = readAll(path, &file, &info, &blobs, &blobRegion); !r)
+        return r;
 
     if (!QDir().mkpath(destDir))
-        return fail(error, QCoreApplication::translate("ProjectBundle", "cannot create %1").arg(destDir));
+        return std::unexpected(QCoreApplication::translate("ProjectBundle", "cannot create %1").arg(destDir));
 
     const qint64 hashesAt = blobRegion
                             + (blobs.isEmpty() ? 0
                                                : qint64(blobs.constLast().offset
                                                         + blobs.constLast().storedSize));
     if (!file.seek(hashesAt))
-        return fail(error, QCoreApplication::translate("ProjectBundle", "project file is truncated"));
+        return std::unexpected(QCoreApplication::translate("ProjectBundle", "project file is truncated"));
     const QByteArray hashes = file.read(qint64(blobs.size()) * kDigestSize);
     if (hashes.size() != qint64(blobs.size()) * kDigestSize)
-        return fail(error, QCoreApplication::translate("ProjectBundle", "project file is truncated"));
+        return std::unexpected(QCoreApplication::translate("ProjectBundle", "project file is truncated"));
 
     // One blob can land under several names: a file that is both standalone media and a
     // document's resource has to exist in both places.
@@ -753,56 +745,56 @@ bool extract(const QString &path, const QString &destDir, const ProgressFn &prog
         if (existing.isFile() && existing.size() == qint64(blob.size)) {
             done += qint64(blob.size);
             if (progress && !progress(done, total))
-                return fail(error, QCoreApplication::translate("ProjectBundle", "Cancelled"));
+                return std::unexpected(QCoreApplication::translate("ProjectBundle", "Cancelled"));
             continue;
         }
 
         if (!file.seek(blobRegion + qint64(blob.offset)))
-            return fail(error, QCoreApplication::translate("ProjectBundle", "project file is truncated"));
+            return std::unexpected(QCoreApplication::translate("ProjectBundle", "project file is truncated"));
         if (!QDir().mkpath(QFileInfo(target).absolutePath()))
-            return fail(error, QCoreApplication::translate("ProjectBundle", "cannot create %1").arg(QFileInfo(target).absolutePath()));
+            return std::unexpected(QCoreApplication::translate("ProjectBundle", "cannot create %1").arg(QFileInfo(target).absolutePath()));
 
         QSaveFile out(target);
         if (!out.open(QIODevice::WriteOnly))
-            return fail(error, QCoreApplication::translate("ProjectBundle", "cannot write %1").arg(entry.fileName));
+            return std::unexpected(QCoreApplication::translate("ProjectBundle", "cannot write %1").arg(entry.fileName));
 
         QCryptographicHash digest(QCryptographicHash::Sha256);
         if (blob.compressed) {
             const QByteArray stored = file.read(qint64(blob.storedSize));
             if (stored.size() != qint64(blob.storedSize))
-                return fail(error, QCoreApplication::translate("ProjectBundle", "project file is truncated"));
+                return std::unexpected(QCoreApplication::translate("ProjectBundle", "project file is truncated"));
             QByteArray raw;
-            if (!decompressBytes(stored, blob.size, &raw, error))
-                return false;
+            if (const auto r = decompressBytes(stored, blob.size, &raw); !r)
+                return r;
             digest.addData(raw);
             if (out.write(raw) != raw.size())
-                return fail(error, QCoreApplication::translate("ProjectBundle", "cannot write %1").arg(entry.fileName));
+                return std::unexpected(QCoreApplication::translate("ProjectBundle", "cannot write %1").arg(entry.fileName));
             done += raw.size();
             if (progress && !progress(done, total))
-                return fail(error, QCoreApplication::translate("ProjectBundle", "Cancelled"));
+                return std::unexpected(QCoreApplication::translate("ProjectBundle", "Cancelled"));
         } else {
             quint64 remaining = blob.size;
             while (remaining > 0) {
                 const QByteArray chunk = file.read(qMin<qint64>(kChunkSize, qint64(remaining)));
                 if (chunk.isEmpty())
-                    return fail(error, QCoreApplication::translate("ProjectBundle", "project file is truncated"));
+                    return std::unexpected(QCoreApplication::translate("ProjectBundle", "project file is truncated"));
                 digest.addData(chunk);
                 if (out.write(chunk) != chunk.size())
-                    return fail(error, QCoreApplication::translate("ProjectBundle", "cannot write %1").arg(entry.fileName));
+                    return std::unexpected(QCoreApplication::translate("ProjectBundle", "cannot write %1").arg(entry.fileName));
                 remaining -= quint64(chunk.size());
                 done += chunk.size();
                 if (progress && !progress(done, total))
-                    return fail(error, QCoreApplication::translate("ProjectBundle", "Cancelled"));
+                    return std::unexpected(QCoreApplication::translate("ProjectBundle", "Cancelled"));
             }
         }
 
         if (digest.result() != hashes.mid(entry.blob * kDigestSize, kDigestSize))
-            return fail(error, QCoreApplication::translate("ProjectBundle", "%1 is corrupt in this project").arg(entry.fileName));
+            return std::unexpected(QCoreApplication::translate("ProjectBundle", "%1 is corrupt in this project").arg(entry.fileName));
         if (!out.commit())
-            return fail(error, QCoreApplication::translate("ProjectBundle", "cannot finish writing %1").arg(entry.fileName));
+            return std::unexpected(QCoreApplication::translate("ProjectBundle", "cannot finish writing %1").arg(entry.fileName));
     }
 
-    return true;
+    return {};
 }
 
 } // namespace drift::bundle

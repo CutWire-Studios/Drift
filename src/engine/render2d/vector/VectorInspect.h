@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/base/Expected.h"
 #include "core/project/sources/VectorSource.h"
 
 #include <QByteArray>
@@ -97,8 +98,8 @@ VectorKind detectVectorKind(const QByteArray &data);
 InspectReport inspectVector(const QByteArray &data, VectorKind kind);
 
 // Fills the probed fields of `source` (size, fps, duration, title, hash) from the document it
-// names, inline or on disk. False with `error` when the document does not parse.
-bool probeVectorSource(VectorSource &source, QString *error = nullptr);
+// names, inline or on disk. Fails with the error when the document does not parse.
+[[nodiscard]] Expected<> probeVectorSource(VectorSource &source);
 
 // The document bytes a source names: inline text or the file at `path`.
 QByteArray vectorSourceBytes(const VectorSource &source);

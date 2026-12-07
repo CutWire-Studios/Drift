@@ -595,54 +595,43 @@ bool isPremiereData(const QByteArray &data)
         || text.contains(QLatin1String("<xmeml"), Qt::CaseInsensitive);
 }
 
-std::optional<Project> readProject(const QString &filePath, QString *error, drift::interchange::InterchangeReport *report)
+Expected<Project> readProject(const QString &filePath, drift::interchange::InterchangeReport *report)
 {
     QFile file(filePath);
     if (!file.open(QIODevice::ReadOnly)) {
-        if (error)
-            *error = QObject::tr("Cannot open file: %1").arg(filePath);
-        return std::nullopt;
+        return std::unexpected(QObject::tr("Cannot open file: %1").arg(filePath));
     }
 
     const QByteArray rawData = file.readAll();
     const QString sourceDir = QFileInfo(filePath).absolutePath();
-    return readProjectData(rawData, sourceDir, error, report);
+    return readProjectData(rawData, sourceDir, report);
 }
 
-std::optional<Project> readProjectData(const QByteArray &data, const QString &sourceDir, QString *error,
-                                      drift::interchange::InterchangeReport *report)
+Expected<Project> readProjectData(const QByteArray &data, const QString &sourceDir, drift::interchange::InterchangeReport *report)
 {
     if (data.isEmpty()) {
-        if (error)
-            *error = QObject::tr("File is empty");
-        return std::nullopt;
+        return std::unexpected(QObject::tr("File is empty"));
     }
 
     const QByteArray xmlBytes = decompressGzip(data);
     if (xmlBytes.isEmpty()) {
-        if (error)
-            *error = QObject::tr("Failed to decompress Premiere project archive");
-        return std::nullopt;
+        return std::unexpected(QObject::tr("Failed to decompress Premiere project archive"));
     }
 
     QDomDocument doc;
 #if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
     const QDomDocument::ParseResult parseResult = doc.setContent(xmlBytes);
     if (!parseResult) {
-        if (error)
-            *error = QObject::tr("XML parse error at line %1: %2")
+        return std::unexpected(QObject::tr("XML parse error at line %1: %2")
                          .arg(parseResult.errorLine)
-                         .arg(parseResult.errorMessage);
-        return std::nullopt;
+                         .arg(parseResult.errorMessage));
     }
 #else
     QString parseErrMsg;
     int parseErrLine = 0;
     int parseErrCol = 0;
     if (!doc.setContent(xmlBytes, &parseErrMsg, &parseErrLine, &parseErrCol)) {
-        if (error)
-            *error = QObject::tr("XML parse error at line %1: %2").arg(parseErrLine).arg(parseErrMsg);
-        return std::nullopt;
+        return std::unexpected(QObject::tr("XML parse error at line %1: %2").arg(parseErrLine).arg(parseErrMsg));
     }
 #endif
 

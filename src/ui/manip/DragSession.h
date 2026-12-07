@@ -21,10 +21,10 @@ struct DragHooks
 class DragSession : public QObject
 {
     Q_OBJECT
-    Q_PROPERTY(bool interacting READ interacting NOTIFY interactingChanged)
-    Q_PROPERTY(Device device READ device NOTIFY deviceChanged)
-    Q_PROPERTY(QString kind READ kind NOTIFY interactingChanged)
-    Q_PROPERTY(QString hudText READ hudText WRITE setHudText NOTIFY hudTextChanged)
+    Q_PROPERTY(bool interacting READ interacting NOTIFY interactingChanged FINAL)
+    Q_PROPERTY(Device device READ device NOTIFY deviceChanged FINAL)
+    Q_PROPERTY(QString kind READ kind NOTIFY interactingChanged FINAL)
+    Q_PROPERTY(QString hudText READ hudText WRITE setHudText NOTIFY hudTextChanged FINAL)
 
 public:
     enum class Device { Mouse, Touch, Pen };
@@ -44,7 +44,7 @@ public:
     void setHudText(const QString &text);
 
     // A drag or nudge burst already open is committed first.
-    Q_INVOKABLE void begin(const QString &kind, Device device = Device::Mouse, const QString &undoText = {});
+    Q_INVOKABLE void begin(const QString &kind, drift::manip::DragSession::Device device = Device::Mouse, const QString &undoText = {});
     Q_INVOKABLE void update(const QString &hudText);
     Q_INVOKABLE void commit();
     // Reverts through the hooks; no undo entry is made.

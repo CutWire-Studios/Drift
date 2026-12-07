@@ -580,21 +580,16 @@ QByteArray vectorSourceBytes(const VectorSource &source)
     return file.readAll();
 }
 
-bool probeVectorSource(VectorSource &source, QString *error)
+Expected<> probeVectorSource(VectorSource &source)
 {
     const QByteArray data = vectorSourceBytes(source);
     if (data.isEmpty()) {
-        if (error)
-            *error = source.isInline() ? QStringLiteral("empty document")
-                                       : QStringLiteral("cannot read ") + source.path;
-        return false;
+        return std::unexpected(source.isInline() ? QStringLiteral("empty document")
+                                                 : QStringLiteral("cannot read ") + source.path);
     }
     const InspectReport report = inspectVector(data, source.kind);
-    if (!report.ok) {
-        if (error)
-            *error = report.error;
-        return false;
-    }
+    if (!report.ok)
+        return std::unexpected(report.error);
     source.hash = vectorSourceHash(data);
     source.width = report.width;
     source.height = report.height;
@@ -602,7 +597,7 @@ bool probeVectorSource(VectorSource &source, QString *error)
     source.durationUs = report.durationUs;
     if (source.title.isEmpty())
         source.title = report.title;
-    return true;
+    return {};
 }
 
 } // namespace drift::vec

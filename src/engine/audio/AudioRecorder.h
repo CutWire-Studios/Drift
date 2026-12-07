@@ -46,7 +46,7 @@ public:
     void setGain(float gain);
     double recordedSeconds() const { return m_recordedSeconds; }
     int livePeakCount() const { return static_cast<int>(m_livePeaks.size()); }
-    Q_INVOKABLE QVariantList livePeakColumns(double first, double count, int columns) const;
+    Q_INVOKABLE QList<float> livePeakColumns(double first, double count, int columns) const;
     QVariantList availableDevices() const;
     QString currentDeviceName() const;
 

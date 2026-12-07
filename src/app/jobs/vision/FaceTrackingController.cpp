@@ -255,9 +255,9 @@ void FaceTrackingController::detect(int trackIndex, int clipIndex)
         drift::smoothFaceTrack(&faceTrack);
 
         const QString trackPath = drift::newFaceTrackPath();
-        QString error;
-        if (trackPath.isEmpty() || !drift::writeFaceTrack(trackPath, faceTrack, &error)) {
-            finish(false, error.isEmpty() ? tr("Could not write the face track") : error,
+        Expected<> written = std::unexpected(QString());
+        if (trackPath.isEmpty() || !(written = drift::writeFaceTrack(trackPath, faceTrack))) {
+            finish(false, written.error().isEmpty() ? tr("Could not write the face track") : written.error(),
                    {});
             return;
         }
@@ -378,8 +378,9 @@ void FaceTrackingController::ingestSwapSource(const QString &photoPath)
 
     m_swapIngesting.insert(photoPath);
     (void)QtConcurrent::run([this, photoPath]() {
-        QString error;
-        const bool ok = drift::ingestFaceSwapSource(photoPath, &error);
+        const auto ingested = drift::ingestFaceSwapSource(photoPath);
+        const bool ok = ingested.has_value();
+        const QString error = ok ? QString() : ingested.error();
         QMetaObject::invokeMethod(
             this,
             [this, photoPath, ok, error]() {

@@ -8483,6 +8483,21 @@
     </message>
 </context>
 <context>
+    <name>AutoZoomSection_Preview</name>
+    <message>
+        <source>Bound to the selection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Empty unless the selected clip has a pointer sidecar.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Forced visible</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>BakeController</name>
     <message>
         <source>Pre-rendered sections are of the main timeline. Switch to it to pre-render.</source>
@@ -35939,6 +35954,10 @@ If playback stutters, try another.</source>
     <message>
         <source>Rotate the clip in 3D and move it in depth, with 3D grips on the preview. Turning it off flattens the clip again.</source>
         <translation>تدوير المقطع بشكل ثلاثي الأبعاد وتحريكه في العمق، مع مقابض ثلاثية الأبعاد على المعاينة. يؤدي إيقاف تشغيله إلى تسطيح المقطع مجددًا.</translation>
+    </message>
+    <message>
+        <source>Zoom to clicks</source>
+        <translation type="unfinished">التكبير إلى النقرات</translation>
     </message>
     <message>
         <source>Reset all</source>

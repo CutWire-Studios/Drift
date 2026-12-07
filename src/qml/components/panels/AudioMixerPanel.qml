@@ -42,11 +42,11 @@ PanelFrame {
         function onLoudnessFinished(result) {
             if (root.loudnessNormalizing)
                 root.showResult(result, result.clipping
-                                        ? qsTr("Normalized to %1 LUFS, but peaks clip").arg(result.target_lufs)
-                                        : qsTr("Normalized to %1 LUFS").arg(result.target_lufs))
+                                        ? qsTr("Normalized to %1 LUFS, but peaks clip").arg(result.targetLufs)
+                                        : qsTr("Normalized to %1 LUFS").arg(result.targetLufs))
             else
                 root.showResult(result, qsTr("Loudness: %1 LUFS, true peak %2 dBTP")
-                                       .arg(result.lufs?.toFixed(1)).arg(result.true_peak_db?.toFixed(1)))
+                                       .arg(result.lufs.toFixed(1)).arg(result.truePeakDb.toFixed(1)))
         }
     }
 
@@ -130,7 +130,8 @@ PanelFrame {
 
     function showResult(result, text) {
         loudnessIsError = !result.ok
-        loudnessText = result.ok ? text : (result.detail ?? result.error ?? qsTr("Failed"))
+        loudnessText = result.ok ? text : (result.detail !== "" ? result.detail
+                                                                 : (result.error !== "" ? result.error : qsTr("Failed")))
     }
 
     function analyze() {

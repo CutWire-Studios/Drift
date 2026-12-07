@@ -199,14 +199,9 @@ bool elementPath(const QStringView name, const QXmlStreamAttributes &a, QPainter
 
 } // namespace
 
-bool importSvgShapeData(const QByteArray &svg, QVector<ShapeContour> *out, Qt::FillRule *rule, double *aspect,
-                        QString *error)
+Expected<> importSvgShapeData(const QByteArray &svg, QVector<ShapeContour> *out, Qt::FillRule *rule, double *aspect)
 {
-    const auto fail = [&](const QString &message) {
-        if (error)
-            *error = message;
-        return false;
-    };
+    const auto fail = [&](const QString &message) { return std::unexpected(message); };
 #ifndef DRIFT_WITH_SKIA
     Q_UNUSED(svg)
     Q_UNUSED(out)
@@ -282,39 +277,29 @@ bool importSvgShapeData(const QByteArray &svg, QVector<ShapeContour> *out, Qt::F
     *out = contours;
     *rule = evenOdd ? Qt::OddEvenFill : Qt::WindingFill;
     *aspect = bounds.width() / bounds.height();
-    return true;
+    return {};
 #endif
 }
 
-bool importSvgShape(const QString &path, QVector<ShapeContour> *out, Qt::FillRule *rule, double *aspect,
-                    QString *error)
+Expected<> importSvgShape(const QString &path, QVector<ShapeContour> *out, Qt::FillRule *rule, double *aspect)
 {
     QFile file(path);
-    if (!file.open(QIODevice::ReadOnly)) {
-        if (error)
-            *error = file.errorString();
-        return false;
-    }
-    return importSvgShapeData(file.readAll(), out, rule, aspect, error);
+    if (!file.open(QIODevice::ReadOnly))
+        return std::unexpected(file.errorString());
+    return importSvgShapeData(file.readAll(), out, rule, aspect);
 }
 
-bool contoursFromSvgPath(const QString &d, QVector<ShapeContour> *out, Qt::FillRule *rule, QString *error)
+Expected<> contoursFromSvgPath(const QString &d, QVector<ShapeContour> *out, Qt::FillRule *rule)
 {
     QPainterPath path;
-    if (!pathFromData(d, &path) || path.isEmpty()) {
-        if (error)
-            *error = QStringLiteral("not a valid SVG path");
-        return false;
-    }
+    if (!pathFromData(d, &path) || path.isEmpty())
+        return std::unexpected(QStringLiteral("not a valid SVG path"));
     *out = contoursFromPainterPath(path, QRectF(0.0, 0.0, 1.0, 1.0));
-    if (out->isEmpty()) {
-        if (error)
-            *error = QStringLiteral("the path has no segments");
-        return false;
-    }
+    if (out->isEmpty())
+        return std::unexpected(QStringLiteral("the path has no segments"));
     if (rule)
         *rule = Qt::WindingFill;
-    return true;
+    return {};
 }
 
 } // namespace drift

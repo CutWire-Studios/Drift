@@ -17,7 +17,7 @@ Column {
         }
         return false
     }
-    readonly property var target: {
+    readonly property maskTargetView target: {
         void clipDataRevision
         return maskSection.usesMaskEffect ? EditorState.masking.maskTarget() : ({ kind: "none" })
     }

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/base/Expected.h"
 #include "core/shapes/ShapeStyle.h"
 
 #include <QList>
@@ -40,7 +41,7 @@ public:
     // Returns the new id, or an empty string when nothing could be written.
     QString add(const QString &name, const QVector<ShapeContour> &contours, Qt::FillRule rule, double aspect);
     // Normalizes an .svg through importSvgShape and saves it, named after the file.
-    QString addFromSvgFile(const QString &path, QString *error);
+    [[nodiscard]] Expected<QString> addFromSvgFile(const QString &path);
     bool rename(const QString &id, const QString &name);
     bool remove(const QString &id);
 

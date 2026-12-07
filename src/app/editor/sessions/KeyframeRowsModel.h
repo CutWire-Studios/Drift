@@ -3,12 +3,11 @@
 #include "app/editor/sessions/KeyframeController.h"
 #include "app/editor/sessions/KeyframeRows.h"
 #include "app/editor/sessions/KeyframeTimeView.h"
+#include "app/editor/sessions/KeyframeViews.h"
 
 #include <QAbstractListModel>
 #include <QColor>
 #include <QPointer>
-#include <QVariantList>
-#include <QVariantMap>
 
 class KeyframeController;
 
@@ -19,19 +18,19 @@ class KeyframeRowsModel : public QAbstractListModel
 {
     Q_OBJECT
 
-    Q_PROPERTY(QObject *controller READ controller WRITE setController NOTIFY controllerChanged)
-    Q_PROPERTY(KeyframeTimeView *timeView READ timeView WRITE setTimeView NOTIFY timeViewChanged)
-    Q_PROPERTY(int track MEMBER m_track NOTIFY inputsChanged)
-    Q_PROPERTY(int clip MEMBER m_clip NOTIFY inputsChanged)
-    Q_PROPERTY(int revision MEMBER m_revision NOTIFY inputsChanged)
-    Q_PROPERTY(bool sizeLinked MEMBER m_sizeLinked NOTIFY inputsChanged)
-    Q_PROPERTY(bool animatedOnly MEMBER m_animatedOnly NOTIFY inputsChanged)
-    Q_PROPERTY(QString scaleLabel MEMBER m_scaleLabel NOTIFY inputsChanged)
-    Q_PROPERTY(QVariantMap collapsed MEMBER m_collapsed NOTIFY inputsChanged)
-    Q_PROPERTY(QVariantMap curveColors MEMBER m_curveColors NOTIFY styleChanged)
-    Q_PROPERTY(QVariantList curveRamp MEMBER m_curveRamp NOTIFY styleChanged)
-    Q_PROPERTY(QVariantList rows READ rows NOTIFY rowsChanged)
-    Q_PROPERTY(int count READ rowCount NOTIFY countChanged)
+    Q_PROPERTY(QObject *controller READ controller WRITE setController NOTIFY controllerChanged FINAL)
+    Q_PROPERTY(KeyframeTimeView *timeView READ timeView WRITE setTimeView NOTIFY timeViewChanged FINAL)
+    Q_PROPERTY(int track MEMBER m_track NOTIFY inputsChanged FINAL)
+    Q_PROPERTY(int clip MEMBER m_clip NOTIFY inputsChanged FINAL)
+    Q_PROPERTY(int revision MEMBER m_revision NOTIFY inputsChanged FINAL)
+    Q_PROPERTY(bool sizeLinked MEMBER m_sizeLinked NOTIFY inputsChanged FINAL)
+    Q_PROPERTY(bool animatedOnly MEMBER m_animatedOnly NOTIFY inputsChanged FINAL)
+    Q_PROPERTY(QString scaleLabel MEMBER m_scaleLabel NOTIFY inputsChanged FINAL)
+    Q_PROPERTY(QList<drift::KeyframeCollapse> collapsed READ collapsed NOTIFY inputsChanged FINAL)
+    Q_PROPERTY(QList<drift::KeyframeLaneColor> curveColors MEMBER m_curveColors NOTIFY styleChanged FINAL)
+    Q_PROPERTY(QList<QColor> curveRamp MEMBER m_curveRamp NOTIFY styleChanged FINAL)
+    Q_PROPERTY(QList<drift::KeyframeRow> rows READ rows NOTIFY rowsChanged FINAL)
+    Q_PROPERTY(int count READ rowCount NOTIFY countChanged FINAL)
 
 public:
     enum Role { RowRole = Qt::UserRole + 1, RowKeyRole };
@@ -47,34 +46,39 @@ public:
     QVariant data(const QModelIndex &index, int role) const override;
     QHash<int, QByteArray> roleNames() const override;
 
-    QVariantList rows() const;
+    QList<drift::KeyframeRow> rows() const { return m_rows; }
     int track() const { return m_track; }
     int clip() const { return m_clip; }
     KeyframeController *keyframes() const { return m_controller; }
     // The colour a property's lane and curve are drawn in: its own entry in `curveColors`, else a
     // ramp entry picked by a hash of the id, the same pick Theme.keyframeCurveColor makes.
     Q_INVOKABLE QColor colorFor(const QString &prop) const;
+    QList<drift::KeyframeCollapse> collapsed() const { return m_collapsed; }
+    // Whether the group's rows are folded in the panel; false for a group with no entry.
+    Q_INVOKABLE bool isCollapsed(const QString &group) const;
+    // Folds or unfolds a group; the caller rebuilds.
+    Q_INVOKABLE void toggleCollapsed(const QString &group);
 
-    const QList<KeyframeRows::Row> &list() const { return m_rows; }
+    const QList<drift::KeyframeRow> &list() const { return m_rows; }
     // Replaces the rows with `next`, inserting and removing only what changed.
-    void setRows(const QList<KeyframeRows::Row> &next);
+    void setRows(const QList<drift::KeyframeRow> &next);
 
     Q_INVOKABLE void rebuild();
     Q_INVOKABLE void clear();
 
-    Q_INVOKABLE QVariantMap rowAt(int index) const;
-    Q_INVOKABLE QVariantList dots(int index) const;
-    Q_INVOKABLE QVariantList refsAt(int index, double seconds, double tolerance) const;
-    Q_INVOKABLE QVariantList rowRefs(int index) const;
-    Q_INVOKABLE QVariantList allVisibleKeyRefs() const;
+    Q_INVOKABLE drift::KeyframeRow rowAt(int index) const;
+    Q_INVOKABLE QList<drift::KeyframeLaneDot> dots(int index) const;
+    Q_INVOKABLE QList<drift::KeyframeRef> refsAt(int index, double seconds, double tolerance) const;
+    Q_INVOKABLE QList<drift::KeyframeRef> rowRefs(int index) const;
+    Q_INVOKABLE QList<drift::KeyframeRef> allVisibleKeyRefs() const;
 
     // Row indices are into the flat row list. An empty list means every data row.
-    Q_INVOKABLE double prevKeyTime(const QVariantList &indices, double t) const;
-    Q_INVOKABLE double nextKeyTime(const QVariantList &indices, double t) const;
-    Q_INVOKABLE QVariantList targetIndices(const QStringList &selectedProps, const QString &focusedProp) const;
-    Q_INVOKABLE QStringList targetTracks(const QVariantList &indices) const;
-    Q_INVOKABLE bool allTargetsKeyed(const QVariantList &indices, double t, double tolerance) const;
-    Q_INVOKABLE bool targetsHaveKeys(const QVariantList &indices) const;
+    Q_INVOKABLE double prevKeyTime(const QList<int> &indices, double t) const;
+    Q_INVOKABLE double nextKeyTime(const QList<int> &indices, double t) const;
+    Q_INVOKABLE QList<int> targetIndices(const QStringList &selectedProps, const QString &focusedProp) const;
+    Q_INVOKABLE QStringList targetTracks(const QList<int> &indices) const;
+    Q_INVOKABLE bool allTargetsKeyed(const QList<int> &indices, double t, double tolerance) const;
+    Q_INVOKABLE bool targetsHaveKeys(const QList<int> &indices) const;
 
 signals:
     void controllerChanged();
@@ -85,8 +89,8 @@ signals:
     void countChanged();
 
 private:
-    QList<int> indicesOrDataRows(const QVariantList &indices) const;
-    QList<KeyframeRows::Row> pick(const QVariantList &indices) const;
+    QList<int> indicesOrDataRows(const QList<int> &indices) const;
+    QList<drift::KeyframeRow> pick(const QList<int> &indices) const;
 
     QPointer<KeyframeController> m_controller;
     QPointer<KeyframeTimeView> m_timeView;
@@ -96,14 +100,12 @@ private:
     bool m_sizeLinked = false;
     bool m_animatedOnly = false;
     QString m_scaleLabel;
-    QVariantMap m_collapsed;
-    QVariantMap m_curveColors;
-    QVariantList m_curveRamp;
+    QList<drift::KeyframeCollapse> m_collapsed;
+    QList<drift::KeyframeLaneColor> m_curveColors;
+    QList<QColor> m_curveRamp;
 
-    QVariantList m_entries;
+    QList<drift::KeyframePropEntry> m_entries;
     QString m_entriesKey;
 
-    QList<KeyframeRows::Row> m_rows;
-    mutable QVariantList m_rowsCache;
-    mutable bool m_rowsCacheValid = false;
+    QList<drift::KeyframeRow> m_rows;
 };

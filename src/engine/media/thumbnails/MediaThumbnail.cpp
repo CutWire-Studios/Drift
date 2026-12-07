@@ -9,6 +9,7 @@
 
 #include "engine/decode/probe/MediaProbe.h"
 #include "engine/decode/SwsColorRange.h"
+#include "engine/media/FfmpegPtr.h"
 
 #include <QDir>
 #include <QFile>
@@ -117,47 +118,44 @@ double tileSeconds(int level, qint64 index)
 // `width`/`height` are the size the caller wants back, in display orientation: with a
 // 90/270 display matrix the scaler targets the transposed size so the rotated result
 // still comes out exactly width x height, which is what the fixed filmstrip cells need.
-QImage frameToImage(const AVFrame *frame, int width, int height, SwsContext **swsCache, int rotation)
+QImage frameToImage(const AVFrame *frame, int width, int height, drift::SwsContextPtr &swsCache, int rotation)
 {
     int scaledW = width;
     int scaledH = height;
     if (rotation == 90 || rotation == 270)
         std::swap(scaledW, scaledH);
 
-    *swsCache = sws_getCachedContext(*swsCache, frame->width, frame->height,
-                                     drift::swsSourceFormat(static_cast<AVPixelFormat>(frame->format)),
-                                     scaledW, scaledH, AV_PIX_FMT_RGB24, SWS_BILINEAR,
-                                     nullptr, nullptr, nullptr);
-    if (!*swsCache)
+    swsCache.reset(sws_getCachedContext(swsCache.release(), frame->width, frame->height,
+                                        drift::swsSourceFormat(static_cast<AVPixelFormat>(frame->format)),
+                                        scaledW, scaledH, AV_PIX_FMT_RGB24, SWS_BILINEAR,
+                                        nullptr, nullptr, nullptr));
+    if (!swsCache)
         return {};
-    drift::configureSwsRange(*swsCache, frame, 1 /* full-range RGB */);
+    drift::configureSwsRange(swsCache.get(), frame, 1 /* full-range RGB */);
 
-    AVFrame *rgb = av_frame_alloc();
+    const drift::AvFramePtr rgb(av_frame_alloc());
     if (!rgb)
         return {};
 
     rgb->format = AV_PIX_FMT_RGB24;
     rgb->width = scaledW;
     rgb->height = scaledH;
-    if (av_frame_get_buffer(rgb, 0) < 0) {
-        av_frame_free(&rgb);
+    if (av_frame_get_buffer(rgb.get(), 0) < 0)
         return {};
-    }
 
-    sws_scale(*swsCache, frame->data, frame->linesize, 0, frame->height, rgb->data, rgb->linesize);
+    sws_scale(swsCache.get(), frame->data, frame->linesize, 0, frame->height, rgb->data, rgb->linesize);
 
     // transformed() allocates its own buffer; copy() is still needed at rotation 0
     // because `image` only wraps the AVFrame that is freed just below.
     QImage image(rgb->data[0], scaledW, scaledH, rgb->linesize[0], QImage::Format_RGB888);
     const QImage copy = rotation == 0 ? image.copy() : image.transformed(QTransform().rotate(rotation));
 
-    av_frame_free(&rgb);
     return copy;
 }
 
 bool decodeNextVideoFrame(AVFormatContext *fmt, int videoStreamIndex, AVCodecContext *codecCtx,
                           AVPacket *packet, AVFrame *frame, QImage &outImage, int width, int height,
-                          SwsContext **swsCache, int rotationOverride = -1)
+                          drift::SwsContextPtr &swsCache, int rotationOverride = -1)
 {
     while (av_read_frame(fmt, packet) >= 0) {
         if (packet->stream_index != videoStreamIndex) {
@@ -190,22 +188,18 @@ bool decodeNextVideoFrame(AVFormatContext *fmt, int videoStreamIndex, AVCodecCon
 
 bool seekAndDecodeFrame(AVFormatContext *fmt, int videoStreamIndex, AVCodecContext *codecCtx,
                         int64_t timeUs, QImage &outImage, int width, int height,
-                        SwsContext **swsCache, int rotationOverride = -1)
+                        drift::SwsContextPtr &swsCache, int rotationOverride = -1)
 {
     AVStream *stream = fmt->streams[videoStreamIndex];
     const int64_t targetTs = av_rescale_q(timeUs, {1, AV_TIME_BASE}, stream->time_base);
     av_seek_frame(fmt, videoStreamIndex, targetTs, AVSEEK_FLAG_BACKWARD);
     avcodec_flush_buffers(codecCtx);
 
-    AVPacket *packet = av_packet_alloc();
-    AVFrame *frame = av_frame_alloc();
-    const bool ok = packet && frame
-                    && decodeNextVideoFrame(fmt, videoStreamIndex, codecCtx, packet, frame,
-                                            outImage, width, height, swsCache, rotationOverride);
-
-    av_frame_free(&frame);
-    av_packet_free(&packet);
-    return ok;
+    const drift::AvPacketPtr packet(av_packet_alloc());
+    const drift::AvFramePtr frame(av_frame_alloc());
+    return packet && frame
+           && decodeNextVideoFrame(fmt, videoStreamIndex, codecCtx, packet.get(), frame.get(),
+                                   outImage, width, height, swsCache, rotationOverride);
 }
 
 bool decodeFirstVideoFrame(AVFormatContext *fmt, int videoStreamIndex, AVCodecContext *codecCtx,
@@ -221,39 +215,36 @@ bool decodeFirstVideoFrame(AVFormatContext *fmt, int videoStreamIndex, AVCodecCo
         av_seek_frame(fmt, videoStreamIndex, targetTs, AVSEEK_FLAG_BACKWARD);
     }
 
-    AVPacket *packet = av_packet_alloc();
-    AVFrame *frame = av_frame_alloc();
-    SwsContext *sws = nullptr;
+    const drift::AvPacketPtr packet(av_packet_alloc());
+    const drift::AvFramePtr frame(av_frame_alloc());
+    drift::SwsContextPtr sws;
     QImage image;
     bool saved = false;
     int packetsRead = 0;
 
     while (!saved && packetsRead < 400 && packet && frame) {
-        if (!decodeNextVideoFrame(fmt, videoStreamIndex, codecCtx, packet, frame, image, width,
-                                  height, &sws, rotationOverride))
+        if (!decodeNextVideoFrame(fmt, videoStreamIndex, codecCtx, packet.get(), frame.get(), image,
+                                  width, height, sws, rotationOverride))
             break;
         ++packetsRead;
         saved = image.save(outPath, "JPG", 85);
     }
 
-    sws_freeContext(sws);
-    av_frame_free(&frame);
-    av_packet_free(&packet);
     return saved;
 }
 
-bool openVideoDecoder(const QString &absolutePath, AVFormatContext **fmtOut,
-                      int *videoStreamIndexOut, AVCodecContext **codecCtxOut,
+bool openVideoDecoder(const QString &absolutePath, drift::AvFormatInputPtr &fmtOut,
+                      int *videoStreamIndexOut, drift::AvCodecContextPtr &codecCtxOut,
                       bool singleThreaded = false)
 {
-    AVFormatContext *fmt = nullptr;
-    if (openMediaInput(&fmt, absolutePath) < 0)
+    AVFormatContext *rawFmt = nullptr;
+    const int openRc = openMediaInput(&rawFmt, absolutePath);
+    drift::AvFormatInputPtr fmt(rawFmt);
+    if (openRc < 0)
         return false;
 
-    if (avformat_find_stream_info(fmt, nullptr) < 0) {
-        avformat_close_input(&fmt);
+    if (avformat_find_stream_info(fmt.get(), nullptr) < 0)
         return false;
-    }
 
     int videoStreamIndex = -1;
     for (unsigned i = 0; i < fmt->nb_streams; ++i) {
@@ -263,35 +254,28 @@ bool openVideoDecoder(const QString &absolutePath, AVFormatContext **fmtOut,
         }
     }
 
-    if (videoStreamIndex < 0) {
-        avformat_close_input(&fmt);
+    if (videoStreamIndex < 0)
         return false;
-    }
 
     const AVCodecParameters *codecPar = fmt->streams[videoStreamIndex]->codecpar;
     const AVCodec *codec = avcodec_find_decoder(codecPar->codec_id);
-    if (!codec) {
-        avformat_close_input(&fmt);
+    if (!codec)
         return false;
-    }
 
-    AVCodecContext *codecCtx = avcodec_alloc_context3(codec);
-    avcodec_parameters_to_context(codecCtx, codecPar);
+    drift::AvCodecContextPtr codecCtx(avcodec_alloc_context3(codec));
+    avcodec_parameters_to_context(codecCtx.get(), codecPar);
     if (singleThreaded) {
         // Tiles are seek-then-decode-one-frame, so frame threading buys no throughput but
         // does allocate a decoded-picture buffer per worker thread.
         codecCtx->thread_count = 1;
         codecCtx->thread_type = 0;
     }
-    if (avcodec_open2(codecCtx, codec, nullptr) < 0) {
-        avcodec_free_context(&codecCtx);
-        avformat_close_input(&fmt);
+    if (avcodec_open2(codecCtx.get(), codec, nullptr) < 0)
         return false;
-    }
 
-    *fmtOut = fmt;
+    fmtOut = std::move(fmt);
     *videoStreamIndexOut = videoStreamIndex;
-    *codecCtxOut = codecCtx;
+    codecCtxOut = std::move(codecCtx);
     return true;
 }
 
@@ -399,10 +383,10 @@ QString MediaThumbnail::generate(const QString &sourcePath, const QString &kind,
     if (kind != QStringLiteral("video"))
         return {};
 
-    AVFormatContext *fmt = nullptr;
+    drift::AvFormatInputPtr fmt;
     int videoStreamIndex = -1;
-    AVCodecContext *codecCtx = nullptr;
-    if (!openVideoDecoder(absolutePath, &fmt, &videoStreamIndex, &codecCtx))
+    drift::AvCodecContextPtr codecCtx;
+    if (!openVideoDecoder(absolutePath, fmt, &videoStreamIndex, codecCtx))
         return {};
 
     const AVCodecParameters *par = fmt->streams[videoStreamIndex]->codecpar;
@@ -412,12 +396,9 @@ QString MediaThumbnail::generate(const QString &sourcePath, const QString &kind,
                                                 : displayRotationOf(fmt->streams[videoStreamIndex]);
     if (rotation == 90 || rotation == 270)
         target.transpose();
-    const bool saved = decodeFirstVideoFrame(fmt, videoStreamIndex, codecCtx, outPath,
+    const bool saved = decodeFirstVideoFrame(fmt.get(), videoStreamIndex, codecCtx.get(), outPath,
                                              target.width(), target.height(), rotationOverride,
                                              startUs);
-
-    avcodec_free_context(&codecCtx);
-    avformat_close_input(&fmt);
 
     return saved ? outPath : QString();
 }
@@ -439,10 +420,10 @@ QString MediaThumbnail::generateFilmstrip(const QString &sourcePath, const QStri
     if (isValidCacheFile(outPath))
         return outPath;
 
-    AVFormatContext *fmt = nullptr;
+    drift::AvFormatInputPtr fmt;
     int videoStreamIndex = -1;
-    AVCodecContext *codecCtx = nullptr;
-    if (!openVideoDecoder(absolutePath, &fmt, &videoStreamIndex, &codecCtx))
+    drift::AvCodecContextPtr codecCtx;
+    if (!openVideoDecoder(absolutePath, fmt, &videoStreamIndex, codecCtx))
         return {};
 
     const int64_t durationUs = fmt->duration != AV_NOPTS_VALUE ? fmt->duration : 0;
@@ -453,23 +434,19 @@ QString MediaThumbnail::generateFilmstrip(const QString &sourcePath, const QStri
     QImage strip(frameW * frameCount, frameH, QImage::Format_RGB888);
     strip.fill(Qt::black);
 
-    SwsContext *sws = nullptr;
+    drift::SwsContextPtr sws;
     bool anyFrame = false;
     for (int i = 0; i < frameCount; ++i) {
         const int64_t timeUs = durationUs > 0 ? (durationUs * i) / frameCount : 0;
         QImage frame;
-        if (!seekAndDecodeFrame(fmt, videoStreamIndex, codecCtx, timeUs, frame, frameW, frameH,
-                                &sws, rotationOverride))
+        if (!seekAndDecodeFrame(fmt.get(), videoStreamIndex, codecCtx.get(), timeUs, frame, frameW,
+                                frameH, sws, rotationOverride))
             continue;
 
         anyFrame = true;
         QPainter painter(&strip);
         painter.drawImage(i * frameW, 0, frame);
     }
-
-    sws_freeContext(sws);
-    avcodec_free_context(&codecCtx);
-    avformat_close_input(&fmt);
 
     if (!anyFrame || !strip.save(outPath, "JPG", 85))
         return {};
@@ -498,14 +475,9 @@ MediaThumbnail::TileDecoder::~TileDecoder()
 
 void MediaThumbnail::TileDecoder::close()
 {
-    if (m_sws) {
-        sws_freeContext(m_sws);
-        m_sws = nullptr;
-    }
-    if (m_codecCtx)
-        avcodec_free_context(&m_codecCtx);
-    if (m_fmt)
-        avformat_close_input(&m_fmt);
+    m_sws.reset();
+    m_codecCtx.reset();
+    m_fmt.reset();
     m_videoStreamIndex = -1;
     m_path.clear();
 }
@@ -516,7 +488,7 @@ bool MediaThumbnail::TileDecoder::ensureOpen(const QString &absolutePath)
         return true;
 
     close();
-    if (!openVideoDecoder(absolutePath, &m_fmt, &m_videoStreamIndex, &m_codecCtx, true))
+    if (!openVideoDecoder(absolutePath, m_fmt, &m_videoStreamIndex, m_codecCtx, true))
         return false;
 
     m_path = absolutePath;
@@ -555,8 +527,8 @@ QList<qint64> MediaThumbnail::TileDecoder::generateTiles(const QString &sourcePa
             break;
         const int64_t timeUs = static_cast<int64_t>(tileSeconds(level, index) * 1'000'000.0);
         QImage frame;
-        if (!seekAndDecodeFrame(m_fmt, m_videoStreamIndex, m_codecCtx, timeUs, frame,
-                                kFilmstripFrameWidth, kFilmstripFrameHeight, &m_sws, rotation))
+        if (!seekAndDecodeFrame(m_fmt.get(), m_videoStreamIndex, m_codecCtx.get(), timeUs, frame,
+                                kFilmstripFrameWidth, kFilmstripFrameHeight, m_sws, rotation))
             continue;
         if (frame.save(tilePath(absolutePath, level, index, rotationCorrection), "JPG", 85))
             produced.append(index);
@@ -617,22 +589,18 @@ QString MediaThumbnail::generateAtTime(const QString &sourcePath, double sourceS
     if (isValidCacheFile(outPath))
         return outPath;
 
-    AVFormatContext *fmt = nullptr;
+    drift::AvFormatInputPtr fmt;
     int videoStreamIndex = -1;
-    AVCodecContext *codecCtx = nullptr;
-    if (!openVideoDecoder(absolutePath, &fmt, &videoStreamIndex, &codecCtx))
+    drift::AvCodecContextPtr codecCtx;
+    if (!openVideoDecoder(absolutePath, fmt, &videoStreamIndex, codecCtx))
         return {};
 
     const int64_t timeUs = static_cast<int64_t>(sourceSeconds * 1'000'000.0);
-    SwsContext *sws = nullptr;
+    drift::SwsContextPtr sws;
     QImage frame;
-    const bool ok = seekAndDecodeFrame(fmt, videoStreamIndex, codecCtx, timeUs, frame, 320, 180,
-                                       &sws)
+    const bool ok = seekAndDecodeFrame(fmt.get(), videoStreamIndex, codecCtx.get(), timeUs, frame,
+                                       320, 180, sws)
                     && frame.save(outPath, "JPG", 85);
-
-    sws_freeContext(sws);
-    avcodec_free_context(&codecCtx);
-    avformat_close_input(&fmt);
 
     return ok ? outPath : QString();
 }

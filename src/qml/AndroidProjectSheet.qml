@@ -52,7 +52,7 @@ AndroidBottomSheet {
             id: "package",
             label: qsTr("Share a copy"),
             detail: qsTr("One file with the media packed inside"),
-            icon: Theme.icons.package
+            icon: Theme.icons.packageIcon
         },
         {
             id: "layout",

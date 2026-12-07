@@ -1,5 +1,6 @@
 #include "engine/render3d/splats/SplatAsset.h"
 
+#include "core/base/Expected.h"
 #include "core/base/ZipArchive.h"
 
 #include <QBuffer>
@@ -34,29 +35,25 @@ bool isMetaName(const QString &name)
 class Source
 {
 public:
-    bool open(const QString &path, QString *meta, QString *error)
+    Expected<QString> open(const QString &path)
     {
         const QFileInfo info(path);
         if (info.isDir()) {
             m_dir = info.absoluteFilePath();
-            return findDirMeta(meta, error);
+            return findDirMeta();
         }
         if (isMetaName(info.fileName())) {
             m_dir = info.absolutePath();
-            *meta = info.fileName();
-            return true;
+            return info.fileName();
         }
         m_file.setFileName(path);
-        if (!m_file.open(QIODevice::ReadOnly)) {
-            *error = QStringLiteral("Cannot open %1").arg(path);
-            return false;
-        }
-        QString zipErr;
-        const QList<zip::Entry> entries = zip::readEntries(m_file, &zipErr);
-        if (entries.isEmpty()) {
-            *error = zipErr.isEmpty() ? QStringLiteral("Empty or invalid archive") : zipErr;
-            return false;
-        }
+        if (!m_file.open(QIODevice::ReadOnly))
+            return std::unexpected(QStringLiteral("Cannot open %1").arg(path));
+        const auto zipEntries = zip::readEntries(m_file);
+        const QList<zip::Entry> entries = zipEntries.value_or(QList<zip::Entry>());
+        const QString zipErr = zipEntries ? QString() : zipEntries.error();
+        if (entries.isEmpty())
+            return std::unexpected(zipErr.isEmpty() ? QStringLiteral("Empty or invalid archive") : zipErr);
         QString best;
         int bestDepth = std::numeric_limits<int>::max();
         bool bestLod = false;
@@ -75,44 +72,34 @@ public:
                 bestLod = lod;
             }
         }
-        if (best.isEmpty()) {
-            *error = QStringLiteral("No meta.json or lod-meta.json in archive");
-            return false;
-        }
-        *meta = best;
-        return true;
+        if (best.isEmpty())
+            return std::unexpected(QStringLiteral("No meta.json or lod-meta.json in archive"));
+        return best;
     }
 
-    bool read(const QString &rel, QByteArray *out, QString *error)
+    Expected<QByteArray> read(const QString &rel)
     {
         if (m_file.isOpen()) {
+            QByteArray out;
             const auto it = m_entries.constFind(rel);
-            if (it == m_entries.constEnd() || !zip::extractEntry(m_file, it.value(), *out)) {
-                *error = QStringLiteral("Cannot read %1 from archive").arg(rel);
-                return false;
-            }
-            return true;
+            if (it == m_entries.constEnd() || !zip::extractEntry(m_file, it.value(), out))
+                return std::unexpected(QStringLiteral("Cannot read %1 from archive").arg(rel));
+            return out;
         }
         QFile f(QDir(m_dir).filePath(rel));
-        if (!f.open(QIODevice::ReadOnly)) {
-            *error = QStringLiteral("Cannot open %1").arg(f.fileName());
-            return false;
-        }
-        *out = f.readAll();
-        return true;
+        if (!f.open(QIODevice::ReadOnly))
+            return std::unexpected(QStringLiteral("Cannot open %1").arg(f.fileName()));
+        return f.readAll();
     }
 
 private:
-    bool findDirMeta(QString *meta, QString *error)
+    Expected<QString> findDirMeta()
     {
         for (const char *name : {"lod-meta.json", "meta.json"}) {
-            if (QFileInfo::exists(QDir(m_dir).filePath(QLatin1String(name)))) {
-                *meta = QLatin1String(name);
-                return true;
-            }
+            if (QFileInfo::exists(QDir(m_dir).filePath(QLatin1String(name))))
+                return QLatin1String(name);
         }
-        *error = QStringLiteral("No meta.json or lod-meta.json in %1").arg(m_dir);
-        return false;
+        return std::unexpected(QStringLiteral("No meta.json or lod-meta.json in %1").arg(m_dir));
     }
 
     QString m_dir;
@@ -127,31 +114,26 @@ QString joinRel(const QString &baseFile, const QString &rel)
     return QDir::cleanPath(dir.isEmpty() ? rel : dir + QLatin1Char('/') + rel);
 }
 
-bool parseJson(const QByteArray &bytes, QJsonObject *out, QString *error)
+Expected<QJsonObject> parseJson(const QByteArray &bytes)
 {
     QJsonParseError pe;
     const QJsonDocument doc = QJsonDocument::fromJson(bytes, &pe);
-    if (!doc.isObject()) {
-        *error = QStringLiteral("Invalid JSON: %1").arg(pe.errorString());
-        return false;
-    }
-    *out = doc.object();
-    return true;
+    if (!doc.isObject())
+        return std::unexpected(QStringLiteral("Invalid JSON: %1").arg(pe.errorString()));
+    return doc.object();
 }
 
 // Raw bytes, never premultiplied: quats carry a mode in alpha, so any colour conversion would
 // corrupt them. A premultiplied result from the plugin is rejected rather than converted.
-bool decodeWebp(const QByteArray &bytes, QImage *out, QString *error)
+Expected<QImage> decodeWebp(const QByteArray &bytes)
 {
     QBuffer buf;
     buf.setData(bytes);
     buf.open(QIODevice::ReadOnly);
     QImageReader reader(&buf, "webp");
     QImage img = reader.read();
-    if (img.isNull()) {
-        *error = QStringLiteral("WebP decode failed: %1").arg(reader.errorString());
-        return false;
-    }
+    if (img.isNull())
+        return std::unexpected(QStringLiteral("WebP decode failed: %1").arg(reader.errorString()));
     switch (img.format()) {
     case QImage::Format_RGBA8888:
         break;
@@ -161,17 +143,18 @@ bool decodeWebp(const QByteArray &bytes, QImage *out, QString *error)
         img = img.convertToFormat(QImage::Format_RGBA8888);
         break;
     default:
-        *error = QStringLiteral("WebP decoded to an unsupported format (%1)").arg(int(img.format()));
-        return false;
+        return std::unexpected(
+            QStringLiteral("WebP decoded to an unsupported format (%1)").arg(int(img.format())));
     }
-    *out = std::move(img);
-    return true;
+    return img;
 }
 
-bool loadImage(Source &src, const QString &rel, QImage *out, QString *error)
+Expected<QImage> loadImage(Source &src, const QString &rel)
 {
-    QByteArray bytes;
-    return src.read(rel, &bytes, error) && decodeWebp(bytes, out, error);
+    const auto bytes = src.read(rel);
+    if (!bytes)
+        return std::unexpected(bytes.error());
+    return decodeWebp(*bytes);
 }
 
 inline const uint8_t *px(const QImage &img, qint64 i)
@@ -179,29 +162,26 @@ inline const uint8_t *px(const QImage &img, qint64 i)
     return img.constScanLine(int(i / img.width())) + (i % img.width()) * 4;
 }
 
-bool readCodebook(const QJsonObject &o, std::vector<float> *out, QString *error)
+Expected<std::vector<float>> readCodebook(const QJsonObject &o)
 {
     const QJsonArray a = o.value(QLatin1String("codebook")).toArray();
-    if (a.size() != 256) {
-        *error = QStringLiteral("SOG codebook must have 256 entries");
-        return false;
-    }
-    out->resize(256);
+    if (a.size() != 256)
+        return std::unexpected(QStringLiteral("SOG codebook must have 256 entries"));
+    std::vector<float> out(256);
     for (int i = 0; i < 256; ++i)
-        (*out)[size_t(i)] = float(a[i].toDouble());
-    return true;
+        out[size_t(i)] = float(a[i].toDouble());
+    return out;
 }
 
-bool readFiles(const QJsonObject &o, int n, QStringList *out, QString *error)
+Expected<QStringList> readFiles(const QJsonObject &o, int n)
 {
     const QJsonArray a = o.value(QLatin1String("files")).toArray();
-    if (a.size() != n) {
-        *error = QStringLiteral("SOG meta.json is missing image files");
-        return false;
-    }
+    if (a.size() != n)
+        return std::unexpected(QStringLiteral("SOG meta.json is missing image files"));
+    QStringList out;
     for (const QJsonValue &v : a)
-        out->append(v.toString());
-    return true;
+        out.append(v.toString());
+    return out;
 }
 
 using Range = std::pair<int, int>; // offset, count
@@ -254,63 +234,87 @@ void finishLoad(SplatData &d)
 
 // Decodes one SOG v2 set. `ranges` empty means every splat; otherwise just those pixel ranges,
 // concatenated in order.
-bool decodeSog(Source &src, const QString &metaPath, const std::vector<Range> &ranges, SplatData *out,
-               QString *error)
+Expected<> decodeSog(Source &src, const QString &metaPath, const std::vector<Range> &ranges, SplatData *out)
 {
-    QByteArray metaBytes;
-    QJsonObject meta;
-    if (!src.read(metaPath, &metaBytes, error) || !parseJson(metaBytes, &meta, error))
-        return false;
+    const auto metaBytes = src.read(metaPath);
+    if (!metaBytes)
+        return std::unexpected(metaBytes.error());
+    const auto parsedMeta = parseJson(*metaBytes);
+    if (!parsedMeta)
+        return std::unexpected(parsedMeta.error());
+    const QJsonObject &meta = *parsedMeta;
     if (meta.value(QLatin1String("version")).toInt() != 2) {
-        *error = QStringLiteral("Unsupported SOG version %1 (need 2)")
-                     .arg(meta.value(QLatin1String("version")).toInt());
-        return false;
+        return std::unexpected(QStringLiteral("Unsupported SOG version %1 (need 2)")
+                                   .arg(meta.value(QLatin1String("version")).toInt()));
     }
     const qint64 total = qint64(meta.value(QLatin1String("count")).toDouble());
-    if (total <= 0) {
-        *error = QStringLiteral("SOG has no splats");
-        return false;
-    }
+    if (total <= 0)
+        return std::unexpected(QStringLiteral("SOG has no splats"));
 
     const QJsonObject means = meta.value(QLatin1String("means")).toObject();
     const QJsonObject scalesO = meta.value(QLatin1String("scales")).toObject();
     const QJsonObject quatsO = meta.value(QLatin1String("quats")).toObject();
     const QJsonObject sh0O = meta.value(QLatin1String("sh0")).toObject();
-    QStringList meansFiles, scalesFiles, quatsFiles, sh0Files;
-    std::vector<float> scaleBook, sh0Book;
-    if (!readFiles(means, 2, &meansFiles, error) || !readFiles(scalesO, 1, &scalesFiles, error)
-        || !readFiles(quatsO, 1, &quatsFiles, error) || !readFiles(sh0O, 1, &sh0Files, error)
-        || !readCodebook(scalesO, &scaleBook, error) || !readCodebook(sh0O, &sh0Book, error))
-        return false;
+    const auto meansFilesR = readFiles(means, 2);
+    if (!meansFilesR)
+        return std::unexpected(meansFilesR.error());
+    const auto scalesFilesR = readFiles(scalesO, 1);
+    if (!scalesFilesR)
+        return std::unexpected(scalesFilesR.error());
+    const auto quatsFilesR = readFiles(quatsO, 1);
+    if (!quatsFilesR)
+        return std::unexpected(quatsFilesR.error());
+    const auto sh0FilesR = readFiles(sh0O, 1);
+    if (!sh0FilesR)
+        return std::unexpected(sh0FilesR.error());
+    const auto scaleBookR = readCodebook(scalesO);
+    if (!scaleBookR)
+        return std::unexpected(scaleBookR.error());
+    const auto sh0BookR = readCodebook(sh0O);
+    if (!sh0BookR)
+        return std::unexpected(sh0BookR.error());
+    const QStringList &meansFiles = *meansFilesR;
+    const QStringList &scalesFiles = *scalesFilesR;
+    const QStringList &quatsFiles = *quatsFilesR;
+    const QStringList &sh0Files = *sh0FilesR;
+    const std::vector<float> &scaleBook = *scaleBookR;
+    const std::vector<float> &sh0Book = *sh0BookR;
     const QJsonArray mins = means.value(QLatin1String("mins")).toArray();
     const QJsonArray maxs = means.value(QLatin1String("maxs")).toArray();
-    if (mins.size() != 3 || maxs.size() != 3) {
-        *error = QStringLiteral("SOG means is missing mins/maxs");
-        return false;
-    }
+    if (mins.size() != 3 || maxs.size() != 3)
+        return std::unexpected(QStringLiteral("SOG means is missing mins/maxs"));
     double lo[3], span[3];
     for (int c = 0; c < 3; ++c) {
         lo[c] = mins[c].toDouble();
         span[c] = maxs[c].toDouble() - lo[c];
     }
 
-    QImage meansL, meansU, quats, scales, sh0;
-    if (!loadImage(src, joinRel(metaPath, meansFiles[0]), &meansL, error)
-        || !loadImage(src, joinRel(metaPath, meansFiles[1]), &meansU, error)
-        || !loadImage(src, joinRel(metaPath, quatsFiles[0]), &quats, error)
-        || !loadImage(src, joinRel(metaPath, scalesFiles[0]), &scales, error)
-        || !loadImage(src, joinRel(metaPath, sh0Files[0]), &sh0, error))
-        return false;
+    const auto meansLR = loadImage(src, joinRel(metaPath, meansFiles[0]));
+    if (!meansLR)
+        return std::unexpected(meansLR.error());
+    const auto meansUR = loadImage(src, joinRel(metaPath, meansFiles[1]));
+    if (!meansUR)
+        return std::unexpected(meansUR.error());
+    const auto quatsR = loadImage(src, joinRel(metaPath, quatsFiles[0]));
+    if (!quatsR)
+        return std::unexpected(quatsR.error());
+    const auto scalesR = loadImage(src, joinRel(metaPath, scalesFiles[0]));
+    if (!scalesR)
+        return std::unexpected(scalesR.error());
+    const auto sh0R = loadImage(src, joinRel(metaPath, sh0Files[0]));
+    if (!sh0R)
+        return std::unexpected(sh0R.error());
+    const QImage &meansL = *meansLR;
+    const QImage &meansU = *meansUR;
+    const QImage &quats = *quatsR;
+    const QImage &scales = *scalesR;
+    const QImage &sh0 = *sh0R;
     for (const QImage *img : {&meansL, &meansU, &quats, &scales, &sh0}) {
-        if (qint64(img->width()) * img->height() < total) {
-            *error = QStringLiteral("SOG image is smaller than the splat count");
-            return false;
-        }
+        if (qint64(img->width()) * img->height() < total)
+            return std::unexpected(QStringLiteral("SOG image is smaller than the splat count"));
     }
-    if (meansL.size() != meansU.size()) {
-        *error = QStringLiteral("SOG means images differ in size");
-        return false;
-    }
+    if (meansL.size() != meansU.size())
+        return std::unexpected(QStringLiteral("SOG means images differ in size"));
 
     std::vector<Range> all;
     const std::vector<Range> *use = &ranges;
@@ -320,10 +324,8 @@ bool decodeSog(Source &src, const QString &metaPath, const std::vector<Range> &r
     }
     qint64 n = 0;
     for (const Range &r : *use) {
-        if (r.first < 0 || r.second < 0 || qint64(r.first) + r.second > total) {
-            *error = QStringLiteral("SOG range outside the chunk");
-            return false;
-        }
+        if (r.first < 0 || r.second < 0 || qint64(r.first) + r.second > total)
+            return std::unexpected(QStringLiteral("SOG range outside the chunk"));
         n += r.second;
     }
 
@@ -375,27 +377,31 @@ bool decodeSog(Source &src, const QString &metaPath, const std::vector<Range> &r
         }
     }
     out->count = int(base + size_t(n));
-    return true;
+    return {};
 }
 
 SplatData loadSog(Source &src, const QString &metaPath, qint64 budget)
 {
     SplatData d;
-    QString err;
-    QByteArray bytes;
-    QJsonObject meta;
-    if (!src.read(metaPath, &bytes, &err) || !parseJson(bytes, &meta, &err)) {
-        d.error = err;
+    const auto bytes = src.read(metaPath);
+    if (!bytes) {
+        d.error = bytes.error();
         return d;
     }
+    const auto parsedMeta = parseJson(*bytes);
+    if (!parsedMeta) {
+        d.error = parsedMeta.error();
+        return d;
+    }
+    const QJsonObject &meta = *parsedMeta;
 
     if (metaPath.section(QLatin1Char('/'), -1) != QLatin1String("lod-meta.json")) {
-        if (decodeSog(src, metaPath, {}, &d, &err)) {
+        if (const auto decoded = decodeSog(src, metaPath, {}, &d)) {
             d.totalCount = d.count;
             finishLoad(d);
         } else {
             d = SplatData();
-            d.error = err;
+            d.error = decoded.error();
         }
         return d;
     }
@@ -451,9 +457,10 @@ SplatData loadSog(Source &src, const QString &metaPath, qint64 budget)
             d.error = QStringLiteral("lod-meta.json references file index %1").arg(file);
             return d;
         }
-        if (!decodeSog(src, joinRel(metaPath, filenames[file].toString()), ranges, &d, &err)) {
+        if (const auto decoded = decodeSog(src, joinRel(metaPath, filenames[file].toString()), ranges, &d);
+            !decoded) {
             d = SplatData();
-            d.error = err;
+            d.error = decoded.error();
             return d;
         }
     }
@@ -688,7 +695,7 @@ bool zipHoldsSog(const QString &path)
     QFile f(path);
     if (!f.open(QIODevice::ReadOnly) || !zip::looksLikeZip(f.read(4)))
         return false;
-    for (const zip::Entry &e : zip::readEntries(f, nullptr)) {
+    for (const zip::Entry &e : zip::readEntries(f).value_or(QList<zip::Entry>())) {
         if (!e.isDir && isMetaName(e.path))
             return true;
     }
@@ -722,13 +729,13 @@ SplatData loadSplatAsset(const QString &path, qint64 splatBudget)
         return loadPly(path);
 
     Source src;
-    QString meta, err;
-    if (!src.open(path, &meta, &err)) {
+    const auto meta = src.open(path);
+    if (!meta) {
         SplatData d;
-        d.error = err;
+        d.error = meta.error();
         return d;
     }
-    return loadSog(src, meta, splatBudget);
+    return loadSog(src, *meta, splatBudget);
 }
 
 } // namespace drift

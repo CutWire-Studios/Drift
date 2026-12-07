@@ -6,7 +6,7 @@
 
 #include <QHash>
 #include <QTimer>
-#include <QVariantList>
+#include "app/surfaces/SurfaceGadgets.h"
 
 #include <map>
 #include <memory>
@@ -17,18 +17,18 @@ namespace drift {
 // hot-plugging by rescanning the port list.
 class MidiSurfaceService : public QObject {
     Q_OBJECT
-    Q_PROPERTY(bool enabled READ enabled WRITE setEnabled NOTIFY changed)
+    Q_PROPERTY(bool enabled READ enabled WRITE setEnabled NOTIFY changed FINAL)
     // [{name, protocol, protocolLabel, open}]
-    Q_PROPERTY(QVariantList ports READ ports NOTIFY changed)
-    Q_PROPERTY(QVariantList protocols READ protocols CONSTANT)
+    Q_PROPERTY(QList<drift::MidiPortEntry> ports READ ports NOTIFY changed FINAL)
+    Q_PROPERTY(QList<drift::MidiProtocolEntry> protocols READ protocols CONSTANT FINAL)
 
 public:
     MidiSurfaceService(ControlSurfaceManager *manager, MidiIo *io, QObject *parent = nullptr);
 
     bool enabled() const { return m_enabled; }
     void setEnabled(bool on);
-    QVariantList ports() const;
-    QVariantList protocols() const;
+    QList<drift::MidiPortEntry> ports() const;
+    QList<drift::MidiProtocolEntry> protocols() const;
 
     Q_INVOKABLE void setProtocol(const QString &portName, const QString &protocol);
     QString protocolFor(const QString &portName) const;

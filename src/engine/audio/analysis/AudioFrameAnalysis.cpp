@@ -3,6 +3,7 @@
 #include "core/project/Project.h"
 #include "engine/audio/AudioMixer.h"
 #include "engine/audio/analysis/AudioOnsets.h"
+#include "engine/media/FfmpegPtr.h"
 #include "engine/decode/readers/ClipReaderPool.h"
 
 #include <QMutex>
@@ -301,19 +302,16 @@ AudioFrame analyzeWindow(const float *mono, int sampleRate)
         sumSquares += static_cast<double>(mono[n]) * mono[n];
     frame.level = ratio(toDb(sumSquares / kWindowFrames), kLevelLowDb, kLevelHighDb);
 
-    AVTXContext *tx = nullptr;
+    AVTXContext *rawTx = nullptr;
     av_tx_fn fn = nullptr;
     float txScale = 1.0f;
-    if (av_tx_init(&tx, &fn, AV_TX_FLOAT_RDFT, 0, kWindowFrames, &txScale, 0) < 0)
+    if (av_tx_init(&rawTx, &fn, AV_TX_FLOAT_RDFT, 0, kWindowFrames, &txScale, 0) < 0)
         return frame;
-    std::unique_ptr<float, void (*)(void *)> in(static_cast<float *>(av_malloc(sizeof(float) * kWindowFrames)),
-                                               av_free);
-    std::unique_ptr<float, void (*)(void *)> out(
-        static_cast<float *>(av_malloc(sizeof(float) * 2 * (kFftBins + 1))), av_free);
-    if (!in || !out) {
-        av_tx_uninit(&tx);
+    drift::AvTxContextPtr tx(rawTx);
+    drift::AvMallocPtr<float> in(static_cast<float *>(av_malloc(sizeof(float) * kWindowFrames)));
+    drift::AvMallocPtr<float> out(static_cast<float *>(av_malloc(sizeof(float) * 2 * (kFftBins + 1))));
+    if (!in || !out)
         return frame;
-    }
 
     double windowSum = 0.0;
     for (int n = 0; n < kWindowFrames; ++n) {
@@ -321,8 +319,8 @@ AudioFrame analyzeWindow(const float *mono, int sampleRate)
         windowSum += hann;
         in.get()[n] = static_cast<float>(mono[n] * hann);
     }
-    fn(tx, out.get(), in.get(), sizeof(float));
-    av_tx_uninit(&tx);
+    fn(tx.get(), out.get(), in.get(), sizeof(float));
+    tx.reset();
 
     const double magnitudeScale = 2.0 / windowSum;
     std::vector<double> db(kFftBins);

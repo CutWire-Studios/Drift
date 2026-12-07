@@ -22,6 +22,7 @@
 
 #include <zlib.h>
 
+#include "ui/theme/ThemeTokens.h"
 #include "ui/theme/ThemeManager.h"
 
 namespace {
@@ -56,6 +57,7 @@ private slots:
     void mainAppliesThemeOverride();
     void liveBindingUpdates();
     void componentTokenUpdatesLive();
+    void typedTokensMatchMaps();
     void themeSlotOverrideFollowsTrust();
     void untrustedThemeHasNoOverride();
     void trustedThemeOverrideUrl();
@@ -219,12 +221,11 @@ void ThemeManagerTest::graphiteAndFrostAreBuiltins()
     QCOMPARE(available.count(QStringLiteral("graphite")), 1);
 
     QStringList builtInIds;
-    for (const QVariant &row : manager.themes()) {
-        const QVariantMap map = row.toMap();
-        if (map.value(QStringLiteral("builtIn")).toBool())
-            builtInIds.append(map.value(QStringLiteral("id")).toString());
+    for (const ThemePickerEntry &row : manager.themes()) {
+        if (row.builtIn)
+            builtInIds.append(row.id);
         else
-            QVERIFY(map.value(QStringLiteral("id")).toString() != QLatin1String("graphite"));
+            QVERIFY(row.id != QLatin1String("graphite"));
     }
     QCOMPARE(builtInIds, (QStringList{QStringLiteral("dark"), QStringLiteral("light"),
                                       QStringLiteral("graphite"), QStringLiteral("frost")}));
@@ -495,6 +496,7 @@ import Drift
 QtObject {
     property color background: ThemeManager.components.themedButton.background
     property color windowBackground: ThemeManager.components.appWindow.background
+    property color typedBackground: ThemeManager.tokens.components.themedButton.background
 })", QUrl());
     QVERIFY2(!component.isError(), qPrintable(component.errorString()));
     QObject *object = component.create();
@@ -512,6 +514,7 @@ QtObject {
     })"));
     QVERIFY(manager->loadTheme(QStringLiteral("translucent")));
     QCOMPARE(object->property("background").value<QColor>(), QColor(QStringLiteral("#ff0000")));
+    QCOMPARE(object->property("typedBackground").value<QColor>(), QColor(QStringLiteral("#ff0000")));
     QCOMPARE(object->property("windowBackground").value<QColor>(), QColor(QStringLiteral("#00000000")));
     QCOMPARE(object->property("windowBackground").value<QColor>().alpha(), 0);
     // Untouched tokens stay on the dark base.
@@ -520,6 +523,74 @@ QtObject {
              tokenColor(*manager, "semantic.panel.foreground"));
 
     delete object;
+}
+
+namespace {
+// Every token in the map must be a property of the typed object with the same value.
+// A token added to the JSON without rerunning scripts/gen-theme-tokens.py fails here.
+void compareTypedGroup(const QObject *typed, const QQmlPropertyMap *map, const QString &path)
+{
+    const QStringList untyped = ThemeTokens::untypedPaths();
+    for (const QString &key : map->keys()) {
+        const QString where = path + QLatin1Char('.') + key;
+        const QVariant expected = map->value(key);
+        // QQmlPropertyMap::clear() keeps the key with an invalid value: a token an earlier
+        // user theme added and the current theme does not have.
+        if (!expected.isValid() || untyped.contains(where))
+            continue;
+        const QVariant actual = typed->property(key.toLatin1().constData());
+        // A colour token whose key is a C++ keyword has no property, only colorFor().
+        if (!actual.isValid() && typed->metaObject()->indexOfMethod("colorFor(QString,QColor)") >= 0) {
+            QColor color;
+            QVERIFY(QMetaObject::invokeMethod(const_cast<QObject *>(typed), "colorFor", Q_RETURN_ARG(QColor, color),
+                                              Q_ARG(QString, key), Q_ARG(QColor, QColor())));
+            QVERIFY2(color.isValid(), qPrintable(where + QStringLiteral(" has no typed property")));
+            QCOMPARE(color, expected.value<QColor>());
+            continue;
+        }
+        QVERIFY2(actual.isValid(), qPrintable(where + QStringLiteral(" has no typed property")));
+        if (auto *childMap = qobject_cast<QQmlPropertyMap *>(expected.value<QObject *>())) {
+            const QObject *childTyped = actual.value<QObject *>();
+            QVERIFY2(childTyped, qPrintable(where));
+            compareTypedGroup(childTyped, childMap, where);
+            if (QTest::currentTestFailed())
+                return;
+            continue;
+        }
+        if (actual.typeId() == QMetaType::QColor) {
+            QCOMPARE(actual.value<QColor>(), expected.value<QColor>());
+        } else if (actual.metaType() == QMetaType::fromType<QList<QColor>>()) {
+            QList<QColor> colors;
+            for (const QVariant &item : expected.toList())
+                colors.append(item.value<QColor>());
+            QCOMPARE(actual.value<QList<QColor>>(), colors);
+        } else if (actual.typeId() == QMetaType::QReal) {
+            QCOMPARE(actual.toReal(), expected.toReal());
+        } else {
+            QCOMPARE(actual, expected);
+        }
+    }
+}
+} // namespace
+
+void ThemeManagerTest::typedTokensMatchMaps()
+{
+    ThemeManager *manager = ThemeManager::shared();
+    const QList<std::pair<const char *, QQmlPropertyMap *>> groups = {
+        {"components", manager->components()}, {"semantic", manager->semantic()},
+        {"metrics", manager->metrics()},       {"typography", manager->typography()},
+        {"motion", manager->motion()},         {"window", manager->window()},
+    };
+    for (const char *theme : {"dark", "light", "graphite", "frost"}) {
+        QVERIFY(manager->loadTheme(QString::fromLatin1(theme)));
+        for (const auto &[name, map] : groups) {
+            const auto *typed = manager->tokens()->property(name).value<QObject *>();
+            QVERIFY2(typed, name);
+            compareTypedGroup(typed, map, QString::fromLatin1(name));
+            if (QTest::currentTestFailed())
+                return;
+        }
+    }
 }
 
 void ThemeManagerTest::themeSlotOverrideFollowsTrust()
@@ -835,15 +906,14 @@ void ThemeManagerTest::dualVariantFollowsToggle()
     QVERIFY(!manager.appearanceFollowsTheme());
     QCOMPARE(manager.effectiveVariant(), QStringLiteral("dark"));
     QCOMPARE(tokenColor(manager, "semantic.surface.app"), QColor(QStringLiteral("#111111")));
-    const QVariantMap themes = [&]() {
-        for (const QVariant &row : manager.themes()) {
-            const QVariantMap map = row.toMap();
-            if (map.value(QStringLiteral("id")).toString() == QLatin1String("dual"))
-                return map;
+    const ThemePickerEntry dual = [&]() {
+        for (const ThemePickerEntry &row : manager.themes()) {
+            if (row.id == QLatin1String("dual"))
+                return row;
         }
-        return QVariantMap{};
+        return ThemePickerEntry{};
     }();
-    QCOMPARE(themes.value(QStringLiteral("hasVariants")).toBool(), true);
+    QCOMPARE(dual.hasVariants, true);
 
     manager.setVariant(QStringLiteral("light"));
     QCOMPARE(manager.selection(), QStringLiteral("dual"));
@@ -1099,13 +1169,12 @@ void ThemeManagerTest::schemaVersionMigratesAndWarns()
 void ThemeManagerTest::templateExportAndReplaceImport()
 {
     ThemeManager manager;
-    QString error;
-    QVERIFY(manager.themeTemplate(QStringLiteral("dark"), QStringLiteral("light"), false, &error).isEmpty());
+    QVERIFY(!manager.themeTemplate(QStringLiteral("dark"), QStringLiteral("light"), false));
 
     QTemporaryDir outside;
     QVERIFY(outside.isValid());
     const QString starterPath = outside.filePath(QStringLiteral("ocean.json"));
-    const QByteArray starter = manager.themeTemplate(QStringLiteral("dark"), QStringLiteral("ocean"), true, &error);
+    const QByteArray starter = manager.themeTemplate(QStringLiteral("dark"), QStringLiteral("ocean"), true).value_or(QByteArray());
     QJsonObject object = QJsonDocument::fromJson(starter).object();
     QCOMPARE(object.value(QStringLiteral("extends")).toString(), QStringLiteral("dark"));
     QCOMPARE(object.value(QStringLiteral("name")).toString(), QStringLiteral("ocean"));
@@ -1138,7 +1207,7 @@ void ThemeManagerTest::templateExportAndReplaceImport()
     QCOMPARE(manager.importTheme(QUrl::fromLocalFile(starterPath), true), QStringLiteral("ocean"));
     QCOMPARE(tokenColor(manager, "semantic.primary"), QColor(QStringLiteral("#ff5500")));
 
-    const QByteArray copy = manager.themeTemplate(QStringLiteral("ocean"), QStringLiteral("ocean2"), false, &error);
+    const QByteArray copy = manager.themeTemplate(QStringLiteral("ocean"), QStringLiteral("ocean2"), false).value_or(QByteArray());
     object = QJsonDocument::fromJson(copy).object();
     QVERIFY(!object.contains(QStringLiteral("extends")));
     QCOMPARE(object.value(QStringLiteral("schemaVersion")).toInt(), ThemeManager::kSchemaVersion);

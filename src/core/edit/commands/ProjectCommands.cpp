@@ -141,11 +141,10 @@ std::optional<StoredHistory> historyFromJson(const QJsonObject &object)
     for (const QJsonValue &value : stored) {
         if (!value.isObject())
             return std::nullopt;
-        QString error;
-        Project project = Project::fromJson(value.toObject(), &error);
-        if (!error.isEmpty())
+        auto project = Project::fromJson(value.toObject());
+        if (!project)
             return std::nullopt;
-        history.states.append(std::move(project));
+        history.states.append(std::move(*project));
     }
 
     for (const QJsonValue &value : steps) {

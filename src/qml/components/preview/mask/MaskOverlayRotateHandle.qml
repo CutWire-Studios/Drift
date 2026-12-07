@@ -17,7 +17,7 @@ HandleKnob {
     shape: "dot"
     space: knob.frame
     visualSize: Theme.touchInput ? 16 : 9
-    cursor: "rotate:" + (-90 + (knob.overlay.editorState.rotation || 0) + knob.mask.rotation)
+    cursor: "rotate:" + (-90 + (knob.overlay.frame.rotation || 0) + knob.mask.rotation)
     x: parent.width / 2 - width / 2
     y: (mask.isSplit ? mask.height / 2 - 64 : -28) - height / 2
 

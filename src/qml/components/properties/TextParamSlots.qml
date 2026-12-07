@@ -2,7 +2,7 @@ import QtQuick
 import Drift
 // Generic editor for a typed parameter list: one control per spec, picked by `type`.
 //
-// `specs` is the schema ([{id, label?, type, unit?, min?, max?, step?, default?, values?}]) and
+// `specs` is the schema ([{id, label?, type, unit?, min?, max?, step?, defaultValue, values?}]) and
 // `values` the current plain values keyed by id. Scalars with a finite range become a slider whose
 // drags are reported through previewChanged between dragStarted/dragEnded so the caller can
 // coalesce them into one undo step; everything else commits through changed().
@@ -26,7 +26,7 @@ Column {
         const v = root.values ? root.values[spec.id] : undefined
         if (v !== undefined && v !== null)
             return v
-        return spec["default"]
+        return spec.defaultValue
     }
 
     function isSet(spec) {

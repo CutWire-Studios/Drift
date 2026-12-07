@@ -26,21 +26,14 @@ drift::SubtitleEdges edgesFrom(int edges)
     return static_cast<drift::SubtitleEdges>(std::clamp(edges, 0, 2));
 }
 
-QVariantList cuesToVariants(const QList<drift::SubtitleCue> &cues)
+QList<drift::SubtitleCueView> cueViews(const QList<drift::SubtitleCue> &cues)
 {
-    QVariantList out;
+    QList<drift::SubtitleCueView> out;
     out.reserve(cues.size());
-    for (const drift::SubtitleCue &cue : cues) {
-        out.append(QVariantMap{
-            {QStringLiteral("start"), drift::usToSeconds(cue.startUs)},
-            {QStringLiteral("end"), drift::usToSeconds(cue.endUs)},
-            {QStringLiteral("text"), cue.text},
-            {QStringLiteral("source"), cue.source},
-            {QStringLiteral("words"), drift::cueWordsToVariants(cue.words)},
-            {QStringLiteral("styleId"), cue.styleId},
-            {QStringLiteral("styleOverride"), cue.styleOverride.toVariantMap()},
-        });
-    }
+    for (const drift::SubtitleCue &cue : cues)
+        out.append(drift::SubtitleCueView{drift::usToSeconds(cue.startUs), drift::usToSeconds(cue.endUs),
+                                          cue.text, cue.source, drift::cueWordsToVariants(cue.words), cue.styleId,
+                                          cue.styleOverride.toVariantMap()});
     return out;
 }
 
@@ -120,14 +113,6 @@ void SubtitleController::refreshActiveCue()
     emit activeCueChanged();
 }
 
-QVariantList SubtitleController::selectedCues() const
-{
-    QVariantList out;
-    for (int index : m_selected)
-        out.append(index);
-    return out;
-}
-
 void SubtitleController::setSelection(QList<int> indices, int anchor)
 {
     std::sort(indices.begin(), indices.end());
@@ -187,12 +172,12 @@ void SubtitleController::clearSelection()
     setSelection({}, -1);
 }
 
-void SubtitleController::setSelectedCues(const QVariantList &indices)
+void SubtitleController::setSelectedCues(const QList<int> &indices)
 {
     QList<int> next;
-    for (const QVariant &value : indices) {
-        if (value.toInt() >= 0)
-            next.append(value.toInt());
+    for (int index : indices) {
+        if (index >= 0)
+            next.append(index);
     }
     std::sort(next.begin(), next.end());
     setSelection(next, next.isEmpty() ? -1 : next.last());
@@ -209,10 +194,10 @@ const drift::Clip *SubtitleController::subtitleClip(int track, int clip) const
     return &t.clips.at(clip);
 }
 
-QVariantList SubtitleController::cues(int track, int clip) const
+QList<drift::SubtitleCueView> SubtitleController::cues(int track, int clip) const
 {
     const drift::Clip *c = subtitleClip(track, clip);
-    return c ? cuesToVariants(c->subtitleCues) : QVariantList{};
+    return c ? cueViews(c->subtitleCues) : QList<drift::SubtitleCueView>{};
 }
 
 double SubtitleController::projectFps() const
@@ -220,7 +205,7 @@ double SubtitleController::projectFps() const
     return m_app->m_project.fps();
 }
 
-QVariantMap SubtitleController::cueHitAt(double localSec, double pxPerSecond, double slopPx) const
+drift::SubtitleCueHit SubtitleController::cueHitAt(double localSec, double pxPerSecond, double slopPx) const
 {
     const drift::Clip *clip = selectedSubtitleClip();
     if (!clip || pxPerSecond <= 0)
@@ -236,13 +221,10 @@ QVariantMap SubtitleController::cueHitAt(double localSec, double pxPerSecond, do
         if (localSec > end)
             continue;
         const double edge = std::min(slopPx / pxPerSecond, (end - start) / 3);
-        return {
-            {QStringLiteral("index"), i},
-            {QStringLiteral("part"),
-             localSec < start + edge ? QStringLiteral("trimStart")
-                                     : (localSec > end - edge ? QStringLiteral("trimEnd")
-                                                              : QStringLiteral("move"))},
-        };
+        return {i,
+                localSec < start + edge ? QStringLiteral("trimStart")
+                                        : (localSec > end - edge ? QStringLiteral("trimEnd")
+                                                                 : QStringLiteral("move"))};
     }
     return {};
 }
@@ -294,22 +276,9 @@ QString SubtitleController::cuesText(int track, int clip, const QString &format,
     return isVtt(format) ? drift::writeVtt(list) : drift::writeSrt(list);
 }
 
-QVariantMap SubtitleController::parseText(const QString &text, const QString &format) const
+drift::SubtitleParseResult SubtitleController::parseText(const QString &text, const QString &format) const
 {
-    const drift::SubtitleParseResult result =
-        isVtt(format) ? drift::parseVttDetailed(text) : drift::parseSrtDetailed(text);
-    QVariantList errors;
-    for (const drift::SubtitleParseError &error : result.errors) {
-        errors.append(QVariantMap{
-            {QStringLiteral("line"), error.line},
-            {QStringLiteral("message"), error.message},
-        });
-    }
-    return {
-        {QStringLiteral("count"), int(result.cues.size())},
-        {QStringLiteral("errorCount"), int(result.errors.size())},
-        {QStringLiteral("errors"), errors},
-    };
+    return isVtt(format) ? drift::parseVttDetailed(text) : drift::parseSrtDetailed(text);
 }
 
 bool SubtitleController::applyText(int track, int clip, const QString &text, const QString &format,

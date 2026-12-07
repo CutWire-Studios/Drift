@@ -27,10 +27,10 @@ env:
     qtimageformats
   FETCHCONTENT_BASE_DIR: ${{ github.workspace }}/.deps
   # Same pin as package.yml: FFmpeg 7.1 gpl-shared, hosted on our CutWire-Studios/FFmpeg-Builds
-  # fork so we are not tied to BtbN's moving `latest` tag (which dropped n7.1 on 2026-08-17).
+  # fork so we are not tied to BtbN's moving `latest` tag (which dropped n7.1 on 2026-08-17), and
+  # pinned by size and SHA-512 in third_party/sources.lock.
   # The gpl variant, not lgpl: x264 and x265 are GPL, so the lgpl builds carry no H.264/H.265
   # encoder — which would leave the exporter tests with nothing to exercise.
-  FFMPEG_REPO: "CutWire-Studios/FFmpeg-Builds"
   FFMPEG_TAG: "n7.1"
 
 jobs:
@@ -40,7 +40,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       # The macos-15 application job also covers the static fallback. Exercise
       # the adaptive compiler separately without installing the app dependencies.
@@ -83,13 +83,13 @@ jobs:
 
   linux:
     name: CTest
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
       contents: read
       actions: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       # fonts/, emoji-fonts/ and the addon effect catalogue are gitignored here — they are
       # content, delivered as addons. Without them 16 tests QSKIP. Drift-Addons is public and
@@ -97,7 +97,7 @@ jobs:
       # sibling .sha256 in their place), so a sparse checkout of these three trees is all it
       # takes. Sizes: fonts 18 MB, emoji font 44 MB, effects 6.3 MB, stickers 2 MB.
       - name: Check out addon content
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: CutWire-Studios/Drift-Addons
           path: drift-addons
@@ -176,14 +176,14 @@ jobs:
             libpulse-dev libasound2-dev \
             libva2 libva-drm2 libva-x11-2 \
             libfontconfig1-dev libfreetype6-dev libxkbcommon-dev libxkbcommon-x11-dev \
-            clang-15 lld libharfbuzz-dev libicu-dev libexpat1-dev libpng-dev \
+            clang-20 lld-20 lld libharfbuzz-dev libicu-dev libexpat1-dev libpng-dev \
             libx11-dev libx11-xcb-dev libxext-dev libxfixes-dev libxi-dev libxrender-dev \
             libxcb1-dev libxcb-glx0-dev libxcb-keysyms1-dev libxcb-image0-dev libxcb-shm0-dev \
             libxcb-icccm4-dev libxcb-sync-dev libxcb-xfixes0-dev libxcb-shape0-dev \
             libxcb-randr0-dev libxcb-render-util0-dev libxcb-xinerama0-dev libxcb-cursor-dev
 
       - name: Install Qt
-        uses: jurplel/install-qt-action@v4
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
         with:
           version: ${{ env.QT_VERSION }}
           host: linux
@@ -196,7 +196,7 @@ jobs:
       # Deliberately the same key package.yml uses, so the two workflows share one JUCE clone
       # and ONNX header download instead of each paying for it.
       - name: Cache FetchContent dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .deps
           key: v2-deps-linux-${{ hashFiles('CMakeLists.txt') }}
@@ -208,22 +208,22 @@ jobs:
         uses: ./.github/actions/ccache
         with:
           phase: restore
-          key-prefix: ccache-tests-linux-
+          key-prefix: ccache-tests-linux-noble-
           max-size: 1G
 
       # Same Skia build package.yml's Linux lane makes, minus SKIA_SYSTEM_ICU=0: nothing is
       # bundled here, so the distro ICU is fine and the cache key stays separate on purpose.
       - name: Restore Skia
         id: skia-cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: third_party/prebuilt/skia/linux-x64
-          key: v2-skia-tests-linux-x64-${{ hashFiles('third_party/build-skia.sh') }}
+          key: v3-skia-tests-linux-x64-${{ hashFiles('third_party/build-skia.sh') }}
 
       - name: Build Skia
         if: steps.skia-cache.outputs.cache-hit != 'true'
         run: |
-          JOBS="$(nproc)" CC=clang-15 CXX=clang++-15 third_party/build-skia.sh linux-x64
+          JOBS="$(nproc)" CC=clang-20 CXX=clang++-20 third_party/build-skia.sh linux-x64
           rm -rf third_party/src
 
       - name: Fetch pinned FFmpeg
@@ -231,8 +231,7 @@ jobs:
         run: |
           rm -rf "${GITHUB_WORKSPACE}/.deps/ffmpeg"
           mkdir -p "${GITHUB_WORKSPACE}/.deps/ffmpeg"
-          curl -fsSL "https://github.com/${FFMPEG_REPO}/releases/download/${FFMPEG_TAG}/ffmpeg-${FFMPEG_TAG}-linux64-gpl-shared.tar.xz" \
-            | tar -xJf - --strip-components=1 -C "${GITHUB_WORKSPACE}/.deps/ffmpeg"
+          third_party/fetch-pinned.sh --extract "ffmpeg-builds-linux64@${FFMPEG_TAG}" "${GITHUB_WORKSPACE}/.deps/ffmpeg"
           # 16 tests synthesize their clips by running the ffmpeg CLI through QProcess and QSKIP
           # when QStandardPaths::findExecutable cannot find one. The runner image ships no ffmpeg,
           # but the tarball just extracted above does — so put it on PATH rather than skipping.
@@ -323,25 +322,59 @@ jobs:
         uses: ./.github/actions/ccache
         with:
           phase: save
-          key-prefix: ccache-tests-linux-
+          key-prefix: ccache-tests-linux-noble-
           max-size: 1G
 
-  # clang-tidy, clazy and qmllint on the files this change touches (scripts/dev/lint.py). Errors
-  # are the bug-finding groups in .clang-tidy, the clazy list in cmake/clazy-checks.txt and the
-  # "error" categories in .qmllint.ini; anything else is printed but does not fail the job.
-  # Same runner, compiler, Qt and Skia as the CTest job so the Skia cache is shared, but nothing
-  # is compiled: clang-tidy needs the generated sources (moc, qmltyperegistrar), so only the
-  # autogen targets are built.
-  lint:
-    name: Lint
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
-    runs-on: ubuntu-22.04
-    timeout-minutes: 60
+  # ASan + UBSan on every pull request: the same asan-ubsan preset, toolchain (clang-20, lld) and
+  # caches as nightly.yml's sanitize job, which still runs TSan, nightly only because it is slow and
+  # needs everything instrumented. Shares that job's ccache prefix and Skia cache so a PR starts warm.
+  sanitize:
+    name: ASan + UBSan
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      actions: write
+    env:
+      QT_VERSION: "6.11.1"
+      FETCHCONTENT_BASE_DIR: ${{ github.workspace }}/.deps
+      FFMPEG_REPO: "CutWire-Studios/FFmpeg-Builds"
+      FFMPEG_TAG: "n7.1"
+      FFMPEG_SHA256_LINUX64: "070941690b8fd63b085281bc6857102ffba59c1bf8930e0814bec58f551b6356"
     steps:
-      # Full history: lint.py diffs against the merge-base with the target branch.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Check out addon content
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          fetch-depth: 0
+          repository: CutWire-Studios/Drift-Addons
+          path: drift-addons
+          sparse-checkout: |
+            staging/fonts-essentials/fonts
+            staging/stickers-harmonyos/emoji-font
+            staging/stickers-harmonyos/stickers
+            staging/effects-core/effects
+
+      - name: Stage addon content where the tests expect it
+        run: |
+          cp -r drift-addons/staging/fonts-essentials/fonts "${GITHUB_WORKSPACE}/fonts"
+          cp -r drift-addons/staging/stickers-harmonyos/emoji-font "${GITHUB_WORKSPACE}/emoji-fonts"
+          ln -s "${GITHUB_WORKSPACE}/drift-addons" "${GITHUB_WORKSPACE}/../drift-addons"
+          test -f "${GITHUB_WORKSPACE}/fonts/anton/family.json"
+          test -f "${GITHUB_WORKSPACE}/emoji-fonts/HarmonyOS_4.0.ttf"
+
+      - name: Fetch test models and ONNX Runtime
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dl="${RUNNER_TEMP}/driftpkg"
+          mkdir -p "$dl"
+          gh release download packages -R CutWire-Studios/Drift-Addons -D "$dl" \
+            -p deepfilternet.v3-1.0.0.driftpkg -p silero.vad-1.0.0.driftpkg -p onnxruntime.cpu.linux-x64-1.0.0.driftpkg
+          python3 scripts/unpack-driftpkg.py "$dl/deepfilternet.v3-1.0.0.driftpkg" "${GITHUB_WORKSPACE}"
+          python3 scripts/unpack-driftpkg.py "$dl/silero.vad-1.0.0.driftpkg" "${GITHUB_WORKSPACE}/drift-addons/staging/silero-vad"
+          python3 scripts/unpack-driftpkg.py "$dl/onnxruntime.cpu.linux-x64-1.0.0.driftpkg" "${GITHUB_WORKSPACE}/.ort"
 
       - name: Install native build dependencies
         timeout-minutes: 10
@@ -349,86 +382,218 @@ jobs:
           DEBIAN_FRONTEND: noninteractive
         run: |
           sudo rm -f /etc/apt/sources.list.d/*microsoft* /etc/apt/sources.list.d/*azure-cli*
-          printf '%s\n' 'Acquire::http::Timeout "10";' 'Acquire::https::Timeout "10";' \
-            'Acquire::Retries "2";' 'APT::Acquire::Retries "2";' \
-            | sudo tee /etc/apt/apt.conf.d/99-ci-timeouts >/dev/null
-          {
-            curl -fsSL --max-time 8 http://mirrors.ubuntu.com/mirrors.txt || true
-            echo "http://us.archive.ubuntu.com/ubuntu/"
-            echo "http://security.ubuntu.com/ubuntu/"
-          } | sed 's:/*$:/:' \
-            | grep -vi 'azure.archive.ubuntu.com' \
-            | grep -viE '^https?://archive\.ubuntu\.com/' \
-            | awk 'NF && !seen[$0]++' \
-            | awk '{ printf "%s\tpriority:%d\n", $0, NR }' \
-            | sudo tee /etc/apt/apt-mirrors.txt
           sudo apt-get update -o Acquire::Retries=3
           sudo apt-get install -y -o Acquire::Retries=3 \
-            build-essential ninja-build pkg-config git \
+            build-essential ninja-build pkg-config git xvfb ccache fonts-noto-core \
             libgl1-mesa-dev libegl1-mesa-dev libglib2.0-dev libdbus-1-dev \
             libzstd-dev libssl-dev libsoundtouch-dev zlib1g-dev \
             libpulse-dev libasound2-dev \
+            libva2 libva-drm2 libva-x11-2 \
             libfontconfig1-dev libfreetype6-dev libxkbcommon-dev libxkbcommon-x11-dev \
-            clang-15 clang-tidy-15 clazy lld libharfbuzz-dev libicu-dev libexpat1-dev libpng-dev \
+            clang-20 libclang-rt-20-dev lld-20 libharfbuzz-dev libicu-dev libexpat1-dev libpng-dev \
             libx11-dev libx11-xcb-dev libxext-dev libxfixes-dev libxi-dev libxrender-dev \
             libxcb1-dev libxcb-glx0-dev libxcb-keysyms1-dev libxcb-image0-dev libxcb-shm0-dev \
             libxcb-icccm4-dev libxcb-sync-dev libxcb-xfixes0-dev libxcb-shape0-dev \
             libxcb-randr0-dev libxcb-render-util0-dev libxcb-xinerama0-dev libxcb-cursor-dev
-          # lint.py looks the tools up by their plain names.
-          sudo ln -sf "$(command -v clang-tidy-15)" /usr/local/bin/clang-tidy
-          clang-tidy --version
-          clazy-standalone --version
+
+      # Sanitizer runtimes map shadow memory at fixed addresses; the runner kernel's default 32 ASLR
+      # bits can collide with it ("unexpected memory mapping" and an immediate exit).
+      - name: Lower ASLR entropy for the sanitizer runtime
+        run: sudo sysctl -w vm.mmap_rnd_bits=28
 
       - name: Install Qt
-        uses: jurplel/install-qt-action@v4
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
         with:
           version: ${{ env.QT_VERSION }}
           host: linux
           target: desktop
           arch: linux_gcc_64
-          modules: ${{ env.QT_MODULES }}
+          modules: qtmultimedia qtimageformats
           cache: true
           add-tools-to-path: true
 
       - name: Cache FetchContent dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .deps
           key: v2-deps-linux-${{ hashFiles('CMakeLists.txt') }}
 
-      # Same key and build as the CTest job's Skia: the headers have to be there to configure.
+      - name: Restore ccache
+        uses: ./.github/actions/ccache
+        with:
+          phase: restore
+          key-prefix: ccache-sanitize-noble-asan-ubsan-
+          max-size: 1G
+
+      # ASan changes Skia's class layouts, so the ASan job needs its own Skia (FindSkia looks for
+      # linux-x64-asan when DRIFT_SANITIZE includes address).
       - name: Restore Skia
         id: skia-cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          path: third_party/prebuilt/skia/linux-x64
-          key: v2-skia-tests-linux-x64-${{ hashFiles('third_party/build-skia.sh') }}
+          path: third_party/prebuilt/skia/linux-x64-asan
+          key: v3-skia-tests-linux-x64-asan-${{ hashFiles('third_party/build-skia.sh') }}
 
       - name: Build Skia
         if: steps.skia-cache.outputs.cache-hit != 'true'
         run: |
-          JOBS="$(nproc)" CC=clang-15 CXX=clang++-15 third_party/build-skia.sh linux-x64
+          SKIA_ASAN=1 JOBS="$(nproc)" CC=clang-20 CXX=clang++-20 \
+            third_party/build-skia.sh linux-x64
           rm -rf third_party/src
 
       - name: Fetch pinned FFmpeg
-        shell: bash
         run: |
           rm -rf "${GITHUB_WORKSPACE}/.deps/ffmpeg"
           mkdir -p "${GITHUB_WORKSPACE}/.deps/ffmpeg"
-          curl -fsSL "https://github.com/${FFMPEG_REPO}/releases/download/${FFMPEG_TAG}/ffmpeg-${FFMPEG_TAG}-linux64-gpl-shared.tar.xz" \
-            | tar -xJf - --strip-components=1 -C "${GITHUB_WORKSPACE}/.deps/ffmpeg"
+          curl -fsSL -o ffmpeg.tar.xz "https://github.com/${FFMPEG_REPO}/releases/download/${FFMPEG_TAG}/ffmpeg-${FFMPEG_TAG}-linux64-gpl-shared.tar.xz"
+          echo "${FFMPEG_SHA256_LINUX64}  ffmpeg.tar.xz" | sha256sum -c -
+          tar -xJf ffmpeg.tar.xz --strip-components=1 -C "${GITHUB_WORKSPACE}/.deps/ffmpeg"
+          rm ffmpeg.tar.xz
+          echo "${GITHUB_WORKSPACE}/.deps/ffmpeg/bin" >> "${GITHUB_PATH}"
 
-      # clang, because the compile database is read by clang-tidy and clazy: gcc-only flags would
-      # make them stop on the first file. Tests and tools are not linted, so they are not configured.
       - name: Configure
         run: |
           export PKG_CONFIG_PATH="${GITHUB_WORKSPACE}/.deps/ffmpeg/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+          cmake --preset asan-ubsan \
+            -DCMAKE_C_COMPILER=clang-20 \
+            -DCMAKE_CXX_COMPILER=clang++-20 \
+            -DCMAKE_PREFIX_PATH="${QT_ROOT_DIR};${GITHUB_WORKSPACE}/.deps/ffmpeg" \
+            -DFETCHCONTENT_BASE_DIR="${FETCHCONTENT_BASE_DIR}" \
+            -DDRIFT_BUNDLE_ONNXRUNTIME=OFF \
+            -DDRIFT_WITH_SKIA=ON \
+            -DDRIFT_LINKER=lld \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+
+      - name: Build
+        id: build
+        run: cmake --build --preset asan-ubsan --parallel
+
+      # Serial, as in the CTest job. A sanitizer report aborts the test binary (ASan abort_on_error,
+      # UBSan halt_on_error), so findings show up as ordinary ctest failures. The test preset
+      # carries the *SAN_OPTIONS.
+      - name: Test
+        id: test
+        env:
+          DRIFT_ONNXRUNTIME_DIR: ${{ github.workspace }}/.ort/runtime
+          DRIFT_STICKERS_DIR: ${{ github.workspace }}/drift-addons/staging/stickers-harmonyos/stickers
+        run: |
+          export LD_LIBRARY_PATH="${GITHUB_WORKSPACE}/.deps/ffmpeg/lib:${LD_LIBRARY_PATH:-}"
+          QT_QPA_PLATFORM=xcb xvfb-run -a -s "-screen 0 1280x1024x24" \
+            ctest --preset asan-ubsan --output-log ctest.log \
+            --test-output-size-passed 2000000 --test-output-size-failed 20000000
+
+      - name: Upload sanitizer logs
+        if: failure() && steps.test.outcome == 'failure'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sanitize-pr-asan-ubsan-ctest-log
+          path: |
+            ctest.log
+            build-*/ctest.log
+            build-*/Testing/Temporary/LastTest.log
+
+      - name: Save ccache
+        if: always() && steps.build.outcome == 'success'
+        uses: ./.github/actions/ccache
+        with:
+          phase: save
+          key-prefix: ccache-sanitize-noble-asan-ubsan-
+          max-size: 1G
+
+  # clang-tidy, clazy and qmllint on the files this change touches (scripts/dev/lint.py). Errors
+  # are the bug-finding groups in .clang-tidy, the clazy list in cmake/clazy-checks.txt and the
+  # "error" categories in .qmllint.ini; anything else is printed but does not fail the job.
+  # Runs on Arch Linux because Ubuntu 22.04 ships clang-tidy 15 and a clazy built on LLVM 13.
+  # clang-tidy 15 cannot parse the SystemHeaders key in .clang-tidy (it prints "unknown key", falls
+  # back to its defaults and exits 0, so nothing is ever flagged), and clang 15 cannot compile the
+  # tree (a structured binding captured in a lambda needs clang 16). Arch is rolling, so the
+  # clang-tidy, clazy and Qt here are current, and Qt comes from pacman instead of install-qt-action.
+  # "Generate sources" does compile: the *_autogen targets depend on the libraries they cover,
+  # and driftapp_autogen and drift_autogen on driftapp, so those are built before moc output
+  # for the files clang-tidy reads exists.
+  lint:
+    name: Lint
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    container: archlinux:base-devel
+    timeout-minutes: 90
+    env:
+      # qmllint lives with Qt's tools, outside the default PATH on Arch. lint.py looks every
+      # tool up by its plain name.
+      PATH: /usr/lib/qt6/bin:/usr/local/sbin:/usr/local/bin:/usr/bin
+    steps:
+      - name: Install native build dependencies
+        timeout-minutes: 10
+        run: |
+          # Same sandbox workaround as docker/Dockerfile: it fails on hosts that cannot set up
+          # Landlock/seccomp for the alpm user.
+          sed -i '/^\[options\]/a DisableSandbox' /etc/pacman.conf
+          # qt6-tools is LinguistTools; qt6-multimedia-ffmpeg and qt6-imageformats are runtime
+          # plugins and not needed to configure. harfbuzz .. freetype2 are what Skia links
+          # against and what build-skia.sh's headers come from. gn drives build-skia.sh, clang
+          # compiles both Skia and Drift, lld is the linker the package build uses.
+          pacman -Syu --noconfirm --needed \
+            git python cmake ninja pkgconf clang clazy lld gn \
+            qt6-base qt6-declarative qt6-svg qt6-multimedia qt6-tools \
+            ffmpeg zstd openssl soundtouch zlib \
+            harfbuzz icu expat libpng fontconfig freetype2 \
+            libglvnd mesa libpulse alsa-lib libxkbcommon libxkbcommon-x11 libx11
+
+      # actions/checkout runs git inside the container as root on a workspace owned by the runner
+      # user, which git refuses without this.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # Full history: lint.py diffs against the merge-base with the target branch.
+          fetch-depth: 0
+
+      - name: Mark the workspace as a safe git directory
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      # A pin that changed without the deps mirror workflow having run fails here, before any
+      # lane tries to download it.
+      - name: Check pinned downloads are on the dependency mirror
+        run: python3 scripts/ci/mirror-sources.py check
+
+      - name: Tool versions
+        run: |
+          clang --version
+          clang-tidy --version
+          clazy-standalone --version
+          qmllint --version
+          cmake --version
+
+      - name: Cache FetchContent dependencies
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: .deps
+          key: v2-deps-lint-arch-${{ hashFiles('CMakeLists.txt') }}
+
+      # Not the CTest job's Skia cache: that one is built on Ubuntu against its libraries, this
+      # one against Arch's.
+      - name: Restore Skia
+        id: skia-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: third_party/prebuilt/skia/linux-x64
+          key: v2-skia-lint-arch-linux-x64-${{ hashFiles('third_party/build-skia.sh') }}
+
+      - name: Build Skia
+        if: steps.skia-cache.outputs.cache-hit != 'true'
+        run: |
+          JOBS="$(nproc)" CC=clang CXX=clang++ third_party/build-skia.sh linux-x64
+          rm -rf third_party/src
+
+      # clang, because the compile database is read by clang-tidy and clazy: gcc-only flags would
+      # make them stop on the first file. Tests and tools are not linted, so they are not configured.
+      # FFmpeg is Arch's own, not the pinned build the other jobs fetch: nothing is run here.
+      - name: Configure
+        run: |
           cmake -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=Debug \
-            -DCMAKE_C_COMPILER=clang-15 \
-            -DCMAKE_CXX_COMPILER=clang++-15 \
+            -DCMAKE_C_COMPILER=clang \
+            -DCMAKE_CXX_COMPILER=clang++ \
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
-            -DCMAKE_PREFIX_PATH="${QT_ROOT_DIR};${GITHUB_WORKSPACE}/.deps/ffmpeg" \
             -DFETCHCONTENT_BASE_DIR="${FETCHCONTENT_BASE_DIR}" \
             -DDRIFT_BUNDLE_ONNXRUNTIME=OFF \
             -DDRIFT_WITH_SKIA=ON \
@@ -440,7 +605,8 @@ jobs:
 
       # What the compile database's sources include but git does not hold: moc output and
       # ui headers from the autogen targets, and the qmltypes file qmllint imports the Drift
-      # module from.
+      # module from. Building the autogen targets also compiles the libraries and driftapp
+      # they depend on, which is the slow part of this job.
       - name: Generate sources
         run: |
           cmake --build build --parallel --target \
@@ -481,11 +647,11 @@ jobs:
       contents: read
       actions: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       # Same content, same reason, same layout as the linux job above.
       - name: Check out addon content
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: CutWire-Studios/Drift-Addons
           path: drift-addons
@@ -512,7 +678,38 @@ jobs:
       - name: Install dependencies
         run: |
           brew update
-          brew install qt ffmpeg zstd openssl@3 sound-touch ninja ccache
+          brew install qt ffmpeg zstd ninja ccache
+
+      # Same manifest, vcpkg checkout and mirror as the Windows jobs. The arm64-osx-drift
+      # triplet builds static libraries for Drift's oldest macOS, so nothing is added to the bundle.
+      - name: Restore vcpkg binary cache
+        id: vcpkg-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ github.workspace }}/vcpkg_bincache
+          key: vcpkg-manifest-macos-arm64-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/vcpkg-triplets/**', 'cmake/vcpkg-ports/**') }}
+          restore-keys: |
+            vcpkg-manifest-macos-arm64-
+
+      - name: Install vcpkg dependencies
+        env:
+          VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg_bincache
+          X_VCPKG_ASSET_SOURCES: x-azurl,https://deps.cutwire.org/;x-block-origin
+        run: |
+          mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE"
+          baseline=$(python3 -c 'import json; print(json.load(open("vcpkg.json"))["builtin-baseline"])')
+          git init -q vcpkg
+          git -C vcpkg fetch -q --depth 1 https://github.com/microsoft/vcpkg.git "$baseline"
+          git -C vcpkg checkout -q FETCH_HEAD
+          ./vcpkg/bootstrap-vcpkg.sh -disableMetrics
+          ./vcpkg/vcpkg install --triplet arm64-osx-drift --x-install-root=vcpkg_installed
+
+      - name: Save vcpkg binary cache
+        if: always() && steps.vcpkg-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ github.workspace }}/vcpkg_bincache
+          key: vcpkg-manifest-macos-arm64-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/vcpkg-triplets/**', 'cmake/vcpkg-ports/**') }}
 
       # Runs after Install dependencies because the unpacker needs zstd from Homebrew.
       - name: Fetch test models and ONNX Runtime
@@ -538,26 +735,10 @@ jobs:
         run: ffmpeg -hide_banner -encoders | grep -E "libx264|aac" | head -3
 
       - name: Cache FetchContent dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .deps
           key: v2-deps-macos-${{ hashFiles('CMakeLists.txt') }}
-
-      # Skia for macOS is compiled here from the pinned commit (Homebrew has no Skia) and cached
-      # by script revision. HarfBuzz/ICU/FreeType are compiled in rather than taken from Homebrew,
-      # whose versions move under a pinned Skia.
-      - name: Restore Skia
-        id: skia-cache
-        uses: actions/cache@v4
-        with:
-          path: third_party/prebuilt/skia/mac-arm64
-          key: v2-skia-mac-arm64-${{ hashFiles('third_party/build-skia.sh') }}
-
-      - name: Build Skia
-        if: steps.skia-cache.outputs.cache-hit != 'true'
-        run: |
-          JOBS="$(sysctl -n hw.ncpu)" third_party/build-skia.sh mac-arm64
-          rm -rf third_party/src
 
       - name: Restore ccache
         uses: ./.github/actions/ccache
@@ -570,7 +751,11 @@ jobs:
         run: |
           cmake -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_PREFIX_PATH="$(brew --prefix qt);$(brew --prefix openssl@3);$(brew --prefix)" \
+            -DCMAKE_TOOLCHAIN_FILE="${GITHUB_WORKSPACE}/vcpkg/scripts/buildsystems/vcpkg.cmake" \
+            -DVCPKG_TARGET_TRIPLET=arm64-osx-drift \
+            -DVCPKG_INSTALLED_DIR="${GITHUB_WORKSPACE}/vcpkg_installed" \
+            -DVCPKG_MANIFEST_INSTALL=OFF \
+            -DCMAKE_PREFIX_PATH="$(brew --prefix qt);$(brew --prefix)" \
             -DFETCHCONTENT_BASE_DIR="${FETCHCONTENT_BASE_DIR}" \
             -DDRIFT_BUNDLE_ONNXRUNTIME=OFF \
             -DDRIFT_WITH_SKIA=ON \
@@ -647,10 +832,10 @@ jobs:
       CCACHE_VERSION: "4.14.2"
       MESA_WIN_VERSION: "26.2.4"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Check out addon content
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: CutWire-Studios/Drift-Addons
           path: drift-addons
@@ -688,7 +873,7 @@ jobs:
           test -f ../drift-addons/staging/effects-core/effects/turbulent_displace/effect.json
 
       - name: Install Qt
-        uses: jurplel/install-qt-action@v4
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
         with:
           version: ${{ env.QT_VERSION }}
           host: windows
@@ -701,41 +886,45 @@ jobs:
           # the fix (miurahr/aqtinstall#1000) is only on master. Drop this once a release has it.
           aqtsource: git+https://github.com/miurahr/aqtinstall.git@4c759852b1108cc801d8e24979136b895b5155d4
 
-      # Same key as package.yml, hashing package.yml itself (its vcpkg package list is what the
-      # cache holds). Only main saves, so a PR never writes a ref-scoped copy that nothing else reads.
+      # Same key as package.yml, hashing the manifest and triplets (what the cache holds).
+      # Only main saves, so a PR never writes a ref-scoped copy that nothing else reads.
       - name: Restore vcpkg binary cache
         id: vcpkg-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ github.workspace }}\vcpkg_bincache
-          key: vcpkg-bincache-win-x64-${{ hashFiles('CMakeLists.txt', '.github/workflows/package.yml') }}
+          key: vcpkg-manifest-win-x64-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/vcpkg-triplets/**', 'cmake/vcpkg-ports/**') }}
           restore-keys: |
-            vcpkg-bincache-win-x64-
+            vcpkg-manifest-win-x64-
 
-      # Keep the package list and triplets identical to package.yml's Install vcpkg dependencies
-      # step; see the comments there for why zlib and skia are static-md.
+      # Same manifest, triplet and vcpkg checkout as package.yml's Install vcpkg dependencies step.
       - name: Install vcpkg dependencies
         shell: pwsh
         env:
           VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\vcpkg_bincache
+          X_VCPKG_ASSET_SOURCES: x-azurl,https://deps.cutwire.org/;x-block-origin
         run: |
           New-Item -ItemType Directory -Force -Path $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
+          # vcpkg itself is checked out at the manifest's builtin-baseline, so the port scripts match
+          # the versions database. Depth 1 is enough: every version comes from that commit's tree.
           if (-not (Test-Path vcpkg\vcpkg.exe)) {
-            git clone --depth 1 https://github.com/microsoft/vcpkg.git vcpkg
-            .\vcpkg\bootstrap-vcpkg.bat
+            $baseline = (Get-Content vcpkg.json -Raw | ConvertFrom-Json).'builtin-baseline'
+            git init -q vcpkg
+            git -C vcpkg fetch -q --depth 1 https://github.com/microsoft/vcpkg.git $baseline
+            git -C vcpkg checkout -q FETCH_HEAD
+            .\vcpkg\bootstrap-vcpkg.bat -disableMetrics
           }
-          .\vcpkg\vcpkg.exe install zstd openssl soundtouch --triplet x64-windows
-          .\vcpkg\vcpkg.exe install zlib "skia[gl,harfbuzz,icu,freetype,png]" --triplet x64-windows-static-md
+          .\vcpkg\vcpkg.exe install --triplet x64-windows-drift --x-install-root=vcpkg_installed
 
       - name: Save vcpkg binary cache
         if: always() && github.ref == 'refs/heads/main' && steps.vcpkg-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ github.workspace }}\vcpkg_bincache
-          key: vcpkg-bincache-win-x64-${{ hashFiles('CMakeLists.txt', '.github/workflows/package.yml') }}
+          key: vcpkg-manifest-win-x64-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/vcpkg-triplets/**', 'cmake/vcpkg-ports/**') }}
 
       - name: Cache FetchContent dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .deps
           key: v2-deps-win-${{ hashFiles('CMakeLists.txt') }}
@@ -745,7 +934,9 @@ jobs:
         run: |
           Remove-Item -Recurse -Force .deps\ffmpeg, .deps\ffmpeg_extracted -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Force -Path .deps\ffmpeg | Out-Null
-          Invoke-WebRequest -Uri "https://github.com/$env:FFMPEG_REPO/releases/download/$env:FFMPEG_TAG/ffmpeg-$env:FFMPEG_TAG-win64-gpl-shared.zip" -OutFile ffmpeg.zip
+          # Git Bash by full path: a bare `bash` can resolve to WSL's in System32.
+          & "$env:ProgramFiles\Git\bin\bash.exe" third_party/fetch-pinned.sh "ffmpeg-builds-win64@$env:FFMPEG_TAG" ffmpeg.zip
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           Expand-Archive -Path ffmpeg.zip -DestinationPath .deps\ffmpeg_extracted -Force
           $extractedRoot = (Get-ChildItem .deps\ffmpeg_extracted)[0].FullName
           Copy-Item -Path "$extractedRoot\*" -Destination .deps\ffmpeg -Recurse -Force
@@ -754,14 +945,15 @@ jobs:
         shell: pwsh
         run: |
           $name = "ccache-$env:CCACHE_VERSION-windows-x86_64"
-          Invoke-WebRequest -Uri "https://github.com/ccache/ccache/releases/download/v$env:CCACHE_VERSION/$name.zip" -OutFile ccache.zip
+          & "$env:ProgramFiles\Git\bin\bash.exe" third_party/fetch-pinned.sh "ccache-windows-x86_64@$env:CCACHE_VERSION" ccache.zip
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           Expand-Archive -Path ccache.zip -DestinationPath "$env:RUNNER_TEMP\ccache-bin" -Force
           Add-Content -Path $env:GITHUB_PATH -Value "$env:RUNNER_TEMP\ccache-bin\$name"
           & "$env:RUNNER_TEMP\ccache-bin\$name\ccache.exe" --version
 
       # Ninja needs the compiler environment; after the vcpkg step, which finds Visual Studio itself.
       - name: Set up MSVC environment
-        uses: ilammy/msvc-dev-cmd@v1
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
         with:
           arch: x64
 
@@ -777,18 +969,14 @@ jobs:
       - name: Configure
         shell: pwsh
         run: |
-          # vcpkg's zlib names its static library zs.lib up to 1.3.x and libzs.lib from 1.4.
-          $zlibLib = @('libzs.lib', 'zs.lib') |
-            ForEach-Object { "${{ github.workspace }}\vcpkg\installed\x64-windows-static-md\lib\$_" } |
-            Where-Object { Test-Path $_ } | Select-Object -First 1
-          if (-not $zlibLib) { throw "static-md zlib library not found" }
           cmake -B build -G Ninja `
             -DCMAKE_BUILD_TYPE=Release `
             -DCMAKE_TOOLCHAIN_FILE=${{ github.workspace }}\vcpkg\scripts\buildsystems\vcpkg.cmake `
-            -DCMAKE_PREFIX_PATH="${{ env.QT_ROOT_DIR }};${{ github.workspace }}\.deps\ffmpeg;${{ github.workspace }}\vcpkg\installed\x64-windows-static-md" `
+            -DVCPKG_TARGET_TRIPLET=x64-windows-drift `
+            -DVCPKG_INSTALLED_DIR=${{ github.workspace }}\vcpkg_installed `
+            -DVCPKG_MANIFEST_INSTALL=OFF `
+            -DCMAKE_PREFIX_PATH="${{ env.QT_ROOT_DIR }};${{ github.workspace }}\.deps\ffmpeg" `
             -DFETCHCONTENT_BASE_DIR=${{ env.FETCHCONTENT_BASE_DIR }} `
-            -DZLIB_INCLUDE_DIR=${{ github.workspace }}\vcpkg\installed\x64-windows-static-md\include `
-            -DZLIB_LIBRARY="$zlibLib" `
             -DDRIFT_BUNDLE_ONNXRUNTIME=OFF `
             -DDRIFT_WITH_SKIA=ON `
             -DCMAKE_C_COMPILER_LAUNCHER=ccache `
@@ -817,7 +1005,8 @@ jobs:
         shell: pwsh
         run: |
           $archive = "mesa.7z"
-          Invoke-WebRequest -Uri "https://github.com/pal1000/mesa-dist-win/releases/download/$env:MESA_WIN_VERSION/mesa3d-$env:MESA_WIN_VERSION-release-msvc.7z" -OutFile $archive
+          & "$env:ProgramFiles\Git\bin\bash.exe" third_party/fetch-pinned.sh "mesa-dist-win@$env:MESA_WIN_VERSION" $archive
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           & "$env:ProgramFiles\7-Zip\7z.exe" x $archive -omesa -y | Out-Null
           # Only the GL pair: the rest would shadow system copies the D3D11 and decode tests rely on.
           $dlls = Get-Item mesa\x64\opengl32.dll, mesa\x64\libgallium_wgl.dll

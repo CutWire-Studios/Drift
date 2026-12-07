@@ -54,9 +54,7 @@ void SceneDetectController::seekTo(int sceneIndex)
             if (clip.id != m_sceneClipId)
                 continue;
 
-            const QVariantMap scene = m_scenes.at(sceneIndex).toMap();
-            const drift::TimeUs sourceUs =
-                drift::secondsToUs(scene.value(QStringLiteral("sourceStart")).toDouble());
+            const drift::TimeUs sourceUs = drift::secondsToUs(m_scenes.at(sceneIndex).sourceStart);
             // Scenes are in source time. Speed and reverse mean the clip's own mapping is the
             // only thing that knows where that lands on the timeline.
             const drift::TimeUs span = clip.sourceSpanUs();
@@ -79,8 +77,7 @@ void SceneDetectController::applySceneAnalysis(const drift::SceneAnalysis &analy
                                                const QString &clipId, const QString &clipPath,
                                                int rotationCorrection)
 {
-    const QVariantList rows = sceneRowsFromAnalysis(analysis);
-    m_scenes = rows;
+    m_scenes = sceneRowsFromAnalysis(analysis);
     m_sceneClipId = clipId;
     m_sceneClipPath = clipPath;
     m_sceneClipRotationCorrection = rotationCorrection;
@@ -127,8 +124,7 @@ void SceneDetectController::detectSource(
     m_app->setPlaying(false);
     QPointer<SceneDetectController> self(this);
     (void)QtConcurrent::run([self, request, cancel, progress, done]() {
-        QString error;
-        const drift::SceneAnalysis analysis = drift::detectScenes(
+        const auto detected = drift::detectScenes(
             request,
             [&](double fraction, const QString &status) {
                 if (cancel->loadRelaxed() != 0)
@@ -141,8 +137,9 @@ void SceneDetectController::detectSource(
                     },
                     Qt::QueuedConnection);
                 return true;
-            },
-            &error);
+            });
+        const drift::SceneAnalysis analysis = detected ? *detected : drift::SceneAnalysis{};
+        const QString error = detected ? QString() : detected.error();
         const bool cancelled = cancel->loadRelaxed() != 0;
         if (!analysis.isEmpty() && !cancelled)
             drift::storeCachedAnalysis(request, analysis);
@@ -258,16 +255,16 @@ void SceneDetectController::detect(int trackIndex, int clipIndex, bool withObjec
                 Qt::QueuedConnection);
         };
 
-        QString error;
-        const drift::SceneAnalysis analysis = drift::detectScenes(
+        const auto detected = drift::detectScenes(
             request,
             [&](double fraction, const QString &status) {
                 if (m_sceneDetectCancel.loadRelaxed() != 0)
                     return false;
                 setProgress(fraction, status);
                 return true;
-            },
-            &error);
+            });
+        const drift::SceneAnalysis analysis = detected ? *detected : drift::SceneAnalysis{};
+        const QString error = detected ? QString() : detected.error();
 
         if (analysis.isEmpty()) {
             const bool cancelled = m_sceneDetectCancel.loadRelaxed() != 0;
@@ -297,13 +294,13 @@ double SceneDetectController::sourceToTimeline(const drift::Clip &clip, double s
     return drift::usToSeconds(clip.timelineStart) + offset;
 }
 
-bool SceneDetectController::sceneMatches(const QVariantMap &scene, const QString &label, double minScore)
+bool SceneDetectController::sceneMatches(const drift::SceneRow &scene, const QString &label, double minScore)
 {
-    if (scene.value(QStringLiteral("score")).toDouble() < minScore)
+    if (scene.score < minScore)
         return false;
     if (label.isEmpty())
         return true;
-    return scene.value(QStringLiteral("labels")).toStringList().contains(label, Qt::CaseInsensitive);
+    return scene.labels.contains(label, Qt::CaseInsensitive);
 }
 
 QList<double> SceneDetectController::cutTimes(double minScore, const QString &label) const
@@ -324,14 +321,13 @@ QList<double> SceneDetectController::cutTimes(double minScore, const QString &la
         return {};
 
     QList<double> times;
-    for (const QVariant &value : m_scenes) {
-        const QVariantMap scene = value.toMap();
+    for (const drift::SceneRow &scene : m_scenes) {
         // Scene 0 opens at the clip's own start, which is not a cut.
-        if (scene.value(QStringLiteral("index")).toInt() == 0)
+        if (scene.index == 0)
             continue;
         if (!sceneMatches(scene, label, minScore))
             continue;
-        times.append(sourceToTimeline(*clip, scene.value(QStringLiteral("sourceStart")).toDouble()));
+        times.append(sourceToTimeline(*clip, scene.sourceStart));
     }
     // Reverse playback maps later source times to earlier timeline ones.
     std::sort(times.begin(), times.end());

@@ -16,7 +16,7 @@ Canvas {
     anchors.fill: parent
 
     // [lane, typeCode, startSeconds, durationSeconds] per clip.
-    property var blocks: []
+    property list<real> blocks
     property int laneCount: 1
     // The scale the blocks are drawn at, folding in both the project duration and this
     // strip's width.

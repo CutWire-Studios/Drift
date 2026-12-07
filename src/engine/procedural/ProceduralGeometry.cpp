@@ -633,7 +633,7 @@ BufferKind checkKind(lua_State *L, int i)
     BufferKind k;
     if (!parseKind(luaL_checkstring(L, i), &k))
         luaL_error(L, "unknown buffer kind '%s' (float, vec2, vec3, vec4 or mat4)", lua_tostring(L, i));
-    return k;
+    return k; // NOLINT(clang-analyzer-core.uninitialized.UndefReturn): luaL_error does not return
 }
 
 void pushElement(lua_State *L, const ProceduralBuffer &b, std::size_t i)

@@ -12,15 +12,15 @@
 class ProceduralHighlighter : public QSyntaxHighlighter
 {
     Q_OBJECT
-    Q_PROPERTY(QQuickTextDocument *textDocument READ textDocument WRITE setTextDocument NOTIFY textDocumentChanged)
+    Q_PROPERTY(QQuickTextDocument *textDocument READ textDocument WRITE setTextDocument NOTIFY textDocumentChanged FINAL)
     // "lua", "glsl", "json"; anything else leaves the text plain.
-    Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY languageChanged)
-    Q_PROPERTY(QColor keywordColor MEMBER m_keyword NOTIFY colorsChanged)
-    Q_PROPERTY(QColor typeColor MEMBER m_type NOTIFY colorsChanged)
-    Q_PROPERTY(QColor builtinColor MEMBER m_builtin NOTIFY colorsChanged)
-    Q_PROPERTY(QColor stringColor MEMBER m_string NOTIFY colorsChanged)
-    Q_PROPERTY(QColor commentColor MEMBER m_comment NOTIFY colorsChanged)
-    Q_PROPERTY(QColor numberColor MEMBER m_number NOTIFY colorsChanged)
+    Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY languageChanged FINAL)
+    Q_PROPERTY(QColor keywordColor MEMBER m_keyword NOTIFY colorsChanged FINAL)
+    Q_PROPERTY(QColor typeColor MEMBER m_type NOTIFY colorsChanged FINAL)
+    Q_PROPERTY(QColor builtinColor MEMBER m_builtin NOTIFY colorsChanged FINAL)
+    Q_PROPERTY(QColor stringColor MEMBER m_string NOTIFY colorsChanged FINAL)
+    Q_PROPERTY(QColor commentColor MEMBER m_comment NOTIFY colorsChanged FINAL)
+    Q_PROPERTY(QColor numberColor MEMBER m_number NOTIFY colorsChanged FINAL)
 
 public:
     explicit ProceduralHighlighter(QObject *parent = nullptr);

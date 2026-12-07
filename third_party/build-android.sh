@@ -26,7 +26,8 @@ OUT="$HERE/prebuilt/android/$ABI"
 # Pinned to the version the desktop build is verified against (system ffmpeg is n8.1.2).
 # Note "n8.0" is not a tag — FFmpeg tags are n8.0.3, n8.1, n8.1.2, ...
 FFMPEG_TAG="n8.1.2"
-X264_TAG="stable"
+# x264 tags no releases; this is the head of its "stable" branch, pinned in sources.lock.
+X264_COMMIT="b35605ace3ddf7c1a5d67a2eb553f034aef41d55"
 ZSTD_TAG="v1.5.7"
 OPENSSL_TAG="openssl-3.6.3"
 DAV1D_TAG="1.5.4"
@@ -75,8 +76,8 @@ export PATH="$TC/bin:$PATH"
 mkdir -p "$SRC" "$OUT"
 JOBS="$(nproc)"
 
-clone() { # clone <url> <tag> <dir>
-  [ -d "$SRC/$3" ] || git clone --depth 1 --branch "$2" "$1" "$SRC/$3"
+unpack() { # unpack <name@version> <dir>: a source pinned in sources.lock, reused across runs
+  [ -d "$SRC/$2" ] || "$HERE/fetch-pinned.sh" --extract "$1" "$SRC/$2"
 }
 
 echo "==> building for $ABI (API $API) into $OUT"
@@ -84,7 +85,7 @@ echo "==> building for $ABI (API $API) into $OUT"
 # --- x264 --------------------------------------------------------------------
 # Exporter's default H.264 preset. It probes avcodec_find_encoder_by_name at runtime, so this is
 # not strictly required — without it the codec list simply comes up short.
-clone https://code.videolan.org/videolan/x264.git "$X264_TAG" x264
+unpack "x264@$X264_COMMIT" x264
 ( cd "$SRC/x264" && make distclean >/dev/null 2>&1 || true
   ./configure --prefix="$OUT" --host="$CONFIG_TRIPLE" --enable-static --enable-pic \
       --disable-cli --disable-opencl --sysroot="$TC/sysroot" \
@@ -99,7 +100,7 @@ clone https://code.videolan.org/videolan/x264.git "$X264_TAG" x264
 # av1_mediacodec only covers devices that expose an AV1 MediaCodec, and only above ClipReader's
 # resolution floor, so without dav1d a large share of AV1 clips do not decode at all.
 # meson is dav1d's only build system; it needs a cross file because it does not read $CC alone.
-clone https://code.videolan.org/videolan/dav1d.git "$DAV1D_TAG" dav1d
+unpack "dav1d@$DAV1D_TAG" dav1d
 MESON_C_ARGS=""
 for f in $ARM_CFLAGS; do MESON_C_ARGS="$MESON_C_ARGS'$f', "; done
 cat > "$SRC/dav1d/cross-$ABI.txt" <<EOF
@@ -131,7 +132,7 @@ ninja -C "$SRC/dav1d/build-$ABI" install
 # OpenMP off: it would drag libomp into the app for a filter that runs on a worker thread anyway.
 # CMAKE_POLICY_VERSION_MINIMUM because its CMakeLists still asks for 2.8, which CMake 4 rejects.
 # FindSSE try-compiles its SSE checks, so they come out false on ARM rather than adding -msse2.
-clone https://github.com/georgmartius/vid.stab.git "$VIDSTAB_TAG" vid.stab
+unpack "vid.stab@$VIDSTAB_TAG" vid.stab
 cmake -S "$SRC/vid.stab" -B "$SRC/vid.stab/build-$ABI" -G Ninja \
   -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake" \
   -DANDROID_ABI="$ABI" -DANDROID_PLATFORM="android-$API" \
@@ -159,7 +160,7 @@ cmake --build "$SRC/vid.stab/build-$ABI" --target install
 #
 # --enable-libdav1d is what makes AV1 decode at all here; see the dav1d section above. FFmpeg picks
 # libdav1d over the native av1 shell for AV1 streams, so nothing in the app has to ask for it.
-clone https://git.ffmpeg.org/ffmpeg.git "$FFMPEG_TAG" ffmpeg
+unpack "ffmpeg@$FFMPEG_TAG" ffmpeg
 ( cd "$SRC/ffmpeg" && make distclean >/dev/null 2>&1 || true
   PKG_CONFIG_LIBDIR="$OUT/lib/pkgconfig" ./configure \
     --prefix="$OUT" \
@@ -180,7 +181,7 @@ clone https://git.ffmpeg.org/ffmpeg.git "$FFMPEG_TAG" ffmpeg
 
 # --- zstd --------------------------------------------------------------------
 # .driftpkg addons and .drift project bundles.
-clone https://github.com/facebook/zstd.git "$ZSTD_TAG" zstd
+unpack "zstd@$ZSTD_TAG" zstd
 cmake -S "$SRC/zstd/build/cmake" -B "$SRC/zstd/build-$ABI" -G Ninja \
   -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake" \
   -DANDROID_ABI="$ABI" -DANDROID_PLATFORM="android-$API" \
@@ -205,10 +206,10 @@ cmake --build "$SRC/zstd/build-$ABI" --target install
 # Android linker rejected it at launch with
 #   dlopen failed: cannot find "io" from verneed[0] in DT_NEEDED list for libcrypto_3.so
 # while readelf still showed the file as well-formed.
-clone https://github.com/openssl/openssl.git "$OPENSSL_TAG" openssl
-( cd "$SRC/openssl" && make clean >/dev/null 2>&1 || true
-  # Idempotent: the clone is reused across runs, so reset before patching.
-  git checkout -- Configurations/15-android.conf util/mkdef.pl
+# Unpacked fresh on every run, because the patch below edits the tree in place.
+rm -rf "$SRC/openssl"
+unpack "openssl@$OPENSSL_TAG" openssl
+( cd "$SRC/openssl"
   patch -p0 <<'OPENSSL_SO_VARIANT_PATCH'
 --- Configurations/15-android.conf
 +++ Configurations/15-android.conf
@@ -252,7 +253,7 @@ OPENSSL_SO_VARIANT_PATCH
 # --- SoundTouch --------------------------------------------------------------
 # Pitch shifting behind the voice effects. Sources include <soundtouch/SoundTouch.h>, so the
 # headers must land in include/soundtouch — which is where its own install puts them.
-clone https://codeberg.org/soundtouch/soundtouch.git "$SOUNDTOUCH_TAG" soundtouch
+unpack "soundtouch@$SOUNDTOUCH_TAG" soundtouch
 cmake -S "$SRC/soundtouch" -B "$SRC/soundtouch/build-$ABI" -G Ninja \
   -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake" \
   -DANDROID_ABI="$ABI" -DANDROID_PLATFORM="android-$API" \

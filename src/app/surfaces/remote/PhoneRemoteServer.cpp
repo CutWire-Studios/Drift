@@ -196,14 +196,16 @@ QStringList PhoneRemoteServer::pairingQr() const
     return rows;
 }
 
-QVariantList PhoneRemoteServer::phones() const
+QList<drift::PhoneEntry> PhoneRemoteServer::phones() const
 {
-    QVariantList out;
+    QList<drift::PhoneEntry> out;
     for (const Phone &p : m_phones) {
-        bool connected = false;
-        for (const auto &entry : m_connections)
-            connected |= entry.second->phoneId == p.id;
-        out.append(QVariantMap{{"id", p.id}, {"name", p.name}, {"connected", connected}});
+        drift::PhoneEntry entry;
+        entry.id = p.id;
+        entry.name = p.name;
+        for (const auto &connection : m_connections)
+            entry.connected |= connection.second->phoneId == p.id;
+        out.append(entry);
     }
     return out;
 }

@@ -14,7 +14,7 @@ PanelFrame {
 
     property bool shown: false
 
-    readonly property var cameras: {
+    readonly property list<sceneCameraEntry> cameras: {
         void EditorState.tracksRevision
         void EditorState.inspectorPlayheadSeconds
         return EditorState.preview.sceneCameras()
@@ -97,7 +97,7 @@ PanelFrame {
 
                     delegate: Rectangle {
                         id: row
-                        required property var modelData
+                        required property sceneCameraEntry modelData
                         readonly property bool selected: {
                             void EditorState.selectionRevision
                             return EditorState.selectedTrack === row.modelData.track

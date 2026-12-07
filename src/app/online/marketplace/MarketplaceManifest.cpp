@@ -50,6 +50,98 @@ QString localizedTitle(const QJsonObject &page, const QString &language)
     return primary.isEmpty() ? fallback : primary;
 }
 
+QString text(const QJsonObject &object, const char *key)
+{
+    return object.value(QLatin1String(key)).toVariant().toString();
+}
+
+QList<MarketCategory> categoriesFromJson(const QJsonArray &array)
+{
+    QList<MarketCategory> out;
+    for (const QJsonValue &value : array) {
+        const QJsonObject object = value.toObject();
+        MarketCategory category{text(object, "id"), text(object, "label"), text(object, "mediaKind"), {}};
+        for (const QJsonValue &child : object.value(QLatin1String("children")).toArray()) {
+            const QJsonObject sub = child.toObject();
+            category.children.append({text(sub, "id"), text(sub, "label"), text(sub, "mediaKind")});
+        }
+        out.append(category);
+    }
+    return out;
+}
+
+QList<MarketProvider> providersFromJson(const QJsonArray &array)
+{
+    QList<MarketProvider> out;
+    for (const QJsonValue &value : array) {
+        const QJsonObject object = value.toObject();
+        MarketProvider provider;
+        provider.id = text(object, "id");
+        provider.label = text(object, "label");
+        provider.capabilities = object.value(QLatin1String("capabilities")).toVariant().toStringList();
+        for (const QJsonValue &f : object.value(QLatin1String("filters")).toArray()) {
+            const QJsonObject filterObject = f.toObject();
+            MarketFilter filter{text(filterObject, "id"), text(filterObject, "label"),
+                                text(filterObject, "kind"), {}};
+            for (const QJsonValue &o : filterObject.value(QLatin1String("options")).toArray())
+                filter.options.append({text(o.toObject(), "id"), text(o.toObject(), "label")});
+            provider.filters.append(filter);
+        }
+        provider.quota = MarketQuota::fromJson(object.value(QLatin1String("quota")).toObject());
+        out.append(provider);
+    }
+    return out;
+}
+
+MarketSource sourceFromJson(const QString &id, const QJsonObject &object)
+{
+    MarketSource source;
+    source.id = id;
+    source.kind = text(object, "kind");
+    source.label = text(object, "label");
+    source.mediaKind = text(object, "mediaKind");
+    source.searchable = object.value(QLatin1String("searchable")).toVariant().toBool();
+    source.canResolve = object.value(QLatin1String("canResolve")).toVariant().toBool();
+    source.categories = categoriesFromJson(object.value(QLatin1String("categories")).toArray());
+    source.providers = providersFromJson(object.value(QLatin1String("providers")).toArray());
+    source.sorts = object.value(QLatin1String("sorts")).toVariant().toStringList();
+    return source;
+}
+
+MarketAction actionFromJson(const QJsonObject &object)
+{
+    return {text(object, "type"), text(object, "page"), text(object, "source"), text(object, "id"),
+            text(object, "url")};
+}
+
+MarketSection sectionFromJson(const QJsonObject &object)
+{
+    MarketSection section;
+    section.id = text(object, "id");
+    section.type = text(object, "type");
+    section.title = text(object, "title");
+    section.subtitle = text(object, "subtitle");
+    section.image = text(object, "image");
+    section.text = text(object, "text");
+    section.tone = text(object, "tone");
+    section.limit = object.value(QLatin1String("limit")).toVariant().toInt();
+    section.searchable = object.value(QLatin1String("searchable")).toVariant().toBool();
+    section.target = text(object, "target");
+    const QJsonObject binding = object.value(QLatin1String("source")).toObject();
+    section.source.id = text(binding, "id");
+    section.source.category = text(binding, "category");
+    section.source.q = text(binding, "q");
+    section.source.sort = text(binding, "sort");
+    section.source.period = text(binding, "period");
+    section.source.provider = text(binding, "provider");
+    const QJsonObject filters = binding.value(QLatin1String("filters")).toObject();
+    for (auto it = filters.begin(); it != filters.end(); ++it)
+        section.source.filters.append({it.key(), it.value().toVariant()});
+    section.action = actionFromJson(object.value(QLatin1String("action")).toObject());
+    section.seeAll = actionFromJson(object.value(QLatin1String("seeAll")).toObject());
+    return section;
+}
+
 QJsonObject readJson(const QString &path)
 {
     QFile file(path);
@@ -59,6 +151,14 @@ QJsonObject readJson(const QString &path)
 }
 
 } // namespace
+
+MarketQuota MarketQuota::fromJson(const QJsonObject &object)
+{
+    const QJsonValue remaining = object.value(QLatin1String("remaining"));
+    const bool has = !remaining.isUndefined() && !remaining.isNull();
+    return {object.value(QLatin1String("limit")).toVariant().toInt(), text(object, "window"), has,
+            has ? remaining.toVariant().toInt() : 0};
+}
 
 MarketplaceManifest::MarketplaceManifest(QObject *parent, MarketTransport *transport,
                                          const QString &cacheDir)
@@ -173,9 +273,23 @@ bool MarketplaceManifest::applyRaw(const QJsonObject &raw)
     if (pruned.isEmpty())
         return false;
     m_raw = raw;
-    m_pages = pruned.value(QStringLiteral("pages")).toList();
-    m_features = pruned.value(QStringLiteral("features")).toMap();
-    m_sources = pruned.value(QStringLiteral("sources")).toMap();
+    const QJsonObject out = QJsonObject::fromVariantMap(pruned);
+    m_pages.clear();
+    for (const QJsonValue &value : out.value(QStringLiteral("pages")).toArray()) {
+        const QJsonObject object = value.toObject();
+        MarketPage page{text(object, "id"), text(object, "title"), text(object, "icon"), {}};
+        for (const QJsonValue &section : object.value(QStringLiteral("sections")).toArray())
+            page.sections.append(sectionFromJson(section.toObject()));
+        m_pages.append(page);
+    }
+    m_featuresJson = out.value(QStringLiteral("features")).toObject();
+    m_features.clear();
+    for (auto it = m_featuresJson.begin(); it != m_featuresJson.end(); ++it)
+        m_features.append({it.key(), it.value().toVariant()});
+    m_sourcesJson = out.value(QStringLiteral("sources")).toObject();
+    m_sources.clear();
+    for (auto it = m_sourcesJson.begin(); it != m_sourcesJson.end(); ++it)
+        m_sources.append(sourceFromJson(it.key(), it.value().toObject()));
     ++m_revision;
     emit changed();
     return true;
@@ -261,21 +375,24 @@ void MarketplaceManifest::refresh()
     });
 }
 
-QVariantMap MarketplaceManifest::source(const QString &id) const
+MarketSource MarketplaceManifest::source(const QString &id) const
 {
-    return m_sources.value(id).toMap();
+    for (const MarketSource &source : m_sources) {
+        if (source.id == id)
+            return source;
+    }
+    return {};
 }
 
 QVariant MarketplaceManifest::feature(const QString &key, const QVariant &fallback) const
 {
-    return m_features.contains(key) ? m_features.value(key) : fallback;
+    return m_featuresJson.contains(key) ? m_featuresJson.value(key).toVariant() : fallback;
 }
 
-QVariantMap MarketplaceManifest::page(const QString &id) const
+MarketPage MarketplaceManifest::page(const QString &id) const
 {
-    for (const QVariant &row : m_pages) {
-        const QVariantMap page = row.toMap();
-        if (page.value(QStringLiteral("id")).toString() == id)
+    for (const MarketPage &page : m_pages) {
+        if (page.id == id)
             return page;
     }
     return {};

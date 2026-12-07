@@ -8,24 +8,15 @@
 #include <QJsonDocument>
 #include <QRegularExpression>
 
-QVariantList AppController::titleTemplates() const
+QList<drift::TitleTemplateView> AppController::titleTemplates() const
 {
-    QVariantList out;
+    QList<drift::TitleTemplateView> out;
     for (const drift::TitleTemplate &tpl : drift::TitleTemplateCatalog::instance().templates()) {
-        QVariantList fields;
-        for (const drift::TitleTemplateField &f : tpl.fields()) {
-            fields.append(QVariantMap{{QStringLiteral("key"), f.key},
-                                      {QStringLiteral("label"), f.label},
-                                      {QStringLiteral("text"), f.text}});
-        }
-        out.append(QVariantMap{{QStringLiteral("id"), tpl.id},
-                               {QStringLiteral("label"), tpl.label},
-                               {QStringLiteral("category"), tpl.category},
-                               {QStringLiteral("duration"), tpl.durationSec},
-                               {QStringLiteral("user"), !tpl.builtIn},
-                               {QStringLiteral("hash"), tpl.contentHash()},
-                               {QStringLiteral("fields"), fields},
-                               {QStringLiteral("elements"), tpl.elements.toVariantList()}});
+        QList<drift::TitleTemplateFieldView> fields;
+        for (const drift::TitleTemplateField &f : tpl.fields())
+            fields.append({f.key, f.label, f.text});
+        out.append({tpl.id, tpl.label, tpl.category, tpl.durationSec, fields, tpl.elements.toVariantList(),
+                    !tpl.builtIn, tpl.contentHash()});
     }
     return out;
 }

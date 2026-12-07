@@ -8,10 +8,23 @@
 #include <QPointF>
 #include <QRectF>
 #include <QSizeF>
-#include <QVariantList>
-#include <QVariantMap>
 
 namespace drift::manip {
+
+// ManipService::snapValue's result: the value after snapping, and the target it was pulled onto
+// (-1 when nothing was in reach).
+struct SnapValueResult
+{
+    Q_GADGET
+    Q_PROPERTY(double value MEMBER value FINAL)
+    Q_PROPERTY(bool snapped MEMBER snapped FINAL)
+    Q_PROPERTY(double target MEMBER target FINAL)
+public:
+    double value = 0.0;
+    bool snapped = false;
+    double target = -1.0;
+    bool operator==(const SnapValueResult &) const = default;
+};
 
 // ClipFrameMapper has no setters QML can reach, so QML holds this and the gadget is rebuilt from
 // its properties. Bindings that call the mapping functions should also read `revision`, which
@@ -19,18 +32,18 @@ namespace drift::manip {
 class ClipFrameMapperItem : public QObject
 {
     Q_OBJECT
-    Q_PROPERTY(QSizeF canvasSize READ canvasSize WRITE setCanvasSize NOTIFY changed)
-    Q_PROPERTY(QRectF viewportRect READ viewportRect WRITE setViewportRect NOTIFY changed)
-    Q_PROPERTY(QRectF layoutRect READ layoutRect WRITE setLayoutRect NOTIFY changed)
-    Q_PROPERTY(double rotation READ rotation WRITE setRotation NOTIFY changed)
-    Q_PROPERTY(QPointF pivot READ pivot WRITE setPivot NOTIFY changed)
-    Q_PROPERTY(bool hasPivot READ hasPivot WRITE setHasPivot NOTIFY changed)
-    Q_PROPERTY(QMatrix4x4 pose READ pose WRITE setPose NOTIFY changed)
-    Q_PROPERTY(bool hasPose READ hasPose WRITE setHasPose NOTIFY changed)
-    Q_PROPERTY(QMatrix4x4 parentMatrix READ parentMatrix WRITE setParentMatrix NOTIFY changed)
-    Q_PROPERTY(bool hasParent READ hasParent WRITE setHasParent NOTIFY changed)
-    Q_PROPERTY(double viewScale READ viewScale NOTIFY changed)
-    Q_PROPERTY(int revision READ revision NOTIFY changed)
+    Q_PROPERTY(QSizeF canvasSize READ canvasSize WRITE setCanvasSize NOTIFY changed FINAL)
+    Q_PROPERTY(QRectF viewportRect READ viewportRect WRITE setViewportRect NOTIFY changed FINAL)
+    Q_PROPERTY(QRectF layoutRect READ layoutRect WRITE setLayoutRect NOTIFY changed FINAL)
+    Q_PROPERTY(double rotation READ rotation WRITE setRotation NOTIFY changed FINAL)
+    Q_PROPERTY(QPointF pivot READ pivot WRITE setPivot NOTIFY changed FINAL)
+    Q_PROPERTY(bool hasPivot READ hasPivot WRITE setHasPivot NOTIFY changed FINAL)
+    Q_PROPERTY(QMatrix4x4 pose READ pose WRITE setPose NOTIFY changed FINAL)
+    Q_PROPERTY(bool hasPose READ hasPose WRITE setHasPose NOTIFY changed FINAL)
+    Q_PROPERTY(QMatrix4x4 parentMatrix READ parentMatrix WRITE setParentMatrix NOTIFY changed FINAL)
+    Q_PROPERTY(bool hasParent READ hasParent WRITE setHasParent NOTIFY changed FINAL)
+    Q_PROPERTY(double viewScale READ viewScale NOTIFY changed FINAL)
+    Q_PROPERTY(int revision READ revision NOTIFY changed FINAL)
 
 public:
     explicit ClipFrameMapperItem(QObject *parent = nullptr);
@@ -93,7 +106,7 @@ private:
 class ManipService : public QObject
 {
     Q_OBJECT
-    Q_PROPERTY(double snapTolerancePx READ snapTolerancePx NOTIFY snapToleranceChanged)
+    Q_PROPERTY(double snapTolerancePx READ snapTolerancePx NOTIFY snapToleranceChanged FINAL)
 
 public:
     explicit ManipService(QObject *parent = nullptr);
@@ -103,9 +116,9 @@ public:
     // `modifiers` is the event's Qt::KeyboardModifiers; the same intents the touch chips write.
     Q_INVOKABLE drift::manip::ManipModifiers fromQtFlags(int modifiers) const;
     // value pulled onto the nearest of `targets` within the shared tolerance at `screenPerUnit`
-    // px per unit. Returns {value, snapped, target}; target is -1 when nothing was in reach.
-    Q_INVOKABLE QVariantMap snapValue(double value, const QVariantList &targets, double screenPerUnit,
-                                      bool noSnap) const;
+    // px per unit.
+    Q_INVOKABLE drift::manip::SnapValueResult snapValue(double value, const QList<double> &targets,
+                                                        double screenPerUnit, bool noSnap) const;
     Q_INVOKABLE double constrainAngle(double degrees, double stepDeg = 15.0) const;
 
 signals:

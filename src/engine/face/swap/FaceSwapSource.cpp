@@ -30,13 +30,9 @@ QImage loadFaceSwapPhoto(const QString &path)
     return image.convertToFormat(QImage::Format_RGBA8888);
 }
 
-bool ingestFaceSwapSource(const QString &photoPath, QString *errorOut)
+Expected<> ingestFaceSwapSource(const QString &photoPath)
 {
-    const auto fail = [errorOut](const QString &message) {
-        if (errorOut)
-            *errorOut = message;
-        return false;
-    };
+    const auto fail = [](const QString &message) { return std::unexpected(message); };
 
     const QString sidecar = faceSwapSourcePath(photoPath);
     if (sidecar.isEmpty())
@@ -64,10 +60,9 @@ bool ingestFaceSwapSource(const QString &photoPath, QString *errorOut)
     track.startSrcUs = 0;
     track.frames.append(FaceTrackFrame{faces});
 
-    QString error;
-    if (!writeFaceTrack(sidecar, track, &error))
-        return fail(error.isEmpty() ? QStringLiteral("Could not cache the photo's landmarks") : error);
-    return true;
+    if (const auto written = writeFaceTrack(sidecar, track); !written)
+        return fail(written.error().isEmpty() ? QStringLiteral("Could not cache the photo's landmarks") : written.error());
+    return {};
 }
 
 bool faceSwapSourceReady(const QString &photoPath)

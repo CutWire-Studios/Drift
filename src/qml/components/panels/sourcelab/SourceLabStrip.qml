@@ -171,7 +171,7 @@ Rectangle {
             model: root.lab.markers
             SourceLabHandle {
                 id: flag
-                required property var modelData
+                required property sourceMarker modelData
                 property real liveTime: modelData.time
                 centerX: root.xOf(flag.liveTime)
                 barWidth: 8
@@ -237,7 +237,7 @@ Rectangle {
         Repeater {
             model: root.lab.markers
             Rectangle {
-                required property var modelData
+                required property sourceMarker modelData
                 x: root.xOf(modelData.time)
                 width: 1
                 height: parent.height

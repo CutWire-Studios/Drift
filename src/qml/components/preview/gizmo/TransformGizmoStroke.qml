@@ -1,11 +1,12 @@
 import QtQuick
 import QtQuick.Shapes
+import Drift
 
 // One polyline of a gizmo handle: the far half of a ring, or the near half.
 Shape {
     id: stroke
 
-    required property var modelData
+    required property gizmoStroke modelData
     required property color ink
     required property real thickness
     property real fade: 1
@@ -19,6 +20,6 @@ Shape {
         fillColor: "transparent"
         capStyle: ShapePath.RoundCap
         joinStyle: ShapePath.RoundJoin
-        PathPolyline { path: stroke.modelData }
+        PathPolyline { path: stroke.modelData.points }
     }
 }

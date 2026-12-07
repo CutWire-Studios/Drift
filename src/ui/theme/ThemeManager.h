@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/base/Expected.h"
+
 #include <QFileSystemWatcher>
 #include <QObject>
 #include <QQmlPropertyMap>
@@ -8,10 +10,55 @@
 #include <QVariant>
 #include <QtQml/qqmlregistration.h>
 
-#include <optional>
 
 class QJSEngine;
 class QQmlEngine;
+class ThemeTokens;
+
+// One row of the theme picker and of the MCP list_themes reply.
+struct ThemePickerEntry
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString name MEMBER name FINAL)
+    Q_PROPERTY(QString variant MEMBER variant FINAL)
+    Q_PROPERTY(bool builtIn MEMBER builtIn FINAL)
+    Q_PROPERTY(bool hasOverrides MEMBER hasOverrides FINAL)
+    Q_PROPERTY(bool trusted MEMBER trusted FINAL)
+    Q_PROPERTY(QString path MEMBER path FINAL)
+    Q_PROPERTY(bool hasVariants MEMBER hasVariants FINAL)
+    Q_PROPERTY(bool translucent MEMBER translucent FINAL)
+public:
+    QString id;
+    QString name;
+    QString variant;
+    bool builtIn = false;
+    bool hasOverrides = false;
+    bool trusted = false;
+    QString path;
+    bool hasVariants = false;
+    bool translucent = false;
+    bool operator==(const ThemePickerEntry &) const = default;
+};
+
+// The swatch colours of a theme. Each is the token's own value (a colour), and is undefined
+// when the theme does not exist.
+struct ThemePreviewColors
+{
+    Q_GADGET
+    Q_PROPERTY(QVariant surface MEMBER surface FINAL)
+    Q_PROPERTY(QVariant panel MEMBER panel FINAL)
+    Q_PROPERTY(QVariant accent MEMBER accent FINAL)
+    Q_PROPERTY(QVariant foreground MEMBER foreground FINAL)
+    Q_PROPERTY(QVariant primary MEMBER primary FINAL)
+public:
+    QVariant surface;
+    QVariant panel;
+    QVariant accent;
+    QVariant foreground;
+    QVariant primary;
+    bool operator==(const ThemePreviewColors &) const = default;
+};
 
 // One JSON theme document, exposed as a fixed set of QQmlPropertyMaps.
 //
@@ -26,39 +73,44 @@ class ThemeManager : public QObject
     QML_ELEMENT
     QML_SINGLETON
 
-    Q_PROPERTY(QQmlPropertyMap *palette READ palette CONSTANT)
-    Q_PROPERTY(QQmlPropertyMap *semantic READ semantic CONSTANT)
-    Q_PROPERTY(QQmlPropertyMap *components READ components CONSTANT)
-    Q_PROPERTY(QQmlPropertyMap *metrics READ metrics CONSTANT)
-    Q_PROPERTY(QQmlPropertyMap *typography READ typography CONSTANT)
-    Q_PROPERTY(QQmlPropertyMap *motion READ motion CONSTANT)
-    Q_PROPERTY(QQmlPropertyMap *window READ window CONSTANT)
-    Q_PROPERTY(QString currentTheme READ currentTheme NOTIFY themeChanged)
-    Q_PROPERTY(QStringList availableThemes READ availableThemes NOTIFY availableThemesChanged)
+    Q_PROPERTY(QQmlPropertyMap *palette READ palette CONSTANT FINAL)
+    Q_PROPERTY(QQmlPropertyMap *semantic READ semantic CONSTANT FINAL)
+    Q_PROPERTY(QQmlPropertyMap *components READ components CONSTANT FINAL)
+    Q_PROPERTY(QQmlPropertyMap *metrics READ metrics CONSTANT FINAL)
+    Q_PROPERTY(QQmlPropertyMap *typography READ typography CONSTANT FINAL)
+    Q_PROPERTY(QQmlPropertyMap *motion READ motion CONSTANT FINAL)
+    Q_PROPERTY(QQmlPropertyMap *window READ window CONSTANT FINAL)
+    // The same groups (minus palette) as typed objects, so qmlsc compiles the bindings and
+    // qmllint knows the token names. Theme.c is tokens.components. Generated from the
+    // built-ins by scripts/gen-theme-tokens.py.
+    Q_PROPERTY(ThemeTokens *tokens READ tokens CONSTANT FINAL)
+    Q_MOC_INCLUDE("ui/theme/ThemeTokens.h")
+    Q_PROPERTY(QString currentTheme READ currentTheme NOTIFY themeChanged FINAL)
+    Q_PROPERTY(QStringList availableThemes READ availableThemes NOTIFY availableThemesChanged FINAL)
     // "system" (follow Theme.darkMode), "dark", "light", or a user theme id.
     // Persisted as QSettings Theme/selection. Loaded once, in the constructor.
-    Q_PROPERTY(QString selection READ selection NOTIFY selectionChanged)
+    Q_PROPERTY(QString selection READ selection NOTIFY selectionChanged FINAL)
     // "dark" or "light" of the theme currently on screen. Not themeChanged:
     // a token reload must not invalidate Theme.darkMode, which writes the
     // variant back through setVariant while that binding is evaluating.
-    Q_PROPERTY(QString effectiveVariant READ effectiveVariant NOTIFY effectiveVariantChanged)
+    Q_PROPERTY(QString effectiveVariant READ effectiveVariant NOTIFY effectiveVariantChanged FINAL)
     // True when a single-variant user theme is on screen. Theme.darkMode then
     // follows effectiveVariant, and the light/dark toggle leaves the theme.
-    Q_PROPERTY(bool appearanceFollowsTheme READ appearanceFollowsTheme NOTIFY appearanceFollowsThemeChanged)
-    Q_PROPERTY(QVariantList themes READ themes NOTIFY availableThemesChanged)
-    Q_PROPERTY(QString lastError READ lastError NOTIFY lastErrorChanged)
+    Q_PROPERTY(bool appearanceFollowsTheme READ appearanceFollowsTheme NOTIFY appearanceFollowsThemeChanged FINAL)
+    Q_PROPERTY(QList<ThemePickerEntry> themes READ themes NOTIFY availableThemesChanged FINAL)
+    Q_PROPERTY(QString lastError READ lastError NOTIFY lastErrorChanged FINAL)
     // Set when the theme on screen declares a newer schemaVersion than this
     // build reads. It still loads; unknown keys are ignored.
-    Q_PROPERTY(QString lastWarning READ lastWarning NOTIFY lastWarningChanged)
+    Q_PROPERTY(QString lastWarning READ lastWarning NOTIFY lastWarningChanged FINAL)
     // typography.fontFamily / monoFontFamily after checking they are installed. fontFamily is
     // empty when the theme leaves it unset or names a missing font: Theme.qml then uses the
     // bundled Inter UI. monoFontFamily falls back to the system fixed-width font.
-    Q_PROPERTY(QString fontFamily READ fontFamily NOTIFY fontsChanged)
-    Q_PROPERTY(QString monoFontFamily READ monoFontFamily NOTIFY fontsChanged)
-    Q_PROPERTY(bool hotReload READ hotReload WRITE setHotReload NOTIFY hotReloadChanged)
+    Q_PROPERTY(QString fontFamily READ fontFamily NOTIFY fontsChanged FINAL)
+    Q_PROPERTY(QString monoFontFamily READ monoFontFamily NOTIFY fontsChanged FINAL)
+    Q_PROPERTY(bool hotReload READ hotReload WRITE setHotReload NOTIFY hotReloadChanged FINAL)
     // "#RRGGBB" replacing semantic.primary (and a matching primaryForeground) on whatever theme is
     // active, or empty for the theme's own. QSettings Theme/accent.
-    Q_PROPERTY(QString accentOverride READ accentOverride WRITE setAccentOverride NOTIFY accentOverrideChanged)
+    Q_PROPERTY(QString accentOverride READ accentOverride WRITE setAccentOverride NOTIFY accentOverrideChanged FINAL)
 
 public:
     // Bump when a release adds tokens a theme author should know about or changes
@@ -83,13 +135,14 @@ public:
     QQmlPropertyMap *typography() const { return m_typography; }
     QQmlPropertyMap *motion() const { return m_motion; }
     QQmlPropertyMap *window() const { return m_window; }
+    ThemeTokens *tokens() const { return m_tokens; }
 
     QString currentTheme() const { return m_currentTheme; }
     QStringList availableThemes() const;
     QString selection() const { return m_selection; }
     QString effectiveVariant() const { return m_effectiveVariant; }
     bool appearanceFollowsTheme() const { return m_userTheme && !m_hasVariants; }
-    QVariantList themes() const;
+    QList<ThemePickerEntry> themes() const;
     QString lastError() const { return m_lastError; }
     QString lastWarning() const { return m_lastWarning; }
     QString fontFamily() const { return m_fontFamily; }
@@ -135,11 +188,11 @@ public:
     // starter: every resolved token, like exportTheme. With starter: extends
     // `id` plus its resolved core palette, metrics, typography, motion and
     // window, a small file that tracks the base.
-    QByteArray themeTemplate(const QString &id, const QString &name, bool starter, QString *error) const;
+    [[nodiscard]] Expected<QByteArray> themeTemplate(const QString &id, const QString &name, bool starter) const;
     Q_INVOKABLE QUrl themesFolderUrl() const;
     // surface, panel, accent, foreground, primary for the swatch. Dual-variant
     // themes preview the side setVariant last requested.
-    Q_INVOKABLE QVariantMap previewColors(const QString &id) const;
+    Q_INVOKABLE ThemePreviewColors previewColors(const QString &id) const;
     // File URL of qml/<slot>.qml when the current theme is a trusted folder
     // theme that contains that file. Empty for built-ins, single-file themes,
     // untrusted themes, and missing slots.
@@ -175,17 +228,17 @@ private:
     void setLastError(const QString &error);
     void writeSelection() const;
     void restorePersisted();
-    QVariantMap themeRecord(const QString &id, const QString &path, bool builtIn) const;
+    ThemePickerEntry themeRecord(const QString &id, const QString &path, bool builtIn) const;
     QString importLocal(const QString &path, bool replace);
-    bool installDirectory(const QString &sourceDir, const QString &id, bool replace, QString *error) const;
-    bool installJsonFile(const QString &sourceFile, const QString &id, bool replace, QString *error) const;
-    bool extractZipTheme(const QString &zipPath, const QString &destDir, QString *error) const;
-    bool removeInstalled(const QString &path, QString *error) const;
+    [[nodiscard]] Expected<> installDirectory(const QString &sourceDir, const QString &id, bool replace) const;
+    [[nodiscard]] Expected<> installJsonFile(const QString &sourceFile, const QString &id, bool replace) const;
+    [[nodiscard]] Expected<> extractZipTheme(const QString &zipPath, const QString &destDir) const;
+    [[nodiscard]] Expected<> removeInstalled(const QString &path) const;
 
-    QString locate(const QString &nameOrPath, QString *error) const;
-    QString pathForThemeName(const QString &name, QString *error) const;
-    QVariantMap compose(const QString &path, QStringList *stack, QString *error) const;
-    std::optional<Loaded> readTheme(const QString &nameOrPath, QString *error) const;
+    [[nodiscard]] Expected<QString> locate(const QString &nameOrPath) const;
+    [[nodiscard]] Expected<QString> pathForThemeName(const QString &name) const;
+    [[nodiscard]] Expected<QVariantMap> compose(const QString &path, QStringList *stack) const;
+    [[nodiscard]] Expected<Loaded> readTheme(const QString &nameOrPath) const;
     void apply(const Loaded &loaded);
     void updateWatch();
     // Directory of qml overrides for a folder theme (theme.json). Empty otherwise.
@@ -202,6 +255,7 @@ private:
     QQmlPropertyMap *m_typography = nullptr;
     QQmlPropertyMap *m_motion = nullptr;
     QQmlPropertyMap *m_window = nullptr;
+    ThemeTokens *m_tokens = nullptr;
 
     QFileSystemWatcher m_watcher;
     QString m_currentTheme;

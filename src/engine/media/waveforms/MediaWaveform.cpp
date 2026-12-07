@@ -1,5 +1,6 @@
 #include "engine/media/waveforms/MediaWaveform.h"
 #include "engine/decode/probe/MediaProbe.h"
+#include "engine/media/FfmpegPtr.h"
 
 #include <QFileInfo>
 #include <QVector>
@@ -172,16 +173,16 @@ Biquad makeBiquad(double freqHz, double sampleRate, double q, bool highPass)
 constexpr double kButterQ1 = 0.54119610;
 constexpr double kButterQ2 = 1.30656296;
 
-bool openAudioDecoder(const QString &absolutePath, AVFormatContext **fmtOut, int *streamIndexOut,
-                      AVCodecContext **codecCtxOut, int streamOrdinal = 0)
+bool openAudioDecoder(const QString &absolutePath, drift::AvFormatInputPtr &fmtOut, int *streamIndexOut,
+                      drift::AvCodecContextPtr &codecCtxOut, int streamOrdinal = 0)
 {
-    AVFormatContext *fmt = nullptr;
-    if (openMediaInput(&fmt, absolutePath) < 0)
+    AVFormatContext *rawFmt = nullptr;
+    const int openRc = openMediaInput(&rawFmt, absolutePath);
+    drift::AvFormatInputPtr fmt(rawFmt);
+    if (openRc < 0)
         return false;
-    if (avformat_find_stream_info(fmt, nullptr) < 0) {
-        avformat_close_input(&fmt);
+    if (avformat_find_stream_info(fmt.get(), nullptr) < 0)
         return false;
-    }
 
     int audioStreamIndex = -1;
     int audioCount = 0;
@@ -204,29 +205,22 @@ bool openAudioDecoder(const QString &absolutePath, AVFormatContext **fmtOut, int
         }
     }
 
-    if (audioStreamIndex < 0) {
-        avformat_close_input(&fmt);
+    if (audioStreamIndex < 0)
         return false;
-    }
 
     const AVCodecParameters *codecPar = fmt->streams[audioStreamIndex]->codecpar;
     const AVCodec *codec = avcodec_find_decoder(codecPar->codec_id);
-    if (!codec) {
-        avformat_close_input(&fmt);
+    if (!codec)
         return false;
-    }
 
-    AVCodecContext *codecCtx = avcodec_alloc_context3(codec);
-    avcodec_parameters_to_context(codecCtx, codecPar);
-    if (avcodec_open2(codecCtx, codec, nullptr) < 0) {
-        avcodec_free_context(&codecCtx);
-        avformat_close_input(&fmt);
+    drift::AvCodecContextPtr codecCtx(avcodec_alloc_context3(codec));
+    avcodec_parameters_to_context(codecCtx.get(), codecPar);
+    if (avcodec_open2(codecCtx.get(), codec, nullptr) < 0)
         return false;
-    }
 
-    *fmtOut = fmt;
+    fmtOut = std::move(fmt);
     *streamIndexOut = audioStreamIndex;
-    *codecCtxOut = codecCtx;
+    codecCtxOut = std::move(codecCtx);
     return true;
 }
 
@@ -243,16 +237,16 @@ MediaWaveform::Dense MediaWaveform::densePeaks(const QString &sourcePath, int pe
     if (absolutePath.isEmpty())
         return result;
 
-    AVFormatContext *fmt = nullptr;
+    drift::AvFormatInputPtr fmt;
     int audioStreamIndex = -1;
-    AVCodecContext *codecCtx = nullptr;
-    if (!openAudioDecoder(absolutePath, &fmt, &audioStreamIndex, &codecCtx, streamOrdinal))
+    drift::AvCodecContextPtr codecCtx;
+    if (!openAudioDecoder(absolutePath, fmt, &audioStreamIndex, codecCtx, streamOrdinal))
         return result;
 
     const AVStream *stream = fmt->streams[audioStreamIndex];
     const AVCodecParameters *codecPar = stream->codecpar;
     const int sampleRate = codecCtx->sample_rate > 0 ? codecCtx->sample_rate : codecPar->sample_rate;
-    int64_t durationSamples = estimateDurationSamples(fmt, stream, sampleRate);
+    int64_t durationSamples = estimateDurationSamples(fmt.get(), stream, sampleRate);
 
     const double knownDuration = (sampleRate > 0 && durationSamples > 0)
         ? static_cast<double>(durationSamples) / sampleRate
@@ -271,8 +265,8 @@ MediaWaveform::Dense MediaWaveform::densePeaks(const QString &sourcePath, int pe
 
     int64_t totalSamples = 0;
 
-    AVPacket *packet = av_packet_alloc();
-    AVFrame *frame = av_frame_alloc();
+    const drift::AvPacketPtr packet(av_packet_alloc());
+    const drift::AvFramePtr frame(av_frame_alloc());
 
     auto processFrame = [&](AVFrame *decoded) {
         const int samples = decoded->nb_samples;
@@ -300,48 +294,43 @@ MediaWaveform::Dense MediaWaveform::densePeaks(const QString &sourcePath, int pe
         }
     };
 
-    while (packet && frame && av_read_frame(fmt, packet) >= 0) {
+    while (packet && frame && av_read_frame(fmt.get(), packet.get()) >= 0) {
         if (packet->stream_index != audioStreamIndex) {
-            av_packet_unref(packet);
+            av_packet_unref(packet.get());
             continue;
         }
 
-        if (avcodec_send_packet(codecCtx, packet) < 0) {
-            av_packet_unref(packet);
+        if (avcodec_send_packet(codecCtx.get(), packet.get()) < 0) {
+            av_packet_unref(packet.get());
             continue;
         }
-        av_packet_unref(packet);
+        av_packet_unref(packet.get());
 
         while (true) {
-            const int rc = avcodec_receive_frame(codecCtx, frame);
+            const int rc = avcodec_receive_frame(codecCtx.get(), frame.get());
             if (rc == AVERROR(EAGAIN) || rc == AVERROR_EOF)
                 break;
             if (rc < 0)
                 break;
-            processFrame(frame);
+            processFrame(frame.get());
         }
     }
 
     // Drain decoder.
     if (packet && frame) {
-        avcodec_send_packet(codecCtx, nullptr);
+        avcodec_send_packet(codecCtx.get(), nullptr);
         while (true) {
-            const int rc = avcodec_receive_frame(codecCtx, frame);
+            const int rc = avcodec_receive_frame(codecCtx.get(), frame.get());
             if (rc == AVERROR(EAGAIN) || rc == AVERROR_EOF)
                 break;
             if (rc < 0)
                 break;
-            processFrame(frame);
+            processFrame(frame.get());
         }
     }
 
     if (useFine && fineCount > 0)
         finePeaks.append(fineMax);
-
-    av_frame_free(&frame);
-    av_packet_free(&packet);
-    avcodec_free_context(&codecCtx);
-    avformat_close_input(&fmt);
 
     if (totalSamples == 0) {
         result.peaks = QVector<float>(sampleCount, 0.15f);
@@ -421,35 +410,26 @@ MediaWaveform::PerChannel MediaWaveform::peaksForRangePerChannel(const QString &
     if (absolutePath.isEmpty())
         return {};
 
-    AVFormatContext *fmt = nullptr;
+    drift::AvFormatInputPtr fmt;
     int audioStreamIndex = -1;
-    AVCodecContext *codecCtx = nullptr;
-    if (!openAudioDecoder(absolutePath, &fmt, &audioStreamIndex, &codecCtx, streamOrdinal))
+    drift::AvCodecContextPtr codecCtx;
+    if (!openAudioDecoder(absolutePath, fmt, &audioStreamIndex, codecCtx, streamOrdinal))
         return {};
 
     AVStream *stream = fmt->streams[audioStreamIndex];
     const int sampleRate = codecCtx->sample_rate > 0 ? codecCtx->sample_rate
                                                      : stream->codecpar->sample_rate;
-    if (sampleRate <= 0) {
-        avcodec_free_context(&codecCtx);
-        avformat_close_input(&fmt);
+    if (sampleRate <= 0)
         return {};
-    }
 
     const double start = qMax(0.0, startSeconds);
     const int bucketCount = static_cast<int>(std::ceil((endSeconds - start) * peaksPerSecond));
-    if (bucketCount <= 0) {
-        avcodec_free_context(&codecCtx);
-        avformat_close_input(&fmt);
+    if (bucketCount <= 0)
         return {};
-    }
 
     const int channelCount = codecCtx->ch_layout.nb_channels;
-    if (channelCount <= 0) {
-        avcodec_free_context(&codecCtx);
-        avformat_close_input(&fmt);
+    if (channelCount <= 0)
         return {};
-    }
 
     QVector<QVector<float>> buckets(channelCount, QVector<float>(bucketCount, 0.0f));
     const QStringList channelNames = channelNamesOf(&codecCtx->ch_layout);
@@ -463,11 +443,11 @@ MediaWaveform::PerChannel MediaWaveform::peaksForRangePerChannel(const QString &
     const int64_t seekTs = av_rescale_q(static_cast<int64_t>(start * AV_TIME_BASE),
                                         {1, AV_TIME_BASE}, stream->time_base)
                            + startTimeTs;
-    av_seek_frame(fmt, audioStreamIndex, seekTs, AVSEEK_FLAG_BACKWARD);
-    avcodec_flush_buffers(codecCtx);
+    av_seek_frame(fmt.get(), audioStreamIndex, seekTs, AVSEEK_FLAG_BACKWARD);
+    avcodec_flush_buffers(codecCtx.get());
 
-    AVPacket *packet = av_packet_alloc();
-    AVFrame *frame = av_frame_alloc();
+    const drift::AvPacketPtr packet(av_packet_alloc());
+    const drift::AvFramePtr frame(av_frame_alloc());
     bool anySample = false;
     bool pastEnd = false;
     // Position of the next decoded sample, tracked from frame timestamps so a seek that
@@ -521,32 +501,27 @@ MediaWaveform::PerChannel MediaWaveform::peaksForRangePerChannel(const QString &
     };
 
     while (!pastEnd && packet && frame && !(abort && abort->load(std::memory_order_relaxed))
-           && av_read_frame(fmt, packet) >= 0) {
+           && av_read_frame(fmt.get(), packet.get()) >= 0) {
         if (packet->stream_index != audioStreamIndex) {
-            av_packet_unref(packet);
+            av_packet_unref(packet.get());
             continue;
         }
 
-        if (avcodec_send_packet(codecCtx, packet) < 0) {
-            av_packet_unref(packet);
+        if (avcodec_send_packet(codecCtx.get(), packet.get()) < 0) {
+            av_packet_unref(packet.get());
             continue;
         }
-        av_packet_unref(packet);
+        av_packet_unref(packet.get());
 
         while (true) {
-            const int rc = avcodec_receive_frame(codecCtx, frame);
+            const int rc = avcodec_receive_frame(codecCtx.get(), frame.get());
             if (rc == AVERROR(EAGAIN) || rc == AVERROR_EOF)
                 break;
             if (rc < 0)
                 break;
-            processFrame(frame);
+            processFrame(frame.get());
         }
     }
-
-    av_frame_free(&frame);
-    av_packet_free(&packet);
-    avcodec_free_context(&codecCtx);
-    avformat_close_input(&fmt);
 
     if (!anySample)
         return {};
@@ -557,10 +532,10 @@ MediaWaveform::PerChannel MediaWaveform::peaksForRangePerChannel(const QString &
     return result;
 }
 
-QVariantList MediaWaveform::voicePeaks(qint64 totalFrames, int sampleRate, int buckets,
-                                       const FillChunk &fill)
+QList<double> MediaWaveform::voicePeaks(qint64 totalFrames, int sampleRate, int buckets,
+                                        const FillChunk &fill)
 {
-    QVariantList result;
+    QList<double> result;
     if (totalFrames <= 0 || buckets <= 0 || sampleRate <= 0 || !fill)
         return result;
 

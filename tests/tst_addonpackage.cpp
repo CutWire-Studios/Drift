@@ -25,6 +25,12 @@
 
 using namespace drift::addon;
 
+template <typename T>
+static QByteArray why(const Expected<T> &result)
+{
+    return result ? QByteArray() : result.error().toLocal8Bit();
+}
+
 // The fixture is a real package signed with the production key (tests/data/, built by the
 // packer in the drift-addons repo). Damaged variants are produced by mutating bytes, so the
 // tests exercise the actual trust root rather than a test-only key.
@@ -100,8 +106,8 @@ void TestAddonPackage::installForgeEffect(const QString &name, QString *packageD
     const QString path = m_tmp.filePath(name + QStringLiteral(".driftfx"));
     writeText(path, bytes);
     const QString dest = m_tmp.filePath(name + QStringLiteral("-installed"));
-    QString error;
-    QVERIFY2(install(path, dest, {}, nullptr, &error, Container::User), qPrintable(error));
+    const auto installed = install(path, dest, {}, nullptr, Container::User);
+    QVERIFY2(installed.has_value(), why(installed).constData());
     *packageDir = dest + QStringLiteral("/effects/") + name;
 }
 
@@ -128,9 +134,8 @@ QString TestAddonPackage::corruptedCopy(const QString &name, qint64 offset) cons
 
 void TestAddonPackage::readsManifestWithoutVerifying()
 {
-    QString error;
-    const auto info = readManifest(m_fixture, &error);
-    QVERIFY2(info.has_value(), qPrintable(error));
+    const auto info = readManifest(m_fixture);
+    QVERIFY2(info.has_value(), why(info).constData());
     QCOMPARE(info->id, QStringLiteral("test.fixture"));
     QCOMPARE(info->version, QStringLiteral("1.2.3"));
     QCOMPARE(info->provides.size(), 1);
@@ -147,14 +152,14 @@ void TestAddonPackage::installsForgeAudioGraphPackage()
     // by an envelope, then a blend into a convolution room (its IR shipped in the package) and a
     // delay with a slider-bound footswitch.
     const QString path = QStringLiteral(DRIFT_TEST_DATA_DIR "/forge_fixture_rack.driftfx");
-    QString error;
-    const auto manifest = readManifest(path, &error, Container::User);
-    QVERIFY2(manifest.has_value(), qPrintable(error));
+    const auto manifest = readManifest(path, Container::User);
+    QVERIFY2(manifest.has_value(), why(manifest).constData());
     QCOMPARE(manifest->minAppVersion, QStringLiteral("0.8.0"));
 
     const QString dest = m_tmp.filePath(QStringLiteral("forge-graph"));
     PackageInfo info;
-    QVERIFY2(install(path, dest, {}, &info, &error, Container::User), qPrintable(error));
+    const auto installed = install(path, dest, {}, &info, Container::User);
+    QVERIFY2(installed.has_value(), why(installed).constData());
     const QString root = dest + QStringLiteral("/audio-effects");
     QVERIFY(QFile::exists(root + QStringLiteral("/forge_fixture_rack/ir/room.wav")));
 
@@ -198,15 +203,15 @@ void TestAddonPackage::installsForgeAudioGraphPackage()
 void TestAddonPackage::installsForgeAudioEffectPackage()
 {
     const QString path = QStringLiteral(DRIFT_TEST_DATA_DIR "/forge_fixture_echo.driftfx");
-    QString error;
-    const auto manifest = readManifest(path, &error, Container::User);
-    QVERIFY2(manifest.has_value(), qPrintable(error));
+    const auto manifest = readManifest(path, Container::User);
+    QVERIFY2(manifest.has_value(), why(manifest).constData());
     QCOMPARE(manifest->provides.size(), 1);
     QCOMPARE(manifest->provides.first().kind, QStringLiteral("audio-effects"));
 
     const QString dest = m_tmp.filePath(QStringLiteral("forge-audio"));
     PackageInfo info;
-    QVERIFY2(install(path, dest, {}, &info, &error, Container::User), qPrintable(error));
+    const auto installed = install(path, dest, {}, &info, Container::User);
+    QVERIFY2(installed.has_value(), why(installed).constData());
     const QString root = dest + QStringLiteral("/audio-effects");
     QVERIFY(QFile::exists(root + QStringLiteral("/forge_fixture_echo/audio-effect.json")));
 
@@ -234,22 +239,22 @@ void TestAddonPackage::writesUserPackageThatInstalls()
     b.close();
 
     const QString out = m_tmp.filePath(QStringLiteral("tint.driftfx"));
-    QString error;
-    QVERIFY2(writeUserPackage(src, QStringLiteral("effects"),
-                              QJsonObject{{QStringLiteral("id"), QStringLiteral("user.tint")},
-                                          {QStringLiteral("name"), QStringLiteral("Tint")},
-                                          {QStringLiteral("version"), QStringLiteral("1.0.0")}},
-                              out, &error),
-             qPrintable(error));
+    const auto written = writeUserPackage(src, QStringLiteral("effects"),
+                                          QJsonObject{{QStringLiteral("id"), QStringLiteral("user.tint")},
+                                                      {QStringLiteral("name"), QStringLiteral("Tint")},
+                                                      {QStringLiteral("version"), QStringLiteral("1.0.0")}},
+                                          out);
+    QVERIFY2(written.has_value(), why(written).constData());
     QVERIFY(!QFile::exists(out + QStringLiteral(".partial")));
 
-    const auto manifest = readManifest(out, &error, Container::User);
-    QVERIFY2(manifest.has_value(), qPrintable(error));
+    const auto manifest = readManifest(out, Container::User);
+    QVERIFY2(manifest.has_value(), why(manifest).constData());
     QCOMPARE(manifest->id, QStringLiteral("user.tint"));
     QCOMPARE(manifest->files.size(), 2);
 
     const QString dest = m_tmp.filePath(QStringLiteral("authored-install"));
-    QVERIFY2(install(out, dest, {}, nullptr, &error, Container::User), qPrintable(error));
+    const auto installedPackage = install(out, dest, {}, nullptr, Container::User);
+    QVERIFY2(installedPackage.has_value(), why(installedPackage).constData());
     QFile installed(dest + QStringLiteral("/effects/tint/sub/main.frag"));
     QVERIFY(installed.open(QIODevice::ReadOnly));
     QCOMPARE(installed.readAll(), frag);
@@ -263,72 +268,75 @@ void TestAddonPackage::writesUserAnimationPackageThatInstalls()
     writeText(src + QStringLiteral("/main.frag"), "void main() {}\n");
 
     const QString out = m_tmp.filePath(QStringLiteral("slide.driftfx"));
-    QString error;
-    QVERIFY2(writeUserPackage(src, QStringLiteral("animations"),
-                              QJsonObject{{QStringLiteral("id"), QStringLiteral("user.slide")},
-                                          {QStringLiteral("name"), QStringLiteral("Slide")},
-                                          {QStringLiteral("version"), QStringLiteral("1.0.0")}},
-                              out, &error),
-             qPrintable(error));
-    const auto manifest = readManifest(out, &error, Container::User);
-    QVERIFY2(manifest.has_value(), qPrintable(error));
+    const auto written = writeUserPackage(src, QStringLiteral("animations"),
+                                          QJsonObject{{QStringLiteral("id"), QStringLiteral("user.slide")},
+                                                      {QStringLiteral("name"), QStringLiteral("Slide")},
+                                                      {QStringLiteral("version"), QStringLiteral("1.0.0")}},
+                                          out);
+    QVERIFY2(written.has_value(), why(written).constData());
+    const auto manifest = readManifest(out, Container::User);
+    QVERIFY2(manifest.has_value(), why(manifest).constData());
     QCOMPARE(manifest->provides.size(), 1);
     QCOMPARE(manifest->provides.first().kind, QStringLiteral("animations"));
 
     const QString dest = m_tmp.filePath(QStringLiteral("authored-anim-install"));
-    QVERIFY2(install(out, dest, {}, nullptr, &error, Container::User), qPrintable(error));
+    const auto installed = install(out, dest, {}, nullptr, Container::User);
+    QVERIFY2(installed.has_value(), why(installed).constData());
     QVERIFY(QFile::exists(dest + QStringLiteral("/animations/slide/animation.json")));
 }
 
 void TestAddonPackage::classifiesSignatures()
 {
-    QString error;
-    QCOMPARE(checkSignature(m_fixture, &error), SignatureCheck::Official);
+    const auto official = checkSignature(m_fixture);
+    QVERIFY2(official.has_value(), why(official).constData());
+    QCOMPARE(*official, SignatureCheck::Official);
 
     const QString sig = corruptedCopy(QStringLiteral("classify-sig.driftpkg"), -8);
-    QCOMPARE(checkSignature(sig, &error), SignatureCheck::Unverified);
+    const auto unverified = checkSignature(sig);
+    QVERIFY2(unverified.has_value(), why(unverified).constData());
+    QCOMPARE(*unverified, SignatureCheck::Unverified);
 
     const QString payload = corruptedCopy(QStringLiteral("classify-payload.driftpkg"), -160);
-    QCOMPARE(checkSignature(payload, &error), SignatureCheck::Corrupt);
-    QVERIFY(!error.isEmpty());
+    const auto corrupt = checkSignature(payload);
+    QVERIFY(!corrupt);
+    QVERIFY(!corrupt.error().isEmpty());
 }
 
 void TestAddonPackage::installsUnverifiedWhenAllowed()
 {
     const QString sig = corruptedCopy(QStringLiteral("allowed-sig.driftpkg"), -8);
     const QString dest = m_tmp.filePath(QStringLiteral("allowed-sig"));
-    QString error;
-    QVERIFY2(install(sig, dest, {}, nullptr, &error, Container::Signed, false), qPrintable(error));
+    const auto unverified = install(sig, dest, {}, nullptr, Container::Signed, false);
+    QVERIFY2(unverified.has_value(), why(unverified).constData());
     QVERIFY(QFile::exists(dest + QStringLiteral("/fonts/testfamily/family.json")));
 
     // Lifting the signature requirement must not lift the content checks.
     const QString payload = corruptedCopy(QStringLiteral("allowed-payload.driftpkg"), -160);
-    QVERIFY(!install(payload, m_tmp.filePath(QStringLiteral("allowed-payload")), {}, nullptr, &error,
+    QVERIFY(!install(payload, m_tmp.filePath(QStringLiteral("allowed-payload")), {}, nullptr,
                      Container::Signed, false));
 }
 
 void TestAddonPackage::parsesFolderManifest()
 {
-    QString error;
     const auto info = parseFolderManifest(
-        R"({"schema":1,"id":"my.fonts","version":"1.0.0","provides":[{"kind":"fonts","root":"fonts"}]})", &error);
-    QVERIFY2(info.has_value(), qPrintable(error));
+        R"({"schema":1,"id":"my.fonts","version":"1.0.0","provides":[{"kind":"fonts","root":"fonts"}]})");
+    QVERIFY2(info.has_value(), why(info).constData());
     QCOMPARE(info->id, QStringLiteral("my.fonts"));
     QVERIFY(info->files.isEmpty());
     QVERIFY(!hasNativeCode(*info));
 
     QVERIFY(!parseFolderManifest(
-        R"({"schema":1,"id":"../escape","version":"1.0.0","provides":[{"kind":"fonts","root":"fonts"}]})", &error));
+        R"({"schema":1,"id":"../escape","version":"1.0.0","provides":[{"kind":"fonts","root":"fonts"}]})"));
     QVERIFY(!parseFolderManifest(
-        R"({"schema":1,"id":"a/b","version":"1.0.0","provides":[{"kind":"fonts","root":"fonts"}]})", &error));
+        R"({"schema":1,"id":"a/b","version":"1.0.0","provides":[{"kind":"fonts","root":"fonts"}]})"));
 }
 
 void TestAddonPackage::installsAndVerifies()
 {
     const QString dest = m_tmp.filePath(QStringLiteral("install"));
     PackageInfo info;
-    QString error;
-    QVERIFY2(install(m_fixture, dest, {}, &info, &error), qPrintable(error));
+    const auto installed = install(m_fixture, dest, {}, &info);
+    QVERIFY2(installed.has_value(), why(installed).constData());
 
     QCOMPARE(info.id, QStringLiteral("test.fixture"));
     QVERIFY(QFile::exists(dest + QStringLiteral("/fonts/testfamily/family.json")));
@@ -343,7 +351,8 @@ void TestAddonPackage::installsAndVerifies()
     family.close();
 
     // Installing again over an existing directory must succeed, not trip over the leftovers.
-    QVERIFY2(install(m_fixture, dest, {}, &info, &error), qPrintable(error));
+    const auto reinstalled = install(m_fixture, dest, {}, &info);
+    QVERIFY2(reinstalled.has_value(), why(reinstalled).constData());
 }
 
 void TestAddonPackage::rejectsTamperedPayload()
@@ -353,9 +362,9 @@ void TestAddonPackage::rejectsTamperedPayload()
     const QString path = corruptedCopy(QStringLiteral("payload.driftpkg"), -160);
     QVERIFY(!path.isEmpty());
 
-    QString error;
-    QVERIFY(!install(path, m_tmp.filePath(QStringLiteral("bad-payload")), {}, nullptr, &error));
-    QVERIFY(!error.isEmpty());
+    const auto result = install(path, m_tmp.filePath(QStringLiteral("bad-payload")), {}, nullptr);
+    QVERIFY(!result);
+    QVERIFY(!result.error().isEmpty());
 }
 
 void TestAddonPackage::rejectsTamperedSignature()
@@ -363,9 +372,9 @@ void TestAddonPackage::rejectsTamperedSignature()
     const QString path = corruptedCopy(QStringLiteral("sig.driftpkg"), -8);
     QVERIFY(!path.isEmpty());
 
-    QString error;
-    QVERIFY(!install(path, m_tmp.filePath(QStringLiteral("bad-sig")), {}, nullptr, &error));
-    QVERIFY2(error.contains(QStringLiteral("signature")), qPrintable(error));
+    const auto result = install(path, m_tmp.filePath(QStringLiteral("bad-sig")), {}, nullptr);
+    QVERIFY(!result);
+    QVERIFY2(result.error().contains(QStringLiteral("signature")), qPrintable(result.error()));
 }
 
 void TestAddonPackage::rejectsTruncatedFile()
@@ -377,9 +386,9 @@ void TestAddonPackage::rejectsTruncatedFile()
     QVERIFY(file.resize(file.size() - 40));
     file.close();
 
-    QString error;
-    QVERIFY(!install(path, m_tmp.filePath(QStringLiteral("truncated")), {}, nullptr, &error));
-    QVERIFY(!error.isEmpty());
+    const auto result = install(path, m_tmp.filePath(QStringLiteral("truncated")), {}, nullptr);
+    QVERIFY(!result);
+    QVERIFY(!result.error().isEmpty());
 }
 
 void TestAddonPackage::rejectsBadMagic()
@@ -387,9 +396,9 @@ void TestAddonPackage::rejectsBadMagic()
     const QString path = corruptedCopy(QStringLiteral("magic.driftpkg"), 2);
     QVERIFY(!path.isEmpty());
 
-    QString error;
-    QVERIFY(!readManifest(path, &error).has_value());
-    QVERIFY2(error.contains(QStringLiteral("magic")), qPrintable(error));
+    const auto result = readManifest(path);
+    QVERIFY(!result.has_value());
+    QVERIFY2(result.error().contains(QStringLiteral("magic")), qPrintable(result.error()));
 }
 
 void TestAddonPackage::leavesNoStagingBehindOnFailure()
@@ -398,8 +407,7 @@ void TestAddonPackage::leavesNoStagingBehindOnFailure()
     QVERIFY(!path.isEmpty());
     const QString dest = m_tmp.filePath(QStringLiteral("staging-dest"));
 
-    QString error;
-    QVERIFY(!install(path, dest, {}, nullptr, &error));
+    QVERIFY(!install(path, dest, {}, nullptr));
     QVERIFY(!QDir(dest).exists());
     QVERIFY(!QDir(dest + QStringLiteral(".partial")).exists());
 }
@@ -407,9 +415,9 @@ void TestAddonPackage::leavesNoStagingBehindOnFailure()
 void TestAddonPackage::reportsCancellation()
 {
     const QString dest = m_tmp.filePath(QStringLiteral("cancelled"));
-    QString error;
-    QVERIFY(!install(m_fixture, dest, [](qint64, qint64) { return false; }, nullptr, &error));
-    QCOMPARE(error, QStringLiteral("cancelled"));
+    const auto result = install(m_fixture, dest, [](qint64, qint64) { return false; }, nullptr);
+    QVERIFY(!result);
+    QCOMPARE(result.error(), QStringLiteral("cancelled"));
     QVERIFY(!QDir(dest).exists());
     QVERIFY(!QDir(dest + QStringLiteral(".partial")).exists());
 }
@@ -427,9 +435,10 @@ void TestAddonPackage::installedAddonOutranksBundledContent()
     QDir(installDir).removeRecursively();
 
     PackageInfo info;
-    QString error;
-    QVERIFY2(install(m_fixture, installDir, {}, &info, &error), qPrintable(error));
-    QVERIFY2(recordInstalledAddon(info, &error), qPrintable(error));
+    const auto installed = install(m_fixture, installDir, {}, &info);
+    QVERIFY2(installed.has_value(), why(installed).constData());
+    const auto recorded = recordInstalledAddon(info);
+    QVERIFY2(recorded.has_value(), why(recorded).constData());
     reloadAddonRegistry();
 
     const QStringList roots = PackageSearchPaths::defaultSearchPaths(
@@ -445,7 +454,8 @@ void TestAddonPackage::installedAddonOutranksBundledContent()
              qPrintable(QStringLiteral("addon must outrank bundled: %1")
                             .arg(roots.join(QStringLiteral(" | ")))));
 
-    QVERIFY2(forgetInstalledAddon(QStringLiteral("test.fixture"), &error), qPrintable(error));
+    const auto forgotten = forgetInstalledAddon(QStringLiteral("test.fixture"));
+    QVERIFY2(forgotten.has_value(), why(forgotten).constData());
     QDir(installDir).removeRecursively();
     reloadAddonRegistry();
 }
@@ -518,8 +528,8 @@ void TestAddonPackage::parsesNewParamTypeDefaults()
         {"identifier":"sound","type":"audio"}
     ])").array();
     QList<drift::EffectParamSpec> specs;
-    QString error;
-    QVERIFY2(GpuPackageParse::parseParameters(params, &specs, true, &error, dir), qPrintable(error));
+    const auto parsed = GpuPackageParse::parseParameters(params, &specs, true, dir);
+    QVERIFY2(parsed.has_value(), why(parsed).constData());
     QCOMPARE(specs.size(), 8);
 
     QMap<QString, QVariant> values;
@@ -556,44 +566,45 @@ void TestAddonPackage::parsesNewParamTypeDefaults()
     QCOMPARE(values.value(QStringLiteral("sound")).toString(), QString());
 
     QList<drift::EffectParamSpec> bad;
-    QVERIFY(!GpuPackageParse::parseParameters(
+    const auto missingImage = GpuPackageParse::parseParameters(
         QJsonDocument::fromJson(R"([{"identifier":"pic","type":"image","defaultValue":"nope.png"}])").array(),
-        &bad, true, &error, dir));
-    QVERIFY2(error.contains(QLatin1String("nope.png")), qPrintable(error));
-    QVERIFY(!GpuPackageParse::parseParameters(
+        &bad, true, dir);
+    QVERIFY(!missingImage);
+    QVERIFY2(missingImage.error().contains(QLatin1String("nope.png")), qPrintable(missingImage.error()));
+    const auto badShape = GpuPackageParse::parseParameters(
         QJsonDocument::fromJson(R"([{"identifier":"box","type":"region","shape":"hexagon","defaultValue":[0,0,1,1]}])")
             .array(),
-        &bad, true, &error, dir));
-    QVERIFY2(error.contains(QLatin1String("hexagon")), qPrintable(error));
+        &bad, true, dir);
+    QVERIFY(!badShape);
+    QVERIFY2(badShape.error().contains(QLatin1String("hexagon")), qPrintable(badShape.error()));
 }
 
 void TestAddonPackage::refusesAudioScalarCollision()
 {
     QList<drift::EffectParamSpec> specs;
-    QString error;
-    QVERIFY(!GpuPackageParse::parseParameters(
+    const auto collision = GpuPackageParse::parseParameters(
         QJsonDocument::fromJson(R"([
             {"identifier":"beat","type":"audio"},
             {"identifier":"beat_level","type":"float"}
         ])").array(),
-        &specs, true, &error));
-    QVERIFY2(error.contains(QLatin1String("beat_level")), qPrintable(error));
+        &specs, true);
+    QVERIFY(!collision);
+    QVERIFY2(collision.error().contains(QLatin1String("beat_level")), qPrintable(collision.error()));
 
     specs.clear();
-    QVERIFY2(GpuPackageParse::parseParameters(
-                 QJsonDocument::fromJson(R"([{"identifier":"beat","type":"audio"}])").array(),
-                 &specs, true, &error),
-             qPrintable(error));
+    const auto accepted = GpuPackageParse::parseParameters(
+        QJsonDocument::fromJson(R"([{"identifier":"beat","type":"audio"}])").array(), &specs, true);
+    QVERIFY2(accepted.has_value(), why(accepted).constData());
 }
 
 void TestAddonPackage::refusesReservedSamplerName()
 {
     QList<drift::EffectParamSpec> specs;
-    QString error;
-    QVERIFY(!GpuPackageParse::parseParameters(
+    const auto result = GpuPackageParse::parseParameters(
         QJsonDocument::fromJson(R"([{"identifier":"u_audioBeat","type":"track"}])").array(),
-        &specs, true, &error));
-    QVERIFY2(error.contains(QLatin1String("reserved")), qPrintable(error));
+        &specs, true);
+    QVERIFY(!result);
+    QVERIFY2(result.error().contains(QLatin1String("reserved")), qPrintable(result.error()));
 }
 
 QTEST_MAIN(TestAddonPackage)

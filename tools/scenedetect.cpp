@@ -120,12 +120,11 @@ int main(int argc, char *argv[])
         }
     }
 
-    QString error;
     // Progress goes to stderr so it never pollutes --csv on stdout, and only when that is a
     // terminal — redirected, the carriage returns would pile up into one unreadable line.
     const bool showProgress = !csv && drift_isatty(drift_fileno(stderr));
     int lastPercent = -1;
-    const drift::SceneAnalysis analysis = fromCache ? cached : drift::detectScenes(
+    const auto detected = fromCache ? Expected<drift::SceneAnalysis>(cached) : drift::detectScenes(
         request,
         [&](double fraction, const QString &) {
             const int percent = int(fraction * 100);
@@ -134,8 +133,9 @@ int main(int argc, char *argv[])
                 err << "\rscanning " << percent << "%" << Qt::flush;
             }
             return true;
-        },
-        &error);
+        });
+    const drift::SceneAnalysis analysis = detected ? *detected : drift::SceneAnalysis{};
+    const QString error = detected ? QString() : detected.error();
     const qint64 elapsedMs = timer.elapsed();
 
     if (showProgress)

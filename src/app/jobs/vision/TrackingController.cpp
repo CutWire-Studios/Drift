@@ -11,6 +11,7 @@
 #include "engine/decode/readers/ClipReaderPool.h"
 #include "engine/render3d/editor/ClipGizmo.h"
 #include "core/base/CameraEuler.h"
+#include "core/base/Expected.h"
 #include "engine/render3d/scene/SceneCamera3d.h"
 #include "engine/tracking/MotionTracking.h"
 
@@ -89,11 +90,6 @@ constexpr float kRefreshConfidence = 0.9f;
 constexpr double kScalarTolerancePx = 0.5;
 constexpr double kRotationToleranceDeg = 0.05;
 constexpr double kMaxStabilizeZoom = 4.0;
-
-QVariantMap pointMap(double x, double y)
-{
-    return {{QStringLiteral("x"), x}, {QStringLiteral("y"), y}};
-}
 
 Homography fromTransform(const QTransform &t)
 {
@@ -478,9 +474,9 @@ QVector<QPointF> resampled(const QPolygonF &polygon, int count)
 }
 
 // The mask's outline in clip-frame pixels, as vertices the tracker can move. A freeform keeps its
-// handles; every other shape comes out as a polygon of corners. Empty with `error` set when the
-// shape has no such outline.
-QVector<drift::ShapeVertex> restVertices(const drift::Mask &rest, QSizeF px, QString *error)
+// handles; every other shape comes out as a polygon of corners. Fails when the shape has no such
+// outline.
+[[nodiscard]] Expected<QVector<drift::ShapeVertex>> restVertices(const drift::Mask &rest, QSizeF px)
 {
     const QPointF centre(rest.x * px.width(), rest.y * px.height());
     QTransform spin;
@@ -499,11 +495,8 @@ QVector<drift::ShapeVertex> restVertices(const drift::Mask &rest, QSizeF px, QSt
             scaled.out = QPointF(v.out.x() * px.width(), v.out.y() * px.height());
             vertices.append(scaled);
         }
-        if (vertices.size() < 3) {
-            if (error)
-                *error = TrackingController::tr("This mask shape cannot follow a perspective or planar track");
-            return {};
-        }
+        if (vertices.size() < 3)
+            return std::unexpected(TrackingController::tr("This mask shape cannot follow a perspective or planar track"));
         return vertices;
     }
     case drift::MaskShape::Rectangle: {
@@ -551,9 +544,9 @@ QVector<drift::ShapeVertex> restVertices(const drift::Mask &rest, QSizeF px, QSt
     case drift::MaskShape::None:
         break;
     }
-    if (out.size() < 3 && error)
-        *error = TrackingController::tr("This mask shape cannot follow a perspective or planar track");
-    return out.size() < 3 ? QVector<drift::ShapeVertex>() : drift::cornerVertices(out);
+    if (out.size() < 3)
+        return std::unexpected(TrackingController::tr("This mask shape cannot follow a perspective or planar track"));
+    return drift::cornerVertices(out);
 }
 
 QVector<drift::ShapeVertex> normalizedVertices(const QVector<drift::ShapeVertex> &pixels, QSizeF space)
@@ -1330,16 +1323,6 @@ bool isMaskTargetOwner(const drift::Project &project, int trackIndex, const Clip
            && !project.tracks().at(trackIndex).isAdjustmentLane();
 }
 
-QVector<QPointF> parseRegion(const QVariantList &list)
-{
-    QVector<QPointF> out;
-    for (const QVariant &entry : list) {
-        const QVariantMap map = entry.toMap();
-        out.append(QPointF(map.value(QStringLiteral("x")).toDouble(), map.value(QStringLiteral("y")).toDouble()));
-    }
-    return out;
-}
-
 // Drops non-key samples beyond the playhead in timeline order. The reference sample stays.
 // Returns whether anything was removed.
 bool eraseSamples(const drift::Project &project, const Clip &host, MotionTracker &tracker, TimeUs playheadUs,
@@ -1705,14 +1688,14 @@ bool TrackingController::editTracker(int trackIndex, int clipIndex, const QStrin
     return true;
 }
 
-QVariantList TrackingController::trackers(int trackIndex, int clipIndex) const
+QList<drift::TrackerInfo> TrackingController::trackers(int trackIndex, int clipIndex) const
 {
-    QVariantList out;
+    QList<drift::TrackerInfo> out;
     const Clip *host = hostView(trackIndex, clipIndex);
     if (!host)
         return out;
     for (const MotionTracker &tracker : host->motionTrackers) {
-        QVariantList targets;
+        QList<drift::TrackerTargetView> targets;
         for (const drift::TrackerTarget &target : tracker.targets) {
             int t = -1;
             int c = -1;
@@ -1724,32 +1707,29 @@ QVariantList TrackingController::trackers(int trackIndex, int clipIndex) const
                 if (name.isEmpty() && clip.type == drift::ClipType::Adjustment)
                     name = drift::maskShapeToString(clip.mask.shape);
             }
-            targets.append(QVariantMap{{QStringLiteral("clipId"), target.clipId},
-                                       {QStringLiteral("mode"), drift::trackerTargetModeToString(target.mode)},
-                                       {QStringLiteral("center"), target.centerOnTrack},
-                                       {QStringLiteral("via"), target.via == drift::TrackerTarget::Via::Camera
-                                                                   ? QStringLiteral("camera")
-                                                                   : QStringLiteral("clip")},
-                                       {QStringLiteral("zoom"), target.zoom},
-                                       {QStringLiteral("name"), name}});
+            targets.append({.clipId = target.clipId,
+                            .mode = drift::trackerTargetModeToString(target.mode),
+                            .center = target.centerOnTrack,
+                            .via = target.via == drift::TrackerTarget::Via::Camera ? QStringLiteral("camera")
+                                                                                   : QStringLiteral("clip"),
+                            .zoom = target.zoom,
+                            .name = name});
         }
 
         TimeUs lo = 0;
         TimeUs hi = -1;
         trackedSpan(*host, tracker, &lo, &hi);
 
-        out.append(QVariantMap{
-            {QStringLiteral("id"), tracker.id},
-            {QStringLiteral("name"), tracker.name},
-            {QStringLiteral("kind"), drift::motionTrackerKindToString(tracker.kind)},
-            {QStringLiteral("solve"), drift::motionTrackerSolveToString(tracker.solve)},
-            {QStringLiteral("minConfidence"), tracker.minConfidence},
-            {QStringLiteral("pointCount"), tracker.points.size()},
-            {QStringLiteral("referenceSeconds"), drift::usToSeconds(referenceTimelineUs(*host, tracker))},
-            {QStringLiteral("targets"), targets},
-            {QStringLiteral("sampleRange"),
-             lo > hi ? QVariantList{} : QVariantList{drift::usToSeconds(lo), drift::usToSeconds(hi)}},
-        });
+        out.append({.id = tracker.id,
+                    .name = tracker.name,
+                    .kind = drift::motionTrackerKindToString(tracker.kind),
+                    .solve = drift::motionTrackerSolveToString(tracker.solve),
+                    .minConfidence = tracker.minConfidence,
+                    .pointCount = int(tracker.points.size()),
+                    .referenceSeconds = drift::usToSeconds(referenceTimelineUs(*host, tracker)),
+                    .targets = targets,
+                    .sampleRange = lo > hi ? QList<double>{}
+                                           : QList<double>{drift::usToSeconds(lo), drift::usToSeconds(hi)}});
     }
     return out;
 }
@@ -1825,11 +1805,11 @@ TrackingController::FrameView TrackingController::frameView(const QString &clipI
     return locateClip(clipId, &t, &c) ? frameView(t, c, id, timelineSeconds) : FrameView{};
 }
 
-QVariantList TrackingController::trackers(const QString &clipId) const
+QList<drift::TrackerInfo> TrackingController::trackers(const QString &clipId) const
 {
     int t = -1;
     int c = -1;
-    return locateClip(clipId, &t, &c) ? trackers(t, c) : QVariantList{};
+    return locateClip(clipId, &t, &c) ? trackers(t, c) : QList<drift::TrackerInfo>{};
 }
 
 QString TrackingController::addPointTracker(const QString &clipId, double x, double y)
@@ -1839,7 +1819,7 @@ QString TrackingController::addPointTracker(const QString &clipId, double x, dou
     return locateClip(clipId, &t, &c) ? addPointTracker(t, c, x, y) : QString{};
 }
 
-QString TrackingController::addPlanarTracker(const QString &clipId, const QVariantList &region)
+QString TrackingController::addPlanarTracker(const QString &clipId, const QList<QPointF> &region)
 {
     int t = -1;
     int c = -1;
@@ -2175,7 +2155,7 @@ void TrackingController::correctFromMask(const QString &maskClipId)
         m_app->setLastMessage(error, QStringLiteral("warning"));
 }
 
-QVariantMap TrackingController::videoUnder(const QString &followerClipId) const
+drift::TrackerClipRef TrackingController::videoUnder(const QString &followerClipId) const
 {
     const drift::Project &project = m_app->m_project;
     int ft = -1;
@@ -2189,10 +2169,7 @@ QVariantMap TrackingController::videoUnder(const QString &followerClipId) const
         for (int c = 0; c < track.clips.size(); ++c) {
             const Clip &clip = track.clips.at(c);
             if (clip.type == drift::ClipType::Video && !clip.path.isEmpty() && clip.containsTime(m_app->m_playheadUs)) {
-                return QVariantMap{{QStringLiteral("clipId"), clip.id},
-                                   {QStringLiteral("track"), t},
-                                   {QStringLiteral("clip"), c},
-                                   {QStringLiteral("name"), clip.name}};
+                return {.clipId = clip.id, .track = t, .clip = c, .name = clip.name};
             }
         }
     }
@@ -2282,20 +2259,18 @@ QString TrackingController::addMaskForTracker(const QString &clipId, const QStri
     return maskId;
 }
 
-QVariantMap TrackingController::clipRefById(const QString &clipId) const
+drift::TrackerClipRef TrackingController::clipRefById(const QString &clipId) const
 {
     int t = -1;
     int c = -1;
     if (!locateClip(clipId, &t, &c))
         return {};
-    return QVariantMap{{QStringLiteral("track"), t},
-                       {QStringLiteral("clip"), c},
-                       {QStringLiteral("name"), m_app->m_project.tracks().at(t).clips.at(c).name}};
+    return {.clipId = clipId, .track = t, .clip = c, .name = m_app->m_project.tracks().at(t).clips.at(c).name};
 }
 
-QVariantList TrackingController::trackersDriving(const QString &clipId) const
+QList<drift::TrackerDriver> TrackingController::trackersDriving(const QString &clipId) const
 {
-    QVariantList out;
+    QList<drift::TrackerDriver> out;
     if (clipId.isEmpty())
         return out;
     for (const drift::Track &track : std::as_const(m_app->m_project).tracks()) {
@@ -2304,11 +2279,11 @@ QVariantList TrackingController::trackersDriving(const QString &clipId) const
                 for (const drift::TrackerTarget &target : tracker.targets) {
                     if (target.clipId != clipId)
                         continue;
-                    out.append(QVariantMap{{QStringLiteral("trackerId"), tracker.id},
-                                           {QStringLiteral("trackerName"), tracker.name},
-                                           {QStringLiteral("hostClipId"), host.id},
-                                           {QStringLiteral("hostName"), host.name},
-                                           {QStringLiteral("mode"), drift::trackerTargetModeToString(target.mode)}});
+                    out.append({.trackerId = tracker.id,
+                                .trackerName = tracker.name,
+                                .hostClipId = host.id,
+                                .hostName = host.name,
+                                .mode = drift::trackerTargetModeToString(target.mode)});
                 }
             }
         }
@@ -2355,41 +2330,6 @@ bool TrackingController::locateClip(const QString &clipId, int *trackIndex, int 
     return !clipId.isEmpty() && findClipById(m_app->m_project, clipId, trackIndex, clipIndex);
 }
 
-QVariantMap TrackingController::trackerFrame(int trackIndex, int clipIndex, const QString &id,
-                                             double timelineSeconds) const
-{
-    const Clip *host = hostView(trackIndex, clipIndex);
-    if (!host || !trackerById(*host, id))
-        return {};
-    const FrameView view = frameView(trackIndex, clipIndex, id, timelineSeconds);
-    QVariantList points;
-    for (const FramePoint &p : view.points) {
-        points.append(QVariantMap{
-            {QStringLiteral("x"), p.x},
-            {QStringLiteral("y"), p.y},
-            {QStringLiteral("confidence"), p.confidence},
-            {QStringLiteral("userKey"), p.userKey},
-            {QStringLiteral("patternW"), p.patternW},
-            {QStringLiteral("patternH"), p.patternH},
-            {QStringLiteral("searchW"), p.searchW},
-            {QStringLiteral("searchH"), p.searchH},
-            {QStringLiteral("has"), p.has},
-            {QStringLiteral("ghost"), p.ghost},
-        });
-    }
-    QVariantList trails;
-    for (const QVector<QPointF> &trail : view.trails) {
-        QVariantList list;
-        for (const QPointF &p : trail)
-            list.append(pointMap(p.x(), p.y()));
-        trails.append(list);
-    }
-    QVariantList region;
-    for (const QPointF &p : view.region)
-        region.append(pointMap(p.x(), p.y()));
-    return {{QStringLiteral("points"), points}, {QStringLiteral("region"), region}, {QStringLiteral("trail"), trails}};
-}
-
 QVector<double> TrackingController::confidenceBuckets(int trackIndex, int clipIndex, const QString &id,
                                                       int buckets) const
 {
@@ -2419,14 +2359,6 @@ QVector<double> TrackingController::confidenceBuckets(const QString &clipId, con
     int t = -1;
     int c = -1;
     return locateClip(clipId, &t, &c) ? confidenceBuckets(t, c, id, buckets) : QVector<double>{};
-}
-
-QVariantList TrackingController::confidenceStrip(int trackIndex, int clipIndex, const QString &id, int buckets) const
-{
-    QVariantList out;
-    for (const double v : confidenceBuckets(trackIndex, clipIndex, id, buckets))
-        out.append(v);
-    return out;
 }
 
 MotionTracker TrackingController::buildPointTracker(Clip &host, double x, double y) const
@@ -2464,11 +2396,10 @@ QString TrackingController::addPointTracker(int trackIndex, int clipIndex, doubl
     return id;
 }
 
-QString TrackingController::addPlanarTracker(int trackIndex, int clipIndex, const QVariantList &region)
+QString TrackingController::addPlanarTracker(int trackIndex, int clipIndex, const QList<QPointF> &region)
 {
     const Clip *view = hostView(trackIndex, clipIndex);
-    const QVector<QPointF> outline = parseRegion(region);
-    if (m_busy || !view || view->type != drift::ClipType::Video || view->path.isEmpty() || outline.size() < 4)
+    if (m_busy || !view || view->type != drift::ClipType::Video || view->path.isEmpty() || region.size() < 4)
         return {};
     const drift::Project before = m_app->m_project;
     Clip *host = hostAt(trackIndex, clipIndex);
@@ -2480,7 +2411,7 @@ QString TrackingController::addPlanarTracker(int trackIndex, int clipIndex, cons
     tracker.kind = MotionTracker::Kind::Planar;
     tracker.solve = MotionTracker::Solve::Perspective;
     tracker.referenceUs = host->timelineToSourceUs(playhead);
-    tracker.planarRegion = outline;
+    tracker.planarRegion = region;
     tracker.homographies.insert(tracker.referenceUs, drift::tracking::identityHomography());
     const QString id = tracker.id;
     host->motionTrackers.append(tracker);
@@ -2606,17 +2537,16 @@ void TrackingController::previewSetTrackerPoint(int trackIndex, int clipIndex, c
     emit samplesUpdated(id);
 }
 
-void TrackingController::setTrackerRegion(int trackIndex, int clipIndex, const QString &id, const QVariantList &region)
+void TrackingController::setTrackerRegion(int trackIndex, int clipIndex, const QString &id, const QList<QPointF> &region)
 {
-    const QVector<QPointF> outline = parseRegion(region);
-    if (outline.size() < 4)
+    if (region.size() < 4)
         return;
     editTracker(trackIndex, clipIndex, id, tr("Change tracking outline"), [&](Clip &host, MotionTracker &tracker) {
         if (tracker.kind != MotionTracker::Kind::Planar)
             return false;
         const TimeUs playhead = qBound(host.timelineStart, m_app->m_playheadUs, host.timelineEnd() - 1);
         tracker.referenceUs = host.timelineToSourceUs(playhead);
-        tracker.planarRegion = outline;
+        tracker.planarRegion = region;
         tracker.homographies.clear();
         tracker.homographies.insert(tracker.referenceUs, drift::tracking::identityHomography());
         return true;
@@ -2624,7 +2554,7 @@ void TrackingController::setTrackerRegion(int trackIndex, int clipIndex, const Q
 }
 
 void TrackingController::correctPlanarCorners(int trackIndex, int clipIndex, const QString &id,
-                                              const QVariantList &region)
+                                              const QList<QPointF> &region)
 {
     const Clip *view = hostView(trackIndex, clipIndex);
     const MotionTracker *tracker = view ? trackerById(*view, id) : nullptr;
@@ -2638,11 +2568,10 @@ void TrackingController::correctPlanarCorners(int trackIndex, int clipIndex, con
         return;
     }
 
-    // Stored homographies act on normalized coordinates (see trackerFrame), so the fit does too.
-    const QVector<QPointF> outline = parseRegion(region);
+    // Stored homographies act on normalized coordinates (see frameView), so the fit does too.
     Homography h;
-    if (outline.size() != tracker->planarRegion.size()
-        || !drift::tracking::fitHomography(tracker->planarRegion, outline, &h)) {
+    if (region.size() != tracker->planarRegion.size()
+        || !drift::tracking::fitHomography(tracker->planarRegion, region, &h)) {
         return;
     }
     editTracker(trackIndex, clipIndex, id, tr("Correct planar track"), [&](Clip &, MotionTracker &planar) {
@@ -2915,29 +2844,27 @@ void TrackingController::cancel()
         m_cancel.storeRelaxed(1);
 }
 
-QVariantList TrackingController::targetCandidates(int trackIndex, int clipIndex) const
+QList<drift::TrackerCandidate> TrackingController::targetCandidates(int trackIndex, int clipIndex) const
 {
-    QVariantList out;
+    QList<drift::TrackerCandidate> out;
     const Clip *host = hostView(trackIndex, clipIndex);
     if (!host)
         return out;
     const drift::Project &project = m_app->m_project;
     for (const drift::ClipRef &ref : drift::linkedMaskAdjustments(project, trackIndex, clipIndex)) {
         const Clip &mask = project.tracks().at(ref.trackIndex).clips.at(ref.clipIndex);
-        out.append(QVariantMap{
-            {QStringLiteral("clipId"), mask.id},
-            {QStringLiteral("name"), mask.mask.name.isEmpty() ? drift::maskShapeToString(mask.mask.shape) : mask.mask.name},
-            {QStringLiteral("kind"), QStringLiteral("mask")},
-        });
+        out.append({.clipId = mask.id,
+                    .name = mask.mask.name.isEmpty() ? drift::maskShapeToString(mask.mask.shape) : mask.mask.name,
+                    .kind = QStringLiteral("mask")});
     }
     for (int t = 0; t < project.tracks().size(); ++t) {
         for (const Clip &clip : project.tracks().at(t).clips) {
             if (clip.type == drift::ClipType::Adjustment && clip.adjustmentKind == drift::AdjustmentKind::VideoEffects
                 && isMaskTargetOwner(project, t, clip) && clip.timelineStart < host->timelineEnd()
                 && clip.timelineEnd() > host->timelineStart) {
-                out.append(QVariantMap{{QStringLiteral("clipId"), clip.id},
-                                       {QStringLiteral("name"), tr("%1 (adjustment)").arg(clip.name)},
-                                       {QStringLiteral("kind"), QStringLiteral("mask")}});
+                out.append({.clipId = clip.id,
+                            .name = tr("%1 (adjustment)").arg(clip.name),
+                            .kind = QStringLiteral("mask")});
             }
             if (t == trackIndex)
                 continue;
@@ -2946,9 +2873,7 @@ QVariantList TrackingController::targetCandidates(int trackIndex, int clipIndex)
                 continue;
             if (clip.timelineStart >= host->timelineEnd() || clip.timelineEnd() <= host->timelineStart)
                 continue;
-            out.append(QVariantMap{{QStringLiteral("clipId"), clip.id},
-                                   {QStringLiteral("name"), clip.name},
-                                   {QStringLiteral("kind"), QStringLiteral("clip")}});
+            out.append({.clipId = clip.id, .name = clip.name, .kind = QStringLiteral("clip")});
         }
     }
     return out;
@@ -3489,13 +3414,13 @@ QString TrackingController::applyTargets(const QString &clipId, const QString &t
                 continue;
             }
 
-            QString error;
-            const QVector<drift::ShapeVertex> vertices = restVertices(rest, space, &error);
-            if (vertices.isEmpty()) {
+            const auto restShape = restVertices(rest, space);
+            if (!restShape) {
                 if (firstError.isEmpty())
-                    firstError = error;
+                    firstError = restShape.error();
                 continue;
             }
+            const QVector<drift::ShapeVertex> &vertices = *restShape;
             if (mask.shape != drift::MaskShape::Freeform) {
                 mask.shape = drift::MaskShape::Freeform;
                 mask.vertices = normalizedVertices(vertices, space);

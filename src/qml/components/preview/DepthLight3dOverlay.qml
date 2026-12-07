@@ -20,7 +20,7 @@ Item {
     // holding the grab.
     property bool interacting: false
 
-    property var lights: []
+    property list<depthLight3dView> lights
     property string lightSignature: ""
 
     function refreshOverlay() {
@@ -81,9 +81,9 @@ Item {
         delegate: Item {
             id: handle
             required property int index
-            required property var modelData
+            required property depthLight3dView modelData
             // Values from the latest refresh; modelData only fixes which light this is.
-            readonly property var values: root.lights[index] || modelData
+            readonly property depthLight3dView values: index < root.lights.length ? root.lights[index] : modelData
             readonly property string prefix: modelData.prefix
 
             // Where the grips sit while dragged, in overlay px, so they follow the pointer without

@@ -218,8 +218,10 @@ RvmMatter::Impl::Loaded *RvmMatter::Impl::ensureLoaded(const QString &requested)
         return nullptr;
     }
 
-    if (!drift::ort::ensureLoaded(&error))
+    if (const auto rt = drift::ort::ensureLoaded(); !rt) {
+        error = rt.error();
         return nullptr;
+    }
 
     // RVM stays on the plain CPU provider unless an execution provider was asked for by name.
     //
@@ -259,7 +261,10 @@ RvmMatter::Impl::Loaded *RvmMatter::Impl::ensureLoaded(const QString &requested)
     if (useEp) {
         // sharedArena stays false: RVM is one small session, and the env-wide CUDA allocator
         // exists for SAM2's 449 MiB attention matrix spread across five sessions.
-        built = drift::ort::buildSessions(ortEnv, "rvm", false, &loadError, build);
+        if (const auto result = drift::ort::buildSessions(ortEnv, "rvm", false, build); !result) {
+            loadError = result.error();
+            built = false;
+        }
     } else {
         try {
             Ort::SessionOptions opts;

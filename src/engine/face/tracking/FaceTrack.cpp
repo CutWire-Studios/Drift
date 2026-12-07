@@ -698,7 +698,7 @@ QString faceSwapSourcePath(const QString &photoPath)
     return QDir(dir).filePath(QStringLiteral("photo-%1.json").arg(QString::fromLatin1(digest)));
 }
 
-bool writeFaceTrack(const QString &path, const FaceTrack &track, QString *errorOut)
+Expected<> writeFaceTrack(const QString &path, const FaceTrack &track)
 {
     QJsonObject root;
     root[QStringLiteral("version")] = kFormatVersion;
@@ -719,9 +719,7 @@ bool writeFaceTrack(const QString &path, const FaceTrack &track, QString *errorO
     const QString partPath = path + QStringLiteral(".part");
     QFile f(partPath);
     if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-        if (errorOut)
-            *errorOut = QStringLiteral("Could not write %1").arg(partPath);
-        return false;
+        return std::unexpected(QStringLiteral("Could not write %1").arg(partPath));
     }
     f.write(QJsonDocument(root).toJson(QJsonDocument::Compact));
     f.close();
@@ -729,28 +727,22 @@ bool writeFaceTrack(const QString &path, const FaceTrack &track, QString *errorO
     QFile::remove(path);
     if (!QFile::rename(partPath, path)) {
         QFile::remove(partPath);
-        if (errorOut)
-            *errorOut = QStringLiteral("Could not finalize %1").arg(path);
-        return false;
+        return std::unexpected(QStringLiteral("Could not finalize %1").arg(path));
     }
-    return true;
+    return {};
 }
 
-bool readFaceTrack(const QString &path, FaceTrack *out, QString *errorOut)
+Expected<> readFaceTrack(const QString &path, FaceTrack *out)
 {
     QFile f(path);
     if (!f.open(QIODevice::ReadOnly)) {
-        if (errorOut)
-            *errorOut = QStringLiteral("Could not read %1").arg(path);
-        return false;
+        return std::unexpected(QStringLiteral("Could not read %1").arg(path));
     }
 
     QJsonParseError parseError{};
     const QJsonDocument doc = QJsonDocument::fromJson(f.readAll(), &parseError);
     if (parseError.error != QJsonParseError::NoError || !doc.isObject()) {
-        if (errorOut)
-            *errorOut = QStringLiteral("Face track %1 is not valid JSON").arg(path);
-        return false;
+        return std::unexpected(QStringLiteral("Face track %1 is not valid JSON").arg(path));
     }
 
     // Reject the future, accept the past. A v1 sidecar has no contours, so makeup effects see
@@ -759,9 +751,7 @@ bool readFaceTrack(const QString &path, FaceTrack *out, QString *errorOut)
     const QJsonObject root = doc.object();
     const int version = root.value(QStringLiteral("version")).toInt();
     if (version < 1 || version > kFormatVersion) {
-        if (errorOut)
-            *errorOut = QStringLiteral("Face track %1 has an unsupported format version").arg(path);
-        return false;
+        return std::unexpected(QStringLiteral("Face track %1 has an unsupported format version").arg(path));
     }
 
     out->fps = root.value(QStringLiteral("fps")).toInt();
@@ -777,9 +767,7 @@ bool readFaceTrack(const QString &path, FaceTrack *out, QString *errorOut)
         for (const QJsonValue &faceValue : faces) {
             FaceAnchors a;
             if (!readFace(faceValue, &a)) {
-                if (errorOut)
-                    *errorOut = QStringLiteral("Face track %1 has a malformed entry").arg(path);
-                return false;
+                return std::unexpected(QStringLiteral("Face track %1 has a malformed entry").arg(path));
             }
             frame.faces.append(a);
         }
@@ -787,11 +775,9 @@ bool readFaceTrack(const QString &path, FaceTrack *out, QString *errorOut)
     }
 
     if (out->fps <= 0) {
-        if (errorOut)
-            *errorOut = QStringLiteral("Face track %1 has no frame rate").arg(path);
-        return false;
+        return std::unexpected(QStringLiteral("Face track %1 has no frame rate").arg(path));
     }
-    return true;
+    return {};
 }
 
 std::shared_ptr<const FaceTrack> loadFaceTrackCached(const QString &path)
@@ -809,8 +795,7 @@ std::shared_ptr<const FaceTrack> loadFaceTrackCached(const QString &path)
         return it->track;
 
     auto track = std::make_shared<FaceTrack>();
-    QString error;
-    if (!readFaceTrack(path, track.get(), &error)) {
+    if (!readFaceTrack(path, track.get())) {
         // Cache the failure too: a broken sidecar must not mean a disk read on every composited
         // frame for the rest of the session.
         g_cache.insert(path, CacheEntry{info.lastModified(), info.size(), nullptr});

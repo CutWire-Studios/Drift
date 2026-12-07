@@ -157,32 +157,34 @@ struct PipelineHooks
 
 // Runs the passes in order, weighting the shared 0..1 by how long each tends to take. Blocking;
 // temp files are gone on every way out.
-bool runPipeline(drift::MediaEditSpec spec, drift::TimeUs rangeIn, drift::TimeUs rangeOut, bool toEnd,
-                 bool stabilize, bool denoise, bool streamCopy, const QStringList &models,
-                 const PipelineHooks &hooks, QString *error)
+[[nodiscard]] Expected<> runPipeline(drift::MediaEditSpec spec, drift::TimeUs rangeIn, drift::TimeUs rangeOut, bool toEnd,
+                       bool stabilize, bool denoise, bool streamCopy, const QStringList &models,
+                       const PipelineHooks &hooks)
 {
     if (streamCopy) {
         drift::TimeUs actualIn = 0;
-        return drift::remuxRange(spec.inputPath, spec.outputPath, rangeIn, toEnd ? -1 : rangeOut,
-                                 &actualIn, error, [&](double fraction) {
-                                     hooks.progress(fraction, QObject::tr("Copying streams…"));
-                                     return !hooks.cancelled();
-                                 });
+        if (const auto copied = drift::remuxRange(spec.inputPath, spec.outputPath, rangeIn, toEnd ? -1 : rangeOut,
+                                                  &actualIn, [&](double fraction) {
+                                                      hooks.progress(fraction, QObject::tr("Copying streams…"));
+                                                      return !hooks.cancelled();
+                                                  });
+            !copied)
+            return std::unexpected(copied.error());
+        return {};
     }
 
     QList<std::shared_ptr<drift::Restorer>> chain;
     if (!models.isEmpty()) {
         hooks.progress(0.0, QObject::tr("Loading the models…"));
-        if (!drift::Restorer::loadChain(models, &chain, nullptr, error))
-            return false;
+        if (const auto loaded = drift::Restorer::loadChain(models, &chain, nullptr); !loaded)
+            return std::unexpected(loaded.error());
     }
 
     QString trf;
     if (stabilize) {
         trf = StabilizeController::analysisPath(spec.inputPath, rangeIn, rangeOut);
         if (trf.isEmpty()) {
-            *error = QObject::tr("Could not create stabilization cache directory");
-            return false;
+            return std::unexpected(QObject::tr("Could not create stabilization cache directory"));
         }
     }
     const bool analyse = stabilize && !QFile::exists(trf);
@@ -204,15 +206,16 @@ bool runPipeline(drift::MediaEditSpec spec, drift::TimeUs rangeIn, drift::TimeUs
     if (analyse) {
         const QString part = trf + QStringLiteral(".part");
         QFile::remove(part);
-        const bool ok = drift::analyzeVideo(
+        const auto analysed = drift::analyzeVideo(
             spec.inputPath, rangeIn, rangeOut, StabilizeController::detectFilter(),
-            {{"vidstabdetect", "result", part}}, error,
+            {{"vidstabdetect", "result", part}},
             stage(analyseWeight, QObject::tr("Analysing camera motion…")));
-        if (!ok || !QFile::exists(part)) {
+        if (!analysed || !QFile::exists(part)) {
             QFile::remove(part);
-            if (error->isEmpty())
-                *error = QObject::tr("Stabilization analysis failed");
-            return false;
+            QString error = analysed ? QString() : analysed.error();
+            if (error.isEmpty())
+                error = QObject::tr("Stabilization analysis failed");
+            return std::unexpected(error);
         }
         QFile::remove(trf);
         QFile::rename(part, trf);
@@ -230,21 +233,28 @@ bool runPipeline(drift::MediaEditSpec spec, drift::TimeUs rangeIn, drift::TimeUs
     if (denoise) {
         denoised = QDir::temp().filePath(
             QStringLiteral("drift-sourcelab-%1.flac").arg(QUuid::createUuid().toString(QUuid::WithoutBraces)));
-        if (!drift::denoiseAudioRange(spec.inputPath, rangeIn, rangeOut, denoised, error,
-                                      stage(denoiseWeight, QObject::tr("Reducing noise…"))))
-            return false;
+        if (const auto result = drift::denoiseAudioRange(
+                spec.inputPath, rangeIn, rangeOut, denoised,
+                stage(denoiseWeight, QObject::tr("Reducing noise…")));
+            !result)
+            return std::unexpected(result.error());
         spec.audioSourcePath = denoised;
     }
 
     if (!chain.isEmpty()) {
-        spec.frameHook = [&](QImage &frame, QString *frameError) {
-            return drift::Restorer::processChain(
-                chain, frame, [&](double) { return !hooks.cancelled(); }, frameError);
+        spec.frameHook = [&](QImage &frame) -> Expected<> {
+            const auto processed = drift::Restorer::processChain(
+                chain, frame, [&](double) { return !hooks.cancelled(); });
+            if (!processed)
+                return std::unexpected(processed.error());
+            return {};
         };
     }
-    return drift::editMedia(spec, error,
-                            stage(encodeWeight, models.isEmpty() ? QObject::tr("Rendering…")
-                                                                 : QObject::tr("Enhancing…")));
+    if (const auto edited = drift::editMedia(spec, stage(encodeWeight, models.isEmpty() ? QObject::tr("Rendering…")
+                                                                                       : QObject::tr("Enhancing…")));
+        !edited)
+        return std::unexpected(edited.error());
+    return {};
 }
 
 PipelineHooks hooksFor(JobContext &ctx)
@@ -393,26 +403,12 @@ void SourceLabController::refresh()
         it = m_app->m_project.asset(it.key()) ? std::next(it) : m_recipes.erase(it);
     }
 
-    QVariantList ranges;
-    QVariantList markers;
+    m_ranges.clear();
+    m_markers.clear();
     if (const drift::MediaAsset *asset = current()) {
-        for (const drift::SourceRange &range : asset->ranges) {
-            ranges.append(QVariantMap{{QStringLiteral("id"), range.id},
-                                      {QStringLiteral("in"), drift::usToSeconds(range.inUs)},
-                                      {QStringLiteral("out"), drift::usToSeconds(range.outUs)},
-                                      {QStringLiteral("rating"), range.rating},
-                                      {QStringLiteral("name"), range.name},
-                                      {QStringLiteral("note"), range.note}});
-        }
-        for (const drift::SourceMarker &marker : asset->markers) {
-            markers.append(QVariantMap{{QStringLiteral("id"), marker.id},
-                                       {QStringLiteral("time"), drift::usToSeconds(marker.timeUs)},
-                                       {QStringLiteral("name"), marker.name},
-                                       {QStringLiteral("note"), marker.note}});
-        }
+        m_ranges = asset->ranges;
+        m_markers = asset->markers;
     }
-    m_ranges = ranges;
-    m_markers = markers;
     emit assetChanged();
     emit rangesChanged();
     emit markersChanged();
@@ -511,23 +507,18 @@ bool SourceLabController::removeRange(const QString &id)
     });
 }
 
-bool SourceLabController::replaceRanges(const QVariantList &ranges)
+bool SourceLabController::replaceRanges(const QList<drift::SourceRange> &ranges)
 {
     return edit(tr("Replace ranges"), [&](drift::MediaAsset &asset) {
         QList<drift::SourceRange> next;
-        for (const QVariant &entry : ranges) {
-            const QVariantMap map = entry.toMap();
-            drift::SourceRange range;
-            if (!clampSpan(map.value(QStringLiteral("in")).toDouble(),
-                           map.value(QStringLiteral("out")).toDouble(), asset.durationUs,
-                           &range.inUs, &range.outUs))
+        for (drift::SourceRange range : ranges) {
+            range.inUs = qBound<drift::TimeUs>(0, range.inUs, asset.durationUs);
+            range.outUs = qBound<drift::TimeUs>(0, range.outUs, asset.durationUs);
+            if (range.outUs <= range.inUs)
                 continue;
-            range.id = map.value(QStringLiteral("id")).toString();
             if (range.id.isEmpty())
                 range.id = newId();
-            range.rating = qBound(-1, map.value(QStringLiteral("rating")).toInt(), 1);
-            range.name = map.value(QStringLiteral("name")).toString();
-            range.note = map.value(QStringLiteral("note")).toString();
+            range.rating = qBound(-1, range.rating, 1);
             next.append(range);
         }
         sortRanges(next);
@@ -668,24 +659,26 @@ QStringList SourceLabController::makeSubclips(const QStringList &rangeIds)
     return created;
 }
 
-QVariantMap SourceLabController::recipe() const
+SourceLabRecipe SourceLabController::recipe() const
 {
     const auto it = m_recipes.constFind(m_assetId);
     if (it == m_recipes.constEnd())
         return {};
     const SourceRecipe &r = it.value();
-    return {{QStringLiteral("trimIn"), drift::usToSeconds(r.trimInUs)},
-            {QStringLiteral("trimOut"), r.trimOutUs < 0 ? -1.0 : drift::usToSeconds(r.trimOutUs)},
-            {QStringLiteral("crop"), r.crop},
-            {QStringLiteral("aspect"), r.aspect},
-            {QStringLiteral("speed"), r.speed},
-            {QStringLiteral("keepPitch"), r.keepPitch},
-            {QStringLiteral("gainDb"), r.gainDb},
-            {QStringLiteral("normalizeLufs"), r.normalizeLufs},
-            {QStringLiteral("denoise"), r.denoise},
-            {QStringLiteral("stabilize"), r.stabilize},
-            {QStringLiteral("decompressModel"), r.decompressModel},
-            {QStringLiteral("upscaleModel"), r.upscaleModel}};
+    SourceLabRecipe out;
+    out.trimIn = drift::usToSeconds(r.trimInUs);
+    out.trimOut = r.trimOutUs < 0 ? -1.0 : drift::usToSeconds(r.trimOutUs);
+    out.crop = r.crop;
+    out.aspect = r.aspect;
+    out.speed = r.speed;
+    out.keepPitch = r.keepPitch;
+    out.gainDb = r.gainDb;
+    out.normalizeLufs = r.normalizeLufs;
+    out.denoise = r.denoise;
+    out.stabilize = r.stabilize;
+    out.decompressModel = r.decompressModel;
+    out.upscaleModel = r.upscaleModel;
+    return out;
 }
 
 bool SourceLabController::recipeIsPureTrimCrop() const
@@ -877,22 +870,20 @@ void SourceLabController::cancel()
         m_app->m_jobs->cancel(m_jobId);
 }
 
-bool SourceLabController::buildPipeline(const QString &mode, const QVariantMap &exportOptions,
-                                        Pipeline *out, QString *error) const
+Expected<> SourceLabController::buildPipeline(const QString &mode,
+                                              const SourceLabExportOptions &exportOptions,
+                                              Pipeline *out) const
 {
     const drift::MediaAsset *asset = current();
     if (!asset) {
-        *error = tr("Open a source first");
-        return false;
+        return std::unexpected(tr("Open a source first"));
     }
     const bool video = asset->kind == drift::MediaKind::Video;
     if (!video && asset->kind != drift::MediaKind::Audio) {
-        *error = tr("Only video and audio can be processed");
-        return false;
+        return std::unexpected(tr("Only video and audio can be processed"));
     }
     if (!QFileInfo(asset->path).isFile()) {
-        *error = tr("Could not open the media file");
-        return false;
+        return std::unexpected(tr("Could not open the media file"));
     }
     const SourceRecipe r = m_recipes.value(m_assetId);
 
@@ -900,8 +891,7 @@ bool SourceLabController::buildPipeline(const QString &mode, const QVariantMap &
     drift::TimeUs inUs = 0;
     drift::TimeUs outUs = 0;
     if (!keptRange(*asset, r.trimInUs, r.trimOutUs, &inUs, &outUs, &p.toEnd)) {
-        *error = tr("The trim leaves nothing to keep");
-        return false;
+        return std::unexpected(tr("The trim leaves nothing to keep"));
     }
     p.speed = r.speed;
     drift::MediaEditSpec &spec = p.spec;
@@ -914,10 +904,9 @@ bool SourceLabController::buildPipeline(const QString &mode, const QVariantMap &
 
     const bool fullCrop = r.crop == QRectF(0, 0, 1, 1);
     const bool exporting = mode == QLatin1String("export");
-    if (exporting && exportOptions.value(QStringLiteral("streamCopy")).toBool()) {
+    if (exporting && exportOptions.streamCopy) {
         if (!recipeIsPureTrimCrop() || !fullCrop) {
-            *error = tr("Only a plain trim can be copied without re-encoding");
-            return false;
+            return std::unexpected(tr("Only a plain trim can be copied without re-encoding"));
         }
         p.streamCopy = true;
         p.steps << tr("Trim by copying the streams (no re-encode)");
@@ -939,12 +928,10 @@ bool SourceLabController::buildPipeline(const QString &mode, const QVariantMap &
         p.stabilize = video && r.stabilize;
         p.denoise = r.denoise && hasAudio();
         if (p.stabilize && !stabilizeAvailable()) {
-            *error = tr("This build of Drift has no video stabilization support");
-            return false;
+            return std::unexpected(tr("This build of Drift has no video stabilization support"));
         }
         if (p.denoise && !denoiseAvailable()) {
-            *error = tr("The noise-removal model is not installed");
-            return false;
+            return std::unexpected(tr("The noise-removal model is not installed"));
         }
         if (video) {
             for (const QString &model : {r.decompressModel, r.upscaleModel}) {
@@ -975,12 +962,12 @@ bool SourceLabController::buildPipeline(const QString &mode, const QVariantMap &
 
     if (exporting) {
         drift::MediaOutputOptions &output = spec.output;
-        output.container = exportOptions.value(QStringLiteral("container")).toString();
-        output.videoCodec = exportOptions.value(QStringLiteral("videoCodec")).toString();
-        output.crf = exportOptions.value(QStringLiteral("crf"), -1).toInt();
-        output.maxHeight = exportOptions.value(QStringLiteral("maxHeight"), 0).toInt();
-        output.audioBitrateKbps = exportOptions.value(QStringLiteral("audioBitrateKbps"), 0).toInt();
-        output.wavBitDepth = exportOptions.value(QStringLiteral("wavBitDepth"), 16).toInt();
+        output.container = exportOptions.container;
+        output.videoCodec = exportOptions.videoCodec;
+        output.crf = exportOptions.crf;
+        output.maxHeight = exportOptions.maxHeight;
+        output.audioBitrateKbps = exportOptions.audioBitrateKbps;
+        output.wavBitDepth = exportOptions.wavBitDepth;
     }
 
     if (!p.models.isEmpty()) {
@@ -999,23 +986,19 @@ bool SourceLabController::buildPipeline(const QString &mode, const QVariantMap &
             const double megapixels = width * r.crop.width() * height * r.crop.height() / 1e6;
             const double fps = asset->fps > 0.0 ? asset->fps : m_app->m_project.fps();
             const double frames = drift::usToSeconds(p.rangeOut - p.rangeIn) / r.speed * fps;
-            const double factor =
-                m_app->m_restore->speed().value(QStringLiteral("factor"), 1.0).toDouble();
+            const double factor = m_app->m_restore->speed().factor;
             p.enhanceSeconds = secondsPerMegapixel * factor * megapixels * frames;
         }
     }
     *out = p;
-    return true;
+    return {};
 }
 
-QVariantMap SourceLabController::plan(const QString &mode, const QVariantMap &exportOptions) const
+SourceLabPlan SourceLabController::plan(const QString &mode,
+                                        const SourceLabExportOptions &exportOptions) const
 {
     const drift::MediaAsset *asset = current();
-    QVariantMap result{{QStringLiteral("encode"), false},
-                       {QStringLiteral("streamCopy"), false},
-                       {QStringLiteral("snappedIn"), 0.0},
-                       {QStringLiteral("steps"), QStringList()},
-                       {QStringLiteral("outputDuration"), 0.0}};
+    SourceLabPlan result;
     if (!asset)
         return result;
     const SourceRecipe r = m_recipes.value(m_assetId);
@@ -1023,32 +1006,29 @@ QVariantMap SourceLabController::plan(const QString &mode, const QVariantMap &ex
     drift::TimeUs outUs = 0;
     bool toEnd = false;
     keptRange(*asset, r.trimInUs, r.trimOutUs, &inUs, &outUs, &toEnd);
-    result.insert(QStringLiteral("snappedIn"), drift::usToSeconds(inUs));
-    result.insert(QStringLiteral("outputDuration"),
-                  drift::usToSeconds(outUs - inUs) / (r.speed > 0.0 ? r.speed : 1.0));
+    result.snappedIn = drift::usToSeconds(inUs);
+    result.outputDuration = drift::usToSeconds(outUs - inUs) / (r.speed > 0.0 ? r.speed : 1.0);
 
     if (mode != QLatin1String("export") && recipeIsPureTrimCrop()) {
-        result.insert(QStringLiteral("steps"),
-                      QStringList{mode == QLatin1String("copy")
-                                      ? tr("Add a sub-clip with the trim and crop (no re-encode)")
-                                      : tr("Set the trim and crop on the source (no re-encode)")});
+        result.steps = QStringList{mode == QLatin1String("copy")
+                                       ? tr("Add a sub-clip with the trim and crop (no re-encode)")
+                                       : tr("Set the trim and crop on the source (no re-encode)")};
         return result;
     }
 
     Pipeline p;
-    QString error;
-    if (!buildPipeline(mode, exportOptions, &p, &error)) {
-        result.insert(QStringLiteral("error"), error);
+    if (const auto built = buildPipeline(mode, exportOptions, &p); !built) {
+        result.error = built.error();
         return result;
     }
-    result.insert(QStringLiteral("encode"), !p.streamCopy);
-    result.insert(QStringLiteral("streamCopy"), p.streamCopy);
-    result.insert(QStringLiteral("steps"), p.steps);
-    result.insert(QStringLiteral("enhanceSeconds"), p.enhanceSeconds);
+    result.encode = !p.streamCopy;
+    result.streamCopy = p.streamCopy;
+    result.steps = p.steps;
+    result.enhanceSeconds = p.enhanceSeconds;
     if (p.streamCopy) {
         const drift::TimeUs snapped = drift::keyframeAtOrBefore(asset->path, p.rangeIn);
-        result.insert(QStringLiteral("snappedIn"), drift::usToSeconds(snapped));
-        result.insert(QStringLiteral("outputDuration"), drift::usToSeconds(p.rangeOut - snapped));
+        result.snappedIn = drift::usToSeconds(snapped);
+        result.outputDuration = drift::usToSeconds(p.rangeOut - snapped);
     }
     return result;
 }
@@ -1112,7 +1092,7 @@ bool SourceLabController::applyWithoutEncode(const QString &mode)
     return true;
 }
 
-QString SourceLabController::apply(const QString &mode, const QVariantMap &exportOptions)
+QString SourceLabController::apply(const QString &mode, const SourceLabExportOptions &exportOptions)
 {
     setLastError({});
     const bool exporting = mode == QLatin1String("export");
@@ -1139,13 +1119,12 @@ QString SourceLabController::apply(const QString &mode, const QVariantMap &expor
     }
 
     Pipeline p;
-    QString error;
-    if (!buildPipeline(mode, exportOptions, &p, &error)) {
-        setLastError(error);
+    if (const auto built = buildPipeline(mode, exportOptions, &p); !built) {
+        setLastError(built.error());
         return {};
     }
     if (exporting) {
-        QString path = exportOptions.value(QStringLiteral("path")).toString();
+        QString path = exportOptions.path;
         if (path.startsWith(QLatin1String("file:")))
             path = QUrl(path).toLocalFile();
         if (path.isEmpty()) {
@@ -1170,13 +1149,12 @@ QString SourceLabController::apply(const QString &mode, const QVariantMap &expor
     m_jobId = m_app->m_jobs->start(
         QStringLiteral("sourceLab.process"), assetId, JobRegistry::Lane::Model,
         [p, exporting, info](JobContext &ctx) {
-            QString error;
-            const bool ok = runPipeline(p.spec, p.rangeIn, p.rangeOut, p.toEnd, p.stabilize, p.denoise,
-                                        p.streamCopy, p.models, hooksFor(ctx), &error);
+            const auto result = runPipeline(p.spec, p.rangeIn, p.rangeOut, p.toEnd, p.stabilize, p.denoise,
+                                            p.streamCopy, p.models, hooksFor(ctx));
             if (ctx.cancelled())
                 return;
-            if (!ok)
-                return ctx.fail(QStringLiteral("render_error"), error);
+            if (!result)
+                return ctx.fail(QStringLiteral("render_error"), result.error());
             if (!exporting) {
                 *info = MediaProbe::probe(p.spec.outputPath);
                 if (!info->ok)
@@ -1322,9 +1300,8 @@ QString SourceLabController::renderPreviewSegment(double centerSeconds, double l
     if (!std::isfinite(centerSeconds) || !std::isfinite(lengthSeconds))
         return {};
     Pipeline p;
-    QString error;
-    if (!buildPipeline(QStringLiteral("preview"), {}, &p, &error)) {
-        setLastError(error);
+    if (const auto built = buildPipeline(QStringLiteral("preview"), {}, &p); !built) {
+        setLastError(built.error());
         return {};
     }
     // Upscaling a clip just to compare it is the enhance panel's single-frame preview instead.
@@ -1371,13 +1348,12 @@ QString SourceLabController::renderPreviewSegment(double centerSeconds, double l
     m_previewJobId = m_app->m_jobs->start(
         QStringLiteral("sourceLab.preview"), m_assetId, JobRegistry::Lane::Model,
         [p](JobContext &ctx) {
-            QString error;
-            const bool ok = runPipeline(p.spec, p.rangeIn, p.rangeOut, p.toEnd, p.stabilize, p.denoise,
-                                        false, {}, hooksFor(ctx), &error);
+            const auto result = runPipeline(p.spec, p.rangeIn, p.rangeOut, p.toEnd, p.stabilize, p.denoise,
+                                            false, {}, hooksFor(ctx));
             if (ctx.cancelled())
                 return;
-            if (!ok)
-                return ctx.fail(QStringLiteral("render_error"), error);
+            if (!result)
+                return ctx.fail(QStringLiteral("render_error"), result.error());
             ctx.succeed({{QStringLiteral("path"), p.spec.outputPath}});
         },
         [self, serial, key, output = p.spec.outputPath, start](const QJsonObject &job) {
@@ -1408,7 +1384,7 @@ QString SourceLabController::renderPreviewSegment(double centerSeconds, double l
 
 // --- auto-split -------------------------------------------------------------------------------
 
-void SourceLabController::autoSplit(const QVariantMap &options)
+void SourceLabController::autoSplit(const SourceLabAutoSplitOptions &options)
 {
     setLastError({});
     if (m_busy) {
@@ -1435,8 +1411,7 @@ void SourceLabController::autoSplit(const QVariantMap &options)
     QPointer<SourceLabController> self(this);
     m_app->m_sceneDetect->detectSource(
         asset->path, drift::rotationCorrectionOf(*asset), inUs, outUs,
-        options.value(QStringLiteral("minSceneSeconds"), 0.0).toDouble(),
-        options.value(QStringLiteral("threshold"), 0.0).toDouble(), m_splitCancel,
+        options.minSceneSeconds, options.threshold, m_splitCancel,
         [self](double fraction, const QString &status) {
             if (!self || !self->m_busy)
                 return;
@@ -1456,12 +1431,14 @@ void SourceLabController::autoSplit(const QVariantMap &options)
             }
             if (self->m_assetId != assetId)
                 return;
-            QVariantList ranges;
+            QList<drift::SourceRange> ranges;
             int shot = 1;
             for (const drift::Scene &scene : analysis.scenes) {
-                ranges.append(QVariantMap{{QStringLiteral("in"), drift::usToSeconds(scene.sourceIn)},
-                                          {QStringLiteral("out"), drift::usToSeconds(scene.sourceOut)},
-                                          {QStringLiteral("name"), tr("Shot %1").arg(shot++)}});
+                drift::SourceRange range;
+                range.inUs = scene.sourceIn;
+                range.outUs = scene.sourceOut;
+                range.name = tr("Shot %1").arg(shot++);
+                ranges.append(range);
             }
             self->replaceRanges(ranges);
         });

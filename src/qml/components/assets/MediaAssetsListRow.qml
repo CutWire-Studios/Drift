@@ -187,7 +187,7 @@ Rectangle {
             onActiveChanged: {
                 if (active) {
                     EditorState.draggingAssetIndex = assetIndex
-                    PlatformDrag.start({ "text/plain": assetIndex.toString() },
+                    PlatformDrag.start([{ key: "text/plain", value: assetIndex.toString() }],
                                        Qt.point(root.width / 2, root.height / 2))
                 } else {
                     Qt.callLater(function() {

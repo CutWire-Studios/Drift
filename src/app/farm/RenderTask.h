@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/base/Expected.h"
+
 #include <QHash>
 #include <QJsonObject>
 #include <QString>
@@ -47,7 +49,7 @@ using ProgressFn = std::function<bool(double)>;
 TaskResult runTask(const RenderTask &task, const ProgressFn &progress);
 
 // Loads a project JSON or .drift bundle (embedded media is unpacked under the cache) into `out`.
-bool loadProjectDocument(const QString &path, drift::Project *out, QString *error);
+[[nodiscard]] Expected<> loadProjectDocument(const QString &path, drift::Project *out);
 
 // `path` with the extension the settings' container implies, if it has none.
 QString withContainerSuffix(const QVariantMap &settings, const QString &path);

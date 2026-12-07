@@ -3,7 +3,6 @@
 #include <QAudioDevice>
 #include <QCameraDevice>
 #include <QMediaDevices>
-#include <QVariantMap>
 
 namespace drift {
 
@@ -25,29 +24,33 @@ bool looksLikeLoopback(const QAudioDevice &device)
 
 } // namespace
 
-QVariantList CaptureDevices::cameras()
+QList<CameraDevice> CaptureDevices::cameras()
 {
-    QVariantList out;
+    QList<CameraDevice> out;
     const QCameraDevice fallback = QMediaDevices::defaultVideoInput();
     const QList<QCameraDevice> devices = QMediaDevices::videoInputs();
     for (const QCameraDevice &device : devices) {
-        out.append(QVariantMap{{QStringLiteral("id"), QString::fromUtf8(device.id())},
-                               {QStringLiteral("description"), device.description()},
-                               {QStringLiteral("isDefault"), device == fallback}});
+        out.append(CameraDevice{
+            .id = QString::fromUtf8(device.id()),
+            .description = device.description(),
+            .isDefault = device == fallback,
+        });
     }
     return out;
 }
 
-QVariantList CaptureDevices::audioInputs()
+QList<AudioInputDevice> CaptureDevices::audioInputs()
 {
-    QVariantList out;
+    QList<AudioInputDevice> out;
     const QAudioDevice fallback = QMediaDevices::defaultAudioInput();
     const QList<QAudioDevice> devices = QMediaDevices::audioInputs();
     for (const QAudioDevice &device : devices) {
-        out.append(QVariantMap{{QStringLiteral("id"), QString::fromUtf8(device.id())},
-                               {QStringLiteral("description"), device.description()},
-                               {QStringLiteral("isDefault"), device == fallback},
-                               {QStringLiteral("loopback"), looksLikeLoopback(device)}});
+        out.append(AudioInputDevice{
+            .id = QString::fromUtf8(device.id()),
+            .description = device.description(),
+            .isDefault = device == fallback,
+            .loopback = looksLikeLoopback(device),
+        });
     }
     return out;
 }

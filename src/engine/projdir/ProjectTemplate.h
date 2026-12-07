@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/base/Expected.h"
 #include "core/project/folder/ProjectFolder.h"
 
 #include <QJsonArray>
@@ -41,8 +42,9 @@ bool readTemplate(const QByteArray &templateJson, TemplateSpec *spec, QList<Prob
 
 // The rows of the template's data file, or of `dataOverride` (named `dataName`, so the suffix picks the
 // format) when that is not empty. No data file gives no rows.
-QJsonArray templateRows(const FolderContents &folder, const TemplateSpec &spec, const QByteArray &dataOverride = {},
-                        const QString &dataName = {}, QString *error = nullptr);
+[[nodiscard]] Expected<QJsonArray> templateRows(const FolderContents &folder, const TemplateSpec &spec,
+                                                const QByteArray &dataOverride = {},
+                                                const QString &dataName = {});
 
 // The parameter values for one render: defaults, then the row, then `overrides`, each coerced to its type.
 // Problems (a non-number in a number, a choice outside its options) are appended to `problems`.

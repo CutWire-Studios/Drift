@@ -179,14 +179,15 @@ void refitShapeBox(drift::Clip &clip, const QSizeF &canvas, drift::TimeUs relati
 
 } // namespace drift::appcontroller_detail
 
-QVariantList AppController::setShapeContours(int trackIndex, int clipIndex, const QVariantList &list, bool commit)
+QList<drift::ShapeContourView> AppController::setShapeContours(int trackIndex, int clipIndex,
+                                                               const QList<drift::ShapeContourView> &list, bool commit)
 {
     if (!isValidClipIndex(trackIndex, clipIndex))
         return {};
     const drift::Clip &probe = m_project.tracks().at(trackIndex).clips.at(clipIndex);
     if (probe.type != drift::ClipType::Shape || probe.shapeStyle.kind != drift::ShapeKind::Path)
         return {};
-    const QVector<drift::ShapeContour> contours = shapeContoursFromVariant(list);
+    const QVector<drift::ShapeContour> contours = drift::ShapeContourView::toShapes(list);
     if (contours.isEmpty())
         return shapeContoursAt(trackIndex, clipIndex);
 
@@ -204,7 +205,8 @@ QVariantList AppController::setShapeContours(int trackIndex, int clipIndex, cons
     else
         writePathKey(clip.shapeStyle, relative, drift::frameDurationUs(m_projectFile->projectFps()) / 2, contours);
     refitShapeBox(clip, QSizeF(m_project.width(), m_project.height()), relative);
-    const QVariantList stored = shapeContoursToVariant(clip.shapeStyle.resolvedAt(relative).contours);
+    const QList<drift::ShapeContourView> stored =
+        drift::ShapeContourView::fromShapes(clip.shapeStyle.resolvedAt(relative).contours);
 
     if (dragging) {
         emitPreviewEdit(trackIndex, clipIndex, {QStringLiteral("shape.contours")});
@@ -217,14 +219,14 @@ QVariantList AppController::setShapeContours(int trackIndex, int clipIndex, cons
     return stored;
 }
 
-QVariantList AppController::shapeContoursAt(int trackIndex, int clipIndex) const
+QList<drift::ShapeContourView> AppController::shapeContoursAt(int trackIndex, int clipIndex) const
 {
     if (!isValidClipIndex(trackIndex, clipIndex))
         return {};
     const drift::Clip &clip = m_project.tracks().at(trackIndex).clips.at(clipIndex);
     if (clip.type != drift::ClipType::Shape || clip.shapeStyle.kind != drift::ShapeKind::Path)
         return {};
-    return shapeContoursToVariant(clip.shapeStyle.resolvedAt(relativeTime(clip, m_playheadUs)).contours);
+    return drift::ShapeContourView::fromShapes(clip.shapeStyle.resolvedAt(relativeTime(clip, m_playheadUs)).contours);
 }
 
 void AppController::setShapePathKeyed(int trackIndex, int clipIndex, bool keyed)
@@ -315,9 +317,10 @@ void AppController::convertShapeToPath(int trackIndex, int clipIndex)
     finishEdit(tr("Shape is now editable"));
 }
 
-QVariantMap AppController::addPathShapeClip(const QVariantList &canvasContours, int trackIndex, double atSeconds)
+ClipRefView AppController::addPathShapeClip(const QList<drift::ShapeContourView> &canvasContours, int trackIndex,
+                                            double atSeconds)
 {
-    QVector<drift::ShapeContour> contours = shapeContoursFromVariant(canvasContours);
+    QVector<drift::ShapeContour> contours = drift::ShapeContourView::toShapes(canvasContours);
     QRectF bounds;
     if (!contoursBounds(contours, &bounds))
         return {};
@@ -328,7 +331,7 @@ QVariantMap AppController::addPathShapeClip(const QVariantList &canvasContours, 
                                               trackIndex, atSeconds, tr("Shape added"));
     if (ref.trackIndex < 0)
         return {};
-    return {{QStringLiteral("track"), ref.trackIndex}, {QStringLiteral("clip"), ref.clipIndex}};
+    return {ref.trackIndex, ref.clipIndex};
 }
 
 QString AppController::saveShapeToLibrary(int trackIndex, int clipIndex, const QString &name)
@@ -392,31 +395,29 @@ bool AppController::deleteUserShape(const QString &shapeId)
 
 QString AppController::importSvgToLibrary(const QString &path)
 {
-    QString error;
-    const QString id = drift::UserShapeStore::instance().addFromSvgFile(localPath(path), &error);
-    if (id.isEmpty()) {
-        setLastMessage(tr("Could not import the SVG: %1").arg(error), QStringLiteral("error"));
+    const auto id = drift::UserShapeStore::instance().addFromSvgFile(localPath(path));
+    if (!id) {
+        setLastMessage(tr("Could not import the SVG: %1").arg(id.error()), QStringLiteral("error"));
         return {};
     }
     emit userShapesChanged();
     setLastMessage(tr("Added to My shapes"), QStringLiteral("success"));
-    return id;
+    return *id;
 }
 
-QVariantMap AppController::importSvgAsShapeClip(const QString &path, int trackIndex, double atSeconds)
+ClipRefView AppController::importSvgAsShapeClip(const QString &path, int trackIndex, double atSeconds)
 {
     const QString file = localPath(path);
     QVector<drift::ShapeContour> contours;
     Qt::FillRule rule = Qt::WindingFill;
     double aspect = 1.0;
-    QString error;
-    if (!drift::importSvgShape(file, &contours, &rule, &aspect, &error)) {
-        setLastMessage(tr("Could not import the SVG: %1").arg(error), QStringLiteral("error"));
+    if (const auto imported = drift::importSvgShape(file, &contours, &rule, &aspect); !imported) {
+        setLastMessage(tr("Could not import the SVG: %1").arg(imported.error()), QStringLiteral("error"));
         return {};
     }
     const drift::ClipRef ref = placeShapeClip(drift::pathShapeStyle(contours, rule), QFileInfo(file).completeBaseName(), aspect,
                                               {}, trackIndex, atSeconds, tr("Shape added"));
     if (ref.trackIndex < 0)
         return {};
-    return {{QStringLiteral("track"), ref.trackIndex}, {QStringLiteral("clip"), ref.clipIndex}};
+    return {ref.trackIndex, ref.clipIndex};
 }

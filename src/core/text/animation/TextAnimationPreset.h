@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/base/Expected.h"
 #include "core/text/animation/TextAnimator.h"
 #include "core/text/animation/TextParamSpec.h"
 #include "core/project/sources/VectorSource.h"
@@ -41,8 +42,8 @@ struct TextAnimationPreset
     bool flag(const QString &name, bool fallback = false) const;
 
     QJsonObject toJson() const;
-    // Expands "commonParams" / "defaults" / the "stagger" selector shorthand. Empty on a malformed file.
-    static std::optional<TextAnimationPreset> fromJson(const QJsonObject &o, QString *error = nullptr);
+    // Expands "commonParams" / "defaults" / the "stagger" selector shorthand. Fails on a malformed file.
+    [[nodiscard]] static Expected<TextAnimationPreset> fromJson(const QJsonObject &o);
 };
 
 // The five params every In / Out preset carries so the slot controls always have something to

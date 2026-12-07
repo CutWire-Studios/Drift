@@ -1,5 +1,7 @@
 #include "engine/encode/writers/AudioFileWriter.h"
 
+#include "engine/media/FfmpegPtr.h"
+
 #include <QDir>
 #include <QFile>
 #include <QStandardPaths>
@@ -31,11 +33,11 @@ int16_t toS16(float sample)
 
 struct AudioFileWriter::Impl
 {
-    AVFormatContext *fmt = nullptr;
-    AVCodecContext *ctx = nullptr;
+    AvFormatOutputPtr fmt;
+    AvCodecContextPtr ctx;
     AVStream *stream = nullptr;
-    AVFrame *frame = nullptr;
-    AVPacket *pkt = nullptr;
+    AvFramePtr frame;
+    AvPacketPtr pkt;
 
     QString path;
     QString tmpPath;
@@ -48,41 +50,32 @@ struct AudioFileWriter::Impl
     // fixed one.
     std::vector<float> pending;
 
-    bool drainPackets(QString *errorOut);
-    bool encodeOneFrame(const float *interleaved, QString *errorOut);
+    Expected<> drainPackets();
+    Expected<> encodeOneFrame(const float *interleaved);
     void teardown();
 };
 
-bool AudioFileWriter::Impl::drainPackets(QString *errorOut)
+Expected<> AudioFileWriter::Impl::drainPackets()
 {
     for (;;) {
-        const int rc = avcodec_receive_packet(ctx, pkt);
+        const int rc = avcodec_receive_packet(ctx.get(), pkt.get());
         if (rc == AVERROR(EAGAIN) || rc == AVERROR_EOF)
-            return true;
-        if (rc < 0) {
-            if (errorOut)
-                *errorOut = QStringLiteral("Failed to read an encoded audio packet");
-            return false;
-        }
-        av_packet_rescale_ts(pkt, ctx->time_base, stream->time_base);
+            return {};
+        if (rc < 0)
+            return std::unexpected(QStringLiteral("Failed to read an encoded audio packet"));
+        av_packet_rescale_ts(pkt.get(), ctx->time_base, stream->time_base);
         pkt->stream_index = stream->index;
-        const int wrc = av_interleaved_write_frame(fmt, pkt);
-        av_packet_unref(pkt);
-        if (wrc < 0) {
-            if (errorOut)
-                *errorOut = QStringLiteral("Failed to write an audio packet");
-            return false;
-        }
+        const int wrc = av_interleaved_write_frame(fmt.get(), pkt.get());
+        av_packet_unref(pkt.get());
+        if (wrc < 0)
+            return std::unexpected(QStringLiteral("Failed to write an audio packet"));
     }
 }
 
-bool AudioFileWriter::Impl::encodeOneFrame(const float *interleaved, QString *errorOut)
+Expected<> AudioFileWriter::Impl::encodeOneFrame(const float *interleaved)
 {
-    if (av_frame_make_writable(frame) < 0) {
-        if (errorOut)
-            *errorOut = QStringLiteral("Audio frame not writable");
-        return false;
-    }
+    if (av_frame_make_writable(frame.get()) < 0)
+        return std::unexpected(QStringLiteral("Audio frame not writable"));
 
     auto *out = reinterpret_cast<int16_t *>(frame->data[0]);
     for (int i = 0; i < frameSize * channels; ++i)
@@ -91,28 +84,17 @@ bool AudioFileWriter::Impl::encodeOneFrame(const float *interleaved, QString *er
     frame->pts = nextPts;
     nextPts += frameSize;
 
-    if (avcodec_send_frame(ctx, frame) < 0) {
-        if (errorOut)
-            *errorOut = QStringLiteral("Audio encoder rejected a frame");
-        return false;
-    }
-    return drainPackets(errorOut);
+    if (avcodec_send_frame(ctx.get(), frame.get()) < 0)
+        return std::unexpected(QStringLiteral("Audio encoder rejected a frame"));
+    return drainPackets();
 }
 
 void AudioFileWriter::Impl::teardown()
 {
-    if (frame)
-        av_frame_free(&frame);
-    if (pkt)
-        av_packet_free(&pkt);
-    if (ctx)
-        avcodec_free_context(&ctx);
-    if (fmt) {
-        if (fmt->pb && !(fmt->oformat->flags & AVFMT_NOFILE))
-            avio_closep(&fmt->pb);
-        avformat_free_context(fmt);
-        fmt = nullptr;
-    }
+    frame.reset();
+    pkt.reset();
+    ctx.reset();
+    fmt.reset();
     stream = nullptr;
 }
 
@@ -123,13 +105,11 @@ AudioFileWriter::~AudioFileWriter()
     abort();
 }
 
-bool AudioFileWriter::open(const QString &path, int sampleRate, int channels, QString *errorOut)
+Expected<> AudioFileWriter::open(const QString &path, int sampleRate, int channels)
 {
     auto fail = [&](const QString &message) {
-        if (errorOut)
-            *errorOut = message;
         d->teardown();
-        return false;
+        return std::unexpected(message);
     };
 
     if (sampleRate <= 0 || channels <= 0)
@@ -148,7 +128,9 @@ bool AudioFileWriter::open(const QString &path, int sampleRate, int channels, QS
         QFile::remove(d->tmpPath);
 
     const QByteArray tmpUtf8 = d->tmpPath.toUtf8();
-    avformat_alloc_output_context2(&d->fmt, nullptr, "flac", tmpUtf8.constData());
+    AVFormatContext *rawFmt = nullptr;
+    avformat_alloc_output_context2(&rawFmt, nullptr, "flac", tmpUtf8.constData());
+    d->fmt.reset(rawFmt);
     if (!d->fmt)
         return fail(QStringLiteral("Could not create the audio container"));
 
@@ -156,11 +138,11 @@ bool AudioFileWriter::open(const QString &path, int sampleRate, int channels, QS
     if (!codec)
         return fail(QStringLiteral("FLAC encoder not available"));
 
-    d->stream = avformat_new_stream(d->fmt, nullptr);
+    d->stream = avformat_new_stream(d->fmt.get(), nullptr);
     if (!d->stream)
         return fail(QStringLiteral("Could not create the audio stream"));
 
-    d->ctx = avcodec_alloc_context3(codec);
+    d->ctx.reset(avcodec_alloc_context3(codec));
     if (!d->ctx)
         return fail(QStringLiteral("Could not allocate the audio encoder"));
 
@@ -171,10 +153,10 @@ bool AudioFileWriter::open(const QString &path, int sampleRate, int channels, QS
     if (d->fmt->oformat->flags & AVFMT_GLOBALHEADER)
         d->ctx->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
 
-    if (avcodec_open2(d->ctx, codec, nullptr) < 0)
+    if (avcodec_open2(d->ctx.get(), codec, nullptr) < 0)
         return fail(QStringLiteral("Could not open the FLAC encoder"));
 
-    avcodec_parameters_from_context(d->stream->codecpar, d->ctx);
+    avcodec_parameters_from_context(d->stream->codecpar, d->ctx.get());
     d->stream->time_base = d->ctx->time_base;
     d->frameSize = d->ctx->frame_size > 0 ? d->ctx->frame_size : 4608;
 
@@ -183,11 +165,11 @@ bool AudioFileWriter::open(const QString &path, int sampleRate, int channels, QS
             return fail(QStringLiteral("Could not open the audio file for writing"));
     }
 
-    if (avformat_write_header(d->fmt, nullptr) < 0)
+    if (avformat_write_header(d->fmt.get(), nullptr) < 0)
         return fail(QStringLiteral("Could not write the audio header"));
 
-    d->pkt = av_packet_alloc();
-    d->frame = av_frame_alloc();
+    d->pkt.reset(av_packet_alloc());
+    d->frame.reset(av_frame_alloc());
     if (!d->pkt || !d->frame)
         return fail(QStringLiteral("Could not allocate audio buffers"));
 
@@ -195,82 +177,67 @@ bool AudioFileWriter::open(const QString &path, int sampleRate, int channels, QS
     d->frame->sample_rate = sampleRate;
     av_channel_layout_copy(&d->frame->ch_layout, &d->ctx->ch_layout);
     d->frame->nb_samples = d->frameSize;
-    if (av_frame_get_buffer(d->frame, 0) < 0)
+    if (av_frame_get_buffer(d->frame.get(), 0) < 0)
         return fail(QStringLiteral("Could not allocate the audio frame"));
 
     d->pending.reserve(size_t(d->frameSize) * size_t(channels));
-    return true;
+    return {};
 }
 
-bool AudioFileWriter::writeFrames(const float *interleaved, int frames, QString *errorOut)
+Expected<> AudioFileWriter::writeFrames(const float *interleaved, int frames)
 {
-    if (!d->ctx || !d->frame) {
-        if (errorOut)
-            *errorOut = QStringLiteral("Audio writer is not open");
-        return false;
-    }
+    if (!d->ctx || !d->frame)
+        return std::unexpected(QStringLiteral("Audio writer is not open"));
     if (frames <= 0)
-        return true;
+        return {};
 
     d->pending.insert(d->pending.end(), interleaved, interleaved + size_t(frames) * d->channels);
 
     const size_t block = size_t(d->frameSize) * size_t(d->channels);
     size_t offset = 0;
     while (d->pending.size() - offset >= block) {
-        if (!d->encodeOneFrame(d->pending.data() + offset, errorOut))
-            return false;
+        if (const auto result = d->encodeOneFrame(d->pending.data() + offset); !result)
+            return result;
         offset += block;
     }
     d->pending.erase(d->pending.begin(), d->pending.begin() + offset);
-    return true;
+    return {};
 }
 
-bool AudioFileWriter::finish(QString *errorOut)
+Expected<> AudioFileWriter::finish()
 {
     if (d->finished)
-        return true;
-    if (!d->ctx || !d->fmt) {
-        if (errorOut)
-            *errorOut = QStringLiteral("Audio writer is not open");
-        return false;
-    }
+        return {};
+    if (!d->ctx || !d->fmt)
+        return std::unexpected(QStringLiteral("Audio writer is not open"));
 
     // Zero-pad the last partial frame. FLAC is exact, so this lengthens the file by under a frame;
     // the clip's own duration is what bounds playback.
     if (!d->pending.empty()) {
         d->pending.resize(size_t(d->frameSize) * size_t(d->channels), 0.0f);
-        if (!d->encodeOneFrame(d->pending.data(), errorOut))
-            return false;
+        if (const auto result = d->encodeOneFrame(d->pending.data()); !result)
+            return result;
         d->pending.clear();
     }
 
-    if (avcodec_send_frame(d->ctx, nullptr) < 0) {
-        if (errorOut)
-            *errorOut = QStringLiteral("Could not flush the audio encoder");
-        return false;
-    }
-    if (!d->drainPackets(errorOut))
-        return false;
-    if (av_write_trailer(d->fmt) < 0) {
-        if (errorOut)
-            *errorOut = QStringLiteral("Could not write the audio trailer");
-        return false;
-    }
+    if (avcodec_send_frame(d->ctx.get(), nullptr) < 0)
+        return std::unexpected(QStringLiteral("Could not flush the audio encoder"));
+    if (const auto result = d->drainPackets(); !result)
+        return result;
+    if (av_write_trailer(d->fmt.get()) < 0)
+        return std::unexpected(QStringLiteral("Could not write the audio trailer"));
 
     d->teardown();
 
     if (QFile::exists(d->path))
         QFile::remove(d->path);
-    if (!QFile::rename(d->tmpPath, d->path)) {
-        if (errorOut)
-            *errorOut = QStringLiteral("Could not move the audio file into place");
-        return false;
-    }
+    if (!QFile::rename(d->tmpPath, d->path))
+        return std::unexpected(QStringLiteral("Could not move the audio file into place"));
 
     d->finished = true;
     d->pending.clear();
     d->nextPts = 0;
-    return true;
+    return {};
 }
 
 void AudioFileWriter::abort()

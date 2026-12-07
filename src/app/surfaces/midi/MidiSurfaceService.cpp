@@ -82,23 +82,29 @@ void MidiSurfaceService::setProtocol(const QString &portName, const QString &pro
     emit changed();
 }
 
-QVariantList MidiSurfaceService::protocols() const
+QList<drift::MidiProtocolEntry> MidiSurfaceService::protocols() const
 {
-    QVariantList out;
-    for (const QString &id : {QStringLiteral("generic"), QStringLiteral("mackie"), QStringLiteral("hui")})
-        out.append(QVariantMap{{QStringLiteral("id"), id}, {QStringLiteral("label"), MidiProtocol::protocolName(id)}});
+    QList<drift::MidiProtocolEntry> out;
+    for (const QString &id : {QStringLiteral("generic"), QStringLiteral("mackie"), QStringLiteral("hui")}) {
+        drift::MidiProtocolEntry entry;
+        entry.id = id;
+        entry.label = MidiProtocol::protocolName(id);
+        out.append(entry);
+    }
     return out;
 }
 
-QVariantList MidiSurfaceService::ports() const
+QList<drift::MidiPortEntry> MidiSurfaceService::ports() const
 {
-    QVariantList out;
+    QList<drift::MidiPortEntry> out;
     for (const QString &name : m_available) {
         const QString protocol = protocolFor(name);
-        out.append(QVariantMap{{QStringLiteral("name"), name},
-                               {QStringLiteral("protocol"), protocol},
-                               {QStringLiteral("protocolLabel"), MidiProtocol::protocolName(protocol)},
-                               {QStringLiteral("open"), m_sessions.count(name) > 0}});
+        drift::MidiPortEntry entry;
+        entry.name = name;
+        entry.protocol = protocol;
+        entry.protocolLabel = MidiProtocol::protocolName(protocol);
+        entry.open = m_sessions.count(name) > 0;
+        out.append(entry);
     }
     return out;
 }

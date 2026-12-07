@@ -356,6 +356,7 @@ private slots:
     void debugReportListsCommonCodecs();
     void decodeBackendOrderFollowsTheRenderGpu();
     void playbackDiagnosticsReportsStagesAndFindings();
+    void diagnosticsReportTextIsPinned();
     void presentRingKeepsResizedTexturesAliveForTheSceneGraph();
     void presentRingDoesNotRedrawTheTextureOnScreen();
     void debugReportListsEveryAvailableHardwareEncoder();
@@ -652,8 +653,8 @@ void EngineTest::chatterboxTokenizerMatchesReference()
 {
     const QString dir = QStringLiteral(DRIFT_TEST_DATA_DIR "/chatterbox");
     drift::ChatterboxTokenizer tok;
-    QString err;
-    QVERIFY2(tok.load(dir, &err), qPrintable(err));
+    const auto loaded = tok.load(dir);
+    QVERIFY2(loaded, loaded ? "" : qPrintable(loaded.error()));
 
     QFile f(dir + QStringLiteral("/golden.json"));
     QVERIFY(f.open(QIODevice::ReadOnly));
@@ -720,25 +721,26 @@ void EngineTest::chatterboxSynthesizesWithSplitDecoder()
         QSKIP("Text to Speech addon not installed (set DRIFT_CHATTERBOX_MODEL_DIR)");
 
     drift::ChatterboxTts tts;
-    QString err;
-    QVERIFY2(tts.load(&err), qPrintable(err));
+    const auto loaded = tts.load();
+    QVERIFY2(loaded, loaded ? "" : qPrintable(loaded.error()));
     const std::vector<float> ref = drift::readMono(QDir(dir).filePath(QStringLiteral("default_voice.wav")), 0, -1,
                                                    drift::ChatterboxTts::kSampleRate);
     QVERIFY(!ref.empty());
-    const auto voice = tts.encodeVoice(ref, &err);
-    QVERIFY2(voice.has_value(), qPrintable(err));
+    const auto voice = tts.encodeVoice(ref);
+    QVERIFY2(voice.has_value(), voice ? "" : qPrintable(voice.error()));
 
     double lastProgress = 0.0;
     bool monotonic = true;
-    const std::vector<float> wav = tts.synthesize(
+    const auto synthesized = tts.synthesize(
         QStringLiteral("Hello there."), QStringLiteral("en"), *voice, 0.5f,
         [&](double p) {
             monotonic = monotonic && p >= lastProgress;
             lastProgress = p;
             return true;
-        },
-        &err);
-    QVERIFY2(!wav.empty(), qPrintable(err));
+        });
+    QVERIFY2(synthesized.has_value(), synthesized ? "" : qPrintable(synthesized.error()));
+    const std::vector<float> &wav = *synthesized;
+    QVERIFY(!wav.empty());
     QVERIFY(monotonic);
     QCOMPARE(lastProgress, 1.0);
     float peak = 0.0f;
@@ -841,21 +843,23 @@ void EngineTest::depthSidecarRoundTripsAndNormalises()
     // would. Frame f spans [f, f + 10].
     constexpr int kFrames = 5;
     drift::DepthSidecarWriter writer;
-    QString error;
-    QVERIFY2(writer.open(path, size, QStringLiteral("test"), &error), qPrintable(error));
+    const auto writerOpened = writer.open(path, size, QStringLiteral("test"));
+    QVERIFY2(writerOpened, writerOpened ? "" : qPrintable(writerOpened.error()));
     std::vector<float> frame(static_cast<size_t>(pixels));
     for (int f = 0; f < kFrames; ++f) {
         for (int y = 0; y < size.height(); ++y)
             for (int x = 0; x < size.width(); ++x)
                 frame[size_t(y * size.width() + x)] = float(f) + 10.0f * x / (size.width() - 1);
-        QVERIFY2(writer.writeFrame(drift::TimeUs(f) * 40000, frame.data(), &error),
-                 qPrintable(error));
+        const auto frameWritten = writer.writeFrame(drift::TimeUs(f) * 40000, frame.data());
+        QVERIFY2(frameWritten, frameWritten ? "" : qPrintable(frameWritten.error()));
     }
-    QVERIFY2(writer.finish(&error), qPrintable(error));
+    const auto finished = writer.finish();
+    QVERIFY2(finished, finished ? "" : qPrintable(finished.error()));
     QVERIFY(!QFile::exists(path + QStringLiteral(".part")));
 
-    const std::shared_ptr<const drift::DepthSidecar> sidecar = drift::DepthSidecar::open(path, &error);
-    QVERIFY2(sidecar, qPrintable(error));
+    const auto sidecarOpened = drift::DepthSidecar::open(path);
+    QVERIFY2(sidecarOpened, sidecarOpened ? "" : qPrintable(sidecarOpened.error()));
+    const std::shared_ptr<const drift::DepthSidecar> sidecar = *sidecarOpened;
     QCOMPARE(sidecar->size(), size);
     QCOMPARE(sidecar->frameCount(), kFrames);
     QCOMPARE(sidecar->ptsAt(3), drift::TimeUs(120000));
@@ -894,11 +898,10 @@ void EngineTest::depthSidecarRejectsUnfinishedFile()
     QVERIFY(dir.isValid());
     const QString path = dir.filePath(QStringLiteral("partial.driftdepth"));
     const std::vector<float> frame(64, 1.0f);
-    QString error;
     {
         drift::DepthSidecarWriter writer;
-        QVERIFY(writer.open(path, QSize(8, 8), QStringLiteral("test"), &error));
-        QVERIFY(writer.writeFrame(0, frame.data(), &error));
+        QVERIFY(writer.open(path, QSize(8, 8), QStringLiteral("test")));
+        QVERIFY(writer.writeFrame(0, frame.data()));
         // Destroyed without finish(): the temp file is removed and nothing takes the real name.
     }
     QVERIFY(!QFile::exists(path));
@@ -907,12 +910,13 @@ void EngineTest::depthSidecarRejectsUnfinishedFile()
     // A file cut off mid-write still carries the placeholder header, which must not open.
     {
         drift::DepthSidecarWriter writer;
-        QVERIFY(writer.open(path, QSize(8, 8), QStringLiteral("test"), &error));
-        QVERIFY(writer.writeFrame(0, frame.data(), &error));
+        QVERIFY(writer.open(path, QSize(8, 8), QStringLiteral("test")));
+        QVERIFY(writer.writeFrame(0, frame.data()));
         QVERIFY(QFile::copy(path + QStringLiteral(".part"), path));
     }
-    QVERIFY(!drift::DepthSidecar::open(path, &error));
-    QVERIFY(!error.isEmpty());
+    const auto reopened = drift::DepthSidecar::open(path);
+    QVERIFY(!reopened);
+    QVERIFY(!reopened.error().isEmpty());
 }
 
 void EngineTest::vdaStitcherAlignsAndBlendsWindows()
@@ -1028,8 +1032,7 @@ void EngineTest::effectPackageLoaderParsesDepthRequirement()
     const EffectPresetEntry reserved = EffectPackageLoader::loadPackage(
         writePackage(QStringLiteral("reserved"), "\"depth\"",
                      R"([{"identifier": "u_depthScale", "displayName": "S", "type": "float",
-                         "defaultValue": 1, "minValue": 0, "maxValue": 2}])"),
-        &error);
+                         "defaultValue": 1, "minValue": 0, "maxValue": 2}])"));
     QVERIFY(!reserved.gpu.valid);
 
     const EffectPresetEntry unknown = EffectPackageLoader::loadPackage(
@@ -2657,15 +2660,15 @@ void EngineTest::depthOcclusionHidesLayerBehindNearerPixels()
     const QString depthPath = dir.filePath(QStringLiteral("grey.driftdepth"));
     {
         drift::DepthSidecarWriter writer;
-        QString error;
-        QVERIFY2(writer.open(depthPath, QSize(32, 18), QStringLiteral("test"), &error),
-                 qPrintable(error));
+        const auto opened = writer.open(depthPath, QSize(32, 18), QStringLiteral("test"));
+        QVERIFY2(opened, opened ? "" : qPrintable(opened.error()));
         std::vector<float> disparity(32 * 18);
         for (int y = 0; y < 18; ++y)
             for (int x = 0; x < 32; ++x)
                 disparity[size_t(y * 32 + x)] = x < 16 ? 1.0f : 0.0f;
-        QVERIFY(writer.writeFrame(0, disparity.data(), &error));
-        QVERIFY2(writer.finish(&error), qPrintable(error));
+        QVERIFY(writer.writeFrame(0, disparity.data()));
+        const auto finished = writer.finish();
+        QVERIFY2(finished, finished ? "" : qPrintable(finished.error()));
     }
 
     drift::Project project;
@@ -2780,11 +2783,10 @@ void EngineTest::faceTrackRoundTripsAndInterpolates()
         track.frames.append(frame);
     }
 
-    QString error;
-    QVERIFY2(drift::writeFaceTrack(path, track, &error), qPrintable(error));
+    { const auto faceTrackResult = drift::writeFaceTrack(path, track); QVERIFY2(faceTrackResult, qPrintable(faceTrackResult.error_or(QString()))); }
 
     drift::FaceTrack loaded;
-    QVERIFY2(drift::readFaceTrack(path, &loaded, &error), qPrintable(error));
+    { const auto faceTrackResult = drift::readFaceTrack(path, &loaded); QVERIFY2(faceTrackResult, qPrintable(faceTrackResult.error_or(QString()))); }
     QCOMPARE(loaded.fps, 30);
     QCOMPARE(loaded.startSrcUs, drift::secondsToUs(1.0));
     QCOMPARE(loaded.frames.size(), 3);
@@ -2878,10 +2880,9 @@ void EngineTest::faceTrackV2CarriesContoursAndPose()
         track.frames.append(frame);
     }
 
-    QString error;
-    QVERIFY2(drift::writeFaceTrack(path, track, &error), qPrintable(error));
+    { const auto faceTrackResult = drift::writeFaceTrack(path, track); QVERIFY2(faceTrackResult, qPrintable(faceTrackResult.error_or(QString()))); }
     drift::FaceTrack loaded;
-    QVERIFY2(drift::readFaceTrack(path, &loaded, &error), qPrintable(error));
+    { const auto faceTrackResult = drift::readFaceTrack(path, &loaded); QVERIFY2(faceTrackResult, qPrintable(faceTrackResult.error_or(QString()))); }
 
     const drift::FaceAnchors &a = loaded.frames.at(0).faces.at(0);
     QVERIFY(a.hasContours);
@@ -2919,7 +2920,7 @@ void EngineTest::faceTrackV2CarriesContoursAndPose()
         minute.frames.append(frame);
     }
     const QString bigPath = dir.filePath(QStringLiteral("minute.json"));
-    QVERIFY2(drift::writeFaceTrack(bigPath, minute, &error), qPrintable(error));
+    { const auto faceTrackResult = drift::writeFaceTrack(bigPath, minute); QVERIFY2(faceTrackResult, qPrintable(faceTrackResult.error_or(QString()))); }
     const qint64 bytes = QFileInfo(bigPath).size();
     QVERIFY2(bytes < 2'400'000,
              qPrintable(QStringLiteral("sidecar grew to %1 bytes per minute per face").arg(bytes)));
@@ -2946,9 +2947,8 @@ void EngineTest::faceTrackV1FileStillLoads()
     f.write(v1);
     f.close();
 
-    QString error;
     drift::FaceTrack loaded;
-    QVERIFY2(drift::readFaceTrack(path, &loaded, &error), qPrintable(error));
+    { const auto faceTrackResult = drift::readFaceTrack(path, &loaded); QVERIFY2(faceTrackResult, qPrintable(faceTrackResult.error_or(QString()))); }
     QCOMPARE(loaded.frames.size(), 2);
 
     const drift::FaceAnchors &a = loaded.frames.at(0).faces.at(0);
@@ -2973,7 +2973,7 @@ void EngineTest::faceTrackV1FileStillLoads()
     future.write("{\"version\":99,\"fps\":30,\"frames\":[]}");
     future.close();
     drift::FaceTrack unused;
-    QVERIFY(!drift::readFaceTrack(dir.filePath(QStringLiteral("future.json")), &unused, &error));
+    QVERIFY(!drift::readFaceTrack(dir.filePath(QStringLiteral("future.json")), &unused));
 }
 
 // Contours and pose must average only across frames that have them, or a partly re-scanned clip
@@ -3037,9 +3037,9 @@ void EngineTest::faceTrackV2CarriesMesh()
     }
 
     QString error;
-    QVERIFY2(drift::writeFaceTrack(path, track, &error), qPrintable(error));
+    { const auto faceTrackResult = drift::writeFaceTrack(path, track); QVERIFY2(faceTrackResult, qPrintable(faceTrackResult.error_or(QString()))); }
     drift::FaceTrack loaded;
-    QVERIFY2(drift::readFaceTrack(path, &loaded, &error), qPrintable(error));
+    { const auto faceTrackResult = drift::readFaceTrack(path, &loaded); QVERIFY2(faceTrackResult, qPrintable(faceTrackResult.error_or(QString()))); }
 
     const drift::FaceAnchors &a = loaded.frames.at(0).faces.at(0);
     QVERIFY(a.hasMesh);
@@ -3066,9 +3066,9 @@ void EngineTest::faceTrackV2CarriesMesh()
     noMeshFrame.faces.append(makeFullAnchors(0.0));
     noMesh.frames.append(noMeshFrame);
     const QString noMeshPath = dir.filePath(QStringLiteral("v2-nomesh.json"));
-    QVERIFY2(drift::writeFaceTrack(noMeshPath, noMesh, &error), qPrintable(error));
+    { const auto faceTrackResult = drift::writeFaceTrack(noMeshPath, noMesh); QVERIFY2(faceTrackResult, qPrintable(faceTrackResult.error_or(QString()))); }
     drift::FaceTrack loadedNoMesh;
-    QVERIFY2(drift::readFaceTrack(noMeshPath, &loadedNoMesh, &error), qPrintable(error));
+    { const auto faceTrackResult = drift::readFaceTrack(noMeshPath, &loadedNoMesh); QVERIFY2(faceTrackResult, qPrintable(faceTrackResult.error_or(QString()))); }
     QVERIFY(!loadedNoMesh.frames.at(0).faces.at(0).hasMesh);
     QVERIFY(loadedNoMesh.frames.at(0).faces.at(0).mesh.isEmpty());
 
@@ -3082,7 +3082,7 @@ void EngineTest::faceTrackV2CarriesMesh()
     v1File.write(v1);
     v1File.close();
     drift::FaceTrack loadedV1;
-    QVERIFY2(drift::readFaceTrack(v1Path, &loadedV1, &error), qPrintable(error));
+    { const auto faceTrackResult = drift::readFaceTrack(v1Path, &loadedV1); QVERIFY2(faceTrackResult, qPrintable(faceTrackResult.error_or(QString()))); }
     QVERIFY(!loadedV1.frames.at(0).faces.at(0).hasMesh);
     QVERIFY(loadedV1.frames.at(0).faces.at(0).mesh.isEmpty());
 }
@@ -3184,7 +3184,10 @@ void EngineTest::colorParametersParseAndResolve()
     const auto parse = [](const QByteArray &json, QList<drift::EffectParamSpec> *out,
                           QString *error) {
         const QJsonArray params = QJsonDocument::fromJson(json).array();
-        return GpuPackageParse::parseParameters(params, out, /*gpuBackend=*/true, error);
+        const auto result = GpuPackageParse::parseParameters(params, out, /*gpuBackend=*/true);
+        if (!result)
+            *error = result.error();
+        return result.has_value();
     };
 
     QList<drift::EffectParamSpec> specs;
@@ -4417,9 +4420,8 @@ void EngineTest::stickerPackImportFromZipAndCatalog()
     reloadStickerCatalog({dest});
     QCOMPARE(stickers().size(), 4);
 
-    QString error;
-    QVERIFY(!removeUserStickerPack(QStringLiteral("../stickers"), &error, dest));
-    QVERIFY(removeUserStickerPack(result.packId, &error, dest));
+    QVERIFY(!removeUserStickerPack(QStringLiteral("../stickers"), dest));
+    QVERIFY(removeUserStickerPack(result.packId, dest));
     QVERIFY(!QFileInfo::exists(dest + QStringLiteral("/custom-emoji-set")));
     reloadStickerCatalog();
 }
@@ -4547,19 +4549,19 @@ void EngineTest::facePropImportRejectsUnsafeManifests()
              (QStringList{QStringLiteral("evil.zip"), QStringLiteral("installed")}));
 
     FacePropManifest manifest;
-    QString error;
-    QVERIFY(!parseFacePropManifest(QByteArray("{\"type\":\"sticker\",\"model\":\"a.glb\"}"),
-                                   QStringLiteral("a"), &manifest, &error));
-    QVERIFY(!error.isEmpty());
+    const auto stickerResult = parseFacePropManifest(QByteArray("{\"type\":\"sticker\",\"model\":\"a.glb\"}"),
+                                                     QStringLiteral("a"), &manifest);
+    QVERIFY(!stickerResult);
+    QVERIFY(!stickerResult.error().isEmpty());
     QVERIFY(!parseFacePropManifest(QByteArray("{\"type\":\"face-prop\",\"schema\":2,\"model\":\"a.glb\"}"),
-                                   QStringLiteral("a"), &manifest, &error));
+                                   QStringLiteral("a"), &manifest));
     QVERIFY(!parseFacePropManifest(facePropManifestJson(QStringLiteral("a"), QStringLiteral("a.obj")),
-                                   QStringLiteral("a"), &manifest, &error));
+                                   QStringLiteral("a"), &manifest));
     // Unknown params are dropped, not refused.
     QVERIFY(parseFacePropManifest(
         facePropManifestJson(QStringLiteral("a"), QStringLiteral("a.glb"),
                              {{QStringLiteral("scale"), 2.0}, {QStringLiteral("warpMesh"), 1}}),
-        QStringLiteral("a"), &manifest, &error));
+        QStringLiteral("a"), &manifest));
     QCOMPARE(manifest.params.value(QStringLiteral("scale")).toDouble(), 2.0);
     QVERIFY(!manifest.params.contains(QStringLiteral("warpMesh")));
 }
@@ -4618,15 +4620,15 @@ void EngineTest::facePropRemoveStaysInsideRoot()
     QVERIFY(writeTestFile(dest + QStringLiteral("/halo/prop.json"), QByteArray("{}")));
     QVERIFY(writeTestFile(tmp.filePath(QStringLiteral("outside/keep.txt")), QByteArray("keep")));
 
-    QString error;
-    QVERIFY(!removeUserFaceProp(QStringLiteral("../outside"), &error, dest));
-    QVERIFY(!error.isEmpty());
-    QVERIFY(!removeUserFaceProp(QString(), &error, dest));
-    QVERIFY(!removeUserFaceProp(QStringLiteral("nope"), &error, dest));
+    const auto outsideResult = removeUserFaceProp(QStringLiteral("../outside"), dest);
+    QVERIFY(!outsideResult);
+    QVERIFY(!outsideResult.error().isEmpty());
+    QVERIFY(!removeUserFaceProp(QString(), dest));
+    QVERIFY(!removeUserFaceProp(QStringLiteral("nope"), dest));
     QVERIFY(QFileInfo::exists(tmp.filePath(QStringLiteral("outside/keep.txt"))));
     QVERIFY(QDir(dest).exists());
 
-    QVERIFY(removeUserFaceProp(QStringLiteral("halo"), &error, dest));
+    QVERIFY(removeUserFaceProp(QStringLiteral("halo"), dest));
     QVERIFY(!QFileInfo::exists(dest + QStringLiteral("/halo")));
 }
 
@@ -4749,9 +4751,9 @@ void EngineTest::facePropVariantsInstallAsSeparateDesigns()
     QVERIFY(!QFileInfo::exists(partialDest + QStringLiteral("/party-hat--star")));
 
     FacePropManifest parsed;
-    QString error;
-    QVERIFY(!parseFacePropManifest(manifest(true), QStringLiteral("party-hat"), &parsed, &error));
-    QVERIFY(!error.isEmpty());
+    const auto unsafeParse = parseFacePropManifest(manifest(true), QStringLiteral("party-hat"), &parsed);
+    QVERIFY(!unsafeParse);
+    QVERIFY(!unsafeParse.error().isEmpty());
     const QString unsafeSrc = tmp.filePath(QStringLiteral("unsafe/party-hat"));
     QVERIFY(writeTestFile(unsafeSrc + QStringLiteral("/prop.json"), manifest(true)));
     QVERIFY(writeTestFile(unsafeSrc + QStringLiteral("/party-hat.glb"), fakeGlb()));
@@ -5263,9 +5265,7 @@ void EngineTest::faceSwapDrawsSwappedFace()
     drift::FaceTrack sourceTrack;
     sourceTrack.fps = 1;
     sourceTrack.frames.append(drift::FaceTrackFrame{{sourceFace}});
-    QString writeError;
-    QVERIFY2(drift::writeFaceTrack(drift::faceSwapSourcePath(photoPath), sourceTrack, &writeError),
-             qPrintable(writeError));
+    { const auto faceTrackResult = drift::writeFaceTrack(drift::faceSwapSourcePath(photoPath), sourceTrack); QVERIFY2(faceTrackResult, qPrintable(faceTrackResult.error_or(QString()))); }
     QVERIFY(drift::faceSwapSourceReady(photoPath));
 
     QImage source(128, 128, QImage::Format_RGBA8888);
@@ -5372,7 +5372,7 @@ void EngineTest::faceSwapMakeThumbnail()
     track.fps = 1;
     track.frames.append(drift::FaceTrackFrame{{faceSwapTestAnchors(*rest, 0.26)}});
     QString e;
-    QVERIFY2(drift::writeFaceTrack(drift::faceSwapSourcePath(photoPath), track, &e), qPrintable(e));
+    { const auto faceTrackResult = drift::writeFaceTrack(drift::faceSwapSourcePath(photoPath), track); QVERIFY2(faceTrackResult, qPrintable(faceTrackResult.error_or(QString()))); }
 
     drift::Effect effect;
     effect.catalogId = QStringLiteral("face_swap");
@@ -5799,10 +5799,10 @@ void EngineTest::gpuPipelineParsesGeometryPasses()
 
     // Transitions have no face track to draw from.
     drift::GpuEffectDefinition transition;
-    error.clear();
-    QVERIFY(!GpuPackageParse::loadGpuPipeline(package({}, true), dir.path(), /*maxSourceIndex=*/1,
-                                              &transition, &error));
-    QVERIFY(error.contains(QStringLiteral("face111")));
+    const auto pipeline = GpuPackageParse::loadGpuPipeline(package({}, true), dir.path(), /*maxSourceIndex=*/1,
+                                                           &transition);
+    QVERIFY(!pipeline);
+    QVERIFY(pipeline.error().contains(QStringLiteral("face111")));
 }
 
 // or lands on the wrong frame — silent, and only visible in the composite.
@@ -5822,7 +5822,8 @@ void EngineTest::matteWriterRoundTripsThroughClipReader()
 
     drift::MatteWriter writer;
     QString error;
-    QVERIFY2(writer.open(path, size, 30, 1, &error), qPrintable(error));
+    const auto opened = writer.open(path, size, 30, 1);
+    QVERIFY2(opened.has_value(), opened ? "" : qPrintable(opened.error()));
 
     // Each frame covers a different horizontal band, so a frame-indexing error is detectable.
     for (int i = 0; i < frames; ++i) {
@@ -5831,9 +5832,11 @@ void EngineTest::matteWriterRoundTripsThroughClipReader()
         QPainter p(&mask);
         p.fillRect(QRect(0, i * 20, size.width(), 20), Qt::white);
         p.end();
-        QVERIFY2(writer.writeFrame(mask, &error), qPrintable(error));
+        const auto written = writer.writeFrame(mask);
+        QVERIFY2(written.has_value(), written ? "" : qPrintable(written.error()));
     }
-    QVERIFY2(writer.finish(&error), qPrintable(error));
+    const auto finished = writer.finish();
+    QVERIFY2(finished.has_value(), finished ? "" : qPrintable(finished.error()));
 
     QVERIFY(QFileInfo::exists(path));
     QVERIFY(!QFileInfo::exists(path + QStringLiteral(".part")));
@@ -5871,17 +5874,19 @@ void EngineTest::frameGridTimesLandOnTheirFrame()
         const QString path = dir.filePath(QStringLiteral("grid.mp4"));
         const QSize size(320, 240);
         drift::MatteWriter writer;
-        QString error;
-        QVERIFY2(writer.open(path, size, rate.first, rate.second, &error), qPrintable(error));
+        const auto opened = writer.open(path, size, rate.first, rate.second);
+        QVERIFY2(opened.has_value(), opened ? "" : qPrintable(opened.error()));
         for (int i = 0; i < frames; ++i) {
             QImage mask(size, QImage::Format_Grayscale8);
             mask.fill(0);
             QPainter p(&mask);
             p.fillRect(QRect(0, i * 20, size.width(), 20), Qt::white);
             p.end();
-            QVERIFY2(writer.writeFrame(mask, &error), qPrintable(error));
+            const auto written = writer.writeFrame(mask);
+            QVERIFY2(written.has_value(), written ? "" : qPrintable(written.error()));
         }
-        QVERIFY2(writer.finish(&error), qPrintable(error));
+        const auto finished = writer.finish();
+        QVERIFY2(finished.has_value(), finished ? "" : qPrintable(finished.error()));
 
         const double fps = double(rate.first) / rate.second;
         const auto bandOf = [&](int frame) {
@@ -5923,8 +5928,8 @@ void EngineTest::matteWriterPreservesSoftAlpha()
     const int levels[] = {0, 16, 32, 64, 96, 128, 160, 192, 224, 239, 255};
 
     drift::MatteWriter writer;
-    QString error;
-    QVERIFY2(writer.open(path, size, 30, 1, &error), qPrintable(error));
+    const auto opened = writer.open(path, size, 30, 1);
+    QVERIFY2(opened.has_value(), opened ? "" : qPrintable(opened.error()));
     QImage mask(size, QImage::Format_Grayscale8);
     mask.fill(0);
     for (int i = 0; i < int(std::size(levels)); ++i) {
@@ -5932,8 +5937,10 @@ void EngineTest::matteWriterPreservesSoftAlpha()
         p.fillRect(QRect(i * 20, 0, 20, size.height()), QColor(levels[i], levels[i], levels[i]));
         p.end();
     }
-    QVERIFY2(writer.writeFrame(mask, &error), qPrintable(error));
-    QVERIFY2(writer.finish(&error), qPrintable(error));
+    const auto written = writer.writeFrame(mask);
+    QVERIFY2(written.has_value(), written ? "" : qPrintable(written.error()));
+    const auto finished = writer.finish();
+    QVERIFY2(finished.has_value(), finished ? "" : qPrintable(finished.error()));
 
     const QImage frame = ClipReaderPool::instance().readVideoFrame(path, 1, 0, 0, 0);
     QVERIFY(!frame.isNull());
@@ -5962,9 +5969,8 @@ void EngineTest::matteWriterRoundTripsColourForeground()
     const QColor colours[] = {Qt::black, Qt::white, Qt::red, Qt::green, Qt::blue, QColor(128, 64, 32)};
 
     drift::MatteWriter writer;
-    QString error;
-    QVERIFY2(writer.open(path, size, 30, 1, &error, drift::MatteWriter::Mode::Colour),
-             qPrintable(error));
+    const auto opened = writer.open(path, size, 30, 1, drift::MatteWriter::Mode::Colour);
+    QVERIFY2(opened.has_value(), opened ? "" : qPrintable(opened.error()));
     QImage rgb(size, QImage::Format_RGB888);
     rgb.fill(Qt::black);
     for (int i = 0; i < int(std::size(colours)); ++i) {
@@ -5972,8 +5978,10 @@ void EngineTest::matteWriterRoundTripsColourForeground()
         p.fillRect(QRect(i * 40, 0, 40, size.height()), colours[i]);
         p.end();
     }
-    QVERIFY2(writer.writeFrame(rgb, &error), qPrintable(error));
-    QVERIFY2(writer.finish(&error), qPrintable(error));
+    const auto written = writer.writeFrame(rgb);
+    QVERIFY2(written.has_value(), written ? "" : qPrintable(written.error()));
+    const auto finished = writer.finish();
+    QVERIFY2(finished.has_value(), finished ? "" : qPrintable(finished.error()));
 
     const QImage frame = ClipReaderPool::instance().readVideoFrame(path, 1, 0, 0, 0);
     QVERIFY(!frame.isNull());
@@ -6011,21 +6019,23 @@ void EngineTest::reverseRendererPlaysSourceBackwards()
     // Same band-per-frame trick as the matte round-trip: frame i is the only one with a white band
     // at row i * 20, so a frame can be identified from its pixels alone.
     drift::MatteWriter writer;
-    QString error;
-    QVERIFY2(writer.open(sourcePath, size, fps, 1, &error), qPrintable(error));
+    const auto opened = writer.open(sourcePath, size, fps, 1);
+    QVERIFY2(opened.has_value(), opened ? "" : qPrintable(opened.error()));
     for (int i = 0; i < frames; ++i) {
         QImage mask(size, QImage::Format_Grayscale8);
         mask.fill(0);
         QPainter p(&mask);
         p.fillRect(QRect(0, i * 20, size.width(), 20), Qt::white);
         p.end();
-        QVERIFY2(writer.writeFrame(mask, &error), qPrintable(error));
+        const auto written = writer.writeFrame(mask);
+        QVERIFY2(written.has_value(), written ? "" : qPrintable(written.error()));
     }
-    QVERIFY2(writer.finish(&error), qPrintable(error));
+    const auto finished = writer.finish();
+    QVERIFY2(finished.has_value(), finished ? "" : qPrintable(finished.error()));
 
     const drift::TimeUs coverOut = drift::TimeUs(frames) * drift::kUsPerSecond / fps;
-    QVERIFY2(drift::renderReversed(sourcePath, 0, coverOut, proxyPath, &error, {}),
-             qPrintable(error));
+    const auto reversed = drift::renderReversed(sourcePath, 0, coverOut, proxyPath, {});
+    QVERIFY2(reversed.has_value(), reversed ? "" : qPrintable(reversed.error()));
     QVERIFY(QFileInfo::exists(proxyPath));
     QVERIFY(!QFileInfo::exists(proxyPath + QStringLiteral(".part")));
 
@@ -6064,19 +6074,22 @@ void EngineTest::previewProxyKeepsSourceTiming()
     const int fps = 30;
 
     drift::MatteWriter writer;
-    QString error;
-    QVERIFY2(writer.open(sourcePath, size, fps, 1, &error), qPrintable(error));
+    const auto opened = writer.open(sourcePath, size, fps, 1);
+    QVERIFY2(opened.has_value(), opened ? "" : qPrintable(opened.error()));
     for (int i = 0; i < frames; ++i) {
         QImage mask(size, QImage::Format_Grayscale8);
         mask.fill(0);
         QPainter p(&mask);
         p.fillRect(QRect(0, i * 20, size.width(), 20), Qt::white);
         p.end();
-        QVERIFY2(writer.writeFrame(mask, &error), qPrintable(error));
+        const auto written = writer.writeFrame(mask);
+        QVERIFY2(written.has_value(), written ? "" : qPrintable(written.error()));
     }
-    QVERIFY2(writer.finish(&error), qPrintable(error));
+    const auto finished = writer.finish();
+    QVERIFY2(finished.has_value(), finished ? "" : qPrintable(finished.error()));
 
-    QVERIFY2(drift::renderPreviewProxy(sourcePath, 120, proxyPath, &error, {}), qPrintable(error));
+    const auto previewProxy = drift::renderPreviewProxy(sourcePath, 120, proxyPath, {});
+    QVERIFY2(previewProxy.has_value(), previewProxy ? "" : qPrintable(previewProxy.error()));
     QVERIFY(!QFileInfo::exists(proxyPath + QStringLiteral(".part")));
 
     const MediaInfo info = MediaProbe::probe(proxyPath);
@@ -6457,8 +6470,8 @@ void EngineTest::mediaEditorCropsAnImage()
     spec.cropW = 0.5;
     spec.cropH = 1.0;
 
-    QString error;
-    QVERIFY2(drift::editMedia(spec, &error, {}), qPrintable(error));
+    auto outcome = drift::editMedia(spec, {});
+    QVERIFY2(outcome.has_value(), outcome ? "" : qPrintable(outcome.error()));
     QVERIFY(QFileInfo::exists(outPath));
     QVERIFY(!QFileInfo::exists(outPath + QStringLiteral(".part")));
 
@@ -6500,8 +6513,8 @@ void EngineTest::mediaEditorConformsVariableFrameRate()
     spec.outputPath = outPath;
     spec.kind = QStringLiteral("video");
     spec.conformFrameRate = true;
-    QString error;
-    QVERIFY2(drift::editMedia(spec, &error, {}), qPrintable(error));
+    auto outcome = drift::editMedia(spec, {});
+    QVERIFY2(outcome.has_value(), outcome ? "" : qPrintable(outcome.error()));
 
     QVERIFY(!MediaProbe::isVariableFrameRate(outPath));
     const MediaInfo info = MediaProbe::probe(outPath);
@@ -6542,7 +6555,8 @@ void EngineTest::mediaEditorKeepsTenBitAndColourTags()
     spec.cropX = 0.25;
     spec.cropW = 0.5;
     QString error;
-    QVERIFY2(drift::editMedia(spec, &error, {}), qPrintable(error));
+    auto outcome = drift::editMedia(spec, {});
+    QVERIFY2(outcome.has_value(), outcome ? "" : qPrintable(outcome.error()));
 
     const MediaInfo info = MediaProbe::probe(outPath);
     QVERIFY(info.ok);
@@ -6587,11 +6601,10 @@ void EngineTest::mediaEditorStabilizesInProcess()
     QVERIFY(process.waitForFinished(60'000));
     QCOMPARE(process.exitCode(), 0);
 
-    QString error;
-    QVERIFY2(drift::analyzeVideo(sourcePath, 0, -1,
+    auto outcome = drift::analyzeVideo(sourcePath, 0, -1,
                                  QStringLiteral("vidstabdetect=shakiness=5:accuracy=15"),
-                                 {{"vidstabdetect", "result", trfPath}}, &error, {}),
-             qPrintable(error));
+                                 {{"vidstabdetect", "result", trfPath}}, {});
+    QVERIFY2(outcome.has_value(), outcome ? "" : qPrintable(outcome.error()));
     // vid.stab's binary file carries one record past the last frame; the ffmpeg CLI's does too.
     QCOMPARE(drift::readTrfFrameTranslations(trfPath).size(), 31);
 
@@ -6601,7 +6614,8 @@ void EngineTest::mediaEditorStabilizesInProcess()
     spec.kind = QStringLiteral("video");
     spec.videoFilter = QStringLiteral("vidstabtransform=smoothing=15:tripod=0:optzoom=1");
     spec.videoFilterOptions = {{"vidstabtransform", "input", trfPath}};
-    QVERIFY2(drift::editMedia(spec, &error, {}), qPrintable(error));
+    outcome = drift::editMedia(spec, {});
+    QVERIFY2(outcome.has_value(), outcome ? "" : qPrintable(outcome.error()));
 
     const MediaInfo info = MediaProbe::probe(outPath);
     QVERIFY(info.ok);
@@ -6611,16 +6625,17 @@ void EngineTest::mediaEditorStabilizesInProcess()
     // A trimmed range: both passes see the same 15 frames, and the render is just that range.
     const QString rangeTrf = dir.filePath(QStringLiteral("range.trf"));
     const QString rangeOut = dir.filePath(QStringLiteral("range.mp4"));
-    QVERIFY2(drift::analyzeVideo(sourcePath, 250'000, 750'000,
+    outcome = drift::analyzeVideo(sourcePath, 250'000, 750'000,
                                  QStringLiteral("vidstabdetect=shakiness=5:accuracy=15"),
-                                 {{"vidstabdetect", "result", rangeTrf}}, &error, {}),
-             qPrintable(error));
+                                 {{"vidstabdetect", "result", rangeTrf}}, {});
+    QVERIFY2(outcome.has_value(), outcome ? "" : qPrintable(outcome.error()));
     QCOMPARE(drift::readTrfFrameTranslations(rangeTrf).size(), 16);
     spec.outputPath = rangeOut;
     spec.inSeconds = 0.25;
     spec.outSeconds = 0.75;
     spec.videoFilterOptions = {{"vidstabtransform", "input", rangeTrf}};
-    QVERIFY2(drift::editMedia(spec, &error, {}), qPrintable(error));
+    outcome = drift::editMedia(spec, {});
+    QVERIFY2(outcome.has_value(), outcome ? "" : qPrintable(outcome.error()));
     const MediaInfo rangeInfo = MediaProbe::probe(rangeOut);
     QVERIFY(rangeInfo.ok);
     QVERIFY(qAbs(rangeInfo.durationUs - 500'000) <= 40'000);
@@ -6724,8 +6739,8 @@ void EngineTest::mediaEditorChangesSpeed()
         spec.kind = QStringLiteral("video");
         spec.speed = 2.0;
         spec.keepPitch = keepPitch;
-        QString error;
-        QVERIFY2(drift::editMedia(spec, &error, {}), qPrintable(error));
+        auto outcome = drift::editMedia(spec, {});
+        QVERIFY2(outcome.has_value(), outcome ? "" : qPrintable(outcome.error()));
         const MediaInfo info = MediaProbe::probe(out);
         QVERIFY(info.ok);
         QCOMPARE(info.streams.size(), 2);
@@ -6746,8 +6761,8 @@ void EngineTest::mediaEditorChangesSpeed()
     audio.inSeconds = 1;
     audio.outSeconds = 3;
     audio.speed = 0.5;
-    QString error;
-    QVERIFY2(drift::editMedia(audio, &error, {}), qPrintable(error));
+    auto outcome = drift::editMedia(audio, {});
+    QVERIFY2(outcome.has_value(), outcome ? "" : qPrintable(outcome.error()));
     const MediaInfo slowInfo = MediaProbe::probe(slow);
     QVERIFY(slowInfo.ok);
     QVERIFY2(qAbs(slowInfo.durationUs - 4 * drift::kUsPerSecond) <= 60'000,
@@ -6758,11 +6773,13 @@ void EngineTest::mediaEditorChangesSpeed()
     audio.inSeconds = 0;
     audio.outSeconds = -1;
     audio.outputPath = dir.filePath(QStringLiteral("quad.flac"));
-    QVERIFY2(drift::editMedia(audio, &error, {}), qPrintable(error));
+    outcome = drift::editMedia(audio, {});
+    QVERIFY2(outcome.has_value(), outcome ? "" : qPrintable(outcome.error()));
     QVERIFY(qAbs(MediaProbe::probe(audio.outputPath).durationUs - drift::kUsPerSecond) <= 60'000);
 
     audio.speed = 0;
-    QVERIFY(!drift::editMedia(audio, &error, {}));
+    outcome = drift::editMedia(audio, {});
+    QVERIFY(!outcome);
 }
 
 void EngineTest::mediaEditorAppliesGainAndNormalizes()
@@ -6781,8 +6798,8 @@ void EngineTest::mediaEditorAppliesGainAndNormalizes()
     spec.outputPath = dir.filePath(QStringLiteral("louder.flac"));
     spec.kind = QStringLiteral("audio");
     spec.gainDb = 6.0;
-    QString error;
-    QVERIFY2(drift::editMedia(spec, &error, {}), qPrintable(error));
+    auto outcome = drift::editMedia(spec, {});
+    QVERIFY2(outcome.has_value(), outcome ? "" : qPrintable(outcome.error()));
     const float ratio = peakOf(spec.outputPath) / basePeak;
     QVERIFY2(ratio > 1.9f && ratio < 2.1f, qPrintable(QString::number(ratio)));
 
@@ -6793,13 +6810,13 @@ void EngineTest::mediaEditorAppliesGainAndNormalizes()
     spec.outputPath = dir.filePath(QStringLiteral("normalized.flac"));
     double lastProgress = -1.0;
     bool monotonic = true;
-    QVERIFY2(drift::editMedia(spec, &error,
+    outcome = drift::editMedia(spec,
                               [&](double f) {
                                   monotonic = monotonic && f >= lastProgress - 1e-9;
                                   lastProgress = f;
                                   return true;
-                              }),
-             qPrintable(error));
+                              });
+    QVERIFY2(outcome.has_value(), outcome ? "" : qPrintable(outcome.error()));
     QVERIFY(monotonic);
     QCOMPARE(lastProgress, 1.0);
     const MediaInfo info = MediaProbe::probe(spec.outputPath);
@@ -6820,14 +6837,16 @@ void EngineTest::mediaEditorAppliesGainAndNormalizes()
     spec.audioFilter = QStringLiteral("volume=0.5");
     spec.gainDb = 0;
     spec.outputPath = dir.filePath(QStringLiteral("filtered.flac"));
-    QVERIFY2(drift::editMedia(spec, &error, {}), qPrintable(error));
+    outcome = drift::editMedia(spec, {});
+    QVERIFY2(outcome.has_value(), outcome ? "" : qPrintable(outcome.error()));
     QVERIFY(peakOf(spec.outputPath) / basePeak < 0.55f);
 
     // Cancelling the measurement pass stops the edit and leaves nothing behind.
     spec.audioFilter.clear();
     spec.normalizeLufs = kTarget;
     spec.outputPath = dir.filePath(QStringLiteral("cancelled.flac"));
-    QVERIFY(!drift::editMedia(spec, &error, [](double) { return false; }));
+    outcome = drift::editMedia(spec, [](double) { return false; });
+    QVERIFY(!outcome);
     QVERIFY(!QFileInfo::exists(spec.outputPath));
 }
 
@@ -6848,8 +6867,8 @@ void EngineTest::mediaEditorDownscalesAndChoosesContainers()
     spec.kind = QStringLiteral("video");
     spec.output.maxHeight = 120;
     spec.outputPath = dir.filePath(QStringLiteral("small.mp4"));
-    QString error;
-    QVERIFY2(drift::editMedia(spec, &error, {}), qPrintable(error));
+    auto outcome = drift::editMedia(spec, {});
+    QVERIFY2(outcome.has_value(), outcome ? "" : qPrintable(outcome.error()));
     MediaInfo info = MediaProbe::probe(spec.outputPath);
     QVERIFY(info.ok);
     QCOMPARE(info.streams.first().width, 160);
@@ -6858,15 +6877,17 @@ void EngineTest::mediaEditorDownscalesAndChoosesContainers()
     // A smaller target than the source never upscales.
     spec.output.maxHeight = 1080;
     spec.outputPath = dir.filePath(QStringLiteral("same.mp4"));
-    QVERIFY2(drift::editMedia(spec, &error, {}), qPrintable(error));
+    outcome = drift::editMedia(spec, {});
+    QVERIFY2(outcome.has_value(), outcome ? "" : qPrintable(outcome.error()));
     info = MediaProbe::probe(spec.outputPath);
     QCOMPARE(info.streams.first().height, 240);
 
     // The same downscale when a frame hook replaces the picture.
     spec.output.maxHeight = 120;
-    spec.frameHook = [](QImage &, QString *) { return true; };
+    spec.frameHook = [](QImage &) -> Expected<> { return {}; };
     spec.outputPath = dir.filePath(QStringLiteral("hooked.mp4"));
-    QVERIFY2(drift::editMedia(spec, &error, {}), qPrintable(error));
+    outcome = drift::editMedia(spec, {});
+    QVERIFY2(outcome.has_value(), outcome ? "" : qPrintable(outcome.error()));
     info = MediaProbe::probe(spec.outputPath);
     QCOMPARE(info.streams.first().width, 160);
     QCOMPARE(info.streams.first().height, 120);
@@ -6877,7 +6898,8 @@ void EngineTest::mediaEditorDownscalesAndChoosesContainers()
     spec.output.crf = 30;
     spec.output.audioBitrateKbps = 96;
     spec.outputPath = dir.filePath(QStringLiteral("out.mkv"));
-    QVERIFY2(drift::editMedia(spec, &error, {}), qPrintable(error));
+    outcome = drift::editMedia(spec, {});
+    QVERIFY2(outcome.has_value(), outcome ? "" : qPrintable(outcome.error()));
     QCOMPARE(probeField(spec.outputPath, QStringLiteral("v"), QStringLiteral("codec_name")),
              QStringLiteral("h264"));
     QCOMPARE(probeField(spec.outputPath, QStringLiteral("a"), QStringLiteral("codec_name")),
@@ -6887,14 +6909,16 @@ void EngineTest::mediaEditorDownscalesAndChoosesContainers()
     spec.output = {};
     spec.output.container = QStringLiteral("mov");
     spec.outputPath = dir.filePath(QStringLiteral("out.mov"));
-    QVERIFY2(drift::editMedia(spec, &error, {}), qPrintable(error));
+    outcome = drift::editMedia(spec, {});
+    QVERIFY2(outcome.has_value(), outcome ? "" : qPrintable(outcome.error()));
     QCOMPARE(probeField(spec.outputPath, QStringLiteral("v"), QStringLiteral("codec_name")),
              QStringLiteral("h264"));
 
     if (codecs.contains(QStringLiteral("hevc"))) {
         spec.output.videoCodec = QStringLiteral("hevc");
         spec.outputPath = dir.filePath(QStringLiteral("hevc.mov"));
-        QVERIFY2(drift::editMedia(spec, &error, {}), qPrintable(error));
+        outcome = drift::editMedia(spec, {});
+        QVERIFY2(outcome.has_value(), outcome ? "" : qPrintable(outcome.error()));
         QCOMPARE(probeField(spec.outputPath, QStringLiteral("v"), QStringLiteral("codec_name")),
                  QStringLiteral("hevc"));
     }
@@ -6902,11 +6926,13 @@ void EngineTest::mediaEditorDownscalesAndChoosesContainers()
         spec.output = {};
         spec.output.videoCodec = QStringLiteral("prores");
         spec.outputPath = dir.filePath(QStringLiteral("prores.mov"));
-        QVERIFY2(drift::editMedia(spec, &error, {}), qPrintable(error));
+        outcome = drift::editMedia(spec, {});
+        QVERIFY2(outcome.has_value(), outcome ? "" : qPrintable(outcome.error()));
         QCOMPARE(probeField(spec.outputPath, QStringLiteral("v"), QStringLiteral("codec_name")),
                  QStringLiteral("prores"));
         spec.output.container = QStringLiteral("mp4");
-        QVERIFY(!drift::editMedia(spec, &error, {}));
+        outcome = drift::editMedia(spec, {});
+        QVERIFY(!outcome);
     }
 
     // Audio containers, from an audio source and from a video's track.
@@ -6917,7 +6943,8 @@ void EngineTest::mediaEditorDownscalesAndChoosesContainers()
     audio.kind = QStringLiteral("audio");
     audio.outputPath = dir.filePath(QStringLiteral("out.wav"));
     audio.output.container = QStringLiteral("wav");
-    QVERIFY2(drift::editMedia(audio, &error, {}), qPrintable(error));
+    outcome = drift::editMedia(audio, {});
+    QVERIFY2(outcome.has_value(), outcome ? "" : qPrintable(outcome.error()));
     QCOMPARE(probeField(audio.outputPath, QStringLiteral("a"), QStringLiteral("codec_name")),
              QStringLiteral("pcm_s16le"));
     QVERIFY(qAbs(MediaProbe::probe(audio.outputPath).durationUs - 2 * drift::kUsPerSecond) <= 30'000);
@@ -6925,14 +6952,16 @@ void EngineTest::mediaEditorDownscalesAndChoosesContainers()
 
     audio.output.wavBitDepth = 24;
     audio.outputPath = dir.filePath(QStringLiteral("out24.wav"));
-    QVERIFY2(drift::editMedia(audio, &error, {}), qPrintable(error));
+    outcome = drift::editMedia(audio, {});
+    QVERIFY2(outcome.has_value(), outcome ? "" : qPrintable(outcome.error()));
     QCOMPARE(probeField(audio.outputPath, QStringLiteral("a"), QStringLiteral("codec_name")),
              QStringLiteral("pcm_s24le"));
 
     audio.output = {};
     audio.output.container = QStringLiteral("m4a");
     audio.outputPath = dir.filePath(QStringLiteral("out.m4a"));
-    QVERIFY2(drift::editMedia(audio, &error, {}), qPrintable(error));
+    outcome = drift::editMedia(audio, {});
+    QVERIFY2(outcome.has_value(), outcome ? "" : qPrintable(outcome.error()));
     QCOMPARE(probeField(audio.outputPath, QStringLiteral("a"), QStringLiteral("codec_name")),
              QStringLiteral("aac"));
     QVERIFY(qAbs(MediaProbe::probe(audio.outputPath).durationUs - 2 * drift::kUsPerSecond) <= 60'000);
@@ -6941,7 +6970,8 @@ void EngineTest::mediaEditorDownscalesAndChoosesContainers()
     audio.kind = QStringLiteral("video");
     audio.output.container = QStringLiteral("flac");
     audio.outputPath = dir.filePath(QStringLiteral("from-video.flac"));
-    QVERIFY2(drift::editMedia(audio, &error, {}), qPrintable(error));
+    outcome = drift::editMedia(audio, {});
+    QVERIFY2(outcome.has_value(), outcome ? "" : qPrintable(outcome.error()));
     QCOMPARE(probeField(audio.outputPath, QStringLiteral("a"), QStringLiteral("codec_name")),
              QStringLiteral("flac"));
 
@@ -6949,7 +6979,8 @@ void EngineTest::mediaEditorDownscalesAndChoosesContainers()
     audio.kind = QStringLiteral("audio");
     audio.inputPath = tone;
     audio.outputPath = dir.filePath(QStringLiteral("bad.avi"));
-    QVERIFY(!drift::editMedia(audio, &error, {}));
+    outcome = drift::editMedia(audio, {});
+    QVERIFY(!outcome);
 }
 
 void EngineTest::mediaEditorMuxesReplacementAudio()
@@ -6971,8 +7002,8 @@ void EngineTest::mediaEditorMuxesReplacementAudio()
     spec.inSeconds = 1;
     spec.outSeconds = 3;
     spec.audioSourcePath = replacement;
-    QString error;
-    QVERIFY2(drift::editMedia(spec, &error, {}), qPrintable(error));
+    auto outcome = drift::editMedia(spec, {});
+    QVERIFY2(outcome.has_value(), outcome ? "" : qPrintable(outcome.error()));
     MediaInfo info = MediaProbe::probe(spec.outputPath);
     QVERIFY(info.ok);
     QCOMPARE(info.streams.size(), 2);
@@ -6984,7 +7015,8 @@ void EngineTest::mediaEditorMuxesReplacementAudio()
     // Audio only: the replacement is the whole file, so the source's own range is irrelevant.
     spec.kind = QStringLiteral("audio");
     spec.outputPath = dir.filePath(QStringLiteral("out.flac"));
-    QVERIFY2(drift::editMedia(spec, &error, {}), qPrintable(error));
+    outcome = drift::editMedia(spec, {});
+    QVERIFY2(outcome.has_value(), outcome ? "" : qPrintable(outcome.error()));
     info = MediaProbe::probe(spec.outputPath);
     QVERIFY(qAbs(info.durationUs - 2 * drift::kUsPerSecond) <= 30'000);
     QVERIFY(peakOf(spec.outputPath) > 0.7f);
@@ -7044,14 +7076,13 @@ void EngineTest::mediaEditorRemuxStartsOnAKeyframe()
 
     const QString out = dir.filePath(QStringLiteral("cut.mp4"));
     drift::TimeUs actual = -1;
-    QString error;
     double lastProgress = 0;
-    QVERIFY2(drift::remuxRange(source, out, asked, 5 * drift::kUsPerSecond, &actual, &error,
+    auto outcome = drift::remuxRange(source, out, asked, 5 * drift::kUsPerSecond, &actual,
                                [&](double f) {
                                    lastProgress = f;
                                    return true;
-                               }),
-             qPrintable(error));
+                               });
+    QVERIFY2(outcome.has_value(), outcome ? "" : qPrintable(outcome.error()));
     QCOMPARE(actual, snapped);
     QVERIFY(actual <= asked);
     QCOMPARE(lastProgress, 1.0);
@@ -7069,14 +7100,15 @@ void EngineTest::mediaEditorRemuxStartsOnAKeyframe()
 
     // To the end of the file, into another container.
     const QString tail = dir.filePath(QStringLiteral("tail.mkv"));
-    QVERIFY2(drift::remuxRange(source, tail, 4 * drift::kUsPerSecond, -1, &actual, &error, {}),
-             qPrintable(error));
+    outcome = drift::remuxRange(source, tail, 4 * drift::kUsPerSecond, -1, &actual, {});
+    QVERIFY2(outcome.has_value(), outcome ? "" : qPrintable(outcome.error()));
     QVERIFY(qAbs(MediaProbe::probe(tail).durationUs - 2 * drift::kUsPerSecond) <= 150'000);
 
-    QVERIFY(!drift::remuxRange(source, out, 3 * drift::kUsPerSecond, 3 * drift::kUsPerSecond,
-                               &actual, &error, {}));
-    QVERIFY(!drift::remuxRange(source, dir.filePath(QStringLiteral("c.mp4")), 0, -1, &actual,
-                               &error, [](double) { return false; }));
+    outcome = drift::remuxRange(source, out, 3 * drift::kUsPerSecond, 3 * drift::kUsPerSecond,
+                               &actual, {});
+    QVERIFY(!outcome);
+    outcome = drift::remuxRange(source, dir.filePath(QStringLiteral("c.mp4")), 0, -1, &actual, [](double) { return false; });
+    QVERIFY(!outcome);
     QVERIFY(!QFileInfo::exists(dir.filePath(QStringLiteral("c.mp4"))));
     QVERIFY(!QFileInfo::exists(dir.filePath(QStringLiteral("c.mp4.part"))));
 }
@@ -7592,7 +7624,7 @@ void EngineTest::previewFrameAcceptsHardwareSurfaces()
     bare->format = AV_PIX_FMT_VAAPI;
     bare->width = 1920;
     bare->height = 1080;
-    empty.frame.reset(bare, avFrameDeleter);
+    empty.frame.reset(bare, drift::AvFrameDeleter{});
     QVERIFY(!empty.isValid());
 
     // And a software frame still needs its pixels.
@@ -7601,7 +7633,7 @@ void EngineTest::previewFrameAcceptsHardwareSurfaces()
     sw->format = AV_PIX_FMT_NV12;
     sw->width = 64;
     sw->height = 64;
-    blank.frame.reset(sw, avFrameDeleter);
+    blank.frame.reset(sw, drift::AvFrameDeleter{});
     QVERIFY(!blank.isValid());
 }
 
@@ -8003,17 +8035,15 @@ void EngineTest::presentRingDoesNotRedrawTheTextureOnScreen()
 // machine with both NVENC and AMF reported only NVENC — which reads as "AMD H.264 is missing".
 void EngineTest::debugReportListsEveryAvailableHardwareEncoder()
 {
-    const QVariantMap info = DebugReport::collect();
-    const QVariantList encoders = info.value(QStringLiteral("encoders")).toList();
-    QVERIFY(!encoders.isEmpty());
+    const drift::DebugInfo info = DebugReport::collect();
+    QVERIFY(!info.encoders.isEmpty());
 
-    for (const QVariant &row : encoders) {
-        const QVariantMap m = row.toMap();
-        const QString listed = m.value(QStringLiteral("hardwareEncoder")).toString();
-        QCOMPARE(m.value(QStringLiteral("hardware")).toBool(), !listed.isEmpty());
+    for (const drift::CodecRow &row : info.encoders) {
+        const QString listed = row.hardwareName;
+        QCOMPARE(row.hardware, !listed.isEmpty());
 
         // Every available hardware encoder whose id matches this codec family has to appear.
-        const QString family = m.value(QStringLiteral("name")).toString().toLower();
+        const QString family = row.name.toLower();
         const QString prefix = family == QStringLiteral("hevc") ? QStringLiteral("h265") : family;
         QStringList expected;
         for (const QVariant &v : Exporter::videoCodecs()) {
@@ -8116,13 +8146,12 @@ void EngineTest::playbackDiagnosticsReportsStagesAndFindings()
     // 50 fps on a 60 Hz display: 1.2 refreshes per frame, so frames cannot be shown for equal
     // lengths of time however fast they are produced. This is the finding that separates a
     // cadence problem from a throughput one, and it is the whole reason the report exists.
-    const QVariantMap info = PlaybackDiagnostics::collect(stats, &project, 60.0);
-    const QVariantList rows = info.value(QStringLiteral("rows")).toList();
-    QVERIFY(!rows.isEmpty());
+    const drift::PlaybackDiagnosticsInfo info = PlaybackDiagnostics::collect(stats, &project, 60.0);
+    QVERIFY(!info.playback.entries.isEmpty());
 
     QStringList labels;
-    for (const QVariant &v : rows)
-        labels << v.toMap().value(QStringLiteral("label")).toString();
+    for (const drift::DiagnosticsEntry &row : info.playback.entries)
+        labels << row.label;
     QVERIFY(labels.contains(QStringLiteral("Project frame rate")));
     // Exactly one. Both the collector and PlaybackStats used to emit a row under this label,
     // so every pasted report answered the question twice, with different words for "unknown".
@@ -8132,19 +8161,18 @@ void EngineTest::playbackDiagnosticsReportsStagesAndFindings()
     QVERIFY(labels.contains(QStringLiteral("Displayed frames")));
 
     QStringList hintIds;
-    for (const QVariant &v : info.value(QStringLiteral("hints")).toList())
-        hintIds << v.toMap().value(QStringLiteral("id")).toString();
+    for (const drift::DiagnosticsHint &hint : info.hints)
+        hintIds << hint.id;
     QVERIFY2(hintIds.contains(QStringLiteral("cadence-beat")), qPrintable(hintIds.join(u',')));
 
     // A rate that does divide the refresh evenly must not trip it, or the finding is noise.
     project.setFps(30);
     QStringList evenIds;
-    for (const QVariant &v :
-         PlaybackDiagnostics::collect(stats, &project, 60.0).value(QStringLiteral("hints")).toList())
-        evenIds << v.toMap().value(QStringLiteral("id")).toString();
+    for (const drift::DiagnosticsHint &hint : PlaybackDiagnostics::collect(stats, &project, 60.0).hints)
+        evenIds << hint.id;
     QVERIFY(!evenIds.contains(QStringLiteral("cadence-beat")));
 
-    const QString text = PlaybackDiagnostics::formatPlainText(info);
+    const QString text = PlaybackDiagnostics::formatPlainText(info, {});
     QVERIFY(text.startsWith(QStringLiteral("# Drift playback diagnostics")));
     QVERIFY(text.contains(QStringLiteral("Display refresh")));
 
@@ -8166,12 +8194,127 @@ void EngineTest::playbackDiagnosticsReportsStagesAndFindings()
     QVERIFY(enc.waitForFinished(30000));
     QVERIFY(QFileInfo::exists(clip));
 
-    const QVariantMap bench = PlaybackDiagnostics::benchmarkClip(clip, QSize(320, 240));
-    QVERIFY2(!bench.contains(QStringLiteral("error")),
-             qPrintable(bench.value(QStringLiteral("error")).toString()));
-    QVERIFY(bench.value(QStringLiteral("decodePerFrameMs")).toDouble() > 0.0);
-    QVERIFY(bench.value(QStringLiteral("readbackPerFrameMs")).toDouble() > 0.0);
-    QVERIFY(bench.value(QStringLiteral("sourceFps")).toDouble() > 0.0);
+    const drift::BenchmarkResult bench = PlaybackDiagnostics::benchmarkClip(clip, QSize(320, 240));
+    QVERIFY2(bench.error.isEmpty(), qPrintable(bench.error));
+    QVERIFY(bench.decodePerFrameMs > 0.0);
+    QVERIFY(bench.readbackPerFrameMs > 0.0);
+    QVERIFY(bench.sourceFps > 0.0);
+}
+
+// The copied report is pasted into bug reports and read by people and scripts that know its
+// layout, so its text is pinned against fixed sections rather than whatever this machine has.
+void EngineTest::diagnosticsReportTextIsPinned()
+{
+    drift::DebugInfo debug;
+    debug.system = {.key = QStringLiteral("system"),
+                    .title = QStringLiteral("System"),
+                    .entries = {{.label = QStringLiteral("OS"), .value = QStringLiteral("Test Linux")},
+                                {.label = QStringLiteral("CPU"), .value = QStringLiteral("Test CPU")}}};
+    debug.codecs = {{.name = QStringLiteral("H264"), .software = true, .hardware = true,
+                     .softwareName = QStringLiteral("h264"), .hardwareName = QStringLiteral("h264_vaapi")},
+                    {.name = QStringLiteral("AV1"), .software = true, .hardware = false,
+                     .softwareName = QStringLiteral("libdav1d")}};
+    debug.encoders = {{.name = QStringLiteral("H264"), .software = true, .hardware = true,
+                       .softwareName = QStringLiteral("libx264"),
+                       .hardwareName = QStringLiteral("h264_nvenc, h264_vaapi")},
+                      {.name = QStringLiteral("VP8")}};
+    debug.hints = {{.id = QStringLiteral("one"), .title = QStringLiteral("First hint"),
+                    .detail = QStringLiteral("Do the first thing."),
+                    .command = QStringLiteral("flatpak install x")},
+                   {.id = QStringLiteral("two"), .title = QStringLiteral("Second hint"),
+                    .detail = QStringLiteral("Do the second thing."), .action = QStringLiteral("addons")}};
+    const QString codecTables = QStringLiteral(
+        "\n## Video decoders\n"
+        "| Codec | Software | Hardware | SW | HW |\n"
+        "| --- | --- | --- | --- | --- |\n"
+        "| H264 | Supported | Supported | h264 | h264_vaapi |\n"
+        "| AV1 | Supported | Not supported | libdav1d |  |\n"
+        "\n## Video encoders\n"
+        "| Codec | Software | Hardware | SW | HW |\n"
+        "| --- | --- | --- | --- | --- |\n"
+        "| H264 | Supported | Supported | libx264 | h264_nvenc, h264_vaapi |\n"
+        "| VP8 | Not supported | Not supported |  |  |\n");
+    const QString debugHead = QStringLiteral("CutWire Drift debug report\n\n"
+                                             "## System\n"
+                                             "- OS: Test Linux\n"
+                                             "- CPU: Test CPU\n");
+    QCOMPARE(DebugReport::formatPlainText(debug),
+             debugHead + codecTables
+                 + QStringLiteral("\n## Hints\n"
+                                  "- First hint: Do the first thing.\n"
+                                  "  `flatpak install x`\n"
+                                  "- Second hint: Do the second thing.\n"));
+    debug.hints.clear();
+    QCOMPARE(DebugReport::formatPlainText(debug), debugHead + codecTables);
+
+    drift::PlaybackDiagnosticsInfo playback;
+    playback.playback = {.key = QStringLiteral("playback"),
+                         .title = QStringLiteral("Playback"),
+                         .entries = {{.label = QStringLiteral("Renderer"), .value = QStringLiteral("Test GL")},
+                                     {.label = QStringLiteral("Frames dropped"), .value = QStringLiteral("3")}}};
+    playback.hints = {{.id = QStringLiteral("cadence-beat"), .title = QStringLiteral("Cadence"),
+                       .detail = QStringLiteral("Motion judders.")}};
+    const QList<drift::BenchmarkResult> benchmarks{
+        {.key = QStringLiteral("reference"),
+         .path = QStringLiteral("/tmp/bench.mp4"),
+         .source = QStringLiteral("h264 1920x1080 @ 60.00 fps"),
+         .sourceFps = 60.0,
+         .decoder = QStringLiteral("h264"),
+         .hardware = false,
+         .uploadPath = QStringLiteral("cpu-roundtrip"),
+         .decodePerFrameMs = 4.5,
+         .readbackPerFrameMs = 6.25,
+         .readbackCostMs = 1.75,
+         .hasComposite = true,
+         .compositePerFrameMs = 8.0,
+         .compositeCostMs = 3.5,
+         .frameBudgetMs = 1000.0 / 60.0},
+        {.key = QStringLiteral("timeline"),
+         .path = QStringLiteral("/tmp/clip.mov"),
+         .error = QStringLiteral("That file has no video stream.")},
+    };
+    QCOMPARE(PlaybackDiagnostics::formatPlainText(playback, benchmarks),
+             QStringLiteral("# Drift playback diagnostics\n\n"
+                            "## Playback\n\n"
+                            "- Renderer: Test GL\n"
+                            "- Frames dropped: 3\n"
+                            "\n"
+                            "## Reference clip (1080p60)\n\n"
+                            "- Source: h264 1920x1080 @ 60.00 fps\n"
+                            "- Decoder: h264 (software)\n"
+                            "- Preview upload: cpu-roundtrip\n"
+                            "- Decode: 4.50 ms\n"
+                            "- Decode + readback to CPU: 6.25 ms (readback costs 1.75 ms)\n"
+                            "- Full composite: 8.00 ms (compositing costs 3.50 ms)\n"
+                            "- Frame budget at this rate: 16.67 ms\n"
+                            "\n"
+                            "## Timeline clip\n\n"
+                            "- That file has no video stream.\n\n"
+                            "## Findings\n\n"
+                            "- **Cadence** — Motion judders.\n"));
+
+    // No live rows, no findings, no timeline clip, and no GPU compositor to time.
+    const QList<drift::BenchmarkResult> bare{
+        {.key = QStringLiteral("reference"),
+         .path = QStringLiteral("/tmp/bench.mp4"),
+         .source = QStringLiteral("vp9 1280x720 @ 30.00 fps"),
+         .sourceFps = 30.0,
+         .decoder = QStringLiteral("vp9_vaapi"),
+         .hardware = true,
+         .uploadPath = QStringLiteral("vaapi"),
+         .decodePerFrameMs = 2.0,
+         .readbackPerFrameMs = 2.0,
+         .readbackCostMs = 0.0},
+    };
+    QCOMPARE(PlaybackDiagnostics::formatPlainText(drift::PlaybackDiagnosticsInfo{}, bare),
+             QStringLiteral("# Drift playback diagnostics\n\n"
+                            "## Reference clip (1080p60)\n\n"
+                            "- Source: vp9 1280x720 @ 30.00 fps\n"
+                            "- Decoder: vp9_vaapi (hardware)\n"
+                            "- Preview upload: vaapi\n"
+                            "- Decode: 2.00 ms\n"
+                            "- Decode + readback to CPU: 2.00 ms (readback costs —)\n"
+                            "\n"));
 }
 
 void EngineTest::decodeBackendOrderFollowsTheRenderGpu()
@@ -8588,19 +8731,12 @@ void EngineTest::d3d11InteropUploadsAFrameWithoutBlanking()
 
 void EngineTest::debugReportListsCommonCodecs()
 {
-    const QVariantMap info = DebugReport::collect();
-    const QVariantList codecs = info.value(QStringLiteral("codecs")).toList();
-    QCOMPARE(codecs.size(), 5);
+    const drift::DebugInfo info = DebugReport::collect();
+    QCOMPARE(info.codecs.size(), 5);
 
     QStringList names;
-    for (const QVariant &entry : codecs) {
-        const QVariantMap row = entry.toMap();
-        names.append(row.value(QStringLiteral("name")).toString());
-        QVERIFY(row.contains(QStringLiteral("software")));
-        QVERIFY(row.contains(QStringLiteral("hardware")));
-        QVERIFY(row.contains(QStringLiteral("softwareDecoder")));
-        QVERIFY(row.contains(QStringLiteral("hardwareDecoder")));
-    }
+    for (const drift::CodecRow &row : info.codecs)
+        names.append(row.name);
     QCOMPARE(names, (QStringList{
                          QStringLiteral("H264"),
                          QStringLiteral("VP9"),
@@ -8609,13 +8745,12 @@ void EngineTest::debugReportListsCommonCodecs()
                          QStringLiteral("HEVC"),
                      }));
 
-    QVERIFY(!info.value(QStringLiteral("system")).toList().isEmpty());
-    QVERIFY(!info.value(QStringLiteral("package")).toString().isEmpty());
-    QVERIFY(info.contains(QStringLiteral("hardwareDecodeAvailable")));
+    QVERIFY(!info.system.entries.isEmpty());
+    QVERIFY(!info.package.isEmpty());
 
     QStringList systemLabels;
-    for (const QVariant &entry : info.value(QStringLiteral("system")).toList())
-        systemLabels.append(entry.toMap().value(QStringLiteral("label")).toString());
+    for (const drift::DiagnosticsEntry &row : info.system.entries)
+        systemLabels.append(row.label);
     QVERIFY(systemLabels.contains(QStringLiteral("Preview decode")));
     QVERIFY(systemLabels.contains(QStringLiteral("Active decode")));
     QVERIFY(systemLabels.contains(QStringLiteral("Window platform")));
@@ -8625,48 +8760,34 @@ void EngineTest::debugReportListsCommonCodecs()
     // exactly like one from a healthy machine, which is what made issue #139
     // impossible to triage from the outside.
     QVERIFY(systemLabels.contains(QStringLiteral("GPU compositor")));
-    for (const QVariant &entry : info.value(QStringLiteral("system")).toList()) {
-        const QVariantMap row = entry.toMap();
-        const QString label = row.value(QStringLiteral("label")).toString();
-        if (label.startsWith(QStringLiteral("OpenGL")) || label == QStringLiteral("GPU compositor"))
-            qInfo() << qPrintable(label) << "=" << qPrintable(row.value(QStringLiteral("value")).toString());
+    for (const drift::DiagnosticsEntry &row : info.system.entries) {
+        if (row.label.startsWith(QStringLiteral("OpenGL")) || row.label == QStringLiteral("GPU compositor"))
+            qInfo() << qPrintable(row.label) << "=" << qPrintable(row.value);
     }
 
-    const QVariantList encoders = info.value(QStringLiteral("encoders")).toList();
-    QCOMPARE(encoders.size(), 5);
-    for (const QVariant &entry : encoders) {
-        const QVariantMap row = entry.toMap();
-        QVERIFY(!row.value(QStringLiteral("hardwareUnavailable")).toBool());
-        QVERIFY(row.contains(QStringLiteral("hardware")));
-        QVERIFY(row.contains(QStringLiteral("software")));
-        QVERIFY(row.contains(QStringLiteral("softwareEncoder")));
-        QVERIFY(row.contains(QStringLiteral("hardwareEncoder")));
-        if (row.value(QStringLiteral("hardware")).toBool())
-            QVERIFY(!row.value(QStringLiteral("hardwareEncoder")).toString().isEmpty());
+    QCOMPARE(info.encoders.size(), 5);
+    for (const drift::CodecRow &row : info.encoders) {
+        if (row.hardware)
+            QVERIFY(!row.hardwareName.isEmpty());
         else
-            QVERIFY(row.value(QStringLiteral("hardwareEncoder")).toString().isEmpty());
+            QVERIFY(row.hardwareName.isEmpty());
     }
 
     bool sawGpu = false;
-    const QVariantList system = info.value(QStringLiteral("system")).toList();
-    for (const QVariant &entry : system) {
-        const QString label = entry.toMap().value(QStringLiteral("label")).toString();
-        if (label.startsWith(QLatin1String("GPU")))
+    for (const drift::DiagnosticsEntry &row : info.system.entries) {
+        if (row.label.startsWith(QLatin1String("GPU")))
             sawGpu = true;
     }
     QVERIFY(sawGpu);
 
-    QVERIFY(info.contains(QStringLiteral("hints")));
-    const QVariantList hints = info.value(QStringLiteral("hints")).toList();
     QStringList hintIds;
-    for (const QVariant &entry : hints) {
-        const QVariantMap row = entry.toMap();
-        QVERIFY(row.contains(QStringLiteral("id")));
-        QVERIFY(row.contains(QStringLiteral("title")));
-        QVERIFY(row.contains(QStringLiteral("detail")));
-        hintIds.append(row.value(QStringLiteral("id")).toString());
+    for (const drift::DiagnosticsHint &hint : info.hints) {
+        QVERIFY(!hint.id.isEmpty());
+        QVERIFY(!hint.title.isEmpty());
+        QVERIFY(!hint.detail.isEmpty());
+        hintIds.append(hint.id);
     }
-    if (info.value(QStringLiteral("package")).toString() != QLatin1String("Flatpak")) {
+    if (info.package != QLatin1String("Flatpak")) {
         QVERIFY(!hintIds.contains(QStringLiteral("codecs-extra")));
         QVERIFY(!hintIds.contains(QStringLiteral("vaapi-nvidia")));
     }
@@ -8696,9 +8817,8 @@ void EngineTest::reverseProxyKeepsDisplayRotation()
         QSKIP("ffmpeg not available to generate a rotated test clip");
 
     const QString proxyPath = dir.filePath(QStringLiteral("reversed.mp4"));
-    QString error;
-    QVERIFY2(drift::renderReversed(sourcePath, 0, drift::kUsPerSecond, proxyPath, &error, {}),
-             qPrintable(error));
+    const auto reversed = drift::renderReversed(sourcePath, 0, drift::kUsPerSecond, proxyPath, {});
+    QVERIFY2(reversed.has_value(), reversed ? "" : qPrintable(reversed.error()));
 
     const MediaInfo info = MediaProbe::probe(proxyPath);
     QVERIFY(info.ok);
@@ -9562,8 +9682,7 @@ void EngineTest::compositorAppliesFaceWarpFromBakedTrack()
         track.frames.append(frame);
 
     const QString trackPath = dir.filePath(QStringLiteral("track.json"));
-    QString error;
-    QVERIFY2(drift::writeFaceTrack(trackPath, track, &error), qPrintable(error));
+    { const auto faceTrackResult = drift::writeFaceTrack(trackPath, track); QVERIFY2(faceTrackResult, qPrintable(faceTrackResult.error_or(QString()))); }
 
     auto composite = [&](bool attachTrack) {
         drift::Project project;
@@ -11034,8 +11153,7 @@ void EngineTest::effectPackageLoaderParsesHistoryExact()
     const EffectPresetEntry ok = EffectPackageLoader::loadPackage(
         writeHistoryFixture(dir, QStringLiteral("exact_ok"),
                             QStringLiteral(R"("history": 4, "historyExact": 2, "nextFeatures": ["history:exact"],)"),
-                            QString(), body),
-        &error);
+                            QString(), body));
     QVERIFY2(ok.gpu.valid, qPrintable(error));
     QCOMPARE(ok.gpu.historyExactFrames, 2);
 
@@ -11090,8 +11208,7 @@ void EngineTest::effectPackageLoaderParsesBufferFormat()
     for (const auto &c : good) {
         const EffectPresetEntry entry = EffectPackageLoader::loadPackage(
             write(QStringLiteral("fmt_%1").arg(n++), QStringLiteral(R"({"id": "b", "scale": 0.5%1})").arg(QLatin1String(c.format)),
-                  features),
-            &error);
+                  features));
         QVERIFY2(entry.gpu.valid, qPrintable(error));
         QCOMPARE(entry.gpu.intermediateBuffers.size(), 1);
         QCOMPARE(entry.gpu.intermediateBuffers[0].format, c.expected);
@@ -11102,8 +11219,7 @@ void EngineTest::effectPackageLoaderParsesBufferFormat()
     QVERIFY2(error.contains(QStringLiteral("format")), qPrintable(error));
     const EffectPresetEntry old = EffectPackageLoader::loadPackage(
         write(QStringLiteral("fmt_future"), QStringLiteral(R"({"id": "b", "format": "rg16f"})"),
-              QStringLiteral(R"("nextFeatures": ["buffer:float", "buffer:from-the-future"],)")),
-        &error);
+              QStringLiteral(R"("nextFeatures": ["buffer:float", "buffer:from-the-future"],)")));
     QVERIFY(!old.gpu.valid);
 }
 
@@ -11310,8 +11426,7 @@ void EngineTest::effectPackageLoaderParsesFuture()
     QString error;
     const EffectPresetEntry ok = EffectPackageLoader::loadPackage(
         writeHistoryFixture(dir, QStringLiteral("future_ok"),
-                            QStringLiteral(R"("future": 2, "nextFeatures": ["history:future"],)"), QString(), body),
-        &error);
+                            QStringLiteral(R"("future": 2, "nextFeatures": ["history:future"],)"), QString(), body));
     QVERIFY2(ok.gpu.valid, qPrintable(error));
     QCOMPARE(ok.gpu.futureFrames, 2);
     QCOMPARE(ok.gpu.historyFrames, 0);
@@ -11437,8 +11552,7 @@ void EngineTest::effectPackageLoaderParsesHistoryUnits()
         writeHistoryFixture(dir, QStringLiteral("units_ok"),
                             QStringLiteral(R"("historyUnits": "source", "historyExact": 4, "future": 3,
                                              "nextFeatures": ["history:exact", "history:future", "history:source-units"],)"),
-                            QString(), body),
-        &error);
+                            QString(), body));
     QVERIFY2(ok.gpu.valid, qPrintable(error));
     QVERIFY(ok.gpu.sourceUnits);
     QCOMPARE(ok.gpu.historyExactFrames, 4);
@@ -11449,8 +11563,7 @@ void EngineTest::effectPackageLoaderParsesHistoryUnits()
         writeHistoryFixture(dir, QStringLiteral("units_project"),
                             QStringLiteral(R"("historyUnits": "project", "history": 2, "historyExact": 1,
                                              "nextFeatures": ["history:exact"],)"),
-                            QString(), body),
-        &error);
+                            QString(), body));
     QVERIFY2(project.gpu.valid, qPrintable(error));
     QVERIFY(!project.gpu.sourceUnits);
 
@@ -14129,7 +14242,7 @@ void EngineTest::maskRoundnessRoundsRectangleCorners()
     clip.timelineDuration = drift::secondsToUs(1.0);
     clip.mask = mask;
     project.tracks()[0].clips.append(clip);
-    const drift::Project loaded = drift::Project::fromJson(project.toJson());
+    const drift::Project loaded = drift::Project::fromJson(project.toJson()).value();
     const drift::Mask &back = loaded.tracks()[0].clips[0].mask;
     QCOMPARE(back.roundness, 0.4);
     QVERIFY(!back.keyframes.value(QStringLiteral("roundness")).isEmpty());
@@ -14193,7 +14306,7 @@ void EngineTest::splitMaskRevealsOneSideOfASeam()
     clip.timelineDuration = drift::secondsToUs(1.0);
     clip.mask = mask;
     project.tracks()[0].clips.append(clip);
-    const drift::Project loaded = drift::Project::fromJson(project.toJson());
+    const drift::Project loaded = drift::Project::fromJson(project.toJson()).value();
     const drift::Mask &back = loaded.tracks()[0].clips[0].mask;
     QCOMPARE(back.shape, drift::MaskShape::Split);
     QCOMPARE(back.x, 0.25);
@@ -15305,8 +15418,9 @@ void EngineTest::exporterProducesPlayableFileWithBackground()
         QStringLiteral("out.") + Exporter::defaultSuffix(
             Exporter::preferredContainer(settings.videoCodecId, settings.audioCodecId)));
 
-    QString error;
-    const bool ok = Exporter::run(project, settings, out, &error);
+    const auto exported = Exporter::run(project, settings, out);
+    const bool ok = exported.has_value();
+    const QString error = ok ? QString() : exported.error();
     if (!ok && error.contains(QStringLiteral("encoder")))
         QSKIP("Selected encoder not available in this FFmpeg build");
     QVERIFY2(ok, qPrintable(error));
@@ -15355,8 +15469,9 @@ void EngineTest::exporterProducesAudioOnlyMp3()
         QSKIP("MP3 encoder not available in this FFmpeg build");
 
     const QString out = dir.filePath(QStringLiteral("out.mp3"));
-    QString error;
-    const bool ok = Exporter::run(project, settings, out, &error);
+    const auto exported = Exporter::run(project, settings, out);
+    const bool ok = exported.has_value();
+    const QString error = ok ? QString() : exported.error();
     if (!ok && error.contains(QStringLiteral("encoder")))
         QSKIP("MP3 encoder not available in this FFmpeg build");
     QVERIFY2(ok, qPrintable(error));
@@ -15401,8 +15516,9 @@ void EngineTest::exporterTagsSdrBt709ColorMetadata()
         QSKIP("AAC encoder not available in this FFmpeg build");
 
     const QString out = dir.filePath(QStringLiteral("color.mp4"));
-    QString error;
-    const bool ok = Exporter::run(project, settings, out, &error);
+    const auto exported = Exporter::run(project, settings, out);
+    const bool ok = exported.has_value();
+    const QString error = ok ? QString() : exported.error();
     if (!ok && error.contains(QStringLiteral("encoder")))
         QSKIP("Selected encoder not available in this FFmpeg build");
     QVERIFY2(ok, qPrintable(error));
@@ -15703,8 +15819,9 @@ void EngineTest::exporterHardwareEncodeProducesPlayableFile()
     const QString out = dir.filePath(
         QStringLiteral("hw.")
         + Exporter::defaultSuffix(Exporter::preferredContainer(settings.videoCodecId, settings.audioCodecId)));
-    QString error;
-    const bool ok = Exporter::run(project, settings, out, &error);
+    const auto exported = Exporter::run(project, settings, out);
+    const bool ok = exported.has_value();
+    const QString error = ok ? QString() : exported.error();
     QVERIFY2(ok, qPrintable(error));
     QVERIFY(QFileInfo(out).size() > 0);
 
@@ -15907,8 +16024,8 @@ bool exportAtRate(const drift::Project &project, int fpsNum, int fpsDen, const Q
         + Exporter::defaultSuffix(
                              Exporter::preferredContainer(settings.videoCodecId, settings.audioCodecId));
 
-    QString error;
-    if (!Exporter::run(project, settings, out, &error)) {
+    if (const auto exported = Exporter::run(project, settings, out); !exported) {
+        const QString error = exported.error();
         if (error.contains(QStringLiteral("encoder")))
             return false;
         qWarning("export failed: %s", qPrintable(error));
@@ -16049,8 +16166,9 @@ void EngineTest::exporterProducesAnimatedGif()
     settings.fpsDen = 1;
 
     const QString out = dir.filePath(QStringLiteral("loop.gif"));
-    QString error;
-    const bool ok = Exporter::run(project, settings, out, &error);
+    const auto exported = Exporter::run(project, settings, out);
+    const bool ok = exported.has_value();
+    const QString error = ok ? QString() : exported.error();
     QVERIFY2(ok, qPrintable(error));
     QVERIFY(QFileInfo(out).size() > 100);
 }
@@ -17396,9 +17514,8 @@ void EngineTest::audioGraphPackageLoadsImpulseFromPackage()
     const QString good = writePackage(
         QStringLiteral("good"),
         graphManifest(R"({"chain":[{"id":"c","type":"convolution","ir":"ir/room.wav"}]})"), wav);
-    QString error;
-    const std::optional<AudioEffectEntry> entry = loadAudioEffectPackage(good, &error);
-    QVERIFY2(entry, qPrintable(error));
+    const auto entry = loadAudioEffectPackage(good);
+    QVERIFY2(entry.has_value(), qPrintable(entry ? QString() : entry.error()));
     QVERIFY(entry->graph);
     QCOMPARE(entry->graph->chain.front().ir->frames, 4800);
     QVERIFY(entry->prerollMs >= 100); // the IR's 100 ms tail
@@ -17411,8 +17528,9 @@ void EngineTest::audioGraphPackageLoadsImpulseFromPackage()
     const QString escaping = writePackage(
         QStringLiteral("escaping"),
         graphManifest(R"({"chain":[{"id":"c","type":"convolution","ir":"../outside.wav"}]})"), wav);
-    QVERIFY(!loadAudioEffectPackage(escaping, &error));
-    QVERIFY2(error.contains(QStringLiteral("inside the package")), qPrintable(error));
+    const auto escaped = loadAudioEffectPackage(escaping);
+    QVERIFY(!escaped);
+    QVERIFY2(escaped.error().contains(QStringLiteral("inside the package")), qPrintable(escaped.error()));
 }
 
 void EngineTest::audioEffectRackRebuildsWhenGraphChanges()
@@ -17884,15 +18002,14 @@ void EngineTest::denoiseAudioRangeWritesFlac()
 
     const QString out = dir.filePath(QStringLiteral("clean.flac"));
     const QString original = dir.filePath(QStringLiteral("original.flac"));
-    QString error;
     double last = 0;
-    QVERIFY2(drift::denoiseAudioRange(source, 500'000, 2'500'000, out, &error,
-                                      [&](double f) {
-                                          last = f;
-                                          return true;
-                                      },
-                                      original),
-             qPrintable(error));
+    const auto denoised = drift::denoiseAudioRange(source, 500'000, 2'500'000, out,
+                                                   [&](double f) {
+                                                       last = f;
+                                                       return true;
+                                                   },
+                                                   original);
+    QVERIFY2(denoised, denoised ? "" : qPrintable(denoised.error()));
     QCOMPARE(last, 1.0);
     for (const QString &path : {out, original}) {
         const MediaInfo info = MediaProbe::probe(path);
@@ -17903,7 +18020,7 @@ void EngineTest::denoiseAudioRangeWritesFlac()
     }
 
     const QString cancelled = dir.filePath(QStringLiteral("cancelled.flac"));
-    QVERIFY(!drift::denoiseAudioRange(source, 0, 2'000'000, cancelled, &error,
+    QVERIFY(!drift::denoiseAudioRange(source, 0, 2'000'000, cancelled,
                                       [](double f) { return f < 0.3; }));
     QVERIFY(!QFileInfo::exists(cancelled));
 }
@@ -18065,13 +18182,16 @@ void EngineTest::audioFileWriterRoundTripsThroughClipReader()
         tone[size_t(i) * 2 + 1] = s;
     }
 
-    QString error;
     drift::AudioFileWriter writer;
-    QVERIFY2(writer.open(path, kRate, 2, &error), qPrintable(error));
+    const auto opened = writer.open(path, kRate, 2);
+    QVERIFY2(opened.has_value(), opened ? "" : qPrintable(opened.error()));
     // Deliberately not a multiple of the encoder frame size, to exercise the partial-frame buffer.
-    QVERIFY2(writer.writeFrames(tone.data(), 1000, &error), qPrintable(error));
-    QVERIFY2(writer.writeFrames(tone.data() + 2000, kFrames - 1000, &error), qPrintable(error));
-    QVERIFY2(writer.finish(&error), qPrintable(error));
+    const auto written = writer.writeFrames(tone.data(), 1000);
+    QVERIFY2(written.has_value(), written ? "" : qPrintable(written.error()));
+    const auto written2 = writer.writeFrames(tone.data() + 2000, kFrames - 1000);
+    QVERIFY2(written2.has_value(), written2 ? "" : qPrintable(written2.error()));
+    const auto finished = writer.finish();
+    QVERIFY2(finished.has_value(), finished ? "" : qPrintable(finished.error()));
     QVERIFY(QFileInfo::exists(path));
     QVERIFY(!QFileInfo::exists(path + QStringLiteral(".part")));
 
@@ -18886,8 +19006,9 @@ void EngineTest::exporterPreservesVp9Alpha()
         QStringLiteral("out.")
         + Exporter::defaultSuffix(Exporter::preferredContainer(settings.videoCodecId,
                                                                settings.audioCodecId)));
-    QString error;
-    const bool ok = Exporter::run(project, settings, out, &error);
+    const auto exported = Exporter::run(project, settings, out);
+    const bool ok = exported.has_value();
+    const QString error = ok ? QString() : exported.error();
     QVERIFY2(ok, qPrintable(error));
 
     ClipReader reader;
@@ -20629,9 +20750,9 @@ LUT_3D_SIZE 2
 0 1 1
 1 1 1
 )CUBE";
-    drift::CubeLut lut;
-    QString error;
-    QVERIFY2(drift::parseCube(text, &lut, &error), qPrintable(error));
+    const auto parsed = drift::parseCube(text);
+    QVERIFY2(parsed, qPrintable(parsed ? QString() : parsed.error()));
+    const drift::CubeLut &lut = *parsed;
     QVERIFY(lut.isValid());
     QCOMPARE(lut.size, 2);
     QCOMPARE(lut.title, QStringLiteral("Warm Film"));
@@ -20650,9 +20771,9 @@ void EngineTest::cubeLutToleratesBomCrlfTabsAndTrailingComments()
 {
     const QByteArray text = "\xEF\xBB\xBFTITLE \"Bom # Look\"\r\nLUT_3D_SIZE 2 # size\r\n"
                             "0\t0\t0\r\n1 0 0 # red\r\n0 1 0\r\n1 1 0\r\n0 0 1\r\n1 0 1\r\n0 1 1\r\n1 1 1\r\n";
-    drift::CubeLut lut;
-    QString error;
-    QVERIFY2(drift::parseCube(text, &lut, &error), qPrintable(error));
+    const auto parsed = drift::parseCube(text);
+    QVERIFY2(parsed, qPrintable(parsed ? QString() : parsed.error()));
+    const drift::CubeLut &lut = *parsed;
     QCOMPARE(lut.size, 2);
     QCOMPARE(lut.title, QStringLiteral("Bom # Look"));
     QCOMPARE(lut.rgb.size(), size_t(24));
@@ -20661,10 +20782,9 @@ void EngineTest::cubeLutToleratesBomCrlfTabsAndTrailingComments()
 void EngineTest::cubeLutRejectsMalformed()
 {
     const auto rejects = [](const QByteArray &text) {
-        drift::CubeLut lut;
-        QString error;
-        QVERIFY(!drift::parseCube(text, &lut, &error));
-        QVERIFY(!error.isEmpty());
+        const auto parsed = drift::parseCube(text);
+        QVERIFY(!parsed);
+        QVERIFY(!parsed.error().isEmpty());
     };
     const QByteArray eightRows = "0 0 0\n1 0 0\n0 1 0\n1 1 0\n0 0 1\n1 0 1\n0 1 1\n1 1 1\n";
 

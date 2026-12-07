@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/base/Expected.h"
+
 #include <QString>
 
 #include <memory>
@@ -19,13 +21,13 @@ public:
     AudioFileWriter();
     ~AudioFileWriter();
 
-    bool open(const QString &path, int sampleRate, int channels, QString *errorOut);
+    [[nodiscard]] Expected<> open(const QString &path, int sampleRate, int channels);
 
     // Frames must be appended in order. `interleaved` holds `frames * channels` samples.
-    bool writeFrames(const float *interleaved, int frames, QString *errorOut);
+    [[nodiscard]] Expected<> writeFrames(const float *interleaved, int frames);
 
     // Flushes and moves the temp file into place. Without this the file stays a ".part".
-    bool finish(QString *errorOut);
+    [[nodiscard]] Expected<> finish();
 
     // Closes and removes the partial file. Safe to call after finish().
     void abort();

@@ -4,17 +4,25 @@
 
 #include <QAbstractListModel>
 #include <QHash>
-#include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
 struct EdgeItem
 {
+    Q_GADGET
+    Q_PROPERTY(QString edgeId MEMBER edgeId FINAL)
+    Q_PROPERTY(QString fromNode MEMBER fromNode FINAL)
+    Q_PROPERTY(QString fromPort MEMBER fromPort FINAL)
+    Q_PROPERTY(QString toNode MEMBER toNode FINAL)
+    Q_PROPERTY(QString toPort MEMBER toPort FINAL)
+    Q_PROPERTY(QString type MEMBER type FINAL)
+public:
     QString edgeId;
     QString fromNode;
     QString fromPort;
     QString toNode;
     QString toPort;
     QString type;
+    bool operator==(const EdgeItem &) const = default;
 };
 
 class EdgeListModel : public QAbstractListModel, public ListDiff<EdgeListModel, EdgeItem>
@@ -44,7 +52,7 @@ public:
     const QList<EdgeItem> &edges() const { return m_edges; }
 
     Q_INVOKABLE int rowOfEdge(const QString &id) const;
-    Q_INVOKABLE QVariantMap get(int row) const;
+    Q_INVOKABLE EdgeItem get(int row) const;
 
 private:
     friend class ListDiff<EdgeListModel, EdgeItem>;

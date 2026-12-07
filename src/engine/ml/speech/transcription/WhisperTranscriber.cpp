@@ -429,7 +429,6 @@ std::vector<int> WhisperTranscriber::Impl::decodeWindow(
         std::unordered_map<std::string, Ort::Value> pastKV;
         std::vector<int> generated;
         int minTimestamp = kTimestampBegin;
-        bool firstStep = true;
         int nextToken = kEosToken;
         int repeatCount = 0;
         int lastTextToken = -1;
@@ -450,8 +449,7 @@ std::vector<int> WhisperTranscriber::Impl::decodeWindow(
             const float *logits = outs[0].GetTensorMutableData<float>();
             const int last = static_cast<int>(prompt.size()) - 1;
             nextToken = sampleToken(logits + static_cast<size_t>(last) * kVocab, generated,
-                                    minTimestamp, firstStep, temperature);
-            firstStep = false;
+                                    minTimestamp, true, temperature);
 
             for (size_t i = 1; i < decOutNames.size(); ++i)
                 pastKV.emplace(presentToPast(decOutNames[i]), std::move(outs[i]));
@@ -498,9 +496,9 @@ std::vector<int> WhisperTranscriber::Impl::decodeWindow(
             for (const std::string &name : decpInNames) {
                 inN.push_back(name.c_str());
                 if (name == "input_ids")
-                    ins.push_back(std::move(idTensor));
+                    ins.push_back(std::move(idTensor)); // NOLINT(bugprone-use-after-move): input names are unique, moved once
                 else if (name == "cache_position")
-                    ins.push_back(std::move(cacheTensor));
+                    ins.push_back(std::move(cacheTensor)); // NOLINT(bugprone-use-after-move): input names are unique, moved once
                 else
                     ins.push_back(floatView(pastKV.at(name), ort::cpuMemory()));
             }
@@ -609,8 +607,10 @@ bool WhisperTranscriber::Impl::ensureLoaded()
                                "or set DRIFT_WHISPER_MODEL_DIR.");
         return false;
     }
-    if (!ort::ensureLoaded(&error))
+    if (const auto rt = ort::ensureLoaded(); !rt) {
+        error = rt.error();
         return false;
+    }
 
     try {
         Ort::Env &ortEnv = ort::env();

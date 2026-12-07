@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/base/Expected.h"
+
 #include <QByteArray>
 #include <QFile>
 #include <QList>
@@ -24,7 +26,7 @@ struct Entry
 bool looksLikeZip(const QByteArray &head);
 
 // The central directory, minus entries whose path escapes the archive root.
-QList<Entry> readEntries(QFile &file, QString *error);
+[[nodiscard]] Expected<QList<Entry>> readEntries(QFile &file);
 
 bool extractEntry(QFile &file, const Entry &entry, QByteArray &outData);
 

@@ -14,27 +14,25 @@ QStringList zipEntryNames(const QString &path)
         return {};
 
     QStringList names;
-    for (const zip::Entry &entry : zip::readEntries(file, nullptr))
+    for (const zip::Entry &entry : zip::readEntries(file).value_or(QList<zip::Entry>()))
         names.append(entry.path);
     return names;
 }
 
-QList<ZipEntryData> readZipEntries(const QString &path, const std::function<bool(const QString &name)> &wanted,
-                                   QString *error)
+Expected<QList<ZipEntryData>> readZipEntries(const QString &path,
+                                             const std::function<bool(const QString &name)> &wanted)
 {
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) {
-        if (error)
-            *error = QObject::tr("Cannot open file: %1").arg(path);
-        return {};
+        return std::unexpected(QObject::tr("Cannot open file: %1").arg(path));
     }
 
-    const QList<zip::Entry> entries = zip::readEntries(file, error);
-    if (entries.isEmpty()) {
-        if (error && error->isEmpty())
-            *error = QObject::tr("ZIP archive is empty");
-        return {};
-    }
+    const auto zipEntries = zip::readEntries(file);
+    if (!zipEntries)
+        return std::unexpected(zipEntries.error());
+    const QList<zip::Entry> &entries = *zipEntries;
+    if (entries.isEmpty())
+        return std::unexpected(QObject::tr("ZIP archive is empty"));
 
     QList<ZipEntryData> out;
     for (const zip::Entry &entry : entries) {

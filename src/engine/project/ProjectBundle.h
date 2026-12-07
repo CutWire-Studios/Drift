@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/base/Expected.h"
+
 #include <QByteArray>
 #include <QDateTime>
 #include <QHash>
@@ -138,21 +140,21 @@ inline constexpr quint64 kMaxDecompressedSize = 1024ull * 1024 * 1024;
 QByteArray compressText(const QByteArray &raw, int level = 10);
 bool isCompressedText(const QByteArray &data);
 // Needs the frame to state its content size, as compressText's frames do.
-bool decompressText(const QByteArray &stored, QByteArray *out, QString *error);
+[[nodiscard]] Expected<> decompressText(const QByteArray &stored, QByteArray *out);
 
 // Streams every embedded entry through a QSaveFile, so a cancel, a full disk or a crash cannot
 // destroy the bundle being overwritten. Entries whose originalPath resolves to the same file share
 // one blob.
-bool write(const QString &path, const WriteRequest &request, const ProgressFn &progress,
-           QString *error);
+[[nodiscard]] Expected<> write(const QString &path, const WriteRequest &request,
+                               const ProgressFn &progress);
 
 // Header + manifest only: cheap, and does not touch the blobs.
-std::optional<BundleInfo> readManifest(const QString &path, QString *error);
+[[nodiscard]] Expected<BundleInfo> readManifest(const QString &path);
 
 // Unpacks every embedded blob into destDir, verifying each against the trailer as it lands, and
 // fills pathRemap with originalPath -> extracted path for them. A blob already present at the
 // right size is left alone, so reopening the same bundle is cheap.
-bool extract(const QString &path, const QString &destDir, const ProgressFn &progress,
-             QHash<QString, QString> *pathRemap, QString *error);
+[[nodiscard]] Expected<> extract(const QString &path, const QString &destDir,
+                                 const ProgressFn &progress, QHash<QString, QString> *pathRemap);
 
 } // namespace drift::bundle

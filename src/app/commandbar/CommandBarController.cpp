@@ -294,9 +294,8 @@ void CommandBarController::execute(const QString &query, const QList<ToolCall> &
         return;
     }
 
-    QString error;
-    if (!applyBatch(ops, true, &error)) {
-        toast(QStringLiteral("error"), tr("Couldn't run “%1”: %2").arg(elided(query, 60), error));
+    if (const auto applied = applyBatch(ops, true); !applied) {
+        toast(QStringLiteral("error"), tr("Couldn't run “%1”: %2").arg(elided(query, 60), applied.error()));
         return;
     }
     toast(QStringLiteral("success"), tr("Done: %1").arg(summary), QStringLiteral("undo"));
@@ -304,7 +303,7 @@ void CommandBarController::execute(const QString &query, const QList<ToolCall> &
 
 // One undo step: the batch is the dispatcher's own, atomic when every op may roll back with the
 // project, otherwise the same batch without the rollback.
-bool CommandBarController::applyBatch(const QJsonArray &ops, bool atomic, QString *error)
+Expected<> CommandBarController::applyBatch(const QJsonArray &ops, bool atomic)
 {
     QElapsedTimer clock;
     clock.start();
@@ -314,12 +313,12 @@ bool CommandBarController::applyBatch(const QJsonArray &ops, bool atomic, QStrin
         reply = m_dispatcher->apply({{QStringLiteral("ops"), ops}, {QStringLiteral("atomic"), false}});
     if (reply.value(QStringLiteral("ok")).toBool()) {
         logCalls(ops, ops.size(), {}, clock.elapsed());
-        return true;
+        return {};
     }
-    *error = problemText(reply);
+    const QString error = problemText(reply);
     const bool rolledBack = reply.value(QStringLiteral("rolled_back")).toBool();
-    logCalls(ops, rolledBack ? 0 : reply.value(QStringLiteral("stopped")).toInt(0), *error, clock.elapsed());
-    return false;
+    logCalls(ops, rolledBack ? 0 : reply.value(QStringLiteral("stopped")).toInt(0), error, clock.elapsed());
+    return std::unexpected(error);
 }
 
 void CommandBarController::runPending()
@@ -328,9 +327,8 @@ void CommandBarController::runPending()
         return;
     const QJsonArray ops = std::exchange(m_pending, {});
     const QString summary = m_pendingSummary;
-    QString error;
-    if (!applyBatch(ops, false, &error)) {
-        toast(QStringLiteral("error"), tr("Couldn't run: %1").arg(error));
+    if (const auto applied = applyBatch(ops, false); !applied) {
+        toast(QStringLiteral("error"), tr("Couldn't run: %1").arg(applied.error()));
         return;
     }
     const bool anyUndo = std::any_of(ops.cbegin(), ops.cend(), [](const QJsonValue &v) {

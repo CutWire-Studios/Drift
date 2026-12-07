@@ -41,10 +41,10 @@ QVariant KeyframeRowsModel::data(const QModelIndex &index, int role) const
 {
     if (!index.isValid() || index.row() < 0 || index.row() >= m_rows.size())
         return {};
-    const Row &r = m_rows.at(index.row());
+    const drift::KeyframeRow &r = m_rows.at(index.row());
     switch (role) {
     case RowRole:
-        return r.toMap();
+        return QVariant::fromValue(r);
     case RowKeyRole:
         return r.rowKey();
     default:
@@ -57,27 +57,14 @@ QHash<int, QByteArray> KeyframeRowsModel::roleNames() const
     return {{RowRole, "rowData"}, {RowKeyRole, "rowKey"}};
 }
 
-QVariantList KeyframeRowsModel::rows() const
-{
-    if (!m_rowsCacheValid) {
-        m_rowsCache.clear();
-        m_rowsCache.reserve(m_rows.size());
-        for (const Row &r : m_rows)
-            m_rowsCache.append(r.toMap());
-        m_rowsCacheValid = true;
-    }
-    return m_rowsCache;
-}
-
-void KeyframeRowsModel::setRows(const QList<Row> &next)
+void KeyframeRowsModel::setRows(const QList<drift::KeyframeRow> &next)
 {
     const int before = m_rows.size();
-    m_rowsCacheValid = false;
 
     QStringList keys;
     QSet<QString> wanted;
     keys.reserve(next.size());
-    for (const Row &r : next) {
+    for (const drift::KeyframeRow &r : next) {
         keys.append(r.rowKey());
         wanted.insert(keys.last());
     }
@@ -142,9 +129,9 @@ void KeyframeRowsModel::rebuild()
     opts.scaleLabel = m_scaleLabel;
     opts.sizeLinked = m_sizeLinked;
     opts.animatedOnly = m_animatedOnly;
-    for (auto it = m_collapsed.constBegin(); it != m_collapsed.constEnd(); ++it) {
-        if (it.value().toBool())
-            opts.collapsed.insert(it.key());
+    for (const drift::KeyframeCollapse &c : m_collapsed) {
+        if (c.collapsed)
+            opts.collapsed.insert(c.group);
     }
     opts.clipStart = m_timeView ? m_timeView->clipStart() : 0.0;
     const QPointer<KeyframeController> controller = m_controller;
@@ -159,56 +146,79 @@ QColor KeyframeRowsModel::colorFor(const QString &prop) const
     if (m_curveRamp.isEmpty())
         return {};
     if (prop.isEmpty())
-        return m_curveRamp.first().value<QColor>();
-    const auto own = m_curveColors.constFind(prop);
-    if (own != m_curveColors.constEnd())
-        return own->value<QColor>();
+        return m_curveRamp.first();
+    for (const drift::KeyframeLaneColor &own : m_curveColors) {
+        if (own.prop == prop)
+            return own.color;
+    }
     quint32 hash = 0;
     for (QChar ch : prop)
         hash = (hash * 31 + ch.unicode()) & 0x7fffffff;
-    return m_curveRamp.at(int(hash % quint32(m_curveRamp.size()))).value<QColor>();
+    return m_curveRamp.at(int(hash % quint32(m_curveRamp.size())));
 }
 
-QVariantMap KeyframeRowsModel::rowAt(int index) const
+bool KeyframeRowsModel::isCollapsed(const QString &group) const
 {
-    return index >= 0 && index < m_rows.size() ? m_rows.at(index).toMap() : QVariantMap();
+    for (const drift::KeyframeCollapse &c : m_collapsed) {
+        if (c.group == group)
+            return c.collapsed;
+    }
+    return false;
 }
 
-QVariantList KeyframeRowsModel::dots(int index) const
+void KeyframeRowsModel::toggleCollapsed(const QString &group)
+{
+    for (drift::KeyframeCollapse &c : m_collapsed) {
+        if (c.group == group) {
+            c.collapsed = !c.collapsed;
+            emit inputsChanged();
+            return;
+        }
+    }
+    m_collapsed.append(drift::KeyframeCollapse{group, true});
+    emit inputsChanged();
+}
+
+drift::KeyframeRow KeyframeRowsModel::rowAt(int index) const
+{
+    return index >= 0 && index < m_rows.size() ? m_rows.at(index) : drift::KeyframeRow{};
+}
+
+QList<drift::KeyframeLaneDot> KeyframeRowsModel::dots(int index) const
 {
     return laneDots(m_rows, index);
 }
 
-QVariantList KeyframeRowsModel::refsAt(int index, double seconds, double tolerance) const
+QList<drift::KeyframeRef> KeyframeRowsModel::refsAt(int index, double seconds, double tolerance) const
 {
     if (index < 0 || index >= m_rows.size())
         return {};
     return refsForRowAt(m_rows.at(index), seconds, tolerance);
 }
 
-QVariantList KeyframeRowsModel::rowRefs(int index) const
+QList<drift::KeyframeRef> KeyframeRowsModel::rowRefs(int index) const
 {
-    QVariantList out;
-    for (const QVariant &d : laneDots(m_rows, index))
-        out.append(d.toMap().value(QStringLiteral("refs")).toList());
+    QList<drift::KeyframeRef> out;
+    for (const drift::KeyframeLaneDot &d : laneDots(m_rows, index))
+        out.append(d.refs);
     return out;
 }
 
-QVariantList KeyframeRowsModel::allVisibleKeyRefs() const
+QList<drift::KeyframeRef> KeyframeRowsModel::allVisibleKeyRefs() const
 {
-    QVariantList refs;
-    for (const Row &r : m_rows) {
+    QList<drift::KeyframeRef> refs;
+    for (const drift::KeyframeRow &r : m_rows) {
         if (r.isGroup())
             continue;
-        for (const QString &track : r.tracks) {
-            for (const QVariant &k : r.trackKeys.value(track))
-                refs.append(makeRef(track, secondsOf(k)));
+        for (const drift::KeyframeTrackKeys &tk : r.trackKeys) {
+            for (const drift::KeyframePointView &k : tk.keys)
+                refs.append(makeRef(tk.track, k.seconds));
         }
     }
     return refs;
 }
 
-QList<int> KeyframeRowsModel::indicesOrDataRows(const QVariantList &indices) const
+QList<int> KeyframeRowsModel::indicesOrDataRows(const QList<int> &indices) const
 {
     QList<int> out;
     if (indices.isEmpty()) {
@@ -218,37 +228,36 @@ QList<int> KeyframeRowsModel::indicesOrDataRows(const QVariantList &indices) con
         }
         return out;
     }
-    for (const QVariant &v : indices) {
-        const int i = v.toInt();
+    for (int i : indices) {
         if (i >= 0 && i < m_rows.size())
             out.append(i);
     }
     return out;
 }
 
-QList<Row> KeyframeRowsModel::pick(const QVariantList &indices) const
+QList<drift::KeyframeRow> KeyframeRowsModel::pick(const QList<int> &indices) const
 {
-    QList<Row> out;
+    QList<drift::KeyframeRow> out;
     for (int i : indicesOrDataRows(indices))
         out.append(m_rows.at(i));
     return out;
 }
 
-double KeyframeRowsModel::prevKeyTime(const QVariantList &indices, double t) const
+double KeyframeRowsModel::prevKeyTime(const QList<int> &indices, double t) const
 {
     return KeyframeRows::prevKeyTime(allKeyTimes(pick(indices)), t);
 }
 
-double KeyframeRowsModel::nextKeyTime(const QVariantList &indices, double t) const
+double KeyframeRowsModel::nextKeyTime(const QList<int> &indices, double t) const
 {
     return KeyframeRows::nextKeyTime(allKeyTimes(pick(indices)), t);
 }
 
-QVariantList KeyframeRowsModel::targetIndices(const QStringList &selectedProps, const QString &focusedProp) const
+QList<int> KeyframeRowsModel::targetIndices(const QStringList &selectedProps, const QString &focusedProp) const
 {
-    QVariantList out;
+    QList<int> out;
     for (int i = 0; i < m_rows.size(); ++i) {
-        const Row &r = m_rows.at(i);
+        const drift::KeyframeRow &r = m_rows.at(i);
         if (r.isGroup())
             continue;
         const bool hit = !selectedProps.isEmpty()
@@ -261,7 +270,7 @@ QVariantList KeyframeRowsModel::targetIndices(const QStringList &selectedProps, 
     return out;
 }
 
-QStringList KeyframeRowsModel::targetTracks(const QVariantList &indices) const
+QStringList KeyframeRowsModel::targetTracks(const QList<int> &indices) const
 {
     QStringList out;
     if (indices.isEmpty())
@@ -275,7 +284,7 @@ QStringList KeyframeRowsModel::targetTracks(const QVariantList &indices) const
     return out;
 }
 
-bool KeyframeRowsModel::allTargetsKeyed(const QVariantList &indices, double t, double tolerance) const
+bool KeyframeRowsModel::allTargetsKeyed(const QList<int> &indices, double t, double tolerance) const
 {
     if (indices.isEmpty())
         return false;
@@ -286,7 +295,7 @@ bool KeyframeRowsModel::allTargetsKeyed(const QVariantList &indices, double t, d
     return true;
 }
 
-bool KeyframeRowsModel::targetsHaveKeys(const QVariantList &indices) const
+bool KeyframeRowsModel::targetsHaveKeys(const QList<int> &indices) const
 {
     if (indices.isEmpty())
         return false;

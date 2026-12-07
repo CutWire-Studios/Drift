@@ -163,7 +163,7 @@ PanelFrame {
             out += "." + pad(cc % 100)
         return out
     }
-    readonly property var tracks: EditorState.tracks
+    readonly property list<trackView> tracks: EditorState.tracks
     readonly property real playheadSeconds: EditorState.playheadSeconds
     // What the scene-graph clip renderer reads from this panel, bound once here instead of once
     // per clip.
@@ -591,12 +591,12 @@ PanelFrame {
     // no row, so it answers them with AssetLibrary.provisionalKindForUrl() instead.
     function assetKind(assetIndex) {
         const asset = AssetLibrary.assetAt(assetIndex)
-        return asset ? (asset.kind || "video") : "video"
+        return asset.kind || "video"
     }
 
     function assetDurationSeconds(assetIndex) {
         const asset = AssetLibrary.assetAt(assetIndex)
-        if (!asset)
+        if (asset.id === "")
             return 5.0
         if (asset.kind === "image" || !(asset.durationSeconds > 0))
             return 5.0
@@ -896,7 +896,7 @@ PanelFrame {
                 onPlaced()
         }
 
-        if (ShellBridge.main && ShellBridge.main.configureAndAddAsset)
+        if (ShellBridge.main)
             ShellBridge.main.configureAndAddAsset(assetIndex, runAdd)
         else
             runAdd()
@@ -2116,7 +2116,7 @@ PanelFrame {
                                     model: EditorState.clipsModel(trackRow.trackIndex).gaps
                                     delegate: Item {
                                         id: gapItem
-                                        required property var modelData
+                                        required property timelineGap modelData
                                         x: modelData.start * root.pxPerSecond
                                         width: (modelData.end - modelData.start) * root.pxPerSecond
                                         height: trackRow.height

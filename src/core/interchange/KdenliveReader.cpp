@@ -1,5 +1,6 @@
 #include "core/interchange/KdenliveReader.h"
 
+#include "core/animation/SpeedCurve.h"
 #include "core/project/clip/Clip.h"
 #include "core/project/media/MediaAsset.h"
 #include "core/project/Project.h"
@@ -78,6 +79,13 @@ TimeUs parseMltTime(const QString &rawStr, double fps)
     const double effectiveFps = fps > 0.01 ? fps : 30.0;
     QString s = rawStr.trimmed();
 
+    // A time beyond ~115 days (VegasReader's bound) or not finite is garbage like any other
+    // unparseable string; llround would turn it into INT64_MIN and overflow the in/out sums.
+    const auto toUs = [](double us) -> TimeUs {
+        constexpr double kMaxUs = 1e13;
+        return std::abs(us) <= kMaxUs ? static_cast<TimeUs>(llround(us)) : 0;
+    };
+
     // Timecode format: hh:mm:ss.ms or hh:mm:ss:ff or hh:mm:ss,ms
     if (s.contains(QLatin1Char(':'))) {
         const QStringList parts = s.split(QLatin1Char(':'));
@@ -88,7 +96,7 @@ TimeUs parseMltTime(const QString &rawStr, double fps)
             const double sec = parts[2].toDouble();
             const double f = parts[3].toDouble();
             const double totalSec = h * 3600.0 + m * 60.0 + sec + (f / effectiveFps);
-            return static_cast<TimeUs>(llround(totalSec * 1000000.0));
+            return toUs(totalSec * 1000000.0);
         } else if (parts.size() == 3) {
             // hh:mm:ss.ms or hh:mm:ss,ms
             const double h = parts[0].toDouble();
@@ -97,34 +105,34 @@ TimeUs parseMltTime(const QString &rawStr, double fps)
             secStr.replace(QLatin1Char(','), QLatin1Char('.'));
             const double sec = secStr.toDouble();
             const double totalSec = h * 3600.0 + m * 60.0 + sec;
-            return static_cast<TimeUs>(llround(totalSec * 1000000.0));
+            return toUs(totalSec * 1000000.0);
         } else if (parts.size() == 2) {
             // mm:ss
             const double m = parts[0].toDouble();
             QString secStr = parts[1];
             secStr.replace(QLatin1Char(','), QLatin1Char('.'));
             const double sec = secStr.toDouble();
-            return static_cast<TimeUs>(llround((m * 60.0 + sec) * 1000000.0));
+            return toUs((m * 60.0 + sec) * 1000000.0);
         }
     }
 
     // Seconds with suffix: "12.5s"
     if (s.endsWith(QLatin1Char('s'), Qt::CaseInsensitive)) {
         s.chop(1);
-        return static_cast<TimeUs>(llround(s.toDouble() * 1000000.0));
+        return toUs(s.toDouble() * 1000000.0);
     }
 
     // Floating-point seconds: contains decimal separator
     if (s.contains(QLatin1Char('.')) || s.contains(QLatin1Char(','))) {
         s.replace(QLatin1Char(','), QLatin1Char('.'));
-        return static_cast<TimeUs>(llround(s.toDouble() * 1000000.0));
+        return toUs(s.toDouble() * 1000000.0);
     }
 
     // Integer frames
     bool ok = false;
     const qint64 frames = s.toLongLong(&ok);
     if (ok && frames >= 0) {
-        return static_cast<TimeUs>(llround((static_cast<double>(frames) * 1000000.0) / effectiveFps));
+        return toUs((static_cast<double>(frames) * 1000000.0) / effectiveFps);
     }
 
     return 0;
@@ -304,28 +312,23 @@ bool isKdenliveData(const QByteArray &data)
     return data.contains("<mlt");
 }
 
-std::optional<Project> readProject(const QString &filePath, QString *error, drift::interchange::InterchangeReport *report)
+Expected<Project> readProject(const QString &filePath, drift::interchange::InterchangeReport *report)
 {
     QFile file(filePath);
     if (!file.open(QIODevice::ReadOnly)) {
-        if (error)
-            *error = QObject::tr("Could not open file: %1").arg(filePath);
-        return std::nullopt;
+        return std::unexpected(QObject::tr("Could not open file: %1").arg(filePath));
     }
 
     const QByteArray data = file.readAll();
     const QString sourceDir = QFileInfo(filePath).canonicalPath();
-    return readProjectData(data, sourceDir, error, report);
+    return readProjectData(data, sourceDir, report);
 }
 
-std::optional<Project> readProjectData(const QByteArray &data, const QString &sourceDir, QString *error,
-                                      drift::interchange::InterchangeReport *report)
+Expected<Project> readProjectData(const QByteArray &data, const QString &sourceDir, drift::interchange::InterchangeReport *report)
 {
     const QByteArray xmlData = isGzip(data) ? decompressGzip(data) : data;
     if (xmlData.isEmpty()) {
-        if (error)
-            *error = QObject::tr("Invalid or corrupt MLT / Kdenlive project");
-        return std::nullopt;
+        return std::unexpected(QObject::tr("Invalid or corrupt MLT / Kdenlive project"));
     }
 
     QDomDocument doc;
@@ -334,16 +337,12 @@ std::optional<Project> readProjectData(const QByteArray &data, const QString &so
 #else
     if (!doc.setContent(xmlData, nullptr)) {
 #endif
-        if (error)
-            *error = QObject::tr("Failed to parse MLT XML document");
-        return std::nullopt;
+        return std::unexpected(QObject::tr("Failed to parse MLT XML document"));
     }
 
     const QDomElement root = doc.documentElement();
     if (root.tagName() != QLatin1String("mlt")) {
-        if (error)
-            *error = QObject::tr("Root element is not <mlt>");
-        return std::nullopt;
+        return std::unexpected(QObject::tr("Root element is not <mlt>"));
     }
 
     Project project;
@@ -381,9 +380,10 @@ std::optional<Project> readProjectData(const QByteArray &data, const QString &so
         if (profileEl.hasAttribute(QStringLiteral("height")) && profileEl.attribute(QStringLiteral("height")).toInt() > 0)
             height = profileEl.attribute(QStringLiteral("height")).toInt();
 
+        // Same 1-240 range VegasReader accepts; anything else keeps the 30 fps default.
         double num = profileEl.attribute(QStringLiteral("frame_rate_num")).toDouble();
         double den = profileEl.attribute(QStringLiteral("frame_rate_den")).toDouble();
-        if (num > 0 && den > 0) {
+        if (num > 0 && den > 0 && num / den >= 1.0 && num / den <= 240.0) {
             fps = num / den;
         }
     }
@@ -510,7 +510,6 @@ std::optional<Project> readProjectData(const QByteArray &data, const QString &so
         }
 
         QString titleXml;
-        QString caption;
         QString service;
         QString warpSpeed;
         QString warpResource;
@@ -560,7 +559,9 @@ std::optional<Project> readProjectData(const QByteArray &data, const QString &so
             bool ok = false;
             const double prefixSpeed = colon > 0 ? prod.resource.left(colon).toDouble(&ok) : 0.0;
             const double speed = warpSpeed.isEmpty() ? (ok ? prefixSpeed : 1.0) : warpSpeed.toDouble();
-            if (speed != 0.0)
+            // Beyond the speed curve's 100x limit (or not finite) the in/out and duration products
+            // overflow llround, so such a speed is ignored like an unparseable one.
+            if (speed != 0.0 && qAbs(speed) <= kMaxCurveSpeed)
                 prod.speed = speed;
             if (!warpResource.isEmpty())
                 prod.resource = warpResource;

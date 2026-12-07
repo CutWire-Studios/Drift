@@ -169,43 +169,33 @@ void appendVttCue(const QStringList &lines, int firstLine, SubtitleParseResult *
 
 } // namespace
 
-bool parseVtt(const QString &content, QList<SubtitleCue> *outCues, QString *error)
+Expected<> parseVtt(const QString &content, QList<SubtitleCue> *outCues)
 {
     if (!outCues) {
-        if (error)
-            *error = QCoreApplication::translate("VttIO", "Missing output");
-        return false;
+        return std::unexpected(QCoreApplication::translate("VttIO", "Missing output"));
     }
 
     if (normalizeNewlines(content).trimmed().isEmpty()) {
-        if (error)
-            *error = QCoreApplication::translate("VttIO", "Subtitle file is empty");
-        return false;
+        return std::unexpected(QCoreApplication::translate("VttIO", "Subtitle file is empty"));
     }
 
     SubtitleParseResult result = parseVttDetailed(content);
     if (!result.errors.isEmpty()) {
-        if (error)
-            *error = result.errors.first().message;
-        return false;
+        return std::unexpected(result.errors.first().message);
     }
     if (result.cues.isEmpty()) {
-        if (error)
-            *error = QCoreApplication::translate("VttIO", "No subtitle cues found");
-        return false;
+        return std::unexpected(QCoreApplication::translate("VttIO", "No subtitle cues found"));
     }
 
     *outCues = std::move(result.cues);
-    return true;
+    return {};
 }
 
-bool parseVttFile(const QString &path, QList<SubtitleCue> *outCues, QString *error)
+Expected<> parseVttFile(const QString &path, QList<SubtitleCue> *outCues)
 {
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) {
-        if (error)
-            *error = QCoreApplication::translate("VttIO", "Could not open subtitle file");
-        return false;
+        return std::unexpected(QCoreApplication::translate("VttIO", "Could not open subtitle file"));
     }
 
     const QByteArray bytes = file.readAll();
@@ -213,7 +203,7 @@ bool parseVttFile(const QString &path, QList<SubtitleCue> *outCues, QString *err
     QString content = QString::fromUtf8(bytes);
     if (content.contains(QChar::ReplacementCharacter))
         content = QString::fromLatin1(bytes);
-    return parseVtt(content, outCues, error);
+    return parseVtt(content, outCues);
 }
 
 QString writeVtt(const QList<SubtitleCue> &cues)
@@ -239,22 +229,18 @@ QString writeVtt(const QList<SubtitleCue> &cues)
     return out;
 }
 
-bool writeVttFile(const QString &path, const QList<SubtitleCue> &cues, QString *error)
+Expected<> writeVttFile(const QString &path, const QList<SubtitleCue> &cues)
 {
     QFile file(path);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-        if (error)
-            *error = QCoreApplication::translate("VttIO", "Could not write subtitle file");
-        return false;
+        return std::unexpected(QCoreApplication::translate("VttIO", "Could not write subtitle file"));
     }
 
     const QByteArray bytes = writeVtt(cues).toUtf8();
     if (file.write(bytes) != bytes.size()) {
-        if (error)
-            *error = QCoreApplication::translate("VttIO", "Could not write subtitle file");
-        return false;
+        return std::unexpected(QCoreApplication::translate("VttIO", "Could not write subtitle file"));
     }
-    return true;
+    return {};
 }
 
 SubtitleParseResult parseVttDetailed(const QString &content)

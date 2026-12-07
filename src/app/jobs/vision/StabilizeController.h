@@ -18,7 +18,7 @@ class AppController;
 class StabilizeController : public QObject
 {
     Q_OBJECT
-    Q_PROPERTY(bool available READ available CONSTANT)
+    Q_PROPERTY(bool available READ available CONSTANT FINAL)
 
 public:
     explicit StabilizeController(AppController *app, QObject *parent = nullptr);

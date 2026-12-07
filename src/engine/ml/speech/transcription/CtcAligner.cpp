@@ -267,8 +267,10 @@ bool CtcAligner::Impl::ensureLoaded(const QString &language)
     if (session && info.language == language)
         return true;
     session.reset();
-    if (!ort::ensureLoaded(&error))
+    if (const auto rt = ort::ensureLoaded(); !rt) {
+        error = rt.error();
         return false;
+    }
     bool found = false;
     for (const ModelInfo &m : discoverModels()) {
         if (m.language == language) {
@@ -283,10 +285,13 @@ bool CtcAligner::Impl::ensureLoaded(const QString &language)
         return false;
     }
     const auto path = ort::ortPath(QDir(info.dir).filePath(info.modelFile));
-    if (!ort::buildSessions(ort::env(), "align", false, &error, [&](Ort::SessionOptions &opts) {
+    if (const auto built = ort::buildSessions(ort::env(), "align", false, [&](Ort::SessionOptions &opts) {
             session = std::make_unique<Ort::Session>(ort::env(), path.c_str(), opts);
-        }))
+        });
+        !built) {
+        error = built.error();
         return false;
+    }
     const auto ins = ort::sessionNames(*session, true);
     const auto outs = ort::sessionNames(*session, false);
     if (ins.empty() || outs.empty()) {

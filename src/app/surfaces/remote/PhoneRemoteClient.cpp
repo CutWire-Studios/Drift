@@ -3,6 +3,7 @@
 #include "app/surfaces/remote/PhoneRemoteServer.h"
 
 #include <QDateTime>
+#include <algorithm>
 #include <QJsonArray>
 #include <QSettings>
 #include <QSysInfo>
@@ -78,6 +79,15 @@ PhoneRemoteClient::~PhoneRemoteClient()
     // ~QTcpSocket closes a live connection and emits disconnected. m_socket is the first member, so
     // by then m_retry and the rest are already destroyed, and onClosed() would start a dead timer.
     m_socket.disconnect(this);
+}
+
+double PhoneRemoteClient::valueOr(const QString &control, double fallback) const
+{
+    for (const drift::KeyValueEntry &entry : m_values) {
+        if (entry.key == control)
+            return entry.value.toDouble();
+    }
+    return fallback;
 }
 
 QString PhoneRemoteClient::state() const
@@ -236,7 +246,12 @@ void PhoneRemoteClient::onReadyRead()
         } else if (type == QLatin1String("fb")) {
             const QString control = m.value("c").toString();
             const double value = m.value("v").toDouble();
-            m_values.insert(control, value);
+            const auto entry = std::find_if(m_values.begin(), m_values.end(),
+                                            [&](const drift::KeyValueEntry &e) { return e.key == control; });
+            if (entry != m_values.end())
+                entry->value = value;
+            else
+                m_values.append(drift::KeyValueEntry{control, QVariant(value)});
             emit valuesChanged();
             emit feedback(control, value);
         } else if (type == QLatin1String("state")) {

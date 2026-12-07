@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/base/Expected.h"
 #include "core/base/Time.h"
 
 #include <QString>
@@ -24,8 +25,8 @@ std::vector<float> readMono(const QString &path, TimeUs inUs, TimeUs outUs, int 
                             const std::function<bool(double)> &progress = {},
                             bool *cancelled = nullptr);
 
-// Writes 16 kHz mono PCM to a FLAC file in the temp directory for upload. Empty on failure.
-QString writeTempFlac16k(const std::vector<float> &pcm, QString *errorOut);
+// Writes 16 kHz mono PCM to a FLAC file in the temp directory for upload.
+[[nodiscard]] Expected<QString> writeTempFlac16k(const std::vector<float> &pcm);
 
 inline TimeUs speechSamplesToUs(size_t samples)
 {

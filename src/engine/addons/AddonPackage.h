@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/base/Expected.h"
+
 #include <QJsonObject>
 #include <QList>
 #include <QString>
@@ -80,17 +82,17 @@ enum class Container { Signed, User };
 // Header + manifest only; cheap, and does NOT check the signature — nothing here is trustworthy
 // until install() has run. Use it to show what a sideloaded file claims to be, never to decide
 // whether to trust it.
-std::optional<PackageInfo> readManifest(const QString &packagePath, QString *error,
-                                        Container container = Container::Signed);
+[[nodiscard]] Expected<PackageInfo> readManifest(const QString &packagePath,
+                                                 Container container = Container::Signed);
 
 // Refuses a package built for another platform or needing a newer Drift. install() applies it too;
 // it is separate so a side-loaded file or a hand-made addon folder can be refused before anything
 // is extracted.
-bool checkCompatible(const PackageInfo &info, QString *error);
+[[nodiscard]] Expected<> checkCompatible(const PackageInfo &info);
 
 // A hand-made addon (a dropped-in folder or a .zip) carries a manifest.json in the same schema as
 // .driftpkg metadata, minus the file table: its files are simply whatever is in the folder.
-std::optional<PackageInfo> parseFolderManifest(const QByteArray &json, QString *error);
+[[nodiscard]] Expected<PackageInfo> parseFolderManifest(const QByteArray &json);
 
 // True when the package provides a library Drift loads: ONNX Runtime, an execution provider, or PDFium.
 bool hasNativeCode(const PackageInfo &info);
@@ -98,11 +100,11 @@ bool hasNativeCode(const PackageInfo &info);
 // Official: the digest and the Ed25519 signature against AddonSigningKey.h both check out.
 // Unverified: the digest is intact but the signature is not ours. The format names no signer, so a
 // third party's pack and one whose signature was altered look the same.
-// Corrupt: not a readable .driftpkg, or its bytes do not match its digest.
-enum class SignatureCheck { Official, Unverified, Corrupt };
+// A package that is not a readable .driftpkg, or whose bytes do not match its digest, is an error.
+enum class SignatureCheck { Official, Unverified };
 
 // Hashes the file without decompressing it, so a large model costs one read and no disk space.
-SignatureCheck checkSignature(const QString &packagePath, QString *error);
+[[nodiscard]] Expected<SignatureCheck> checkSignature(const QString &packagePath);
 
 // Return false to abort the install.
 using ProgressFn = std::function<bool(qint64 done, qint64 total)>;
@@ -116,14 +118,14 @@ using ProgressFn = std::function<bool(qint64 done, qint64 total)>;
 // destDir must not exist, or must be replaceable; any existing .partial sibling is discarded.
 // requireSignature = false installs a Signed container whose signature is not ours; the digest and
 // per-file hashes are still enforced. Only for a file the user chose to trust.
-bool install(const QString &packagePath, const QString &destDir, const ProgressFn &progress,
-             PackageInfo *installed, QString *error, Container container = Container::Signed,
-             bool requireSignature = true);
+[[nodiscard]] Expected<> install(const QString &packagePath, const QString &destDir, const ProgressFn &progress,
+                                PackageInfo *installed, Container container = Container::Signed,
+                                bool requireSignature = true);
 
 // Pack <packageDir>'s files into a .driftfx at outPath, as <kind>/<folder name>/... where kind is
 // "effects", "transitions", "animations" or "audio-effects". `meta` supplies id, name, version and the other
 // descriptive fields; the layout fields are filled in here. Written via <outPath>.partial.
-bool writeUserPackage(const QString &packageDir, const QString &kind, const QJsonObject &meta,
-                      const QString &outPath, QString *error);
+[[nodiscard]] Expected<> writeUserPackage(const QString &packageDir, const QString &kind, const QJsonObject &meta,
+                                         const QString &outPath);
 
 } // namespace drift::addon

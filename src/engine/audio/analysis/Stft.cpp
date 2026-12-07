@@ -1,5 +1,7 @@
 #include "engine/audio/analysis/Stft.h"
 
+#include "engine/media/FfmpegPtr.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -26,23 +28,13 @@ bool isPowerOfTwo(int value)
 
 struct Stft::Impl
 {
-    AVTXContext *fwdTx = nullptr;
+    AvTxContextPtr fwdTx;
     av_tx_fn fwdFn = nullptr;
-    AVTXContext *invTx = nullptr;
+    AvTxContextPtr invTx;
     av_tx_fn invFn = nullptr;
-    float *timeBuf = nullptr; // fftSize reals
-    float *specBuf = nullptr; // interleaved complex, bins + 1 slots of slack for av_tx
+    AvMallocPtr<float[]> timeBuf; // fftSize reals
+    AvMallocPtr<float[]> specBuf; // interleaved complex, bins + 1 slots of slack for av_tx
     std::vector<float> window;
-
-    ~Impl()
-    {
-        if (fwdTx)
-            av_tx_uninit(&fwdTx);
-        if (invTx)
-            av_tx_uninit(&invTx);
-        av_free(timeBuf);
-        av_free(specBuf);
-    }
 };
 
 Stft::Stft(int fftSize, int hop)
@@ -52,16 +44,22 @@ Stft::Stft(int fftSize, int hop)
         return;
 
     const int bins = fftSize / 2 + 1;
-    d->timeBuf = static_cast<float *>(av_malloc(sizeof(float) * size_t(fftSize)));
-    d->specBuf = static_cast<float *>(av_malloc(sizeof(float) * 2 * size_t(bins + 1)));
+    d->timeBuf.reset(static_cast<float *>(av_malloc(sizeof(float) * size_t(fftSize))));
+    d->specBuf.reset(static_cast<float *>(av_malloc(sizeof(float) * 2 * size_t(bins + 1))));
     if (!d->timeBuf || !d->specBuf)
         return;
 
     float scale = 1.0f;
-    if (av_tx_init(&d->fwdTx, &d->fwdFn, AV_TX_FLOAT_RDFT, 0, fftSize, &scale, 0) < 0)
+    AVTXContext *rawFwd = nullptr;
+    const int fwdRc = av_tx_init(&rawFwd, &d->fwdFn, AV_TX_FLOAT_RDFT, 0, fftSize, &scale, 0);
+    d->fwdTx.reset(rawFwd);
+    if (fwdRc < 0)
         return;
     scale = 1.0f;
-    if (av_tx_init(&d->invTx, &d->invFn, AV_TX_FLOAT_RDFT, 1, fftSize, &scale, 0) < 0)
+    AVTXContext *rawInv = nullptr;
+    const int invRc = av_tx_init(&rawInv, &d->invFn, AV_TX_FLOAT_RDFT, 1, fftSize, &scale, 0);
+    d->invTx.reset(rawInv);
+    if (invRc < 0)
         return;
 
     // Periodic Hann, the window these models are trained with. Periodic rather than symmetric
@@ -115,8 +113,8 @@ void Stft::analyze(const std::vector<float> &pcm, std::vector<float> *out)
             const float sample = (index >= 0 && index < length) ? pcm[size_t(index)] : 0.0f;
             d->timeBuf[k] = sample * d->window[size_t(k)];
         }
-        d->fwdFn(d->fwdTx, d->specBuf, d->timeBuf, sizeof(float));
-        std::copy(d->specBuf, d->specBuf + size_t(binCount) * 2,
+        d->fwdFn(d->fwdTx.get(), d->specBuf.get(), d->timeBuf.get(), sizeof(float));
+        std::copy(d->specBuf.get(), d->specBuf.get() + size_t(binCount) * 2,
                   out->begin() + int64_t(frame) * binCount * 2);
     }
 }
@@ -143,8 +141,8 @@ void Stft::synthesize(const std::vector<float> &spectra, int64_t samples, std::v
     const float inverseScale = 1.0f / float(m_fftSize);
     for (int frame = 0; frame < frames; ++frame) {
         std::copy(spectra.begin() + int64_t(frame) * stride,
-                  spectra.begin() + int64_t(frame + 1) * stride, d->specBuf);
-        d->invFn(d->invTx, d->timeBuf, d->specBuf, sizeof(float) * 2);
+                  spectra.begin() + int64_t(frame + 1) * stride, d->specBuf.get());
+        d->invFn(d->invTx.get(), d->timeBuf.get(), d->specBuf.get(), sizeof(float) * 2);
 
         const int64_t start = int64_t(frame) * m_hop - half;
         for (int k = 0; k < m_fftSize; ++k) {

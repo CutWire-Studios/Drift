@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/base/Time.h"
+#include "engine/media/FfmpegPtr.h"
 
 #include <QMetaType>
 
@@ -73,11 +74,6 @@ inline bool pixelFormatHasAlpha(AVPixelFormat fmt)
     return desc && (desc->flags & AV_PIX_FMT_FLAG_ALPHA);
 }
 
-inline void avFrameDeleter(AVFrame *f)
-{
-    av_frame_free(&f);
-}
-
 // Clones `src` (refs hardware buffers, copies nothing) and snapshots colour/rotation.
 inline PreviewVideoFrame makePreviewFrame(const AVFrame *src, int rotation)
 {
@@ -87,7 +83,7 @@ inline PreviewVideoFrame makePreviewFrame(const AVFrame *src, int rotation)
     AVFrame *clone = av_frame_clone(src);
     if (!clone)
         return out;
-    out.frame.reset(clone, avFrameDeleter);
+    out.frame.reset(clone, drift::AvFrameDeleter{});
     out.rotation = rotation;
     out.colorspace = src->colorspace;
     out.colorRange = src->color_range;
@@ -100,7 +96,7 @@ inline PreviewVideoFrame takePreviewFrame(AVFrame *owned, int rotation)
     PreviewVideoFrame out;
     if (!owned)
         return out;
-    out.frame.reset(owned, avFrameDeleter);
+    out.frame.reset(owned, drift::AvFrameDeleter{});
     out.rotation = rotation;
     out.colorspace = owned->colorspace;
     out.colorRange = owned->color_range;

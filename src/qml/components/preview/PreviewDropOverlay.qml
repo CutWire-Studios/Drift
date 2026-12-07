@@ -9,10 +9,10 @@ import Drift
 Item {
     id: root
 
-    property var plan: null
+    property previewDropPlan plan
     property bool hoveringExternalFiles: false
-    readonly property bool showsCanvas: hoveringExternalFiles || (!!plan && plan.accepted && plan.mode === "canvas")
-    readonly property bool showsClip: !!plan && plan.accepted && plan.mode === "clip"
+    readonly property bool showsCanvas: hoveringExternalFiles || (plan.accepted && plan.mode === "canvas")
+    readonly property bool showsClip: plan.accepted && plan.mode === "clip"
 
     function toCanvas(localX, localY) {
         return Qt.point(localX / Math.max(1, width) * EditorState.projectFile.projectWidth(),
@@ -69,7 +69,7 @@ Item {
                 onFinished(result.accepted)
         }
         // Media goes through the same import checks a timeline drop does.
-        if (kind === "media" && ShellBridge.main && ShellBridge.main.configureAndAddAsset)
+        if (kind === "media" && ShellBridge.main)
             ShellBridge.main.configureAndAddAsset(Number(payload), run)
         else
             run()
@@ -99,7 +99,7 @@ Item {
     }
 
     function clear() {
-        plan = null
+        plan = ({})
         hoveringExternalFiles = false
     }
 

@@ -23,6 +23,9 @@ QString readTargetPath(const QUrl &url);
 using drift::interchange::InterchangeFormat;
 using drift::interchange::InterchangeIssue;
 using drift::interchange::InterchangeReport;
+using drift::InterchangeAnalysis;
+using drift::InterchangeFormatInfo;
+using drift::InterchangeIssueInfo;
 
 namespace {
 
@@ -83,8 +86,8 @@ int severityRank(InterchangeIssue::Severity severity)
     return 3;
 }
 
-QVariantMap analysisMap(const InterchangeReport &report, bool ok, const QString &error, const QString &path,
-                        const QString &formatId, bool forImport, bool isTemplate)
+InterchangeAnalysis analysisOf(const InterchangeReport &report, bool ok, const QString &error, const QString &path,
+                               const QString &formatId, bool forImport, bool isTemplate)
 {
     QList<InterchangeIssue> sorted = report.issues;
     std::stable_sort(sorted.begin(), sorted.end(), [](const InterchangeIssue &a, const InterchangeIssue &b) {
@@ -92,34 +95,36 @@ QVariantMap analysisMap(const InterchangeReport &report, bool ok, const QString 
             return severityRank(a.severity) < severityRank(b.severity);
         return a.category < b.category;
     });
-    QVariantList issues;
+    QList<InterchangeIssueInfo> issues;
     for (const InterchangeIssue &issue : std::as_const(sorted)) {
-        issues.append(QVariantMap{{QStringLiteral("severity"), severityKey(issue.severity)},
-                                  {QStringLiteral("category"), issue.category},
-                                  {QStringLiteral("message"), issue.message},
-                                  {QStringLiteral("itemName"), issue.itemName},
-                                  {QStringLiteral("at"), qint64(issue.at)},
-                                  {QStringLiteral("count"), issue.count}});
+        issues.append(InterchangeIssueInfo{
+            .severity = severityKey(issue.severity),
+            .category = issue.category,
+            .message = issue.message,
+            .itemName = issue.itemName,
+            .at = issue.at,
+            .count = issue.count,
+        });
     }
 
     const InterchangeFormat *format = findFormat(formatId, forImport);
-    QVariantMap map;
-    map.insert(QStringLiteral("ok"), ok);
-    map.insert(QStringLiteral("error"), error);
-    map.insert(QStringLiteral("path"), path);
-    map.insert(QStringLiteral("fileName"), QFileInfo(path).fileName());
-    map.insert(QStringLiteral("formatId"), formatId);
-    map.insert(QStringLiteral("formatName"), format ? translated(format->displayName) : QString());
-    map.insert(QStringLiteral("stability"),
-               format ? stabilityKey(format->stability) : QStringLiteral("experimental"));
-    map.insert(QStringLiteral("tracks"), report.tracks);
-    map.insert(QStringLiteral("clips"), report.clips);
-    map.insert(QStringLiteral("sequences"), report.sequences);
-    map.insert(QStringLiteral("assets"), report.assets);
-    map.insert(QStringLiteral("missingAssets"), report.missingAssets);
-    map.insert(QStringLiteral("isTemplate"), isTemplate);
-    map.insert(QStringLiteral("issues"), issues);
-    return map;
+    return InterchangeAnalysis{
+        .ok = ok,
+        .error = error,
+        .path = path,
+        .fileName = QFileInfo(path).fileName(),
+        .formatId = formatId,
+        .formatName = format ? translated(format->displayName) : QString(),
+        .stability = format ? stabilityKey(format->stability) : QStringLiteral("experimental"),
+        .tracks = report.tracks,
+        .clips = report.clips,
+        .sequences = report.sequences,
+        .assets = report.assets,
+        .missingAssets = report.missingAssets,
+        .isTemplate = isTemplate,
+        .issues = issues,
+        .analysed = true,
+    };
 }
 
 } // namespace
@@ -159,20 +164,22 @@ bool InterchangeController::eventFilter(QObject *watched, QEvent *event)
     return QObject::eventFilter(watched, event);
 }
 
-QVariantList InterchangeController::formats() const
+QList<InterchangeFormatInfo> InterchangeController::formats() const
 {
-    QVariantList list;
+    QList<InterchangeFormatInfo> list;
     for (const InterchangeFormat &format : drift::interchange::interchangeFormats()) {
         QStringList gaps;
         for (const QString &gap : format.knownGaps)
             gaps.append(translated(gap));
-        list.append(QVariantMap{{QStringLiteral("id"), format.id},
-                                {QStringLiteral("name"), translated(format.displayName)},
-                                {QStringLiteral("extensions"), format.extensions},
-                                {QStringLiteral("canImport"), format.canImport},
-                                {QStringLiteral("canExport"), format.canExport},
-                                {QStringLiteral("stability"), stabilityKey(format.stability)},
-                                {QStringLiteral("knownGaps"), gaps}});
+        list.append(InterchangeFormatInfo{
+            .id = format.id,
+            .name = translated(format.displayName),
+            .extensions = format.extensions,
+            .canImport = format.canImport,
+            .canExport = format.canExport,
+            .stability = stabilityKey(format.stability),
+            .knownGaps = gaps,
+        });
     }
     return list;
 }
@@ -196,8 +203,8 @@ void InterchangeController::clear()
     m_isTemplate = false;
     if (!m_importing)
         setBusy(false);
-    if (!m_analysis.isEmpty()) {
-        m_analysis.clear();
+    if (m_analysis.analysed) {
+        m_analysis = {};
         emit analysisChanged();
     }
 }
@@ -217,24 +224,24 @@ void InterchangeController::analyze(const QUrl &url)
         } else {
             result->mtime = QFileInfo(result->path).lastModified();
             result->formatId = drift::interchange::detectImportFormat(result->path);
-            QString error;
             if (result->formatId.isEmpty()) {
                 result->error = tr("Drift doesn’t recognise this file as an importable format.");
             } else if (result->formatId == QLatin1String("mogrt")) {
                 result->isTemplate = true;
                 result->report.formatId = result->formatId;
                 drift::mogrt::MogrtTemplate tmpl;
-                result->ok = drift::mogrt::analyzeTemplate(result->path, &tmpl, &result->report, &error);
-                if (!result->ok)
-                    result->error = error.isEmpty() ? tr("Failed to read the Motion Graphics Template") : error;
+                const auto analyzed = drift::mogrt::analyzeTemplate(result->path, &tmpl, &result->report);
+                result->ok = analyzed.has_value();
+                if (!analyzed)
+                    result->error = analyzed.error().isEmpty() ? tr("Failed to read the Motion Graphics Template")
+                                                               : analyzed.error();
             } else {
-                const std::optional<drift::Project> project =
-                    drift::interchange::readImport(result->formatId, result->path, &result->report, &error);
+                const auto project = drift::interchange::readImport(result->formatId, result->path, &result->report);
                 result->ok = project.has_value();
                 if (project)
                     result->project = std::make_shared<drift::Project>(*project);
                 else
-                    result->error = error.isEmpty() ? tr("Failed to read this file") : error;
+                    result->error = project.error().isEmpty() ? tr("Failed to read this file") : project.error();
             }
         }
         QMetaObject::invokeMethod(
@@ -252,8 +259,8 @@ void InterchangeController::applyAnalysis(int generation, const std::shared_ptr<
     m_formatId = result->formatId;
     m_mtime = result->mtime;
     m_isTemplate = result->isTemplate;
-    m_analysis = analysisMap(result->report, result->ok, result->error, result->path, result->formatId, true,
-                             result->isTemplate);
+    m_analysis = analysisOf(result->report, result->ok, result->error, result->path, result->formatId, true,
+                            result->isTemplate);
     emit analysisChanged();
 
     const bool wantedImport = m_importAfterAnalysis;
@@ -269,7 +276,7 @@ void InterchangeController::applyAnalysis(int generation, const std::shared_ptr<
 
 void InterchangeController::importAnalyzed()
 {
-    if (m_busy || m_path.isEmpty() || !m_analysis.value(QStringLiteral("ok")).toBool()) {
+    if (m_busy || m_path.isEmpty() || !m_analysis.ok) {
         emit importFinished(false);
         return;
     }
@@ -308,9 +315,9 @@ void InterchangeController::importTemplate()
         QDir(base).filePath(QStringLiteral("templates/%1").arg(QUuid::createUuid().toString(QUuid::WithoutBraces)));
     QDir().mkpath(destDir);
 
-    QString readError;
-    const std::optional<drift::mogrt::MogrtTemplate> tmpl = drift::mogrt::readTemplate(m_path, destDir, &readError);
+    const auto tmpl = drift::mogrt::readTemplate(m_path, destDir);
     if (!tmpl) {
+        const QString &readError = tmpl.error();
         m_app->setLastMessage(readError.isEmpty() ? tr("Failed to unpack Motion Graphics Template") : readError,
                               QStringLiteral("error"));
         setBusy(false);
@@ -331,8 +338,8 @@ void InterchangeController::importTemplate()
     if (hasClips)
         insertTime = m_app->m_playheadUs;
 
-    QString applyError;
-    if (!drift::mogrt::applyTemplateToProject(*tmpl, m_app->m_project, insertTime, &applyError)) {
+    if (const auto applied = drift::mogrt::applyTemplateToProject(*tmpl, m_app->m_project, insertTime); !applied) {
+        const QString &applyError = applied.error();
         m_app->setLastMessage(applyError.isEmpty() ? tr("Failed to apply template to project") : applyError,
                               QStringLiteral("error"));
         setBusy(false);
@@ -353,10 +360,10 @@ void InterchangeController::importTemplate()
     emit importFinished(true);
 }
 
-QVariantMap InterchangeController::analyzeExport(const QString &formatId)
+InterchangeAnalysis InterchangeController::analyzeExport(const QString &formatId)
 {
     const InterchangeReport report = drift::interchange::analyzeExport(m_app->m_project, formatId);
-    return analysisMap(report, true, QString(), QString(), formatId, false, false);
+    return analysisOf(report, true, QString(), QString(), formatId, false, false);
 }
 
 void InterchangeController::exportTo(const QString &formatId, const QUrl &url)
@@ -366,9 +373,9 @@ void InterchangeController::exportTo(const QString &formatId, const QUrl &url)
         m_app->setLastMessage(tr("That export location isn’t valid"), QStringLiteral("error"));
         return;
     }
-    QString error;
     const QString format = formatId == QLatin1String("tsv") ? QStringLiteral("txt") : formatId;
-    if (!drift::interchange::exportProjectInterchange(m_app->m_project, path, format, &error)) {
+    if (const auto exported = drift::interchange::exportProjectInterchange(m_app->m_project, path, format); !exported) {
+        const QString &error = exported.error();
         m_app->setLastMessage(error.isEmpty() ? tr("Export failed") : error, QStringLiteral("error"));
         return;
     }

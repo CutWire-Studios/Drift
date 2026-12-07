@@ -5,7 +5,7 @@ import Drift
 Item {
     id: root
 
-    property var tracks: []
+    property list<trackView> tracks
     property real pxPerSecond: 1
     // function(index) -> row top / height, in this item's coordinates.
     property var rowTop: null

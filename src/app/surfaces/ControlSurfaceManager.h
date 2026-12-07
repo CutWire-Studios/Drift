@@ -8,7 +8,9 @@
 #include <QSet>
 #include <QTimer>
 #include <QUrl>
-#include <QVariantList>
+#include "app/surfaces/SurfaceGadgets.h"
+
+#include <QVariant>
 
 #include <cmath>
 
@@ -49,17 +51,17 @@ struct SurfaceDevice {
 // here and reports their movements; bindings turn those into editor actions and parameters.
 class ControlSurfaceManager : public QObject {
     Q_OBJECT
-    Q_PROPERTY(QVariantList devices READ devices NOTIFY devicesChanged)
+    Q_PROPERTY(QList<drift::SurfaceDeviceEntry> devices READ devices NOTIFY devicesChanged FINAL)
     // While on, parameters in the UI can be clicked to arm them for binding.
-    Q_PROPERTY(bool learnMode READ learnMode WRITE setLearnMode NOTIFY learnChanged)
+    Q_PROPERTY(bool learnMode READ learnMode WRITE setLearnMode NOTIFY learnChanged FINAL)
     // The armed target, waiting for a control to move. Empty when nothing is armed.
-    Q_PROPERTY(QString learnTarget READ learnTarget NOTIFY learnChanged)
-    Q_PROPERTY(QString learnLabel READ learnLabel NOTIFY learnChanged)
+    Q_PROPERTY(QString learnTarget READ learnTarget NOTIFY learnChanged FINAL)
+    Q_PROPERTY(QString learnLabel READ learnLabel NOTIFY learnChanged FINAL)
 
 public:
     explicit ControlSurfaceManager(SurfaceTargets *targets, QObject *parent = nullptr);
 
-    QVariantList devices() const;
+    QList<drift::SurfaceDeviceEntry> devices() const;
     bool learnMode() const { return m_learnMode; }
     void setLearnMode(bool on);
     QString learnTarget() const { return m_learnTarget; }
@@ -78,8 +80,8 @@ public:
     SurfaceTargets *targetProvider() const { return m_targets; }
     QStringList stripLabels() const { return m_targets->stripLabels(); }
 
-    Q_INVOKABLE QVariantList bindings(const QString &deviceId) const;
-    Q_INVOKABLE QVariantList targets() const;
+    Q_INVOKABLE QList<drift::SurfaceBindingEntry> bindings(const QString &deviceId) const;
+    Q_INVOKABLE QList<drift::SurfaceTargetEntry> targets() const;
     Q_INVOKABLE void armLearn(const QString &targetId, const QString &label = QString());
     // Arms a UI property row: a clip property key ("opacity") or an effect parameter ("fx.2.amount").
     Q_INVOKABLE void armLearnProperty(const QString &key, const QString &label, double min, double max);

@@ -49,59 +49,58 @@ QVariant MaskStackModel::data(const QModelIndex &index, int role) const
         return {};
     const Entry &entry = m_rows.at(index.row());
     if (role == KeyTimesRole)
-        return entry.keyTimes;
+        return QVariant::fromValue(entry.keyTimes);
     const int k = role - FirstRole;
     if (k < 0 || k >= kKeys.size())
         return {};
-    return entry.map.value(QString::fromLatin1(kKeys.at(k)));
+    // The roles are the MaskStackRowView properties, declared in kKeys order.
+    return MaskStackRowView::staticMetaObject.property(k).readOnGadget(&entry.row);
 }
 
-QVariantMap MaskStackModel::rowAt(int row) const
+MaskStackRowView MaskStackModel::rowAt(int row) const
 {
-    return row >= 0 && row < m_rows.size() ? m_rows.at(row).map : QVariantMap{};
+    return row >= 0 && row < m_rows.size() ? m_rows.at(row).row : MaskStackRowView{};
 }
 
 void MaskStackModel::refresh()
 {
-    const QVariantMap target = m_owner->maskTarget();
-    QVariantList stack;
-    if (target.value(QStringLiteral("kind")).toString() != QLatin1String("none"))
-        stack = m_owner->maskStack(target.value(QStringLiteral("track")).toInt(),
-                                   target.value(QStringLiteral("clip")).toInt());
+    const MaskTargetView target = m_owner->maskTarget();
+    QList<MaskStackRowView> stack;
+    if (target.kind != QLatin1String("none"))
+        stack = m_owner->maskStack(target.track, target.clip);
 
     QList<Entry> next;
     bool hasEnabled = false;
     QString refineId;
     QString fixId;
     QString fixName;
-    QVariantList keyTimes;
-    for (const QVariant &v : stack) {
+    QList<double> keyTimes;
+    for (MaskStackRowView row : std::as_const(stack)) {
         Entry entry;
-        entry.map = v.toMap();
-        const QVariantMap tracked = m_app->tracking()->maskTrackInfo(entry.map.value(QStringLiteral("id")).toString());
-        for (auto it = tracked.constBegin(); it != tracked.constEnd(); ++it)
-            entry.map.insert(it.key(), it.value());
-        const bool selected = entry.map.value(QStringLiteral("selected")).toBool();
-        if (selected && entry.map.value(QStringLiteral("shape")).toString() == QLatin1String("freeform"))
-            entry.keyTimes = m_owner->maskPathKeyTimes(entry.map.value(QStringLiteral("track")).toInt(),
-                                                       entry.map.value(QStringLiteral("clip")).toInt());
-        if (selected && refineId.isEmpty()
-            && entry.map.value(QStringLiteral("mediaSource")).toString() == QLatin1String("object"))
-            refineId = entry.map.value(QStringLiteral("id")).toString();
-        const QString source = entry.map.value(QStringLiteral("mediaSource")).toString();
-        if (selected && fixId.isEmpty() && (source == QLatin1String("object") || source == QLatin1String("people"))) {
-            fixId = entry.map.value(QStringLiteral("id")).toString();
-            fixName = entry.map.value(QStringLiteral("name")).toString();
+        const QVariantMap tracked = m_app->tracking()->maskTrackInfo(row.id);
+        row.trackerId = tracked.value(QStringLiteral("trackerId")).toString();
+        row.trackState = tracked.value(QStringLiteral("trackState")).toString();
+        row.solve = tracked.value(QStringLiteral("solve")).toString();
+        row.trackerPoints = tracked.value(QStringLiteral("trackerPoints")).toInt();
+        if (row.selected && row.shape == QLatin1String("freeform"))
+            entry.keyTimes = m_owner->maskPathKeyTimes(row.track, row.clip);
+        if (row.selected && refineId.isEmpty() && row.mediaSource == QLatin1String("object"))
+            refineId = row.id;
+        const QString &source = row.mediaSource;
+        if (row.selected && fixId.isEmpty() && (source == QLatin1String("object") || source == QLatin1String("people"))) {
+            fixId = row.id;
+            fixName = row.name;
         }
-        if (selected && keyTimes.isEmpty())
+        if (row.selected && keyTimes.isEmpty())
             keyTimes = entry.keyTimes;
-        hasEnabled = hasEnabled || entry.map.value(QStringLiteral("enabled")).toBool();
+        hasEnabled = hasEnabled || row.enabled;
+        entry.row = row;
         next.append(entry);
     }
 
     bool sameIds = next.size() == m_rows.size();
     for (int i = 0; sameIds && i < next.size(); ++i)
-        sameIds = next.at(i).map.value(QStringLiteral("id")) == m_rows.at(i).map.value(QStringLiteral("id"));
+        sameIds = next.at(i).row.id == m_rows.at(i).row.id;
 
     if (!sameIds) {
         beginResetModel();
@@ -109,7 +108,7 @@ void MaskStackModel::refresh()
         endResetModel();
     } else {
         for (int i = 0; i < next.size(); ++i) {
-            if (next.at(i).map == m_rows.at(i).map && next.at(i).keyTimes == m_rows.at(i).keyTimes)
+            if (next.at(i).row == m_rows.at(i).row && next.at(i).keyTimes == m_rows.at(i).keyTimes)
                 continue;
             m_rows[i] = next.at(i);
             emit dataChanged(index(i), index(i));
@@ -133,8 +132,7 @@ void MaskStackModel::updateShapeKeyState()
     bool earlier = false;
     bool later = false;
     bool on = false;
-    for (const QVariant &v : m_shapeKeyTimes) {
-        const double k = v.toDouble();
+    for (const double k : std::as_const(m_shapeKeyTimes)) {
         earlier = earlier || k < t - kKeyEpsilon;
         later = later || k > t + kKeyEpsilon;
         on = on || std::abs(k - t) <= half;
@@ -152,8 +150,7 @@ void MaskStackModel::stepShapeKey(bool previous)
     const double t = m_app->playheadSeconds();
     double best = 0.0;
     bool found = false;
-    for (const QVariant &v : m_shapeKeyTimes) {
-        const double k = v.toDouble();
+    for (const double k : std::as_const(m_shapeKeyTimes)) {
         if (previous && k < t - kKeyEpsilon && (!found || k > best)) {
             best = k;
             found = true;

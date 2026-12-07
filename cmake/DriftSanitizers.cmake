@@ -3,6 +3,17 @@
 # everything that touches shared state is instrumented, and ASan/UBSan tolerate the mix either way.
 # Qt and the system libraries stay uninstrumented, which is what tools/sanitizers/*.supp covers.
 set(DRIFT_SANITIZE "" CACHE STRING "Sanitizers to build with: address;undefined or thread (empty = off)")
+# DRIFT_FUZZ builds the libFuzzer targets in tests/fuzz. Every library has to carry coverage
+# instrumentation or the fuzzer is blind, so it implies address+undefined and -fsanitize=fuzzer-no-link.
+option(DRIFT_FUZZ "Build the libFuzzer targets in tests/fuzz (clang only)" OFF)
+if(DRIFT_FUZZ)
+    if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        message(FATAL_ERROR "DRIFT_FUZZ needs clang (libFuzzer)")
+    endif()
+    set(DRIFT_SANITIZE "address;undefined")
+    add_compile_options(-fsanitize=fuzzer-no-link)
+endif()
+
 if(NOT DRIFT_SANITIZE)
     return()
 endif()

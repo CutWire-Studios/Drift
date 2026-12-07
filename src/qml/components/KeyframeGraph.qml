@@ -232,7 +232,7 @@ Item {
     // Beat detection results for whatever range was last analyzed. Analysis is explicit
     // (the gutter buttons) because it renders the timeline mix — never on selection change.
     // The grid and the transients are separate layers over that one result.
-    readonly property var beats: EditorState.beatAnalysis
+    readonly property beatAnalysisView beats: EditorState.beatAnalysis
     readonly property bool analyzed: !!beats && beats.rangeDuration > 0
     readonly property bool hasGrid: EditorState.beatGridVisible && !!beats && !!beats.beats
                                     && beats.beats.length > 0
@@ -507,8 +507,8 @@ Item {
                         hoverId: interaction.hoverId
                         keyOpacityContext: Theme.c.keyframeGraphKeyDot.opacityUnfocused
                         animationDuration: Theme.durationFast
-                        dotStyle: Theme.plainMap(Theme.c.keyframesKeyDot)
-                        handleStyle: Theme.plainMap(Theme.c.keyframeGraphTangentHandle)
+                        dotStyle: Theme.c.keyframesKeyDot
+                        handleStyle: Theme.c.keyframeGraphTangentHandle
                     }
 
                     // Everything the pointer does on keys, handles and the curve goes through the
@@ -584,7 +584,7 @@ Item {
             root.focusedProp = props[0]
         }
         onContextRequested: (x, y, hit) => {
-            if (hit.dot)
+            if (hit.hasDot)
                 root.openKeyMenu(hit, x, y)
         }
     }
@@ -647,8 +647,8 @@ Item {
 
         property string keyProp: ""
         property real keySeconds: 0
-        property var segment: ({})
-        readonly property string segmentKind: segment.spec ? segment.spec.kind : ""
+        property keyframeSegmentEasing segment
+        readonly property string segmentKind: segment.spec.kind
 
         function isPreset(id) {
             return segment.presetId === id

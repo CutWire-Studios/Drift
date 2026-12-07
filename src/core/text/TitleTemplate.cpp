@@ -190,13 +190,9 @@ QJsonObject TitleTemplate::toJson() const
                        {QStringLiteral("elements"), elements}};
 }
 
-std::optional<TitleTemplate> TitleTemplate::fromJson(const QJsonObject &o, QString *error)
+Expected<TitleTemplate> TitleTemplate::fromJson(const QJsonObject &o)
 {
-    const auto fail = [error](const QString &message) -> std::optional<TitleTemplate> {
-        if (error)
-            *error = message;
-        return std::nullopt;
-    };
+    const auto fail = [](const QString &message) { return std::unexpected(message); };
     TitleTemplate t;
     t.id = o.value(QStringLiteral("id")).toString();
     if (t.id.isEmpty())
@@ -234,10 +230,9 @@ void TitleTemplateCatalog::loadDir(const QString &dir, bool builtIn) const
         QFile file(info.absoluteFilePath());
         if (!file.open(QIODevice::ReadOnly))
             continue;
-        QString error;
-        std::optional<TitleTemplate> tpl = TitleTemplate::fromJson(QJsonDocument::fromJson(file.readAll()).object(), &error);
+        auto tpl = TitleTemplate::fromJson(QJsonDocument::fromJson(file.readAll()).object());
         if (!tpl) {
-            qWarning("title template %s: %s", qPrintable(info.fileName()), qPrintable(error));
+            qWarning("title template %s: %s", qPrintable(info.fileName()), qPrintable(tpl.error()));
             continue;
         }
         tpl->builtIn = builtIn;

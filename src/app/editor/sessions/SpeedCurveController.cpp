@@ -89,44 +89,12 @@ void SpeedCurveController::end()
     emit curveChanged();
 }
 
-QVariantList SpeedCurveController::points() const
-{
-    QVariantList out;
-    for (const drift::SpeedPoint &point : m_curve.points()) {
-        out.append(QVariantMap{
-            {QStringLiteral("pos"), point.pos},
-            {QStringLiteral("speed"), point.speed},
-            {QStringLiteral("inDx"), point.inDx},
-            {QStringLiteral("inDy"), point.inDy},
-            {QStringLiteral("outDx"), point.outDx},
-            {QStringLiteral("outDy"), point.outDy},
-            {QStringLiteral("corner"), point.corner},
-        });
-    }
-    return out;
-}
-
-void SpeedCurveController::setPoints(const QVariantList &points)
+void SpeedCurveController::setPoints(const QList<drift::SpeedPoint> &points)
 {
     if (!m_active)
         return;
 
-    QList<drift::SpeedPoint> parsed;
-    parsed.reserve(points.size());
-    for (const QVariant &entry : points) {
-        const QVariantMap map = entry.toMap();
-        drift::SpeedPoint point;
-        point.pos = map.value(QStringLiteral("pos")).toDouble();
-        point.speed = map.value(QStringLiteral("speed"), 1.0).toDouble();
-        point.inDx = map.value(QStringLiteral("inDx")).toDouble();
-        point.inDy = map.value(QStringLiteral("inDy")).toDouble();
-        point.outDx = map.value(QStringLiteral("outDx")).toDouble();
-        point.outDy = map.value(QStringLiteral("outDy")).toDouble();
-        point.corner = map.value(QStringLiteral("corner")).toBool();
-        parsed.append(point);
-    }
-
-    m_curve.setPoints(parsed);
+    m_curve.setPoints(points);
     m_clip.speedCurve = m_curve;
     m_player.setSpeedCurve(m_curve);
     emit curveChanged();

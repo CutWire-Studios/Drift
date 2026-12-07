@@ -22,30 +22,34 @@ MarketServices::MarketServices(AssetLibrary &library, EditorState &state, AddonM
     driftAssets.setImporter(importIntoBin);
     sfx.setImporter(importIntoBin);
     driftAssets.setPropImporter([&state](const QString &dir) {
-        return state.importFaceProps(QUrl::fromLocalFile(dir)).value(QStringLiteral("installed")).toStringList();
+        return state.importFaceProps(QUrl::fromLocalFile(dir)).installed;
     });
     driftAssets.setPropLookup([](const QString &id) {
         const QList<FacePropEntry> props = facePropsSnapshot();
         return std::any_of(props.cbegin(), props.cend(), [&](const FacePropEntry &p) { return p.id == id; });
     });
     for (const char *kind : {"effect", "transition", "audio-effect"}) {
-        community.setHandler(QLatin1String(kind), [&addons](const QString &path, QString *error) {
-            *error = addons.installUserPackageFile(path);
+        community.setHandler(QLatin1String(kind), [&addons](const QString &path) -> Expected<QString> {
+            const QString error = addons.installUserPackageFile(path);
+            if (!error.isEmpty())
+                return std::unexpected(error);
             return QString();
         });
     }
-    community.setHandler(QStringLiteral("theme"), [](const QString &path, QString *error) {
+    community.setHandler(QStringLiteral("theme"), [](const QString &path) -> Expected<QString> {
         const QString id = ThemeManager::shared()->importTheme(QUrl::fromLocalFile(path), true);
-        if (id.isEmpty())
-            *error = ThemeManager::shared()->lastError();
+        if (id.isEmpty() && !ThemeManager::shared()->lastError().isEmpty())
+            return std::unexpected(ThemeManager::shared()->lastError());
         return id;
     });
-    community.setHandler(QStringLiteral("look"), [&state](const QString &path, QString *error) {
-        return state.color()->importLookFile(path, error);
+    community.setHandler(QStringLiteral("look"), [&state](const QString &path) {
+        return state.color()->importLookFile(path);
     });
-    community.setHandler(QStringLiteral("effect-template"), [](const QString &path, QString *error) {
+    community.setHandler(QStringLiteral("effect-template"), [](const QString &path) -> Expected<QString> {
         QString id;
-        *error = installUserTemplate(path, &id);
+        const QString error = installUserTemplate(path, &id);
+        if (!error.isEmpty())
+            return std::unexpected(error);
         return id;
     });
     bridgeAddons(DownloadCenter::instance(), &addons);

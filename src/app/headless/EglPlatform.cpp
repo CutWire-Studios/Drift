@@ -221,7 +221,7 @@ public:
         const QSurfaceFormat requested = context->format();
         if (requested.renderableType() == QSurfaceFormat::OpenGLES)
             return;
-        e.bindApi(kOpenGlApi);
+        e.bindApi(kOpenGlApi); // NOLINT(clang-analyzer-core.CallAndMessage): contexts exist only once probeAll() found a complete libEGL
         int major = requested.majorVersion();
         int minor = requested.minorVersion();
         if (major < 3) {
@@ -261,21 +261,21 @@ public:
     ~HeadlessGlContext() override
     {
         if (m_context)
-            egl().destroyContext(g_display, m_context);
+            egl().destroyContext(g_display, m_context); // NOLINT(clang-analyzer-core.CallAndMessage): contexts exist only once probeAll() found a complete libEGL
     }
 
     QSurfaceFormat format() const override { return m_format; }
     void swapBuffers(QPlatformSurface *) override {}
     bool makeCurrent(QPlatformSurface *) override
     {
-        return egl().makeCurrent(g_display, nullptr, nullptr, m_context);
+        return egl().makeCurrent(g_display, nullptr, nullptr, m_context); // NOLINT(clang-analyzer-core.CallAndMessage): contexts exist only once probeAll() found a complete libEGL
     }
-    void doneCurrent() override { egl().makeCurrent(g_display, nullptr, nullptr, nullptr); }
+    void doneCurrent() override { egl().makeCurrent(g_display, nullptr, nullptr, nullptr); } // NOLINT(clang-analyzer-core.CallAndMessage): contexts exist only once probeAll() found a complete libEGL
     bool isSharing() const override { return m_sharing; }
     bool isValid() const override { return m_context != nullptr; }
     QFunctionPointer getProcAddress(const char *name) override
     {
-        return reinterpret_cast<QFunctionPointer>(egl().getProcAddress(name));
+        return reinterpret_cast<QFunctionPointer>(egl().getProcAddress(name)); // NOLINT(clang-analyzer-core.CallAndMessage): contexts exist only once probeAll() found a complete libEGL
     }
 
 private:
@@ -307,7 +307,7 @@ public:
     HeadlessIntegration()
     {
         QWindowSystemInterface::handleScreenAdded(new HeadlessScreen);
-    }
+    } // NOLINT(clang-analyzer-cplusplus.NewDeleteLeaks): QWindowSystemInterface owns the screen
 
     bool hasCapability(Capability cap) const override
     {

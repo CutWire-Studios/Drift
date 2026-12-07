@@ -9,7 +9,7 @@ Column {
     visible: row.paramData.type === "clip"
     width: parent.width
     spacing: 4
-    readonly property var candidates: {
+    readonly property list<effectClipTarget> candidates: {
         void inspector.clipDataRevision
         return row.paramData.type === "clip"
             ? EditorState.effectClipCandidates(EditorState.selectedTrack,

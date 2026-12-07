@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/base/Expected.h"
 #include "core/project/sources/Model3dSource.h"
 #include "engine/render3d/models/ModelClipTransform.h"
 
@@ -59,8 +60,8 @@ struct ModelDrawRequest
 };
 
 // The splat scene at `path` through the renderer's cache, so the import probe and the first frame
-// parse it once. Null on failure, with the reason in *error.
-std::shared_ptr<const SplatData> loadSplatSceneCached(const QString &path, QString *error = nullptr);
+// parse it once. Fails with the reason when the scene cannot be loaded.
+[[nodiscard]] Expected<std::shared_ptr<const SplatData>> loadSplatSceneCached(const QString &path);
 
 // Null when nothing should be drawn: an unloadable file, or Hide outside the animation.
 std::shared_ptr<const ModelDrawRequest> makeDrawRequest(const RenderRequest &request);

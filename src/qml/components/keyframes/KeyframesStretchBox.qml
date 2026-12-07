@@ -9,11 +9,11 @@ Item {
     required property var interaction
 
     readonly property var timeView: panel.timeView
-    readonly property var span: {
+    readonly property keyframeSpan span: {
         void panel.selection.revision
         return panel.selection.span()
     }
-    readonly property bool active: !!span && span.end - span.start > 1e-4
+    readonly property bool active: span.present && span.end - span.start > 1e-4
     readonly property real spanLeft: active ? timeView.xFor(span.start) : 0
     readonly property real spanRight: active ? timeView.xFor(span.end) : 0
 

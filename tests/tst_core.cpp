@@ -32,6 +32,7 @@
 #include "core/interchange/InterchangeFormats.h"
 #include "core/interchange/InterchangeReport.h"
 #include "core/interchange/premiere/MogrtReader.h"
+#include "core/base/ZipArchive.h"
 #include "core/interchange/TimelineExporter.h"
 #include "core/interchange/subtitles/SrtIO.h"
 #include "core/interchange/subtitles/VttIO.h"
@@ -322,6 +323,17 @@ private slots:
     void analyzeExportTsvDropsClips();
     void timelineExporterRoundTripsFcpxmlEdlOtioAndTsv();
     void mogrtAnalyzeReadsWithoutWritingFiles();
+    void kdenliveIgnoresOutOfRangeTimes();
+    void otioIgnoresOutOfRangeFrameRate();
+    void zipRejectsEntryLargerThanFile();
+    void zipTruncatedDeflateTerminates();
+    void kdenliveIgnoresOutOfRangeFrameRate();
+    void kdenliveIgnoresOutOfRangeWarpSpeed();
+    void otioIgnoresOutOfRangeTimes();
+    void edlIgnoresOutOfRangeFrameRate();
+    void resolveIgnoresOutOfRangeFrameRates();
+    void mogrtClampsOutOfRangeFrameRate();
+    void zipRejectsCentralDirectoryPastEnd();
 };
 
 void CoreTest::timeConversion()
@@ -387,9 +399,9 @@ void CoreTest::disabledKeyframesFreezeAtFirstKey()
     clip.opacity.setEnabled(false);
     project.tracks()[0].clips.append(clip);
 
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(project.toJson(), &error);
-    QVERIFY(error.isEmpty());
+    const auto loadedParsed = drift::Project::fromJson(project.toJson());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     const drift::KeyframeTrack<double> &loadedTrack = loaded.tracks().at(0).clips.at(0).opacity;
     QVERIFY(!loadedTrack.enabled());
     QCOMPARE(loadedTrack.keyframes().size(), 2);
@@ -529,9 +541,9 @@ void CoreTest::legacyTrackInterpolationMigratesLosslessly()
         tracks[0] = trackJson;
         projectJson.insert(QStringLiteral("tracks"), tracks);
 
-        QString error;
-        const drift::Project loaded = drift::Project::fromJson(projectJson, &error);
-        QVERIFY2(error.isEmpty(), qPrintable(error));
+        const auto loadedParsed = drift::Project::fromJson(projectJson);
+        QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+        const drift::Project loaded = *loadedParsed;
 
         // The loader may materialise default tracks, so find the clip rather than index into it.
         const drift::Clip *found = nullptr;
@@ -712,9 +724,9 @@ void CoreTest::projectMetadataRoundTrip()
     project.setCreatedAt(created);
     project.setModifiedAt(created.addDays(2));
 
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(project.toJson(), &error);
-    QVERIFY(error.isEmpty());
+    const auto loadedParsed = drift::Project::fromJson(project.toJson());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     QCOMPARE(loaded.id(), id);
     QCOMPARE(loaded.name(), QStringLiteral("Documentary"));
     QCOMPARE(loaded.author(), QStringLiteral("Ada"));
@@ -725,7 +737,7 @@ void CoreTest::projectMetadataRoundTrip()
     // An empty timeline routes through resetToDefaultTimeline() during the load, which mints a
     // fresh id — the saved one has to survive that.
     QVERIFY(loaded.tracks().size() > 0);
-    QCOMPARE(drift::Project::fromJson(loaded.toJson(), &error).id(), id);
+    QCOMPARE(drift::Project::fromJson(loaded.toJson()).value().id(), id);
 
     // Two fresh projects are distinct documents, not the same one.
     QVERIFY(drift::Project().id() != drift::Project().id());
@@ -743,7 +755,7 @@ void CoreTest::clipEnabledRoundTrip()
                                  .value(QStringLiteral("clips")).toArray();
     QCOMPARE(clips.at(0).toObject().value(QStringLiteral("enabled")).toBool(true), false);
     QVERIFY(!clips.at(1).toObject().contains(QStringLiteral("enabled")));
-    const auto loaded = drift::Project::fromJson(json);
+    const auto loaded = drift::Project::fromJson(json).value();
     QCOMPARE(loaded.tracks()[0].clips[0].enabled, false);
     QCOMPARE(loaded.tracks()[0].clips[1].enabled, true);
 }
@@ -762,7 +774,7 @@ void CoreTest::sourceFramingRoundTrip()
     clip.path = asset.path;
     clip.sourceFrame = QRectF(0.1, 0.2, 0.3, 0.4);
     project.tracks()[0].clips.append(clip);
-    const auto loaded = drift::Project::fromJson(project.toJson());
+    const auto loaded = drift::Project::fromJson(project.toJson()).value();
     QCOMPARE(loaded.asset(id)->width, 3840);
     QCOMPARE(loaded.asset(id)->height, 2160);
     QCOMPARE(loaded.asset(id)->path, asset.path);
@@ -789,7 +801,7 @@ void CoreTest::clipPose3dRoundTrip()
     clip.positionZ.setKeyframe(0, -400.0);
     clip.perspective.setKeyframe(0, 1200.0);
     project.tracks()[0].clips.append(clip);
-    const auto loaded = drift::Project::fromJson(project.toJson());
+    const auto loaded = drift::Project::fromJson(project.toJson()).value();
     const drift::Clip &back = loaded.tracks()[0].clips[0];
     QVERIFY(back.layer3d);
     QCOMPARE(back.rotationX.evaluateAt(0), 15.0);
@@ -803,7 +815,7 @@ void CoreTest::clipPose3dRoundTrip()
     plain.tracks()[0].clips.append(drift::Clip{});
     const QByteArray json = QJsonDocument(plain.toJson()).toJson();
     QVERIFY(!json.contains("rotationX") && !json.contains("perspective") && !json.contains("layer3d"));
-    const drift::Clip flat = drift::Project::fromJson(plain.toJson()).tracks()[0].clips[0];
+    const drift::Clip flat = drift::Project::fromJson(plain.toJson()).value().tracks()[0].clips[0];
     QVERIFY(!flat.layer3d);
 
     // Tilt data without the switch (older files, hand-written JSON) comes up as a 3D layer.
@@ -820,7 +832,7 @@ void CoreTest::clipPose3dRoundTrip()
     track.insert(QStringLiteral("clips"), clips);
     tracks.replace(0, track);
     json3d.insert(QStringLiteral("tracks"), tracks);
-    const drift::Clip migrated = drift::Project::fromJson(json3d).tracks()[0].clips[0];
+    const drift::Clip migrated = drift::Project::fromJson(json3d).value().tracks()[0].clips[0];
     QVERIFY(migrated.layer3d);
     QCOMPARE(migrated.rotationY.evaluateAt(0), -30.0);
     QVERIFY(flat.rotationX.isEmpty() && flat.rotationY.isEmpty() && flat.positionZ.isEmpty()
@@ -858,10 +870,10 @@ void CoreTest::projectSerializationRoundTrip()
     project.setWorkAreaOutUs(drift::secondsToUs(4.0));
 
     const QJsonObject json = project.toJson();
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(json, &error);
+    const auto loadedParsed = drift::Project::fromJson(json);
 
-    QVERIFY(error.isEmpty());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     QCOMPARE(loaded.name(), project.name());
     QCOMPARE(loaded.fps(), 24);
     QCOMPARE(loaded.width(), 1280);
@@ -893,7 +905,7 @@ void CoreTest::bookmarkColourRoundTrip()
              QStringLiteral("#e5484d"));
     QVERIFY(!marks.at(1).toObject().contains(QStringLiteral("color")));
 
-    const drift::Project loaded = drift::Project::fromJson(json);
+    const drift::Project loaded = drift::Project::fromJson(json).value();
     QCOMPARE(loaded.bookmarks().size(), 2);
     QCOMPARE(loaded.bookmarks().at(0).color, QColor(QStringLiteral("#e5484d")));
     QVERIFY(!loaded.bookmarks().at(1).color.isValid());
@@ -939,9 +951,9 @@ void CoreTest::compositeSequenceRoundTrip()
     QVERIFY(project.activateSequence(sequenceId));
     QCOMPARE(project.toCompactJson(), fromMain);
 
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(project.toJson(), &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto loadedParsed = drift::Project::fromJson(project.toJson());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     QVERIFY(loaded.activeSequenceId().isEmpty());
     QCOMPARE(loaded.openSequenceTabs(), QStringList{sequenceId});
     QCOMPARE(loaded.tracks().at(0).clips.at(0).type, drift::ClipType::Composite);
@@ -1006,9 +1018,9 @@ void CoreTest::exportViewLeavesOutReviewTracks()
     const QJsonArray savedTracks = saved.value(QStringLiteral("tracks")).toArray();
     QVERIFY(!savedTracks.at(0).toObject().contains(QStringLiteral("excludeFromExport")));
     QVERIFY(savedTracks.at(1).toObject().value(QStringLiteral("excludeFromExport")).toBool());
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(project.toJson(), &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto loadedParsed = drift::Project::fromJson(project.toJson());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     QVERIFY(!loaded.tracks().at(0).excludeFromExport);
     QVERIFY(loaded.tracks().at(1).excludeFromExport);
     QVERIFY(loaded.sequenceTracks(sequenceId).at(0).excludeFromExport);
@@ -1062,10 +1074,10 @@ void CoreTest::binFolderSerializationRoundTrip()
     const QString assetId = project.addAsset(asset);
 
     const QJsonObject json = project.toJson();
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(json, &error);
+    const auto loadedParsed = drift::Project::fromJson(json);
 
-    QVERIFY(error.isEmpty());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     QCOMPARE(loaded.binFolders().size(), 2);
     QVERIFY(loaded.binFolder(rootFolderId));
     QCOMPARE(loaded.binFolder(rootFolderId)->parentId, QString());
@@ -1100,9 +1112,9 @@ void CoreTest::assetFrameRateMarksRoundTrip()
     unchecked.path = QStringLiteral("/tmp/unchecked.mp4");
     const QString uncheckedId = project.addAsset(unchecked);
 
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(project.toJson(), &error);
-    QVERIFY(error.isEmpty());
+    const auto loadedParsed = drift::Project::fromJson(project.toJson());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
 
     QVERIFY(loaded.asset(convertedId)->editFriendly);
     QVERIFY(loaded.asset(convertedId)->frameRateKnown);
@@ -1140,9 +1152,9 @@ void CoreTest::assetSourceFingerprintRoundTripsAndDetectsChange()
     unstamped.path = path;
     const QString unstampedId = project.addAsset(unstamped);
 
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(project.toJson(), &error);
-    QVERIFY(error.isEmpty());
+    const auto loadedParsed = drift::Project::fromJson(project.toJson());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     const drift::MediaAsset *back = loaded.asset(stampedId);
     QCOMPARE(back->sourceSize, stamped.sourceSize);
     QCOMPARE(back->sourceModifiedMs, stamped.sourceModifiedMs);
@@ -1222,9 +1234,9 @@ void CoreTest::effectColorParamSurvivesRoundTrip()
     clip.effects.append(effect);
     project.tracks()[0].clips.append(clip);
 
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(project.toJson(), &error);
-    QVERIFY(error.isEmpty());
+    const auto loadedParsed = drift::Project::fromJson(project.toJson());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     QCOMPARE(loaded.tracks()[0].clips.size(), 1);
     const drift::Effect &out = loaded.tracks()[0].clips[0].effects.at(0);
 
@@ -1256,10 +1268,10 @@ void CoreTest::clipTransformSerialization()
     project.tracks()[0].clips.append(clip);
 
     const QJsonObject json = project.toJson();
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(json, &error);
+    const auto loadedParsed = drift::Project::fromJson(json);
 
-    QVERIFY(error.isEmpty());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     const drift::Clip &loadedClip = loaded.tracks()[0].clips[0];
     QCOMPARE(loadedClip.positionX.evaluateAt(0), 100.0);
     QCOMPARE(loadedClip.positionY.evaluateAt(0), 200.0);
@@ -1309,9 +1321,9 @@ void CoreTest::legacyFractionalTransformMigration()
          }},
     };
 
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(root, &error);
-    QVERIFY(error.isEmpty());
+    const auto loadedParsed = drift::Project::fromJson(root);
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     QVERIFY(!loaded.tracks().isEmpty());
     QVERIFY(!loaded.tracks()[0].clips.isEmpty());
     const drift::Clip &clip = loaded.tracks()[0].clips[0];
@@ -1335,10 +1347,10 @@ void CoreTest::volumeKeyframeSerialization()
     project.tracks()[0].clips.append(clip);
 
     const QJsonObject json = project.toJson();
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(json, &error);
+    const auto loadedParsed = drift::Project::fromJson(json);
 
-    QVERIFY(error.isEmpty());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     const drift::Clip &loadedClip = loaded.tracks()[0].clips[0];
     QCOMPARE(loadedClip.volume.evaluateAt(0), 1.0);
     QCOMPARE(loadedClip.volume.evaluateAt(drift::secondsToUs(2.0)), 0.5);
@@ -1382,9 +1394,9 @@ void CoreTest::projectLoadsLegacyV1Format()
          }},
     };
 
-    QString error;
-    const drift::Project project = drift::Project::fromJson(root, &error);
-    QVERIFY(error.isEmpty());
+    const auto projectParsed = drift::Project::fromJson(root);
+    QVERIFY2(projectParsed.has_value(), projectParsed ? "" : qPrintable(projectParsed.error()));
+    const drift::Project project = *projectParsed;
     QCOMPARE(project.name(), QStringLiteral("Legacy"));
     QCOMPARE(project.tracks()[0].clips.size(), 1);
     QCOMPARE(project.tracks()[0].clips[0].timelineStart, drift::secondsToUs(1.0));
@@ -1403,32 +1415,27 @@ void CoreTest::projectRejectsUnreadableDocuments()
         QJsonObject json = project.toJson();
         json[QStringLiteral("version")] = drift::Project::kCurrentVersion + 1;
 
-        QString error;
-        drift::Project::fromJson(json, &error);
-        QVERIFY(!error.isEmpty());
-        QVERIFY(error.contains(QStringLiteral("newer version")));
+        const auto newer = drift::Project::fromJson(json);
+        QVERIFY(!newer.has_value());
+        QVERIFY(newer.error().contains(QStringLiteral("newer version")));
     }
 
     // Not a project document. Anything without a tracks array used to come back as an empty
     // project named "Untitled Project", which could then be saved back over the original.
     {
-        QString error;
-        drift::Project::fromJson(QJsonObject{}, &error);
-        QVERIFY(!error.isEmpty());
+        QVERIFY(!drift::Project::fromJson(QJsonObject{}).has_value());
 
-        error.clear();
-        drift::Project::fromJson(QJsonObject{{QStringLiteral("hello"), QStringLiteral("world")}},
-                                 &error);
-        QVERIFY(!error.isEmpty());
+        QVERIFY(!drift::Project::fromJson(QJsonObject{{QStringLiteral("hello"), QStringLiteral("world")}})
+                     .has_value());
     }
 
     // The current version, and an empty timeline, both still load.
     {
         drift::Project project;
         project.tracks().clear();
-        QString error;
-        const drift::Project loaded = drift::Project::fromJson(project.toJson(), &error);
-        QVERIFY2(error.isEmpty(), qPrintable(error));
+        const auto loadedParsed = drift::Project::fromJson(project.toJson());
+        QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+        const drift::Project loaded = *loadedParsed;
         QCOMPARE(loaded.tracks().size(), 1); // empty timeline falls back to one video track
     }
 }
@@ -1474,10 +1481,10 @@ void CoreTest::subtitleCueSerialization()
     project.tracks()[0].clips.append(clip);
 
     const QJsonObject json = project.toJson();
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(json, &error);
+    const auto loadedParsed = drift::Project::fromJson(json);
 
-    QVERIFY(error.isEmpty());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     const drift::Clip &loadedClip = loaded.tracks()[0].clips[0];
     QCOMPARE(loadedClip.type, drift::ClipType::Subtitle);
     QCOMPARE(loadedClip.subtitleCues.size(), 2);
@@ -2149,9 +2156,8 @@ void CoreTest::srtRoundTrip()
     QVERIFY(srt.contains(QStringLiteral("Line one\nLine two")));
 
     QList<drift::SubtitleCue> loaded;
-    QString error;
-    QVERIFY(drift::parseSrt(srt, &loaded, &error));
-    QVERIFY(error.isEmpty());
+    const auto parsedSrt = drift::parseSrt(srt, &loaded);
+    QVERIFY2(parsedSrt.has_value(), parsedSrt ? "" : qPrintable(parsedSrt.error()));
     QCOMPARE(loaded.size(), 2);
     QCOMPARE(loaded[0].text, QStringLiteral("Hello"));
     QCOMPARE(loaded[0].startUs, drift::secondsToUs(1.0));
@@ -2166,15 +2172,15 @@ void CoreTest::srtParseEdgeCases()
     // Dot milliseconds (common non-strict variant) and UTF-8 BOM.
     const QString srt = QStringLiteral("\uFEFF1\n00:00:00.500 --> 00:00:02.000\nCafé\n");
     QList<drift::SubtitleCue> cues;
-    QString error;
-    QVERIFY(drift::parseSrt(srt, &cues, &error));
+    QVERIFY(drift::parseSrt(srt, &cues).has_value());
     QCOMPARE(cues.size(), 1);
     QCOMPARE(cues[0].text, QStringLiteral("Café"));
     QCOMPARE(cues[0].startUs, drift::secondsToUs(0.5));
     QCOMPARE(cues[0].endUs, drift::secondsToUs(2.0));
 
-    QVERIFY(!drift::parseSrt(QString(), &cues, &error));
-    QVERIFY(!error.isEmpty());
+    const auto emptySrt = drift::parseSrt(QString(), &cues);
+    QVERIFY(!emptySrt.has_value());
+    QVERIFY(!emptySrt.error().isEmpty());
 }
 
 void CoreTest::srtDetailedKeepsValidBlocks()
@@ -2223,9 +2229,8 @@ void CoreTest::vttRoundTrip()
     QVERIFY(vtt.contains(QStringLiteral("00:01:05.500 --> 00:01:10.250")));
 
     QList<drift::SubtitleCue> loaded;
-    QString error;
-    QVERIFY(drift::parseVtt(vtt, &loaded, &error));
-    QVERIFY(error.isEmpty());
+    const auto parsedVtt = drift::parseVtt(vtt, &loaded);
+    QVERIFY2(parsedVtt.has_value(), parsedVtt ? "" : qPrintable(parsedVtt.error()));
     QCOMPARE(loaded.size(), 2);
     QCOMPARE(loaded[0].text, QStringLiteral("Hello"));
     QCOMPARE(loaded[0].startUs, drift::secondsToUs(1.0));
@@ -2245,8 +2250,7 @@ void CoreTest::vttParseFeatures()
         "intro\n00:01.000 --> 00:03.500 align:start line:90%\nHi there\n\n"
         "00:01:00.000 --> 00:01:02.000\nLater\n");
     QList<drift::SubtitleCue> cues;
-    QString error;
-    QVERIFY(drift::parseVtt(vtt, &cues, &error));
+    QVERIFY(drift::parseVtt(vtt, &cues).has_value());
     QCOMPARE(cues.size(), 2);
     QCOMPARE(cues[0].text, QStringLiteral("Hi there"));
     QCOMPARE(cues[0].startUs, drift::secondsToUs(1.0));
@@ -2267,9 +2271,9 @@ void CoreTest::vttMissingHeaderError()
     QCOMPARE(result.errors[0].line, 1);
 
     QList<drift::SubtitleCue> cues;
-    QString error;
-    QVERIFY(!drift::parseVtt(vtt, &cues, &error));
-    QVERIFY(!error.isEmpty());
+    const auto badVtt = drift::parseVtt(vtt, &cues);
+    QVERIFY(!badVtt.has_value());
+    QVERIFY(!badVtt.error().isEmpty());
 }
 
 void CoreTest::insertTrackAtTopAllowsDuplicateTypes()
@@ -2307,10 +2311,10 @@ void CoreTest::multiTrackSerializationRoundTrip()
     project.tracks()[2].clips.append(clip);
 
     const QJsonObject json = project.toJson();
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(json, &error);
+    const auto loadedParsed = drift::Project::fromJson(json);
 
-    QVERIFY(error.isEmpty());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     QCOMPARE(loaded.tracks().size(), 4);
     QCOMPARE(loaded.tracks()[0].type, drift::TrackType::Video);
     QVERIFY(loaded.tracks()[0].muted);
@@ -2337,9 +2341,9 @@ void CoreTest::blendModeRoundTripsEveryMode()
         clip.blendMode = mode;
         project.tracks()[0].clips.append(clip);
 
-        QString error;
-        const drift::Project loaded = drift::Project::fromJson(project.toJson(), &error);
-        QVERIFY(error.isEmpty());
+        const auto loadedParsed = drift::Project::fromJson(project.toJson());
+        QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+        const drift::Project loaded = *loadedParsed;
         QCOMPARE(loaded.tracks().at(0).clips.at(0).blendMode, mode);
     }
 
@@ -2364,8 +2368,7 @@ void CoreTest::blendModeRoundTripsEveryMode()
     track.insert(QStringLiteral("clips"), clips);
     tracks.replace(0, track);
     json.insert(QStringLiteral("tracks"), tracks);
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(json, &error);
+    const drift::Project loaded = drift::Project::fromJson(json).value();
     QCOMPARE(loaded.tracks().at(0).clips.at(0).blendMode, drift::BlendMode::Normal);
 }
 
@@ -2423,10 +2426,10 @@ void CoreTest::textStyleAndBlendModeSerialization()
     project.tracks()[0].clips.append(clip);
 
     const QJsonObject json = project.toJson();
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(json, &error);
+    const auto loadedParsed = drift::Project::fromJson(json);
 
-    QVERIFY(error.isEmpty());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     const drift::Clip &loadedClip = loaded.tracks()[0].clips[0];
     const drift::TextStyle &s = loadedClip.textStyle;
     QCOMPARE(loadedClip.blendMode, drift::BlendMode::Multiply);
@@ -2514,8 +2517,7 @@ void CoreTest::legacyBoldMigratesToFontWeight()
             {QStringLiteral("fps"), 30},
             {QStringLiteral("tracks"), QJsonArray{track}},
         };
-        QString error;
-        const drift::Project loaded = drift::Project::fromJson(project, &error);
+        const drift::Project loaded = drift::Project::fromJson(project).value();
         return loaded.tracks().at(0).clips.at(0).textStyle.fontWeight;
     };
 
@@ -2547,9 +2549,9 @@ void CoreTest::legacyBoldMigratesToFontWeight()
             {QStringLiteral("fps"), 30},
             {QStringLiteral("tracks"), QJsonArray{track}},
         };
-        QString err;
-        const drift::Project loaded = drift::Project::fromJson(project, &err);
-        QVERIFY(err.isEmpty());
+        const auto loadedParsed = drift::Project::fromJson(project);
+        QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+        const drift::Project loaded = *loadedParsed;
         QCOMPARE(drift::textStrokeWidth(loaded.tracks().at(0).clips.at(0).textStyle, false), 3.0);
     }
 }
@@ -2817,10 +2819,10 @@ void CoreTest::shapeStyleSerialization()
     project.tracks()[0].clips.append(clip);
 
     const QJsonObject json = project.toJson();
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(json, &error);
+    const auto loadedParsed = drift::Project::fromJson(json);
 
-    QVERIFY(error.isEmpty());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     const drift::Clip &loadedClip = loaded.tracks()[0].clips[0];
     QCOMPARE(loadedClip.type, drift::ClipType::Shape);
     const drift::ShapeStyle &style = loadedClip.shapeStyle;
@@ -2888,9 +2890,9 @@ void CoreTest::sourceLabAnnotationsRoundTrip()
     QCOMPARE(json.value(QStringLiteral("version")).toInt(), drift::Project::kCurrentVersion);
     QCOMPARE(drift::Project::kCurrentVersion, 46);
 
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(json, &error);
-    QVERIFY(error.isEmpty());
+    const auto loadedParsed = drift::Project::fromJson(json);
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     QCOMPARE(loaded.teleprompterScript(), QStringLiteral("Hello\nworld"));
     const drift::MediaAsset *back = loaded.asset(QStringLiteral("asset-lab"));
     QVERIFY(back);
@@ -2932,9 +2934,9 @@ void CoreTest::maskFramePatchesRoundTripAndLookUpByMediaTime()
                                    .value(QStringLiteral("mask")).toObject().value(QStringLiteral("patches")).toArray();
     QCOMPARE(patches.size(), 2);
 
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(json, &error);
-    QVERIFY(error.isEmpty());
+    const auto loadedParsed = drift::Project::fromJson(json);
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     const drift::Mask &mask = loaded.tracks().at(0).clips.at(0).mask;
     QCOMPARE(mask.mediaPatches.size(), 2);
     QCOMPARE(mask.mediaPatches.value(drift::secondsToUs(1)), QStringLiteral("/tmp/fix-a.png"));
@@ -2987,9 +2989,9 @@ void CoreTest::maskFaceSlotRoundTrip()
     QVERIFY(!clips.at(1).toObject().value(QStringLiteral("mask")).toObject()
                  .contains(QStringLiteral("faceSlot")));
 
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(json, &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto loadedParsed = drift::Project::fromJson(json);
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     QCOMPARE(loaded.tracks().at(0).clips.at(0).mask.faceSlot, 1);
     // A mask with no marker loads as "not generated", which is what keeps regeneration from
     // deleting it.
@@ -3015,9 +3017,9 @@ void CoreTest::projectWithoutMaskPatchesLoadsEmpty()
     QVERIFY(!maskJson.contains(QStringLiteral("patches")));
 
     json[QStringLiteral("version")] = 18;
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(json, &error);
-    QVERIFY(error.isEmpty());
+    const auto loadedParsed = drift::Project::fromJson(json);
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     QVERIFY(loaded.tracks().at(0).clips.at(0).mask.mediaPatches.isEmpty());
     QVERIFY(loaded.tracks().at(0).clips.at(0).mask.isMedia());
 }
@@ -3058,9 +3060,9 @@ void CoreTest::maskingTrackingFieldsRoundTrip()
     clip.motionTrackers.append(tracker);
     project.tracks()[0].clips.append(clip);
 
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(project.toJson(), &error);
-    QVERIFY(error.isEmpty());
+    const auto loadedParsed = drift::Project::fromJson(project.toJson());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
 
     const drift::MediaAsset *backAsset = loaded.asset(QStringLiteral("asset-m"));
     QVERIFY(backAsset);
@@ -3120,9 +3122,9 @@ void CoreTest::assetWithoutSourceLabKeysLoadsEmpty()
     QVERIFY(!assetJson.contains(QStringLiteral("rating")));
 
     json[QStringLiteral("version")] = 16;
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(json, &error);
-    QVERIFY(error.isEmpty());
+    const auto loadedParsed = drift::Project::fromJson(json);
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     const drift::MediaAsset *back = loaded.asset(QStringLiteral("asset-plain"));
     QVERIFY(back);
     QVERIFY(back->ranges.isEmpty());
@@ -3183,11 +3185,10 @@ void CoreTest::legacyShapeStyleLoadsWithDefaults()
                       {QStringLiteral("type"), QStringLiteral("shape")},
                       {QStringLiteral("timelineDurationUs"), qint64(drift::imageClipDurationUs())},
                       {QStringLiteral("shapeStyle"), shapeStyle}}}}}}}};
-        QString error;
-        const drift::Project loaded = drift::Project::fromJson(json, &error);
-        if (!error.isEmpty())
-            qWarning() << error;
-        return loaded.tracks()[0].clips[0].shapeStyle;
+        const auto loaded = drift::Project::fromJson(json);
+        if (!loaded)
+            qWarning() << loaded.error();
+        return loaded.value_or(drift::Project{}).tracks()[0].clips[0].shapeStyle;
     };
 
     const drift::ShapeStyle minimal = load({{QStringLiteral("kind"), QStringLiteral("pentagon")},
@@ -3287,9 +3288,9 @@ void CoreTest::vectorSourceSerialization()
     QVERIFY(clips.at(0).toObject().contains(QStringLiteral("vector")));
     QVERIFY(!clips.at(1).toObject().contains(QStringLiteral("vector")));
 
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(json, &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto loadedParsed = drift::Project::fromJson(json);
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     const drift::Clip &c = loaded.tracks()[0].clips[0];
     QCOMPARE(c.type, drift::ClipType::Vector);
     QCOMPARE(c.speed, 2.0);
@@ -3374,9 +3375,9 @@ void CoreTest::textStyleKeyframesSerialization()
     clip.textStyle = style;
     clip.timelineDuration = drift::secondsToUs(3.0);
     project.tracks()[0].clips.append(clip);
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(project.toJson(), &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto loadedParsed = drift::Project::fromJson(project.toJson());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     const drift::TextStyle &back = loaded.tracks()[0].clips[0].textStyle;
     QVERIFY(back.isAnimated());
     QCOMPARE(back.keyframes.size(), 2);
@@ -3427,9 +3428,9 @@ void CoreTest::dotLottieUnpacks()
     QVERIFY(drift::isDotLottiePath(bundle));
     QVERIFY(!drift::isDotLottiePath(dir.filePath("x.json")));
 
-    QString error;
-    const QStringList out = drift::unpackDotLottie(bundle, dir.filePath("unpacked"), &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto unpacked = drift::unpackDotLottie(bundle, dir.filePath("unpacked"));
+    QVERIFY2(unpacked.has_value(), unpacked ? "" : qPrintable(unpacked.error()));
+    const QStringList out = *unpacked;
     QCOMPARE(out.size(), 2);
     // Manifest order, named after the bundle plus the animation id.
     QCOMPARE(QFileInfo(out[0]).fileName(), QStringLiteral("spinner-b.json"));
@@ -3439,20 +3440,21 @@ void CoreTest::dotLottieUnpacks()
     QCOMPARE(extracted.readAll(), anim);
     QVERIFY(QFile::exists(QFileInfo(out[0]).dir().filePath(QStringLiteral("images/img_0.png"))));
     // Idempotent: the same bundle maps to the same files.
-    QCOMPARE(drift::unpackDotLottie(bundle, dir.filePath("unpacked"), &error), out);
+    QCOMPARE(drift::unpackDotLottie(bundle, dir.filePath("unpacked")).value_or(QStringList()), out);
 
     // One animation keeps the bundle's own name; a broken bundle fails with a message.
     const QString single = dir.filePath("hello.lottie");
     QVERIFY(writeStoredZip(single, {{QStringLiteral("animations/anim.json"), anim}}));
-    const QStringList one = drift::unpackDotLottie(single, dir.filePath("unpacked"), &error);
+    const QStringList one = drift::unpackDotLottie(single, dir.filePath("unpacked")).value_or(QStringList());
     QCOMPARE(one.size(), 1);
     QCOMPARE(QFileInfo(one[0]).fileName(), QStringLiteral("hello.json"));
     QFile junk(dir.filePath("junk.lottie"));
     QVERIFY(junk.open(QIODevice::WriteOnly));
     junk.write("not a zip");
     junk.close();
-    QVERIFY(drift::unpackDotLottie(junk.fileName(), dir.filePath("unpacked"), &error).isEmpty());
-    QVERIFY(!error.isEmpty());
+    const auto brokenUnpack = drift::unpackDotLottie(junk.fileName(), dir.filePath("unpacked"));
+    QVERIFY(!brokenUnpack.has_value());
+    QVERIFY(!brokenUnpack.error().isEmpty());
 }
 
 void CoreTest::mogrtAnalyzeReadsWithoutWritingFiles()
@@ -3484,9 +3486,8 @@ void CoreTest::mogrtAnalyzeReadsWithoutWritingFiles()
 
     MogrtTemplate tmpl;
     drift::interchange::InterchangeReport report;
-    QString error;
-    QVERIFY(drift::mogrt::analyzeTemplate(mogrt, &tmpl, &report, &error));
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto analyzed = drift::mogrt::analyzeTemplate(mogrt, &tmpl, &report);
+    QVERIFY2(analyzed.has_value(), analyzed ? "" : qPrintable(analyzed.error()));
     QCOMPARE(listing(), before);
 
     QCOMPARE(tmpl.title, QStringLiteral("Lower Third"));
@@ -3513,8 +3514,262 @@ void CoreTest::mogrtAnalyzeReadsWithoutWritingFiles()
     QVERIFY(junk.open(QIODevice::WriteOnly));
     junk.write("not a zip");
     junk.close();
-    QVERIFY(!drift::mogrt::analyzeTemplate(junk.fileName(), &tmpl, &report, &error));
-    QVERIFY(!error.isEmpty());
+    const auto junkAnalyzed = drift::mogrt::analyzeTemplate(junk.fileName(), &tmpl, &report);
+    QVERIFY(!junkAnalyzed.has_value());
+    QVERIFY(!junkAnalyzed.error().isEmpty());
+}
+
+namespace {
+
+QByteArray fuzzRegression(const char *name)
+{
+    QFile f(QStringLiteral(DRIFT_TEST_DATA_DIR "/fuzz-regressions/") + QLatin1String(name));
+    return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+}
+
+} // namespace
+
+void CoreTest::kdenliveIgnoresOutOfRangeTimes()
+{
+    // Fuzzer find: in="00:00:999...902.000" made parseMltTime return INT64_MIN and out - in overflow.
+    const QByteArray data = fuzzRegression("kdenlive-huge-in-point.mlt");
+    QVERIFY(!data.isEmpty());
+    const auto proj = drift::kdenlive::readProjectData(data, QString(), nullptr);
+    QVERIFY2(proj.has_value(), proj ? "" : qPrintable(proj.error()));
+
+    // The bad in-point counts as unparseable (0), so the entry spans in=0..out=5.96 s plus a frame.
+    bool found = false;
+    for (const drift::Track &track : proj->tracks()) {
+        for (const drift::Clip &clip : track.clips) {
+            QVERIFY(clip.srcIn >= 0);
+            QVERIFY(clip.timelineDuration > 0);
+            if (track.name == QStringLiteral("V1") && clip.timelineStart == 0) {
+                QCOMPARE(clip.srcIn, drift::TimeUs(0));
+                QCOMPARE(clip.timelineDuration, drift::TimeUs(6000000));
+                found = true;
+            }
+        }
+    }
+    QVERIFY(found);
+}
+
+void CoreTest::otioIgnoresOutOfRangeFrameRate()
+{
+    // Fuzzer find: a global_start_time rate of 3.1e102 reached qRound(), which overflowed int.
+    using drift::interchange::InterchangeIssue;
+    const QByteArray data = fuzzRegression("otio-huge-rate.otio");
+    QVERIFY(!data.isEmpty());
+    drift::interchange::InterchangeReport report;
+    const auto proj = drift::otio::readProjectData(data, QString(), &report);
+    QVERIFY2(proj.has_value(), proj ? "" : qPrintable(proj.error()));
+    QCOMPARE(proj->fps(), 24);
+    bool assumed = false;
+    for (const InterchangeIssue &issue : report.issues)
+        assumed = assumed || (issue.severity == InterchangeIssue::Severity::Degraded && issue.category == QStringLiteral("format")
+                              && issue.message.contains(QStringLiteral("24 fps")));
+    QVERIFY(assumed);
+}
+
+void CoreTest::zipRejectsEntryLargerThanFile()
+{
+    // Fuzzer find: a 115-byte zip whose entry claims ~4 GiB compressed; read() allocated it up front.
+    const QByteArray bytes = QByteArray::fromHex(
+        "504b0304140000000000e7a2835d0bf9435606fdfffff9ffbffffa000000632e74787473746f726564504b0102"
+        "1403140000000000e7a2835d0bf943ffffffffffffff2500050000000000000000000000800100000000632e74"
+        "7874504b050600000000010001003300410029000000300000");
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    QFile file(dir.filePath(QStringLiteral("oversized.zip")));
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    QCOMPARE(file.write(bytes), bytes.size());
+    file.close();
+
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const auto entries = drift::zip::readEntries(file);
+    QVERIFY(entries.has_value());
+    QCOMPARE(entries->size(), 1);
+    QVERIFY(qint64(entries->first().compressedSize) > file.size());
+    QByteArray out;
+    QVERIFY(!drift::zip::extractEntry(file, entries->first(), out));
+}
+
+void CoreTest::zipTruncatedDeflateTerminates()
+{
+    // Fuzzer find: a .mogrt whose deflated definition.json ends early; inflate kept returning
+    // Z_BUF_ERROR and decompressRawDeflate looped forever.
+    const QByteArray bytes = QByteArray::fromHex(
+        "504b0304140000000800e7a2835d731b4c50520000005a0000000f000000646566696e6974696f6e2e6a736f6e"
+        "ab564a4e2c282ecd49f54bcc4d55b2522a4e4d4d51d2512ace2f2d4a4ef5cc4bcbf7c94f4eccc9ac028a5a282e"
+        "cd49f54bcc4d55b2522a4e4d4d51d2512ace2f2d4a4ef5cc4bcbf7c94f4eccc9ac028a5a552ba5e6c58706831879"
+        "f5cc4bcbf7c94f4eccc9ac028a5a552ba5e6c5870683187910d5c120d5b5b53a4ac93899a97925cef9792545f939"
+        "c54a56d1b1b500b1d107336df4e17200504b01021403140000000800e7a2835d731b4c50520000005a0000000f00"
+        "00000000000000000000800100000000646566696e6974699191d1958c9091b84b01021403140000000800e7a283"
+        "5d91a9246a1d000000260000000c000000000000000000000080017f0000006d616e69666573742e786d6c504b05"
+        "0600005b000200020077000000c60000000000");
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath(QStringLiteral("truncated.mogrt"));
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    QCOMPARE(file.write(bytes), bytes.size());
+    file.close();
+
+    // Reaching the checks at all is the regression test; the reader stays lenient about the bad entry.
+    const auto tmpl = drift::mogrt::readTemplate(path, dir.filePath(QStringLiteral("out")));
+    QVERIFY2(tmpl.has_value(), tmpl ? "" : qPrintable(tmpl.error()));
+    QCOMPARE(tmpl->title, QStringLiteral("truncated"));
+}
+
+void CoreTest::kdenliveIgnoresOutOfRangeFrameRate()
+{
+    // 1e300 / 1e-300 is inf, which qRound() cannot represent.
+    const QByteArray mlt = R"(<mlt LC_NUMERIC="C">
+  <profile width="1920" height="1080" frame_rate_num="1e300" frame_rate_den="1e-300"/>
+  <chain id="chain0" out="49"><property name="resource">/tmp/a.mp4</property></chain>
+  <playlist id="playlist0"><property name="shotcut:video">1</property><entry producer="chain0" in="0" out="49"/></playlist>
+  <tractor id="tractor0"><track producer="playlist0"/></tractor>
+</mlt>)";
+    const auto proj = drift::kdenlive::readProjectData(mlt, QString(), nullptr);
+    QVERIFY2(proj.has_value(), proj ? "" : qPrintable(proj.error()));
+    QCOMPARE(proj->fps(), 30);
+}
+
+void CoreTest::kdenliveIgnoresOutOfRangeWarpSpeed()
+{
+    // A timewarp speed of 1e300 made llround(duration * speed) overflow.
+    const QByteArray mlt = R"(<mlt LC_NUMERIC="C">
+  <profile width="1920" height="1080" frame_rate_num="25" frame_rate_den="1"/>
+  <producer id="producer0" out="49">
+    <property name="resource">1e300:/tmp/a.mp4</property>
+    <property name="mlt_service">timewarp</property>
+    <property name="warp_speed">1e300</property>
+  </producer>
+  <playlist id="playlist0"><property name="shotcut:video">1</property><entry producer="producer0" in="0" out="49"/></playlist>
+  <tractor id="tractor0"><track producer="playlist0"/></tractor>
+</mlt>)";
+    const auto proj = drift::kdenlive::readProjectData(mlt, QString(), nullptr);
+    QVERIFY2(proj.has_value(), proj ? "" : qPrintable(proj.error()));
+    QCOMPARE(proj->tracks().size(), 1);
+    QCOMPARE(proj->tracks()[0].clips.size(), 1);
+    const drift::Clip &clip = proj->tracks()[0].clips[0];
+    QCOMPARE(clip.speed, 1.0);
+    QCOMPARE(clip.srcIn, drift::TimeUs(0));
+    QCOMPARE(clip.srcOut, clip.timelineDuration);
+    QCOMPARE(clip.timelineDuration, drift::TimeUs(2000000));
+}
+
+void CoreTest::otioIgnoresOutOfRangeTimes()
+{
+    // Each duration (~9.2e18 us) fits in TimeUs, but the timeline position after two of them
+    // overflowed and the next clip started at a negative time.
+    const QByteArray json = R"({
+      "OTIO_SCHEMA": "Timeline.1", "name": "t",
+      "global_start_time": {"OTIO_SCHEMA": "RationalTime.1", "rate": 24, "value": 0},
+      "tracks": {"OTIO_SCHEMA": "Stack.1", "children": [
+        {"OTIO_SCHEMA": "Track.1", "kind": "Video", "children": [
+          {"OTIO_SCHEMA": "Clip.1", "name": "huge1",
+           "source_range": {"start_time": {"value": 0, "rate": 24}, "duration": {"value": 2.2e14, "rate": 24}},
+           "media_reference": {"OTIO_SCHEMA": "ExternalReference.1", "target_url": "/tmp/a.mp4"}},
+          {"OTIO_SCHEMA": "Clip.1", "name": "huge2",
+           "source_range": {"start_time": {"value": 0, "rate": 24}, "duration": {"value": 2.2e14, "rate": 24}},
+           "media_reference": {"OTIO_SCHEMA": "ExternalReference.1", "target_url": "/tmp/a.mp4"}},
+          {"OTIO_SCHEMA": "Clip.1", "name": "ok",
+           "source_range": {"start_time": {"value": 0, "rate": 24}, "duration": {"value": 24, "rate": 24}},
+           "media_reference": {"OTIO_SCHEMA": "ExternalReference.1", "target_url": "/tmp/a.mp4"}}
+        ]}
+      ]}
+    })";
+    const auto proj = drift::otio::readProjectData(json, QString(), nullptr);
+    QVERIFY2(proj.has_value(), proj ? "" : qPrintable(proj.error()));
+    bool sawOk = false;
+    for (const drift::Track &track : proj->tracks()) {
+        for (const drift::Clip &clip : track.clips) {
+            QVERIFY(clip.timelineStart >= 0);
+            QVERIFY(clip.timelineDuration >= 0);
+            if (clip.name == QStringLiteral("ok")) {
+                QCOMPARE(clip.timelineDuration, drift::TimeUs(1000000));
+                sawOk = true;
+            }
+        }
+    }
+    QVERIFY(sawOk);
+}
+
+void CoreTest::edlIgnoresOutOfRangeFrameRate()
+{
+    // "* FPS: 1e300" reached qRound(), which cannot represent it.
+    const QByteArray edl =
+        "TITLE: t\n"
+        "FCM: NON-DROP FRAME\n"
+        "* FPS: 1e300\n"
+        "001  AX  V  C        00:00:00:00 00:00:05:00 00:00:00:00 00:00:05:00\n"
+        "* FROM CLIP NAME: First\n";
+    const auto proj = drift::edl::readProjectData(edl, QString(), nullptr);
+    QVERIFY2(proj.has_value(), proj ? "" : qPrintable(proj.error()));
+    QCOMPARE(proj->fps(), 24);
+}
+
+void CoreTest::resolveIgnoresOutOfRangeFrameRates()
+{
+    using drift::interchange::InterchangeIssue;
+    // FCPXML: a 1 µs frameDuration means 1,000,000 fps.
+    const QByteArray xml = R"(<?xml version="1.0"?>
+<fcpxml version="1.10">
+  <resources><format id="r1" frameDuration="1/1000000s" width="1920" height="1080"/></resources>
+  <library><event name="e"><project name="p"><sequence format="r1"><spine/></sequence></project></event></library>
+</fcpxml>)";
+    const auto fcpxml = drift::resolve::readFcpxmlData(xml, QString(), nullptr);
+    QVERIFY2(fcpxml.has_value(), fcpxml ? "" : qPrintable(fcpxml.error()));
+    QCOMPARE(fcpxml->fps(), 24);
+
+    // DRP: TimelineFrameRate 1e300 reached qRound(), which cannot represent it.
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString drp = dir.filePath(QStringLiteral("p.drp"));
+    QVERIFY(writeStoredZip(drp, {{QStringLiteral("project.xml"),
+                                  QByteArray("<Project><TimelineFrameRate>1e300</TimelineFrameRate></Project>")}}));
+    drift::interchange::InterchangeReport report;
+    const auto proj = drift::resolve::readDrpArchive(drp, &report);
+    QVERIFY2(proj.has_value(), proj ? "" : qPrintable(proj.error()));
+    QCOMPARE(proj->fps(), 24);
+    bool assumed = false;
+    for (const InterchangeIssue &issue : report.issues)
+        assumed = assumed || (issue.category == QStringLiteral("format") && issue.message.contains(QStringLiteral("24 fps")));
+    QVERIFY(assumed);
+}
+
+void CoreTest::mogrtClampsOutOfRangeFrameRate()
+{
+    // static_cast<int>(1e300) ran before the clamp.
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString mogrt = dir.filePath(QStringLiteral("fast.mogrt"));
+    QVERIFY(writeStoredZip(mogrt, {{QStringLiteral("definition.json"),
+                                    QByteArray("{\"name\":\"Fast\",\"fps\":1e300,\"duration\":3}")}}));
+    drift::mogrt::MogrtTemplate tmpl;
+    const auto analyzed = drift::mogrt::analyzeTemplate(mogrt, &tmpl, nullptr);
+    QVERIFY2(analyzed.has_value(), analyzed ? "" : qPrintable(analyzed.error()));
+    QCOMPARE(tmpl.fps, 120);
+}
+
+void CoreTest::zipRejectsCentralDirectoryPastEnd()
+{
+    // QFile::seek() past the end succeeds, so a bogus central directory offset read as an empty archive.
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath(QStringLiteral("bad-cd.zip"));
+    QVERIFY(writeStoredZip(path, {{QStringLiteral("a.txt"), QByteArray("hello")}}));
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::ReadWrite));
+    // The end record is the last 22 bytes (no comment); its central directory offset is at +16.
+    QVERIFY(file.seek(file.size() - 22 + 16));
+    QCOMPARE(file.write(QByteArray::fromHex("00000010")), qint64(4));
+    file.close();
+
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const auto entries = drift::zip::readEntries(file);
+    QVERIFY(!entries.has_value());
+    QVERIFY(!entries.error().isEmpty());
 }
 
 void CoreTest::vectorClipIsSyntheticOnGraphicTracks()
@@ -3574,9 +3829,9 @@ void CoreTest::proceduralSourceSerializationAndSplit()
     QVERIFY(clips.at(0).toObject().contains(QStringLiteral("procedural")));
     QVERIFY(!clips.at(1).toObject().contains(QStringLiteral("procedural")));
 
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(json, &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto loadedParsed = drift::Project::fromJson(json);
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     const drift::Clip &c = loaded.tracks()[0].clips[0];
     QCOMPARE(c.type, drift::ClipType::Procedural);
     QCOMPARE(c.procedural.packageId, QStringLiteral("missing.pkg"));
@@ -3647,9 +3902,9 @@ void CoreTest::model3dSourceSerialization()
     QVERIFY(clips.at(0).toObject().contains(QStringLiteral("model3d")));
     QVERIFY(!clips.at(1).toObject().contains(QStringLiteral("model3d")));
 
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(json, &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto loadedParsed = drift::Project::fromJson(json);
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     const drift::Clip &c = loaded.tracks()[0].clips[0];
     QCOMPARE(c.type, drift::ClipType::Model3d);
     QCOMPARE(c.path, clip.path);
@@ -3815,9 +4070,9 @@ void CoreTest::model3dPoseMigratesToTransform()
     tracks[0] = track;
     json.insert(QStringLiteral("tracks"), tracks);
 
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(json, &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto loadedParsed = drift::Project::fromJson(json);
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     const drift::Clip &c = loaded.tracks().at(0).clips.at(0);
     // Largest extent (x, 2 units) spanned half the height: a 540 x 270 front face, centred where
     // the old offset put the model (960 - 200, 540 + 100).
@@ -4099,10 +4354,10 @@ void CoreTest::effectCatalogIdSerialization()
     project.tracks()[0].clips.append(clip);
 
     const QJsonObject json = project.toJson();
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(json, &error);
+    const auto loadedParsed = drift::Project::fromJson(json);
 
-    QVERIFY(error.isEmpty());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     const drift::Clip &loadedClip = loaded.tracks()[0].clips[0];
     QCOMPARE(loadedClip.effects.size(), 1);
     QCOMPARE(loadedClip.effects[0].catalogId, QStringLiteral("adjust.contrast"));
@@ -4135,10 +4390,10 @@ void CoreTest::effectParamKeyframeSerialization()
     project.tracks()[0].clips.append(clip);
 
     const QJsonObject json = project.toJson();
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(json, &error);
+    const auto loadedParsed = drift::Project::fromJson(json);
 
-    QVERIFY(error.isEmpty());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     const drift::Effect &loadedEffect = loaded.tracks()[0].clips[0].effects[0];
     QCOMPARE(loadedEffect.parameters.value(QStringLiteral("contrast")).toDouble(), 1.4);
     const drift::KeyframeTrack<double> &loadedTrack =
@@ -4246,10 +4501,10 @@ void CoreTest::effectTemplateStackSerialization()
     project.tracks()[0].clips.append(clip);
 
     const QJsonObject json = project.toJson();
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(json, &error);
+    const auto loadedParsed = drift::Project::fromJson(json);
 
-    QVERIFY(error.isEmpty());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     const drift::Clip &loadedClip = loaded.tracks()[0].clips[0];
     QCOMPARE(loadedClip.effects.size(), 2);
     QCOMPARE(loadedClip.effects[0].catalogId, QStringLiteral("beat_shake"));
@@ -4300,10 +4555,10 @@ void CoreTest::audioEffectSerialization()
     project.tracks()[0].clips.append(clip);
 
     const QJsonObject json = project.toJson();
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(json, &error);
+    const auto loadedParsed = drift::Project::fromJson(json);
 
-    QVERIFY(error.isEmpty());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     const drift::Clip &loadedClip = loaded.tracks()[0].clips[0];
     QCOMPARE(loadedClip.audioEffects.size(), 2);
     QCOMPARE(loadedClip.audioEffects[0].catalogId, QStringLiteral("transmission.telephone"));
@@ -4335,10 +4590,10 @@ void CoreTest::rgbSplitEffectParametersSerialization()
     project.tracks()[0].clips.append(clip);
 
     const QJsonObject json = project.toJson();
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(json, &error);
+    const auto loadedParsed = drift::Project::fromJson(json);
 
-    QVERIFY(error.isEmpty());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     const drift::Clip &loadedClip = loaded.tracks()[0].clips[0];
     QCOMPARE(loadedClip.effects.size(), 1);
     QCOMPARE(loadedClip.effects[0].catalogId, QStringLiteral("rgb_split"));
@@ -4371,10 +4626,10 @@ void CoreTest::blockGlitchEffectParametersSerialization()
     project.tracks()[0].clips.append(clip);
 
     const QJsonObject json = project.toJson();
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(json, &error);
+    const auto loadedParsed = drift::Project::fromJson(json);
 
-    QVERIFY(error.isEmpty());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     const drift::Clip &loadedClip = loaded.tracks()[0].clips[0];
     QCOMPARE(loadedClip.effects.size(), 1);
     QCOMPARE(loadedClip.effects[0].catalogId, QStringLiteral("block_glitch"));
@@ -4610,9 +4865,9 @@ void CoreTest::stabilizeModeSerialization()
     project.tracks()[0].clips.append(clip);
 
     const QJsonObject json = project.toJson();
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(json, &error);
-    QVERIFY(error.isEmpty());
+    const auto loadedParsed = drift::Project::fromJson(json);
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     const drift::Clip &loadedClip = loaded.tracks()[0].clips[0];
     QCOMPARE(loadedClip.stabilizeMode, drift::StabilizeMode::Keyframes);
     QCOMPARE(loadedClip.stabilizeSmoothing, 22);
@@ -4769,9 +5024,9 @@ void CoreTest::speedCurveSerialization()
     clip.syncDurationFromSpeedCurve();
     project.tracks()[0].clips.append(clip);
 
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(project.toJson(), &error);
-    QVERIFY(error.isEmpty());
+    const auto loadedParsed = drift::Project::fromJson(project.toJson());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
 
     const drift::Clip &out = loaded.tracks()[0].clips[0];
     QVERIFY(out.hasSpeedCurve());
@@ -4802,9 +5057,9 @@ void CoreTest::clipReverseAndFlipSerialization()
     project.tracks()[0].clips.append(clip);
 
     const QJsonObject json = project.toJson();
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(json, &error);
-    QVERIFY(error.isEmpty());
+    const auto loadedParsed = drift::Project::fromJson(json);
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     const drift::Clip &out = loaded.tracks()[0].clips[0];
     QCOMPARE(out.reverse, true);
     QCOMPARE(out.flipH, true);
@@ -4866,9 +5121,9 @@ void CoreTest::loopedClipMapsSplitsAndMerges()
 
     drift::Project project;
     project.tracks()[0].clips.append(clip);
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(project.toJson(), &error);
-    QVERIFY(error.isEmpty());
+    const auto loadedParsed = drift::Project::fromJson(project.toJson());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     QCOMPARE(loaded.tracks()[0].clips[0].loop, true);
     QCOMPARE(loaded.tracks()[0].clips[0].loopOffsetUs, secondsToUs(0.5));
 }
@@ -5126,9 +5381,9 @@ void CoreTest::clipLinkFieldsSerialization()
     project.tracks()[0].clips.append(clip);
 
     const QJsonObject json = project.toJson();
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(json, &error);
-    QVERIFY(error.isEmpty());
+    const auto loadedParsed = drift::Project::fromJson(json);
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     const drift::Clip &out = loaded.tracks()[0].clips[0];
     QCOMPARE(out.linkId, QStringLiteral("link-abc"));
     QCOMPARE(out.suppressEmbeddedAudio, true);
@@ -5168,10 +5423,10 @@ void CoreTest::maskAndTransitionSerialization()
     project.tracks()[0].transitions.append(transition);
 
     const QJsonObject json = project.toJson();
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(json, &error);
+    const auto loadedParsed = drift::Project::fromJson(json);
 
-    QVERIFY(error.isEmpty());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     QCOMPARE(loaded.tracks()[0].clips[0].speed, 2.0);
     QCOMPARE(loaded.tracks()[0].clips[0].mask.shape, drift::MaskShape::Ellipse);
     QCOMPARE(loaded.tracks()[0].transitions.size(), 1);
@@ -5203,10 +5458,10 @@ void CoreTest::matteMaskSerialization()
     drift::setLinkedMask(project, 0, 0, matte);
 
     const QJsonObject json = project.toJson();
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(json, &error);
+    const auto loadedParsed = drift::Project::fromJson(json);
 
-    QVERIFY(error.isEmpty());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     const QList<drift::LaneMask> masks = drift::laneMasksAt(loaded, 0, 0, loaded.tracks().at(0).clips.at(0).id);
     QCOMPARE(masks.size(), 1);
     const drift::Mask &mask = masks.constFirst().mask;
@@ -5245,9 +5500,9 @@ void CoreTest::legacyClipMaskMigratesToAnAdjustmentLane()
                                 {QStringLiteral("clips"), QJsonArray{clip}}}}},
     };
 
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(json, &error);
-    QVERIFY(error.isEmpty());
+    const auto loadedParsed = drift::Project::fromJson(json);
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
 
     // Nothing left on the clip; one lane carrying it instead.
     QCOMPARE(loaded.tracks().at(0).clips.at(0).mask.shape, drift::MaskShape::None);
@@ -5288,10 +5543,10 @@ void CoreTest::faceTrackSerialization()
     project.tracks()[0].clips.append(clip);
 
     const QJsonObject json = project.toJson();
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(json, &error);
+    const auto loadedParsed = drift::Project::fromJson(json);
 
-    QVERIFY(error.isEmpty());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     const drift::Clip &out = loaded.tracks()[0].clips[0];
     QCOMPARE(out.faceTrackPath, QStringLiteral("/tmp/facetracks/abc.json"));
     QCOMPARE(out.faceTrackSrcOffsetUs, drift::secondsToUs(2.25));
@@ -5312,8 +5567,9 @@ void CoreTest::faceTrackSerialization()
     legacyTracks.replace(0, legacyTrack);
     legacy.insert(QStringLiteral("tracks"), legacyTracks);
 
-    const drift::Project old = drift::Project::fromJson(legacy, &error);
-    QVERIFY(error.isEmpty());
+    const auto oldParsed = drift::Project::fromJson(legacy);
+    QVERIFY2(oldParsed.has_value(), oldParsed ? "" : qPrintable(oldParsed.error()));
+    const drift::Project old = *oldParsed;
     QVERIFY(old.tracks()[0].clips[0].faceTrackPath.isEmpty());
     QCOMPARE(old.tracks()[0].clips[0].faceTrackSrcOffsetUs, drift::TimeUs(0));
     QVERIFY(old.tracks()[0].clips[0].depthPath.isEmpty());
@@ -5335,10 +5591,10 @@ void CoreTest::emojiClipSerialization()
     project.tracks()[0].clips.append(clip);
 
     const QJsonObject json = project.toJson();
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(json, &error);
+    const auto loadedParsed = drift::Project::fromJson(json);
 
-    QVERIFY(error.isEmpty());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     // The sequence is what survives a move between machines; the cached raster path does not.
     QCOMPARE(loaded.tracks()[0].clips[0].emoji, QStringLiteral("\U0001F600"));
 
@@ -5354,8 +5610,9 @@ void CoreTest::emojiClipSerialization()
     legacyTracks.replace(0, legacyTrack);
     legacy.insert(QStringLiteral("tracks"), legacyTracks);
 
-    const drift::Project old = drift::Project::fromJson(legacy, &error);
-    QVERIFY(error.isEmpty());
+    const auto oldParsed = drift::Project::fromJson(legacy);
+    QVERIFY2(oldParsed.has_value(), oldParsed ? "" : qPrintable(oldParsed.error()));
+    const drift::Project old = *oldParsed;
     QVERIFY(old.tracks()[0].clips[0].emoji.isEmpty());
 }
 
@@ -5403,9 +5660,9 @@ void CoreTest::allTransitionKindsRoundTrip()
 
     for (const QString &kind : kinds) {
         const drift::Project project = projectWithTransition(kind);
-        QString error;
-        const drift::Project loaded = drift::Project::fromJson(project.toJson(), &error);
-        QVERIFY2(error.isEmpty(), qPrintable(error));
+        const auto loadedParsed = drift::Project::fromJson(project.toJson());
+        QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+        const drift::Project loaded = *loadedParsed;
         QCOMPARE(loaded.tracks()[0].transitions[0].kindId, kind);
     }
 }
@@ -5417,9 +5674,9 @@ void CoreTest::transitionParametersRoundTrip()
     params.insert(QStringLiteral("invert"), true);
 
     const drift::Project project = projectWithTransition(QStringLiteral("luma_fade"), params);
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(project.toJson(), &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto loadedParsed = drift::Project::fromJson(project.toJson());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
 
     const drift::Transition &t = loaded.tracks()[0].transitions[0];
     QCOMPARE(t.kindId, QStringLiteral("luma_fade"));
@@ -5441,9 +5698,9 @@ void CoreTest::legacyTransitionJsonStillLoads()
     tracks.replace(0, track);
     legacy.insert(QStringLiteral("tracks"), tracks);
 
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(legacy, &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto loadedParsed = drift::Project::fromJson(legacy);
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     QCOMPARE(loaded.tracks()[0].transitions[0].kindId, QStringLiteral("wipe_up"));
     QVERIFY(loaded.tracks()[0].transitions[0].parameters.isEmpty());
 }
@@ -5457,9 +5714,9 @@ void CoreTest::transitionEasingCurveRoundTrips()
     shape.setPoints({QPointF(0.0, 0.0), QPointF(0.4, 0.1), QPointF(1.0, 1.0)});
     t.easingShape = shape;
 
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(project.toJson(), &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto loadedParsed = drift::Project::fromJson(project.toJson());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
 
     const drift::Transition &out = loaded.tracks()[0].transitions[0];
     QCOMPARE(out.easingCurve, drift::FadeCurve::Custom);
@@ -5602,9 +5859,9 @@ void CoreTest::bezierShapeRoundTrips()
     t.easingCurve = drift::FadeCurve::Bezier;
     t.easingShape.setHandles(QPointF(0.17, 0.67), QPointF(0.83, 0.67));
 
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(project.toJson(), &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto loadedParsed = drift::Project::fromJson(project.toJson());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     const drift::Transition &out = loaded.tracks()[0].transitions[0];
     QCOMPARE(out.easingCurve, drift::FadeCurve::Bezier);
     QCOMPARE(out.easingShape.handle1(), QPointF(0.17, 0.67));
@@ -5813,7 +6070,7 @@ void CoreTest::backgroundSerialization()
     // Default background is opaque black / Color and must survive a round-trip.
     {
         drift::Project project;
-        const drift::Project loaded = drift::Project::fromJson(project.toJson());
+        const drift::Project loaded = drift::Project::fromJson(project.toJson()).value();
         QCOMPARE(loaded.background().kind, drift::BackgroundKind::Color);
         QCOMPARE(loaded.background().color, QColor(Qt::black));
     }
@@ -5827,9 +6084,9 @@ void CoreTest::backgroundSerialization()
         bg.blurStrength = 42.0;
         project.setBackground(bg);
 
-        QString error;
-        const drift::Project loaded = drift::Project::fromJson(project.toJson(), &error);
-        QVERIFY2(error.isEmpty(), qPrintable(error));
+        const auto loadedParsed = drift::Project::fromJson(project.toJson());
+        QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+        const drift::Project loaded = *loadedParsed;
         QCOMPARE(loaded.background().kind, drift::BackgroundKind::Blur);
         QCOMPARE(loaded.background().color, QColor(QStringLiteral("#ff2563eb")));
         QCOMPARE(loaded.background().blurStrength, 42.0);
@@ -5841,9 +6098,9 @@ void CoreTest::backgroundSerialization()
         bg.kind = drift::BackgroundKind::Transparent;
         project.setBackground(bg);
 
-        QString error;
-        const drift::Project loaded = drift::Project::fromJson(project.toJson(), &error);
-        QVERIFY2(error.isEmpty(), qPrintable(error));
+        const auto loadedParsed = drift::Project::fromJson(project.toJson());
+        QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+        const drift::Project loaded = *loadedParsed;
         QCOMPARE(loaded.background().kind, drift::BackgroundKind::Transparent);
     }
 
@@ -5857,9 +6114,9 @@ void CoreTest::backgroundSerialization()
             {QStringLiteral("height"), 1080},
             {QStringLiteral("tracks"), QJsonArray{}},
         };
-        QString error;
-        const drift::Project loaded = drift::Project::fromJson(root, &error);
-        QVERIFY2(error.isEmpty(), qPrintable(error));
+        const auto loadedParsed = drift::Project::fromJson(root);
+        QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+        const drift::Project loaded = *loadedParsed;
         QCOMPARE(loaded.background().kind, drift::BackgroundKind::Color);
         QCOMPARE(loaded.background().color, QColor(Qt::black));
     }
@@ -5882,9 +6139,9 @@ void CoreTest::fadeSerializationAndMultiplier()
     clip.fadeOutCurve = drift::FadeCurve::EqualPower;
     project.tracks()[0].clips.append(clip);
 
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(project.toJson(), &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto loadedParsed = drift::Project::fromJson(project.toJson());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     const drift::Clip &c = loaded.tracks()[0].clips[0];
     QCOMPARE(c.fadeInUs, drift::secondsToUs(1.0));
     QCOMPARE(c.fadeOutUs, drift::secondsToUs(2.0));
@@ -5918,8 +6175,9 @@ void CoreTest::fadeSerializationAndMultiplier()
     custom.fadeInCurve = drift::FadeCurve::Custom;
     custom.fadeInShape.setPoints({QPointF(0.0, 0.0), QPointF(0.5, 0.25), QPointF(1.0, 1.0)});
     project.tracks()[0].clips[0] = custom;
-    const drift::Project customLoaded = drift::Project::fromJson(project.toJson(), &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto customLoadedParsed = drift::Project::fromJson(project.toJson());
+    QVERIFY2(customLoadedParsed.has_value(), customLoadedParsed ? "" : qPrintable(customLoadedParsed.error()));
+    const drift::Project customLoaded = *customLoadedParsed;
     const drift::Clip &cc = customLoaded.tracks()[0].clips[0];
     QCOMPARE(cc.fadeInCurve, drift::FadeCurve::Custom);
     QVERIFY(!cc.fadeInShape.isEmpty());
@@ -5951,9 +6209,9 @@ void CoreTest::clipAnimationSerializationAndSample()
     clip.animOut = {QStringLiteral("zoomIn"), {}, drift::secondsToUs(0.5), drift::FadeCurve::EqualPower, {}};
     project.tracks()[0].clips.append(clip);
 
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(project.toJson(), &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto loadedParsed = drift::Project::fromJson(project.toJson());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     const drift::Clip &c = loaded.tracks()[0].clips[0];
     QCOMPARE(c.animIn.kindId, QStringLiteral("slideUp"));
     QCOMPARE(c.animIn.durationUs, drift::secondsToUs(1.0));
@@ -6027,9 +6285,9 @@ void CoreTest::clipAnimationUnknownKindAndParametersRoundTrip()
     clip.timelineDuration = drift::secondsToUs(3.0);
     clip.animIn = anim;
     project.tracks()[0].clips.append(clip);
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(project.toJson(), &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto loadedParsed = drift::Project::fromJson(project.toJson());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     QCOMPARE(loaded.tracks()[0].clips[0].animIn.kindId, QStringLiteral("shader.ripple"));
     QCOMPARE(loaded.tracks()[0].clips[0].animIn.parameters.value(QStringLiteral("strength")).toDouble(), 0.75);
     QCOMPARE(loaded.tracks()[0].clips[0].fadeInUs, drift::TimeUs{0});
@@ -6058,8 +6316,7 @@ void CoreTest::projectV29FadeMigration()
                          {QStringLiteral("tracks"),
                           QJsonArray{QJsonObject{{QStringLiteral("type"), QStringLiteral("video")},
                                                  {QStringLiteral("clips"), clips}}}}};
-        QString error;
-        const drift::Project project = drift::Project::fromJson(root, &error);
+        const drift::Project project = drift::Project::fromJson(root).value();
         return project;
     };
 
@@ -6186,9 +6443,9 @@ QJsonObject makeV30Project(drift::ClipType type, const drift::MediaAsset *asset,
 // the migrated clip's layout, at several clip-relative times.
 void verifyV30Layout(const QJsonObject &json, const OldLayout &old, const QList<drift::TimeUs> &times)
 {
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(json, &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto loadedParsed = drift::Project::fromJson(json);
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     const drift::Clip &clip = loaded.tracks().at(0).clips.at(0);
     const auto at = [](const drift::KeyframeTrack<double> &track, drift::TimeUs t, double fallback) {
         return track.isEmpty() ? fallback : track.evaluateAt(t);
@@ -6231,7 +6488,7 @@ void CoreTest::layoutMigrationV30Static()
     old.h = linearKeys({{0, 300.0}});
     const drift::MediaAsset asset = videoAsset(1000, 1000);
     verifyV30Layout(makeV30Project(drift::ClipType::Video, &asset, old), old, {0, drift::secondsToUs(1.0)});
-    const drift::Project loaded = drift::Project::fromJson(makeV30Project(drift::ClipType::Video, &asset, old));
+    const drift::Project loaded = drift::Project::fromJson(makeV30Project(drift::ClipType::Video, &asset, old)).value();
     const drift::Clip &clip = loaded.tracks().at(0).clips.at(0);
     QCOMPARE(clip.frameW, 1080.0);
     QCOMPARE(clip.frameH, 1080.0);
@@ -6257,7 +6514,7 @@ void CoreTest::layoutMigrationV30EmptyLayoutMediaAspect()
     const drift::MediaAsset asset = videoAsset(1000, 500);
     const QJsonObject json = makeV30Project(drift::ClipType::Video, &asset, old);
     verifyV30Layout(json, old, {0, drift::secondsToUs(2.0)});
-    const drift::Project loaded = drift::Project::fromJson(json);
+    const drift::Project loaded = drift::Project::fromJson(json).value();
     const drift::Clip &clip = loaded.tracks().at(0).clips.at(0);
     QCOMPARE(clip.frameW, 1920.0);
     QCOMPARE(clip.frameH, 960.0);
@@ -6309,7 +6566,7 @@ void CoreTest::layoutMigrationV30Text()
     old.h = linearKeys({{0, 324.0}});
     const QJsonObject json = makeV30Project(drift::ClipType::Text, nullptr, old);
     verifyV30Layout(json, old, {0, drift::secondsToUs(2.0)});
-    const drift::Project loaded = drift::Project::fromJson(json);
+    const drift::Project loaded = drift::Project::fromJson(json).value();
     const drift::Clip &clip = loaded.tracks().at(0).clips.at(0);
     QCOMPARE(clip.frameW, 0.0);
     QCOMPARE(clip.frameH, 324.0);
@@ -6343,9 +6600,9 @@ void CoreTest::layoutV31RoundTrip()
     QVERIFY(!clipJson.contains(QStringLiteral("width")));
     QCOMPARE(clipJson.value(QStringLiteral("frameW")).toDouble(), 800.0);
 
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(json, &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto loadedParsed = drift::Project::fromJson(json);
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     const drift::Clip &back = loaded.tracks().at(0).clips.at(0);
     QCOMPARE(back.frameW, 800.0);
     QCOMPARE(back.frameH, 450.0);
@@ -6478,9 +6735,9 @@ void CoreTest::transformLayerRoundTrips()
     const QJsonObject json = project.toJson();
     QCOMPARE(json.value(QStringLiteral("version")).toInt(),
              drift::Project::kCurrentVersion);
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(json, &error);
-    QVERIFY(error.isEmpty());
+    const auto loadedParsed = drift::Project::fromJson(json);
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     const drift::Track &loadedLayer = loaded.tracks().at(0);
     QVERIFY(loadedLayer.isTransformLayer());
     QCOMPARE(loadedLayer.spanEndTrackId, QStringLiteral("v2"));
@@ -6596,9 +6853,9 @@ void CoreTest::cameraLayerRoundTripsAndNormalizes()
     // Round-trip, including the keyframes the camera animates through.
     const QJsonObject json = project.toJson();
     QCOMPARE(json.value(QStringLiteral("version")).toInt(), drift::Project::kCurrentVersion);
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(json, &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto loadedParsed = drift::Project::fromJson(json);
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     const int loadedTrack = drift::cameraTrackIndex(loaded.tracks());
     QCOMPARE(loadedTrack, 0);
     QCOMPARE(loaded.tracks().at(loadedTrack).clips.size(), 1);
@@ -6793,9 +7050,9 @@ void CoreTest::trackNumbersAreAssignedOnLoad()
         saved[i] = track;
     }
 
-    QString error;
-    drift::Project loaded = drift::Project::fromJson(json, &error);
-    QVERIFY(error.isEmpty());
+    const auto loadedParsed = drift::Project::fromJson(json);
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    drift::Project loaded = *loadedParsed;
     // Video counts from the bottom (new tracks go on top); audio from the top (extracted audio
     // goes below), which keeps the labels such a project showed for its audio.
     QCOMPARE(loaded.tracks().at(2).number, 1);
@@ -6805,8 +7062,9 @@ void CoreTest::trackNumbersAreAssignedOnLoad()
 
     // Saved and loaded as they are.
     loaded.tracks().move(0, 3);
-    const drift::Project again = drift::Project::fromJson(loaded.toJson(), &error);
-    QVERIFY(error.isEmpty());
+    const auto againParsed = drift::Project::fromJson(loaded.toJson());
+    QVERIFY2(againParsed.has_value(), againParsed ? "" : qPrintable(againParsed.error()));
+    const drift::Project again = *againParsed;
     QCOMPARE(again.tracks().at(3).id, QStringLiteral("v-top"));
     QCOMPARE(again.tracks().at(3).number, 2);
     QCOMPARE(again.tracks().at(2).id, QStringLiteral("a-bottom"));
@@ -9151,9 +9409,8 @@ void CoreTest::lottieTextImport()
     QVERIFY(!report.layers[0].unsupported.isEmpty());
 
     QStringList warnings;
-    QString error;
-    const std::optional<TextAnimationPreset> preset = lottie::importLottieTextPreset(json, {}, &warnings, &error);
-    QVERIFY2(preset.has_value(), qPrintable(error));
+    const auto preset = lottie::importLottieTextPreset(json, {}, &warnings);
+    QVERIFY2(preset.has_value(), preset ? "" : qPrintable(preset.error()));
     QCOMPARE(preset->id, QStringLiteral("fade-up-by-characters"));
     QCOMPARE(preset->category, QStringLiteral("imported"));
     QVERIFY(preset->slotKinds.contains(TextAnimSlotKind::In)); // away at the start, at rest at the end
@@ -9183,16 +9440,16 @@ void CoreTest::lottieTextImport()
     QCOMPARE(a.props.position.unit, TextLengthUnit::Px);
 
     // Round-trips through the preset file format that the user library uses.
-    QString reloadError;
-    const std::optional<TextAnimationPreset> back = TextAnimationPreset::fromJson(preset->toJson(), &reloadError);
-    QVERIFY2(back.has_value(), qPrintable(reloadError));
+    const auto back = TextAnimationPreset::fromJson(preset->toJson());
+    QVERIFY2(back.has_value(), back ? "" : qPrintable(back.error()));
     QCOMPARE(back->params.size(), 1);
     QCOMPARE(back->animators.size(), 1);
     QCOMPARE(resolvePresetSlot(*back, {}, TextAnimSlotKind::In).animators[0].selectors[0].shape, TextSelectorShape::Square);
 
     // Not a text document at all.
-    QVERIFY(!lottie::importLottieTextPreset("{\"layers\":[]}", {}, &warnings, &error));
-    QVERIFY(!error.isEmpty());
+    const auto notText = lottie::importLottieTextPreset("{\"layers\":[]}", {}, &warnings);
+    QVERIFY(!notText.has_value());
+    QVERIFY(!notText.error().isEmpty());
 }
 
 
@@ -9340,14 +9597,14 @@ void CoreTest::transcriptSavedWithAssetNotHashed()
     project.setTranscript(QStringLiteral("a1"), sampleTranscript());
     QCOMPARE(project.contentHash(), hashBefore);
 
-    const drift::Project back = drift::Project::fromJson(project.toJson());
+    const drift::Project back = drift::Project::fromJson(project.toJson()).value();
     QVERIFY(back.transcript(QStringLiteral("a1")));
     QCOMPARE(back.transcript(QStringLiteral("a1"))->words.size(), 8);
 
     // A transcript for an asset that no longer exists is not written.
     drift::Project orphan;
     orphan.setTranscript(QStringLiteral("gone"), sampleTranscript());
-    QVERIFY(!drift::Project::fromJson(orphan.toJson()).transcript(QStringLiteral("gone")));
+    QVERIFY(!drift::Project::fromJson(orphan.toJson()).value().transcript(QStringLiteral("gone")));
 }
 
 void CoreTest::transcriptSurvivesUndoRedo()
@@ -9748,7 +10005,7 @@ void CoreTest::audioFadesRoundTripAndLeaveOpacity()
     clip.audioFadeOutUs = drift::secondsToUs(0.05);
     project.tracks() = {drift::Track{.type = drift::TrackType::Audio}};
     project.tracks()[0].clips.append(clip);
-    const drift::Project back = drift::Project::fromJson(project.toJson());
+    const drift::Project back = drift::Project::fromJson(project.toJson()).value();
     QCOMPARE(back.tracks().at(0).clips.at(0).audioFadeInUs, drift::secondsToUs(0.03));
     QCOMPARE(back.tracks().at(0).clips.at(0).audioFadeOutUs, drift::secondsToUs(0.05));
     QCOMPARE(clip.fadeMultiplier(0), 1.0);
@@ -9819,10 +10076,10 @@ void CoreTest::packedSegmentsPackAndDeclick()
 void CoreTest::segmentsFromSourceRangesReorder()
 {
     const drift::Clip clip = cutFixture();
-    QString error;
-    const auto segs = drift::segmentsFromSourceRanges(clip, {sec(20, 22), sec(1, 2), sec(2, 3)},
-                                                      drift::secondsToUs(30), 0, drift::secondsToUs(0.03), &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto segsResult = drift::segmentsFromSourceRanges(clip, {sec(20, 22), sec(1, 2), sec(2, 3)},
+                                                            drift::secondsToUs(30), 0, drift::secondsToUs(0.03));
+    QVERIFY2(segsResult.has_value(), segsResult ? "" : qPrintable(segsResult.error()));
+    const QList<drift::Clip> &segs = *segsResult;
     // The last two touch and play as one.
     QCOMPARE(segs.size(), 2);
     QCOMPARE(segs[0].srcIn, drift::secondsToUs(20));
@@ -9833,7 +10090,7 @@ void CoreTest::segmentsFromSourceRangesReorder()
     QCOMPARE(segs[0].audioFadeInUs, drift::secondsToUs(0.03));
 
     const auto padded = drift::segmentsFromSourceRanges(clip, {sec(0.02, 1), sec(29.5, 29.99)},
-                                                        drift::secondsToUs(30), drift::secondsToUs(0.05), 0, &error);
+                                                        drift::secondsToUs(30), drift::secondsToUs(0.05), 0).value();
     QCOMPARE(padded[0].srcIn, 0);
     QCOMPARE(padded[1].srcOut, drift::secondsToUs(30));
 }
@@ -9843,12 +10100,11 @@ void CoreTest::segmentsFromSourceRangesReverseAndSpeed()
     drift::Clip clip = cutFixture();
     clip.speed = 2.0;
     clip.timelineDuration = drift::secondsToUs(5);
-    QString error;
-    auto segs = drift::segmentsFromSourceRanges(clip, {sec(6, 8)}, drift::secondsToUs(30), 0, 0, &error);
+    auto segs = drift::segmentsFromSourceRanges(clip, {sec(6, 8)}, drift::secondsToUs(30), 0, 0).value();
     QCOMPARE(segs.size(), 1);
     QCOMPARE(segs[0].timelineDuration, drift::secondsToUs(1));
     clip.reverse = true;
-    segs = drift::segmentsFromSourceRanges(clip, {sec(6, 8), sec(10, 12)}, drift::secondsToUs(30), 0, 0, &error);
+    segs = drift::segmentsFromSourceRanges(clip, {sec(6, 8), sec(10, 12)}, drift::secondsToUs(30), 0, 0).value();
     QCOMPARE(segs.size(), 2);
     QVERIFY(segs[0].reverse);
     QCOMPARE(segs[0].timelineToSourceUs(segs[0].timelineStart), drift::secondsToUs(8));
@@ -9859,9 +10115,9 @@ void CoreTest::segmentsFromSourceRangesRejectsSpeedCurve()
     drift::Clip clip = cutFixture();
     clip.speedCurve = drift::SpeedCurve::flat(1.5);
     QVERIFY(clip.hasSpeedCurve());
-    QString error;
-    QVERIFY(drift::segmentsFromSourceRanges(clip, {sec(6, 8)}, drift::secondsToUs(30), 0, 0, &error).isEmpty());
-    QVERIFY(!error.isEmpty());
+    const auto refused = drift::segmentsFromSourceRanges(clip, {sec(6, 8)}, drift::secondsToUs(30), 0, 0);
+    QVERIFY(!refused.has_value());
+    QVERIFY(!refused.error().isEmpty());
 }
 
 void CoreTest::sourceRangeToTimelineMapsSpeedAndReverse()
@@ -10177,10 +10433,10 @@ void CoreTest::clipLabelsRoundTripAndNumberCopies()
     plain.label.clear();
     plain.timelineStart = drift::secondsToUs(5.0);
     project.tracks()[0].clips = {intro, plain};
-    QString error;
     const QJsonObject json = project.toJson();
-    const drift::Project loaded = drift::Project::fromJson(json, &error);
-    QVERIFY(error.isEmpty());
+    const auto loadedParsed = drift::Project::fromJson(json);
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     QCOMPARE(loaded.tracks().at(0).clips.at(0).label, QStringLiteral("intro"));
     QVERIFY(loaded.tracks().at(0).clips.at(1).label.isEmpty());
     const QString saved = QString::fromUtf8(QJsonDocument(json).toJson(QJsonDocument::Compact));
@@ -10655,11 +10911,10 @@ void CoreTest::shotcutImportMapsTracksSpeedAndRoot()
     QVERIFY(makeInterchangeMedia(dir));
     const QString root = QFileInfo(dir.path()).canonicalFilePath();
 
-    QString error;
     drift::interchange::InterchangeReport report;
     const auto proj = drift::kdenlive::readProjectData(interchangeFixture(QStringLiteral("shotcut.mlt"), root),
-                                                       QString(), &error, &report);
-    QVERIFY2(proj.has_value(), qPrintable(error));
+                                                       QString(), &report);
+    QVERIFY2(proj.has_value(), proj ? "" : qPrintable(proj.error()));
 
     // The brightness filter and the colour clip; compositing transitions are structural.
     QCOMPARE(report.droppedCount(), 2);
@@ -10706,11 +10961,10 @@ void CoreTest::kdenliveImportExpandsNestedTractors()
     QVERIFY(makeInterchangeMedia(dir));
     const QString root = QFileInfo(dir.path()).canonicalFilePath();
 
-    QString error;
     drift::interchange::InterchangeReport report;
     const auto proj = drift::kdenlive::readProjectData(interchangeFixture(QStringLiteral("kdenlive23.kdenlive"), root),
-                                                       QString(), &error, &report);
-    QVERIFY2(proj.has_value(), qPrintable(error));
+                                                       QString(), &report);
+    QVERIFY2(proj.has_value(), proj ? "" : qPrintable(proj.error()));
 
     // Only the fade; Kdenlive's internal_added track filters and mixes are not user effects.
     QCOMPARE(report.droppedCount(), 1);
@@ -10747,10 +11001,9 @@ void CoreTest::otioImportMapsTracksAndTimeWarp()
     const QString otioPath = dir.filePath(QStringLiteral("cut.otio"));
     QVERIFY(QFile::copy(QStringLiteral(DRIFT_TEST_DATA_DIR "/interchange/cut.otio"), otioPath));
 
-    QString error;
     drift::interchange::InterchangeReport report;
-    const auto proj = drift::otio::readProject(otioPath, &error, &report);
-    QVERIFY2(proj.has_value(), qPrintable(error));
+    const auto proj = drift::otio::readProject(otioPath, &report);
+    QVERIFY2(proj.has_value(), proj ? "" : qPrintable(proj.error()));
 
     // The transition and the clip with a MissingReference.
     QCOMPARE(report.droppedCount(), 2);
@@ -10817,10 +11070,9 @@ void CoreTest::otioReportCategorisesDrops()
         ]}
       ]}
     })";
-    QString error;
     drift::interchange::InterchangeReport report;
-    const auto proj = drift::otio::readProjectData(json, QString(), &error, &report);
-    QVERIFY2(proj.has_value(), qPrintable(error));
+    const auto proj = drift::otio::readProjectData(json, QString(), &report);
+    QVERIFY2(proj.has_value(), proj ? "" : qPrintable(proj.error()));
     QStringList categories;
     for (const auto &issue : report.issues)
         categories << issue.category;
@@ -10868,10 +11120,9 @@ void CoreTest::edlReportFlagsTransitionsAndSpeed()
         "002  AX  V  D    030 00:00:00:00 00:00:05:00 00:00:05:00 00:00:10:00\n"
         "* FROM CLIP NAME: Second\n"
         "M2   AX  060.0  00:00:00:00\n";
-    QString error;
     drift::interchange::InterchangeReport report;
-    const auto proj = drift::edl::readProjectData(edl, QString(), &error, &report);
-    QVERIFY2(proj.has_value(), qPrintable(error));
+    const auto proj = drift::edl::readProjectData(edl, QString(), &report);
+    QVERIFY2(proj.has_value(), proj ? "" : qPrintable(proj.error()));
     bool transition = false;
     bool speed = false;
     for (const auto &issue : report.issues) {
@@ -10901,10 +11152,9 @@ void CoreTest::fcpxmlReportFlagsTransitionsAndMarkers()
     <asset-clip ref="r2" name="Clip B" offset="5/1s" start="0/1s" duration="5/1s"/>
   </spine></sequence></project></event></library>
 </fcpxml>)";
-    QString error;
     drift::interchange::InterchangeReport report;
-    const auto proj = drift::resolve::readFcpxmlData(xml, QString(), &error, &report);
-    QVERIFY2(proj.has_value(), qPrintable(error));
+    const auto proj = drift::resolve::readFcpxmlData(xml, QString(), &report);
+    QVERIFY2(proj.has_value(), proj ? "" : qPrintable(proj.error()));
     QStringList categories;
     for (const auto &issue : report.issues)
         categories.append(issue.category);
@@ -11007,13 +11257,12 @@ void CoreTest::timelineExporterRoundTripsFcpxmlEdlOtioAndTsv()
     bm.label = QStringLiteral("Beat 1");
     p.bookmarks().append(bm);
 
-    QString err;
     // 1. FCPXML round-trip via ResolveReader.
-    const QByteArray fcpxml = drift::interchange::exportToFcpxml(p, &err);
-    QVERIFY2(!fcpxml.isEmpty(), qPrintable(err));
+    const QByteArray fcpxml = drift::interchange::exportToFcpxml(p);
+    QVERIFY(!fcpxml.isEmpty());
     QVERIFY(fcpxml.contains("<marker "));
-    const auto parsedFcpxml = drift::resolve::readFcpxmlData(fcpxml, QString(), &err);
-    QVERIFY2(parsedFcpxml.has_value(), qPrintable(err));
+    const auto parsedFcpxml = drift::resolve::readFcpxmlData(fcpxml, QString());
+    QVERIFY2(parsedFcpxml.has_value(), parsedFcpxml ? "" : qPrintable(parsedFcpxml.error()));
     QVERIFY(!parsedFcpxml->tracks().isEmpty());
     QVERIFY(!parsedFcpxml->tracks().at(0).clips.isEmpty());
 
@@ -11051,25 +11300,25 @@ void CoreTest::timelineExporterRoundTripsFcpxmlEdlOtioAndTsv()
     }
 
     // 2. CMX 3600 EDL round-trip via EdlReader.
-    const QByteArray edl = drift::interchange::exportToEdl(p, &err);
-    QVERIFY2(!edl.isEmpty(), qPrintable(err));
-    const auto parsedEdl = drift::edl::readProjectData(edl, QString(), &err);
-    QVERIFY2(parsedEdl.has_value(), qPrintable(err));
+    const QByteArray edl = drift::interchange::exportToEdl(p);
+    QVERIFY(!edl.isEmpty());
+    const auto parsedEdl = drift::edl::readProjectData(edl, QString());
+    QVERIFY2(parsedEdl.has_value(), parsedEdl ? "" : qPrintable(parsedEdl.error()));
     QVERIFY(!parsedEdl->tracks().isEmpty());
     QVERIFY(!parsedEdl->tracks().at(0).clips.isEmpty());
 
     // 3. OpenTimelineIO JSON round-trip via OtioReader.
-    const QByteArray otio = drift::interchange::exportToOtio(p, &err);
-    QVERIFY2(!otio.isEmpty(), qPrintable(err));
-    const auto parsedOtio = drift::otio::readProjectData(otio, QString(), &err);
-    QVERIFY2(parsedOtio.has_value(), qPrintable(err));
+    const QByteArray otio = drift::interchange::exportToOtio(p);
+    QVERIFY(!otio.isEmpty());
+    const auto parsedOtio = drift::otio::readProjectData(otio, QString());
+    QVERIFY2(parsedOtio.has_value(), parsedOtio ? "" : qPrintable(parsedOtio.error()));
     QCOMPARE(parsedOtio->tracks().size(), 2);
     QCOMPARE(parsedOtio->tracks().at(0).clips.size(), 1);
     QCOMPARE(parsedOtio->tracks().at(1).clips.size(), 1);
 
     // 4. Markers/Regions TSV.
-    const QByteArray tsv = drift::interchange::exportToVegasMarkersTsv(p, &err);
-    QVERIFY2(!tsv.isEmpty(), qPrintable(err));
+    const QByteArray tsv = drift::interchange::exportToVegasMarkersTsv(p);
+    QVERIFY(!tsv.isEmpty());
     const QString tsvStr = QString::fromUtf8(tsv);
     QVERIFY(tsvStr.contains(QStringLiteral("Beat 1")));
 
@@ -11077,7 +11326,8 @@ void CoreTest::timelineExporterRoundTripsFcpxmlEdlOtioAndTsv()
     QTemporaryDir tmpDir;
     QVERIFY(tmpDir.isValid());
     const QString outOtio = tmpDir.filePath(QStringLiteral("timeline.otio"));
-    QVERIFY(drift::interchange::exportProjectInterchange(p, outOtio, QString(), &err));
+    const auto exported = drift::interchange::exportProjectInterchange(p, outOtio);
+    QVERIFY2(exported.has_value(), exported ? "" : qPrintable(exported.error()));
     QVERIFY(QFileInfo::exists(outOtio));
 }
 

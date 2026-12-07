@@ -20,11 +20,6 @@ QString settingsKey(const QString &itemId)
     return QStringLiteral("marketplace/community/") + itemId;
 }
 
-QString versionOf(const QVariantMap &item)
-{
-    return item.value(QStringLiteral("extra")).toMap().value(QStringLiteral("version")).toString();
-}
-
 QString communityCacheDir()
 {
     return drift::cacheRoot()
@@ -54,9 +49,8 @@ CommunityInstaller::CommunityInstaller(QObject *parent, MarketTransport *transpo
     m_center->registerHandler(
         QStringLiteral("community"), [this](const QString &id) { cancel(id); },
         [this](const QString &id) {
-            for (const QVariantMap &item : std::as_const(m_items)) {
-                if (jobId(item.value(QStringLiteral("source")).toString(),
-                          item.value(QStringLiteral("id")).toString()) == id)
+            for (const MarketItem &item : std::as_const(m_items)) {
+                if (jobId(item.source, item.id) == id)
                     install(item);
             }
         });
@@ -83,22 +77,22 @@ QString CommunityInstaller::installedVersion(const QString &itemId) const
     return QSettings().value(settingsKey(itemId)).toString();
 }
 
-QString CommunityInstaller::state(const QVariantMap &item) const
+QString CommunityInstaller::state(const MarketItem &item) const
 {
-    const QString id = item.value(QStringLiteral("id")).toString();
+    const QString &id = item.id;
     const QString s = m_states.value(id);
     if (s == QLatin1String("installing") || s == QLatin1String("failed"))
         return s;
     const QString have = installedVersion(id);
     if (have.isEmpty())
         return QStringLiteral("none");
-    const QString latest = versionOf(item);
+    const QString &latest = item.extra.version;
     return !latest.isEmpty() && latest != have ? QStringLiteral("update") : QStringLiteral("installed");
 }
 
-QVariantMap CommunityInstaller::result(const QVariantMap &item) const
+MarketInstallResult CommunityInstaller::result(const MarketItem &item) const
 {
-    return m_results.value(item.value(QStringLiteral("id")).toString());
+    return m_results.value(item.id);
 }
 
 void CommunityInstaller::setState(const std::shared_ptr<Install> &install, const QString &state)
@@ -132,10 +126,10 @@ void CommunityInstaller::publish(const std::shared_ptr<Install> &install, const 
     m_center->upsert(job);
 }
 
-void CommunityInstaller::install(const QVariantMap &item)
+void CommunityInstaller::install(const MarketItem &item)
 {
-    const QString source = item.value(QStringLiteral("source")).toString();
-    const QString itemId = item.value(QStringLiteral("id")).toString();
+    const QString source = item.source;
+    const QString itemId = item.id;
     const QString kind = kindOf(source);
     if (kind.isEmpty() || itemId.isEmpty() || m_installs.contains(itemId))
         return;
@@ -145,8 +139,8 @@ void CommunityInstaller::install(const QVariantMap &item)
     install->source = source;
     install->kind = kind;
     install->itemId = itemId;
-    install->title = item.value(QStringLiteral("title")).toString();
-    install->version = versionOf(item);
+    install->title = item.title;
+    install->version = item.extra.version;
     QString safeId = itemId;
     safeId.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9._-]")), QStringLiteral("_"));
     install->dir = communityCacheDir() + QLatin1Char('/') + safeId;
@@ -194,10 +188,13 @@ void CommunityInstaller::finishDownload(const std::shared_ptr<Install> &install,
     const Handler handler = m_handlers.value(install->kind);
     QString error;
     QString installedId;
-    if (!handler)
+    if (!handler) {
         error = tr("This build cannot install that kind of item.");
-    else
-        installedId = handler(path, &error);
+    } else if (const auto installedResult = handler(path)) {
+        installedId = *installedResult;
+    } else {
+        error = installedResult.error();
+    }
     QDir(install->dir).removeRecursively();
     if (!error.isEmpty()) {
         fail(install, QStringLiteral("install_failed"), error, false);
@@ -205,13 +202,16 @@ void CommunityInstaller::finishDownload(const std::shared_ptr<Install> &install,
     }
 
     QSettings().setValue(settingsKey(install->itemId), install->version.isEmpty() ? QStringLiteral("0") : install->version);
-    const QVariantMap result{{QStringLiteral("kind"), install->kind},
-                             {QStringLiteral("itemId"), install->itemId},
-                             {QStringLiteral("id"), installedId.isEmpty() ? install->itemId : installedId}};
+    MarketInstallResult result;
+    result.kind = install->kind;
+    result.itemId = install->itemId;
+    result.id = installedId.isEmpty() ? install->itemId : installedId;
     m_installs.remove(install->itemId);
     m_results.insert(install->itemId, result);
     setState(install, QStringLiteral("installed"));
-    publish(install, QStringLiteral("done"), tr("Installed"), 1, 0, 0, result);
+    publish(install, QStringLiteral("done"), tr("Installed"), 1, 0, 0,
+            {{QStringLiteral("kind"), result.kind}, {QStringLiteral("itemId"), result.itemId},
+             {QStringLiteral("id"), result.id}});
     emit installed(install->source, install->itemId, result);
 }
 

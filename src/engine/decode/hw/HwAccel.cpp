@@ -3,6 +3,7 @@
 #include "engine/compositor/GpuCompositor.h"
 #include "engine/gpu/device/GpuDevice.h"
 #include "engine/gpu/device/GpuPreference.h"
+#include "engine/media/FfmpegPtr.h"
 
 #include <QByteArray>
 #include <QHash>
@@ -388,14 +389,13 @@ bool deviceAvailable(AVHWDeviceType type, const QByteArray &device)
     if (it != cache.cend())
         return it.value();
 
-    AVBufferRef *ctx = nullptr;
+    AVBufferRef *raw = nullptr;
     const int previousLog = av_log_get_level();
     av_log_set_level(AV_LOG_QUIET);
-    const int err = av_hwdevice_ctx_create(&ctx, type, device.isEmpty() ? nullptr : device.constData(),
+    const int err = av_hwdevice_ctx_create(&raw, type, device.isEmpty() ? nullptr : device.constData(),
                                            nullptr, 0);
     av_log_set_level(previousLog);
-    if (ctx)
-        av_buffer_unref(&ctx);
+    const AvBufferRefPtr ctx(raw);
     const bool ok = err >= 0;
     cache.insert(key, ok);
     return ok;

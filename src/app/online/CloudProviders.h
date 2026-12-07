@@ -18,10 +18,10 @@ class CloudProviders : public QObject
 {
     Q_OBJECT
     // Bumped on every change, so QML bindings over the getters below re-evaluate.
-    Q_PROPERTY(int revision READ revision NOTIFY changed)
+    Q_PROPERTY(int revision READ revision NOTIFY changed FINAL)
     // Settings-page switch that reveals the provider fields. Display only: it gates nothing.
     // Defaults to on once any key is configured, so existing setups stay visible.
-    Q_PROPERTY(bool shown READ shown WRITE setShown NOTIFY changed)
+    Q_PROPERTY(bool shown READ shown WRITE setShown NOTIFY changed FINAL)
 public:
     static constexpr const char *kElevenLabs = "elevenlabs";
     static constexpr const char *kFish = "fish";

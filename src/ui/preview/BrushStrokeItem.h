@@ -16,12 +16,12 @@ class BrushStrokeItem : public QQuickItem
     Q_OBJECT
     QML_ELEMENT
 
-    Q_PROPERTY(QObject *masking READ masking WRITE setMasking NOTIFY maskingChanged)
-    Q_PROPERTY(int strokeIndex READ strokeIndex WRITE setStrokeIndex NOTIFY strokeIndexChanged)
-    Q_PROPERTY(QColor color READ color WRITE setColor NOTIFY colorChanged)
-    Q_PROPERTY(bool erase READ erase NOTIFY strokeChanged)
-    Q_PROPERTY(bool hasStroke READ hasStroke NOTIFY strokeChanged)
-    Q_PROPERTY(double strokeOpacity READ strokeOpacity NOTIFY strokeChanged)
+    Q_PROPERTY(QObject *masking READ masking WRITE setMasking NOTIFY maskingChanged FINAL)
+    Q_PROPERTY(int strokeIndex READ strokeIndex WRITE setStrokeIndex NOTIFY strokeIndexChanged FINAL)
+    Q_PROPERTY(QColor color READ color WRITE setColor NOTIFY colorChanged FINAL)
+    Q_PROPERTY(bool erase READ erase NOTIFY strokeChanged FINAL)
+    Q_PROPERTY(bool hasStroke READ hasStroke NOTIFY strokeChanged FINAL)
+    Q_PROPERTY(double strokeOpacity READ strokeOpacity NOTIFY strokeChanged FINAL)
 
 public:
     explicit BrushStrokeItem(QQuickItem *parent = nullptr);

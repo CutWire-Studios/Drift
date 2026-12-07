@@ -10,12 +10,12 @@ Item {
     property string packId: ""
     signal packPicked(string packId)
 
-    readonly property var presets: EditorState.textPresets()
+    readonly property list<textPresetView> presets: EditorState.textPresets()
 
-    // A QVariantList from an invokable is not reactive, so saving or deleting a style is picked
+    // A list from an invokable is not reactive, so saving or deleting a style is picked
     // up by poking this counter from the controller's signal.
     property int userPresetsTick: 0
-    readonly property var userPresets: {
+    readonly property list<textPresetView> userPresets: {
         void root.userPresetsTick
         return EditorState.userTextPresets()
     }
@@ -122,7 +122,7 @@ Item {
 
         Column {
             id: packCard
-            required property var modelData
+            required property textPresetView modelData
             readonly property bool selected: root.packId === modelData.id
             width: packColumn.cellWidth
             spacing: 4

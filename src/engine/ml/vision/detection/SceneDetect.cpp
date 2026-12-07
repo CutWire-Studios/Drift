@@ -651,14 +651,10 @@ void storeCachedAnalysis(const SceneDetectRequest &request, const SceneAnalysis 
     file.commit();
 }
 
-SceneAnalysis detectScenes(const SceneDetectRequest &request, const SceneProgressFn &progress,
-                           QString *errorOut)
+Expected<SceneAnalysis> detectScenes(const SceneDetectRequest &request,
+                                     const SceneProgressFn &progress)
 {
-    auto fail = [errorOut](const QString &message) {
-        if (errorOut)
-            *errorOut = message;
-        return SceneAnalysis{};
-    };
+    auto fail = [](const QString &message) { return std::unexpected(message); };
 
     if (request.path.isEmpty() || request.sourceOut <= request.sourceIn)
         return fail(QObject::tr("Nothing to scan in this clip"));

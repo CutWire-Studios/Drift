@@ -1,6 +1,11 @@
 #pragma once
 
+#include "core/base/Expected.h"
+#include "app/jobs/vision/SceneValues.h"
+#include "app/editor/ExportGadgets.h"
 #include "app/mcp/AgentImageLog.h"
+#include "app/mcp/AudioResultViews.h"
+#include "app/mcp/ToolLogEntry.h"
 #include "core/effects/EffectStackStore.h"
 #include "core/project/Project.h"
 #include "engine/audio/analysis/LoudnessMeter.h"
@@ -24,6 +29,7 @@
 #include <memory>
 
 class AppController;
+struct AddonPlan;
 
 namespace drift::mcp {
 class McpServer;
@@ -35,28 +41,28 @@ class McpController : public QObject
 {
     Q_OBJECT
 
-    Q_PROPERTY(bool enabled READ enabled WRITE setEnabled NOTIFY runningChanged)
-    Q_PROPERTY(bool running READ running NOTIFY runningChanged)
-    Q_PROPERTY(QString url READ url NOTIFY runningChanged)
-    Q_PROPERTY(QString token READ token NOTIFY runningChanged)
-    Q_PROPERTY(int port READ port NOTIFY runningChanged)
-    Q_PROPERTY(QString error READ error NOTIFY errorChanged)
-    Q_PROPERTY(QString cursorSnippet READ cursorSnippet NOTIFY runningChanged)
-    Q_PROPERTY(QString claudeCommand READ claudeCommand NOTIFY runningChanged)
-    Q_PROPERTY(QString stdioSnippet READ stdioSnippet NOTIFY runningChanged)
+    Q_PROPERTY(bool enabled READ enabled WRITE setEnabled NOTIFY runningChanged FINAL)
+    Q_PROPERTY(bool running READ running NOTIFY runningChanged FINAL)
+    Q_PROPERTY(QString url READ url NOTIFY runningChanged FINAL)
+    Q_PROPERTY(QString token READ token NOTIFY runningChanged FINAL)
+    Q_PROPERTY(int port READ port NOTIFY runningChanged FINAL)
+    Q_PROPERTY(QString error READ error NOTIFY errorChanged FINAL)
+    Q_PROPERTY(QString cursorSnippet READ cursorSnippet NOTIFY runningChanged FINAL)
+    Q_PROPERTY(QString claudeCommand READ claudeCommand NOTIFY runningChanged FINAL)
+    Q_PROPERTY(QString stdioSnippet READ stdioSnippet NOTIFY runningChanged FINAL)
     // Persisted opt-in: start the MCP server at launch instead of leaving it off.
     // setEnabled(false) — a manual "turn access off" — clears this, so re-enabling
     // access always starts from an explicit, un-opted-in state rather than quietly
     // carrying an old intent to auto-start past the point the user turned access off.
-    Q_PROPERTY(QVariantList toolLog READ toolLog NOTIFY toolLogChanged)
-    Q_PROPERTY(AgentImageLog *imageLog READ imageLog CONSTANT)
-    Q_PROPERTY(bool audioSheetBusy READ audioSheetBusy NOTIFY audioSheetChanged)
-    Q_PROPERTY(QVariantMap audioSheetResult READ audioSheetResult NOTIFY audioSheetChanged)
-    Q_PROPERTY(bool audioSearchBusy READ audioSearchBusy NOTIFY audioSearchChanged)
-    Q_PROPERTY(QVariantMap audioSearchResult READ audioSearchResult NOTIFY audioSearchChanged)
-    Q_PROPERTY(bool assetSoundBusy READ assetSoundBusy NOTIFY assetSoundChanged)
-    Q_PROPERTY(QVariantMap assetSoundResult READ assetSoundResult NOTIFY assetSoundChanged)
-    Q_PROPERTY(bool startOnLaunch READ startOnLaunch WRITE setStartOnLaunch NOTIFY startOnLaunchChanged)
+    Q_PROPERTY(QList<drift::mcp::ToolLogEntry> toolLog READ toolLog NOTIFY toolLogChanged FINAL)
+    Q_PROPERTY(AgentImageLog *imageLog READ imageLog CONSTANT FINAL)
+    Q_PROPERTY(bool audioSheetBusy READ audioSheetBusy NOTIFY audioSheetChanged FINAL)
+    Q_PROPERTY(drift::mcp::AudioSheetView audioSheetResult READ audioSheetResult NOTIFY audioSheetChanged FINAL)
+    Q_PROPERTY(bool audioSearchBusy READ audioSearchBusy NOTIFY audioSearchChanged FINAL)
+    Q_PROPERTY(drift::mcp::AudioSearchView audioSearchResult READ audioSearchResult NOTIFY audioSearchChanged FINAL)
+    Q_PROPERTY(bool assetSoundBusy READ assetSoundBusy NOTIFY assetSoundChanged FINAL)
+    Q_PROPERTY(drift::mcp::AssetSoundView assetSoundResult READ assetSoundResult NOTIFY assetSoundChanged FINAL)
+    Q_PROPERTY(bool startOnLaunch READ startOnLaunch WRITE setStartOnLaunch NOTIFY startOnLaunchChanged FINAL)
 
 public:
     explicit McpController(AppController *app, QObject *parent = nullptr);
@@ -94,7 +100,7 @@ public:
     // and starts the server itself from --mcp-port/--mcp-token/--mcp-stdio.
     Q_INVOKABLE void applyStartOnLaunch();
     QString agentGuide() const;
-    QVariantList toolLog() const { return m_toolLog; }
+    QList<drift::mcp::ToolLogEntry> toolLog() const { return m_toolLog; }
     Q_INVOKABLE void clearToolLog();
     // A call made from inside the app rather than by an agent (the command bar) goes in the same
     // log, tagged with `source`. Finished already; ids are negative so they never meet a server id.
@@ -160,8 +166,8 @@ public:
     // A keyed write (the property already animates, or auto-key is on) lands at `atSeconds` on the
     // timeline, or at the playhead when it is negative. Either has to fall inside the clip, else
     // nothing is written and *error says why: a key at the clip's edge is not what was asked for.
-    bool setClipCanvas(int trackIndex, int clipIndex, const QVariantMap &patch, double atSeconds = -1.0,
-                       QString *error = nullptr);
+    [[nodiscard]] Expected<> setClipCanvas(int trackIndex, int clipIndex, const QVariantMap &patch,
+                                           double atSeconds = -1.0);
     // editor3d: the preview's free 3D viewpoint (or the overview when never placed) instead of the
     // composition.
     // `outPath`, when given, is where the PNG goes (the agent's choice); otherwise full=true
@@ -200,8 +206,8 @@ public:
     QJsonObject activity(const ActivityRequest &request);
 
     bool setWorkArea(double inSeconds, double outSeconds);
-    void rememberExportSettings(const QVariantMap &settings);
-    QVariantMap lastExportSettings() const;
+    void rememberExportSettings(const drift::ExportOptions &settings);
+    drift::ExportOptions lastExportSettings() const;
     // Marks an agent's tool call in progress (nests). While one runs, the editor's notifications
     // are filtered by the agentNotifications preference: the user didn't trigger them.
     // Only code running directly in the call counts: a nested event loop the call waits in (an
@@ -272,7 +278,7 @@ public:
                               int limit, int trackIndex = -1, int clipIndex = -1) const;
     // Rows for a clip's scene analysis: the live one when it is the last scanned clip, else the
     // on-disk cache. Empty when it was never scanned.
-    QVariantList sceneRows(int trackIndex, int clipIndex, const drift::Clip **clip) const;
+    QList<drift::SceneRow> sceneRows(int trackIndex, int clipIndex, const drift::Clip **clip) const;
     QJsonObject describeClip(int topCount, int trackIndex = -1, int clipIndex = -1) const;
     QJsonObject findScenes(const QString &label, double minScore, int trackIndex,
                               int limit) const;
@@ -370,17 +376,17 @@ public:
     // verdict, near_silent}] best first, or ok:false with error/detail (and closest for an unknown term).
     Q_INVOKABLE void searchAssetsBySound(const QString &term);
     bool assetSoundBusy() const { return m_assetSoundBusy; }
-    QVariantMap assetSoundResult() const { return m_assetSoundResult; }
+    drift::mcp::AssetSoundView assetSoundResult() const { return m_assetSoundResult; }
     // The 322 terms audio_find understands; empty until the audio.clap addon is installed.
     Q_INVOKABLE QStringList audioVocabulary() const;
     bool audioSearchBusy() const { return m_audioSearchBusy; }
-    QVariantMap audioSearchResult() const { return m_audioSearchResult; }
+    drift::mcp::AudioSearchView audioSearchResult() const { return m_audioSearchResult; }
     // The Audio Sheet panel: the same render as audio_sheet, off the GUI thread. options are mode,
     // track, clip, start, duration, width, frames. The result lands in audioSheetResult: the
     // sheet's summary fields plus path, w and h of the full-size PNG, or ok:false and detail.
     Q_INVOKABLE void generateAudioSheet(const QVariantMap &options);
     bool audioSheetBusy() const { return m_audioSheetBusy; }
-    QVariantMap audioSheetResult() const { return m_audioSheetResult; }
+    drift::mcp::AudioSheetView audioSheetResult() const { return m_audioSheetResult; }
     QJsonObject normalizeVolume(int trackIndex, int clipIndex, double targetLufs);
     QJsonObject duckUnder(int musicTrack, int musicClip, int overTrack,
                              const QStringList &overClips, const drift::DuckSettings &settings,
@@ -389,7 +395,7 @@ public:
     QJsonObject listAddons() const;
     QJsonObject installAddon(const QString &id);
     QJsonObject installAddons(const QStringList &ids);
-    static QJsonObject addonPlanReply(const QVariantMap &plan);
+    static QJsonObject addonPlanReply(const AddonPlan &plan);
     QJsonObject addonDetails(const QString &id);
     QJsonObject cancelAddonInstall(const QString &id);
     QJsonObject setAcceleration(const QString &variant);
@@ -436,17 +442,17 @@ private:
 #ifndef Q_OS_WASM
     std::unique_ptr<drift::mcp::McpServer> m_mcp;
 #endif
-    QVariantList m_toolLog;
+    QList<drift::mcp::ToolLogEntry> m_toolLog;
     int m_localCallSeq = 0;
     AgentImageLog *m_imageLog = nullptr;
     bool m_audioSheetBusy = false;
-    QVariantMap m_audioSheetResult;
+    drift::mcp::AudioSheetView m_audioSheetResult;
     QString m_audioSheetPath;
     int m_audioSheetSeq = 0;
     bool m_audioSearchBusy = false;
     bool m_assetSoundBusy = false;
-    QVariantMap m_assetSoundResult;
-    QVariantMap m_audioSearchResult;
+    drift::mcp::AssetSoundView m_assetSoundResult;
+    drift::mcp::AudioSearchView m_audioSearchResult;
     // The embedded candidate moments of the last searched scope, so a second term costs no model run.
     std::shared_ptr<AudioSearchIndex> m_audioSearchIndex;
     QString m_audioSearchKey;
@@ -493,7 +499,7 @@ private:
     QList<ChangeEntry> m_changeLog;
     void recordChange(ChangeKind kind);
     void computeChange(int index);
-    std::optional<drift::Project> projectForState(const QString &state, QString *error) const;
+    [[nodiscard]] Expected<drift::Project> projectForState(const QString &state) const;
     int m_agentCallsPaused = 0;
     QString m_pendingWarning;
     drift::Project m_batchBefore;

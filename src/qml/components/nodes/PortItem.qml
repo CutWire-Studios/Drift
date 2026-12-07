@@ -26,7 +26,7 @@ Item {
     readonly property bool incompatible: pending && !compatible && !isSource
     readonly property bool isSource: pending && canvas.pending.node === node.nodeId
                                      && canvas.pending.isOutput === isOutput && canvas.pending.port === portId
-    readonly property color hue: Theme.c.portItem[portType] ?? Theme.c.portItem.other
+    readonly property color hue: Theme.c.portItem.colorFor(portType, Theme.c.portItem.other)
 
     width: radius * 2
     height: radius * 2

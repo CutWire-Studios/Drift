@@ -237,13 +237,12 @@ void AudioAlignController::applySilence(const QString &clipId, qint64 startUs, q
         keptTotal += k.length();
 
     const drift::Project before = m_app->m_project;
-    QString error;
     if (!m_app->replaceClipGroupWithSegments(
             track, index,
             [&kept](const drift::Clip &member) {
                 return drift::packedSegments(member, kept, kDeclickUs);
             },
-            true, nullptr, &error)) {
+            true, nullptr)) {
         m_app->m_project = before;
         m_app->setLastMessage(tr("Could not remove the silence"), QStringLiteral("error"));
         return;
@@ -396,9 +395,9 @@ bool AudioAlignController::voiceDetectionAvailable() const
     return drift::SileroVad::modelPresent();
 }
 
-QVariantList AudioAlignController::duckSources(int musicTrack, int musicClip) const
+QList<drift::DuckSource> AudioAlignController::duckSources(int musicTrack, int musicClip) const
 {
-    QVariantList out;
+    QList<drift::DuckSource> out;
     if (!m_app->isValidClipIndex(musicTrack, musicClip))
         return out;
     const drift::Project &project = m_app->m_project;
@@ -415,8 +414,7 @@ QVariantList AudioAlignController::duckSources(int musicTrack, int musicClip) co
                    && c.timelineEnd() > music.timelineStart;
         });
         if (has)
-            out.append(QVariantMap{{QStringLiteral("track"), t},
-                                   {QStringLiteral("name"), drift::trackDefaultLabel(track)}});
+            out.append(drift::DuckSource{t, drift::trackDefaultLabel(track)});
     }
     return out;
 }
@@ -424,15 +422,11 @@ QVariantList AudioAlignController::duckSources(int musicTrack, int musicClip) co
 void AudioAlignController::finishDuck(bool ok, int keys, int dips, const QString &method,
                                       const QString &detail)
 {
-    emit duckFinished({{QStringLiteral("ok"), ok},
-                       {QStringLiteral("keys"), keys},
-                       {QStringLiteral("dips"), dips},
-                       {QStringLiteral("method"), method},
-                       {QStringLiteral("detail"), detail}});
+    emit duckFinished(drift::DuckResult{ok, keys, dips, method, detail});
 }
 
 void AudioAlignController::duck(int musicTrack, int musicClip, int overTrack,
-                                const QVariantMap &settings)
+                                const drift::DuckOptions &settings)
 {
     if (!m_app->isValidClipIndex(musicTrack, musicClip)
         || !canDuck(musicTrack, musicClip)) {
@@ -443,12 +437,12 @@ void AudioAlignController::duck(int musicTrack, int musicClip, int overTrack,
     }
     DuckRequest request;
     request.overTrack = overTrack;
-    request.settings.reduceDb = std::min(0.0, settings.value(QStringLiteral("reduceDb"), -12.0).toDouble());
-    request.settings.attackSeconds = std::max(0.0, settings.value(QStringLiteral("attack"), 0.2).toDouble());
-    request.settings.releaseSeconds = std::max(0.0, settings.value(QStringLiteral("release"), 0.5).toDouble());
-    request.settings.holdSeconds = std::max(0.0, settings.value(QStringLiteral("hold"), 0.5).toDouble());
-    request.sensitivity = std::clamp(settings.value(QStringLiteral("sensitivity"), 0.5).toDouble(), 0.0, 1.0);
-    request.detect = settings.value(QStringLiteral("detect"), QStringLiteral("auto")).toString();
+    request.settings.reduceDb = std::min(0.0, settings.reduceDb);
+    request.settings.attackSeconds = std::max(0.0, settings.attack);
+    request.settings.releaseSeconds = std::max(0.0, settings.release);
+    request.settings.holdSeconds = std::max(0.0, settings.hold);
+    request.sensitivity = std::clamp(settings.sensitivity, 0.0, 1.0);
+    request.detect = settings.detect;
 
     auto job = std::make_shared<DuckJob>(makeDuckJob(m_app->m_project, musicTrack, musicClip, request));
     if (!job->error.isEmpty()) {

@@ -214,25 +214,24 @@ void TtsController::remember(const QString &voiceId, const QString &lang, double
     emit lastUsedChanged();
 }
 
-QVariantList TtsController::languageOptions() const
+QList<drift::LanguageOption> TtsController::languageOptions() const
 {
-    QVariantList out;
-    for (const QString &code : drift::ChatterboxTts::supportedLanguages()) {
-        out.append(QVariantMap{{QStringLiteral("code"), code},
-                               {QStringLiteral("label"), QLocale::languageToString(QLocale(code).language())}});
-    }
+    QList<drift::LanguageOption> out;
+    for (const QString &code : drift::ChatterboxTts::supportedLanguages())
+        out.append(drift::LanguageOption{code, QLocale::languageToString(QLocale(code).language())});
     return out;
 }
 
-bool TtsController::ensureLoaded(QString *err)
+Expected<> TtsController::ensureLoaded()
 {
     if (m_loaded.load())
-        return true;
+        return {};
     m_loading.store(true);
-    const bool ok = m_engine.load(err);
+    const auto loaded = m_engine.load();
+    const bool ok = loaded.has_value();
     m_loaded.store(ok);
     m_loading.store(false);
-    return ok;
+    return loaded;
 }
 
 void TtsController::setStatus(const QString &status)
@@ -295,9 +294,8 @@ void TtsController::warmUp()
         QStringLiteral("tts-load"), QStringLiteral("chatterbox"), JobRegistry::Lane::Model,
         [this](JobContext &ctx) {
             ctx.progress(0.0, QStringLiteral("Loading voice model…"));
-            QString err;
-            if (!ensureLoaded(&err))
-                return ctx.fail(QStringLiteral("internal"), err);
+            if (const auto loaded = ensureLoaded(); !loaded)
+                return ctx.fail(QStringLiteral("internal"), loaded.error());
             ctx.succeed({});
         },
         [self](const QJsonObject &job) {
@@ -347,29 +345,28 @@ QString TtsController::generate(const QString &text, const QString &voiceId, con
     m_jobId = m_app->m_jobs->start(
         QStringLiteral("tts"), QStringLiteral("chatterbox"), JobRegistry::Lane::Model,
         [this, script, voiceId, lang, exaggeration, path](JobContext &ctx) {
-            QString err;
             ctx.progress(0.0, QStringLiteral("Loading voice model…"));
-            if (!ensureLoaded(&err))
-                return ctx.fail(QStringLiteral("internal"), err);
+            if (const auto loaded = ensureLoaded(); !loaded)
+                return ctx.fail(QStringLiteral("internal"), loaded.error());
             if (ctx.cancelled())
                 return;
             ctx.progress(0.02, QStringLiteral("Preparing voice…"));
-            const auto voice = m_voices->conditioning(voiceId, &err);
+            const auto voice = m_voices->conditioning(voiceId);
             if (!voice)
-                return ctx.fail(QStringLiteral("internal"), err);
-            const std::vector<float> pcm = m_engine.synthesize(
+                return ctx.fail(QStringLiteral("internal"), voice.error());
+            const auto speech = m_engine.synthesize(
                 script, lang, *voice, static_cast<float>(exaggeration),
                 [&ctx](double p) {
                     ctx.progress(0.05 + 0.9 * p, QStringLiteral("Generating speech…"));
                     return !ctx.cancelled();
-                },
-                &err);
+                });
             if (ctx.cancelled())
                 return;
-            if (pcm.empty())
-                return ctx.fail(QStringLiteral("internal"), err.isEmpty() ? QStringLiteral("No speech was produced") : err);
-            if (!VoiceLibrary::writeFlac24k(path, pcm, &err))
-                return ctx.fail(QStringLiteral("internal"), err);
+            if (!speech)
+                return ctx.fail(QStringLiteral("internal"), speech.error().isEmpty() ? QStringLiteral("No speech was produced") : speech.error());
+            const std::vector<float> &pcm = *speech;
+            if (const auto written = VoiceLibrary::writeFlac24k(path, pcm); !written)
+                return ctx.fail(QStringLiteral("internal"), written.error());
             ctx.succeed({});
         },
         [self, path, generator, place, atSeconds, track](const QJsonObject &job) {
@@ -441,34 +438,33 @@ QString TtsController::voiceoverFromSubtitles(int trackIndex, int clipIndex, con
     m_jobId = m_app->m_jobs->start(
         QStringLiteral("tts"), QStringLiteral("chatterbox"), JobRegistry::Lane::Model,
         [this, lines, voiceId, lang, exaggeration](JobContext &ctx) {
-            QString err;
             ctx.progress(0.0, QStringLiteral("Loading voice model…"));
-            if (!ensureLoaded(&err))
-                return ctx.fail(QStringLiteral("internal"), err);
+            if (const auto loaded = ensureLoaded(); !loaded)
+                return ctx.fail(QStringLiteral("internal"), loaded.error());
             if (ctx.cancelled())
                 return;
             ctx.progress(0.02, QStringLiteral("Preparing voice…"));
-            const auto voice = m_voices->conditioning(voiceId, &err);
+            const auto voice = m_voices->conditioning(voiceId);
             if (!voice)
-                return ctx.fail(QStringLiteral("internal"), err);
+                return ctx.fail(QStringLiteral("internal"), voice.error());
             const int count = static_cast<int>(lines->size());
             for (int i = 0; i < count; ++i) {
                 CueSpeech &line = (*lines)[i];
-                const std::vector<float> pcm = m_engine.synthesize(
+                const auto speech = m_engine.synthesize(
                     line.text, lang, *voice, static_cast<float>(exaggeration),
                     [&ctx, i, count](double p) {
                         ctx.progress(0.05 + 0.95 * (i + p) / count,
                                      QStringLiteral("Speaking line %1 of %2…").arg(i + 1).arg(count));
                         return !ctx.cancelled();
-                    },
-                    &err);
+                    });
                 if (ctx.cancelled())
                     return;
-                if (pcm.empty())
+                if (!speech)
                     return ctx.fail(QStringLiteral("internal"),
-                                    err.isEmpty() ? QStringLiteral("No speech was produced") : err);
-                if (!VoiceLibrary::writeFlac24k(line.path, pcm, &err))
-                    return ctx.fail(QStringLiteral("internal"), err);
+                                    speech.error().isEmpty() ? QStringLiteral("No speech was produced") : speech.error());
+                const std::vector<float> &pcm = *speech;
+                if (const auto written = VoiceLibrary::writeFlac24k(line.path, pcm); !written)
+                    return ctx.fail(QStringLiteral("internal"), written.error());
                 line.speechSeconds = static_cast<double>(pcm.size()) / drift::ChatterboxTts::kSampleRate;
             }
             ctx.succeed({});

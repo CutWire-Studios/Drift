@@ -17,7 +17,7 @@ class Project;
 class BinFolderListModel : public QAbstractListModel
 {
     Q_OBJECT
-    Q_PROPERTY(int count READ count NOTIFY countChanged)
+    Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
 
 public:
     enum Role {
@@ -37,10 +37,10 @@ public:
 
     int count() const { return rowCount(); }
 
-    Q_INVOKABLE QVariantMap folderAt(int index) const;
-    // Empty map when `id` doesn't name a folder (including the root "" id) — QML's breadcrumb
+    Q_INVOKABLE drift::BinFolder folderAt(int index) const;
+    // Empty folder when `id` doesn't name a folder (including the root "" id) — QML's breadcrumb
     // walk stops there.
-    Q_INVOKABLE QVariantMap folderById(const QString &id) const;
+    Q_INVOKABLE drift::BinFolder folderById(const QString &id) const;
     Q_INVOKABLE int indexOfId(const QString &id) const;
     Q_INVOKABLE QString idAt(int index) const;
 

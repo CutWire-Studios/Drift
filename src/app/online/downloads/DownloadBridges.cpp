@@ -10,10 +10,9 @@ namespace {
 
 QString addonTitle(AddonManager *addons, const QString &id)
 {
-    for (const QVariant &row : addons->catalog()) {
-        const QVariantMap addon = row.toMap();
-        if (addon.value(QStringLiteral("id")).toString() == id)
-            return addon.value(QStringLiteral("name")).toString();
+    for (const AddonRow &addon : addons->catalog()) {
+        if (addon.id == id)
+            return addon.name;
     }
     return id;
 }
@@ -23,25 +22,25 @@ QString addonTitle(AddonManager *addons, const QString &id)
 void bridgeUpdates(DownloadCenter *center, UpdateChecker *updates)
 {
     const auto sync = [center, updates] {
-        const QVariantMap map = updates->downloadJob();
-        if (map.isEmpty())
+        const UpdateDownloadJob update = updates->downloadJob();
+        if (update.status.isEmpty())
             return;
-        const QString status = map.value(QStringLiteral("status")).toString();
+        const QString &status = update.status;
         DownloadCenter::Job job;
         job.id = QStringLiteral("update");
         job.kind = QStringLiteral("update");
         job.mediaKind = QStringLiteral("update");
-        job.title = map.value(QStringLiteral("title")).toString();
+        job.title = update.title;
         job.status = status == QLatin1String("preparing") ? QStringLiteral("processing") : status;
-        job.progress = map.value(QStringLiteral("progress")).toDouble();
-        job.bytesReceived = map.value(QStringLiteral("bytesReceived")).toLongLong();
-        job.bytesTotal = map.value(QStringLiteral("bytesTotal")).toLongLong();
-        job.error = map.value(QStringLiteral("errorMessage")).toString();
+        job.progress = update.progress;
+        job.bytesReceived = update.bytesReceived;
+        job.bytesTotal = update.bytesTotal;
+        job.error = update.errorMessage;
         job.retryable = status == QLatin1String("failed");
         job.cancellable = !DownloadCenter::isFinished(job.status);
-        job.phase = job.status == QLatin1String("done") ? map.value(QStringLiteral("doneDetail")).toString()
+        job.phase = job.status == QLatin1String("done") ? update.doneDetail
                     : job.status == QLatin1String("failed") ? job.error
-                                                            : map.value(QStringLiteral("phase")).toString();
+                                                            : update.phase;
         center->upsert(job);
     };
     QObject::connect(updates, &UpdateChecker::downloadJobChanged, center, sync);

@@ -55,8 +55,10 @@ bool SileroVad::Impl::ensureLoaded()
     if (loadAttempted)
         return false;
     loadAttempted = true;
-    if (!ort::ensureLoaded(&error))
+    if (const auto rt = ort::ensureLoaded(); !rt) {
+        error = rt.error();
         return false;
+    }
     const QString dir = resolveModelDir();
     if (dir.isEmpty()) {
         error = QStringLiteral("Voice activity model not found. Install it from the Addon Manager, "

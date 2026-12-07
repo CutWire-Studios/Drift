@@ -50,7 +50,7 @@ jobs:
       build_id: ${{ steps.decide.outputs.build_id }}
       date: ${{ steps.decide.outputs.date }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       # Scheduled workflows run on forks too, where this would push a tag and a release nobody
       # asked for. A manual dispatch on a fork is still allowed — that is someone opting in.
@@ -116,11 +116,11 @@ jobs:
     needs: [check, package]
     steps:
       # Full history: the notes list what landed since the last stable tag.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           path: dist
 
@@ -351,7 +351,7 @@ jobs:
   sanitize:
     name: sanitize-${{ matrix.preset }}
     if: github.event_name != 'schedule' || github.repository == 'CutWire-Studios/Drift'
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 150
     permissions:
       contents: read
@@ -363,13 +363,12 @@ jobs:
     env:
       QT_VERSION: "6.11.1"
       FETCHCONTENT_BASE_DIR: ${{ github.workspace }}/.deps
-      FFMPEG_REPO: "CutWire-Studios/FFmpeg-Builds"
       FFMPEG_TAG: "n7.1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Check out addon content
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: CutWire-Studios/Drift-Addons
           path: drift-addons
@@ -413,7 +412,7 @@ jobs:
             libpulse-dev libasound2-dev \
             libva2 libva-drm2 libva-x11-2 \
             libfontconfig1-dev libfreetype6-dev libxkbcommon-dev libxkbcommon-x11-dev \
-            clang-15 lld libharfbuzz-dev libicu-dev libexpat1-dev libpng-dev \
+            clang-20 libclang-rt-20-dev lld-20 libharfbuzz-dev libicu-dev libexpat1-dev libpng-dev \
             libx11-dev libx11-xcb-dev libxext-dev libxfixes-dev libxi-dev libxrender-dev \
             libxcb1-dev libxcb-glx0-dev libxcb-keysyms1-dev libxcb-image0-dev libxcb-shm0-dev \
             libxcb-icccm4-dev libxcb-sync-dev libxcb-xfixes0-dev libxcb-shape0-dev \
@@ -425,7 +424,7 @@ jobs:
         run: sudo sysctl -w vm.mmap_rnd_bits=28
 
       - name: Install Qt
-        uses: jurplel/install-qt-action@v4
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
         with:
           version: ${{ env.QT_VERSION }}
           host: linux
@@ -436,7 +435,7 @@ jobs:
           add-tools-to-path: true
 
       - name: Cache FetchContent dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .deps
           key: v2-deps-linux-${{ hashFiles('CMakeLists.txt') }}
@@ -445,22 +444,22 @@ jobs:
         uses: ./.github/actions/ccache
         with:
           phase: restore
-          key-prefix: ccache-sanitize-${{ matrix.preset }}-
+          key-prefix: ccache-sanitize-noble-${{ matrix.preset }}-
           max-size: 1G
 
       # ASan changes Skia's class layouts, so the ASan job needs its own Skia (FindSkia looks for
       # linux-x64-asan when DRIFT_SANITIZE includes address).
       - name: Restore Skia
         id: skia-cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: third_party/prebuilt/skia/${{ matrix.preset == 'asan-ubsan' && 'linux-x64-asan' || 'linux-x64' }}
-          key: v2-skia-tests-${{ matrix.preset == 'asan-ubsan' && 'linux-x64-asan' || 'linux-x64' }}-${{ hashFiles('third_party/build-skia.sh') }}
+          key: v3-skia-tests-${{ matrix.preset == 'asan-ubsan' && 'linux-x64-asan' || 'linux-x64' }}-${{ hashFiles('third_party/build-skia.sh') }}
 
       - name: Build Skia
         if: steps.skia-cache.outputs.cache-hit != 'true'
         run: |
-          SKIA_ASAN=${{ matrix.preset == 'asan-ubsan' && '1' || '0' }} JOBS="$(nproc)" CC=clang-15 CXX=clang++-15 \
+          SKIA_ASAN=${{ matrix.preset == 'asan-ubsan' && '1' || '0' }} JOBS="$(nproc)" CC=clang-20 CXX=clang++-20 \
             third_party/build-skia.sh linux-x64
           rm -rf third_party/src
 
@@ -468,16 +467,15 @@ jobs:
         run: |
           rm -rf "${GITHUB_WORKSPACE}/.deps/ffmpeg"
           mkdir -p "${GITHUB_WORKSPACE}/.deps/ffmpeg"
-          curl -fsSL "https://github.com/${FFMPEG_REPO}/releases/download/${FFMPEG_TAG}/ffmpeg-${FFMPEG_TAG}-linux64-gpl-shared.tar.xz" \
-            | tar -xJf - --strip-components=1 -C "${GITHUB_WORKSPACE}/.deps/ffmpeg"
+          third_party/fetch-pinned.sh --extract "ffmpeg-builds-linux64@${FFMPEG_TAG}" "${GITHUB_WORKSPACE}/.deps/ffmpeg"
           echo "${GITHUB_WORKSPACE}/.deps/ffmpeg/bin" >> "${GITHUB_PATH}"
 
       - name: Configure
         run: |
           export PKG_CONFIG_PATH="${GITHUB_WORKSPACE}/.deps/ffmpeg/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
           cmake --preset ${{ matrix.preset }} \
-            -DCMAKE_C_COMPILER=clang-15 \
-            -DCMAKE_CXX_COMPILER=clang++-15 \
+            -DCMAKE_C_COMPILER=clang-20 \
+            -DCMAKE_CXX_COMPILER=clang++-20 \
             -DCMAKE_PREFIX_PATH="${QT_ROOT_DIR};${GITHUB_WORKSPACE}/.deps/ffmpeg" \
             -DFETCHCONTENT_BASE_DIR="${FETCHCONTENT_BASE_DIR}" \
             -DDRIFT_BUNDLE_ONNXRUNTIME=OFF \
@@ -507,7 +505,7 @@ jobs:
 
       - name: Upload sanitizer logs
         if: failure() && steps.test.outcome == 'failure'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: sanitize-${{ matrix.preset }}-ctest-log
           path: |
@@ -520,5 +518,139 @@ jobs:
         uses: ./.github/actions/ccache
         with:
           phase: save
-          key-prefix: ccache-sanitize-${{ matrix.preset }}-
+          key-prefix: ccache-sanitize-noble-${{ matrix.preset }}-
+          max-size: 1G
+
+  # libFuzzer targets for the untrusted-input parsers (tests/fuzz). Same toolchain as the ASan
+  # sanitize job above. Skia is off: none of the fuzzed parsers use it, and an ASan Skia build on a
+  # cache miss would dominate the job. Each target gets 5 minutes against its seed corpus; a crash
+  # fails the job and uploads the reproducer.
+  fuzz:
+    name: fuzz
+    if: github.event_name != 'schedule' || github.repository == 'CutWire-Studios/Drift'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    permissions:
+      contents: read
+      actions: write
+    env:
+      QT_VERSION: "6.11.1"
+      FETCHCONTENT_BASE_DIR: ${{ github.workspace }}/.deps
+      FFMPEG_REPO: "CutWire-Studios/FFmpeg-Builds"
+      FFMPEG_TAG: "n7.1"
+      FFMPEG_SHA256_LINUX64: "070941690b8fd63b085281bc6857102ffba59c1bf8930e0814bec58f551b6356"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Install native build dependencies
+        timeout-minutes: 10
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/*microsoft* /etc/apt/sources.list.d/*azure-cli*
+          sudo apt-get update -o Acquire::Retries=3
+          sudo apt-get install -y -o Acquire::Retries=3 \
+            build-essential ninja-build pkg-config git ccache \
+            libgl1-mesa-dev libegl1-mesa-dev libglib2.0-dev libdbus-1-dev \
+            libzstd-dev libssl-dev libsoundtouch-dev zlib1g-dev \
+            libpulse-dev libasound2-dev \
+            libva2 libva-drm2 libva-x11-2 \
+            libfontconfig1-dev libfreetype6-dev libxkbcommon-dev libxkbcommon-x11-dev \
+            clang-20 libclang-rt-20-dev lld-20 libharfbuzz-dev libicu-dev libexpat1-dev libpng-dev \
+            libx11-dev libx11-xcb-dev libxext-dev libxfixes-dev libxi-dev libxrender-dev \
+            libxcb1-dev libxcb-glx0-dev libxcb-keysyms1-dev libxcb-image0-dev libxcb-shm0-dev \
+            libxcb-icccm4-dev libxcb-sync-dev libxcb-xfixes0-dev libxcb-shape0-dev \
+            libxcb-randr0-dev libxcb-render-util0-dev libxcb-xinerama0-dev libxcb-cursor-dev
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: linux
+          target: desktop
+          arch: linux_gcc_64
+          modules: qtmultimedia qtimageformats
+          cache: true
+          add-tools-to-path: true
+
+      - name: Cache FetchContent dependencies
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: .deps
+          key: v2-deps-linux-${{ hashFiles('CMakeLists.txt') }}
+
+      - name: Restore ccache
+        uses: ./.github/actions/ccache
+        with:
+          phase: restore
+          key-prefix: ccache-fuzz-noble-
+          max-size: 1G
+
+      - name: Fetch pinned FFmpeg
+        run: |
+          rm -rf "${GITHUB_WORKSPACE}/.deps/ffmpeg"
+          mkdir -p "${GITHUB_WORKSPACE}/.deps/ffmpeg"
+          curl -fsSL -o ffmpeg.tar.xz "https://github.com/${FFMPEG_REPO}/releases/download/${FFMPEG_TAG}/ffmpeg-${FFMPEG_TAG}-linux64-gpl-shared.tar.xz"
+          echo "${FFMPEG_SHA256_LINUX64}  ffmpeg.tar.xz" | sha256sum -c -
+          tar -xJf ffmpeg.tar.xz --strip-components=1 -C "${GITHUB_WORKSPACE}/.deps/ffmpeg"
+          rm ffmpeg.tar.xz
+          echo "${GITHUB_WORKSPACE}/.deps/ffmpeg/bin" >> "${GITHUB_PATH}"
+
+      - name: Configure
+        run: |
+          export PKG_CONFIG_PATH="${GITHUB_WORKSPACE}/.deps/ffmpeg/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+          cmake --preset asan-ubsan \
+            -DCMAKE_C_COMPILER=clang-20 \
+            -DCMAKE_CXX_COMPILER=clang++-20 \
+            -DCMAKE_PREFIX_PATH="${QT_ROOT_DIR};${GITHUB_WORKSPACE}/.deps/ffmpeg" \
+            -DFETCHCONTENT_BASE_DIR="${FETCHCONTENT_BASE_DIR}" \
+            -DDRIFT_BUNDLE_ONNXRUNTIME=OFF \
+            -DDRIFT_WITH_SKIA=OFF \
+            -DDRIFT_FUZZ=ON \
+            -DDRIFT_LINKER=lld \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+
+      - name: Build fuzzers
+        id: build
+        run: cmake --build build-asan --target fuzzers --parallel
+
+      # The corpus in the repo is the seed; libFuzzer writes new inputs into the working copy only.
+      # Vegas has no seed in tests/fuzz/corpus because the fixture is 130 KB: borrow it from tests/data.
+      - name: Fuzz
+        id: fuzz
+        env:
+          ASAN_OPTIONS: detect_leaks=0:abort_on_error=1:detect_stack_use_after_return=1
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          export LD_LIBRARY_PATH="${GITHUB_WORKSPACE}/.deps/ffmpeg/lib:${LD_LIBRARY_PATH:-}"
+          mkdir -p "${RUNNER_TEMP}/corpus" "${GITHUB_WORKSPACE}/fuzz-artifacts"
+          failed=0
+          for src in tests/fuzz/fuzz_*.cpp; do
+            t="$(basename "$src" .cpp)"
+            work="${RUNNER_TEMP}/corpus/${t}"
+            mkdir -p "$work"
+            cp -r "tests/fuzz/corpus/${t#fuzz_}/." "$work/" 2>/dev/null || true
+            [ "$t" = fuzz_vegas ] && cp tests/data/sample.veg "$work/"
+            echo "::group::${t}"
+            "build-asan/tests/fuzz/${t}" -max_total_time=300 -timeout=20 -rss_limit_mb=4096 \
+              -artifact_prefix="${GITHUB_WORKSPACE}/fuzz-artifacts/${t}-" "$work" || failed=1
+            echo "::endgroup::"
+          done
+          exit $failed
+
+      - name: Upload crash reproducers
+        if: failure() && steps.fuzz.outcome == 'failure'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fuzz-artifacts
+          path: fuzz-artifacts
+
+      - name: Save ccache
+        if: always() && steps.build.outcome == 'success'
+        uses: ./.github/actions/ccache
+        with:
+          phase: save
+          key-prefix: ccache-fuzz-noble-
           max-size: 1G

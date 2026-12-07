@@ -180,8 +180,10 @@ bool Sam2Segmenter::Impl::ensureLoaded()
     }
     // The runtime is an addon too. Unlike the model it cannot be picked up mid-session — the
     // library is loaded once per process — which is why the Addon Manager asks for a restart.
-    if (!drift::ort::ensureLoaded(&error))
+    if (const auto rt = drift::ort::ensureLoaded(); !rt) {
+        error = rt.error();
         return false;
+    }
     loadAttempted = true;
 
     if (!loadConstants(modelDir))
@@ -193,8 +195,7 @@ bool Sam2Segmenter::Impl::ensureLoaded()
     // even though the card looks nearly empty.
     Ort::Env &ortEnv = drift::ort::env();
     const QDir dir = graphDir(modelDir);
-    QString loadError;
-    const bool built = drift::ort::buildSessions(ortEnv, "sam2", true, &loadError,
+    const auto built = drift::ort::buildSessions(ortEnv, "sam2", true,
                                                  [&](Ort::SessionOptions &opts) {
         auto open = [&](const char *name) {
             return std::make_unique<Ort::Session>(
@@ -207,7 +208,7 @@ bool Sam2Segmenter::Impl::ensureLoaded()
         pointerTpos = open("pointer_tpos.onnx");
     });
     if (!built) {
-        error = QStringLiteral("Failed to load SAM2 model: ") + loadError;
+        error = QStringLiteral("Failed to load SAM2 model: ") + built.error();
         vision.reset();
         decoder.reset();
         memEncoder.reset();
@@ -504,20 +505,24 @@ struct Sam2Segmenter::Track::State
     std::deque<std::vector<float>> pointers;
     std::deque<int> pointerFrames;
 
-    bool encodeMemory(const Sam2Embedding &embedding, const std::vector<float> &highResMask,
-                      float objectScore, bool binarize, std::vector<float> *tokensOut,
-                      std::vector<float> *posOut, QString *errorOut);
-    bool buildMemory(std::vector<float> *memory, std::vector<float> *memoryPos, QString *errorOut);
-    bool attend(const Sam2Embedding &embedding, const std::vector<float> &memory,
-                const std::vector<float> &memoryPos, std::vector<float> *condOut, QString *errorOut);
+    [[nodiscard]] Expected<> encodeMemory(const Sam2Embedding &embedding,
+                                          const std::vector<float> &highResMask,
+                                          float objectScore, bool binarize,
+                                          std::vector<float> *tokensOut,
+                                          std::vector<float> *posOut);
+    [[nodiscard]] Expected<> buildMemory(std::vector<float> *memory,
+                                         std::vector<float> *memoryPos);
+    [[nodiscard]] Expected<std::vector<float>> attend(const Sam2Embedding &embedding,
+                                                      const std::vector<float> &memory,
+                                                      const std::vector<float> &memoryPos);
     void pushMemory(std::vector<float> tokens, std::vector<float> pos, std::vector<float> pointer);
 };
 
-bool Sam2Segmenter::Track::State::encodeMemory(const Sam2Embedding &embedding,
-                                               const std::vector<float> &highResMask,
-                                               float objectScore, bool binarize,
-                                               std::vector<float> *tokensOut,
-                                               std::vector<float> *posOut, QString *errorOut)
+Expected<> Sam2Segmenter::Track::State::encodeMemory(const Sam2Embedding &embedding,
+                                                     const std::vector<float> &highResMask,
+                                                     float objectScore, bool binarize,
+                                                     std::vector<float> *tokensOut,
+                                                     std::vector<float> *posOut)
 {
     try {
         auto &emb = const_cast<Sam2Embedding &>(embedding);
@@ -554,11 +559,12 @@ bool Sam2Segmenter::Track::State::encodeMemory(const Sam2Embedding &embedding,
                 posOut->assign(src, src + n);
         }
     } catch (const Ort::Exception &e) {
-        if (errorOut)
-            *errorOut = QStringLiteral("SAM2 memory encode failed: ") + QString::fromUtf8(e.what());
-        return false;
+        return std::unexpected(QStringLiteral("SAM2 memory encode failed: ")
+                               + QString::fromUtf8(e.what()));
     }
-    return tokensOut->size() == size_t(kImageTokens) * kMemDim;
+    if (tokensOut->size() != size_t(kImageTokens) * kMemDim)
+        return std::unexpected(QString());
+    return {};
 }
 
 // Lays out the fixed-size memory the attention graph expects:
@@ -567,14 +573,11 @@ bool Sam2Segmenter::Track::State::encodeMemory(const Sam2Embedding &embedding,
 // Slot 0 is the conditioning frame and uses the last temporal-PE row; slots 1..6 are the most
 // recent frames, newest first, using row (slot-1). Short histories pad by duplicating the newest
 // entry, which is what the reference implementation does for early frames.
-bool Sam2Segmenter::Track::State::buildMemory(std::vector<float> *memory,
-                                              std::vector<float> *memoryPos, QString *errorOut)
+Expected<> Sam2Segmenter::Track::State::buildMemory(std::vector<float> *memory,
+                                                    std::vector<float> *memoryPos)
 {
-    if (condTokens.empty()) {
-        if (errorOut)
-            *errorOut = QStringLiteral("SAM2 track has no conditioning memory");
-        return false;
-    }
+    if (condTokens.empty())
+        return std::unexpected(QStringLiteral("SAM2 track has no conditioning memory"));
 
     memory->assign(size_t(kMemoryTokens) * kMemDim, 0.0f);
     memoryPos->assign(size_t(kMemoryTokens) * kMemDim, 0.0f);
@@ -607,7 +610,7 @@ bool Sam2Segmenter::Track::State::buildMemory(std::vector<float> *memory,
     const size_t pointerBase = size_t(kNumMaskMem) * kImageTokens * kMemDim;
     const int available = int(pointers.size());
     if (available <= 0)
-        return true;
+        return {};
 
     std::vector<float> diffs;
     diffs.reserve(kMaxObjectPointers);
@@ -631,9 +634,8 @@ bool Sam2Segmenter::Track::State::buildMemory(std::vector<float> *memory,
         const float *src = results[0].GetTensorData<float>();
         pointerPos.assign(src, src + n);
     } catch (const Ort::Exception &e) {
-        if (errorOut)
-            *errorOut = QStringLiteral("SAM2 pointer encoding failed: ") + QString::fromUtf8(e.what());
-        return false;
+        return std::unexpected(QStringLiteral("SAM2 pointer encoding failed: ")
+                               + QString::fromUtf8(e.what()));
     }
 
     constexpr int kPartsPerPointer = kHiddenDim / kMemDim;
@@ -651,13 +653,12 @@ bool Sam2Segmenter::Track::State::buildMemory(std::vector<float> *memory,
             }
         }
     }
-    return true;
+    return {};
 }
 
-bool Sam2Segmenter::Track::State::attend(const Sam2Embedding &embedding,
-                                         const std::vector<float> &memory,
-                                         const std::vector<float> &memoryPos,
-                                         std::vector<float> *condOut, QString *errorOut)
+Expected<std::vector<float>> Sam2Segmenter::Track::State::attend(
+    const Sam2Embedding &embedding, const std::vector<float> &memory,
+    const std::vector<float> &memoryPos)
 {
     // The encoder emits NCHW; attention wants tokens-first [4096, 1, 256].
     auto toTokens = [](const std::vector<float> &nchw) {
@@ -694,13 +695,11 @@ bool Sam2Segmenter::Track::State::attend(const Sam2Embedding &embedding,
                                             inputs.size(), outNames.data(), outNames.size());
         const int64_t n = elementCount(results[0].GetTensorTypeAndShapeInfo().GetShape());
         const float *src = results[0].GetTensorData<float>();
-        condOut->assign(src, src + n);
+        return std::vector<float>(src, src + n);
     } catch (const Ort::Exception &e) {
-        if (errorOut)
-            *errorOut = QStringLiteral("SAM2 memory attention failed: ") + QString::fromUtf8(e.what());
-        return false;
+        return std::unexpected(QStringLiteral("SAM2 memory attention failed: ")
+                               + QString::fromUtf8(e.what()));
     }
-    return true;
 }
 
 void Sam2Segmenter::Track::State::pushMemory(std::vector<float> tokens, std::vector<float> pos,
@@ -759,11 +758,12 @@ Sam2Result Sam2Segmenter::Track::seed(const Sam2Embedding &embedding, const Sam2
     if (!result.ok)
         return result;
 
-    QString error;
     // binarize=1: a point-prompted mask is thresholded before it becomes memory.
-    if (!s->encodeMemory(embedding, highResMask, score, true, &s->condTokens, &s->condPos, &error)) {
+    if (const auto encoded = s->encodeMemory(embedding, highResMask, score, true, &s->condTokens,
+                                             &s->condPos);
+        !encoded) {
         result.ok = false;
-        result.error = error;
+        result.error = encoded.error();
         return result;
     }
 
@@ -792,18 +792,18 @@ Sam2Result Sam2Segmenter::Track::step(const Sam2Embedding &embedding)
 
     ++s->frameIndex;
 
-    QString error;
     std::vector<float> memory, memoryPos;
-    if (!s->buildMemory(&memory, &memoryPos, &error)) {
-        result.error = error;
+    if (const auto built = s->buildMemory(&memory, &memoryPos); !built) {
+        result.error = built.error();
         return result;
     }
 
-    std::vector<float> conditioned;
-    if (!s->attend(embedding, memory, memoryPos, &conditioned, &error)) {
-        result.error = error;
+    const auto attended = s->attend(embedding, memory, memoryPos);
+    if (!attended) {
+        result.error = attended.error();
         return result;
     }
+    const std::vector<float> &conditioned = *attended;
 
     // A single padding point with label -1. On propagated frames the object's identity comes from
     // memory, not prompts — which is why the user's clicks only ever apply to the seed frame.
@@ -818,9 +818,10 @@ Sam2Result Sam2Segmenter::Track::step(const Sam2Embedding &embedding)
 
     std::vector<float> tokens, pos;
     // binarize=0: propagated masks enter memory as soft logits.
-    if (!s->encodeMemory(embedding, highResMask, score, false, &tokens, &pos, &error)) {
+    if (const auto encoded = s->encodeMemory(embedding, highResMask, score, false, &tokens, &pos);
+        !encoded) {
         result.ok = false;
-        result.error = error;
+        result.error = encoded.error();
         return result;
     }
     s->pushMemory(std::move(tokens), std::move(pos), std::move(pointer));
