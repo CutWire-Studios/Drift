@@ -104,11 +104,12 @@ The version is in several places that must be bumped together. See
 - `cmake --preset dev` (clang, Debug, `build-dev/`, QML cachegen off) is the fast inner loop;
   `dev-gcc` and `ci-linux` also exist. A plain `cmake -B build -DCMAKE_BUILD_TYPE=Debug` works too.
   `DRIFT_LINKER`, ccache and `DRIFT_PCH` are set up in `cmake/DriftBuildSpeed.cmake` and `CMakeLists.txt`.
-- Pick `-j` from free memory, about 2 GB per job, capped at nproc. An unbounded `-j` runs out of
-  memory, and that looks like a compiler error:
+- Build with `-j "$(nproc)"` unless asked otherwise: `cmake --build build -j "$(nproc)"`. Never
+  use an unbounded `-j`; it runs out of memory, and that looks like a compiler error. On a
+  low-memory machine, pick `-j` from free memory instead (about 2 GB per job, capped at nproc):
   `cmake --build build -j "$(python3 scripts/dev/jobs.py)"`
 - `scripts/dev/` holds stdlib-only helpers for this work. Each has `--help`:
-  - `jobs.py`: the job count above
+  - `jobs.py`: the memory-based job count above
   - `previews.py`, `smoke_load.py`: QML checks
   - `lint.py`: clang-tidy, clazy and qmllint on changed files
   - `pre_pr.py`: mechanical PR checks
