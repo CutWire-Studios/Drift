@@ -360,6 +360,9 @@ private slots:
     void userEffectPresets();
     void textCatalogs();
     void textAnimations();
+    void textStyleDetail();
+    void userTextPresets();
+    void textScriptStatus();
     void titleTemplates();
     void shapeCatalog();
     void stickerCatalog();
@@ -649,6 +652,162 @@ void McpGoldenTest::textAnimations()
     expectGolden(QStringLiteral("list_text_animations"), d.applyOne(QStringLiteral("list_text_animations"), {}));
     expectGolden(QStringLiteral("list_text_animations_in"),
                  d.applyOne(QStringLiteral("list_text_animations"), {{QStringLiteral("which"), QStringLiteral("in")}}));
+}
+
+// A text clip on its own project with what the fixture's text clip leaves at its defaults: every layer
+// kind and paint kind, the optional stroke and sketch keys, scrolling, an accent, a caret, a custom
+// slot, a look and style keyframes. Clip ids are random here, so they are replaced in order of
+// appearance.
+void McpGoldenTest::textStyleDetail()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher d(&state);
+    const auto call = [&d](const QString &op, const QJsonObject &args) {
+        const QJsonObject reply = d.applyOne(op, args);
+        QVERIFY2(reply.value(QStringLiteral("ok")).toBool(true) && !reply.contains(QStringLiteral("error")),
+                 qPrintable(op + QStringLiteral(": ") + dump(reply)));
+    };
+    const auto normalized = [](const QJsonObject &reply) {
+        QString text = QString::fromUtf8(compact(reply));
+        static const QRegularExpression uuid(
+            QStringLiteral("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"));
+        QHash<QString, QString> ids;
+        for (auto match = uuid.globalMatch(text); match.hasNext();) {
+            const QString id = match.next().captured();
+            if (!ids.contains(id))
+                ids.insert(id, QStringLiteral("id-%1").arg(ids.size() + 1));
+        }
+        for (auto it = ids.constBegin(); it != ids.constEnd(); ++it)
+            text.replace(it.key(), it.value());
+        return QJsonDocument::fromJson(text.toUtf8()).object();
+    };
+    const auto row = [&d](const QString &id, bool verbose) {
+        return d.inspect({{QStringLiteral("clip"), id}, {QStringLiteral("verbose"), verbose}})
+            .value(QStringLiteral("tracks")).toArray().at(0).toObject()
+            .value(QStringLiteral("items")).toArray().at(0).toObject();
+    };
+
+    const QString styled = d.applyOne(QStringLiteral("add_text"), {{QStringLiteral("text"), QStringLiteral("Styled words here")},
+                                                                   {QStringLiteral("at"), 0.0}})
+                               .value(QStringLiteral("id")).toString();
+    QVERIFY(!styled.isEmpty());
+    const QJsonArray layers{
+        QJsonObject{{QStringLiteral("id"), QStringLiteral("ex")}, {QStringLiteral("kind"), QStringLiteral("extrude")},
+                    {QStringLiteral("extrudeSteps"), 5}, {QStringLiteral("extrudeAngle"), 30.0}},
+        QJsonObject{{QStringLiteral("id"), QStringLiteral("sh")}, {QStringLiteral("kind"), QStringLiteral("shadow")},
+                    {QStringLiteral("offsetX"), 3.0}, {QStringLiteral("blur"), 6.0}, {QStringLiteral("opacity"), 0.5}},
+        QJsonObject{{QStringLiteral("id"), QStringLiteral("gl")}, {QStringLiteral("kind"), QStringLiteral("glow")},
+                    {QStringLiteral("paint"), QJsonObject{{QStringLiteral("kind"), QStringLiteral("effect")},
+                                                          {QStringLiteral("effect"), QJsonObject{
+                                                               {QStringLiteral("id"), QStringLiteral("shine")},
+                                                               {QStringLiteral("params"), QJsonObject{
+                                                                    {QStringLiteral("speed"), QJsonObject{{QStringLiteral("type"), QStringLiteral("scalar")},
+                                                                                                          {QStringLiteral("value"), 1.5}}},
+                                                                    {QStringLiteral("colorA"), QJsonObject{{QStringLiteral("type"), QStringLiteral("color")},
+                                                                                                           {QStringLiteral("value"), QStringLiteral("#ff00ff00")}}}}}}}}}},
+        QJsonObject{{QStringLiteral("id"), QStringLiteral("st")}, {QStringLiteral("kind"), QStringLiteral("stroke")},
+                    {QStringLiteral("width"), 4.0}, {QStringLiteral("cap"), QStringLiteral("butt")}, {QStringLiteral("miterLimit"), 8.0},
+                    {QStringLiteral("dash"), QStringLiteral("dash")}, {QStringLiteral("dashOffset"), 0.25},
+                    {QStringLiteral("sketchLength"), 4.0}, {QStringLiteral("sketchDeviation"), 1.0}, {QStringLiteral("sketchSeed"), 3},
+                    {QStringLiteral("sketchBoilFrames"), 2}, {QStringLiteral("trimStart"), 0.1}, {QStringLiteral("trimEnd"), 0.9}},
+        QJsonObject{{QStringLiteral("id"), QStringLiteral("tx")}, {QStringLiteral("kind"), QStringLiteral("fill")},
+                    {QStringLiteral("scope"), QStringLiteral("accent")},
+                    {QStringLiteral("paint"), QJsonObject{{QStringLiteral("kind"), QStringLiteral("texture")},
+                                                          {QStringLiteral("texture"), QJsonObject{{QStringLiteral("path"), QStringLiteral("/drift-golden/tex.png")},
+                                                                                                  {QStringLiteral("scale"), 2.0},
+                                                                                                  {QStringLiteral("offset"), QJsonArray{0.25, 0.5}},
+                                                                                                  {QStringLiteral("tile"), false}}}}}},
+        QJsonObject{{QStringLiteral("id"), QStringLiteral("fill")}, {QStringLiteral("kind"), QStringLiteral("fill")},
+                    {QStringLiteral("knockout"), true},
+                    {QStringLiteral("paint"), QJsonObject{{QStringLiteral("kind"), QStringLiteral("gradient")},
+                                                          {QStringLiteral("gradient"), QJsonObject{
+                                                               {QStringLiteral("kind"), QStringLiteral("radial")},
+                                                               {QStringLiteral("angle"), 45.0},
+                                                               {QStringLiteral("center"), QJsonArray{0.25, 0.75}},
+                                                               {QStringLiteral("repeat"), true},
+                                                               {QStringLiteral("space"), QStringLiteral("word")},
+                                                               {QStringLiteral("stops"), QJsonArray{
+                                                                    QJsonObject{{QStringLiteral("pos"), 0.0}, {QStringLiteral("color"), QStringLiteral("#ffff0000")}},
+                                                                    QJsonObject{{QStringLiteral("pos"), 1.0}, {QStringLiteral("color"), QStringLiteral("#ff0000ff")}}}}}}}}}};
+    call(QStringLiteral("set_text"),
+         {{QStringLiteral("clip"), styled},
+          {QStringLiteral("style"), QJsonObject{
+               {QStringLiteral("layers"), layers},
+               {QStringLiteral("scroll"), QStringLiteral("rollUp")},
+               {QStringLiteral("scrollExitOffscreen"), false},
+               {QStringLiteral("boxEnabled"), true},
+               {QStringLiteral("underlineEnabled"), true},
+               {QStringLiteral("wordHighlight"), QJsonObject{{QStringLiteral("enabled"), true}, {QStringLiteral("radius"), 2.0}}},
+               {QStringLiteral("accent"), QJsonObject{{QStringLiteral("rule"), QStringLiteral("everyNth")}, {QStringLiteral("n"), 3},
+                                                      {QStringLiteral("colorEnabled"), true},
+                                                      {QStringLiteral("highlight"), QJsonObject{{QStringLiteral("enabled"), true}}}}},
+               {QStringLiteral("animation"), QJsonObject{
+                    {QStringLiteral("caret"), QJsonObject{{QStringLiteral("enabled"), true}, {QStringLiteral("holdAfter"), -1.0},
+                                                          {QStringLiteral("color"), QStringLiteral("#ffffffff")}}},
+                    {QStringLiteral("anchorGrouping"), QStringLiteral("word")},
+                    {QStringLiteral("anchorAlignment"), QJsonArray{0.5, -0.5}}}}}}});
+    const QJsonArray presets = d.applyOne(QStringLiteral("list_text_animations"), {{QStringLiteral("which"), QStringLiteral("in")}})
+                                   .value(QStringLiteral("presets")).toArray();
+    QVERIFY(!presets.isEmpty());
+    call(QStringLiteral("set_text_animation"), {{QStringLiteral("clip"), styled}, {QStringLiteral("which"), QStringLiteral("in")},
+                                                {QStringLiteral("preset"), presets.at(0).toObject().value(QStringLiteral("id")).toString()},
+                                                {QStringLiteral("delay"), 0.2}, {QStringLiteral("duration"), 0.8}});
+    call(QStringLiteral("set_text_animation"), {{QStringLiteral("clip"), styled}, {QStringLiteral("which"), QStringLiteral("out")},
+                                                {QStringLiteral("animators"), QJsonArray{QJsonObject{}}}});
+    for (const double at : {0.0, 2.0})
+        call(QStringLiteral("set_keyframe"), {{QStringLiteral("clip"), styled}, {QStringLiteral("prop"), QStringLiteral("text.letterSpacing")},
+                                              {QStringLiteral("at"), at}, {QStringLiteral("value"), at * 4.0}});
+    call(QStringLiteral("set_keyframe"), {{QStringLiteral("clip"), styled}, {QStringLiteral("prop"), QStringLiteral("text.layer.sh.blur")},
+                                          {QStringLiteral("at"), 1.0}, {QStringLiteral("value"), 12.0}});
+    expectGolden(QStringLiteral("text_style_detail"), normalized(row(styled, false)));
+    expectGolden(QStringLiteral("text_style_detail_verbose"), normalized(row(styled, true)));
+
+    const QJsonArray looks = d.applyOne(QStringLiteral("list_text_looks"), {}).value(QStringLiteral("looks")).toArray();
+    QVERIFY(!looks.isEmpty());
+    const QJsonObject look = looks.at(0).toObject();
+    QJsonObject params;
+    for (const QJsonValue &param : look.value(QStringLiteral("params")).toArray())
+        params.insert(param.toObject().value(QStringLiteral("id")).toString(), param.toObject().value(QStringLiteral("default")));
+    const QString looked = d.applyOne(QStringLiteral("add_text"), {{QStringLiteral("text"), QStringLiteral("Look")}, {QStringLiteral("at"), 10.0}})
+                               .value(QStringLiteral("id")).toString();
+    QVERIFY(!looked.isEmpty());
+    call(QStringLiteral("apply_text_look"), {{QStringLiteral("clip"), looked}, {QStringLiteral("look"), look.value(QStringLiteral("id")).toString()},
+                                             {QStringLiteral("params"), params}});
+    expectGolden(QStringLiteral("text_style_look"), normalized(row(looked, false)));
+    expectGolden(QStringLiteral("text_style_look_verbose"), normalized(row(looked, true)));
+}
+
+// Saves the fixture's text style as a user preset and pins the list, the generated id replaced.
+void McpGoldenTest::userTextPresets()
+{
+    drift::mcp::McpDispatcher &d = m_fixture->dispatcher;
+    const QJsonObject saved = d.applyOne(QStringLiteral("save_text_preset"),
+                                         {{QStringLiteral("clip"), QStringLiteral("clip-text")},
+                                          {QStringLiteral("label"), QStringLiteral("Golden Style")}});
+    const QString id = saved.value(QStringLiteral("id")).toString();
+    QVERIFY2(!id.isEmpty(), qPrintable(dump(saved)));
+    QString json = dump(d.applyOne(QStringLiteral("list_user_text_presets"), {}));
+    json.replace(id, QStringLiteral("text-preset-golden"));
+    expectGolden(QStringLiteral("list_user_text_presets"), QJsonDocument::fromJson(json.toUtf8()).object());
+    QVERIFY(d.applyOne(QStringLiteral("delete_user_text_preset"), {{QStringLiteral("preset"), id}})
+                .value(QStringLiteral("ok")).toBool());
+}
+
+// set_text_script replies with the script's status: its text at the clip start, and the error of a
+// script that does not run.
+void McpGoldenTest::textScriptStatus()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher d(&state);
+    const QString id = d.applyOne(QStringLiteral("add_text"), {{QStringLiteral("text"), QStringLiteral("t")}, {QStringLiteral("at"), 0.0}})
+                           .value(QStringLiteral("id")).toString();
+    QVERIFY(!id.isEmpty());
+    expectGolden(QStringLiteral("set_text_script_ok"),
+                 d.applyOne(QStringLiteral("set_text_script"), {{QStringLiteral("clip"), id}, {QStringLiteral("script"), QStringLiteral("return \"a\" + \"b\"")}}));
+    expectGolden(QStringLiteral("set_text_script_error"),
+                 d.applyOne(QStringLiteral("set_text_script"), {{QStringLiteral("clip"), id}, {QStringLiteral("script"), QStringLiteral("return nope.x")}}));
 }
 
 void McpGoldenTest::titleTemplates()
