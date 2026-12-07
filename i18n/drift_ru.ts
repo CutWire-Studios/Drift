@@ -9253,10 +9253,6 @@
 <context>
     <name>CaptionStyleGallery</name>
     <message>
-        <source>No style</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Custom</source>
         <translation type="unfinished"></translation>
     </message>
