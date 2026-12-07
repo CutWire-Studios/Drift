@@ -81,7 +81,7 @@ CurvePlot::CurvePlot(QQuickItem *parent)
     });
     for (const auto signal : {&CurvePlot::styleChanged, &CurvePlot::curvesChanged, &CurvePlot::channelChanged,
                               &CurvePlot::hueModeChanged, &CurvePlot::selectedChanged})
-        connect(this, signal, this, [this] { update(); });
+        connect(this, signal, this, [this] { update(); }); // clazy:exclude=connect-non-signal (signal pointer from a loop variable)
 }
 
 void CurvePlot::configureModel()

@@ -43,12 +43,13 @@ void MarketSourceBrowser::schedule()
         schedule();                                                                               \
     }
 
-DRIFT_BROWSER_STRING_SETTER(Source, m_source, sourceChanged)
-DRIFT_BROWSER_STRING_SETTER(Category, m_category, categoryChanged)
-DRIFT_BROWSER_STRING_SETTER(Query, m_query, queryChanged)
-DRIFT_BROWSER_STRING_SETTER(Sort, m_sort, sortChanged)
-DRIFT_BROWSER_STRING_SETTER(Period, m_period, periodChanged)
-DRIFT_BROWSER_STRING_SETTER(Provider, m_provider, providerChanged)
+// The macro body emits the signal; clazy reads the expansion site as a bare signal call.
+DRIFT_BROWSER_STRING_SETTER(Source, m_source, sourceChanged) // clazy:exclude=incorrect-emit
+DRIFT_BROWSER_STRING_SETTER(Category, m_category, categoryChanged) // clazy:exclude=incorrect-emit
+DRIFT_BROWSER_STRING_SETTER(Query, m_query, queryChanged) // clazy:exclude=incorrect-emit
+DRIFT_BROWSER_STRING_SETTER(Sort, m_sort, sortChanged) // clazy:exclude=incorrect-emit
+DRIFT_BROWSER_STRING_SETTER(Period, m_period, periodChanged) // clazy:exclude=incorrect-emit
+DRIFT_BROWSER_STRING_SETTER(Provider, m_provider, providerChanged) // clazy:exclude=incorrect-emit
 
 #undef DRIFT_BROWSER_STRING_SETTER
 

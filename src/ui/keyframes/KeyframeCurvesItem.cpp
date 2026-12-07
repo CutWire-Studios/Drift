@@ -19,7 +19,7 @@ KeyframeCurvesItem::KeyframeCurvesItem(QQuickItem *parent)
     setAntialiasing(true);
     for (const auto signal : {&KeyframeCurvesItem::viewChanged, &KeyframeCurvesItem::styleChanged,
                               &KeyframeCurvesItem::keysChanged})
-        connect(this, signal, this, [this] { update(); });
+        connect(this, signal, this, [this] { update(); }); // clazy:exclude=connect-non-signal (signal pointer from a loop variable)
 }
 
 void KeyframeCurvesItem::setModel(KeyframeCurvesModel *model)

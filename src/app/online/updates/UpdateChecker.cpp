@@ -120,7 +120,7 @@ UpdateChecker::UpdateChecker(QObject *parent)
 
     for (auto changed : {&UpdateChecker::activityChanged, &UpdateChecker::progressChanged,
                          &UpdateChecker::statusChanged, &UpdateChecker::resultChanged})
-        connect(this, changed, this, &UpdateChecker::downloadJobChanged);
+        connect(this, changed, this, &UpdateChecker::downloadJobChanged); // clazy:exclude=connect-non-signal (signal pointer from a loop variable)
 
     scheduleStartup();
 }

@@ -1402,16 +1402,17 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         // Only this replace's outcome: its own synchronous refusal while replaceSource runs, then
         // the result of the probe it started. Other replaces -- of other assets, or of this one
         // once ours has landed -- can finish during the wait below and are not ours.
+        // The bin emits on this thread, so the connection is direct and never outlives this frame.
         const QMetaObject::Connection watch = QObject::connect(
             m_controller->bin(), &MediaBinController::replaceFinishedFor, m_controller->bin(),
             [&](const QString &assetId, bool succeeded, const QString &detail) {
-                if (assetId != id || finished)
+                if (assetId != id || finished) // clazy:exclude=lambda-in-connect
                     return;
-                if (!starting && (ourProbe == 0 || lib->completingProbeToken() != ourProbe))
+                if (!starting && (ourProbe == 0 || lib->completingProbeToken() != ourProbe)) // clazy:exclude=lambda-in-connect
                     return;
                 finished = true;
-                replaced = succeeded;
-                message = detail;
+                replaced = succeeded; // clazy:exclude=lambda-in-connect
+                message = detail; // clazy:exclude=lambda-in-connect
             });
         const bool started = m_controller->bin()->replaceSource(index, QUrl::fromLocalFile(path));
         starting = false;

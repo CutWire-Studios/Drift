@@ -6228,7 +6228,7 @@ QJsonObject McpController::addVoice(const QJsonObject &args, int trackIndex, int
         return err("busy", QStringLiteral("Another voice is still being prepared"));
     QString failure;
     const QMetaObject::Connection conn = connect(voices, &VoiceLibrary::error, this,
-                                                 [&failure](const QString &message) { failure = message; });
+                                                 [&failure](const QString &message) { failure = message; }); // clazy:exclude=lambda-in-connect (direct: emitted on this thread before disconnect)
     const QString id = (fromClip || args.contains(QStringLiteral("in")) || args.contains(QStringLiteral("out")))
                            ? voices->addFromMedia(local, in, out, name)
                            : voices->addFromFile(local, name);

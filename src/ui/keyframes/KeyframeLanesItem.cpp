@@ -17,7 +17,7 @@ KeyframeLanesItem::KeyframeLanesItem(QQuickItem *parent)
 {
     setAntialiasing(true);
     for (const auto signal : {&KeyframeLanesItem::viewChanged, &KeyframeLanesItem::styleChanged})
-        connect(this, signal, this, [this] { update(); });
+        connect(this, signal, this, [this] { update(); }); // clazy:exclude=connect-non-signal (signal pointer from a loop variable)
 }
 
 void KeyframeLanesItem::setRows(KeyframeRowsModel *rows)
@@ -62,7 +62,7 @@ void KeyframeLanesItem::setTimeView(KeyframeTimeView *view)
     if (m_timeView) {
         for (const auto signal : {&KeyframeTimeView::pxPerSecondChanged, &KeyframeTimeView::contentXChanged,
                                   &KeyframeTimeView::clipStartChanged, &KeyframeTimeView::clipDurationChanged})
-            connect(m_timeView, signal, this, [this] { update(); });
+            connect(m_timeView, signal, this, [this] { update(); }); // clazy:exclude=connect-non-signal (signal pointer from a loop variable)
     }
     update();
     emit timeViewSourceChanged();
