@@ -6030,6 +6030,14 @@
         <translation>මෙම උපාංගයේ ඇති කිසිදු යෙදුමකට එම ගොනුව ධාවනය කළ නොහැක</translation>
     </message>
     <message>
+        <source>No app is set up to open this file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not open the export folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Getting your video ready to share…</source>
         <translation>ඔබේ වීඩියෝව බෙදාගැනීමට සූදානම් කරමින්…</translation>
     </message>
@@ -12661,6 +12669,14 @@
     <message>
         <source>Export finished.</source>
         <translation>නිර්යාත කිරීම අවසන් විය.</translation>
+    </message>
+    <message>
+        <source>Open file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open folder</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Play</source>

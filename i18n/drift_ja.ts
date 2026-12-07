@@ -5994,6 +5994,14 @@
         <translation>このデバイスにはそのファイルを再生できるアプリがありません</translation>
     </message>
     <message>
+        <source>No app is set up to open this file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not open the export folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Getting your video ready to share…</source>
         <translation>ビデオを共有できる状態に準備中…</translation>
     </message>
@@ -12610,6 +12618,14 @@
     <message>
         <source>Export finished.</source>
         <translation>エクスポートが完了しました。</translation>
+    </message>
+    <message>
+        <source>Open file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open folder</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Play</source>

@@ -6010,6 +6010,14 @@
         <translation>이 장치에서 해당 파일을 재생할 수 없습니다</translation>
     </message>
     <message>
+        <source>No app is set up to open this file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not open the export folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Getting your video ready to share…</source>
         <translation>동영상을 공유할 준비 중…</translation>
     </message>
@@ -12610,6 +12618,14 @@
     <message>
         <source>Export finished.</source>
         <translation>내보내기가 완료되었습니다.</translation>
+    </message>
+    <message>
+        <source>Open file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open folder</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Play</source>

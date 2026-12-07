@@ -6034,6 +6034,14 @@
         <translation>Walang anuman sa device na ito ang makakapag-play ng file na iyon</translation>
     </message>
     <message>
+        <source>No app is set up to open this file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not open the export folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Getting your video ready to share…</source>
         <translation>Inihahanda ang iyong video para ibahagi…</translation>
     </message>
@@ -12661,6 +12669,14 @@
     <message>
         <source>Export finished.</source>
         <translation>Tapos na ang pagluwas.</translation>
+    </message>
+    <message>
+        <source>Open file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open folder</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Play</source>

@@ -6034,6 +6034,14 @@
         <translation>Rien sur cet appareil ne peut lire ce fichier</translation>
     </message>
     <message>
+        <source>No app is set up to open this file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not open the export folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Getting your video ready to share…</source>
         <translation>Préparation de votre vidéo pour le partage…</translation>
     </message>
@@ -12661,6 +12669,14 @@
     <message>
         <source>Export finished.</source>
         <translation>Exportation terminée.</translation>
+    </message>
+    <message>
+        <source>Open file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open folder</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Play</source>

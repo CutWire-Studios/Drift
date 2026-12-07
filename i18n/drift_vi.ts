@@ -6018,6 +6018,14 @@
         <translation>Không có gì trên thiết bị này có thể phát tệp đó</translation>
     </message>
     <message>
+        <source>No app is set up to open this file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not open the export folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Getting your video ready to share…</source>
         <translation>Đang chuẩn bị chia sẻ video của bạn…</translation>
     </message>
@@ -12610,6 +12618,14 @@
     <message>
         <source>Export finished.</source>
         <translation>Đã xuất xong.</translation>
+    </message>
+    <message>
+        <source>Open file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open folder</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Play</source>
