@@ -1804,7 +1804,7 @@ struct AudioInputDeviceQml
 struct FarmWorkerQml
 {
     Q_GADGET
-    QML_FOREIGN(drift::farm::FarmWorker)
+    QML_FOREIGN(drift::farm::FarmWorkerView)
     QML_VALUE_TYPE(farmWorker)
 };
 

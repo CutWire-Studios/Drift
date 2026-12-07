@@ -323,9 +323,9 @@ void FarmCoordinator::stop()
     emit workersChanged();
 }
 
-QList<FarmWorker> FarmCoordinator::workers() const
+QList<FarmWorkerView> FarmCoordinator::workers() const
 {
-    QList<FarmWorker> list;
+    QList<FarmWorkerView> list;
     for (const WorkerInfo &worker : m_workers) {
         QString task;
         if (!worker.taskId.isEmpty()) {
@@ -334,7 +334,7 @@ QList<FarmWorker> FarmCoordinator::workers() const
             const int chunk = worker.taskId.section(QLatin1Char('~'), 1).toInt();
             task = (job ? job->name : jobId) + (chunk >= 0 ? QStringLiteral(" #%1").arg(chunk + 1) : QString());
         }
-        list.append(FarmWorker{
+        list.append(FarmWorkerView{
             .id = worker.id,
             .name = worker.name,
             .gpu = worker.gpu,
@@ -922,7 +922,7 @@ void FarmCoordinator::route(const FarmHttpServer::Request &request, FarmHttpServ
                                     {QStringLiteral("state"), jobStateName(job->state)},
                                     {QStringLiteral("progress"), job->progress}});
         QJsonArray farmWorkers;
-        for (const FarmWorker &worker : workers())
+        for (const FarmWorkerView &worker : workers())
             farmWorkers.append(drift::mcp::gadgetToJson(worker));
         return reply.json(200, QJsonObject{{QStringLiteral("jobs"), jobs},
                                            {QStringLiteral("workers"), farmWorkers}});
