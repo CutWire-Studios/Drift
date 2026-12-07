@@ -100,10 +100,10 @@ int ctrlFlag() { return int(Qt::ControlModifier); }
 int mouse() { return int(DragSession::Device::Mouse); }
 int touchDev() { return int(DragSession::Device::Touch); }
 
-QVariantMap gp(double x, double y, double inDx = 0, double inDy = 0, double outDx = 0, double outDy = 0,
-                      bool smooth = false)
+CurveGraphPoint gp(double x, double y, double inDx = 0, double inDy = 0, double outDx = 0, double outDy = 0,
+                   bool smooth = false)
 {
-    return {{"x", x}, {"y", y}, {"inDx", inDx}, {"inDy", inDy}, {"outDx", outDx}, {"outDy", outDy}, {"smooth", smooth}};
+    return {x, y, inDx, inDy, outDx, outDy, smooth, {}};
 }
 
 void drag(CurveGraphModel &m, const QPointF &from, const QPointF &to, int mods = 0, int device = 0)
@@ -1402,9 +1402,9 @@ private slots:
         m->move(m->toPx(0.9, 0.3), 0);
         m->move(m->toPx(0.95, 0.3), 0);
         m->release(m->toPx(0.95, 0.3), 0);
-        const QVariantList pts = m->points();
-        QVERIFY(pts[1].toMap()["x"].toDouble() < pts[2].toMap()["x"].toDouble());
-        QVERIFY(qAbs(pts[1].toMap()["x"].toDouble() - (0.7 - 0.002)) < 1e-9);
+        const QList<CurveGraphPoint> pts = m->points();
+        QVERIFY(pts[1].x < pts[2].x);
+        QVERIFY(qAbs(pts[1].x - (0.7 - 0.002)) < 1e-9);
     }
 
     void graphEndsStayPinned()
@@ -1412,17 +1412,17 @@ private slots:
         QObject root;
         CurveGraphModel *m = polyline(&root);
         drag(*m, m->toPx(0, 0), m->toPx(0.3, 0.5));
-        QCOMPARE(m->points()[0].toMap()["x"].toDouble(), 0.0);
-        QCOMPARE(m->points()[0].toMap()["y"].toDouble(), 0.0);
+        QCOMPARE(m->points()[0].x, 0.0);
+        QCOMPARE(m->points()[0].y, 0.0);
 
         CurveGraphModel speed;
         speed.setupSpeed(0.1, 100);
         speed.setPlot(QRectF(0, 0, 200, 300));
         speed.setSnapEnabled(false);
         drag(speed, speed.toPx(1, 1), speed.toPx(0.5, 4));
-        const QVariantMap end = speed.points().last().toMap();
-        QCOMPARE(end["x"].toDouble(), 1.0);
-        QVERIFY(qAbs(end["y"].toDouble() - 4.0) < 0.2);
+        const CurveGraphPoint end = speed.points().last();
+        QCOMPARE(end.x, 1.0);
+        QVERIFY(qAbs(end.y - 4.0) < 0.2);
     }
 
     void graphYIsClampedToTheBackendRange()
@@ -1430,20 +1430,20 @@ private slots:
         QObject root;
         CurveGraphModel *m = polyline(&root);
         drag(*m, m->toPx(0.4, 0.3), QPointF(m->toPx(0.4, 0.3).x(), -500));
-        QCOMPARE(m->points()[1].toMap()["y"].toDouble(), 1.0);
+        QCOMPARE(m->points()[1].y, 1.0);
 
         CurveGraphModel c;
         c.setupCubic(true);
         c.setPlot(QRectF(0, 0, 100, 100));
         c.setSnapEnabled(false);
         drag(c, c.toPx(1.0 / 3.0, 1.0 / 3.0), c.toPx(0.5, 1.4));
-        QCOMPARE(c.cubic()[1].toDouble(), 1.0);
+        QCOMPARE(c.cubic()[1], 1.0);
         CurveGraphModel o;
         o.setupCubic(false);
         o.setPlot(QRectF(0, 0, 100, 200));
         o.setSnapEnabled(false);
         drag(o, o.toPx(1.0 / 3.0, 1.0 / 3.0), o.toPx(0.5, 1.4));
-        QVERIFY(qAbs(o.cubic()[1].toDouble() - 1.4) < 0.02);
+        QVERIFY(qAbs(o.cubic()[1] - 1.4) < 0.02);
     }
 
     void graphCubicHandleStaysInsideTheXRangeAndShiftFlattensIt()
@@ -1454,11 +1454,11 @@ private slots:
         c.setSnapEnabled(false);
         c.setCubic({0.42, 0.0, 0.58, 1.0});
         drag(c, c.toPx(0.42, 0.0), c.toPx(-0.3, 0.4));
-        QCOMPARE(c.cubic()[0].toDouble(), 0.0);
-        QVERIFY(qAbs(c.cubic()[1].toDouble() - 0.4) < 0.02);
+        QCOMPARE(c.cubic()[0], 0.0);
+        QVERIFY(qAbs(c.cubic()[1] - 0.4) < 0.02);
         drag(c, c.toPx(0.58, 1.0), c.toPx(0.9, 0.2), shiftFlag());
-        QVERIFY(qAbs(c.cubic()[2].toDouble() - 0.9) < 0.02);
-        QCOMPARE(c.cubic()[3].toDouble(), 1.0);
+        QVERIFY(qAbs(c.cubic()[2] - 0.9) < 0.02);
+        QCOMPARE(c.cubic()[3], 1.0);
     }
 
     void graphSpeedTangentsAreMirroredUntilAltBreaksThem()
@@ -1471,18 +1471,18 @@ private slots:
         m.selectOnly(1);
         const QPointF out = m.toPx(0.7, 2.5);
         drag(m, out, m.toPx(0.65, 3.0));
-        QVariantMap p = m.points()[1].toMap();
-        QVERIFY(qAbs(p["outDx"].toDouble() - 0.15) < 0.01);
-        QVERIFY(qAbs(p["inDx"].toDouble() + p["outDx"].toDouble()) < 1e-9);
-        QVERIFY(qAbs(p["inDy"].toDouble() + p["outDy"].toDouble()) < 1e-9);
-        QVERIFY(p["smooth"].toBool());
+        CurveGraphPoint p = m.points()[1];
+        QVERIFY(qAbs(p.outDx - 0.15) < 0.01);
+        QVERIFY(qAbs(p.inDx + p.outDx) < 1e-9);
+        QVERIFY(qAbs(p.inDy + p.outDy) < 1e-9);
+        QVERIFY(p.smooth);
 
         m.selectOnly(1);
-        const double inBefore = p["inDy"].toDouble();
-        drag(m, m.toPx(0.5 + p["outDx"].toDouble(), 2 + p["outDy"].toDouble()), m.toPx(0.62, 1.2), altFlag());
-        p = m.points()[1].toMap();
-        QCOMPARE(p["inDy"].toDouble(), inBefore);
-        QVERIFY(!p["smooth"].toBool());
+        const double inBefore = p.inDy;
+        drag(m, m.toPx(0.5 + p.outDx, 2 + p.outDy), m.toPx(0.62, 1.2), altFlag());
+        p = m.points()[1];
+        QCOMPARE(p.inDy, inBefore);
+        QVERIFY(!p.smooth);
     }
 
     void graphSpeedHandleStopsAtTheNeighbour()
@@ -1494,8 +1494,8 @@ private slots:
         m.setPoints({gp(0, 1), gp(0.4, 2, -0.1, 0, 0.1, 0, false), gp(0.6, 2), gp(1, 1)});
         m.selectOnly(1);
         drag(m, m.toPx(0.5, 2), m.toPx(0.95, 3), altFlag());
-        const QVariantMap p = m.points()[1].toMap();
-        QVERIFY(p["outDx"].toDouble() <= 0.2 + 1e-9);
+        const CurveGraphPoint p = m.points()[1];
+        QVERIFY(p.outDx <= 0.2 + 1e-9);
     }
 
     void graphClickOnTheCurveAddsAPointWithoutChangingTheShape()
@@ -1534,7 +1534,7 @@ private slots:
         CurveGraphModel *m = polyline(&root);
         m->selectOnly(1);
         m->resetSelected();
-        QVERIFY(qAbs(m->points()[1].toMap()["y"].toDouble() - 0.4) < 1e-9);
+        QVERIFY(qAbs(m->points()[1].y - 0.4) < 1e-9);
         m->resetCurve();
         QCOMPARE(m->pointCount(), 2);
 
@@ -1542,8 +1542,8 @@ private slots:
         c.setupCubic(false);
         c.setCubic({0.1, 0.9, 0.2, 0.3});
         c.resetCurve();
-        QVERIFY(qAbs(c.cubic()[0].toDouble() - 1.0 / 3.0) < 1e-9);
-        QVERIFY(qAbs(c.cubic()[2].toDouble() - 2.0 / 3.0) < 1e-9);
+        QVERIFY(qAbs(c.cubic()[0] - 1.0 / 3.0) < 1e-9);
+        QVERIFY(qAbs(c.cubic()[2] - 2.0 / 3.0) < 1e-9);
     }
 
     void graphMarqueeSelectsAndMovesTogether()
@@ -1555,11 +1555,11 @@ private slots:
         QVERIFY(m->marqueeActive());
         m->release(QPointF(150, 90), 0);
         QCOMPARE(m->selectionCount(), 2);
-        const double y1 = m->points()[1].toMap()["y"].toDouble();
-        const double y2 = m->points()[2].toMap()["y"].toDouble();
+        const double y1 = m->points()[1].y;
+        const double y2 = m->points()[2].y;
         drag(*m, m->toPx(0.4, 0.3), m->toPx(0.4, 0.1));
-        QVERIFY(qAbs(m->points()[1].toMap()["y"].toDouble() - (y1 - 0.2)) < 0.02);
-        QVERIFY(qAbs(m->points()[2].toMap()["y"].toDouble() - (y2 - 0.2)) < 0.02);
+        QVERIFY(qAbs(m->points()[1].y - (y1 - 0.2)) < 0.02);
+        QVERIFY(qAbs(m->points()[2].y - (y2 - 0.2)) < 0.02);
     }
 
     void graphSnapsToTheGridAndCtrlSuspendsIt()
@@ -1568,14 +1568,14 @@ private slots:
         CurveGraphModel *m = polyline(&root, true);
         const QPointF p = m->toPx(0.4, 0.3);
         drag(*m, p, QPointF(m->toPx(0.5, 0.5).x() + 2, m->toPx(0.5, 0.5).y() + 2));
-        QCOMPARE(m->points()[1].toMap()["x"].toDouble(), 0.5);
-        QCOMPARE(m->points()[1].toMap()["y"].toDouble(), 0.5);
+        QCOMPARE(m->points()[1].x, 0.5);
+        QCOMPARE(m->points()[1].y, 0.5);
         drag(*m, m->toPx(0.5, 0.5), QPointF(m->toPx(0.5, 0.5).x() + 5, m->toPx(0.5, 0.5).y() + 2), ctrlFlag());
-        QVERIFY(m->points()[1].toMap()["x"].toDouble() > 0.5);
+        QVERIFY(m->points()[1].x > 0.5);
         m->setSnapEnabled(false);
-        drag(*m, m->toPx(m->points()[1].toMap()["x"].toDouble(), m->points()[1].toMap()["y"].toDouble()),
+        drag(*m, m->toPx(m->points()[1].x, m->points()[1].y),
              QPointF(m->toPx(0.25, 0.25).x() + 2, m->toPx(0.25, 0.25).y() + 2));
-        QVERIFY(m->points()[1].toMap()["x"].toDouble() != 0.25);
+        QVERIFY(m->points()[1].x != 0.25);
     }
 
     void graphOneUndoStepPerDragAndEscRestores()
@@ -1592,7 +1592,7 @@ private slots:
         QCOMPARE(begun, 1);
         QCOMPARE(committed, 1);
 
-        const QVariantList before = m->points();
+        const QList<CurveGraphPoint> before = m->points();
         m->press(m->toPx(0.45, 0.6), 0, mouse());
         m->move(m->toPx(0.5, 0.2), 0);
         m->move(m->toPx(0.55, 0.1), 0);
@@ -1617,7 +1617,7 @@ private slots:
     {
         QObject root;
         CurveGraphModel *m = polyline(&root);
-        const QVariantList before = m->points();
+        const QList<CurveGraphPoint> before = m->points();
         QSignalSpy began(m, &CurveGraphModel::gestureBegan);
         QSignalSpy ended(m, &CurveGraphModel::gestureEnded);
         m->press(m->toPx(0.4, 0.3), 0, mouse());
@@ -1645,11 +1645,11 @@ private slots:
         QObject root;
         CurveGraphModel *m = polyline(&root);
         m->selectOnly(1);
-        const double y0 = m->points()[1].toMap()["y"].toDouble();
+        const double y0 = m->points()[1].y;
         m->nudge(0, 1, false);
-        QVERIFY(qAbs(m->points()[1].toMap()["y"].toDouble() - (y0 + 0.01)) < 1e-9);
+        QVERIFY(qAbs(m->points()[1].y - (y0 + 0.01)) < 1e-9);
         m->nudge(0, -1, true);
-        QVERIFY(qAbs(m->points()[1].toMap()["y"].toDouble() - (y0 - 0.09)) < 1e-9);
+        QVERIFY(qAbs(m->points()[1].y - (y0 - 0.09)) < 1e-9);
 
         DragSession session;
         int begun = 0;
@@ -1668,8 +1668,8 @@ private slots:
         QCOMPARE(m->press(QPointF(50, 10), 0, mouse()), QStringLiteral("curve"));
         QCOMPARE(m->release(QPointF(50, 10), 0), QStringLiteral("add"));
         QCOMPARE(m->pointCount(), 3);
-        QCOMPARE(m->points()[1].toMap()["x"].toDouble(), 0.5);
-        QCOMPARE(m->points()[1].toMap()["y"].toDouble(), 0.5);
+        QCOMPARE(m->points()[1].x, 0.5);
+        QCOMPARE(m->points()[1].y, 0.5);
         QCOMPARE(m->addPointAtX(0.505), -1);
         while (m->pointCount() < 16)
             QVERIFY(m->addPointAtX(0.06 * m->pointCount()) >= 0 || m->pointCount() >= 16);
@@ -1682,7 +1682,7 @@ private slots:
         CurveGraphModel *m = colorModel(&root);
         m->addPointAtX(0.5);
         drag(*m, m->toPx(0.5, 0.5), QPointF(120, 10));
-        QVERIFY(qAbs(m->points()[1].toMap()["x"].toDouble() - (1.0 - 0.01)) < 1e-9 || m->pointCount() == 2);
+        QVERIFY(qAbs(m->points()[1].x - (1.0 - 0.01)) < 1e-9 || m->pointCount() == 2);
     }
 
     void graphColorDragOffShowsTheDeleteZoneAndDeletesOnRelease()
@@ -1733,11 +1733,11 @@ private slots:
 
         CurveGraphModel *h = colorModel(&root, true);
         drag(*h, h->toPx(0, 0.5), h->toPx(0, 0.8));
-        QVERIFY(qAbs(h->points()[0].toMap()["y"].toDouble() - 0.8) < 0.02);
-        QCOMPARE(h->points()[1].toMap()["y"].toDouble(), h->points()[0].toMap()["y"].toDouble());
+        QVERIFY(qAbs(h->points()[0].y - 0.8) < 0.02);
+        QCOMPARE(h->points()[1].y, h->points()[0].y);
         h->selectOnly(1);
         h->nudge(0, -1, true);
-        QCOMPARE(h->points()[0].toMap()["y"].toDouble(), h->points()[1].toMap()["y"].toDouble());
+        QCOMPARE(h->points()[0].y, h->points()[1].y);
     }
 
     void graphColorNudgeIsOneOver255AndShiftTen()
@@ -1747,9 +1747,9 @@ private slots:
         m->addPointAtX(0.5);
         m->selectOnly(1);
         m->nudge(0, 1, false);
-        QVERIFY(qAbs(m->points()[1].toMap()["y"].toDouble() - (0.5 + 1.0 / 255.0)) < 1e-12);
+        QVERIFY(qAbs(m->points()[1].y - (0.5 + 1.0 / 255.0)) < 1e-12);
         m->nudge(1, 0, true);
-        QVERIFY(qAbs(m->points()[1].toMap()["x"].toDouble() - (0.5 + 10.0 / 255.0)) < 1e-12);
+        QVERIFY(qAbs(m->points()[1].x - (0.5 + 10.0 / 255.0)) < 1e-12);
     }
 
     void graphTypedEntryUsesBackendUnits()
@@ -1759,7 +1759,7 @@ private slots:
         m->addPointAtX(0.5);
         m->selectOnly(1);
         m->applyTyped(51);
-        QVERIFY(qAbs(m->points()[1].toMap()["y"].toDouble() - 0.2) < 1e-12);
+        QVERIFY(qAbs(m->points()[1].y - 0.2) < 1e-12);
         QCOMPARE(m->hudText(), QObject::tr("In %1 \u2192 Out %2").arg(128).arg(51));
 
         CurveGraphModel s;
@@ -1767,7 +1767,7 @@ private slots:
         s.setPoints({gp(0, 1), gp(0.5, 1), gp(1, 1)});
         s.selectOnly(1);
         s.applyTyped(2.5);
-        QCOMPARE(s.points()[1].toMap()["y"].toDouble(), 2.5);
+        QCOMPARE(s.points()[1].y, 2.5);
         QVERIFY(s.hudText().contains(QStringLiteral("2.50")));
     }
 
@@ -1778,13 +1778,13 @@ private slots:
         s.setPoints({gp(0, 1), gp(0.5, 2), gp(1, 1)});
         s.selectOnly(1);
         QVERIFY(s.setSelectedSmooth(true));
-        QVariantMap p = s.points()[1].toMap();
-        QVERIFY(p["smooth"].toBool());
-        QVERIFY(p["outDx"].toDouble() > 0.0);
-        QCOMPARE(p["inDx"].toDouble(), -p["outDx"].toDouble());
+        CurveGraphPoint p = s.points()[1];
+        QVERIFY(p.smooth);
+        QVERIFY(p.outDx > 0.0);
+        QCOMPARE(p.inDx, -p.outDx);
         QVERIFY(s.setSelectedSmooth(false));
-        p = s.points()[1].toMap();
-        QCOMPARE(p["outDx"].toDouble(), 0.0);
+        p = s.points()[1];
+        QCOMPARE(p.outDx, 0.0);
     }
 };
 

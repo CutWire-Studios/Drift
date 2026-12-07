@@ -15,6 +15,8 @@
 #include "app/editor/sessions/KeyframePointView.h"
 #include "app/qmldata/KeyframePropDef.h"
 #include "app/editor/sessions/KeyframeViews.h"
+#include "ui/manip/CurveGraphModel.h"
+#include "ui/manip/ManipQml.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -436,4 +438,40 @@ struct KeyframeLabelRangeQml
     Q_GADGET
     QML_FOREIGN(drift::KeyframeLabelRange)
     QML_VALUE_TYPE(keyframeLabelRange)
+};
+
+struct CurveGraphPointQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::manip::CurveGraphPoint)
+    QML_VALUE_TYPE(curveGraphPoint)
+    QML_STRUCTURED_VALUE
+};
+
+struct CurveGraphKnobQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::manip::CurveGraphKnob)
+    QML_VALUE_TYPE(curveGraphKnob)
+};
+
+struct CurveGraphArmQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::manip::CurveGraphArm)
+    QML_VALUE_TYPE(curveGraphArm)
+};
+
+struct CurveGraphGridLineQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::manip::CurveGraphGridLine)
+    QML_VALUE_TYPE(curveGraphGridLine)
+};
+
+struct SnapValueResultQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::manip::SnapValueResult)
+    QML_VALUE_TYPE(snapValueResult)
 };
