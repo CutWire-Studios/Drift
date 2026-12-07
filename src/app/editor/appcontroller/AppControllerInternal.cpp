@@ -349,7 +349,7 @@ drift::TextAnimationSlotView textAnimationSlotToView(const drift::TextAnimationS
         view.period = period;
     if (view.custom) {
         for (const drift::TextAnimator &a : slot.animators)
-            view.animators.append(drift::textAnimatorToJson(a).toVariantMap());
+            view.animators.append(drift::textAnimatorToJson(a));
     }
     return view;
 }
@@ -368,8 +368,12 @@ QVariantMap textAnimationSlotViewToVariant(const drift::TextAnimationSlotView &v
         if (!m.value(QLatin1String(key)).isValid())
             m.remove(QLatin1String(key));
     }
-    if (!view.custom)
-        m.remove(QStringLiteral("animators"));
+    if (view.custom) {
+        QVariantList animators;
+        for (const QJsonObject &a : view.animators)
+            animators.append(a.toVariantMap());
+        m.insert(QStringLiteral("animators"), animators);
+    }
     return m;
 }
 

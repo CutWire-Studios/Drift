@@ -4,6 +4,7 @@
 #include "app/editor/sessions/KeyframePointView.h"
 #include "app/qmldata/KeyValueEntry.h"
 
+#include <QJsonObject>
 #include <QList>
 #include <QString>
 #include <QStringList>
@@ -259,7 +260,6 @@ struct TextAnimationSlotView
     Q_PROPERTY(QVariant order MEMBER order FINAL)
     Q_PROPERTY(QVariant ease MEMBER ease FINAL)
     Q_PROPERTY(QVariant amount MEMBER amount FINAL)
-    Q_PROPERTY(QVariantList animators MEMBER animators FINAL)
 public:
     QString preset;
     bool enabled = true;
@@ -273,7 +273,8 @@ public:
     QVariant order;
     QVariant ease;
     QVariant amount;
-    QVariantList animators;
+    // Not a property: QML never reads them; MCP adds them back (textAnimationSlotViewToVariant).
+    QList<QJsonObject> animators;
     bool operator==(const TextAnimationSlotView &) const = default;
 };
 
