@@ -115,6 +115,7 @@ Item {
         model: root.styles.length + 1
 
         delegate: CaptionStyleCell {
+            required property int index
             isNone: index === 0
             style: isNone ? root.blank : root.styles[index - 1]
             cardSize: grid.cardSize
