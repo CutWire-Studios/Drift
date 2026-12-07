@@ -1,17 +1,16 @@
 #pragma once
 
+#include "app/online/downloads/DownloadCenter.h"
 #include "app/online/marketplace/MarketItem.h"
 #include "core/base/Expected.h"
 
 #include <QHash>
 #include <QObject>
 #include <QPointer>
-#include <QVariantMap>
 
 #include <functional>
 #include <memory>
 
-class DownloadCenter;
 
 namespace drift::market {
 class Call;
@@ -69,7 +68,7 @@ private:
               bool retryable);
     void cancel(const QString &id);
     void publish(const std::shared_ptr<Install> &install, const QString &status, const QString &phase,
-                 double progress, qint64 bytes = 0, qint64 total = 0, const QVariantMap &result = {},
+                 double progress, qint64 bytes = 0, qint64 total = 0, const DownloadResult &result = {},
                  const QString &code = {}, const QString &error = {}, bool retryable = false);
     void setState(const std::shared_ptr<Install> &install, const QString &state);
 

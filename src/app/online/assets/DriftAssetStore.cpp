@@ -129,7 +129,7 @@ void DriftAssetStore::setState(const QString &key, const QString &state)
 
 void DriftAssetStore::publishStatus(const std::shared_ptr<Install> &install, const QString &status,
                                     const QString &phase, double progress, qint64 bytes, qint64 total,
-                                    const QVariantMap &result, const QString &code,
+                                    const DownloadResult &result, const QString &code,
                                     const QString &error, bool retryable)
 {
     DownloadCenter::Job job;
@@ -278,7 +278,7 @@ void DriftAssetStore::finish(const std::shared_ptr<Install> &install)
     }
     setState(key, QStringLiteral("installed"));
     publishStatus(install, QStringLiteral("done"), tr("In the media bin"), 1, 0, 0,
-                  {{QStringLiteral("path"), path}, {QStringLiteral("assetId"), ids.first()}});
+                  DownloadResult{.path = path, .assetId = ids.first()});
     emit ready(key, ids.first());
 }
 

@@ -126,9 +126,12 @@ DownloadJob DownloadCenter::toView(const Entry &entry)
     view.startedAt = job.startedAt;
     view.finishedAt = job.finishedAt;
     view.result = job.result;
-    view.filePath = job.result.value(QStringLiteral("path"));
-    view.assetId = job.result.value(QStringLiteral("assetId"));
-    view.destinationDir = job.result.value(QStringLiteral("destinationDir"));
+    if (!job.result.path.isEmpty())
+        view.filePath = job.result.path;
+    if (!job.result.assetId.isEmpty())
+        view.assetId = job.result.assetId;
+    if (job.result.hasDestinationDir)
+        view.destinationDir = job.result.destinationDir;
     return view;
 }
 

@@ -83,7 +83,7 @@ void bridgeAddons(DownloadCenter *center, AddonManager *addons)
         job.status = QStringLiteral("done");
         job.phase = QCoreApplication::translate("DownloadCenter", "Installed");
         job.progress = 1;
-        job.result = {{QStringLiteral("addonId"), id}};
+        job.result.addonId = id;
         center->upsert(job);
     });
     QObject::connect(addons, &AddonManager::transferFailed, center,

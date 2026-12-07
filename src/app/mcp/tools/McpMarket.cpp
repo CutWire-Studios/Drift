@@ -258,6 +258,24 @@ QJsonObject sourceSummary(const QString &id, const QJsonObject &source, bool ful
     return out;
 }
 
+QJsonObject downloadResultJson(const DownloadResult &result)
+{
+    QJsonObject out;
+    const auto put = [&out](const char *key, const QString &value) {
+        if (!value.isEmpty())
+            out.insert(QLatin1String(key), value);
+    };
+    put("path", result.path);
+    put("assetId", result.assetId);
+    put("kind", result.kind);
+    put("itemId", result.itemId);
+    put("id", result.id);
+    put("addonId", result.addonId);
+    if (result.hasDestinationDir)
+        out.insert(QStringLiteral("destinationDir"), result.destinationDir);
+    return out;
+}
+
 QJsonObject compactJob(const DownloadJob &job)
 {
     QJsonObject out{{QStringLiteral("id"), job.id},
@@ -277,7 +295,7 @@ QJsonObject compactJob(const DownloadJob &job)
             out.insert(QStringLiteral("error_code"), job.errorCode);
     }
     if (!job.result.isEmpty())
-        out.insert(QStringLiteral("result"), QJsonObject::fromVariantMap(job.result));
+        out.insert(QStringLiteral("result"), downloadResultJson(job.result));
     return out;
 }
 

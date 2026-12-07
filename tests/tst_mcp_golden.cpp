@@ -1179,7 +1179,7 @@ void McpGoldenTest::marketDownloadResults()
     m_fixture->state.setMarketplace({&manifest, &router, DownloadCenter::instance(), &stock});
 
     DownloadCenter *center = DownloadCenter::instance();
-    const auto push = [center](const QString &id, const QString &kind, const QVariantMap &result) {
+    const auto push = [center](const QString &id, const QString &kind, const DownloadResult &result) {
         DownloadCenter::Job job;
         job.id = id;
         job.kind = kind;
@@ -1190,13 +1190,12 @@ void McpGoldenTest::marketDownloadResults()
         center->upsert(job);
     };
     push(QStringLiteral("stock:full"), QStringLiteral("stock"),
-         {{QStringLiteral("path"), QStringLiteral("/tmp/a.mp4")}, {QStringLiteral("assetId"), QStringLiteral("asset-1")},
-          {QStringLiteral("destinationDir"), QStringLiteral("/tmp")}});
-    push(QStringLiteral("stock:bare"), QStringLiteral("stock"), {{QStringLiteral("destinationDir"), QString()}});
+         {.path = QStringLiteral("/tmp/a.mp4"), .assetId = QStringLiteral("asset-1"),
+          .destinationDir = QStringLiteral("/tmp"), .hasDestinationDir = true});
+    push(QStringLiteral("stock:bare"), QStringLiteral("stock"), {.hasDestinationDir = true});
     push(QStringLiteral("community:look"), QStringLiteral("community"),
-         {{QStringLiteral("kind"), QStringLiteral("look")}, {QStringLiteral("itemId"), QStringLiteral("item-1")},
-          {QStringLiteral("id"), QStringLiteral("look-1")}});
-    push(QStringLiteral("addon:demo"), QStringLiteral("addon"), {{QStringLiteral("addonId"), QStringLiteral("demo")}});
+         {.kind = QStringLiteral("look"), .itemId = QStringLiteral("item-1"), .id = QStringLiteral("look-1")});
+    push(QStringLiteral("addon:demo"), QStringLiteral("addon"), {.addonId = QStringLiteral("demo")});
     push(QStringLiteral("sfx:none"), QStringLiteral("sfx"), {});
 
     expectGolden(QStringLiteral("market_download_results"),

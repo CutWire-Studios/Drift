@@ -103,10 +103,10 @@ MarketInstallResult MarketInstallRouter::installResult(const MarketItem &item, c
         return m_community->result(item);
     MarketInstallResult out;
     if (kind == QLatin1String("stock") && m_center) {
-        const QVariantMap result = m_center->job(StockInstaller::jobId(item.source, item.id)).result;
-        out.path = result.value(QStringLiteral("path")).toString();
-        out.assetId = result.value(QStringLiteral("assetId")).toString();
-        out.destinationDir = result.value(QStringLiteral("destinationDir")).toString();
+        const DownloadResult result = m_center->job(StockInstaller::jobId(item.source, item.id)).result;
+        out.path = result.path;
+        out.assetId = result.assetId;
+        out.destinationDir = result.destinationDir;
     } else if (kind == QLatin1String("drift-assets") && m_assets) {
         out.path = m_assets->localPath(m_assets->installKey(item, variantId));
     } else if (kind == QLatin1String("sfx") && m_sfx) {

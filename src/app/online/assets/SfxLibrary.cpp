@@ -88,7 +88,7 @@ void SfxLibrary::setState(const QString &id, const QString &state)
 
 void SfxLibrary::publishStatus(const std::shared_ptr<Install> &install, const QString &status,
                                const QString &phase, double progress, qint64 bytes, qint64 total,
-                               const QVariantMap &result, const QString &code, const QString &error,
+                               const DownloadResult &result, const QString &code, const QString &error,
                                bool retryable)
 {
     DownloadCenter::Job job;
@@ -181,7 +181,7 @@ void SfxLibrary::finish(const std::shared_ptr<Install> &install)
     }
     setState(install->id, QStringLiteral("installed"));
     publishStatus(install, QStringLiteral("done"), tr("In the media bin"), 1, 0, 0,
-                  {{QStringLiteral("path"), install->path}, {QStringLiteral("assetId"), ids.first()}});
+                  DownloadResult{.path = install->path, .assetId = ids.first()});
     emit ready(install->id, ids.first());
 }
 

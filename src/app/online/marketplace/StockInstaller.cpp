@@ -144,11 +144,10 @@ void StockInstaller::publish(const Job &job)
     out.errorCode = job.errorCode;
     out.retryable = job.retryable;
     out.cancellable = !DownloadCenter::isFinished(job.status);
-    if (!job.filePath.isEmpty())
-        out.result.insert(QStringLiteral("path"), job.filePath);
-    if (!job.assetId.isEmpty())
-        out.result.insert(QStringLiteral("assetId"), job.assetId);
-    out.result.insert(QStringLiteral("destinationDir"), job.destinationDir);
+    out.result.path = job.filePath;
+    out.result.assetId = job.assetId;
+    out.result.destinationDir = job.destinationDir;
+    out.result.hasDestinationDir = true;
     m_center->upsert(out);
 }
 

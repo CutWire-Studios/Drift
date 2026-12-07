@@ -7,9 +7,34 @@
 #include <QString>
 #include <QStringList>
 #include <QVariantList>
-#include <QVariantMap>
 
 #include <functional>
+
+// What a finished job produced, as its producer reports it: a stock or sfx file (path, assetId,
+// destinationDir), a community install (kind, itemId, id) or an addon (addonId). Empty strings mean
+// absent, except destinationDir, which `hasDestinationDir` keeps present even when empty.
+struct DownloadResult
+{
+    Q_GADGET
+    Q_PROPERTY(QString path MEMBER path FINAL)
+    Q_PROPERTY(QString assetId MEMBER assetId FINAL)
+    Q_PROPERTY(QString destinationDir MEMBER destinationDir FINAL)
+    Q_PROPERTY(QString kind MEMBER kind FINAL)
+    Q_PROPERTY(QString itemId MEMBER itemId FINAL)
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString addonId MEMBER addonId FINAL)
+public:
+    QString path;
+    QString assetId;
+    QString destinationDir;
+    QString kind;
+    QString itemId;
+    QString id;
+    QString addonId;
+    bool hasDestinationDir = false;
+    bool isEmpty() const { return *this == DownloadResult{}; }
+    bool operator==(const DownloadResult &) const = default;
+};
 
 // One row of the download list as QML and MCP read it: the job's state plus what the center derives
 // from it (speed, the running and finished flags, the result's path and ids). Plain data, built by
@@ -38,7 +63,7 @@ struct DownloadJob
     Q_PROPERTY(bool finished MEMBER finished FINAL)
     Q_PROPERTY(QDateTime startedAt MEMBER startedAt FINAL)
     Q_PROPERTY(QDateTime finishedAt MEMBER finishedAt FINAL)
-    Q_PROPERTY(QVariantMap result MEMBER result FINAL)
+    Q_PROPERTY(DownloadResult result MEMBER result FINAL)
     Q_PROPERTY(QVariant filePath MEMBER filePath FINAL)
     Q_PROPERTY(QVariant assetId MEMBER assetId FINAL)
     Q_PROPERTY(QVariant destinationDir MEMBER destinationDir FINAL)
@@ -63,7 +88,7 @@ public:
     bool finished = false;
     QDateTime startedAt;
     QDateTime finishedAt;
-    QVariantMap result;
+    DownloadResult result;
     QVariant filePath;
     QVariant assetId;
     QVariant destinationDir;
@@ -100,7 +125,7 @@ public:
         QString errorCode;
         bool retryable = false;
         bool cancellable = false;
-        QVariantMap result;
+        DownloadResult result;
         QDateTime startedAt;
         QDateTime finishedAt;
     };

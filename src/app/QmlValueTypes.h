@@ -1302,6 +1302,13 @@ struct WaveformChannelPeaksQml
     QML_STRUCTURED_VALUE
 };
 
+struct DownloadResultQml
+{
+    Q_GADGET
+    QML_FOREIGN(DownloadResult)
+    QML_VALUE_TYPE(downloadResult)
+};
+
 struct DownloadJobQml
 {
     Q_GADGET

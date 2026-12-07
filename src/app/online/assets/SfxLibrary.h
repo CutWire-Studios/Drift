@@ -4,14 +4,13 @@
 #include <QList>
 #include <QObject>
 #include <QPointer>
-#include <QVariantMap>
 
 #include <functional>
 #include <memory>
 
+#include "app/online/downloads/DownloadCenter.h"
 #include "app/online/marketplace/MarketItem.h"
 
-class DownloadCenter;
 
 namespace drift::market {
 class FileFetch;
@@ -67,7 +66,7 @@ private:
     void cancel(const QString &id);
     void publishStatus(const std::shared_ptr<Install> &install, const QString &status,
                        const QString &phase, double progress, qint64 bytes = 0, qint64 total = 0,
-                       const QVariantMap &result = {}, const QString &code = {},
+                       const DownloadResult &result = {}, const QString &code = {},
                        const QString &error = {}, bool retryable = false);
     void setState(const QString &id, const QString &state);
 

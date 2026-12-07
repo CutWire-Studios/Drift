@@ -105,7 +105,7 @@ void CommunityInstaller::setState(const std::shared_ptr<Install> &install, const
 
 void CommunityInstaller::publish(const std::shared_ptr<Install> &install, const QString &status,
                                  const QString &phase, double progress, qint64 bytes, qint64 total,
-                                 const QVariantMap &result, const QString &code, const QString &error,
+                                 const DownloadResult &result, const QString &code, const QString &error,
                                  bool retryable)
 {
     DownloadCenter::Job job;
@@ -210,8 +210,7 @@ void CommunityInstaller::finishDownload(const std::shared_ptr<Install> &install,
     m_results.insert(install->itemId, result);
     setState(install, QStringLiteral("installed"));
     publish(install, QStringLiteral("done"), tr("Installed"), 1, 0, 0,
-            {{QStringLiteral("kind"), result.kind}, {QStringLiteral("itemId"), result.itemId},
-             {QStringLiteral("id"), result.id}});
+            DownloadResult{.kind = result.kind, .itemId = result.itemId, .id = result.id});
     emit installed(install->source, install->itemId, result);
 }
 
