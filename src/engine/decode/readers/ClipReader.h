@@ -331,6 +331,10 @@ private:
     // to a keyframe on every frame. Only seek on a backward jump or a large gap.
     bool m_videoPositioned = false;
     drift::TimeUs m_lastVideoPtsUs = 0;
+    // A packet MediaCodec refused (EAGAIN) after the call already had its frame. Sent first on the
+    // next advance instead of dropped: dropping it broke the sequence, so every such call forced a
+    // seek and a decode from the keyframe, which on long-GOP 4K was a stall every few frames.
+    drift::AvPacketPtr m_pendingVideoPacket;
     int m_decodeW = 0;
     int m_decodeH = 0;
     drift::TimeUs m_sourceFrameDurationUs = 0; // 0 until the stream is opened
