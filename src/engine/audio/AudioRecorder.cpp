@@ -334,9 +334,9 @@ void AudioRecorder::setGain(float gain)
     emit gainChanged(m_gain);
 }
 
-QVariantList AudioRecorder::livePeakColumns(double first, double count, int columns) const
+QList<float> AudioRecorder::livePeakColumns(double first, double count, int columns) const
 {
-    QVariantList list;
+    QList<float> list;
     const qsizetype total = static_cast<qsizetype>(m_livePeaks.size());
     if (columns <= 0 || total == 0) {
         return list;

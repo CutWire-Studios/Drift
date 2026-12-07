@@ -445,7 +445,7 @@ int AppController::audioRecordLivePeakCount() const
     return m_audioRecorder.livePeakCount();
 }
 
-QVariantList AppController::audioRecordLivePeakColumns(double first, double count, int columns) const
+QList<float> AppController::audioRecordLivePeakColumns(double first, double count, int columns) const
 {
     return m_audioRecorder.livePeakColumns(first, count, columns);
 }

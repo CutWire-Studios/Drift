@@ -1898,9 +1898,9 @@ double waveformDisplayLevel(float peak)
 // Max-reduce dense peaks over [first, last) into `buckets` display values. The 0.05 floor
 // keeps silent stretches drawn as a hairline rather than vanishing; a negative input marks a
 // stretch that hasn't been decoded yet and comes back as 0 so nothing is drawn for it.
-QVariantList reduceDensePeaks(const QVector<float> &dense, int first, int last, int buckets)
+QList<double> reduceDensePeaks(const QVector<float> &dense, int first, int last, int buckets)
 {
-    QVariantList result;
+    QList<double> result;
     if (dense.isEmpty() || buckets <= 0)
         return result;
 
@@ -1981,7 +1981,7 @@ void AppController::forgetChangedMediaSource(const QString &path, bool beforeRep
     drift::vec::clearVectorDocumentCache();
 }
 
-QVariantList AppController::waveformPeaks(const QString &path) const
+QList<double> AppController::waveformPeaks(const QString &path) const
 {
     const MediaWaveform::Dense *dense = densePeaksFor(path);
     if (!dense)
@@ -1992,8 +1992,8 @@ QVariantList AppController::waveformPeaks(const QString &path) const
     return reduceDensePeaks(dense->peaks, 0, dense->peaks.size(), buckets);
 }
 
-QVariantList AppController::waveformPeaksForSourceRange(const QString &path, double startSeconds,
-                                                        double durSeconds) const
+QList<double> AppController::waveformPeaksForSourceRange(const QString &path, double startSeconds,
+                                                         double durSeconds) const
 {
     const MediaWaveform::Dense *dense = densePeaksFor(path);
     if (!dense || dense->durationSeconds <= 0.0 || durSeconds <= 0.0)
@@ -2006,8 +2006,8 @@ QVariantList AppController::waveformPeaksForSourceRange(const QString &path, dou
     return reduceDensePeaks(dense->peaks, first, last, qMin(2000, qMax(1, last - first)));
 }
 
-QVariantList AppController::waveformPeaksRange(const QString &path, double startSeconds,
-                                               double durSeconds, int buckets, int audioStreamIndex) const
+QList<double> AppController::waveformPeaksRange(const QString &path, double startSeconds,
+                                                double durSeconds, int buckets, int audioStreamIndex) const
 {
     if (path.isEmpty() || durSeconds <= 0.0 || buckets <= 0)
         return {};
@@ -2022,13 +2022,11 @@ QVariantList AppController::waveformPeaksRange(const QString &path, double start
     return reduceDensePeaks(span, 0, span.size(), span.size());
 }
 
-QVariantMap AppController::waveformChannelPeaksRange(const QString &path, double startSeconds,
-                                                     double durSeconds, int buckets,
-                                                     int audioStreamIndex) const
+drift::WaveformChannelPeaks AppController::waveformChannelPeaksRange(const QString &path, double startSeconds,
+                                                                      double durSeconds, int buckets,
+                                                                      int audioStreamIndex) const
 {
-    QVariantMap result;
-    result.insert(QStringLiteral("channels"), 0);
-    result.insert(QStringLiteral("buckets"), 0);
+    drift::WaveformChannelPeaks result;
     if (path.isEmpty() || durSeconds <= 0.0 || buckets <= 0)
         return result;
 
@@ -2042,7 +2040,7 @@ QVariantMap AppController::waveformChannelPeaksRange(const QString &path, double
     }
 
     const int outCount = qBound(1, buckets, 4096);
-    QVariantList peaks;
+    QList<double> peaks;
     peaks.reserve(channels * outCount);
     int decodedBuckets = -1;
     for (int c = 0; c < channels; ++c) {
@@ -2051,7 +2049,7 @@ QVariantMap AppController::waveformChannelPeaksRange(const QString &path, double
         // Same 48 dB display curve and visibility floor as the merged lane, deliberately not
         // renormalized per channel: a silent surround has to read as quieter than the dialogue
         // rather than being stretched to look like it.
-        const QVariantList reduced = reduceDensePeaks(span, 0, span.size(), span.size());
+        const QList<double> reduced = reduceDensePeaks(span, 0, span.size(), span.size());
         // The caller indexes this as peaks[c * buckets + b], which is only meaningful if every
         // channel came back the same length. They always do — range() returns exactly outCount
         // or nothing — but a ragged result would be read as garbage rather than as missing data.
@@ -2064,10 +2062,10 @@ QVariantMap AppController::waveformChannelPeaksRange(const QString &path, double
     if (decodedBuckets <= 0)
         return result;
 
-    result.insert(QStringLiteral("channels"), channels);
-    result.insert(QStringLiteral("buckets"), decodedBuckets);
-    result.insert(QStringLiteral("names"), m_waveformBlocks.channelNames(path, audioStreamIndex));
-    result.insert(QStringLiteral("peaks"), peaks);
+    result.channels = channels;
+    result.buckets = decodedBuckets;
+    result.names = m_waveformBlocks.channelNames(path, audioStreamIndex);
+    result.peaks = peaks;
     return result;
 }
 
@@ -2131,7 +2129,7 @@ int AppController::trackMaxChannelCount(int trackIndex) const
 QList<float> AppController::subtitleWaveformColumns(double startSeconds, double durSeconds,
                                                     int sampleCount, int columns) const
 {
-    const QVariantList peaks = subtitleWaveformPeaks(startSeconds, durSeconds, sampleCount);
+    const QList<double> peaks = subtitleWaveformPeaks(startSeconds, durSeconds, sampleCount);
     const int n = static_cast<int>(peaks.size());
     if (n == 0 || columns <= 0)
         return {};
@@ -2144,14 +2142,14 @@ QList<float> AppController::subtitleWaveformColumns(double startSeconds, double 
             i1 = qMin(n, i0 + 1);
         float peak = 0.0f;
         for (int i = i0; i < i1; ++i)
-            peak = qMax(peak, peaks.at(i).toFloat());
+            peak = qMax(peak, static_cast<float>(peaks.at(i)));
         out.append(peak);
     }
     return out;
 }
 
-QVariantList AppController::subtitleWaveformPeaks(double startSeconds, double durSeconds,
-                                                  int sampleCount) const
+QList<double> AppController::subtitleWaveformPeaks(double startSeconds, double durSeconds,
+                                                   int sampleCount) const
 {
     if (durSeconds <= 0.0 || sampleCount <= 0)
         return {};
@@ -2176,7 +2174,7 @@ QVariantList AppController::subtitleWaveformPeaks(double startSeconds, double du
             const int rate = 8000; // enough for voice; keeps the render cheap
             const qint64 frames =
                 static_cast<qint64>((static_cast<double>(durUs) / 1'000'000.0) * rate);
-            QVariantList peaks;
+            QList<double> peaks;
             if (frames > 0) {
                 AudioMixer mixer;
                 mixer.setProject(&snap);

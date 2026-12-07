@@ -12,6 +12,7 @@
 #include "app/editor/GraphicClipViews.h"
 #include "app/editor/MaskView.h"
 #include "app/editor/AssetDropViews.h"
+#include "app/editor/WaveformChannelPeaks.h"
 #include "app/editor/TimelineClipsModel.h"
 #include "app/editor/sessions/KeyframePointView.h"
 #include "app/qmldata/EasingViews.h"
@@ -608,7 +609,7 @@ public:
     Q_INVOKABLE void setAudioRecordGain(float gain);
     double audioRecordSeconds() const;
     int audioRecordLivePeakCount() const;
-    Q_INVOKABLE QVariantList audioRecordLivePeakColumns(double first, double count, int columns) const;
+    Q_INVOKABLE QList<float> audioRecordLivePeakColumns(double first, double count, int columns) const;
     QVariantList availableMicrophones() const;
     QString currentMicrophoneName() const;
 
@@ -2189,24 +2190,23 @@ public:
     Q_INVOKABLE double snapTime(double seconds, const QString &excludeClipId = {}) const;
     // Snapping pulls within a fixed on-screen distance, so the timeline reports its zoom here.
     Q_INVOKABLE void setSnapRadius(double pixels, double pxPerSecond);
-    Q_INVOKABLE QVariantList waveformPeaks(const QString &path) const;
+    Q_INVOKABLE QList<double> waveformPeaks(const QString &path) const;
     // Whole-file peaks sliced to a source window, for a dialog whose x axis is a clip's trimmed
     // range rather than the whole file. Shares the dense cache and the waveformReady signal with
     // waveformPeaks() — unlike waveformPeaksRange(), which is block-backed for the timeline.
-    Q_INVOKABLE QVariantList waveformPeaksForSourceRange(const QString &path, double startSeconds,
-                                                         double durSeconds) const;
+    Q_INVOKABLE QList<double> waveformPeaksForSourceRange(const QString &path, double startSeconds,
+                                                          double durSeconds) const;
     // Peaks for just the source window [startSeconds, startSeconds + durSeconds), reduced to
     // `buckets` values, so a clip only ever asks for as many peaks as it has visible pixels.
-    Q_INVOKABLE QVariantList waveformPeaksRange(const QString &path, double startSeconds,
-                                                double durSeconds, int buckets,
-                                                int audioStreamIndex = 0) const;
+    Q_INVOKABLE QList<double> waveformPeaksRange(const QString &path, double startSeconds,
+                                                 double durSeconds, int buckets,
+                                                 int audioStreamIndex = 0) const;
     // Every channel of the stream over the same window, for stacked per-channel lanes.
     // Channel-major and flat — peaks[c * buckets + b] — so one array crosses into QML rather
     // than one per channel, and the paint loop indexes it without unpacking.
-    // { "channels": int, "buckets": int, "names": QStringList, "peaks": QVariantList }.
     // channels == 0 means nothing has decoded for this stream yet, not mono: until a block
     // lands the caller keeps drawing the merged lane.
-    Q_INVOKABLE QVariantMap waveformChannelPeaksRange(const QString &path, double startSeconds,
+    Q_INVOKABLE drift::WaveformChannelPeaks waveformChannelPeaksRange(const QString &path, double startSeconds,
                                                       double durSeconds, int buckets,
                                                       int audioStreamIndex = 0) const;
     // Channels the decoder found for a source, 0 until a block has landed. Answered from the
@@ -2214,8 +2214,8 @@ public:
     Q_INVOKABLE int waveformChannelCount(const QString &path, int audioStreamIndex = 0) const;
     // Widest channel count over a track's clips, for sizing the row when the lanes turn on.
     Q_INVOKABLE int trackMaxChannelCount(int trackIndex) const;
-    Q_INVOKABLE QVariantList subtitleWaveformPeaks(double startSeconds, double durSeconds,
-                                                   int sampleCount = 240) const;
+    Q_INVOKABLE QList<double> subtitleWaveformPeaks(double startSeconds, double durSeconds,
+                                                    int sampleCount = 240) const;
     // subtitleWaveformPeaks reduced to one max-peak per drawn column, so QML only draws.
     Q_INVOKABLE QList<float> subtitleWaveformColumns(double startSeconds, double durSeconds,
                                                      int sampleCount, int columns) const;
@@ -3099,7 +3099,7 @@ protected:
 
     // Subtitle-lane voice waveform: the mixed audio underneath a subtitle clip's
     // span, voice band-passed. Keyed by "<startUs>:<durUs>"; invalidated on edits.
-    mutable QHash<QString, QVariantList> m_subtitleWaveformCache;
+    mutable QHash<QString, QList<double>> m_subtitleWaveformCache;
     mutable QSet<QString> m_subtitleWaveformPending;
 
     // Beat detection. Only one range is live at a time, so this needs no cache — just a

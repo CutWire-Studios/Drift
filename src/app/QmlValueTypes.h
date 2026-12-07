@@ -36,6 +36,7 @@
 #include "app/bin/MediaBinHealth.h"
 #include "app/editor/AssetDropViews.h"
 #include "app/platform/LaunchIntent.h"
+#include "app/editor/WaveformChannelPeaks.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -1090,4 +1091,12 @@ struct AssetSetupSuggestionQml
     Q_GADGET
     QML_FOREIGN(drift::AssetSetupSuggestion)
     QML_VALUE_TYPE(assetSetupSuggestion)
+};
+
+struct WaveformChannelPeaksQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::WaveformChannelPeaks)
+    QML_VALUE_TYPE(waveformChannelPeaks)
+    QML_STRUCTURED_VALUE
 };

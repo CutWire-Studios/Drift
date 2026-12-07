@@ -11222,26 +11222,26 @@ void EditorStateTest::waveformPeaksForSourceRangeSlicesToTheTrimmedWindow()
     QVERIFY(state.waveformPeaksForSourceRange(source, 0.0, 2.0).isEmpty());
     QVERIFY2(ready.wait(60000), "waveform decode did not finish");
 
-    const QVariantList loud = state.waveformPeaksForSourceRange(source, 0.0, 2.0);
-    const QVariantList quiet = state.waveformPeaksForSourceRange(source, 2.0, 2.0);
+    const QList<double> loud = state.waveformPeaksForSourceRange(source, 0.0, 2.0);
+    const QList<double> quiet = state.waveformPeaksForSourceRange(source, 2.0, 2.0);
     QVERIFY(loud.size() > 10);
     QCOMPARE(quiet.size(), loud.size());
 
     // reduceDensePeaks floors silence at 0.05 so it still draws as a hairline.
-    for (const QVariant &v : loud)
-        QVERIFY2(v.toDouble() > 0.2, qPrintable(QString::number(v.toDouble())));
-    for (const QVariant &v : quiet)
-        QVERIFY2(v.toDouble() <= 0.06, qPrintable(QString::number(v.toDouble())));
+    for (const double v : loud)
+        QVERIFY2(v > 0.2, qPrintable(QString::number(v)));
+    for (const double v : quiet)
+        QVERIFY2(v <= 0.06, qPrintable(QString::number(v)));
 
     // The whole-file call is what the editor used to draw: it spans both halves, so it cannot be
     // standing in for either window.
-    const QVariantList whole = state.waveformPeaks(source);
+    const QList<double> whole = state.waveformPeaks(source);
     QVERIFY(whole.size() > 10);
     double wholeMin = 1.0;
     double wholeMax = 0.0;
-    for (const QVariant &v : whole) {
-        wholeMin = qMin(wholeMin, v.toDouble());
-        wholeMax = qMax(wholeMax, v.toDouble());
+    for (const double v : whole) {
+        wholeMin = qMin(wholeMin, v);
+        wholeMax = qMax(wholeMax, v);
     }
     QVERIFY(wholeMax > 0.2);
     QVERIFY(wholeMin <= 0.06);

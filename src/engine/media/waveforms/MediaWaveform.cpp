@@ -532,10 +532,10 @@ MediaWaveform::PerChannel MediaWaveform::peaksForRangePerChannel(const QString &
     return result;
 }
 
-QVariantList MediaWaveform::voicePeaks(qint64 totalFrames, int sampleRate, int buckets,
-                                       const FillChunk &fill)
+QList<double> MediaWaveform::voicePeaks(qint64 totalFrames, int sampleRate, int buckets,
+                                        const FillChunk &fill)
 {
-    QVariantList result;
+    QList<double> result;
     if (totalFrames <= 0 || buckets <= 0 || sampleRate <= 0 || !fill)
         return result;
 

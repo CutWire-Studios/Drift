@@ -1571,6 +1571,7 @@ target_sources(driftapp PRIVATE
     src/app/editor/GuideViews.h
     src/app/editor/EffectCatalogViews.h
     src/app/editor/AssetDropViews.h
+    src/app/editor/WaveformChannelPeaks.h
     src/app/editor/AppController.cpp
     src/app/editor/TextCatalogViews.h
     src/app/editor/appcontroller/AppControllerInternal.h
