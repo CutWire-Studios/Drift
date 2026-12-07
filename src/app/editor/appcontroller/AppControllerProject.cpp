@@ -1011,12 +1011,12 @@ void copyToClipboard(const QString &text)
 
 } // namespace
 
-QVariantMap AppController::debugInfo() const
+drift::DebugInfo AppController::debugInfo() const
 {
     return DebugReport::collect();
 }
 
-QVariantMap AppController::playbackDiagnostics() const
+drift::PlaybackDiagnosticsInfo AppController::playbackDiagnostics() const
 {
     return PlaybackDiagnostics::collect(*m_playback.stats(), &m_project,
                                         m_playback.displayRefreshRate());
@@ -1053,11 +1053,12 @@ void AppController::startPlaybackBenchmark()
     // the reader pool and the GL runtime — is already called from the compositor's own worker
     // threads, so this adds no new threading assumption.
     QThreadPool::globalInstance()->start([this, timelineClip, canvas] {
-        QVariantMap out;
-        out.insert(QStringLiteral("reference"), PlaybackDiagnostics::benchmarkClip({}, canvas));
+        QList<drift::BenchmarkResult> out;
+        out.append(PlaybackDiagnostics::benchmarkClip({}, canvas));
+        out.last().key = QStringLiteral("reference");
         if (!timelineClip.isEmpty()) {
-            out.insert(QStringLiteral("timeline"),
-                       PlaybackDiagnostics::benchmarkClip(timelineClip, canvas));
+            out.append(PlaybackDiagnostics::benchmarkClip(timelineClip, canvas));
+            out.last().key = QStringLiteral("timeline");
         }
         QMetaObject::invokeMethod(
             this,
@@ -1070,19 +1071,11 @@ void AppController::startPlaybackBenchmark()
     });
 }
 
-void AppController::copyDiagnosticsReport(const QVariantMap &benchmarkInfo)
+void AppController::copyDiagnosticsReport(const QList<drift::BenchmarkResult> &benchmarks)
 {
-    QVariantMap playbackInfo = playbackDiagnostics();
-    // The benchmark's sections ride along; its "rows" key, if it ever grows one, must not
-    // displace the ones just collected.
-    for (auto it = benchmarkInfo.cbegin(); it != benchmarkInfo.cend(); ++it) {
-        if (it.key() != QStringLiteral("rows"))
-            playbackInfo.insert(it.key(), it.value());
-    }
-
     QString report = DebugReport::formatPlainText(DebugReport::collect());
     report += QLatin1Char('\n');
-    report += PlaybackDiagnostics::formatPlainText(playbackInfo);
+    report += PlaybackDiagnostics::formatPlainText(playbackDiagnostics(), benchmarks);
     copyToClipboard(report);
 }
 

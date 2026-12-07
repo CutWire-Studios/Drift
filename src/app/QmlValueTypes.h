@@ -64,6 +64,7 @@
 #include "app/mcp/ToolLogEntry.h"
 #include "app/mcp/AudioResultViews.h"
 #include "playback/PlaybackEngine.h"
+#include "playback/stats/PlaybackDiagnostics.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -1796,4 +1797,53 @@ struct DecodeModeOptionQml
     Q_GADGET
     QML_FOREIGN(drift::DecodeModeOption)
     QML_VALUE_TYPE(decodeModeOption)
+};
+
+struct DiagnosticsEntryQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::DiagnosticsEntry)
+    QML_VALUE_TYPE(diagnosticsEntry)
+};
+
+struct DiagnosticsSectionQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::DiagnosticsSection)
+    QML_VALUE_TYPE(diagnosticsSection)
+};
+
+struct CodecRowQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::CodecRow)
+    QML_VALUE_TYPE(codecRow)
+};
+
+struct DiagnosticsHintQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::DiagnosticsHint)
+    QML_VALUE_TYPE(diagnosticsHint)
+};
+
+struct DebugInfoQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::DebugInfo)
+    QML_VALUE_TYPE(debugInfo)
+};
+
+struct BenchmarkResultQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::BenchmarkResult)
+    QML_VALUE_TYPE(benchmarkResult)
+};
+
+struct PlaybackDiagnosticsInfoQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::PlaybackDiagnosticsInfo)
+    QML_VALUE_TYPE(playbackDiagnosticsInfo)
 };

@@ -94,6 +94,7 @@ struct TransformParent;
 }
 
 #include "playback/PlaybackEngine.h"
+#include "playback/stats/PlaybackDiagnostics.h"
 #include "engine/audio/AudioRecorder.h"
 #include "ui/manip/DragSession.h"
 
@@ -758,7 +759,7 @@ public:
     void setMediaGridMode(bool enabled);
     void setMediaViewMode(const QString &mode);
     void setAutoKeyEnabled(bool enabled);
-    Q_INVOKABLE QVariantMap debugInfo() const;
+    Q_INVOKABLE drift::DebugInfo debugInfo() const;
     Q_INVOKABLE QString debugInfoText() const;
     Q_INVOKABLE void copyDebugInfo();
     // Plain text to the system clipboard, for QML with no TextEdit to copy from (the toast's
@@ -769,18 +770,18 @@ public:
     // the dialog opens; the benchmark decodes for a couple of seconds and so runs off the GUI
     // thread and answers with playbackBenchmarkFinished.
     bool playbackBenchmarkRunning() const { return m_benchmarkRunning.load(); }
-    Q_INVOKABLE QVariantMap playbackDiagnostics() const;
+    Q_INVOKABLE drift::PlaybackDiagnosticsInfo playbackDiagnostics() const;
     Q_INVOKABLE void startPlaybackBenchmark();
     // One paste for a bug report: host facts and codec support followed by what playback is
     // actually doing. Split across two clipboard copies, reporters send whichever tab they
     // happened to have open, which is rarely the one that explains the problem.
     //
-    // `benchmarkInfo` carries only the sweep's own sections — the live rows are collected here,
+    // `benchmarks` carries only the sweep's own results — the live rows are collected here,
     // beside the host facts. Taking them from the dialog instead meant the two halves of a
     // pasted report described different moments: the rows were captured when the dialog opened
     // and never refreshed, so a report could say NVDEC in one section and Direct3D 11 in the
     // other, for the same machine, in the same paste.
-    Q_INVOKABLE void copyDiagnosticsReport(const QVariantMap &benchmarkInfo);
+    Q_INVOKABLE void copyDiagnosticsReport(const QList<drift::BenchmarkResult> &benchmarks);
 
 
     JobRegistry *jobRegistry() const { return m_jobs; }
@@ -2344,8 +2345,8 @@ signals:
     void sizeLinkedChanged();
     void masterVolumeChanged();
     void masterMutedChanged();
-    // Carries the finished benchmark, merged into whatever the dialog already collected.
-    void playbackBenchmarkFinished(const QVariantMap &info);
+    // Carries the finished sweeps: the reference clip, then the timeline clip if there is one.
+    void playbackBenchmarkFinished(const QList<drift::BenchmarkResult> &results);
     void playbackBenchmarkRunningChanged();
     void keyframeGraphVisibilityChanged();
     void subtitleEditingChanged();
