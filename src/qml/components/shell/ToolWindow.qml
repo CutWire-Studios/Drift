@@ -90,15 +90,15 @@ Item {
             // Back is routed by the shell (closeTopToolWindow), not by the popup.
             closePolicy: Popup.NoAutoClose
 
-            readonly property var hostWindow: Overlay.overlay ? Overlay.overlay.Window.window : null
+            readonly property AppWindow hostWindow: Overlay.overlay ? Overlay.overlay.Window.window as AppWindow : null
             property alias area: area
 
             onOpened: {
-                if (hostWindow && hostWindow.pushOverlayModal)
+                if (hostWindow)
                     hostWindow.pushOverlayModal()
             }
             onClosed: {
-                if (hostWindow && hostWindow.popOverlayModal)
+                if (hostWindow)
                     hostWindow.popOverlayModal()
                 if (root.visible)
                     root.visible = false

@@ -438,7 +438,7 @@ AndroidBottomSheet {
             EditorState.splitSelectedClipRight()
             break
         case "speed":
-            root.hostWindow.openSpeedCurve(EditorState.selectedTrack, EditorState.selectedClip)
+            ShellBridge.main.openSpeedCurve(EditorState.selectedTrack, EditorState.selectedClip)
             break
         case "freeze":
             EditorState.freezeFrameAtPlayhead()
