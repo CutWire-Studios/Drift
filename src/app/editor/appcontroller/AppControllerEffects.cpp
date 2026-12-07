@@ -1186,9 +1186,9 @@ QString clipDisplayName(const drift::Clip &clip)
 
 } // namespace
 
-QVariantList AppController::effectClipCandidates(int trackIndex, int clipIndex) const
+QList<EffectClipTarget> AppController::effectClipCandidates(int trackIndex, int clipIndex) const
 {
-    QVariantList out;
+    QList<EffectClipTarget> out;
     const drift::ClipRef host = sourceClipRef(trackIndex, clipIndex);
     if (host.trackIndex < 0 || host.trackIndex >= m_project.tracks().size())
         return out;
@@ -1208,18 +1208,20 @@ QVariantList AppController::effectClipCandidates(int trackIndex, int clipIndex) 
                 continue;
             if (clip.timelineEnd() <= start || clip.timelineStart >= end)
                 continue;
-            out.append(QVariantMap{{QStringLiteral("id"), clip.id},
-                                   {QStringLiteral("name"), clipDisplayName(clip)},
-                                   {QStringLiteral("track"), t},
-                                   {QStringLiteral("clip"), c},
-                                   {QStringLiteral("hasDepth"), !clip.depthPath.isEmpty()}});
+            EffectClipTarget candidate;
+            candidate.id = clip.id;
+            candidate.name = clipDisplayName(clip);
+            candidate.track = t;
+            candidate.clip = c;
+            candidate.hasDepth = !clip.depthPath.isEmpty();
+            out.append(candidate);
         }
     }
     return out;
 }
 
-QVariantMap AppController::effectClipTarget(int trackIndex, int clipIndex, int effectIndex,
-                                            const QString &key) const
+EffectClipTarget AppController::effectClipTarget(int trackIndex, int clipIndex, int effectIndex,
+                                                 const QString &key) const
 {
     const drift::ClipRef host = sourceClipRef(trackIndex, clipIndex);
     if (host.trackIndex < 0 || host.trackIndex >= m_project.tracks().size())
@@ -1232,36 +1234,23 @@ QVariantMap AppController::effectClipTarget(int trackIndex, int clipIndex, int e
         return {};
     const QString chosen = stack->effects.at(effectIndex).parameters.value(key).toString();
 
-    const auto describe = [&](int t, int c, bool isExplicit) {
-        const drift::Clip &clip = m_project.tracks().at(t).clips.at(c);
-        return QVariantMap{{QStringLiteral("explicit"), isExplicit},
-                           {QStringLiteral("id"), clip.id},
-                           {QStringLiteral("name"), clipDisplayName(clip)},
-                           {QStringLiteral("track"), t},
-                           {QStringLiteral("clip"), c},
-                           {QStringLiteral("hasDepth"), !clip.depthPath.isEmpty()}};
-    };
-
     // A chosen clip that no longer exists (deleted, or split into new ids) falls back to
     // automatic, exactly as the renderer does.
     int t = -1;
     int c = -1;
-    if (!chosen.isEmpty() && findClipById(m_project, chosen, &t, &c))
-        return describe(t, c, true);
+    if (!chosen.isEmpty() && findClipById(m_project, chosen, &t, &c)) {
+        const drift::Clip &clip = m_project.tracks().at(t).clips.at(c);
+        return {clip.id, clipDisplayName(clip), t, c, !clip.depthPath.isEmpty(), true};
+    }
 
     // Automatic: the nearest clip beneath at the playhead, or at the start when the playhead is
     // outside this clip.
     const drift::Clip &self = m_project.tracks().at(host.trackIndex).clips.at(host.clipIndex);
     const drift::TimeUs at = self.containsTime(m_playheadUs) ? m_playheadUs : self.timelineStart;
-    const QVariantList candidates = effectClipCandidates(host.trackIndex, host.clipIndex);
-    for (const QVariant &v : candidates) {
-        const QVariantMap m = v.toMap();
-        const drift::Clip &clip =
-            m_project.tracks().at(m.value(QStringLiteral("track")).toInt())
-                .clips.at(m.value(QStringLiteral("clip")).toInt());
-        if (clip.containsTime(at))
-            return describe(m.value(QStringLiteral("track")).toInt(),
-                            m.value(QStringLiteral("clip")).toInt(), false);
+    const QList<EffectClipTarget> candidates = effectClipCandidates(host.trackIndex, host.clipIndex);
+    for (const EffectClipTarget &candidate : candidates) {
+        if (m_project.tracks().at(candidate.track).clips.at(candidate.clip).containsTime(at))
+            return candidate;
     }
     return {};
 }

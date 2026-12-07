@@ -54,7 +54,7 @@ PropRow scalarRow(const QString &prop, const QString &label, const QString &grou
     return row;
 }
 
-// Channel rules mirror effectToMap: a colour keys .r/.g/.b/.a, a vec2 .x/.y and a region .x/.y/.w/.h.
+// Channel rules mirror paramSpecToRow: a colour keys .r/.g/.b/.a, a vec2 .x/.y and a region .x/.y/.w/.h.
 PropRow specRow(const QString &prop, const drift::EffectParamSpec &spec, const QString &group,
                 const QString &groupLabel)
 {

@@ -571,11 +571,14 @@ bool runningOnGles()
     return QOpenGLContext::openGLModuleType() == QOpenGLContext::LibGLES;
 }
 
-// One parameter as the inspector's param map. propPrefix is what the keyframe API addresses the
+} // namespace
+namespace drift::appcontroller_detail {
+
+// One parameter as the inspector's row. propPrefix is what the keyframe API addresses the
 // param under: "fx.<index>." for an effect, "proc." for a procedural clip.
-QVariantMap paramSpecToMap(const drift::EffectParamSpec &paramDef, const QMap<QString, QVariant> &parameters,
-                           const QMap<QString, drift::KeyframeTrack<double>> &keyframes,
-                           const QString &propPrefix, drift::TimeUs timelineStart)
+EffectParamRow paramSpecToRow(const drift::EffectParamSpec &paramDef, const QMap<QString, QVariant> &parameters,
+                              const QMap<QString, drift::KeyframeTrack<double>> &keyframes,
+                              const QString &propPrefix, drift::TimeUs timelineStart)
 {
     QVariant value = parameters.value(
         paramDef.isVec2() || paramDef.isRegion() ? paramDef.key + QLatin1String(".x") : paramDef.key);
@@ -583,70 +586,56 @@ QVariantMap paramSpecToMap(const drift::EffectParamSpec &paramDef, const QMap<QS
         value = paramDef.defaultVariant();
 
     // `value` stays the static value; the row falls back to it whenever the track is empty.
-    QVariantMap param{
-        {QStringLiteral("key"), paramDef.key},
-        {QStringLiteral("label"), paramDef.label},
-        {QStringLiteral("min"), paramDef.min},
-        {QStringLiteral("max"), paramDef.max},
-        {QStringLiteral("isBoolean"), paramDef.isBoolean()},
-        {QStringLiteral("type"), paramDef.typeName()},
-        {QStringLiteral("value"), value},
-        {QStringLiteral("group"), paramDef.group},
-        {QStringLiteral("groupCollapsed"), paramDef.groupCollapsed},
-        {QStringLiteral("swatches"), paramDef.swatches},
-        {QStringLiteral("enables"), paramDef.enables},
-    };
-    if (paramDef.isVec2()) {
-        param.insert(QStringLiteral("valueY"), parameters.value(paramDef.key + QLatin1String(".y"), paramDef.defaultY));
-    }
+    EffectParamRow param;
+    param.key = paramDef.key;
+    param.label = paramDef.label;
+    param.min = paramDef.min;
+    param.max = paramDef.max;
+    param.isBoolean = paramDef.isBoolean();
+    param.type = paramDef.typeName();
+    param.value = value;
+    param.group = paramDef.group;
+    param.groupCollapsed = paramDef.groupCollapsed;
+    param.swatches = paramDef.swatches;
+    param.enables = paramDef.enables;
+    param.paramType = paramDef.type;
+    if (paramDef.isVec2() || paramDef.isRegion())
+        param.valueY = parameters.value(paramDef.key + QLatin1String(".y"), paramDef.defaultY);
     if (paramDef.isRegion()) {
-        param.insert(QStringLiteral("valueY"),
-                     parameters.value(paramDef.key + QLatin1String(".y"), paramDef.defaultY));
-        param.insert(QStringLiteral("valueW"),
-                     parameters.value(paramDef.key + QLatin1String(".w"), paramDef.defaultW));
-        param.insert(QStringLiteral("valueH"),
-                     parameters.value(paramDef.key + QLatin1String(".h"), paramDef.defaultH));
-        param.insert(QStringLiteral("regionShape"), paramDef.regionShape);
+        param.valueW = parameters.value(paramDef.key + QLatin1String(".w"), paramDef.defaultW);
+        param.valueH = parameters.value(paramDef.key + QLatin1String(".h"), paramDef.defaultH);
+        param.regionShape = paramDef.regionShape;
     }
     if (paramDef.isEnum())
-        param.insert(QStringLiteral("options"), paramDef.options);
+        param.options = paramDef.options;
     if (paramDef.type == drift::EffectParamType::Lut) {
         const QString look = value.toString();
         const std::optional<drift::LookEntry> entry = drift::lookForId(look);
-        param.insert(QStringLiteral("lookLabel"), entry ? entry->label : look);
-        param.insert(QStringLiteral("missing"),
-                     !look.isEmpty() && drift::resolveLutPath(look).isEmpty());
+        param.lookLabel = entry ? entry->label : look;
+        param.missing = !look.isEmpty() && drift::resolveLutPath(look).isEmpty();
     }
-    if (paramDef.step > 0.0)
-        param.insert(QStringLiteral("step"), paramDef.step);
+    param.step = paramDef.step;
     if (paramDef.isColor())
-        param.insert(QStringLiteral("alpha"), paramDef.alpha);
+        param.alpha = paramDef.alpha;
     if (paramDef.type == drift::EffectParamType::Curve) {
-        param.insert(QStringLiteral("curveMode"), paramDef.curveMode);
-        param.insert(QStringLiteral("curveChannel"), paramDef.curveChannel);
+        param.curveMode = paramDef.curveMode;
+        param.curveChannel = paramDef.curveChannel;
     }
-    if (!paramDef.widget.isEmpty())
-        param.insert(QStringLiteral("widget"), paramDef.widget);
-    if (!paramDef.track.isEmpty())
-        param.insert(QStringLiteral("track"), paramDef.track);
+    param.widget = paramDef.widget;
+    param.track = paramDef.track;
     if (paramDef.isFilePath()) {
-        param.insert(QStringLiteral("fileFilters"), paramDef.fileFilters);
+        param.fileFilters = paramDef.fileFilters;
         const QString path = value.toString();
-        param.insert(QStringLiteral("missing"),
-                     !path.isEmpty() && !QFileInfo::exists(path));
-        const QString warn = drift::modelAssetWarning(path);
-        if (!warn.isEmpty())
-            param.insert(QStringLiteral("warning"), warn);
+        param.missing = !path.isEmpty() && !QFileInfo::exists(path);
+        param.warning = drift::modelAssetWarning(path);
     }
     // A hue in degrees (chroma key's u_keyHue) is still a float on the keyframe stack, but
     // nobody thinks of a backdrop as "121°" — the inspector adds a swatch that maps a
     // picked colour onto it. Detected from the manifest's shape rather than a new param
     // type, so the shader contract and the addon manifests stay as they are.
-    if (paramDef.type == drift::EffectParamType::Float && paramDef.min == 0.0
-        && paramDef.max == 360.0
-        && paramDef.key.endsWith(QLatin1String("hue"), Qt::CaseInsensitive)) {
-        param.insert(QStringLiteral("hue"), true);
-    }
+    param.hue = paramDef.type == drift::EffectParamType::Float && paramDef.min == 0.0
+                && paramDef.max == 360.0
+                && paramDef.key.endsWith(QLatin1String("hue"), Qt::CaseInsensitive);
     // File paths, clips and sampler inputs carry no `prop`: the keyframe stack is typed
     // double. A colour, vec2 and region animate as per-channel tracks ("<key>.r", "<key>.x"),
     // which share their key times, so the first channel's track stands in for the whole param.
@@ -655,43 +644,156 @@ QVariantMap paramSpecToMap(const drift::EffectParamSpec &paramDef, const QMap<QS
                                  : paramDef.isVec2() || paramDef.isRegion()
                                      ? paramDef.key + QLatin1String(".x")
                                      : paramDef.key;
-        param.insert(QStringLiteral("prop"), propPrefix + paramDef.key);
-        param.insert(QStringLiteral("keyframes"), keyframeTrackToMap(keyframes.value(trackKey), timelineStart));
+        param.prop = propPrefix + paramDef.key;
+        param.keyframes = keyframeTrackToView(keyframes.value(trackKey), timelineStart);
     }
     return param;
 }
 
+// MCP reports only the keys a row's type has, as the hand-built map did.
+QVariant effectParamRowToVariant(const EffectParamRow &row)
+{
+    using Type = drift::EffectParamType;
+    QVariantMap map = drift::mcp::gadgetToVariant(row).toMap();
+    const Type type = row.paramType;
+    if (type != Type::Vec2 && type != Type::Region)
+        map.remove(QStringLiteral("valueY"));
+    if (type != Type::Region) {
+        map.remove(QStringLiteral("valueW"));
+        map.remove(QStringLiteral("valueH"));
+        map.remove(QStringLiteral("regionShape"));
+    }
+    if (type != Type::Enum)
+        map.remove(QStringLiteral("options"));
+    if (type != Type::Lut)
+        map.remove(QStringLiteral("lookLabel"));
+    if (type != Type::Lut && type != Type::FilePath)
+        map.remove(QStringLiteral("missing"));
+    if (row.step <= 0.0)
+        map.remove(QStringLiteral("step"));
+    if (type != Type::Color)
+        map.remove(QStringLiteral("alpha"));
+    if (type != Type::Curve) {
+        map.remove(QStringLiteral("curveMode"));
+        map.remove(QStringLiteral("curveChannel"));
+    }
+    if (row.widget.isEmpty())
+        map.remove(QStringLiteral("widget"));
+    if (row.track.isEmpty())
+        map.remove(QStringLiteral("track"));
+    if (type != Type::FilePath)
+        map.remove(QStringLiteral("fileFilters"));
+    if (row.warning.isEmpty())
+        map.remove(QStringLiteral("warning"));
+    if (!row.hue)
+        map.remove(QStringLiteral("hue"));
+    if (row.prop.isEmpty()) {
+        map.remove(QStringLiteral("prop"));
+        map.remove(QStringLiteral("keyframes"));
+    }
+    return map;
+}
+
 // `effectIndex` and `timelineStart` are only needed to describe the params' keyframe tracks: the
 // inspector addresses them as "fx.<index>.<key>", and key times are reported on the timeline.
-QVariantMap effectToMap(const drift::Effect &effect, int effectIndex, drift::TimeUs timelineStart)
+EffectView effectToView(const drift::Effect &effect, int effectIndex, drift::TimeUs timelineStart)
 {
     const EffectPresetEntry *def = effectDefForId(effect.catalogId);
-    QVariantList params;
+    EffectView view;
     if (def) {
         for (const drift::EffectParamSpec &paramDef : def->meta.parameters) {
             if (paramDef.desktopGlOnly && runningOnGles())
                 continue;
-            params.append(paramSpecToMap(paramDef, effect.parameters, effect.paramKeyframes,
-                                         QStringLiteral("fx.%1.").arg(effectIndex), timelineStart));
+            view.params.append(paramSpecToRow(paramDef, effect.parameters, effect.paramKeyframes,
+                                              QStringLiteral("fx.%1.").arg(effectIndex), timelineStart));
         }
     }
-    return {
-        {QStringLiteral("catalogId"), effect.catalogId},
-        // Compositor-only effects carry no filter name, so an uninstalled one would label itself
-        // with an empty string; the catalog id is at least the name the user has to go install.
-        {QStringLiteral("label"),
-         def ? def->meta.displayName : (effect.name.isEmpty() ? effect.catalogId : effect.name)},
-        {QStringLiteral("params"), params},
-        {QStringLiteral("compositorOnly"), def ? def->meta.compositorOnly : false},
-        {QStringLiteral("needsDepth"), def ? def->needsDepth : false},
-        {QStringLiteral("needsMask"), def ? def->needsMask : false},
-        {QStringLiteral("missing"), def == nullptr},
-        {QStringLiteral("enabled"), effect.enabled},
-    };
+    view.catalogId = effect.catalogId;
+    // Compositor-only effects carry no filter name, so an uninstalled one would label itself
+    // with an empty string; the catalog id is at least the name the user has to go install.
+    view.label = def ? def->meta.displayName : (effect.name.isEmpty() ? effect.catalogId : effect.name);
+    view.compositorOnly = def ? def->meta.compositorOnly : false;
+    view.needsDepth = def ? def->needsDepth : false;
+    view.needsMask = def ? def->needsMask : false;
+    view.missing = def == nullptr;
+    view.enabled = effect.enabled;
+    return view;
 }
 
+QVariant effectViewToVariant(const EffectView &view)
+{
+    QVariantMap map = drift::mcp::gadgetToVariant(view).toMap();
+    map.remove(QStringLiteral("icon"));
+    map.remove(QStringLiteral("thumbnailPath"));
+    QVariantList params;
+    for (const EffectParamRow &row : view.params)
+        params.append(effectParamRowToVariant(row));
+    map.insert(QStringLiteral("params"), params);
+    return map;
+}
+
+// Audio effects use the same per-instance shape as video effects, but read from the audio catalog.
+// Params are addressed as "afx.<index>.<key>" for the keyframe API, key times on the timeline.
+EffectView audioEffectToView(const drift::Effect &effect, int effectIndex, drift::TimeUs timelineStart)
+{
+    const AudioEffectEntry *def = audioEffectDefForId(effect.catalogId);
+    EffectView view;
+    if (def) {
+        for (const drift::EffectParamSpec &paramDef : def->parameters) {
+            QVariant value = effect.parameters.value(paramDef.key);
+            if (!value.isValid()) {
+                value = paramDef.defaultVariant();
+            }
+            EffectParamRow param;
+            param.key = paramDef.key;
+            param.label = paramDef.label;
+            param.min = paramDef.min;
+            param.max = paramDef.max;
+            param.isBoolean = paramDef.isBoolean();
+            param.type = paramDef.typeName();
+            param.value = value;
+            param.paramType = paramDef.type;
+            param.prop = QStringLiteral("afx.%1.%2").arg(effectIndex).arg(paramDef.key);
+            param.keyframes = keyframeTrackToView(effect.paramKeyframes.value(paramDef.key), timelineStart);
+            view.params.append(param);
+        }
+    }
+    view.catalogId = effect.catalogId;
+    view.label = def ? def->displayName : effect.name;
+    view.icon = def ? def->icon : QString();
+    view.thumbnailPath = def ? def->thumbnailPath : QString();
+    view.missing = def == nullptr;
+    view.enabled = effect.enabled;
+    return view;
+}
+
+QVariant audioEffectViewToVariant(const EffectView &view)
+{
+    QVariantMap map = drift::mcp::gadgetToVariant(view).toMap();
+    map.remove(QStringLiteral("compositorOnly"));
+    map.remove(QStringLiteral("needsDepth"));
+    map.remove(QStringLiteral("needsMask"));
+    static const QStringList kAudioParamKeys{
+        QStringLiteral("key"),  QStringLiteral("label"), QStringLiteral("min"),
+        QStringLiteral("max"),  QStringLiteral("isBoolean"), QStringLiteral("type"),
+        QStringLiteral("value"), QStringLiteral("prop"), QStringLiteral("keyframes")};
+    QVariantList params;
+    for (const EffectParamRow &row : view.params) {
+        const QVariantMap full = drift::mcp::gadgetToVariant(row).toMap();
+        QVariantMap param;
+        for (const QString &key : kAudioParamKeys)
+            param.insert(key, full.value(key));
+        params.append(param);
+    }
+    map.insert(QStringLiteral("params"), params);
+    return map;
+}
+
+} // namespace drift::appcontroller_detail
+namespace {
+
 // What the timeline strip shows of an effect stack: a badge, and a tooltip listing the names.
-// It reads `label` and `enabled` and nothing else, so it has no use for the full map above —
+// It reads `label` and `enabled` and nothing else, so it has no use for the full view above —
 // which walks the catalog's parameter spec, stats every file-path value and builds a keyframe
 // track per parameter, once per effect, once per clip, on every edit.
 EffectBadge effectBadge(const drift::Effect &effect)
@@ -705,43 +807,6 @@ EffectBadge audioEffectBadge(const drift::Effect &effect)
 {
     const AudioEffectEntry *def = audioEffectDefForId(effect.catalogId);
     return {def ? def->displayName : effect.name, effect.enabled};
-}
-
-// Audio effects use the same per-instance shape as video effects, but read from the audio catalog.
-// Params are addressed as "afx.<index>.<key>" for the keyframe API, key times on the timeline.
-QVariantMap audioEffectToMap(const drift::Effect &effect, int effectIndex, drift::TimeUs timelineStart)
-{
-    const AudioEffectEntry *def = audioEffectDefForId(effect.catalogId);
-    QVariantList params;
-    if (def) {
-        for (const drift::EffectParamSpec &paramDef : def->parameters) {
-            QVariant value = effect.parameters.value(paramDef.key);
-            if (!value.isValid()) {
-                value = paramDef.defaultVariant();
-            }
-            params.append(QVariantMap{
-                {QStringLiteral("key"), paramDef.key},
-                {QStringLiteral("label"), paramDef.label},
-                {QStringLiteral("min"), paramDef.min},
-                {QStringLiteral("max"), paramDef.max},
-                {QStringLiteral("isBoolean"), paramDef.isBoolean()},
-                {QStringLiteral("type"), paramDef.typeName()},
-                {QStringLiteral("value"), value},
-                {QStringLiteral("prop"), QStringLiteral("afx.%1.%2").arg(effectIndex).arg(paramDef.key)},
-                {QStringLiteral("keyframes"),
-                 keyframeTrackToMap(effect.paramKeyframes.value(paramDef.key), timelineStart)},
-            });
-        }
-    }
-    return {
-        {QStringLiteral("catalogId"), effect.catalogId},
-        {QStringLiteral("label"), def ? def->displayName : effect.name},
-        {QStringLiteral("icon"), def ? def->icon : QString()},
-        {QStringLiteral("thumbnailPath"), def ? def->thumbnailPath : QString()},
-        {QStringLiteral("params"), params},
-        {QStringLiteral("missing"), def == nullptr},
-        {QStringLiteral("enabled"), effect.enabled},
-    };
 }
 
 QVariantMap keyframesToMap(const drift::Clip &clip)
@@ -996,11 +1061,11 @@ QVariantMap AppController::clipToMap(const drift::Clip &clip, const drift::Clip 
 
     QVariantList effects;
     for (int i = 0; i < videoHost.effects.size(); ++i)
-        effects.append(effectToMap(videoHost.effects.at(i), i, clip.timelineStart));
+        effects.append(effectViewToVariant(effectToView(videoHost.effects.at(i), i, clip.timelineStart)));
 
     QVariantList audioEffects;
     for (int i = 0; i < audioHost.audioEffects.size(); ++i)
-        audioEffects.append(audioEffectToMap(audioHost.audioEffects.at(i), i, clip.timelineStart));
+        audioEffects.append(audioEffectViewToVariant(audioEffectToView(audioHost.audioEffects.at(i), i, clip.timelineStart)));
 
     const auto fadeShapePoints = [](const drift::FadeShape &shape) {
         QVariantList points;
@@ -1145,8 +1210,9 @@ QVariantMap AppController::clipToMap(const drift::Clip &clip, const drift::Clip 
         for (const drift::EffectParamSpec &spec : package.parameters) {
             if (spec.desktopGlOnly && runningOnGles())
                 continue;
-            params.append(paramSpecToMap(spec, clip.procedural.parameters, clip.procedural.paramKeyframes,
-                                         QStringLiteral("proc."), clip.timelineStart));
+            params.append(effectParamRowToVariant(paramSpecToRow(spec, clip.procedural.parameters,
+                                                                 clip.procedural.paramKeyframes,
+                                                                 QStringLiteral("proc."), clip.timelineStart)));
         }
         map.insert(QStringLiteral("procedural"),
                    QVariantMap{{QStringLiteral("packageId"), clip.procedural.packageId},
@@ -1161,8 +1227,9 @@ QVariantMap AppController::clipToMap(const drift::Clip &clip, const drift::Clip 
         QVariantList params;
         if (kind) {
             for (const drift::EffectParamSpec &spec : kind->parameters) {
-                params.append(paramSpecToMap(spec, clip.procedural.parameters, clip.procedural.paramKeyframes,
-                                             QStringLiteral("proc."), clip.timelineStart));
+                params.append(effectParamRowToVariant(paramSpecToRow(spec, clip.procedural.parameters,
+                                                                     clip.procedural.paramKeyframes,
+                                                                     QStringLiteral("proc."), clip.timelineStart)));
             }
         }
         map.insert(QStringLiteral("generator"),
@@ -1849,16 +1916,53 @@ double AppController::selectedClipRotationAtPlayhead() const
     return 0.0;
 }
 
-QVariantList AppController::selectedClipEffects() const
+const AppController::SelectedClipEffectsCache &AppController::selectedClipEffectsCache() const
 {
-    const QVariantMap clip = selectedClipData();
-    return clip.value(QStringLiteral("effects")).toList();
+    SelectedClipEffectsCache &cache = m_selectedClipEffectsCache;
+    if (cache.valid && cache.tracksRevision == m_tracksRevision
+        && cache.selectionRevision == m_selectionRevision && cache.track == m_selectedTrack
+        && cache.clip == m_selectedClip)
+        return cache;
+    cache = {true, m_tracksRevision, m_selectionRevision, m_selectedTrack, m_selectedClip, {}, {}};
+    if (m_selectedTrack < 0 || m_selectedClip < 0)
+        return cache;
+
+    // The same clip selectedClipData reports: the primary one, or the first valid one in the
+    // selection when the primary indices lag a structural edit.
+    int trackIndex = m_selectedTrack;
+    int clipIndex = m_selectedClip;
+    if (!isValidClipIndex(trackIndex, clipIndex)) {
+        trackIndex = -1;
+        for (const QPair<int, int> &pair : m_selection) {
+            if (isValidClipIndex(pair.first, pair.second)) {
+                trackIndex = pair.first;
+                clipIndex = pair.second;
+                break;
+            }
+        }
+        if (trackIndex < 0)
+            return cache;
+    }
+    const drift::Clip &clip = m_project.tracks().at(trackIndex).clips.at(clipIndex);
+    const drift::Clip *videoHost = effectHostClip(trackIndex, clipIndex, drift::AdjustmentKind::VideoEffects);
+    const drift::Clip *audioHost = effectHostClip(trackIndex, clipIndex, drift::AdjustmentKind::AudioEffects);
+    const QList<drift::Effect> &effects = (videoHost ? *videoHost : clip).effects;
+    for (int i = 0; i < effects.size(); ++i)
+        cache.effects.append(effectToView(effects.at(i), i, clip.timelineStart));
+    const QList<drift::Effect> &audioEffects = (audioHost ? *audioHost : clip).audioEffects;
+    for (int i = 0; i < audioEffects.size(); ++i)
+        cache.audioEffects.append(audioEffectToView(audioEffects.at(i), i, clip.timelineStart));
+    return cache;
 }
 
-QVariantList AppController::selectedClipAudioEffects() const
+QList<EffectView> AppController::selectedClipEffects() const
 {
-    const QVariantMap clip = selectedClipData();
-    return clip.value(QStringLiteral("audioEffects")).toList();
+    return selectedClipEffectsCache().effects;
+}
+
+QList<EffectView> AppController::selectedClipAudioEffects() const
+{
+    return selectedClipEffectsCache().audioEffects;
 }
 
 QVariantList AppController::selection() const

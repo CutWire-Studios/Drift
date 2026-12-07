@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QList>
 #include <QString>
 #include <QtCore/qobjectdefs.h>
 
@@ -38,6 +39,16 @@ public:
     double fnAmp = 1.0;
     double fnPeriod = 0.3;
     bool operator==(const KeyframePointView &) const = default;
+};
+
+// A property's whole track as the inspectors read it: `points`, in time order.
+struct KeyframeTrackView
+{
+    Q_GADGET
+    Q_PROPERTY(QList<drift::KeyframePointView> points MEMBER points FINAL)
+public:
+    QList<KeyframePointView> points;
+    bool operator==(const KeyframeTrackView &) const = default;
 };
 
 } // namespace drift

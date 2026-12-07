@@ -7219,28 +7219,26 @@ void EditorStateTest::behindSubjectTargetsAChosenClip()
     state.selectClip(0, 0);
     state.setPlayheadSeconds(1.0);
 
-    const QVariantList candidates = state.effectClipCandidates(0, 0);
+    const QList<EffectClipTarget> candidates = state.effectClipCandidates(0, 0);
     QCOMPARE(candidates.size(), 2);
-    QCOMPARE(candidates.at(0).toMap().value(QStringLiteral("id")).toString(), QStringLiteral("near"));
-    QCOMPARE(candidates.at(1).toMap().value(QStringLiteral("name")).toString(), QStringLiteral("Interview"));
-    QVERIFY(candidates.at(1).toMap().value(QStringLiteral("hasDepth")).toBool());
+    QCOMPARE(candidates.at(0).id, QStringLiteral("near"));
+    QCOMPARE(candidates.at(1).name, QStringLiteral("Interview"));
+    QVERIFY(candidates.at(1).hasDepth);
 
     // Automatic is the nearest clip beneath, depth or not — the same one the renderer uses.
-    QVariantMap target = state.effectClipTarget(0, 0, 0, QStringLiteral("target"));
-    QCOMPARE(target.value(QStringLiteral("id")).toString(), QStringLiteral("near"));
-    QVERIFY(!target.value(QStringLiteral("explicit")).toBool());
-    QVERIFY(!target.value(QStringLiteral("hasDepth")).toBool());
+    EffectClipTarget target = state.effectClipTarget(0, 0, 0, QStringLiteral("target"));
+    QCOMPARE(target.id, QStringLiteral("near"));
+    QVERIFY(!target.isExplicit);
+    QVERIFY(!target.hasDepth);
 
     QVERIFY(state.setEffectClipParam(0, 0, 0, QStringLiteral("target"), QStringLiteral("far")));
     target = state.effectClipTarget(0, 0, 0, QStringLiteral("target"));
-    QCOMPARE(target.value(QStringLiteral("id")).toString(), QStringLiteral("far"));
-    QVERIFY(target.value(QStringLiteral("explicit")).toBool());
-    QVERIFY(target.value(QStringLiteral("hasDepth")).toBool());
+    QCOMPARE(target.id, QStringLiteral("far"));
+    QVERIFY(target.isExplicit);
+    QVERIFY(target.hasDepth);
     // Adding the effect gave the title an adjustment lane, so indices are checked by what they
     // point at: they are what the inspector hands to depth.estimate.
-    QCOMPARE(project.tracks().at(target.value(QStringLiteral("track")).toInt())
-                 .clips.at(target.value(QStringLiteral("clip")).toInt()).id,
-             QStringLiteral("far"));
+    QCOMPARE(project.tracks().at(target.track).clips.at(target.clip).id, QStringLiteral("far"));
 
     // Only clip params take a clip id.
     QVERIFY(!state.setEffectClipParam(0, 0, 0, QStringLiteral("depth"), QStringLiteral("far")));
@@ -12571,7 +12569,7 @@ void EditorStateTest::effectStackCopyPasteAppendsAndRescales()
 }
 
 // Chroma key's backdrop is picked with a swatch in the Effects card. The swatch shows only for
-// params effectToMap flags as a hue, and it writes degrees through the same fx.<n>.<key> path as
+// params effectToView flags as a hue, and it writes degrees through the same fx.<n>.<key> path as
 // the slider — so the flag has to land on u_keyHue and nowhere else.
 void EditorStateTest::chromaKeyHueIsFlaggedForTheColourSwatch()
 {
@@ -12581,15 +12579,12 @@ void EditorStateTest::chromaKeyHueIsFlaggedForTheColourSwatch()
 
     state.selectClip(0, 0);
     state.addEffect(0, 0, QStringLiteral("key.chroma"));
-    const QVariantList effects = state.selectedClipEffects();
+    const QList<EffectView> effects = state.selectedClipEffects();
     QCOMPARE(effects.size(), 1);
-    const QVariantList params = effects.first().toMap().value(QStringLiteral("params")).toList();
+    const QList<EffectParamRow> params = effects.first().params;
     QVERIFY(!params.isEmpty());
-    for (const QVariant &value : params) {
-        const QVariantMap param = value.toMap();
-        const bool isKeyHue = param.value(QStringLiteral("key")).toString() == QStringLiteral("u_keyHue");
-        QCOMPARE(param.value(QStringLiteral("hue")).toBool(), isKeyHue);
-    }
+    for (const EffectParamRow &param : params)
+        QCOMPARE(param.hue, param.key == QStringLiteral("u_keyHue"));
 
     // Picking blue in the swatch lands as 240 degrees on the effect — as a plain value, not a key.
     // The swatch writes like the slider's drag; setClipKeyframe would force a key at the playhead
@@ -12627,9 +12622,9 @@ void EditorStateTest::chromaKeyHueIsFlaggedForTheColourSwatch()
 
     // Ordinary float params stay unflagged.
     state.addEffect(0, 0, QStringLiteral("adjust.contrast"));
-    const QVariantMap contrast = state.selectedClipEffects().last().toMap();
-    for (const QVariant &value : contrast.value(QStringLiteral("params")).toList())
-        QVERIFY(!value.toMap().value(QStringLiteral("hue")).toBool());
+    const EffectView contrast = state.selectedClipEffects().last();
+    for (const EffectParamRow &param : contrast.params)
+        QVERIFY(!param.hue);
 }
 
 // The executable form of "appending never shifts an existing effect index": keyframe-graph
@@ -12703,16 +12698,14 @@ void EditorStateTest::audioEffectParamsKeyframeThroughTheGenericApi()
     QVERIFY2(mid > 0.5 && mid < 4.0, qPrintable(QString::number(mid)));
     QVERIFY(state.clipAnimatedProperties(track, 0).contains(prop));
 
-    const QVariantMap first = state.selectedClipAudioEffects().value(0).toMap();
-    const QVariantList params = first.value(QStringLiteral("params")).toList();
+    const EffectView first = state.selectedClipAudioEffects().value(0);
     bool found = false;
-    for (const QVariant &p : params) {
-        const QVariantMap param = p.toMap();
-        if (param.value(QStringLiteral("key")).toString() != QLatin1String("rate"))
+    for (const EffectParamRow &param : first.params) {
+        if (param.key != QLatin1String("rate"))
             continue;
         found = true;
-        QCOMPARE(param.value(QStringLiteral("prop")).toString(), prop);
-        QCOMPARE(param.value(QStringLiteral("keyframes")).toMap().value(QStringLiteral("points")).toList().size(), 2);
+        QCOMPARE(param.prop, prop);
+        QCOMPARE(param.keyframes.points.size(), 2);
     }
     QVERIFY(found);
 }

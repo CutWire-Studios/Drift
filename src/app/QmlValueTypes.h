@@ -21,6 +21,7 @@
 #include "app/qmldata/EasingViews.h"
 #include "app/editor/GuideViews.h"
 #include "app/editor/EffectCatalogViews.h"
+#include "app/editor/EffectViews.h"
 #include "app/editor/TextCatalogViews.h"
 #include "app/editor/CatalogViews.h"
 #include "app/editor/GraphicClipViews.h"
@@ -385,6 +386,13 @@ struct KeyframePointViewQml
     QML_FOREIGN(drift::KeyframePointView)
     QML_VALUE_TYPE(keyframePointView)
     QML_STRUCTURED_VALUE
+};
+
+struct KeyframeTrackViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::KeyframeTrackView)
+    QML_VALUE_TYPE(keyframeTrackView)
 };
 
 struct KeyframePropDefQml
@@ -2061,4 +2069,27 @@ struct SubtitleCueHitQml
     Q_GADGET
     QML_FOREIGN(drift::SubtitleCueHit)
     QML_VALUE_TYPE(subtitleCueHit)
+};
+
+struct EffectParamRowQml
+{
+    Q_GADGET
+    QML_FOREIGN(EffectParamRow)
+    QML_VALUE_TYPE(effectParamRow)
+    QML_STRUCTURED_VALUE
+};
+
+struct EffectViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(EffectView)
+    QML_VALUE_TYPE(effectView)
+};
+
+struct EffectClipTargetQml
+{
+    Q_GADGET
+    QML_FOREIGN(EffectClipTarget)
+    QML_VALUE_TYPE(effectClipTarget)
+    QML_STRUCTURED_VALUE
 };

@@ -1344,6 +1344,11 @@ QList<drift::KeyframePointView> keyframeListToPoints(const drift::KeyframeTrack<
     return out;
 }
 
+drift::KeyframeTrackView keyframeTrackToView(const drift::KeyframeTrack<double> &track, drift::TimeUs timelineStart)
+{
+    return {keyframeListToPoints(track, timelineStart)};
+}
+
 QVariantMap keyframeTrackToMap(const drift::KeyframeTrack<double> &track, drift::TimeUs timelineStart)
 {
     // `interpolation` is per-key now and travels inside each point; the map keeps its shape so

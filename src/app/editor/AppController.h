@@ -7,6 +7,7 @@
 #include "engine/media/thumbnails/FilmstripTileCache.h"
 #include "engine/media/waveforms/WaveformBlockCache.h"
 #include "app/editor/EffectCatalogViews.h"
+#include "app/editor/EffectViews.h"
 #include "app/editor/TextCatalogViews.h"
 #include "app/editor/CatalogViews.h"
 #include "app/editor/GraphicClipViews.h"
@@ -505,8 +506,8 @@ class AppController : public QObject
     Q_PROPERTY(int selectionCount READ selectionCount NOTIFY selectionChanged FINAL)
     Q_PROPERTY(QVariantMap selectedClipData READ selectedClipData NOTIFY selectedClipDataChanged FINAL)
     Q_PROPERTY(double selectedClipRotationAtPlayhead READ selectedClipRotationAtPlayhead NOTIFY selectedClipRotationAtPlayheadChanged FINAL)
-    Q_PROPERTY(QVariantList selectedClipEffects READ selectedClipEffects NOTIFY selectedClipDataChanged FINAL)
-    Q_PROPERTY(QVariantList selectedClipAudioEffects READ selectedClipAudioEffects NOTIFY selectedClipDataChanged FINAL)
+    Q_PROPERTY(QList<EffectView> selectedClipEffects READ selectedClipEffects NOTIFY selectedClipDataChanged FINAL)
+    Q_PROPERTY(QList<EffectView> selectedClipAudioEffects READ selectedClipAudioEffects NOTIFY selectedClipDataChanged FINAL)
     Q_PROPERTY(QVariantMap selectedTransitionData READ selectedTransitionData NOTIFY selectedTransitionDataChanged FINAL)
     Q_PROPERTY(int selectedTransitionTrack READ selectedTransitionTrack NOTIFY selectedTransitionDataChanged FINAL)
     Q_PROPERTY(int selectedTransitionLeftClip READ selectedTransitionLeftClip NOTIFY selectedTransitionDataChanged FINAL)
@@ -719,8 +720,8 @@ public:
                               int rotationCorrection) const;
     QVariantMap selectedClipData() const;
     double selectedClipRotationAtPlayhead() const;
-    QVariantList selectedClipEffects() const;
-    QVariantList selectedClipAudioEffects() const;
+    QList<EffectView> selectedClipEffects() const;
+    QList<EffectView> selectedClipAudioEffects() const;
     QVariantMap selectedTransitionData() const;
     int selectedTransitionTrack() const { return m_selectedTransitionTrack; }
     int selectedTransitionLeftClip() const { return m_selectedTransitionLeftClip; }
@@ -1953,13 +1954,13 @@ public:
     Q_INVOKABLE bool setEffectClipParam(int trackIndex, int clipIndex, int effectIndex,
                                         const QString &key, const QString &clipId);
     // What a clip param can point at: every video or image clip on a visible track beneath the
-    // clip that overlaps it in time, nearest track first. [{id, name, track, clip, hasDepth}]
-    Q_INVOKABLE QVariantList effectClipCandidates(int trackIndex, int clipIndex) const;
+    // clip that overlaps it in time, nearest track first.
+    Q_INVOKABLE QList<EffectClipTarget> effectClipCandidates(int trackIndex, int clipIndex) const;
     // The clip a clip param resolves to right now — the chosen one, or with none chosen the
     // nearest video or image clip beneath at the playhead, which is what the renderer uses.
-    // {explicit, id, name, track, clip, hasDepth}; empty when there is none.
-    Q_INVOKABLE QVariantMap effectClipTarget(int trackIndex, int clipIndex, int effectIndex,
-                                             const QString &key) const;
+    // Empty (no id) when there is none.
+    Q_INVOKABLE EffectClipTarget effectClipTarget(int trackIndex, int clipIndex, int effectIndex,
+                                                  const QString &key) const;
     // The Face Props effect's picker. [{id, name, thumbnailPath, description, license, modelPath,
     // removable}]; removable is true for props the user imported.
     Q_INVOKABLE QList<FacePropItem> facePropLibrary() const;
@@ -2955,6 +2956,19 @@ protected:
         QVariantMap data;
     };
     mutable SelectedClipDataCache m_selectedClipDataCache;
+    // The selected clip's effect stacks. Kept apart from the clip data because nothing in them
+    // depends on the playhead, so playback does not rebuild them every frame.
+    struct SelectedClipEffectsCache {
+        bool valid = false;
+        quint32 tracksRevision = 0;
+        int selectionRevision = 0;
+        int track = -1;
+        int clip = -1;
+        QList<EffectView> effects;
+        QList<EffectView> audioEffects;
+    };
+    mutable SelectedClipEffectsCache m_selectedClipEffectsCache;
+    const SelectedClipEffectsCache &selectedClipEffectsCache() const;
     mutable QString m_capturedPrimaryClipId;
     QStringList m_undoSelectionIds;
     QString m_undoPrimaryId;

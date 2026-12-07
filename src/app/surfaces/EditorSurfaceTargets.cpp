@@ -250,10 +250,10 @@ QString EditorSurfaceTargets::idForProperty(const QString &key, double min, doub
     if (parts.size() < 3)
         return {};
     const int index = parts.at(1).toInt();
-    const QVariantList effects = m_app->selectedClipEffects();
+    const QList<EffectView> effects = m_app->selectedClipEffects();
     if (index < 0 || index >= effects.size())
         return {};
-    const QString catalogId = effects.at(index).toMap().value(QStringLiteral("catalogId")).toString();
+    const QString catalogId = effects.at(index).catalogId;
     if (catalogId.isEmpty())
         return {};
     return QStringLiteral("effect:") + catalogId + QLatin1Char(':') + parts.mid(2).join(QLatin1Char('.'))
@@ -267,9 +267,9 @@ bool EditorSurfaceTargets::selectionValid() const
 
 bool EditorSurfaceTargets::resolveEffectKey(const QString &catalogId, const QString &param, QString *propKey) const
 {
-    const QVariantList effects = m_app->selectedClipEffects();
+    const QList<EffectView> effects = m_app->selectedClipEffects();
     for (int i = 0; i < effects.size(); ++i) {
-        if (effects.at(i).toMap().value(QStringLiteral("catalogId")).toString() == catalogId) {
+        if (effects.at(i).catalogId == catalogId) {
             *propKey = QStringLiteral("fx.%1.%2").arg(i).arg(param);
             return true;
         }
@@ -555,12 +555,12 @@ double EditorSurfaceTargets::current(const QString &id) const
                                           m_app->playheadSeconds(), kNan);
     if (key.startsWith(QLatin1String("fx.")) && std::isnan(value)) {
         const QStringList kp = key.split(QLatin1Char('.'));
-        const QVariantList effects = m_app->selectedClipEffects();
+        const QList<EffectView> effects = m_app->selectedClipEffects();
         const int index = kp.at(1).toInt();
         if (index >= 0 && index < effects.size()) {
-            for (const QVariant &pv : effects.at(index).toMap().value(QStringLiteral("params")).toList()) {
-                if (pv.toMap().value(QStringLiteral("key")).toString() == kp.mid(2).join(QLatin1Char('.')))
-                    value = pv.toMap().value(QStringLiteral("value")).toDouble();
+            for (const EffectParamRow &param : effects.at(index).params) {
+                if (param.key == kp.mid(2).join(QLatin1Char('.')))
+                    value = param.value.toDouble();
             }
         }
     }

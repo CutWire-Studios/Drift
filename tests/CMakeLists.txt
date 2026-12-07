@@ -372,6 +372,7 @@ qt_add_executable(tst_mcp
     ../src/app/editor/AppController.cpp
     ../src/app/editor/GuideViews.h
     ../src/app/editor/EffectCatalogViews.h
+    ../src/app/editor/EffectViews.h
     ../src/app/mcp/GadgetJson.cpp
     ../src/app/surfaces/EditorSurfaceTargets.cpp
     ../src/app/editor/appcontroller/AppControllerClipModel.cpp

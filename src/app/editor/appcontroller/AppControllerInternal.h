@@ -3,6 +3,7 @@
 #include "core/base/Expected.h"
 #include "app/editor/AppController.h"
 #include "app/editor/AppControllerDetail.h"
+#include "app/editor/EffectViews.h"
 #include "app/bin/AssetLibrary.h"
 #include "core/text/animation/TextAnimationPreset.h"
 #include "core/project/sources/GeneratorKinds.h"
@@ -237,6 +238,18 @@ bool writeClipPropValue(drift::Clip &clip, const QString &prop, drift::TimeUs re
 QList<drift::KeyframePointView> keyframeListToPoints(const drift::KeyframeTrack<double> &track, drift::TimeUs timelineStart);
 
 QVariantMap keyframeTrackToMap(const drift::KeyframeTrack<double> &track, drift::TimeUs timelineStart);
+drift::KeyframeTrackView keyframeTrackToView(const drift::KeyframeTrack<double> &track, drift::TimeUs timelineStart);
+
+// A clip's effect stack as EffectView rows (app/editor/EffectViews.h), and their MCP form: the
+// serializer output minus the keys a row's type or an effect's kind never carried.
+EffectParamRow paramSpecToRow(const drift::EffectParamSpec &paramDef, const QMap<QString, QVariant> &parameters,
+                              const QMap<QString, drift::KeyframeTrack<double>> &keyframes,
+                              const QString &propPrefix, drift::TimeUs timelineStart);
+QVariant effectParamRowToVariant(const EffectParamRow &row);
+EffectView effectToView(const drift::Effect &effect, int effectIndex, drift::TimeUs timelineStart);
+QVariant effectViewToVariant(const EffectView &view);
+EffectView audioEffectToView(const drift::Effect &effect, int effectIndex, drift::TimeUs timelineStart);
+QVariant audioEffectViewToVariant(const EffectView &view);
 
 
 void fitClipLayoutToCanvas(drift::Clip &clip, int mediaW, int mediaH, int canvasW, int canvasH);
