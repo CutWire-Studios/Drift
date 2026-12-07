@@ -176,12 +176,11 @@ QVariantMap AppController::saveClipsAsTitleTemplate(const QStringList &clipIds, 
                        {QStringLiteral("elements"), tpl->elements.size()}};
 }
 
-QVariantMap AppController::saveSelectionAsTitleTemplate(const QString &label)
+void AppController::saveSelectionAsTitleTemplate(const QString &label)
 {
     const QVariantMap result = saveClipsAsTitleTemplate({}, label, QString());
     if (result.contains(QStringLiteral("error")))
         setLastMessage(result.value(QStringLiteral("message")).toString(), QStringLiteral("warning"));
-    return result;
 }
 
 int AppController::titleTemplateSelectionCount() const

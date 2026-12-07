@@ -1541,7 +1541,7 @@ public:
     // The reverse: the text and shape clips among clipIds (empty: the selection) become a template
     // file in the user folder. Returns {id, label, elements} or {error, message}.
     QVariantMap saveClipsAsTitleTemplate(const QStringList &clipIds, const QString &label, const QString &category);
-    Q_INVOKABLE QVariantMap saveSelectionAsTitleTemplate(const QString &label);
+    Q_INVOKABLE void saveSelectionAsTitleTemplate(const QString &label);
     // Selected text and shape clips, i.e. whether "Save as template" has anything to save.
     Q_INVOKABLE int titleTemplateSelectionCount() const;
     Q_INVOKABLE bool deleteUserTitleTemplate(const QString &templateId);
