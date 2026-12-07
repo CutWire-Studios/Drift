@@ -4,6 +4,7 @@
 
 #include <QHash>
 #include <QColor>
+#include <QList>
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -332,13 +333,13 @@ class ThemeSemanticKeyframe : public QObject
     Q_OBJECT
     QML_ANONYMOUS
     Q_PROPERTY(ThemeSemanticKeyframeCurves *curves READ curves CONSTANT FINAL)
-    Q_PROPERTY(QVariantList ramp READ ramp NOTIFY changed FINAL)
+    Q_PROPERTY(QList<QColor> ramp READ ramp NOTIFY changed FINAL)
 
 public:
     explicit ThemeSemanticKeyframe(QObject *parent);
 
     ThemeSemanticKeyframeCurves *curves() const { return m_curves; }
-    QVariantList ramp() const { return m_ramp; }
+    QList<QColor> ramp() const { return m_ramp; }
 
     // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
     Q_INVOKABLE QStringList keys() const;
@@ -349,7 +350,7 @@ signals:
 
 private:
     ThemeSemanticKeyframeCurves *m_curves = nullptr;
-    QVariantList m_ramp;
+    QList<QColor> m_ramp;
 };
 
 class ThemeSemanticPanelScrollbar : public QObject
@@ -634,7 +635,7 @@ class ThemeSemantic : public QObject
     Q_PROPERTY(QColor accentOnPanel READ accentOnPanel NOTIFY changed FINAL)
     Q_PROPERTY(ThemeSemanticAndroidShell *androidShell READ androidShell CONSTANT FINAL)
     Q_PROPERTY(QColor border READ border NOTIFY changed FINAL)
-    Q_PROPERTY(QVariantList category READ category NOTIFY changed FINAL)
+    Q_PROPERTY(QList<QColor> category READ category NOTIFY changed FINAL)
     Q_PROPERTY(ThemeSemanticClip *clip READ clip CONSTANT FINAL)
     Q_PROPERTY(QColor constructive READ constructive NOTIFY changed FINAL)
     Q_PROPERTY(QColor destructive READ destructive NOTIFY changed FINAL)
@@ -668,7 +669,7 @@ public:
     QColor accentOnPanel() const { return m_accentOnPanel; }
     ThemeSemanticAndroidShell *androidShell() const { return m_androidShell; }
     QColor border() const { return m_border; }
-    QVariantList category() const { return m_category; }
+    QList<QColor> category() const { return m_category; }
     ThemeSemanticClip *clip() const { return m_clip; }
     QColor constructive() const { return m_constructive; }
     QColor destructive() const { return m_destructive; }
@@ -708,7 +709,7 @@ private:
     QColor m_accentOnPanel;
     ThemeSemanticAndroidShell *m_androidShell = nullptr;
     QColor m_border;
-    QVariantList m_category;
+    QList<QColor> m_category;
     ThemeSemanticClip *m_clip = nullptr;
     QColor m_constructive;
     QColor m_destructive;

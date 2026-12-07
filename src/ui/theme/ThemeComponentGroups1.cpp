@@ -19,6 +19,13 @@ bool store(T &slot, const T &value)
 [[maybe_unused]] bool assign(bool &slot, const QVariant &value) { return store(slot, value.toBool()); }
 [[maybe_unused]] bool assign(QString &slot, const QVariant &value) { return store(slot, value.toString()); }
 [[maybe_unused]] bool assign(QVariantList &slot, const QVariant &value) { return store(slot, value.toList()); }
+[[maybe_unused]] bool assign(QList<QColor> &slot, const QVariant &value)
+{
+    QList<QColor> colors;
+    for (const QVariant &item : value.toList())
+        colors.append(item.value<QColor>());
+    return store(slot, colors);
+}
 
 } // namespace
 

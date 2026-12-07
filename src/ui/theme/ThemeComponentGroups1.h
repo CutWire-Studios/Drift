@@ -3,6 +3,7 @@
 #pragma once
 
 #include <QColor>
+#include <QList>
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -1845,12 +1846,12 @@ class ThemeGroupTimelineBookmarkContextMenu : public QObject
 {
     Q_OBJECT
     QML_ANONYMOUS
-    Q_PROPERTY(QVariantList swatches READ swatches NOTIFY changed FINAL)
+    Q_PROPERTY(QList<QColor> swatches READ swatches NOTIFY changed FINAL)
 
 public:
     explicit ThemeGroupTimelineBookmarkContextMenu(QObject *parent);
 
-    QVariantList swatches() const { return m_swatches; }
+    QList<QColor> swatches() const { return m_swatches; }
 
     // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
     Q_INVOKABLE QStringList keys() const;
@@ -1860,7 +1861,7 @@ signals:
     void changed();
 
 private:
-    QVariantList m_swatches;
+    QList<QColor> m_swatches;
 };
 
 class ThemeGroupTimelineNewTrackGhostLane : public QObject

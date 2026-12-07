@@ -38,7 +38,7 @@ ThemedContextMenu {
             spacing: Theme.spacingXs
 
             Repeater {
-                model: [""].concat(Array.from(Theme.c.timelineBookmarkContextMenu.swatches, c => Qt.color(c).toString()))
+                model: [""].concat(Array.from(Theme.c.timelineBookmarkContextMenu.swatches, c => c.toString()))
 
                 delegate: Rectangle {
                     id: swatch

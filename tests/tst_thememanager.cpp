@@ -539,6 +539,15 @@ void compareTypedGroup(const QObject *typed, const QQmlPropertyMap *map, const Q
         if (!expected.isValid() || untyped.contains(where))
             continue;
         const QVariant actual = typed->property(key.toLatin1().constData());
+        // A colour token whose key is a C++ keyword has no property, only colorFor().
+        if (!actual.isValid() && typed->metaObject()->indexOfMethod("colorFor(QString,QColor)") >= 0) {
+            QColor color;
+            QVERIFY(QMetaObject::invokeMethod(const_cast<QObject *>(typed), "colorFor", Q_RETURN_ARG(QColor, color),
+                                              Q_ARG(QString, key), Q_ARG(QColor, QColor())));
+            QVERIFY2(color.isValid(), qPrintable(where + QStringLiteral(" has no typed property")));
+            QCOMPARE(color, expected.value<QColor>());
+            continue;
+        }
         QVERIFY2(actual.isValid(), qPrintable(where + QStringLiteral(" has no typed property")));
         if (auto *childMap = qobject_cast<QQmlPropertyMap *>(expected.value<QObject *>())) {
             const QObject *childTyped = actual.value<QObject *>();
@@ -548,12 +557,18 @@ void compareTypedGroup(const QObject *typed, const QQmlPropertyMap *map, const Q
                 return;
             continue;
         }
-        if (actual.typeId() == QMetaType::QColor)
+        if (actual.typeId() == QMetaType::QColor) {
             QCOMPARE(actual.value<QColor>(), expected.value<QColor>());
-        else if (actual.typeId() == QMetaType::QReal)
+        } else if (actual.metaType() == QMetaType::fromType<QList<QColor>>()) {
+            QList<QColor> colors;
+            for (const QVariant &item : expected.toList())
+                colors.append(item.value<QColor>());
+            QCOMPARE(actual.value<QList<QColor>>(), colors);
+        } else if (actual.typeId() == QMetaType::QReal) {
             QCOMPARE(actual.toReal(), expected.toReal());
-        else
+        } else {
             QCOMPARE(actual, expected);
+        }
     }
 }
 } // namespace

@@ -3,6 +3,7 @@
 #pragma once
 
 #include <QColor>
+#include <QList>
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -533,16 +534,16 @@ class ThemeGroupColorGradeTracks : public QObject
 {
     Q_OBJECT
     QML_ANONYMOUS
-    Q_PROPERTY(QVariantList luma READ luma NOTIFY changed FINAL)
-    Q_PROPERTY(QVariantList temperature READ temperature NOTIFY changed FINAL)
-    Q_PROPERTY(QVariantList tint READ tint NOTIFY changed FINAL)
+    Q_PROPERTY(QList<QColor> luma READ luma NOTIFY changed FINAL)
+    Q_PROPERTY(QList<QColor> temperature READ temperature NOTIFY changed FINAL)
+    Q_PROPERTY(QList<QColor> tint READ tint NOTIFY changed FINAL)
 
 public:
     explicit ThemeGroupColorGradeTracks(QObject *parent);
 
-    QVariantList luma() const { return m_luma; }
-    QVariantList temperature() const { return m_temperature; }
-    QVariantList tint() const { return m_tint; }
+    QList<QColor> luma() const { return m_luma; }
+    QList<QColor> temperature() const { return m_temperature; }
+    QList<QColor> tint() const { return m_tint; }
 
     // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
     Q_INVOKABLE QStringList keys() const;
@@ -552,9 +553,9 @@ signals:
     void changed();
 
 private:
-    QVariantList m_luma;
-    QVariantList m_temperature;
-    QVariantList m_tint;
+    QList<QColor> m_luma;
+    QList<QColor> m_temperature;
+    QList<QColor> m_tint;
 };
 
 class ThemeGroupColorPanel : public QObject
@@ -1509,6 +1510,65 @@ private:
     QColor m_border;
     qreal m_borderWidth = 0;
     qreal m_radius = 0;
+};
+
+class ThemeGroupPortItem : public QObject
+{
+    Q_OBJECT
+    QML_ANONYMOUS
+    Q_PROPERTY(QColor audio READ audio NOTIFY changed FINAL)
+    Q_PROPERTY(qreal borderWidth READ borderWidth NOTIFY changed FINAL)
+    Q_PROPERTY(QColor color READ color NOTIFY changed FINAL)
+    Q_PROPERTY(QColor fill READ fill NOTIFY changed FINAL)
+    Q_PROPERTY(QColor image READ image NOTIFY changed FINAL)
+    Q_PROPERTY(QColor mod READ mod NOTIFY changed FINAL)
+    Q_PROPERTY(QColor other READ other NOTIFY changed FINAL)
+    Q_PROPERTY(qreal ringBorderWidth READ ringBorderWidth NOTIFY changed FINAL)
+    Q_PROPERTY(QColor vec2 READ vec2 NOTIFY changed FINAL)
+    Q_PROPERTY(QColor vec3 READ vec3 NOTIFY changed FINAL)
+    Q_PROPERTY(QColor vec4 READ vec4 NOTIFY changed FINAL)
+
+public:
+    explicit ThemeGroupPortItem(QObject *parent);
+
+    QColor audio() const { return m_audio; }
+    qreal borderWidth() const { return m_borderWidth; }
+    QColor color() const { return m_color; }
+    QColor fill() const { return m_fill; }
+    QColor image() const { return m_image; }
+    QColor mod() const { return m_mod; }
+    QColor other() const { return m_other; }
+    qreal ringBorderWidth() const { return m_ringBorderWidth; }
+    QColor vec2() const { return m_vec2; }
+    QColor vec3() const { return m_vec3; }
+    QColor vec4() const { return m_vec4; }
+
+    // Any colour token of the group by key, including keys that are C++ keywords and so
+    // have no property. Reading the fallback re-runs a binding when the theme changes.
+    Q_INVOKABLE QColor colorFor(const QString &key, const QColor &fallback) const;
+
+    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.
+    Q_INVOKABLE QStringList keys() const;
+    void load(const QVariantMap &group);
+
+signals:
+    void changed();
+
+private:
+    QColor m_audio;
+    qreal m_borderWidth = 0;
+    QColor m_color;
+    QColor m_fill;
+    QColor m_image;
+    QColor m_mod;
+    QColor m_other;
+    qreal m_ringBorderWidth = 0;
+    QColor m_vec2;
+    QColor m_vec3;
+    QColor m_vec4;
+    QColor m_bool;
+    QColor m_float;
+    QColor m_int;
 };
 
 class ThemeGroupPropertiesSuggestionStrip : public QObject
