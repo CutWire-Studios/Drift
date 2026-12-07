@@ -328,16 +328,7 @@ double AppController::audioRecordSeconds() const
 
 QList<drift::MicrophoneDevice> AppController::availableMicrophones() const
 {
-    QList<drift::MicrophoneDevice> out;
-    for (const QVariant &v : m_audioRecorder.availableDevices()) {
-        const QVariantMap map = v.toMap();
-        drift::MicrophoneDevice item;
-        item.id = map.value(QStringLiteral("id")).toString();
-        item.name = map.value(QStringLiteral("name")).toString();
-        item.isDefault = map.value(QStringLiteral("isDefault")).toBool();
-        out.append(item);
-    }
-    return out;
+    return m_audioRecorder.availableDevices();
 }
 
 QString AppController::currentMicrophoneName() const

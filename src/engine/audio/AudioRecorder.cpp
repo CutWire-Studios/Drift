@@ -300,18 +300,14 @@ AudioRecorder::~AudioRecorder()
     m_thread->wait();
 }
 
-QVariantList AudioRecorder::availableDevices() const
+QList<MicrophoneDevice> AudioRecorder::availableDevices() const
 {
-    QVariantList list;
+    QList<MicrophoneDevice> list;
     const QList<QAudioDevice> inputs = QMediaDevices::audioInputs();
     const QAudioDevice def = QMediaDevices::defaultAudioInput();
 
     for (const QAudioDevice &device : inputs) {
-        QVariantMap map;
-        map.insert(QStringLiteral("id"), QString::fromUtf8(device.id()));
-        map.insert(QStringLiteral("name"), device.description());
-        map.insert(QStringLiteral("isDefault"), device.id() == def.id());
-        list.append(map);
+        list.append({QString::fromUtf8(device.id()), device.description(), device.id() == def.id()});
     }
     return list;
 }

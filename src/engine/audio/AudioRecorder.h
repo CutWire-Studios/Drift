@@ -7,10 +7,10 @@
 #include <functional>
 #include <QIODevice>
 #include <QMediaDevices>
+#include <QList>
 #include <QObject>
 #include <QString>
-#include <QVariantList>
-#include <QVariantMap>
+#include <QtCore/qobjectdefs.h>
 #include <memory>
 #include <vector>
 
@@ -20,6 +20,20 @@ class QThread;
 #include "core/base/Time.h"
 
 namespace drift {
+
+// A capture device for the microphone pickers.
+struct MicrophoneDevice
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString name MEMBER name FINAL)
+    Q_PROPERTY(bool isDefault MEMBER isDefault FINAL)
+public:
+    QString id;
+    QString name;
+    bool isDefault = false;
+    bool operator==(const MicrophoneDevice &) const = default;
+};
 
 class AudioRecorder : public QObject
 {
@@ -31,7 +45,7 @@ class AudioRecorder : public QObject
     Q_PROPERTY(float gain READ gain WRITE setGain NOTIFY gainChanged)
     Q_PROPERTY(double recordedSeconds READ recordedSeconds NOTIFY recordedSecondsChanged)
     Q_PROPERTY(int livePeakCount READ livePeakCount NOTIFY livePeaksChanged)
-    Q_PROPERTY(QVariantList availableDevices READ availableDevices NOTIFY availableDevicesChanged)
+    Q_PROPERTY(QList<drift::MicrophoneDevice> availableDevices READ availableDevices NOTIFY availableDevicesChanged FINAL)
     Q_PROPERTY(QString currentDeviceName READ currentDeviceName NOTIFY currentDeviceChanged)
 
 public:
@@ -47,7 +61,7 @@ public:
     double recordedSeconds() const { return m_recordedSeconds; }
     int livePeakCount() const { return static_cast<int>(m_livePeaks.size()); }
     Q_INVOKABLE QList<float> livePeakColumns(double first, double count, int columns) const;
-    QVariantList availableDevices() const;
+    QList<MicrophoneDevice> availableDevices() const;
     QString currentDeviceName() const;
 
     // Granted: returns true. Undetermined: asks the user, then runs onGranted or onDenied and returns false.

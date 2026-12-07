@@ -312,10 +312,9 @@ void VoiceLibrary::startRecording()
             }))
         return;
     const QString deviceName = m_app->m_audioRecorder.currentDeviceName();
-    for (const QVariant &d : m_app->m_audioRecorder.availableDevices()) {
-        const QVariantMap device = d.toMap();
-        if (device.value(QStringLiteral("name")).toString() == deviceName) {
-            m_recorder.selectDevice(device.value(QStringLiteral("id")).toString());
+    for (const drift::MicrophoneDevice &device : m_app->m_audioRecorder.availableDevices()) {
+        if (device.name == deviceName) {
+            m_recorder.selectDevice(device.id);
             break;
         }
     }
