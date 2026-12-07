@@ -56,7 +56,7 @@ class FarmCoordinator : public QObject
     Q_PROPERTY(QString address READ address NOTIFY runningChanged FINAL)
     Q_PROPERTY(QString token READ token NOTIFY tokenChanged FINAL)
     Q_PROPERTY(QString lastError READ lastError NOTIFY runningChanged FINAL)
-    Q_PROPERTY(QList<FarmWorkerView> workers READ workers NOTIFY workersChanged FINAL)
+    Q_PROPERTY(QList<drift::farm::FarmWorkerView> workers READ workers NOTIFY workersChanged FINAL)
 
 public:
     explicit FarmCoordinator(RenderQueue *queue, QObject *parent = nullptr);

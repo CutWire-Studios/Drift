@@ -51,7 +51,7 @@ class Gamepad : public QObject
     Q_PROPERTY(bool available READ available CONSTANT FINAL)
     Q_PROPERTY(bool connected READ connected NOTIFY devicesChanged FINAL)
     // {id, name, gyro, rumble} per attached controller.
-    Q_PROPERTY(QList<GamepadDevice> devices READ devices NOTIFY devicesChanged FINAL)
+    Q_PROPERTY(QList<drift::GamepadDevice> devices READ devices NOTIFY devicesChanged FINAL)
     Q_PROPERTY(bool hasGyro READ hasGyro NOTIFY devicesChanged FINAL)
     Q_PROPERTY(bool hasRumble READ hasRumble NOTIFY devicesChanged FINAL)
     // The shortcut capture field is listening: presses must not also run the actions they are bound to.
