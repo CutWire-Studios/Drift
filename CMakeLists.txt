@@ -1373,6 +1373,7 @@ endif()
 add_library(driftsurfaces STATIC
     src/app/surfaces/ControlSurfaceManager.h
     src/app/surfaces/SurfaceGadgets.h
+    src/app/qmldata/KeyValueEntry.h
     src/app/surfaces/ControlSurfaceManager.cpp
     src/app/surfaces/FaderScale.h
     src/app/surfaces/SurfaceTargets.h
@@ -1483,7 +1484,6 @@ qt_add_executable(drift
     src/app/jobs/vision/SegmentationPlan.h
     src/app/mcp/McpDetail.h
     src/app/editor/AppControllerDetail.h
-    src/app/editor/MaskView.h
     src/app/editor/EditorState.h
     src/app/editor/LayoutStore.h
     src/app/editor/LayoutStore.cpp
@@ -1809,9 +1809,9 @@ target_sources(driftapp PRIVATE
     src/app/mcp/tools/McpDispatcher.h
     src/app/mcp/tools/McpDispatcher.cpp
     src/app/mcp/tools/McpDispatcherExtended.cpp
+    src/app/editor/MaskView.h
     src/app/mcp/GadgetJson.h
     src/app/mcp/GadgetJson.cpp
-    src/app/qmldata/KeyValueEntry.h
     src/app/qmldata/EasingViews.h
     src/app/qmldata/KeyframePropDef.h
     src/app/editor/CatalogViews.h

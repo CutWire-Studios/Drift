@@ -495,7 +495,6 @@ qt_add_executable(tst_mcp
     ../src/app/online/marketplace/MarketplaceManifest.cpp
     ../src/app/online/marketplace/CommunityInstaller.cpp
     ../src/app/online/marketplace/MarketItem.cpp
-    ../src/app/qmldata/KeyValueEntry.h
     ../src/app/online/marketplace/MarketInstallRouter.cpp
     ../src/app/online/assets/SfxLibrary.cpp
     ../src/app/online/downloads/DownloadCenter.cpp
@@ -507,6 +506,25 @@ qt_add_executable(tst_mcp
     ../src/app/mcp/transport/McpBridge.cpp
     ../src/app/mcp/transport/McpStdioServer.cpp
     ../src/app/editor/MaskView.h
+    ../src/ui/preview/PreviewBox.h
+    ../src/app/qmldata/EasingViews.h
+    ../src/app/mcp/ToolLogEntry.h
+    ../src/app/mcp/AudioResultViews.h
+    ../src/app/jobs/vision/TrackingValues.h
+    ../src/app/jobs/vision/SceneValues.h
+    ../src/app/jobs/render/BakeValues.h
+    ../src/app/jobs/audio/DuckValues.h
+    ../src/app/editor/sessions/KeyframeViews.h
+    ../src/app/editor/sessions/KeyframePointView.h
+    ../src/app/editor/WaveformChannelPeaks.h
+    ../src/app/editor/LoudnessOutcome.h
+    ../src/app/editor/ExportGadgets.h
+    ../src/app/editor/CameraState.h
+    ../src/app/editor/AudioDeviceGadgets.h
+    ../src/app/editor/AssetDropViews.h
+    ../src/app/bin/MediaBinHealth.h
+    ../src/app/bin/ImageSequenceView.h
+    ../src/app/bin/AssetView.h
     ../src/app/editor/CatalogViews.h
     ../src/app/editor/GraphicClipViews.h
     ../src/app/editor/ClipRefView.h
