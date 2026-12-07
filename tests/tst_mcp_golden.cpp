@@ -426,6 +426,7 @@ private slots:
     void cameraState();
     void exportPresets();
     void exportOptions();
+    void timelineOps();
 
 private:
     void expectGolden(const QString &name, const QJsonValue &value);
@@ -1357,6 +1358,41 @@ void McpGoldenTest::exportOptions()
     const QJsonObject reply = m_fixture->dispatcher.applyOne(QStringLiteral("list_export_options"), {});
     expectGolden(QStringLiteral("list_export_options_scales"), reply.value(QStringLiteral("scales")));
     expectGolden(QStringLiteral("list_export_options_fps"), reply.value(QStringLiteral("fps")));
+}
+
+// Ops whose replies read the transition, bookmark and multicam producers, on a fixture of their
+// own so their edits stay out of the goldens above. Multicam needs a second video clip on another
+// track, so one is added beside the image.
+void McpGoldenTest::timelineOps()
+{
+    GoldenFixture fixture;
+    const QString error = fixture.build();
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    drift::mcp::McpDispatcher &d = fixture.dispatcher;
+
+    expectGolden(QStringLiteral("update_bookmark"), d.applyOne(QStringLiteral("update_bookmark"), {{QStringLiteral("index"), 1}}));
+    expectGolden(QStringLiteral("add_transition_replace"),
+                 d.applyOne(QStringLiteral("add_transition"), {{QStringLiteral("clip"), fixture.clipId(QStringLiteral("video"))},
+                                                               {QStringLiteral("kind"), QStringLiteral("dip")},
+                                                               {QStringLiteral("duration"), 0.75}}));
+    expectGolden(QStringLiteral("add_transition_no_neighbour"),
+                 d.applyOne(QStringLiteral("add_transition"), {{QStringLiteral("clip"), fixture.clipId(QStringLiteral("audio"))}}));
+
+    drift::Clip angle;
+    angle.id = fixture.clipId(QStringLiteral("angle"));
+    angle.name = QStringLiteral("angle");
+    angle.type = drift::ClipType::Video;
+    angle.assetId = QStringLiteral("asset-video");
+    angle.path = QStringLiteral("/drift-golden/media/video.mp4");
+    angle.timelineStart = drift::secondsToUs(4.0);
+    angle.timelineDuration = drift::secondsToUs(5.0);
+    angle.srcOut = angle.timelineDuration;
+    fixture.state.project()->tracks()[5].clips.append(angle);
+    d.applyOne(QStringLiteral("select_clips"),
+               {{QStringLiteral("clips"), QJsonArray{fixture.clipId(QStringLiteral("video")), angle.id}}});
+    expectGolden(QStringLiteral("setup_multicam"), d.applyOne(QStringLiteral("setup_multicam"), {}));
+    expectGolden(QStringLiteral("multicam_state"),
+                 d.inspect({{QStringLiteral("detail"), true}}).value(QStringLiteral("multicam")));
 }
 
 int main(int argc, char **argv)
