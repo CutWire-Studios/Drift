@@ -1320,6 +1320,22 @@ struct AddonImageQml
     QML_STRUCTURED_VALUE
 };
 
+struct AddonUnlockQml
+{
+    Q_GADGET
+    QML_FOREIGN(AddonUnlock)
+    QML_VALUE_TYPE(addonUnlock)
+    QML_STRUCTURED_VALUE
+};
+
+struct AddonLinkQml
+{
+    Q_GADGET
+    QML_FOREIGN(AddonLink)
+    QML_VALUE_TYPE(addonLink)
+    QML_STRUCTURED_VALUE
+};
+
 struct AddonRowQml
 {
     Q_GADGET

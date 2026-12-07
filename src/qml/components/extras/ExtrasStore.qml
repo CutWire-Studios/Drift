@@ -117,7 +117,7 @@ Item {
 
     function matches(row, q) {
         const fields = [row.name, row.tagline, row.description]
-        for (const k of (row.keywords || []))
+        for (const k of row.keywords)
             fields.push(k)
         for (const id of (row.categories || [])) {
             const c = Addons.categories.find(x => x.id === id)

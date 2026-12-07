@@ -67,6 +67,28 @@ public:
     bool operator==(const AddonImage &) const = default;
 };
 
+struct AddonUnlock
+{
+    Q_GADGET
+    Q_PROPERTY(QString label MEMBER label FINAL)
+    Q_PROPERTY(QString location MEMBER location FINAL)
+public:
+    QString label;
+    QString location;
+    bool operator==(const AddonUnlock &) const = default;
+};
+
+struct AddonLink
+{
+    Q_GADGET
+    Q_PROPERTY(QString label MEMBER label FINAL)
+    Q_PROPERTY(QString url MEMBER url FINAL)
+public:
+    QString label;
+    QString url;
+    bool operator==(const AddonLink &) const = default;
+};
+
 // One row of AddonManager::catalog() and entry(): every key the store and the installed registry
 // give an addon. `fromFile` is C++ only (not a property): true for an addon installed from a file or
 // the custom folder rather than from the store index. MCP reports `custom` for those rows only.
@@ -96,16 +118,16 @@ struct AddonRow
     Q_PROPERTY(QStringList categories MEMBER categories FINAL)
     Q_PROPERTY(QString tagline MEMBER tagline FINAL)
     Q_PROPERTY(QString summary MEMBER summary FINAL)
-    Q_PROPERTY(QVariantList useCases MEMBER useCases FINAL)
-    Q_PROPERTY(QVariantList howTo MEMBER howTo FINAL)
-    Q_PROPERTY(QVariantList unlocks MEMBER unlocks FINAL)
+    Q_PROPERTY(QStringList useCases MEMBER useCases FINAL)
+    Q_PROPERTY(QStringList howTo MEMBER howTo FINAL)
+    Q_PROPERTY(QList<AddonUnlock> unlocks MEMBER unlocks FINAL)
     Q_PROPERTY(QList<AddonRequirement> requires MEMBER requirements FINAL)
     Q_PROPERTY(QList<AddonRecommendation> recommends MEMBER recommends FINAL)
     Q_PROPERTY(QList<AddonImage> images MEMBER images FINAL)
     Q_PROPERTY(QString icon MEMBER icon FINAL)
     Q_PROPERTY(QString accent MEMBER accent FINAL)
-    Q_PROPERTY(QVariantList keywords MEMBER keywords FINAL)
-    Q_PROPERTY(QVariantList links MEMBER links FINAL)
+    Q_PROPERTY(QStringList keywords MEMBER keywords FINAL)
+    Q_PROPERTY(QList<AddonLink> links MEMBER links FINAL)
     Q_PROPERTY(QString family MEMBER family FINAL)
     Q_PROPERTY(int order MEMBER order FINAL)
 public:
@@ -132,16 +154,16 @@ public:
     QStringList categories;
     QString tagline;
     QString summary;
-    QVariantList useCases;
-    QVariantList howTo;
-    QVariantList unlocks;
+    QStringList useCases;
+    QStringList howTo;
+    QList<AddonUnlock> unlocks;
     QList<AddonRequirement> requirements;
     QList<AddonRecommendation> recommends;
     QList<AddonImage> images;
     QString icon;
     QString accent;
-    QVariantList keywords;
-    QVariantList links;
+    QStringList keywords;
+    QList<AddonLink> links;
     QString family;
     int order = 0;
     bool fromFile = false;

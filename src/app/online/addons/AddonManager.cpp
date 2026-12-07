@@ -291,16 +291,27 @@ QList<AddonRow> AddonManager::catalog() const
         }
         row.tagline = tagline.isEmpty() ? row.description : tagline;
         row.summary = entry.value(QStringLiteral("summary")).toString();
-        row.useCases = entry.value(QStringLiteral("useCases")).toArray().toVariantList();
-        row.howTo = entry.value(QStringLiteral("howTo")).toArray().toVariantList();
-        row.unlocks = entry.value(QStringLiteral("unlocks")).toArray().toVariantList();
+        for (const QJsonValue &value : entry.value(QStringLiteral("useCases")).toArray())
+            row.useCases.append(value.toString());
+        for (const QJsonValue &value : entry.value(QStringLiteral("howTo")).toArray())
+            row.howTo.append(value.toString());
+        for (const QJsonValue &value : entry.value(QStringLiteral("unlocks")).toArray()) {
+            const QJsonObject unlock = value.toObject();
+            row.unlocks.append({unlock.value(QStringLiteral("label")).toString(),
+                                unlock.value(QStringLiteral("location")).toString()});
+        }
         row.requirements = requirementRows(entry);
         row.recommends = recommendRows(entry);
         row.images = imageRows(entry);
         row.icon = entry.value(QStringLiteral("icon")).toString();
         row.accent = entry.value(QStringLiteral("accent")).toString();
-        row.keywords = entry.value(QStringLiteral("keywords")).toArray().toVariantList();
-        row.links = entry.value(QStringLiteral("links")).toArray().toVariantList();
+        for (const QJsonValue &value : entry.value(QStringLiteral("keywords")).toArray())
+            row.keywords.append(value.toString());
+        for (const QJsonValue &value : entry.value(QStringLiteral("links")).toArray()) {
+            const QJsonObject link = value.toObject();
+            row.links.append({link.value(QStringLiteral("label")).toString(),
+                              link.value(QStringLiteral("url")).toString()});
+        }
         const QString match = entry.value(QStringLiteral("match")).toString();
         row.family = match.isEmpty() ? id : match;
         row.order = entry.value(QStringLiteral("order")).toInt(1000);

@@ -304,9 +304,9 @@ Rectangle {
 
             Section {
                 heading: qsTr("What it's for")
-                visible: !!root.row.useCases && root.row.useCases.length > 0
+                visible: root.row.useCases.length > 0
                 Repeater {
-                    model: root.row.useCases || []
+                    model: root.row.useCases
                     delegate: ThemedLabel {
                         required property string modelData
                         width: parent.width
@@ -320,9 +320,9 @@ Rectangle {
 
             Section {
                 heading: qsTr("How to use")
-                visible: !!root.row.howTo && root.row.howTo.length > 0
+                visible: root.row.howTo.length > 0
                 Repeater {
-                    model: root.row.howTo || []
+                    model: root.row.howTo
                     delegate: ThemedLabel {
                         required property int index
                         required property string modelData
@@ -337,11 +337,11 @@ Rectangle {
 
             Section {
                 heading: qsTr("Unlocks")
-                visible: !!root.row.unlocks && root.row.unlocks.length > 0
+                visible: root.row.unlocks.length > 0
                 Repeater {
-                    model: root.row.unlocks || []
+                    model: root.row.unlocks
                     delegate: ThemedLabel {
-                        required property var modelData
+                        required property addonUnlock modelData
                         width: parent.width
                         text: modelData.location && modelData.location.length > 0
                               ? qsTr("%1 — %2").arg(modelData.label).arg(modelData.location)
@@ -572,12 +572,12 @@ Rectangle {
             Flow {
                 width: parent.width
                 spacing: Theme.spacingMd
-                visible: !!root.row.links && root.row.links.length > 0
+                visible: root.row.links.length > 0
 
                 Repeater {
-                    model: root.row.links || []
+                    model: root.row.links
                     delegate: ThemedButton {
-                        required property var modelData
+                        required property addonLink modelData
                         visible: root.isSafeUrl(modelData.url)
                         variant: "ghost"
                         text: modelData.label
