@@ -91,8 +91,8 @@ QJsonObject unknownTextPresetId(AppController *controller, const QString &raw)
     QStringList ids;
     for (const drift::TextPreset &preset : drift::textPresets())
         ids.append(preset.id);
-    for (const QVariant &v : controller->userTextPresets())
-        ids.append(v.toMap().value(QStringLiteral("id")).toString());
+    for (const drift::TextPresetView &preset : controller->userTextPresets())
+        ids.append(preset.id);
     const QStringList nearest = nearestStrings(raw, ids, 3);
     return err("not_found", QStringLiteral("Unknown text preset \"%1\"%2. Call list_text_presets or list_user_text_presets")
                                 .arg(raw, nearest.isEmpty() ? QString()
@@ -2402,7 +2402,10 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
             for (auto it = params.constBegin(); it != params.constEnd(); ++it)
                 m_controller->setTextLookParam(ref.track, ref.clip, it.key(), it.value());
         } else {
-            m_controller->applyTextLook(ref.track, ref.clip, look, params);
+            QList<drift::KeyValueEntry> entries;
+            for (auto it = params.constBegin(); it != params.constEnd(); ++it)
+                entries.append({it.key(), it.value()});
+            m_controller->applyTextLook(ref.track, ref.clip, look, entries);
         }
         return ok(clipFeedback(ref, {{QStringLiteral("look"), look}}));
     }
@@ -2410,11 +2413,18 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
     if (tool == QLatin1String("list_text_animations")) {
         const QString q = args.value(QStringLiteral("q")).toString().trimmed().toLower();
         QJsonArray presets;
-        for (const QVariant &v : m_controller->textAnimationPresets(args.value(QStringLiteral("which")).toString())) {
-            const QVariantMap m = v.toMap();
-            if (!q.isEmpty() && !m.value(QStringLiteral("id")).toString().contains(q)
-                && !m.value(QStringLiteral("label")).toString().toLower().contains(q))
+        for (const drift::TextAnimationPresetView &preset : m_controller->textAnimationPresets(args.value(QStringLiteral("which")).toString())) {
+            if (!q.isEmpty() && !preset.id.contains(q) && !preset.label.toLower().contains(q))
                 continue;
+            QVariantMap m = gadgetToVariant(preset).toMap();
+            m.insert(QStringLiteral("slots"), m.take(QStringLiteral("slotNames")));
+            m.insert(QStringLiteral("params"), paramSpecsJson(preset.params));
+            QVariantMap flags;
+            for (const drift::KeyValueEntry &flag : preset.flags)
+                flags.insert(flag.key, flag.value);
+            m.insert(QStringLiteral("flags"), flags);
+            for (const char *key : {"durationLocked", "unitLocked", "orderLocked", "easeLocked"})
+                m.remove(QLatin1String(key));
             presets.append(QJsonObject::fromVariantMap(m));
         }
         return ok({{QStringLiteral("presets"), presets}, {QStringLiteral("n"), presets.size()}});
@@ -2458,12 +2468,11 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         const QString path = args.value(QStringLiteral("path")).toString();
         if (path.isEmpty())
             return err("bad_args", QStringLiteral("path required"));
-        const QVariantMap result = m_controller->importTextAnimationPreset(QUrl::fromLocalFile(path),
-                                                                           args.value(QStringLiteral("which")).toString());
-        if (!result.value(QStringLiteral("ok")).toBool())
-            return err("bad_args", result.value(QStringLiteral("error")).toString());
-        return ok({{QStringLiteral("id"), result.value(QStringLiteral("id")).toString()},
-                   {QStringLiteral("unsupported"), QJsonArray::fromStringList(result.value(QStringLiteral("unsupported")).toStringList())}});
+        const drift::TextAnimationImportView result =
+            m_controller->importTextAnimationPreset(QUrl::fromLocalFile(path), args.value(QStringLiteral("which")).toString());
+        if (!result.ok)
+            return err("bad_args", result.error);
+        return ok({{QStringLiteral("id"), result.id}, {QStringLiteral("unsupported"), QJsonArray::fromStringList(result.unsupported)}});
     }
 
     if (tool == QLatin1String("apply_text_style_to_all")) {
@@ -2781,11 +2790,10 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
     if (tool == QLatin1String("list_text_presets")) {
         // Flatten the searchable facts so q can match the font or an animation id too.
         QVariantList rows;
-        for (const QVariant &v : m_controller->textPresets()) {
-            QVariantMap row = v.toMap();
-            const QVariantMap style = row.value(QStringLiteral("style")).toMap();
-            row.insert(QStringLiteral("font"), style.value(QStringLiteral("fontFamily")));
-            row.insert(QStringLiteral("accentRule"), style.value(QStringLiteral("accent")).toMap().value(QStringLiteral("rule")));
+        for (const drift::TextPresetView &preset : m_controller->textPresets()) {
+            QVariantMap row = gadgetToVariant(preset).toMap();
+            row.insert(QStringLiteral("font"), preset.style.fontFamily);
+            row.insert(QStringLiteral("accentRule"), preset.style.accent.rule);
             rows.append(row);
         }
         return filterCatalog(rows, argString(args, QStringLiteral("q")), 0, "presets", compactTextPresetItem);
@@ -2851,15 +2859,13 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         if (!QFileInfo::exists(path))
             return err("not_found", QStringLiteral("%1 does not exist").arg(path));
         QSet<QString> before;
-        for (const QVariant &v : m_controller->userTextPresets())
-            before.insert(v.toMap().value(QStringLiteral("id")).toString());
+        for (const drift::TextPresetView &preset : m_controller->userTextPresets())
+            before.insert(preset.id);
         if (!m_controller->importUserTextPreset(QUrl::fromLocalFile(path)))
             return err("bad_args", QStringLiteral("%1 is not a text preset file").arg(path));
-        for (const QVariant &v : m_controller->userTextPresets()) {
-            const QVariantMap m = v.toMap();
-            const QString id = m.value(QStringLiteral("id")).toString();
-            if (!before.contains(id))
-                return ok({{QStringLiteral("id"), id}, {QStringLiteral("label"), m.value(QStringLiteral("label")).toString()}});
+        for (const drift::TextPresetView &preset : m_controller->userTextPresets()) {
+            if (!before.contains(preset.id))
+                return ok({{QStringLiteral("id"), preset.id}, {QStringLiteral("label"), preset.label}});
         }
         return ok({{QStringLiteral("replaced"), true}});
     }
@@ -3041,12 +3047,10 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
     if (tool == QLatin1String("list_whisper_languages")) {
         // Rows key the language by "code", which compactCatalogItem would drop.
         QJsonArray languages;
-        for (const QVariant &v : m_controller->whisperLanguages()) {
-            const QVariantMap row = v.toMap();
-            QJsonObject o{{QStringLiteral("label"), row.value(QStringLiteral("label")).toString()}};
-            const QString code = row.value(QStringLiteral("code")).toString();
-            if (!code.isEmpty())
-                o.insert(QStringLiteral("id"), code);
+        for (const drift::WhisperLanguageView &language : m_controller->whisperLanguages()) {
+            QJsonObject o{{QStringLiteral("label"), language.label}};
+            if (!language.code.isEmpty())
+                o.insert(QStringLiteral("id"), language.code);
             languages.append(o);
         }
         return ok({{QStringLiteral("languages"), languages}});
@@ -4316,7 +4320,7 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
     }
 
     if (tool == QLatin1String("list_user_text_presets"))
-        return ok({{QStringLiteral("presets"), compactCatalogList(m_controller->userTextPresets())}});
+        return ok({{QStringLiteral("presets"), compactCatalogList(drift::mcp::gadgetListToVariant(m_controller->userTextPresets()))}});
 
     if (tool == QLatin1String("save_text_preset")) {
         const ClipRef ref = resolveClip(args);
@@ -4673,12 +4677,12 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
             return err("bad_args", QStringLiteral("script or preset required (an empty script switches scripting off)"));
         if (!m_controller->setTextScript(ref.track, ref.clip, script))
             return err("type_mismatch", QStringLiteral("clip is not a text clip"));
-        const QVariantMap status = m_controller->textScriptStatus(ref.track, ref.clip);
-        QJsonObject out{{QStringLiteral("ok"), status.value(QStringLiteral("error")).toString().isEmpty()},
+        const drift::TextScriptStatusView status = m_controller->textScriptStatus(ref.track, ref.clip);
+        QJsonObject out{{QStringLiteral("ok"), status.error.isEmpty()},
                         {QStringLiteral("n"), 1},
-                        {QStringLiteral("text"), status.value(QStringLiteral("text")).toString()}};
-        if (!status.value(QStringLiteral("error")).toString().isEmpty())
-            out.insert(QStringLiteral("error"), status.value(QStringLiteral("error")).toString());
+                        {QStringLiteral("text"), status.text}};
+        if (!status.error.isEmpty())
+            out.insert(QStringLiteral("error"), status.error);
         return out;
     }
     if (tool == QLatin1String("add_procedural"))

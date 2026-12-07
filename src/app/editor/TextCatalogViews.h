@@ -8,6 +8,8 @@
 #include <QVariant>
 #include <QVariantList>
 
+#include "app/qmldata/KeyValueEntry.h"
+
 // Catalog rows the text and title producers hand to QML and MCP. MCP writes them with
 // drift::mcp::gadgetToVariant; the conditional keys the old maps left out (unit, group, the
 // scalar range, enum values) are dropped by the MCP handlers, not here.
@@ -201,6 +203,115 @@ public:
     int start = 0;
     int end = 0;
     bool operator==(const InlineWordView &) const = default;
+};
+
+// A text animation preset of the gallery. `flags` are the preset's switches by name (MCP writes
+// them as an object); the four *Locked fields repeat the ones the slot controls read, false when
+// unset, and MCP leaves them out. MCP writes `slotNames` as "slots", a name moc and Qt's keyword
+// macros keep from being a property.
+struct TextAnimationPresetView
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+    Q_PROPERTY(QString category MEMBER category FINAL)
+    Q_PROPERTY(QString sampleText MEMBER sampleText FINAL)
+    Q_PROPERTY(QStringList slotNames MEMBER slotNames FINAL)
+    Q_PROPERTY(int order MEMBER order FINAL)
+    Q_PROPERTY(bool builtIn MEMBER builtIn FINAL)
+    Q_PROPERTY(QList<drift::TextParamSpecView> params MEMBER params FINAL)
+    Q_PROPERTY(QList<drift::KeyValueEntry> flags MEMBER flags FINAL)
+    Q_PROPERTY(QStringList report MEMBER report FINAL)
+    Q_PROPERTY(bool durationLocked MEMBER durationLocked FINAL)
+    Q_PROPERTY(bool unitLocked MEMBER unitLocked FINAL)
+    Q_PROPERTY(bool orderLocked MEMBER orderLocked FINAL)
+    Q_PROPERTY(bool easeLocked MEMBER easeLocked FINAL)
+public:
+    QString id;
+    QString label;
+    QString category;
+    QString sampleText;
+    QStringList slotNames;
+    int order = 100;
+    bool builtIn = true;
+    QList<TextParamSpecView> params;
+    QList<KeyValueEntry> flags;
+    QStringList report;
+    bool durationLocked = false;
+    bool unitLocked = false;
+    bool orderLocked = false;
+    bool easeLocked = false;
+    bool operator==(const TextAnimationPresetView &) const = default;
+};
+
+struct TextAnimationCategoryView
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+public:
+    QString id;
+    QString label;
+    bool operator==(const TextAnimationCategoryView &) const = default;
+};
+
+// importTextAnimationPreset's outcome: the new preset's id and what the import could not carry
+// over, or `error` when `ok` is false.
+struct TextAnimationImportView
+{
+    Q_GADGET
+    Q_PROPERTY(bool ok MEMBER ok FINAL)
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QStringList unsupported MEMBER unsupported FINAL)
+    Q_PROPERTY(QString error MEMBER error FINAL)
+public:
+    bool ok = false;
+    QString id;
+    QStringList unsupported;
+    QString error;
+    bool operator==(const TextAnimationImportView &) const = default;
+};
+
+struct TextScriptPresetView
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+    Q_PROPERTY(QString script MEMBER script FINAL)
+public:
+    QString id;
+    QString label;
+    QString script;
+    bool operator==(const TextScriptPresetView &) const = default;
+};
+
+// A text clip's script, the text it gives at the playhead (or the clip start when the playhead is
+// outside the clip) and its error. `valid` is false for a clip that is not a text clip.
+struct TextScriptStatusView
+{
+    Q_GADGET
+    Q_PROPERTY(bool valid MEMBER valid FINAL)
+    Q_PROPERTY(QString script MEMBER script FINAL)
+    Q_PROPERTY(QString text MEMBER text FINAL)
+    Q_PROPERTY(QString error MEMBER error FINAL)
+public:
+    bool valid = false;
+    QString script;
+    QString text;
+    QString error;
+    bool operator==(const TextScriptStatusView &) const = default;
+};
+
+// A caption language: an empty `code` is auto-detect.
+struct WhisperLanguageView
+{
+    Q_GADGET
+    Q_PROPERTY(QString code MEMBER code FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+public:
+    QString code;
+    QString label;
+    bool operator==(const WhisperLanguageView &) const = default;
 };
 
 } // namespace drift

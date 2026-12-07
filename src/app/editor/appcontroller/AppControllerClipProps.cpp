@@ -1,5 +1,6 @@
 #include "engine/platform/AndroidUri.h"
 #include "app/editor/appcontroller/AppControllerInternal.h"
+#include "app/mcp/GadgetJson.h"
 #include "engine/packages/effects/EffectCatalog.h"
 #include "app/mcp/McpController.h"
 
@@ -35,7 +36,7 @@ void applyLegacyTextAnimationPatch(drift::TextAnimationSet *set, const QString &
     if (m.isEmpty())
         return;
     drift::TextAnimationSlot *slot = which == QLatin1String("animIn") ? &set->in : &set->out;
-    QVariantMap current = legacyTextAnimationMap(*slot);
+    QVariantMap current = drift::mcp::gadgetToVariant(legacyTextAnimationToView(*slot)).toMap();
     for (auto it = m.constBegin(); it != m.constEnd(); ++it)
         current.insert(it.key(), *it);
     const QString kind = current.value(QStringLiteral("kind")).toString();
@@ -1317,30 +1318,19 @@ void AppController::applyTextPreset(int trackIndex, int clipIndex, const QString
     finishEdit(tr("Text preset applied"));
 }
 
-QVariantList AppController::textPresets() const
+QList<drift::TextPresetView> AppController::textPresets() const
 {
-    QVariantList out;
-    for (const drift::TextPreset &preset : drift::textPresets()) {
-        out.append(QVariantMap{
-            {QStringLiteral("id"), preset.id},
-            {QStringLiteral("label"), preset.label},
-            {QStringLiteral("sampleText"), preset.sampleText},
-            {QStringLiteral("style"), textStyleToMap(preset.style, 0)},
-        });
-    }
+    QList<drift::TextPresetView> out;
+    for (const drift::TextPreset &preset : drift::textPresets())
+        out.append({preset.id, preset.label, preset.sampleText, textStyleToView(preset.style, 0)});
     return out;
 }
 
-QVariantList AppController::userTextPresets() const
+QList<drift::TextPresetView> AppController::userTextPresets() const
 {
-    QVariantList out;
-    for (const drift::TextPreset &preset : drift::TextPresetStore::instance().presets()) {
-        out.append(QVariantMap{
-            {QStringLiteral("id"), preset.id},
-            {QStringLiteral("label"), preset.label},
-            {QStringLiteral("style"), textStyleToMap(preset.style, 0)},
-        });
-    }
+    QList<drift::TextPresetView> out;
+    for (const drift::TextPreset &preset : drift::TextPresetStore::instance().presets())
+        out.append({preset.id, preset.label, QString(), textStyleToView(preset.style, 0)});
     return out;
 }
 

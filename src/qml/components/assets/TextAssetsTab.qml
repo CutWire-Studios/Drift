@@ -18,13 +18,13 @@ Item {
 
     property string section: "builtin"
 
-    readonly property var presets: EditorState.textPresets()
+    readonly property list<textPresetView> presets: EditorState.textPresets()
     readonly property var titleTemplates: EditorState.titleTemplates()
 
-    // A QVariantList from an invokable is not reactive, so the section is refreshed by poking
+    // A list from an invokable is not reactive, so the section is refreshed by poking
     // this counter from the controller's signal.
     property int userPresetsTick: 0
-    readonly property var userPresets: {
+    readonly property list<textPresetView> userPresets: {
         void root.userPresetsTick
         return EditorState.userTextPresets()
     }

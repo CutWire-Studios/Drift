@@ -51,4 +51,18 @@ public:
     bool operator==(const KeyframeTrackView &) const = default;
 };
 
+// One animated property's keys in an id-keyed keyframe map (a text or shape style's `keyframes`).
+// Serialized as {"points": [...]} under `prop`, the shape the maps had.
+struct KeyframeTrackEntry
+{
+    Q_GADGET
+    Q_CLASSINFO("DriftJsonKey", "prop")
+    Q_PROPERTY(QString prop MEMBER prop FINAL)
+    Q_PROPERTY(QList<drift::KeyframePointView> points MEMBER points FINAL)
+public:
+    QString prop;
+    QList<KeyframePointView> points;
+    bool operator==(const KeyframeTrackEntry &) const = default;
+};
+
 } // namespace drift

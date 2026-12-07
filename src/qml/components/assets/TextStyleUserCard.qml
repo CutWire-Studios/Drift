@@ -5,7 +5,7 @@ import Drift
 // One user-saved text style card.
 Column {
     id: root
-    required property var modelData
+    required property textPresetView modelData
     required property real cardSize
     signal added()
     signal exportRequested(var preset)

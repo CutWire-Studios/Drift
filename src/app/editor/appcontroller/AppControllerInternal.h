@@ -9,6 +9,7 @@
 #include "core/project/sources/GeneratorKinds.h"
 
 #include "app/mcp/McpDetail.h"
+#include "app/editor/TextStyleViews.h"
 
 struct StreamInfo;
 namespace drift {
@@ -82,7 +83,10 @@ drift::VectorSlotValue::Type slotTypeForSpec(const drift::TextAnimParamSpec &spe
 
 drift::VectorSlotValue::Type guessSlotType(const QVariant &v);
 
-QVariantMap paramsToMap(const QMap<QString, drift::VectorSlotValue> &params);
+QList<drift::KeyValueEntry> paramsToEntries(const QMap<QString, drift::VectorSlotValue> &params);
+
+// Entries as the id-keyed map MCP has always written (GadgetJson alone would wrap each value).
+QVariantMap entriesToMap(const QList<drift::KeyValueEntry> &entries);
 
 // Typed by the spec when the param is declared, guessed from the value otherwise.
 void mergeParamsFromMap(QMap<QString, drift::VectorSlotValue> *params, const QVariantMap &m,
@@ -92,9 +96,13 @@ QList<drift::TextAnimParamSpec> specsForSlot(const drift::TextAnimationSlot &slo
 
 extern const char *const kSlotShortcuts[7];
 
-QVariantMap textAnimationSlotToMap(const drift::TextAnimationSlot &slot);
+drift::TextAnimationSlotView textAnimationSlotToView(const drift::TextAnimationSlot &slot);
 
-QVariantMap textAnimationSetToMap(const drift::TextAnimationSet &set);
+QVariantMap textAnimationSlotViewToVariant(const drift::TextAnimationSlotView &view);
+
+drift::TextAnimationSetView textAnimationSetToView(const drift::TextAnimationSet &set);
+
+QVariantMap textAnimationSetViewToVariant(const drift::TextAnimationSetView &view);
 
 // Partial patch of one slot. Choosing a preset resets its params to the preset's defaults
 // (the reveal controls are kept when `keepControls` is set); `animators` makes the slot inline.
@@ -108,9 +116,15 @@ void applyTextAnimationSetPatch(drift::TextAnimationSet *set, const QVariantMap 
 // the slot for old callers, and accepted as a patch by rebuilding the slot from the kind table.
 const QMap<QString, QString> &legacyKindForPreset();
 
-QVariantMap legacyTextAnimationMap(const drift::TextAnimationSlot &slot);
+drift::LegacyTextAnimationView legacyTextAnimationToView(const drift::TextAnimationSlot &slot);
 
-QVariantMap textLayerToMap(const drift::TextShadingLayer &layer);
+drift::ShadingLayerView shadingLayerToView(const drift::TextShadingLayer &layer);
+
+// The layer as MCP and the clip map write it: the view without the keys
+// drift::textShadingLayerToJson leaves out for the layer's kind and paint.
+QVariantMap shadingLayerViewToVariant(const drift::ShadingLayerView &view);
+
+QVariantList shadingLayersToVariant(const QList<drift::TextShadingLayer> &layers);
 
 QJsonObject deepMergeJson(QJsonObject base, const QJsonObject &patch);
 
@@ -125,15 +139,19 @@ bool applyLayerStackPatch(QList<drift::TextShadingLayer> &stack, const QVariantM
 // on top — what a user expects to see without reordering.
 int naturalLayerIndex(const QList<drift::TextShadingLayer> &layers, drift::TextLayerKind kind);
 
-QVariantMap textHighlightToMap(const drift::TextHighlight &h);
+drift::TextHighlightView textHighlightToView(const drift::TextHighlight &h);
 
 void applyTextHighlightPatch(drift::TextHighlight *highlight, const QVariantMap &m);
 
-QVariantMap wordAccentToMap(const drift::WordAccent &a);
+drift::WordAccentView wordAccentToView(const drift::WordAccent &a);
 
 // `timelineStart` places the keyframe times on the timeline for the inspector rows and the
 // keyframe graph, which read them the same way they read a mask's.
-QVariantMap textStyleToMap(const drift::TextStyle &s, drift::TimeUs timelineStart);
+drift::TextStyleView textStyleToView(const drift::TextStyle &s, drift::TimeUs timelineStart);
+
+// The style as MCP and the clip map write it: scroll keys only on a scrolling style, keyframes
+// only when there are some, layers and slots as their own ...ToVariant write them.
+QVariantMap textStyleViewToVariant(const drift::TextStyleView &view);
 
 QVariant vectorSlotValueToVariant(const drift::VectorSlotValue &v);
 

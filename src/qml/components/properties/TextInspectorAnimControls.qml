@@ -43,7 +43,7 @@ Column {
     Column {
         width: parent.width
         spacing: 4
-        visible: inspector.animSlot === "loop" || !inspector.presetFlags.durationLocked
+        visible: inspector.animSlot === "loop" || !inspector.presetDurationLocked
 
         Row {
             width: parent.width
@@ -100,7 +100,7 @@ Column {
         Column {
             width: (parent.width - parent.spacing) / 2
             spacing: 4
-            visible: !inspector.presetFlags.unitLocked
+            visible: !inspector.presetUnitLocked
             Text {
                 text: qsTr("By")
                 color: Theme.c.textInspectorAnimControls.foregroundMuted
@@ -160,7 +160,7 @@ Column {
     Column {
         width: (parent.width - 8) / 2
         spacing: 4
-        visible: !inspector.presetFlags.orderLocked
+        visible: !inspector.presetOrderLocked
         Text {
             text: qsTr("Order")
             color: Theme.c.textInspectorAnimControls.foregroundMuted
@@ -179,7 +179,7 @@ Column {
     Column {
         width: parent.width
         spacing: 4
-        visible: !inspector.presetFlags.easeLocked
+        visible: !inspector.presetEaseLocked
         Text {
             text: qsTr("Ease")
             color: Theme.c.textInspectorAnimControls.foregroundMuted

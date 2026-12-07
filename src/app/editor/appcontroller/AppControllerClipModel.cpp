@@ -210,12 +210,9 @@ QVariantList subtitleCuesToMap(const QList<drift::SubtitleCue> &cues)
 
 QVariantMap shapeStyleToMap(const drift::ShapeStyle &s, drift::TimeUs timelineStart)
 {
-    QVariantList layers;
-    for (const drift::TextShadingLayer &layer : s.layers)
-        layers.append(textLayerToMap(layer));
     QVariantMap map{
         {QStringLiteral("kind"), drift::shapeKindToString(s.kind)},
-        {QStringLiteral("layers"), layers},
+        {QStringLiteral("layers"), shadingLayersToVariant(s.layers)},
         {QStringLiteral("cornerRadius"), s.cornerRadius},
         {QStringLiteral("points"), s.points},
         {QStringLiteral("innerRatio"), s.innerRatio},
@@ -1112,7 +1109,7 @@ QVariantMap AppController::clipToMap(const drift::Clip &clip, const drift::Clip 
         {QStringLiteral("thumbnailPath"), clip.thumbnailPath},
         {QStringLiteral("filmstripPath"), clip.filmstripPath},
         {QStringLiteral("textContent"), clip.textContent},
-        {QStringLiteral("textStyle"), textStyleToMap(clip.textStyle, clip.timelineStart)},
+        {QStringLiteral("textStyle"), textStyleViewToVariant(textStyleToView(clip.textStyle, clip.timelineStart))},
         {QStringLiteral("subtitleCues"), subtitleCuesToMap(clip.subtitleCues)},
         {QStringLiteral("shapeStyle"), shapeStyleToMap(clip.shapeStyle, clip.timelineStart)},
         {QStringLiteral("blendMode"), drift::blendModeToString(clip.blendMode)},

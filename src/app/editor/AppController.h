@@ -9,6 +9,7 @@
 #include "app/editor/EffectCatalogViews.h"
 #include "app/editor/EffectViews.h"
 #include "app/editor/TextCatalogViews.h"
+#include "app/editor/TextStyleViews.h"
 #include "app/editor/CatalogViews.h"
 #include "app/editor/GraphicClipViews.h"
 #include "app/editor/MaskView.h"
@@ -911,7 +912,7 @@ public:
     bool generateSubtitlesForRange(int trackIndex, double startSec, double endSec,
                                    const QString &language = QString(), int maxWordsPerCue = 0);
     Q_INVOKABLE void cancelSubtitleGeneration();
-    Q_INVOKABLE QVariantList whisperLanguages();
+    Q_INVOKABLE QList<drift::WhisperLanguageView> whisperLanguages();
 
     // Starts a punching session from the current video selection (two or more clips on
     // distinct tracks). Returns false when there is nothing to punch and no empty-timeline
@@ -1450,13 +1451,14 @@ public:
     Q_INVOKABLE void setTextAnimationSlot(int trackIndex, int clipIndex, const QString &slot, const QVariantMap &patch);
     Q_INVOKABLE void previewSetTextAnimationSlot(int trackIndex, int clipIndex, const QString &slot, const QVariantMap &patch);
     Q_INVOKABLE void clearTextAnimationSlot(int trackIndex, int clipIndex, const QString &slot);
-    Q_INVOKABLE QVariantList textAnimationPresets(const QString &slot = {}) const;
-    Q_INVOKABLE QVariantList textAnimationCategories(const QString &slot) const;
+    Q_INVOKABLE QList<drift::TextAnimationPresetView> textAnimationPresets(const QString &slot = {}) const;
+    Q_INVOKABLE QList<drift::TextAnimationCategoryView> textAnimationCategories(const QString &slot) const;
     // Where to seek to preview the slot: the window start (In), before the exit (Out), the playhead (Loop).
     Q_INVOKABLE double textAnimationSlotStartSeconds(int trackIndex, int clipIndex, const QString &slot) const;
     // Looks: one-click recipes that rewrite the layer stack from a few params.
     Q_INVOKABLE QList<drift::TextLookView> textLooks() const;
-    Q_INVOKABLE void applyTextLook(int trackIndex, int clipIndex, const QString &lookId, const QVariantMap &params = {});
+    Q_INVOKABLE void applyTextLook(int trackIndex, int clipIndex, const QString &lookId,
+                               const QList<drift::KeyValueEntry> &params = {});
     Q_INVOKABLE void setTextLookParam(int trackIndex, int clipIndex, const QString &key, const QVariant &value);
     Q_INVOKABLE void previewSetTextLookParam(int trackIndex, int clipIndex, const QString &key, const QVariant &value);
     Q_INVOKABLE QList<drift::TextEffectView> textPaintEffects() const;
@@ -1465,18 +1467,18 @@ public:
     // track ("track") or in the project ("project"). Returns how many changed; one undo step.
     Q_INVOKABLE int applyTextStyleToCaptions(int trackIndex, int clipIndex, const QString &scope = QStringLiteral("track"));
     // Animation presets imported from Lottie (After Effects text animators) or exported earlier.
-    // Returns {ok, id, error, unsupported:[…]}; the preset lands in the slot's "Imported" category.
-    Q_INVOKABLE QVariantMap importTextAnimationPreset(const QUrl &fileUrl, const QString &slot = {});
+    // The preset lands in the slot's "Imported" category.
+    Q_INVOKABLE drift::TextAnimationImportView importTextAnimationPreset(const QUrl &fileUrl, const QString &slot = {});
     Q_INVOKABLE bool renameUserTextAnimationPreset(const QString &presetId, const QString &label);
     Q_INVOKABLE bool deleteUserTextAnimationPreset(const QString &presetId);
     Q_INVOKABLE bool exportUserTextAnimationPreset(const QString &presetId, const QUrl &fileUrl);
     // Human label for a text keyframe property ("Shadow · Blur"); empty for non-text props.
     Q_INVOKABLE QString keyframePropertyLabel(int trackIndex, int clipIndex, const QString &prop) const;
     Q_INVOKABLE void applyTextPreset(int trackIndex, int clipIndex, const QString &presetId);
-    Q_INVOKABLE QVariantList textPresets() const;
+    Q_INVOKABLE QList<drift::TextPresetView> textPresets() const;
     // Style packs the user saved from the inspector. Kept out of textPresets() so the built-in
     // catalog (and the MCP list it feeds) stays a stable, shippable set.
-    Q_INVOKABLE QVariantList userTextPresets() const;
+    Q_INVOKABLE QList<drift::TextPresetView> userTextPresets() const;
     // Multi-element title and lower-third templates (see core/text/TitleTemplate.h): the catalog with
     // each template's fields and element list, for the assets grid and its thumbnails.
     Q_INVOKABLE QList<drift::TitleTemplateView> titleTemplates() const;
@@ -1758,10 +1760,10 @@ public:
     // Scripted text: a Lua script on a Text clip that returns the text for every frame. An empty
     // script switches it back to the typed text.
     Q_INVOKABLE bool setTextScript(int trackIndex, int clipIndex, const QString &script);
-    // {script, text, error}: the script and what it says at the playhead (or the clip start when the
-    // playhead is elsewhere). `error` is empty when it runs.
-    Q_INVOKABLE QVariantMap textScriptStatus(int trackIndex, int clipIndex) const;
-    Q_INVOKABLE QVariantList textScriptPresets() const;
+    // The script and what it says at the playhead (or the clip start when the playhead is
+    // elsewhere). `error` is empty when it runs.
+    Q_INVOKABLE drift::TextScriptStatusView textScriptStatus(int trackIndex, int clipIndex) const;
+    Q_INVOKABLE QList<drift::TextScriptPresetView> textScriptPresets() const;
     // What the last render of the clip reported: {known, packageId, error, errors[], log[], serial}.
     Q_INVOKABLE drift::ProceduralDiagnosticsView proceduralDiagnostics(const QString &clipId) const;
     Q_INVOKABLE QVariantMap setModel3dSource(int trackIndex, int clipIndex, const QString &path,
@@ -3070,7 +3072,7 @@ protected:
     // A text, subtitle or shape clip: anything that carries a shading stack.
     drift::Clip *styledClipAt(int trackIndex, int clipIndex, bool textOnly = false);
     static void applyTextStylePatch(drift::TextStyle &style, const QVariantMap &patch);
-    static QVariantMap textAnimationPresetToMap(const drift::TextAnimationPreset &preset);
+    static drift::TextAnimationPresetView textAnimationPresetToView(const drift::TextAnimationPreset &preset);
     drift::Project m_previewDragBefore;
     QString m_previewDragText;
     // Something was written since beginPreviewDrag; a press with no movement commits nothing.

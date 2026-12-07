@@ -101,32 +101,30 @@ bool AppController::setTextScript(int trackIndex, int clipIndex, const QString &
     return true;
 }
 
-QVariantMap AppController::textScriptStatus(int trackIndex, int clipIndex) const
+drift::TextScriptStatusView AppController::textScriptStatus(int trackIndex, int clipIndex) const
 {
     if (!isValidClipIndex(trackIndex, clipIndex))
         return {};
     const drift::Clip &clip = m_project.tracks().at(trackIndex).clips.at(clipIndex);
     if (clip.type != drift::ClipType::Text)
         return {};
-    QVariantMap out{{QStringLiteral("script"), clip.textScript}, {QStringLiteral("text"), QString()},
-                    {QStringLiteral("error"), QString()}};
+    drift::TextScriptStatusView out;
+    out.valid = true;
+    out.script = clip.textScript;
     if (clip.textScript.isEmpty())
         return out;
     const bool inside = m_playheadUs >= clip.timelineStart && m_playheadUs < clip.timelineStart + clip.timelineDuration;
     const drift::ScriptedText result = drift::scriptedTextAt(m_project, clip, inside ? m_playheadUs : clip.timelineStart);
-    out.insert(QStringLiteral("text"), result.text);
-    out.insert(QStringLiteral("error"), result.error);
+    out.text = result.text;
+    out.error = result.error;
     return out;
 }
 
-QVariantList AppController::textScriptPresets() const
+QList<drift::TextScriptPresetView> AppController::textScriptPresets() const
 {
-    QVariantList out;
-    for (const drift::TextScriptPreset &preset : drift::textScriptPresets()) {
-        out.append(QVariantMap{{QStringLiteral("id"), preset.id},
-                               {QStringLiteral("label"), preset.label},
-                               {QStringLiteral("script"), preset.script}});
-    }
+    QList<drift::TextScriptPresetView> out;
+    for (const drift::TextScriptPreset &preset : drift::textScriptPresets())
+        out.append({preset.id, preset.label, preset.script});
     return out;
 }
 
@@ -325,17 +323,13 @@ void AppController::cancelSubtitleGeneration()
         m_subtitleGenCancel.storeRelaxed(1);
 }
 
-QVariantList AppController::whisperLanguages()
+QList<drift::WhisperLanguageView> AppController::whisperLanguages()
 {
-    QVariantList out;
-    QVariantMap autoRow;
-    autoRow.insert(QStringLiteral("code"), QString());
-    autoRow.insert(QStringLiteral("label"), tr("Auto-detect"));
-    out.append(autoRow);
-
-    const QVariantList langs = drift::WhisperTranscriber::instance().supportedLanguages();
-    for (const QVariant &row : langs)
-        out.append(row);
+    QList<drift::WhisperLanguageView> out{{QString(), tr("Auto-detect")}};
+    for (const QVariant &row : drift::WhisperTranscriber::instance().supportedLanguages()) {
+        const QVariantMap language = row.toMap();
+        out.append({language.value(QStringLiteral("code")).toString(), language.value(QStringLiteral("label")).toString()});
+    }
     return out;
 }
 

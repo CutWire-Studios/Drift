@@ -23,6 +23,7 @@
 #include "app/editor/EffectCatalogViews.h"
 #include "app/editor/EffectViews.h"
 #include "app/editor/TextCatalogViews.h"
+#include "app/editor/TextStyleViews.h"
 #include "app/editor/CatalogViews.h"
 #include "app/editor/GraphicClipViews.h"
 #include "app/editor/MaskView.h"
@@ -719,6 +720,154 @@ struct InlineWordViewQml
     Q_GADGET
     QML_FOREIGN(drift::InlineWordView)
     QML_VALUE_TYPE(inlineWordView)
+};
+
+struct KeyframeTrackEntryQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::KeyframeTrackEntry)
+    QML_VALUE_TYPE(keyframeTrackEntry)
+};
+
+struct TextAnimationPresetViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::TextAnimationPresetView)
+    QML_VALUE_TYPE(textAnimationPresetView)
+};
+
+struct TextAnimationCategoryViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::TextAnimationCategoryView)
+    QML_VALUE_TYPE(textAnimationCategoryView)
+};
+
+struct TextAnimationImportViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::TextAnimationImportView)
+    QML_VALUE_TYPE(textAnimationImportView)
+};
+
+struct TextScriptPresetViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::TextScriptPresetView)
+    QML_VALUE_TYPE(textScriptPresetView)
+};
+
+struct TextScriptStatusViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::TextScriptStatusView)
+    QML_VALUE_TYPE(textScriptStatusView)
+    QML_STRUCTURED_VALUE
+};
+
+struct WhisperLanguageViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::WhisperLanguageView)
+    QML_VALUE_TYPE(whisperLanguageView)
+};
+
+struct TextEffectParamEntryQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::TextEffectParamEntry)
+    QML_VALUE_TYPE(textEffectParamEntry)
+};
+
+struct TextGradientViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::TextGradientView)
+    QML_VALUE_TYPE(textGradientView)
+};
+
+struct TextTextureViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::TextTextureView)
+    QML_VALUE_TYPE(textTextureView)
+};
+
+struct TextShaderEffectViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::TextShaderEffectView)
+    QML_VALUE_TYPE(textShaderEffectView)
+};
+
+struct TextPaintViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::TextPaintView)
+    QML_VALUE_TYPE(textPaintView)
+};
+
+struct ShadingLayerViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::ShadingLayerView)
+    QML_VALUE_TYPE(shadingLayerView)
+};
+
+struct TextHighlightViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::TextHighlightView)
+    QML_VALUE_TYPE(textHighlightView)
+};
+
+struct WordAccentViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::WordAccentView)
+    QML_VALUE_TYPE(wordAccentView)
+};
+
+struct TextAnimationSlotViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::TextAnimationSlotView)
+    QML_VALUE_TYPE(textAnimationSlotView)
+};
+
+struct TextCaretViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::TextCaretView)
+    QML_VALUE_TYPE(textCaretView)
+};
+
+struct TextAnimationSetViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::TextAnimationSetView)
+    QML_VALUE_TYPE(textAnimationSetView)
+};
+
+struct LegacyTextAnimationViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::LegacyTextAnimationView)
+    QML_VALUE_TYPE(legacyTextAnimationView)
+};
+
+struct TextStyleViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::TextStyleView)
+    QML_VALUE_TYPE(textStyleView)
+};
+
+struct TextPresetViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::TextPresetView)
+    QML_VALUE_TYPE(textPresetView)
 };
 
 struct StickerViewQml
