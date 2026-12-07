@@ -4,7 +4,7 @@ import Drift
 CollapsibleSection {
     id: root
     property var inspector
-    readonly property var solid: inspector.textStyle.solid3d || ({})
+    readonly property textSolidView solid: inspector.textStyle.solid3d
     readonly property bool small: Theme.touchInput && Theme.compact
     readonly property var profiles: ["chamfer", "round"]
     width: parent.width
@@ -80,7 +80,7 @@ CollapsibleSection {
             valueFormatter: v => Number(v).toFixed(row.decimals) + row.unit
             Binding on value {
                 when: !slider.pressed
-                value: host.solid[row.key] !== undefined ? Number(host.solid[row.key]) : host.defaults[row.key]
+                value: Number(host.solid[row.key])
             }
             onMoved: {
                 const next = row.step >= 1 ? Math.round(value) : value
@@ -138,11 +138,6 @@ CollapsibleSection {
             }
         }
     }
-
-    readonly property var defaults: ({
-        "depth": 0.25, "bevelSize": 0.03, "bevelSegments": 2, "metallic": 0, "roughness": 0.45,
-        "lightYaw": 30, "lightPitch": 20, "lightIntensity": 1, "ambient": 0.35
-    })
 
     Column {
         width: parent.width

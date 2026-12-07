@@ -783,6 +783,49 @@ QList<drift::KeyValueEntry> wordRolesToEntries(const QMap<int, int> &roles)
     return entries;
 }
 
+drift::WordRoleView wordRoleToView(const drift::WordRoleStyle &r)
+{
+    drift::WordRoleView view;
+    view.colorEnabled = r.colorEnabled;
+    view.color = r.color.name(QColor::HexArgb);
+    view.scale = r.scale;
+    view.weight = r.weight;
+    view.italic = r.italic;
+    view.fontFamily = r.fontFamily;
+    view.strokeEnabled = r.strokeEnabled;
+    view.strokeColor = r.strokeColor.name(QColor::HexArgb);
+    view.strokeWidth = r.strokeWidth;
+    view.highlight = textHighlightToView(r.highlight);
+    view.underline = {r.underline.enabled, r.underline.color.name(QColor::HexArgb), r.underline.width,
+                      r.underline.offset, r.underline.sweep};
+    view.emphasisAnimation = r.emphasisAnimation;
+    return view;
+}
+
+drift::CaptionLayoutView captionLayoutToView(const drift::CaptionLayout &l)
+{
+    return {drift::captionChunkingToString(l.chunking), l.wordsPerLine, l.linesPerPage, l.maxChars,
+            l.pauseBreakMs, l.positionY, drift::textCaseToString(l.caseOverride), l.hidePunctuation,
+            drift::captionEmojiToString(l.emoji), l.autoEmphasis};
+}
+
+drift::TextSolidView textSolidToView(const drift::TextSolid &s)
+{
+    return {s.enabled,
+            s.depth,
+            s.bevelSize,
+            s.bevelSegments,
+            drift::textBevelProfileToString(s.bevelProfile),
+            s.sideColor.isValid() ? s.sideColor.name(QColor::HexArgb) : QString(),
+            s.bevelColor.isValid() ? s.bevelColor.name(QColor::HexArgb) : QString(),
+            s.metallic,
+            s.roughness,
+            s.lightYaw,
+            s.lightPitch,
+            s.lightIntensity,
+            s.ambient};
+}
+
 drift::TextStyleView textStyleToView(const drift::TextStyle &s, drift::TimeUs timelineStart)
 {
     drift::TextStyleView view;
@@ -818,12 +861,10 @@ drift::TextStyleView textStyleToView(const drift::TextStyle &s, drift::TimeUs ti
     view.strikethroughEnabled = s.strikethroughEnabled;
     view.accent = wordAccentToView(s.accent);
     view.animation = textAnimationSetToView(s.animation);
-    if (!s.roles.isEmpty())
-        view.roles = drift::wordRolesToJson(s.roles).toVariantList();
-    if (!s.caption.isDefault())
-        view.caption = drift::captionLayoutToJson(s.caption).toVariantMap();
-    if (s.solid3d != drift::TextSolid{})
-        view.solid3d = drift::textSolidToJson(s.solid3d).toVariantMap();
+    for (const drift::WordRoleStyle &role : s.roles)
+        view.roles.append(wordRoleToView(role));
+    view.caption = captionLayoutToView(s.caption);
+    view.solid3d = textSolidToView(s.solid3d);
     for (auto it = s.keyframes.constBegin(); it != s.keyframes.constEnd(); ++it) {
         if (!it->isEmpty())
             view.keyframes.append({it.key(), keyframeListToPoints(it.value(), timelineStart)});
@@ -866,9 +907,64 @@ drift::TextStyleView textStyleToView(const drift::TextStyle &s, drift::TimeUs ti
     return view;
 }
 
+namespace {
+
+QVariantMap trimmedHighlightVariant(const drift::TextHighlightView &highlight)
+{
+    QVariantMap m = drift::mcp::gadgetToVariant(highlight).toMap();
+    if (highlight.tweenMs <= 0) {
+        m.remove(QStringLiteral("tweenMs"));
+        m.remove(QStringLiteral("ease"));
+    }
+    return m;
+}
+
+// The role as the project file's JSON writes it, which is also what the patch format reads.
+QVariantMap wordRoleViewToVariant(const drift::WordRoleView &role)
+{
+    QVariantMap m = drift::mcp::gadgetToVariant(role).toMap();
+    m.insert(QStringLiteral("highlight"), trimmedHighlightVariant(role.highlight));
+    if (role.weight <= 0)
+        m.remove(QStringLiteral("weight"));
+    if (role.italic < 0)
+        m.remove(QStringLiteral("italic"));
+    else
+        m.insert(QStringLiteral("italic"), role.italic == 1);
+    if (role.fontFamily.isEmpty())
+        m.remove(QStringLiteral("fontFamily"));
+    if (!role.underline.enabled)
+        m.remove(QStringLiteral("underline"));
+    if (role.emphasisAnimation.isEmpty())
+        m.remove(QStringLiteral("emphasisAnimation"));
+    return m;
+}
+
+QVariantList wordRoleViewsToVariant(const QList<drift::WordRoleView> &roles)
+{
+    QVariantList out;
+    out.reserve(roles.size());
+    for (const drift::WordRoleView &role : roles)
+        out.append(wordRoleViewToVariant(role));
+    return out;
+}
+
+QVariantMap textSolidViewToVariant(const drift::TextSolidView &solid)
+{
+    QVariantMap m = drift::mcp::gadgetToVariant(solid).toMap();
+    if (solid.sideColor.isEmpty())
+        m.remove(QStringLiteral("sideColor"));
+    if (solid.bevelColor.isEmpty())
+        m.remove(QStringLiteral("bevelColor"));
+    return m;
+}
+
+} // namespace
+
 QVariantMap textStyleViewToVariant(const drift::TextStyleView &view)
 {
     QVariantMap m = drift::mcp::gadgetToVariant(view).toMap();
+    m.insert(QStringLiteral("roles"), wordRoleViewsToVariant(view.roles));
+    m.insert(QStringLiteral("solid3d"), textSolidViewToVariant(view.solid3d));
     QVariantList layers;
     layers.reserve(view.layers.size());
     for (const drift::ShadingLayerView &layer : view.layers)
@@ -887,9 +983,9 @@ QVariantMap textStyleViewToVariant(const drift::TextStyleView &view)
     // The map builder wrote each of these only when the style had them.
     if (view.roles.isEmpty())
         m.remove(QStringLiteral("roles"));
-    if (view.caption.isEmpty())
+    if (view.caption == captionLayoutToView({}))
         m.remove(QStringLiteral("caption"));
-    if (view.solid3d.isEmpty())
+    if (view.solid3d == textSolidToView({}))
         m.remove(QStringLiteral("solid3d"));
     if (!view.boxFrame)
         m.remove(QStringLiteral("boxFrame"));
@@ -932,11 +1028,15 @@ QVariantMap textStyleVariantWithRemovableKeys(const drift::TextStyleView &view)
 {
     QVariantMap m = textStyleViewToVariant(view);
     const QVariantMap full = drift::mcp::gadgetToVariant(view).toMap();
-    for (const char *key : {"scroll", "scrollEnterOffscreen", "scrollExitOffscreen", "keyframes", "roles",
-                            "caption", "solid3d", "boxFrame"}) {
+    for (const char *key : {"scroll", "scrollEnterOffscreen", "scrollExitOffscreen", "keyframes", "boxFrame"}) {
         if (!m.contains(QLatin1String(key)))
             m.insert(QLatin1String(key), full.value(QLatin1String(key)));
     }
+    // The groups go whole, with the solid's two colours present even when empty: an empty one is
+    // how an edit gives the colour back to the text colour.
+    m.insert(QStringLiteral("roles"), wordRoleViewsToVariant(view.roles));
+    m.insert(QStringLiteral("caption"), full.value(QStringLiteral("caption")));
+    m.insert(QStringLiteral("solid3d"), full.value(QStringLiteral("solid3d")));
     return m;
 }
 } // namespace

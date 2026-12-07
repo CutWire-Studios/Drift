@@ -2719,3 +2719,32 @@ struct SubtitleWordHitQml
     QML_FOREIGN(drift::SubtitleWordHit)
     QML_VALUE_TYPE(subtitleWordHit)
 };
+
+struct WordUnderlineViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::WordUnderlineView)
+    QML_VALUE_TYPE(wordUnderlineView)
+};
+
+struct WordRoleViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::WordRoleView)
+    QML_VALUE_TYPE(wordRoleView)
+};
+
+struct CaptionLayoutViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::CaptionLayoutView)
+    QML_VALUE_TYPE(captionLayoutView)
+};
+
+struct TextSolidViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::TextSolidView)
+    QML_VALUE_TYPE(textSolidView)
+    QML_STRUCTURED_VALUE
+};
