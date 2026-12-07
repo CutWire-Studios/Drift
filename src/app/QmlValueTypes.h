@@ -58,8 +58,10 @@
 #include "app/jobs/vision/DepthController.h"
 #include "app/jobs/vision/RestoreController.h"
 #include "engine/capture/CaptureDevices.h"
+#if !defined(Q_OS_ANDROID) && !defined(Q_OS_WASM)
 #include "app/farm/FarmCoordinator.h"
 #include "app/farm/RenderQueue.h"
+#endif
 #include "app/jobs/vision/SegmentationController.h"
 #include "app/jobs/vision/SceneValues.h"
 #include "app/jobs/vision/TrackingValues.h"
@@ -1800,6 +1802,7 @@ struct AudioInputDeviceQml
     QML_VALUE_TYPE(audioInputDevice)
 };
 
+#if !defined(Q_OS_ANDROID) && !defined(Q_OS_WASM)
 struct FarmWorkerQml
 {
     Q_GADGET
@@ -1813,6 +1816,7 @@ struct TemplateBatchSummaryQml
     QML_FOREIGN(drift::farm::TemplateBatchSummary)
     QML_VALUE_TYPE(templateBatchSummary)
 };
+#endif
 
 struct SegmentPointQml
 {
