@@ -1716,14 +1716,14 @@ void MaskingController::resetMask(int trackIndex, int clipIndex)
     m_app->finishEdit(tr("Mask reset"));
 }
 
-void MaskingController::addPolygonMask(int trackIndex, int clipIndex, const QList<MaskVertexView> &points)
+void MaskingController::addPolygonMask(int trackIndex, int clipIndex, const QList<drift::MaskVertexView> &points)
 {
     if (!m_app->isValidClipIndex(trackIndex, clipIndex) || points.size() < 3)
         return;
 
     drift::Mask mask;
     mask.shape = drift::MaskShape::Freeform;
-    mask.vertices = MaskVertexView::toShapes(points);
+    mask.vertices = drift::MaskVertexView::toShapes(points);
 
     const drift::Project before = m_app->m_project;
     if (m_app->m_project.tracks().at(trackIndex).clips.at(clipIndex).type == drift::ClipType::Adjustment) {
@@ -1778,9 +1778,9 @@ void MaskingController::setMaskPathAnimated(int trackIndex, int clipIndex, bool 
 }
 
 void MaskingController::setMaskPathKey(int trackIndex, int clipIndex, double atSeconds,
-                                       const QList<MaskVertexView> &points)
+                                       const QList<drift::MaskVertexView> &points)
 {
-    const QVector<drift::ShapeVertex> vertices = MaskVertexView::toShapes(points);
+    const QVector<drift::ShapeVertex> vertices = drift::MaskVertexView::toShapes(points);
     if (vertices.size() < 3 || !isPolygonAdjustment(trackIndex, clipIndex))
         return;
 
@@ -1794,9 +1794,9 @@ void MaskingController::setMaskPathKey(int trackIndex, int clipIndex, double atS
 }
 
 void MaskingController::previewSetMaskPathKey(int trackIndex, int clipIndex, double atSeconds,
-                                              const QList<MaskVertexView> &points)
+                                              const QList<drift::MaskVertexView> &points)
 {
-    const QVector<drift::ShapeVertex> vertices = MaskVertexView::toShapes(points);
+    const QVector<drift::ShapeVertex> vertices = drift::MaskVertexView::toShapes(points);
     if (vertices.size() < 3 || !isPolygonAdjustment(trackIndex, clipIndex))
         return;
 
@@ -1849,7 +1849,7 @@ void MaskingController::toggleMaskPathKeyAtPlayhead(const QString &clipId)
                 return;
             }
             setMaskPathKey(t, c, m_app->playheadSeconds(),
-                           MaskVertexView::fromShapes(clip.mask.resolvedAt(maskUs).vertices));
+                           drift::MaskVertexView::fromShapes(clip.mask.resolvedAt(maskUs).vertices));
             return;
         }
     }

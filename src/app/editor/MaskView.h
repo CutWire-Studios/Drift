@@ -1,7 +1,11 @@
 #pragma once
 
+#include "core/shapes/ShapeVertex.h"
+
 #include <QList>
+#include <QPointF>
 #include <QString>
+#include <QVector>
 #include <QtCore/qobjectdefs.h>
 
 namespace drift {
@@ -28,6 +32,29 @@ public:
     double outX = 0.0;
     double outY = 0.0;
     QString mode = QStringLiteral("corner");
+
+    static MaskVertexView fromShape(const ShapeVertex &v)
+    {
+        return {v.p.x(), v.p.y(), v.in.x(), v.in.y(), v.out.x(), v.out.y(), tangentModeToString(v.mode)};
+    }
+    static QList<MaskVertexView> fromShapes(const QVector<ShapeVertex> &vertices)
+    {
+        QList<MaskVertexView> out;
+        out.reserve(vertices.size());
+        for (const ShapeVertex &v : vertices)
+            out.append(fromShape(v));
+        return out;
+    }
+    static QVector<ShapeVertex> toShapes(const QList<MaskVertexView> &vertices)
+    {
+        QVector<ShapeVertex> out;
+        out.reserve(vertices.size());
+        for (const MaskVertexView &v : vertices)
+            out.append(ShapeVertex{QPointF(v.x, v.y), QPointF(v.inX, v.inY), QPointF(v.outX, v.outY),
+                                   tangentModeFromString(v.mode)});
+        return out;
+    }
+
     bool operator==(const MaskVertexView &) const = default;
 };
 

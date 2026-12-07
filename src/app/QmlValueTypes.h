@@ -240,13 +240,6 @@ struct MaskEditorStateQml
     QML_VALUE_TYPE(maskEditorState)
 };
 
-struct MaskVertexViewQml
-{
-    Q_GADGET
-    QML_FOREIGN(MaskVertexView)
-    QML_VALUE_TYPE(maskVertexView)
-};
-
 struct BrushPresetViewQml
 {
     Q_GADGET
@@ -842,11 +835,11 @@ struct MaskViewQml
     QML_STRUCTURED_VALUE
 };
 
-struct MaskViewVertexQml
+struct MaskVertexViewQml
 {
     Q_GADGET
     QML_FOREIGN(drift::MaskVertexView)
-    QML_VALUE_TYPE(maskViewVertex)
+    QML_VALUE_TYPE(maskVertexView)
 };
 
 struct MaskKeyframePointViewQml

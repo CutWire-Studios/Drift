@@ -290,11 +290,11 @@ public:
     Q_INVOKABLE void addShapeMask(int trackIndex, int clipIndex, const QString &shape, double x, double y,
                                   double w, double h);
 
-    // Creates a Freeform mask from >= 3 normalized vertices (MaskVertexView list) on the
+    // Creates a Freeform mask from >= 3 normalized vertices (drift::MaskVertexView list) on the
     // target, exactly like addShapeMask does for kinds "clip" / "adjustment" (clip: addLinkedMask +
     // select new adjustment; adjustment: assign its mask directly). Undo text tr("Draw polygon mask").
     // `points` are corners ({x, y}) or full vertices, see setMaskPathKey.
-    Q_INVOKABLE void addPolygonMask(int trackIndex, int clipIndex, const QList<MaskVertexView> &points);
+    Q_INVOKABLE void addPolygonMask(int trackIndex, int clipIndex, const QList<drift::MaskVertexView> &points);
 
     // Paints one stroke (normalized {x,y} points in the target clip's frame) into the target's brush
     // matte and saves it. `erase` true removes coverage (right-button strokes pass true regardless of
@@ -372,10 +372,10 @@ public:
     // mask has only that one key (so the static shape and the single key agree). `points` are
     // vertices; handles and mode are optional, so {x, y} alone is a corner.
     Q_INVOKABLE void setMaskPathKey(int trackIndex, int clipIndex, double atSeconds,
-                                    const QList<MaskVertexView> &points);
+                                    const QList<drift::MaskVertexView> &points);
     // Same, as a live drag: preview edit pattern, committed by EditorState.commitPreviewDrag().
     Q_INVOKABLE void previewSetMaskPathKey(int trackIndex, int clipIndex, double atSeconds,
-                                           const QList<MaskVertexView> &points);
+                                           const QList<drift::MaskVertexView> &points);
     // Removes the key within half a frame of atSeconds.
     Q_INVOKABLE void removeMaskPathKey(int trackIndex, int clipIndex, double atSeconds);
     // Removes the shape key at the playhead of the freeform mask adjustment `clipId`, or adds one holding

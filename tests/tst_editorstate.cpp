@@ -15186,9 +15186,9 @@ void EditorStateTest::maskingStandaloneAdjustmentHasOneMask()
 }
 
 namespace {
-MaskVertexView maskVertex(double x, double y)
+drift::MaskVertexView maskVertex(double x, double y)
 {
-    MaskVertexView v;
+    drift::MaskVertexView v;
     v.x = x;
     v.y = y;
     return v;
@@ -15201,10 +15201,10 @@ void EditorStateTest::maskingPolygonMaskIsCreated()
     AppController state(&library);
     appendTwoVideoClips(*state.project());
 
-    state.masking()->addPolygonMask(0, 0, QList<MaskVertexView>{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2)});
+    state.masking()->addPolygonMask(0, 0, QList<drift::MaskVertexView>{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2)});
     QCOMPARE(drift::linkedMaskAdjustments(*state.project(), 0, 0).size(), 0);
 
-    state.masking()->addPolygonMask(0, 0, QList<MaskVertexView>{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
+    state.masking()->addPolygonMask(0, 0, QList<drift::MaskVertexView>{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
                                                        maskVertex(0.5, 0.8)});
     const QList<drift::ClipRef> pinned = drift::linkedMaskAdjustments(*state.project(), 0, 0);
     QCOMPARE(pinned.size(), 1);
@@ -15222,7 +15222,7 @@ void EditorStateTest::clipShapeReplacesItsMaskAndOriginalRemovesOnlyIt()
     AppController state(&library);
     appendTwoVideoClips(*state.project());
 
-    state.masking()->addPolygonMask(0, 0, QList<MaskVertexView>{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
+    state.masking()->addPolygonMask(0, 0, QList<drift::MaskVertexView>{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
                                                        maskVertex(0.5, 0.8)});
     QCOMPARE(state.masking()->clipShape(0, 0), QStringLiteral("original"));
 
@@ -15315,7 +15315,7 @@ void EditorStateTest::maskingPathKeysAnimateShape()
     AppController state(&library);
     appendTwoVideoClips(*state.project());
 
-    state.masking()->addPolygonMask(0, 0, QList<MaskVertexView>{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
+    state.masking()->addPolygonMask(0, 0, QList<drift::MaskVertexView>{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
                                                        maskVertex(0.5, 0.8)});
     const QList<drift::ClipRef> pinned = drift::linkedMaskAdjustments(*state.project(), 0, 0);
     QCOMPARE(pinned.size(), 1);
@@ -15332,7 +15332,7 @@ void EditorStateTest::maskingPathKeysAnimateShape()
 
     state.setPlayheadSeconds(1.0);
     state.masking()->setMaskPathKey(track, clip, 1.0,
-                                    QList<MaskVertexView>{maskVertex(0.3, 0.2), maskVertex(0.9, 0.2),
+                                    QList<drift::MaskVertexView>{maskVertex(0.3, 0.2), maskVertex(0.9, 0.2),
                                                  maskVertex(0.6, 0.8)});
     QCOMPARE(maskOf().pathKeys.size(), 2);
     const QVector<drift::ShapeVertex> halfway = maskOf().resolvedAt(drift::secondsToUs(0.5)).vertices;
@@ -15348,7 +15348,7 @@ void EditorStateTest::maskingPathKeysAnimateShape()
     // Within half a frame of the existing key: replaced, not added.
     const double nearby = 1.0 + drift::usToSeconds(drift::frameDurationUs(state.projectFile()->projectFps()) / 3);
     state.masking()->setMaskPathKey(track, clip, nearby,
-                                    QList<MaskVertexView>{maskVertex(0.4, 0.2), maskVertex(0.9, 0.2),
+                                    QList<drift::MaskVertexView>{maskVertex(0.4, 0.2), maskVertex(0.9, 0.2),
                                                  maskVertex(0.6, 0.8)});
     QCOMPARE(maskOf().pathKeys.size(), 2);
     QCOMPARE(maskOf().pathKeys.last().at(0).p, QPointF(0.4, 0.2));
@@ -15377,7 +15377,7 @@ void EditorStateTest::maskEditSessionMovesVertexOnStaticMask()
     AssetLibrary library;
     AppController state(&library);
     appendTwoVideoClips(*state.project());
-    state.masking()->addPolygonMask(0, 0, QList<MaskVertexView>{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
+    state.masking()->addPolygonMask(0, 0, QList<drift::MaskVertexView>{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
                                                        maskVertex(0.5, 0.8)});
     MaskEditSession *session = state.masking()->editSession();
     const QString id = pinnedMaskClip(state).id;
@@ -15411,7 +15411,7 @@ void EditorStateTest::maskEditSessionMovesVertexOnPathKeyedMask()
     AssetLibrary library;
     AppController state(&library);
     appendTwoVideoClips(*state.project());
-    state.masking()->addPolygonMask(0, 0, QList<MaskVertexView>{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
+    state.masking()->addPolygonMask(0, 0, QList<drift::MaskVertexView>{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
                                                        maskVertex(0.5, 0.8)});
     const QList<drift::ClipRef> pinned = drift::linkedMaskAdjustments(*state.project(), 0, 0);
     state.masking()->setMaskPathAnimated(pinned.constFirst().trackIndex, pinned.constFirst().clipIndex, true);
@@ -15433,7 +15433,7 @@ void EditorStateTest::pathEditSessionEditsPathKeyedMaskOutline()
     AssetLibrary library;
     AppController state(&library);
     appendTwoVideoClips(*state.project());
-    state.masking()->addPolygonMask(0, 0, QList<MaskVertexView>{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
+    state.masking()->addPolygonMask(0, 0, QList<drift::MaskVertexView>{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
                                                        maskVertex(0.5, 0.8)});
     const QList<drift::ClipRef> pinned = drift::linkedMaskAdjustments(*state.project(), 0, 0);
     state.masking()->setMaskPathAnimated(pinned.constFirst().trackIndex, pinned.constFirst().clipIndex, true);
@@ -15751,7 +15751,7 @@ void EditorStateTest::maskingInsertPointUpdatesPathKeys()
     AppController state(&library);
     appendTwoVideoClips(*state.project());
 
-    state.masking()->addPolygonMask(0, 0, QList<MaskVertexView>{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
+    state.masking()->addPolygonMask(0, 0, QList<drift::MaskVertexView>{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
                                                        maskVertex(0.5, 0.8)});
     const QList<drift::ClipRef> pinned = drift::linkedMaskAdjustments(*state.project(), 0, 0);
     QCOMPARE(pinned.size(), 1);
@@ -15760,7 +15760,7 @@ void EditorStateTest::maskingInsertPointUpdatesPathKeys()
     state.masking()->setMaskPathAnimated(track, clip, true);
     state.setPlayheadSeconds(1.0);
     state.masking()->setMaskPathKey(track, clip, 1.0,
-                                    QList<MaskVertexView>{maskVertex(0.3, 0.2), maskVertex(0.9, 0.2),
+                                    QList<drift::MaskVertexView>{maskVertex(0.3, 0.2), maskVertex(0.9, 0.2),
                                                  maskVertex(0.6, 0.8)});
     state.insertMaskPoint(0, 0, 1, 0.5, 0.2);
 
@@ -18189,7 +18189,7 @@ void EditorStateTest::maskStackModelListsRolesAndShapeKeys()
     QVERIFY(!model->hasEnabled());
 
     state.selectClip(0, 0);
-    state.masking()->addPolygonMask(0, 0, QList<MaskVertexView>{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
+    state.masking()->addPolygonMask(0, 0, QList<drift::MaskVertexView>{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
                                                        maskVertex(0.5, 0.8)});
     model->refresh();
     QCOMPARE(model->rowCount(), 1);

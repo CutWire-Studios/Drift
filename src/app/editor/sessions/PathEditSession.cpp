@@ -629,10 +629,10 @@ QVariantList PathEditSession::draftContoursScaled(double w, double h) const
     return drift::appcontroller_detail::shapeContoursToVariant(scaled(m_core.contours(), w, h));
 }
 
-QList<MaskVertexView> PathEditSession::draftVertices() const
+QList<drift::MaskVertexView> PathEditSession::draftVertices() const
 {
-    return m_core.contours().isEmpty() ? QList<MaskVertexView>()
-                                       : MaskVertexView::fromShapes(m_core.contours().first().vertices);
+    return m_core.contours().isEmpty() ? QList<drift::MaskVertexView>()
+                                       : drift::MaskVertexView::fromShapes(m_core.contours().first().vertices);
 }
 
 int PathEditSession::draftContourCount() const
