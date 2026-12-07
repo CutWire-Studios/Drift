@@ -15,8 +15,7 @@ QList<drift::TitleTemplateView> AppController::titleTemplates() const
         QList<drift::TitleTemplateFieldView> fields;
         for (const drift::TitleTemplateField &f : tpl.fields())
             fields.append({f.key, f.label, f.text});
-        out.append({tpl.id, tpl.label, tpl.category, tpl.durationSec, fields, tpl.elements.toVariantList(),
-                    !tpl.builtIn, tpl.contentHash()});
+        out.append({tpl.id, tpl.label, tpl.category, tpl.durationSec, fields, !tpl.builtIn, tpl.contentHash()});
     }
     return out;
 }

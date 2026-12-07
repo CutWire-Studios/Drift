@@ -2430,9 +2430,7 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
     if (tool == QLatin1String("list_title_templates")) {
         QJsonArray templates;
         for (const drift::TitleTemplateView &tpl : m_controller->titleTemplates()) {
-            QJsonObject row = gadgetToJson(tpl);
-            row.remove(QStringLiteral("elements"));
-            templates.append(row);
+            templates.append(gadgetToJson(tpl));
         }
         return ok({{QStringLiteral("templates"), templates}});
     }

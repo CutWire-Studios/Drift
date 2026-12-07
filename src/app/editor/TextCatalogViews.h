@@ -119,7 +119,6 @@ struct TitleTemplateView
     Q_PROPERTY(QString category MEMBER category FINAL)
     Q_PROPERTY(double duration MEMBER duration FINAL)
     Q_PROPERTY(QList<drift::TitleTemplateFieldView> fields MEMBER fields FINAL)
-    Q_PROPERTY(QVariantList elements MEMBER elements FINAL)
     Q_PROPERTY(bool user MEMBER user FINAL)
     Q_PROPERTY(QString hash MEMBER hash FINAL)
 public:
@@ -128,7 +127,6 @@ public:
     QString category;
     double duration = 0.0;
     QList<TitleTemplateFieldView> fields;
-    QVariantList elements;
     // A template the user saved, as opposed to a built-in one; `hash` is its content hash.
     bool user = false;
     QString hash;
