@@ -42,6 +42,7 @@
 #include "app/online/marketplace/MarketItem.h"
 #include "app/online/marketplace/MarketplaceManifest.h"
 #include "app/online/marketplace/StockInstaller.h"
+#include "app/online/updates/UpdateChecker.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -1359,4 +1360,11 @@ struct StockDownloadInfoQml
     Q_GADGET
     QML_FOREIGN(StockDownloadInfo)
     QML_VALUE_TYPE(stockDownloadInfo)
+};
+
+struct UpdateDownloadJobQml
+{
+    Q_GADGET
+    QML_FOREIGN(UpdateDownloadJob)
+    QML_VALUE_TYPE(updateDownloadJob)
 };

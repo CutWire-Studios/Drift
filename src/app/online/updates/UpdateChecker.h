@@ -4,7 +4,6 @@
 #include <QString>
 #include <QElapsedTimer>
 #include <QStringList>
-#include <QVariantMap>
 
 #include <functional>
 
@@ -12,6 +11,46 @@ class QFile;
 class QNetworkAccessManager;
 class QNetworkReply;
 class QCryptographicHash;
+
+// The update download as a download-list row. Empty status: no download started or finished.
+struct UpdateDownloadJob
+{
+    Q_GADGET
+    Q_PROPERTY(QString itemId MEMBER itemId FINAL)
+    Q_PROPERTY(QString kind MEMBER kind FINAL)
+    Q_PROPERTY(QString mediaKind MEMBER mediaKind FINAL)
+    Q_PROPERTY(QString title MEMBER title FINAL)
+    Q_PROPERTY(QString status MEMBER status FINAL)
+    Q_PROPERTY(bool running MEMBER running FINAL)
+    Q_PROPERTY(bool finished MEMBER finished FINAL)
+    Q_PROPERTY(bool retryable MEMBER retryable FINAL)
+    Q_PROPERTY(double progress MEMBER progress FINAL)
+    Q_PROPERTY(qint64 bytesReceived MEMBER bytesReceived FINAL)
+    Q_PROPERTY(qint64 bytesTotal MEMBER bytesTotal FINAL)
+    Q_PROPERTY(double speed MEMBER speed FINAL)
+    Q_PROPERTY(QString errorMessage MEMBER errorMessage FINAL)
+    Q_PROPERTY(QString phase MEMBER phase FINAL)
+    Q_PROPERTY(QString doneDetail MEMBER doneDetail FINAL)
+    Q_PROPERTY(QString destinationDir MEMBER destinationDir FINAL)
+public:
+    QString itemId;
+    QString kind;
+    QString mediaKind;
+    QString title;
+    QString status;
+    bool running = false;
+    bool finished = false;
+    bool retryable = false;
+    double progress = 0;
+    qint64 bytesReceived = 0;
+    qint64 bytesTotal = 0;
+    double speed = 0;
+    QString errorMessage;
+    QString phase;
+    QString doneDetail;
+    QString destinationDir;
+    bool operator==(const UpdateDownloadJob &) const = default;
+};
 
 // Once a day, reads the newest version from the TXT record on drift-version.cutwire.org and
 // raises a badge in the header when it is newer than this build.
@@ -59,8 +98,8 @@ class UpdateChecker : public QObject
     // Download or install failure. Empty while a check or transfer is healthy.
     Q_PROPERTY(QString error READ error NOTIFY statusChanged FINAL)
     // The update download as a row for the Downloads window, in the same shape as a marketplace
-    // job. Empty when there is nothing to show.
-    Q_PROPERTY(QVariantMap downloadJob READ downloadJob NOTIFY downloadJobChanged FINAL)
+    // job. Empty status when there is nothing to show.
+    Q_PROPERTY(UpdateDownloadJob downloadJob READ downloadJob NOTIFY downloadJobChanged FINAL)
 
 public:
     explicit UpdateChecker(QObject *parent = nullptr);
@@ -84,7 +123,7 @@ public:
     QString releaseUrl() const;
     QString status() const;
     QString error() const;
-    QVariantMap downloadJob() const;
+    UpdateDownloadJob downloadJob() const;
 
     // User pressed "Check now": ignores the once-a-day throttle and the skipped version, and
     // reports failures and "you are up to date" through status().

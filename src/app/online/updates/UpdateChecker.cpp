@@ -236,7 +236,7 @@ QString UpdateChecker::error() const
     return m_error;
 }
 
-QVariantMap UpdateChecker::downloadJob() const
+UpdateDownloadJob UpdateChecker::downloadJob() const
 {
     QString status;
     if (m_downloading)
@@ -252,25 +252,23 @@ QVariantMap UpdateChecker::downloadJob() const
 
     const bool running = m_downloading || m_preparing;
     const double seconds = m_downloadClock.isValid() ? m_downloadClock.elapsed() / 1000.0 : 0;
-    return {
-        {QStringLiteral("itemId"), QStringLiteral("drift-update")},
-        {QStringLiteral("kind"), QStringLiteral("update")},
-        {QStringLiteral("mediaKind"), QStringLiteral("update")},
-        {QStringLiteral("title"), tr("Drift %1 update").arg(m_latestVersion)},
-        {QStringLiteral("status"), status},
-        {QStringLiteral("running"), running},
-        {QStringLiteral("finished"), !running},
-        {QStringLiteral("retryable"), status == QLatin1String("failed")},
-        {QStringLiteral("progress"), m_progress},
-        {QStringLiteral("bytesReceived"), m_bytesReceived},
-        {QStringLiteral("bytesTotal"), m_bytesTotal},
-        {QStringLiteral("speed"), m_downloading && seconds > 0.5 ? m_bytesReceived / seconds : 0.0},
-        {QStringLiteral("errorMessage"), m_error},
-        {QStringLiteral("phase"), tr("Preparing the update…")},
-        {QStringLiteral("doneDetail"), m_installOnQuit ? tr("Installs when you close Drift")
-                                                       : tr("Ready to install")},
-        {QStringLiteral("destinationDir"), QString()},
-    };
+    UpdateDownloadJob job;
+    job.itemId = QStringLiteral("drift-update");
+    job.kind = QStringLiteral("update");
+    job.mediaKind = QStringLiteral("update");
+    job.title = tr("Drift %1 update").arg(m_latestVersion);
+    job.status = status;
+    job.running = running;
+    job.finished = !running;
+    job.retryable = status == QLatin1String("failed");
+    job.progress = m_progress;
+    job.bytesReceived = m_bytesReceived;
+    job.bytesTotal = m_bytesTotal;
+    job.speed = m_downloading && seconds > 0.5 ? m_bytesReceived / seconds : 0.0;
+    job.errorMessage = m_error;
+    job.phase = tr("Preparing the update…");
+    job.doneDetail = m_installOnQuit ? tr("Installs when you close Drift") : tr("Ready to install");
+    return job;
 }
 
 void UpdateChecker::setChecking(bool checking)
