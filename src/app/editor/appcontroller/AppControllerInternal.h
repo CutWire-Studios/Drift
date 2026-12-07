@@ -165,6 +165,13 @@ drift::TextStyleView textStyleToView(const drift::TextStyle &s, drift::TimeUs ti
 // only when there are some, layers and slots as their own ...ToVariant write them.
 QVariantMap textStyleViewToVariant(const drift::TextStyleView &view);
 
+// The keys of the patch format (what applyTextStylePatch reads) that turn `before` into `after`;
+// empty when the views are equal. Nested groups are diffed per key, lists are replaced whole.
+QVariantMap textStyleViewPatch(const drift::TextStyleView &before, const drift::TextStyleView &after);
+QVariantMap shadingLayerViewPatch(const drift::ShadingLayerView &before, const drift::ShadingLayerView &after);
+QVariantMap textAnimationSlotViewPatch(const drift::TextAnimationSlotView &before,
+                                       const drift::TextAnimationSlotView &after);
+
 QVariant vectorSlotValueToVariant(const drift::VectorSlotValue &v);
 
 drift::PdfSourceView pdfSourceToView(const drift::PdfSource &s, drift::TimeUs timelineStart);

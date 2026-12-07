@@ -1460,13 +1460,18 @@ public:
     Q_INVOKABLE void upsertSubtitleCueAtPlayhead(int trackIndex, int clipIndex, const QString &text,
                                               const QVariantList &words = {});
     Q_INVOKABLE void seekToSubtitleCue(int trackIndex, int clipIndex, int cueIndex);
-    Q_INVOKABLE void setTextStyle(int trackIndex, int clipIndex, const QVariantMap &style);
+    // QML passes the whole edited style; only the fields that differ from the clip's are applied,
+    // and an unchanged style is no edit. MCP and C++ callers use the patch-map entry points.
+    Q_INVOKABLE void setTextStyle(int trackIndex, int clipIndex, const drift::TextStyleView &style);
+    Q_INVOKABLE void previewSetTextStyle(int trackIndex, int clipIndex, const drift::TextStyleView &style);
+    // `patch` holds only the keys to change (layers, layer, animation, lookId, flat v6 keys, ...).
+    void patchTextStyle(int trackIndex, int clipIndex, const QVariantMap &patch);
+    void previewPatchTextStyle(int trackIndex, int clipIndex, const QVariantMap &patch);
     // Edits one word role (2-4 = Emphasis 1-3, 1 = Active); `patch` holds only the keys to change,
     // with highlight / underline as nested maps. One undo step; the preview variant has none.
     Q_INVOKABLE void setTextRoleKey(int trackIndex, int clipIndex, int role, const QVariantMap &patch);
     Q_INVOKABLE void previewSetTextRoleKey(int trackIndex, int clipIndex, int role, const QVariantMap &patch);
     Q_INVOKABLE QVariantList textRoleStyles(int trackIndex, int clipIndex) const;
-    Q_INVOKABLE void previewSetTextStyle(int trackIndex, int clipIndex, const QVariantMap &style);
     // Why the clip's solid (3D) text is drawn flat at its last rendered frame, or empty when it is
     // solid or not solid text. solid3dFallbackChanged fires when that changes for a clip.
     Q_INVOKABLE QString solid3dFallbackReason(int trackIndex, int clipIndex) const;
@@ -1476,18 +1481,28 @@ public:
     Q_INVOKABLE bool removeStyleLayer(int trackIndex, int clipIndex, const QString &layerId);
     Q_INVOKABLE QString duplicateStyleLayer(int trackIndex, int clipIndex, const QString &layerId);
     Q_INVOKABLE bool moveStyleLayer(int trackIndex, int clipIndex, const QString &layerId, int toIndex);
-    Q_INVOKABLE void setStyleLayer(int trackIndex, int clipIndex, const QString &layerId, const QVariantMap &patch);
-    Q_INVOKABLE void previewSetStyleLayer(int trackIndex, int clipIndex, const QString &layerId, const QVariantMap &patch);
+    Q_INVOKABLE void setStyleLayer(int trackIndex, int clipIndex, const QString &layerId,
+                                   const drift::ShadingLayerView &layer);
+    Q_INVOKABLE void previewSetStyleLayer(int trackIndex, int clipIndex, const QString &layerId,
+                                          const drift::ShadingLayerView &layer);
+    void patchStyleLayer(int trackIndex, int clipIndex, const QString &layerId, const QVariantMap &patch);
+    void previewPatchStyleLayer(int trackIndex, int clipIndex, const QString &layerId, const QVariantMap &patch);
     // The text-only spellings, kept for the MCP tools and scripts that use them.
     Q_INVOKABLE QString addTextLayer(int trackIndex, int clipIndex, const QString &kind, int atIndex = -1);
     Q_INVOKABLE bool removeTextLayer(int trackIndex, int clipIndex, const QString &layerId);
     Q_INVOKABLE QString duplicateTextLayer(int trackIndex, int clipIndex, const QString &layerId);
     Q_INVOKABLE bool moveTextLayer(int trackIndex, int clipIndex, const QString &layerId, int toIndex);
-    Q_INVOKABLE void setTextLayer(int trackIndex, int clipIndex, const QString &layerId, const QVariantMap &patch);
-    Q_INVOKABLE void previewSetTextLayer(int trackIndex, int clipIndex, const QString &layerId, const QVariantMap &patch);
+    Q_INVOKABLE void setTextLayer(int trackIndex, int clipIndex, const QString &layerId,
+                                  const drift::ShadingLayerView &layer);
+    Q_INVOKABLE void previewSetTextLayer(int trackIndex, int clipIndex, const QString &layerId,
+                                         const drift::ShadingLayerView &layer);
     // In / Out / Loop animation slots: {preset, params, duration, stagger, unit, order, ease, …}.
-    Q_INVOKABLE void setTextAnimationSlot(int trackIndex, int clipIndex, const QString &slot, const QVariantMap &patch);
-    Q_INVOKABLE void previewSetTextAnimationSlot(int trackIndex, int clipIndex, const QString &slot, const QVariantMap &patch);
+    Q_INVOKABLE void setTextAnimationSlot(int trackIndex, int clipIndex, const QString &slot,
+                                          const drift::TextAnimationSlotView &view);
+    Q_INVOKABLE void previewSetTextAnimationSlot(int trackIndex, int clipIndex, const QString &slot,
+                                                 const drift::TextAnimationSlotView &view);
+    void patchTextAnimationSlot(int trackIndex, int clipIndex, const QString &slot, const QVariantMap &patch);
+    void previewPatchTextAnimationSlot(int trackIndex, int clipIndex, const QString &slot, const QVariantMap &patch);
     Q_INVOKABLE void clearTextAnimationSlot(int trackIndex, int clipIndex, const QString &slot);
     Q_INVOKABLE QList<drift::TextAnimationPresetView> textAnimationPresets(const QString &slot = {}) const;
     Q_INVOKABLE QList<drift::TextAnimationCategoryView> textAnimationCategories(const QString &slot) const;

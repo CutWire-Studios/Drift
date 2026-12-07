@@ -217,7 +217,37 @@ bool AppController::moveStyleLayer(int trackIndex, int clipIndex, const QString 
     return true;
 }
 
-void AppController::setStyleLayer(int trackIndex, int clipIndex, const QString &layerId, const QVariantMap &patch)
+void AppController::setStyleLayer(int trackIndex, int clipIndex, const QString &layerId,
+                                  const drift::ShadingLayerView &layer)
+{
+    drift::Clip *clip = styledClipAt(trackIndex, clipIndex);
+    if (!clip)
+        return;
+    const QList<drift::TextShadingLayer> &layers = *layerStackFor(*clip).layers;
+    const int index = layerIndexOf(layers, layerId);
+    if (index < 0)
+        return;
+    const QVariantMap patch = shadingLayerViewPatch(shadingLayerToView(layers.at(index)), layer);
+    if (!patch.isEmpty())
+        patchStyleLayer(trackIndex, clipIndex, layerId, patch);
+}
+
+void AppController::previewSetStyleLayer(int trackIndex, int clipIndex, const QString &layerId,
+                                         const drift::ShadingLayerView &layer)
+{
+    drift::Clip *clip = styledClipAt(trackIndex, clipIndex);
+    if (!clip)
+        return;
+    const QList<drift::TextShadingLayer> &layers = *layerStackFor(*clip).layers;
+    const int index = layerIndexOf(layers, layerId);
+    if (index < 0)
+        return;
+    const QVariantMap patch = shadingLayerViewPatch(shadingLayerToView(layers.at(index)), layer);
+    if (!patch.isEmpty())
+        previewPatchStyleLayer(trackIndex, clipIndex, layerId, patch);
+}
+
+void AppController::patchStyleLayer(int trackIndex, int clipIndex, const QString &layerId, const QVariantMap &patch)
 {
     drift::Clip *clip = styledClipAt(trackIndex, clipIndex);
     if (!clip)
@@ -227,10 +257,10 @@ void AppController::setStyleLayer(int trackIndex, int clipIndex, const QString &
     if (clip->type == drift::ClipType::Shape)
         setShapeStyle(trackIndex, clipIndex, {drift::KeyValueEntry{QStringLiteral("layer"), layer}});
     else
-        setTextStyle(trackIndex, clipIndex, QVariantMap{{QStringLiteral("layer"), layer}});
+        patchTextStyle(trackIndex, clipIndex, QVariantMap{{QStringLiteral("layer"), layer}});
 }
 
-void AppController::previewSetStyleLayer(int trackIndex, int clipIndex, const QString &layerId, const QVariantMap &patch)
+void AppController::previewPatchStyleLayer(int trackIndex, int clipIndex, const QString &layerId, const QVariantMap &patch)
 {
     drift::Clip *clip = styledClipAt(trackIndex, clipIndex);
     if (!clip)
@@ -265,19 +295,58 @@ bool AppController::moveTextLayer(int trackIndex, int clipIndex, const QString &
     return textClipAt(trackIndex, clipIndex) && moveStyleLayer(trackIndex, clipIndex, layerId, toIndex);
 }
 
-void AppController::setTextLayer(int trackIndex, int clipIndex, const QString &layerId, const QVariantMap &patch)
+void AppController::setTextLayer(int trackIndex, int clipIndex, const QString &layerId,
+                                 const drift::ShadingLayerView &layer)
 {
     if (textClipAt(trackIndex, clipIndex))
-        setStyleLayer(trackIndex, clipIndex, layerId, patch);
+        setStyleLayer(trackIndex, clipIndex, layerId, layer);
 }
 
-void AppController::previewSetTextLayer(int trackIndex, int clipIndex, const QString &layerId, const QVariantMap &patch)
+void AppController::previewSetTextLayer(int trackIndex, int clipIndex, const QString &layerId,
+                                        const drift::ShadingLayerView &layer)
 {
     if (textClipAt(trackIndex, clipIndex))
-        previewSetStyleLayer(trackIndex, clipIndex, layerId, patch);
+        previewSetStyleLayer(trackIndex, clipIndex, layerId, layer);
 }
 
-void AppController::setTextAnimationSlot(int trackIndex, int clipIndex, const QString &slot, const QVariantMap &patch)
+namespace {
+const drift::TextAnimationSlot *animationSlotNamed(const drift::TextAnimationSet &set, const QString &slot)
+{
+    if (slot == QLatin1String("in"))
+        return &set.in;
+    if (slot == QLatin1String("out"))
+        return &set.out;
+    if (slot == QLatin1String("loop"))
+        return &set.loop;
+    return nullptr;
+}
+} // namespace
+
+void AppController::setTextAnimationSlot(int trackIndex, int clipIndex, const QString &slot,
+                                         const drift::TextAnimationSlotView &view)
+{
+    const drift::Clip *clip = textClipAt(trackIndex, clipIndex);
+    const drift::TextAnimationSlot *current = clip ? animationSlotNamed(clip->textStyle.animation, slot) : nullptr;
+    if (!current)
+        return;
+    const QVariantMap patch = textAnimationSlotViewPatch(textAnimationSlotToView(*current), view);
+    if (!patch.isEmpty())
+        patchTextAnimationSlot(trackIndex, clipIndex, slot, patch);
+}
+
+void AppController::previewSetTextAnimationSlot(int trackIndex, int clipIndex, const QString &slot,
+                                                const drift::TextAnimationSlotView &view)
+{
+    const drift::Clip *clip = textClipAt(trackIndex, clipIndex);
+    const drift::TextAnimationSlot *current = clip ? animationSlotNamed(clip->textStyle.animation, slot) : nullptr;
+    if (!current)
+        return;
+    const QVariantMap patch = textAnimationSlotViewPatch(textAnimationSlotToView(*current), view);
+    if (!patch.isEmpty())
+        previewPatchTextAnimationSlot(trackIndex, clipIndex, slot, patch);
+}
+
+void AppController::patchTextAnimationSlot(int trackIndex, int clipIndex, const QString &slot, const QVariantMap &patch)
 {
     drift::Clip *clip = textClipAt(trackIndex, clipIndex);
     if (!clip)
@@ -291,8 +360,8 @@ void AppController::setTextAnimationSlot(int trackIndex, int clipIndex, const QS
     finishEdit(tr("Text animation updated"));
 }
 
-void AppController::previewSetTextAnimationSlot(int trackIndex, int clipIndex, const QString &slot,
-                                                const QVariantMap &patch)
+void AppController::previewPatchTextAnimationSlot(int trackIndex, int clipIndex, const QString &slot,
+                                                   const QVariantMap &patch)
 {
     drift::Clip *clip = textClipAt(trackIndex, clipIndex);
     if (!clip)
@@ -306,7 +375,7 @@ void AppController::previewSetTextAnimationSlot(int trackIndex, int clipIndex, c
 
 void AppController::clearTextAnimationSlot(int trackIndex, int clipIndex, const QString &slot)
 {
-    setTextAnimationSlot(trackIndex, clipIndex, slot, QVariantMap{{QStringLiteral("preset"), QString()}});
+    patchTextAnimationSlot(trackIndex, clipIndex, slot, QVariantMap{{QStringLiteral("preset"), QString()}});
 }
 
 drift::TextAnimationPresetView AppController::textAnimationPresetToView(const drift::TextAnimationPreset &preset)

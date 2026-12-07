@@ -891,6 +891,74 @@ QVariantMap textStyleViewToVariant(const drift::TextStyleView &view)
     return m;
 }
 
+namespace {
+// Keys of `after` whose value differs from `before`, recursing into maps for `depth` more levels.
+QVariantMap diffVariantMaps(const QVariantMap &before, const QVariantMap &after, int depth)
+{
+    QVariantMap patch;
+    for (auto it = after.constBegin(); it != after.constEnd(); ++it) {
+        const QVariant old = before.value(it.key());
+        if (before.contains(it.key()) && old == it.value())
+            continue;
+        if (depth > 0 && before.contains(it.key()) && old.metaType() == QMetaType::fromType<QVariantMap>()
+            && it->metaType() == QMetaType::fromType<QVariantMap>())
+            patch.insert(it.key(), diffVariantMaps(old.toMap(), it->toMap(), depth - 1));
+        else
+            patch.insert(it.key(), it.value());
+    }
+    return patch;
+}
+
+// textStyleViewToVariant leaves some keys out of a style that has none of them; an edit that
+// removes the value must still send it.
+QVariantMap textStyleVariantWithRemovableKeys(const drift::TextStyleView &view)
+{
+    QVariantMap m = textStyleViewToVariant(view);
+    const QVariantMap full = drift::mcp::gadgetToVariant(view).toMap();
+    for (const char *key : {"scroll", "scrollEnterOffscreen", "scrollExitOffscreen", "keyframes", "roles",
+                            "caption", "solid3d", "boxFrame"}) {
+        if (!m.contains(QLatin1String(key)))
+            m.insert(QLatin1String(key), full.value(QLatin1String(key)));
+    }
+    return m;
+}
+} // namespace
+
+QVariantMap textStyleViewPatch(const drift::TextStyleView &before, const drift::TextStyleView &after)
+{
+    const QVariantMap a = textStyleVariantWithRemovableKeys(before);
+    const QVariantMap b = textStyleVariantWithRemovableKeys(after);
+    QVariantMap patch;
+    for (auto it = b.constBegin(); it != b.constEnd(); ++it) {
+        const QVariant old = a.value(it.key());
+        if (a.contains(it.key()) && old == it.value())
+            continue;
+        // The patch merges caption and solid3d one key deep and the other groups at every level.
+        if (old.metaType() == QMetaType::fromType<QVariantMap>() && it->metaType() == QMetaType::fromType<QVariantMap>())
+            patch.insert(it.key(), diffVariantMaps(old.toMap(), it->toMap(),
+                                                   it.key() == QLatin1String("caption") || it.key() == QLatin1String("solid3d") ? 0 : 3));
+        else
+            patch.insert(it.key(), it.value());
+    }
+    return patch;
+}
+
+QVariantMap shadingLayerViewPatch(const drift::ShadingLayerView &before, const drift::ShadingLayerView &after)
+{
+    // The full gadget map, not shadingLayerViewToVariant: that drops keys by kind, and a dropped
+    // key could not carry its edit back to the default.
+    QVariantMap patch = diffVariantMaps(drift::mcp::gadgetToVariant(before).toMap(),
+                                        drift::mcp::gadgetToVariant(after).toMap(), 3);
+    patch.remove(QStringLiteral("id"));
+    return patch;
+}
+
+QVariantMap textAnimationSlotViewPatch(const drift::TextAnimationSlotView &before,
+                                       const drift::TextAnimationSlotView &after)
+{
+    return diffVariantMaps(textAnimationSlotViewToVariant(before), textAnimationSlotViewToVariant(after), 1);
+}
+
 QVariant vectorSlotValueToVariant(const drift::VectorSlotValue &v)
 {
     switch (v.type) {

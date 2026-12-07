@@ -1247,7 +1247,27 @@ void AppController::seekToSubtitleCue(int trackIndex, int clipIndex, int cueInde
     setPlayheadSeconds(drift::usToSeconds(clip.timelineStart + clip.subtitleCues.at(cueIndex).startUs));
 }
 
-void AppController::setTextStyle(int trackIndex, int clipIndex, const QVariantMap &m)
+void AppController::setTextStyle(int trackIndex, int clipIndex, const drift::TextStyleView &style)
+{
+    const drift::Clip *clip = textClipAt(trackIndex, clipIndex);
+    if (!clip)
+        return;
+    const QVariantMap patch = textStyleViewPatch(textStyleToView(clip->textStyle, clip->timelineStart), style);
+    if (!patch.isEmpty())
+        patchTextStyle(trackIndex, clipIndex, patch);
+}
+
+void AppController::previewSetTextStyle(int trackIndex, int clipIndex, const drift::TextStyleView &style)
+{
+    const drift::Clip *clip = textClipAt(trackIndex, clipIndex);
+    if (!clip)
+        return;
+    const QVariantMap patch = textStyleViewPatch(textStyleToView(clip->textStyle, clip->timelineStart), style);
+    if (!patch.isEmpty())
+        previewPatchTextStyle(trackIndex, clipIndex, patch);
+}
+
+void AppController::patchTextStyle(int trackIndex, int clipIndex, const QVariantMap &m)
 {
     drift::Clip *clip = textClipAt(trackIndex, clipIndex);
     if (!clip)
@@ -1276,14 +1296,14 @@ void AppController::setTextRoleKey(int trackIndex, int clipIndex, int role, cons
 {
     QVariantMap edit = patch;
     edit.insert(QStringLiteral("role"), role);
-    setTextStyle(trackIndex, clipIndex, QVariantMap{{QStringLiteral("roleEdit"), edit}});
+    patchTextStyle(trackIndex, clipIndex, QVariantMap{{QStringLiteral("roleEdit"), edit}});
 }
 
 void AppController::previewSetTextRoleKey(int trackIndex, int clipIndex, int role, const QVariantMap &patch)
 {
     QVariantMap edit = patch;
     edit.insert(QStringLiteral("role"), role);
-    previewSetTextStyle(trackIndex, clipIndex, QVariantMap{{QStringLiteral("roleEdit"), edit}});
+    previewPatchTextStyle(trackIndex, clipIndex, QVariantMap{{QStringLiteral("roleEdit"), edit}});
 }
 
 QVariantList AppController::textRoleStyles(int trackIndex, int clipIndex) const
@@ -1299,7 +1319,7 @@ QVariantList AppController::textRoleStyles(int trackIndex, int clipIndex) const
     return out;
 }
 
-void AppController::previewSetTextStyle(int trackIndex, int clipIndex, const QVariantMap &m)
+void AppController::previewPatchTextStyle(int trackIndex, int clipIndex, const QVariantMap &m)
 {
     drift::Clip *clip = textClipAt(trackIndex, clipIndex);
     if (!clip)

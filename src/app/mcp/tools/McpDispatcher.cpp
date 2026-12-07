@@ -2604,7 +2604,7 @@ QJsonObject McpDispatcher::opSetText(const QJsonObject &args)
         for (const QVariant &layer : style.value(QStringLiteral("layers")).toList())
             if (const QJsonObject bad = textureAssetError(layer.toMap()); !bad.isEmpty())
                 return bad;
-        m_controller->setTextStyle(ref.track, ref.clip, style);
+        m_controller->patchTextStyle(ref.track, ref.clip, style);
     }
     const ClipRef after = resolveClip(QJsonObject{{QStringLiteral("clip"), ref.id}});
     return ok(clipFeedback(after));

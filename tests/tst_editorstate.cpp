@@ -1020,7 +1020,7 @@ void EditorStateTest::solidTextTurnsFlatClipInOneUndoStep()
     QVERIFY(!clip().layer3d);
 
     const QVariantMap on{{QStringLiteral("solid3d"), QVariantMap{{QStringLiteral("enabled"), true}}}};
-    state.setTextStyle(track, index, on);
+    state.patchTextStyle(track, index, on);
     QVERIFY(clip().textStyle.solid3d.enabled);
     QVERIFY(clip().layer3d);
     QCOMPARE(clip().rotationY.evaluateAt(0), -20.0);
@@ -1034,14 +1034,14 @@ void EditorStateTest::solidTextTurnsFlatClipInOneUndoStep()
 
     // The user's own tilt stays, and further solid edits never retilt.
     state.setClipLayer3d(track, index, true);
-    state.setTextStyle(track, index, {{QStringLiteral("solid3d"), QVariantMap{{QStringLiteral("depth"), 0.5}}}});
+    state.patchTextStyle(track, index, {{QStringLiteral("solid3d"), QVariantMap{{QStringLiteral("depth"), 0.5}}}});
     QCOMPARE(clip().textStyle.solid3d.depth, 0.5);
     QVERIFY(clip().textStyle.solid3d.enabled);
     QCOMPARE(clip().rotationY.evaluateAt(0), -20.0);
-    state.setTextStyle(track, index, {{QStringLiteral("solid3d"), QVariantMap{{QStringLiteral("enabled"), false}}}});
+    state.patchTextStyle(track, index, {{QStringLiteral("solid3d"), QVariantMap{{QStringLiteral("enabled"), false}}}});
     state.setClipLayer3d(track, index, false);
     QVERIFY(!clip().layer3d);
-    state.setTextStyle(track, index, {{QStringLiteral("fontWeight"), 500}});
+    state.patchTextStyle(track, index, {{QStringLiteral("fontWeight"), 500}});
     QVERIFY(!clip().layer3d);
 
     // A pack with solid text does the same on a flat clip.
@@ -6558,7 +6558,7 @@ void EditorStateTest::textRoleEditRoundTrip()
     const int clip = state.selectedClip();
     QVERIFY(track >= 0);
 
-    state.setTextStyle(track, clip, QVariantMap{{"accent", QVariantMap{{"rule", QStringLiteral("firstWord")},
+    state.patchTextStyle(track, clip, QVariantMap{{"accent", QVariantMap{{"rule", QStringLiteral("firstWord")},
                                                                        {"colorEnabled", true}}}});
     const QVariantList before = state.textRoleStyles(track, clip);
     QCOMPARE(before.size(), 5);
@@ -6599,7 +6599,7 @@ void EditorStateTest::textStyleBlendModeKeyframesAndEffects()
     QVERIFY(clip >= 0);
 
     // Text style: partial update only touches the given keys.
-    state.setTextStyle(track, clip,
+    state.patchTextStyle(track, clip,
                        QVariantMap{{"pixelSize", 120}, {"fontWeight", 300},
                                    {"color", QStringLiteral("#ffff0000")}});
     QVariantMap style = drift::appcontroller_detail::textStyleViewToVariant(state.selectedClipData().textStyle);
@@ -6608,7 +6608,7 @@ void EditorStateTest::textStyleBlendModeKeyframesAndEffects()
     QCOMPARE(style.value(QStringLiteral("color")).toString(), QStringLiteral("#ffff0000"));
 
     // Nested animation maps patch-merge like any other key.
-    state.setTextStyle(track, clip, QVariantMap{{"animIn", QVariantMap{{"kind", QStringLiteral("pop")},
+    state.patchTextStyle(track, clip, QVariantMap{{"animIn", QVariantMap{{"kind", QStringLiteral("pop")},
                                                                        {"duration", 0.25}}}});
     style = drift::appcontroller_detail::textStyleViewToVariant(state.selectedClipData().textStyle);
     const QVariantMap animIn = style.value(QStringLiteral("animIn")).toMap();
@@ -9177,7 +9177,7 @@ void EditorStateTest::textSlotsOfferShaderAnimations()
     state.addTextClip(QStringLiteral("Title"), 0.0);
     const int track = state.selectedTrack();
     const int clip = state.selectedClip();
-    state.setTextAnimationSlot(track, clip, QStringLiteral("loop"),
+    state.patchTextAnimationSlot(track, clip, QStringLiteral("loop"),
                                QVariantMap{{QStringLiteral("preset"), rise},
                                            {QStringLiteral("params"), QVariantMap{{QStringLiteral("rise"), 0.2}}},
                                            {QStringLiteral("period"), 1.5}});

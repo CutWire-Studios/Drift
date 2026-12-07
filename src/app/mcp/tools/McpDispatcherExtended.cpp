@@ -2387,11 +2387,11 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         const QString id = layer.value(QStringLiteral("id")).toString();
         if (!id.isEmpty()) {
             layer.remove(QStringLiteral("id"));
-            m_controller->setStyleLayer(ref.track, ref.clip, id, layer);
+            m_controller->patchStyleLayer(ref.track, ref.clip, id, layer);
         } else if (m_controller->clipAt(ref.track, ref.clip).kind == QLatin1String("shape")) {
             m_controller->setShapeStyle(ref.track, ref.clip, {drift::KeyValueEntry{QStringLiteral("layer"), layer}});
         } else {
-            m_controller->setTextStyle(ref.track, ref.clip, QVariantMap{{QStringLiteral("layer"), layer}});
+            m_controller->patchTextStyle(ref.track, ref.clip, QVariantMap{{QStringLiteral("layer"), layer}});
         }
         return ok(clipFeedback(ref));
     }
@@ -2523,7 +2523,7 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
                        && !drift::TextAnimationPresetCatalog::instance().presetForId(preset))
                 return err("bad_args", QStringLiteral("unknown preset '%1'; see list_text_animations").arg(preset));
         }
-        m_controller->setTextAnimationSlot(ref.track, ref.clip, which, patch);
+        m_controller->patchTextAnimationSlot(ref.track, ref.clip, which, patch);
         return ok(clipFeedback(ref, {{QStringLiteral("which"), which}}));
     }
 
