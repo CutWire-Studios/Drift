@@ -10734,9 +10734,9 @@ void EditorStateTest::shapeStylePartialUpdateAndUndo()
 
     // The legacy flat keys still land on the well-known layers, touching only what they name.
     state.setShapeStyle(track, clip,
-                        QVariantMap{{"fillKind", QStringLiteral("linear")},
-                                    {"fill", QStringLiteral("#ff00ff00")},
-                                    {"strokeStyle", QStringLiteral("dash")}});
+                        {{QStringLiteral("fillKind"), QStringLiteral("linear")},
+                         {QStringLiteral("fill"), QStringLiteral("#ff00ff00")},
+                         {QStringLiteral("strokeStyle"), QStringLiteral("dash")}});
     QVariantMap fill = layerNamed(QStringLiteral("fill"));
     QVariantMap stroke = layerNamed(QStringLiteral("stroke"));
     QCOMPARE(fill.value(QStringLiteral("paint")).toMap().value(QStringLiteral("kind")).toString(), QStringLiteral("gradient"));
@@ -10746,10 +10746,10 @@ void EditorStateTest::shapeStylePartialUpdateAndUndo()
 
     // A layer patch by id merges into that layer only.
     state.setShapeStyle(track, clip,
-                        QVariantMap{{"layer", QVariantMap{{"id", QStringLiteral("stroke")},
-                                                          {"strokeAlign", QStringLiteral("center")},
-                                                          {"width", 9.0},
-                                                          {"paint", QVariantMap{{"color", QStringLiteral("#ff0000ff")}}}}}});
+                        {{QStringLiteral("layer"), QVariantMap{{"id", QStringLiteral("stroke")},
+                                                               {"strokeAlign", QStringLiteral("center")},
+                                                               {"width", 9.0},
+                                                               {"paint", QVariantMap{{"color", QStringLiteral("#ff0000ff")}}}}}});
     stroke = layerNamed(QStringLiteral("stroke"));
     QCOMPARE(stroke.value(QStringLiteral("strokeAlign")).toString(), QStringLiteral("center"));
     QCOMPARE(stroke.value(QStringLiteral("width")).toDouble(), 9.0);
@@ -10759,7 +10759,7 @@ void EditorStateTest::shapeStylePartialUpdateAndUndo()
              QStringLiteral("gradient"));
 
     // Out-of-range values are clamped rather than stored.
-    state.setShapeStyle(track, clip, QVariantMap{{"points", 900}, {"innerRatio", -3.0}});
+    state.setShapeStyle(track, clip, {{QStringLiteral("points"), 900}, {QStringLiteral("innerRatio"), -3.0}});
     style = state.selectedClipData().value(QStringLiteral("shapeStyle")).toMap();
     QCOMPARE(style.value(QStringLiteral("points")).toInt(), 60);
     QCOMPARE(style.value(QStringLiteral("innerRatio")).toDouble(), 0.05);
@@ -10852,19 +10852,19 @@ void EditorStateTest::shapeContoursRefitKeepsVerticesOnScreen()
     state.project()->tracks()[track].clips[clip].scaleY.setKeyframe(0, 0.8);
     const drift::Clip posed = state.project()->tracks().at(track).clips.at(clip);
 
-    QVariantList contours = state.shapeContoursAt(track, clip);
+    QList<drift::ShapeContourView> contours = state.shapeContoursAt(track, clip);
     QCOMPARE(contours.size(), 1);
-    const QVariantList vertices = contours.first().toMap().value("vertices").toList();
+    const QList<drift::ShapeVertexView> vertices = contours.first().vertices;
     QVERIFY(vertices.size() >= 4);
     const int moved = 2;
     const QPointF droppedAt(1.5, 1.3);
-    const QPointF otherBefore(vertices.at(0).toMap().value("x").toDouble(), vertices.at(0).toMap().value("y").toDouble());
+    const QPointF otherBefore(vertices.at(0).x, vertices.at(0).y);
     const QPointF expectedMoved = shapeCanvasPoint(posed, droppedAt, canvas);
     const QPointF expectedOther = shapeCanvasPoint(posed, otherBefore, canvas);
 
     // The drag: live moves that each adopt what comes back, then the release. The vertex is
     // addressed in the box as it currently stands, since every call may refit it.
-    QVariantList live = contours;
+    QList<drift::ShapeContourView> live = contours;
     for (int step = 1; step <= 4; ++step) {
         const drift::Clip now = state.project()->tracks().at(track).clips.at(clip);
         // Where the target is in the box as it stands now.
@@ -10876,35 +10876,28 @@ void EditorStateTest::shapeContoursRefitKeepsVerticesOnScreen()
         const double t = step / 4.0;
         const QPointF full((d.x() / layout.scaleX + layout.anchorX) / layout.frameW,
                            (d.y() / layout.scaleY + layout.anchorY) / layout.frameH);
-        const QPointF from(live.first().toMap().value("vertices").toList().at(moved).toMap().value("x").toDouble(),
-                           live.first().toMap().value("vertices").toList().at(moved).toMap().value("y").toDouble());
+        const QPointF from(live.first().vertices.at(moved).x, live.first().vertices.at(moved).y);
         const QPointF target = from + (full - from) * t;
-        QVariantList vs = live.first().toMap().value("vertices").toList();
-        QVariantMap v = vs.at(moved).toMap();
-        v["x"] = target.x();
-        v["y"] = target.y();
-        vs[moved] = v;
-        QVariantMap c = live.first().toMap();
-        c["vertices"] = vs;
+        drift::ShapeContourView c = live.first();
+        c.vertices[moved].x = target.x();
+        c.vertices[moved].y = target.y();
         live = state.setShapeContours(track, clip, {c}, step == 4);
     }
 
     const drift::Clip end = state.project()->tracks().at(track).clips.at(clip);
     QVERIFY(end.frameW > start.frameW);
     QVERIFY(end.frameH > start.frameH);
-    const QVariantList stored = state.shapeContoursAt(track, clip);
-    const QVariantList sv = stored.first().toMap().value("vertices").toList();
+    const QList<drift::ShapeContourView> stored = state.shapeContoursAt(track, clip);
+    const QList<drift::ShapeVertexView> sv = stored.first().vertices;
     double minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
-    for (const QVariant &v : sv) {
-        minX = qMin(minX, v.toMap().value("x").toDouble());
-        minY = qMin(minY, v.toMap().value("y").toDouble());
-        maxX = qMax(maxX, v.toMap().value("x").toDouble());
-        maxY = qMax(maxY, v.toMap().value("y").toDouble());
+    for (const drift::ShapeVertexView &v : sv) {
+        minX = qMin(minX, v.x);
+        minY = qMin(minY, v.y);
+        maxX = qMax(maxX, v.x);
+        maxY = qMax(maxY, v.y);
     }
     QVERIFY(qAbs(minX) < 1e-6 && qAbs(minY) < 1e-6 && qAbs(maxX - 1.0) < 1e-6 && qAbs(maxY - 1.0) < 1e-6);
-    const auto at = [&](int i) {
-        return QPointF(sv.at(i).toMap().value("x").toDouble(), sv.at(i).toMap().value("y").toDouble());
-    };
+    const auto at = [&](int i) { return QPointF(sv.at(i).x, sv.at(i).y); };
     QVERIFY((shapeCanvasPoint(end, at(moved), canvas) - expectedMoved).manhattanLength() < 1e-4);
     QVERIFY((shapeCanvasPoint(end, at(0), canvas) - expectedOther).manhattanLength() < 1e-4);
 
@@ -10932,14 +10925,8 @@ void EditorStateTest::shapePathKeysInterpolateThroughTheApi()
 
     // Keying at the end writes the edit as a key there, leaving the first key alone.
     state.setPlayheadSeconds(2.0);
-    QVariantList contours = state.shapeContoursAt(track, clip);
-    QVariantList vs = contours.first().toMap().value("vertices").toList();
-    QVariantMap v = vs.at(0).toMap();
-    const double x0 = v.value("x").toDouble();
-    v["x"] = x0 + 0.2;
-    vs[0] = v;
-    QVariantMap c = contours.first().toMap();
-    c["vertices"] = vs;
+    drift::ShapeContourView c = state.shapeContoursAt(track, clip).first();
+    c.vertices[0].x += 0.2;
     state.setShapeContours(track, clip, {c}, true);
     QCOMPARE(style().pathKeys.size(), 2);
 
@@ -10948,13 +10935,9 @@ void EditorStateTest::shapePathKeysInterpolateThroughTheApi()
     const drift::Clip posed = state.project()->tracks().at(track).clips.at(clip);
     const QSizeF canvas(state.project()->width(), state.project()->height());
     const auto screenX = [&](double seconds) {
-        const QVariantList cs = [&]() {
-            state.setPlayheadSeconds(seconds);
-            return state.shapeContoursAt(track, clip);
-        }();
-        const QVariantMap first = cs.first().toMap().value("vertices").toList().at(0).toMap();
-        return shapeCanvasPoint(state.project()->tracks().at(track).clips.at(clip),
-                                QPointF(first.value("x").toDouble(), first.value("y").toDouble()), canvas)
+        state.setPlayheadSeconds(seconds);
+        const drift::ShapeVertexView first = state.shapeContoursAt(track, clip).first().vertices.at(0);
+        return shapeCanvasPoint(state.project()->tracks().at(track).clips.at(clip), QPointF(first.x, first.y), canvas)
             .x();
     };
     Q_UNUSED(posed);
@@ -11029,9 +11012,9 @@ void EditorStateTest::shapeUserLibraryRoundTrip()
     }
     const QString svgId = state.importSvgToLibrary(svgPath);
     QVERIFY(svgId.startsWith(QStringLiteral("user:")));
-    const QVariantMap ref = state.importSvgAsShapeClip(svgPath, -1, 8.0);
-    QVERIFY(!ref.isEmpty());
-    QVERIFY(state.importSvgAsShapeClip(QStringLiteral("/nonexistent/x.svg"), -1, 0.0).isEmpty());
+    const ClipRefView ref = state.importSvgAsShapeClip(svgPath, -1, 8.0);
+    QVERIFY(ref.track >= 0);
+    QCOMPARE(state.importSvgAsShapeClip(QStringLiteral("/nonexistent/x.svg"), -1, 0.0).track, -1);
     QFile::remove(svgPath);
 
     QVERIFY(state.deleteUserShape(id));
@@ -15494,7 +15477,7 @@ void EditorStateTest::pathEditSessionEditsShapePathAndCancels()
     QVERIFY(count >= 4);
     path->setView({0, 0}, {400, 0}, {400, 400}, {0, 400}, 400, 400);
     const auto shapeVertices = [&] {
-        return state.shapeContoursAt(track, clip).first().toMap().value("vertices").toList();
+        return state.shapeContoursAt(track, clip).first().vertices;
     };
 
     // A click on the outline's edge adds a point without changing the shape; Delete heals it away.
@@ -15519,12 +15502,12 @@ void EditorStateTest::pathEditSessionEditsShapePathAndCancels()
     path->press({corner.x, corner.y}, int(Qt::AltModifier), 0, 1);
     QCOMPARE(path->release({corner.x, corner.y}, int(Qt::AltModifier)),
              QStringLiteral("convert"));
-    const QVariantMap smooth = shapeVertices().first().toMap();
-    QVERIFY(smooth.value("outX").toDouble() != 0.0 || smooth.value("outY").toDouble() != 0.0);
-    QCOMPARE(smooth.value("mode").toString(), QStringLiteral("mirrored"));
+    const drift::ShapeVertexView smooth = shapeVertices().first();
+    QVERIFY(smooth.outX != 0.0 || smooth.outY != 0.0);
+    QCOMPARE(smooth.mode, QStringLiteral("mirrored"));
 
     // Esc mid-drag: the shape is exactly as it was.
-    const QVariantList beforeDrag = state.shapeContoursAt(track, clip);
+    const QList<drift::ShapeContourView> beforeDrag = state.shapeContoursAt(track, clip);
     const int undoDepth = state.undoIndex();
     const PathVertexView v0 = path->vertexList().first();
     const QPointF at(v0.x, v0.y);

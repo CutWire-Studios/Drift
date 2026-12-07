@@ -502,6 +502,9 @@ qt_add_executable(tst_mcp
     ../src/app/mcp/transport/McpBridge.cpp
     ../src/app/mcp/transport/McpStdioServer.cpp
     ../src/app/editor/MaskView.h
+    ../src/app/editor/CatalogViews.h
+    ../src/app/editor/GraphicClipViews.h
+    ../src/app/editor/ClipRefView.h
 )
 target_include_directories(tst_mcp PRIVATE ../src)
 target_link_libraries(tst_mcp PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Network Qt6::Multimedia Qt6::Concurrent driftcore driftengine driftsurfaces)

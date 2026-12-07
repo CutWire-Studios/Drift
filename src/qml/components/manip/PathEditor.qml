@@ -178,7 +178,7 @@ ManipOverlay {
             return
         const made = EditorState.addPathShapeClip(session.draftContoursScaled(ed.width || canvasW, ed.height || canvasH), -1, -1)
         session.clearDraft()
-        EditorState.preview.shapePathMode = made && made.track !== undefined ? "edit" : ""
+        EditorState.preview.shapePathMode = made.track >= 0 ? "edit" : ""
     }
 
     // Done: commits a draft with enough points, ends an open pen path, else leaves the tool.

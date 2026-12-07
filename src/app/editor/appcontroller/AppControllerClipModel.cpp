@@ -208,71 +208,190 @@ QVariantList subtitleCuesToMap(const QList<drift::SubtitleCue> &cues)
     return out;
 }
 
-QVariantMap shapeStyleToMap(const drift::ShapeStyle &s, drift::TimeUs timelineStart)
+drift::ShapeStyleView shapeStyleToView(const drift::ShapeStyle &s, drift::TimeUs timelineStart)
 {
-    QVariantMap map{
-        {QStringLiteral("kind"), drift::shapeKindToString(s.kind)},
-        {QStringLiteral("layers"), shadingLayersToVariant(s.layers)},
-        {QStringLiteral("cornerRadius"), s.cornerRadius},
-        {QStringLiteral("points"), s.points},
-        {QStringLiteral("innerRatio"), s.innerRatio},
-        {QStringLiteral("headSize"), s.headSize},
-        {QStringLiteral("thickness"), s.thickness},
-        {QStringLiteral("tailX"), s.tailX},
-        {QStringLiteral("tailSize"), s.tailSize},
-        {QStringLiteral("sweep"), s.sweep},
-        {QStringLiteral("fillRule"), s.fillRule == Qt::OddEvenFill ? QStringLiteral("evenodd") : QStringLiteral("nonzero")},
-        {QStringLiteral("contours"), shapeContoursToVariant(s.contours)},
-        {QStringLiteral("pathAnimated"), !s.pathKeys.isEmpty()},
-    };
+    drift::ShapeStyleView view;
+    view.kind = drift::shapeKindToString(s.kind);
+    for (const drift::TextShadingLayer &layer : s.layers)
+        view.layers.append(shadingLayerToView(layer));
+    view.cornerRadius = s.cornerRadius;
+    view.points = s.points;
+    view.innerRatio = s.innerRatio;
+    view.headSize = s.headSize;
+    view.thickness = s.thickness;
+    view.tailX = s.tailX;
+    view.tailSize = s.tailSize;
+    view.sweep = s.sweep;
+    view.fillRule = s.fillRule == Qt::OddEvenFill ? QStringLiteral("evenodd") : QStringLiteral("nonzero");
+    view.contours = drift::ShapeContourView::fromShapes(s.contours);
+    view.pathAnimated = !s.pathKeys.isEmpty();
     if (s.kind == drift::ShapeKind::Path)
-        map.insert(QStringLiteral("path"), drift::contoursToSvgPath(s.contours));
-    QVariantList pathKeyTimes;
+        view.path = drift::contoursToSvgPath(s.contours);
     for (auto it = s.pathKeys.constBegin(); it != s.pathKeys.constEnd(); ++it)
-        pathKeyTimes.append(drift::usToSeconds(timelineStart + it.key()));
-    map.insert(QStringLiteral("pathKeyTimes"), pathKeyTimes);
-    QVariantMap keyframes;
+        view.pathKeyTimes.append(drift::usToSeconds(timelineStart + it.key()));
     for (auto it = s.keyframes.constBegin(); it != s.keyframes.constEnd(); ++it) {
         if (!it->isEmpty())
-            keyframes.insert(it.key(), keyframeTrackToMap(it.value(), timelineStart));
+            view.keyframes.append({it.key(), keyframeListToPoints(it.value(), timelineStart)});
     }
-    if (!keyframes.isEmpty())
-        map.insert(QStringLiteral("keyframes"), keyframes);
-    return map;
+    return view;
 }
 
 // Metadata only: the document itself can run to megabytes and has its own getter.
-QVariantMap vectorSourceToMap(const drift::VectorSource &v, drift::TimeUs timelineStart)
+drift::VectorSourceView vectorSourceToView(const drift::VectorSource &v, drift::TimeUs timelineStart)
 {
-    QVariantMap overrides;
+    drift::VectorSourceView view;
+    view.kind = drift::vectorKindToString(v.kind);
+    view.isInline = v.isInline();
+    view.path = v.path;
+    view.hash = v.hash;
+    view.width = v.width;
+    view.height = v.height;
+    view.fps = v.fps;
+    view.durationSec = drift::usToSeconds(v.durationUs);
+    view.title = v.title;
+    view.fit = drift::vectorFitToString(v.fit);
+    view.loop = drift::vectorLoopToString(v.loop);
+    view.offset = drift::usToSeconds(v.startOffsetUs);
     for (auto it = v.slotValues.cbegin(); it != v.slotValues.cend(); ++it)
-        overrides.insert(it.key(), vectorSlotValueToVariant(it.value()));
-    QVariantMap keyframes;
+        view.slotValues.append({it.key(), vectorSlotValueToVariant(it.value())});
     for (auto it = v.keyframes.cbegin(); it != v.keyframes.cend(); ++it) {
         if (!it->isEmpty())
-            keyframes.insert(it.key(), keyframeTrackToMap(it.value(), timelineStart));
+            view.keyframes.append({it.key(), keyframeListToPoints(it.value(), timelineStart)});
     }
-    QVariantMap map{
-        {QStringLiteral("kind"), drift::vectorKindToString(v.kind)},
-        {QStringLiteral("inline"), v.isInline()},
-        {QStringLiteral("path"), v.path},
-        {QStringLiteral("hash"), v.hash},
-        {QStringLiteral("width"), v.width},
-        {QStringLiteral("height"), v.height},
-        {QStringLiteral("fps"), v.fps},
-        {QStringLiteral("durationSec"), drift::usToSeconds(v.durationUs)},
-        {QStringLiteral("title"), v.title},
-        {QStringLiteral("fit"), drift::vectorFitToString(v.fit)},
-        {QStringLiteral("loop"), drift::vectorLoopToString(v.loop)},
-        {QStringLiteral("offset"), drift::usToSeconds(v.startOffsetUs)},
-        {QStringLiteral("slots"), overrides},
-    };
-    if (!keyframes.isEmpty())
-        map.insert(QStringLiteral("keyframes"), keyframes);
-    return map;
+    return view;
 }
 } // namespace
 namespace drift::appdetail {
+
+QVariantMap shapeStyleViewToVariant(const ShapeStyleView &view)
+{
+    QVariantMap m = drift::mcp::gadgetToVariant(view).toMap();
+    QVariantList layers;
+    layers.reserve(view.layers.size());
+    for (const ShadingLayerView &layer : view.layers)
+        layers.append(appcontroller_detail::shadingLayerViewToVariant(layer));
+    m.insert(QStringLiteral("layers"), layers);
+    if (view.kind != drift::shapeKindToString(drift::ShapeKind::Path))
+        m.remove(QStringLiteral("path"));
+    if (view.keyframes.isEmpty())
+        m.remove(QStringLiteral("keyframes"));
+    return m;
+}
+
+QVariantMap vectorSourceViewToVariant(const VectorSourceView &view)
+{
+    QVariantMap m = drift::mcp::gadgetToVariant(view).toMap();
+    m.insert(QStringLiteral("inline"), m.take(QStringLiteral("isInline")));
+    m.remove(QStringLiteral("slotValues"));
+    m.insert(QStringLiteral("slots"), appcontroller_detail::entriesToMap(view.slotValues));
+    if (view.keyframes.isEmpty())
+        m.remove(QStringLiteral("keyframes"));
+    return m;
+}
+
+QVariantMap vectorSlotViewToVariant(const VectorSlotView &view)
+{
+    QVariantMap m = drift::mcp::gadgetToVariant(view).toMap();
+    if (!view.value.isValid())
+        m.remove(QStringLiteral("value"));
+    return m;
+}
+
+QVariantMap vectorInspectViewToVariant(const VectorInspectView &view)
+{
+    if (!view.ok) {
+        return {{QStringLiteral("ok"), false},
+                {QStringLiteral("kind"), view.kind},
+                {QStringLiteral("error"), view.error},
+                {QStringLiteral("unsupported"), view.unsupported}};
+    }
+    QVariantMap m = drift::mcp::gadgetToVariant(view).toMap();
+    m.remove(QStringLiteral("error"));
+    m.remove(QStringLiteral("slotInfos"));
+    QVariantList slotRows;
+    for (const VectorSlotView &slot : view.slotInfos)
+        slotRows.append(vectorSlotViewToVariant(slot));
+    m.insert(QStringLiteral("slots"), slotRows);
+    if (view.kind != drift::vectorKindToString(drift::VectorKind::Svg))
+        m.remove(QStringLiteral("elements"));
+    return m;
+}
+
+QVariantMap vectorClipResultToVariant(const VectorClipResult &result)
+{
+    QVariantMap m = vectorInspectViewToVariant(result.report);
+    if (!result.id.isEmpty())
+        m.insert(QStringLiteral("id"), result.id);
+    if (result.track >= 0) {
+        m.insert(QStringLiteral("track"), result.track);
+        m.insert(QStringLiteral("index"), result.index);
+    }
+    if (!result.slotErrors.isEmpty())
+        m.insert(QStringLiteral("slotErrors"), result.slotErrors);
+    return m;
+}
+
+QVariantMap model3dSourceViewToVariant(const Model3dSourceView &view)
+{
+    QVariantMap m = drift::mcp::gadgetToVariant(view).toMap();
+    m.remove(QStringLiteral("lights"));
+    for (int n = 0; n < view.lights.size(); ++n) {
+        const QString prefix = QStringLiteral("light%1_").arg(n + 1);
+        const QVariantMap light = drift::mcp::gadgetToVariant(view.lights.at(n)).toMap();
+        for (auto it = light.cbegin(); it != light.cend(); ++it)
+            m.insert(prefix + it.key(), it.value());
+    }
+    if (view.keyframes.isEmpty())
+        m.remove(QStringLiteral("keyframes"));
+    if (view.warning.isEmpty())
+        m.remove(QStringLiteral("warning"));
+    return m;
+}
+
+QVariantMap model3dInspectViewToVariant(const Model3dInspectView &view)
+{
+    if (!view.ok)
+        return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), view.error}};
+    QVariantMap m = drift::mcp::gadgetToVariant(view).toMap();
+    m.remove(QStringLiteral("error"));
+    const QStringList meshKeys{QStringLiteral("vertexCount"), QStringLiteral("primitiveCount"),
+                               QStringLiteral("materialCount"), QStringLiteral("textureCount"),
+                               QStringLiteral("warning")};
+    const QStringList splatKeys{QStringLiteral("splat"), QStringLiteral("splatCount")};
+    const QStringList lodKeys{QStringLiteral("lodLevel"), QStringLiteral("lodLevels"), QStringLiteral("totalSplatCount")};
+    for (const QString &key : view.splat ? meshKeys : splatKeys)
+        m.remove(key);
+    if (!view.splat || view.lodLevel < 0) {
+        for (const QString &key : lodKeys)
+            m.remove(key);
+    }
+    if (!view.splat && view.warning.isEmpty())
+        m.remove(QStringLiteral("warning"));
+    return m;
+}
+
+QVariantMap model3dClipResultToVariant(const Model3dClipResult &result)
+{
+    QVariantMap m = model3dInspectViewToVariant(result.report);
+    if (!result.id.isEmpty())
+        m.insert(QStringLiteral("id"), result.id);
+    if (result.track >= 0) {
+        m.insert(QStringLiteral("track"), result.track);
+        m.insert(QStringLiteral("index"), result.index);
+    }
+    m.insert(QStringLiteral("model3d"), model3dSourceViewToVariant(result.model3d));
+    if (!result.unknownOptions.isEmpty())
+        m.insert(QStringLiteral("unknownOptions"), result.unknownOptions);
+    return m;
+}
+
+QVariantMap pdfSourceViewToVariant(const PdfSourceView &view)
+{
+    QVariantMap m = drift::mcp::gadgetToVariant(view).toMap();
+    if (view.keyframes.isEmpty())
+        m.remove(QStringLiteral("keyframes"));
+    return m;
+}
 
 
 QVariantMap maskVertexToMap(const drift::ShapeVertex &v)
@@ -1111,7 +1230,7 @@ QVariantMap AppController::clipToMap(const drift::Clip &clip, const drift::Clip 
         {QStringLiteral("textContent"), clip.textContent},
         {QStringLiteral("textStyle"), textStyleViewToVariant(textStyleToView(clip.textStyle, clip.timelineStart))},
         {QStringLiteral("subtitleCues"), subtitleCuesToMap(clip.subtitleCues)},
-        {QStringLiteral("shapeStyle"), shapeStyleToMap(clip.shapeStyle, clip.timelineStart)},
+        {QStringLiteral("shapeStyle"), shapeStyleViewToVariant(shapeStyleToView(clip.shapeStyle, clip.timelineStart))},
         {QStringLiteral("blendMode"), drift::blendModeToString(clip.blendMode)},
         {QStringLiteral("speed"), clip.speed},
         {QStringLiteral("hasSpeedCurve"), clip.hasSpeedCurve()},
@@ -1196,11 +1315,11 @@ QVariantMap AppController::clipToMap(const drift::Clip &clip, const drift::Clip 
         {QStringLiteral("keyframes"), keyframesToMap(clip)},
     };
     if (clip.type == drift::ClipType::Vector)
-        map.insert(QStringLiteral("vector"), vectorSourceToMap(clip.vector, clip.timelineStart));
+        map.insert(QStringLiteral("vector"), vectorSourceViewToVariant(vectorSourceToView(clip.vector, clip.timelineStart)));
     if (clip.type == drift::ClipType::Model3d)
-        map.insert(QStringLiteral("model3d"), model3dSourceToMap(clip.model3d, clip.timelineStart));
+        map.insert(QStringLiteral("model3d"), model3dSourceViewToVariant(model3dSourceToView(clip.model3d, clip.timelineStart)));
     if (clip.type == drift::ClipType::Pdf)
-        map.insert(QStringLiteral("pdf"), pdfSourceToMap(clip.pdf, clip.timelineStart));
+        map.insert(QStringLiteral("pdf"), pdfSourceViewToVariant(pdfSourceToView(clip.pdf, clip.timelineStart)));
     if (clip.type == drift::ClipType::Procedural) {
         const drift::ProceduralPackage package = proceduralForId(clip.procedural.packageId);
         QVariantList params;

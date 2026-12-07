@@ -12,6 +12,7 @@
 #include "app/editor/TextStyleViews.h"
 #include "app/editor/CatalogViews.h"
 #include "app/editor/GraphicClipViews.h"
+#include "app/editor/ClipRefView.h"
 #include "app/editor/MaskView.h"
 #include "app/editor/AssetDropViews.h"
 #include "app/editor/WaveformChannelPeaks.h"
@@ -1671,21 +1672,22 @@ public:
     Q_INVOKABLE void insertMaskPoint(int trackIndex, int clipIndex, int pointIndex, double x,
                                      double y);
     Q_INVOKABLE void removeMaskPoint(int trackIndex, int clipIndex, int pointIndex);
-    // Partial patch: only the keys present are applied, like setTextStyle.
-    Q_INVOKABLE void setShapeStyle(int trackIndex, int clipIndex, const QVariantMap &style);
+    // Partial patch keyed like shapeStyle (layer, layers, contours and path take their map, list
+    // and string forms): only the keys present are applied, like setTextStyle.
+    Q_INVOKABLE void setShapeStyle(int trackIndex, int clipIndex, const QList<drift::KeyValueEntry> &patch);
 
-    // Custom path editing (ShapeKind::Path). Contours are lists of {closed, vertices: [{x, y, inX,
-    // inY, outX, outY, smooth}]} in the clip's normalized box (0..1; tangents are offsets from the
-    // vertex), the shape of shapeStyle.contours.
+    // Custom path editing (ShapeKind::Path). Contours are in the clip's normalized box (0..1;
+    // tangents are offsets from the vertex), as in shapeStyle.contours.
     // setShapeContours writes the edit and refits the box so the points stay inside 0..1 without
     // the shape moving on screen, then returns the contours as stored: a drag calls it with
     // commit=false per move (one undo step, opened on the first call) and commit=true on release,
     // and must re-read the clip's frame and adopt the returned contours after every call, because
     // a refit changes both. A path with keys writes the key at the playhead instead of the base.
-    Q_INVOKABLE QVariantList setShapeContours(int trackIndex, int clipIndex, const QVariantList &contours,
-                                              bool commit);
+    Q_INVOKABLE QList<drift::ShapeContourView> setShapeContours(int trackIndex, int clipIndex,
+                                                                const QList<drift::ShapeContourView> &contours,
+                                                                bool commit);
     // The contours at the playhead (the resolved key interpolation); empty unless a Path clip.
-    Q_INVOKABLE QVariantList shapeContoursAt(int trackIndex, int clipIndex) const;
+    Q_INVOKABLE QList<drift::ShapeContourView> shapeContoursAt(int trackIndex, int clipIndex) const;
     // Stopwatch: on keys the current path at the playhead, off clears the keys and keeps the path
     // as it stands at the playhead.
     Q_INVOKABLE void setShapePathKeyed(int trackIndex, int clipIndex, bool keyed);
@@ -1693,43 +1695,45 @@ public:
     // "Make editable": any shape becomes an equivalent Path, keeping layers and transform.
     Q_INVOKABLE void convertShapeToPath(int trackIndex, int clipIndex);
     // A new Path clip from contours drawn on the canvas, in canvas px (tangents in px too). Returns
-    // {track, clip} of the new, selected clip, or an empty map.
-    Q_INVOKABLE QVariantMap addPathShapeClip(const QVariantList &canvasContours, int trackIndex, double atSeconds);
+    // the new, selected clip, track -1 when none was added.
+    Q_INVOKABLE ClipRefView addPathShapeClip(const QList<drift::ShapeContourView> &canvasContours, int trackIndex,
+                                             double atSeconds);
     // The "My shapes" library (shape ids "user:<stem>"). Paths may be a file path or a file:// URL.
     Q_INVOKABLE QString saveShapeToLibrary(int trackIndex, int clipIndex, const QString &name);
     Q_INVOKABLE bool renameUserShape(const QString &shapeId, const QString &name);
     Q_INVOKABLE bool deleteUserShape(const QString &shapeId);
-    // Both report a failure through lastMessage (error) and return an empty id / map.
+    // Both report a failure through lastMessage (error) and return an empty id / a track of -1.
     Q_INVOKABLE QString importSvgToLibrary(const QString &path);
-    Q_INVOKABLE QVariantMap importSvgAsShapeClip(const QString &path, int trackIndex, double atSeconds);
+    Q_INVOKABLE ClipRefView importSvgAsShapeClip(const QString &path, int trackIndex, double atSeconds);
 
     // Vector (Lottie / SVG) clips. `source` is the document text itself or a path to a .json/.svg
     // file; opts keys: kind (lottie|svg, else detected), fit, loop, offset (seconds), slots
     // ({id: value}), name, duration (seconds; default = the animation's own length, 5 s for a
-    // still). Every reply is {ok, error?} plus the inspect summary of the document.
+    // still). Every reply carries the inspect report of the document; report.ok and report.error
+    // say whether the call worked.
     Q_INVOKABLE bool vectorSupportAvailable() const;
-    Q_INVOKABLE QVariantMap addVectorClip(const QString &source, int trackIndex, double atSeconds,
-                                          const QVariantMap &opts = {});
-    Q_INVOKABLE QVariantMap setVectorSource(int trackIndex, int clipIndex, const QString &source,
-                                            const QVariantMap &opts = {});
-    Q_INVOKABLE QString setVectorOptions(int trackIndex, int clipIndex, const QVariantMap &opts);
+    Q_INVOKABLE drift::VectorClipResult addVectorClip(const QString &source, int trackIndex, double atSeconds,
+                                                      const QList<drift::KeyValueEntry> &opts = {});
+    Q_INVOKABLE drift::VectorClipResult setVectorSource(int trackIndex, int clipIndex, const QString &source,
+                                                        const QList<drift::KeyValueEntry> &opts = {});
+    Q_INVOKABLE QString setVectorOptions(int trackIndex, int clipIndex, const QList<drift::KeyValueEntry> &opts);
     // Keys: firstPage, lastPage (0 = through the end), layout, gridColumns, gap.
     Q_INVOKABLE QString setPdfOptions(int trackIndex, int clipIndex, const QList<drift::KeyValueEntry> &opts);
     // A null/invalid value removes the override. Returns an error string, empty on success.
     Q_INVOKABLE QString setVectorSlot(int trackIndex, int clipIndex, const QString &name,
                                       const QVariant &value);
-    // Declared slots with the clip's current overrides: [{id, type, value?}].
-    Q_INVOKABLE QVariantList vectorSlots(int trackIndex, int clipIndex) const;
-    Q_INVOKABLE QVariantMap inspectVector(const QString &source, const QString &kind = {}) const;
-    Q_INVOKABLE QVariantMap inspectVectorClip(int trackIndex, int clipIndex) const;
+    // Declared slots with the clip's current overrides (value unset where there is none).
+    Q_INVOKABLE QList<drift::VectorSlotView> vectorSlots(int trackIndex, int clipIndex) const;
+    Q_INVOKABLE drift::VectorInspectView inspectVector(const QString &source, const QString &kind = {}) const;
+    Q_INVOKABLE drift::VectorInspectView inspectVectorClip(int trackIndex, int clipIndex) const;
     Q_INVOKABLE QString vectorSourceText(int trackIndex, int clipIndex) const;
     // 3D model (.glb) clips. opts keys: animation (index), loop, offset (seconds), name, duration
     // (seconds; default = the first animation's length, 5 s for a static model), the legacy pose
     // keys (scale, depth, rotX, rotY, rotZ), the light switches light<n>_enabled and colours
     // light<n>_color, and the light statics (ambient, light<n>_<x|y|z|intensity|radius|cone|aimX|
     // aimY>) as plain values — keyframe the statics through setClipKeyframe with "model3d.<key>".
-    Q_INVOKABLE QVariantMap addModel3dClip(const QString &path, int trackIndex, double atSeconds,
-                                           const QVariantMap &opts = {});
+    Q_INVOKABLE drift::Model3dClipResult addModel3dClip(const QString &path, int trackIndex, double atSeconds,
+                                                        const QList<drift::KeyValueEntry> &opts = {});
     // A Procedural 3D clip from an installed package. Params start at the package's defaults.
     // opts: duration (seconds), seed (int), name.
     Q_INVOKABLE drift::ProceduralClipResult addProceduralClip(const QString &packageId, int trackIndex,
@@ -1766,14 +1770,14 @@ public:
     Q_INVOKABLE QList<drift::TextScriptPresetView> textScriptPresets() const;
     // What the last render of the clip reported: {known, packageId, error, errors[], log[], serial}.
     Q_INVOKABLE drift::ProceduralDiagnosticsView proceduralDiagnostics(const QString &clipId) const;
-    Q_INVOKABLE QVariantMap setModel3dSource(int trackIndex, int clipIndex, const QString &path,
-                                             const QVariantMap &opts = {});
+    Q_INVOKABLE drift::Model3dClipResult setModel3dSource(int trackIndex, int clipIndex, const QString &path,
+                                                          const QList<drift::KeyValueEntry> &opts = {});
     // Returns an error string, empty on success.
     Q_INVOKABLE QString setModel3dOptions(int trackIndex, int clipIndex, const QList<drift::KeyValueEntry> &opts);
-    Q_INVOKABLE QVariantMap inspectModel3d(const QString &path) const;
-    Q_INVOKABLE QVariantMap inspectModel3dClip(int trackIndex, int clipIndex) const;
+    Q_INVOKABLE drift::Model3dInspectView inspectModel3d(const QString &path) const;
+    Q_INVOKABLE drift::Model3dClipResult inspectModel3dClip(int trackIndex, int clipIndex) const;
     Q_INVOKABLE drift::PdfInspectView inspectPdf(const QString &path) const;
-    Q_INVOKABLE QVariantMap inspectPdfClip(int trackIndex, int clipIndex) const;
+    Q_INVOKABLE drift::PdfClipInspectView inspectPdfClip(int trackIndex, int clipIndex) const;
     Q_INVOKABLE void setClipFade(int trackIndex, int clipIndex, double fadeInSeconds, double fadeOutSeconds);
     // edge: "in" | "out" | "both".
     Q_INVOKABLE void setClipFadeCurve(int trackIndex, int clipIndex, const QString &edge,

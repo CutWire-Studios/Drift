@@ -124,8 +124,6 @@ drift::ShadingLayerView shadingLayerToView(const drift::TextShadingLayer &layer)
 // drift::textShadingLayerToJson leaves out for the layer's kind and paint.
 QVariantMap shadingLayerViewToVariant(const drift::ShadingLayerView &view);
 
-QVariantList shadingLayersToVariant(const QList<drift::TextShadingLayer> &layers);
-
 QJsonObject deepMergeJson(QJsonObject base, const QJsonObject &patch);
 
 void applyTextLayerPatch(drift::TextShadingLayer *layer, const QVariantMap &patch);
@@ -155,13 +153,13 @@ QVariantMap textStyleViewToVariant(const drift::TextStyleView &view);
 
 QVariant vectorSlotValueToVariant(const drift::VectorSlotValue &v);
 
-QVariantMap pdfSourceToMap(const drift::PdfSource &s, drift::TimeUs timelineStart);
+drift::PdfSourceView pdfSourceToView(const drift::PdfSource &s, drift::TimeUs timelineStart);
 
 // A Model3d clip's file is a .glb or a Gaussian splat input, which never ends in .glb; judged by
 // name so building a clip's map never opens the file.
 bool isSplatSourcePath(const QString &path);
 
-QVariantMap model3dSourceToMap(const drift::Model3dSource &m, drift::TimeUs timelineStart);
+drift::Model3dSourceView model3dSourceToView(const drift::Model3dSource &m, drift::TimeUs timelineStart);
 
 // Before format 13 a model kept its pose on the model ("scale", "depth", "rotX/Y/Z"), and scripts
 // written then still address it that way. Each legacy key becomes the transform writes it now
@@ -391,8 +389,8 @@ void applyShapeStylePatch(drift::ShapeStyle &s, const QVariantMap &m);
 // the frame, anchor and position so no point moves on the canvas. `relative` is clip time.
 void refitShapeBox(drift::Clip &clip, const QSizeF &canvas, drift::TimeUs relative);
 
-// Contours as the {closed, vertices: [{x, y, inX, inY, outX, outY, smooth}]} maps QML edits.
-QVariantList shapeContoursToVariant(const QVector<drift::ShapeContour> &contours);
+// Contours given as {closed, vertices: [{x, y, inX, inY, outX, outY, smooth, mode?}]} maps, the
+// shape set_shape_style's `contours` takes.
 QVector<drift::ShapeContour> shapeContoursFromVariant(const QVariantList &list);
 
 // The matte already pinned to a clip, or a default-constructed Mask when it has none. Masks live

@@ -21,8 +21,8 @@ Item {
                                               })
     // Declared slots and the parse report are read once per change, not per binding: both parse
     // the document.
-    property var slotRows: []
-    property var report: ({})
+    property list<vectorSlotView> slotRows
+    property vectorInspectView report
     readonly property bool isSvg: root.vector.kind === "svg"
     // SVG appearance: which element the rows edit ("" = the whole drawing).
     property string svgTarget: ""
@@ -58,9 +58,7 @@ Item {
     }
 
     function setOption(key, value) {
-        const patch = {}
-        patch[key] = value
-        EditorState.setVectorOptions(EditorState.selectedTrack, EditorState.selectedClip, patch)
+        EditorState.setVectorOptions(EditorState.selectedTrack, EditorState.selectedClip, [{ "key": key, "value": value }])
     }
 
     function setSlot(id, value) {
@@ -99,9 +97,9 @@ Item {
         if (url == "")
             return
         const path = url.toString().replace(/^file:\/\//, "")
-        const reply = EditorState.setVectorSource(EditorState.selectedTrack, EditorState.selectedClip, path, {})
-        if (!reply.ok)
-            EditorState.setLastMessage(reply.error || qsTr("Could not load the document"), "error")
+        const reply = EditorState.setVectorSource(EditorState.selectedTrack, EditorState.selectedClip, path)
+        if (!reply.report.ok)
+            EditorState.setLastMessage(reply.report.error || qsTr("Could not load the document"), "error")
     }
 
     height: contentCol.height

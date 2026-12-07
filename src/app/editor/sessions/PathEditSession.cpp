@@ -2,7 +2,6 @@
 
 #include "app/editor/AppController.h"
 #include "app/editor/AppControllerDetail.h"
-#include "app/editor/appcontroller/AppControllerInternal.h"
 #include "app/editor/sessions/MaskEditSession.h"
 #include "app/editor/sessions/MaskingController.h"
 
@@ -178,7 +177,7 @@ bool PathEditSession::reload()
         return false;
     QVector<drift::ShapeContour> contours;
     if (m_kind == QLatin1String("shape")) {
-        contours = drift::appcontroller_detail::shapeContoursFromVariant(m_app->shapeContoursAt(m_track, m_clip));
+        contours = drift::ShapeContourView::toShapes(m_app->shapeContoursAt(m_track, m_clip));
     } else {
         const QVector<drift::ShapeVertex> outline = m_owner->editSession()->outlineOf(m_clipId);
         if (!outline.isEmpty())
@@ -218,11 +217,11 @@ void PathEditSession::writeLive()
                     v = drift::mapVertex(v, [&map](const QPointF &p) { return map.map(p); });
             }
         }
-        const QVariantList stored = m_app->setShapeContours(
-            m_track, m_clip, drift::appcontroller_detail::shapeContoursToVariant(out), false);
+        const QList<drift::ShapeContourView> stored =
+            m_app->setShapeContours(m_track, m_clip, drift::ShapeContourView::fromShapes(out), false);
         m_core.takeOps();
         if (!inGesture && !stored.isEmpty())
-            m_core.setContours(drift::appcontroller_detail::shapeContoursFromVariant(stored));
+            m_core.setContours(drift::ShapeContourView::toShapes(stored));
         emit frameInvalidated();
     } else if (m_kind == QLatin1String("mask") && !m_core.contours().isEmpty()) {
         m_owner->editSession()->setOutline(m_core.contours().first().vertices, m_core.takeOps());
@@ -624,9 +623,9 @@ bool PathEditSession::penUndo()
     return oneShot(tr("Remove point"), [&] { return m_core.penUndo(); });
 }
 
-QVariantList PathEditSession::draftContoursScaled(double w, double h) const
+QList<drift::ShapeContourView> PathEditSession::draftContoursScaled(double w, double h) const
 {
-    return drift::appcontroller_detail::shapeContoursToVariant(scaled(m_core.contours(), w, h));
+    return drift::ShapeContourView::fromShapes(scaled(m_core.contours(), w, h));
 }
 
 QList<drift::MaskVertexView> PathEditSession::draftVertices() const

@@ -224,7 +224,7 @@ void AppController::setStyleLayer(int trackIndex, int clipIndex, const QString &
     QVariantMap layer = patch;
     layer.insert(QStringLiteral("id"), layerId);
     if (clip->type == drift::ClipType::Shape)
-        setShapeStyle(trackIndex, clipIndex, QVariantMap{{QStringLiteral("layer"), layer}});
+        setShapeStyle(trackIndex, clipIndex, {drift::KeyValueEntry{QStringLiteral("layer"), layer}});
     else
         setTextStyle(trackIndex, clipIndex, QVariantMap{{QStringLiteral("layer"), layer}});
 }

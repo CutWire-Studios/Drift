@@ -2242,3 +2242,132 @@ struct EffectClipTargetQml
     QML_VALUE_TYPE(effectClipTarget)
     QML_STRUCTURED_VALUE
 };
+
+struct ShapeVertexViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::ShapeVertexView)
+    QML_VALUE_TYPE(shapeVertexView)
+    QML_STRUCTURED_VALUE
+};
+
+struct ShapeContourViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::ShapeContourView)
+    QML_VALUE_TYPE(shapeContourView)
+    QML_STRUCTURED_VALUE
+};
+
+struct ShapeStyleViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::ShapeStyleView)
+    QML_VALUE_TYPE(shapeStyleView)
+};
+
+struct VectorSourceViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::VectorSourceView)
+    QML_VALUE_TYPE(vectorSourceView)
+};
+
+struct VectorLayerViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::VectorLayerView)
+    QML_VALUE_TYPE(vectorLayerView)
+};
+
+struct VectorSlotViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::VectorSlotView)
+    QML_VALUE_TYPE(vectorSlotView)
+};
+
+struct VectorNamedPropertyViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::VectorNamedPropertyView)
+    QML_VALUE_TYPE(vectorNamedPropertyView)
+};
+
+struct VectorMarkerViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::VectorMarkerView)
+    QML_VALUE_TYPE(vectorMarkerView)
+};
+
+struct VectorSvgElementViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::VectorSvgElementView)
+    QML_VALUE_TYPE(vectorSvgElementView)
+};
+
+struct VectorInspectViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::VectorInspectView)
+    QML_VALUE_TYPE(vectorInspectView)
+    QML_STRUCTURED_VALUE
+};
+
+struct VectorClipResultQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::VectorClipResult)
+    QML_VALUE_TYPE(vectorClipResult)
+};
+
+struct Model3dAnimationViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::Model3dAnimationView)
+    QML_VALUE_TYPE(model3dAnimationView)
+};
+
+struct ModelLightViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::ModelLightView)
+    QML_VALUE_TYPE(modelLightView)
+};
+
+struct Model3dSourceViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::Model3dSourceView)
+    QML_VALUE_TYPE(model3dSourceView)
+};
+
+struct Model3dInspectViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::Model3dInspectView)
+    QML_VALUE_TYPE(model3dInspectView)
+};
+
+struct Model3dClipResultQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::Model3dClipResult)
+    QML_VALUE_TYPE(model3dClipResult)
+};
+
+struct PdfSourceViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::PdfSourceView)
+    QML_VALUE_TYPE(pdfSourceView)
+};
+
+struct PdfClipInspectViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::PdfClipInspectView)
+    QML_VALUE_TYPE(pdfClipInspectView)
+};

@@ -17,8 +17,10 @@ Item {
     }
 
     function setup() {
-            const r = EditorState.addModel3dClip(root.demo + "/BoxAnimated.glb", 0, 0, {"rotX": 25, "rotY": -35, "scale": 0.55})
-            console.error("model3d " + r.ok + " " + (r.error || ""))
+            const r = EditorState.addModel3dClip(root.demo + "/BoxAnimated.glb", 0, 0,
+                                                 [{ "key": "rotX", "value": 25 }, { "key": "rotY", "value": -35 },
+                                                  { "key": "scale", "value": 0.55 }])
+            console.error("model3d " + r.report.ok + " " + r.report.error)
             EditorState.selectClip(0, 0)
     }
 

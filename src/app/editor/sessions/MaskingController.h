@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/editor/ClipRefView.h"
 #include "app/editor/sessions/MaskEditSession.h"
 #include "app/editor/sessions/MaskSelection.h"
 #include "app/editor/sessions/PathEditSession.h"
@@ -37,19 +38,6 @@ public:
     double size = 0;
     double hardness = 0;
     bool operator==(const BrushPresetView &) const = default;
-};
-
-// A {track, clip} reference to a clip, as the clip lists of the sequence-mask calls take them.
-struct ClipRefView
-{
-    Q_GADGET
-    Q_PROPERTY(int track MEMBER track FINAL)
-    Q_PROPERTY(int clip MEMBER clip FINAL)
-
-public:
-    int track = -1;
-    int clip = -1;
-    bool operator==(const ClipRefView &) const = default;
 };
 
 // What the Masking panel edits: kind "clip" | "adjustment" | "none", with its track, clip and name.

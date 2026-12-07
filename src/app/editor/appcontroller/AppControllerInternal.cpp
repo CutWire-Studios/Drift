@@ -542,15 +542,6 @@ QVariantMap shadingLayerViewToVariant(const drift::ShadingLayerView &view)
     return m;
 }
 
-QVariantList shadingLayersToVariant(const QList<drift::TextShadingLayer> &layers)
-{
-    QVariantList out;
-    out.reserve(layers.size());
-    for (const drift::TextShadingLayer &layer : layers)
-        out.append(shadingLayerViewToVariant(shadingLayerToView(layer)));
-    return out;
-}
-
 QJsonObject deepMergeJson(QJsonObject base, const QJsonObject &patch)
 {
     for (auto it = patch.constBegin(); it != patch.constEnd(); ++it) {
@@ -778,31 +769,25 @@ QVariant vectorSlotValueToVariant(const drift::VectorSlotValue &v)
     return {};
 }
 
-QVariantMap pdfSourceToMap(const drift::PdfSource &s, drift::TimeUs timelineStart)
+drift::PdfSourceView pdfSourceToView(const drift::PdfSource &s, drift::TimeUs timelineStart)
 {
-    QVariantMap keyframes;
+    drift::PdfSourceView view;
+    view.path = s.path;
+    view.pageCount = s.pageCount;
+    view.firstPage = s.firstPage;
+    view.lastPage = s.lastPage;
+    view.layout = drift::pdfLayoutToString(s.layout);
+    view.gridColumns = s.gridColumns;
+    view.gap = s.gap;
+    view.addonAvailable = drift::pdfium::available();
+    view.scrollX = s.scrollX;
+    view.scrollY = s.scrollY;
+    view.zoom = s.zoom;
     for (auto it = s.keyframes.cbegin(); it != s.keyframes.cend(); ++it) {
         if (!it->isEmpty())
-            keyframes.insert(it.key(), keyframeTrackToMap(it.value(), timelineStart));
+            view.keyframes.append({it.key(), keyframeListToPoints(it.value(), timelineStart)});
     }
-    QVariantMap map{
-        {QStringLiteral("path"), s.path},
-        {QStringLiteral("pageCount"), s.pageCount},
-        {QStringLiteral("firstPage"), s.firstPage},
-        {QStringLiteral("lastPage"), s.lastPage},
-        {QStringLiteral("layout"), drift::pdfLayoutToString(s.layout)},
-        {QStringLiteral("gridColumns"), s.gridColumns},
-        {QStringLiteral("gap"), s.gap},
-        {QStringLiteral("addonAvailable"), drift::pdfium::available()},
-    };
-    for (const QString &key : drift::pdfKeyframeProperties()) {
-        double v = 0.0;
-        drift::pdfScalar(s, key, &v);
-        map.insert(key, v);
-    }
-    if (!keyframes.isEmpty())
-        map.insert(QStringLiteral("keyframes"), keyframes);
-    return map;
+    return view;
 }
 
 bool isSplatSourcePath(const QString &path)
@@ -810,44 +795,40 @@ bool isSplatSourcePath(const QString &path)
     return QFileInfo(path).suffix().compare(QLatin1String("glb"), Qt::CaseInsensitive) != 0;
 }
 
-QVariantMap model3dSourceToMap(const drift::Model3dSource &m, drift::TimeUs timelineStart)
+drift::Model3dSourceView model3dSourceToView(const drift::Model3dSource &m, drift::TimeUs timelineStart)
 {
-    QVariantList animations;
-    for (const drift::Model3dAnimationRef &a : m.animations) {
-        animations.append(QVariantMap{
-            {QStringLiteral("name"), a.name},
-            {QStringLiteral("durationSec"), drift::usToSeconds(a.durationUs)},
-        });
-    }
-    QVariantMap keyframes;
-    for (auto it = m.keyframes.cbegin(); it != m.keyframes.cend(); ++it) {
-        if (!it->isEmpty())
-            keyframes.insert(it.key(), keyframeTrackToMap(it.value(), timelineStart));
-    }
-    QVariantMap map{
-        {QStringLiteral("path"), m.path},
-        {QStringLiteral("animations"), animations},
-        {QStringLiteral("animation"), m.animation},
-        {QStringLiteral("loop"), drift::vectorLoopToString(m.loop)},
-        {QStringLiteral("offset"), drift::usToSeconds(m.startOffsetUs)},
-        {QStringLiteral("isSplat"), isSplatSourcePath(m.path)},
-    };
-    for (const QString &key : drift::model3dKeyframeProperties()) {
-        double v = 0.0;
-        drift::model3dScalar(m, key, &v);
-        map.insert(key, v);
-    }
+    drift::Model3dSourceView view;
+    view.path = m.path;
+    for (const drift::Model3dAnimationRef &a : m.animations)
+        view.animations.append({a.name, drift::usToSeconds(a.durationUs)});
+    view.animation = m.animation;
+    view.loop = drift::vectorLoopToString(m.loop);
+    view.offset = drift::usToSeconds(m.startOffsetUs);
+    view.isSplat = isSplatSourcePath(m.path);
+    drift::model3dScalar(m, QStringLiteral("ambient"), &view.ambient);
+    drift::model3dScalar(m, QStringLiteral("modelScale"), &view.modelScale);
+    drift::model3dScalar(m, QStringLiteral("modelScaleZ"), &view.modelScaleZ);
     for (int n = 0; n < drift::kModelLightCount; ++n) {
         const QString prefix = QStringLiteral("light%1_").arg(n + 1);
-        map.insert(prefix + QLatin1String("enabled"), m.lights[size_t(n)].enabled);
-        map.insert(prefix + QLatin1String("color"), m.lights[size_t(n)].color.name());
+        drift::ModelLightView light;
+        light.enabled = m.lights[size_t(n)].enabled;
+        light.color = m.lights[size_t(n)].color.name();
+        drift::model3dScalar(m, prefix + QLatin1String("x"), &light.x);
+        drift::model3dScalar(m, prefix + QLatin1String("y"), &light.y);
+        drift::model3dScalar(m, prefix + QLatin1String("z"), &light.z);
+        drift::model3dScalar(m, prefix + QLatin1String("intensity"), &light.intensity);
+        drift::model3dScalar(m, prefix + QLatin1String("radius"), &light.radius);
+        drift::model3dScalar(m, prefix + QLatin1String("cone"), &light.cone);
+        drift::model3dScalar(m, prefix + QLatin1String("aimX"), &light.aimX);
+        drift::model3dScalar(m, prefix + QLatin1String("aimY"), &light.aimY);
+        view.lights.append(light);
     }
-    if (!keyframes.isEmpty())
-        map.insert(QStringLiteral("keyframes"), keyframes);
-    const QString warning = drift::modelAssetWarning(m.path);
-    if (!warning.isEmpty())
-        map.insert(QStringLiteral("warning"), warning);
-    return map;
+    for (auto it = m.keyframes.cbegin(); it != m.keyframes.cend(); ++it) {
+        if (!it->isEmpty())
+            view.keyframes.append({it.key(), keyframeListToPoints(it.value(), timelineStart)});
+    }
+    view.warning = drift::modelAssetWarning(m.path);
+    return view;
 }
 
 QList<QPair<QString, double>> legacyModel3dPoseWrites(const drift::Clip &clip, const QString &key,
@@ -2056,26 +2037,6 @@ void applyShapeStylePatch(drift::ShapeStyle &s, const QVariantMap &m)
     if (m.contains(QStringLiteral("fillRule")))
         s.fillRule = m.value(QStringLiteral("fillRule")).toString() == QLatin1String("evenodd") ? Qt::OddEvenFill
                                                                                               : Qt::WindingFill;
-}
-
-QVariantList shapeContoursToVariant(const QVector<drift::ShapeContour> &contours)
-{
-    QVariantList out;
-    for (const drift::ShapeContour &contour : contours) {
-        QVariantList vertices;
-        for (const drift::ShapeVertex &v : contour.vertices) {
-            vertices.append(QVariantMap{{QStringLiteral("x"), v.p.x()},
-                                        {QStringLiteral("y"), v.p.y()},
-                                        {QStringLiteral("inX"), v.in.x()},
-                                        {QStringLiteral("inY"), v.in.y()},
-                                        {QStringLiteral("outX"), v.out.x()},
-                                        {QStringLiteral("outY"), v.out.y()},
-                                        {QStringLiteral("smooth"), v.smooth()},
-                                        {QStringLiteral("mode"), drift::tangentModeToString(v.mode)}});
-        }
-        out.append(QVariantMap{{QStringLiteral("vertices"), vertices}, {QStringLiteral("closed"), contour.closed}});
-    }
-    return out;
 }
 
 QVector<drift::ShapeContour> shapeContoursFromVariant(const QVariantList &list)

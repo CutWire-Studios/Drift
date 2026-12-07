@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/editor/GraphicClipViews.h"
 #include "app/editor/sessions/MaskEditSession.h"
 #include "ui/manip/DragSession.h"
 #include "ui/manip/PathEditCore.h"
@@ -10,7 +11,6 @@
 #include <QString>
 #include <QTransform>
 #include <QList>
-#include <QVariantList>
 
 #include <functional>
 
@@ -191,7 +191,7 @@ public:
     Q_INVOKABLE bool penUndo();
     // The drawn outline, for the caller to turn into a clip or mask. Positions are scaled by the
     // frame size for `contoursScaled`, normalized in `vertices`.
-    Q_INVOKABLE QVariantList draftContoursScaled(double w, double h) const;
+    Q_INVOKABLE QList<drift::ShapeContourView> draftContoursScaled(double w, double h) const;
     Q_INVOKABLE QList<drift::MaskVertexView> draftVertices() const;
     Q_INVOKABLE int draftContourCount() const;
     Q_INVOKABLE void clearDraft();
