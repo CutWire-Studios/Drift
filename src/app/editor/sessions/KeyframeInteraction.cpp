@@ -248,7 +248,7 @@ KeyframeInteraction::Hit KeyframeInteraction::segmentAt(double x, double y, doub
             const double xb = xFor(b.seconds);
             if (x < xa - radius || x > xb + radius)
                 continue;
-            for (double sx = std::max(xa, x - radius); sx <= std::min(xb, x + radius); sx += 1.0) { // NOLINT(clang-analyzer-security.FloatLoopCounter): bounded coordinate sweep, not a counter
+            for (double sx = std::max(xa, x - radius); sx <= std::min(xb, x + radius); sx += 1.0) {
                 const double seconds = m_scene.axis.secondsFor(sx);
                 const double d = std::hypot(sx - x, screenY(segmentValue(a, b, seconds), entry) - y);
                 if (d < bestDist) {

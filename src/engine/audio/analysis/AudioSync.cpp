@@ -100,7 +100,7 @@ double chanceOf(const EventPtrs &evs, double lo, double hi, double tol)
     int hits = 0;
     int total = 0;
     size_t k = 0;
-    for (double g = lo; g < hi; g += 0.005, ++total) { // NOLINT(clang-analyzer-security.FloatLoopCounter): bounded coordinate sweep, not a counter
+    for (double g = lo; g < hi; g += 0.005, ++total) {
         while (k < evs.size() && evs[k]->seconds < g)
             ++k;
         double d = 1e30;

@@ -378,7 +378,7 @@ QImage render(const Input &in, const Options &opt)
 
     const double step = tickStep(dur);
     std::vector<double> ticks;
-    for (double t = std::ceil(t0 / step) * step; t <= t1 + 1e-9; t += step) // NOLINT(clang-analyzer-security.FloatLoopCounter): bounded coordinate sweep, not a counter
+    for (double t = std::ceil(t0 / step) * step; t <= t1 + 1e-9; t += step)
         ticks.push_back(t);
 
     const auto frameLane = [&](const Lane &l) {

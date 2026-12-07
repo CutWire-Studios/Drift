@@ -8,6 +8,8 @@
 #  clang-analyzer-webkit.*, optin.performance.Padding: WebKit-specific rules and struct-padding noise.
 #  clang-analyzer-optin.core.EnumCastOutOfRange: fires on flag unions such as
 #    Qt::QueuedConnection | Qt::UniqueConnection.
+#  clang-analyzer-security.FloatLoopCounter: every hit is a bounded coordinate or time sweep
+#    (grid lines, ruler ticks, analysis windows), not a counter.
 #  bugprone-easily-swappable-parameters, bugprone-macro-parentheses, bugprone-narrowing-conversions:
 #    fire on almost every Qt call (int/qsizetype/double mixes, Qt macros).
 #  bugprone-implicit-widening-of-multiplication-result: fires on small int * int expressions
@@ -29,6 +31,7 @@ Checks: >
   -clang-analyzer-webkit.*,
   -clang-analyzer-optin.performance.Padding,
   -clang-analyzer-optin.core.EnumCastOutOfRange,
+  -clang-analyzer-security.FloatLoopCounter,
   bugprone-*,
   -bugprone-easily-swappable-parameters,
   -bugprone-exception-escape,

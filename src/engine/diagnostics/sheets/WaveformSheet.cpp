@@ -177,7 +177,7 @@ QImage render(const Input &in, const Options &opt)
         const QFontMetrics metrics(font);
         const double step = axisStepSeconds(in.durationSeconds, width);
         const double end = in.startSeconds + in.durationSeconds;
-        for (double t = std::ceil(in.startSeconds / step) * step; t <= end + 1e-9; t += step) { // NOLINT(clang-analyzer-security.FloatLoopCounter): bounded coordinate sweep, not a counter
+        for (double t = std::ceil(in.startSeconds / step) * step; t <= end + 1e-9; t += step) {
             const int x = xAt(t);
             if (x < 0 || x >= width)
                 continue;

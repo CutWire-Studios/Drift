@@ -237,7 +237,7 @@ QList<Tick> gridTicks(Range range, bool labelled)
     const double norm = raw / mag;
     const double step = (norm < 1.5 ? 1 : norm < 3.5 ? 2 : norm < 7.5 ? 5 : 10) * mag;
     const int decimals = std::max(0, std::min(6, int(std::ceil(-std::log10(step) - 1e-9))));
-    for (double v = std::ceil(range.min / step) * step; v <= range.max + step * 1e-6; v += step) // NOLINT(clang-analyzer-security.FloatLoopCounter): bounded coordinate sweep, not a counter
+    for (double v = std::ceil(range.min / step) * step; v <= range.max + step * 1e-6; v += step)
         out.append({(v - range.min) / span, tickText(v, decimals)});
     return out;
 }

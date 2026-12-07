@@ -272,7 +272,7 @@ void appendDashedOutline(QVector<Vertex> &out, const QRectF &r, double width, co
         const double from = std::max(in.left(), minX);
         const double to = std::min(in.right(), maxX);
         double x = in.left() + std::floor((from - in.left()) / (kDash + kGap)) * (kDash + kGap);
-        for (; x < to; x += kDash + kGap) { // NOLINT(clang-analyzer-security.FloatLoopCounter): bounded coordinate sweep, not a counter
+        for (; x < to; x += kDash + kGap) {
             const double a = std::max(x, from);
             const double b = std::min(x + kDash, to);
             if (b > a)
@@ -284,7 +284,7 @@ void appendDashedOutline(QVector<Vertex> &out, const QRectF &r, double width, co
     for (const double x : {in.left(), in.right()}) {
         if (x < minX || x > maxX)
             continue;
-        for (double y = in.top(); y < in.bottom(); y += kDash + kGap) // NOLINT(clang-analyzer-security.FloatLoopCounter): bounded coordinate sweep, not a counter
+        for (double y = in.top(); y < in.bottom(); y += kDash + kGap)
             appendStroke(out, {QPointF(x, y), QPointF(x, std::min(y + kDash, in.bottom()))}, width, c, ox);
     }
 }
@@ -309,7 +309,7 @@ void appendChevrons(QVector<Vertex> &out, const QRectF &r, double width, const Q
         const auto at = [&](double x) { return QPointF(x, a.y() + (b.y() - a.y()) * (x - a.x()) / (b.x() - a.x())); };
         appendStroke(out, {at(lo), at(hi)}, width, c, ox);
     };
-    for (double x = std::floor((from - depth) / kStep) * kStep; x < to; x += kStep) { // NOLINT(clang-analyzer-security.FloatLoopCounter): bounded coordinate sweep, not a counter
+    for (double x = std::floor((from - depth) / kStep) * kStep; x < to; x += kStep) {
         const QPointF top(x, r.top());
         const QPointF tip(x + depth, mid);
         const QPointF bottom(x, r.bottom());

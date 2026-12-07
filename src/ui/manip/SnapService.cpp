@@ -59,9 +59,9 @@ snap::Targets canvasTargets(const QSizeF &canvas, const QList<double> &guidesX,
         t.y << r.top() << r.center().y() << r.bottom();
     }
     if (gridStep > 0.0) {
-        for (double x = gridStep; x < canvas.width(); x += gridStep) // NOLINT(clang-analyzer-security.FloatLoopCounter): bounded coordinate sweep, not a counter
+        for (double x = gridStep; x < canvas.width(); x += gridStep)
             t.x << x;
-        for (double y = gridStep; y < canvas.height(); y += gridStep) // NOLINT(clang-analyzer-security.FloatLoopCounter): bounded coordinate sweep, not a counter
+        for (double y = gridStep; y < canvas.height(); y += gridStep)
             t.y << y;
     }
     return t;
