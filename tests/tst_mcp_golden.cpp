@@ -372,6 +372,7 @@ private slots:
     void history();
     void mediaBin();
     void marketDownloads();
+    void marketStatus();
     void addonDetailsUnknown();
 
 private:
@@ -772,6 +773,102 @@ void McpGoldenTest::marketDownloads()
                  m_fixture->dispatcher.applyOne(QStringLiteral("market_downloads"), {{QStringLiteral("kind"), QStringLiteral("update")}}));
     m_fixture->state.setMarketplace({});
     center->clearFinished();
+}
+
+// The manifest comes from the cache dir and the service URL points nowhere, so market_status
+// reads only the pruned manifest: features, source summaries, one full source and the layout.
+void McpGoldenTest::marketStatus()
+{
+    qputenv("DRIFT_MARKET_API_URL", "http://127.0.0.1:9/api/v1");
+    QTemporaryDir cache;
+    const QJsonObject quota{{QStringLiteral("limit"), 50}, {QStringLiteral("window"), QStringLiteral("hour")}};
+    const QJsonObject provider{
+        {QStringLiteral("id"), QStringLiteral("pexels")},
+        {QStringLiteral("label"), QStringLiteral("Pexels")},
+        {QStringLiteral("capabilities"), QJsonArray{QStringLiteral("search"), QStringLiteral("resolve")}},
+        {QStringLiteral("filters"),
+         QJsonArray{QJsonObject{{QStringLiteral("id"), QStringLiteral("orientation")},
+                                {QStringLiteral("label"), QStringLiteral("Orientation")},
+                                {QStringLiteral("kind"), QStringLiteral("enum")},
+                                {QStringLiteral("options"),
+                                 QJsonArray{QJsonObject{{QStringLiteral("id"), QStringLiteral("landscape")},
+                                                        {QStringLiteral("label"), QStringLiteral("Landscape")}}}}}}},
+        {QStringLiteral("quota"), quota}};
+    const QJsonObject sources{
+        {QStringLiteral("stock.video"),
+         QJsonObject{{QStringLiteral("kind"), QStringLiteral("stock")},
+                     {QStringLiteral("label"), QStringLiteral("Video")},
+                     {QStringLiteral("mediaKind"), QStringLiteral("video")},
+                     {QStringLiteral("searchable"), true},
+                     {QStringLiteral("canResolve"), true},
+                     {QStringLiteral("providers"), QJsonArray{provider}},
+                     {QStringLiteral("sorts"), QJsonArray{QStringLiteral("popular"), QStringLiteral("newest")}}}},
+        {QStringLiteral("sfx"),
+         QJsonObject{{QStringLiteral("kind"), QStringLiteral("sfx")},
+                     {QStringLiteral("label"), QStringLiteral("Sound effects")},
+                     {QStringLiteral("mediaKind"), QStringLiteral("audio")},
+                     {QStringLiteral("categories"),
+                      QJsonArray{QJsonObject{{QStringLiteral("id"), QStringLiteral("impacts")},
+                                             {QStringLiteral("label"), QStringLiteral("Impacts")},
+                                             {QStringLiteral("children"),
+                                              QJsonArray{QJsonObject{{QStringLiteral("id"), QStringLiteral("impacts/wood")},
+                                                                     {QStringLiteral("label"), QStringLiteral("Wood")}}}}}}}}}};
+    const QJsonArray homeSections{
+        QJsonObject{{QStringLiteral("id"), QStringLiteral("hero")},
+                    {QStringLiteral("type"), QStringLiteral("hero")},
+                    {QStringLiteral("title"), QStringLiteral("Welcome")},
+                    {QStringLiteral("action"), QJsonObject{{QStringLiteral("type"), QStringLiteral("open-page")},
+                                                           {QStringLiteral("page"), QStringLiteral("sounds")}}}},
+        QJsonObject{{QStringLiteral("id"), QStringLiteral("clips")},
+                    {QStringLiteral("type"), QStringLiteral("shelf")},
+                    {QStringLiteral("title"), QStringLiteral("Clips")},
+                    {QStringLiteral("limit"), 8},
+                    {QStringLiteral("source"), QJsonObject{{QStringLiteral("id"), QStringLiteral("stock.video")},
+                                                           {QStringLiteral("sort"), QStringLiteral("popular")},
+                                                           {QStringLiteral("filters"),
+                                                            QJsonObject{{QStringLiteral("orientation"), QStringLiteral("landscape")}}}}},
+                    {QStringLiteral("seeAll"), QJsonObject{{QStringLiteral("page"), QStringLiteral("sounds")}}}},
+        QJsonObject{{QStringLiteral("id"), QStringLiteral("dl")}, {QStringLiteral("type"), QStringLiteral("downloads")}}};
+    const QJsonArray soundSections{
+        QJsonObject{{QStringLiteral("id"), QStringLiteral("browser")},
+                    {QStringLiteral("type"), QStringLiteral("sfx-browser")},
+                    {QStringLiteral("source"), QJsonObject{{QStringLiteral("id"), QStringLiteral("sfx")}}}}};
+    const QJsonObject manifestJson{
+        {QStringLiteral("schema"), 1},
+        {QStringLiteral("features"), QJsonObject{{QStringLiteral("previews"), true},
+                                                  {QStringLiteral("maxResults"), 48},
+                                                  {QStringLiteral("banner"), QStringLiteral("hello")}}},
+        {QStringLiteral("sources"), sources},
+        {QStringLiteral("pages"),
+         QJsonArray{QJsonObject{{QStringLiteral("id"), QStringLiteral("home")},
+                                {QStringLiteral("title"), QStringLiteral("Home")},
+                                {QStringLiteral("icon"), QStringLiteral("home")},
+                                {QStringLiteral("sections"), homeSections}},
+                    QJsonObject{{QStringLiteral("id"), QStringLiteral("sounds")},
+                                {QStringLiteral("title"), QStringLiteral("Sounds")},
+                                {QStringLiteral("sections"), soundSections}}}}};
+    QFile file(QDir(cache.path()).filePath(QStringLiteral("manifest.json")));
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write(QJsonDocument(manifestJson).toJson(QJsonDocument::Compact));
+    file.close();
+
+    StockInstaller stock;
+    stock.setAssetLibrary(&m_fixture->library);
+    DriftAssetStore assets;
+    SfxLibrary sfx;
+    CommunityInstaller community;
+    MarketplaceManifest manifest(nullptr, nullptr, cache.path());
+    MarketInstallRouter router(&stock, &assets, &sfx, &community, DownloadCenter::instance());
+    m_fixture->state.setMarketplace({&manifest, &router, DownloadCenter::instance(), &stock});
+
+    expectGolden(QStringLiteral("market_status"),
+                 m_fixture->dispatcher.applyOne(QStringLiteral("market_status"), {}));
+    expectGolden(QStringLiteral("market_status_layout"),
+                 m_fixture->dispatcher.applyOne(QStringLiteral("market_status"), {{QStringLiteral("layout"), true}}));
+    expectGolden(QStringLiteral("market_status_source"),
+                 m_fixture->dispatcher.applyOne(QStringLiteral("market_status"), {{QStringLiteral("source"), QStringLiteral("stock.video")}}));
+    m_fixture->state.setMarketplace({});
+    qunsetenv("DRIFT_MARKET_API_URL");
 }
 
 // The catalog is empty without a store index, so an unknown id is refused the same way every time.
