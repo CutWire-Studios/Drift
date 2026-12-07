@@ -32,8 +32,8 @@ QList<drift::SubtitleCueView> cueViews(const QList<drift::SubtitleCue> &cues)
     out.reserve(cues.size());
     for (const drift::SubtitleCue &cue : cues)
         out.append(drift::SubtitleCueView{drift::usToSeconds(cue.startUs), drift::usToSeconds(cue.endUs),
-                                          cue.text, cue.source, drift::cueWordsToVariants(cue.words), cue.styleId,
-                                          cue.styleOverride.toVariantMap()});
+                                          cue.text, cue.source, drift::cueWordViews(cue.words), cue.styleId,
+                                          drift::styleOverrideEntries(cue.styleOverride)});
     return out;
 }
 

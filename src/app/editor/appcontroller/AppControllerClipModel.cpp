@@ -1172,7 +1172,7 @@ ClipView AppController::clipToView(const drift::Clip &clip, const drift::Clip *v
     view.solid3dFallback = clip.textStyle.solid3d.enabled ? FrameCompositor::solid3dFallbackReason(clip.id) : QString();
     for (const drift::SubtitleCue &cue : clip.subtitleCues)
         view.subtitleCues.append({drift::usToSeconds(cue.startUs), drift::usToSeconds(cue.endUs), cue.text, cue.source,
-                                  drift::cueWordsToVariants(cue.words), cue.styleId, cue.styleOverride.toVariantMap()});
+                                  drift::cueWordViews(cue.words), cue.styleId, drift::styleOverrideEntries(cue.styleOverride)});
     view.shapeStyle = shapeStyleToView(clip.shapeStyle, clip.timelineStart);
     view.blendMode = drift::blendModeToString(clip.blendMode);
     view.speed = clip.speed;
@@ -1302,9 +1302,54 @@ ClipView AppController::clipToView(const drift::Clip &clip, const drift::Clip *v
 
 namespace drift::appcontroller_detail {
 
+namespace {
+
+// A word as the old map wrote it: role, emoji, hidden, locked, confidence and style only when set.
+QVariantMap cueWordViewToVariant(const CueWordView &word)
+{
+    QVariantMap m = drift::mcp::gadgetToVariant(word).toMap();
+    m.remove(QStringLiteral("hasStyle"));
+    if (word.role < 0)
+        m.remove(QStringLiteral("role"));
+    if (word.emoji.isEmpty())
+        m.remove(QStringLiteral("emoji"));
+    if (!word.hidden)
+        m.remove(QStringLiteral("hidden"));
+    if (!word.locked)
+        m.remove(QStringLiteral("locked"));
+    if (word.confidence < 0.0)
+        m.remove(QStringLiteral("confidence"));
+    if (!word.hasStyle) {
+        m.remove(QStringLiteral("style"));
+    } else {
+        QVariantMap style = m.value(QStringLiteral("style")).toMap();
+        if (!word.style.bold)
+            style.remove(QStringLiteral("bold"));
+        if (!word.style.italic)
+            style.remove(QStringLiteral("italic"));
+        m.insert(QStringLiteral("style"), style);
+    }
+    return m;
+}
+
+} // namespace
+
 QVariantMap clipViewToVariant(const ClipView &view)
 {
     QVariantMap m = drift::mcp::gadgetToVariant(view).toMap();
+    QVariantList cues;
+    cues.reserve(view.subtitleCues.size());
+    for (const SubtitleCueView &cue : view.subtitleCues) {
+        QVariantMap cueMap = drift::mcp::gadgetToVariant(cue).toMap();
+        QVariantList words;
+        words.reserve(cue.words.size());
+        for (const CueWordView &word : cue.words)
+            words.append(cueWordViewToVariant(word));
+        cueMap.insert(QStringLiteral("words"), words);
+        cueMap.insert(QStringLiteral("styleOverride"), entriesToMap(cue.styleOverride));
+        cues.append(cueMap);
+    }
+    m.insert(QStringLiteral("subtitleCues"), cues);
     m.insert(QStringLiteral("textStyle"), textStyleViewToVariant(view.textStyle));
     m.insert(QStringLiteral("shapeStyle"), shapeStyleViewToVariant(view.shapeStyle));
     const auto anim = [](const ClipAnimView &a) {

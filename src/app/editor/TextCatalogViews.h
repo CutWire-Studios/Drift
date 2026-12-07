@@ -2,6 +2,8 @@
 
 #include <QtCore/qobjectdefs.h>
 
+#include <QJsonObject>
+#include <QJsonValue>
 #include <QList>
 #include <QString>
 #include <QStringList>
@@ -291,6 +293,23 @@ inline QList<CueWord> cueWordsFromViews(const QList<CueWordView> &views)
     return words;
 }
 
+inline QList<KeyValueEntry> styleOverrideEntries(const QJsonObject &override)
+{
+    QList<KeyValueEntry> out;
+    out.reserve(override.size());
+    for (auto it = override.constBegin(); it != override.constEnd(); ++it)
+        out.append({it.key(), it.value().toVariant()});
+    return out;
+}
+
+inline QJsonObject styleOverrideFromEntries(const QList<KeyValueEntry> &entries)
+{
+    QJsonObject out;
+    for (const KeyValueEntry &entry : entries)
+        out.insert(entry.key, QJsonValue::fromVariant(entry.value));
+    return out;
+}
+
 // Start and end are seconds relative to the clip, the units the subtitle editor and MCP use.
 struct SubtitleCueView
 {
@@ -299,20 +318,20 @@ struct SubtitleCueView
     Q_PROPERTY(double end MEMBER end FINAL)
     Q_PROPERTY(QString text MEMBER text FINAL)
     Q_PROPERTY(QString source MEMBER source FINAL)
-    Q_PROPERTY(QVariantList words MEMBER words FINAL)
+    Q_PROPERTY(QList<drift::CueWordView> words MEMBER words FINAL)
     Q_PROPERTY(QString styleId MEMBER styleId FINAL)
-    Q_PROPERTY(QVariantMap styleOverride MEMBER styleOverride FINAL)
+    Q_PROPERTY(QList<drift::KeyValueEntry> styleOverride MEMBER styleOverride FINAL)
 public:
     double start = 0.0;
     double end = 0.0;
     QString text;
     QString source;
-    // Per-word timing as cueWordsToVariants writes it; empty for a cue with no word timing.
-    QVariantList words;
+    // Per-word timing; empty for a cue with no word timing.
+    QList<CueWordView> words;
     // The caption style pack the cue switches to ("" = the clip's own) and the partial TextStyle
-    // JSON laid over it.
+    // JSON laid over it, one entry per top-level key.
     QString styleId;
-    QVariantMap styleOverride;
+    QList<KeyValueEntry> styleOverride;
     bool operator==(const SubtitleCueView &) const = default;
 };
 

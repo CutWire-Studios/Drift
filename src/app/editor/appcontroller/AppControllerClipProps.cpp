@@ -177,9 +177,9 @@ QList<drift::SubtitleCue> subtitleCuesFromViews(const QList<drift::SubtitleCueVi
         cue.endUs = drift::secondsToUs(view.end);
         cue.text = view.text;
         cue.source = view.source;
-        cue.words = drift::cueWordsFromVariants(view.words);
+        cue.words = drift::cueWordsFromViews(view.words);
         cue.styleId = view.styleId;
-        cue.styleOverride = QJsonObject::fromVariantMap(view.styleOverride);
+        cue.styleOverride = drift::styleOverrideFromEntries(view.styleOverride);
         drift::clampCueWords(cue);
         drift::syncCueWords(cue);
         cues.append(cue);

@@ -498,17 +498,17 @@ QList<drift::SubtitleCueView> subtitleCuesFromJson(const QJsonArray &cues, const
         const drift::SubtitleCue *old = index < existing.size() ? &existing.at(index) : nullptr;
         ++index;
         if (cue.contains(QStringLiteral("words")))
-            view.words = subtitleWordsFromJson(cue.value(QStringLiteral("words")).toArray());
+            view.words = drift::cueWordViews(drift::cueWordsFromVariants(subtitleWordsFromJson(cue.value(QStringLiteral("words")).toArray())));
         else if (old)
-            view.words = drift::cueWordsToVariants(old->words);
+            view.words = drift::cueWordViews(old->words);
         if (cue.contains(QStringLiteral("styleId")))
             view.styleId = cue.value(QStringLiteral("styleId")).toString();
         else if (old)
             view.styleId = old->styleId;
         if (cue.contains(QStringLiteral("styleOverride")))
-            view.styleOverride = cue.value(QStringLiteral("styleOverride")).toObject().toVariantMap();
+            view.styleOverride = drift::styleOverrideEntries(cue.value(QStringLiteral("styleOverride")).toObject());
         else if (old)
-            view.styleOverride = old->styleOverride.toVariantMap();
+            view.styleOverride = drift::styleOverrideEntries(old->styleOverride);
         if (old)
             view.source = old->source;
         out.append(view);
