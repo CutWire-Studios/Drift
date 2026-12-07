@@ -2594,8 +2594,8 @@ QJsonObject McpDispatcher::opListAudioEffects(const QJsonObject &args) const
 QVariantList McpDispatcher::transitionCatalog() const
 {
     QVariantList out;
-    for (const QVariant &v : m_controller->transitionKinds()) {
-        QVariantMap row = v.toMap();
+    for (const TransitionKindView &kind : m_controller->transitionKinds()) {
+        QVariantMap row = drift::mcp::gadgetToVariant(kind).toMap();
         row.insert(QStringLiteral("id"), row.value(QStringLiteral("kind")));
         out.append(row);
     }
@@ -2900,19 +2900,19 @@ QJsonObject McpDispatcher::opAddTransition(const QJsonObject &args)
                                 : defaultDuration;
     if (m_controller->project()->tracks().at(ref.track).type == drift::TrackType::Audio) {
         bool audible = false;
-        for (const QVariant &k : m_controller->transitionKindsForTrack(ref.track))
-            audible = audible || k.toMap().value(QStringLiteral("kind")).toString() == kind;
+        for (const TransitionKindView &k : m_controller->transitionKindsForTrack(ref.track))
+            audible = audible || k.kind == kind;
         if (!audible)
             return err("bad_args", QStringLiteral("%1 has no sound; audio tracks take crossfade or dip").arg(kind));
     }
     const bool linkedAudio = !args.contains(QStringLiteral("linked_audio")) || jsonBool(args.value(QStringLiteral("linked_audio")));
     m_controller->addTransition(ref.track, ref.clip, kind, duration, linkedAudio);
-    const QVariantMap tr = m_controller->transitionBetweenClips(ref.track, ref.clip);
-    if (tr.isEmpty())
+    const TransitionView tr = m_controller->transitionBetweenClips(ref.track, ref.clip);
+    if (tr.id.isEmpty())
         return err("bad_args", QStringLiteral("No neighbour clip for a transition"));
-    return ok({{QStringLiteral("id"), tr.value(QStringLiteral("id")).toString()},
-               {QStringLiteral("kind"), tr.value(QStringLiteral("kind")).toString()},
-               {QStringLiteral("dur"), tr.value(QStringLiteral("duration")).toDouble()},
+    return ok({{QStringLiteral("id"), tr.id},
+               {QStringLiteral("kind"), tr.kind},
+               {QStringLiteral("dur"), tr.duration},
                {QStringLiteral("track"), ref.track}});
 }
 

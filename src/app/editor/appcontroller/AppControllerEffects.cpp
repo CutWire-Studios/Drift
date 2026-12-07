@@ -50,7 +50,7 @@ drift::KeyframeTrack<T> rescaleKeyframeTrackTimes(const drift::KeyframeTrack<T> 
 }
 } // namespace
 
-namespace {
+namespace drift::appcontroller_detail {
 
 QList<EffectCatalogParam> catalogParams(const QList<drift::EffectParamSpec> &specs)
 {
@@ -81,7 +81,7 @@ QList<CatalogCategory> categoryList(const QList<QPair<QString, QString>> &catego
     return out;
 }
 
-} // namespace
+} // namespace drift::appcontroller_detail
 
 QList<EffectCatalogItem> AppController::effectCatalog() const
 {

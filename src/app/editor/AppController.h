@@ -8,6 +8,7 @@
 #include "engine/media/waveforms/WaveformBlockCache.h"
 #include "app/editor/EffectCatalogViews.h"
 #include "app/editor/EffectViews.h"
+#include "app/editor/TimelineViews.h"
 #include "app/editor/TextCatalogViews.h"
 #include "app/editor/TextStyleViews.h"
 #include "app/editor/CatalogViews.h"
@@ -510,7 +511,7 @@ class AppController : public QObject
     Q_PROPERTY(double selectedClipRotationAtPlayhead READ selectedClipRotationAtPlayhead NOTIFY selectedClipRotationAtPlayheadChanged FINAL)
     Q_PROPERTY(QList<EffectView> selectedClipEffects READ selectedClipEffects NOTIFY selectedClipDataChanged FINAL)
     Q_PROPERTY(QList<EffectView> selectedClipAudioEffects READ selectedClipAudioEffects NOTIFY selectedClipDataChanged FINAL)
-    Q_PROPERTY(QVariantMap selectedTransitionData READ selectedTransitionData NOTIFY selectedTransitionDataChanged FINAL)
+    Q_PROPERTY(TransitionView selectedTransitionData READ selectedTransitionData NOTIFY selectedTransitionDataChanged FINAL)
     Q_PROPERTY(int selectedTransitionTrack READ selectedTransitionTrack NOTIFY selectedTransitionDataChanged FINAL)
     Q_PROPERTY(int selectedTransitionLeftClip READ selectedTransitionLeftClip NOTIFY selectedTransitionDataChanged FINAL)
     // Every set the picker offers: built-ins, the app-wide library, then copies carried by the
@@ -724,7 +725,7 @@ public:
     double selectedClipRotationAtPlayhead() const;
     QList<EffectView> selectedClipEffects() const;
     QList<EffectView> selectedClipAudioEffects() const;
-    QVariantMap selectedTransitionData() const;
+    TransitionView selectedTransitionData() const;
     int selectedTransitionTrack() const { return m_selectedTransitionTrack; }
     int selectedTransitionLeftClip() const { return m_selectedTransitionLeftClip; }
     QList<drift::GuideSetView> guideSets() const;
@@ -1804,14 +1805,15 @@ public:
                                         double value);
     Q_INVOKABLE void previewSetTransitionParam(int trackIndex, const QString &transitionId,
                                                const QString &key, double value);
-    Q_INVOKABLE QVariantMap transitionBetweenClips(int trackIndex, int clipIndex) const;
+    // An empty id when the clip has no transition into its partner.
+    Q_INVOKABLE TransitionView transitionBetweenClips(int trackIndex, int clipIndex) const;
     // True when addTransition on this clip would find a right-hand partner to transition into.
     Q_INVOKABLE bool hasTransitionPartner(int trackIndex, int clipIndex) const;
-    Q_INVOKABLE QVariantList transitionKinds() const;
+    Q_INVOKABLE QList<TransitionKindView> transitionKinds() const;
     // The kinds that make sense on this track: on an audio track only those with an audible
     // curve (crossfade, dip); everything elsewhere.
-    Q_INVOKABLE QVariantList transitionKindsForTrack(int trackIndex) const;
-    Q_INVOKABLE QVariantList transitionCategories() const;
+    Q_INVOKABLE QList<TransitionKindView> transitionKindsForTrack(int trackIndex) const;
+    Q_INVOKABLE QList<CatalogCategory> transitionCategories() const;
     Q_INVOKABLE void selectTransition(int trackIndex, int leftClipIndex);
     // selectionOnly: only cuts between two clips that are both in the multi-selection on this
     // track; otherwise every eligible cut. Existing transitions are re-kinded, empty cuts get one

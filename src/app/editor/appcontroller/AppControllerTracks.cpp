@@ -2806,8 +2806,7 @@ void AppController::normalizeSelection()
     }
     m_selection = kept;
     if (m_selectedTransitionTrack >= 0) {
-        const QVariantMap selected = selectedTransitionData();
-        if (selected.isEmpty())
+        if (selectedTransitionData().id.isEmpty())
             clearTransitionSelection();
     }
     if (m_selection.isEmpty()) {

@@ -1683,7 +1683,7 @@ bool AppController::setTransitionParam(int trackIndex, const QString &transition
     return true;
 }
 
-QVariantMap AppController::transitionBetweenClips(int trackIndex, int clipIndex) const
+TransitionView AppController::transitionBetweenClips(int trackIndex, int clipIndex) const
 {
     if (trackIndex < 0 || trackIndex >= m_project.tracks().size())
         return {};
@@ -1697,7 +1697,7 @@ QVariantMap AppController::transitionBetweenClips(int trackIndex, int clipIndex)
     const QString toId = track.clips.at(partnerIndex).id;
     for (const drift::Transition &transition : track.transitions) {
         if (transition.fromClipId == fromId && transition.toClipId == toId)
-            return transitionToMap(m_project, track, transition);
+            return transitionToView(m_project, track, transition);
     }
     return {};
 }
@@ -1710,66 +1710,47 @@ bool AppController::hasTransitionPartner(int trackIndex, int clipIndex) const
     return trackAllowsTransitions(track.type) && findTransitionPartnerIndex(track, clipIndex) >= 0;
 }
 
-QVariantList AppController::transitionKindsForTrack(int trackIndex) const
+QList<TransitionKindView> AppController::transitionKindsForTrack(int trackIndex) const
 {
-    const QVariantList all = transitionKinds();
+    const QList<TransitionKindView> all = transitionKinds();
     if (trackIndex < 0 || trackIndex >= m_project.tracks().size()
         || m_project.tracks().at(trackIndex).type != drift::TrackType::Audio)
         return all;
-    QVariantList audible;
-    for (const QVariant &kind : all) {
-        if (transitionKindFitsTrack(drift::TrackType::Audio, kind.toMap().value(QStringLiteral("kind")).toString()))
+    QList<TransitionKindView> audible;
+    for (const TransitionKindView &kind : all) {
+        if (transitionKindFitsTrack(drift::TrackType::Audio, kind.kind))
             audible.append(kind);
     }
     return audible;
 }
 
-QVariantList AppController::transitionKinds() const
+QList<TransitionKindView> AppController::transitionKinds() const
 {
     const QList<TransitionPresetEntry> &catalog = transitionCatalog();
 
-    QVariantList result;
+    QList<TransitionKindView> result;
     result.reserve(catalog.size());
     for (const TransitionPresetEntry &def : catalog) {
-        QVariantList params;
-        for (const drift::EffectParamSpec &p : def.meta.parameters) {
-            params.append(QVariantMap{
-                {QStringLiteral("key"), p.key},
-                {QStringLiteral("label"), p.label},
-                {QStringLiteral("min"), p.min},
-                {QStringLiteral("max"), p.max},
-                {QStringLiteral("default"), p.defaultValue},
-                {QStringLiteral("isBoolean"), p.isBoolean()},
-                {QStringLiteral("type"), p.typeName()},
-            });
-        }
-        result.append(QVariantMap{
-            {QStringLiteral("kind"), def.meta.id},
-            {QStringLiteral("label"), def.meta.displayName},
-            {QStringLiteral("audioCurve"), def.audioCurve.isEmpty() ? QStringLiteral("crossfade") : def.audioCurve},
-            {QStringLiteral("category"), def.meta.category},
-            {QStringLiteral("previewStripPath"), def.previewStripPath},
-            {QStringLiteral("previewFrames"), def.previewFrames},
-            {QStringLiteral("user"), isUserPackageDir(def.gpu.packageDir, QStringLiteral("transitions"))},
-            {QStringLiteral("params"), params},
-        });
+        TransitionKindView kind;
+        kind.kind = def.meta.id;
+        kind.label = def.meta.displayName;
+        kind.audioCurve = def.audioCurve.isEmpty() ? QStringLiteral("crossfade") : def.audioCurve;
+        kind.category = def.meta.category;
+        kind.previewStripPath = def.previewStripPath;
+        kind.previewFrames = def.previewFrames;
+        kind.user = isUserPackageDir(def.gpu.packageDir, QStringLiteral("transitions"));
+        kind.params = catalogParams(def.meta.parameters);
+        result.append(kind);
     }
     return result;
 }
 
-QVariantList AppController::transitionCategories() const
+QList<CatalogCategory> AppController::transitionCategories() const
 {
-    QVariantList out;
-    for (const auto &entry : ::transitionCategories()) {
-        out.append(QVariantMap{
-            {QStringLiteral("id"), entry.first},
-            {QStringLiteral("label"), entry.second},
-        });
-    }
-    return out;
+    return categoryList(::transitionCategories());
 }
 
-QVariantMap AppController::selectedTransitionData() const
+TransitionView AppController::selectedTransitionData() const
 {
     if (m_selectedTransitionTrack < 0 || m_selectedTransitionLeftClip < 0)
         return {};
@@ -1778,7 +1759,7 @@ QVariantMap AppController::selectedTransitionData() const
 
 void AppController::selectTransition(int trackIndex, int leftClipIndex)
 {
-    if (transitionBetweenClips(trackIndex, leftClipIndex).isEmpty())
+    if (transitionBetweenClips(trackIndex, leftClipIndex).id.isEmpty())
         return;
 
     m_selectedTransitionTrack = trackIndex;
@@ -2031,14 +2012,14 @@ void AppController::addTransitionAtPlayhead()
         return;
     }
 
-    if (!transitionBetweenClips(trackIndex, left).isEmpty()) {
+    if (!transitionBetweenClips(trackIndex, left).id.isEmpty()) {
         selectTransition(trackIndex, left);
         return;
     }
 
     QStringList valid;
-    for (const QVariant &entry : transitionKindsForTrack(trackIndex))
-        valid.append(entry.toMap().value(QStringLiteral("kind")).toString());
+    for (const TransitionKindView &entry : transitionKindsForTrack(trackIndex))
+        valid.append(entry.kind);
     QString kind = QStringLiteral("crossfade");
     for (const QString &recent : m_preferences->recentTransitions()) {
         if (valid.contains(recent)) {

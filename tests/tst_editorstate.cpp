@@ -8700,10 +8700,10 @@ void EditorStateTest::addTransitionBetweenAdjacentClips()
     state.selectClip(0, 0);
     state.addTransition(0, 0, QStringLiteral("wipe_left"), 0.75);
 
-    const QVariantMap transition = state.transitionBetweenClips(0, 0);
-    QVERIFY(!transition.isEmpty());
-    QCOMPARE(transition.value(QStringLiteral("kind")).toString(), QStringLiteral("wipe_left"));
-    QCOMPARE(transition.value(QStringLiteral("duration")).toDouble(), 0.75);
+    const TransitionView transition = state.transitionBetweenClips(0, 0);
+    QVERIFY(!transition.id.isEmpty());
+    QCOMPARE(transition.kind, QStringLiteral("wipe_left"));
+    QCOMPARE(transition.duration, 0.75);
 }
 
 void EditorStateTest::addTransitionBetweenAdjacentTextClips()
@@ -8719,10 +8719,10 @@ void EditorStateTest::addTransitionBetweenAdjacentTextClips()
     QCOMPARE(state.project()->tracks().at(0).clips.size(), 2);
 
     state.addTransition(0, 0, QStringLiteral("crossfade"), 0.5);
-    const QVariantMap transition = state.transitionBetweenClips(0, 0);
-    QVERIFY(!transition.isEmpty());
-    QCOMPARE(transition.value(QStringLiteral("kind")).toString(), QStringLiteral("crossfade"));
-    QCOMPARE(transition.value(QStringLiteral("duration")).toDouble(), 0.5);
+    const TransitionView transition = state.transitionBetweenClips(0, 0);
+    QVERIFY(!transition.id.isEmpty());
+    QCOMPARE(transition.kind, QStringLiteral("crossfade"));
+    QCOMPARE(transition.duration, 0.5);
 }
 
 void EditorStateTest::clipAnimationUndoRestoresKind()
@@ -8897,15 +8897,15 @@ void EditorStateTest::setTransitionKindAndDurationPersist()
     appendAdjacentShapeClips(*state.project());
 
     state.addTransition(0, 0, QStringLiteral("crossfade"), 0.5);
-    const QString transitionId = state.transitionBetweenClips(0, 0).value(QStringLiteral("id")).toString();
+    const QString transitionId = state.transitionBetweenClips(0, 0).id;
     QVERIFY(!transitionId.isEmpty());
 
     state.setTransitionKind(0, transitionId, QStringLiteral("zoom_in"));
     state.setTransitionDuration(0, transitionId, 1.25);
 
-    const QVariantMap transition = state.transitionBetweenClips(0, 0);
-    QCOMPARE(transition.value(QStringLiteral("kind")).toString(), QStringLiteral("zoom_in"));
-    QCOMPARE(transition.value(QStringLiteral("duration")).toDouble(), 1.25);
+    const TransitionView transition = state.transitionBetweenClips(0, 0);
+    QCOMPARE(transition.kind, QStringLiteral("zoom_in"));
+    QCOMPARE(transition.duration, 1.25);
 }
 
 void EditorStateTest::replaceTransitionOnDrop()
@@ -8915,13 +8915,13 @@ void EditorStateTest::replaceTransitionOnDrop()
     appendAdjacentShapeClips(*state.project());
 
     state.addTransition(0, 0, QStringLiteral("crossfade"), 0.5);
-    const QString firstId = state.transitionBetweenClips(0, 0).value(QStringLiteral("id")).toString();
+    const QString firstId = state.transitionBetweenClips(0, 0).id;
     QVERIFY(!firstId.isEmpty());
 
     state.addTransition(0, 0, QStringLiteral("wipe_right"), 0.5);
-    const QVariantMap replaced = state.transitionBetweenClips(0, 0);
-    QCOMPARE(replaced.value(QStringLiteral("id")).toString(), firstId);
-    QCOMPARE(replaced.value(QStringLiteral("kind")).toString(), QStringLiteral("wipe_right"));
+    const TransitionView replaced = state.transitionBetweenClips(0, 0);
+    QCOMPARE(replaced.id, firstId);
+    QCOMPARE(replaced.kind, QStringLiteral("wipe_right"));
     QCOMPARE(state.project()->tracks().at(0).transitions.size(), 1);
 }
 
@@ -8934,11 +8934,11 @@ void EditorStateTest::overlapDoesNotAutoApplyCrossfade()
     state.setAllowClipOverlap(true);
     state.moveClip(0, 1, drift::usToSeconds(state.project()->tracks().at(0).clips.at(1).timelineStart));
 
-    QVERIFY(state.transitionBetweenClips(0, 0).isEmpty());
+    QVERIFY(state.transitionBetweenClips(0, 0).id.isEmpty());
     QCOMPARE(state.project()->tracks().at(0).transitions.size(), 0);
 
     state.addTransition(0, 0, QStringLiteral("dip"), 0.5);
-    QCOMPARE(state.transitionBetweenClips(0, 0).value(QStringLiteral("kind")).toString(),
+    QCOMPARE(state.transitionBetweenClips(0, 0).kind,
              QStringLiteral("dip"));
 }
 
@@ -9492,16 +9492,16 @@ void EditorStateTest::trimmingOverlapClampsStaleTransitionDuration()
     state.project()->tracks()[0].clips.append(clipB);
 
     state.addTransition(0, 0, QStringLiteral("crossfade"), 0.5);
-    const QVariantMap overlapping = state.transitionBetweenClips(0, 0);
-    QVERIFY(!overlapping.isEmpty());
-    QVERIFY(overlapping.value(QStringLiteral("duration")).toDouble() > 20.0);
+    const TransitionView overlapping = state.transitionBetweenClips(0, 0);
+    QVERIFY(!overlapping.id.isEmpty());
+    QVERIFY(overlapping.duration > 20.0);
 
     state.trimClipRight(0, 0, 2.0);
 
-    const QVariantMap adjacent = state.transitionBetweenClips(0, 0);
-    QVERIFY(!adjacent.isEmpty());
-    QCOMPARE(adjacent.value(QStringLiteral("duration")).toDouble(), 0.5);
-    QVERIFY(adjacent.value(QStringLiteral("start")).toDouble() >= 0.0);
+    const TransitionView adjacent = state.transitionBetweenClips(0, 0);
+    QVERIFY(!adjacent.id.isEmpty());
+    QCOMPARE(adjacent.duration, 0.5);
+    QVERIFY(adjacent.start >= 0.0);
 }
 
 void EditorStateTest::removeTransitionDoesNotMoveOverlappingClips()
@@ -9521,9 +9521,9 @@ void EditorStateTest::removeTransitionDoesNotMoveOverlappingClips()
     QCOMPARE(state.project()->tracks().at(0).clips.at(1).timelineStart, drift::secondsToUs(15.0));
 
     state.addTransition(0, 0, QStringLiteral("crossfade"), 0.5);
-    const QVariantMap transition = state.transitionBetweenClips(0, 0);
-    QVERIFY(!transition.isEmpty());
-    const QString id = transition.value(QStringLiteral("id")).toString();
+    const TransitionView transition = state.transitionBetweenClips(0, 0);
+    QVERIFY(!transition.id.isEmpty());
+    const QString id = transition.id;
     const double durationBefore = state.durationSeconds();
 
     state.removeTransition(0, id);

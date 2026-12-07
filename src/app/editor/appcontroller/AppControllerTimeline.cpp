@@ -907,8 +907,7 @@ void AppController::finishEdit(const QString &message)
     syncLinkedAdjustments(m_project);
     normalizeSelection();
     if (m_selectedTransitionTrack >= 0) {
-        const QVariantMap selected = selectedTransitionData();
-        if (selected.isEmpty())
+        if (selectedTransitionData().id.isEmpty())
             clearTransitionSelection();
     }
     // During playback the engine clock owns the playhead. Seeking here would

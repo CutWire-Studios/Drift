@@ -22,6 +22,7 @@
 #include "app/editor/GuideViews.h"
 #include "app/editor/EffectCatalogViews.h"
 #include "app/editor/EffectViews.h"
+#include "app/editor/TimelineViews.h"
 #include "app/editor/TextCatalogViews.h"
 #include "app/editor/TextStyleViews.h"
 #include "app/editor/CatalogViews.h"
@@ -2370,4 +2371,25 @@ struct PdfClipInspectViewQml
     Q_GADGET
     QML_FOREIGN(drift::PdfClipInspectView)
     QML_VALUE_TYPE(pdfClipInspectView)
+};
+
+struct TransitionHandlesQml
+{
+    Q_GADGET
+    QML_FOREIGN(TransitionHandles)
+    QML_VALUE_TYPE(transitionHandles)
+};
+
+struct TransitionViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(TransitionView)
+    QML_VALUE_TYPE(transitionView)
+};
+
+struct TransitionKindViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(TransitionKindView)
+    QML_VALUE_TYPE(transitionKindView)
 };

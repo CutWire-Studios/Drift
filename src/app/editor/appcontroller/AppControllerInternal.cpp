@@ -893,7 +893,7 @@ drift::Mask maskFromView(const drift::MaskView &v)
     return mask;
 }
 
-QVariantMap transitionToMap(const drift::Project &project, const drift::Track &track, const drift::Transition &t)
+TransitionView transitionToView(const drift::Project &project, const drift::Track &track, const drift::Transition &t)
 {
     drift::TimeUs startUs = 0;
     drift::TimeUs endUs = 0;
@@ -905,52 +905,65 @@ QVariantMap transitionToMap(const drift::Project &project, const drift::Track &t
 
     const TransitionPresetEntry *def = transitionDefForId(t.kindId);
 
+    TransitionView view;
     // Whether each side has media past the cut: without it, that side dips instead of crossfading.
-    QVariantMap handles;
     if (fromClip && toClip && !overlapping && hasWindow) {
-        handles.insert(QStringLiteral("out"),
-                       drift::clipHandleAfterUs(*fromClip, drift::sourceDurationForClip(project, *fromClip))
-                           >= endUs - fromClip->timelineEnd());
-        handles.insert(QStringLiteral("in"),
-                       drift::clipHandleBeforeUs(*toClip, drift::sourceDurationForClip(project, *toClip))
-                           >= toClip->timelineStart - startUs);
+        view.handles.known = true;
+        view.handles.handleOut = drift::clipHandleAfterUs(*fromClip, drift::sourceDurationForClip(project, *fromClip))
+                                 >= endUs - fromClip->timelineEnd();
+        view.handles.handleIn = drift::clipHandleBeforeUs(*toClip, drift::sourceDurationForClip(project, *toClip))
+                                >= toClip->timelineStart - startUs;
     }
 
-    // Current value per parameter, so the properties panel can build its sliders.
-    QVariantList params;
+    // Current value per parameter, so the properties panel can build its sliders. Transition
+    // params never animate, so the rows carry no keyframes.
     if (def) {
         const QMap<QString, QVariant> resolved = resolvedTransitionParameters(t, *def);
-        for (const drift::EffectParamSpec &p : def->meta.parameters) {
-            params.append(QVariantMap{
-                {QStringLiteral("key"), p.key},
-                {QStringLiteral("label"), p.label},
-                {QStringLiteral("min"), p.min},
-                {QStringLiteral("max"), p.max},
-                {QStringLiteral("default"), p.defaultValue},
-                {QStringLiteral("isBoolean"), p.isBoolean()},
-                {QStringLiteral("type"), p.typeName()},
-                {QStringLiteral("value"), resolved.value(p.key, p.defaultValue)},
-            });
-        }
+        for (const drift::EffectParamSpec &p : def->meta.parameters)
+            view.params.append(paramSpecToRow(p, resolved, {}, QString(), 0));
     }
 
-    return {
-        {QStringLiteral("id"), t.id},
-        {QStringLiteral("fromClipId"), t.fromClipId},
-        {QStringLiteral("toClipId"), t.toClipId},
-        {QStringLiteral("kind"), t.kindId},
-        {QStringLiteral("duration"), drift::usToSeconds(durationUs)},
-        {QStringLiteral("start"), hasWindow ? drift::usToSeconds(startUs) : 0.0},
-        {QStringLiteral("end"), hasWindow ? drift::usToSeconds(endUs) : 0.0},
-        {QStringLiteral("overlapping"), overlapping},
-        {QStringLiteral("label"), def ? def->meta.displayName : t.kindId},
-        {QStringLiteral("params"), params},
-        {QStringLiteral("easingCurve"), drift::fadeCurveToString(t.easingCurve)},
-        {QStringLiteral("easingHandles"), handlesToVariant(t.easingShape)},
-        {QStringLiteral("audioOnly"), track.type == drift::TrackType::Audio},
-        {QStringLiteral("audioCurve"), def && !def->audioCurve.isEmpty() ? def->audioCurve : QStringLiteral("crossfade")},
-        {QStringLiteral("handles"), handles},
-    };
+    view.id = t.id;
+    view.fromClipId = t.fromClipId;
+    view.toClipId = t.toClipId;
+    view.kind = t.kindId;
+    view.duration = drift::usToSeconds(durationUs);
+    view.start = hasWindow ? drift::usToSeconds(startUs) : 0.0;
+    view.end = hasWindow ? drift::usToSeconds(endUs) : 0.0;
+    view.overlapping = overlapping;
+    view.label = def ? def->meta.displayName : t.kindId;
+    view.easingCurve = drift::fadeCurveToString(t.easingCurve);
+    view.easingHandles = {t.easingShape.handle1().x(), t.easingShape.handle1().y(),
+                          t.easingShape.handle2().x(), t.easingShape.handle2().y()};
+    view.audioOnly = track.type == drift::TrackType::Audio;
+    view.audioCurve = def && !def->audioCurve.isEmpty() ? def->audioCurve : QStringLiteral("crossfade");
+    return view;
+}
+
+QVariant transitionViewToVariant(const TransitionView &view)
+{
+    QVariantMap map = drift::mcp::gadgetToVariant(view).toMap();
+    QVariantList params;
+    for (const EffectParamRow &row : view.params) {
+        params.append(QVariantMap{
+            {QStringLiteral("key"), row.key},
+            {QStringLiteral("label"), row.label},
+            {QStringLiteral("min"), row.min},
+            {QStringLiteral("max"), row.max},
+            {QStringLiteral("default"), row.defaultValue},
+            {QStringLiteral("isBoolean"), row.isBoolean},
+            {QStringLiteral("type"), row.type},
+            {QStringLiteral("value"), row.value},
+        });
+    }
+    map.insert(QStringLiteral("params"), params);
+    QVariantMap handles;
+    if (view.handles.known) {
+        handles.insert(QStringLiteral("out"), view.handles.handleOut);
+        handles.insert(QStringLiteral("in"), view.handles.handleIn);
+    }
+    map.insert(QStringLiteral("handles"), handles);
+    return map;
 }
 
 bool isSyntheticTimelineClip(drift::ClipType type)

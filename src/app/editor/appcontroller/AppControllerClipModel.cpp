@@ -715,6 +715,7 @@ EffectParamRow paramSpecToRow(const drift::EffectParamSpec &paramDef, const QMap
     param.swatches = paramDef.swatches;
     param.enables = paramDef.enables;
     param.paramType = paramDef.type;
+    param.defaultValue = paramDef.defaultValue;
     if (paramDef.isVec2() || paramDef.isRegion())
         param.valueY = parameters.value(paramDef.key + QLatin1String(".y"), paramDef.defaultY);
     if (paramDef.isRegion()) {

@@ -1181,8 +1181,8 @@ drift::AssetDropPlan AppController::dropAsset(const QString &kind, const QString
 
     if (mode == QLatin1String("junction")) {
         QString transition = QStringLiteral("crossfade");
-        for (const QVariant &entry : transitionKindsForTrack(track)) {
-            if (entry.toMap().value(QStringLiteral("kind")).toString() == payload)
+        for (const TransitionKindView &entry : transitionKindsForTrack(track)) {
+            if (entry.kind == payload)
                 transition = payload;
         }
         addTransition(track, clip, transition, m_preferences->transitionDurationSeconds());

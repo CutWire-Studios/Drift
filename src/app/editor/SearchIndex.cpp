@@ -578,14 +578,24 @@ void SearchIndex::addEditorCatalogs()
         QMetaObject::invokeMethod(m_editor, "hasTransitionPartner", Q_RETURN_ARG(bool, canTransition),
                                   Q_ARG(int, track), Q_ARG(int, clip));
     }
+    // Read without naming the gadget type, like the mask catalog below.
+    const auto kindRows = [](const QVariant &list) {
+        QVariantList rows;
+        for (const QVariant &v : list.toList())
+            rows.append(drift::mcp::gadgetToVariant(v.metaType().metaObject(), v.constData()));
+        return rows;
+    };
     if (canTransition) {
-        QVariantList kinds;
-        QMetaObject::invokeMethod(m_editor, "transitionKindsForTrack", Q_RETURN_ARG(QVariantList, kinds),
+        QVariant kinds;
+        QMetaObject::invokeMethod(m_editor, "transitionKindsForTrack", Q_RETURN_ARG(QVariant, kinds),
                                   Q_ARG(int, track));
-        for (const QVariant &k : std::as_const(kinds))
+        for (const QVariant &k : kindRows(kinds))
             fitting.insert(k.toMap().value(QLatin1String("kind")).toString());
     }
-    for (const QVariant &v : listCall(m_editor, "transitionKinds")) {
+    QVariant allKinds;
+    if (m_editor)
+        QMetaObject::invokeMethod(m_editor, "transitionKinds", Q_RETURN_ARG(QVariant, allKinds));
+    for (const QVariant &v : kindRows(allKinds)) {
         const QVariantMap e = v.toMap();
         const QString kind = e.value(QLatin1String("kind")).toString();
         const bool enabled = canTransition && fitting.contains(kind);

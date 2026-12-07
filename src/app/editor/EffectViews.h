@@ -84,6 +84,8 @@ public:
     drift::KeyframeTrackView keyframes;
     // C++ only: which of the optional keys above the MCP serializer writes.
     drift::EffectParamType paramType = drift::EffectParamType::Float;
+    // C++ only: the catalog default, which transition rows report to MCP as `default`.
+    double defaultValue = 0.0;
     bool operator==(const EffectParamRow &) const = default;
 };
 

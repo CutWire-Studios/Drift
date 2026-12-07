@@ -4,6 +4,7 @@
 #include "app/editor/AppController.h"
 #include "app/editor/AppControllerDetail.h"
 #include "app/editor/EffectViews.h"
+#include "app/editor/TimelineViews.h"
 #include "app/bin/AssetLibrary.h"
 #include "core/text/animation/TextAnimationPreset.h"
 #include "core/project/sources/GeneratorKinds.h"
@@ -173,7 +174,9 @@ bool isLegacyModel3dPoseKey(const QString &key);
 
 drift::Mask maskFromView(const drift::MaskView &v);
 
-QVariantMap transitionToMap(const drift::Project &project, const drift::Track &track, const drift::Transition &t);
+TransitionView transitionToView(const drift::Project &project, const drift::Track &track, const drift::Transition &t);
+// The MCP form: rows keep only the keys the transition maps had, handles are {} when not known.
+QVariant transitionViewToVariant(const TransitionView &view);
 
 bool isSyntheticTimelineClip(drift::ClipType type);
 
@@ -266,6 +269,10 @@ EffectView effectToView(const drift::Effect &effect, int effectIndex, drift::Tim
 QVariant effectViewToVariant(const EffectView &view);
 EffectView audioEffectToView(const drift::Effect &effect, int effectIndex, drift::TimeUs timelineStart);
 QVariant audioEffectViewToVariant(const EffectView &view);
+
+// Catalog rows shared by the effect, audio effect and transition browsers.
+QList<EffectCatalogParam> catalogParams(const QList<drift::EffectParamSpec> &specs);
+QList<CatalogCategory> categoryList(const QList<QPair<QString, QString>> &categories);
 
 
 void fitClipLayoutToCanvas(drift::Clip &clip, int mediaW, int mediaH, int canvasW, int canvasH);

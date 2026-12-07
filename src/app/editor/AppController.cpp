@@ -1086,7 +1086,7 @@ QVariantList AppController::tracks() const
         QVariantList transitions;
         transitions.reserve(track.transitions.size());
         for (const drift::Transition &transition : track.transitions)
-            transitions.append(transitionToMap(m_project, track, transition));
+            transitions.append(transitionViewToVariant(transitionToView(m_project, track, transition)));
 
         result.append(QVariantMap{
             {QStringLiteral("id"), track.id},
