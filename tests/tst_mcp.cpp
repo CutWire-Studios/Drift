@@ -6290,8 +6290,8 @@ void McpTest::newProjectWithCanvas()
     state.addTextClip(QStringLiteral("Keep"), 0.0);
     auto clipCount = [](AppController &s) {
         int n = 0;
-        for (const QVariant &t : s.tracks())
-            n += t.toMap().value(QStringLiteral("clips")).toList().size();
+        for (const TrackView &t : s.tracks())
+            n += t.clips.size();
         return n;
     };
 
@@ -6360,8 +6360,8 @@ void McpTest::captureDoesNotInsertClip()
     state.addTextClip(QStringLiteral("Hello"), 0.0);
     auto clipCount = [](AppController &s) {
         int n = 0;
-        for (const QVariant &t : s.tracks())
-            n += t.toMap().value(QStringLiteral("clips")).toList().size();
+        for (const TrackView &t : s.tracks())
+            n += t.clips.size();
         return n;
     };
     const int before = clipCount(state);
@@ -9035,8 +9035,8 @@ QString lottieFixture()
 int totalClips(AppController &s)
 {
     int n = 0;
-    for (const QVariant &t : s.tracks())
-        n += t.toMap().value(QStringLiteral("clips")).toList().size();
+    for (const TrackView &t : s.tracks())
+        n += t.clips.size();
     return n;
 }
 
@@ -9872,9 +9872,9 @@ void McpTest::setTextStyleSolid3dMerges()
     r = set({{QStringLiteral("sideColor"), QString()}});
     QVERIFY(r.value(QStringLiteral("ok")).toBool());
     QVERIFY(!state.project()->tracks().at(track).clips.at(clip).textStyle.solid3d.sideColor.isValid());
-    const QVariantMap style = state.clipAt(track, clip).value(QStringLiteral("textStyle")).toMap();
-    QCOMPARE(style.value(QStringLiteral("solid3d")).toMap().value(QStringLiteral("depth")).toDouble(), 0.5);
-    QVERIFY(!style.value(QStringLiteral("solid3d")).toMap().contains(QStringLiteral("sideColor")));
+    const QVariantMap solid3d = state.clipAt(track, clip).textStyle.solid3d;
+    QCOMPARE(solid3d.value(QStringLiteral("depth")).toDouble(), 0.5);
+    QVERIFY(!solid3d.contains(QStringLiteral("sideColor")));
 }
 
 void McpTest::textKeyframesThroughSetKeyframe()

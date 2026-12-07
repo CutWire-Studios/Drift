@@ -243,7 +243,7 @@ void ThemeManagerTest::graphiteAndFrostAreBuiltins()
         QCOMPARE(manager.effectiveVariant(), QString::fromLatin1(c.variant));
         QCOMPARE(manager.token(QStringLiteral("window.translucent")).toBool(), true);
         QCOMPARE(tokenColor(manager, "semantic.primary"), QColor(QString::fromLatin1(c.primary)));
-        QVERIFY(!manager.previewColors(id).isEmpty());
+        QVERIFY(manager.previewColors(id).surface.isValid());
         manager.setVariant(QStringLiteral("light"));
         QCOMPARE(manager.currentTheme(), id);
         manager.setVariant(QStringLiteral("dark"));
@@ -920,7 +920,7 @@ void ThemeManagerTest::dualVariantFollowsToggle()
     QCOMPARE(manager.currentTheme(), QStringLiteral("dual"));
     QCOMPARE(manager.effectiveVariant(), QStringLiteral("light"));
     QCOMPARE(tokenColor(manager, "semantic.surface.app"), QColor(QStringLiteral("#eeeeee")));
-    QCOMPARE(manager.previewColors(QStringLiteral("dual")).value(QStringLiteral("surface")).value<QColor>(),
+    QCOMPARE(manager.previewColors(QStringLiteral("dual")).surface.value<QColor>(),
              QColor(QStringLiteral("#eeeeee")));
 
     manager.setVariant(QStringLiteral("dark"));

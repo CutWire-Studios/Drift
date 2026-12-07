@@ -5145,7 +5145,7 @@ void EditorStateTest::sourceLabRangeCrudUndoRedo()
     QCOMPARE(lab->ranges().size(), 2);
     QCOMPARE(lab->ranges().at(0).id, early);
     // Clamped to the asset's length.
-    QCOMPARE(lab->ranges().at(0).out, 10.0);
+    QCOMPARE(lab->ranges().at(0).outSeconds(), 10.0);
 
     QVERIFY(lab->updateRange(late, 0, 2));
     QCOMPARE(lab->ranges().at(0).id, late);
@@ -5181,10 +5181,10 @@ void EditorStateTest::sourceLabRangeCrudUndoRedo()
     };
     QVERIFY(lab->replaceRanges({span(6, 7), span(1, 2), span(3, 3)}));
     QCOMPARE(lab->ranges().size(), 2);
-    QCOMPARE(lab->ranges().at(0).in, 1.0);
+    QCOMPARE(lab->ranges().at(0).inSeconds(), 1.0);
     state.undo();
     QCOMPARE(lab->ranges().size(), 2);
-    QCOMPARE(lab->ranges().at(0).in, 1.0);
+    QCOMPARE(lab->ranges().at(0).inSeconds(), 1.0);
 }
 
 void EditorStateTest::sourceLabMakeSubclipsIsOneUndoStep()
@@ -7509,7 +7509,7 @@ void EditorStateTest::behindSubjectTargetsAChosenClip()
     // One undo step back to automatic.
     state.undo();
     target = state.effectClipTarget(0, 0, 0, QStringLiteral("target"));
-    QCOMPARE(target.value(QStringLiteral("id")).toString(), QStringLiteral("near"));
+    QCOMPARE(target.id, QStringLiteral("near"));
 }
 
 void EditorStateTest::effectRemovalRemapsGraphSelection()
@@ -9159,10 +9159,10 @@ void EditorStateTest::textSlotsOfferShaderAnimations()
 
     AssetLibrary library;
     AppController state(&library);
-    const auto ids = [](const QVariantList &list) {
+    const auto ids = [](const auto &list) {
         QStringList out;
-        for (const QVariant &v : list)
-            out.append(v.toMap().value(QStringLiteral("id")).toString());
+        for (const auto &v : list)
+            out.append(v.id);
         return out;
     };
     const QString rise = QStringLiteral("anim:text_glyph_rise");
@@ -9681,15 +9681,15 @@ void EditorStateTest::previewTrimMatchesTheCommittedTrim()
 
                 const QString label = QStringLiteral("side=%1 snap=%2 probe=%3")
                                           .arg(side).arg(snap).arg(probe);
-                QVERIFY2(preview.value(QStringLiteral("outcome")).toInt() == outcome,
+                QVERIFY2(preview.outcome == outcome,
                          qPrintable(label));
-                QVERIFY2(qFuzzyCompare(preview.value(QStringLiteral("start")).toDouble() + 1.0,
+                QVERIFY2(qFuzzyCompare(preview.start + 1.0,
                                        drift::usToSeconds(after.timelineStart) + 1.0),
                          qPrintable(label));
-                QVERIFY2(qFuzzyCompare(preview.value(QStringLiteral("duration")).toDouble() + 1.0,
+                QVERIFY2(qFuzzyCompare(preview.duration + 1.0,
                                        drift::usToSeconds(after.timelineDuration) + 1.0),
                          qPrintable(label));
-                QVERIFY2(qFuzzyCompare(preview.value(QStringLiteral("outPoint")).toDouble() + 1.0,
+                QVERIFY2(qFuzzyCompare(preview.outPoint + 1.0,
                                        drift::usToSeconds(after.srcOut) + 1.0),
                          qPrintable(label));
             }
@@ -17498,7 +17498,7 @@ void EditorStateTest::clipsModelInsertsAndRemovesWithoutReset()
     QCOMPARE(insertSpy.count(), 1);
     QCOMPARE(insertSpy.at(0).at(1).toInt(), 1);
     QCOMPARE(model->rowCount(), 3);
-    QCOMPARE(model->index(1, 0).data(TimelineClipsModel::IdRole).toString(), QStringLiteral("clip-mid"));
+    QCOMPARE(model->index(1, 0).data(TimelineClipsModel::ClipIdRole).toString(), QStringLiteral("clip-mid"));
 
     state.project()->tracks()[0].clips.removeAt(0);
     state.notifyTracksChanged();
@@ -17506,7 +17506,7 @@ void EditorStateTest::clipsModelInsertsAndRemovesWithoutReset()
     QCOMPARE(removeSpy.count(), 1);
     QCOMPARE(removeSpy.at(0).at(1).toInt(), 0);
     QCOMPARE(model->rowCount(), 2);
-    QCOMPARE(model->index(0, 0).data(TimelineClipsModel::IdRole).toString(), QStringLiteral("clip-mid"));
+    QCOMPARE(model->index(0, 0).data(TimelineClipsModel::ClipIdRole).toString(), QStringLiteral("clip-mid"));
 
     // A reorder cannot be expressed as inserts and removes around fixed rows.
     auto &clips = state.project()->tracks()[0].clips;
@@ -17804,7 +17804,7 @@ void EditorStateTest::clipsModelDerivesGapsAndOverlaps()
     QCOMPARE(decorationsSpy.count(), 1);
     QVERIFY(model->decorations().gaps.isEmpty());
     QCOMPARE(model->decorations().transitions.size(), 1);
-    const TimelineClipsModel::TransitionRegion region = model->decorations().transitions.at(0);
+    const TransitionRegion region = model->decorations().transitions.at(0);
     QCOMPARE(region.leftClip, 0);
     QCOMPARE(region.start, 1.5);
     QCOMPARE(region.end, 2.0);
@@ -17882,7 +17882,7 @@ void EditorStateTest::trackItemOverlaysFollowSelection()
     state.notifyTracksChanged();
     QVERIFY(changed.count() > 0);
     QCOMPARE(active->rowCount(), 1);
-    const QString activeId = active->index(0, 0).data(TimelineClipsModel::IdRole).toString();
+    const QString activeId = active->index(0, 0).data(TimelineClipsModel::ClipIdRole).toString();
     const int sourceIndex = active->index(0, 0).data(ActiveClipsModel::SourceIndexRole).toInt();
     QCOMPARE(state.project()->tracks().at(0).clips.at(sourceIndex).id, activeId);
 }
@@ -18081,7 +18081,7 @@ void EditorStateTest::edgeTrimRipplesFollowers()
     appendLinkedVideoAudioPair(*plain.project());
     appendFollowerPair(*plain.project());
     plain.setRippleEnabled(false);
-    QVERIFY(plain.previewTrimRight(0, 0, 3.0).value(QStringLiteral("rippleIds")).toStringList().isEmpty());
+    QVERIFY(plain.previewTrimRight(0, 0, 3.0).rippleIds.isEmpty());
     plain.trimClipRight(0, 0, 3.0);
     plain.trimClipLeft(0, 0, 1.0);
     for (int t = 0; t < 2; ++t) {

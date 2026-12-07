@@ -13442,10 +13442,10 @@ void EngineTest::wordRolesRoundTrip()
         {QStringLiteral("tracks"), QJsonArray{QJsonObject{{QStringLiteral("type"), QStringLiteral("text")},
                                                            {QStringLiteral("clips"), QJsonArray{clip}}}}},
     };
-    const drift::Project first = drift::Project::fromJson(project);
+    const drift::Project first = drift::Project::fromJson(project).value();
     const QMap<int, int> expected{{1, 3}, {2, 2}};
     QCOMPARE(first.tracks().at(0).clips.at(0).textWordRoles, expected);
-    const drift::Project second = drift::Project::fromJson(first.toJson());
+    const drift::Project second = drift::Project::fromJson(first.toJson()).value();
     QCOMPARE(second.tracks().at(0).clips.at(0).textWordRoles, expected);
 }
 

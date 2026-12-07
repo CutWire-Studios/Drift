@@ -2299,9 +2299,10 @@ void SkiaTest::variableFontWeightAxis()
     QVERIFY(staging.isValid());
     const QString copy = staging.filePath(QStringLiteral("slab.ttf"));
     QVERIFY(QFile::copy(source, copy));
-    QString error;
-    const QStringList families = importUserFontFile(copy, &error);
-    QVERIFY2(!families.isEmpty(), qPrintable(error));
+    const auto imported = importUserFontFile(copy);
+    QVERIFY2(imported.has_value(), qPrintable(imported ? QString() : imported.error()));
+    const QStringList families = *imported;
+    QVERIFY(!families.isEmpty());
     const QString family = families.first();
 
     const FontWeightRange range = fontWeightRange(family);
@@ -2368,11 +2369,10 @@ QString isolatedUserFont(const QString &sourcePath, QTemporaryDir &staging, cons
     const QString copy = staging.filePath(name);
     if (!QFile::copy(sourcePath, copy))
         return {};
-    QString error;
-    const QStringList families = importUserFontFile(copy, &error);
-    if (families.isEmpty())
+    const auto imported = importUserFontFile(copy);
+    if (!imported || imported->isEmpty())
         return {};
-    *family = families.first();
+    *family = imported->first();
     return copy;
 }
 
@@ -2421,11 +2421,11 @@ void SkiaTest::fontsRoundTripThroughABundle()
     request.document = QJsonObject{{QStringLiteral("version"), 3}};
     request.media = fonts;
     const QString bundlePath = staging.filePath(QStringLiteral("fonts.drift"));
-    QString error;
-    QVERIFY2(drift::bundle::write(bundlePath, request, {}, &error), qPrintable(error));
+    const auto written = drift::bundle::write(bundlePath, request, {});
+    QVERIFY2(written.has_value(), qPrintable(written ? QString() : written.error()));
 
-    const auto info = drift::bundle::readManifest(bundlePath, &error);
-    QVERIFY2(info.has_value(), qPrintable(error));
+    const auto info = drift::bundle::readManifest(bundlePath);
+    QVERIFY2(info.has_value(), qPrintable(info ? QString() : info.error()));
     QCOMPARE(info->media.size(), 2);
     QCOMPARE(info->media.first().role, drift::bundle::MediaRole::Font);
     QCOMPARE(info->media.first().family, family);
@@ -2436,7 +2436,8 @@ void SkiaTest::fontsRoundTripThroughABundle()
 
     const QString extractDir = staging.filePath(QStringLiteral("out"));
     QHash<QString, QString> remap;
-    QVERIFY2(drift::bundle::extract(bundlePath, extractDir, {}, &remap, &error), qPrintable(error));
+    const auto extracted = drift::bundle::extract(bundlePath, extractDir, {}, &remap);
+    QVERIFY2(extracted.has_value(), qPrintable(extracted ? QString() : extracted.error()));
     QVERIFY(remap.isEmpty());
     QVERIFY(QFileInfo(extractDir + QLatin1Char('/') + info->media.first().fileName).isFile());
 
@@ -2560,8 +2561,7 @@ void SkiaTest::addonFontFamiliesAreRecordedAndReported()
     const QString installDir = drift::addon::addonInstallDir(addonId);
     QDir(installDir).removeRecursively();
     auto cleanup = qScopeGuard([&] {
-        QString ignored;
-        drift::addon::forgetInstalledAddon(addonId, &ignored);
+        (void)drift::addon::forgetInstalledAddon(addonId);
         QDir(installDir).removeRecursively();
         drift::addon::reloadAddonRegistry();
         QStandardPaths::setTestModeEnabled(false);
@@ -2583,14 +2583,14 @@ void SkiaTest::addonFontFamiliesAreRecordedAndReported()
     info.name = QStringLiteral("Test Fonts");
     info.provides = {{QStringLiteral("fonts"), QStringLiteral("fonts"), 1}};
     const auto install = [&] {
-        QString error;
-        QVERIFY2(drift::addon::recordInstalledAddon(info, &error), qPrintable(error));
+        const auto recorded = drift::addon::recordInstalledAddon(info);
+        QVERIFY2(recorded.has_value(), qPrintable(recorded ? QString() : recorded.error()));
         drift::addon::reloadAddonRegistry();
         reloadFontCatalog({installDir + QStringLiteral("/fonts")});
     };
     const auto uninstall = [&] {
-        QString error;
-        QVERIFY2(drift::addon::forgetInstalledAddon(addonId, &error), qPrintable(error));
+        const auto forgotten = drift::addon::forgetInstalledAddon(addonId);
+        QVERIFY2(forgotten.has_value(), qPrintable(forgotten ? QString() : forgotten.error()));
         drift::addon::reloadAddonRegistry();
         reloadFontCatalog({installDir + QStringLiteral("/none")});
     };
@@ -2615,10 +2615,10 @@ void SkiaTest::addonFontFamiliesAreRecordedAndReported()
     request.document = QJsonObject{{QStringLiteral("version"), 3}};
     request.addons = addons;
     const QString bundlePath = staging.filePath(QStringLiteral("addons.drift"));
-    QString error;
-    QVERIFY2(drift::bundle::write(bundlePath, request, {}, &error), qPrintable(error));
-    const auto read = drift::bundle::readManifest(bundlePath, &error);
-    QVERIFY2(read.has_value(), qPrintable(error));
+    const auto written = drift::bundle::write(bundlePath, request, {});
+    QVERIFY2(written.has_value(), qPrintable(written ? QString() : written.error()));
+    const auto read = drift::bundle::readManifest(bundlePath);
+    QVERIFY2(read.has_value(), qPrintable(read ? QString() : read.error()));
     QCOMPARE(read->addons.size(), 1);
     QCOMPARE(read->addons.first().fontFamilies, addons.first().fontFamilies);
 
