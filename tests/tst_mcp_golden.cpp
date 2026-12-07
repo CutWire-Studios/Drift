@@ -419,6 +419,7 @@ private slots:
     void history();
     void mediaBin();
     void marketDownloads();
+    void marketDownloadResults();
     void marketStatus();
     void addonDetailsUnknown();
     void duckUnder();
@@ -1158,6 +1159,48 @@ void McpGoldenTest::marketDownloads()
                  m_fixture->dispatcher.applyOne(QStringLiteral("market_downloads"), {}));
     expectGolden(QStringLiteral("market_downloads_update"),
                  m_fixture->dispatcher.applyOne(QStringLiteral("market_downloads"), {{QStringLiteral("kind"), QStringLiteral("update")}}));
+    m_fixture->state.setMarketplace({});
+    center->clearFinished();
+}
+
+// Finished jobs carry the keys each producer puts in its result: a stock file (path, assetId,
+// destinationDir), a community install (kind, itemId, id) and an addon (addonId). A stock job
+// without an asset leaves assetId out.
+void McpGoldenTest::marketDownloadResults()
+{
+    QTemporaryDir cache;
+    StockInstaller stock;
+    stock.setAssetLibrary(&m_fixture->library);
+    DriftAssetStore assets;
+    SfxLibrary sfx;
+    CommunityInstaller community;
+    MarketplaceManifest manifest(nullptr, nullptr, cache.path());
+    MarketInstallRouter router(&stock, &assets, &sfx, &community, DownloadCenter::instance());
+    m_fixture->state.setMarketplace({&manifest, &router, DownloadCenter::instance(), &stock});
+
+    DownloadCenter *center = DownloadCenter::instance();
+    const auto push = [center](const QString &id, const QString &kind, const QVariantMap &result) {
+        DownloadCenter::Job job;
+        job.id = id;
+        job.kind = kind;
+        job.title = id;
+        job.status = QStringLiteral("done");
+        job.progress = 1;
+        job.result = result;
+        center->upsert(job);
+    };
+    push(QStringLiteral("stock:full"), QStringLiteral("stock"),
+         {{QStringLiteral("path"), QStringLiteral("/tmp/a.mp4")}, {QStringLiteral("assetId"), QStringLiteral("asset-1")},
+          {QStringLiteral("destinationDir"), QStringLiteral("/tmp")}});
+    push(QStringLiteral("stock:bare"), QStringLiteral("stock"), {{QStringLiteral("destinationDir"), QString()}});
+    push(QStringLiteral("community:look"), QStringLiteral("community"),
+         {{QStringLiteral("kind"), QStringLiteral("look")}, {QStringLiteral("itemId"), QStringLiteral("item-1")},
+          {QStringLiteral("id"), QStringLiteral("look-1")}});
+    push(QStringLiteral("addon:demo"), QStringLiteral("addon"), {{QStringLiteral("addonId"), QStringLiteral("demo")}});
+    push(QStringLiteral("sfx:none"), QStringLiteral("sfx"), {});
+
+    expectGolden(QStringLiteral("market_download_results"),
+                 m_fixture->dispatcher.applyOne(QStringLiteral("market_downloads"), {}));
     m_fixture->state.setMarketplace({});
     center->clearFinished();
 }
