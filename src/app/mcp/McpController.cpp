@@ -1149,7 +1149,7 @@ void McpController::rememberExportSettings(const drift::ExportOptions &settings)
 {
     QSettings store;
     store.beginGroup(QStringLiteral("export-agent"));
-    const QVariantMap map = mcp::gadgetToVariant(settings).toMap();
+    const QVariantMap map = drift::mcp::gadgetToVariant(settings).toMap();
     for (auto it = map.begin(); it != map.end(); ++it)
         store.setValue(it.key(), it.value());
     store.endGroup();
@@ -1165,7 +1165,7 @@ drift::ExportOptions McpController::lastExportSettings() const
     store.endGroup();
     // Keys the agent never stored keep the dialog's defaults.
     drift::ExportOptions out = m_app->exportDefaultSettings();
-    mcp::gadgetPatchFromJson(&drift::ExportOptions::staticMetaObject, &out, QJsonObject::fromVariantMap(map));
+    drift::mcp::gadgetPatchFromJson(&drift::ExportOptions::staticMetaObject, &out, QJsonObject::fromVariantMap(map));
     return out;
 }
 
