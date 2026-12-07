@@ -2278,6 +2278,18 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         return ok(clipFeedback(ref, {{QStringLiteral("speed"), speed}}));
     }
 
+    if (tool == QLatin1String("set_clip_preserve_pitch")) {
+        const ClipRef ref = resolveClip(args);
+        if (!ref.valid())
+            return clipRefError(args);
+        if (!args.contains(QStringLiteral("preservePitch")))
+            return err("bad_args", QStringLiteral("preservePitch required"));
+        const bool preservePitch = jsonBool(args.value(QStringLiteral("preservePitch")));
+        if (!m_controller->setClipPreservePitch(ref.track, ref.clip, preservePitch))
+            return err("bad_args", QStringLiteral("Preserve pitch applies to video and audio clips"));
+        return ok(clipFeedback(ref, {{QStringLiteral("preservePitch"), preservePitch}}));
+    }
+
     if (tool == QLatin1String("set_clip_reverse")) {
         const ClipRef ref = resolveClip(args);
         if (!ref.valid())

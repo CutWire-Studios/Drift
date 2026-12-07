@@ -146,6 +146,7 @@ private slots:
     void setTransformKeysOnlyInsideTheClip();
     void clipLabelsSurviveSplitsAndFind();
     void setClipLoopRepeatsTheRange();
+    void setClipPreservePitch();
     void inspectFiltersTracksAndFields();
     void changeFeedListsEditsBySource();
     void dirtyDetailTellsTimelineFromView();
@@ -483,11 +484,12 @@ void McpTest::catalogOpsIncludeWhen()
     // Budgets, not targets: ~270 ops with one-line "when" hints. Raise only with new ops.
     const qsizetype compactSize = QJsonDocument(compact).toJson(QJsonDocument::Compact).size();
     // Raise for the bake ops, new_timeline/close_timeline, get/set_teleprompter, use_as_mask/convert_clip_to_mask,
-    // slip_clip, mask_faces, the capture ops, the generator and text script ops, title templates and the beat-sync ops.
-    QVERIFY2(compactSize < 28000, qPrintable(QString::number(compactSize)));
+    // slip_clip, mask_faces, the capture ops, the generator and text script ops, title templates, the beat-sync ops and
+    // set_clip_preserve_pitch.
+    QVERIFY2(compactSize < 28200, qPrintable(QString::number(compactSize)));
     const qsizetype briefSize = QJsonDocument(drift::mcp::catalogPayload({{QStringLiteral("brief"), true}}))
                                     .toJson(QJsonDocument::Compact).size();
-    QVERIFY2(briefSize < 13700, qPrintable(QString::number(briefSize))); // raise for the bake, animation, timeline, teleprompter, mask, generator, text script, title template and beat-sync ops
+    QVERIFY2(briefSize < 13800, qPrintable(QString::number(briefSize))); // raise for the bake, animation, timeline, teleprompter, mask, generator, text script, title template, beat-sync and preserve pitch ops
 
     const QJsonObject cat = drift::mcp::catalogPayload(
         {{QStringLiteral("guide"), true}, {QStringLiteral("endpoints"), true}});
@@ -3176,6 +3178,55 @@ void McpTest::setClipLoopRepeatsTheRange()
 
     QCOMPARE(dispatcher.applyOne(QStringLiteral("set_clip_loop"),
                                  {{QStringLiteral("clip"), QStringLiteral("clip-text")}, {QStringLiteral("loop"), true}})
+                 .value(QStringLiteral("error")).toString(),
+             QStringLiteral("bad_args"));
+}
+
+void McpTest::setClipPreservePitch()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    state.project()->tracks().clear();
+    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+    drift::Clip video;
+    video.id = QStringLiteral("clip-video");
+    video.type = drift::ClipType::Video;
+    video.timelineDuration = drift::secondsToUs(2.0);
+    video.srcOut = video.timelineDuration;
+    state.project()->tracks()[0].clips.append(video);
+    drift::Clip text;
+    text.id = QStringLiteral("clip-text");
+    text.type = drift::ClipType::Text;
+    text.timelineStart = drift::secondsToUs(5.0);
+    text.timelineDuration = drift::secondsToUs(2.0);
+    text.srcOut = text.timelineDuration;
+    state.project()->tracks()[0].clips.append(text);
+    state.project()->ensureTrackIds();
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const auto clip = [&]() -> const drift::Clip & { return state.project()->tracks().at(0).clips.at(0); };
+
+    QVERIFY(clip().preservePitch);
+    QVERIFY(!state.mcp()->compactClip(0, 0).contains(QStringLiteral("preservePitch")));
+
+    const QJsonObject off = dispatcher.applyOne(QStringLiteral("set_clip_preserve_pitch"),
+                                                {{QStringLiteral("clip"), QStringLiteral("clip-video")},
+                                                 {QStringLiteral("preservePitch"), false}});
+    QVERIFY2(off.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(off).toJson()));
+    QVERIFY(!clip().preservePitch);
+    const QVariantMap compact = state.mcp()->compactClip(0, 0);
+    QVERIFY(compact.contains(QStringLiteral("preservePitch")));
+    QVERIFY(!compact.value(QStringLiteral("preservePitch")).toBool());
+
+    state.undo();
+    QVERIFY(clip().preservePitch);
+
+    QCOMPARE(dispatcher.applyOne(QStringLiteral("set_clip_preserve_pitch"),
+                                 {{QStringLiteral("clip"), QStringLiteral("clip-text")},
+                                  {QStringLiteral("preservePitch"), false}})
+                 .value(QStringLiteral("error")).toString(),
+             QStringLiteral("bad_args"));
+    QCOMPARE(dispatcher.applyOne(QStringLiteral("set_clip_preserve_pitch"),
+                                 {{QStringLiteral("clip"), QStringLiteral("clip-video")}})
                  .value(QStringLiteral("error")).toString(),
              QStringLiteral("bad_args"));
 }

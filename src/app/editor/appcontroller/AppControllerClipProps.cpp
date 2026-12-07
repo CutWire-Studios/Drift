@@ -1885,21 +1885,22 @@ void AppController::setClipBlendMode(int trackIndex, int clipIndex, const QStrin
     finishEdit(tr("Blend mode updated"));
 }
 
-void AppController::setClipPreservePitch(int trackIndex, int clipIndex, bool preservePitch)
+bool AppController::setClipPreservePitch(int trackIndex, int clipIndex, bool preservePitch)
 {
     if (!isValidClipIndex(trackIndex, clipIndex))
-        return;
+        return false;
 
     drift::Clip &clip = m_project.tracks()[trackIndex].clips[clipIndex];
     if (clip.type != drift::ClipType::Audio && clip.type != drift::ClipType::Video)
-        return;
+        return false;
     if (clip.preservePitch == preservePitch)
-        return;
+        return true;
 
     const drift::Project before = m_project;
     clip.preservePitch = preservePitch;
     pushProjectEdit(before, tr("Preserve pitch changed"));
     finishEdit(tr("Preserve pitch changed"));
+    return true;
 }
 
 bool AppController::setClipSpeed(int trackIndex, int clipIndex, double speed)

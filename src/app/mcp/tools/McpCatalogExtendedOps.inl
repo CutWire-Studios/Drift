@@ -437,6 +437,13 @@
           objectSchema(mergeProps({{QStringLiteral("speed"), numberProp(QStringLiteral("Playback rate, e.g. 0.5 half speed, 2.0 double"))}},
                                   clipRefProps()),
                        {QStringLiteral("speed")}) },
+        { "set_clip_preserve_pitch", "canvas", "Keep a sped-up or slowed clip's audio at its pitch",
+          "When on (the default), a video or audio clip played faster or slower is time-stretched so its "
+          "audio keeps its original pitch. Off lets the pitch follow the speed, like a tape played "
+          "faster. Other clips fail bad_args.",
+          objectSchema(mergeProps({{QStringLiteral("preservePitch"), boolProp(QStringLiteral("Keep the original pitch"))}},
+                                  clipRefProps()),
+                       {QStringLiteral("preservePitch")}) },
         { "set_clip_reverse", "canvas", "Play a clip backwards",
           "Play the clip backwards. For video this kicks off an async proxy render — poll "
           "inspect({detail:true}).jobs.reverseRender.{active,progress,status} until active is false before "

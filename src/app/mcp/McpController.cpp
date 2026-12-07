@@ -649,9 +649,10 @@ QJsonObject mcpDetailRow(const QVariantMap &clipMap, const QVariantMap &transfor
         if (m.value(QLatin1String(which)).toMap().value(QStringLiteral("kind")).toString() == QLatin1String("none"))
             m.remove(QLatin1String(which));
     }
-    for (const char *key : {"filmstripPath", "thumbnailPath", "canFaceTrack", "canDepth", "depthClipId", "preservePitch",
-                           "hasEmbeddedAudio"})
+    for (const char *key : {"filmstripPath", "thumbnailPath", "canFaceTrack", "canDepth", "depthClipId", "hasEmbeddedAudio"})
         m.remove(QLatin1String(key));
+    if (m.value(QStringLiteral("preservePitch")).toBool())
+        m.remove(QStringLiteral("preservePitch"));
     if (!m.value(QStringLiteral("hasFaceTrack")).toBool()) {
         m.remove(QStringLiteral("faceTrackHasContours"));
         m.remove(QStringLiteral("faceTrackHasMesh"));
@@ -738,6 +739,8 @@ QVariantMap McpController::compactClip(int trackIndex, int clipIndex, bool inclu
     // inPoint..outPoint repeats across the whole duration.
     if (clip.loops())
         out.insert(QStringLiteral("loop"), true);
+    if (!clip.preservePitch)
+        out.insert(QStringLiteral("preservePitch"), false);
     if (!clip.enabled)
         out.insert(QStringLiteral("enabled"), false);
     if (!includeCanvas)
