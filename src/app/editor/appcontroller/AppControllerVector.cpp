@@ -837,13 +837,16 @@ drift::Model3dClipResult AppController::setModel3dSource(int trackIndex, int cli
     }
 
     const drift::Project before = m_project;
-    drift::Clip &clip = m_project.tracks()[trackIndex].clips[clipIndex];
-    clip.path = model.path;
-    clip.model3d = model;
-    const QStringList unknown = applyModel3dOptions(clip, entriesToMap(opts), m_project.height());
+    drift::Clip &edited = m_project.tracks()[trackIndex].clips[clipIndex];
+    edited.path = model.path;
+    edited.model3d = model;
+    const QStringList unknown = applyModel3dOptions(edited, entriesToMap(opts), m_project.height());
+    // Re-read after the push: its redo assigns the snapshot to m_project, and TrackList's
+    // deep-detaching assignment frees the clip storage `edited` points into.
     pushProjectEdit(before, tr("3D model replaced"));
     finishEdit(tr("3D model replaced"));
 
+    const drift::Clip &clip = m_project.tracks().at(trackIndex).clips.at(clipIndex);
     out.report = inspectModel3dPath(clip.model3d.path);
     out.id = clip.id;
     out.model3d = model3dSourceToView(clip.model3d, clip.timelineStart);
@@ -1001,16 +1004,20 @@ drift::VectorClipResult AppController::setVectorSource(int trackIndex, int clipI
     vector.title = report.title;
 
     const drift::Project before = m_project;
-    drift::Clip &clip = m_project.tracks()[trackIndex].clips[clipIndex];
-    clip.vector = vector;
-    applyVectorOptions(clip, opts);
-    clip.thumbnailPath = MediaThumbnail::generateVector(clip.vector);
-    clip.filmstripPath = clip.thumbnailPath;
+    {
+        drift::Clip &clip = m_project.tracks()[trackIndex].clips[clipIndex];
+        clip.vector = vector;
+        applyVectorOptions(clip, opts);
+        clip.thumbnailPath = MediaThumbnail::generateVector(clip.vector);
+        clip.filmstripPath = clip.thumbnailPath;
+    }
+    // Re-read after the push: its redo assigns the snapshot to m_project, and TrackList's
+    // deep-detaching assignment frees the clip storage a reference taken before would point into.
     pushProjectEdit(before, tr("Animation replaced"));
     finishEdit(tr("Animation replaced"));
 
     out.report = vectorInspectToView(report);
-    out.id = clip.id;
+    out.id = m_project.tracks().at(trackIndex).clips.at(clipIndex).id;
     return out;
 }
 
