@@ -33,6 +33,7 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <utility>
 #include <vector>
 
 using namespace drift::gl;
@@ -1134,7 +1135,7 @@ GlTarget buildLayerTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLay
         }
 
         if (def->gpu.needsGlyphIndex && layer.glyphs.painter && glyphIndex.size() != target.size()) {
-            rt.releaseTarget(std::move(glyphIndex));
+            rt.releaseTarget(std::exchange(glyphIndex, {}));
 #ifdef DRIFT_WITH_SKIA
             if (auto *sk = drift::skia::SkiaRuntime::acquire(rt)) {
                 glyphIndex = sk->paintToTarget(rt, gl, *layer.glyphs.painter);
