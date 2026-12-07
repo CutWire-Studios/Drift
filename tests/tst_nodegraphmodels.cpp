@@ -17,9 +17,13 @@ NodeItem node(const QString &id, qreal x = 0, qreal y = 0)
     return n;
 }
 
-QVariantMap input(const QString &id, const QVariant &value)
+NodePortView input(const QString &id, const QVariant &value)
 {
-    return {{"id", id}, {"type", "float"}, {"value", value}};
+    NodePortView port;
+    port.id = id;
+    port.type = QStringLiteral("float");
+    port.value = value;
+    return port;
 }
 
 class TestController : public NodeGraphController
@@ -45,7 +49,7 @@ public:
         return {};
     }
     void setInputValue(const QString &, const QString &, const QVariant &, bool) override {}
-    QVariantList nodeContextActions(const QString &) const override { return {}; }
+    QList<NodeContextAction> nodeContextActions(const QString &) const override { return {}; }
     void triggerNodeAction(const QString &, const QString &) override {}
 
     QList<CatalogEntry> entries;
@@ -54,11 +58,11 @@ protected:
     QList<CatalogEntry> catalog() const override { return entries; }
 };
 
-QStringList labels(const QVariantList &list)
+QStringList labels(const QList<NodeQuickAddEntry> &list)
 {
     QStringList out;
-    for (const QVariant &v : list)
-        out << v.toMap().value("label").toString();
+    for (const NodeQuickAddEntry &e : list)
+        out << e.label;
     return out;
 }
 
@@ -88,7 +92,7 @@ private slots:
         QCOMPARE(reset.size(), 0);
         QCOMPARE(inserted.size(), 0);
         QCOMPARE(removed.size(), 0);
-        QCOMPARE(model.get(1).value("x").toReal(), 40.0);
+        QCOMPARE(model.get(1).x, 40.0);
     }
 
     void unchangedNodesEmitNothing()
@@ -179,10 +183,10 @@ private slots:
         c.select("b", false);
         QCOMPARE(c.selection(), QStringList{"b"});
         QCOMPARE(changed.size(), 1);
-        QVERIFY(c.nodes()->get(1).value("selected").toBool());
+        QVERIFY(c.nodes()->get(1).selected);
 
         c.nodes()->setNodes({node("a"), node("b", 5, 5), node("c")});
-        QVERIFY(c.nodes()->get(1).value("selected").toBool());
+        QVERIFY(c.nodes()->get(1).selected);
 
         c.select("c", true);
         QCOMPARE(c.selection(), (QStringList{"b", "c"}));
@@ -234,9 +238,9 @@ private slots:
         QCOMPARE(labels(c.quickAddEntries("", "float", false)), (QStringList{"Noise", "Wobble"}));
         QVERIFY(c.quickAddEntries("zzz", "", true).isEmpty());
 
-        const QVariantMap first = c.quickAddEntries("noi", "", true).first().toMap();
-        QCOMPARE(first.value("type").toString(), QStringLiteral("noise"));
-        QCOMPARE(first.value("accent").toString(), QStringLiteral("pink"));
+        const NodeQuickAddEntry first = c.quickAddEntries("noi", "", true).first();
+        QCOMPARE(first.type, QStringLiteral("noise"));
+        QCOMPARE(first.accent, QStringLiteral("pink"));
     }
 };
 

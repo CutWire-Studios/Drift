@@ -54,11 +54,11 @@ private slots:
         QVERIFY(bc->deletable);
         QVERIFY(!out->deletable);
         QCOMPARE(bc->inputs.size(), 3);
-        QVERIFY(bc->inputs[0].toMap().value("connected").toBool());
-        QVERIFY(!bc->inputs[1].toMap().value("connected").toBool());
-        QCOMPARE(bc->inputs[1].toMap().value("min").toDouble(), -1.0);
-        QCOMPARE(bc->inputs[2].toMap().value("value").toDouble(), 1.0);
-        QVERIFY(bc->outputs[0].toMap().value("connected").toBool());
+        QVERIFY(bc->inputs[0].connected);
+        QVERIFY(!bc->inputs[1].connected);
+        QCOMPARE(bc->inputs[1].min, -1.0);
+        QCOMPARE(bc->inputs[2].value.toDouble(), 1.0);
+        QVERIFY(bc->outputs[0].connected);
 
         const QList<EdgeItem> edges = edgeItems(d);
         QCOMPARE(edges.size(), 2);
@@ -75,7 +75,7 @@ private slots:
         for (const NodeItem &i : items) {
             if (i.nodeId != bcId)
                 continue;
-            QCOMPARE(i.inputs[1].toMap().value("exposed").toString(), r.created.value(0));
+            QCOMPARE(i.inputs[1].exposed, r.created.value(0));
         }
     }
 

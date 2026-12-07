@@ -98,7 +98,7 @@ public:
     QString addNodeConnected(const QString &type, const QPointF &at, const QString &fromNode,
                              const QString &fromPort, bool fromIsOutput) override;
     void setInputValue(const QString &node, const QString &input, const QVariant &value, bool coalesce) override;
-    QVariantList nodeContextActions(const QString &id) const override;
+    QList<NodeContextAction> nodeContextActions(const QString &id) const override;
     void triggerNodeAction(const QString &id, const QString &action) override;
 
     // Palette: the graph panel places the node at the centre of its view.

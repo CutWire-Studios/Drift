@@ -129,7 +129,7 @@ Item {
                 RowLayout {
                     id: inputRow
                     required property int index
-                    readonly property var port: root.controls[index]
+                    readonly property nodePortView port: root.controls[index]
                     Layout.fillWidth: true
                     spacing: Theme.spacingSm
 
@@ -144,14 +144,14 @@ Item {
                     NodeInputControl {
                         Layout.fillWidth: true
                         Layout.preferredHeight: Theme.controlHeightSm
-                        visible: !inputRow.port.connected && inputRow.port.exposed === undefined
+                        visible: !inputRow.port.connected && !inputRow.port.hasExposed
                         port: inputRow.port
                         nodeId: root.nodeId
                         controller: AudioForge
                     }
                     Text {
                         Layout.fillWidth: true
-                        visible: inputRow.port.connected || inputRow.port.exposed !== undefined
+                        visible: inputRow.port.connected || inputRow.port.hasExposed
                         text: inputRow.port.connected ? qsTr("Modulated")
                                                       : qsTr("Slider: %1").arg(inputRow.port.exposed)
                         elide: Text.ElideRight
@@ -162,8 +162,8 @@ Item {
                     ThemedButton {
                         visible: inputRow.port.exposable === true && !inputRow.port.connected
                         variant: "ghost"
-                        text: inputRow.port.exposed === undefined ? qsTr("Expose") : qsTr("Unexpose")
-                        onClicked: inputRow.port.exposed === undefined
+                        text: !inputRow.port.hasExposed ? qsTr("Expose") : qsTr("Unexpose")
+                        onClicked: !inputRow.port.hasExposed
                                    ? AudioForge.exposeInput(root.nodeId, inputRow.port.id)
                                    : AudioForge.unexposeInput(root.nodeId, inputRow.port.id)
                     }

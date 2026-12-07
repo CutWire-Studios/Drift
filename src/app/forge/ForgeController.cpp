@@ -525,15 +525,15 @@ void ForgeController::setInputValue(const QString &node, const QString &input, c
     commit(setInput(m_doc, node, input, QJsonValue::fromVariant(value)), tr("Edit value"), key);
 }
 
-QVariantList ForgeController::nodeContextActions(const QString &id) const
+QList<NodeContextAction> ForgeController::nodeContextActions(const QString &id) const
 {
-    QVariantList out;
+    QList<NodeContextAction> out;
     const ForgeNode *n = m_doc.node(id);
     const NodeDef *def = n ? nodeDef(n->type) : nullptr;
     if (!def)
         return out;
     auto entry = [&](const QString &action, const QString &label, bool enabled = true) {
-        out.append(QVariantMap{{"id", action}, {"label", label}, {"enabled", enabled}});
+        out.append({action, label, enabled});
     };
     for (const InputDef &in : def->inputs) {
         bool connected = false;
@@ -606,7 +606,7 @@ QVariantMap ForgeController::nodeInfo(const QString &id) const
             {"category", def->category},
             {"description", def->description},
             {"deletable", !def->output},
-            {"inputs", row >= 0 ? nodes()->get(row).value("inputs") : QVariant(QVariantList())}};
+            {"inputs", row >= 0 ? QVariant::fromValue(nodes()->get(row).inputs) : QVariant(QVariantList())}};
 }
 
 QVariantList ForgeController::nodeOptions(const QString &id) const

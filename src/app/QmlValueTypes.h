@@ -45,6 +45,9 @@
 #include "app/online/updates/UpdateChecker.h"
 #include "app/procedural/ProceduralEditorController.h"
 #include "app/forge/ForgeViews.h"
+#include "ui/nodes/EdgeListModel.h"
+#include "ui/nodes/NodeGraphController.h"
+#include "ui/nodes/NodeListModel.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -1446,4 +1449,48 @@ struct ForgeResultQml
     Q_GADGET
     QML_FOREIGN(ForgeResult)
     QML_VALUE_TYPE(forgeResult)
+};
+
+struct NodeItemQml
+{
+    Q_GADGET
+    QML_FOREIGN(NodeItem)
+    QML_VALUE_TYPE(nodeItem)
+};
+
+struct NodePortViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(NodePortView)
+    QML_VALUE_TYPE(nodePortView)
+    QML_STRUCTURED_VALUE
+};
+
+struct NodePortChoiceQml
+{
+    Q_GADGET
+    QML_FOREIGN(NodePortChoice)
+    QML_VALUE_TYPE(nodePortChoice)
+    QML_STRUCTURED_VALUE
+};
+
+struct EdgeItemQml
+{
+    Q_GADGET
+    QML_FOREIGN(EdgeItem)
+    QML_VALUE_TYPE(edgeItem)
+};
+
+struct NodeContextActionQml
+{
+    Q_GADGET
+    QML_FOREIGN(NodeContextAction)
+    QML_VALUE_TYPE(nodeContextAction)
+};
+
+struct NodeQuickAddEntryQml
+{
+    Q_GADGET
+    QML_FOREIGN(NodeQuickAddEntry)
+    QML_VALUE_TYPE(nodeQuickAddEntry)
 };

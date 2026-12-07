@@ -15,7 +15,7 @@ Item {
             height: 28
             nodeId: "n1"
             controller: Forge
-            port: ({ "id": "amount", "type": "float", "value": 0.4, "min": 0, "max": 1, "step": 0.01 })
+            port: ({ "id": "amount", "type": "float", "value": 0.4, "hasMin": true, "min": 0, "hasMax": true, "max": 1, "hasStep": true, "step": 0.01 })
         }
 
         NodeInputControl {
@@ -47,7 +47,7 @@ Item {
             height: 28
             nodeId: "n1"
             controller: Forge
-            port: ({ "id": "angle", "type": "float", "widget": "angle", "value": 45, "min": 0, "max": 360 })
+            port: ({ "id": "angle", "type": "float", "widget": "angle", "value": 45, "hasMin": true, "min": 0, "hasMax": true, "max": 360 })
         }
 
         NodeInputControl {
@@ -63,7 +63,7 @@ Item {
             height: 28
             nodeId: "n1"
             controller: Forge
-            port: ({ "id": "mode", "type": "string", "widget": "choice", "value": "b", "options": [{ "value": "a", "label": "Alpha" }, { "value": "b", "label": "Beta" }] })
+            port: ({ "id": "mode", "type": "string", "widget": "choice", "value": "b", "hasOptions": true, "options": [{ "value": "a", "label": "Alpha" }, { "value": "b", "label": "Beta" }] })
         }
     }
 }

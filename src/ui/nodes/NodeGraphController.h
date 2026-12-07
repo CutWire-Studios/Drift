@@ -9,8 +9,39 @@
 #include <QRectF>
 #include <QStringList>
 #include <QVariant>
-#include <QVariantList>
 #include <QtQml/qqmlregistration.h>
+
+// One entry of a node's context menu.
+struct NodeContextAction
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+    Q_PROPERTY(bool enabled MEMBER enabled FINAL)
+public:
+    QString id;
+    QString label;
+    bool enabled = false;
+    bool operator==(const NodeContextAction &) const = default;
+};
+
+// One result of the quick-add search.
+struct NodeQuickAddEntry
+{
+    Q_GADGET
+    Q_PROPERTY(QString type MEMBER type FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+    Q_PROPERTY(QString category MEMBER category FINAL)
+    Q_PROPERTY(QString description MEMBER description FINAL)
+    Q_PROPERTY(QString accent MEMBER accent FINAL)
+public:
+    QString type;
+    QString label;
+    QString category;
+    QString description;
+    QString accent;
+    bool operator==(const NodeQuickAddEntry &) const = default;
+};
 
 // What a graph editor needs from the graph behind it. The base owns the two list models and the
 // selection; a subclass (Forge, Audio Forge) owns the document, pushes it into nodes()/edges()
@@ -88,14 +119,13 @@ public:
     // With coalesce set the edit merges into the previous undo step for the same input.
     Q_INVOKABLE virtual void setInputValue(const QString &node, const QString &input,
                                            const QVariant &value, bool coalesce) = 0;
-    // Entries are {id, label, enabled}.
-    Q_INVOKABLE virtual QVariantList nodeContextActions(const QString &id) const = 0;
+    Q_INVOKABLE virtual QList<NodeContextAction> nodeContextActions(const QString &id) const = 0;
     Q_INVOKABLE virtual void triggerNodeAction(const QString &id, const QString &action) = 0;
 
-    // Entries are {type, label, category, description, accent}. portType is the socket type of a
-    // dragged wire ("" for a plain add) and fromOutput says which end it was dragged from.
-    Q_INVOKABLE QVariantList quickAddEntries(const QString &query, const QString &portType,
-                                             bool fromOutput) const;
+    // portType is the socket type of a dragged wire ("" for a plain add) and fromOutput says which end
+    // it was dragged from.
+    Q_INVOKABLE QList<NodeQuickAddEntry> quickAddEntries(const QString &query, const QString &portType,
+                                                         bool fromOutput) const;
 
 signals:
     void selectionChanged();

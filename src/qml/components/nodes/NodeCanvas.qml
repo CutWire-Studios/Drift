@@ -186,7 +186,7 @@ FocusScope {
         if (selectedEdge !== "") {
             const e = controller.edges.get(controller.edges.rowOfEdge(selectedEdge))
             selectedEdge = ""
-            if (e.toNode !== undefined)
+            if (e.toNode !== "")
                 controller.disconnectInput(e.toNode, e.toPort)
             return
         }
@@ -231,7 +231,9 @@ FocusScope {
                 continue
             for (let o = 0; o < 2; ++o) {
                 const isOutput = o === 1
-                for (const p of isOutput ? it.outputs : it.inputs) {
+                const ports = isOutput ? it.outputs : it.inputs
+                for (let k = 0; k < ports.length; ++k) {
+                    const p = ports[k]
                     if (p.hidePort)
                         continue
                     const c = portCenter(it.nodeId, isOutput, p.id)

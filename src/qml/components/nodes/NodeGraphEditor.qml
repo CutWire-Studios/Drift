@@ -31,7 +31,7 @@ Item {
         onNodeMenuRequested: (id, screenPos) => {
             nodeMenu.nodeId = id
             nodeMenu.actions = root.controller.nodeContextActions(id)
-            nodeMenu.deletable = root.controller.nodes.get(root.controller.nodes.rowOfNode(id)).deletable !== false
+            nodeMenu.deletable = root.controller.nodes.get(root.controller.nodes.rowOfNode(id)).deletable
             nodeMenu.popup(nodeCanvas, screenPos.x, screenPos.y)
         }
         onContextMenuRequested: (screenPos, worldPos, edgeId) => {
@@ -167,12 +167,13 @@ Item {
             onTriggered: root.requestInspector(nodeMenu.nodeId)
         }
         Instantiator {
-            model: nodeMenu.actions
+            model: nodeMenu.actions.length
             delegate: ThemedMenuItem {
-                required property var modelData
-                text: modelData.label
-                enabled: modelData.enabled !== false
-                onTriggered: root.controller.triggerNodeAction(nodeMenu.nodeId, modelData.id)
+                required property int index
+                readonly property nodeContextAction action: nodeMenu.actions[index]
+                text: action.label
+                enabled: action.enabled
+                onTriggered: root.controller.triggerNodeAction(nodeMenu.nodeId, action.id)
             }
             onObjectAdded: (i, object) => nodeMenu.insertItem(i + 1, object)
             onObjectRemoved: (i, object) => nodeMenu.removeItem(object)

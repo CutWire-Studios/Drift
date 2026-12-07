@@ -383,30 +383,28 @@ void AudioForgeController::setInputValue(const QString &node, const QString &inp
     commit(next, tr("Edit value"), key);
 }
 
-QVariantList AudioForgeController::nodeContextActions(const QString &id) const
+QList<NodeContextAction> AudioForgeController::nodeContextActions(const QString &id) const
 {
-    QVariantList out;
+    QList<NodeContextAction> out;
     const int row = nodes()->rowOfNode(id);
     if (row < 0)
         return out;
     const auto entry = [&](const QString &action, const QString &label, bool enabled = true) {
-        out.append(QVariantMap{{"id", action}, {"label", label}, {"enabled", enabled}});
+        out.append({action, label, enabled});
     };
-    const QVariantMap node = nodes()->get(row);
+    const NodeItem node = nodes()->get(row);
     Rack rack = rackOf(m_doc);
     const RackItem *pedal = pedalAt(rack, id);
     if (pedal)
         entry(QStringLiteral("bypass"), getValue(m_doc, ValuePath::bypassOf(id)).value_or(KnobValue()).truthy()
                                             ? tr("Switch on") : tr("Bypass"));
-    for (const QVariant &v : node.value("inputs").toList()) {
-        const QVariantMap in = v.toMap();
-        const QString inputId = in.value("id").toString();
-        if (!rg::valuePathOf(m_doc, id, inputId))
+    for (const NodePortView &in : node.inputs) {
+        if (!rg::valuePathOf(m_doc, id, in.id))
             continue;
-        if (in.contains("exposed"))
-            entry(QStringLiteral("unexpose:") + inputId, tr("Unexpose %1").arg(in.value("label").toString()));
-        else if (!in.value("connected").toBool())
-            entry(QStringLiteral("expose:") + inputId, tr("Expose %1 as slider").arg(in.value("label").toString()));
+        if (in.hasExposed)
+            entry(QStringLiteral("unexpose:") + in.id, tr("Unexpose %1").arg(in.label));
+        else if (!in.connected)
+            entry(QStringLiteral("expose:") + in.id, tr("Expose %1 as slider").arg(in.label));
     }
     if (const RackItem *split = splitAt(rack, id)) {
         entry(QStringLiteral("addLane"), tr("Add lane"), int(split->lanes.size()) < drift::audiofx::kMaxSplitLanes);
@@ -451,26 +449,23 @@ QVariantMap AudioForgeController::nodeInfo(const QString &id) const
     const int row = nodes()->rowOfNode(id);
     if (row < 0)
         return {};
-    const QVariantMap node = nodes()->get(row);
+    const NodeItem node = nodes()->get(row);
     Rack rack = rackOf(m_doc);
-    QVariantList inputs;
-    for (const QVariant &v : node.value("inputs").toList()) {
-        QVariantMap in = v.toMap();
-        in["exposable"] = rg::valuePathOf(m_doc, id, in.value("id").toString()).has_value();
-        inputs.append(in);
-    }
-    QVariantMap out{{"id", id}, {"title", node.value("title")}, {"deletable", node.value("deletable")},
-                    {"inputs", inputs}, {"type", node.value("type")}};
+    QList<NodePortView> inputs = node.inputs;
+    for (NodePortView &in : inputs)
+        in.exposable = rg::valuePathOf(m_doc, id, in.id).has_value();
+    QVariantMap out{{"id", id}, {"title", node.title}, {"deletable", node.deletable},
+                    {"inputs", QVariant::fromValue(inputs)}, {"type", node.type}};
 
     const auto describeRoute = [&](const ModRoute &r, bool towardsTarget) {
         QString label;
         QString knobLabel;
         if (towardsTarget) {
             const int fromRow = nodes()->rowOfNode(r.to);
-            label = fromRow >= 0 ? nodes()->get(fromRow).value("title").toString() : r.to;
+            label = fromRow >= 0 ? nodes()->get(fromRow).title : r.to;
         } else {
             const int fromRow = nodes()->rowOfNode(r.from);
-            label = fromRow >= 0 ? nodes()->get(fromRow).value("title").toString() : r.from;
+            label = fromRow >= 0 ? nodes()->get(fromRow).title : r.from;
         }
         if (const RackItem *target = pedalAt(rack, r.to))
             if (const auto *spec = drift::audiofx::pedalSpec(target->type.toStdString()))
