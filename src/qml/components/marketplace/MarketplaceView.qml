@@ -16,13 +16,13 @@ Item {
     property string currentPage: ""
     // The last page shown that was not Downloads, so the header button can go back to it.
     property string lastPage: ""
-    property var detailItem: ({})
+    property marketItem detailItem
     property bool detailShown: false
 
     readonly property alias timelineAdd: addHelper
     readonly property string justAddedId: addHelper.justAddedId
     readonly property real sidePadding: compact ? Theme.androidPagePadding : Theme.pagePadding
-    readonly property var pages: Marketplace.pages
+    readonly property list<marketPage> pages: Marketplace.pages
     readonly property var tabs: pages.map(p => ({ id: p.id, label: p.title }))
                                      .concat([{ id: "custom-effects", label: qsTr("Custom effects") },
                                               { id: "downloads", label: qsTr("Downloads") }])
@@ -501,7 +501,7 @@ Item {
             model: root.pages
 
             delegate: Loader {
-                required property var modelData
+                required property marketPage modelData
                 anchors.fill: parent
                 active: root.visited[modelData.id] === true
                 visible: root.activePage === modelData.id

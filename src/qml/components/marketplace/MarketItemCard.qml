@@ -7,7 +7,7 @@ import Drift
 Item {
     id: root
 
-    required property var item
+    required property marketItem item
     property real cardWidth: Theme.assetCardWidth
     property real previewHeight: 88
     property bool compact: Theme.compact

@@ -4,7 +4,7 @@ import Drift
 Item {
     id: root
 
-    required property var section
+    required property marketSection section
     required property var host
 
     readonly property bool warning: root.section.tone === "warning"
@@ -34,7 +34,7 @@ Item {
             }
             Text {
                 width: parent.width - Theme.iconSizeBase - parent.spacing
-                text: root.section.text || ""
+                text: root.section.text
                 color: root.warning ? Theme.c.marketplace.noticeWarningForeground
                                     : Theme.c.marketplace.noticeInfoForeground
                 font.family: Theme.fontFamily

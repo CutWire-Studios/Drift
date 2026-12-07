@@ -249,10 +249,10 @@ void TestMarketplace::bundledDefaultLoadsOffline()
     QTemporaryDir dir;
     MarketplaceManifest manifest(nullptr, m_transport, dir.path());
     QVERIFY(!manifest.pages().isEmpty());
-    QVERIFY(!manifest.source("drift-assets").isEmpty());
-    QVERIFY(manifest.source("stock.video").isEmpty());
-    QVERIFY(!manifest.page("assets").isEmpty());
-    QVERIFY(manifest.page("community").isEmpty());
+    QVERIFY(!manifest.source("drift-assets").id.isEmpty());
+    QVERIFY(manifest.source("stock.video").id.isEmpty());
+    QVERIFY(!manifest.page("assets").id.isEmpty());
+    QVERIFY(manifest.page("community").id.isEmpty());
     QCOMPARE(manifest.feature("nope", 7).toInt(), 7);
 }
 
@@ -427,7 +427,7 @@ void TestMarketplace::browserPagesWithCursor()
     browser.loadMore();
     QTRY_COMPARE(browser.items().size(), 2);
     QVERIFY(!browser.hasMore());
-    QCOMPARE(browser.items().at(1).toMap().value("id").toString(), QStringLiteral("b"));
+    QCOMPARE(browser.items().at(1).id, QStringLiteral("b"));
     const QUrlQuery second(QUrl(QString::fromLatin1(m_server.requests.last().target)));
     QCOMPARE(second.queryItemValue("cursor"), QStringLiteral("c2"));
 }
@@ -462,7 +462,7 @@ void TestMarketplace::browserEncodesQuery()
     browser.setTransport(m_transport);
     browser.setSource("stock.video");
     browser.setQuery("a+b&c%41 é");
-    browser.setFilters({{"orientation", "wide"}});
+    browser.setFilters({drift::KeyValueEntry{QStringLiteral("orientation"), QStringLiteral("wide")}});
     QTRY_VERIFY(!m_server.requests.isEmpty());
     const QByteArray target = m_server.requests.first().target;
     QVERIFY2(target.contains("q=a%2Bb%26c%2541%20%C3%A9"), target.constData());
@@ -553,14 +553,15 @@ void TestMarketplace::routerDispatchesBySource()
     connect(&router, &MarketInstallRouter::stateChanged, this,
             [&changed](const QString &source, const QString &id) { changed << source + QLatin1Char(':') + id; });
 
-    const QVariantMap asset{{"id", "heart"}, {"source", "drift-assets"}, {"title", "Heart"},
-                            {"extra", QVariantMap{{"kind", "lottie"}}}};
-    const QVariantMap sound{{"id", "boom1"}, {"source", "sfx"}, {"title", "Boom"}};
-    const QVariantMap clip{{"id", "pexels:9"}, {"source", "stock.video"}, {"title", "Clip"}, {"mediaKind", "video"}};
-    const QVariantMap theme{{"id", "th-1"}, {"source", "community.theme"}, {"title", "Theme"}};
+    const MarketItem asset = MarketItem::fromJson({{"id", "heart"}, {"source", "drift-assets"}, {"title", "Heart"},
+                                                   {"extra", QJsonObject{{"kind", "lottie"}}}});
+    const MarketItem sound = MarketItem::fromJson({{"id", "boom1"}, {"source", "sfx"}, {"title", "Boom"}});
+    const MarketItem clip = MarketItem::fromJson({{"id", "pexels:9"}, {"source", "stock.video"}, {"title", "Clip"},
+                                                  {"mediaKind", "video"}});
+    const MarketItem theme = MarketItem::fromJson({{"id", "th-1"}, {"source", "community.theme"}, {"title", "Theme"}});
 
     QCOMPARE(router.installState(asset), QStringLiteral("none"));
-    for (const QVariantMap &item : {asset, sound, clip, theme})
+    for (const MarketItem &item : {asset, sound, clip, theme})
         router.install(item);
     QTRY_COMPARE_WITH_TIMEOUT(center.activeCount(), 0, 5000);
 
@@ -568,11 +569,11 @@ void TestMarketplace::routerDispatchesBySource()
     for (const QString &expected : {QStringLiteral("drift-assets:heart"), QStringLiteral("sfx:boom1"),
                                     QStringLiteral("stock.video:pexels:9"), QStringLiteral("community.theme:th-1")})
         QVERIFY2(sources.contains(expected), qPrintable(expected));
-    for (const QVariantMap &item : {asset, sound, clip, theme})
+    for (const MarketItem &item : {asset, sound, clip, theme})
         QCOMPARE(router.installState(item), QStringLiteral("installed"));
     QVERIFY(QFile::exists(router.installedPath(asset)));
     QVERIFY(QFile::exists(router.installedPath(sound)));
-    QCOMPARE(router.installResult(clip).value("assetId").toString().startsWith("asset-"), true);
+    QCOMPARE(router.installResult(clip).assetId.startsWith("asset-"), true);
     QVERIFY(changed.contains(QStringLiteral("sfx:boom1")));
     QVERIFY(changed.contains(QStringLiteral("community.theme:th-1")));
 
@@ -608,9 +609,10 @@ void TestMarketplace::communityRoutesByKind()
         return readyJob(source, "template.json", "{}");
     });
     QSignalSpy done(&community, &CommunityInstaller::installed);
-    const QVariantMap effect{{"id", "e1"}, {"source", "community.effect"}, {"extra", QVariantMap{{"version", "1.2.0"}}}};
-    const QVariantMap look{{"id", "l1"}, {"source", "community.look"}};
-    const QVariantMap tmpl{{"id", "t1"}, {"source", "community.effect-template"}};
+    const MarketItem effect = MarketItem::fromJson({{"id", "e1"}, {"source", "community.effect"},
+                                                    {"extra", QJsonObject{{"version", "1.2.0"}}}});
+    const MarketItem look = MarketItem::fromJson({{"id", "l1"}, {"source", "community.look"}});
+    const MarketItem tmpl = MarketItem::fromJson({{"id", "t1"}, {"source", "community.effect-template"}});
     QCOMPARE(community.state(effect), QStringLiteral("none"));
     community.install(effect);
     community.install(look);
@@ -622,10 +624,10 @@ void TestMarketplace::communityRoutesByKind()
     QCOMPARE(received.value("effect-template"), QByteArray("{}"));
     QCOMPARE(community.state(effect), QStringLiteral("installed"));
     QCOMPARE(community.installedVersion("e1"), QStringLiteral("1.2.0"));
-    QCOMPARE(community.result(look).value("id").toString(), QStringLiteral("installed-look"));
+    QCOMPARE(community.result(look).id, QStringLiteral("installed-look"));
 
-    QVariantMap newer = effect;
-    newer["extra"] = QVariantMap{{"version", "1.3.0"}};
+    MarketItem newer = effect;
+    newer.extra.version = QStringLiteral("1.3.0");
     QCOMPARE(community.state(newer), QStringLiteral("update"));
     QSettings().remove(QStringLiteral("marketplace/community"));
 }
@@ -644,7 +646,7 @@ void TestMarketplace::communityShaMismatchFails()
         return readyJob(QJsonDocument::fromJson(r.body).object()["source"].toString(), "t.json", "actual",
                         QByteArray(64, '0'));
     });
-    const QVariantMap item{{"id", "bad"}, {"source", "community.theme"}, {"title", "Bad"}};
+    const MarketItem item = MarketItem::fromJson({{"id", "bad"}, {"source", "community.theme"}, {"title", "Bad"}});
     QSignalSpy failed(&community, &CommunityInstaller::failed);
     community.install(item);
     QTRY_COMPARE_WITH_TIMEOUT(failed.size(), 1, 5000);
@@ -661,7 +663,7 @@ void TestMarketplace::communityAppTooOld()
     m_server.handler = [](const FakeRequest &) {
         return FakeServer::json(409, {{"code", "app_too_old"}, {"detail", "needs newer"}, {"minAppVersion", "9.9.9"}});
     };
-    const QVariantMap item{{"id", "old"}, {"source", "community.effect"}, {"title", "Old"}};
+    const MarketItem item = MarketItem::fromJson({{"id", "old"}, {"source", "community.effect"}, {"title", "Old"}});
     QSignalSpy failed(&community, &CommunityInstaller::failed);
     community.install(item);
     QTRY_COMPARE_WITH_TIMEOUT(failed.size(), 1, 5000);

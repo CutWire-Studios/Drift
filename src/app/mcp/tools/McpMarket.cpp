@@ -1,5 +1,6 @@
 #include "app/mcp/tools/McpMarket.h"
 #include "core/base/CacheRoot.h"
+#include "app/mcp/GadgetJson.h"
 #include "app/mcp/McpDetail.h"
 #include "app/mcp/protocol/McpJson.h"
 #include "app/online/assets/DriftAssetStore.h"
@@ -120,7 +121,7 @@ QString encoded(const QString &part)
 
 struct ItemCache
 {
-    QHash<QString, QVariantMap> items;
+    QHash<QString, MarketItem> items;
     QStringList order;
 };
 
@@ -135,11 +136,10 @@ QString itemKey(const QString &source, const QString &id)
     return source + QLatin1Char('\n') + id;
 }
 
-void remember(const QVariantMap &item)
+void remember(const MarketItem &item)
 {
     ItemCache &cache = itemCache();
-    const QString key = itemKey(item.value(QStringLiteral("source")).toString(),
-                                item.value(QStringLiteral("id")).toString());
+    const QString key = itemKey(item.source, item.id);
     cache.order.removeOne(key);
     cache.order.append(key);
     cache.items.insert(key, item);
@@ -147,7 +147,7 @@ void remember(const QVariantMap &item)
         cache.items.remove(cache.order.takeFirst());
 }
 
-QVariantMap fetchItem(const QString &source, const QString &id, QJsonObject *error)
+MarketItem fetchItem(const QString &source, const QString &id, QJsonObject *error)
 {
     Call *call = MarketTransport::instance()->send(
         "GET", QStringLiteral("/marketplace/sources/") + encoded(source) + QStringLiteral("/items/") + encoded(id),
@@ -161,114 +161,99 @@ QVariantMap fetchItem(const QString &source, const QString &id, QJsonObject *err
         *error = problemError(response.problem());
         return {};
     }
-    QVariantMap item = QJsonDocument::fromJson(response.body).object().toVariantMap();
-    if (item.isEmpty()) {
+    QJsonObject object = QJsonDocument::fromJson(response.body).object();
+    if (object.isEmpty()) {
         *error = err("not_found", QStringLiteral("Item %1 not found in %2").arg(id, source));
         return {};
     }
-    item.insert(QStringLiteral("source"), source);
-    if (item.value(QStringLiteral("id")).toString().isEmpty())
-        item.insert(QStringLiteral("id"), id);
+    object.insert(QStringLiteral("source"), source);
+    if (object.value(QStringLiteral("id")).toVariant().toString().isEmpty())
+        object.insert(QStringLiteral("id"), id);
+    const MarketItem item = MarketItem::fromJson(object);
     remember(item);
     return item;
 }
 
-QVariantMap lookupItem(const QString &source, const QString &id, QJsonObject *error)
+// Empty id when the item could not be fetched; error says why.
+MarketItem lookupItem(const QString &source, const QString &id, QJsonObject *error)
 {
-    const QVariantMap cached = itemCache().items.value(itemKey(source, id));
-    return cached.isEmpty() ? fetchItem(source, id, error) : cached;
+    const auto cached = itemCache().items.constFind(itemKey(source, id));
+    return cached == itemCache().items.cend() ? fetchItem(source, id, error) : *cached;
 }
 
-QJsonValue json(const QVariant &value)
+QJsonObject compactItem(const McpMarketContext &ctx, const MarketItem &item)
 {
-    return QJsonValue::fromVariant(value);
-}
-
-QString installState(const McpMarketContext &ctx, const QVariantMap &item)
-{
-    return ctx.router->installState(item);
-}
-
-QJsonObject compactItem(const McpMarketContext &ctx, const QVariantMap &item)
-{
-    const QVariantMap extra = item.value(QStringLiteral("extra")).toMap();
-    QJsonObject out{{QStringLiteral("id"), item.value(QStringLiteral("id")).toString()},
-                    {QStringLiteral("source"), item.value(QStringLiteral("source")).toString()},
-                    {QStringLiteral("title"), item.value(QStringLiteral("title")).toString()},
-                    {QStringLiteral("kind"), item.value(QStringLiteral("mediaKind")).toString()},
-                    {QStringLiteral("installed"), installState(ctx, item) == QLatin1String("installed")}};
-    if (item.value(QStringLiteral("durationMs")).toDouble() > 0)
-        out.insert(QStringLiteral("dur"), item.value(QStringLiteral("durationMs")).toDouble() / 1000.0);
-    if (item.value(QStringLiteral("width")).toInt() > 0) {
-        out.insert(QStringLiteral("w"), item.value(QStringLiteral("width")).toInt());
-        out.insert(QStringLiteral("h"), item.value(QStringLiteral("height")).toInt());
+    QJsonObject out{{QStringLiteral("id"), item.id},
+                    {QStringLiteral("source"), item.source},
+                    {QStringLiteral("title"), item.title},
+                    {QStringLiteral("kind"), item.mediaKind},
+                    {QStringLiteral("installed"), ctx.router->installState(item) == QLatin1String("installed")}};
+    if (item.durationMs > 0)
+        out.insert(QStringLiteral("dur"), item.durationMs / 1000.0);
+    if (item.width > 0) {
+        out.insert(QStringLiteral("w"), item.width);
+        out.insert(QStringLiteral("h"), item.height);
     }
-    if (extra.contains(QStringLiteral("downloadable")) && !extra.value(QStringLiteral("downloadable")).toBool())
+    if (!item.extra.downloadable)
         out.insert(QStringLiteral("downloadable"), false);
-    const QString provider = extra.value(QStringLiteral("provider")).toString();
-    if (!provider.isEmpty())
-        out.insert(QStringLiteral("provider"), provider);
-    const QString by = extra.value(QStringLiteral("creator")).toString();
-    if (!by.isEmpty())
-        out.insert(QStringLiteral("by"), by);
-    out.insert(QStringLiteral("tags"), QJsonArray::fromStringList(item.value(QStringLiteral("tags")).toStringList()));
-    const QString category = item.value(QStringLiteral("category")).toString();
-    if (!category.isEmpty())
-        out.insert(QStringLiteral("category"), category);
-    const QString thumb = item.value(QStringLiteral("thumbUrl")).toString();
-    if (!thumb.isEmpty())
-        out.insert(QStringLiteral("thumb"), thumb);
-    const QString preview = item.value(QStringLiteral("previewUrl")).toString();
-    if (!preview.isEmpty())
-        out.insert(QStringLiteral("preview"), preview);
-    out.insert(QStringLiteral("variants"), int(item.value(QStringLiteral("variants")).toList().size()));
+    if (!item.extra.provider.isEmpty())
+        out.insert(QStringLiteral("provider"), item.extra.provider);
+    if (!item.extra.creator.isEmpty())
+        out.insert(QStringLiteral("by"), item.extra.creator);
+    out.insert(QStringLiteral("tags"), QJsonArray::fromStringList(item.tags));
+    if (!item.category.isEmpty())
+        out.insert(QStringLiteral("category"), item.category);
+    if (!item.thumbUrl.isEmpty())
+        out.insert(QStringLiteral("thumb"), item.thumbUrl);
+    if (!item.previewUrl.isEmpty())
+        out.insert(QStringLiteral("preview"), item.previewUrl);
+    out.insert(QStringLiteral("variants"), int(item.variants.size()));
     return out;
 }
 
-QJsonObject fullItem(const McpMarketContext &ctx, const QVariantMap &item)
+QJsonObject fullItem(const McpMarketContext &ctx, const MarketItem &item)
 {
     QJsonObject out = compactItem(ctx, item);
     QJsonArray rows;
-    for (const QVariant &v : item.value(QStringLiteral("variants")).toList()) {
-        const QVariantMap variant = v.toMap();
-        QJsonObject row{{QStringLiteral("id"), variant.value(QStringLiteral("id")).toString()},
-                        {QStringLiteral("label"), variant.value(QStringLiteral("label")).toString()}};
-        if (variant.value(QStringLiteral("width")).toInt() > 0) {
-            row.insert(QStringLiteral("w"), variant.value(QStringLiteral("width")).toInt());
-            row.insert(QStringLiteral("h"), variant.value(QStringLiteral("height")).toInt());
+    for (const MarketVariant &variant : item.variants) {
+        QJsonObject row{{QStringLiteral("id"), variant.id}, {QStringLiteral("label"), variant.label}};
+        if (variant.width > 0) {
+            row.insert(QStringLiteral("w"), variant.width);
+            row.insert(QStringLiteral("h"), variant.height);
         }
         rows.append(row);
     }
     out.insert(QStringLiteral("variants"), rows);
-    out.insert(QStringLiteral("install_state"), installState(ctx, item));
+    out.insert(QStringLiteral("install_state"), ctx.router->installState(item));
+    // Passed through as the server sent them: these may carry any JSON.
     const auto copy = [&](const char *from, const char *to) {
-        const QVariant value = item.value(QString::fromLatin1(from));
-        if (value.isValid() && !value.toString().isEmpty())
-            out.insert(QString::fromLatin1(to), json(value));
+        const QJsonValue value = item.json.value(QLatin1String(from));
+        if (!value.toVariant().toString().isEmpty())
+            out.insert(QString::fromLatin1(to), value);
     };
     copy("description", "description");
     copy("webUrl", "web_url");
     copy("minAppVersion", "min_app_version");
-    const QVariantMap license = item.value(QStringLiteral("license")).toMap();
+    const QJsonObject license = item.json.value(QStringLiteral("license")).toObject();
     if (!license.isEmpty())
-        out.insert(QStringLiteral("license"), QJsonObject::fromVariantMap(license));
-    const QVariantMap extra = item.value(QStringLiteral("extra")).toMap();
+        out.insert(QStringLiteral("license"), license);
+    const QJsonObject extra = item.json.value(QStringLiteral("extra")).toObject();
     if (!extra.isEmpty())
-        out.insert(QStringLiteral("extra"), QJsonObject::fromVariantMap(extra));
+        out.insert(QStringLiteral("extra"), extra);
     return out;
 }
 
-QJsonObject sourceSummary(const QString &id, const QVariantMap &source, bool full)
+QJsonObject sourceSummary(const QString &id, const QJsonObject &source, bool full)
 {
     if (full) {
-        QJsonObject out = QJsonObject::fromVariantMap(source);
+        QJsonObject out = source;
         out.insert(QStringLiteral("id"), id);
         return out;
     }
     QJsonObject out{{QStringLiteral("id"), id}};
     for (const char *key : {"kind", "label", "mediaKind", "searchable", "canResolve", "categories", "providers", "sorts"}) {
-        if (source.contains(QString::fromLatin1(key)))
-            out.insert(QString::fromLatin1(key), json(source.value(QString::fromLatin1(key))));
+        if (source.contains(QLatin1String(key)))
+            out.insert(QString::fromLatin1(key), source.value(QLatin1String(key)));
     }
     return out;
 }
@@ -323,32 +308,33 @@ QString stringArg(const QJsonObject &args, const char *key)
 QJsonObject applySection(const McpMarketContext &ctx, const QString &ref, QJsonObject args, QJsonObject *error)
 {
     const int slash = ref.indexOf(QLatin1Char('/'));
-    const QVariantMap page = slash > 0 ? ctx.manifest->page(ref.left(slash)) : QVariantMap();
-    QVariantMap section;
-    for (const QVariant &row : page.value(QStringLiteral("sections")).toList()) {
-        if (row.toMap().value(QStringLiteral("id")).toString() == ref.mid(slash + 1))
-            section = row.toMap();
+    const MarketPage page = slash > 0 ? ctx.manifest->page(ref.left(slash)) : MarketPage();
+    MarketSection section;
+    for (const MarketSection &row : page.sections) {
+        if (row.id == ref.mid(slash + 1))
+            section = row;
     }
-    if (section.isEmpty() || !section.value(QStringLiteral("source")).toMap().contains(QStringLiteral("id"))) {
+    if (section.source.id.isEmpty()) {
         *error = err("not_found", QStringLiteral("No source-bound section %1 — see market_status({layout:true})").arg(ref));
         return {};
     }
-    const QVariantMap binding = section.value(QStringLiteral("source")).toMap();
-    const auto fill = [&](const char *key) {
-        const QString value = binding.value(QString::fromLatin1(key)).toString();
+    const MarketSourceBinding &binding = section.source;
+    const auto fill = [&](const char *key, const QString &value) {
         if (!args.contains(QString::fromLatin1(key)) && !value.isEmpty())
             args.insert(QString::fromLatin1(key), value);
     };
-    fill("category");
-    fill("sort");
-    fill("period");
-    fill("provider");
-    fill("q");
+    fill("category", binding.category);
+    fill("sort", binding.sort);
+    fill("period", binding.period);
+    fill("provider", binding.provider);
+    fill("q", binding.q);
     if (!args.contains(QStringLiteral("source")))
-        args.insert(QStringLiteral("source"), binding.value(QStringLiteral("id")).toString());
-    if (!args.contains(QStringLiteral("limit")) && section.value(QStringLiteral("limit")).toInt() > 0)
-        args.insert(QStringLiteral("limit"), section.value(QStringLiteral("limit")).toInt());
-    QVariantMap filters = binding.value(QStringLiteral("filters")).toMap();
+        args.insert(QStringLiteral("source"), binding.id);
+    if (!args.contains(QStringLiteral("limit")) && section.limit > 0)
+        args.insert(QStringLiteral("limit"), section.limit);
+    QVariantMap filters;
+    for (const drift::KeyValueEntry &filter : binding.filters)
+        filters.insert(filter.key, filter.value);
     const QVariantMap given = args.value(QStringLiteral("filters")).toObject().toVariantMap();
     for (auto it = given.cbegin(); it != given.cend(); ++it)
         filters.insert(it.key(), it.value());
@@ -357,20 +343,17 @@ QJsonObject applySection(const McpMarketContext &ctx, const QString &ref, QJsonO
     return args;
 }
 
-QString driftAssetKey(const QVariantMap &item, const QString &variantId)
+QString driftAssetKey(const MarketItem &item, const QString &variantId)
 {
-    const QString id = item.value(QStringLiteral("id")).toString();
-    const QVariantList variants = item.value(QStringLiteral("variants")).toList();
-    if (variantId.isEmpty() || variants.isEmpty()
-        || variants.first().toMap().value(QStringLiteral("id")).toString() == variantId)
-        return id;
-    return id + QStringLiteral("--") + variantId;
+    if (variantId.isEmpty() || item.variants.isEmpty() || item.variants.first().id == variantId)
+        return item.id;
+    return item.id + QStringLiteral("--") + variantId;
 }
 
-QString installJobId(const QString &family, const QVariantMap &item, const QString &variantId)
+QString installJobId(const QString &family, const MarketItem &item, const QString &variantId)
 {
-    const QString source = item.value(QStringLiteral("source")).toString();
-    const QString id = item.value(QStringLiteral("id")).toString();
+    const QString &source = item.source;
+    const QString &id = item.id;
     if (family == QLatin1String("stock"))
         return StockInstaller::jobId(source, id);
     if (family == QLatin1String("community"))
@@ -380,7 +363,7 @@ QString installJobId(const QString &family, const QVariantMap &item, const QStri
     return DriftAssetStore::jobId(driftAssetKey(item, variantId));
 }
 
-QJsonObject installedResult(const QString &family, const QVariantMap &item, const QVariantMap &raw)
+QJsonObject installedResult(const QString &family, const MarketItem &item, const QVariantMap &raw)
 {
     QJsonObject out;
     if (family == QLatin1String("community")) {
@@ -393,9 +376,8 @@ QJsonObject installedResult(const QString &family, const QVariantMap &item, cons
         out.insert(QString::fromLatin1(key), id);
         return out;
     }
-    if (family == QLatin1String("drift-assets")
-        && item.value(QStringLiteral("extra")).toMap().value(QStringLiteral("kind")).toString() == QLatin1String("face-prop")) {
-        out.insert(QStringLiteral("prop"), item.value(QStringLiteral("id")).toString());
+    if (family == QLatin1String("drift-assets") && item.extra.kind == QLatin1String("face-prop")) {
+        out.insert(QStringLiteral("prop"), item.id);
         return out;
     }
     const QString asset = raw.value(QStringLiteral("assetId")).toString();
@@ -479,39 +461,35 @@ QJsonObject marketStatus(const McpMarketContext &ctx, const QJsonObject &args)
     }
 
     const QString only = stringArg(args, "source");
-    const QVariantMap sources = ctx.manifest->sources();
+    const QJsonObject sources = ctx.manifest->sourcesJson();
     if (!only.isEmpty() && !sources.contains(only))
         return err("not_found", QStringLiteral("Unknown source %1").arg(only));
     QJsonArray rows;
-    for (auto it = sources.cbegin(); it != sources.cend(); ++it) {
+    for (auto it = sources.begin(); it != sources.end(); ++it) {
         if (only.isEmpty() || it.key() == only)
-            rows.append(sourceSummary(it.key(), it.value().toMap(), !only.isEmpty()));
+            rows.append(sourceSummary(it.key(), it.value().toObject(), !only.isEmpty()));
     }
     QJsonObject out = ok({{QStringLiteral("configured"), true},
                           {QStringLiteral("offline"), ctx.manifest->offline()},
                           {QStringLiteral("revision"), ctx.manifest->revision()},
-                          {QStringLiteral("features"), QJsonObject::fromVariantMap(ctx.manifest->features())},
+                          {QStringLiteral("features"), ctx.manifest->featuresJson()},
                           {QStringLiteral("sources"), rows}});
     if (!ctx.manifest->error().isEmpty())
         out.insert(QStringLiteral("error"), ctx.manifest->error());
     if (args.value(QStringLiteral("layout")).toBool()) {
         QJsonArray pages;
-        for (const QVariant &row : ctx.manifest->pages()) {
-            const QVariantMap page = row.toMap();
+        for (const MarketPage &page : ctx.manifest->pages()) {
             QJsonArray sections;
-            for (const QVariant &s : page.value(QStringLiteral("sections")).toList()) {
-                const QVariantMap section = s.toMap();
-                QJsonObject entry{{QStringLiteral("id"), section.value(QStringLiteral("id")).toString()},
-                                  {QStringLiteral("type"), section.value(QStringLiteral("type")).toString()}};
-                if (!section.value(QStringLiteral("title")).toString().isEmpty())
-                    entry.insert(QStringLiteral("title"), section.value(QStringLiteral("title")).toString());
-                const QString source = section.value(QStringLiteral("source")).toMap().value(QStringLiteral("id")).toString();
-                if (!source.isEmpty())
-                    entry.insert(QStringLiteral("source"), source);
+            for (const MarketSection &section : page.sections) {
+                QJsonObject entry{{QStringLiteral("id"), section.id}, {QStringLiteral("type"), section.type}};
+                if (!section.title.isEmpty())
+                    entry.insert(QStringLiteral("title"), section.title);
+                if (!section.source.id.isEmpty())
+                    entry.insert(QStringLiteral("source"), section.source.id);
                 sections.append(entry);
             }
-            pages.append(QJsonObject{{QStringLiteral("id"), page.value(QStringLiteral("id")).toString()},
-                                     {QStringLiteral("title"), page.value(QStringLiteral("title")).toString()},
+            pages.append(QJsonObject{{QStringLiteral("id"), page.id},
+                                     {QStringLiteral("title"), page.title},
                                      {QStringLiteral("sections"), sections}});
         }
         out.insert(QStringLiteral("pages"), pages);
@@ -536,7 +514,7 @@ QJsonObject marketSearch(const McpMarketContext &ctx, const QJsonObject &input)
     QString source = stringArg(args, "source");
     if (source.isEmpty() && !stringArg(args, "type").isEmpty()) {
         source = QStringLiteral("stock.") + stringArg(args, "type");
-        if (ctx.manifest->source(source).isEmpty())
+        if (ctx.manifest->source(source).id.isEmpty())
             return err("bad_args", QStringLiteral("type %1 is not a stock source — use source from market_status")
                                        .arg(stringArg(args, "type")));
     }
@@ -544,7 +522,7 @@ QJsonObject marketSearch(const McpMarketContext &ctx, const QJsonObject &input)
         source = lastSource();
     if (source.isEmpty())
         return err("bad_args", QStringLiteral("source or section required — see market_status"));
-    if (ctx.manifest->source(source).isEmpty())
+    if (ctx.manifest->source(source).id.isEmpty())
         return err("not_found", QStringLiteral("Unknown source %1 — see market_status").arg(source));
 
     MarketSourceBrowser *list = browserFor(source);
@@ -560,7 +538,11 @@ QJsonObject marketSearch(const McpMarketContext &ctx, const QJsonObject &input)
         list->setSort(stringArg(args, "sort"));
         list->setPeriod(stringArg(args, "period"));
         list->setProvider(stringArg(args, "provider"));
-        list->setFilters(args.value(QStringLiteral("filters")).toObject().toVariantMap());
+        QList<drift::KeyValueEntry> filters;
+        const QJsonObject given = args.value(QStringLiteral("filters")).toObject();
+        for (auto it = given.begin(); it != given.end(); ++it)
+            filters.append({it.key(), it.value().toVariant()});
+        list->setFilters(filters);
         list->setLimit(qBound(1, args.value(QStringLiteral("limit")).toInt(24), 50));
         const QString cursor = stringArg(args, "cursor");
         if (cursor.isEmpty())
@@ -576,11 +558,12 @@ QJsonObject marketSearch(const McpMarketContext &ctx, const QJsonObject &input)
         return problemError(list->errorCode(), list->error());
 
     lastSource() = source;
-    const QVariantList rows = list->items();
+    const QList<MarketItem> rows = list->items();
     QJsonArray items;
     for (int i = offset; i < rows.size(); ++i) {
-        QVariantMap row = rows.at(i).toMap();
-        row.insert(QStringLiteral("source"), source);
+        MarketItem row = rows.at(i);
+        row.source = source;
+        row.json.insert(QStringLiteral("source"), source);
         remember(row);
         items.append(compactItem(ctx, row));
     }
@@ -591,8 +574,8 @@ QJsonObject marketSearch(const McpMarketContext &ctx, const QJsonObject &input)
                           {QStringLiteral("has_more"), list->hasMore()}});
     if (list->hasMore())
         out.insert(QStringLiteral("next_cursor"), list->nextCursor());
-    if (!list->quota().isEmpty())
-        out.insert(QStringLiteral("quota"), QJsonObject::fromVariantMap(list->quota()));
+    if (!list->quotaJson().isEmpty())
+        out.insert(QStringLiteral("quota"), list->quotaJson());
     if (!list->warnings().isEmpty())
         out.insert(QStringLiteral("warnings"), QJsonArray::fromStringList(list->warnings()));
     return out;
@@ -607,8 +590,8 @@ QJsonObject marketItem(const McpMarketContext &ctx, const QJsonObject &args)
     if (source.isEmpty() || id.isEmpty())
         return err("bad_args", QStringLiteral("source and id required"));
     QJsonObject error;
-    const QVariantMap item = fetchItem(source, id, &error);
-    if (item.isEmpty())
+    const MarketItem item = fetchItem(source, id, &error);
+    if (item.id.isEmpty())
         return error;
     return ok({{QStringLiteral("item"), fullItem(ctx, item)}});
 }
@@ -628,8 +611,8 @@ QJsonObject marketResolve(const McpMarketContext &ctx, const QJsonObject &args)
     }
     if (!ctx.stock->resolveError().isEmpty())
         return problemError(ctx.stock->resolveErrorCode(), ctx.stock->resolveError());
-    QVariantMap item = ctx.stock->resolvedItem();
-    if (item.isEmpty())
+    const MarketItem item = ctx.stock->resolvedItem();
+    if (item.id.isEmpty())
         return err("not_found", QStringLiteral("Nothing could be resolved from that link"));
     remember(item);
     return ok({{QStringLiteral("item"), fullItem(ctx, item)}});
@@ -648,10 +631,10 @@ QJsonObject marketPreview(const McpMarketContext &ctx, const QJsonObject &args)
         return err("bad_args", QStringLiteral("what must be thumb or preview"));
 
     QJsonObject error;
-    const QVariantMap item = lookupItem(source, id, &error);
-    if (item.isEmpty())
+    const MarketItem item = lookupItem(source, id, &error);
+    if (item.id.isEmpty())
         return error;
-    const QString url = item.value(QString::fromLatin1(what == QLatin1String("thumb") ? "thumbUrl" : "previewUrl")).toString();
+    const QString url = what == QLatin1String("thumb") ? item.thumbUrl : item.previewUrl;
     if (url.isEmpty())
         return err("not_found", QStringLiteral("Item %1 has no %2").arg(id, what));
 
@@ -664,8 +647,8 @@ QJsonObject marketPreview(const McpMarketContext &ctx, const QJsonObject &args)
                      {QStringLiteral("mime"), mime}};
 
     if (!mime.startsWith(QLatin1String("image/"))) {
-        if (item.value(QStringLiteral("durationMs")).toDouble() > 0)
-            meta.insert(QStringLiteral("dur"), item.value(QStringLiteral("durationMs")).toDouble() / 1000.0);
+        if (item.durationMs > 0)
+            meta.insert(QStringLiteral("dur"), item.durationMs / 1000.0);
         return ok(meta);
     }
     const QImage image(path);
@@ -715,11 +698,10 @@ QJsonObject marketInstall(const McpMarketContext &ctx, const QJsonObject &args)
         return err("bad_args", QStringLiteral("dir must be an absolute path"));
 
     QJsonObject error;
-    const QVariantMap item = lookupItem(source, id, &error);
-    if (item.isEmpty())
+    const MarketItem item = lookupItem(source, id, &error);
+    if (item.id.isEmpty())
         return error;
-    const QVariantMap extra = item.value(QStringLiteral("extra")).toMap();
-    if (extra.contains(QStringLiteral("downloadable")) && !extra.value(QStringLiteral("downloadable")).toBool())
+    if (!item.extra.downloadable)
         return err("bad_args", QStringLiteral("Item %1 is not downloadable").arg(id));
 
     DownloadCenter *center = ctx.downloads;
@@ -757,7 +739,7 @@ QJsonObject marketInstall(const McpMarketContext &ctx, const QJsonObject &args)
     }
     QVariantMap raw = info.result;
     if (raw.isEmpty())
-        raw = ctx.router->installResult(item, variant);
+        raw = gadgetToVariant(ctx.router->installResult(item, variant)).toMap();
     QJsonObject out = ok({{QStringLiteral("result"), installedResult(family, item, raw)}});
     if (!job.isEmpty())
         out.insert(QStringLiteral("job"), job);
@@ -826,7 +808,7 @@ QJsonObject marketOpen(const McpMarketContext &ctx, const QJsonObject &args)
         if (source.isEmpty() || itemId.isEmpty())
             return err("bad_args", QStringLiteral("item needs source and id"));
         page = QStringLiteral("item");
-    } else if (!page.isEmpty() && ctx.manifest->page(page).isEmpty()) {
+    } else if (!page.isEmpty() && ctx.manifest->page(page).id.isEmpty()) {
         return err("not_found", QStringLiteral("No page %1 — see market_status({layout:true})").arg(page));
     }
     ctx.manifest->requestOpen(page, tab, source, itemId);

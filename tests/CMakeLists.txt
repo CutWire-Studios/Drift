@@ -261,6 +261,8 @@ qt_add_executable(tst_marketplace
     ../src/app/online/market/MarketIdentity.cpp
     ../src/app/online/marketplace/MarketTransport.cpp
     ../src/app/online/marketplace/MarketplaceManifest.cpp
+    ../src/app/online/marketplace/MarketItem.cpp
+    ../src/app/qmldata/KeyValueEntry.h
     ../src/app/online/marketplace/MarketSourceBrowser.cpp
     ../src/app/online/marketplace/MarketInstall.cpp
     ../src/app/online/marketplace/StockInstaller.cpp
@@ -485,6 +487,8 @@ qt_add_executable(tst_mcp
     ../src/app/online/marketplace/MarketSourceBrowser.cpp
     ../src/app/online/marketplace/MarketplaceManifest.cpp
     ../src/app/online/marketplace/CommunityInstaller.cpp
+    ../src/app/online/marketplace/MarketItem.cpp
+    ../src/app/qmldata/KeyValueEntry.h
     ../src/app/online/marketplace/MarketInstallRouter.cpp
     ../src/app/online/assets/SfxLibrary.cpp
     ../src/app/online/downloads/DownloadCenter.cpp

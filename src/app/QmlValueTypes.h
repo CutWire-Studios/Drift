@@ -39,6 +39,9 @@
 #include "app/editor/WaveformChannelPeaks.h"
 #include "app/online/downloads/DownloadCenter.h"
 #include "app/online/addons/AddonManager.h"
+#include "app/online/marketplace/MarketItem.h"
+#include "app/online/marketplace/MarketplaceManifest.h"
+#include "app/online/marketplace/StockInstaller.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -1221,4 +1224,139 @@ struct AddonFileInfoQml
     QML_FOREIGN(AddonFileInfo)
     QML_VALUE_TYPE(addonFileInfo)
     QML_STRUCTURED_VALUE
+};
+
+struct MarketLicenseQml
+{
+    Q_GADGET
+    QML_FOREIGN(MarketLicense)
+    QML_VALUE_TYPE(marketLicense)
+    QML_STRUCTURED_VALUE
+};
+
+struct MarketVariantQml
+{
+    Q_GADGET
+    QML_FOREIGN(MarketVariant)
+    QML_VALUE_TYPE(marketVariant)
+    QML_STRUCTURED_VALUE
+};
+
+struct MarketItemExtraQml
+{
+    Q_GADGET
+    QML_FOREIGN(MarketItemExtra)
+    QML_VALUE_TYPE(marketItemExtra)
+    QML_STRUCTURED_VALUE
+};
+
+struct MarketItemQml
+{
+    Q_GADGET
+    QML_FOREIGN(MarketItem)
+    QML_VALUE_TYPE(marketItem)
+    QML_STRUCTURED_VALUE
+};
+
+struct MarketInstallResultQml
+{
+    Q_GADGET
+    QML_FOREIGN(MarketInstallResult)
+    QML_VALUE_TYPE(marketInstallResult)
+    QML_STRUCTURED_VALUE
+};
+
+struct MarketQuotaQml
+{
+    Q_GADGET
+    QML_FOREIGN(MarketQuota)
+    QML_VALUE_TYPE(marketQuota)
+    QML_STRUCTURED_VALUE
+};
+
+struct MarketFilterOptionQml
+{
+    Q_GADGET
+    QML_FOREIGN(MarketFilterOption)
+    QML_VALUE_TYPE(marketFilterOption)
+    QML_STRUCTURED_VALUE
+};
+
+struct MarketFilterQml
+{
+    Q_GADGET
+    QML_FOREIGN(MarketFilter)
+    QML_VALUE_TYPE(marketFilter)
+    QML_STRUCTURED_VALUE
+};
+
+struct MarketProviderQml
+{
+    Q_GADGET
+    QML_FOREIGN(MarketProvider)
+    QML_VALUE_TYPE(marketProvider)
+    QML_STRUCTURED_VALUE
+};
+
+struct MarketSubcategoryQml
+{
+    Q_GADGET
+    QML_FOREIGN(MarketSubcategory)
+    QML_VALUE_TYPE(marketSubcategory)
+    QML_STRUCTURED_VALUE
+};
+
+struct MarketCategoryQml
+{
+    Q_GADGET
+    QML_FOREIGN(MarketCategory)
+    QML_VALUE_TYPE(marketCategory)
+    QML_STRUCTURED_VALUE
+};
+
+struct MarketSourceQml
+{
+    Q_GADGET
+    QML_FOREIGN(MarketSource)
+    QML_VALUE_TYPE(marketSource)
+    QML_STRUCTURED_VALUE
+};
+
+struct MarketSourceBindingQml
+{
+    Q_GADGET
+    QML_FOREIGN(MarketSourceBinding)
+    QML_VALUE_TYPE(marketSourceBinding)
+    QML_STRUCTURED_VALUE
+};
+
+struct MarketActionQml
+{
+    Q_GADGET
+    QML_FOREIGN(MarketAction)
+    QML_VALUE_TYPE(marketAction)
+    QML_STRUCTURED_VALUE
+};
+
+struct MarketSectionQml
+{
+    Q_GADGET
+    QML_FOREIGN(MarketSection)
+    QML_VALUE_TYPE(marketSection)
+    QML_STRUCTURED_VALUE
+};
+
+struct MarketPageQml
+{
+    Q_GADGET
+    QML_FOREIGN(MarketPage)
+    QML_VALUE_TYPE(marketPage)
+    QML_STRUCTURED_VALUE
+};
+
+struct StockDownloadInfoQml
+{
+    Q_GADGET
+    QML_FOREIGN(StockDownloadInfo)
+    QML_VALUE_TYPE(stockDownloadInfo)
 };

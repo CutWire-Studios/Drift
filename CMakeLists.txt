@@ -1553,6 +1553,8 @@ target_sources(driftapp PRIVATE
     src/app/online/CloudProviders.cpp
     src/app/online/marketplace/MarketplaceManifest.h
     src/app/online/marketplace/MarketplaceManifest.cpp
+    src/app/online/marketplace/MarketItem.h
+    src/app/online/marketplace/MarketItem.cpp
     src/app/online/marketplace/MarketInstall.h
     src/app/online/marketplace/MarketInstall.cpp
     src/app/online/marketplace/StockInstaller.h

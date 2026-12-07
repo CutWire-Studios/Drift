@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/online/marketplace/MarketItem.h"
 #include "core/base/Expected.h"
 
 #include <QHash>
@@ -47,15 +48,16 @@ public:
     static QString jobId(const QString &source, const QString &itemId);
 
     // none | installing | installed | update | failed
-    Q_INVOKABLE QString state(const QVariantMap &item) const;
+    Q_INVOKABLE QString state(const MarketItem &item) const;
     Q_INVOKABLE QString installedVersion(const QString &itemId) const;
-    Q_INVOKABLE QVariantMap result(const QVariantMap &item) const;
-    Q_INVOKABLE void install(const QVariantMap &item);
+    // kind, itemId and the id it has in its catalog; empty when not installed this session.
+    Q_INVOKABLE MarketInstallResult result(const MarketItem &item) const;
+    Q_INVOKABLE void install(const MarketItem &item);
 
 signals:
     void revisionChanged();
     void stateChanged(const QString &source, const QString &itemId);
-    void installed(const QString &source, const QString &itemId, const QVariantMap &result);
+    void installed(const QString &source, const QString &itemId, const MarketInstallResult &result);
     void failed(const QString &source, const QString &itemId, const QString &code,
                 const QString &message);
 
@@ -76,7 +78,7 @@ private:
     QHash<QString, Handler> m_handlers;
     QHash<QString, std::shared_ptr<Install>> m_installs;
     QHash<QString, QString> m_states;
-    QHash<QString, QVariantMap> m_results;
-    QHash<QString, QVariantMap> m_items;
+    QHash<QString, MarketInstallResult> m_results;
+    QHash<QString, MarketItem> m_items;
     int m_revision = 0;
 };

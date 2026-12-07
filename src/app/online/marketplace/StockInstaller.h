@@ -4,10 +4,11 @@
 #include <QObject>
 #include <QPointer>
 #include <QUrl>
-#include <QVariantMap>
 
 #include <functional>
 #include <memory>
+
+#include "app/online/marketplace/MarketItem.h"
 
 class DownloadCenter;
 class QTimer;
@@ -19,6 +20,30 @@ class Call;
 class FileFetch;
 class MarketTransport;
 } // namespace drift::market
+
+// One stock download as the result tiles show it. Empty status: no such download.
+struct StockDownloadInfo
+{
+    Q_GADGET
+    Q_PROPERTY(QString status MEMBER status FINAL)
+    Q_PROPERTY(double progress MEMBER progress FINAL)
+    Q_PROPERTY(QString phase MEMBER phase FINAL)
+    Q_PROPERTY(QString errorCode MEMBER errorCode FINAL)
+    Q_PROPERTY(QString errorMessage MEMBER errorMessage FINAL)
+    Q_PROPERTY(QString filePath MEMBER filePath FINAL)
+    Q_PROPERTY(QString assetId MEMBER assetId FINAL)
+    Q_PROPERTY(QString destinationDir MEMBER destinationDir FINAL)
+public:
+    QString status;
+    double progress = 0;
+    QString phase;
+    QString errorCode;
+    QString errorMessage;
+    QString filePath;
+    QString assetId;
+    QString destinationDir;
+    bool operator==(const StockDownloadInfo &) const = default;
+};
 
 // Installs stock media (stock.<type> sources) through POST /marketplace/installs: the server
 // prepares the file as a job, this polls it, downloads the result, checks its sha256 and
@@ -33,7 +58,7 @@ class StockInstaller : public QObject
                    NOTIFY lastDownloadDirChanged FINAL)
     Q_PROPERTY(int maxConcurrentDownloads READ maxConcurrentDownloads CONSTANT FINAL)
     Q_PROPERTY(bool resolving READ resolving NOTIFY resolveChanged FINAL)
-    Q_PROPERTY(QVariantMap resolvedItem READ resolvedItem NOTIFY resolveChanged FINAL)
+    Q_PROPERTY(MarketItem resolvedItem READ resolvedItem NOTIFY resolveChanged FINAL)
     Q_PROPERTY(QString resolveError READ resolveError NOTIFY resolveChanged FINAL)
     Q_PROPERTY(QString resolveErrorCode READ resolveErrorCode NOTIFY resolveChanged FINAL)
     Q_PROPERTY(bool resolveErrorRetryable READ resolveErrorRetryable NOTIFY resolveChanged FINAL)
@@ -59,7 +84,7 @@ public:
     void setLastDownloadDir(const QUrl &dir);
     int maxConcurrentDownloads() const;
     bool resolving() const { return m_resolving; }
-    QVariantMap resolvedItem() const { return m_resolvedItem; }
+    MarketItem resolvedItem() const { return m_resolvedItem; }
     QString resolveError() const { return m_resolveError; }
     QString resolveErrorCode() const { return m_resolveErrorCode; }
     bool resolveErrorRetryable() const { return m_resolveErrorRetryable; }
@@ -74,7 +99,7 @@ public:
                               const QString &title = QString(),
                               const QString &mediaKind = QString());
     // By job id or bare item id, the latter for QML that only knows the item it is showing.
-    Q_INVOKABLE QVariantMap downloadInfo(const QString &id) const;
+    Q_INVOKABLE StockDownloadInfo downloadInfo(const QString &id) const;
     Q_INVOKABLE void cancelDownload(const QString &id);
     Q_INVOKABLE void retryDownload(const QString &id);
 
@@ -101,7 +126,7 @@ private:
               bool retryable);
     void publish(const Job &job);
     void pollResolve();
-    void setResolveState(bool resolving, const QVariantMap &item, const QString &error = {},
+    void setResolveState(bool resolving, const MarketItem &item, const QString &error = {},
                          const QString &code = {}, bool retryable = true);
 
     drift::market::MarketTransport *m_transport = nullptr;
@@ -114,7 +139,7 @@ private:
     QStringList m_order;
 
     bool m_resolving = false;
-    QVariantMap m_resolvedItem;
+    MarketItem m_resolvedItem;
     QString m_resolveError;
     QString m_resolveErrorCode;
     bool m_resolveErrorRetryable = true;

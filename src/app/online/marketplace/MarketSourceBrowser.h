@@ -1,13 +1,17 @@
 #pragma once
 
+#include <QJsonObject>
+#include <QList>
 #include <QObject>
 #include <QPointer>
 #include <QString>
 #include <QStringList>
 #include <QTimer>
-#include <QVariantList>
-#include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
+
+#include "app/online/marketplace/MarketItem.h"
+#include "app/online/marketplace/MarketplaceManifest.h"
+#include "app/qmldata/KeyValueEntry.h"
 
 namespace drift::market {
 class Call;
@@ -26,14 +30,14 @@ class MarketSourceBrowser : public QObject
     Q_PROPERTY(QString sort READ sort WRITE setSort NOTIFY sortChanged FINAL)
     Q_PROPERTY(QString period READ period WRITE setPeriod NOTIFY periodChanged FINAL)
     Q_PROPERTY(QString provider READ provider WRITE setProvider NOTIFY providerChanged FINAL)
-    Q_PROPERTY(QVariantMap filters READ filters WRITE setFilters NOTIFY filtersChanged FINAL)
+    Q_PROPERTY(QList<drift::KeyValueEntry> filters READ filters WRITE setFilters NOTIFY filtersChanged FINAL)
     Q_PROPERTY(int limit READ limit WRITE setLimit NOTIFY limitChanged FINAL)
-    Q_PROPERTY(QVariantList items READ items NOTIFY itemsChanged FINAL)
+    Q_PROPERTY(QList<MarketItem> items READ items NOTIFY itemsChanged FINAL)
     Q_PROPERTY(bool hasMore READ hasMore NOTIFY itemsChanged FINAL)
     Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged FINAL)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged FINAL)
     Q_PROPERTY(QString errorCode READ errorCode NOTIFY errorChanged FINAL)
-    Q_PROPERTY(QVariantMap quota READ quota NOTIFY itemsChanged FINAL)
+    Q_PROPERTY(MarketQuota quota READ quota NOTIFY itemsChanged FINAL)
     Q_PROPERTY(QStringList warnings READ warnings NOTIFY itemsChanged FINAL)
 
 public:
@@ -55,18 +59,21 @@ public:
     void setPeriod(const QString &value);
     QString provider() const { return m_provider; }
     void setProvider(const QString &value);
-    QVariantMap filters() const { return m_filters; }
-    void setFilters(const QVariantMap &value);
+    // Extra stock filters, sent as query keys in list order.
+    QList<drift::KeyValueEntry> filters() const { return m_filters; }
+    void setFilters(const QList<drift::KeyValueEntry> &value);
     int limit() const { return m_limit; }
     void setLimit(int value);
 
-    QVariantList items() const { return m_items; }
+    QList<MarketItem> items() const { return m_items; }
     bool hasMore() const { return !m_nextCursor.isEmpty(); }
     QString nextCursor() const { return m_nextCursor; }
     bool loading() const { return m_loading; }
     QString error() const { return m_error; }
     QString errorCode() const { return m_errorCode; }
-    QVariantMap quota() const { return m_quota; }
+    MarketQuota quota() const { return m_quota; }
+    // The page's quota object as the server sent it (empty when null), for MCP.
+    QJsonObject quotaJson() const { return m_quotaJson; }
     QStringList warnings() const { return m_warnings; }
 
     Q_INVOKABLE void reload();
@@ -105,11 +112,12 @@ private:
     QString m_sort;
     QString m_period;
     QString m_provider;
-    QVariantMap m_filters;
+    QList<drift::KeyValueEntry> m_filters;
     int m_limit = 24;
-    QVariantList m_items;
+    QList<MarketItem> m_items;
     QString m_nextCursor;
-    QVariantMap m_quota;
+    MarketQuota m_quota;
+    QJsonObject m_quotaJson;
     QStringList m_warnings;
     bool m_loading = false;
     QString m_error;

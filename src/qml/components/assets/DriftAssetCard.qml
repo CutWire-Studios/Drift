@@ -9,7 +9,7 @@ import Drift
 FocusScope {
     id: root
 
-    required property var asset
+    required property marketItem asset
     property real previewHeight: 80
     property bool compact: Theme.compact
     // Touch has no hover: the host plays cards that are on screen instead.
@@ -45,14 +45,14 @@ FocusScope {
 
     function metaText() {
         const bits = []
-        const styles = (asset.variants || []).length
+        const styles = asset.variants.length
         if (styles > 1)
             bits.push(qsTr("%n style(s)", "", styles))
         if (kind === "lottie") {
             const d = Number(asset.durationMs || 0) / 1000
             if (d > 0)
                 bits.push(qsTr("%1 s").arg(Math.round(d * 10) / 10))
-            const n = Object.keys((asset.extra || {}).slots || {}).length
+            const n = asset.extra.slotCount
             if (n > 0)
                 bits.push(qsTr("%n colour(s)", "", n))
         }

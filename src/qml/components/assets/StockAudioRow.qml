@@ -9,10 +9,10 @@ Rectangle {
     property var previewPlayer: null
     signal openRequested(var item)
 
-    required property var modelData
+    required property marketItem modelData
     readonly property bool isPlaying: previewPlayer.itemId === modelData.id
                                       && previewPlayer.playbackState === MediaPlayer.PlayingState
-    readonly property var job: {
+    readonly property stockDownloadInfo job: {
         void Downloads.revision
         return StockInstaller.downloadInfo(modelData.source + "/" + modelData.id)
     }

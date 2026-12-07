@@ -630,9 +630,9 @@ EditorWindow {
         target: StockInstaller
         function onDownloadImported(itemId, name) {
             const job = StockInstaller.downloadInfo(itemId)
-            const path = job && job.filePath ? String(job.filePath) : ""
+            const path = job.filePath
             // A download the user steered to their own folder is already somewhere they chose.
-            if (path === "" || (job.destinationDir && String(job.destinationDir).length > 0))
+            if (path === "" || job.destinationDir.length > 0)
                 return
             EditorState.saveToGallery(path, name)
         }

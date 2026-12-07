@@ -4,10 +4,10 @@ import Drift
 Item {
     id: root
 
-    required property var section
+    required property marketSection section
     required property var host
 
-    readonly property bool actionable: !!root.section.action && !!root.section.action.type
+    readonly property bool actionable: root.section.action.type !== ""
 
     implicitHeight: root.host.compact ? 140 : 180
 
@@ -21,7 +21,7 @@ Item {
 
         Image {
             anchors.fill: parent
-            source: root.section.image || ""
+            source: root.section.image
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
         }
@@ -43,7 +43,7 @@ Item {
 
                 Text {
                     width: parent.width
-                    text: root.section.title || ""
+                    text: root.section.title
                     color: Theme.c.marketplace.heroForeground
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeBase * 1.2
@@ -53,7 +53,7 @@ Item {
                 Text {
                     width: parent.width
                     visible: text.length > 0
-                    text: root.section.subtitle || ""
+                    text: root.section.subtitle
                     color: Theme.c.marketplace.heroForeground
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeSm

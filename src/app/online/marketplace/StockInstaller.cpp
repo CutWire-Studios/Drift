@@ -181,7 +181,7 @@ void StockInstaller::download(const QString &source, const QString &itemId, cons
     pump();
 }
 
-QVariantMap StockInstaller::downloadInfo(const QString &id) const
+StockDownloadInfo StockInstaller::downloadInfo(const QString &id) const
 {
     auto job = m_jobs.value(id);
     if (!job) {
@@ -192,16 +192,8 @@ QVariantMap StockInstaller::downloadInfo(const QString &id) const
     }
     if (!job)
         return {};
-    return {
-        {QStringLiteral("status"), job->status},
-        {QStringLiteral("progress"), job->progress},
-        {QStringLiteral("phase"), job->phase},
-        {QStringLiteral("errorCode"), job->errorCode},
-        {QStringLiteral("errorMessage"), job->error},
-        {QStringLiteral("filePath"), job->filePath},
-        {QStringLiteral("assetId"), job->assetId},
-        {QStringLiteral("destinationDir"), job->destinationDir},
-    };
+    return {job->status,  job->progress, job->phase,   job->errorCode,
+            job->error,   job->filePath, job->assetId, job->destinationDir};
 }
 
 void StockInstaller::pump()
@@ -425,7 +417,7 @@ void StockInstaller::retryDownload(const QString &id)
     pump();
 }
 
-void StockInstaller::setResolveState(bool resolving, const QVariantMap &item, const QString &error,
+void StockInstaller::setResolveState(bool resolving, const MarketItem &item, const QString &error,
                                      const QString &code, bool retryable)
 {
     m_resolving = resolving;
@@ -457,7 +449,7 @@ void StockInstaller::resolveUrl(const QString &url)
         const QString status = job.value(QStringLiteral("status")).toString();
         if (status == QLatin1String("ready")) {
             m_resolveJobId.clear();
-            setResolveState(false, job.value(QStringLiteral("item")).toObject().toVariantMap());
+            setResolveState(false, MarketItem::fromJson(job.value(QStringLiteral("item")).toObject()));
             return;
         }
         if (m_resolveJobId.isEmpty()) {
@@ -502,7 +494,7 @@ void StockInstaller::pollResolve()
         if (status == QLatin1String("ready")) {
             m_resolveTimer->stop();
             m_resolveJobId.clear();
-            setResolveState(false, job.value(QStringLiteral("item")).toObject().toVariantMap());
+            setResolveState(false, MarketItem::fromJson(job.value(QStringLiteral("item")).toObject()));
         } else if (status == QLatin1String("failed")) {
             m_resolveTimer->stop();
             m_resolveJobId.clear();

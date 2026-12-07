@@ -19,9 +19,9 @@ bool validKey(const QString &key)
     return re.match(key).hasMatch();
 }
 
-QString kindOf(const QVariantMap &item)
+QString kindOf(const MarketItem &item)
 {
-    const QString kind = item.value(QStringLiteral("extra")).toMap().value(QStringLiteral("kind")).toString();
+    const QString &kind = item.extra.kind;
     static const QRegularExpression re(QStringLiteral("^[a-z0-9][a-z0-9-]{0,31}$"));
     return re.match(kind).hasMatch() ? kind : QString();
 }
@@ -30,7 +30,7 @@ QString kindOf(const QVariantMap &item)
 
 struct DriftAssetStore::Install
 {
-    QVariantMap item;
+    MarketItem item;
     QString variantId;
     QString key;
     QString kind;
@@ -72,14 +72,11 @@ QString DriftAssetStore::jobId(const QString &key)
     return QStringLiteral("drift-asset:") + key;
 }
 
-QString DriftAssetStore::installKey(const QVariantMap &item, const QString &variantId) const
+QString DriftAssetStore::installKey(const MarketItem &item, const QString &variantId) const
 {
-    const QString id = item.value(QStringLiteral("id")).toString();
-    const QVariantList variants = item.value(QStringLiteral("variants")).toList();
-    if (variantId.isEmpty() || variants.isEmpty()
-        || variants.first().toMap().value(QStringLiteral("id")).toString() == variantId)
-        return id;
-    return id + QStringLiteral("--") + variantId;
+    if (variantId.isEmpty() || item.variants.isEmpty() || item.variants.first().id == variantId)
+        return item.id;
+    return item.id + QStringLiteral("--") + variantId;
 }
 
 QString DriftAssetStore::kindDir(const QString &key) const
@@ -102,7 +99,7 @@ QString DriftAssetStore::state(const QString &key) const
     return kindDir(key).isEmpty() ? QStringLiteral("none") : QStringLiteral("installed");
 }
 
-QString DriftAssetStore::itemState(const QVariantMap &item, const QString &variantId) const
+QString DriftAssetStore::itemState(const MarketItem &item, const QString &variantId) const
 {
     return state(installKey(item, variantId));
 }
@@ -153,9 +150,9 @@ void DriftAssetStore::publishStatus(const std::shared_ptr<Install> &install, con
     m_center->upsert(job);
 }
 
-void DriftAssetStore::install(const QVariantMap &item, const QString &variantId)
+void DriftAssetStore::install(const MarketItem &item, const QString &variantId)
 {
-    const QString id = item.value(QStringLiteral("id")).toString();
+    const QString id = item.id;
     const QString key = installKey(item, variantId);
     const QString kind = kindOf(item);
     if (!validKey(id) || !validKey(key) || kind.isEmpty() || m_installs.contains(key))
@@ -174,7 +171,7 @@ void DriftAssetStore::install(const QVariantMap &item, const QString &variantId)
     install->variantId = variantId;
     install->key = key;
     install->kind = kind;
-    install->title = item.value(QStringLiteral("title")).toString();
+    install->title = item.title;
     install->finalDir = installRoot() + QLatin1Char('/') + kind + QLatin1Char('/') + key;
     install->partialDir = install->finalDir + QStringLiteral(".partial");
     m_installs.insert(key, install);
@@ -186,7 +183,7 @@ void DriftAssetStore::begin(const std::shared_ptr<Install> &install)
 {
     publishStatus(install, QStringLiteral("queued"), tr("Starting…"), 0);
     Call *call = requestInstall(m_transport, QStringLiteral("drift-assets"),
-                                install->item.value(QStringLiteral("id")).toString(), install->variantId);
+                                install->item.id, install->variantId);
     install->call = call;
     connect(call, &Call::finished, this, [this, install](const Response &response) {
         if (install->cancelled)
