@@ -224,7 +224,7 @@ def qmllint_exe() -> str | None:
     return None
 
 
-def run_qml(files: list[Path], build: Path, everything: bool):
+def run_qml(files: list[Path], build: Path, everything: bool, n: int):
     rsp = build / ".rcc" / "qmllint" / "drift.rsp"
     if not rsp.is_file():
         die(f"error: {rsp} not found. Configure the build directory ({build.name}) first; "
@@ -238,16 +238,25 @@ def run_qml(files: list[Path], build: Path, everything: bool):
         sorted(f for f in files if f.suffix == ".qml")
     if not targets:
         return [], 0
-    out = subprocess.run([exe, *args, "--json", "-", *map(str, targets)], capture_output=True, text=True, cwd=ROOT)
-    try:
-        report = json.loads(out.stdout)
-    except json.JSONDecodeError:
-        die(f"error: qmllint gave no JSON (exit {out.returncode}):\n{out.stdout}{out.stderr}")
+    # One qmllint process per file: linting a module component in the same run as a file that uses
+    # it makes qmllint lose that component's base type (Main.qml linted with LazyLoader.qml sees
+    # LazyLoader without Loader's sourceComponent), which reports hundreds of false errors.
+    def lint_one(target: Path):
+        out = subprocess.run([exe, *args, "--json", "-", str(target)], capture_output=True, text=True, cwd=ROOT)
+        try:
+            return json.loads(out.stdout)["files"]
+        except json.JSONDecodeError:
+            die(f"error: qmllint gave no JSON for {target} (exit {out.returncode}):\n{out.stdout}{out.stderr}")
+
     found = []
-    for entry in report["files"]:
-        for w in entry["warnings"]:
-            found.append((Path(entry["filename"]).resolve(), w.get("line", 0), w.get("id") or "qmllint",
-                          w["message"], w["type"] in ("critical", "error", "fatal")))
+    with ThreadPoolExecutor(max_workers=n) as pool:
+        for i, entries in enumerate(pool.map(lint_one, targets), 1):
+            print(f"\rqmllint: {i}/{len(targets)}", end="", file=sys.stderr, flush=True)
+            for entry in entries:
+                for w in entry["warnings"]:
+                    found.append((Path(entry["filename"]).resolve(), w.get("line", 0), w.get("id") or "qmllint",
+                                  w["message"], w["type"] in ("critical", "error", "fatal")))
+    print(file=sys.stderr)
     return found, len(targets)
 
 
@@ -302,7 +311,7 @@ def main() -> int:
                                      "clazy", True, n, set(error_checks))
 
     if "qml" in tools:
-        qml_found, count = run_qml(files, build, args.all)
+        qml_found, count = run_qml(files, build, args.all, n)
         findings += qml_found
         scanned += count
 
