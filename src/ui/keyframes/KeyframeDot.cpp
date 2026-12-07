@@ -1,5 +1,7 @@
 #include "ui/keyframes/KeyframeDot.h"
 
+#include "ui/theme/ThemeComponentGroups1.h"
+
 #include <QEasingCurve>
 #include <QPainter>
 
@@ -7,35 +9,22 @@
 
 namespace KeyframeDot {
 
-namespace {
-
-QColor colorOf(const QVariantMap &map, const char *key)
-{
-    return map.value(QLatin1String(key)).value<QColor>();
-}
-
-qreal numberOf(const QVariantMap &map, const char *key, qreal fallback)
-{
-    const QVariant v = map.value(QLatin1String(key));
-    return v.isValid() ? v.toReal() : fallback;
-}
-
-} // namespace
-
-Style Style::fromMap(const QVariantMap &map)
+Style Style::fromTheme(const ThemeGroupKeyframesKeyDot *tokens)
 {
     Style s;
-    s.size = numberOf(map, "size", s.size);
-    s.radius = numberOf(map, "radius", s.radius);
-    s.borderWidth = numberOf(map, "borderWidth", s.borderWidth);
-    s.borderWidthSelected = numberOf(map, "borderWidthSelected", s.borderWidthSelected);
-    s.scaleHover = numberOf(map, "scaleHover", s.scaleHover);
-    s.scaleSelected = numberOf(map, "scaleSelected", s.scaleSelected);
-    s.opacityDisabled = numberOf(map, "opacityDisabled", s.opacityDisabled);
-    s.border = colorOf(map, "border");
-    s.borderSelected = colorOf(map, "borderSelected");
-    s.borderCollision = colorOf(map, "borderCollision");
-    s.summary = colorOf(map, "summary");
+    if (!tokens)
+        return s;
+    s.size = tokens->size();
+    s.radius = tokens->radius();
+    s.borderWidth = tokens->borderWidth();
+    s.borderWidthSelected = tokens->borderWidthSelected();
+    s.scaleHover = tokens->scaleHover();
+    s.scaleSelected = tokens->scaleSelected();
+    s.opacityDisabled = tokens->opacityDisabled();
+    s.border = tokens->border();
+    s.borderSelected = tokens->borderSelected();
+    s.borderCollision = tokens->borderCollision();
+    s.summary = tokens->summary();
     return s;
 }
 

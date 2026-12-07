@@ -87,6 +87,30 @@ void KeyframeLanesItem::setController(QObject *controller)
     emit controllerSourceChanged();
 }
 
+void KeyframeLanesItem::setLaneStyle(ThemeGroupKeyframesLane *style)
+{
+    if (m_laneStyle == style)
+        return;
+    if (m_laneStyle)
+        m_laneStyle->disconnect(this);
+    m_laneStyle = style;
+    if (m_laneStyle)
+        connect(m_laneStyle, &ThemeGroupKeyframesLane::changed, this, [this] { update(); });
+    emit styleChanged();
+}
+
+void KeyframeLanesItem::setDotStyle(ThemeGroupKeyframesKeyDot *style)
+{
+    if (m_dotStyle == style)
+        return;
+    if (m_dotStyle)
+        m_dotStyle->disconnect(this);
+    m_dotStyle = style;
+    if (m_dotStyle)
+        connect(m_dotStyle, &ThemeGroupKeyframesKeyDot::changed, this, [this] { update(); });
+    emit styleChanged();
+}
+
 void KeyframeLanesItem::geometryChange(const QRectF &newGeometry, const QRectF &oldGeometry)
 {
     QQuickPaintedItem::geometryChange(newGeometry, oldGeometry);
@@ -117,29 +141,24 @@ void KeyframeLanesItem::reloadLanes()
     }
 }
 
-QColor KeyframeLanesItem::laneColor(const char *key) const
-{
-    return m_laneStyle.value(QLatin1String(key)).value<QColor>();
-}
-
 void KeyframeLanesItem::paint(QPainter *painter)
 {
     const double w = width();
     const double h = height();
-    if (w < 1 || h < 1 || m_rowHeight <= 0)
+    if (w < 1 || h < 1 || m_rowHeight <= 0 || !m_laneStyle)
         return;
     painter->setRenderHint(QPainter::Antialiasing);
 
-    const KeyframeDot::Style dotStyle = KeyframeDot::Style::fromMap(m_dotStyleMap);
+    const KeyframeDot::Style dotStyle = KeyframeDot::Style::fromTheme(m_dotStyle);
     m_tween.setDuration(m_animationDuration);
-    const QColor groupBackground = laneColor("groupBackground");
-    QColor alt = laneColor("backgroundAlt");
-    alt.setAlphaF(m_laneStyle.value(QStringLiteral("opacityAlt")).toDouble());
-    QColor hover = laneColor("backgroundHover");
-    hover.setAlphaF(m_laneStyle.value(QStringLiteral("opacityHover")).toDouble());
-    QColor span = laneColor("clipSpan");
-    span.setAlphaF(m_laneStyle.value(QStringLiteral("opacityClipSpan")).toDouble());
-    const QColor border = laneColor("border");
+    const QColor groupBackground = m_laneStyle->groupBackground();
+    QColor alt = m_laneStyle->backgroundAlt();
+    alt.setAlphaF(m_laneStyle->opacityAlt());
+    QColor hover = m_laneStyle->backgroundHover();
+    hover.setAlphaF(m_laneStyle->opacityHover());
+    QColor span = m_laneStyle->clipSpan();
+    span.setAlphaF(m_laneStyle->opacityClipSpan());
+    const QColor border = m_laneStyle->border();
 
     const double spanX0 = m_timeView ? m_timeView->xFor(m_timeView->clipStart()) : 0;
     const double spanX1 = m_timeView ? m_timeView->xFor(m_timeView->clipStart() + m_timeView->clipDuration()) : 0;

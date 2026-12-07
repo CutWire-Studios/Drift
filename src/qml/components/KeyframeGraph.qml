@@ -507,8 +507,8 @@ Item {
                         hoverId: interaction.hoverId
                         keyOpacityContext: Theme.c.keyframeGraphKeyDot.opacityUnfocused
                         animationDuration: Theme.durationFast
-                        dotStyle: Theme.plainMap(Theme.c.keyframesKeyDot)
-                        handleStyle: Theme.plainMap(Theme.c.keyframeGraphTangentHandle)
+                        dotStyle: Theme.c.keyframesKeyDot
+                        handleStyle: Theme.c.keyframeGraphTangentHandle
                     }
 
                     // Everything the pointer does on keys, handles and the curve goes through the

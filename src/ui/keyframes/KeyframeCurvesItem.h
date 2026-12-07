@@ -4,11 +4,11 @@
 #include "app/editor/sessions/KeyframeCurvesModel.h"
 #include "app/editor/sessions/KeyframeSelection.h"
 #include "ui/keyframes/KeyframeDot.h"
+#include "ui/theme/ThemeComponentGroups1.h"
+#include "ui/theme/ThemeComponentGroups5.h"
 
 #include <QPointer>
 #include <QQuickPaintedItem>
-#include <QVariantList>
-#include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
 class KeyframeController;
@@ -39,9 +39,9 @@ class KeyframeCurvesItem : public QQuickPaintedItem
     Q_PROPERTY(QString hoverId MEMBER m_hoverId NOTIFY keysChanged FINAL)
     Q_PROPERTY(qreal keyOpacityContext MEMBER m_keyOpacityContext NOTIFY keysChanged FINAL)
     Q_PROPERTY(int animationDuration MEMBER m_animationDuration NOTIFY keysChanged FINAL)
-    Q_PROPERTY(QVariantMap dotStyle MEMBER m_dotStyleMap NOTIFY keysChanged FINAL)
-    // keyframeGraphTangentHandle tokens, for the handles a model with showHandles draws.
-    Q_PROPERTY(QVariantMap handleStyle MEMBER m_handleStyleMap NOTIFY keysChanged FINAL)
+    Q_PROPERTY(ThemeGroupKeyframesKeyDot *dotStyle READ dotStyle WRITE setDotStyle NOTIFY keysChanged FINAL)
+    // The handles a model with showHandles draws.
+    Q_PROPERTY(ThemeGroupKeyframeGraphTangentHandle *handleStyle READ handleStyle WRITE setHandleStyle NOTIFY keysChanged FINAL)
 
 public:
     explicit KeyframeCurvesItem(QQuickItem *parent = nullptr);
@@ -52,6 +52,10 @@ public:
     void setSelection(KeyframeSelection *selection);
     QObject *controller() const;
     void setController(QObject *controller);
+    ThemeGroupKeyframesKeyDot *dotStyle() const { return m_dotStyle; }
+    void setDotStyle(ThemeGroupKeyframesKeyDot *style);
+    ThemeGroupKeyframeGraphTangentHandle *handleStyle() const { return m_handleStyle; }
+    void setHandleStyle(ThemeGroupKeyframeGraphTangentHandle *style);
 
     void paint(QPainter *painter) override;
 
@@ -90,8 +94,8 @@ private:
     QString m_hoverId;
     qreal m_keyOpacityContext = 0.55;
     int m_animationDuration = 150;
-    QVariantMap m_dotStyleMap;
-    QVariantMap m_handleStyleMap;
+    QPointer<ThemeGroupKeyframesKeyDot> m_dotStyle;
+    QPointer<ThemeGroupKeyframeGraphTangentHandle> m_handleStyle;
     KeyframeDot::Tween m_tween;
     bool m_repaintScheduled = false;
 };
