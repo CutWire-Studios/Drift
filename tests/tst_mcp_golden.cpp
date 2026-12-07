@@ -850,7 +850,7 @@ void McpGoldenTest::textScriptStatus()
     expectGolden(QStringLiteral("set_text_script_ok"),
                  d.applyOne(QStringLiteral("set_text_script"), {{QStringLiteral("clip"), id}, {QStringLiteral("script"), QStringLiteral("return \"a\" + \"b\"")}}));
     // The inspect row carries the script only on a text clip that has one.
-    expectGolden(QStringLiteral("clip_detail_text_script_verbose"), verboseRow(d, id));
+    expectGolden(QStringLiteral("clip_detail_text_script_verbose"), scrubbed(verboseRow(d, id)));
     expectGolden(QStringLiteral("set_text_script_error"),
                  d.applyOne(QStringLiteral("set_text_script"), {{QStringLiteral("clip"), id}, {QStringLiteral("script"), QStringLiteral("return nope.x")}}));
 }
@@ -903,8 +903,8 @@ void McpGoldenTest::inspectVector()
 void McpGoldenTest::inspectModel3d()
 {
     expectGolden(QStringLiteral("inspect_model3d_glb"),
-                 m_fixture->dispatcher.applyOne(QStringLiteral("inspect_model3d"),
-                                                {{QStringLiteral("path"), kTestData + QStringLiteral("/cube.glb")}}));
+                 scrubbed(m_fixture->dispatcher.applyOne(QStringLiteral("inspect_model3d"),
+                                                         {{QStringLiteral("path"), kTestData + QStringLiteral("/cube.glb")}})));
 }
 
 // A clip's shapeStyle as the clip row carries it: a built-in shape with a keyed knob and a path
@@ -1104,7 +1104,7 @@ void McpGoldenTest::mediaBin()
 {
     drift::mcp::McpDispatcher &d = m_fixture->dispatcher;
     expectGolden(QStringLiteral("list_folders"), d.applyOne(QStringLiteral("list_folders"), {}));
-    expectGolden(QStringLiteral("list_assets"), d.applyOne(QStringLiteral("list_assets"), {}));
+    expectGolden(QStringLiteral("list_assets"), scrubbed(d.applyOne(QStringLiteral("list_assets"), {})));
     expectGolden(QStringLiteral("list_missing_media"), d.applyOne(QStringLiteral("list_missing_media"), {}));
     expectGolden(QStringLiteral("validate_project"), d.applyOne(QStringLiteral("validate_project"), {}));
     expectGolden(QStringLiteral("validate_project_limit1"),
@@ -1408,6 +1408,8 @@ int main(int argc, char **argv)
     QTemporaryDir home;
     for (const char *var : {"XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME"})
         qputenv(var, QDir(home.path()).filePath(QString::fromLatin1(var)).toUtf8());
+    // QStandardPaths test mode ignores XDG and keeps its stores under $HOME/.qttest.
+    qputenv("HOME", home.path().toUtf8());
     // Extra package roots a developer may have set: only the packages staged with the test count.
     for (const char *var : {"DRIFT_EFFECTS_DIR", "DRIFT_AUDIO_EFFECTS_DIR", "DRIFT_TRANSITIONS_DIR", "DRIFT_ANIMATIONS_DIR",
                             "DRIFT_PROCEDURALS_DIR", "DRIFT_STICKERS_DIR", "DRIFT_TEMPLATES_DIR", "DRIFT_FONTS_DIR",
