@@ -193,7 +193,8 @@ StockDownloadInfo StockInstaller::downloadInfo(const QString &id) const
     if (!job)
         return {};
     return {job->status,  job->progress, job->phase,   job->errorCode,
-            job->error,   job->filePath, job->assetId, job->destinationDir};
+            job->error,   job->filePath, job->assetId, job->destinationDir,
+            job->retryable};
 }
 
 void StockInstaller::pump()

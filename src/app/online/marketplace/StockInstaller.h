@@ -33,6 +33,7 @@ struct StockDownloadInfo
     Q_PROPERTY(QString filePath MEMBER filePath FINAL)
     Q_PROPERTY(QString assetId MEMBER assetId FINAL)
     Q_PROPERTY(QString destinationDir MEMBER destinationDir FINAL)
+    Q_PROPERTY(bool retryable MEMBER retryable FINAL)
 public:
     QString status;
     double progress = 0;
@@ -42,6 +43,7 @@ public:
     QString filePath;
     QString assetId;
     QString destinationDir;
+    bool retryable = false;
     bool operator==(const StockDownloadInfo &) const = default;
 };
 
