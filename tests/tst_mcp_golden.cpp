@@ -345,6 +345,7 @@ private slots:
     void keyframes();
     void easingPresets();
     void speedCurve();
+    void fadeCurve();
 
 private:
     void expectGolden(const QString &name, const QJsonValue &value);
@@ -523,6 +524,12 @@ void McpGoldenTest::speedCurve()
 {
     expectGolden(QStringLiteral("list_speed_curve"),
                  m_fixture->dispatcher.applyOne(QStringLiteral("list_speed_curve"), {{QStringLiteral("clip"), QStringLiteral("clip-video")}}));
+}
+
+void McpGoldenTest::fadeCurve()
+{
+    expectGolden(QStringLiteral("list_fade_curve"),
+                 m_fixture->dispatcher.applyOne(QStringLiteral("list_fade_curve"), {{QStringLiteral("clip"), QStringLiteral("clip-video")}}));
 }
 
 int main(int argc, char **argv)
