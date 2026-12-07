@@ -223,7 +223,7 @@ public:
     // C++ only: a group's rows, and a lane's keys per track.
     QList<KeyframeRow> children;
     QList<KeyframeTrackKeys> trackKeys;
-    bool operator==(const KeyframeRow &) const = default;
+    bool operator==(const KeyframeRow &) const;
 
     bool isGroup() const { return type == QLatin1String("group"); }
     QString rowKey() const
@@ -231,6 +231,11 @@ public:
         return isGroup() ? QStringLiteral("g:") + group : QStringLiteral("p:") + group + QLatin1Char(':') + prop;
     }
 };
+
+// Defaulted out of line: `children` is a QList<KeyframeRow>, and comparing that needs KeyframeRow
+// to be complete, which it is not while the class body is still open. Q_GADGET registers the
+// metatype, which instantiates the comparison, so an in-class default fails to compile.
+inline bool KeyframeRow::operator==(const KeyframeRow &) const = default;
 
 // One curve of the Keyframes curve view: a keyed track with its colour and the value range its axis
 // is drawn in (`valueMin`..`valueMax`; `ownMin`..`ownMax` is its own fitted range). A series QML
