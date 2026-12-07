@@ -8,7 +8,8 @@
 #include <QtCore/qobjectdefs.h>
 
 // The timeline-level views AppController hands QML and MCP: tracks, transitions and the
-// transition catalog, nested lanes, row metrics and meter levels. Each mirrors the map its producer used to build; where that map left a key out, the
+// transition catalog, nested lanes, row metrics, meter levels, open timelines, multicam and the
+// beat analysis. Each mirrors the map its producer used to build; where that map left a key out, the
 // MCP serializer next to the producer (transitionViewToVariant) leaves it out too.
 
 // Whether each side of a cut has media past it; without it, that side dips instead of
@@ -253,4 +254,90 @@ public:
     double left = 0.0;
     double right = 0.0;
     bool operator==(const AudioLevels &) const = default;
+};
+
+// A timeline (composite sequence) by id and the name of the bin asset that holds it.
+struct SequenceRef
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString name MEMBER name FINAL)
+public:
+    QString id;
+    QString name;
+    bool operator==(const SequenceRef &) const = default;
+};
+
+// One camera angle of a multicam session; hasClip says whether it has picture at the playhead.
+struct MulticamAngleView
+{
+    Q_GADGET
+    Q_PROPERTY(int trackIndex MEMBER trackIndex FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+    Q_PROPERTY(QString clipName MEMBER clipName FINAL)
+    Q_PROPERTY(bool hasClip MEMBER hasClip FINAL)
+    Q_PROPERTY(bool active MEMBER active FINAL)
+public:
+    int trackIndex = -1;
+    QString label;
+    QString clipName;
+    bool hasClip = false;
+    bool active = false;
+    bool operator==(const MulticamAngleView &) const = default;
+};
+
+// One stretch of the multicam program cut, in timeline seconds.
+struct MulticamProgramClip
+{
+    Q_GADGET
+    Q_PROPERTY(double start MEMBER start FINAL)
+    Q_PROPERTY(double duration MEMBER duration FINAL)
+    Q_PROPERTY(QString name MEMBER name FINAL)
+    Q_PROPERTY(int angle MEMBER angle FINAL)
+public:
+    double start = 0.0;
+    double duration = 0.0;
+    QString name;
+    int angle = -1;
+    bool operator==(const MulticamProgramClip &) const = default;
+};
+
+// A detected onset, in timeline seconds; nearBeat when it falls within 60 ms of a beat.
+struct BeatOnsetView
+{
+    Q_GADGET
+    Q_PROPERTY(double seconds MEMBER seconds FINAL)
+    Q_PROPERTY(double strength MEMBER strength FINAL)
+    Q_PROPERTY(bool nearBeat MEMBER nearBeat FINAL)
+public:
+    double seconds = 0.0;
+    double strength = 0.0;
+    bool nearBeat = false;
+    bool operator==(const BeatOnsetView &) const = default;
+};
+
+// The beat analysis of a timeline range. Empty (rangeDuration 0) until one has finished: an
+// analysis always covers a positive range.
+struct BeatAnalysisView
+{
+    Q_GADGET
+    Q_PROPERTY(double rangeStart MEMBER rangeStart FINAL)
+    Q_PROPERTY(double rangeDuration MEMBER rangeDuration FINAL)
+    Q_PROPERTY(double bpm MEMBER bpm FINAL)
+    Q_PROPERTY(double confidence MEMBER confidence FINAL)
+    Q_PROPERTY(int beatsPerBar MEMBER beatsPerBar FINAL)
+    Q_PROPERTY(int firstDownbeat MEMBER firstDownbeat FINAL)
+    Q_PROPERTY(QList<double> beats MEMBER beats FINAL)
+    Q_PROPERTY(QList<BeatOnsetView> onsets MEMBER onsets FINAL)
+public:
+    double rangeStart = 0.0;
+    double rangeDuration = 0.0;
+    double bpm = 0.0;
+    double confidence = 0.0;
+    int beatsPerBar = 4;
+    int firstDownbeat = 0;
+    QList<double> beats;
+    QList<BeatOnsetView> onsets;
+    bool isEmpty() const { return rangeDuration <= 0.0; }
+    bool operator==(const BeatAnalysisView &) const = default;
 };

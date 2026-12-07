@@ -2610,7 +2610,7 @@ void EditorStateTest::bookmarkNavigationAndToggle()
     QCOMPARE(state.playheadSeconds(), 5.0);
 
     state.updateBookmark(1, 3.0, QStringLiteral("Bridge"));
-    QCOMPARE(state.bookmarks().at(1).toMap().value(QStringLiteral("label")).toString(),
+    QCOMPARE(state.bookmarks().at(1).label,
              QStringLiteral("Bridge"));
 
     // Toggle at an existing mark removes it; toggle elsewhere adds one.
@@ -2627,10 +2627,10 @@ void EditorStateTest::bookmarkNavigationAndToggle()
     state.setPlayheadSeconds(4.1);
     state.toggleBookmarkAtPlayhead();
     QCOMPARE(state.bookmarks().size(), 4);
-    QCOMPARE(state.bookmarks().at(2).toMap().value(QStringLiteral("seconds")).toDouble(), 4.0);
+    QCOMPARE(state.bookmarks().at(2).seconds(), 4.0);
     // Timeline storage uses integer microseconds, which can truncate a sub-microsecond
     // fraction when converting a decimal playhead position.
-    QVERIFY(qAbs(state.bookmarks().at(3).toMap().value(QStringLiteral("seconds")).toDouble()
+    QVERIFY(qAbs(state.bookmarks().at(3).seconds()
                  - 4.1) < 0.000002);
 
     // Toggling an existing mark still removes that exact frame's bookmark.
@@ -12183,10 +12183,10 @@ void EditorStateTest::multicamSessionDoesNotMutateTheProject()
     QCOMPARE(state.project()->tracks().at(1).clips.size(), 1);
     QCOMPARE(state.project()->tracks().at(2).clips.size(), 1);
 
-    const QVariantList lane = state.multicamProgramClips();
+    const QList<MulticamProgramClip> lane = state.multicamProgramClips();
     QCOMPARE(lane.size(), 2);
-    QCOMPARE(lane.at(0).toMap().value(QStringLiteral("angle")).toInt(), 0);
-    QCOMPARE(lane.at(1).toMap().value(QStringLiteral("angle")).toInt(), 1);
+    QCOMPARE(lane.at(0).angle, 0);
+    QCOMPARE(lane.at(1).angle, 1);
 }
 
 void EditorStateTest::multicamRecutSplitsAnInterval()
@@ -12200,18 +12200,18 @@ void EditorStateTest::multicamRecutSplitsAnInterval()
     state.setPlayheadSeconds(4.0);
     state.switchMulticamAngle(1);
 
-    const QVariantList lane = state.multicamProgramClips();
+    const QList<MulticamProgramClip> lane = state.multicamProgramClips();
     QCOMPARE(lane.size(), 2);
-    QCOMPARE(lane.at(0).toMap().value(QStringLiteral("angle")).toInt(), 0);
-    QCOMPARE(lane.at(1).toMap().value(QStringLiteral("angle")).toInt(), 1);
+    QCOMPARE(lane.at(0).angle, 0);
+    QCOMPARE(lane.at(1).angle, 1);
 
     state.setPlayheadSeconds(2.0);
     state.switchMulticamAngle(2);
-    const QVariantList recut = state.multicamProgramClips();
+    const QList<MulticamProgramClip> recut = state.multicamProgramClips();
     QCOMPARE(recut.size(), 3);
-    QCOMPARE(recut.at(0).toMap().value(QStringLiteral("angle")).toInt(), 0);
-    QCOMPARE(recut.at(1).toMap().value(QStringLiteral("angle")).toInt(), 2);
-    QCOMPARE(recut.at(2).toMap().value(QStringLiteral("angle")).toInt(), 1);
+    QCOMPARE(recut.at(0).angle, 0);
+    QCOMPARE(recut.at(1).angle, 2);
+    QCOMPARE(recut.at(2).angle, 1);
 }
 
 void EditorStateTest::multicamCancelIsIdentity()

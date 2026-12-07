@@ -683,19 +683,9 @@ void AppController::insertTrack(const QString &type, int index)
     finishEdit(tr("Track added"));
 }
 
-QVariantList AppController::bookmarks() const
+QList<drift::Bookmark> AppController::bookmarks() const
 {
-    QVariantList result;
-    for (const drift::Bookmark &bookmark : m_project.bookmarks()) {
-        result.append(QVariantMap{
-            {QStringLiteral("seconds"), drift::usToSeconds(bookmark.timeUs)},
-            {QStringLiteral("label"), bookmark.label},
-            // Empty when unset: the marker falls back to the theme colour rather than carrying
-            // a resolved one, so a theme change recolours every uncoloured flag with it.
-            {QStringLiteral("color"), bookmark.color.isValid() ? bookmark.color.name() : QString()},
-        });
-    }
-    return result;
+    return m_project.bookmarks();
 }
 
 double AppController::workAreaInSeconds() const
@@ -2260,10 +2250,8 @@ void AppController::analyzeBeats(double startSeconds, double durSeconds)
 
     // Already showing this exact range — nothing to redo.
     if (!m_beatAnalysis.isEmpty()
-        && qFuzzyCompare(m_beatAnalysis.value(QStringLiteral("rangeStart")).toDouble() + 1.0,
-                         startSeconds + 1.0)
-        && qFuzzyCompare(m_beatAnalysis.value(QStringLiteral("rangeDuration")).toDouble() + 1.0,
-                         durSeconds + 1.0)) {
+        && qFuzzyCompare(m_beatAnalysis.rangeStart + 1.0, startSeconds + 1.0)
+        && qFuzzyCompare(m_beatAnalysis.rangeDuration + 1.0, durSeconds + 1.0)) {
         return;
     }
 
@@ -2536,29 +2524,24 @@ void AppController::autoCutSelectionToBeat(int trackIndex, int clipIndex, int be
 void AppController::applyBeatAnalysis(const AudioBeatAnalysis &analysis, double startSeconds,
                                       double durSeconds, const QByteArray &fingerprint)
 {
-    QVariantList beats;
-    for (double b : analysis.beats)
-        beats.append(b);
-
-    QVariantList onsets;
+    QList<BeatOnsetView> onsets;
+    onsets.reserve(analysis.onsets.size());
     for (const AudioOnset &o : analysis.onsets) {
         const auto next = std::lower_bound(analysis.beats.cbegin(), analysis.beats.cend(),
                                            o.seconds - 0.06);
         const bool nearBeat = next != analysis.beats.cend() && std::abs(*next - o.seconds) < 0.06;
-        onsets.append(QVariantMap{{QStringLiteral("seconds"), o.seconds},
-                                  {QStringLiteral("strength"), o.strength},
-                                  {QStringLiteral("nearBeat"), nearBeat}});
+        onsets.append({o.seconds, o.strength, nearBeat});
     }
 
-    m_beatAnalysis = QVariantMap{
-        {QStringLiteral("rangeStart"), startSeconds},
-        {QStringLiteral("rangeDuration"), durSeconds},
-        {QStringLiteral("bpm"), analysis.bpm},
-        {QStringLiteral("confidence"), analysis.confidence},
-        {QStringLiteral("beatsPerBar"), analysis.beatsPerBar},
-        {QStringLiteral("firstDownbeat"), analysis.firstDownbeat},
-        {QStringLiteral("beats"), beats},
-        {QStringLiteral("onsets"), onsets},
+    m_beatAnalysis = BeatAnalysisView{
+        .rangeStart = startSeconds,
+        .rangeDuration = durSeconds,
+        .bpm = analysis.bpm,
+        .confidence = analysis.confidence,
+        .beatsPerBar = analysis.beatsPerBar,
+        .firstDownbeat = analysis.firstDownbeat,
+        .beats = analysis.beats,
+        .onsets = onsets,
     };
 
     m_beatAnalysisRaw = analysis;
@@ -2656,7 +2639,7 @@ void AppController::clearBeatAnalysis()
         && !m_onsetsVisible) {
         return;
     }
-    m_beatAnalysis.clear();
+    m_beatAnalysis = {};
     m_beatAnalysisRaw = {};
     m_beatSnapTargets.clear();
     m_beatAudioFingerprint.clear();

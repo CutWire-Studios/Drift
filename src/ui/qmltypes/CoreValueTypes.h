@@ -5,6 +5,7 @@
 #include "core/project/media/SourceLab.h"
 #include "core/animation/SpeedCurve.h"
 #include "core/project/GuideSet.h"
+#include "core/project/Project.h"
 #include "core/project/BinFolder.h"
 #include "core/interchange/subtitles/SubtitleParse.h"
 
@@ -72,4 +73,11 @@ struct SubtitleParseResultQml
     Q_GADGET
     QML_FOREIGN(drift::SubtitleParseResult)
     QML_VALUE_TYPE(subtitleParseResult)
+};
+
+struct BookmarkQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::Bookmark)
+    QML_VALUE_TYPE(bookmark)
 };

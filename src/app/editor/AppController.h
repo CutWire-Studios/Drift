@@ -448,7 +448,7 @@ class AppController : public QObject
                    NOTIFY keyframeGraphVisibilityChanged FINAL)
     // Detected beats / onsets for the keyframe strip. Transient analysis state — never
     // saved with the project, cleared whenever the underlying audio could have moved.
-    Q_PROPERTY(QVariantMap beatAnalysis READ beatAnalysis NOTIFY beatAnalysisChanged FINAL)
+    Q_PROPERTY(BeatAnalysisView beatAnalysis READ beatAnalysis NOTIFY beatAnalysisChanged FINAL)
     Q_PROPERTY(bool beatAnalysisRunning READ beatAnalysisRunning NOTIFY beatAnalysisChanged FINAL)
     Q_PROPERTY(bool beatsAvailable READ beatsAvailable NOTIFY beatAnalysisChanged FINAL)
     // The grid and the transients are independently shown and snapped to. Both come out of
@@ -487,7 +487,7 @@ class AppController : public QObject
     // staged copy that playback is pointed at so the program monitor shows the mix.
     Q_PROPERTY(bool multicamActive READ multicamActive NOTIFY multicamChanged FINAL)
     // One entry per selected camera: {trackIndex, label, clipName, hasClip, active}.
-    Q_PROPERTY(QVariantList multicamAngles READ multicamAngles NOTIFY multicamChanged FINAL)
+    Q_PROPERTY(QList<MulticamAngleView> multicamAngles READ multicamAngles NOTIFY multicamChanged FINAL)
     // Index into multicamAngles assigned at the playhead; -1 outside the session range.
     Q_PROPERTY(int multicamActiveAngle READ multicamActiveAngle NOTIFY multicamChanged FINAL)
     // Bumped whenever a fresh set of tiles lands; QML appends it as ?rev= to defeat the
@@ -495,7 +495,7 @@ class AppController : public QObject
     Q_PROPERTY(int multicamRevision READ multicamRevision NOTIFY multicamFramesChanged FINAL)
     // Staged program as a single lane: {start, duration, name, angle}. Empty before a session
     // has cameras.
-    Q_PROPERTY(QVariantList multicamProgramClips READ multicamProgramClips NOTIFY multicamChanged FINAL)
+    Q_PROPERTY(QList<MulticamProgramClip> multicamProgramClips READ multicamProgramClips NOTIFY multicamChanged FINAL)
     // There is enough imported video to build a rig from, and no visual clips that building one
     // would disturb. Drives the window's "set this up for me" offer.
     Q_PROPERTY(bool multicamCanSetUp READ multicamCanSetUp NOTIFY multicamChanged FINAL)
@@ -524,7 +524,7 @@ class AppController : public QObject
     Q_PROPERTY(QList<drift::KeymapAction> actions READ actions NOTIFY shortcutsChanged FINAL)
     Q_PROPERTY(drift::Keymap *keymap READ keymap CONSTANT FINAL)
     Q_PROPERTY(drift::ControlSurfaceManager *surfaces READ surfaces CONSTANT FINAL)
-    Q_PROPERTY(QVariantList bookmarks READ bookmarks NOTIFY bookmarksChanged FINAL)
+    Q_PROPERTY(QList<drift::Bookmark> bookmarks READ bookmarks NOTIFY bookmarksChanged FINAL)
     Q_PROPERTY(bool workAreaActive READ workAreaActive NOTIFY workAreaChanged FINAL)
     Q_PROPERTY(double workAreaInSeconds READ workAreaInSeconds NOTIFY workAreaChanged FINAL)
     Q_PROPERTY(double workAreaOutSeconds READ workAreaOutSeconds NOTIFY workAreaChanged FINAL)
@@ -544,7 +544,7 @@ class AppController : public QObject
     Q_PROPERTY(bool makeCompositeAvailable READ canMakeCompositeFromSelection NOTIFY editCapabilitiesChanged FINAL)
     Q_PROPERTY(bool transformTogetherAvailable READ canTransformSelectionTogether NOTIFY editCapabilitiesChanged FINAL)
     // Open composite tabs as [{id, name}], main timeline excluded; "" is the main timeline's id.
-    Q_PROPERTY(QVariantList sequenceTabs READ sequenceTabs NOTIFY sequenceTabsChanged FINAL)
+    Q_PROPERTY(QList<SequenceRef> sequenceTabs READ sequenceTabs NOTIFY sequenceTabsChanged FINAL)
     Q_PROPERTY(QString activeSequenceId READ activeSequenceId NOTIFY sequenceTabsChanged FINAL)
     Q_PROPERTY(bool unlinkAvailable READ canUnlinkSelection NOTIFY editCapabilitiesChanged FINAL)
     Q_PROPERTY(bool linkAvailable READ canLinkSelection NOTIFY editCapabilitiesChanged FINAL)
@@ -746,7 +746,7 @@ public:
                                           const QString &key, const QVariant &value);
     Q_INVOKABLE void removeGuideItem(const QString &setId, const QString &itemId);
     QList<drift::KeymapAction> actions() const;
-    QVariantList bookmarks() const;
+    QList<drift::Bookmark> bookmarks() const;
     bool workAreaActive() const { return m_project.hasWorkArea(); }
     double workAreaInSeconds() const;
     double workAreaOutSeconds() const;
@@ -922,11 +922,11 @@ public:
     Q_INVOKABLE bool beginMulticamSession();
     Q_INVOKABLE void endMulticamSession();
     bool multicamActive() const { return m_multicamActive; }
-    QVariantList multicamAngles() const;
+    QList<MulticamAngleView> multicamAngles() const;
     int multicamActiveAngle() const;
     quint64 multicamPlayheadSignature() const;
     int multicamRevision() const { return m_multicamRevision; }
-    QVariantList multicamProgramClips() const;
+    QList<MulticamProgramClip> multicamProgramClips() const;
     bool multicamCanSetUp() const;
     // One video track per imported camera, stacked from the top, extras muted. One undoable
     // edit; if a session is already open it then snapshots those clips as the cameras.
@@ -1624,9 +1624,9 @@ public:
     Q_INVOKABLE void selectTransformParent();
     // Selects the clips the transform clip at (trackIndex, clipIndex) moves.
     Q_INVOKABLE void selectTransformChildren(int trackIndex, int clipIndex);
-    QVariantList sequenceTabs() const;
+    QList<SequenceRef> sequenceTabs() const;
     // Every composite in the project as [{id, name}], open or not, for the timeline's switcher.
-    Q_INVOKABLE QVariantList compositeSequences() const;
+    Q_INVOKABLE QList<SequenceRef> compositeSequences() const;
     QString activeSequenceId() const { return m_project.activeSequenceId(); }
     // Opens (or switches to) a composite's tab. "" switches to the main timeline.
     Q_INVOKABLE void openSequence(const QString &sequenceId);
@@ -2238,7 +2238,7 @@ public:
     // fire off a mere selection change. Result lands in `beatAnalysis`.
     Q_INVOKABLE void analyzeBeats(double startSeconds, double durSeconds);
     Q_INVOKABLE void clearBeatAnalysis();
-    QVariantMap beatAnalysis() const { return m_beatAnalysis; }
+    BeatAnalysisView beatAnalysis() const { return m_beatAnalysis; }
     bool beatAnalysisRunning() const { return m_beatAnalysisRunning; }
     bool beatGridVisible() const { return m_beatGridVisible; }
     void setBeatGridVisible(bool visible);
@@ -2756,7 +2756,7 @@ protected:
     struct BeatState
     {
         AudioBeatAnalysis raw;
-        QVariantMap analysis;
+        BeatAnalysisView analysis;
         QList<drift::TimeUs> snapTargets;
         QByteArray fingerprint;
         bool gridVisible = false;
@@ -3134,7 +3134,7 @@ protected:
     // Beat detection. Only one range is live at a time, so this needs no cache — just a
     // generation counter so a job whose range the user has since left is dropped on arrival.
     AudioBeatAnalysis m_beatAnalysisRaw; // kept so snap targets can be rebuilt per layer
-    QVariantMap m_beatAnalysis;          // the same result, shaped for QML
+    BeatAnalysisView m_beatAnalysis;     // the same result, shaped for QML
     bool m_beatAnalysisRunning = false;
     quint64 m_beatAnalysisGeneration = 0;
     QByteArray m_beatAudioFingerprint;

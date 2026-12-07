@@ -17,7 +17,7 @@ ToolWindow {
     title: qsTr("Multicam")
     color: Theme.c.multicamWindow.background
 
-    readonly property var angles: EditorState.multicamAngles
+    readonly property list<multicamAngleView> angles: EditorState.multicamAngles
     readonly property real currentSeconds: EditorState.playheadSeconds
     readonly property real durationSeconds: EditorState.durationSeconds
 
@@ -277,7 +277,7 @@ ToolWindow {
                 width: parent.width
                 height: 22
 
-                readonly property var programClips: EditorState.multicamProgramClips
+                readonly property list<multicamProgramClip> programClips: EditorState.multicamProgramClips
                 readonly property real span: Math.max(0.001, root.durationSeconds)
 
                 MulticamLaneTrack { }

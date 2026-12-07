@@ -890,20 +890,15 @@ void AppController::endMulticamSession()
     emit multicamFramesChanged();
 }
 
-QVariantList AppController::multicamAngles() const
+QList<MulticamAngleView> AppController::multicamAngles() const
 {
-    QVariantList out;
+    QList<MulticamAngleView> out;
     out.reserve(m_multicamSnaps.size());
     const int active = multicamActiveAngle();
     for (int i = 0; i < m_multicamSnaps.size(); ++i) {
         const MulticamAngleSnap &snap = m_multicamSnaps.at(i);
-        out.append(QVariantMap{
-            {QStringLiteral("trackIndex"), snap.trackIndex},
-            {QStringLiteral("label"), tr("Angle %1").arg(i + 1)},
-            {QStringLiteral("clipName"), snap.original.name},
-            {QStringLiteral("hasClip"), snap.original.containsTime(m_playheadUs)},
-            {QStringLiteral("active"), i == active},
-        });
+        out.append({snap.trackIndex, tr("Angle %1").arg(i + 1), snap.original.name,
+                    snap.original.containsTime(m_playheadUs), i == active});
     }
     return out;
 }
@@ -927,9 +922,9 @@ int AppController::multicamActiveAngle() const
                                   m_playheadUs, 0);
 }
 
-QVariantList AppController::multicamProgramClips() const
+QList<MulticamProgramClip> AppController::multicamProgramClips() const
 {
-    QVariantList out;
+    QList<MulticamProgramClip> out;
     if (m_multicamSnaps.isEmpty())
         return out;
     const QList<drift::MulticamInterval> intervals =
@@ -938,12 +933,8 @@ QVariantList AppController::multicamProgramClips() const
         QString name;
         if (interval.angle >= 0 && interval.angle < m_multicamSnaps.size())
             name = m_multicamSnaps.at(interval.angle).original.name;
-        out.append(QVariantMap{
-            {QStringLiteral("start"), drift::usToSeconds(interval.startUs)},
-            {QStringLiteral("duration"), drift::usToSeconds(interval.endUs - interval.startUs)},
-            {QStringLiteral("name"), name},
-            {QStringLiteral("angle"), interval.angle},
-        });
+        out.append({drift::usToSeconds(interval.startUs), drift::usToSeconds(interval.endUs - interval.startUs),
+                    name, interval.angle});
     }
     return out;
 }

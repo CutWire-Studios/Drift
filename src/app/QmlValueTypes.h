@@ -2444,3 +2444,38 @@ struct AudioLevelsQml
     QML_FOREIGN(AudioLevels)
     QML_VALUE_TYPE(audioLevels)
 };
+
+struct SequenceRefQml
+{
+    Q_GADGET
+    QML_FOREIGN(SequenceRef)
+    QML_VALUE_TYPE(sequenceRef)
+};
+
+struct MulticamAngleViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(MulticamAngleView)
+    QML_VALUE_TYPE(multicamAngleView)
+};
+
+struct MulticamProgramClipQml
+{
+    Q_GADGET
+    QML_FOREIGN(MulticamProgramClip)
+    QML_VALUE_TYPE(multicamProgramClip)
+};
+
+struct BeatOnsetViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(BeatOnsetView)
+    QML_VALUE_TYPE(beatOnsetView)
+};
+
+struct BeatAnalysisViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(BeatAnalysisView)
+    QML_VALUE_TYPE(beatAnalysisView)
+};

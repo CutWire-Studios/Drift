@@ -476,8 +476,8 @@ bool AppController::beatAnalysisReadyForClip(const drift::Clip &clip, const QStr
     if (m_beatAnalysis.isEmpty() || audioLayoutFingerprint() != m_beatAudioFingerprint)
         return false;
 
-    const double rangeStart = m_beatAnalysis.value(QStringLiteral("rangeStart")).toDouble();
-    const double rangeDur = m_beatAnalysis.value(QStringLiteral("rangeDuration")).toDouble();
+    const double rangeStart = m_beatAnalysis.rangeStart;
+    const double rangeDur = m_beatAnalysis.rangeDuration;
     const double clipStart = drift::usToSeconds(clip.timelineStart);
     const double clipEnd =
         drift::usToSeconds(clip.timelineStart + clip.timelineDuration);

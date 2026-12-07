@@ -1958,16 +1958,16 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         const int index = jsonInt(args.value(QStringLiteral("index")));
         if (index < 0)
             return err("bad_args", QStringLiteral("index required"));
-        const QVariantList marks = m_controller->bookmarks();
+        const QList<drift::Bookmark> marks = m_controller->bookmarks();
         if (index >= marks.size())
             return err("not_found", QStringLiteral("No bookmark at index %1 (%2 bookmarks)").arg(index).arg(marks.size()));
-        const QVariantMap current = marks.at(index).toMap();
+        const drift::Bookmark &current = marks.at(index);
         const double at = args.contains(QStringLiteral("at"))
                               ? jsonNumber(args.value(QStringLiteral("at")), 0)
-                              : current.value(QStringLiteral("seconds")).toDouble();
+                              : current.seconds();
         const QString label = args.contains(QStringLiteral("label"))
                                   ? args.value(QStringLiteral("label")).toString()
-                                  : current.value(QStringLiteral("label")).toString();
+                                  : current.label;
         m_controller->updateBookmark(index, at, label);
         return ok({{QStringLiteral("index"), index}, {QStringLiteral("at"), at}, {QStringLiteral("label"), label}});
     }
@@ -5030,7 +5030,7 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         }
         return ok({{QStringLiteral("active"), true},
                    {QStringLiteral("angles"),
-                    QJsonArray::fromVariantList(m_controller->multicamAngles())}});
+                    QJsonArray::fromVariantList(drift::mcp::gadgetListToVariant(m_controller->multicamAngles()))}});
     }
 
     if (tool == QLatin1String("switch_angle")) {

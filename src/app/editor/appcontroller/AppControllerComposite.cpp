@@ -1406,33 +1406,26 @@ void AppController::selectTransformChildren(int trackIndex, int clipIndex)
         setSelection(children);
 }
 
-QVariantList AppController::sequenceTabs() const
+QList<SequenceRef> AppController::sequenceTabs() const
 {
     QHash<QString, QString> names;
     for (const drift::MediaAsset &asset : m_project.assets()) {
         if (asset.kind == drift::MediaKind::Composite)
             names.insert(asset.sequenceId, asset.name);
     }
-    QVariantList tabs;
-    for (const QString &id : m_project.openSequenceTabs()) {
-        tabs.append(QVariantMap{
-            {QStringLiteral("id"), id},
-            {QStringLiteral("name"), names.value(id, tr("Composite"))},
-        });
-    }
+    QList<SequenceRef> tabs;
+    for (const QString &id : m_project.openSequenceTabs())
+        tabs.append({id, names.value(id, tr("Composite"))});
     return tabs;
 }
 
-QVariantList AppController::compositeSequences() const
+QList<SequenceRef> AppController::compositeSequences() const
 {
-    QVariantList sequences;
+    QList<SequenceRef> sequences;
     for (const drift::MediaAsset &asset : m_project.assets()) {
         if (asset.kind != drift::MediaKind::Composite || !m_project.hasSequence(asset.sequenceId))
             continue;
-        sequences.append(QVariantMap{
-            {QStringLiteral("id"), asset.sequenceId},
-            {QStringLiteral("name"), asset.name},
-        });
+        sequences.append({asset.sequenceId, asset.name});
     }
     return sequences;
 }

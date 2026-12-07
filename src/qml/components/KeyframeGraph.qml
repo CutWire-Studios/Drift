@@ -232,7 +232,7 @@ Item {
     // Beat detection results for whatever range was last analyzed. Analysis is explicit
     // (the gutter buttons) because it renders the timeline mix — never on selection change.
     // The grid and the transients are separate layers over that one result.
-    readonly property var beats: EditorState.beatAnalysis
+    readonly property beatAnalysisView beats: EditorState.beatAnalysis
     readonly property bool analyzed: !!beats && beats.rangeDuration > 0
     readonly property bool hasGrid: EditorState.beatGridVisible && !!beats && !!beats.beats
                                     && beats.beats.length > 0

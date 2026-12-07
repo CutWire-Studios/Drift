@@ -1012,11 +1012,10 @@ QJsonObject McpController::inspect(const InspectOptions &options) const
         extra.insert(QStringLiteral("dirty_detail"), dirtyDetail());
     if (detail) {
         QJsonArray marks;
-        for (const QVariant &v : m_app->bookmarks()) {
-            const QVariantMap b = v.toMap();
+        for (const drift::Bookmark &b : m_app->bookmarks()) {
             marks.append(QJsonObject{
-                {QStringLiteral("at"), b.value(QStringLiteral("seconds")).toDouble()},
-                {QStringLiteral("label"), b.value(QStringLiteral("label")).toString()},
+                {QStringLiteral("at"), b.seconds()},
+                {QStringLiteral("label"), b.label},
             });
         }
         extra.insert(QStringLiteral("bookmarks"), marks);
@@ -1078,9 +1077,9 @@ QJsonObject McpController::inspect(const InspectOptions &options) const
             beatState.insert(QStringLiteral("bpm"), m_app->m_beatAnalysisRaw.bpm);
             beatState.insert(QStringLiteral("confidence"), m_app->m_beatAnalysisRaw.confidence);
             beatState.insert(QStringLiteral("rangeStart"),
-                             m_app->m_beatAnalysis.value(QStringLiteral("rangeStart")).toDouble());
+                             m_app->m_beatAnalysis.rangeStart);
             beatState.insert(QStringLiteral("rangeDuration"),
-                             m_app->m_beatAnalysis.value(QStringLiteral("rangeDuration")).toDouble());
+                             m_app->m_beatAnalysis.rangeDuration);
             beatState.insert(QStringLiteral("n"), static_cast<int>(m_app->m_beatAnalysisRaw.beats.size()));
             beatState.insert(QStringLiteral("onsets"),
                              static_cast<int>(m_app->m_beatAnalysisRaw.onsets.size()));
@@ -1111,9 +1110,10 @@ QJsonObject McpController::inspect(const InspectOptions &options) const
                      QJsonObject{
                          {QStringLiteral("active"), true},
                          {QStringLiteral("activeAngle"), m_app->multicamActiveAngle()},
-                         {QStringLiteral("angles"), QJsonArray::fromVariantList(m_app->multicamAngles())},
+                         {QStringLiteral("angles"),
+                          QJsonArray::fromVariantList(drift::mcp::gadgetListToVariant(m_app->multicamAngles()))},
                          {QStringLiteral("program"),
-                          QJsonArray::fromVariantList(m_app->multicamProgramClips())},
+                          QJsonArray::fromVariantList(drift::mcp::gadgetListToVariant(m_app->multicamProgramClips()))},
                      });
     }
     if (m_app->m_project.hasWorkArea()) {
@@ -2767,8 +2767,8 @@ QJsonObject McpController::beatPayload() const
     }
 
     return ok({
-        {QStringLiteral("start"), round3(m_app->m_beatAnalysis.value(QStringLiteral("rangeStart")).toDouble())},
-        {QStringLiteral("duration"), round3(m_app->m_beatAnalysis.value(QStringLiteral("rangeDuration")).toDouble())},
+        {QStringLiteral("start"), round3(m_app->m_beatAnalysis.rangeStart)},
+        {QStringLiteral("duration"), round3(m_app->m_beatAnalysis.rangeDuration)},
         {QStringLiteral("bpm"), round2(m_app->m_beatAnalysisRaw.bpm)},
         {QStringLiteral("confidence"), round2(m_app->m_beatAnalysisRaw.confidence)},
         {QStringLiteral("beatsPerBar"), m_app->m_beatAnalysisRaw.beatsPerBar},
@@ -2798,9 +2798,9 @@ QJsonObject McpController::detectBeats(double startSeconds, double durSeconds, b
 
     // A cached grid is only reusable if the audio it describes has not moved since.
     if (!force && !m_app->m_beatAnalysis.isEmpty()
-        && qFuzzyCompare(m_app->m_beatAnalysis.value(QStringLiteral("rangeStart")).toDouble() + 1.0,
+        && qFuzzyCompare(m_app->m_beatAnalysis.rangeStart + 1.0,
                          start + 1.0)
-        && qFuzzyCompare(m_app->m_beatAnalysis.value(QStringLiteral("rangeDuration")).toDouble() + 1.0,
+        && qFuzzyCompare(m_app->m_beatAnalysis.rangeDuration + 1.0,
                          durSeconds + 1.0)
         && m_app->m_beatAudioFingerprint == m_app->audioLayoutFingerprint()) {
         QJsonObject cached = beatPayload();
