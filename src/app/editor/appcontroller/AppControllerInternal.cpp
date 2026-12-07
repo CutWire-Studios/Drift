@@ -774,12 +774,13 @@ drift::WordAccentView wordAccentToView(const drift::WordAccent &a)
             textHighlightToView(a.highlight)};
 }
 
-QVariantMap wordRolesToMap(const QMap<int, int> &roles)
+QList<drift::KeyValueEntry> wordRolesToEntries(const QMap<int, int> &roles)
 {
-    QVariantMap map;
+    QList<drift::KeyValueEntry> entries;
+    entries.reserve(roles.size());
     for (auto it = roles.constBegin(); it != roles.constEnd(); ++it)
-        map.insert(QString::number(it.key()), it.value());
-    return map;
+        entries.append({QString::number(it.key()), it.value()});
+    return entries;
 }
 
 drift::TextStyleView textStyleToView(const drift::TextStyle &s, drift::TimeUs timelineStart)

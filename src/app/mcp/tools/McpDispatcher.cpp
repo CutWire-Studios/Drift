@@ -2595,8 +2595,13 @@ QJsonObject McpDispatcher::opSetText(const QJsonObject &args)
         return wrong;
     if (args.contains(QStringLiteral("text")))
         m_controller->setClipTextContent(ref.track, ref.clip, args.value(QStringLiteral("text")).toString());
-    if (args.contains(QStringLiteral("wordRoles")))
-        m_controller->setClipWordRoles(ref.track, ref.clip, args.value(QStringLiteral("wordRoles")).toObject().toVariantMap());
+    if (args.contains(QStringLiteral("wordRoles"))) {
+        const QJsonObject roles = args.value(QStringLiteral("wordRoles")).toObject();
+        QList<drift::KeyValueEntry> entries;
+        for (auto it = roles.constBegin(); it != roles.constEnd(); ++it)
+            entries.append({it.key(), it.value().toVariant()});
+        m_controller->setClipWordRoles(ref.track, ref.clip, entries);
+    }
     if (args.contains(QStringLiteral("style"))) {
         const QVariantMap style = args.value(QStringLiteral("style")).toObject().toVariantMap();
         if (const QJsonObject bad = textureAssetError(style.value(QStringLiteral("layer")).toMap()); !bad.isEmpty())

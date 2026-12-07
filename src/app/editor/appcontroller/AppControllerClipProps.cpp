@@ -677,7 +677,7 @@ void AppController::setClipDuration(int trackIndex, int clipIndex, double durati
 }
 
 // roles: {"<word index>": role}; a role below 0 clears the word back to the style's accent rule.
-void AppController::setClipWordRoles(int trackIndex, int clipIndex, const QVariantMap &roles)
+void AppController::setClipWordRoles(int trackIndex, int clipIndex, const QList<drift::KeyValueEntry> &roles)
 {
     if (trackIndex < 0 || trackIndex >= m_project.tracks().size())
         return;
@@ -690,12 +690,12 @@ void AppController::setClipWordRoles(int trackIndex, int clipIndex, const QVaria
     if (clip.type != drift::ClipType::Text)
         return;
     QMap<int, int> next = clip.textWordRoles;
-    for (auto it = roles.constBegin(); it != roles.constEnd(); ++it) {
-        const int role = it.value().toInt();
+    for (const drift::KeyValueEntry &entry : roles) {
+        const int role = entry.value.toInt();
         if (role < 0)
-            next.remove(it.key().toInt());
+            next.remove(entry.key.toInt());
         else
-            next.insert(it.key().toInt(), qMin(role, drift::kWordRoleCount - 1));
+            next.insert(entry.key.toInt(), qMin(role, drift::kWordRoleCount - 1));
     }
     if (next == clip.textWordRoles)
         return;

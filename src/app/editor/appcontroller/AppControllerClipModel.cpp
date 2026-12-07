@@ -1296,7 +1296,7 @@ ClipView AppController::clipToView(const drift::Clip &clip, const drift::Clip *v
     }
     if (clip.type == drift::ClipType::Text)
         view.textScript = clip.textScript;
-    view.textWordRoles = wordRolesToMap(clip.textWordRoles);
+    view.textWordRoles = wordRolesToEntries(clip.textWordRoles);
     return view;
 }
 
@@ -1396,7 +1396,7 @@ QVariantMap clipViewToVariant(const ClipView &view)
     if (view.kind == QLatin1String("text") && !view.textScript.isEmpty())
         m.insert(QStringLiteral("textScript"), view.textScript);
     if (!view.textWordRoles.isEmpty())
-        m.insert(QStringLiteral("textWordRoles"), view.textWordRoles);
+        m.insert(QStringLiteral("textWordRoles"), entriesToMap(view.textWordRoles));
     return m;
 }
 

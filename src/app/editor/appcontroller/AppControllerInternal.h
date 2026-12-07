@@ -155,7 +155,7 @@ drift::WordAccentView wordAccentToView(const drift::WordAccent &a);
 
 // `timelineStart` places the keyframe times on the timeline for the inspector rows and the
 // keyframe graph, which read them the same way they read a mask's.
-QVariantMap wordRolesToMap(const QMap<int, int> &roles);
+QList<drift::KeyValueEntry> wordRolesToEntries(const QMap<int, int> &roles);
 drift::TextStyleView textStyleToView(const drift::TextStyle &s, drift::TimeUs timelineStart);
 
 // The style as MCP and the clip map write it: scroll keys only on a scrolling style, keyframes

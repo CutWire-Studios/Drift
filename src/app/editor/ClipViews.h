@@ -432,7 +432,7 @@ struct ClipView
     Q_PROPERTY(ProceduralClipView procedural MEMBER procedural FINAL)
     Q_PROPERTY(GeneratorClipView generator MEMBER generator FINAL)
     Q_PROPERTY(QString textScript MEMBER textScript FINAL)
-    Q_PROPERTY(QVariantMap textWordRoles MEMBER textWordRoles FINAL)
+    Q_PROPERTY(QList<drift::KeyValueEntry> textWordRoles MEMBER textWordRoles FINAL)
     Q_PROPERTY(QStringList caps MEMBER caps FINAL)
     Q_PROPERTY(QList<TransformParentRef> transformParents MEMBER transformParents FINAL)
 public:
@@ -524,8 +524,8 @@ public:
     ProceduralClipView procedural;
     GeneratorClipView generator;
     QString textScript;
-    // Word index (as text) to caption role, only for clips with per-word roles; MCP leaves it out when empty.
-    QVariantMap textWordRoles;
+    // Caption role by word index (as text), only for clips with per-word roles; MCP leaves it out when empty.
+    QList<drift::KeyValueEntry> textWordRoles;
     QStringList caps;
     QList<TransformParentRef> transformParents;
     bool operator==(const ClipView &) const = default;
