@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/editor/ExportGadgets.h"
 #include "app/farm/RenderJob.h"
 #include "app/farm/RenderTask.h"
 
@@ -81,7 +82,7 @@ public:
 
     // From the export dialog. `target` is "local" or "farm"; `hold` forces the job to wait for
     // start() even when the queue auto-starts. Returns the job id, empty if nothing could be queued.
-    Q_INVOKABLE QString addCurrent(const QUrl &output, const QVariantMap &settings, const QString &target,
+    Q_INVOKABLE QString addCurrent(const QUrl &output, const drift::ExportOptions &settings, const QString &target,
                                    bool hold = false);
     // A job from a project file already on disk (the CLI, a template batch row). The file is copied
     // into the queue's own folder.
