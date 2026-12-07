@@ -1473,8 +1473,8 @@ PreviewBox PreviewController::cameraBox(int viewport) const
     double angles[3];
     drift::gizmo::eulerFromMatrix(drift::sceneCameraRotation(camera), nearest, angles);
     PreviewBox box;
-    box.track = state.value(QStringLiteral("track")).toInt();
-    box.clip = state.value(QStringLiteral("clip")).toInt();
+    box.track = state.track;
+    box.clip = state.clip;
     box.kind = QStringLiteral("camera");
     box.x = eye.x() - 0.5;
     box.y = eye.y() - 0.5;
