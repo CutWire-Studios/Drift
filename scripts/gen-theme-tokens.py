@@ -259,7 +259,7 @@ def header_class(group: dict) -> list[str]:
         ]
     lines += [
         "",
-        "    // Token names, so Theme.plainMap() can copy a group as it does a QQmlPropertyMap.",
+        "    // Token names, for QML that walks a group (Theme.keyframeLaneColors).",
         "    Q_INVOKABLE QStringList keys() const;",
         "    void load(const QVariantMap &group);",
         "",

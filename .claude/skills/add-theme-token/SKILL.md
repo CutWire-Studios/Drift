@@ -14,8 +14,8 @@ reuse of `Theme.destructive`-style semantics for a new meaning). See [UI and QML
    `resources/themes/light.json`. Reference semantic colours (`"$semantic.primary"`,
    `"$semantic.surface.panel"`, ...) rather than raw values, unless no semantic colour fits.
    `graphite` and `frost` extend dark and light, so they inherit the new tokens.
-3. Read them in QML as `Theme.c.<group>.<token>`. For C++ painting, pass the colours in from QML
-   (see `Theme.plainMap()`) rather than reading theme JSON in C++.
+3. Read them in QML as `Theme.c.<group>.<token>`. For C++ painting, pass the generated group object in
+   from QML (as the keyframe items take `Theme.c.keyframesKeyDot`) rather than reading theme JSON in C++.
 4. Don't bump `ThemeManager::kSchemaVersion` (`src/ui/theme/ThemeManager.h`) for new tokens. Bump
    it only when an existing key changes meaning.
 5. Regenerate: `python3 scripts/gen-theme-tokens.py`. It rewrites `docs/theming-tokens.md` and the
