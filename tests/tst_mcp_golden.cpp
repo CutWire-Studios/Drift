@@ -11,6 +11,7 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 
+#include <algorithm>
 #include <memory>
 
 #include "app/bin/AssetLibrary.h"
@@ -1199,8 +1200,17 @@ void McpGoldenTest::marketDownloadResults()
     push(QStringLiteral("addon:demo"), QStringLiteral("addon"), {.addonId = QStringLiteral("demo")});
     push(QStringLiteral("sfx:none"), QStringLiteral("sfx"), {});
 
-    expectGolden(QStringLiteral("market_download_results"),
-                 m_fixture->dispatcher.applyOne(QStringLiteral("market_downloads"), {}));
+    // DownloadCenter keeps jobs in a QHash, so the reply order changes between runs.
+    QJsonObject reply = m_fixture->dispatcher.applyOne(QStringLiteral("market_downloads"), {});
+    QList<QJsonValue> jobs;
+    for (const QJsonValue &job : reply.value(QStringLiteral("jobs")).toArray())
+        jobs.append(job);
+    std::ranges::sort(jobs, {}, [](const QJsonValue &job) { return job[QStringLiteral("id")].toString(); });
+    QJsonArray sorted;
+    for (const QJsonValue &job : jobs)
+        sorted.append(job);
+    reply.insert(QStringLiteral("jobs"), sorted);
+    expectGolden(QStringLiteral("market_download_results"), reply);
     m_fixture->state.setMarketplace({});
     center->clearFinished();
 }
