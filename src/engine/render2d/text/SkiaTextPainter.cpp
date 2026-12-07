@@ -428,7 +428,6 @@ private:
         }
         SkPaint fill;
         fill.setAntiAlias(true);
-        const bool matte = m_pass == TextFillPass::VideoFillMatte;
         const bool decorations = paintsDecorations();
 
         if (decorations && m_style.boxEnabled && !m_set->ink.isEmpty()) {
