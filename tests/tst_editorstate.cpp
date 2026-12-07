@@ -333,6 +333,7 @@ private slots:
     void decodeModePickerListsOnlyWorkingBackends();
     void decodeModePickerMarksOffGpuBackends();
     void exportFrameRatePersistsAcrossSessions();
+    void exportCurrentFrameWritesProjectResolutionPng();
     void fitSourceFrameToStraightenInvokable();
     void exportAudioOnlyIsExposedWhileExporting();
     void lastExportSettingsNormalisesStringTypedValues();
@@ -6276,6 +6277,46 @@ void EditorStateTest::exportAudioOnlyIsExposedWhileExporting()
         QVERIFY(finished.wait(15000));
     }
     QCOMPARE(seenAtStart, (QList<bool>{true, false, false}));
+}
+
+void EditorStateTest::exportCurrentFrameWritesProjectResolutionPng()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    const QString org = QCoreApplication::organizationName();
+    const QString app = QCoreApplication::applicationName();
+    QCoreApplication::setOrganizationName(QStringLiteral("DriftTest"));
+    QCoreApplication::setApplicationName(QStringLiteral("DriftTest"));
+    const auto restore = qScopeGuard([&] {
+        QSettings().remove(QStringLiteral("export/lastFolder"));
+        QCoreApplication::setOrganizationName(org);
+        QCoreApplication::setApplicationName(app);
+        QStandardPaths::setTestModeEnabled(false);
+    });
+
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString outPath = dir.filePath(QStringLiteral("current-frame.png"));
+
+    AssetLibrary library;
+    AppController state(&library);
+    state.projectFile()->setProjectSetup(320, 180, 30);
+    state.setPlayheadSeconds(1.25);
+
+    QSignalSpy busyChanged(&state, &AppController::imageExportInProgressChanged);
+    QSignalSpy finished(&state, &AppController::imageExportFinished);
+    state.exportCurrentFrame(QUrl::fromLocalFile(outPath));
+
+    QVERIFY(state.imageExportInProgress());
+    QCOMPARE(busyChanged.count(), 1);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 15000);
+    QVERIFY(finished.at(0).at(0).toBool());
+    QVERIFY(!state.imageExportInProgress());
+    QCOMPARE(busyChanged.count(), 2);
+
+    const QImage exported(outPath);
+    QVERIFY(!exported.isNull());
+    QCOMPARE(exported.size(), QSize(320, 180));
+    QVERIFY(!state.projectFile()->hasUnsavedChanges());
 }
 
 // A real relaunch re-parses the INI and every value comes back a QString. QML reads

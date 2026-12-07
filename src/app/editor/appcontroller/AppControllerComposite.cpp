@@ -1539,7 +1539,7 @@ bool AppController::flattenComposite(int trackIndex, int clipIndex)
     const drift::Clip clip = m_project.tracks().at(trackIndex).clips.at(clipIndex);
     if (clip.type != drift::ClipType::Composite || !m_project.hasSequence(clip.sequenceId))
         return false;
-    if (m_exportInProgress) {
+    if (m_exportInProgress || m_imageExportInProgress) {
         setLastMessage(tr("Export already in progress"), QStringLiteral("warning"));
         return false;
     }

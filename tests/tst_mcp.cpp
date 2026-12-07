@@ -237,6 +237,7 @@ private slots:
     void exportOptionsAndSettings();
     void exportDoesNotInheritAudioOnlyFromAnEarlierRender();
     void exportVideoRequiresPath();
+    void videoExportRejectsPendingFrameSave();
     void projectSetupRoundTrip();
     void projectSetupAnswersLayoutChooser();
     void newProjectWithCanvas();
@@ -6018,6 +6019,31 @@ void McpTest::exportVideoRequiresPath()
         QVERIFY(status.contains(QStringLiteral("busy")));
         QVERIFY(status.contains(QStringLiteral("progress")));
     }
+}
+
+void McpTest::videoExportRejectsPendingFrameSave()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    state.projectFile()->setProjectSetup(320, 180, 30);
+
+    QSignalSpy saved(&state, &AppController::imageExportFinished);
+    state.exportCurrentFrame(QUrl::fromLocalFile(dir.filePath(QStringLiteral("frame.png"))));
+    QVERIFY(state.imageExportInProgress());
+
+    const QString videoPath = dir.filePath(QStringLiteral("out.mp4"));
+    const QJsonObject video = dispatcher.applyOne(QStringLiteral("export_video"),
+                                                   {{QStringLiteral("path"), videoPath}});
+    QCOMPARE(video.value(QStringLiteral("error")).toString(), QStringLiteral("export_busy"));
+    const QJsonObject preset = dispatcher.applyOne(QStringLiteral("export_with_preset"),
+        {{QStringLiteral("path"), videoPath}, {QStringLiteral("preset"), QStringLiteral("1080p")}});
+    QCOMPARE(preset.value(QStringLiteral("error")).toString(), QStringLiteral("export_busy"));
+    QVERIFY(!state.exportInProgress());
+    QTRY_COMPARE_WITH_TIMEOUT(saved.count(), 1, 15000);
+    QVERIFY(saved.at(0).at(0).toBool());
 }
 
 void McpTest::projectSetupRoundTrip()
