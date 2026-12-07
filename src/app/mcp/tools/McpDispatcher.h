@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/animation/SpeedCurve.h"
+#include "app/editor/CameraState.h"
 #include "app/editor/ExportGadgets.h"
 
 #include <QJsonObject>
