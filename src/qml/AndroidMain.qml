@@ -138,7 +138,7 @@ EditorWindow {
         if (asset.id === "" || !(asset.width > 0) || !(asset.height > 0))
             return false
         const setup = EditorState.suggestedProjectSetupForAsset(assetIndex)
-        if (!setup || !setup.width || !setup.height)
+        if (!setup.width || !setup.height)
             return false
         EditorState.projectFile.setProjectSetup(setup.width, setup.height, setup.fps)
         EditorState.markProjectLayoutChosen()
@@ -1047,11 +1047,11 @@ EditorWindow {
         // tried to load an empty URL, which failed with "That project location isn't valid" and
         // left the user in an empty editor instead of on the home screen.
         const intent = FileDialogs.takeLaunchIntent()
-        if (intent && intent.kind && intent.kind !== "view") {
+        if (intent.kind && intent.kind !== "view") {
             window.routeIncomingIntent(intent)
             return
         }
-        let launched = intent && intent.urls && intent.urls.length > 0
+        let launched = intent.urls.length > 0
                        ? String(intent.urls[0]) : ""
         // A .driftfx opened from a file manager installs over whatever startup does next.
         if (launched !== "" && Addons.isUserPackage(launched)) {

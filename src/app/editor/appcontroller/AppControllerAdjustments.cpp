@@ -1012,10 +1012,9 @@ int clipIndexAtTime(const drift::Track &track, drift::TimeUs t)
 namespace drift::appdetail {
 
 
-QVariantMap rejectDrop(const QString &message)
+drift::AssetDropPlan rejectDrop(const QString &message)
 {
-    return {{QStringLiteral("accepted"), false}, {QStringLiteral("mode"), QStringLiteral("none")},
-            {QStringLiteral("message"), message}};
+    return {.mode = QStringLiteral("none"), .message = message};
 }
 
 } // namespace drift::appdetail
@@ -1072,8 +1071,8 @@ int AppController::transitionJunctionAt(int trackIndex, double seconds) const
     return best;
 }
 
-QVariantMap AppController::planAssetDrop(const QString &kind, const QString &payload, int trackIndex,
-                                         double seconds, int newTrackIndex) const
+drift::AssetDropPlan AppController::planAssetDrop(const QString &kind, const QString &payload, int trackIndex,
+                                                  double seconds, int newTrackIndex) const
 {
     const double at = qMax(0.0, seconds);
     const int trackCount = int(m_project.tracks().size());
@@ -1083,19 +1082,14 @@ QVariantMap AppController::planAssetDrop(const QString &kind, const QString &pay
         const double duration = drift::usToSeconds(*type == drift::ClipType::Text
                                                        ? drift::kTextClipDurationUs
                                                        : drift::imageClipDurationUs());
-        QVariantMap plan{{QStringLiteral("accepted"), true},
-                         {QStringLiteral("landingStart"), at},
-                         {QStringLiteral("landingDuration"), duration},
-                         {QStringLiteral("track"), -1},
-                         {QStringLiteral("newTrackIndex"), -1}};
+        drift::AssetDropPlan plan{.accepted = true, .landingStart = at, .landingDuration = duration};
         if (newTrackIndex >= 0 || !onTrack || !trackAcceptsDropKind(trackIndex, kind)) {
-            plan.insert(QStringLiteral("mode"), QStringLiteral("newTrack"));
-            plan.insert(QStringLiteral("newTrackIndex"),
-                        newTrackIndex >= 0 ? qMin(newTrackIndex, trackCount) : 0);
+            plan.mode = QStringLiteral("newTrack");
+            plan.newTrackIndex = newTrackIndex >= 0 ? qMin(newTrackIndex, trackCount) : 0;
             return plan;
         }
-        plan.insert(QStringLiteral("mode"), QStringLiteral("gap"));
-        plan.insert(QStringLiteral("track"), trackIndex);
+        plan.mode = QStringLiteral("gap");
+        plan.track = trackIndex;
         return plan;
     }
 
@@ -1107,8 +1101,7 @@ QVariantMap AppController::planAssetDrop(const QString &kind, const QString &pay
         const int left = transitionJunctionAt(trackIndex, at);
         if (left < 0)
             return rejectDrop(tr("Drop a transition where two clips meet."));
-        return {{QStringLiteral("accepted"), true}, {QStringLiteral("mode"), QStringLiteral("junction")},
-                {QStringLiteral("track"), trackIndex}, {QStringLiteral("clip"), left}};
+        return {.accepted = true, .mode = QStringLiteral("junction"), .track = trackIndex, .clip = left};
     }
 
     if (!isClipTargetedKind(kind))
@@ -1130,8 +1123,7 @@ QVariantMap AppController::planAssetDrop(const QString &kind, const QString &pay
                                   ? tr("Audio effects go on clips with sound.")
                                   : tr("That goes on a video, image, shape or text clip."));
         }
-        return {{QStringLiteral("accepted"), true}, {QStringLiteral("mode"), QStringLiteral("clip")},
-                {QStringLiteral("track"), trackIndex}, {QStringLiteral("clip"), clipIndex}};
+        return {.accepted = true, .mode = QStringLiteral("clip"), .track = trackIndex, .clip = clipIndex};
     }
 
     // Over empty track. An effect there becomes an adjustment layer over whatever is below it,
@@ -1146,25 +1138,23 @@ QVariantMap AppController::planAssetDrop(const QString &kind, const QString &pay
         const drift::TimeUs duration = kind == QLatin1String("maskMedia")
                                            ? m_masking->assetMaskDurationUs(payload.toInt())
                                            : drift::imageClipDurationUs();
-        return {{QStringLiteral("accepted"), true}, {QStringLiteral("mode"), QStringLiteral("gap")},
-                {QStringLiteral("track"), trackIndex},
-                {QStringLiteral("landingStart"), at},
-                {QStringLiteral("landingDuration"), drift::usToSeconds(duration)}};
+        return {.accepted = true, .mode = QStringLiteral("gap"), .track = trackIndex,
+                .landingStart = at, .landingDuration = drift::usToSeconds(duration)};
     }
     return rejectDrop(tr("Drop that onto a clip to apply it."));
 }
 
-QVariantMap AppController::dropAsset(const QString &kind, const QString &payload, const QString &label,
-                                     int trackIndex, double seconds, int newTrackIndex)
+drift::AssetDropPlan AppController::dropAsset(const QString &kind, const QString &payload, const QString &label,
+                                              int trackIndex, double seconds, int newTrackIndex)
 {
-    const QVariantMap plan = planAssetDrop(kind, payload, trackIndex, seconds, newTrackIndex);
+    const drift::AssetDropPlan plan = planAssetDrop(kind, payload, trackIndex, seconds, newTrackIndex);
     // A refusal's message is the caller's to show: it knows whether a toast fits.
-    if (!plan.value(QStringLiteral("accepted")).toBool())
+    if (!plan.accepted)
         return plan;
-    const QString mode = plan.value(QStringLiteral("mode")).toString();
-    const int track = plan.value(QStringLiteral("track")).toInt();
-    const int clip = plan.value(QStringLiteral("clip"), -1).toInt();
-    const double at = plan.value(QStringLiteral("landingStart"), qMax(0.0, seconds)).toDouble();
+    const QString &mode = plan.mode;
+    const int track = plan.track;
+    const int clip = plan.clip;
+    const double at = plan.landingStart;
 
     if (const std::optional<drift::ClipType> type = placeableClipType(kind)) {
         // A new track and the clip on it are one edit, so one undo takes both away.
@@ -1172,8 +1162,7 @@ QVariantMap AppController::dropAsset(const QString &kind, const QString &payload
         int target = track;
         if (newTrack) {
             m_mcpController->beginBatch();
-            target = drift::insertTrackAboveForClipType(
-                m_project, plan.value(QStringLiteral("newTrackIndex")).toInt(), *type);
+            target = drift::insertTrackAboveForClipType(m_project, plan.newTrackIndex, *type);
         }
         if (kind == QLatin1String("shape"))
             addShapeClipAt(payload, target, at);
@@ -1589,14 +1578,12 @@ void AppController::setProjectLayoutChosen(bool chosen)
     emit projectLayoutChosenChanged();
 }
 
-QVariantMap AppController::suggestedProjectSetupForAsset(int assetIndex) const
+drift::AssetSetupSuggestion AppController::suggestedProjectSetupForAsset(int assetIndex) const
 {
-    QVariantMap out{
-        {QStringLiteral("width"), m_project.width()},
-        {QStringLiteral("height"), m_project.height()},
-        {QStringLiteral("fps"), m_project.fps()},
-        {QStringLiteral("aspect"), QStringLiteral("custom")},
-    };
+    drift::AssetSetupSuggestion out{.width = m_project.width(),
+                                    .height = m_project.height(),
+                                    .fps = m_project.fps(),
+                                    .aspect = QStringLiteral("custom")};
     if (!m_assetLibrary)
         return out;
 
@@ -1610,24 +1597,24 @@ QVariantMap AppController::suggestedProjectSetupForAsset(int assetIndex) const
     if (rotation == 90 || rotation == 270)
         std::swap(w, h);
     if (w > 0 && h > 0) {
-        out.insert(QStringLiteral("width"), w);
-        out.insert(QStringLiteral("height"), h);
+        out.width = w;
+        out.height = h;
         const double ratio = static_cast<double>(w) / static_cast<double>(h);
         if (qAbs(ratio - 16.0 / 9.0) < 0.02)
-            out.insert(QStringLiteral("aspect"), QStringLiteral("16:9"));
+            out.aspect = QStringLiteral("16:9");
         else if (qAbs(ratio - 9.0 / 16.0) < 0.02)
-            out.insert(QStringLiteral("aspect"), QStringLiteral("9:16"));
+            out.aspect = QStringLiteral("9:16");
         else if (qAbs(ratio - 4.0 / 3.0) < 0.02)
-            out.insert(QStringLiteral("aspect"), QStringLiteral("4:3"));
+            out.aspect = QStringLiteral("4:3");
         else if (qAbs(ratio - 1.0) < 0.02)
-            out.insert(QStringLiteral("aspect"), QStringLiteral("1:1"));
+            out.aspect = QStringLiteral("1:1");
         else
-            out.insert(QStringLiteral("aspect"), QStringLiteral("source"));
+            out.aspect = QStringLiteral("source");
     }
     const double fps = asset.fps;
     if (fps >= 1.0)
-        out.insert(QStringLiteral("fps"), qRound(fps));
-    out.insert(QStringLiteral("name"), asset.name);
-    out.insert(QStringLiteral("kind"), asset.kind);
+        out.fps = qRound(fps);
+    out.name = asset.name;
+    out.kind = asset.kind;
     return out;
 }

@@ -138,7 +138,7 @@ Column {
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad | PointerDevice.Stylus
             onActiveChanged: {
                 if (active)
-                    PlatformDrag.start({ "application/x-drift-effect": root.modelData.id },
+                    PlatformDrag.start([{ key: "application/x-drift-effect", value: root.modelData.id }],
                                        Qt.point(root.width / 2, root.cardSize / 2))
             }
         }

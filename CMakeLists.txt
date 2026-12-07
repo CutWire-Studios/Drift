@@ -1461,6 +1461,7 @@ qt_add_executable(drift
     src/app/editor/SearchIndex.h
     src/app/editor/SearchIndex.cpp
     src/app/platform/FileDialogs.h
+    src/app/platform/LaunchIntent.h
     src/app/platform/FileDialogs.cpp
     src/app/platform/CrashHandler.h
     src/app/crash/CrashBundle.h
@@ -1569,6 +1570,7 @@ target_sources(driftapp PRIVATE
     src/app/editor/AppController.h
     src/app/editor/GuideViews.h
     src/app/editor/EffectCatalogViews.h
+    src/app/editor/AssetDropViews.h
     src/app/editor/AppController.cpp
     src/app/editor/TextCatalogViews.h
     src/app/editor/appcontroller/AppControllerInternal.h

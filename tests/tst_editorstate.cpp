@@ -1550,7 +1550,7 @@ void EditorStateTest::transformLayerEntryPoints()
 
     // Effects and masks are refused on a transform layer.
     QVERIFY(!state.planAssetDrop(QStringLiteral("effect"), QStringLiteral("adjust.brightness"), 0, 1.0, -1)
-                 .value(QStringLiteral("accepted")).toBool());
+                 .accepted);
 
     // A transform clip moved onto a video row is refused, and so is a clip onto a layer.
     state.moveClipToTrack(0, 0, 3, 1.0);
@@ -8991,9 +8991,9 @@ void EditorStateTest::dropShapeOnNewTrackIsOneUndo()
     QVERIFY(!shape.isEmpty());
     const int undoBefore = state.m_undoStack.count();
 
-    const QVariantMap plan = state.dropAsset(QStringLiteral("shape"), shape, QString(), -1, 1.0, 0);
-    QVERIFY(plan.value(QStringLiteral("accepted")).toBool());
-    QCOMPARE(plan.value(QStringLiteral("mode")).toString(), QStringLiteral("newTrack"));
+    const drift::AssetDropPlan plan = state.dropAsset(QStringLiteral("shape"), shape, QString(), -1, 1.0, 0);
+    QVERIFY(plan.accepted);
+    QCOMPARE(plan.mode, QStringLiteral("newTrack"));
 
     const QList<drift::Track> &tracks = state.project()->tracks();
     QCOMPARE(tracks.size(), 2);
@@ -9014,16 +9014,16 @@ void EditorStateTest::dropShapeOnTrackUsesThatTrack()
     state.project()->tracks().append(drift::Track{.type = drift::TrackType::Shape});
     const QString shape = firstShapeId(state);
 
-    const QVariantMap plan = state.planAssetDrop(QStringLiteral("shape"), shape, 1, 2.0, -1);
-    QCOMPARE(plan.value(QStringLiteral("mode")).toString(), QStringLiteral("gap"));
+    const drift::AssetDropPlan plan = state.planAssetDrop(QStringLiteral("shape"), shape, 1, 2.0, -1);
+    QCOMPARE(plan.mode, QStringLiteral("gap"));
     state.dropAsset(QStringLiteral("shape"), shape, QString(), 1, 2.0, -1);
     QCOMPARE(state.project()->tracks().at(0).clips.size(), 0);
     QCOMPARE(state.project()->tracks().at(1).clips.size(), 1);
 
     // A track that cannot take the kind is not a landing spot; the drop asks for a new track.
     state.project()->tracks().append(drift::Track{.type = drift::TrackType::Audio});
-    const QVariantMap onAudio = state.planAssetDrop(QStringLiteral("shape"), shape, 2, 2.0, -1);
-    QCOMPARE(onAudio.value(QStringLiteral("mode")).toString(), QStringLiteral("newTrack"));
+    const drift::AssetDropPlan onAudio = state.planAssetDrop(QStringLiteral("shape"), shape, 2, 2.0, -1);
+    QCOMPARE(onAudio.mode, QStringLiteral("newTrack"));
 }
 
 // addStickerClip used to drop its track argument on the floor.
@@ -9049,12 +9049,12 @@ void EditorStateTest::dropEffectOnGapAddsAdjustmentLayer()
     AppController state(&library);
     buildOneClipProject(state, 0.0, 4.0);
 
-    const QVariantMap onClip = state.planAssetDrop(QStringLiteral("effect"), QStringLiteral("x"), 0, 1.0, -1);
-    QCOMPARE(onClip.value(QStringLiteral("mode")).toString(), QStringLiteral("clip"));
-    QCOMPARE(onClip.value(QStringLiteral("clip")).toInt(), 0);
+    const drift::AssetDropPlan onClip = state.planAssetDrop(QStringLiteral("effect"), QStringLiteral("x"), 0, 1.0, -1);
+    QCOMPARE(onClip.mode, QStringLiteral("clip"));
+    QCOMPARE(onClip.clip, 0);
 
-    const QVariantMap onGap = state.planAssetDrop(QStringLiteral("effect"), QStringLiteral("x"), 0, 6.0, -1);
-    QCOMPARE(onGap.value(QStringLiteral("mode")).toString(), QStringLiteral("gap"));
+    const drift::AssetDropPlan onGap = state.planAssetDrop(QStringLiteral("effect"), QStringLiteral("x"), 0, 6.0, -1);
+    QCOMPARE(onGap.mode, QStringLiteral("gap"));
     state.dropAsset(QStringLiteral("effect"), QStringLiteral("x"), QString(), 0, 6.0, -1);
 
     bool foundAdjustment = false;
@@ -9089,9 +9089,9 @@ void EditorStateTest::dropRejectsClipKindOverEmptyNonVideoTrack()
     state.project()->tracks().clear();
     state.project()->tracks().append(drift::Track{.type = drift::TrackType::Audio});
 
-    const QVariantMap plan = state.planAssetDrop(QStringLiteral("template"), QStringLiteral("x"), 0, 1.0, -1);
-    QVERIFY(!plan.value(QStringLiteral("accepted")).toBool());
-    QVERIFY(!plan.value(QStringLiteral("message")).toString().isEmpty());
+    const drift::AssetDropPlan plan = state.planAssetDrop(QStringLiteral("template"), QStringLiteral("x"), 0, 1.0, -1);
+    QVERIFY(!plan.accepted);
+    QVERIFY(!plan.message.isEmpty());
 }
 
 void EditorStateTest::transitionJunctionFindsTheCut()

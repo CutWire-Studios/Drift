@@ -12,7 +12,7 @@ PlatformDrag::PlatformDrag(QObject *parent)
 {
 }
 
-void PlatformDrag::start(const QVariantMap &mimeData, QPointF hotSpot)
+void PlatformDrag::start(const QList<KeyValueEntry> &mimeData, QPointF hotSpot)
 {
     if (m_active)
         return;
@@ -21,17 +21,17 @@ void PlatformDrag::start(const QVariantMap &mimeData, QPointF hotSpot)
                               Qt::QueuedConnection);
 }
 
-void PlatformDrag::exec(const QVariantMap &mimeData, QPointF hotSpot)
+void PlatformDrag::exec(const QList<KeyValueEntry> &mimeData, QPointF hotSpot)
 {
     // The release can be delivered before this queued call; xcb and Wayland would then hold the
     // drag until the next click.
     if (QGuiApplication::mouseButtons() & Qt::LeftButton) {
         auto *mime = new QMimeData;
-        for (auto it = mimeData.cbegin(); it != mimeData.cend(); ++it) {
-            if (it.key() == QLatin1String("text/plain"))
-                mime->setText(it.value().toString());
+        for (const KeyValueEntry &entry : mimeData) {
+            if (entry.key == QLatin1String("text/plain"))
+                mime->setText(entry.value.toString());
             else
-                mime->setData(it.key(), it.value().toString().toUtf8());
+                mime->setData(entry.key, entry.value.toString().toUtf8());
         }
         auto *drag = new QDrag(this);
         drag->setMimeData(mime);

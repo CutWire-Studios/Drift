@@ -11,6 +11,7 @@
 #include "app/editor/CatalogViews.h"
 #include "app/editor/GraphicClipViews.h"
 #include "app/editor/MaskView.h"
+#include "app/editor/AssetDropViews.h"
 #include "app/editor/TimelineClipsModel.h"
 #include "app/editor/sessions/KeyframePointView.h"
 #include "app/qmldata/EasingViews.h"
@@ -1024,10 +1025,10 @@ public:
     // for a fresh track inserted at that index.
     Q_INVOKABLE bool trackAcceptsDropKind(int trackIndex, const QString &kind) const;
     Q_INVOKABLE bool isPlaceableDropKind(const QString &kind) const;
-    Q_INVOKABLE QVariantMap planAssetDrop(const QString &kind, const QString &payload, int trackIndex,
-                                          double seconds, int newTrackIndex) const;
-    Q_INVOKABLE QVariantMap dropAsset(const QString &kind, const QString &payload, const QString &label,
-                                      int trackIndex, double seconds, int newTrackIndex);
+    Q_INVOKABLE drift::AssetDropPlan planAssetDrop(const QString &kind, const QString &payload, int trackIndex,
+                                                   double seconds, int newTrackIndex) const;
+    Q_INVOKABLE drift::AssetDropPlan dropAsset(const QString &kind, const QString &payload, const QString &label,
+                                               int trackIndex, double seconds, int newTrackIndex);
     // Pixel of an Item.grabToImage result, for the colour eyedropper; transparent when outside.
     Q_INVOKABLE QColor imagePixel(const QImage &image, int x, int y) const;
     // Left clip of the cut a transition dropped at this time would bridge, or -1.
@@ -1071,7 +1072,7 @@ public:
     Q_INVOKABLE void applyCanvasCrop(double x, double y, double width, double height);
     Q_INVOKABLE bool timelineHasVisualClips() const;
     Q_INVOKABLE bool shouldConfigureProjectForAsset(int assetIndex) const;
-    Q_INVOKABLE QVariantMap suggestedProjectSetupForAsset(int assetIndex) const;
+    Q_INVOKABLE drift::AssetSetupSuggestion suggestedProjectSetupForAsset(int assetIndex) const;
     bool projectLayoutChosen() const { return m_projectLayoutChosen; }
     Q_INVOKABLE void markProjectLayoutChosen();
     Q_INVOKABLE void selectClip(int trackIndex, int clipIndex);

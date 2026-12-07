@@ -27,9 +27,9 @@ QJniObject javaString(const char *value)
 // survived would hand back the same clip and import it again on every rotation. VIEW got away
 // with setData(null) alone because its payload *is* the data URI; SEND carries its payload in the
 // extras, and the action has to go too or the next read still routes down the send branch.
-QVariantMap describeIntent(const QJniObject &intent)
+LaunchIntent describeIntent(const QJniObject &intent)
 {
-    QVariantMap out;
+    LaunchIntent out;
     if (!intent.isValid())
         return out;
 
@@ -40,9 +40,9 @@ QVariantMap describeIntent(const QJniObject &intent)
         const QJniObject data = intent.callObjectMethod("getData", "()Landroid/net/Uri;");
         if (!data.isValid())
             return out;
-        out.insert(QStringLiteral("kind"), QStringLiteral("view"));
-        out.insert(QStringLiteral("urls"), QVariantList{QUrl(data.toString())});
-        out.insert(QStringLiteral("mimeType"), mimeType);
+        out.kind = QStringLiteral("view");
+        out.urls = {QUrl(data.toString())};
+        out.mimeType = mimeType;
         intent.callObjectMethod("setData", "(Landroid/net/Uri;)Landroid/content/Intent;",
                                 static_cast<jobject>(nullptr));
         QJniEnvironment().checkAndClearExceptions();
@@ -54,7 +54,7 @@ QVariantMap describeIntent(const QJniObject &intent)
     if (!isSend && !isSendMultiple)
         return out;
 
-    QVariantList urls;
+    QList<QUrl> urls;
     QString text;
 
     if (isSend && mimeType.startsWith(QLatin1String("text/"))) {
@@ -100,11 +100,10 @@ QVariantMap describeIntent(const QJniObject &intent)
                             static_cast<jobject>(nullptr));
     QJniEnvironment().checkAndClearExceptions();
 
-    out.insert(QStringLiteral("kind"),
-               urls.isEmpty() ? QStringLiteral("sendText") : QStringLiteral("sendMedia"));
-    out.insert(QStringLiteral("urls"), urls);
-    out.insert(QStringLiteral("text"), text);
-    out.insert(QStringLiteral("mimeType"), mimeType);
+    out.kind = urls.isEmpty() ? QStringLiteral("sendText") : QStringLiteral("sendMedia");
+    out.urls = urls;
+    out.text = text;
+    out.mimeType = mimeType;
     return out;
 }
 }
@@ -123,8 +122,8 @@ public:
         // No action filter here any more. Sharing into an already-running Drift arrives through
         // this path and nowhere else, so rejecting everything but VIEW meant a share to a warm
         // process silently did nothing at all.
-        const QVariantMap described = describeIntent(QJniObject(intent));
-        if (described.isEmpty())
+        const LaunchIntent described = describeIntent(QJniObject(intent));
+        if (described.kind.isEmpty())
             return false;
 
         // Called on the Android UI thread; everything downstream of the signal (loadProject and
@@ -133,12 +132,9 @@ public:
         QMetaObject::invokeMethod(
             owner,
             [owner, described] {
-                if (described.value(QStringLiteral("kind")).toString()
-                    == QLatin1String("view")) {
-                    const QVariantList urls =
-                        described.value(QStringLiteral("urls")).toList();
-                    if (!urls.isEmpty()) {
-                        const QUrl url = urls.first().toUrl();
+                if (described.kind == QLatin1String("view")) {
+                    if (!described.urls.isEmpty()) {
+                        const QUrl url = described.urls.first();
                         owner->m_pendingLaunchUrl = url;
                         emit owner->launchUrlReceived(url);
                     }
@@ -556,7 +552,7 @@ bool FileDialogs::shareFile(const QUrl &url, const QString &mimeType) const
 #endif
 }
 
-QVariantMap FileDialogs::takeLaunchIntent()
+drift::LaunchIntent FileDialogs::takeLaunchIntent()
 {
 #ifdef Q_OS_ANDROID
     // A warm-start intent outranks the launch one: getIntent() still holds whatever the process
@@ -564,9 +560,7 @@ QVariantMap FileDialogs::takeLaunchIntent()
     if (!m_pendingLaunchUrl.isEmpty()) {
         const QUrl pending = m_pendingLaunchUrl;
         m_pendingLaunchUrl.clear();
-        return QVariantMap{{QStringLiteral("kind"), QStringLiteral("view")},
-                           {QStringLiteral("urls"), QVariantList{pending}},
-                           {QStringLiteral("mimeType"), QString()}};
+        return {.kind = QStringLiteral("view"), .urls = {pending}};
     }
 
     QJniObject activity = QNativeInterface::QAndroidApplication::context();
@@ -585,11 +579,10 @@ QUrl FileDialogs::takeLaunchUrl()
 {
     // Kept so the desktop path and anything still asking only about a launched .drift do not have
     // to learn the intent map. Consuming form, as before.
-    const QVariantMap intent = takeLaunchIntent();
-    if (intent.value(QStringLiteral("kind")).toString() != QLatin1String("view"))
+    const LaunchIntent intent = takeLaunchIntent();
+    if (intent.kind != QLatin1String("view"))
         return {};
-    const QVariantList urls = intent.value(QStringLiteral("urls")).toList();
-    return urls.isEmpty() ? QUrl() : urls.first().toUrl();
+    return intent.urls.isEmpty() ? QUrl() : intent.urls.first();
 }
 
 #include "moc_FileDialogs.cpp"

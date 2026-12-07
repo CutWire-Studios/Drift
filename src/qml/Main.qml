@@ -1136,7 +1136,7 @@ EditorWindow {
     // A launch or share intent from Android. Returns true when it took over startup, so the
     // reopen-last-project and recovery paths stand down.
     function routeAndroidIntent(intent) {
-        if (!intent || !intent.kind)
+        if (!intent.kind)
             return false
         const urls = intent.urls || []
         if (intent.kind === "view") {

@@ -34,6 +34,8 @@
 #include "app/bin/AssetView.h"
 #include "app/bin/ImageSequenceView.h"
 #include "app/bin/MediaBinHealth.h"
+#include "app/editor/AssetDropViews.h"
+#include "app/platform/LaunchIntent.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -1067,4 +1069,25 @@ struct RelinkReportQml
     Q_GADGET
     QML_FOREIGN(drift::RelinkReport)
     QML_VALUE_TYPE(relinkReport)
+};
+
+struct LaunchIntentQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::LaunchIntent)
+    QML_VALUE_TYPE(launchIntent)
+};
+
+struct AssetDropPlanQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::AssetDropPlan)
+    QML_VALUE_TYPE(assetDropPlan)
+};
+
+struct AssetSetupSuggestionQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::AssetSetupSuggestion)
+    QML_VALUE_TYPE(assetSetupSuggestion)
 };
