@@ -22,7 +22,7 @@ Item {
         && EditorState.selectedTransitionLeftClip === leftClipIndex
 
     readonly property real addW: Math.round(barH * 1.8)
-    readonly property var clips: panel.tracks[trackIndex].clips
+    readonly property list<trackClipEntry> clips: panel.tracks[trackIndex].clips
     readonly property var leftClip: clips[leftClipIndex]
     readonly property var rightClip: clips[region.rightClip]
     readonly property bool roomy: !!(leftClip && rightClip)

@@ -229,7 +229,7 @@ double AppController::trackPan(int trackIndex) const
     return m_project.tracks().at(trackIndex).pan;
 }
 
-QVariantMap AppController::trackAudioLevels(int trackIndex) const
+AudioLevels AppController::trackAudioLevels(int trackIndex) const
 {
     float left = 0.0f;
     float right = 0.0f;
@@ -241,10 +241,7 @@ QVariantMap AppController::trackAudioLevels(int trackIndex) const
         left = levels.first;
         right = levels.second;
     }
-    return {
-        {QStringLiteral("left"), left},
-        {QStringLiteral("right"), right}
-    };
+    return {left, right};
 }
 
 QList<float> AppController::meterLevels(const QList<int> &trackIndexes) const
@@ -267,7 +264,7 @@ QList<float> AppController::meterLevels(const QList<int> &trackIndexes) const
     return out;
 }
 
-QVariantMap AppController::masterAudioLevels() const
+AudioLevels AppController::masterAudioLevels() const
 {
     float left = 0.0f;
     float right = 0.0f;
@@ -279,10 +276,7 @@ QVariantMap AppController::masterAudioLevels() const
         left = m_audioRecorder.audioLevel();
         right = left;
     }
-    return {
-        {QStringLiteral("left"), left},
-        {QStringLiteral("right"), right}
-    };
+    return {left, right};
 }
 
 void AppController::setTrackClipDisplay(int trackIndex, int mode)
@@ -338,13 +332,9 @@ void AppController::setTrackHeightScale(int trackIndex, double scale)
     notifyTracksChanged();
 }
 
-int AppController::trackRowHeight(int trackIndex, const QVariantMap &metrics) const
+int AppController::trackRowHeight(int trackIndex, const TrackRowMetrics &metrics) const
 {
-    const auto metric = [&metrics](const char *key, double fallback) {
-        const QVariant value = metrics.value(QLatin1String(key));
-        return value.isValid() ? value.toDouble() : fallback;
-    };
-    const double baseVideo = metric("video", 65.0);
+    const double baseVideo = metrics.video;
 
     if (trackIndex < 0 || trackIndex >= m_project.tracks().size())
         return qRound(baseVideo);
@@ -359,21 +349,21 @@ int AppController::trackRowHeight(int trackIndex, const QVariantMap &metrics) co
     double base = baseVideo;
     switch (track.type) {
     case drift::TrackType::Audio:
-        base = metric("audio", 50.0);
+        base = metrics.audio;
         break;
     case drift::TrackType::Text:
-        base = metric("text", 25.0);
+        base = metrics.text;
         break;
     case drift::TrackType::Subtitle:
-        base = metric("subtitle", 25.0);
+        base = metrics.subtitle;
         break;
     case drift::TrackType::Shape:
-        base = metric("shape", 50.0);
+        base = metrics.shape;
         break;
     case drift::TrackType::Adjustment:
         // Nothing to show but the effects it carries, so it gets a label's worth of height
         // rather than a video track's.
-        base = metric("adjustment", 28.0);
+        base = metrics.adjustment;
         break;
     case drift::TrackType::Video:
         break;
@@ -381,7 +371,7 @@ int AppController::trackRowHeight(int trackIndex, const QVariantMap &metrics) co
 
     const double scale = track.heightScale > 0 ? track.heightScale : 1.0;
     const int laneCount = visibleAdjustmentLanes(trackIndex).size();
-    const double lanes = laneCount * (track.lanesCollapsed ? metric("ribbon", 3.0) : metric("lane", 20.0));
+    const double lanes = laneCount * (track.lanesCollapsed ? metrics.ribbon : metrics.lane);
     return qRound(qMax(20.0, base * scale + lanes));
 }
 
@@ -395,12 +385,9 @@ int AppController::adjustmentLaneCount(int trackIndex) const
     return visibleAdjustmentLanes(trackIndex).size();
 }
 
-QVariantList AppController::adjustmentLanes(int trackIndex) const
+QList<int> AppController::adjustmentLanes(int trackIndex) const
 {
-    QVariantList out;
-    for (const int laneIndex : visibleAdjustmentLanes(trackIndex))
-        out.append(laneIndex);
-    return out;
+    return visibleAdjustmentLanes(trackIndex);
 }
 
 QString AppController::localizedTrackLabel(const drift::Track &track) const
@@ -450,24 +437,18 @@ QString AppController::adjustmentLaneKind(int laneIndex) const
     }
 }
 
-QVariantList AppController::adjustmentLaneSpans(int parentIndex) const
+QList<AdjustmentLaneView> AppController::adjustmentLaneSpans(int parentIndex) const
 {
-    QVariantList out;
+    QList<AdjustmentLaneView> out;
     for (const int laneIndex : visibleAdjustmentLanes(parentIndex)) {
         const drift::Track &lane = m_project.tracks().at(laneIndex);
-        QVariantList spans;
-        for (const drift::Clip &clip : lane.clips) {
-            spans.append(QVariantMap{
-                {QStringLiteral("start"), drift::usToSeconds(clip.timelineStart)},
-                {QStringLiteral("end"), drift::usToSeconds(clip.timelineEnd())},
-            });
-        }
-        out.append(QVariantMap{
-            {QStringLiteral("laneIndex"), laneIndex},
-            {QStringLiteral("kind"), adjustmentLaneKind(laneIndex)},
-            {QStringLiteral("hidden"), lane.hidden},
-            {QStringLiteral("spans"), spans},
-        });
+        AdjustmentLaneView view;
+        view.laneIndex = laneIndex;
+        view.kind = adjustmentLaneKind(laneIndex);
+        view.hidden = lane.hidden;
+        for (const drift::Clip &clip : lane.clips)
+            view.spans.append({drift::usToSeconds(clip.timelineStart), drift::usToSeconds(clip.timelineEnd())});
+        out.append(view);
     }
     return out;
 }

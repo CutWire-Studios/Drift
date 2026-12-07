@@ -120,22 +120,22 @@ void EditorSurfaceTargets::refreshStrips() const
     m_strips.clear();
     int videos = 0;
     int audios = 0;
-    const QVariantList tracks = m_app->tracks();
+    const QList<TrackView> tracks = m_app->tracks();
     for (int i = 0; i < tracks.size(); ++i) {
-        const QVariantMap t = tracks.at(i).toMap();
-        const QString type = t.value(QStringLiteral("type")).toString();
+        const TrackView &t = tracks.at(i);
+        const QString &type = t.type;
         if (type == QLatin1String("video"))
             ++videos;
         else if (type == QLatin1String("audio"))
             ++audios;
         else
             continue;
-        if (!t.value(QStringLiteral("hasAudio")).toBool())
+        if (!t.hasAudio)
             continue;
         const bool video = type == QLatin1String("video");
-        QString name = t.value(QStringLiteral("name")).toString();
+        QString name = t.name;
         if (name.isEmpty()) {
-            const int number = t.value(QStringLiteral("number")).toInt();
+            const int number = t.number;
             name = QLatin1String(video ? "V" : "A") + QString::number(number > 0 ? number : (video ? videos : audios));
         }
         m_strips.append({i, name});
@@ -334,11 +334,11 @@ bool EditorSurfaceTargets::trigger(const QString &id)
             const int track = stripTrack(parts.at(2).toInt());
             if (track < 0)
                 return true;
-            const QVariantMap t = m_app->tracks().at(track).toMap();
+            const TrackView t = m_app->tracks().at(track);
             if (parts.at(1) == QLatin1String("mute"))
-                m_app->setTrackMuted(track, !t.value(QStringLiteral("muted")).toBool());
+                m_app->setTrackMuted(track, !t.muted);
             else if (parts.at(1) == QLatin1String("solo"))
-                m_app->setTrackSolo(track, !t.value(QStringLiteral("solo")).toBool());
+                m_app->setTrackSolo(track, !t.solo);
             return true;
         }
     }
@@ -501,7 +501,7 @@ double EditorSurfaceTargets::current(const QString &id) const
         if (p.at(1) == QLatin1String("pan"))
             return (m_app->trackPan(track) + 1.0) / 2.0;
         if (p.at(1) == QLatin1String("mute"))
-            return m_app->tracks().at(track).toMap().value(QStringLiteral("muted")).toBool() ? 1.0 : 0.0;
+            return m_app->tracks().at(track).muted ? 1.0 : 0.0;
         if (p.at(1) == QLatin1String("solo"))
             return m_app->trackSolo(track) ? 1.0 : 0.0;
         return kNan;

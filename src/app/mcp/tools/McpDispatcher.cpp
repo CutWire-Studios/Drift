@@ -56,12 +56,9 @@ namespace {
 QSet<QString> clipIdSet(AppController *c)
 {
     QSet<QString> ids;
-    const auto tracks = c->tracks();
-    for (int t = 0; t < tracks.size(); ++t) {
-        const auto clips = tracks.at(t).toMap().value(QStringLiteral("clips")).toList();
-        for (const QVariant &clip : clips)
-            ids.insert(clip.toMap().value(QStringLiteral("id")).toString());
-    }
+    for (const TrackView &track : c->tracks())
+        for (const TrackClipEntry &clip : track.clips)
+            ids.insert(clip.id);
     return ids;
 }
 
@@ -1822,7 +1819,7 @@ QJsonObject McpDispatcher::opSetTransformSpan(const QJsonObject &args)
     const int track = jsonInt(args.value(QStringLiteral("track")));
     const QVariantList options = m_controller->transformSpanOptions(track);
     if (track < 0 || track >= m_controller->tracks().size()
-        || !m_controller->tracks().at(track).toMap().value(QStringLiteral("isTransformLayer")).toBool())
+        || !m_controller->tracks().at(track).isTransformLayer)
         return err("not_found", QStringLiteral("track %1 is not a transform layer").arg(track));
     int end = -1;
     if (args.contains(QStringLiteral("end_clip"))) {

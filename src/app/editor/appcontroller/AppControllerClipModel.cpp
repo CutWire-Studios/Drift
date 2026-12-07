@@ -1592,9 +1592,9 @@ TimelineClipsModel::Decorations AppController::trackDecorations(const drift::Tra
     return out;
 }
 
-QVariantList AppController::timelineOverviewBlocks() const
+QList<double> AppController::timelineOverviewBlocks() const
 {
-    QVariantList out;
+    QList<double> out;
     int lane = 0;
     for (const drift::Track &track : m_project.tracks()) {
         // An adjustment lane sits inside its parent's row, so at minimap scale a band of its own
@@ -1953,7 +1953,7 @@ double AppController::durationSeconds() const
     return m_durationSecondsCache;
 }
 
-QVariantMap AppController::mediaExtentSeconds() const
+MediaExtent AppController::mediaExtentSeconds() const
 {
     drift::TimeUs start = std::numeric_limits<drift::TimeUs>::max();
     drift::TimeUs end = 0;
@@ -1967,13 +1967,9 @@ QVariantMap AppController::mediaExtentSeconds() const
             end = qMax(end, clip.timelineStart + clip.timelineDuration);
         }
     }
-    if (end <= start) {
-        return {{QStringLiteral("start"), 0.0}, {QStringLiteral("duration"), 0.0}};
-    }
-    return {
-        {QStringLiteral("start"), drift::usToSeconds(start)},
-        {QStringLiteral("duration"), drift::usToSeconds(end - start)},
-    };
+    if (end <= start)
+        return {};
+    return {drift::usToSeconds(start), drift::usToSeconds(end - start)};
 }
 
 

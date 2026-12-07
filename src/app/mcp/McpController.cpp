@@ -15,6 +15,7 @@
 #include "app/mcp/transport/McpServer.h"
 #endif
 #include "app/editor/AppController.h"
+#include "app/editor/appcontroller/AppControllerInternal.h"
 #include "ui/preview/PreviewController.h"
 #include "app/mcp/McpDetail.h"
 #include "app/online/downloads/DownloadCenter.h"
@@ -870,7 +871,7 @@ QJsonObject McpController::inspect(const InspectOptions &options) const
 
     int clipCount = 0;
     QJsonArray trackRows;
-    const QVariantList trackModels = detail ? m_app->tracks() : QVariantList{};
+    const QList<TrackView> trackModels = detail ? m_app->tracks() : QList<TrackView>{};
     for (int t = 0; t < projectTracks.size(); ++t) {
         const drift::Track &track = projectTracks.at(t);
         clipCount += track.clips.size();
@@ -912,16 +913,14 @@ QJsonObject McpController::inspect(const InspectOptions &options) const
                 row.insert(QStringLiteral("transformedBy"), transformedBy);
         }
         if (detail && t < trackModels.size()) {
-            const QVariantMap tm = trackModels.at(t).toMap();
-            if (tm.value(QStringLiteral("clipDisplay")).toInt()
-                == static_cast<int>(drift::Track::ClipDisplay::Waveform))
+            const TrackView &tm = trackModels.at(t);
+            if (tm.clipDisplay == static_cast<int>(drift::Track::ClipDisplay::Waveform))
                 row.insert(QStringLiteral("showWaveform"), true);
-            if (tm.value(QStringLiteral("heightScale")).toDouble() != 1.0)
-                row.insert(QStringLiteral("heightScale"), tm.value(QStringLiteral("heightScale")).toDouble());
-            const QVariantList transitions = tm.value(QStringLiteral("transitions")).toList();
+            if (tm.heightScale != 1.0)
+                row.insert(QStringLiteral("heightScale"), tm.heightScale);
             QJsonArray trJson;
-            for (const QVariant &tr : transitions)
-                trJson.append(QJsonObject::fromVariantMap(tr.toMap()));
+            for (const TransitionView &tr : tm.transitions)
+                trJson.append(QJsonObject::fromVariantMap(drift::appcontroller_detail::transitionViewToVariant(tr).toMap()));
             if (!trJson.isEmpty())
                 row.insert(QStringLiteral("transitions"), trJson);
         }

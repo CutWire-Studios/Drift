@@ -4966,8 +4966,8 @@ void McpTest::inspectLabelsTracksStably()
     state.addTrack(QStringLiteral("audio"));
     // New tracks go on top; the first video track is still "Video 1".
     QCOMPARE(labels(), (QStringList{QStringLiteral("Audio 1"), QStringLiteral("Video 2"), QStringLiteral("Video 1")}));
-    QCOMPARE(state.tracks().at(2).toMap().value(QStringLiteral("number")).toInt(), 1);
-    QCOMPARE(state.tracks().at(1).toMap().value(QStringLiteral("number")).toInt(), 2);
+    QCOMPARE(state.tracks().at(2).number, 1);
+    QCOMPARE(state.tracks().at(1).number, 2);
     // Undo and redo bring the numbers back with the tracks.
     state.undo();
     QCOMPARE(labels(), (QStringList{QStringLiteral("Video 2"), QStringLiteral("Video 1")}));
@@ -6107,8 +6107,8 @@ void McpTest::closeProjectShowsStartScreen()
 
     QVERIFY(dispatcher.applyOne(QStringLiteral("close_project"), {}).value(QStringLiteral("ok")).toBool());
     int clips = 0;
-    for (const QVariant &t : state.tracks())
-        clips += t.toMap().value(QStringLiteral("clips")).toList().size();
+    for (const TrackView &t : state.tracks())
+        clips += t.clips.size();
     QCOMPARE(clips, 0);
     QVERIFY(!state.projectFile()->hasUnsavedChanges());
     QCOMPARE(startScreen.count(), 1);

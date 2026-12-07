@@ -163,7 +163,7 @@ PanelFrame {
             out += "." + pad(cc % 100)
         return out
     }
-    readonly property var tracks: EditorState.tracks
+    readonly property list<trackView> tracks: EditorState.tracks
     readonly property real playheadSeconds: EditorState.playheadSeconds
     // What the scene-graph clip renderer reads from this panel, bound once here instead of once
     // per clip.

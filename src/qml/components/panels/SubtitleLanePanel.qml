@@ -32,7 +32,7 @@ PanelFrame {
         void cuesRevision
         return isSubtitle && clipData.subtitleCues ? copyCues(clipData.subtitleCues) : []
     }
-    readonly property var mediaRange: {
+    readonly property mediaExtent mediaRange: {
         void EditorState.tracksRevision
         return shown && isSubtitle ? EditorState.mediaExtentSeconds() : ({ "start": 0, "duration": 0 })
     }

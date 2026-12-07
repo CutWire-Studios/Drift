@@ -175,12 +175,9 @@ QSet<QString> maskClipIds(const drift::Project &p)
 QSet<QString> clipIdSet(AppController *c)
 {
     QSet<QString> ids;
-    const auto tracks = c->tracks();
-    for (int t = 0; t < tracks.size(); ++t) {
-        const auto clips = tracks.at(t).toMap().value(QStringLiteral("clips")).toList();
-        for (const QVariant &clip : clips)
-            ids.insert(clip.toMap().value(QStringLiteral("id")).toString());
-    }
+    for (const TrackView &track : c->tracks())
+        for (const TrackClipEntry &clip : track.clips)
+            ids.insert(clip.id);
     return ids;
 }
 

@@ -7,8 +7,8 @@
 #include <QString>
 #include <QtCore/qobjectdefs.h>
 
-// The timeline-level views AppController hands QML and MCP: transitions and the transition
-// catalog. Each mirrors the map its producer used to build; where that map left a key out, the
+// The timeline-level views AppController hands QML and MCP: tracks, transitions and the
+// transition catalog, nested lanes, row metrics and meter levels. Each mirrors the map its producer used to build; where that map left a key out, the
 // MCP serializer next to the producer (transitionViewToVariant) leaves it out too.
 
 // Whether each side of a cut has media past it; without it, that side dips instead of
@@ -90,4 +90,167 @@ public:
     bool user = false;
     QList<EffectCatalogParam> params;
     bool operator==(const TransitionKindView &) const = default;
+};
+
+// A clip as the track list carries it: only what the timeline panel's layout helpers need (which
+// clip is under an x, where the gaps are). adjustmentKind is empty except on adjustment clips.
+struct TrackClipEntry
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString name MEMBER name FINAL)
+    Q_PROPERTY(double start MEMBER start FINAL)
+    Q_PROPERTY(double duration MEMBER duration FINAL)
+    Q_PROPERTY(QString adjustmentKind MEMBER adjustmentKind FINAL)
+public:
+    QString id;
+    QString name;
+    double start = 0.0;
+    double duration = 0.0;
+    QString adjustmentKind;
+    bool operator==(const TrackClipEntry &) const = default;
+};
+
+// One row of AppController::tracks: the track's flags and layout, its clips and transitions.
+// adjustmentKind is "transform" or "camera" for those layers, an adjustment track's first clip's
+// kind, else empty. transformCoveredBy lists the transform layers over the track, outermost
+// first; spanDepth is its size on a transform layer and 0 elsewhere.
+struct TrackView
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString type MEMBER type FINAL)
+    Q_PROPERTY(QString adjustmentScope MEMBER adjustmentScope FINAL)
+    Q_PROPERTY(QString parentTrackId MEMBER parentTrackId FINAL)
+    Q_PROPERTY(bool isAdjustmentLane MEMBER isAdjustmentLane FINAL)
+    Q_PROPERTY(QString adjustmentKind MEMBER adjustmentKind FINAL)
+    Q_PROPERTY(bool isTransformLayer MEMBER isTransformLayer FINAL)
+    Q_PROPERTY(bool isCameraLayer MEMBER isCameraLayer FINAL)
+    Q_PROPERTY(QString spanEndTrackId MEMBER spanEndTrackId FINAL)
+    Q_PROPERTY(int spanEndIndex MEMBER spanEndIndex FINAL)
+    Q_PROPERTY(int spanDepth MEMBER spanDepth FINAL)
+    Q_PROPERTY(QList<int> transformCoveredBy MEMBER transformCoveredBy FINAL)
+    Q_PROPERTY(QString name MEMBER name FINAL)
+    Q_PROPERTY(int number MEMBER number FINAL)
+    Q_PROPERTY(QList<TrackClipEntry> clips MEMBER clips FINAL)
+    Q_PROPERTY(bool hasAudio MEMBER hasAudio FINAL)
+    Q_PROPERTY(QList<TransitionView> transitions MEMBER transitions FINAL)
+    Q_PROPERTY(bool muted MEMBER muted FINAL)
+    Q_PROPERTY(bool hidden MEMBER hidden FINAL)
+    Q_PROPERTY(bool excludeFromExport MEMBER excludeFromExport FINAL)
+    Q_PROPERTY(bool solo MEMBER solo FINAL)
+    Q_PROPERTY(bool locked MEMBER locked FINAL)
+    Q_PROPERTY(double volume MEMBER volume FINAL)
+    Q_PROPERTY(double pan MEMBER pan FINAL)
+    Q_PROPERTY(int clipDisplay MEMBER clipDisplay FINAL)
+    Q_PROPERTY(bool showChannelWaveforms MEMBER showChannelWaveforms FINAL)
+    Q_PROPERTY(double heightScale MEMBER heightScale FINAL)
+    Q_PROPERTY(bool lanesCollapsed MEMBER lanesCollapsed FINAL)
+public:
+    QString id;
+    QString type;
+    QString adjustmentScope;
+    QString parentTrackId;
+    bool isAdjustmentLane = false;
+    QString adjustmentKind;
+    bool isTransformLayer = false;
+    bool isCameraLayer = false;
+    QString spanEndTrackId;
+    int spanEndIndex = -1;
+    int spanDepth = 0;
+    QList<int> transformCoveredBy;
+    QString name;
+    int number = 0;
+    QList<TrackClipEntry> clips;
+    bool hasAudio = false;
+    QList<TransitionView> transitions;
+    bool muted = false;
+    bool hidden = false;
+    bool excludeFromExport = false;
+    bool solo = false;
+    bool locked = false;
+    double volume = 1.0;
+    double pan = 0.0;
+    int clipDisplay = 0;
+    bool showChannelWaveforms = false;
+    double heightScale = 1.0;
+    bool lanesCollapsed = false;
+    bool operator==(const TrackView &) const = default;
+};
+
+// The theme's row heights AppController::trackRowHeight is built from, in px. The defaults are
+// what it falls back to for a height the caller leaves out.
+struct TrackRowMetrics
+{
+    Q_GADGET
+    Q_PROPERTY(double video MEMBER video FINAL)
+    Q_PROPERTY(double audio MEMBER audio FINAL)
+    Q_PROPERTY(double text MEMBER text FINAL)
+    Q_PROPERTY(double subtitle MEMBER subtitle FINAL)
+    Q_PROPERTY(double shape MEMBER shape FINAL)
+    Q_PROPERTY(double adjustment MEMBER adjustment FINAL)
+    Q_PROPERTY(double lane MEMBER lane FINAL)
+    Q_PROPERTY(double ribbon MEMBER ribbon FINAL)
+public:
+    double video = 65.0;
+    double audio = 50.0;
+    double text = 25.0;
+    double subtitle = 25.0;
+    double shape = 50.0;
+    double adjustment = 28.0;
+    double lane = 20.0;
+    double ribbon = 3.0;
+    bool operator==(const TrackRowMetrics &) const = default;
+};
+
+// Where a nested adjustment lane has clips, in timeline seconds.
+struct LaneSpan
+{
+    Q_GADGET
+    Q_PROPERTY(double start MEMBER start FINAL)
+    Q_PROPERTY(double end MEMBER end FINAL)
+public:
+    double start = 0.0;
+    double end = 0.0;
+    bool operator==(const LaneSpan &) const = default;
+};
+
+// One nested adjustment lane of a parent row; kind is "videoEffects", "audioEffects" or "mask".
+struct AdjustmentLaneView
+{
+    Q_GADGET
+    Q_PROPERTY(int laneIndex MEMBER laneIndex FINAL)
+    Q_PROPERTY(QString kind MEMBER kind FINAL)
+    Q_PROPERTY(bool hidden MEMBER hidden FINAL)
+    Q_PROPERTY(QList<LaneSpan> spans MEMBER spans FINAL)
+public:
+    int laneIndex = -1;
+    QString kind;
+    bool hidden = false;
+    QList<LaneSpan> spans;
+    bool operator==(const AdjustmentLaneView &) const = default;
+};
+
+// The span of the video and audio media on the timeline, in seconds; both 0 when there is none.
+struct MediaExtent
+{
+    Q_GADGET
+    Q_PROPERTY(double start MEMBER start FINAL)
+    Q_PROPERTY(double duration MEMBER duration FINAL)
+public:
+    double start = 0.0;
+    double duration = 0.0;
+    bool operator==(const MediaExtent &) const = default;
+};
+
+// A stereo meter reading, 0..1 per side.
+struct AudioLevels
+{
+    Q_GADGET
+    Q_PROPERTY(double left MEMBER left FINAL)
+    Q_PROPERTY(double right MEMBER right FINAL)
+public:
+    double left = 0.0;
+    double right = 0.0;
+    bool operator==(const AudioLevels &) const = default;
 };

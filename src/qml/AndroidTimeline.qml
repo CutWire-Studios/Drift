@@ -425,7 +425,7 @@ Item {
         return m.toString().padStart(2, "0") + ":" + s.toString().padStart(2, "0")
     }
 
-    readonly property var tracks: EditorState.tracks
+    readonly property list<trackView> tracks: EditorState.tracks
     // What the scene-graph clip renderer reads from this panel, bound once here instead of once
     // per clip.
     TimelineViewState {

@@ -16,7 +16,7 @@ Item {
     readonly property real pillH: Math.round(clipAreaHeight * 0.4)
     readonly property real pillW: Math.round(pillH * 1.8)
     readonly property real bottomInset: 3
-    readonly property var clips: panel.tracks[trackIndex].clips
+    readonly property list<trackClipEntry> clips: panel.tracks[trackIndex].clips
     readonly property var leftClip: clips[region.leftClip]
     readonly property var rightClip: clips[region.rightClip]
     readonly property bool roomy: !!leftClip && !!rightClip

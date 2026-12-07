@@ -392,7 +392,7 @@ class AppController : public QObject
     Q_PROPERTY(int audioRecordLivePeakCount READ audioRecordLivePeakCount NOTIFY audioRecordLivePeaksChanged FINAL)
     Q_PROPERTY(QList<drift::MicrophoneDevice> availableMicrophones READ availableMicrophones NOTIFY availableMicrophonesChanged FINAL)
     Q_PROPERTY(QString currentMicrophoneName READ currentMicrophoneName NOTIFY currentMicrophoneChanged FINAL)
-    Q_PROPERTY(QVariantList tracks READ tracks NOTIFY tracksChanged FINAL)
+    Q_PROPERTY(QList<TrackView> tracks READ tracks NOTIFY tracksChanged FINAL)
     // A change token for the bindings that read `tracks` only to re-evaluate on an edit. Reading
     // the list for that rebuilt every clip in the project into QVariantMaps, once per binding,
     // per emission — with two dozen such bindings across the desktop and touch shells.
@@ -645,7 +645,7 @@ public:
     }
     const drift::Project *project() const { return &m_project; }
 
-    QVariantList tracks() const;
+    QList<TrackView> tracks() const;
     // The clips of one track, as a role model. This is where the timeline delegate's data lives;
     // `tracks` above carries only what the panel's JS helpers need to lay a row out. Index slots
     // are never reused or freed, so a model handed to a Repeater stays valid for the session.
@@ -655,9 +655,9 @@ public:
     int clipCount() const;
     double playheadSeconds() const;
     double durationSeconds() const;
-    // {start, duration} covering every clip on a video or audio track, for the subtitle lane's
-    // voice waveform. In C++ because the QML that needed it was reading the whole `tracks` graph.
-    Q_INVOKABLE QVariantMap mediaExtentSeconds() const;
+    // The span covering every clip on a video or audio track, for the subtitle lane's voice
+    // waveform. In C++ because the QML that needed it was reading the whole `tracks` graph.
+    Q_INVOKABLE MediaExtent mediaExtentSeconds() const;
     bool playing() const { return m_playing; }
     bool previewDragActive() const { return m_previewDragActive; }
     bool snapEnabled() const { return m_snapEnabled; }
@@ -678,7 +678,7 @@ public:
     // Every clip in the project as a flat run of numbers — lane, clip-type code, start seconds,
     // duration seconds — for the overview strip's canvas. Flat because the strip repaints off
     // it: a list of numbers costs a fraction of what converting the clip graph to JS does.
-    Q_INVOKABLE QVariantList timelineOverviewBlocks() const;
+    Q_INVOKABLE QList<double> timelineOverviewBlocks() const;
     // How many bands the strip splits its height into. Adjustment lanes are drawn inside their
     // parent's row on the timeline and get no band of their own here.
     Q_INVOKABLE int timelineOverviewLaneCount() const;
@@ -2036,8 +2036,8 @@ public:
     Q_INVOKABLE void setTrackPan(int trackIndex, double pan);
     Q_INVOKABLE void previewTrackPan(int trackIndex, double pan);
     Q_INVOKABLE double trackPan(int trackIndex) const;
-    Q_INVOKABLE QVariantMap trackAudioLevels(int trackIndex) const;
-    Q_INVOKABLE QVariantMap masterAudioLevels() const;
+    Q_INVOKABLE AudioLevels trackAudioLevels(int trackIndex) const;
+    Q_INVOKABLE AudioLevels masterAudioLevels() const;
     // [masterL, masterR, track0L, track0R, ...] in one call, peaks since the previous call.
     // The mixer meters poll this rather than one QVariantMap per strip per tick.
     Q_INVOKABLE QList<float> meterLevels(const QList<int> &trackIndexes) const;
@@ -2073,22 +2073,22 @@ public:
     // duplicated verbatim in TimelinePanel, TrackHeaderColumn and AndroidTimeline — three copies
     // that had to agree or the headers would drift out of line with the rows.
     //
-    // `metrics` carries Theme's row heights, so the numbers stay defined in one place there:
-    // keys "video", "audio", "text", "subtitle", "shape", "adjustment" and "lane". Named rather
-    // than positional because seven interchangeable doubles are silently mis-orderable.
-    Q_INVOKABLE int trackRowHeight(int trackIndex, const QVariantMap &metrics) const;
+    // `metrics` carries Theme's row heights, so the numbers stay defined in one place there.
+    // Named fields rather than positional arguments because eight interchangeable doubles are
+    // silently mis-orderable.
+    Q_INVOKABLE int trackRowHeight(int trackIndex, const TrackRowMetrics &metrics) const;
 
     // How many nested lanes a track is carrying, so the delegate knows how many strips to draw.
     // The nested lanes that take space.
     QList<int> visibleAdjustmentLanes(int trackIndex) const;
     Q_INVOKABLE int adjustmentLaneCount(int trackIndex) const;
     // Track indices of those lanes, topmost first.
-    Q_INVOKABLE QVariantList adjustmentLanes(int trackIndex) const;
+    Q_INVOKABLE QList<int> adjustmentLanes(int trackIndex) const;
     // "videoEffects" | "audioEffects" | "mask", or "" for a lane with no clips.
     Q_INVOKABLE QString adjustmentLaneKind(int laneIndex) const;
-    // Per lane under the parent, in order: {laneIndex, kind, hidden, spans:[{start, end}]} with
-    // times in seconds. Feeds the collapsed coverage ribbons.
-    Q_INVOKABLE QVariantList adjustmentLaneSpans(int parentIndex) const;
+    // Per lane under the parent, in order, with its clip spans. Feeds the collapsed coverage
+    // ribbons.
+    Q_INVOKABLE QList<AdjustmentLaneView> adjustmentLaneSpans(int parentIndex) const;
     // View-only, no undo entry. Collapsed lanes shrink to ribbons in trackRowHeight.
     Q_INVOKABLE void setTrackLanesCollapsed(int trackIndex, bool collapsed);
 
@@ -2841,7 +2841,7 @@ protected:
     bool m_undoTrimQueued = false;
     // tracks() serialises every clip in the project into nested QVariantMaps, and used to do it
     // once per binding that read it. Cached between edits; notifyTracksChanged() drops it.
-    mutable QVariantList m_tracksCache;
+    mutable QList<TrackView> m_tracksCache;
     mutable bool m_tracksCacheValid = false;
     // durationUs() is an uncached full scan behind the durationSeconds property, which notifies
     // on the same signal and is read just as widely (the overview strip sizes itself from it).

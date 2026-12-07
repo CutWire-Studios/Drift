@@ -2393,3 +2393,54 @@ struct TransitionKindViewQml
     QML_FOREIGN(TransitionKindView)
     QML_VALUE_TYPE(transitionKindView)
 };
+
+struct TrackClipEntryQml
+{
+    Q_GADGET
+    QML_FOREIGN(TrackClipEntry)
+    QML_VALUE_TYPE(trackClipEntry)
+};
+
+struct TrackViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(TrackView)
+    QML_VALUE_TYPE(trackView)
+};
+
+struct TrackRowMetricsQml
+{
+    Q_GADGET
+    QML_FOREIGN(TrackRowMetrics)
+    QML_VALUE_TYPE(trackRowMetrics)
+    QML_STRUCTURED_VALUE
+};
+
+struct LaneSpanQml
+{
+    Q_GADGET
+    QML_FOREIGN(LaneSpan)
+    QML_VALUE_TYPE(laneSpan)
+};
+
+struct AdjustmentLaneViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(AdjustmentLaneView)
+    QML_VALUE_TYPE(adjustmentLaneView)
+};
+
+struct MediaExtentQml
+{
+    Q_GADGET
+    QML_FOREIGN(MediaExtent)
+    QML_VALUE_TYPE(mediaExtent)
+    QML_STRUCTURED_VALUE
+};
+
+struct AudioLevelsQml
+{
+    Q_GADGET
+    QML_FOREIGN(AudioLevels)
+    QML_VALUE_TYPE(audioLevels)
+};

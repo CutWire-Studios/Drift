@@ -632,10 +632,10 @@ void EditorStateTest::trackFitAnswersForAKindMatchTheAssetForms()
     QVERIFY(!state.trackAcceptsKind(-1, QStringLiteral("video")));
     QVERIFY(!state.trackAcceptsKind(9999, QStringLiteral("video")));
 
-    const QVariantList tracks = state.tracks();
+    const QList<TrackView> tracks = state.tracks();
     QVERIFY(!tracks.isEmpty());
     for (int i = 0; i < tracks.size(); ++i) {
-        const QString type = tracks.at(i).toMap().value(QStringLiteral("type")).toString();
+        const QString type = tracks.at(i).type;
         QCOMPARE(state.trackAcceptsKind(i, QStringLiteral("video")),
                  type == QStringLiteral("video"));
         QCOMPARE(state.trackAcceptsKind(i, QStringLiteral("audio")),
@@ -1536,11 +1536,10 @@ void EditorStateTest::transformLayerEntryPoints()
     setUpTransformTracks(state);
     state.addAdjustmentTrack(QStringLiteral("transform"));
     QVERIFY(state.project()->tracks().at(0).isTransformLayer());
-    const QVariantMap track = state.tracks().at(0).toMap();
-    QCOMPARE(track.value(QStringLiteral("adjustmentKind")).toString(), QStringLiteral("transform"));
-    QCOMPARE(track.value(QStringLiteral("spanEndIndex")).toInt(), 3);
-    QCOMPARE(state.tracks().at(2).toMap().value(QStringLiteral("transformCoveredBy")).toList(),
-             QVariantList{0});
+    const TrackView track = state.tracks().at(0);
+    QCOMPARE(track.adjustmentKind, QStringLiteral("transform"));
+    QCOMPARE(track.spanEndIndex, 3);
+    QCOMPARE(state.tracks().at(2).transformCoveredBy, QList<int>{0});
 
     // With nothing selected the toolbar entry covers everything below from the playhead.
     state.clearSelection();
@@ -4301,24 +4300,24 @@ void EditorStateTest::moveTrackReordersAndRemapsSelection()
     state.addTextClip(QStringLiteral("Top"), 0.0);
     // addTextClip prepends a text track above the default video track.
     QCOMPARE(state.tracks().size(), 2);
-    QCOMPARE(state.tracks().at(0).toMap().value(QStringLiteral("type")).toString(),
+    QCOMPARE(state.tracks().at(0).type,
              QStringLiteral("text"));
-    QCOMPARE(state.tracks().at(1).toMap().value(QStringLiteral("type")).toString(),
+    QCOMPARE(state.tracks().at(1).type,
              QStringLiteral("video"));
     QCOMPARE(state.selectedTrack(), 0);
 
     state.moveTrack(0, 1);
-    QCOMPARE(state.tracks().at(0).toMap().value(QStringLiteral("type")).toString(),
+    QCOMPARE(state.tracks().at(0).type,
              QStringLiteral("video"));
-    QCOMPARE(state.tracks().at(1).toMap().value(QStringLiteral("type")).toString(),
+    QCOMPARE(state.tracks().at(1).type,
              QStringLiteral("text"));
     QCOMPARE(state.selectedTrack(), 1);
 
     QVERIFY(state.undoAvailable());
     state.undo();
-    QCOMPARE(state.tracks().at(0).toMap().value(QStringLiteral("type")).toString(),
+    QCOMPARE(state.tracks().at(0).type,
              QStringLiteral("text"));
-    QCOMPARE(state.tracks().at(1).toMap().value(QStringLiteral("type")).toString(),
+    QCOMPARE(state.tracks().at(1).type,
              QStringLiteral("video"));
 }
 
@@ -4330,15 +4329,15 @@ void EditorStateTest::addTrackInsertsEmptyTrackByType()
 
     state.addTrack(QStringLiteral("audio"));
     QCOMPARE(state.tracks().size(), 2);
-    QCOMPARE(state.tracks().at(0).toMap().value(QStringLiteral("type")).toString(),
+    QCOMPARE(state.tracks().at(0).type,
              QStringLiteral("audio"));
-    QCOMPARE(state.tracks().at(0).toMap().value(QStringLiteral("clips")).toList().size(), 0);
+    QCOMPARE(state.tracks().at(0).clips.size(), 0);
 
     state.addTrack(QStringLiteral("video"));
     QCOMPARE(state.tracks().size(), 3);
-    QCOMPARE(state.tracks().at(0).toMap().value(QStringLiteral("type")).toString(),
+    QCOMPARE(state.tracks().at(0).type,
              QStringLiteral("video"));
-    QCOMPARE(state.tracks().at(1).toMap().value(QStringLiteral("type")).toString(),
+    QCOMPARE(state.tracks().at(1).type,
              QStringLiteral("audio"));
 
     state.addTrack(QStringLiteral("not-a-type"));
@@ -4356,10 +4355,10 @@ void EditorStateTest::renameTrackAndUndo()
     QCOMPARE(state.tracks().size(), 1);
 
     // No custom name yet.
-    QCOMPARE(state.tracks().at(0).toMap().value(QStringLiteral("name")).toString(), QString());
+    QCOMPARE(state.tracks().at(0).name, QString());
 
     QVERIFY(state.renameTrack(0, QStringLiteral("Dialogue")));
-    QCOMPARE(state.tracks().at(0).toMap().value(QStringLiteral("name")).toString(),
+    QCOMPARE(state.tracks().at(0).name,
              QStringLiteral("Dialogue"));
 
     const auto reloadedParsed = drift::Project::fromJson(state.project()->toJson());
@@ -4374,13 +4373,13 @@ void EditorStateTest::renameTrackAndUndo()
     // Empty clears the custom name back to the type+position fallback, rather than being
     // refused the way an empty asset name is.
     QVERIFY(state.renameTrack(0, QStringLiteral("  ")));
-    QCOMPARE(state.tracks().at(0).toMap().value(QStringLiteral("name")).toString(), QString());
+    QCOMPARE(state.tracks().at(0).name, QString());
 
     state.undo();
-    QCOMPARE(state.tracks().at(0).toMap().value(QStringLiteral("name")).toString(),
+    QCOMPARE(state.tracks().at(0).name,
              QStringLiteral("Dialogue"));
     state.undo();
-    QCOMPARE(state.tracks().at(0).toMap().value(QStringLiteral("name")).toString(), QString());
+    QCOMPARE(state.tracks().at(0).name, QString());
 }
 
 // Packaging embeds the derived artifacts and repoints the project at the extraction directory, so
@@ -4463,7 +4462,7 @@ void EditorStateTest::projectPersistenceRoundTrip()
 
     QVERIFY(state.durationSeconds() > 0.0);
     QCOMPARE(state.tracks().size(), 2);
-    QCOMPARE(state.tracks().at(0).toMap().value(QStringLiteral("type")).toString(),
+    QCOMPARE(state.tracks().at(0).type,
              QStringLiteral("text"));
     QVERIFY(state.trackMuted(0));
     QCOMPARE(state.bookmarks().size(), 1);
@@ -4781,7 +4780,7 @@ void EditorStateTest::projectJsonImportRejectsGarbageAndLeavesTimeline()
     QCOMPARE(state.lastMessageSeverity(), QStringLiteral("error"));
     QCOMPARE(state.lastMessage(), QStringLiteral("This file isn’t a Drift project."));
     QCOMPARE(state.tracks().size(), 2);
-    QCOMPARE(state.tracks().at(0).toMap().value(QStringLiteral("clips")).toList().size(), 1);
+    QCOMPARE(state.tracks().at(0).clips.size(), 1);
 }
 
 // Projects from before stabilized videos were bin assets kept the render on the clip as
@@ -5829,7 +5828,7 @@ void EditorStateTest::newProjectClearsEverything()
     QCOMPARE(state.projectFile()->projectHeight(), 1080);
     QCOMPARE(state.projectFile()->projectFps(), 30);
     QCOMPARE(state.tracks().size(), 1);
-    QCOMPARE(state.tracks().at(0).toMap().value(QStringLiteral("type")).toString(),
+    QCOMPARE(state.tracks().at(0).type,
              QStringLiteral("video"));
     QVERIFY(state.project()->tracks().at(0).clips.isEmpty());
     QCOMPARE(state.mediaGridMode(), true);
@@ -7439,13 +7438,13 @@ void EditorStateTest::multiSelectClipboardGuidesAndShortcuts()
     state.setPlayheadSeconds(10.0);
     state.copySelection();
     state.pasteAtPlayhead();
-    QCOMPARE(state.tracks().at(track).toMap().value(QStringLiteral("clips")).toList().size(), 4);
+    QCOMPARE(state.tracks().at(track).clips.size(), 4);
 
     // Nudge and cut do not crash and remain undoable.
     state.nudgeSelection(0.25);
     QVERIFY(state.undoAvailable());
     state.cutSelection();
-    QVERIFY(state.tracks().at(track).toMap().value(QStringLiteral("clips")).toList().size() <= 2);
+    QVERIFY(state.tracks().at(track).clips.size() <= 2);
 
     // Guides state is writable.
     state.preview()->setGuidesEnabled(true);
@@ -9340,9 +9339,8 @@ void EditorStateTest::commitTrimSendsOneTimelineNotification()
     QCOMPARE(drift::usToSeconds(state.project()->tracks()[0].clips[0].timelineDuration), 6.0);
 
     // The cache must still be correct after a batched notification, not just eventually.
-    const QVariantList tracks = state.tracks();
-    QCOMPARE(tracks.at(0).toMap().value(QStringLiteral("clips")).toList()
-                 .at(0).toMap().value(QStringLiteral("duration")).toDouble(), 6.0);
+    const QList<TrackView> tracks = state.tracks();
+    QCOMPARE(tracks.at(0).clips.at(0).duration, 6.0);
 
     state.undo();
     QCOMPARE(drift::usToSeconds(state.project()->tracks()[0].clips[0].timelineDuration), 10.0);
@@ -9443,9 +9441,7 @@ void EditorStateTest::tracksCacheIsInvalidatedByEveryMutation()
     // The guard rail for the tracks() cache: a mutation that forgets to invalidate would serve
     // QML a stale model, which looks like a rendering bug rather than a caching one.
     auto durationInTracks = [&state] {
-        const QVariantList tracks = state.tracks();
-        const QVariantList clips = tracks.at(0).toMap().value(QStringLiteral("clips")).toList();
-        return clips.at(0).toMap().value(QStringLiteral("duration")).toDouble();
+        return state.tracks().at(0).clips.at(0).duration;
     };
 
     QCOMPARE(durationInTracks(), 10.0);
@@ -9456,14 +9452,13 @@ void EditorStateTest::tracksCacheIsInvalidatedByEveryMutation()
     QCOMPARE(durationInTracks(), 6.0);
 
     state.setClipStart(0, 0, 3.0);
-    QCOMPARE(state.tracks().at(0).toMap().value(QStringLiteral("clips")).toList()
-                 .at(0).toMap().value(QStringLiteral("start")).toDouble(), 3.0);
+    QCOMPARE(state.tracks().at(0).clips.at(0).start, 3.0);
 
     state.splitClipAt(0, 0, 5.0);
-    QCOMPARE(state.tracks().at(0).toMap().value(QStringLiteral("clips")).toList().size(), 2);
+    QCOMPARE(state.tracks().at(0).clips.size(), 2);
 
     state.undo();
-    QCOMPARE(state.tracks().at(0).toMap().value(QStringLiteral("clips")).toList().size(), 1);
+    QCOMPARE(state.tracks().at(0).clips.size(), 1);
 }
 
 void EditorStateTest::trimmingOverlapClampsStaleTransitionDuration()
@@ -10177,7 +10172,7 @@ void EditorStateTest::lockedTrackRejectsEdits()
     state.setTrackLocked(0, true);
     QCOMPARE(state.selectedTrack(), -1);
     QCOMPARE(state.trackLocked(0), true);
-    QCOMPARE(state.tracks().at(0).toMap().value(QStringLiteral("locked")).toBool(), true);
+    QCOMPARE(state.tracks().at(0).locked, true);
 
     state.moveClip(0, 0, 3.0);
     QCOMPARE(start(), drift::secondsToUs(0.0));
@@ -10603,20 +10598,16 @@ void EditorStateTest::audioMixerTrackControlsAndMetering()
     QCOMPARE(state.trackPan(0), -0.5);
 
     // Verify tracks() dictionary exposure
-    QVariantList tracks = state.tracks();
+    const QList<TrackView> tracks = state.tracks();
     QCOMPARE(tracks.size(), 2);
-    QVariantMap t0 = tracks.at(0).toMap();
-    QCOMPARE(t0.value(QStringLiteral("solo")).toBool(), true);
-    QCOMPARE(t0.value(QStringLiteral("volume")).toDouble(), 0.5);
-    QCOMPARE(t0.value(QStringLiteral("pan")).toDouble(), -0.5);
+    const TrackView &t0 = tracks.at(0);
+    QCOMPARE(t0.solo, true);
+    QCOMPARE(t0.volume, 0.5);
+    QCOMPARE(t0.pan, -0.5);
 
-    // Audio levels query
-    QVariantMap levels = state.trackAudioLevels(0);
-    QVERIFY(levels.contains(QStringLiteral("left")));
-    QVERIFY(levels.contains(QStringLiteral("right")));
-    QVariantMap masterLevels = state.masterAudioLevels();
-    QVERIFY(masterLevels.contains(QStringLiteral("left")));
-    QVERIFY(masterLevels.contains(QStringLiteral("right")));
+    // Audio levels query: silent while nothing plays or records.
+    QCOMPARE(state.trackAudioLevels(0), AudioLevels{});
+    QCOMPARE(state.masterAudioLevels(), AudioLevels{});
 }
 
 namespace {
@@ -16018,12 +16009,14 @@ void EditorStateTest::trackRowHeightsForAdjustmentsAndLanes()
     state.project()->ensureTrackIds();
     const QString videoTrackId = state.project()->tracks().at(0).id;
 
-    const QVariantMap metrics{
-        {QStringLiteral("video"), 65.0},   {QStringLiteral("audio"), 50.0},
-        {QStringLiteral("text"), 25.0},    {QStringLiteral("subtitle"), 25.0},
-        {QStringLiteral("shape"), 50.0},   {QStringLiteral("adjustment"), 28.0},
-        {QStringLiteral("lane"), 20.0},
-    };
+    TrackRowMetrics metrics;
+    metrics.video = 65.0;
+    metrics.audio = 50.0;
+    metrics.text = 25.0;
+    metrics.subtitle = 25.0;
+    metrics.shape = 50.0;
+    metrics.adjustment = 28.0;
+    metrics.lane = 20.0;
 
     const int videoRow = state.trackRowHeight(0, metrics);
     QCOMPARE(videoRow, 65);
@@ -16049,8 +16042,8 @@ void EditorStateTest::trackRowHeightsForAdjustmentsAndLanes()
     QCOMPARE(drift::adjustmentLaneIndexes(*laned.project(), parent).size(), 2);
     QCOMPARE(laned.trackRowHeight(parent, metrics), 65 + 40);
 
-    // Missing keys fall back rather than collapsing the row to nothing.
-    QVERIFY(laned.trackRowHeight(parent, QVariantMap{}) > 0);
+    // The default metrics are usable heights rather than collapsing the row to nothing.
+    QVERIFY(laned.trackRowHeight(parent, TrackRowMetrics{}) > 0);
 }
 
 void EditorStateTest::collapsedLanesAndEmptyLaneCleanup()
@@ -16060,8 +16053,10 @@ void EditorStateTest::collapsedLanesAndEmptyLaneCleanup()
     appendTwoVideoClips(*state.project());
     state.addEffect(0, 0, QStringLiteral("adjust.contrast"));
     state.addAudioEffect(0, 0, QStringLiteral("space.autopan"));
-    const QVariantMap metrics{{QStringLiteral("video"), 65.0}, {QStringLiteral("lane"), 20.0},
-                              {QStringLiteral("ribbon"), 3.0}};
+    TrackRowMetrics metrics;
+    metrics.video = 65.0;
+    metrics.lane = 20.0;
+    metrics.ribbon = 3.0;
     QCOMPARE(state.trackRowHeight(0, metrics), 105);
 
     const QList<int> lanes = drift::adjustmentLaneIndexes(*state.project(), 0);
@@ -16069,16 +16064,16 @@ void EditorStateTest::collapsedLanesAndEmptyLaneCleanup()
     QCOMPARE(state.adjustmentLaneKind(lanes.at(0)), QStringLiteral("videoEffects"));
     QCOMPARE(state.adjustmentLaneKind(lanes.at(1)), QStringLiteral("audioEffects"));
     QCOMPARE(state.adjustmentLaneKind(0), QString());
-    const QVariantList spans = state.adjustmentLaneSpans(0);
+    const QList<AdjustmentLaneView> spans = state.adjustmentLaneSpans(0);
     QCOMPARE(spans.size(), 2);
-    QCOMPARE(spans.at(0).toMap().value(QStringLiteral("laneIndex")).toInt(), lanes.at(0));
-    QCOMPARE(spans.at(0).toMap().value(QStringLiteral("spans")).toList().size(), 1);
+    QCOMPARE(spans.at(0).laneIndex, lanes.at(0));
+    QCOMPARE(spans.at(0).spans.size(), 1);
 
     const int undoCount = state.m_undoStack.count();
     state.setTrackLanesCollapsed(0, true);
     QCOMPARE(state.m_undoStack.count(), undoCount);
     QCOMPARE(state.trackRowHeight(0, metrics), 65 + 6);
-    QVERIFY(state.tracks().at(0).toMap().value(QStringLiteral("lanesCollapsed")).toBool());
+    QVERIFY(state.tracks().at(0).lanesCollapsed);
 
     AppController reopened(&library);
     QVERIFY(reopened.applyProjectJson(state.serializeProjectJson()));
@@ -17148,10 +17143,9 @@ void EditorStateTest::tracksCarriesLayoutOnlyWhileClipAtStaysFull()
     AppController state(&library);
     appendTwoVideoClips(*state.project());
 
-    const QVariantMap layoutClip = state.tracks().at(0).toMap()
-                                       .value(QStringLiteral("clips")).toList().at(0).toMap();
-    QCOMPARE(layoutClip.keys(), (QStringList{QStringLiteral("duration"), QStringLiteral("id"),
-                                             QStringLiteral("name"), QStringLiteral("start")}));
+    const TrackClipEntry layoutClip = state.tracks().at(0).clips.at(0);
+    QCOMPARE(layoutClip.id, state.project()->tracks().at(0).clips.at(0).id);
+    QVERIFY(layoutClip.adjustmentKind.isEmpty());
 
     const QVariantMap fullClip = state.clipAt(0, 0);
     for (const char *key : {"textStyle", "shapeStyle", "mask", "keyframes", "assetIndex",
