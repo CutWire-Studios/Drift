@@ -68,7 +68,7 @@ QtObject {
     function trackerTarget() {
         if (trackerHostId !== "") {
             const ref = EditorState.tracking.clipRefById(trackerHostId)
-            if (ref.track !== undefined)
+            if (ref.track >= 0)
                 return { kind: "clip", track: ref.track, clip: ref.clip, name: ref.name }
         }
         const selected = EditorState.masking.maskTarget()

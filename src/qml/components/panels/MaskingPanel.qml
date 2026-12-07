@@ -536,7 +536,7 @@ PanelFrame {
             spacing: Theme.spacingSm
 
             property string clipId: ""
-            property var trackers: []
+            property list<trackerInfo> trackers
 
             function refresh() {
                 const t = ShellBridge.trackerTarget()
@@ -572,7 +572,7 @@ PanelFrame {
 
                 delegate: RowLayout {
                     id: trackerOptionRow
-                    required property var modelData
+                    required property trackerInfo modelData
                     width: trackerColumn.width
                     spacing: Theme.spacingSm
 

@@ -1683,6 +1683,7 @@ target_sources(driftapp PRIVATE
     src/app/jobs/vision/StabilizeController.cpp
     src/app/jobs/vision/TrackingController.h
     src/app/jobs/vision/TrackingController.cpp
+    src/app/jobs/vision/TrackingValues.h
     src/app/jobs/vision/TrackerListModel.h
     src/app/jobs/vision/TrackerListModel.cpp
     src/app/bin/MediaBinController.h

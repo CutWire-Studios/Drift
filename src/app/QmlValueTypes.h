@@ -58,6 +58,7 @@
 #include "app/farm/RenderQueue.h"
 #include "app/jobs/vision/SegmentationController.h"
 #include "app/jobs/vision/SceneValues.h"
+#include "app/jobs/vision/TrackingValues.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -1661,5 +1662,41 @@ struct SceneRowQml
     Q_GADGET
     QML_FOREIGN(drift::SceneRow)
     QML_VALUE_TYPE(sceneRow)
+    QML_STRUCTURED_VALUE
+};
+
+struct TrackerTargetViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::TrackerTargetView)
+    QML_VALUE_TYPE(trackerTargetView)
+};
+
+struct TrackerInfoQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::TrackerInfo)
+    QML_VALUE_TYPE(trackerInfo)
+};
+
+struct TrackerCandidateQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::TrackerCandidate)
+    QML_VALUE_TYPE(trackerCandidate)
+};
+
+struct TrackerDriverQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::TrackerDriver)
+    QML_VALUE_TYPE(trackerDriver)
+};
+
+struct TrackerClipRefQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::TrackerClipRef)
+    QML_VALUE_TYPE(trackerClipRef)
     QML_STRUCTURED_VALUE
 };

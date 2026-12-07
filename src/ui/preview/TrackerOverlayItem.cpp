@@ -382,10 +382,7 @@ QString TrackerOverlayItem::endDrag()
         int c = -1;
         if (m_tracking->locateClip(m_clipId, &t, &c)) {
             if (drag == Drag::Corner) {
-                QVariantList region;
-                for (const QPointF &p : corners)
-                    region.append(QVariantMap{{QStringLiteral("x"), p.x()}, {QStringLiteral("y"), p.y()}});
-                m_tracking->correctPlanarCorners(t, c, m_trackerId, region);
+                m_tracking->correctPlanarCorners(t, c, m_trackerId, corners);
             } else if (drag == Drag::Pattern || drag == Drag::Search) {
                 m_tracking->setTrackerProperty(t, c, m_trackerId,
                                                drag == Drag::Pattern ? QStringLiteral("patternSize")

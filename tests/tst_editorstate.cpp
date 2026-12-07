@@ -18050,7 +18050,7 @@ void EditorStateTest::trackingTranslationDrivesMaskKeys()
     QVERIFY(qAbs(x.last().value - 0.79) < 1e-6);
     QCOMPARE(mask.keyframes.value(QStringLiteral("y")).keyframes().size(), 2);
     QVERIFY(mask.keyframes.value(QStringLiteral("rotation")).isEmpty());
-    QCOMPARE(state.tracking()->trackers(0, 0).first().toMap().value(QStringLiteral("targets")).toList().size(), 1);
+    QCOMPARE(state.tracking()->trackers(0, 0).first().targets.size(), 1);
 }
 
 void EditorStateTest::trackingPlanarConvertsRectangleToFreeform()
@@ -18083,11 +18083,6 @@ void EditorStateTest::trackingCorrectPlanarCornersAwayFromReference()
     AppController state(&library);
     TrackingFixture fx(&state);
 
-    const auto corner = [](double x, double y) { return QVariantMap{{QStringLiteral("x"), x}, {QStringLiteral("y"), y}}; };
-    const auto point = [](const QVariant &v) {
-        const QVariantMap map = v.toMap();
-        return QPointF(map.value(QStringLiteral("x")).toDouble(), map.value(QStringLiteral("y")).toDouble());
-    };
     const QList<QPointF> reference{QPointF(0.3, 0.3), QPointF(0.7, 0.3), QPointF(0.7, 0.7), QPointF(0.3, 0.7)};
     const QString id = state.tracking()->addPlanarTracker(0, 0, reference);
     QVERIFY(!id.isEmpty());
@@ -18096,7 +18091,7 @@ void EditorStateTest::trackingCorrectPlanarCornersAwayFromReference()
     fx.tracker(QStringLiteral("clip-0"), id).homographies.insert(referenceUs + fx.frame, {1, 0, 0.1, 0, 1, 0.05, 0, 0, 1});
 
     state.setPlayheadSeconds(drift::usToSeconds(fx.frame));
-    const QVariantList moved{corner(0.55, 0.45), corner(0.95, 0.45), corner(0.95, 0.85), corner(0.55, 0.85)};
+    const QList<QPointF> moved{QPointF(0.55, 0.45), QPointF(0.95, 0.45), QPointF(0.95, 0.85), QPointF(0.55, 0.85)};
     state.tracking()->correctPlanarCorners(0, 0, id, moved);
 
     const drift::MotionTracker &after = fx.tracker(QStringLiteral("clip-0"), id);
@@ -18105,8 +18100,8 @@ void EditorStateTest::trackingCorrectPlanarCornersAwayFromReference()
     const std::array<double, 9> corrected = after.homographies.value(referenceUs + fx.frame);
     for (int i = 0; i < reference.size(); ++i) {
         const QPointF mapped = drift::tracking::applyHomography(corrected, reference.at(i));
-        QVERIFY(qAbs(mapped.x() - point(moved.at(i)).x()) < 1e-6);
-        QVERIFY(qAbs(mapped.y() - point(moved.at(i)).y()) < 1e-6);
+        QVERIFY(qAbs(mapped.x() - moved.at(i).x()) < 1e-6);
+        QVERIFY(qAbs(mapped.y() - moved.at(i).y()) < 1e-6);
     }
 }
 
@@ -18137,10 +18132,9 @@ void EditorStateTest::trackingDrivesStandaloneAdjustmentMaskInCanvasSpace()
     layer.clips.append(adjustment);
     state.project()->tracks().append(layer);
 
-    const QVariantList candidates = state.tracking()->targetCandidates(0, 0);
-    QVERIFY(std::any_of(candidates.begin(), candidates.end(), [](const QVariant &c) {
-        return c.toMap().value(QStringLiteral("clipId")).toString() == QStringLiteral("adjustment")
-               && c.toMap().value(QStringLiteral("kind")).toString() == QStringLiteral("mask");
+    const QList<drift::TrackerCandidate> candidates = state.tracking()->targetCandidates(0, 0);
+    QVERIFY(std::any_of(candidates.begin(), candidates.end(), [](const drift::TrackerCandidate &c) {
+        return c.clipId == QStringLiteral("adjustment") && c.kind == QStringLiteral("mask");
     }));
 
     const QString id = state.tracking()->addPointTracker(0, 0, 0.5, 0.5);
@@ -18302,8 +18296,8 @@ void EditorStateTest::trackerListModelKeepsSelectionAndFiltersCandidates()
     QCOMPARE(ids, QSet<QString>({first, second}));
 
     bool maskOffered = false;
-    for (const QVariant &c : model->candidates(first))
-        maskOffered = maskOffered || c.toMap().value(QStringLiteral("clipId")).toString() == maskId;
+    for (const drift::TrackerCandidate &c : model->candidates(first))
+        maskOffered = maskOffered || c.clipId == maskId;
     QVERIFY(maskOffered);
 
     QSignalSpy resets(model, &QAbstractItemModel::modelReset);
@@ -18318,19 +18312,16 @@ void EditorStateTest::trackerListModelKeepsSelectionAndFiltersCandidates()
             firstRow = i;
     }
     QVERIFY(firstRow >= 0);
-    QCOMPARE(model->data(model->index(firstRow), targetsRole).toList().size(), 1);
-    for (const QVariant &c : model->candidates(first))
-        QVERIFY(c.toMap().value(QStringLiteral("clipId")).toString() != maskId);
+    QCOMPARE(model->data(model->index(firstRow), targetsRole).value<QList<drift::TrackerTargetView>>().size(), 1);
+    for (const drift::TrackerCandidate &c : model->candidates(first))
+        QVERIFY(c.clipId != maskId);
     bool stillOffered = false;
-    for (const QVariant &c : model->candidates(second))
-        stillOffered = stillOffered || c.toMap().value(QStringLiteral("clipId")).toString() == maskId;
+    for (const drift::TrackerCandidate &c : model->candidates(second))
+        stillOffered = stillOffered || c.clipId == maskId;
     QVERIFY(stillOffered);
 
-    const QVariantList framePoints = state.tracking()->trackerFrame(0, 0, second, 0.0)
-                                         .value(QStringLiteral("points")).toList();
-    const double expected = framePoints.isEmpty()
-                                ? 0.0
-                                : framePoints.first().toMap().value(QStringLiteral("patternW")).toDouble() * 100.0;
+    const TrackingController::FrameView frame = state.tracking()->frameView(0, 0, second, 0.0);
+    const double expected = frame.points.isEmpty() ? 0.0 : frame.points.first().patternW * 100.0;
     QCOMPARE(model->patternPercent(second, 0.0), expected);
     QCOMPARE(model->patternPercent(QStringLiteral("nope"), 0.0), 0.0);
 
@@ -18367,15 +18358,14 @@ void EditorStateTest::trackingFrameKeepsAGhostMarkerOffTheTrackedSpan()
         tracker.points[0].samples.insert(k * fx.frame, drift::TrackSample{QPointF(0.5 + 0.01 * k, 0.5), 0.95f, false});
 
     const auto pointAt = [&](int frameIndex) {
-        const QVariantMap frame = state.tracking()->trackerFrame(0, 0, id, drift::usToSeconds(frameIndex * fx.frame));
-        return frame.value(QStringLiteral("points")).toList().first().toMap();
+        return state.tracking()->frameView(0, 0, id, drift::usToSeconds(frameIndex * fx.frame)).points.first();
     };
-    QVERIFY(pointAt(5).value(QStringLiteral("has")).toBool());
-    QVERIFY(!pointAt(5).value(QStringLiteral("ghost")).toBool());
-    const QVariantMap past = pointAt(20);
-    QVERIFY(!past.value(QStringLiteral("has")).toBool());
-    QVERIFY(past.value(QStringLiteral("ghost")).toBool());
-    QVERIFY(qAbs(past.value(QStringLiteral("x")).toDouble() - 0.6) < 1e-9);
+    QVERIFY(pointAt(5).has);
+    QVERIFY(!pointAt(5).ghost);
+    const TrackingController::FramePoint past = pointAt(20);
+    QVERIFY(!past.has);
+    QVERIFY(past.ghost);
+    QVERIFY(qAbs(past.x - 0.6) < 1e-9);
 }
 
 void EditorStateTest::maskingBrushOpacityCapsASingleStroke()
@@ -18701,11 +18691,11 @@ void EditorStateTest::trackingStabilizeIsOnePerClipAndSurvivesJson()
     QVERIFY(fx.tracker(QStringLiteral("clip-0"), first).targets.isEmpty());
     QCOMPARE(fx.tracker(QStringLiteral("clip-0"), second).targets.size(), 1);
 
-    const QVariantList rows = state.tracking()->trackers(QStringLiteral("clip-0"));
-    const QVariantMap target = rows.last().toMap().value(QStringLiteral("targets")).toList().first().toMap();
-    QCOMPARE(target.value(QStringLiteral("mode")).toString(), QStringLiteral("stabilize"));
-    QCOMPARE(target.value(QStringLiteral("via")).toString(), QStringLiteral("clip"));
-    QCOMPARE(target.value(QStringLiteral("zoom")).toDouble(), 1.0);
+    const QList<drift::TrackerInfo> rows = state.tracking()->trackers(QStringLiteral("clip-0"));
+    const drift::TrackerTargetView target = rows.last().targets.first();
+    QCOMPARE(target.mode, QStringLiteral("stabilize"));
+    QCOMPARE(target.via, QStringLiteral("clip"));
+    QCOMPARE(target.zoom, 1.0);
 
     drift::MotionTracker &tracker = fx.tracker(QStringLiteral("clip-0"), second);
     drift::TrackerTarget &stored = tracker.targets.first();
@@ -19397,9 +19387,7 @@ void EditorStateTest::maskingBlurAreaMovesMaskToEffectLayerInOneUndoStep()
     Q_UNUSED(canvasH);
 
     QVERIFY(!fx.clipById(maskId));
-    QCOMPARE(state.tracking()->trackers(host).first().toMap().value(QStringLiteral("targets")).toList()
-                 .first().toMap().value(QStringLiteral("clipId")).toString(),
-             layerId);
+    QCOMPARE(state.tracking()->trackers(host).first().targets.first().clipId, layerId);
     QVERIFY(drift::linkedMaskAdjustments(*state.project(), hostTrack, 0).isEmpty());
     QVERIFY(hostTrack > 0);
     QCOMPARE(state.selectedClipData().value(QStringLiteral("id")).toString(), layerId);
@@ -19408,9 +19396,7 @@ void EditorStateTest::maskingBlurAreaMovesMaskToEffectLayerInOneUndoStep()
     QVERIFY(fx.clipById(maskId));
     QVERIFY(!fx.clipById(layerId));
     QCOMPARE(state.project()->tracks().size(), tracksBefore);
-    QCOMPARE(state.tracking()->trackers(host).first().toMap().value(QStringLiteral("targets")).toList()
-                 .first().toMap().value(QStringLiteral("clipId")).toString(),
-             maskId);
+    QCOMPARE(state.tracking()->trackers(host).first().targets.first().clipId, maskId);
     QCOMPARE(fx.clipById(maskId)->mask.shape, drift::MaskShape::Ellipse);
 }
 
@@ -19521,12 +19507,12 @@ void EditorStateTest::trackingFollowFromTheFollowersSide()
     QVERIFY(!textId.isEmpty());
     state.setPlayheadUs(5 * fx.frame);
 
-    const QVariantMap below = state.tracking()->videoUnder(textId);
-    QCOMPARE(below.value(QStringLiteral("clipId")).toString(), host);
-    QCOMPARE(below.value(QStringLiteral("name")).toString(), fx.clipById(host)->name);
-    QVERIFY(state.tracking()->videoUnder(host).isEmpty());
-    QVERIFY(state.tracking()->videoUnder(QStringLiteral("missing")).isEmpty());
-    QCOMPARE(state.tracking()->clipRefById(host).value(QStringLiteral("name")).toString(), fx.clipById(host)->name);
+    const drift::TrackerClipRef below = state.tracking()->videoUnder(textId);
+    QCOMPARE(below.clipId, host);
+    QCOMPARE(below.name, fx.clipById(host)->name);
+    QCOMPARE(state.tracking()->videoUnder(host).track, -1);
+    QCOMPARE(state.tracking()->videoUnder(QStringLiteral("missing")).track, -1);
+    QCOMPARE(state.tracking()->clipRefById(host).name, fx.clipById(host)->name);
 
     const QString id = state.tracking()->followWithNewTracker(host, textId, 0.4, 0.5);
     QVERIFY(!id.isEmpty());
@@ -19535,10 +19521,10 @@ void EditorStateTest::trackingFollowFromTheFollowersSide()
     QCOMPARE(tracker.targets.first().clipId, textId);
     QCOMPARE(tracker.targets.first().mode, drift::TrackerTarget::Mode::FollowClip);
 
-    const QVariantList driving = state.tracking()->trackersDriving(textId);
+    const QList<drift::TrackerDriver> driving = state.tracking()->trackersDriving(textId);
     QCOMPARE(driving.size(), 1);
-    QCOMPARE(driving.first().toMap().value(QStringLiteral("hostClipId")).toString(), host);
-    QCOMPARE(driving.first().toMap().value(QStringLiteral("trackerId")).toString(), id);
+    QCOMPARE(driving.first().hostClipId, host);
+    QCOMPARE(driving.first().trackerId, id);
     QVERIFY(state.tracking()->trackersDriving(host).isEmpty());
 
     state.undo();
