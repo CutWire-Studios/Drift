@@ -1590,7 +1590,7 @@ drift::AssetSetupSuggestion AppController::suggestedProjectSetupForAsset(int ass
 {
     drift::AssetSetupSuggestion out{.width = m_project.width(),
                                     .height = m_project.height(),
-                                    .fps = m_project.fps(),
+                                    .fps = double(m_project.fps()),
                                     .aspect = QStringLiteral("custom")};
     if (!m_assetLibrary)
         return out;

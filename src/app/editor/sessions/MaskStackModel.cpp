@@ -1,5 +1,7 @@
 #include "app/editor/sessions/MaskStackModel.h"
 
+#include <QMetaProperty>
+
 #include "app/editor/AppController.h"
 #include "app/editor/ProjectFileController.h"
 #include "app/editor/sessions/MaskingController.h"

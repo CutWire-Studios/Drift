@@ -21,6 +21,7 @@
 #include "app/editor/WaveformChannelPeaks.h"
 #include "app/editor/LoudnessOutcome.h"
 #include "app/editor/CameraState.h"
+#include "app/bin/AssetView.h"
 #include "app/editor/TimelineClipsModel.h"
 #include "app/editor/sessions/KeyframePointView.h"
 #include "app/qmldata/EasingViews.h"

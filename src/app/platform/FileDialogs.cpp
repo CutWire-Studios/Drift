@@ -579,7 +579,7 @@ QUrl FileDialogs::takeLaunchUrl()
 {
     // Kept so the desktop path and anything still asking only about a launched .drift do not have
     // to learn the intent map. Consuming form, as before.
-    const LaunchIntent intent = takeLaunchIntent();
+    const drift::LaunchIntent intent = takeLaunchIntent();
     if (intent.kind != QLatin1String("view"))
         return {};
     return intent.urls.isEmpty() ? QUrl() : intent.urls.first();

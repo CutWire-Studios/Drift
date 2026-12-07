@@ -24,8 +24,8 @@ QVariant NodeListModel::data(const QModelIndex &index, int role) const
     case XRole: return n.x;
     case YRole: return n.y;
     case WidthRole: return n.width;
-    case InputsRole: return n.inputs;
-    case OutputsRole: return n.outputs;
+    case InputsRole: return QVariant::fromValue(n.inputs);
+    case OutputsRole: return QVariant::fromValue(n.outputs);
     case SelectedRole: return n.selected;
     case ErrorRole: return n.error;
     case ThumbnailRole: return n.thumbnail;

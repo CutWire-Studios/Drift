@@ -1389,15 +1389,15 @@ AddonFileInfo AddonManager::inspectUserPackage(const QUrl &url)
     }
     m_userPackagePath = staged;
     const PackageProvide &provide = info->provides.first();
-    AddonFileInfo out;
-    out.id = info->id;
-    out.folder = info->files.first().path.mid(provide.root.size() + 1).section(QLatin1Char('/'), 0, 0);
-    out.name = info->name;
-    out.kind = info->provides.first().kind;
-    out.version = info->version;
-    out.author = info->author;
-    out.description = info->description;
-    return out;
+    AddonFileInfo result;
+    result.id = info->id;
+    result.folder = info->files.first().path.mid(provide.root.size() + 1).section(QLatin1Char('/'), 0, 0);
+    result.name = info->name;
+    result.kind = info->provides.first().kind;
+    result.version = info->version;
+    result.author = info->author;
+    result.description = info->description;
+    return result;
 }
 
 bool AddonManager::isUserPackage(const QUrl &url) const

@@ -159,15 +159,15 @@ private:
 
     void publishDevices()
     {
-        QVariantList devices;
+        QList<GamepadDevice> devices;
         for (auto it = m_pads.cbegin(); it != m_pads.cend(); ++it) {
             SDL_Gamepad *pad = it.value();
             const SDL_PropertiesID props = SDL_GetGamepadProperties(pad);
-            devices.append(QVariantMap{
-                {QStringLiteral("id"), int(it.key())},
-                {QStringLiteral("name"), QString::fromUtf8(SDL_GetGamepadName(pad))},
-                {QStringLiteral("gyro"), SDL_GamepadHasSensor(pad, SDL_SENSOR_GYRO)},
-                {QStringLiteral("rumble"), SDL_GetBooleanProperty(props, SDL_PROP_GAMEPAD_CAP_RUMBLE_BOOLEAN, false)},
+            devices.append(GamepadDevice{
+                .id = int(it.key()),
+                .name = QString::fromUtf8(SDL_GetGamepadName(pad)),
+                .gyro = SDL_GamepadHasSensor(pad, SDL_SENSOR_GYRO),
+                .rumble = SDL_GetBooleanProperty(props, SDL_PROP_GAMEPAD_CAP_RUMBLE_BOOLEAN, false),
             });
         }
         m_service.ingestDevices(devices);
