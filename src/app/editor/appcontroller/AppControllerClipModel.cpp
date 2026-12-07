@@ -322,24 +322,6 @@ QVector<drift::ShapeVertex> maskVerticesFromVariant(const QVariantList &list)
     return out;
 }
 
-QList<MaskVertexView> maskVerticesToView(const QVector<drift::ShapeVertex> &vertices)
-{
-    QList<MaskVertexView> out;
-    out.reserve(vertices.size());
-    for (const drift::ShapeVertex &v : vertices) {
-        MaskVertexView view;
-        view.x = v.p.x();
-        view.y = v.p.y();
-        view.inX = v.in.x();
-        view.inY = v.in.y();
-        view.outX = v.out.x();
-        view.outY = v.out.y();
-        view.mode = drift::tangentModeToString(v.mode);
-        out.append(view);
-    }
-    return out;
-}
-
 namespace {
 
 QList<MaskKeyframePointView> maskKeyframePoints(const drift::KeyframeTrack<double> &track,
@@ -391,7 +373,7 @@ MaskView maskToView(const drift::Mask &m, drift::TimeUs timelineStart)
     // {x, y} objects rather than [x, y] pairs: a Repeater delegate's `modelData` does not index
     // a nested array reliably, so a freeform's vertices came through as undefined and piled up in
     // the corner. Named fields are also what every other point-ish map in this file uses.
-    view.points = maskVerticesToView(m.vertices);
+    view.points = MaskVertexView::fromShapes(m.vertices);
     view.mediaPath = m.mediaPath;
     view.mediaFgrPath = m.mediaFgrPath;
     view.mediaSrcOffsetUs = qint64(m.mediaSrcOffsetUs);

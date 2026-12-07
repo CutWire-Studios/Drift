@@ -772,15 +772,7 @@ drift::Mask maskFromView(const drift::MaskView &v)
     mask.sequenceId = v.sequenceId;
     mask.mediaLoop = v.mediaLoop;
     mask.mediaTimeBase = drift::maskMediaTimeBaseFromString(v.mediaTimeBase);
-    mask.vertices.reserve(v.points.size());
-    for (const drift::MaskVertexView &p : v.points) {
-        drift::ShapeVertex vertex;
-        vertex.p = QPointF(p.x, p.y);
-        vertex.in = QPointF(p.inX, p.inY);
-        vertex.out = QPointF(p.outX, p.outY);
-        vertex.mode = drift::tangentModeFromString(p.mode);
-        mask.vertices.append(vertex);
-    }
+    mask.vertices = drift::MaskVertexView::toShapes(v.points);
     return mask;
 }
 

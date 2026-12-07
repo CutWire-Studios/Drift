@@ -2091,7 +2091,7 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         if (!patch.contains(QStringLiteral("lockAspect")))
             mask.lockAspect = m_controller->clipMaskView(ref.track, ref.clip).lockAspect;
         if (patch.contains(QStringLiteral("points"))) {
-            mask.points = drift::appdetail::maskVerticesToView(
+            mask.points = drift::MaskVertexView::fromShapes(
                 drift::appdetail::maskVerticesFromVariant(patch.value(QStringLiteral("points")).toArray().toVariantList()));
             patch.remove(QStringLiteral("points"));
         }
