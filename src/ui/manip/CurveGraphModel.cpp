@@ -317,7 +317,7 @@ QList<CurveGraphPoint> CurveGraphModel::points() const
     QList<CurveGraphPoint> out;
     out.reserve(m_points.size());
     for (const GraphPoint &p : m_points)
-        out.append({p.x, p.y, p.t.inDx, p.t.inDy, p.t.outDx, p.t.outDy, p.smooth, p.tag});
+        out.append(CurveGraphPoint{p.x, p.y, p.t.inDx, p.t.inDy, p.t.outDx, p.t.outDy, p.smooth, p.tag});
     return out;
 }
 

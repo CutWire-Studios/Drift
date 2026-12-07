@@ -17,6 +17,7 @@
 #include "app/editor/sessions/KeyframeViews.h"
 #include "ui/manip/CurveGraphModel.h"
 #include "ui/manip/ManipQml.h"
+#include "app/editor/sessions/CurveEditorController.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -474,4 +475,12 @@ struct SnapValueResultQml
     Q_GADGET
     QML_FOREIGN(drift::manip::SnapValueResult)
     QML_VALUE_TYPE(snapValueResult)
+};
+
+struct FadeCurvePointQml
+{
+    Q_GADGET
+    QML_FOREIGN(FadeCurvePoint)
+    QML_VALUE_TYPE(fadeCurvePoint)
+    QML_STRUCTURED_VALUE
 };

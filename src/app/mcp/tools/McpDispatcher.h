@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/animation/SpeedCurve.h"
+
 #include <QJsonObject>
 #include <QString>
 #include <QVariantList>
@@ -163,8 +165,8 @@ private:
     QJsonObject opSetShortcut(const QJsonObject &args);
     QJsonObject opResetShortcuts(const QJsonObject &args);
 
-    static QJsonArray speedPointsToJson(const QVariantList &points);
-    static QVariantList speedPointsFromJson(const QJsonArray &points);
+    static QJsonArray speedPointsToJson(const QList<drift::SpeedPoint> &points);
+    static QList<drift::SpeedPoint> speedPointsFromJson(const QJsonArray &points);
 
     AppController *m_controller = nullptr;
 };

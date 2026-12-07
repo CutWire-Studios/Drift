@@ -13,6 +13,7 @@
 #include "app/editor/sessions/TeleprompterController.h"
 #include "app/editor/sessions/MaskingController.h"
 #include "app/jobs/vision/SegmentationController.h"
+#include "app/mcp/GadgetJson.h"
 #include "app/mcp/McpController.h"
 #include "app/mcp/tools/McpDispatcher.h"
 #include "app/jobs/capture/CaptureController.h"
@@ -349,29 +350,21 @@ QJsonObject filterCatalog(const QVariantList &list, const QString &q, int limit,
     return ok({{QString::fromUtf8(key), out}, {QStringLiteral("n"), n}});
 }
 
-QVariantList fadeCurvePointsFromJson(const QJsonArray &points)
+QList<FadeCurvePoint> fadeCurvePointsFromJson(const QJsonArray &points)
 {
-    QVariantList out;
+    QList<FadeCurvePoint> out;
     for (const QJsonValue &entry : points) {
         const QJsonObject map = entry.toObject();
-        out.append(QVariantMap{
-            {QStringLiteral("t"), jsonNumber(map.value(QStringLiteral("t")), 0)},
-            {QStringLiteral("g"), jsonNumber(map.value(QStringLiteral("g")), 0)},
-        });
+        out.append(FadeCurvePoint{jsonNumber(map.value(QStringLiteral("t")), 0), jsonNumber(map.value(QStringLiteral("g")), 0)});
     }
     return out;
 }
 
-QJsonArray fadeCurvePointsToJson(const QVariantList &points)
+QJsonArray fadeCurvePointsToJson(const QList<FadeCurvePoint> &points)
 {
     QJsonArray out;
-    for (const QVariant &entry : points) {
-        const QVariantMap map = entry.toMap();
-        out.append(QJsonObject{
-            {QStringLiteral("t"), map.value(QStringLiteral("t")).toDouble()},
-            {QStringLiteral("g"), map.value(QStringLiteral("g")).toDouble()},
-        });
-    }
+    for (const FadeCurvePoint &point : points)
+        out.append(gadgetToJson(point));
     return out;
 }
 

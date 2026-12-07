@@ -3,6 +3,7 @@
 #include <QtQml/qqmlregistration.h>
 
 #include "core/project/media/SourceLab.h"
+#include "core/animation/SpeedCurve.h"
 
 // QML value-type names for gadgets declared in driftcore. Core stays free of QML: the gadget lives
 // in its core header and gets a QML_FOREIGN wrapper here, in the drift module, which reads core's
@@ -31,4 +32,12 @@ struct SourceMarkerQml
     Q_GADGET
     QML_FOREIGN(drift::SourceMarker)
     QML_VALUE_TYPE(sourceMarker)
+};
+
+struct SpeedPointQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::SpeedPoint)
+    QML_VALUE_TYPE(speedPoint)
+    QML_STRUCTURED_VALUE
 };

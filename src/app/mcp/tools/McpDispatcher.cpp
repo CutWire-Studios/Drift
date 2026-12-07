@@ -7,6 +7,7 @@
 #include "app/editor/PreferencesController.h"
 #include "app/editor/keymap/KeymapPresets.h"
 #include "app/editor/sessions/SpeedCurveController.h"
+#include "app/mcp/GadgetJson.h"
 #include "app/mcp/McpController.h"
 #include "app/mcp/tools/McpCatalog.h"
 #include "app/mcp/tools/McpWorkspace.h"
@@ -3165,39 +3166,28 @@ QJsonObject McpDispatcher::opExportStatus() const
     });
 }
 
-QJsonArray McpDispatcher::speedPointsToJson(const QVariantList &points)
+QJsonArray McpDispatcher::speedPointsToJson(const QList<drift::SpeedPoint> &points)
 {
     QJsonArray out;
-    for (const QVariant &entry : points) {
-        const QVariantMap map = entry.toMap();
-        out.append(QJsonObject{
-            {QStringLiteral("pos"), map.value(QStringLiteral("pos")).toDouble()},
-            {QStringLiteral("speed"), map.value(QStringLiteral("speed"), 1.0).toDouble()},
-            {QStringLiteral("inDx"), map.value(QStringLiteral("inDx")).toDouble()},
-            {QStringLiteral("inDy"), map.value(QStringLiteral("inDy")).toDouble()},
-            {QStringLiteral("outDx"), map.value(QStringLiteral("outDx")).toDouble()},
-            {QStringLiteral("outDy"), map.value(QStringLiteral("outDy")).toDouble()},
-            {QStringLiteral("corner"), map.value(QStringLiteral("corner")).toBool()},
-        });
-    }
+    for (const drift::SpeedPoint &point : points)
+        out.append(gadgetToJson(point));
     return out;
 }
 
-QVariantList McpDispatcher::speedPointsFromJson(const QJsonArray &points)
+QList<drift::SpeedPoint> McpDispatcher::speedPointsFromJson(const QJsonArray &points)
 {
-    QVariantList out;
+    QList<drift::SpeedPoint> out;
     for (const QJsonValue &entry : points) {
         const QJsonObject map = entry.toObject();
-        out.append(QVariantMap{
-            {QStringLiteral("pos"), map.value(QStringLiteral("pos")).toDouble()},
-            {QStringLiteral("speed"), map.contains(QStringLiteral("speed")) ? map.value(QStringLiteral("speed")).toDouble()
-                                                                            : 1.0},
-            {QStringLiteral("inDx"), map.value(QStringLiteral("inDx")).toDouble()},
-            {QStringLiteral("inDy"), map.value(QStringLiteral("inDy")).toDouble()},
-            {QStringLiteral("outDx"), map.value(QStringLiteral("outDx")).toDouble()},
-            {QStringLiteral("outDy"), map.value(QStringLiteral("outDy")).toDouble()},
-            {QStringLiteral("corner"), map.value(QStringLiteral("corner")).toBool()},
-        });
+        drift::SpeedPoint point;
+        point.pos = map.value(QStringLiteral("pos")).toDouble();
+        point.speed = map.contains(QStringLiteral("speed")) ? map.value(QStringLiteral("speed")).toDouble() : 1.0;
+        point.inDx = map.value(QStringLiteral("inDx")).toDouble();
+        point.inDy = map.value(QStringLiteral("inDy")).toDouble();
+        point.outDx = map.value(QStringLiteral("outDx")).toDouble();
+        point.outDy = map.value(QStringLiteral("outDy")).toDouble();
+        point.corner = map.value(QStringLiteral("corner")).toBool();
+        out.append(point);
     }
     return out;
 }

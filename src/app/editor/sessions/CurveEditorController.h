@@ -2,11 +2,24 @@
 
 #include "core/animation/FadeShape.h"
 
+#include <QList>
 #include <QObject>
 #include <QString>
-#include <QVariantList>
+#include <QtCore/qobjectdefs.h>
 
 class AppController;
+
+// One point of a custom fade or transition curve: `t` is progress through the edge, `g` the gain.
+struct FadeCurvePoint
+{
+    Q_GADGET
+    Q_PROPERTY(double t MEMBER t FINAL)
+    Q_PROPERTY(double g MEMBER g FINAL)
+public:
+    double t = 0.0;
+    double g = 0.0;
+    bool operator==(const FadeCurvePoint &) const = default;
+};
 
 // Fade and transition curve sessions, reached from QML as EditorState.curves. Each candidate is
 // auditioned on the live clip or transition until apply commits it, or end restores the prior
@@ -16,11 +29,11 @@ class CurveEditorController : public QObject
     Q_OBJECT
 
     Q_PROPERTY(bool fadeActive READ fadeActive NOTIFY fadeSessionChanged FINAL)
-    Q_PROPERTY(QVariantList fadePoints READ fadePoints NOTIFY fadeChanged FINAL)
+    Q_PROPERTY(QList<FadeCurvePoint> fadePoints READ fadePoints NOTIFY fadeChanged FINAL)
     Q_PROPERTY(QString fadeClipName READ fadeClipName NOTIFY fadeSessionChanged FINAL)
-    // Cubic handles for FadeCurve::Bezier, as {c1x, c1y, c2x, c2y}. Separate from the point list
+    // Cubic handles for FadeCurve::Bezier, as [c1x, c1y, c2x, c2y]. Separate from the point list
     // because the two modes edit different shapes, not two views of one.
-    Q_PROPERTY(QVariantList fadeHandles READ fadeHandles NOTIFY fadeChanged FINAL)
+    Q_PROPERTY(QList<double> fadeHandles READ fadeHandles NOTIFY fadeChanged FINAL)
     // What the session edits: target "fade" (the edge's opacity/volume ramp) or "animation" (the
     // edge's motion slot), on edge "in" or "out". Empty-session values are the defaults.
     Q_PROPERTY(QString fadeTarget READ fadeTarget NOTIFY fadeSessionChanged FINAL)
@@ -33,18 +46,18 @@ class CurveEditorController : public QObject
     // separate from the clip session above because that one also drives the
     // linked-partner sync, none of which a transition has.
     Q_PROPERTY(bool transitionActive READ transitionActive NOTIFY transitionSessionChanged FINAL)
-    Q_PROPERTY(QVariantList transitionPoints READ transitionPoints NOTIFY transitionChanged FINAL)
+    Q_PROPERTY(QList<FadeCurvePoint> transitionPoints READ transitionPoints NOTIFY transitionChanged FINAL)
     Q_PROPERTY(QString transitionName READ transitionName NOTIFY transitionSessionChanged FINAL)
-    Q_PROPERTY(QVariantList transitionHandles READ transitionHandles NOTIFY transitionChanged FINAL)
+    Q_PROPERTY(QList<double> transitionHandles READ transitionHandles NOTIFY transitionChanged FINAL)
     Q_PROPERTY(QString transitionMode READ transitionMode NOTIFY transitionChanged FINAL)
 
 public:
     explicit CurveEditorController(AppController *app, QObject *parent = nullptr);
 
     bool fadeActive() const { return m_fadeActive; }
-    QVariantList fadePoints() const;
+    QList<FadeCurvePoint> fadePoints() const;
     QString fadeClipName() const { return m_fadeClipName; }
-    QVariantList fadeHandles() const;
+    QList<double> fadeHandles() const;
     QString fadeMode() const;
     QString fadeTarget() const;
     QString fadeEdge() const;
@@ -52,19 +65,19 @@ public:
     Q_INVOKABLE void beginFade(int trackIndex, int clipIndex, const QString &edge,
                                const QString &target = QStringLiteral("fade"));
     Q_INVOKABLE void endFade();
-    Q_INVOKABLE void setFadePoints(const QVariantList &points);
+    Q_INVOKABLE void setFadePoints(const QList<FadeCurvePoint> &points);
     Q_INVOKABLE void setFadeHandles(double c1x, double c1y, double c2x, double c2y);
     Q_INVOKABLE void resetFadePreset(const QString &preset);
     Q_INVOKABLE void applyFade();
 
     bool transitionActive() const { return m_transitionActive; }
-    QVariantList transitionPoints() const;
+    QList<FadeCurvePoint> transitionPoints() const;
     QString transitionName() const { return m_transitionName; }
-    QVariantList transitionHandles() const;
+    QList<double> transitionHandles() const;
     QString transitionMode() const;
     Q_INVOKABLE void beginTransition(int trackIndex, const QString &transitionId);
     Q_INVOKABLE void endTransition();
-    Q_INVOKABLE void setTransitionPoints(const QVariantList &points);
+    Q_INVOKABLE void setTransitionPoints(const QList<FadeCurvePoint> &points);
     Q_INVOKABLE void setTransitionHandles(double c1x, double c1y, double c2x, double c2y);
     Q_INVOKABLE void resetTransitionPreset(const QString &preset);
     Q_INVOKABLE void applyTransition();
