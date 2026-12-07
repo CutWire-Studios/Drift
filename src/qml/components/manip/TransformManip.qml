@@ -31,7 +31,7 @@ ManipOverlay {
     // Sizing and the finger-oriented chrome; the device of each press still decides the behaviour.
     property bool touch: Theme.touchInput
 
-    property var overlayClips: []
+    property list<previewBox> overlayClips
 
     // A text clip was double-clicked or double-tapped: the panel opens its inline editor.
     signal textEditRequested(int track, int clip)
@@ -181,6 +181,7 @@ ManipOverlay {
                     || x.cameraActive !== y.cameraActive
                     || x.rotationX !== y.rotationX || x.rotationY !== y.rotationY
                     || x.z !== y.z || x.perspective !== y.perspective
+                    || x.hasAnchorX !== y.hasAnchorX || x.hasAnchorY !== y.hasAnchorY
                     || x.anchorX !== y.anchorX || x.anchorY !== y.anchorY || x.anchorZ !== y.anchorZ
                     || x.canvasWidth !== y.canvasWidth
                     || x.canvasHeight !== y.canvasHeight
@@ -210,7 +211,7 @@ ManipOverlay {
         if (EditorState.playing)
             return
         const camera = EditorState.preview.cameraBox(viewport)
-        cameraBox = camera && camera.kind === "camera" ? camera : null
+        cameraBox = camera.kind === "camera" ? camera : null
         const next = EditorState.preview.clipsAtPlayhead(viewport)
         if (clipsOverlayEqual(overlayClips, next))
             return

@@ -32,115 +32,108 @@
 #include <cmath>
 
 using namespace drift::appdetail;
+using drift::PreviewBox;
 
 namespace {
 
-drift::ClipPose3d previewBoxPose(const QVariantMap &box)
+drift::ClipPose3d previewBoxPose(const PreviewBox &box)
 {
     drift::ClipPose3d pose;
-    pose.rotationX = box.value(QStringLiteral("rotationX")).toDouble();
-    pose.rotationY = box.value(QStringLiteral("rotationY")).toDouble();
-    pose.positionZ = box.value(QStringLiteral("z")).toDouble();
-    pose.perspective =
-        box.value(QStringLiteral("perspective"), drift::kDefaultClipPerspective).toDouble();
-    pose.hasAnchorX = box.value(QStringLiteral("anchorX")).isValid();
-    pose.hasAnchorY = box.value(QStringLiteral("anchorY")).isValid();
-    pose.anchorX = box.value(QStringLiteral("anchorX")).toDouble();
-    pose.anchorY = box.value(QStringLiteral("anchorY")).toDouble();
-    pose.anchorZ = box.value(QStringLiteral("anchorZ")).toDouble();
+    pose.rotationX = box.rotationX;
+    pose.rotationY = box.rotationY;
+    pose.positionZ = box.z;
+    pose.perspective = box.perspective;
+    pose.hasAnchorX = box.hasAnchorX;
+    pose.hasAnchorY = box.hasAnchorY;
+    pose.anchorX = box.anchorX;
+    pose.anchorY = box.anchorY;
+    pose.anchorZ = box.anchorZ;
     return pose;
 }
 
-// The pose fields a box carries for a clip at `relative`, in project px. The anchor is present only
-// where the clip pins it, which is how previewBoxPose tells a set anchor from the default centre.
-void insertBoxPose(QVariantMap &box, const drift::Clip &clip, drift::TimeUs relative, double projectHeight)
+QTransform previewBoxParent(const PreviewBox &box)
+{
+    if (!box.parentActive || box.parent.size() != 9)
+        return {};
+    const QList<double> &m = box.parent;
+    return QTransform(m.at(0), m.at(1), m.at(2), m.at(3), m.at(4), m.at(5), m.at(6), m.at(7), m.at(8));
+}
+
+QList<double> transformToDoubles(const QTransform &t)
+{
+    return {t.m11(), t.m12(), t.m13(), t.m21(), t.m22(), t.m23(), t.m31(), t.m32(), t.m33()};
+}
+
+// The pose fields a box carries for a clip at `relative`, in project px. hasAnchorX/Y say where the
+// clip pins its anchor, which is how previewBoxPose tells a set anchor from the default centre.
+void insertBoxPose(PreviewBox &box, const drift::Clip &clip, drift::TimeUs relative, double projectHeight)
 {
     const drift::ClipPose3d pose = drift::clipPoseAt(clip, relative, 1.0, projectHeight);
-    box.insert(QStringLiteral("rotationX"), pose.rotationX);
-    box.insert(QStringLiteral("rotationY"), pose.rotationY);
-    box.insert(QStringLiteral("z"), pose.positionZ);
-    box.insert(QStringLiteral("perspective"), pose.perspective);
-    if (pose.hasAnchorX)
-        box.insert(QStringLiteral("anchorX"), pose.anchorX);
-    if (pose.hasAnchorY)
-        box.insert(QStringLiteral("anchorY"), pose.anchorY);
-    box.insert(QStringLiteral("anchorZ"), pose.anchorZ);
+    box.rotationX = pose.rotationX;
+    box.rotationY = pose.rotationY;
+    box.z = pose.positionZ;
+    box.perspective = pose.perspective;
+    box.hasAnchorX = pose.hasAnchorX;
+    box.hasAnchorY = pose.hasAnchorY;
+    box.anchorX = pose.anchorX;
+    box.anchorY = pose.anchorY;
+    box.anchorZ = pose.anchorZ;
 }
 
 // The box a clip's layout puts on the canvas: the unrotated scaled rect (x, y, width, height), which
 // the pivot (the clip's position) turns by `rotation`, and the layout it comes from.
-void insertBoxLayout(QVariantMap &box, const drift::Clip &clip, drift::TimeUs relative, const QSizeF &canvas)
+void insertBoxLayout(PreviewBox &box, const drift::Clip &clip, drift::TimeUs relative, const QSizeF &canvas)
 {
     const drift::ClipPlacement placement = drift::clipPlacementAt(clip, relative, 1.0, canvas);
     const drift::ClipLayout layout = drift::clipLayoutAt(clip, relative, canvas);
-    box.insert(QStringLiteral("x"), placement.rect.x());
-    box.insert(QStringLiteral("y"), placement.rect.y());
-    box.insert(QStringLiteral("width"), placement.rect.width());
-    box.insert(QStringLiteral("height"), placement.rect.height());
-    box.insert(QStringLiteral("rotation"), placement.rotation);
-    box.insert(QStringLiteral("positionX"), layout.posX);
-    box.insert(QStringLiteral("positionY"), layout.posY);
-    box.insert(QStringLiteral("scaleX"), layout.scaleX);
-    box.insert(QStringLiteral("scaleY"), layout.scaleY);
-    box.insert(QStringLiteral("frameW"), layout.frameW);
-    box.insert(QStringLiteral("frameH"), layout.frameH);
+    box.x = placement.rect.x();
+    box.y = placement.rect.y();
+    box.width = placement.rect.width();
+    box.height = placement.rect.height();
+    box.rotation = placement.rotation;
+    box.positionX = layout.posX;
+    box.positionY = layout.posY;
+    box.scaleX = layout.scaleX;
+    box.scaleY = layout.scaleY;
+    box.frameW = layout.frameW;
+    box.frameH = layout.frameH;
 }
 
-drift::gizmo::Pose gizmoPoseFromBox(const QVariantMap &box)
+drift::gizmo::Pose gizmoPoseFromBox(const PreviewBox &box)
 {
     drift::gizmo::Pose pose;
-    pose.rect = QRectF(box.value(QStringLiteral("x")).toDouble(), box.value(QStringLiteral("y")).toDouble(),
-                       box.value(QStringLiteral("width")).toDouble(),
-                       box.value(QStringLiteral("height")).toDouble());
-    pose.rotation = box.value(QStringLiteral("rotation")).toDouble();
+    pose.rect = QRectF(box.x, box.y, box.width, box.height);
+    pose.rotation = box.rotation;
     pose.pose3d = previewBoxPose(box);
-    pose.canvas = QSizeF(box.value(QStringLiteral("canvasWidth")).toDouble(),
-                         box.value(QStringLiteral("canvasHeight")).toDouble());
+    pose.canvas = QSizeF(box.canvasWidth, box.canvasHeight);
     pose.parent = previewBoxParent(box);
     return pose;
-}
-
-bool hasBoundsCentre(const QVariantMap &box)
-{
-    return box.contains(QStringLiteral("boundsCentreX"));
 }
 
 // A procedural clip's geometry is laid out in script space, which is the clip's rect-local space, so
 // the centre of its bounds is a point there. The gizmo stands on it and turns about it; the drag
 // result goes back through anchoredLike to the clip's own anchor, which the renderer keeps using.
-drift::gizmo::Pose gizmoPoseOfBox(const QVariantMap &box)
+drift::gizmo::Pose gizmoPoseOfBox(const PreviewBox &box)
 {
     drift::gizmo::Pose pose = gizmoPoseFromBox(box);
-    if (!hasBoundsCentre(box))
+    if (!box.hasBoundsCentre)
         return pose;
-    return drift::gizmo::pivotedAt(pose, QVector3D(box.value(QStringLiteral("boundsCentreX")).toFloat(),
-                                                   box.value(QStringLiteral("boundsCentreY")).toFloat(),
-                                                   box.value(QStringLiteral("boundsCentreZ")).toFloat()));
+    return drift::gizmo::pivotedAt(pose, QVector3D(float(box.boundsCentreX), float(box.boundsCentreY),
+                                                   float(box.boundsCentreZ)));
 }
 
-QVariantList polylineToVariant(const QPolygonF &line)
-{
-    QVariantList out;
-    out.reserve(line.size());
-    for (const QPointF &p : line)
-        out.append(p);
-    return out;
-}
-
-drift::gizmo::DragExtras dragExtras(const QVariantMap &options, double scaleStep)
+drift::gizmo::DragExtras dragExtras(const drift::GizmoDragOptions &options, double scaleStep)
 {
     using namespace drift::gizmo;
     DragExtras extras;
     extras.scaleStep = scaleStep;
-    const QString axis = options.value(QStringLiteral("axis")).toString();
+    const QString &axis = options.axis;
     extras.lockAxis = axis == QLatin1String("x") ? 0 : axis == QLatin1String("y") ? 1 : axis == QLatin1String("z") ? 2 : -1;
-    extras.lockPlane = options.value(QStringLiteral("plane")).toBool();
-    const QString orientation = options.value(QStringLiteral("orientation")).toString();
-    if (!orientation.isEmpty())
-        extras.orientation = orientationFromString(orientation);
-    const QVariant typed = options.value(QStringLiteral("typed"));
-    if (typed.isValid() && typed.canConvert<double>() && !typed.isNull())
-        extras.typed = typed.toDouble();
+    extras.lockPlane = options.plane;
+    if (!options.orientation.isEmpty())
+        extras.orientation = orientationFromString(options.orientation);
+    if (options.hasTyped)
+        extras.typed = options.typed;
     return extras;
 }
 
@@ -157,20 +150,17 @@ drift::snap::Targets canvasSnapTargets(double width, double height, const QVaria
 }
 
 // Lines other clips offer, in canvas px: their edges and centres, as the overlay measured them.
-void addExtraTargets(drift::snap::Targets &targets, const QVariantMap &options)
+void addExtraTargets(drift::snap::Targets &targets, const drift::PreviewSnapOptions &options)
 {
-    for (const QVariant &v : options.value(QStringLiteral("x")).toList())
-        targets.x << v.toDouble();
-    for (const QVariant &v : options.value(QStringLiteral("y")).toList())
-        targets.y << v.toDouble();
+    targets.x << options.x;
+    targets.y << options.y;
 }
 
 // A member's anchor in world space (canvas px from the top-left, y down, +z away from the viewer),
 // through the transform layers over it.
-QVector3D groupMemberCentre(const QVariantMap &box)
+QVector3D groupMemberCentre(const PreviewBox &box)
 {
-    const QRectF rect(box.value(QStringLiteral("x")).toDouble(), box.value(QStringLiteral("y")).toDouble(),
-                      box.value(QStringLiteral("width")).toDouble(), box.value(QStringLiteral("height")).toDouble());
+    const QRectF rect(box.x, box.y, box.width, box.height);
     const QVector3D pivot = previewBoxPose(box).pivot(rect);
     const QPointF c = previewBoxParent(box).map(QPointF(pivot.x(), pivot.y()));
     return QVector3D(float(c.x()), float(c.y()), pivot.z());
@@ -494,52 +484,46 @@ void PreviewController::setGuideEditSetId(const QString &id)
     emit guideEditSetIdChanged();
 }
 
-QVariantMap PreviewController::gizmoGeometry(const QVariantMap &box, double scale, double size, int viewport) const
+drift::GizmoGeometryView PreviewController::gizmoGeometry(const PreviewBox &box, double scale, double size,
+                                                         int viewport) const
 {
     using namespace drift::gizmo;
     // A camera has no size to scale; the lens is the inspector's.
-    if (box.value(QStringLiteral("kind")).toString() == QLatin1String("camera")
-        && toolFromString(m_gizmoTool) == Tool::Scale)
-        return {{QStringLiteral("valid"), false}};
+    if (box.kind == QLatin1String("camera") && toolFromString(m_gizmoTool) == Tool::Scale)
+        return {};
     // Scene geometry is not stretched by the clip's size, so there is nothing for scale to do.
-    if (hasBoundsCentre(box) && toolFromString(m_gizmoTool) == Tool::Scale)
-        return {{QStringLiteral("valid"), false}};
+    if (box.hasBoundsCentre && toolFromString(m_gizmoTool) == Tool::Scale)
+        return {};
     const Geometry g = geometry(gizmoPoseOfBox(box), toolFromString(m_gizmoTool),
                                 orientationFromString(m_gizmoOrientation), scale, size,
                                 gizmoView(viewport));
-    QVariantList handles;
+    drift::GizmoGeometryView out;
+    out.valid = g.valid;
+    out.origin = g.origin;
+    out.handles.reserve(g.handles.size());
     for (const Handle &h : g.handles) {
-        QVariantList front;
-        for (const QPolygonF &line : h.front)
-            front.append(QVariant(polylineToVariant(line)));
-        QVariantList back;
-        for (const QPolygonF &line : h.back)
-            back.append(QVariant(polylineToVariant(line)));
         static const char *kinds[] = {"arrow", "dolly", "ring", "scale", "uniform"};
-        handles.append(QVariantMap{
-            {QStringLiteral("id"), h.id},
-            {QStringLiteral("kind"), QString::fromLatin1(kinds[int(h.kind)])},
-            {QStringLiteral("alpha"), h.alpha},
-            {QStringLiteral("front"), front},
-            {QStringLiteral("back"), back},
-            {QStringLiteral("head"), polylineToVariant(h.head)},
-        });
+        drift::GizmoHandleView view;
+        view.id = h.id;
+        view.kind = QString::fromLatin1(kinds[int(h.kind)]);
+        view.alpha = h.alpha;
+        for (const QPolygonF &line : h.front)
+            view.front.append(drift::GizmoStroke{QList<QPointF>(line.begin(), line.end())});
+        for (const QPolygonF &line : h.back)
+            view.back.append(drift::GizmoStroke{QList<QPointF>(line.begin(), line.end())});
+        view.head = QList<QPointF>(h.head.begin(), h.head.end());
+        out.handles.append(view);
     }
-    return {
-        {QStringLiteral("valid"), g.valid},
-        {QStringLiteral("origin"), g.origin},
-        {QStringLiteral("handles"), handles},
-    };
+    return out;
 }
 
-QString PreviewController::gizmoPick(const QVariantMap &box, double scale, double size, double x,
+QString PreviewController::gizmoPick(const PreviewBox &box, double scale, double size, double x,
                                         double y, double tolerance, int viewport) const
 {
     using namespace drift::gizmo;
-    if (box.value(QStringLiteral("kind")).toString() == QLatin1String("camera")
-        && toolFromString(m_gizmoTool) == Tool::Scale)
+    if (box.kind == QLatin1String("camera") && toolFromString(m_gizmoTool) == Tool::Scale)
         return {};
-    if (hasBoundsCentre(box) && toolFromString(m_gizmoTool) == Tool::Scale)
+    if (box.hasBoundsCentre && toolFromString(m_gizmoTool) == Tool::Scale)
         return {};
     const Geometry g = geometry(gizmoPoseOfBox(box), toolFromString(m_gizmoTool),
                                 orientationFromString(m_gizmoOrientation), scale, size,
@@ -547,44 +531,44 @@ QString PreviewController::gizmoPick(const QVariantMap &box, double scale, doubl
     return pick(g, QPointF(x, y), tolerance);
 }
 
-QVariantList PreviewController::gizmoLockGuides(const QVariantMap &box, double scale, const QVariantMap &options,
-                                                int viewport) const
+QList<drift::GizmoLockGuide> PreviewController::gizmoLockGuides(const PreviewBox &box, double scale,
+                                                                const drift::GizmoDragOptions &options,
+                                                                int viewport) const
 {
     using namespace drift::gizmo;
     const DragExtras extras = dragExtras(options, m_scaleSnap);
     if (extras.lockAxis < 0)
         return {};
     const Orientation orientation = extras.orientation.value_or(orientationFromString(m_gizmoOrientation));
-    QVariantList out;
+    QList<drift::GizmoLockGuide> out;
     for (const LockGuide &guide : lockGuides(gizmoPoseOfBox(box), toolFromString(m_gizmoTool), orientation, scale,
                                              extras.lockAxis, extras.lockPlane, gizmoView(viewport))) {
-        out.append(QVariantMap{{QStringLiteral("axis"), QString(QChar(u'x' + guide.axis))},
-                               {QStringLiteral("x1"), guide.line.x1()}, {QStringLiteral("y1"), guide.line.y1()},
-                               {QStringLiteral("x2"), guide.line.x2()}, {QStringLiteral("y2"), guide.line.y2()}});
+        out.append({QString(QChar(u'x' + guide.axis)), guide.line.x1(), guide.line.y1(), guide.line.x2(),
+                    guide.line.y2()});
     }
     return out;
 }
 
-QVariantMap PreviewController::applyGizmoDrag(const QVariantMap &start, const QString &handle,
-                                                 double pressX, double pressY, double nowX,
-                                                 double nowY, const QVariantMap &options, double scale, int viewport)
+PreviewBox PreviewController::applyGizmoDrag(const PreviewBox &start, const QString &handle,
+                                             double pressX, double pressY, double nowX,
+                                             double nowY, const drift::GizmoDragOptions &options, double scale,
+                                             int viewport)
 {
     using namespace drift::gizmo;
-    const int trackIndex = start.value(QStringLiteral("track")).toInt();
-    const int clipIndex = start.value(QStringLiteral("clip")).toInt();
+    const int trackIndex = start.track;
+    const int clipIndex = start.clip;
     if (!m_app.isValidClipIndex(trackIndex, clipIndex))
         return start;
     drift::Clip &clip = m_app.m_project.tracks()[trackIndex].clips[clipIndex];
 
     const Tool tool = toolFromString(m_gizmoTool);
     const DragResult result = drag(gizmoPoseOfBox(start), tool, orientationFromString(m_gizmoOrientation),
-                                   handle, QPointF(pressX, pressY), QPointF(nowX, nowY),
-                                   options.value(QStringLiteral("snap")).toBool(), scale,
+                                   handle, QPointF(pressX, pressY), QPointF(nowX, nowY), options.snap, scale,
                                    gizmoView(viewport), m_translateSnap, m_rotationSnap,
                                    dragExtras(options, m_scaleSnap));
-    const Pose pose = hasBoundsCentre(start) ? anchoredLike(result.pose, gizmoPoseFromBox(start)) : result.pose;
+    const Pose pose = start.hasBoundsCentre ? anchoredLike(result.pose, gizmoPoseFromBox(start)) : result.pose;
 
-    if (start.value(QStringLiteral("kind")).toString() == QLatin1String("camera")) {
+    if (start.kind == QLatin1String("camera")) {
         if (!drift::isCameraClip(clip) || tool == Tool::Scale)
             return start;
         // The gizmo moved or turned the eye, in world space, which is how the camera stores it.
@@ -631,15 +615,15 @@ QVariantMap PreviewController::applyGizmoDrag(const QVariantMap &start, const QS
             return start;
         }
         m_app.emitPreviewEdit(trackIndex, clipIndex, keys);
-        QVariantMap out = start;
-        out.insert(QStringLiteral("x"), pose.rect.x());
-        out.insert(QStringLiteral("y"), pose.rect.y());
-        out.insert(QStringLiteral("z"), pose.pose3d.positionZ);
-        out.insert(QStringLiteral("rotationX"), pose.pose3d.rotationX);
-        out.insert(QStringLiteral("rotationY"), pose.pose3d.rotationY);
-        out.insert(QStringLiteral("rotation"), pose.rotation);
-        out.insert(QStringLiteral("amount"), result.amount);
-        out.insert(QStringLiteral("amount2"), result.amount2);
+        PreviewBox out = start;
+        out.x = pose.rect.x();
+        out.y = pose.rect.y();
+        out.z = pose.pose3d.positionZ;
+        out.rotationX = pose.pose3d.rotationX;
+        out.rotationY = pose.pose3d.rotationY;
+        out.rotation = pose.rotation;
+        out.amount = result.amount;
+        out.amount2 = result.amount2;
         return out;
     }
 
@@ -666,12 +650,10 @@ QVariantMap PreviewController::applyGizmoDrag(const QVariantMap &start, const QS
         write(clip.positionZ, pose.pose3d.positionZ, QStringLiteral("z"));
     } else {
         // Scaling turns about the anchor, so the position stays; the rect only says how much it grew.
-        const double startW = qMax(1.0, start.value(QStringLiteral("width")).toDouble());
-        const double startH = qMax(1.0, start.value(QStringLiteral("height")).toDouble());
-        write(clip.scaleX, start.value(QStringLiteral("scaleX"), 1.0).toDouble() * pose.rect.width() / startW,
-              QStringLiteral("scaleX"));
-        write(clip.scaleY, start.value(QStringLiteral("scaleY"), 1.0).toDouble() * pose.rect.height() / startH,
-              QStringLiteral("scaleY"));
+        const double startW = qMax(1.0, start.width);
+        const double startH = qMax(1.0, start.height);
+        write(clip.scaleX, start.scaleX * pose.rect.width() / startW, QStringLiteral("scaleX"));
+        write(clip.scaleY, start.scaleY * pose.rect.height() / startH, QStringLiteral("scaleY"));
     }
     if (!wrote) {
         emit m_app.transformBlocked(AppController::tr("Turn on Auto keyframes to change this"));
@@ -680,32 +662,31 @@ QVariantMap PreviewController::applyGizmoDrag(const QVariantMap &start, const QS
     clip.layer3d = true;
     m_app.emitPreviewEdit(trackIndex, clipIndex, keys);
 
-    QVariantMap out = start;
-    out.insert(QStringLiteral("x"), pose.rect.x());
-    out.insert(QStringLiteral("y"), pose.rect.y());
-    out.insert(QStringLiteral("width"), pose.rect.width());
-    out.insert(QStringLiteral("height"), pose.rect.height());
-    out.insert(QStringLiteral("rotation"), pose.rotation);
-    out.insert(QStringLiteral("rotationX"), pose.pose3d.rotationX);
-    out.insert(QStringLiteral("rotationY"), pose.pose3d.rotationY);
-    out.insert(QStringLiteral("z"), pose.pose3d.positionZ);
-    out.insert(QStringLiteral("amount"), result.amount);
-    out.insert(QStringLiteral("amount2"), result.amount2);
+    PreviewBox out = start;
+    out.x = pose.rect.x();
+    out.y = pose.rect.y();
+    out.width = pose.rect.width();
+    out.height = pose.rect.height();
+    out.rotation = pose.rotation;
+    out.rotationX = pose.pose3d.rotationX;
+    out.rotationY = pose.pose3d.rotationY;
+    out.z = pose.pose3d.positionZ;
+    out.amount = result.amount;
+    out.amount2 = result.amount2;
     return out;
 }
 
-QVariantMap PreviewController::groupGizmoPivot(const QVariantList &boxes, int) const
+PreviewBox PreviewController::groupGizmoPivot(const QList<PreviewBox> &boxes, int) const
 {
     QVector3D sum;
     int count = 0;
-    QVariantMap first;
-    for (const QVariant &value : boxes) {
-        const QVariantMap box = value.toMap();
+    const PreviewBox *first = nullptr;
+    for (const PreviewBox &box : boxes) {
         // A tilted parent has no gizmo geometry, so such a clip does not take part.
         if (!previewBoxParent(box).isAffine())
             continue;
         if (count == 0)
-            first = box;
+            first = &box;
         sum += groupMemberCentre(box);
         ++count;
     }
@@ -714,36 +695,29 @@ QVariantMap PreviewController::groupGizmoPivot(const QVariantList &boxes, int) c
     // The centroid of the members' centres. The frame is a nominal square: only its centre matters.
     constexpr double kSize = 100.0;
     const QVector3D c = sum / float(count);
-    const double cw = first.value(QStringLiteral("canvasWidth")).toDouble();
-    const double ch = first.value(QStringLiteral("canvasHeight")).toDouble();
-    return {
-        {QStringLiteral("kind"), QStringLiteral("group")},
-        {QStringLiteral("track"), -1},
-        {QStringLiteral("clip"), -1},
-        {QStringLiteral("x"), c.x() - kSize * 0.5},
-        {QStringLiteral("y"), c.y() - kSize * 0.5},
-        {QStringLiteral("width"), kSize},
-        {QStringLiteral("height"), kSize},
-        {QStringLiteral("rotation"), 0.0},
-        {QStringLiteral("rotationX"), 0.0},
-        {QStringLiteral("rotationY"), 0.0},
-        {QStringLiteral("z"), c.z()},
-        {QStringLiteral("perspective"),
-         first.value(QStringLiteral("perspective"), drift::kDefaultClipPerspective)},
-        {QStringLiteral("canvasWidth"), cw},
-        {QStringLiteral("canvasHeight"), ch},
-    };
+    PreviewBox pivot;
+    pivot.kind = QStringLiteral("group");
+    pivot.x = c.x() - kSize * 0.5;
+    pivot.y = c.y() - kSize * 0.5;
+    pivot.width = kSize;
+    pivot.height = kSize;
+    pivot.z = c.z();
+    pivot.perspective = first->perspective;
+    pivot.canvasWidth = first->canvasWidth;
+    pivot.canvasHeight = first->canvasHeight;
+    return pivot;
 }
 
-QVariantMap PreviewController::applyGroupGizmoDrag(const QVariantMap &pivot, const QVariantList &startBoxes,
-                                                   const QString &handle, double pressX, double pressY,
-                                                   double nowX, double nowY, const QVariantMap &options, double scale, int viewport)
+PreviewBox PreviewController::applyGroupGizmoDrag(const PreviewBox &pivot, const QList<PreviewBox> &startBoxes,
+                                                  const QString &handle, double pressX, double pressY,
+                                                  double nowX, double nowY, const drift::GizmoDragOptions &options,
+                                                  double scale, int viewport)
 {
     using namespace drift::gizmo;
     const Tool tool = toolFromString(m_gizmoTool);
     const Pose start = gizmoPoseFromBox(pivot);
     const DragResult result = drag(start, tool, orientationFromString(m_gizmoOrientation), handle,
-                                   QPointF(pressX, pressY), QPointF(nowX, nowY), options.value(QStringLiteral("snap")).toBool(),
+                                   QPointF(pressX, pressY), QPointF(nowX, nowY), options.snap,
                                    scale, gizmoView(viewport), m_translateSnap, m_rotationSnap,
                                    dragExtras(options, m_scaleSnap));
     const Pose &pose = result.pose;
@@ -767,10 +741,9 @@ QVariantMap PreviewController::applyGroupGizmoDrag(const QVariantMap &pivot, con
                              : tool == Tool::Rotate ? AppController::tr("Rotate clip in 3D")
                                                     : AppController::tr("Scale clip"));
     bool wrote = false;
-    for (const QVariant &value : startBoxes) {
-        const QVariantMap box = value.toMap();
-        const int trackIndex = box.value(QStringLiteral("track")).toInt();
-        const int clipIndex = box.value(QStringLiteral("clip")).toInt();
+    for (const PreviewBox &box : startBoxes) {
+        const int trackIndex = box.track;
+        const int clipIndex = box.clip;
         const QTransform parent = previewBoxParent(box);
         if (!m_app.isValidClipIndex(trackIndex, clipIndex) || !parent.isAffine())
             continue;
@@ -797,20 +770,18 @@ QVariantMap PreviewController::applyGroupGizmoDrag(const QVariantMap &pivot, con
         write(clip.positionZ, moved.z() - anchorZ, QStringLiteral("z"));
         if (tool == Tool::Rotate) {
             QMatrix4x4 own;
-            own.rotate(float(box.value(QStringLiteral("rotationX")).toDouble()), 1.f, 0.f, 0.f);
-            own.rotate(float(box.value(QStringLiteral("rotationY")).toDouble()), 0.f, 1.f, 0.f);
-            own.rotate(float(box.value(QStringLiteral("rotation")).toDouble()), 0.f, 0.f, 1.f);
-            double nearest[3] = {box.value(QStringLiteral("rotationX")).toDouble(),
-                                 box.value(QStringLiteral("rotationY")).toDouble(),
-                                 box.value(QStringLiteral("rotation")).toDouble()};
+            own.rotate(float(box.rotationX), 1.f, 0.f, 0.f);
+            own.rotate(float(box.rotationY), 0.f, 1.f, 0.f);
+            own.rotate(float(box.rotation), 0.f, 0.f, 1.f);
+            double nearest[3] = {box.rotationX, box.rotationY, box.rotation};
             double angles[3];
             eulerFromMatrix(turn * own, nearest, angles);
             write(clip.rotationX, angles[0], QStringLiteral("rotationX"));
             write(clip.rotationY, angles[1], QStringLiteral("rotationY"));
             write(clip.rotation, angles[2], QStringLiteral("rotation"));
         } else if (tool == Tool::Scale) {
-            write(clip.scaleX, box.value(QStringLiteral("scaleX"), 1.0).toDouble() * factor, QStringLiteral("scaleX"));
-            write(clip.scaleY, box.value(QStringLiteral("scaleY"), 1.0).toDouble() * factor, QStringLiteral("scaleY"));
+            write(clip.scaleX, box.scaleX * factor, QStringLiteral("scaleX"));
+            write(clip.scaleY, box.scaleY * factor, QStringLiteral("scaleY"));
         }
         if (!wroteClip)
             continue;
@@ -825,14 +796,14 @@ QVariantMap PreviewController::applyGroupGizmoDrag(const QVariantMap &pivot, con
 
     // The frame follows the move and the scale; a turn is not drawn onto it, so the handles stay
     // on the axes they were grabbed on.
-    QVariantMap out = pivot;
-    out.insert(QStringLiteral("x"), pose.rect.x());
-    out.insert(QStringLiteral("y"), pose.rect.y());
-    out.insert(QStringLiteral("width"), pose.rect.width());
-    out.insert(QStringLiteral("height"), pose.rect.height());
-    out.insert(QStringLiteral("z"), pose.pose3d.positionZ);
-    out.insert(QStringLiteral("amount"), result.amount);
-    out.insert(QStringLiteral("amount2"), result.amount2);
+    PreviewBox out = pivot;
+    out.x = pose.rect.x();
+    out.y = pose.rect.y();
+    out.width = pose.rect.width();
+    out.height = pose.rect.height();
+    out.z = pose.pose3d.positionZ;
+    out.amount = result.amount;
+    out.amount2 = result.amount2;
     return out;
 }
 
@@ -1326,12 +1297,10 @@ void PreviewController::frameAll()
             hi[i] = std::max(hi[i], p[i] + float(r));
         }
     };
-    for (const QVariant &value : clipsAtPlayhead(kEditorViewport)) {
-        const QVariantMap box = value.toMap();
+    for (const PreviewBox &box : clipsAtPlayhead(kEditorViewport)) {
         if (!previewBoxParent(box).isAffine())
             continue;
-        grow(groupMemberCentre(box), 0.5 * std::hypot(box.value(QStringLiteral("width")).toDouble(),
-                                                      box.value(QStringLiteral("height")).toDouble()));
+        grow(groupMemberCentre(box), 0.5 * std::hypot(box.width, box.height));
     }
     bool cameraOn = false;
     const drift::SceneCamera3d camera = sceneCamera(&cameraOn);
@@ -1383,9 +1352,9 @@ void PreviewController::resetView()
     setView(overviewView());
 }
 
-QVariantList PreviewController::axes() const
+QList<drift::PreviewViewAxis> PreviewController::axes() const
 {
-    QVariantList out;
+    QList<drift::PreviewViewAxis> out;
     QMatrix4x4 view;
     if (!viewProjection(&view, kEditorViewport))
         return out;
@@ -1418,10 +1387,7 @@ QVariantList PreviewController::axes() const
             const double across = std::sqrt(std::max(0.0, 1.0 - std::pow(double(QVector3D::dotProduct(axis, toEye)), 2.0)));
             dir = len > 1e-9 ? dir / len * across : QPointF();
         }
-        out.append(QVariantMap{{QStringLiteral("axis"), QString::fromLatin1(names[i])},
-                               {QStringLiteral("x"), dir.x()},
-                               {QStringLiteral("y"), dir.y()},
-                               {QStringLiteral("depth"), double(QVector3D::dotProduct(axis, toEye))}});
+        out.append({QString::fromLatin1(names[i]), dir.x(), dir.y(), double(QVector3D::dotProduct(axis, toEye))});
     }
     return out;
 }
@@ -1451,40 +1417,32 @@ bool PreviewController::cameraActive() const
     return active;
 }
 
-QVariantMap PreviewController::selectionPositions() const
+drift::PreviewSelectionPositions PreviewController::selectionPositions() const
 {
-    for (const QVariant &value : clipsAtPlayhead(kEditorViewport)) {
-        const QVariantMap box = value.toMap();
-        if (box.value(QStringLiteral("track")).toInt() != m_app.m_selectedTrack
-            || box.value(QStringLiteral("clip")).toInt() != m_app.m_selectedClip)
+    for (const PreviewBox &box : clipsAtPlayhead(kEditorViewport)) {
+        if (box.track != m_app.m_selectedTrack || box.clip != m_app.m_selectedClip)
             continue;
         if (!previewBoxParent(box).isAffine())
             return {};
-        const QRectF rect(box.value(QStringLiteral("x")).toDouble(), box.value(QStringLiteral("y")).toDouble(),
-                          box.value(QStringLiteral("width")).toDouble(), box.value(QStringLiteral("height")).toDouble());
+        const QRectF rect(box.x, box.y, box.width, box.height);
         const QVector3D local = previewBoxPose(box).pivot(rect);
         const QVector3D world = groupMemberCentre(box);
-        return {{QStringLiteral("localX"), local.x()}, {QStringLiteral("localY"), local.y()},
-                {QStringLiteral("localZ"), local.z()}, {QStringLiteral("worldX"), world.x()},
-                {QStringLiteral("worldY"), world.y()}, {QStringLiteral("worldZ"), world.z()}};
+        return {true, local.x(), local.y(), local.z(), world.x(), world.y(), world.z()};
     }
     return {};
 }
 
-QVariantList PreviewController::sceneCameras() const
+QList<drift::SceneCameraEntry> PreviewController::sceneCameras() const
 {
-    QVariantList out;
+    QList<drift::SceneCameraEntry> out;
     const QList<drift::Track> &tracks = m_app.m_project.tracks();
     for (int t = 0; t < tracks.size(); ++t) {
         for (int c = 0; c < tracks.at(t).clips.size(); ++c) {
             const drift::Clip &clip = tracks.at(t).clips.at(c);
             if (!drift::isCameraClip(clip))
                 continue;
-            out.append(QVariantMap{{QStringLiteral("track"), t},
-                                   {QStringLiteral("clip"), c},
-                                   {QStringLiteral("name"), clip.name},
-                                   {QStringLiteral("start"), drift::usToSeconds(clip.timelineStart)},
-                                   {QStringLiteral("active"), clip.containsTime(m_app.m_playheadUs)}});
+            out.append({t, c, clip.name, drift::usToSeconds(clip.timelineStart),
+                        clip.containsTime(m_app.m_playheadUs)});
         }
     }
     return out;
@@ -1499,7 +1457,7 @@ bool PreviewController::projectHasCamera() const
     return false;
 }
 
-QVariantMap PreviewController::cameraBox(int viewport) const
+PreviewBox PreviewController::cameraBox(int viewport) const
 {
     if (viewport != kEditorViewport)
         return {};
@@ -1507,8 +1465,6 @@ QVariantMap PreviewController::cameraBox(int viewport) const
     if (!state.value(QStringLiteral("active")).toBool())
         return {};
     const drift::SceneCamera3d camera = sceneCamera();
-    const double width = m_app.m_project.width();
-    const double height = m_app.m_project.height();
     const QVector3D eye = drift::sceneCameraEye(camera);
     // A gizmo "clip" standing at the eye and turned as the camera is: the clip gizmo then draws and
     // solves the camera exactly, and only the write-back differs. The box's angles are the
@@ -1516,30 +1472,32 @@ QVariantMap PreviewController::cameraBox(int viewport) const
     double nearest[3] = {camera.rotationX, camera.rotationY, camera.rotationZ};
     double angles[3];
     drift::gizmo::eulerFromMatrix(drift::sceneCameraRotation(camera), nearest, angles);
-    QVariantMap box = state;
-    box.insert(QStringLiteral("kind"), QStringLiteral("camera"));
-    box.insert(QStringLiteral("x"), eye.x() - 0.5);
-    box.insert(QStringLiteral("y"), eye.y() - 0.5);
-    box.insert(QStringLiteral("width"), 1.0);
-    box.insert(QStringLiteral("height"), 1.0);
-    box.insert(QStringLiteral("z"), eye.z());
-    box.insert(QStringLiteral("rotationX"), angles[0]);
-    box.insert(QStringLiteral("rotationY"), angles[1]);
-    box.insert(QStringLiteral("rotation"), angles[2]);
-    box.insert(QStringLiteral("layer3d"), true);
-    box.insert(QStringLiteral("canvasWidth"), width);
-    box.insert(QStringLiteral("canvasHeight"), height);
+    PreviewBox box;
+    box.track = state.value(QStringLiteral("track")).toInt();
+    box.clip = state.value(QStringLiteral("clip")).toInt();
+    box.kind = QStringLiteral("camera");
+    box.x = eye.x() - 0.5;
+    box.y = eye.y() - 0.5;
+    box.width = 1.0;
+    box.height = 1.0;
+    box.z = eye.z();
+    box.rotationX = angles[0];
+    box.rotationY = angles[1];
+    box.rotation = angles[2];
+    box.layer3d = true;
+    box.canvasWidth = m_app.m_project.width();
+    box.canvasHeight = m_app.m_project.height();
     return box;
 }
 
 bool PreviewController::pickCamera(double canvasX, double canvasY, double tolerance)
 {
-    const QVariantMap box = cameraBox(kEditorViewport);
+    const PreviewBox box = cameraBox(kEditorViewport);
     QMatrix4x4 view;
-    if (box.isEmpty() || !viewProjection(&view, kEditorViewport))
+    if (box.kind.isEmpty() || !viewProjection(&view, kEditorViewport))
         return false;
-    const int trackIndex = box.value(QStringLiteral("track")).toInt();
-    const int clipIndex = box.value(QStringLiteral("clip")).toInt();
+    const int trackIndex = box.track;
+    const int clipIndex = box.clip;
     const drift::SceneCamera3d camera = sceneCamera();
     const QMatrix4x4 c = drift::sceneCameraWorld(camera);
     const float d = float(std::max(1.0, camera.zoom));
@@ -1568,12 +1526,11 @@ bool PreviewController::pickCamera(double canvasX, double canvasY, double tolera
     return true;
 }
 
-QMatrix4x4 PreviewController::clipPoseMatrix(const QVariantMap &box, double x, double y,
+QMatrix4x4 PreviewController::clipPoseMatrix(const PreviewBox &box, double x, double y,
                                                 double w, double h, double rotation,
                                                 double scaleX, double scaleY, int viewport) const
 {
-    const QSizeF canvas(box.value(QStringLiteral("canvasWidth")).toDouble(),
-                        box.value(QStringLiteral("canvasHeight")).toDouble());
+    const QSizeF canvas(box.canvasWidth, box.canvasHeight);
     if (canvas.isEmpty() || scaleX <= 0.0 || scaleY <= 0.0)
         return {};
     QMatrix4x4 m;
@@ -1595,13 +1552,13 @@ QMatrix4x4 PreviewController::clipPoseMatrix(const QVariantMap &box, double x, d
     return m;
 }
 
-drift::snap::PlacedClip PreviewController::placedClip(const QVariantMap &box, int viewport) const
+drift::snap::PlacedClip PreviewController::placedClip(const PreviewBox &box, int viewport) const
 {
-    const double x = box.value(QStringLiteral("x")).toDouble();
-    const double y = box.value(QStringLiteral("y")).toDouble();
-    const double w = box.value(QStringLiteral("width")).toDouble();
-    const double h = box.value(QStringLiteral("height")).toDouble();
-    const double rotation = box.value(QStringLiteral("rotation")).toDouble();
+    const double x = box.x;
+    const double y = box.y;
+    const double w = box.width;
+    const double h = box.height;
+    const double rotation = box.rotation;
     // The pose matrix is relative to the item's own position, which sits at the rect origin.
     const auto placedAt = [&](double px, double py) {
         QMatrix4x4 m;
@@ -1620,129 +1577,106 @@ drift::snap::PlacedClip PreviewController::placedClip(const QVariantMap &box, in
     return placed;
 }
 
-QVariantMap PreviewController::snapMove(const QVariantMap &box, double pressX, double pressY,
-                                           double nowX, double nowY, double tolerance,
-                                           bool snap, int viewport, const QVariantMap &options) const
+drift::PreviewSnapMove PreviewController::snapMove(const PreviewBox &box, double pressX, double pressY,
+                                                   double nowX, double nowY, double tolerance, bool snap,
+                                                   int viewport, const drift::PreviewSnapOptions &options) const
 {
     const drift::snap::PlacedClip placed = placedClip(box, viewport);
     const std::optional<QPointF> delta =
         drift::snap::dragDelta(placed, QPointF(pressX, pressY), QPointF(nowX, nowY));
     if (!delta)
-        return {{QStringLiteral("valid"), false}};
+        return {};
     drift::snap::MoveSnap moved{*delta, -1.0, -1.0};
     if (snap) {
-        const double w = box.value(QStringLiteral("canvasWidth")).toDouble();
-        const double h = box.value(QStringLiteral("canvasHeight")).toDouble();
+        const double w = box.canvasWidth;
+        const double h = box.canvasHeight;
         const QVariantMap guides = m_guidesEnabled ? m_app.guideSnapTargets(w, h) : QVariantMap{};
         drift::snap::Targets targets = canvasSnapTargets(w, h, guides);
         addExtraTargets(targets, options);
         // A move locked to one axis must not be pulled off it by the other axis's targets.
-        const QString lock = options.value(QStringLiteral("lock")).toString();
-        if (lock == QLatin1String("x"))
+        if (options.lock == QLatin1String("x"))
             targets.y.clear();
-        else if (lock == QLatin1String("y"))
+        else if (options.lock == QLatin1String("y"))
             targets.x.clear();
-        if (qAbs(box.value(QStringLiteral("rotation")).toDouble()) < 0.01) {
+        if (qAbs(box.rotation) < 0.01) {
             moved = drift::snap::snapMove(placed, *delta, targets, tolerance);
-        } else {
+        } else if (box.quad.size() == 4) {
             // A spun box has no edges along the screen axes, so its bounds on screen stand in: the
             // box of its projected corners lines up by edge and centre.
-            QPolygonF quad;
-            for (const QVariant &corner : box.value(QStringLiteral("quad")).toList())
-                quad << corner.toPointF();
-            if (quad.size() == 4) {
-                const drift::manip::RectSnap r =
-                    drift::manip::snapRectMove(quad.boundingRect(), *delta, targets, tolerance, false);
-                moved = {r.delta, r.guideX, r.guideY};
-            }
+            const drift::manip::RectSnap r = drift::manip::snapRectMove(QPolygonF(box.quad).boundingRect(), *delta,
+                                                                        targets, tolerance, false);
+            moved = {r.delta, r.guideX, r.guideY};
         }
     }
-    return {
-        {QStringLiteral("valid"), true},
-        {QStringLiteral("x"), box.value(QStringLiteral("x")).toDouble() + moved.delta.x()},
-        {QStringLiteral("y"), box.value(QStringLiteral("y")).toDouble() + moved.delta.y()},
-        {QStringLiteral("guideX"), moved.guideX},
-        {QStringLiteral("guideY"), moved.guideY},
-    };
+    return {true, box.x + moved.delta.x(), box.y + moved.delta.y(), moved.guideX, moved.guideY};
 }
 
-QVariantMap PreviewController::snapResize(const QVariantMap &box, double width, double height,
-                                             int dxSign, int dySign, bool centrePivot,
-                                             double tolerance, int viewport,
-                                             const QVariantMap &options) const
+drift::PreviewSnapResize PreviewController::snapResize(const PreviewBox &box, double width, double height,
+                                                       int dxSign, int dySign, bool centrePivot,
+                                                       double tolerance, int viewport,
+                                                       const drift::PreviewSnapOptions &options) const
 {
-    QVariantMap out{
-        {QStringLiteral("width"), width},
-        {QStringLiteral("height"), height},
-        {QStringLiteral("guideX"), -1.0},
-        {QStringLiteral("guideY"), -1.0},
-        {QStringLiteral("distX"), -1.0},
-        {QStringLiteral("distY"), -1.0},
-    };
-    if (qAbs(box.value(QStringLiteral("rotation")).toDouble()) >= 0.01)
+    drift::PreviewSnapResize out;
+    out.width = width;
+    out.height = height;
+    if (qAbs(box.rotation) >= 0.01)
         return out;
     const drift::snap::PlacedClip placed = placedClip(box, viewport);
-    const double cw = box.value(QStringLiteral("canvasWidth")).toDouble();
-    const double ch = box.value(QStringLiteral("canvasHeight")).toDouble();
+    const double cw = box.canvasWidth;
+    const double ch = box.canvasHeight;
     const QVariantMap guides = m_guidesEnabled ? m_app.guideSnapTargets(cw, ch) : QVariantMap{};
     drift::snap::Targets targets = canvasSnapTargets(cw, ch, guides);
     addExtraTargets(targets, options);
     // Where the moving edge sits in the grabbed rect's own px, as anchor + scale * size: about
     // the centre it moves half as far, about the opposite edge the whole way.
-    const auto axis = [&](int sign, double start, double size, bool horizontal,
-                          const char *sizeKey, const char *guideKey, const char *distKey) {
+    const auto axis = [&](int sign, double start, double size, bool horizontal, double *sizeOut,
+                          double *guideOut, double *distOut) {
         if (sign == 0)
             return;
         const double scale = centrePivot ? sign * 0.5 : double(sign);
         const double anchor = centrePivot ? start / 2.0 : (sign < 0 ? start : 0.0);
         if (const auto snapped = drift::snap::snapEdge(placed, horizontal, anchor, scale, size,
                                                        targets, tolerance)) {
-            out.insert(QLatin1String(sizeKey), snapped->size);
-            out.insert(QLatin1String(guideKey), snapped->guide);
-            out.insert(QLatin1String(distKey), snapped->distance);
+            *sizeOut = snapped->size;
+            *guideOut = snapped->guide;
+            *distOut = snapped->distance;
         }
     };
-    axis(dxSign, placed.size.width(), width, true, "width", "guideX", "distX");
-    axis(dySign, placed.size.height(), height, false, "height", "guideY", "distY");
+    axis(dxSign, placed.size.width(), width, true, &out.width, &out.guideX, &out.distX);
+    axis(dySign, placed.size.height(), height, false, &out.height, &out.guideY, &out.distY);
     return out;
 }
 
-QVariantMap PreviewController::clipAtCanvasPoint(double canvasX, double canvasY, int viewport) const
+PreviewBox PreviewController::clipAtCanvasPoint(double canvasX, double canvasY, int viewport) const
 {
     // previewClipsAtPlayhead lists the top track first, so the first hit is the one on top.
-    for (const QVariant &item : clipsAtPlayhead(viewport)) {
-        const QVariantMap box = item.toMap();
+    for (const PreviewBox &box : clipsAtPlayhead(viewport)) {
         // A transform layer's box is the group's frame, not something drawn: picking through it
         // reaches the clips it moves.
-        if (box.value(QStringLiteral("kind")).toString() == QLatin1String("transform"))
+        if (box.kind == QLatin1String("transform"))
             continue;
         // With a camera the box is already projected into canvas space by previewClipsAtPlayhead,
         // parents and all, so the pointer is tested against those corners directly rather than
         // being mapped back into the clip's own frame — there is no flat frame left to map into.
-        if (box.value(QStringLiteral("cameraActive")).toBool()) {
-            QPolygonF quad;
-            for (const QVariant &corner : box.value(QStringLiteral("quad")).toList())
-                quad << corner.toPointF();
-            if (quad.size() == 4 && quad.containsPoint(QPointF(canvasX, canvasY), Qt::OddEvenFill))
+        if (box.cameraActive) {
+            if (box.quad.size() == 4 && QPolygonF(box.quad).containsPoint(QPointF(canvasX, canvasY), Qt::OddEvenFill))
                 return box;
             continue;
         }
         const QPointF local = mapToClipSpace(box, canvasX, canvasY);
-        const double x = box.value(QStringLiteral("x")).toDouble();
-        const double y = box.value(QStringLiteral("y")).toDouble();
-        const double w = box.value(QStringLiteral("width")).toDouble();
-        const double h = box.value(QStringLiteral("height")).toDouble();
+        const double x = box.x;
+        const double y = box.y;
+        const double w = box.width;
+        const double h = box.height;
         const drift::ClipPose3d pose = previewBoxPose(box);
         if (pose.isActive()) {
-            const QPolygonF quad = drift::projectedClipQuad(
-                QRectF(x, y, w, h), box.value(QStringLiteral("rotation")).toDouble(), pose,
-                QSizeF(box.value(QStringLiteral("canvasWidth")).toDouble(),
-                       box.value(QStringLiteral("canvasHeight")).toDouble()));
+            const QPolygonF quad = drift::projectedClipQuad(QRectF(x, y, w, h), box.rotation, pose,
+                                                            QSizeF(box.canvasWidth, box.canvasHeight));
             if (quad.containsPoint(local, Qt::OddEvenFill))
                 return box;
             continue;
         }
-        const double radians = qDegreesToRadians(box.value(QStringLiteral("rotation")).toDouble());
+        const double radians = qDegreesToRadians(box.rotation);
         const double cx = x + w / 2.0;
         const double cy = y + h / 2.0;
         // Into the box's own frame: undo its rotation about its centre.
@@ -1756,53 +1690,61 @@ QVariantMap PreviewController::clipAtCanvasPoint(double canvasX, double canvasY,
     return {};
 }
 
-QVariantMap PreviewController::planDrop(const QString &kind, const QString &payload,
-                                           double canvasX, double canvasY) const
+drift::PreviewDropPlan PreviewController::planDrop(const QString &kind, const QString &payload,
+                                                   double canvasX, double canvasY) const
 {
+    const auto reject = [](const QString &message = QString()) {
+        drift::PreviewDropPlan plan;
+        plan.message = message;
+        return plan;
+    };
+    const auto canvas = [] {
+        drift::PreviewDropPlan plan;
+        plan.accepted = true;
+        plan.mode = QStringLiteral("canvas");
+        return plan;
+    };
     if (kind == QLatin1String("transition"))
-        return rejectDrop();
+        return reject();
     if (kind == QLatin1String("audioEffect"))
-        return rejectDrop(AppController::tr("Audio effects go on the timeline."));
+        return reject(AppController::tr("Audio effects go on the timeline."));
     if (kind == QLatin1String("media")) {
         const drift::MediaAsset *asset =
             m_app.m_assetLibrary ? m_app.m_project.asset(m_app.m_assetLibrary->assetIdAt(payload.toInt())) : nullptr;
         if (!asset)
-            return rejectDrop();
+            return reject();
         if (asset->kind == drift::MediaKind::Audio)
-            return rejectDrop(AppController::tr("Audio goes on the timeline."));
-        return {{QStringLiteral("accepted"), true}, {QStringLiteral("mode"), QStringLiteral("canvas")}};
+            return reject(AppController::tr("Audio goes on the timeline."));
+        return canvas();
     }
     if (placeableClipType(kind))
-        return {{QStringLiteral("accepted"), true}, {QStringLiteral("mode"), QStringLiteral("canvas")}};
+        return canvas();
     if (isClipTargetedKind(kind)) {
-        const QVariantMap box = clipAtCanvasPoint(canvasX, canvasY);
-        if (box.isEmpty())
-            return rejectDrop(AppController::tr("Drop that onto a clip in the preview."));
-        QVariantMap plan = box;
-        plan.insert(QStringLiteral("accepted"), true);
-        plan.insert(QStringLiteral("mode"), QStringLiteral("clip"));
-        plan.insert(QStringLiteral("clip"), box.value(QStringLiteral("clip")));
-        return plan;
+        const PreviewBox box = clipAtCanvasPoint(canvasX, canvasY);
+        if (box.track < 0)
+            return reject(AppController::tr("Drop that onto a clip in the preview."));
+        return {true, QStringLiteral("clip"), QString(), box.track, box.clip,
+                box.x, box.y, box.width, box.height, box.rotation};
     }
-    return rejectDrop();
+    return reject();
 }
 
-QVariantMap PreviewController::dropAsset(const QString &kind, const QString &payload,
-                                              const QString &label, double canvasX, double canvasY)
+drift::PreviewDropPlan PreviewController::dropAsset(const QString &kind, const QString &payload,
+                                                    const QString &label, double canvasX, double canvasY)
 {
     // Lands at the playhead, so the playhead has to hold still for it.
     if (m_app.m_playing)
         m_app.setPlaying(false);
 
-    const QVariantMap plan = planDrop(kind, payload, canvasX, canvasY);
+    const drift::PreviewDropPlan plan = planDrop(kind, payload, canvasX, canvasY);
     // A refusal's message is the caller's to show: it knows whether a toast fits.
-    if (!plan.value(QStringLiteral("accepted")).toBool())
+    if (!plan.accepted)
         return plan;
     const double at = drift::usToSeconds(m_app.m_playheadUs);
 
-    if (plan.value(QStringLiteral("mode")).toString() == QLatin1String("clip")) {
-        const int track = plan.value(QStringLiteral("track")).toInt();
-        const int clip = plan.value(QStringLiteral("clip")).toInt();
+    if (plan.mode == QLatin1String("clip")) {
+        const int track = plan.track;
+        const int clip = plan.clip;
         if (kind == QLatin1String("effect"))
             m_app.addEffect(track, clip, payload);
         else if (kind == QLatin1String("template"))
@@ -1847,9 +1789,9 @@ QVariantMap PreviewController::dropAsset(const QString &kind, const QString &pay
     return plan;
 }
 
-QVariantList PreviewController::clipsAtPlayhead(int viewport) const
+QList<PreviewBox> PreviewController::clipsAtPlayhead(int viewport) const
 {
-    QVariantList out;
+    QList<PreviewBox> out;
     const int canvasWidth = m_app.m_project.width();
     const int canvasHeight = m_app.m_project.height();
     if (canvasWidth <= 0 || canvasHeight <= 0)
@@ -1871,22 +1813,20 @@ QVariantList PreviewController::clipsAtPlayhead(int viewport) const
             continue;
         const drift::TransformParent parent =
             parents.isEmpty() ? drift::TransformParent{} : parents.at(trackIndex);
-        QVariantList parentChain;
+        QList<drift::PreviewParentRef> parentChain;
         for (const int layer : drift::transformLayersCovering(tracks, trackIndex)) {
             for (int c = 0; c < tracks.at(layer).clips.size(); ++c) {
                 const drift::Clip &candidate = tracks.at(layer).clips.at(c);
                 if (tracks.at(layer).hidden || !candidate.containsTime(m_app.m_playheadUs))
                     continue;
-                parentChain.prepend(QVariantMap{{QStringLiteral("track"), layer},
-                                                {QStringLiteral("clip"), c},
-                                                {QStringLiteral("name"), candidate.name}});
+                parentChain.prepend({layer, c, candidate.name});
             }
         }
-        const QVariantList parentMatrix = transformToList(parent.matrix);
+        const QList<double> parentMatrix = transformToDoubles(parent.matrix);
         QString parentSig;
         if (parent.hasParent) {
-            for (const QVariant &v : parentMatrix)
-                parentSig += QString::number(v.toDouble(), 'g', 6) + QLatin1Char(',');
+            for (const double v : parentMatrix)
+                parentSig += QString::number(v, 'g', 6) + QLatin1Char(',');
         }
         parentSig += QString::number(parent.opacity, 'g', 4);
 
@@ -1907,25 +1847,23 @@ QVariantList PreviewController::clipsAtPlayhead(int viewport) const
                         childCount += child.containsTime(m_app.m_playheadUs) ? 1 : 0;
                 }
             }
-            QVariantMap entry{
-                {QStringLiteral("track"), trackIndex},
-                {QStringLiteral("clip"), clipIndex},
-                {QStringLiteral("kind"), isTransform ? QStringLiteral("transform")
-                                                     : drift::clipTypeToString(clip.type)},
-                {QStringLiteral("childCount"), childCount},
-                {QStringLiteral("parentActive"), parent.hasParent},
-                {QStringLiteral("parentAffine"), parent.matrix.isAffine()},
-                {QStringLiteral("parent"), parentMatrix},
-                {QStringLiteral("parentMatrix"), liftHomography(parent.matrix)},
-                {QStringLiteral("parentOpacity"), parent.opacity},
-                {QStringLiteral("parentSig"), parentSig},
-                {QStringLiteral("parents"), parentChain},
-                {QStringLiteral("name"), clip.name},
-                {QStringLiteral("pixelSize"), clip.textStyle.pixelSize},
-                {QStringLiteral("layer3d"), clip.layer3d},
-                {QStringLiteral("canvasWidth"), canvasWidth},
-                {QStringLiteral("canvasHeight"), canvasHeight},
-            };
+            PreviewBox entry;
+            entry.track = trackIndex;
+            entry.clip = clipIndex;
+            entry.kind = isTransform ? QStringLiteral("transform") : drift::clipTypeToString(clip.type);
+            entry.childCount = childCount;
+            entry.parentActive = parent.hasParent;
+            entry.parentAffine = parent.matrix.isAffine();
+            entry.parent = parentMatrix;
+            entry.parentMatrix = liftHomography(parent.matrix);
+            entry.parentOpacity = parent.opacity;
+            entry.parentSig = parentSig;
+            entry.parents = parentChain;
+            entry.name = clip.name;
+            entry.pixelSize = clip.textStyle.pixelSize;
+            entry.layer3d = clip.layer3d;
+            entry.canvasWidth = canvasWidth;
+            entry.canvasHeight = canvasHeight;
             insertBoxLayout(entry, clip, relative, QSizeF(canvasWidth, canvasHeight));
             insertBoxPose(entry, clip, relative, canvasHeight);
             if (clip.type == drift::ClipType::Procedural) {
@@ -1936,18 +1874,16 @@ QVariantList PreviewController::clipsAtPlayhead(int viewport) const
                     && report.scene->aabbValid && !report.scene->hasCamera) {
                     const auto &lo = report.scene->aabbMin;
                     const auto &hi = report.scene->aabbMax;
-                    entry.insert(QStringLiteral("boundsCentreX"), (lo[0] + hi[0]) * 0.5);
-                    entry.insert(QStringLiteral("boundsCentreY"), (lo[1] + hi[1]) * 0.5);
-                    entry.insert(QStringLiteral("boundsCentreZ"), (lo[2] + hi[2]) * 0.5);
+                    entry.hasBoundsCentre = true;
+                    entry.boundsCentreX = (lo[0] + hi[0]) * 0.5;
+                    entry.boundsCentreY = (lo[1] + hi[1]) * 0.5;
+                    entry.boundsCentreZ = (lo[2] + hi[2]) * 0.5;
                 }
             }
             // Where the box lands on screen, through its own pose, every parent and the camera.
             {
-                const QRectF rect(entry.value(QStringLiteral("x")).toDouble(),
-                                  entry.value(QStringLiteral("y")).toDouble(),
-                                  entry.value(QStringLiteral("width")).toDouble(),
-                                  entry.value(QStringLiteral("height")).toDouble());
-                const double spin = entry.value(QStringLiteral("rotation")).toDouble();
+                const QRectF rect(entry.x, entry.y, entry.width, entry.height);
+                const double spin = entry.rotation;
                 const drift::ClipPose3d pose = previewBoxPose(entry);
                 QMatrix4x4 placed;
                 if (cameraActive) {
@@ -1963,18 +1899,16 @@ QVariantList PreviewController::clipsAtPlayhead(int viewport) const
                                  ? drift::parentedQuadToCanvas(parent.matrix, quadMatrix)
                                  : quadMatrix;
                 }
-                QVariantList quad;
-                for (const QPointF &p : drift::projectedQuad(placed))
-                    quad.append(p);
+                const QPolygonF quad = drift::projectedQuad(placed);
                 // The 3D view can look past a clip or stand inside it; a box partly behind the eye
                 // has no outline to draw.
                 if (mode3d && quad.isEmpty())
                     continue;
-                entry.insert(QStringLiteral("quad"), quad);
+                entry.quad = QList<QPointF>(quad.begin(), quad.end());
             }
             // The overlay reads this to take its 3D drawing path: under a camera the box is drawn
             // and dragged through the camera's projection rather than straight onto the canvas.
-            entry.insert(QStringLiteral("cameraActive"), cameraActive);
+            entry.cameraActive = cameraActive;
             out.append(entry);
         }
     }
@@ -2144,7 +2078,7 @@ void PreviewController::setMaskEditMode(bool active)
     emit maskEditModeChanged();
 }
 
-void PreviewController::applyGroupTransform(const QVariantList &startBoxes, double pivotX,
+void PreviewController::applyGroupTransform(const QList<PreviewBox> &startBoxes, double pivotX,
                                             double pivotY, double scaleX, double scaleY,
                                             double rotationDeg, double dx, double dy)
 {
@@ -2152,25 +2086,22 @@ void PreviewController::applyGroupTransform(const QVariantList &startBoxes, doub
     const double cs = std::cos(rad);
     const double sn = std::sin(rad);
     const bool scaled = scaleX != 1.0 || scaleY != 1.0;
-    for (const QVariant &value : startBoxes) {
-        const QVariantMap box = value.toMap();
-        const int trackIndex = box.value(QStringLiteral("track")).toInt();
-        const int clipIndex = box.value(QStringLiteral("clip")).toInt();
-        const QPointF c = mapFromClipSpace(box, box.value(QStringLiteral("positionX")).toDouble(),
-                                           box.value(QStringLiteral("positionY")).toDouble());
+    for (const PreviewBox &box : startBoxes) {
+        const int trackIndex = box.track;
+        const int clipIndex = box.clip;
+        const QPointF c = mapFromClipSpace(box, box.positionX, box.positionY);
         const double rx = (c.x() - pivotX) * scaleX;
         const double ry = (c.y() - pivotY) * scaleY;
         const QPointF moved(pivotX + cs * rx - sn * ry + dx, pivotY + sn * rx + cs * ry + dy);
         const QPointF local = mapToClipSpace(box, moved.x(), moved.y());
         if (scaled) {
             m_app.previewSetClipPlacement(trackIndex, clipIndex, local.x(), local.y(),
-                                          box.value(QStringLiteral("scaleX"), 1.0).toDouble() * std::abs(scaleX),
-                                          box.value(QStringLiteral("scaleY"), 1.0).toDouble() * std::abs(scaleY));
+                                          box.scaleX * std::abs(scaleX), box.scaleY * std::abs(scaleY));
         } else {
             m_app.previewSetClipPosition(trackIndex, clipIndex, local.x(), local.y());
         }
         if (rotationDeg != 0.0) {
-            double deg = std::fmod(box.value(QStringLiteral("rotation")).toDouble() + rotationDeg, 360.0);
+            double deg = std::fmod(box.rotation + rotationDeg, 360.0);
             if (deg > 180.0)
                 deg -= 360.0;
             if (deg <= -180.0)
@@ -2180,19 +2111,19 @@ void PreviewController::applyGroupTransform(const QVariantList &startBoxes, doub
     }
 }
 
-QPointF PreviewController::mapToClipSpace(const QVariantMap &box, double x, double y) const
+QPointF PreviewController::mapToClipSpace(const PreviewBox &box, double x, double y) const
 {
     bool invertible = false;
     const QTransform inverse = previewBoxParent(box).inverted(&invertible);
     return invertible ? inverse.map(QPointF(x, y)) : QPointF(x, y);
 }
 
-QPointF PreviewController::mapFromClipSpace(const QVariantMap &box, double x, double y) const
+QPointF PreviewController::mapFromClipSpace(const PreviewBox &box, double x, double y) const
 {
     return previewBoxParent(box).map(QPointF(x, y));
 }
 
-QMatrix4x4 PreviewController::parentOverlayMatrix(const QVariantMap &box, double scale) const
+QMatrix4x4 PreviewController::parentOverlayMatrix(const PreviewBox &box, double scale) const
 {
     if (scale <= 0.0)
         return {};
@@ -2203,9 +2134,9 @@ QMatrix4x4 PreviewController::parentOverlayMatrix(const QVariantMap &box, double
     return m;
 }
 
-QVariantMap PreviewController::depthEffectEditorState() const
+drift::DepthEditorState PreviewController::depthEffectEditorState() const
 {
-    QVariantMap out;
+    drift::DepthEditorState out;
     // The effect stack of a media clip lives on the adjustment pinned to it, and the depth on the
     // media clip itself: resolve both from whichever of the two is selected.
     const drift::ClipRef source = m_app.sourceClipRef(m_app.m_selectedTrack, m_app.m_selectedClip);
@@ -2223,40 +2154,62 @@ QVariantMap PreviewController::depthEffectEditorState() const
         m_app.effectHostClip(source.trackIndex, source.clipIndex, drift::AdjustmentKind::VideoEffects);
     const drift::Clip &stack = host ? *host : media;
 
-    QVariantList effects;
+    // One handle per enabled Relight light and per Depth of Field focus point, in stack order.
+    bool anyEffect = false;
     const drift::TimeUs relative = m_app.m_playheadUs - stack.timelineStart;
     for (int i = 0; i < stack.effects.size(); ++i) {
         const drift::Effect &effect = stack.effects.at(i);
         if (!effect.enabled)
             continue;
-        if (effect.catalogId != QLatin1String("depth.relight")
-            && effect.catalogId != QLatin1String("depth.focus")) {
+        const bool relight = effect.catalogId == QLatin1String("depth.relight");
+        if (!relight && effect.catalogId != QLatin1String("depth.focus"))
             continue;
-        }
         const EffectPresetEntry *def = effectDefForId(effect.catalogId);
         if (!def)
             continue;
+        anyEffect = true;
         const QMap<QString, QVariant> params =
             resolvedEffectParameters(effect.resolvedAt(relative), *def);
-        QVariantMap map;
-        for (auto it = params.constBegin(); it != params.constEnd(); ++it)
-            map.insert(it.key(), it.value());
-        effects.append(QVariantMap{{QStringLiteral("index"), i},
-                                   {QStringLiteral("catalogId"), effect.catalogId},
-                                   {QStringLiteral("params"), map}});
+        if (!relight) {
+            drift::DepthEffectHandle focus;
+            focus.kind = QStringLiteral("focus");
+            focus.effect = i;
+            focus.x = params.value(QStringLiteral("focusX")).toDouble();
+            focus.y = params.value(QStringLiteral("focusY")).toDouble();
+            focus.follow = params.value(QStringLiteral("autoFocus")).toBool();
+            out.handles.append(focus);
+            continue;
+        }
+        for (int n = 1; n <= 4; ++n) {
+            const QString k = QStringLiteral("light%1_").arg(n);
+            if (!params.value(k + QStringLiteral("enabled")).toBool())
+                continue;
+            drift::DepthEffectHandle light;
+            light.kind = QStringLiteral("light");
+            light.effect = i;
+            light.light = n;
+            light.x = params.value(k + QStringLiteral("x")).toDouble();
+            light.y = params.value(k + QStringLiteral("y")).toDouble();
+            light.z = params.value(k + QStringLiteral("z")).toDouble();
+            light.color = params.value(k + QStringLiteral("color")).toString();
+            const QVariant cone = params.value(k + QStringLiteral("cone"));
+            light.spot = cone.isValid() && cone.toDouble() < 179.5;
+            light.aimX = params.value(k + QStringLiteral("aimX"), 0.5).toDouble();
+            light.aimY = params.value(k + QStringLiteral("aimY"), 0.5).toDouble();
+            out.handles.append(light);
+        }
     }
-    if (effects.isEmpty())
+    if (!anyEffect)
         return out;
 
     // Effect coordinates are normalized to the clip's own frame, the same frame masks use.
     const drift::TimeUs clipRelative = m_app.m_playheadUs - media.timelineStart;
-    out.insert(QStringLiteral("hasFrame"), true);
-    out.insert(QStringLiteral("canvasWidth"), m_app.m_project.width());
-    out.insert(QStringLiteral("canvasHeight"), m_app.m_project.height());
-    insertBoxLayout(out, media, clipRelative, QSizeF(m_app.m_project.width(), m_app.m_project.height()));
-    insertBoxPose(out, media, clipRelative, m_app.m_project.height());
-    out.insert(QStringLiteral("hasDepth"), !media.depthPath.isEmpty());
-    out.insert(QStringLiteral("effects"), effects);
+    out.frame.hasFrame = true;
+    out.frame.canvasWidth = m_app.m_project.width();
+    out.frame.canvasHeight = m_app.m_project.height();
+    insertBoxLayout(out.frame, media, clipRelative, QSizeF(m_app.m_project.width(), m_app.m_project.height()));
+    insertBoxPose(out.frame, media, clipRelative, m_app.m_project.height());
+    out.hasDepth = !media.depthPath.isEmpty();
     return out;
 }
 
@@ -2429,9 +2382,9 @@ double clampedModelLightValue(int light, const QString &name, double value)
 
 } // namespace
 
-QVariantList PreviewController::depthLights3d() const
+QList<drift::DepthLight3dView> PreviewController::depthLights3d() const
 {
-    QVariantList out;
+    QList<drift::DepthLight3dView> out;
     SelectedModelLights model;
     if (selectedModelLights(&model)) {
         for (int n = 0; n < drift::kModelLightCount; ++n) {
@@ -2439,22 +2392,21 @@ QVariantList PreviewController::depthLights3d() const
             QPointF at;
             if (!light.enabled || !projectToCanvas(model.view, model.lightWorld(light), &at))
                 continue;
-            QVariantMap entry{{QStringLiteral("effect"), -1},
-                              {QStringLiteral("light"), n + 1},
-                              {QStringLiteral("prefix"), QStringLiteral("model3d.light%1_").arg(n + 1)},
-                              {QStringLiteral("x"), at.x()},
-                              {QStringLiteral("y"), at.y()},
-                              {QStringLiteral("z"), light.z},
-                              {QStringLiteral("zMin"), clampedModelLightValue(n + 1, QStringLiteral("z"), -1e9)},
-                              {QStringLiteral("zMax"), clampedModelLightValue(n + 1, QStringLiteral("z"), 1e9)},
-                              {QStringLiteral("spot"), false},
-                              {QStringLiteral("color"), light.color.name()}};
+            drift::DepthLight3dView entry;
+            entry.light = n + 1;
+            entry.prefix = QStringLiteral("model3d.light%1_").arg(n + 1);
+            entry.x = at.x();
+            entry.y = at.y();
+            entry.z = light.z;
+            entry.zMin = clampedModelLightValue(n + 1, QStringLiteral("z"), -1e9);
+            entry.zMax = clampedModelLightValue(n + 1, QStringLiteral("z"), 1e9);
+            entry.color = light.color.name();
             QPointF aim;
             if (light.cone < 179.5
                 && projectToCanvas(model.view, model.parent.map(model.frame.aimWorld(light.aimX, light.aimY)), &aim)) {
-                entry.insert(QStringLiteral("spot"), true);
-                entry.insert(QStringLiteral("aimX"), aim.x());
-                entry.insert(QStringLiteral("aimY"), aim.y());
+                entry.spot = true;
+                entry.aimX = aim.x();
+                entry.aimY = aim.y();
             }
             out.append(entry);
         }
@@ -2471,28 +2423,26 @@ QVariantList PreviewController::depthLights3d() const
             continue;
         const QVector3D params = drift::reliefLightParams(light.position, relief.placement.aspect,
                                                           effectDepthRange(relief.effects, light.effectIndex));
-        QVariantMap entry{{QStringLiteral("effect"), light.effectIndex},
-                          {QStringLiteral("light"), light.light},
-                          {QStringLiteral("prefix"), QStringLiteral("fx.%1.light%2_").arg(light.effectIndex).arg(light.light)},
-                          {QStringLiteral("x"), at.x()},
-                          {QStringLiteral("y"), at.y()},
-                          {QStringLiteral("z"), params.z()},
-                          {QStringLiteral("zMin"), -1.0},
-                          {QStringLiteral("zMax"), 1.0},
-                          {QStringLiteral("spot"), false},
-                          {QStringLiteral("color"), light.color.name()}};
+        drift::DepthLight3dView entry;
+        entry.effect = light.effectIndex;
+        entry.light = light.light;
+        entry.prefix = QStringLiteral("fx.%1.light%2_").arg(light.effectIndex).arg(light.light);
+        entry.x = at.x();
+        entry.y = at.y();
+        entry.z = params.z();
+        entry.color = light.color.name();
         QPointF aim;
         if (light.spot && projectToCanvas(relief.view, relief.placement.toWorld(light.aim), &aim)) {
-            entry.insert(QStringLiteral("spot"), true);
-            entry.insert(QStringLiteral("aimX"), aim.x());
-            entry.insert(QStringLiteral("aimY"), aim.y());
+            entry.spot = true;
+            entry.aimX = aim.x();
+            entry.aimY = aim.y();
         }
         out.append(entry);
     }
     return out;
 }
 
-QVariantMap PreviewController::moveDepthLight3d(int effectIndex, int light, double canvasX, double canvasY) const
+drift::DepthLight3dMove PreviewController::moveDepthLight3d(int effectIndex, int light, double canvasX, double canvasY) const
 {
     if (effectIndex < 0) {
         SelectedModelLights model;
@@ -2507,9 +2457,9 @@ QVariantMap PreviewController::moveDepthLight3d(int effectIndex, int light, doub
             return {};
         }
         const QVector3D params = model.frame.fromWorld(fromParent.map(world));
-        return {{QStringLiteral("x"), clampedModelLightValue(light, QStringLiteral("x"), params.x())},
-                {QStringLiteral("y"), clampedModelLightValue(light, QStringLiteral("y"), params.y())},
-                {QStringLiteral("z"), clampedModelLightValue(light, QStringLiteral("z"), params.z())}};
+        return {true, clampedModelLightValue(light, QStringLiteral("x"), params.x()),
+                clampedModelLightValue(light, QStringLiteral("y"), params.y()),
+                clampedModelLightValue(light, QStringLiteral("z"), params.z())};
     }
 
     SelectedRelief relief;
@@ -2524,12 +2474,12 @@ QVariantMap PreviewController::moveDepthLight3d(int effectIndex, int light, doub
             return {};
         const QVector3D params = drift::reliefLightParams(relief.placement.fromWorld(world), relief.placement.aspect,
                                                           effectDepthRange(relief.effects, effectIndex));
-        return {{QStringLiteral("x"), params.x()}, {QStringLiteral("y"), params.y()}, {QStringLiteral("z"), params.z()}};
+        return {true, params.x(), params.y(), params.z()};
     }
     return {};
 }
 
-QVariantMap PreviewController::aimDepthLight3d(int effectIndex, double canvasX, double canvasY) const
+drift::DepthLight3dAim PreviewController::aimDepthLight3d(int effectIndex, double canvasX, double canvasY) const
 {
     if (effectIndex < 0) {
         SelectedModelLights model;
@@ -2548,8 +2498,7 @@ QVariantMap PreviewController::aimDepthLight3d(int effectIndex, double canvasX, 
             return {};
         const float t = -a.z() / (b.z() - a.z());
         const QVector3D hit = a + (b - a) * t;
-        return {{QStringLiteral("aimX"), std::clamp(double(hit.x()), 0.0, 1.0)},
-                {QStringLiteral("aimY"), std::clamp(double(hit.y()), 0.0, 1.0)}};
+        return {true, std::clamp(double(hit.x()), 0.0, 1.0), std::clamp(double(hit.y()), 0.0, 1.0)};
     }
 
     SelectedRelief relief;
@@ -2562,12 +2511,12 @@ QVariantMap PreviewController::aimDepthLight3d(int effectIndex, double canvasX, 
                              nearPoint, farPoint, &uv)) {
         return {};
     }
-    return {{QStringLiteral("aimX"), std::clamp(uv.x(), 0.0, 1.0)}, {QStringLiteral("aimY"), std::clamp(uv.y(), 0.0, 1.0)}};
+    return {true, std::clamp(uv.x(), 0.0, 1.0), std::clamp(uv.y(), 0.0, 1.0)};
 }
 
-QVariantMap PreviewController::maskEditorState() const
+drift::MaskEditorState PreviewController::maskEditorState() const
 {
-    QVariantMap out;
+    drift::MaskEditorState out;
     if (m_app.m_selectedTrack < 0 || m_app.m_selectedTrack >= m_app.m_project.tracks().size())
         return out;
     const drift::Track &selectedTrack = m_app.m_project.tracks().at(m_app.m_selectedTrack);
@@ -2579,7 +2528,7 @@ QVariantMap PreviewController::maskEditorState() const
     // against — mask coordinates are normalized to that frame, not to the canvas.
     int hostTrack = -1;
     QString selectedAdjustmentId;
-    QVariantList layers;
+    QList<drift::MaskLayerView> layers;
 
     const auto appendLayer = [&](const drift::Clip &adjustment, int trackIndex, int clipIndex) {
         // Resolved, so a handle sits where the animation actually puts the mask this frame rather
@@ -2588,22 +2537,22 @@ QVariantMap PreviewController::maskEditorState() const
         const drift::Mask resolved = adjustment.mask.isAnimated()
                                          ? adjustment.mask.resolvedAt(maskTimeUs)
                                          : adjustment.mask;
-        QVariantMap layer{
-            {QStringLiteral("id"), adjustment.id},
-            {QStringLiteral("track"), trackIndex},
-            {QStringLiteral("clip"), clipIndex},
-            {QStringLiteral("selected"), adjustment.id == selectedAdjustmentId},
-            {QStringLiteral("animated"), adjustment.mask.isAnimated()},
-            {QStringLiteral("mask"), maskToMap(resolved, adjustment.timelineStart)},
-        };
+        drift::MaskLayerView layer;
+        layer.id = adjustment.id;
+        layer.track = trackIndex;
+        layer.clip = clipIndex;
+        layer.selected = adjustment.id == selectedAdjustmentId;
+        layer.animated = adjustment.mask.isAnimated();
+        layer.mask = maskToMap(resolved, adjustment.timelineStart);
         if (resolved.shape == drift::MaskShape::Freeform && !resolved.vertices.isEmpty()) {
             QSizeF size;
             const QVector<QPointF> anchors = drift::vertexPositions(resolved.vertices);
             const QPointF centre = MaskEditSession::bounds(QList<QPointF>(anchors.begin(), anchors.end()), &size);
-            layer.insert(QStringLiteral("bounds"), QVariantMap{{QStringLiteral("x"), centre.x()},
-                                                              {QStringLiteral("y"), centre.y()},
-                                                              {QStringLiteral("w"), size.width()},
-                                                              {QStringLiteral("h"), size.height()}});
+            layer.hasBounds = true;
+            layer.boundsX = centre.x();
+            layer.boundsY = centre.y();
+            layer.boundsW = size.width();
+            layer.boundsH = size.height();
         }
         layers.append(layer);
     };
@@ -2658,57 +2607,44 @@ QVariantMap PreviewController::maskEditorState() const
 
     // Without a clip under the playhead the frame is the whole canvas, unposed, through whatever
     // parent the track has. A standalone adjustment (no host track) is the same canvas frame.
-    QVariantMap frame;
     if (hostClip >= 0) {
-        frame = clipFrameMap(hostTrack, hostClip);
+        out.frame = clipFrame(hostTrack, hostClip);
     } else {
         const drift::TransformParent parent =
             hostTrack >= 0 ? m_app.transformParentFor(hostTrack) : drift::TransformParent{};
-        const drift::ClipPose3d noPose;
-        frame = {{QStringLiteral("x"), 0.0},
-                 {QStringLiteral("y"), 0.0},
-                 {QStringLiteral("width"), m_app.m_project.width()},
-                 {QStringLiteral("height"), m_app.m_project.height()},
-                 {QStringLiteral("rotation"), 0.0},
-                 {QStringLiteral("rotationX"), noPose.rotationX},
-                 {QStringLiteral("rotationY"), noPose.rotationY},
-                 {QStringLiteral("z"), noPose.positionZ},
-                 {QStringLiteral("perspective"), noPose.perspective},
-                 {QStringLiteral("parentActive"), parent.hasParent},
-                 {QStringLiteral("parent"), transformToList(parent.matrix)}};
+        out.frame.width = m_app.m_project.width();
+        out.frame.height = m_app.m_project.height();
+        out.frame.parentActive = parent.hasParent;
+        out.frame.parent = transformToDoubles(parent.matrix);
     }
-
-    out.insert(QStringLiteral("hostTrack"), hostTrack);
-    out.insert(QStringLiteral("hostClip"), hostClip);
-    out.insert(QStringLiteral("hasFrame"), hostTrack < 0 || hostClip >= 0);
-    out.insert(QStringLiteral("canvasWidth"), m_app.m_project.width());
-    out.insert(QStringLiteral("canvasHeight"), m_app.m_project.height());
-    out.insert(QStringLiteral("layers"), layers);
-    for (auto it = frame.cbegin(); it != frame.cend(); ++it)
-        out.insert(it.key(), it.value());
+    out.frame.canvasWidth = m_app.m_project.width();
+    out.frame.canvasHeight = m_app.m_project.height();
+    out.frame.hasFrame = hostTrack < 0 || hostClip >= 0;
+    out.hostTrack = hostTrack;
+    out.hostClip = hostClip;
+    out.layers = layers;
     return out;
 }
 
-QVariantMap PreviewController::clipFrameMap(int trackIndex, int clipIndex) const
+PreviewBox PreviewController::clipFrame(int trackIndex, int clipIndex) const
 {
     const drift::Clip &clip = m_app.m_project.tracks().at(trackIndex).clips.at(clipIndex);
     const drift::TimeUs relative = m_app.m_playheadUs - clip.timelineStart;
     // A host moved by a transform layer: the handles are placed through that parent too.
     const drift::TransformParent parent = m_app.transformParentFor(trackIndex);
-    QVariantMap frame{{QStringLiteral("canvasWidth"), m_app.m_project.width()},
-                      {QStringLiteral("canvasHeight"), m_app.m_project.height()},
-                      {QStringLiteral("hasFrame"), true},
-                      {QStringLiteral("parentActive"), parent.hasParent},
-                      {QStringLiteral("parent"), transformToList(parent.matrix)}};
+    PreviewBox frame;
+    frame.canvasWidth = m_app.m_project.width();
+    frame.canvasHeight = m_app.m_project.height();
+    frame.hasFrame = true;
+    frame.parentActive = parent.hasParent;
+    frame.parent = transformToDoubles(parent.matrix);
     insertBoxLayout(frame, clip, relative, QSizeF(m_app.m_project.width(), m_app.m_project.height()));
     if (clip.type != drift::ClipType::Model3d)
         insertBoxPose(frame, clip, relative, m_app.m_project.height());
-    else
-        frame.insert(QStringLiteral("perspective"), drift::ClipPose3d().perspective);
     return frame;
 }
 
-QVariantMap PreviewController::maskingFrame() const
+PreviewBox PreviewController::maskingFrame() const
 {
     const QVariantMap target = m_app.masking()->maskTarget();
     const QString kind = target.value(QStringLiteral("kind")).toString();
@@ -2717,44 +2653,41 @@ QVariantMap PreviewController::maskingFrame() const
     const bool isClip = kind == QStringLiteral("clip");
     const bool isAdjustment = kind == QStringLiteral("adjustment");
     if (!isClip && !isAdjustment) {
-        return {{QStringLiteral("hasFrame"), false},
-                {QStringLiteral("inside"), false},
-                {QStringLiteral("canvasWidth"), m_app.m_project.width()},
-                {QStringLiteral("canvasHeight"), m_app.m_project.height()}};
+        PreviewBox out;
+        out.canvasWidth = m_app.m_project.width();
+        out.canvasHeight = m_app.m_project.height();
+        return out;
     }
 
     const drift::Clip &clip = m_app.m_project.tracks().at(trackIndex).clips.at(clipIndex);
     const bool inside = clip.containsTime(m_app.m_playheadUs);
+    PreviewBox out;
     if (isClip) {
-        QVariantMap out = clipFrameMap(trackIndex, clipIndex);
-        out.insert(QStringLiteral("inside"), inside);
-        out.insert(QStringLiteral("hasFrame"), inside);
-        return out;
+        out = clipFrame(trackIndex, clipIndex);
+    } else {
+        // A standalone adjustment masks the canvas composited so far, so its frame is the canvas.
+        out.width = m_app.m_project.width();
+        out.height = m_app.m_project.height();
+        out.canvasWidth = m_app.m_project.width();
+        out.canvasHeight = m_app.m_project.height();
     }
-    // A standalone adjustment masks the canvas composited so far, so its frame is the canvas.
-    return {{QStringLiteral("x"), 0.0},
-            {QStringLiteral("y"), 0.0},
-            {QStringLiteral("width"), m_app.m_project.width()},
-            {QStringLiteral("height"), m_app.m_project.height()},
-            {QStringLiteral("rotation"), 0.0},
-            {QStringLiteral("canvasWidth"), m_app.m_project.width()},
-            {QStringLiteral("canvasHeight"), m_app.m_project.height()},
-            {QStringLiteral("hasFrame"), inside},
-            {QStringLiteral("inside"), inside}};
+    out.inside = inside;
+    out.hasFrame = inside;
+    return out;
 }
 
-QVariantMap PreviewController::trackerFrameOf(int trackIndex, int clipIndex) const
+PreviewBox PreviewController::trackerFrameOf(int trackIndex, int clipIndex) const
 {
     if (!m_app.isValidClipIndex(trackIndex, clipIndex)) {
-        return {{QStringLiteral("hasFrame"), false},
-                {QStringLiteral("inside"), false},
-                {QStringLiteral("canvasWidth"), m_app.m_project.width()},
-                {QStringLiteral("canvasHeight"), m_app.m_project.height()}};
+        PreviewBox out;
+        out.canvasWidth = m_app.m_project.width();
+        out.canvasHeight = m_app.m_project.height();
+        return out;
     }
     const bool inside = m_app.m_project.tracks().at(trackIndex).clips.at(clipIndex).containsTime(m_app.m_playheadUs);
-    QVariantMap out = clipFrameMap(trackIndex, clipIndex);
-    out.insert(QStringLiteral("inside"), inside);
-    out.insert(QStringLiteral("hasFrame"), inside);
+    PreviewBox out = clipFrame(trackIndex, clipIndex);
+    out.inside = inside;
+    out.hasFrame = inside;
     return out;
 }
 

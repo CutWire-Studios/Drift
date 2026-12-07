@@ -1702,6 +1702,7 @@ target_sources(driftapp PRIVATE
     src/playback/stats/PerfLog.cpp
     src/ui/preview/Outliner3dModel.h
     src/ui/preview/Outliner3dModel.cpp
+    src/ui/preview/PreviewBox.h
     src/ui/preview/PreviewController.h
     src/ui/preview/PreviewController.cpp
     src/ui/timeline/ClipThumbnailStore.h

@@ -84,7 +84,7 @@ QtObject {
                     : selected
     }
     // The frame trackers work in for trackerTarget().
-    function trackerFrame(target) {
+    function trackerFrame(target): previewBox {
         return target.viaAdjustment !== undefined || trackerHostId !== ""
                ? EditorState.preview.trackerFrameOf(target.track, target.clip)
                : EditorState.preview.maskingFrame()

@@ -5,7 +5,7 @@ import Drift
 Item {
     id: handleItem
 
-    required property var modelData
+    required property gizmoHandleView modelData
     required property var host
 
     readonly property bool hot: handleItem.host.dragging === modelData.id

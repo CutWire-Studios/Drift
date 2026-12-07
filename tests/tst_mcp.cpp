@@ -9162,17 +9162,16 @@ void McpTest::importGlbBecomesModel3dAsset()
     QCOMPARE(clip.value(QStringLiteral("duration")).toDouble(), drift::usToSeconds(drift::imageClipDurationUs()));
     // The overlay box is the model's bounding-box front face, centred on the canvas.
     bool found = false;
-    for (const QVariant &entry : state.preview()->clipsAtPlayhead()) {
-        const QVariantMap m = entry.toMap();
-        if (m.value(QStringLiteral("kind")).toString() != QLatin1String("model3d"))
+    for (const drift::PreviewBox &m : state.preview()->clipsAtPlayhead()) {
+        if (m.kind != QLatin1String("model3d"))
             continue;
         found = true;
-        const double cx = m.value(QStringLiteral("x")).toDouble() + m.value(QStringLiteral("width")).toDouble() / 2.0;
-        const double cy = m.value(QStringLiteral("y")).toDouble() + m.value(QStringLiteral("height")).toDouble() / 2.0;
+        const double cx = m.x + m.width / 2.0;
+        const double cy = m.y + m.height / 2.0;
         QVERIFY(std::abs(cx - state.projectFile()->projectWidth() / 2.0) < 1.0);
         QVERIFY(std::abs(cy - state.projectFile()->projectHeight() / 2.0) < 1.0);
-        QVERIFY(m.value(QStringLiteral("height")).toDouble() > state.projectFile()->projectHeight() * 0.3);
-        QVERIFY(m.value(QStringLiteral("height")).toDouble() < state.projectFile()->projectHeight() * 0.8);
+        QVERIFY(m.height > state.projectFile()->projectHeight() * 0.3);
+        QVERIFY(m.height < state.projectFile()->projectHeight() * 0.8);
     }
     QVERIFY(found);
 
@@ -9391,13 +9390,12 @@ void McpTest::model3dKeyframesAndOptions()
 
     // The overlay box is the clip's rect, as for any 3D layer.
     bool found = false;
-    for (const QVariant &entry : state.preview()->clipsAtPlayhead()) {
-        const QVariantMap m = entry.toMap();
-        if (m.value(QStringLiteral("track")).toInt() != track || m.value(QStringLiteral("clip")).toInt() != clip)
+    for (const drift::PreviewBox &m : state.preview()->clipsAtPlayhead()) {
+        if (m.track != track || m.clip != clip)
             continue;
         found = true;
-        QCOMPARE(m.value(QStringLiteral("width")).toDouble(), 300.0);
-        QVERIFY(m.value(QStringLiteral("layer3d")).toBool());
+        QCOMPARE(m.width, 300.0);
+        QVERIFY(m.layer3d);
     }
     QVERIFY(found);
 }
@@ -11123,21 +11121,19 @@ void McpTest::setTransformWrites3dPose()
     QCOMPARE(r.value(QStringLiteral("perspective")).toDouble(), drift::defaultClipPerspective(state.project()->height()));
 
     const QPair<int, int> loc = state.mcp()->locateClip(clip);
-    QVariantMap box;
-    for (const QVariant &entry : state.preview()->clipsAtPlayhead()) {
-        const QVariantMap m = entry.toMap();
-        if (m.value(QStringLiteral("track")).toInt() == loc.first
-            && m.value(QStringLiteral("clip")).toInt() == loc.second)
+    drift::PreviewBox box;
+    for (const drift::PreviewBox &m : state.preview()->clipsAtPlayhead()) {
+        if (m.track == loc.first && m.clip == loc.second)
             box = m;
     }
-    QCOMPARE(box.value(QStringLiteral("rotationY")).toDouble(), -30.0);
+    QCOMPARE(box.rotationY, -30.0);
 
     // Hit-testing goes through the projection (a negative Y rotation swings the right edge away): the flat box's own edge is outside the tilted quad.
-    const double cx = box.value(QStringLiteral("x")).toDouble() + box.value(QStringLiteral("width")).toDouble() / 2;
-    const double cy = box.value(QStringLiteral("y")).toDouble() + box.value(QStringLiteral("height")).toDouble() / 2;
-    QCOMPARE(state.preview()->clipAtCanvasPoint(cx, cy).value(QStringLiteral("clip")).toInt(), loc.second);
-    const double flatRight = box.value(QStringLiteral("x")).toDouble() + box.value(QStringLiteral("width")).toDouble() - 1;
-    QVERIFY(state.preview()->clipAtCanvasPoint(flatRight, cy).isEmpty());
+    const double cx = box.x + box.width / 2;
+    const double cy = box.y + box.height / 2;
+    QCOMPARE(state.preview()->clipAtCanvasPoint(cx, cy).clip, loc.second);
+    const double flatRight = box.x + box.width - 1;
+    QCOMPARE(state.preview()->clipAtCanvasPoint(flatRight, cy).track, -1);
 
     // depth_occlude: off by default, on for a 3D layer, refused for a flat one.
     QVERIFY(!r.contains(QStringLiteral("depth_occlude")));
@@ -11180,7 +11176,7 @@ void McpTest::setTransformWrites3dPose()
         QStringLiteral("set_transform"), {{QStringLiteral("clip"), clip}, {QStringLiteral("layer3d"), false}});
     QVERIFY(flat.value(QStringLiteral("ok")).toBool());
     QVERIFY(!flat.contains(QStringLiteral("rotationY")));
-    QVERIFY(!state.preview()->clipAtCanvasPoint(flatRight, cy).isEmpty());
+    QVERIFY(state.preview()->clipAtCanvasPoint(flatRight, cy).track >= 0);
     QCOMPARE(state.propertyValueAt(loc.first, loc.second, QStringLiteral("rotationY"), 0.0, 0.0), 0.0);
     QCOMPARE(state.propertyValueAt(loc.first, loc.second, QStringLiteral("z"), 0.0, 0.0), 0.0);
 
@@ -11195,26 +11191,27 @@ void McpTest::setTransformWrites3dPose()
     QCOMPARE(state.propertyValueAt(loc.first, loc.second, QStringLiteral("rotationX"), 0.0, 0.0), 20.0);
 
     // A quarter turn on the gizmo's screen-plane ring writes the spin to the clip.
-    box.insert(QStringLiteral("rotationY"), 0.0);
-    box.insert(QStringLiteral("z"), 0.0);
+    box.rotationY = 0.0;
+    box.z = 0.0;
     state.preview()->setGizmoTool(QStringLiteral("rotate"));
     state.preview()->setGizmoOrientation(QStringLiteral("global"));
-    const QVariantMap rings = state.preview()->gizmoGeometry(box, 1.0, 1.0);
-    const QPointF origin = rings.value(QStringLiteral("origin")).toPointF();
+    const drift::GizmoGeometryView rings = state.preview()->gizmoGeometry(box, 1.0, 1.0);
+    const QPointF origin = rings.origin;
     QPointF ringStart;
-    for (const QVariant &h : rings.value(QStringLiteral("handles")).toList()) {
-        const QVariantMap handle = h.toMap();
-        if (handle.value(QStringLiteral("id")).toString() == QLatin1String("z"))
-            ringStart = handle.value(QStringLiteral("front")).toList().first().toList().first().toPointF();
+    for (const drift::GizmoHandleView &handle : rings.handles) {
+        if (handle.id == QLatin1String("z"))
+            ringStart = handle.front.first().points.first();
     }
     const double radius = QLineF(origin, ringStart).length();
     QVERIFY(radius > 10);
     state.previewSetClipKeyframe(loc.first, loc.second, QStringLiteral("rotationY"), 0.0, 0.0);
-    const QVariantMap turned = state.preview()->applyGizmoDrag(box, QStringLiteral("z"), origin.x() + radius,
-                                                           origin.y(), origin.x(), origin.y() + radius,
-                                                           QVariantMap{{QStringLiteral("snap"), true}}, 1.0);
+    drift::GizmoDragOptions snap;
+    snap.snap = true;
+    const drift::PreviewBox turned = state.preview()->applyGizmoDrag(box, QStringLiteral("z"), origin.x() + radius,
+                                                                     origin.y(), origin.x(), origin.y() + radius,
+                                                                     snap, 1.0);
     state.commitPreviewDrag();
-    QCOMPARE(turned.value(QStringLiteral("rotation")).toDouble(), 90.0);
+    QCOMPARE(turned.rotation, 90.0);
     QCOMPARE(state.propertyValueAt(loc.first, loc.second, QStringLiteral("rotation"), 0.0, 0.0), 90.0);
 
     const QJsonObject reset = dispatcher.applyOne(QStringLiteral("reset_transform"), {{QStringLiteral("clip"), clip}});

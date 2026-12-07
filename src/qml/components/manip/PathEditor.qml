@@ -32,7 +32,7 @@ ManipOverlay {
 
     property string backend: "shape"
     // For "mask" and a mask draft: the frame the host resolved (maskEditorState / maskingFrame).
-    property var frameData: ({})
+    property previewBox frameData
     property string clipId: ""
     property string draftTarget: "shape"
     property bool animated: backend === "shape" && !!((EditorState.selectedClipData || ({})).shapeStyle || ({})).pathAnimated
@@ -44,7 +44,7 @@ ManipOverlay {
     readonly property int trackIdx: EditorState.selectedTrack
     readonly property int clipIdx: EditorState.selectedClip
 
-    property var ed: ({})
+    property previewBox ed
     readonly property bool hasFrame: !!ed.hasFrame
     readonly property real canvasW: Math.max(1, ed.canvasWidth || 1)
     readonly property real canvasH: Math.max(1, ed.canvasHeight || 1)
@@ -91,7 +91,7 @@ ManipOverlay {
         if (backend === "shape") {
             ed = EditorState.preview.trackerFrameOf(trackIdx, clipIdx)
         } else if (backend === "mask" || draftTarget === "mask") {
-            ed = frameData || ({})
+            ed = frameData
         } else {
             const w = EditorState.projectFile.projectWidth()
             const h = EditorState.projectFile.projectHeight()

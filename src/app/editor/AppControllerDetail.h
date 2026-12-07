@@ -42,7 +42,6 @@ QVector<drift::ShapeVertex> maskVerticesFromVariant(const QVariantList &list);
 QVariantList transformToList(const QTransform &t);
 // A 2D homography as a 4x4 on (x, y, z, w) that leaves z alone: what a QtQuick Matrix4x4 needs.
 QMatrix4x4 liftHomography(const QTransform &t);
-QTransform previewBoxParent(const QVariantMap &box);
 std::optional<drift::ClipType> placeableClipType(const QString &kind);
 bool isClipTargetedKind(const QString &kind);
 QVariantMap rejectDrop(const QString &message = QString());

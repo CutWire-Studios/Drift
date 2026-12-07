@@ -14,16 +14,18 @@ Item {
 
     // One resolved snapshot from AppController::maskEditorState(), so the host rect, the layer
     // list and which layer is selected can never be out of step with each other.
-    property var editorState: ({})
-    readonly property var layers: editorState.layers || []
-    readonly property bool hasFrame: !!editorState.hasFrame
+    property maskEditorState editorState
+    // The host frame mask coordinates are normalized to.
+    readonly property previewBox frame: editorState.frame
+    readonly property list<maskLayerView> layers: editorState.layers
+    readonly property bool hasFrame: frame.hasFrame
 
     // True while a grip or body drag is running. Refreshing mid-drag would destroy the delegate
     // that owns the active grab, exactly as in TransformManip.
     property bool interacting: false
 
-    readonly property real canvasW: Math.max(1, editorState.canvasWidth || 1)
-    readonly property real canvasH: Math.max(1, editorState.canvasHeight || 1)
+    readonly property real canvasW: Math.max(1, frame.canvasWidth || 1)
+    readonly property real canvasH: Math.max(1, frame.canvasHeight || 1)
     readonly property real sx: root.width / canvasW
     readonly property real sy: root.height / canvasH
 
@@ -36,11 +38,11 @@ Item {
             return
         const next = EditorState.preview.maskEditorState()
         editorState = next
-        const layers = next.layers || []
+        const layers = next.layers
         // Delegates read their values from here by index; the models below are only swapped
         // when the set of layers changes, so a value edit does not recreate the grips.
         layerValues = layers
-        const signature = layers.map(l => l.track + ":" + l.clip + ":" + ((l.mask || {}).shape || ""))
+        const signature = layers.map(l => l.track + ":" + l.clip + ":" + (l.mask.shape || ""))
                                 .join("|")
         if (signature === layerSignature)
             return
@@ -51,12 +53,12 @@ Item {
         maskRepeater.model = layers
     }
 
-    property var layerValues: []
-    property var layerModel: []
+    property list<maskLayerView> layerValues
+    property list<maskLayerView> layerModel
     property string layerSignature: ""
 
     // The selected, editable polygon: PathEditor edits its outline.
-    readonly property var polygonLayer: layerValues.find(l => l.selected && l.mask
+    readonly property var polygonLayer: layerValues.find(l => l.selected
                                                               && l.mask.shape === "freeform"
                                                               && l.mask.enabled !== false) || null
 
@@ -120,26 +122,26 @@ Item {
                       ? EditorState.masking.editSession.snapGuideY * clipFrame.height : -1
         }
 
-        x: (root.editorState.x || 0) * root.sx
-        y: (root.editorState.y || 0) * root.sy
-        width: Math.max(1, (root.editorState.width || root.canvasW) * root.sx)
-        height: Math.max(1, (root.editorState.height || root.canvasH) * root.sy)
+        x: (root.frame.x || 0) * root.sx
+        y: (root.frame.y || 0) * root.sy
+        width: Math.max(1, (root.frame.width || root.canvasW) * root.sx)
+        height: Math.max(1, (root.frame.height || root.canvasH) * root.sy)
         transformOrigin: Item.Center
         // A tilted clip frame goes through the clip's perspective instead of the flat spin.
-        readonly property bool is3d: (root.editorState.rotationX || 0) !== 0
-                                     || (root.editorState.rotationY || 0) !== 0
-                                     || (root.editorState.z || 0) !== 0
-                                     || root.editorState.anchorX !== undefined || root.editorState.anchorY !== undefined
+        readonly property bool is3d: (root.frame.rotationX || 0) !== 0
+                                     || (root.frame.rotationY || 0) !== 0
+                                     || (root.frame.z || 0) !== 0
+                                     || root.frame.hasAnchorX || root.frame.hasAnchorY
         // Moved by a transform layer: composed through that parent as well, flat or not.
-        readonly property bool hasParent: root.editorState.parentActive === true
-        rotation: is3d || hasParent ? 0 : (root.editorState.rotation || 0)
+        readonly property bool hasParent: root.frame.parentActive === true
+        rotation: is3d || hasParent ? 0 : (root.frame.rotation || 0)
         transform: Matrix4x4 {
             matrix: clipFrame.is3d || clipFrame.hasParent
-                    ? EditorState.preview.clipPoseMatrix(root.editorState, root.editorState.x || 0,
-                                                        root.editorState.y || 0,
-                                                        root.editorState.width || root.canvasW,
-                                                        root.editorState.height || root.canvasH,
-                                                        root.editorState.rotation || 0,
+                    ? EditorState.preview.clipPoseMatrix(root.frame, root.frame.x || 0,
+                                                        root.frame.y || 0,
+                                                        root.frame.width || root.canvasW,
+                                                        root.frame.height || root.canvasH,
+                                                        root.frame.rotation || 0,
                                                         root.sx, root.sy)
                     : Qt.matrix4x4()
         }
@@ -153,11 +155,11 @@ Item {
             delegate: Item {
                 id: maskBox
                 required property int index
-                required property var modelData
-                readonly property var layerEntry: root.layerValues[index] || modelData
+                required property maskLayerView modelData
+                readonly property maskLayerView layerEntry: index < root.layerValues.length ? root.layerValues[index] : modelData
 
-                readonly property bool isSelected: !!layerEntry.selected
-                readonly property var maskData: layerEntry.mask || ({})
+                readonly property bool isSelected: layerEntry.selected
+                readonly property var maskData: layerEntry.mask
                 readonly property int layerTrack: layerEntry.track
                 readonly property int layerClip: layerEntry.clip
 
@@ -183,16 +185,16 @@ Item {
                 readonly property bool live: session.active && session.clipId === layerId
 
                 // Bounding rect of the polygon's vertices, in normalized clip-frame units.
-                readonly property var pointBounds: maskBox.isFreeform ? (layerEntry.bounds || null) : null
+                readonly property bool usesPointBounds: maskBox.isFreeform && layerEntry.hasBounds
 
                 readonly property real mx: live ? session.liveX
-                        : (pointBounds ? pointBounds.x : (maskData.x || 0))
+                        : (usesPointBounds ? layerEntry.boundsX : (maskData.x || 0))
                 readonly property real my: live ? session.liveY
-                        : (pointBounds ? pointBounds.y : (maskData.y || 0))
+                        : (usesPointBounds ? layerEntry.boundsY : (maskData.y || 0))
                 readonly property real mw: live ? session.liveW
-                        : (pointBounds ? pointBounds.w : (maskData.w || 0))
+                        : (usesPointBounds ? layerEntry.boundsW : (maskData.w || 0))
                 readonly property real mh: live ? session.liveH
-                        : (pointBounds ? pointBounds.h : (maskData.h || 0))
+                        : (usesPointBounds ? layerEntry.boundsH : (maskData.h || 0))
 
                 visible: !maskBox.isBars
                 x: isSplit ? mx * clipFrame.width - width / 2 : (mx - mw / 2) * clipFrame.width
@@ -389,10 +391,10 @@ Item {
             delegate: Item {
                 id: barsEntry
                 required property int index
-                required property var modelData
-                readonly property var layerEntry: root.layerValues[index] || modelData
-                readonly property var maskData: layerEntry.mask || ({})
-                readonly property bool isSelected: !!layerEntry.selected
+                required property maskLayerView modelData
+                readonly property maskLayerView layerEntry: index < root.layerValues.length ? root.layerValues[index] : modelData
+                readonly property var maskData: layerEntry.mask
+                readonly property bool isSelected: layerEntry.selected
                 readonly property string layerId: layerEntry.id
                 readonly property var session: EditorState.masking.editSession
                 readonly property bool live: session.active && session.clipId === layerId
@@ -452,7 +454,7 @@ Item {
         backend: "mask"
         visible: root.polygonLayer !== null && root.hasFrame
         clipId: root.polygonLayer ? root.polygonLayer.id : ""
-        frameData: root.editorState
+        frameData: root.frame
         animated: !!root.polygonLayer && (root.polygonLayer.mask.pathKeyCount || 0) > 0
     }
 

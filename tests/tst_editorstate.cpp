@@ -1048,27 +1048,25 @@ void EditorStateTest::cameraMovesThePreviewOverlayWithThePicture()
     };
     // The centre of the quad the overlay reports for the clip.
     const auto overlayBox = [&]() {
-        for (const QVariant &entry : state.preview()->clipsAtPlayhead()) {
-            const QVariantMap box = entry.toMap();
-            if (box.value(QStringLiteral("kind")).toString() == QStringLiteral("image"))
+        for (const drift::PreviewBox &box : state.preview()->clipsAtPlayhead()) {
+            if (box.kind == QStringLiteral("image"))
                 return box;
         }
-        return QVariantMap{};
+        return drift::PreviewBox{};
     };
-    const auto overlayCentre = [](const QVariantMap &box) {
-        const QVariantList quad = box.value(QStringLiteral("quad")).toList();
-        if (quad.size() != 4)
+    const auto overlayCentre = [](const drift::PreviewBox &box) {
+        if (box.quad.size() != 4)
             return QPointF(-1, -1);
         QPointF sum;
-        for (const QVariant &corner : quad)
-            sum += corner.toPointF();
+        for (const QPointF &corner : box.quad)
+            sum += corner;
         return sum / 4.0;
     };
 
     // Before any camera exists the two already agree, which is the baseline.
-    QVariantMap box = overlayBox();
-    QVERIFY(!box.isEmpty());
-    QVERIFY(!box.value(QStringLiteral("cameraActive")).toBool());
+    drift::PreviewBox box = overlayBox();
+    QVERIFY(box.track >= 0);
+    QVERIFY(!box.cameraActive);
     const QPointF restRendered = renderedCentre();
     QVERIFY(restRendered.x() > 0.0);
     QVERIFY2((overlayCentre(box) - restRendered).manhattanLength() < 2.0,
@@ -1094,14 +1092,13 @@ void EditorStateTest::cameraMovesThePreviewOverlayWithThePicture()
                                 .arg(movedRendered.x()).arg(restRendered.x())));
 
     // The clip is now on track 1, below the camera.
-    QVariantMap moved;
-    for (const QVariant &entry : state.preview()->clipsAtPlayhead()) {
-        const QVariantMap candidate = entry.toMap();
-        if (candidate.value(QStringLiteral("kind")).toString() == QStringLiteral("image"))
+    drift::PreviewBox moved;
+    for (const drift::PreviewBox &candidate : state.preview()->clipsAtPlayhead()) {
+        if (candidate.kind == QStringLiteral("image"))
             moved = candidate;
     }
-    QVERIFY(!moved.isEmpty());
-    QVERIFY(moved.value(QStringLiteral("cameraActive")).toBool());
+    QVERIFY(moved.track >= 0);
+    QVERIFY(moved.cameraActive);
 
     // The whole point: the overlay follows the picture through the camera.
     QVERIFY2((overlayCentre(moved) - movedRendered).manhattanLength() < 2.0,
@@ -1110,11 +1107,11 @@ void EditorStateTest::cameraMovesThePreviewOverlayWithThePicture()
                                 .arg(movedRendered.x()).arg(movedRendered.y())));
 
     // Picking by canvas point has to follow it too, or clicking the clip would miss.
-    const QVariantMap hit = state.preview()->clipAtCanvasPoint(movedRendered.x(), movedRendered.y());
-    QVERIFY(!hit.isEmpty());
-    QCOMPARE(hit.value(QStringLiteral("kind")).toString(), QStringLiteral("image"));
+    const drift::PreviewBox hit = state.preview()->clipAtCanvasPoint(movedRendered.x(), movedRendered.y());
+    QVERIFY(hit.track >= 0);
+    QCOMPARE(hit.kind, QStringLiteral("image"));
     // And where it used to be is now empty canvas.
-    QVERIFY(state.preview()->clipAtCanvasPoint(restRendered.x(), restRendered.y()).isEmpty());
+    QCOMPARE(state.preview()->clipAtCanvasPoint(restRendered.x(), restRendered.y()).track, -1);
 }
 
 void EditorStateTest::outlinerListsCamerasAndFollowsSelection()
@@ -1147,9 +1144,9 @@ void EditorStateTest::flyMovesTheCameraWhenLookingThrough()
     state.addCameraTrack();
     state.setPlayheadSeconds(0.0);
     state.preview()->setViewport3dOpen(true);
-    const QVariantMap rest = state.preview()->cameraBox(1);
-    const int track = rest.value(QStringLiteral("track")).toInt();
-    const int clip = rest.value(QStringLiteral("clip")).toInt();
+    const drift::PreviewBox rest = state.preview()->cameraBox(1);
+    const int track = rest.track;
+    const int clip = rest.clip;
     const auto eyeOf = [&] {
         return drift::sceneCameraEye(drift::sceneCameraFromClip(
             state.project()->tracks().at(track).clips.at(clip), 0, 1.0, QSizeF(1000, 1000)));
@@ -1192,22 +1189,22 @@ void EditorStateTest::cameraGizmoMovesAndTurnsTheEye()
     QVERIFY(!state.cameraStateAtPlayhead().value(QStringLiteral("active")).toBool());
     state.addCameraTrack();
     state.setPlayheadSeconds(0.0);
-    QVERIFY(state.preview()->cameraBox(0).isEmpty());
+    QVERIFY(state.preview()->cameraBox(0).kind.isEmpty());
 
     state.preview()->setViewport3dOpen(true);
     QVERIFY(state.preview()->viewport3dOpen());
-    const QVariantMap start = state.preview()->cameraBox(1);
-    QCOMPARE(start.value(QStringLiteral("kind")).toString(), QStringLiteral("camera"));
+    const drift::PreviewBox start = state.preview()->cameraBox(1);
+    QCOMPARE(start.kind, QStringLiteral("camera"));
     // The box stands at the eye: a default zoom in front of the canvas centre (z is away from the viewer).
     const double zoom = drift::defaultClipPerspective(1000.0);
-    QCOMPARE(start.value(QStringLiteral("x")).toDouble() + 0.5, 500.0);
-    QVERIFY(std::abs(start.value(QStringLiteral("z")).toDouble() + zoom) < 1e-3);
-    const int track = start.value(QStringLiteral("track")).toInt();
-    const int clip = start.value(QStringLiteral("clip")).toInt();
+    QCOMPARE(start.x + 0.5, 500.0);
+    QVERIFY(std::abs(start.z + zoom) < 1e-3);
+    const int track = start.track;
+    const int clip = start.clip;
 
     // A click on the drawn body picks the camera; one far away does not.
     QVERIFY(!state.preview()->pickCamera(-5000.0, -5000.0, 10.0));
-    QVariantList axes = state.preview()->axes();
+    const QList<drift::PreviewViewAxis> axes = state.preview()->axes();
     QCOMPARE(axes.size(), 3);
     state.preview()->toggleLookThrough();
     QVERIFY(state.preview()->lookThrough());
@@ -1226,17 +1223,17 @@ void EditorStateTest::cameraGizmoMovesAndTurnsTheEye()
     state.beginPreviewDrag();
     const QPointF press = onOverlay(eye);
     const QPointF now = onOverlay(eye + QVector3D(150, 0, 0));
-    const QVariantMap moved = state.preview()->applyGizmoDrag(start, QStringLiteral("x"), press.x(), press.y(),
-                                                          now.x(), now.y(), {}, 1.0, 1);
+    const drift::PreviewBox moved = state.preview()->applyGizmoDrag(start, QStringLiteral("x"), press.x(), press.y(),
+                                                                    now.x(), now.y(), {}, 1.0, 1);
     state.commitPreviewDrag();
     const drift::Clip &camera = state.project()->tracks().at(track).clips.at(clip);
     QVERIFY2(std::abs(camera.positionX.evaluateAt(0) - 650.0) < 0.5,
              qPrintable(QString::number(camera.positionX.evaluateAt(0))));
     QVERIFY(std::abs((camera.positionZ.isEmpty() ? -zoom : camera.positionZ.evaluateAt(0)) + zoom) < 0.5);
-    QVERIFY(std::abs(moved.value(QStringLiteral("x")).toDouble() + 0.5 - 650.0) < 0.5);
+    QVERIFY(std::abs(moved.x + 0.5 - 650.0) < 0.5);
 
     // Turning keeps the eye where it is: a yaw about the eye leaves the position alone.
-    const QVariantMap before = state.preview()->cameraBox(1);
+    const drift::PreviewBox before = state.preview()->cameraBox(1);
     state.preview()->setGizmoTool(QStringLiteral("rotate"));
     const QVector3D eyeNow(650, 500, float(-zoom));
     state.beginPreviewDrag();
@@ -1244,24 +1241,24 @@ void EditorStateTest::cameraGizmoMovesAndTurnsTheEye()
     const QPointF b = onOverlay(eyeNow + QVector3D(0, 0, 60));
     state.preview()->applyGizmoDrag(before, QStringLiteral("y"), a.x(), a.y(), b.x(), b.y(), {}, 1.0, 1);
     state.commitPreviewDrag();
-    const QVariantMap after = state.preview()->cameraBox(1);
-    QVERIFY(std::abs(after.value(QStringLiteral("rotationY")).toDouble()) > 1.0);
-    QVERIFY(std::abs(after.value(QStringLiteral("x")).toDouble() - before.value(QStringLiteral("x")).toDouble()) < 0.5);
-    QVERIFY(std::abs(after.value(QStringLiteral("z")).toDouble() - before.value(QStringLiteral("z")).toDouble()) < 0.5);
+    const drift::PreviewBox after = state.preview()->cameraBox(1);
+    QVERIFY(std::abs(after.rotationY) > 1.0);
+    QVERIFY(std::abs(after.x - before.x) < 0.5);
+    QVERIFY(std::abs(after.z - before.z) < 0.5);
 
     // A camera has nothing to scale.
     state.preview()->setGizmoTool(QStringLiteral("scale"));
-    QVERIFY(!state.preview()->gizmoGeometry(after, 1.0, 1.0, 1).value(QStringLiteral("valid")).toBool());
+    QVERIFY(!state.preview()->gizmoGeometry(after, 1.0, 1.0, 1).valid);
 
     // Reset puts it back at rest, zoom included, in one undo step.
     state.project()->tracks()[track].clips[clip].perspective.setKeyframe(0, 1500.0);
     QVERIFY(state.preview()->resetSceneCamera());
-    const QVariantMap rest = state.preview()->cameraBox(1);
-    QCOMPARE(rest.value(QStringLiteral("x")).toDouble() + 0.5, 500.0);
-    QVERIFY(std::abs(rest.value(QStringLiteral("z")).toDouble() + zoom) < 1e-3);
-    QCOMPARE(rest.value(QStringLiteral("rotationY")).toDouble(), 0.0);
+    const drift::PreviewBox rest = state.preview()->cameraBox(1);
+    QCOMPARE(rest.x + 0.5, 500.0);
+    QVERIFY(std::abs(rest.z + zoom) < 1e-3);
+    QCOMPARE(rest.rotationY, 0.0);
     state.undo();
-    QVERIFY(std::abs(state.preview()->cameraBox(1).value(QStringLiteral("rotationY")).toDouble()) > 1.0);
+    QVERIFY(std::abs(state.preview()->cameraBox(1).rotationY) > 1.0);
     QVERIFY(!state.preview()->resetSceneCamera(0, 99));
 
     // Adding a camera again makes a new shot on the same lane, never one on top of another.
@@ -1280,7 +1277,7 @@ void EditorStateTest::cameraGizmoMovesAndTurnsTheEye()
     }
     state.setPlayheadSeconds(0.0);
 
-    QVERIFY(state.preview()->cameraBox(0).isEmpty());
+    QVERIFY(state.preview()->cameraBox(0).kind.isEmpty());
 }
 
 void EditorStateTest::compositeClipGetsAPreviewBox()
@@ -1292,9 +1289,8 @@ void EditorStateTest::compositeClipGetsAPreviewBox()
     state.setPlayheadSeconds(2.0);
 
     bool found = false;
-    for (const QVariant &entry : state.preview()->clipsAtPlayhead()) {
-        const QVariantMap box = entry.toMap();
-        if (box.value(QStringLiteral("kind")).toString() == QStringLiteral("composite"))
+    for (const drift::PreviewBox &box : state.preview()->clipsAtPlayhead()) {
+        if (box.kind == QStringLiteral("composite"))
             found = true;
     }
     QVERIFY(found);
@@ -1421,11 +1417,10 @@ void setUpTransformTracks(AppController &state)
     state.setPlayheadSeconds(1.0);
 }
 
-QVariantMap previewBoxFor(AppController &state, const QString &name)
+drift::PreviewBox previewBoxFor(AppController &state, const QString &name)
 {
-    for (const QVariant &entry : state.preview()->clipsAtPlayhead()) {
-        const QVariantMap box = entry.toMap();
-        if (box.value(QStringLiteral("name")).toString() == name)
+    for (const drift::PreviewBox &box : state.preview()->clipsAtPlayhead()) {
+        if (box.name == name)
             return box;
     }
     return {};
@@ -1477,25 +1472,23 @@ void EditorStateTest::transformLayerParentsPreviewBoxes()
     layer.positionX.setKeyframe(0, state.project()->width() / 2.0 + 50.0);
     layer.positionY.setKeyframe(0, state.project()->height() / 2.0 + 20.0);
 
-    const QVariantMap child = previewBoxFor(state, QStringLiteral("a"));
-    QVERIFY(child.value(QStringLiteral("parentActive")).toBool());
-    QVERIFY(child.value(QStringLiteral("parentAffine")).toBool());
+    const drift::PreviewBox child = previewBoxFor(state, QStringLiteral("a"));
+    QVERIFY(child.parentActive);
+    QVERIFY(child.parentAffine);
     // The box stays in the child's own pixels; the parent carries the offset.
-    QCOMPARE(child.value(QStringLiteral("x")).toDouble(), 100.0);
+    QCOMPARE(child.x, 100.0);
     QCOMPARE(state.preview()->mapFromClipSpace(child, 100, 100), QPointF(150, 120));
-    const QVariantList quad = child.value(QStringLiteral("quad")).toList();
-    QCOMPARE(quad.size(), 4);
-    QCOMPARE(quad.at(0).toPointF(), QPointF(150, 120));
-    QVERIFY(!previewBoxFor(state, QStringLiteral("b")).value(QStringLiteral("parentActive")).toBool());
+    QCOMPARE(child.quad.size(), 4);
+    QCOMPARE(child.quad.at(0), QPointF(150, 120));
+    QVERIFY(!previewBoxFor(state, QStringLiteral("b")).parentActive);
 
-    const QVariantMap frame = previewBoxFor(state, QStringLiteral("Transform"));
-    QCOMPARE(frame.value(QStringLiteral("kind")).toString(), QStringLiteral("transform"));
-    QCOMPARE(frame.value(QStringLiteral("childCount")).toInt(), 1);
+    const drift::PreviewBox frame = previewBoxFor(state, QStringLiteral("Transform"));
+    QCOMPARE(frame.kind, QStringLiteral("transform"));
+    QCOMPARE(frame.childCount, 1);
 
     // Picking goes through the parent and never lands on the layer's own frame.
-    QCOMPARE(state.preview()->clipAtCanvasPoint(160, 130).value(QStringLiteral("name")).toString(),
-             QStringLiteral("a"));
-    QVERIFY(state.preview()->clipAtCanvasPoint(110, 105).isEmpty());
+    QCOMPARE(state.preview()->clipAtCanvasPoint(160, 130).name, QStringLiteral("a"));
+    QCOMPARE(state.preview()->clipAtCanvasPoint(110, 105).track, -1);
 }
 
 void EditorStateTest::transformSpanOptionsAndValidation()
@@ -7153,47 +7146,46 @@ void EditorStateTest::depthEffectEditorStateResolvesHandles()
     state.addTextClip(QStringLiteral("Lit"), 0.0);
     const int track = state.selectedTrack();
     const int clip = state.selectedClip();
-    QVERIFY(state.preview()->depthEffectEditorState().isEmpty());
+    QVERIFY(!state.preview()->depthEffectEditorState().frame.hasFrame);
 
     state.addEffect(track, clip, QStringLiteral("adjust.contrast"));
     state.addEffect(track, clip, QStringLiteral("depth.relight"));
     state.addEffect(track, clip, QStringLiteral("depth.focus"));
     state.setPlayheadSeconds(1.0);
 
-    QVariantMap editor = state.preview()->depthEffectEditorState();
-    QVERIFY(editor.value(QStringLiteral("hasFrame")).toBool());
-    QVariantList effects = editor.value(QStringLiteral("effects")).toList();
-    QCOMPARE(effects.size(), 2);
+    const auto firstLight = [&]() {
+        for (const drift::DepthEffectHandle &h : state.preview()->depthEffectEditorState().handles) {
+            if (h.kind == QLatin1String("light") && h.light == 1)
+                return h;
+        }
+        return drift::DepthEffectHandle{};
+    };
+    drift::DepthEditorState editor = state.preview()->depthEffectEditorState();
+    QVERIFY(editor.frame.hasFrame);
     // Indices are the stack's, so the overlay's "fx.<i>.<key>" writes land on the right effect.
-    QCOMPARE(effects.at(0).toMap().value(QStringLiteral("index")).toInt(), 1);
-    QCOMPARE(effects.at(1).toMap().value(QStringLiteral("index")).toInt(), 2);
-    QVariantMap relight = effects.at(0).toMap().value(QStringLiteral("params")).toMap();
-    // Defaults are filled in for parameters the clip never set.
-    QVERIFY(relight.value(QStringLiteral("light1_enabled")).toBool());
-    QCOMPARE(relight.value(QStringLiteral("light1_x")).toDouble(), 0.2);
+    // Defaults are filled in for parameters the clip never set: light 1 is on, at x 0.2.
+    QCOMPARE(firstLight().effect, 1);
+    QCOMPARE(firstLight().x, 0.2);
+    QCOMPARE(editor.handles.constLast().kind, QStringLiteral("focus"));
+    QCOMPARE(editor.handles.constLast().effect, 2);
 
     // A handle drag writes the static value while the parameter is not animated...
     state.setAutoKeyEnabled(false);
     state.beginPreviewDrag(QStringLiteral("Move light"));
     state.previewSetClipKeyframe(track, clip, QStringLiteral("fx.1.light1_x"), 1.0, 0.6);
     state.commitPreviewDrag();
-    relight = state.preview()->depthEffectEditorState().value(QStringLiteral("effects")).toList()
-                  .at(0).toMap().value(QStringLiteral("params")).toMap();
-    QCOMPARE(relight.value(QStringLiteral("light1_x")).toDouble(), 0.6);
+    QCOMPARE(firstLight().x, 0.6);
 
     // ...and once it is, the handle sits where the animation puts it at the playhead.
     state.setClipKeyframe(track, clip, QStringLiteral("fx.1.light1_x"), 0.0, 0.0);
     state.setClipKeyframe(track, clip, QStringLiteral("fx.1.light1_x"), 2.0, 1.0);
-    relight = state.preview()->depthEffectEditorState().value(QStringLiteral("effects")).toList()
-                  .at(0).toMap().value(QStringLiteral("params")).toMap();
-    QVERIFY(std::abs(relight.value(QStringLiteral("light1_x")).toDouble() - 0.5) < 1e-6);
+    QVERIFY(std::abs(firstLight().x - 0.5) < 1e-6);
 
     // A disabled effect draws no handles.
     state.setEffectEnabled(track, clip, 1, false);
-    effects = state.preview()->depthEffectEditorState().value(QStringLiteral("effects")).toList();
-    QCOMPARE(effects.size(), 1);
-    QCOMPARE(effects.at(0).toMap().value(QStringLiteral("catalogId")).toString(),
-             QStringLiteral("depth.focus"));
+    editor = state.preview()->depthEffectEditorState();
+    QCOMPARE(editor.handles.size(), 1);
+    QCOMPARE(editor.handles.constFirst().kind, QStringLiteral("focus"));
 }
 
 void EditorStateTest::behindSubjectTargetsAChosenClip()
@@ -9145,8 +9137,8 @@ void EditorStateTest::previewDropCentresOverlayInOneUndo()
     const int undoBefore = state.m_undoStack.count();
     const int tracksBefore = state.project()->tracks().size();
 
-    const QVariantMap plan = state.preview()->dropAsset(QStringLiteral("shape"), shape, QString(), 500.0, 400.0);
-    QVERIFY(plan.value(QStringLiteral("accepted")).toBool());
+    const drift::PreviewDropPlan plan = state.preview()->dropAsset(QStringLiteral("shape"), shape, QString(), 500.0, 400.0);
+    QVERIFY(plan.accepted);
     QCOMPARE(state.m_undoStack.count(), undoBefore + 1);
 
     const drift::Clip &added = state.project()->tracks().at(state.selectedTrack()).clips.at(state.selectedClip());
@@ -9166,10 +9158,9 @@ void EditorStateTest::previewClipAtCanvasPointPicksTopmost()
     state.preview()->dropAsset(QStringLiteral("shape"), shape, QString(), 500.0, 400.0);
     state.preview()->dropAsset(QStringLiteral("shape"), shape, QString(), 520.0, 410.0);
 
-    const QVariantMap hit = state.preview()->clipAtCanvasPoint(510.0, 405.0);
-    QVERIFY(!hit.isEmpty());
-    QCOMPARE(hit.value(QStringLiteral("track")).toInt(), 0);
-    QVERIFY(state.preview()->clipAtCanvasPoint(-500.0, -500.0).isEmpty());
+    const drift::PreviewBox hit = state.preview()->clipAtCanvasPoint(510.0, 405.0);
+    QCOMPARE(hit.track, 0);
+    QCOMPARE(state.preview()->clipAtCanvasPoint(-500.0, -500.0).track, -1);
 }
 
 // The compositor used to rebuild each request from four fields and drop the rest, so proxies and
@@ -14639,25 +14630,23 @@ void EditorStateTest::maskEditorStateResolvesTheHostFrame()
 
     // Selected via the media clip.
     state.selectClip(0, 0);
-    const QVariantMap viaClip = state.preview()->maskEditorState();
-    QCOMPARE(viaClip.value(QStringLiteral("hostTrack")).toInt(), 0);
-    QCOMPARE(viaClip.value(QStringLiteral("hostClip")).toInt(), 0);
-    QCOMPARE(viaClip.value(QStringLiteral("layers")).toList().size(), 1);
-    QVERIFY(viaClip.value(QStringLiteral("layers")).toList().constFirst().toMap()
-                .value(QStringLiteral("selected")).toBool());
+    const drift::MaskEditorState viaClip = state.preview()->maskEditorState();
+    QCOMPARE(viaClip.hostTrack, 0);
+    QCOMPARE(viaClip.hostClip, 0);
+    QCOMPARE(viaClip.layers.size(), 1);
+    QVERIFY(viaClip.layers.constFirst().selected);
     // The frame the handles are placed against defaults to the whole canvas for an untransformed
     // clip, which is what mask coordinates are normalized to.
-    QCOMPARE(viaClip.value(QStringLiteral("width")).toInt(), state.project()->width());
+    QCOMPARE(int(viaClip.frame.width), state.project()->width());
 
     // Selected via the adjustment itself resolves to the same host.
     const QList<drift::ClipRef> pinned = drift::linkedMaskAdjustments(*state.project(), 0, 0);
     QCOMPARE(pinned.size(), 1);
     state.selectClip(pinned.constFirst().trackIndex, pinned.constFirst().clipIndex);
-    const QVariantMap viaLane = state.preview()->maskEditorState();
-    QCOMPARE(viaLane.value(QStringLiteral("hostTrack")).toInt(), 0);
-    QCOMPARE(viaLane.value(QStringLiteral("hostClip")).toInt(), 0);
-    QVERIFY(viaLane.value(QStringLiteral("layers")).toList().constFirst().toMap()
-                .value(QStringLiteral("selected")).toBool());
+    const drift::MaskEditorState viaLane = state.preview()->maskEditorState();
+    QCOMPARE(viaLane.hostTrack, 0);
+    QCOMPARE(viaLane.hostClip, 0);
+    QVERIFY(viaLane.layers.constFirst().selected);
 }
 
 void EditorStateTest::maskingFrameFollowsTheSelectedClip()
@@ -14671,15 +14660,15 @@ void EditorStateTest::maskingFrameFollowsTheSelectedClip()
 
     // The playhead over the other clip must not move the frame onto it.
     state.setPlayheadSeconds(3.0);
-    QVERIFY(!state.preview()->maskingFrame().value(QStringLiteral("inside")).toBool());
-    QVERIFY(!state.preview()->maskingFrame().value(QStringLiteral("hasFrame")).toBool());
+    QVERIFY(!state.preview()->maskingFrame().inside);
+    QVERIFY(!state.preview()->maskingFrame().hasFrame);
 
     state.setPlayheadSeconds(0.5);
-    const QVariantMap frame = state.preview()->maskingFrame();
-    QVERIFY(frame.value(QStringLiteral("inside")).toBool());
-    QVERIFY(frame.value(QStringLiteral("hasFrame")).toBool());
-    QCOMPARE(frame.value(QStringLiteral("width")).toDouble(), 300.0);
-    QCOMPARE(frame.value(QStringLiteral("height")).toDouble(), 200.0);
+    const drift::PreviewBox frame = state.preview()->maskingFrame();
+    QVERIFY(frame.inside);
+    QVERIFY(frame.hasFrame);
+    QCOMPARE(frame.width, 300.0);
+    QCOMPARE(frame.height, 200.0);
 }
 
 // Selecting a mask clip on a lane is itself the request to edit it. Requiring the toolbar toggle
@@ -15094,15 +15083,12 @@ void EditorStateTest::standaloneMaskAdjustmentGetsAnEditorFrame()
     state.selectClip(0, 0);
     QVERIFY(state.preview()->maskEditActive());
 
-    const QVariantMap editor = state.preview()->maskEditorState();
-    QVERIFY2(editor.value(QStringLiteral("hasFrame")).toBool(),
-             "a standalone mask still needs a frame to place handles against");
-    QCOMPARE(editor.value(QStringLiteral("width")).toInt(), state.project()->width());
-    const QVariantList layers = editor.value(QStringLiteral("layers")).toList();
-    QCOMPARE(layers.size(), 1);
-    QVERIFY(layers.constFirst().toMap().value(QStringLiteral("selected")).toBool());
-    QCOMPARE(layers.constFirst().toMap().value(QStringLiteral("mask")).toMap()
-                 .value(QStringLiteral("shape")).toString(), QStringLiteral("bars"));
+    const drift::MaskEditorState editor = state.preview()->maskEditorState();
+    QVERIFY2(editor.frame.hasFrame, "a standalone mask still needs a frame to place handles against");
+    QCOMPARE(int(editor.frame.width), state.project()->width());
+    QCOMPARE(editor.layers.size(), 1);
+    QVERIFY(editor.layers.constFirst().selected);
+    QCOMPARE(editor.layers.constFirst().mask.value(QStringLiteral("shape")).toString(), QStringLiteral("bars"));
 }
 
 // The Masking panel edits whatever the selection resolves to. Drawing a mask selects the new
@@ -15230,9 +15216,9 @@ void EditorStateTest::maskingStandaloneAdjustmentHasOneMask()
     QCOMPARE(stack.size(), 1);
     QCOMPARE(stack.constFirst().toMap().value(QStringLiteral("shape")).toString(), QStringLiteral("ellipse"));
 
-    const QVariantMap editor = state.preview()->maskEditorState();
-    QVERIFY(editor.value(QStringLiteral("hasFrame")).toBool());
-    QCOMPARE(editor.value(QStringLiteral("layers")).toList().size(), 1);
+    const drift::MaskEditorState editor = state.preview()->maskEditorState();
+    QVERIFY(editor.frame.hasFrame);
+    QCOMPARE(editor.layers.size(), 1);
 }
 
 namespace {

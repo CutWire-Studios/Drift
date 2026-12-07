@@ -37,7 +37,7 @@ Rectangle {
             const p = aimArea.mapToItem(ring.overlay, mouse.x, mouse.y)
             const aim = EditorState.preview.aimDepthLight3d(ring.source.modelData.effect,
                                                             p.x / ring.overlay.sx, p.y / ring.overlay.sy)
-            if (aim.aimX === undefined)
+            if (!aim.valid)
                 return
             ring.source.liveAimX = p.x
             ring.source.liveAimY = p.y

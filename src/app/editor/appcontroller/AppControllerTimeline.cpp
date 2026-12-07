@@ -700,18 +700,6 @@ QMatrix4x4 liftHomography(const QTransform &t)
                       float(t.m13()), float(t.m23()), 0.f, float(t.m33()));
 }
 
-QTransform previewBoxParent(const QVariantMap &box)
-{
-    if (!box.value(QStringLiteral("parentActive")).toBool())
-        return {};
-    const QVariantList m = box.value(QStringLiteral("parent")).toList();
-    if (m.size() != 9)
-        return {};
-    return QTransform(m.at(0).toDouble(), m.at(1).toDouble(), m.at(2).toDouble(),
-                      m.at(3).toDouble(), m.at(4).toDouble(), m.at(5).toDouble(),
-                      m.at(6).toDouble(), m.at(7).toDouble(), m.at(8).toDouble());
-}
-
 } // namespace drift::appdetail
 namespace {
 

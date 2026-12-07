@@ -58,7 +58,7 @@ Item {
         return valueAt("scaleX", 1)
     }
     readonly property real depthScaleNow: valueAt("model3d.modelScaleZ", Number((clipData.model3d || {}).modelScaleZ) || 1)
-    readonly property var positions: {
+    readonly property previewSelectionPositions positions: {
         void clipDataRevision
         void liveRevision
         void EditorState.inspectorPlayheadSeconds
@@ -306,11 +306,12 @@ Item {
                     delegate: Text {
                         required property var modelData
                         width: content.width
-                        text: root.positions.worldX === undefined ? ""
+                        readonly property bool world: modelData.prefix === "world"
+                        text: !root.positions.valid ? ""
                               : qsTr("%1  X %2  Y %3  Z %4").arg(modelData.label)
-                                    .arg(Math.round(root.positions[modelData.prefix + "X"]))
-                                    .arg(Math.round(root.positions[modelData.prefix + "Y"]))
-                                    .arg(Math.round(root.positions[modelData.prefix + "Z"]))
+                                    .arg(Math.round(world ? root.positions.worldX : root.positions.localX))
+                                    .arg(Math.round(world ? root.positions.worldY : root.positions.localY))
+                                    .arg(Math.round(world ? root.positions.worldZ : root.positions.localZ))
                         visible: text.length > 0
                         color: Theme.c.transform3dPanel.foregroundMuted
                         font.family: Theme.monoFontFamily
