@@ -13,7 +13,7 @@ Item {
         GradientStopEditor {
             width: (parent.width - parent.spacing) / 2
             layerId: "l1"
-            layer: ({ "id": "l1", "kind": "fill",
+            shadingLayer: ({ "id": "l1", "kind": "fill",
                       "paint": { "kind": "gradient",
                                  "gradient": { "kind": "linear", "angle": 90,
                                                "stops": [{ "pos": 0, "color": "#fff97316" },
@@ -23,7 +23,7 @@ Item {
         GradientStopEditor {
             width: (parent.width - parent.spacing) / 2
             layerId: "l2"
-            layer: ({ "id": "l2", "kind": "fill",
+            shadingLayer: ({ "id": "l2", "kind": "fill",
                       "paint": { "kind": "gradient",
                                  "gradient": { "kind": "radial",
                                                "stops": [{ "pos": 0, "color": "#ff22c55e" },

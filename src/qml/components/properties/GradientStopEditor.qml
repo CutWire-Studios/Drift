@@ -7,8 +7,8 @@ Column {
     id: root
 
     property string layerId: ""
-    property shadingLayerView layer
-    readonly property textGradientView gradient: layer.paint.gradient
+    property shadingLayerView shadingLayer
+    readonly property textGradientView gradient: shadingLayer.paint.gradient
     // The whole style, for the keyframe rows (their points live in styleData.keyframes).
     property var styleData: ({})
     // "text" or "shape": the keyframe prop prefix the clip's style answers to.
@@ -52,7 +52,7 @@ Column {
         return list.map(s => ({ "pos": Number(s.pos), "color": String(s.color) }))
     }
     function commitGradient(key, value) {
-        let layer = root.layer
+        let layer = root.shadingLayer
         let paint = layer.paint
         let gradient = paint.gradient
         gradient[key] = value

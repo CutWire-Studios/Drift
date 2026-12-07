@@ -139,7 +139,7 @@ Column {
             width: parent.width - parent.leftPadding - parent.rightPadding
             visible: row.kind === "fill" || row.kind === "stroke"
             layerId: row.layerId
-            layer: row.layerData
+            shadingLayer: row.layerData
             styleData: row.styleData
             keyPrefix: row.keyPrefix
         }

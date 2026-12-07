@@ -6,11 +6,11 @@ Column {
     id: root
 
     property string layerId: ""
-    property shadingLayerView layer
+    property shadingLayerView shadingLayer
     property var styleData: ({})
     property string keyPrefix: "text"
 
-    readonly property textPaintView paint: layer.paint
+    readonly property textPaintView paint: shadingLayer.paint
     readonly property string kind: paint.kind || "solid"
     readonly property var effects: EditorState.textPaintEffects()
     readonly property textShaderEffectView effect: paint.effect
@@ -44,7 +44,7 @@ Column {
     spacing: Theme.spacingMd
 
     function sendPaint(paint, preview) {
-        let layer = root.layer
+        let layer = root.shadingLayer
         layer.paint = paint
         if (preview)
             EditorState.previewSetStyleLayer(EditorState.selectedTrack, EditorState.selectedClip, root.layerId, layer)
@@ -162,7 +162,7 @@ Column {
         width: parent.width
         visible: root.kind === "gradient"
         layerId: root.layerId
-        layer: root.layer
+        shadingLayer: root.shadingLayer
         styleData: root.styleData
         keyPrefix: root.keyPrefix
     }

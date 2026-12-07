@@ -13,12 +13,12 @@ Item {
         PaintEditor {
             width: (parent.width - parent.spacing * 2) / 3
             layerId: "l1"
-            layer: ({ "id": "l1", "kind": "fill", "paint": { "kind": "solid", "color": "#ff3b82f6" } })
+            shadingLayer: ({ "id": "l1", "kind": "fill", "paint": { "kind": "solid", "color": "#ff3b82f6" } })
         }
         PaintEditor {
             width: (parent.width - parent.spacing * 2) / 3
             layerId: "l2"
-            layer: ({ "id": "l2", "kind": "fill",
+            shadingLayer: ({ "id": "l2", "kind": "fill",
                       "paint": { "kind": "gradient",
                                  "gradient": { "kind": "linear", "angle": 45,
                                                "stops": [{ "pos": 0, "color": "#fff97316" },
@@ -27,7 +27,7 @@ Item {
         PaintEditor {
             width: (parent.width - parent.spacing * 2) / 3
             layerId: "l3"
-            layer: ({ "id": "l3", "kind": "fill", "paint": { "kind": "texture", "texture": { "path": "" } } })
+            shadingLayer: ({ "id": "l3", "kind": "fill", "paint": { "kind": "texture", "texture": { "path": "" } } })
         }
     }
 }
