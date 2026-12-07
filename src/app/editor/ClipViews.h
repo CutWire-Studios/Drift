@@ -366,6 +366,8 @@ struct ClipView
     Q_PROPERTY(drift::ShapeStyleView shapeStyle MEMBER shapeStyle FINAL)
     Q_PROPERTY(QString blendMode MEMBER blendMode FINAL)
     Q_PROPERTY(double speed MEMBER speed FINAL)
+    Q_PROPERTY(bool preservePitch MEMBER preservePitch FINAL)
+    Q_PROPERTY(bool hasEmbeddedAudio MEMBER hasEmbeddedAudio FINAL)
     Q_PROPERTY(bool hasSpeedCurve MEMBER hasSpeedCurve FINAL)
     Q_PROPERTY(bool framesCoverProject MEMBER framesCoverProject FINAL)
     Q_PROPERTY(bool reverse MEMBER reverse FINAL)
@@ -456,6 +458,8 @@ public:
     drift::ShapeStyleView shapeStyle;
     QString blendMode;
     double speed = 1.0;
+    bool preservePitch = false;
+    bool hasEmbeddedAudio = false;
     bool hasSpeedCurve = false;
     bool framesCoverProject = false;
     bool reverse = false;

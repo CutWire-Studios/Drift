@@ -1176,6 +1176,9 @@ ClipView AppController::clipToView(const drift::Clip &clip, const drift::Clip *v
     view.shapeStyle = shapeStyleToView(clip.shapeStyle, clip.timelineStart);
     view.blendMode = drift::blendModeToString(clip.blendMode);
     view.speed = clip.speed;
+    view.preservePitch = clip.preservePitch;
+    view.hasEmbeddedAudio = clip.type == drift::ClipType::Video && !clip.suppressEmbeddedAudio
+        && (!sourceAsset || !sourceAsset->hasAudioKnown || sourceAsset->hasAudio);
     view.hasSpeedCurve = clip.hasSpeedCurve();
     view.framesCoverProject = !face.hasSpeedCurve() && faceAsset
                               && drift::framesAlreadyCoverProject(faceAsset->fps, face.speed, m_project.fps());
