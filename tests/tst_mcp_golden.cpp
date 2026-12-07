@@ -49,6 +49,44 @@ QString dump(const QJsonObject &o)
     return QString::fromUtf8(compact(o));
 }
 
+// A reply made on a fresh project, with its generated ids numbered in order of appearance and the
+// test data and temporary directories given fixed names.
+QJsonValue scrubbed(const QJsonValue &value, const QString &tmp = {})
+{
+    QString json = QString::fromUtf8(compact(value));
+    static const QRegularExpression uuid(
+        QStringLiteral("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"));
+    QHash<QString, QString> ids;
+    for (auto match = uuid.globalMatch(json); match.hasNext();) {
+        const QString id = match.next().captured();
+        if (!ids.contains(id))
+            ids.insert(id, QStringLiteral("id-%1").arg(ids.size() + 1));
+    }
+    for (auto it = ids.constBegin(); it != ids.constEnd(); ++it)
+        json.replace(it.key(), it.value());
+    static const QRegularExpression layerId(QStringLiteral("\"(l[0-9a-f]{6})\""));
+    QHash<QString, QString> layers;
+    for (auto match = layerId.globalMatch(json); match.hasNext();) {
+        const QString id = match.next().captured(1);
+        if (!layers.contains(id))
+            layers.insert(id, QStringLiteral("layer-%1").arg(layers.size() + 1));
+    }
+    for (auto it = layers.constBegin(); it != layers.constEnd(); ++it)
+        json.replace(QLatin1Char('"') + it.key() + QLatin1Char('"'), QLatin1Char('"') + it.value() + QLatin1Char('"'));
+    if (!tmp.isEmpty())
+        json.replace(tmp, QStringLiteral("/drift-golden/tmp"));
+    json.replace(kTestData, QStringLiteral("/drift-golden/data"));
+    const QJsonDocument doc = QJsonDocument::fromJson(json.toUtf8());
+    return doc.isArray() ? QJsonValue(doc.array()) : QJsonValue(doc.object());
+}
+
+// The verbose inspect row of one clip.
+QJsonObject verboseRow(const drift::mcp::McpDispatcher &d, const QString &id)
+{
+    const QJsonObject reply = d.inspect({{QStringLiteral("clip"), id}, {QStringLiteral("verbose"), true}});
+    return reply.value(QStringLiteral("tracks")).toArray().at(0).toObject().value(QStringLiteral("items")).toArray().at(0).toObject();
+}
+
 } // namespace
 
 // The project every golden reads: a clip of most kinds, video effects, masks, keyframes, transitions,
@@ -371,6 +409,10 @@ private slots:
     void proceduralCatalog();
     void inspectVector();
     void inspectModel3d();
+    void shapeStyleDetail();
+    void vectorClips();
+    void model3dClips();
+    void pdfClips();
     void maskDetail();
     void projectSettings();
     void shortcuts();
@@ -860,6 +902,134 @@ void McpGoldenTest::inspectModel3d()
     expectGolden(QStringLiteral("inspect_model3d_glb"),
                  m_fixture->dispatcher.applyOne(QStringLiteral("inspect_model3d"),
                                                 {{QStringLiteral("path"), kTestData + QStringLiteral("/cube.glb")}}));
+}
+
+// A clip's shapeStyle as the clip row carries it: a built-in shape with a keyed knob and a path
+// shape with its contours and SVG path.
+void McpGoldenTest::shapeStyleDetail()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher d(&state);
+    const QString rect = d.applyOne(QStringLiteral("add_shape"), {{QStringLiteral("shape"), QStringLiteral("rounded-rectangle")}, {QStringLiteral("at"), 0.0}})
+                             .value(QStringLiteral("id")).toString();
+    QVERIFY(!rect.isEmpty());
+    d.applyOne(QStringLiteral("set_shape_style"), {{QStringLiteral("clip"), rect},
+                                                   {QStringLiteral("style"), QJsonObject{{QStringLiteral("cornerRadius"), 12.0}}}});
+    d.applyOne(QStringLiteral("set_keyframe"), {{QStringLiteral("clip"), rect}, {QStringLiteral("prop"), QStringLiteral("shape.cornerRadius")},
+                                                {QStringLiteral("at"), 1.0}, {QStringLiteral("value"), 30.0}});
+    expectGolden(QStringLiteral("shape_style_rect_keyed"), scrubbed(verboseRow(d, rect).value(QStringLiteral("shapeStyle"))));
+
+    const QString path = d.applyOne(QStringLiteral("add_shape"), {{QStringLiteral("shape"), QStringLiteral("rectangle")}, {QStringLiteral("at"), 8.0}})
+                             .value(QStringLiteral("id")).toString();
+    QVERIFY(!path.isEmpty());
+    expectGolden(QStringLiteral("set_shape_style_path"),
+                 scrubbed(d.applyOne(QStringLiteral("set_shape_style"),
+                                     {{QStringLiteral("clip"), path},
+                                      {QStringLiteral("style"), QJsonObject{{QStringLiteral("kind"), QStringLiteral("path")},
+                                                                            {QStringLiteral("path"), QStringLiteral("M 0 0 L 1 0 C 1 0.5 0.5 1 0 1 Z")},
+                                                                            {QStringLiteral("fillRule"), QStringLiteral("evenodd")}}}})));
+    expectGolden(QStringLiteral("shape_style_path"), scrubbed(verboseRow(d, path).value(QStringLiteral("shapeStyle"))));
+}
+
+// The vector clip replies: placing, inspecting, swapping the document and its slots, and the
+// clip's vector section with a slot override.
+void McpGoldenTest::vectorClips()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher d(&state);
+    const QString svg = kTestData + QStringLiteral("/vector/styled.svg");
+    const QString lottie = kTestData + QStringLiteral("/vector/slide.json");
+    expectGolden(QStringLiteral("inspect_lottie_svg_path"),
+                 scrubbed(d.applyOne(QStringLiteral("inspect_lottie"), {{QStringLiteral("path"), svg}})));
+    expectGolden(QStringLiteral("inspect_lottie_json_path"),
+                 scrubbed(d.applyOne(QStringLiteral("inspect_lottie"), {{QStringLiteral("path"), lottie}})));
+    expectGolden(QStringLiteral("inspect_lottie_bad"),
+                 d.applyOne(QStringLiteral("inspect_lottie"), {{QStringLiteral("json"), QStringLiteral("{\"hello\":1}")}}));
+
+    const QJsonObject added = d.applyOne(QStringLiteral("add_svg"), {{QStringLiteral("svg"), svg}, {QStringLiteral("at"), 0.0},
+                                                                     {QStringLiteral("fit"), QStringLiteral("fill")},
+                                                                     {QStringLiteral("slots"), QJsonObject{{QStringLiteral("svg.fill"), QStringLiteral("#ff0000")},
+                                                                                                           {QStringLiteral("nope"), 1}}}});
+    expectGolden(QStringLiteral("add_svg"), scrubbed(added));
+    const QString svgId = added.value(QStringLiteral("id")).toString();
+    expectGolden(QStringLiteral("inspect_lottie_clip"),
+                 scrubbed(d.applyOne(QStringLiteral("inspect_lottie"), {{QStringLiteral("clip"), svgId}})));
+    expectGolden(QStringLiteral("list_lottie_slots_svg"),
+                 scrubbed(d.applyOne(QStringLiteral("list_lottie_slots"), {{QStringLiteral("clip"), svgId}})));
+    d.applyOne(QStringLiteral("set_lottie_options"), {{QStringLiteral("clip"), svgId}, {QStringLiteral("loop"), QStringLiteral("pingpong")},
+                                                      {QStringLiteral("offset"), 0.5}});
+    d.applyOne(QStringLiteral("set_keyframe"), {{QStringLiteral("clip"), svgId}, {QStringLiteral("prop"), QStringLiteral("vector.svg.opacity")},
+                                                {QStringLiteral("at"), 1.0}, {QStringLiteral("value"), 0.5}});
+    expectGolden(QStringLiteral("vector_source_svg"), scrubbed(verboseRow(d, svgId).value(QStringLiteral("vector"))));
+
+    const QJsonObject lottieAdded = d.applyOne(QStringLiteral("add_lottie"), {{QStringLiteral("json"), lottie}, {QStringLiteral("at"), 0.0},
+                                                                              {QStringLiteral("slots"), QJsonObject{{QStringLiteral("accent"), QStringLiteral("#00ff00")}}}});
+    expectGolden(QStringLiteral("add_lottie"), scrubbed(lottieAdded));
+    const QString lottieId = lottieAdded.value(QStringLiteral("id")).toString();
+    expectGolden(QStringLiteral("list_lottie_slots_lottie"),
+                 scrubbed(d.applyOne(QStringLiteral("list_lottie_slots"), {{QStringLiteral("clip"), lottieId}})));
+    expectGolden(QStringLiteral("set_lottie_source"),
+                 scrubbed(d.applyOne(QStringLiteral("set_lottie_source"), {{QStringLiteral("clip"), lottieId}, {QStringLiteral("path"), lottie}})));
+    expectGolden(QStringLiteral("vector_source_lottie"), scrubbed(verboseRow(d, lottieId).value(QStringLiteral("vector"))));
+}
+
+// The model clip replies, and the inspector report of a clip with a light on and a keyed static.
+void McpGoldenTest::model3dClips()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher d(&state);
+    const QString cube = kTestData + QStringLiteral("/cube.glb");
+    const QJsonObject added = d.applyOne(QStringLiteral("add_model3d"), {{QStringLiteral("path"), cube}, {QStringLiteral("at"), 0.0},
+                                                                         {QStringLiteral("loop"), QStringLiteral("hold")},
+                                                                         {QStringLiteral("ambient"), 0.5},
+                                                                         {QStringLiteral("nope"), 1.0}});
+    expectGolden(QStringLiteral("add_model3d"), scrubbed(added));
+    const QString id = added.value(QStringLiteral("id")).toString();
+    d.applyOne(QStringLiteral("set_model3d_options"), {{QStringLiteral("clip"), id}, {QStringLiteral("light2_enabled"), true},
+                                                       {QStringLiteral("light2_color"), QStringLiteral("#ff8000")}});
+    d.applyOne(QStringLiteral("set_keyframe"), {{QStringLiteral("clip"), id}, {QStringLiteral("prop"), QStringLiteral("model3d.light2_intensity")},
+                                                {QStringLiteral("at"), 1.0}, {QStringLiteral("value"), 2.0}});
+    expectGolden(QStringLiteral("inspect_model3d_clip"),
+                 scrubbed(d.applyOne(QStringLiteral("inspect_model3d"), {{QStringLiteral("clip"), id}})));
+    expectGolden(QStringLiteral("set_model3d_source"),
+                 scrubbed(d.applyOne(QStringLiteral("set_model3d_source"), {{QStringLiteral("clip"), id}, {QStringLiteral("path"), cube}})));
+    expectGolden(QStringLiteral("model3d_source_keyed"), scrubbed(verboseRow(d, id).value(QStringLiteral("model3d"))));
+}
+
+// A one-page PDF placed from the bin (no PDFium needed to place it; test mode keeps the addon out).
+void McpGoldenTest::pdfClips()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher d(&state);
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath(QStringLiteral("one.pdf"));
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write("%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n"
+               "2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n"
+               "3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]>>endobj\n"
+               "trailer<</Root 1 0 R/Size 4>>\n%%EOF\n");
+    file.close();
+    QVERIFY(d.applyOne(QStringLiteral("import_media"), {{QStringLiteral("paths"), QJsonArray{path}}}).value(QStringLiteral("ok")).toBool());
+    const QString asset = d.applyOne(QStringLiteral("list_assets"), {}).value(QStringLiteral("assets")).toArray().at(0).toObject()
+                              .value(QStringLiteral("id")).toString();
+    const QString id = d.applyOne(QStringLiteral("place_clip"), {{QStringLiteral("asset"), asset}, {QStringLiteral("at"), 0.0}})
+                           .value(QStringLiteral("id")).toString();
+    QVERIFY(!id.isEmpty());
+    d.applyOne(QStringLiteral("set_pdf_options"), {{QStringLiteral("clip"), id}, {QStringLiteral("layout"), QStringLiteral("grid")},
+                                                   {QStringLiteral("gridColumns"), 3}, {QStringLiteral("gap"), 20.0}});
+    d.applyOne(QStringLiteral("set_keyframe"), {{QStringLiteral("clip"), id}, {QStringLiteral("prop"), QStringLiteral("pdf.scrollY")},
+                                                {QStringLiteral("at"), 1.0}, {QStringLiteral("value"), 4.0}});
+    expectGolden(QStringLiteral("inspect_pdf_path"),
+                 scrubbed(d.applyOne(QStringLiteral("inspect_pdf"), {{QStringLiteral("path"), path}}), dir.path()));
+    expectGolden(QStringLiteral("inspect_pdf_clip"),
+                 scrubbed(d.applyOne(QStringLiteral("inspect_pdf"), {{QStringLiteral("clip"), id}}), dir.path()));
+    expectGolden(QStringLiteral("pdf_source"), scrubbed(verboseRow(d, id).value(QStringLiteral("pdf")), dir.path()));
 }
 
 // A freeform mask with a keyed feather, on a fixture of its own so these edits stay out of the
