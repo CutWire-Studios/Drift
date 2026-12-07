@@ -543,9 +543,9 @@ void McpGoldenTest::effectParamRows()
     for (const char *effect : {"color.grade", "key.chroma", "builtin.effects.privacy_blur", "stylize.outline",
                                "depth.occlude", "face_props"})
         apply(QStringLiteral("add_effect"), {{QStringLiteral("clip"), clip}, {QStringLiteral("effect"), QString::fromLatin1(effect)}});
-    apply(QStringLiteral("set_effect_param"), {{QStringLiteral("clip"), clip}, {QStringLiteral("index"), 5},
-                                               {QStringLiteral("key"), QStringLiteral("model")},
-                                               {QStringLiteral("value"), QStringLiteral("/drift-golden/media/prop.glb")}});
+    apply(QStringLiteral("set_effect_string_param"), {{QStringLiteral("clip"), clip}, {QStringLiteral("index"), 5},
+                                                      {QStringLiteral("key"), QStringLiteral("model")},
+                                                      {QStringLiteral("value"), QStringLiteral("/drift-golden/media/prop.glb")}});
     apply(QStringLiteral("set_keyframe"), {{QStringLiteral("clip"), clip}, {QStringLiteral("prop"), QStringLiteral("fx.0.exposure")},
                                            {QStringLiteral("at"), 5.5}, {QStringLiteral("value"), 1.0}});
     apply(QStringLiteral("set_keyframe"), {{QStringLiteral("clip"), clip}, {QStringLiteral("prop"), QStringLiteral("fx.0.exposure")},
