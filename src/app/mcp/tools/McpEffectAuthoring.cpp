@@ -514,7 +514,7 @@ QJsonObject importPackage(AppController *controller, const QJsonObject &args)
         id = QStringLiteral("user.") + folder;
     return ok({{QStringLiteral("ids"), QJsonArray{id}},
                {QStringLiteral("kind"), kind->name},
-               {QStringLiteral("name"), info.value(QStringLiteral("name")).toString()}});
+               {QStringLiteral("name"), info.name}});
 }
 
 } // namespace drift::mcp::authoring
