@@ -1515,6 +1515,9 @@ bool AppController::flattenComposite(int trackIndex, int clipIndex)
     m_exportInProgress = true;
     m_exportByAgent = m_exportRequestedByAgent;
     m_exportAudioOnly = false;
+#ifndef Q_OS_ANDROID
+    m_lastExportUrl.clear();
+#endif
     emit exportInProgressChanged();
     setLastMessage(tr("Flattening composite…"));
 
