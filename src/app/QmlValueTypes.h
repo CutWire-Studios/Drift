@@ -1001,13 +1001,6 @@ struct MaskVertexViewQml
     QML_VALUE_TYPE(maskVertexView)
 };
 
-struct MaskKeyframePointViewQml
-{
-    Q_GADGET
-    QML_FOREIGN(drift::MaskKeyframePointView)
-    QML_VALUE_TYPE(maskKeyframePointView)
-};
-
 struct MaskKeyframeTrackEntryQml
 {
     Q_GADGET

@@ -425,35 +425,6 @@ QVector<drift::ShapeVertex> maskVerticesFromVariant(const QVariantList &list)
     return out;
 }
 
-namespace {
-
-QList<MaskKeyframePointView> maskKeyframePoints(const drift::KeyframeTrack<double> &track,
-                                                drift::TimeUs timelineStart)
-{
-    QList<MaskKeyframePointView> out;
-    for (auto it = track.keyframes().constBegin(); it != track.keyframes().constEnd(); ++it) {
-        const drift::Keyframe<double> &key = it.value();
-        MaskKeyframePointView point;
-        point.seconds = drift::usToSeconds(timelineStart + it.key());
-        point.value = key.value;
-        point.inDx = drift::usToSeconds(static_cast<drift::TimeUs>(key.inDx));
-        point.inDy = key.inDy;
-        point.outDx = drift::usToSeconds(static_cast<drift::TimeUs>(key.outDx));
-        point.outDy = key.outDy;
-        point.corner = key.corner;
-        point.hold = key.hold;
-        point.easing = drift::interpolationToString(track.easingAt(it.key()));
-        point.custom = track.hasCustomTangents(it.key());
-        point.fn = drift::easingFnToString(key.fn);
-        point.fnAmp = key.fnAmplitude;
-        point.fnPeriod = key.fnPeriod;
-        out.append(point);
-    }
-    return out;
-}
-
-} // namespace
-
 MaskView maskToView(const drift::Mask &m, drift::TimeUs timelineStart)
 {
     // Every field round-trips, media included. The inspector edits a mask by copying this view,
@@ -495,7 +466,7 @@ MaskView maskToView(const drift::Mask &m, drift::TimeUs timelineStart)
             continue;
         MaskKeyframeTrackEntry entry;
         entry.prop = it.key();
-        entry.points = maskKeyframePoints(it.value(), timelineStart);
+        entry.points = keyframeListToPoints(it.value(), timelineStart);
         view.keyframes.append(entry);
     }
     return view;

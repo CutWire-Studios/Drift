@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/editor/sessions/KeyframePointView.h"
 #include "core/shapes/ShapeVertex.h"
 
 #include <QList>
@@ -58,39 +59,6 @@ public:
     bool operator==(const MaskVertexView &) const = default;
 };
 
-struct MaskKeyframePointView
-{
-    Q_GADGET
-    Q_PROPERTY(double seconds MEMBER seconds FINAL)
-    Q_PROPERTY(double value MEMBER value FINAL)
-    Q_PROPERTY(double inDx MEMBER inDx FINAL)
-    Q_PROPERTY(double inDy MEMBER inDy FINAL)
-    Q_PROPERTY(double outDx MEMBER outDx FINAL)
-    Q_PROPERTY(double outDy MEMBER outDy FINAL)
-    Q_PROPERTY(bool corner MEMBER corner FINAL)
-    Q_PROPERTY(bool hold MEMBER hold FINAL)
-    Q_PROPERTY(QString easing MEMBER easing FINAL)
-    Q_PROPERTY(bool custom MEMBER custom FINAL)
-    Q_PROPERTY(QString fn MEMBER fn FINAL)
-    Q_PROPERTY(double fnAmp MEMBER fnAmp FINAL)
-    Q_PROPERTY(double fnPeriod MEMBER fnPeriod FINAL)
-public:
-    double seconds = 0.0;
-    double value = 0.0;
-    double inDx = 0.0;
-    double inDy = 0.0;
-    double outDx = 0.0;
-    double outDy = 0.0;
-    bool corner = false;
-    bool hold = false;
-    QString easing;
-    bool custom = false;
-    QString fn;
-    double fnAmp = 1.0;
-    double fnPeriod = 0.3;
-    bool operator==(const MaskKeyframePointView &) const = default;
-};
-
 // One animated scalar of a mask. Serialized as {"points": [...]} keyed by `prop`, the shape the
 // map had under keyframes.
 struct MaskKeyframeTrackEntry
@@ -98,10 +66,10 @@ struct MaskKeyframeTrackEntry
     Q_GADGET
     Q_CLASSINFO("DriftJsonKey", "prop")
     Q_PROPERTY(QString prop MEMBER prop FINAL)
-    Q_PROPERTY(QList<drift::MaskKeyframePointView> points MEMBER points FINAL)
+    Q_PROPERTY(QList<drift::KeyframePointView> points MEMBER points FINAL)
 public:
     QString prop;
-    QList<MaskKeyframePointView> points;
+    QList<KeyframePointView> points;
     bool operator==(const MaskKeyframeTrackEntry &) const = default;
 };
 
