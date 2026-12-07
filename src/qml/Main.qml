@@ -66,7 +66,7 @@ EditorWindow {
         return WindowBackdrop.windowBackground(Theme.c.appWindow.background, multiplier)
     }
 
-    LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+    LayoutMirroring.enabled: Application.layoutDirection === Qt.RightToLeft
     LayoutMirroring.childrenInherit: true
 
     // This shell is reachable on Android (DeX, tablets with a mouse). Android defaults to touch
@@ -96,7 +96,7 @@ EditorWindow {
         active: Theme.isMacOS
         sourceComponent: Component {
             MainMacMenuBar {
-                appWindow: window
+                appWindow: window as EditorWindow
                 header: editorHeader
                 assets: assetsPanel
             }
@@ -170,8 +170,9 @@ EditorWindow {
         value: {
             if (Qt.platform.os !== "android" && Qt.platform.os !== "ios")
                 return 0
-            const r = Qt.inputMethod.keyboardRectangle
-            return Qt.inputMethod.visible && r.height > 0 ? Math.max(0, window.height - r.y) : 0
+            const im = Qt.inputMethod as InputMethod
+            const r = im.keyboardRectangle
+            return im.visible && r.height > 0 ? Math.max(0, window.height - r.y) : 0
         }
     }
     onHeightChanged: geometrySettleTimer.restart()
@@ -1276,15 +1277,15 @@ EditorWindow {
         // document behind those indices is gone.
         function onProjectReset() {
             if (segmentationWindowLoader.item)
-                segmentationWindowLoader.item.close()
+                (segmentationWindowLoader.item as ToolWindow).close()
             if (denoiseWindowLoader.item)
-                denoiseWindowLoader.item.close()
+                (denoiseWindowLoader.item as ToolWindow).close()
             if (speedCurveWindowLoader.item)
-                speedCurveWindowLoader.item.close()
+                (speedCurveWindowLoader.item as ToolWindow).close()
             if (fadeCurveWindowLoader.item)
-                fadeCurveWindowLoader.item.close()
+                (fadeCurveWindowLoader.item as ToolWindow).close()
             if (multicamWindowLoader.item)
-                multicamWindowLoader.item.close()
+                (multicamWindowLoader.item as ToolWindow).close()
         }
 
         function onOpenMulticamWindowRequested() {

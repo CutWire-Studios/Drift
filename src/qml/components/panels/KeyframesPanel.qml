@@ -300,7 +300,7 @@ PanelFrame {
             event.accepted = true
             return
         }
-        if ((root.mode === "curves" ? curvesView : surface).handleKey(event)) {
+        if ((root.mode === "curves" ? curvesView.handleKey(event) : surface.handleKey(event))) {
             event.accepted = true
             return
         }

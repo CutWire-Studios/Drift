@@ -119,7 +119,7 @@ Item {
     component EdgeSection: Column {
         id: sec
 
-        required property Item inspector
+        required property AnimationInspector inspector
         required property string edge
 
         readonly property bool isIn: sec.edge === "in"

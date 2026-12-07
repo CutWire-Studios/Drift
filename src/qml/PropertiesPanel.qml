@@ -107,7 +107,7 @@ PanelFrame {
             root.activeTab = root.textTabIndex
             Qt.callLater(() => {
                 if (textLoader.item)
-                    textLoader.item.focusContent()
+                    (textLoader.item as TextInspector).focusContent()
             })
         }
     }

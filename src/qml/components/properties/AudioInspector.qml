@@ -337,7 +337,7 @@ Item {
             function onKindChanged(kind) {
                 if (kind !== "whisper-model" && kind !== "onnxruntime")
                     return
-                const section = subtitleLanguageBox.parent
+                const section = audioTabColumn
                 section.runtimeReady = Addons.runtimeAvailable()
                 section.whisperReady = Addons.hasKind("whisper-model")
                                        && section.runtimeReady

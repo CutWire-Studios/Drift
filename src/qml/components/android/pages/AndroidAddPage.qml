@@ -96,7 +96,7 @@ Item {
         visible: root.showProperties && root.tabsAvailable
         clip: true
         contentWidth: width
-        contentHeight: propsLoader.item ? propsLoader.item.implicitHeight + Theme.pagePadding : 0
+        contentHeight: propsLoader.item ? (propsLoader.item as Item).implicitHeight + Theme.pagePadding : 0
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: AppScrollBar { }
 

@@ -662,9 +662,10 @@ Item {
                 return
             }
             easingPopupLoader.active = true
-            easingPopupLoader.item.anchorItem = input
-            easingPopupLoader.item.propLabel = root.propertyLabel(keyProp)
-            easingPopupLoader.item.openFor(EditorState.selectedTrack, EditorState.selectedClip,
+            const popup = easingPopupLoader.item as EasingPickerPopup
+            popup.anchorItem = input
+            popup.propLabel = root.propertyLabel(keyProp)
+            popup.openFor(EditorState.selectedTrack, EditorState.selectedClip,
                                            keyProp, keySeconds)
         }
         function saveCurrentAsPreset() {

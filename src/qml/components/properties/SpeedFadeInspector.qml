@@ -90,6 +90,7 @@ Item {
         }
 
             Row {
+                id: speedChipRow
                 width: parent.width
                 spacing: 6
                 Repeater {
@@ -102,7 +103,7 @@ Item {
                     ]
                     delegate: ThemedChip {
                         required property var modelData
-                        width: Theme.touchInput ? (parent.width - parent.spacing * 4) / 5 : implicitWidth
+                        width: Theme.touchInput ? (speedChipRow.width - speedChipRow.spacing * 4) / 5 : implicitWidth
                         text: modelData.label
                         enabled: !speedColumn.hasSpeedCurve
                         selected: !speedColumn.hasSpeedCurve

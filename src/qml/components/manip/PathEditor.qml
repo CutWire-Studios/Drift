@@ -27,6 +27,7 @@ ManipOverlay {
 
     // The preview canvas this overlay mirrors; unset, the overlay itself is the canvas rect.
     property Item canvas
+    readonly property var focusItem: Window.activeFocusItem
     // Sizing and the finger-oriented chrome; each press's own device still decides the behaviour.
     property bool touch: Theme.touchInput
 
@@ -158,7 +159,8 @@ ManipOverlay {
     // ---- keys and actions ----
 
     function textFieldFocused() {
-        return Window.activeFocusItem && Window.activeFocusItem.cursorPosition !== undefined
+        const f = focusItem
+        return !!f && f.cursorPosition !== undefined
     }
 
     function finishDraft() {
