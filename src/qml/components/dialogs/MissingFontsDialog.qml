@@ -8,8 +8,8 @@ ThemedDialog {
     id: root
 
     // From ProjectFileController.missingFontGroups: fonts addons that would supply some families
-    // ({id, name, version, families:[{family, clips}]}) and families nothing is known to provide.
-    property var groups: ({ addons: [], missing: [] })
+    // and families nothing is known to provide.
+    property missingFontGroups groups
     // id -> { fraction, phase }, mirroring MissingAddonsDialog.
     property var transfers: ({})
 
@@ -59,7 +59,7 @@ ThemedDialog {
 
             Column {
                 id: group
-                required property var modelData
+                required property missingFontAddon modelData
                 width: parent.width
                 spacing: Theme.spacingXs
 
@@ -83,7 +83,7 @@ ThemedDialog {
 
             Column {
                 id: entry
-                required property var modelData
+                required property missingFontFamily modelData
                 width: parent.width
                 spacing: Theme.spacingXs
 

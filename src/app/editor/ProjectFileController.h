@@ -99,6 +99,47 @@ public:
     bool operator==(const MissingAddon &) const = default;
 };
 
+// A font family the project uses that is not installed, with the names of the clips that use it.
+struct MissingFontFamily
+{
+    Q_GADGET
+    Q_PROPERTY(QString family MEMBER family FINAL)
+    Q_PROPERTY(QStringList clips MEMBER clips FINAL)
+public:
+    QString family;
+    QStringList clips;
+    bool operator==(const MissingFontFamily &) const = default;
+};
+
+// A fonts addon the project was saved with that this machine lacks, with the families it would supply.
+struct MissingFontAddon
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString name MEMBER name FINAL)
+    Q_PROPERTY(QString version MEMBER version FINAL)
+    Q_PROPERTY(QList<drift::MissingFontFamily> families MEMBER families FINAL)
+public:
+    QString id;
+    QString name;
+    QString version;
+    QList<MissingFontFamily> families;
+    bool operator==(const MissingFontAddon &) const = default;
+};
+
+// The missing families as MissingFontsDialog shows them: `addons` supply some families, `missing`
+// are families nothing is known to provide.
+struct MissingFontGroups
+{
+    Q_GADGET
+    Q_PROPERTY(QList<drift::MissingFontAddon> addons MEMBER addons FINAL)
+    Q_PROPERTY(QList<drift::MissingFontFamily> missing MEMBER missing FINAL)
+public:
+    QList<MissingFontAddon> addons;
+    QList<MissingFontFamily> missing;
+    bool operator==(const MissingFontGroups &) const = default;
+};
+
 // Empty when no autosave is waiting.
 struct RecoveryInfo
 {
@@ -183,10 +224,9 @@ public:
     QStringList lastImportedFonts() const { return m_lastImportedFonts; }
     QVariantList lastMissingFonts() const { return m_lastMissingFonts; }
     // The missing families as the dialog shows them, recomputed against what is installed now:
-    // {addons:[{id, name, families:[{family, clips}]}], missing:[{family, clips}]}. `addons` are
-    // fonts addons the project was saved with that this machine lacks, each with the families it
-    // would supply; `missing` are families nothing is known to provide.
-    Q_INVOKABLE QVariantMap missingFontGroups() const;
+    // `addons` are fonts addons the project was saved with that this machine lacks, each with the
+    // families it would supply; `missing` are families nothing is known to provide.
+    Q_INVOKABLE drift::MissingFontGroups missingFontGroups() const;
     double projectLoadProgress() const { return m_projectLoadProgress; }
     bool hasUnsavedChanges() const { return m_dirty; }
     // The project as it was when it last became clean (saved, loaded or new): what

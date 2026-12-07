@@ -1133,6 +1133,30 @@ struct FolderTemplateInfoQml
     QML_VALUE_TYPE(folderTemplateInfo)
 };
 
+struct MissingFontFamilyQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::MissingFontFamily)
+    QML_VALUE_TYPE(missingFontFamily)
+    QML_STRUCTURED_VALUE
+};
+
+struct MissingFontAddonQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::MissingFontAddon)
+    QML_VALUE_TYPE(missingFontAddon)
+    QML_STRUCTURED_VALUE
+};
+
+struct MissingFontGroupsQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::MissingFontGroups)
+    QML_VALUE_TYPE(missingFontGroups)
+    QML_STRUCTURED_VALUE
+};
+
 struct MissingAddonQml
 {
     Q_GADGET
