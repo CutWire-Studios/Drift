@@ -1,12 +1,12 @@
 #pragma once
 
+#include "app/editor/MaskView.h"
 #include "engine/render3d/scene/ClipTransform3d.h"
 
 #include <QList>
 #include <QMatrix4x4>
 #include <QPointF>
 #include <QString>
-#include <QVariantMap>
 #include <QtCore/qobjectdefs.h>
 
 namespace drift {
@@ -473,7 +473,7 @@ struct MaskLayerView
     Q_PROPERTY(int clip MEMBER clip FINAL)
     Q_PROPERTY(bool selected MEMBER selected FINAL)
     Q_PROPERTY(bool animated MEMBER animated FINAL)
-    Q_PROPERTY(QVariantMap mask MEMBER mask FINAL)
+    Q_PROPERTY(drift::MaskView mask MEMBER mask FINAL)
     Q_PROPERTY(bool hasBounds MEMBER hasBounds FINAL)
     Q_PROPERTY(double boundsX MEMBER boundsX FINAL)
     Q_PROPERTY(double boundsY MEMBER boundsY FINAL)
@@ -485,7 +485,7 @@ public:
     int clip = -1;
     bool selected = false;
     bool animated = false;
-    QVariantMap mask;
+    MaskView mask;
     bool hasBounds = false;
     double boundsX = 0.0;
     double boundsY = 0.0;

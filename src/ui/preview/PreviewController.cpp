@@ -4,7 +4,6 @@
 #include "app/bin/AssetLibrary.h"
 #include "app/editor/ProjectFileController.h"
 #include "app/editor/sessions/MaskingController.h"
-#include "app/mcp/GadgetJson.h"
 #include "app/mcp/McpController.h"
 
 #include "app/editor/sessions/MaskEditSession.h"
@@ -2544,7 +2543,7 @@ drift::MaskEditorState PreviewController::maskEditorState() const
         layer.clip = clipIndex;
         layer.selected = adjustment.id == selectedAdjustmentId;
         layer.animated = adjustment.mask.isAnimated();
-        layer.mask = drift::mcp::gadgetToVariant(maskToView(resolved, adjustment.timelineStart)).toMap();
+        layer.mask = maskToView(resolved, adjustment.timelineStart);
         if (resolved.shape == drift::MaskShape::Freeform && !resolved.vertices.isEmpty()) {
             QSizeF size;
             const QVector<QPointF> anchors = drift::vertexPositions(resolved.vertices);

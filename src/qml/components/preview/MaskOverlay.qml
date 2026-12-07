@@ -159,7 +159,7 @@ Item {
                 readonly property maskLayerView layerEntry: index < root.layerValues.length ? root.layerValues[index] : modelData
 
                 readonly property bool isSelected: layerEntry.selected
-                readonly property var maskData: layerEntry.mask
+                readonly property maskView maskData: layerEntry.mask
                 readonly property int layerTrack: layerEntry.track
                 readonly property int layerClip: layerEntry.clip
 
@@ -393,7 +393,7 @@ Item {
                 required property int index
                 required property maskLayerView modelData
                 readonly property maskLayerView layerEntry: index < root.layerValues.length ? root.layerValues[index] : modelData
-                readonly property var maskData: layerEntry.mask
+                readonly property maskView maskData: layerEntry.mask
                 readonly property bool isSelected: layerEntry.selected
                 readonly property string layerId: layerEntry.id
                 readonly property var session: EditorState.masking.editSession

@@ -15053,7 +15053,7 @@ void EditorStateTest::standaloneMaskAdjustmentGetsAnEditorFrame()
     QCOMPARE(int(editor.frame.width), state.project()->width());
     QCOMPARE(editor.layers.size(), 1);
     QVERIFY(editor.layers.constFirst().selected);
-    QCOMPARE(editor.layers.constFirst().mask.value(QStringLiteral("shape")).toString(), QStringLiteral("bars"));
+    QCOMPARE(editor.layers.constFirst().mask.shape, QStringLiteral("bars"));
 }
 
 // The Masking panel edits whatever the selection resolves to. Drawing a mask selects the new
