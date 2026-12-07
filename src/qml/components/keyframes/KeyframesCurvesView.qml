@@ -19,7 +19,7 @@ Item {
 
     signal contextRequested(real x, real y, var hit)
 
-    readonly property var series: curvesModel.series
+    readonly property list<keyframeCurveSeries> series: curvesModel.series
     readonly property int focusedIndex: curvesModel.focusedIndex
 
     function fitValues(selectedOnly) {
@@ -78,7 +78,7 @@ Item {
     Repeater {
         model: curvesModel.gridTicks
         delegate: Rectangle {
-            required property var modelData
+            required property keyframeGridTick modelData
 
             y: root.graphMargin + root.graphHeight * (1 - modelData.frac)
             width: root.width
@@ -126,12 +126,12 @@ Item {
         Repeater {
             model: curvesModel.labelRange.labelled ? curvesModel.gridTicks : []
             delegate: Text {
-                required property var modelData
+                required property keyframeGridTick modelData
 
                 x: Theme.spacingXs
                 y: root.graphMargin + root.graphHeight * (1 - modelData.frac) - height
                 text: modelData.text
-                color: curvesModel.labelRange.color ?? Theme.c.keyframesCurves.label
+                color: curvesModel.labelRange.hasColor ? curvesModel.labelRange.color : Theme.c.keyframesCurves.label
                 font.family: Theme.monoFontFamily
                 font.pixelSize: Theme.fontSizeXs
             }

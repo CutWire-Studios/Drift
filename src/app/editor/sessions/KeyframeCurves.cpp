@@ -14,17 +14,6 @@ namespace {
 
 constexpr int kEasingSamples = 48;
 
-QString text(const QVariantMap &map, const char *key)
-{
-    return map.value(QLatin1String(key)).toString();
-}
-
-double number(const QVariantMap &map, const char *key, double fallback = 0)
-{
-    const QVariant v = map.value(QLatin1String(key));
-    return v.isValid() && !v.isNull() ? v.toDouble() : fallback;
-}
-
 // Number(v.toFixed(decimals)).toString(): fixed digits, then the trailing zeros dropped.
 QString tickText(double v, int decimals)
 {
@@ -81,23 +70,6 @@ drift::KeyframeTrack<double> trackFor(const QList<Point> &sorted)
 
 } // namespace
 
-Point pointFromMap(const QVariantMap &map)
-{
-    Point p;
-    p.seconds = number(map, "seconds");
-    p.value = number(map, "value");
-    p.inDx = number(map, "inDx");
-    p.inDy = number(map, "inDy");
-    p.outDx = number(map, "outDx");
-    p.outDy = number(map, "outDy");
-    p.corner = map.value(QStringLiteral("corner")).toBool();
-    p.hold = map.value(QStringLiteral("hold")).toBool();
-    p.fn = drift::easingFnFromString(text(map, "fn"));
-    p.fnAmplitude = number(map, "fnAmp", 1.0);
-    p.fnPeriod = number(map, "fnPeriod", 0.3);
-    return p;
-}
-
 Point pointFromView(const drift::KeyframePointView &view)
 {
     Point p;
@@ -115,80 +87,65 @@ Point pointFromView(const drift::KeyframePointView &view)
     return p;
 }
 
-QVariantMap toMap(const Point &p)
+drift::KeyframePointView toView(const Point &p)
 {
-    return {{QStringLiteral("seconds"), p.seconds},
-            {QStringLiteral("value"), p.value},
-            {QStringLiteral("inDx"), p.inDx},
-            {QStringLiteral("inDy"), p.inDy},
-            {QStringLiteral("outDx"), p.outDx},
-            {QStringLiteral("outDy"), p.outDy},
-            {QStringLiteral("corner"), p.corner},
-            {QStringLiteral("hold"), p.hold},
-            {QStringLiteral("fn"), drift::easingFnToString(p.fn)},
-            {QStringLiteral("fnAmp"), p.fnAmplitude},
-            {QStringLiteral("fnPeriod"), p.fnPeriod}};
+    drift::KeyframePointView view;
+    view.seconds = p.seconds;
+    view.value = p.value;
+    view.inDx = p.inDx;
+    view.inDy = p.inDy;
+    view.outDx = p.outDx;
+    view.outDy = p.outDy;
+    view.corner = p.corner;
+    view.hold = p.hold;
+    view.fn = drift::easingFnToString(p.fn);
+    view.fnAmp = p.fnAmplitude;
+    view.fnPeriod = p.fnPeriod;
+    return view;
 }
 
-Series seriesFromMap(const QVariantMap &map)
+Series seriesFromView(const drift::KeyframeCurveSeries &view)
 {
     Series s;
-    s.prop = text(map, "prop");
-    s.rowProp = map.contains(QStringLiteral("rowProp")) ? text(map, "rowProp") : s.prop;
-    s.label = text(map, "label");
-    s.rowIndex = map.value(QStringLiteral("rowIndex"), -1).toInt();
-    s.color = map.value(QStringLiteral("color")).value<QColor>();
-    for (const QVariant &p : map.value(QStringLiteral("points")).toList())
-        s.points.append(pointFromMap(p.toMap()));
-    s.baseValue = number(map, "baseValue");
-    s.enabled = map.value(QStringLiteral("enabled"), true).toBool();
-    s.shown = map.value(QStringLiteral("shown"), true).toBool();
-    s.valueMin = number(map, "valueMin", 0);
-    s.valueMax = number(map, "valueMax", 1);
-    s.fixedRange = map.value(QStringLiteral("fixedRange")).toBool();
-    s.ownMin = number(map, "ownMin", s.valueMin);
-    s.ownMax = number(map, "ownMax", s.valueMax);
+    s.prop = view.prop;
+    s.rowProp = view.rowProp.isEmpty() ? view.prop : view.rowProp;
+    s.label = view.label;
+    s.rowIndex = view.rowIndex;
+    s.color = view.color;
+    s.points.reserve(view.points.size());
+    for (const drift::KeyframePointView &p : view.points)
+        s.points.append(pointFromView(p));
+    s.baseValue = view.baseValue;
+    s.enabled = view.enabled;
+    s.shown = view.shown;
+    s.valueMin = view.valueMin;
+    s.valueMax = view.valueMax;
+    s.fixedRange = view.fixedRange;
+    s.ownMin = view.ownMin;
+    s.ownMax = view.ownMax;
     return s;
 }
 
-QVariantMap toMap(const Series &s)
+drift::KeyframeCurveSeries toView(const Series &s)
 {
-    QVariantList points;
-    points.reserve(s.points.size());
+    drift::KeyframeCurveSeries view;
+    view.prop = s.prop;
+    view.rowProp = s.rowProp;
+    view.rowIndex = s.rowIndex;
+    view.label = s.label;
+    view.color = s.color;
+    view.points.reserve(s.points.size());
     for (const Point &p : s.points)
-        points.append(toMap(p));
-    return {{QStringLiteral("prop"), s.prop},
-            {QStringLiteral("rowProp"), s.rowProp},
-            {QStringLiteral("rowIndex"), s.rowIndex},
-            {QStringLiteral("label"), s.label},
-            {QStringLiteral("color"), s.color},
-            {QStringLiteral("points"), points},
-            {QStringLiteral("baseValue"), s.baseValue},
-            {QStringLiteral("enabled"), s.enabled},
-            {QStringLiteral("shown"), s.shown},
-            {QStringLiteral("ownMin"), s.ownMin},
-            {QStringLiteral("ownMax"), s.ownMax},
-            {QStringLiteral("valueMin"), s.valueMin},
-            {QStringLiteral("valueMax"), s.valueMax},
-            {QStringLiteral("fixedRange"), s.fixedRange}};
-}
-
-QList<Series> seriesFromList(const QVariantList &list)
-{
-    QList<Series> out;
-    out.reserve(list.size());
-    for (const QVariant &v : list)
-        out.append(seriesFromMap(v.toMap()));
-    return out;
-}
-
-QVariantList toList(const QList<Series> &series)
-{
-    QVariantList out;
-    out.reserve(series.size());
-    for (const Series &s : series)
-        out.append(toMap(s));
-    return out;
+        view.points.append(toView(p));
+    view.baseValue = s.baseValue;
+    view.enabled = s.enabled;
+    view.shown = s.shown;
+    view.ownMin = s.ownMin;
+    view.ownMax = s.ownMax;
+    view.valueMin = s.valueMin;
+    view.valueMax = s.valueMax;
+    view.fixedRange = s.fixedRange;
+    return view;
 }
 
 bool hasFixedRange(const QString &id, bool hasRange)

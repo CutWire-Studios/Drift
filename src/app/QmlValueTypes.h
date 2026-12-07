@@ -415,3 +415,25 @@ struct KeyframeRowQml
     QML_FOREIGN(drift::KeyframeRow)
     QML_VALUE_TYPE(keyframeRow)
 };
+
+struct KeyframeCurveSeriesQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::KeyframeCurveSeries)
+    QML_VALUE_TYPE(keyframeCurveSeries)
+    QML_STRUCTURED_VALUE
+};
+
+struct KeyframeGridTickQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::KeyframeGridTick)
+    QML_VALUE_TYPE(keyframeGridTick)
+};
+
+struct KeyframeLabelRangeQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::KeyframeLabelRange)
+    QML_VALUE_TYPE(keyframeLabelRange)
+};

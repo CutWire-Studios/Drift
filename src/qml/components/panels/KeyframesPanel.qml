@@ -17,7 +17,7 @@ PanelFrame {
     property bool normalize: false
     property bool showHandles: false
     property bool animatedOnly: false
-    property var curveShown: ({})
+    property list<string> curveShown: []
     property string focusedProp: ""
     property int hoverRow: -1
     readonly property alias rowsModel: rowsModelObject
@@ -84,18 +84,17 @@ PanelFrame {
         const built = rows
         if (keepY > 0)
             Qt.callLater(() => { treeList.contentY = keepY })
-        let shownNow = curveShown
+        const shownNow = Array.from(curveShown)
         let changed = false
         for (let i = 0; i < built.length; ++i) {
             const r = built[i]
             if (r.type === "group" || !r.animated || curveSeen[r.keyProp])
                 continue
             curveSeen[r.keyProp] = true
-            if (!changed) {
-                shownNow = Object.assign({}, curveShown)
+            if (shownNow.indexOf(r.keyProp) < 0) {
+                shownNow.push(r.keyProp)
                 changed = true
             }
-            shownNow[r.keyProp] = true
         }
         if (changed)
             curveShown = shownNow
@@ -115,7 +114,7 @@ PanelFrame {
         selectionObject.clear()
         focusedProp = ""
         curveSeen = ({})
-        curveShown = ({})
+        curveShown = []
         updateClipSpan()
         timeViewObject.fitClip()
         rebuild()
@@ -127,8 +126,9 @@ PanelFrame {
     }
 
     function setCurveShown(prop, on) {
-        const next = Object.assign({}, curveShown)
-        next[prop] = on
+        const next = Array.from(curveShown).filter(p => p !== prop)
+        if (on)
+            next.push(prop)
         curveShown = next
     }
 
@@ -421,7 +421,7 @@ PanelFrame {
                 playhead: root.playhead
                 displayPlayhead: EditorState.inspectorPlayheadSeconds
                 curvesMode: root.mode === "curves"
-                curveShown: !!root.curveShown[delegate.row.keyProp]
+                curveShown: root.curveShown.indexOf(delegate.row.keyProp) >= 0
                 focused: delegate.row.type !== "group" && root.focusedProp === delegate.row.prop
                 onFocusRequested: {
                     root.focusedProp = delegate.row.prop

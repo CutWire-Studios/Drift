@@ -232,4 +232,73 @@ public:
     }
 };
 
+// One curve of the Keyframes curve view: a keyed track with its colour and the value range its axis
+// is drawn in (`valueMin`..`valueMax`; `ownMin`..`ownMax` is its own fitted range). A series QML
+// hands in (KeyframeCurvesModel::externalSeries) may leave `rowProp` empty for "same as prop".
+struct KeyframeCurveSeries
+{
+    Q_GADGET
+    Q_PROPERTY(QString prop MEMBER prop FINAL)
+    Q_PROPERTY(QString rowProp MEMBER rowProp FINAL)
+    Q_PROPERTY(int rowIndex MEMBER rowIndex FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+    Q_PROPERTY(QColor color MEMBER color FINAL)
+    Q_PROPERTY(QList<drift::KeyframePointView> points MEMBER points FINAL)
+    Q_PROPERTY(double baseValue MEMBER baseValue FINAL)
+    Q_PROPERTY(bool enabled MEMBER enabled FINAL)
+    Q_PROPERTY(bool shown MEMBER shown FINAL)
+    Q_PROPERTY(double ownMin MEMBER ownMin FINAL)
+    Q_PROPERTY(double ownMax MEMBER ownMax FINAL)
+    Q_PROPERTY(double valueMin MEMBER valueMin FINAL)
+    Q_PROPERTY(double valueMax MEMBER valueMax FINAL)
+    Q_PROPERTY(bool fixedRange MEMBER fixedRange FINAL)
+public:
+    QString prop;
+    QString rowProp;
+    int rowIndex = -1;
+    QString label;
+    QColor color;
+    QList<KeyframePointView> points;
+    double baseValue = 0;
+    bool enabled = true;
+    bool shown = true;
+    double ownMin = 0;
+    double ownMax = 1;
+    double valueMin = 0;
+    double valueMax = 1;
+    bool fixedRange = false;
+    bool operator==(const KeyframeCurveSeries &) const = default;
+};
+
+// A horizontal grid line of the curve view, at `frac` of the graph height from the bottom.
+struct KeyframeGridTick
+{
+    Q_GADGET
+    Q_PROPERTY(double frac MEMBER frac FINAL)
+    Q_PROPERTY(QString text MEMBER text FINAL)
+public:
+    double frac = 0;
+    QString text;
+    bool operator==(const KeyframeGridTick &) const = default;
+};
+
+// The value range the curve view's labels show, and their colour when it follows a curve
+// (`hasColor` false: the theme's label colour).
+struct KeyframeLabelRange
+{
+    Q_GADGET
+    Q_PROPERTY(double min MEMBER min FINAL)
+    Q_PROPERTY(double max MEMBER max FINAL)
+    Q_PROPERTY(bool labelled MEMBER labelled FINAL)
+    Q_PROPERTY(bool hasColor MEMBER hasColor FINAL)
+    Q_PROPERTY(QColor color MEMBER color FINAL)
+public:
+    double min = 0;
+    double max = 1;
+    bool labelled = false;
+    bool hasColor = false;
+    QColor color;
+    bool operator==(const KeyframeLabelRange &) const = default;
+};
+
 } // namespace drift

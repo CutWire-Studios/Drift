@@ -7037,7 +7037,7 @@ void EditorStateTest::keyframeCurvesModelHitTestsMarqueesAndFits()
     curves.setGraphMargin(8);
     curves.setViewHeight(116);
     QCOMPARE(curves.graphHeight(), 100.0);
-    curves.setCurveShown({{rotation, true}});
+    curves.setCurveShown({rotation});
     QCOMPARE(curves.count(), 1);
 
     QVERIFY(qAbs(curves.vMin() - 9.0) < 1e-9);
@@ -7055,16 +7055,16 @@ void EditorStateTest::keyframeCurvesModelHitTestsMarqueesAndFits()
     curves.lockRanges();
     curves.panValuesBy(50);
     QVERIFY(qAbs(curves.vMin() - 15.0) < 1e-9);
-    QVERIFY(qAbs(curves.series().first().toMap().value(QStringLiteral("valueMin")).toDouble() - 9.0) < 1e-9);
+    QVERIFY(qAbs(curves.series().first().valueMin - 9.0) < 1e-9);
     QVERIFY(qAbs(curves.valueDelta(rotation, -100) - 12.0) < 1e-9);
     curves.unlockRanges();
-    QVERIFY(qAbs(curves.series().first().toMap().value(QStringLiteral("valueMin")).toDouble() - 15.0) < 1e-9);
+    QVERIFY(qAbs(curves.series().first().valueMin - 15.0) < 1e-9);
     QCOMPARE(curves.valueDelta(rotation, -100), 0.0);
 
     curves.setNormalize(true);
-    const QVariantMap own = curves.series().first().toMap();
-    QCOMPARE(own.value(QStringLiteral("valueMin")).toDouble(), -180.0);
-    QCOMPARE(own.value(QStringLiteral("valueMax")).toDouble(), 180.0);
+    const drift::KeyframeCurveSeries own = curves.series().first();
+    QCOMPARE(own.valueMin, -180.0);
+    QCOMPARE(own.valueMax, 180.0);
 }
 
 void EditorStateTest::keyframeScaleMathMatchesTheCanvasBox()
