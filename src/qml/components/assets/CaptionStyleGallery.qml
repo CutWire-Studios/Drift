@@ -13,12 +13,12 @@ Item {
 
     readonly property int trackIndex: EditorState.selectedTrack
     readonly property int clipIndex: EditorState.selectedClip
-    readonly property var clipData: {
+    readonly property clipView clipData: {
         void EditorState.selectionRevision
         void EditorState.tracksRevision
         return EditorState.selectedClipData
     }
-    readonly property bool isSubtitle: !!clipData && clipData.kind === "subtitle"
+    readonly property bool isSubtitle: clipData.kind === "subtitle"
     readonly property string appliedId: {
         void EditorState.tracksRevision
         return isSubtitle ? EditorState.captions.appliedStyleId(trackIndex, clipIndex) : ""
