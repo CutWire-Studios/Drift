@@ -126,9 +126,9 @@ bool paramModified(const drift::EffectParamSpec &spec, const QVariant &value)
 
 // The groups holding a param off its default, and the HSL bands ("Red", "Orange", ...) among them.
 // A param map as the keyed entries ColorTarget::param looks up.
-QList<KeyValueEntry> keyValuesOf(const QVariantMap &values)
+QList<drift::KeyValueEntry> keyValuesOf(const QVariantMap &values)
 {
-    QList<KeyValueEntry> out;
+    QList<drift::KeyValueEntry> out;
     for (auto it = values.cbegin(); it != values.cend(); ++it)
         out.append({it.key(), it.value()});
     return out;

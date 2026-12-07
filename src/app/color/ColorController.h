@@ -74,7 +74,7 @@ struct ColorTargetFinishing
     Q_PROPERTY(bool present MEMBER present FINAL)
     Q_PROPERTY(int index MEMBER index FINAL)
     Q_PROPERTY(bool enabled MEMBER enabled FINAL)
-    Q_PROPERTY(QList<KeyValueEntry> params MEMBER params FINAL)
+    Q_PROPERTY(QList<drift::KeyValueEntry> params MEMBER params FINAL)
     Q_PROPERTY(QStringList animatedKeys MEMBER animatedKeys FINAL)
 public:
     QString id;
@@ -82,12 +82,12 @@ public:
     bool present = false;
     int index = -1;
     bool enabled = false;
-    QList<KeyValueEntry> params;
+    QList<drift::KeyValueEntry> params;
     QStringList animatedKeys;
     // Keyed lookup of a param value; invalid (undefined in QML) when the key is absent.
     Q_INVOKABLE QVariant param(const QString &key) const
     {
-        for (const KeyValueEntry &entry : params) {
+        for (const drift::KeyValueEntry &entry : params) {
             if (entry.key == key)
                 return entry.value;
         }
@@ -111,7 +111,7 @@ struct ColorTarget
     Q_PROPERTY(QString sourceClipId MEMBER sourceClipId FINAL)
     Q_PROPERTY(bool hasGrade MEMBER hasGrade FINAL)
     Q_PROPERTY(int gradeIndex MEMBER gradeIndex FINAL)
-    Q_PROPERTY(QList<KeyValueEntry> params MEMBER params FINAL)
+    Q_PROPERTY(QList<drift::KeyValueEntry> params MEMBER params FINAL)
     Q_PROPERTY(QStringList animatedKeys MEMBER animatedKeys FINAL)
     Q_PROPERTY(QStringList modifiedGroups MEMBER modifiedGroups FINAL)
     Q_PROPERTY(QStringList modifiedHslBands MEMBER modifiedHslBands FINAL)
@@ -129,7 +129,7 @@ public:
     QString sourceClipId;
     bool hasGrade = false;
     int gradeIndex = -1;
-    QList<KeyValueEntry> params;
+    QList<drift::KeyValueEntry> params;
     QStringList animatedKeys;
     QStringList modifiedGroups;
     QStringList modifiedHslBands;
@@ -138,7 +138,7 @@ public:
     QList<ColorTargetFinishing> finishing;
     Q_INVOKABLE QVariant param(const QString &key) const
     {
-        for (const KeyValueEntry &entry : params) {
+        for (const drift::KeyValueEntry &entry : params) {
             if (entry.key == key)
                 return entry.value;
         }
