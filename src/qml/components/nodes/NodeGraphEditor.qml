@@ -170,10 +170,10 @@ Item {
             model: nodeMenu.actions.length
             delegate: ThemedMenuItem {
                 required property int index
-                readonly property nodeContextAction action: nodeMenu.actions[index]
-                text: action.label
-                enabled: action.enabled
-                onTriggered: root.controller.triggerNodeAction(nodeMenu.nodeId, action.id)
+                readonly property nodeContextAction nodeAction: nodeMenu.actions[index]
+                text: nodeAction.label
+                enabled: nodeAction.enabled
+                onTriggered: root.controller.triggerNodeAction(nodeMenu.nodeId, nodeAction.id)
             }
             onObjectAdded: (i, object) => nodeMenu.insertItem(i + 1, object)
             onObjectRemoved: (i, object) => nodeMenu.removeItem(object)
