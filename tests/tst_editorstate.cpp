@@ -9797,18 +9797,18 @@ void EditorStateTest::segmentEasingAppliesAndUndoes()
     state.setClipKeyframe(track, clip, prop, 0.0, 0.0);
     state.setClipKeyframe(track, clip, prop, 2.0, 100.0);
 
-    QCOMPARE(state.keyframeSegmentEasing(track, clip, prop, 0.0).value(QStringLiteral("presetId")).toString(),
+    QCOMPARE(state.keyframeSegmentEasing(track, clip, prop, 0.0).presetId,
              QStringLiteral("linear"));
 
-    const QVariantMap cubicOut = drift::findBuiltinEasingPreset(QStringLiteral("cubicOut"))->spec.toJson().toVariantMap();
+    const drift::EasingSpecView cubicOut = drift::easingSpecToView(drift::findBuiltinEasingPreset(QStringLiteral("cubicOut"))->spec);
     state.setKeyframeSegmentEasing(track, clip, prop, 0.0, cubicOut);
-    const QVariantMap segment = state.keyframeSegmentEasing(track, clip, prop, 0.0);
-    QCOMPARE(segment.value(QStringLiteral("presetId")).toString(), QStringLiteral("cubicOut"));
-    QVERIFY(segment.value(QStringLiteral("hasSegment")).toBool());
-    QCOMPARE(segment.value(QStringLiteral("samples")).toList().size(), 25);
+    const drift::KeyframeSegmentEasing segment = state.keyframeSegmentEasing(track, clip, prop, 0.0);
+    QCOMPARE(segment.presetId, QStringLiteral("cubicOut"));
+    QVERIFY(segment.hasSegment);
+    QCOMPARE(segment.samples.size(), 25);
 
     state.undo();
-    QCOMPARE(state.keyframeSegmentEasing(track, clip, prop, 0.0).value(QStringLiteral("presetId")).toString(),
+    QCOMPARE(state.keyframeSegmentEasing(track, clip, prop, 0.0).presetId,
              QStringLiteral("linear"));
 }
 
@@ -9824,9 +9824,9 @@ void EditorStateTest::segmentEasingFunctionRoundTrip()
     state.setClipKeyframe(track, clip, prop, 0.0, 0.0);
     state.setClipKeyframe(track, clip, prop, 2.0, 100.0);
 
-    const QVariantMap bounce = drift::findBuiltinEasingPreset(QStringLiteral("bounceOut"))->spec.toJson().toVariantMap();
+    const drift::EasingSpecView bounce = drift::easingSpecToView(drift::findBuiltinEasingPreset(QStringLiteral("bounceOut"))->spec);
     state.setKeyframeSegmentEasing(track, clip, prop, 0.0, bounce);
-    QCOMPARE(state.keyframeSegmentEasing(track, clip, prop, 0.0).value(QStringLiteral("presetId")).toString(),
+    QCOMPARE(state.keyframeSegmentEasing(track, clip, prop, 0.0).presetId,
              QStringLiteral("bounceOut"));
     // Bounce Out is well ahead of the straight line at the midpoint, so the value must move.
     QVERIFY(std::abs(state.propertyValueAt(track, clip, prop, 1.0, 0.0) - 50.0) > 1.0);
@@ -9847,9 +9847,9 @@ void EditorStateTest::segmentEasingMirrorsLinkedPosition()
     state.setClipKeyframe(track, clip, QStringLiteral("positionY"), 0.0, 0.0);
     state.setClipKeyframe(track, clip, QStringLiteral("positionY"), 2.0, 50.0);
 
-    const QVariantMap cubicOut = drift::findBuiltinEasingPreset(QStringLiteral("cubicOut"))->spec.toJson().toVariantMap();
+    const drift::EasingSpecView cubicOut = drift::easingSpecToView(drift::findBuiltinEasingPreset(QStringLiteral("cubicOut"))->spec);
     state.setKeyframeSegmentEasing(track, clip, QStringLiteral("positionX"), 0.0, cubicOut);
-    QCOMPARE(state.keyframeSegmentEasing(track, clip, QStringLiteral("positionY"), 0.0).value(QStringLiteral("presetId")).toString(),
+    QCOMPARE(state.keyframeSegmentEasing(track, clip, QStringLiteral("positionY"), 0.0).presetId,
              QStringLiteral("cubicOut"));
 }
 
@@ -9866,26 +9866,26 @@ void EditorStateTest::easingPresetStoreSaveRenameDelete()
     AssetLibrary library;
     AppController state(&library);
     auto userPresets = [&state] {
-        QVariantList out;
-        for (const QVariant &preset : state.easingPresets()) {
-            if (preset.toMap().value(QStringLiteral("user")).toBool())
+        QList<drift::EasingPresetView> out;
+        for (const drift::EasingPresetView &preset : state.easingPresets()) {
+            if (preset.user)
                 out.append(preset);
         }
         return out;
     };
     QSignalSpy changed(&state, &AppController::easingPresetsChanged);
 
-    const QVariantMap spec = drift::findBuiltinEasingPreset(QStringLiteral("cubicOut"))->spec.toJson().toVariantMap();
+    const drift::EasingSpecView spec = drift::easingSpecToView(drift::findBuiltinEasingPreset(QStringLiteral("cubicOut"))->spec);
     const QString id = state.saveEasingPreset(QStringLiteral("Punchy"), spec);
     QVERIFY(!id.isEmpty());
     QCOMPARE(changed.count(), 1);
     QCOMPARE(userPresets().size(), 1);
-    QCOMPARE(userPresets().first().toMap().value(QStringLiteral("label")).toString(), QStringLiteral("Punchy"));
-    QCOMPARE(userPresets().first().toMap().value(QStringLiteral("family")).toString(), QStringLiteral("user"));
+    QCOMPARE(userPresets().first().label, QStringLiteral("Punchy"));
+    QCOMPARE(userPresets().first().family, QStringLiteral("user"));
 
     QVERIFY(state.renameEasingPreset(id, QStringLiteral("Snappy")));
     QCOMPARE(changed.count(), 2);
-    QCOMPARE(userPresets().first().toMap().value(QStringLiteral("label")).toString(), QStringLiteral("Snappy"));
+    QCOMPARE(userPresets().first().label, QStringLiteral("Snappy"));
 
     QVERIFY(state.deleteEasingPreset(id));
     QCOMPARE(changed.count(), 3);

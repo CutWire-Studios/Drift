@@ -18,6 +18,7 @@
 #include "ui/manip/CurveGraphModel.h"
 #include "ui/manip/ManipQml.h"
 #include "app/editor/sessions/CurveEditorController.h"
+#include "app/qmldata/EasingViews.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -483,4 +484,33 @@ struct FadeCurvePointQml
     QML_FOREIGN(FadeCurvePoint)
     QML_VALUE_TYPE(fadeCurvePoint)
     QML_STRUCTURED_VALUE
+};
+
+struct EasingSpecViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::EasingSpecView)
+    QML_VALUE_TYPE(easingSpecView)
+    QML_STRUCTURED_VALUE
+};
+
+struct EasingPresetViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::EasingPresetView)
+    QML_VALUE_TYPE(easingPresetView)
+};
+
+struct CurveStyleViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::CurveStyleView)
+    QML_VALUE_TYPE(curveStyleView)
+};
+
+struct KeyframeSegmentEasingQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::KeyframeSegmentEasing)
+    QML_VALUE_TYPE(keyframeSegmentEasing)
 };

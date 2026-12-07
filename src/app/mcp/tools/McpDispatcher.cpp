@@ -3229,12 +3229,11 @@ QJsonObject McpDispatcher::opListKeyframes(const QJsonObject &args) const
             {QStringLiteral("custom"), key.custom},
         };
         if (i + 1 < keys.size()) {
-            const QVariantMap segment = m_controller->keyframeSegmentEasing(ref.track, ref.clip, prop, key.seconds);
-            const QString presetId = segment.value(QStringLiteral("presetId")).toString();
+            const drift::KeyframeSegmentEasing segment =
+                m_controller->keyframeSegmentEasing(ref.track, ref.clip, prop, key.seconds);
             point.insert(QStringLiteral("segmentEasing"),
-                         presetId.isEmpty()
-                             ? QJsonValue(QJsonObject::fromVariantMap(segment.value(QStringLiteral("spec")).toMap()))
-                             : QJsonValue(presetId));
+                         segment.presetId.isEmpty() ? QJsonValue(drift::easingSpecFromView(segment.spec).toJson())
+                                                    : QJsonValue(segment.presetId));
         }
         points.append(point);
     }
@@ -3382,10 +3381,12 @@ QJsonObject McpDispatcher::opSetKeyframeTangents(const QJsonObject &args)
 QJsonObject McpDispatcher::opListEasingPresets() const
 {
     QJsonArray presets;
-    for (const QVariant &entry : m_controller->easingPresets()) {
-        QVariantMap map = entry.toMap();
-        map.remove(QStringLiteral("samples"));
-        presets.append(QJsonObject::fromVariantMap(map));
+    for (const drift::EasingPresetView &preset : m_controller->easingPresets()) {
+        presets.append(QJsonObject{{QStringLiteral("id"), preset.id},
+                                   {QStringLiteral("label"), preset.label},
+                                   {QStringLiteral("family"), preset.family},
+                                   {QStringLiteral("user"), preset.user},
+                                   {QStringLiteral("spec"), drift::easingSpecFromView(preset.spec).toJson()}});
     }
     return ok({{QStringLiteral("presets"), presets}});
 }
@@ -3457,23 +3458,24 @@ QJsonObject McpDispatcher::opSetKeyframeEasing(const QJsonObject &args)
         spec.period = period;
     }
 
-    const QVariantMap specMap = spec.toJson().toVariantMap();
+    const drift::EasingSpecView specView = drift::easingSpecToView(spec);
     double shown = 0.0;
     if (all) {
-        m_controller->applyEasingToAllSegments(ref.track, ref.clip, prop, specMap);
+        m_controller->applyEasingToAllSegments(ref.track, ref.clip, prop, specView);
         shown = keys.first().seconds;
     } else {
         shown = jsonNumber(args.value(QStringLiteral("at")), 0);
-        if (m_controller->keyframeSegmentEasing(ref.track, ref.clip, prop, shown).isEmpty())
+        if (m_controller->keyframeSegmentEasing(ref.track, ref.clip, prop, shown).spec.kind.isEmpty())
             return err("not_found", QStringLiteral("%1 has no key near %2 on \"%3\"").arg(ref.id).arg(shown).arg(prop));
-        m_controller->setKeyframeSegmentEasing(ref.track, ref.clip, prop, shown, specMap);
+        m_controller->setKeyframeSegmentEasing(ref.track, ref.clip, prop, shown, specView);
     }
 
-    const QVariantMap after = m_controller->keyframeSegmentEasing(ref.track, ref.clip, prop, shown);
+    const drift::KeyframeSegmentEasing after = m_controller->keyframeSegmentEasing(ref.track, ref.clip, prop, shown);
     return ok({{QStringLiteral("prop"), prop},
                {QStringLiteral("at"), shown},
-               {QStringLiteral("presetId"), after.value(QStringLiteral("presetId")).toString()},
-               {QStringLiteral("spec"), QJsonObject::fromVariantMap(after.value(QStringLiteral("spec")).toMap())}});
+               {QStringLiteral("presetId"), after.presetId},
+               {QStringLiteral("spec"), after.spec.kind.isEmpty() ? QJsonObject()
+                                                                  : drift::easingSpecFromView(after.spec).toJson()}});
 }
 
 QJsonObject McpDispatcher::opSetKeyframeHold(const QJsonObject &args)

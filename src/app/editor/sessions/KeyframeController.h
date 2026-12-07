@@ -1,7 +1,8 @@
 #pragma once
 
-#include "app/editor/sessions/drift::KeyframePointView.h"
+#include "app/editor/sessions/KeyframePointView.h"
 #include "app/editor/sessions/KeyframeViews.h"
+#include "app/qmldata/EasingViews.h"
 #include "core/animation/Keyframe.h"
 #include "core/base/Time.h"
 
@@ -10,7 +11,6 @@
 #include <QPointF>
 #include <QString>
 #include <QStringList>
-#include <QVariantMap>
 
 class AppController;
 
@@ -79,7 +79,7 @@ public:
     // began, and `scale` is the new scaleX; scaleY keeps the start ratio. Writes scaleX/scaleY only.
     Q_INVOKABLE void previewScale(int track, int clip, const drift::KeyframeScale &start, double scale);
     Q_INVOKABLE void setSegmentsEasing(int track, int clip, const QList<drift::KeyframeRef> &keys,
-                                       const QVariantMap &spec);
+                                       const drift::EasingSpecView &spec);
 
     Q_INVOKABLE int copyKeys(int track, int clip, const QList<drift::KeyframeRef> &keys);
     Q_INVOKABLE QList<drift::KeyframeRef> pasteKeys(int track, int clip, double atSeconds);

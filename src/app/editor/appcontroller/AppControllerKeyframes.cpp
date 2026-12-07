@@ -47,17 +47,10 @@ bool staticColorChannel(const QMap<QString, QVariant> &params, const QString &pa
     return false;
 }
 
-static QVariantMap easingSpecToVariant(const drift::EasingSpec &spec)
+static QList<QPointF> easingSamplesList(const drift::EasingSpec &spec, int n)
 {
-    return spec.toJson().toVariantMap();
-}
-
-static QVariantList easingSamplesToVariant(const drift::EasingSpec &spec, int n)
-{
-    QVariantList out;
-    for (const QPointF &point : drift::sampleEasing(spec, n))
-        out.append(point);
-    return out;
+    const QVector<QPointF> samples = drift::sampleEasing(spec, n);
+    return QList<QPointF>(samples.cbegin(), samples.cend());
 }
 } // namespace
 
@@ -739,47 +732,34 @@ void AppController::setKeyframeEasingAt(int trackIndex, int clipIndex, const QSt
     finishEdit(tr("Keyframe easing updated"));
 }
 
-QVariantList AppController::easingPresets() const
+QList<drift::EasingPresetView> AppController::easingPresets() const
 {
     constexpr int kSamples = 24;
-    QVariantList out;
+    QList<drift::EasingPresetView> out;
     for (const drift::EasingPreset &preset : drift::builtinEasingPresets()) {
-        out.append(QVariantMap{
-            {QStringLiteral("id"), preset.id},
-            {QStringLiteral("label"),
-             QCoreApplication::translate("EasingPresets", preset.label.toUtf8().constData())},
-            {QStringLiteral("family"), preset.family},
-            {QStringLiteral("user"), false},
-            {QStringLiteral("spec"), easingSpecToVariant(preset.spec)},
-            {QStringLiteral("samples"), easingSamplesToVariant(preset.spec, kSamples)},
-        });
+        out.append(drift::EasingPresetView{preset.id, QCoreApplication::translate("EasingPresets", preset.label.toUtf8().constData()),
+                    preset.family, false, drift::easingSpecToView(preset.spec),
+                    easingSamplesList(preset.spec, kSamples)});
     }
     for (const drift::UserEasingPreset &preset : drift::EasingPresetStore::instance().all()) {
-        out.append(QVariantMap{
-            {QStringLiteral("id"), preset.id},
-            {QStringLiteral("label"), preset.label},
-            {QStringLiteral("family"), QStringLiteral("user")},
-            {QStringLiteral("user"), true},
-            {QStringLiteral("spec"), easingSpecToVariant(preset.spec)},
-            {QStringLiteral("samples"), easingSamplesToVariant(preset.spec, kSamples)},
-        });
+        out.append(drift::EasingPresetView{preset.id, preset.label, QStringLiteral("user"), true, drift::easingSpecToView(preset.spec),
+                    easingSamplesList(preset.spec, kSamples)});
     }
     return out;
 }
 
-QVariantList AppController::curveStyles(const QString &domain) const
+QList<drift::CurveStyleView> AppController::curveStyles(const QString &domain) const
 {
     constexpr int kSamples = 24;
     const auto entry = [](const QString &id, const QString &label, const std::function<double(double)> &fn) {
-        QVariantList samples;
+        QList<QPointF> samples;
         for (int i = 0; i <= kSamples; ++i) {
             const double x = static_cast<double>(i) / kSamples;
             samples.append(QPointF(x, fn(x)));
         }
-        return QVariantMap{{QStringLiteral("id"), id}, {QStringLiteral("label"), label},
-                           {QStringLiteral("samples"), samples}};
+        return drift::CurveStyleView{id, label, samples};
     };
-    QVariantList out;
+    QList<drift::CurveStyleView> out;
     if (domain == QLatin1String("fade")) {
         const drift::FadeShape none;
         const auto curve = [&none](drift::FadeCurve c) {
@@ -806,13 +786,13 @@ QVariantList AppController::curveStyles(const QString &domain) const
     return out;
 }
 
-QVariantList AppController::easingSamples(const QVariantMap &spec, int n) const
+QList<QPointF> AppController::easingSamples(const drift::EasingSpecView &spec, int n) const
 {
-    return easingSamplesToVariant(easingSpecFromVariant(spec), n);
+    return easingSamplesList(drift::easingSpecFromView(spec), n);
 }
 
-QVariantMap AppController::keyframeSegmentEasing(int trackIndex, int clipIndex, const QString &prop,
-                                                 double atSeconds) const
+drift::KeyframeSegmentEasing AppController::keyframeSegmentEasing(int trackIndex, int clipIndex, const QString &prop,
+                                                                  double atSeconds) const
 {
     if (trackIndex < 0 || trackIndex >= m_project.tracks().size())
         return {};
@@ -843,12 +823,7 @@ QVariantMap AppController::keyframeSegmentEasing(int trackIndex, int clipIndex, 
         }
     }
 
-    return {
-        {QStringLiteral("spec"), easingSpecToVariant(spec)},
-        {QStringLiteral("presetId"), presetId},
-        {QStringLiteral("samples"), easingSamplesToVariant(spec, 24)},
-        {QStringLiteral("hasSegment"), kt->keyframes().size() >= 2},
-    };
+    return {drift::easingSpecToView(spec), presetId, easingSamplesList(spec, 24), kt->keyframes().size() >= 2};
 }
 
 bool AppController::shapeKeyframeSegments(int trackIndex, int clipIndex, const QString &prop,
@@ -901,20 +876,20 @@ bool AppController::shapeKeyframeSegments(int trackIndex, int clipIndex, const Q
 }
 
 void AppController::setKeyframeSegmentEasing(int trackIndex, int clipIndex, const QString &prop,
-                                             double atSeconds, const QVariantMap &spec)
+                                             double atSeconds, const drift::EasingSpecView &spec)
 {
     // Snapshot first, for the same reason as setKeyframeTangents.
     const drift::Project before = m_project;
-    if (!shapeKeyframeSegments(trackIndex, clipIndex, prop, atSeconds, easingSpecFromVariant(spec), false))
+    if (!shapeKeyframeSegments(trackIndex, clipIndex, prop, atSeconds, drift::easingSpecFromView(spec), false))
         return;
     pushProjectEdit(before, tr("Keyframe easing changed"));
     finishEdit(tr("Keyframe easing updated"));
 }
 
 void AppController::previewSetKeyframeSegmentEasing(int trackIndex, int clipIndex, const QString &prop,
-                                                    double atSeconds, const QVariantMap &spec)
+                                                    double atSeconds, const drift::EasingSpecView &spec)
 {
-    if (!shapeKeyframeSegments(trackIndex, clipIndex, prop, atSeconds, easingSpecFromVariant(spec), false))
+    if (!shapeKeyframeSegments(trackIndex, clipIndex, prop, atSeconds, drift::easingSpecFromView(spec), false))
         return;
     notifyTracksChanged();
     emit selectedClipDataChanged();
@@ -922,18 +897,18 @@ void AppController::previewSetKeyframeSegmentEasing(int trackIndex, int clipInde
 }
 
 void AppController::applyEasingToAllSegments(int trackIndex, int clipIndex, const QString &prop,
-                                             const QVariantMap &spec)
+                                             const drift::EasingSpecView &spec)
 {
     const drift::Project before = m_project;
-    if (!shapeKeyframeSegments(trackIndex, clipIndex, prop, 0.0, easingSpecFromVariant(spec), true))
+    if (!shapeKeyframeSegments(trackIndex, clipIndex, prop, 0.0, drift::easingSpecFromView(spec), true))
         return;
     pushProjectEdit(before, tr("Keyframe easing changed"));
     finishEdit(tr("Keyframe easing updated"));
 }
 
-QString AppController::saveEasingPreset(const QString &label, const QVariantMap &spec)
+QString AppController::saveEasingPreset(const QString &label, const drift::EasingSpecView &spec)
 {
-    const QString id = drift::EasingPresetStore::instance().add(label, easingSpecFromVariant(spec));
+    const QString id = drift::EasingPresetStore::instance().add(label, drift::easingSpecFromView(spec));
     if (!id.isEmpty())
         emit easingPresetsChanged();
     return id;
@@ -955,18 +930,18 @@ bool AppController::deleteEasingPreset(const QString &id)
     return true;
 }
 
-void AppController::copyEasingToClipboard(const QVariantMap &spec) const
+void AppController::copyEasingToClipboard(const drift::EasingSpecView &spec) const
 {
-    QGuiApplication::clipboard()->setText(easingSpecFromVariant(spec).toCssString());
+    QGuiApplication::clipboard()->setText(drift::easingSpecFromView(spec).toCssString());
 }
 
-QVariantMap AppController::easingFromClipboard() const
+drift::EasingSpecView AppController::easingFromClipboard() const
 {
     const std::optional<drift::EasingSpec> spec =
         drift::EasingSpec::parseCss(QGuiApplication::clipboard()->text());
     if (!spec)
         return {};
-    return easingSpecToVariant(*spec);
+    return drift::easingSpecToView(*spec);
 }
 
 void AppController::syncLinkedTangents(int trackIndex, int clipIndex, const QString &prop,

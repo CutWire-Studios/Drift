@@ -8,6 +8,7 @@
 #include "engine/media/waveforms/WaveformBlockCache.h"
 #include "app/editor/TimelineClipsModel.h"
 #include "app/editor/sessions/KeyframePointView.h"
+#include "app/qmldata/EasingViews.h"
 #include "app/editor/keymap/Keymap.h"
 #include "app/surfaces/ControlSurfaceManager.h"
 #include "app/mcp/tools/McpMarket.h"
@@ -1719,26 +1720,27 @@ public:
                                               const QString &mode);
     Q_INVOKABLE void setKeyframeEasingAt(int trackIndex, int clipIndex, const QString &prop,
                                          double atSeconds, const QString &mode);
-    // Curve-editor easing, addressed by key time. A spec is an EasingSpec::toJson() map. The
-    // `preview` variant skips the undo entry; the QML wraps it in begin/commitPreviewDrag.
-    Q_INVOKABLE QVariantList easingPresets() const;
-    // Named non-bezier curves for a place that picks one: "fade" or "text". {id, label, samples}.
-    Q_INVOKABLE QVariantList curveStyles(const QString &domain) const;
-    Q_INVOKABLE QVariantList easingSamples(const QVariantMap &spec, int n) const;
-    Q_INVOKABLE QVariantMap keyframeSegmentEasing(int trackIndex, int clipIndex, const QString &prop,
-                                                  double atSeconds) const;
+    // Curve-editor easing, addressed by key time. The `preview` variant skips the undo entry; the
+    // QML wraps it in begin/commitPreviewDrag.
+    Q_INVOKABLE QList<drift::EasingPresetView> easingPresets() const;
+    // Named non-bezier curves for a place that picks one: "fade" or "text".
+    Q_INVOKABLE QList<drift::CurveStyleView> curveStyles(const QString &domain) const;
+    Q_INVOKABLE QList<QPointF> easingSamples(const drift::EasingSpecView &spec, int n) const;
+    Q_INVOKABLE drift::KeyframeSegmentEasing keyframeSegmentEasing(int trackIndex, int clipIndex, const QString &prop,
+                                                                   double atSeconds) const;
     Q_INVOKABLE void setKeyframeSegmentEasing(int trackIndex, int clipIndex, const QString &prop,
-                                              double atSeconds, const QVariantMap &spec);
+                                              double atSeconds, const drift::EasingSpecView &spec);
     Q_INVOKABLE void previewSetKeyframeSegmentEasing(int trackIndex, int clipIndex,
                                                      const QString &prop, double atSeconds,
-                                                     const QVariantMap &spec);
+                                                     const drift::EasingSpecView &spec);
     Q_INVOKABLE void applyEasingToAllSegments(int trackIndex, int clipIndex, const QString &prop,
-                                              const QVariantMap &spec);
-    Q_INVOKABLE QString saveEasingPreset(const QString &label, const QVariantMap &spec);
+                                              const drift::EasingSpecView &spec);
+    Q_INVOKABLE QString saveEasingPreset(const QString &label, const drift::EasingSpecView &spec);
     Q_INVOKABLE bool renameEasingPreset(const QString &id, const QString &label);
     Q_INVOKABLE bool deleteEasingPreset(const QString &id);
-    Q_INVOKABLE void copyEasingToClipboard(const QVariantMap &spec) const;
-    Q_INVOKABLE QVariantMap easingFromClipboard() const;
+    Q_INVOKABLE void copyEasingToClipboard(const drift::EasingSpecView &spec) const;
+    // An empty `kind` when the clipboard holds no easing.
+    Q_INVOKABLE drift::EasingSpecView easingFromClipboard() const;
     Q_INVOKABLE void resetClipTransform(int trackIndex, int clipIndex);
     Q_INVOKABLE void resetClipTransformGroup(int trackIndex, int clipIndex, const QString &group);
     Q_INVOKABLE QVariantList effectCatalog() const;
@@ -2981,7 +2983,6 @@ protected:
                                                           const QString &prop) const;
     static drift::TimeUs keyframeToleranceUs();
     static drift::TimeUs keyframeWriteSnapUs();
-    static drift::EasingSpec easingSpecFromMap(const QVariantMap &spec);
     void clearPose3d(drift::Clip &clip);
     static QString newFreezeFramePath(const QString &projectId);
 

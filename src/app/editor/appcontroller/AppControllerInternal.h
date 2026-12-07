@@ -234,8 +234,6 @@ bool writeMaskScalar(drift::Mask &mask, const QString &key, double value);
 bool writeClipPropValue(drift::Clip &clip, const QString &prop, drift::TimeUs relative, double value,
                         bool autoKey, bool force);
 
-drift::EasingSpec easingSpecFromVariant(const QVariantMap &spec);
-
 QList<drift::KeyframePointView> keyframeListToPoints(const drift::KeyframeTrack<double> &track, drift::TimeUs timelineStart);
 
 QVariantMap keyframeTrackToMap(const drift::KeyframeTrack<double> &track, drift::TimeUs timelineStart);

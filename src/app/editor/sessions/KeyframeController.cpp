@@ -840,10 +840,10 @@ QList<drift::KeyframeRef> KeyframeController::previewStretchKeys(int track, int 
 }
 
 void KeyframeController::setSegmentsEasing(int track, int clip, const QList<drift::KeyframeRef> &keys,
-                                           const QVariantMap &spec)
+                                           const drift::EasingSpecView &spec)
 {
     const drift::Project before = m_app->m_project;
-    const drift::EasingSpec easing = AppController::easingSpecFromMap(spec);
+    const drift::EasingSpec easing = drift::easingSpecFromView(spec);
     bool any = false;
     for (const drift::KeyframeRef &ref : keys) {
         any = m_app->shapeKeyframeSegments(track, clip, ref.prop, ref.seconds, easing,

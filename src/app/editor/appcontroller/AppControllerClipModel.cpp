@@ -891,11 +891,6 @@ drift::TimeUs AppController::keyframeWriteSnapUs()
     return kKeyframeWriteSnapUs;
 }
 
-drift::EasingSpec AppController::easingSpecFromMap(const QVariantMap &spec)
-{
-    return easingSpecFromVariant(spec);
-}
-
 void AppController::clearPose3d(drift::Clip &clip)
 {
     clearClipPose3d(clip);

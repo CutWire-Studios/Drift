@@ -1,6 +1,6 @@
 #pragma once
 
-#include "app/editor/sessions/drift::KeyframePointView.h"
+#include "app/editor/sessions/KeyframePointView.h"
 #include "app/editor/sessions/KeyframeViews.h"
 
 #include <QHash>

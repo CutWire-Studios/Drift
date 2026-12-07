@@ -647,8 +647,8 @@ Item {
 
         property string keyProp: ""
         property real keySeconds: 0
-        property var segment: ({})
-        readonly property string segmentKind: segment.spec ? segment.spec.kind : ""
+        property keyframeSegmentEasing segment
+        readonly property string segmentKind: segment.spec.kind
 
         function isPreset(id) {
             return segment.presetId === id
