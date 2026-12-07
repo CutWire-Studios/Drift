@@ -9965,8 +9965,8 @@ void EditorStateTest::slipToolShortcut()
     QCOMPARE(state.shortcutFor(QStringLiteral("slipTool")), QStringLiteral("Y"));
     int slipActions = 0;
     int usingY = 0;
-    for (const QVariant &v : state.actions()) {
-        const QString id = v.toMap().value(QStringLiteral("id")).toString();
+    for (const drift::KeymapAction &action : state.actions()) {
+        const QString id = action.id;
         slipActions += id == QLatin1String("slipTool") ? 1 : 0;
         usingY += state.shortcutFor(id) == QLatin1String("Y") ? 1 : 0;
     }
@@ -17209,7 +17209,7 @@ void EditorStateTest::moveClipToNewTrackIsOneUndoStep()
     QCOMPARE(state.project()->tracks().at(2).clips.at(0).id, QStringLiteral("v1"));
     QCOMPARE(state.project()->tracks().at(2).clips.at(0).timelineStart, drift::secondsToUs(5.0));
     QCOMPARE(state.selection().size(), 1);
-    QCOMPARE(state.selection().constFirst().toMap().value(QStringLiteral("track")).toInt(), 2);
+    QCOMPARE(state.selection().constFirst().track, 2);
 
     state.undo();
     QCOMPARE(state.project()->tracks().size(), 2);
@@ -17231,7 +17231,7 @@ void EditorStateTest::moveClipToNewTrackIsOneUndoStep()
     QCOMPARE(state.project()->tracks().at(0).clips.at(0).id, QStringLiteral("a1"));
     QCOMPARE(state.project()->tracks().at(1).clips.size(), 0); // the old audio row, now empty
     QCOMPARE(state.project()->tracks().at(2).clips.at(0).id, QStringLiteral("v1")); // pushed down
-    QCOMPARE(state.selection().constFirst().toMap().value(QStringLiteral("track")).toInt(), 0);
+    QCOMPARE(state.selection().constFirst().track, 0);
 
     state.undo();
     QCOMPARE(state.project()->tracks().size(), 2);
@@ -17290,7 +17290,7 @@ void EditorStateTest::moveClipToNewTrackRefusedByLockedPartnerReportsIt()
     state.setTrackLocked(0, true);
     // selectClip takes the linked audio partner with it, so the selection spans both tracks.
     state.selectClip(1, 0);
-    const QVariantList selectionBefore = state.selection();
+    const QList<ClipRefView> selectionBefore = state.selection();
     QCOMPARE(selectionBefore.size(), 2);
     const QString before = state.project()->contentHash();
 
