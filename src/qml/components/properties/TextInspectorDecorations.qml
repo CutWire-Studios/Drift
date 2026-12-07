@@ -30,7 +30,7 @@ CollapsibleSection {
             hex: inspector.textStyle.boxColor
             tooltip: qsTr("Choose background colour")
             livePreview: true
-            onPreviewed: value => inspector.previewTextStyle({ "boxColor": value })
+            onPreviewed: value => inspector.previewTextStyleKey("boxColor", value)
             onEdited: value => inspector.setTextStyleKey("boxColor", value)
         }
 
@@ -184,7 +184,7 @@ CollapsibleSection {
                 hex: inspector.textStyle.wordHighlight.color
                 tooltip: qsTr("Choose highlight colour")
                 livePreview: true
-                onPreviewed: value => inspector.previewTextStyle({ "wordHighlight": { "color": value } })
+                onPreviewed: value => inspector.previewTextGroupKey("wordHighlight", "color", value)
                 onEdited: value => inspector.setTextGroupKey("wordHighlight", "color", value)
             }
         }
@@ -269,7 +269,7 @@ CollapsibleSection {
                 hex: inspector.textStyle.underlineColor
                 tooltip: qsTr("Choose underline colour")
                 livePreview: true
-                onPreviewed: value => inspector.previewTextStyle({ "underlineColor": value })
+                onPreviewed: value => inspector.previewTextStyleKey("underlineColor", value)
                 onEdited: value => inspector.setTextStyleKey("underlineColor", value)
             }
         }

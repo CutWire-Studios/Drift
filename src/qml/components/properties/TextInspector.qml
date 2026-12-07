@@ -237,31 +237,56 @@ Item {
         textPage.contentField.selectAll()
     }
 
+    function sendTextStyle(style, preview) {
+        if (preview)
+            EditorState.previewSetTextStyle(EditorState.selectedTrack, EditorState.selectedClip, style)
+        else
+            EditorState.setTextStyle(EditorState.selectedTrack, EditorState.selectedClip, style)
+    }
     function setTextStyleKey(key, value) {
-        const patch = {}
-        patch[key] = value
-        EditorState.setTextStyle(EditorState.selectedTrack, EditorState.selectedClip, patch)
+        let style = root.textStyle
+        style[key] = value
+        root.sendTextStyle(style, false)
     }
-
     // A colour picker's live value; no undo step until the picker commits through a setter.
-    function previewTextStyle(patch) {
-        EditorState.previewSetTextStyle(EditorState.selectedTrack, EditorState.selectedClip, patch)
+    function previewTextStyleKey(key, value) {
+        let style = root.textStyle
+        style[key] = value
+        root.sendTextStyle(style, true)
     }
 
-    // Nested style groups: the C++ side takes the same partial-patch shape one level down.
     function setTextGroupKey(group, key, value) {
-        const inner = {}
+        let style = root.textStyle
+        let inner = style[group]
         inner[key] = value
-        const patch = {}
-        patch[group] = inner
-        EditorState.setTextStyle(EditorState.selectedTrack, EditorState.selectedClip, patch)
+        style[group] = inner
+        root.sendTextStyle(style, false)
+    }
+    function previewTextGroupKey(group, key, value) {
+        let style = root.textStyle
+        let inner = style[group]
+        inner[key] = value
+        style[group] = inner
+        root.sendTextStyle(style, true)
     }
 
     function setTextAccentHighlightKey(key, value) {
-        const highlight = {}
+        let style = root.textStyle
+        let accent = style.accent
+        let highlight = accent.highlight
         highlight[key] = value
-        EditorState.setTextStyle(EditorState.selectedTrack, EditorState.selectedClip,
-                                 { "accent": { "highlight": highlight } })
+        accent.highlight = highlight
+        style.accent = accent
+        root.sendTextStyle(style, false)
+    }
+    function previewTextAccentHighlightKey(key, value) {
+        let style = root.textStyle
+        let accent = style.accent
+        let highlight = accent.highlight
+        highlight[key] = value
+        accent.highlight = highlight
+        style.accent = accent
+        root.sendTextStyle(style, true)
     }
 
     function setLayerExpanded(id, on) {
@@ -279,16 +304,35 @@ Item {
             root.setLayerExpanded(id, true)
     }
 
-    function setSlot(patch) {
-        EditorState.setTextAnimationSlot(EditorState.selectedTrack, EditorState.selectedClip, root.animSlot, patch)
+    function sendSlot(slot, preview) {
+        if (preview)
+            EditorState.previewSetTextAnimationSlot(EditorState.selectedTrack, EditorState.selectedClip, root.animSlot, slot)
+        else
+            EditorState.setTextAnimationSlot(EditorState.selectedTrack, EditorState.selectedClip, root.animSlot, slot)
     }
-    function previewSlot(patch) {
-        EditorState.previewSetTextAnimationSlot(EditorState.selectedTrack, EditorState.selectedClip, root.animSlot, patch)
+    function setSlotKey(key, value) {
+        let slot = root.slotData
+        slot[key] = value
+        root.sendSlot(slot, false)
     }
-    function slotParamPatch(id, value) {
-        const params = {}
-        params[id] = value
-        return { "params": params }
+    function previewSlotKey(key, value) {
+        let slot = root.slotData
+        slot[key] = value
+        root.sendSlot(slot, true)
+    }
+    function setSlotParam(id, value, preview) {
+        let slot = root.slotData
+        const params = []
+        let found = false
+        for (let i = 0; i < slot.params.length; ++i) {
+            const entry = slot.params[i]
+            found = found || entry.key === id
+            params.push({ "key": entry.key, "value": entry.key === id ? value : entry.value })
+        }
+        if (!found)
+            params.push({ "key": id, "value": value })
+        slot.params = params
+        root.sendSlot(slot, preview)
     }
     function seekToSlotStart() {
         EditorState.playheadSeconds = EditorState.textAnimationSlotStartSeconds(
@@ -299,7 +343,7 @@ Item {
             EditorState.clearTextAnimationSlot(EditorState.selectedTrack, EditorState.selectedClip, root.animSlot)
             return
         }
-        root.setSlot({ "preset": id })
+        root.setSlotKey("preset", id)
         root.seekToSlotStart()
     }
     // Plays the slot from its start and stops once the last unit has finished.

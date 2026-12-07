@@ -83,12 +83,11 @@ CollapsibleSection {
                 value: host.solid[row.key] !== undefined ? Number(host.solid[row.key]) : host.defaults[row.key]
             }
             onMoved: {
-                const patch = {}
-                patch[row.key] = row.step >= 1 ? Math.round(value) : value
+                const next = row.step >= 1 ? Math.round(value) : value
                 if (pressed)
-                    host.inspector.previewTextStyle({ "solid3d": patch })
+                    host.inspector.previewTextGroupKey("solid3d", row.key, next)
                 else
-                    host.inspector.setTextGroupKey("solid3d", row.key, patch[row.key])
+                    host.inspector.setTextGroupKey("solid3d", row.key, next)
             }
             onPressedChanged: {
                 if (pressed)
@@ -125,11 +124,7 @@ CollapsibleSection {
                 opacity: colorRow.isAuto ? 0.55 : 1
                 tooltip: colorRow.tip
                 livePreview: true
-                onPreviewed: value => {
-                    const patch = {}
-                    patch[colorRow.key] = value
-                    host.inspector.previewTextStyle({ "solid3d": patch })
-                }
+                onPreviewed: value => host.inspector.previewTextGroupKey("solid3d", colorRow.key, value)
                 onEdited: value => host.inspector.setTextGroupKey("solid3d", colorRow.key, value)
             }
             ThemedToggleButton {

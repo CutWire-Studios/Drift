@@ -77,12 +77,11 @@ Column {
                        : (Number(inspector.slotData.duration) || 0)
             }
             onMoved: {
-                const patch = {}
-                patch[inspector.animSlot === "loop" ? "period" : "duration"] = value
+                const key = inspector.animSlot === "loop" ? "period" : "duration"
                 if (pressed)
-                    inspector.previewSlot(patch)
+                    inspector.previewSlotKey(key, value)
                 else
-                    inspector.setSlot(patch)
+                    inspector.setSlotKey(key, value)
             }
             onPressedChanged: {
                 if (pressed)
@@ -111,7 +110,7 @@ Column {
                 width: parent.width
                 model: inspector.animUnitLabels
                 currentIndex: Math.max(0, inspector.animUnits.indexOf(inspector.slotData.unit || "block"))
-                onActivated: inspector.setSlot({ "unit": inspector.animUnits[currentIndex] })
+                onActivated: inspector.setSlotKey("unit", inspector.animUnits[currentIndex])
             }
         }
 
@@ -153,7 +152,7 @@ Column {
                     when: !staggerField.activeFocus
                     value: Math.round((Number(inspector.slotData.stagger) || 0) * 1000)
                 }
-                onEdited: v => inspector.setSlot({ "stagger": v / 1000 })
+                onEdited: v => inspector.setSlotKey("stagger", v / 1000)
             }
         }
     }
@@ -173,7 +172,7 @@ Column {
             model: inspector.animOrderLabels
             enabled: (inspector.slotData.unit || "block") !== "block"
             currentIndex: Math.max(0, inspector.animOrders.indexOf(inspector.slotData.order || "forward"))
-            onActivated: inspector.setSlot({ "order": inspector.animOrders[currentIndex] })
+            onActivated: inspector.setSlotKey("order", inspector.animOrders[currentIndex])
         }
     }
 
@@ -191,7 +190,7 @@ Column {
             width: parent.width
             domain: "text"
             curve: inspector.slotData.ease || "easeOut"
-            onCurveChosen: (curve, handles) => inspector.setSlot({ "ease": curve })
+            onCurveChosen: (curve, handles) => inspector.setSlotKey("ease", curve)
         }
     }
 
@@ -200,8 +199,8 @@ Column {
         visible: inspector.presetOwnParams.length > 0
         specs: inspector.presetOwnParams
         values: inspector.slotData.params || ({})
-        onChanged: (id, value) => inspector.setSlot(inspector.slotParamPatch(id, value))
-        onPreviewChanged: (id, value) => inspector.previewSlot(inspector.slotParamPatch(id, value))
+        onChanged: (id, value) => inspector.setSlotParam(id, value, false)
+        onPreviewChanged: (id, value) => inspector.setSlotParam(id, value, true)
         onDragStarted: EditorState.beginPreviewDrag(qsTr("Edit text animation"))
         onDragEnded: EditorState.commitPreviewDrag()
     }

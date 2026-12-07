@@ -20,8 +20,8 @@ Item {
                 next[key] = value
             solid = next
         }
-        function previewTextStyle(patch) {
-            solid = Object.assign({}, solid, patch.solid3d)
+        function previewTextGroupKey(group, key, value) {
+            solid = Object.assign({}, solid, { [key]: value })
         }
     }
 

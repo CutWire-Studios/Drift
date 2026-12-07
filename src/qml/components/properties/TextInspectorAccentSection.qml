@@ -60,7 +60,7 @@ CollapsibleSection {
                 hex: inspector.textStyle.accent.color
                 tooltip: qsTr("Choose accent colour")
                 livePreview: true
-                onPreviewed: value => inspector.previewTextStyle({ "accent": { "color": value } })
+                onPreviewed: value => inspector.previewTextGroupKey("accent", "color", value)
                 onEdited: value => inspector.setTextGroupKey("accent", "color", value)
             }
         }
@@ -114,7 +114,7 @@ CollapsibleSection {
                 hex: inspector.textStyle.accent.outlineColor
                 tooltip: qsTr("Choose accent outline colour")
                 livePreview: true
-                onPreviewed: value => inspector.previewTextStyle({ "accent": { "outlineColor": value } })
+                onPreviewed: value => inspector.previewTextGroupKey("accent", "outlineColor", value)
                 onEdited: value => inspector.setTextGroupKey("accent", "outlineColor", value)
             }
 
@@ -155,7 +155,7 @@ CollapsibleSection {
                 hex: inspector.textStyle.accent.highlight.color
                 tooltip: qsTr("Choose accent highlight colour")
                 livePreview: true
-                onPreviewed: value => inspector.previewTextStyle({ "accent": { "highlight": { "color": value } } })
+                onPreviewed: value => inspector.previewTextAccentHighlightKey("color", value)
                 onEdited: value => inspector.setTextAccentHighlightKey("color", value)
             }
 
