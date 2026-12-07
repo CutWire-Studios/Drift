@@ -4,6 +4,9 @@
 #include "app/editor/ProjectFileController.h"
 #include "app/editor/sessions/MaskingController.h"
 #include "app/mcp/McpController.h"
+#include "app/editor/AppControllerDetail.h"
+#include "app/editor/appcontroller/AppControllerInternal.h"
+#include "app/mcp/GadgetJson.h"
 #include "app/editor/sessions/TeleprompterController.h"
 #include "app/jobs/JobRegistry.h"
 #include "app/jobs/render/BakeController.h"
@@ -881,8 +884,8 @@ void McpTest::copyEffectsGradesSeveralClipsInOneStep()
     const auto stackOf = [&](const QString &id) {
         QStringList ids;
         const QPair<int, int> at = state.mcp()->locateClip(id);
-        for (const QVariant &e : state.clipAt(at.first, at.second).value(QStringLiteral("effects")).toList())
-            ids.append(e.toMap().value(QStringLiteral("catalogId")).toString());
+        for (const EffectView &e : state.clipAt(at.first, at.second).effects)
+            ids.append(e.catalogId);
         return ids;
     };
     const QStringList grade = stackOf(QStringLiteral("clip-0"));
@@ -3715,8 +3718,8 @@ void McpTest::setEffectEnabledTargetsOneEffect()
     const auto enabledFlags = [&]() {
         QList<bool> flags;
         const QPair<int, int> at = state.mcp()->locateClip(QStringLiteral("graded"));
-        for (const QVariant &e : state.clipAt(at.first, at.second).value(QStringLiteral("effects")).toList())
-            flags.append(e.toMap().value(QStringLiteral("enabled")).toBool());
+        for (const EffectView &e : state.clipAt(at.first, at.second).effects)
+            flags.append(e.enabled);
         return flags;
     };
     QCOMPARE(enabledFlags(), (QList<bool>{true, true, true, true}));
@@ -8948,7 +8951,7 @@ void McpTest::shapeStyleLayersAndKeyframes()
     const int track = state.selectedTrack();
     const int clip = state.selectedClip();
     const auto layers = [&] {
-        return state.clipAt(track, clip).value(QStringLiteral("shapeStyle")).toMap().value(QStringLiteral("layers")).toList();
+        return drift::appdetail::shapeStyleViewToVariant(state.clipAt(track, clip).shapeStyle).value(QStringLiteral("layers")).toList();
     };
     const auto layerNamed = [&](const QString &layerId) {
         for (const QVariant &v : layers())
@@ -8968,7 +8971,7 @@ void McpTest::shapeStyleLayersAndKeyframes()
     QCOMPARE(layerNamed(QStringLiteral("fill")).value(QStringLiteral("paint")).toMap().value(QStringLiteral("kind")).toString(),
              QStringLiteral("gradient"));
     QCOMPARE(layerNamed(QStringLiteral("stroke")).value(QStringLiteral("dash")).toString(), QStringLiteral("dashdot"));
-    QCOMPARE(state.clipAt(track, clip).value(QStringLiteral("shapeStyle")).toMap().value(QStringLiteral("points")).toInt(), 8);
+    QCOMPARE(state.clipAt(track, clip).shapeStyle.points, 8);
 
     // A layer patch.
     r = dispatcher.applyOne(QStringLiteral("set_shape_style"),
@@ -9084,10 +9087,10 @@ void McpTest::addLottieReportsDocument()
     // The clip is on a graphic track, runs the animation's own length, and carries the override.
     const QPair<int, int> loc = state.mcp()->locateClip(id);
     QVERIFY(loc.first >= 0);
-    const QVariantMap clip = state.clipAt(loc.first, loc.second);
-    QCOMPARE(clip.value(QStringLiteral("kind")).toString(), QStringLiteral("vector"));
-    QCOMPARE(clip.value(QStringLiteral("duration")).toDouble(), 2.0);
-    const QVariantMap vector = clip.value(QStringLiteral("vector")).toMap();
+    const ClipView clip = state.clipAt(loc.first, loc.second);
+    QCOMPARE(clip.kind, QStringLiteral("vector"));
+    QCOMPARE(clip.duration, 2.0);
+    const QVariantMap vector = drift::appdetail::vectorSourceViewToVariant(clip.vector);
     QCOMPARE(vector.value(QStringLiteral("loop")).toString(), QStringLiteral("loop"));
     QVERIFY(vector.value(QStringLiteral("inline")).toBool());
     QCOMPARE(vector.value(QStringLiteral("slots")).toMap().value(QStringLiteral("accent")).toString(), QStringLiteral("#ff0000ff"));
@@ -9106,7 +9109,7 @@ void McpTest::addLottieReportsDocument()
     const QJsonObject opts = dispatcher.applyOne(QStringLiteral("set_lottie_options"),
                                                  {{QStringLiteral("clip"), id}, {QStringLiteral("fit"), QStringLiteral("cover")}, {QStringLiteral("offset"), 0.5}});
     QVERIFY2(opts.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(opts).toJson(QJsonDocument::Compact)));
-    const QVariantMap after = state.clipAt(loc.first, loc.second).value(QStringLiteral("vector")).toMap();
+    const QVariantMap after = drift::appdetail::vectorSourceViewToVariant(state.clipAt(loc.first, loc.second).vector);
     QCOMPARE(after.value(QStringLiteral("fit")).toString(), QStringLiteral("cover"));
     QCOMPARE(after.value(QStringLiteral("offset")).toDouble(), 0.5);
     const QJsonObject inspected = dispatcher.applyOne(QStringLiteral("inspect_lottie"), {{QStringLiteral("clip"), id}});
@@ -9147,7 +9150,7 @@ void McpTest::setLottieSlotValidatesTypes()
                              {QStringLiteral("value"), QJsonArray{0.0, 1.0, 0.0}}});
     QVERIFY2(r.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(r).toJson(QJsonDocument::Compact)));
     const QPair<int, int> loc = state.mcp()->locateClip(id);
-    QCOMPARE(state.clipAt(loc.first, loc.second).value(QStringLiteral("vector")).toMap()
+    QCOMPARE(drift::appdetail::vectorSourceViewToVariant(state.clipAt(loc.first, loc.second).vector)
                  .value(QStringLiteral("slots")).toMap().value(QStringLiteral("accent")).toString(),
              QStringLiteral("#ff00ff00"));
 
@@ -9155,7 +9158,7 @@ void McpTest::setLottieSlotValidatesTypes()
                             {{QStringLiteral("clip"), id}, {QStringLiteral("name"), QStringLiteral("accent")}, {QStringLiteral("value"), QJsonValue::Null}});
     QVERIFY(r.value(QStringLiteral("ok")).toBool());
     QVERIFY(r.value(QStringLiteral("cleared")).toBool());
-    QVERIFY(state.clipAt(loc.first, loc.second).value(QStringLiteral("vector")).toMap()
+    QVERIFY(drift::appdetail::vectorSourceViewToVariant(state.clipAt(loc.first, loc.second).vector)
                 .value(QStringLiteral("slots")).toMap().isEmpty());
 }
 
@@ -9244,7 +9247,7 @@ void McpTest::svgOverridesThroughMcp()
     QCOMPARE(elements.at(0).toObject().value(QStringLiteral("fill")).toString(), QStringLiteral("#00ff00"));
     QCOMPARE(added.value(QStringLiteral("slotErrors")).toArray().size(), 1);
     const QPair<int, int> loc = state.mcp()->locateClip(id);
-    const QVariantMap overrides = state.clipAt(loc.first, loc.second).value(QStringLiteral("vector")).toMap()
+    const QVariantMap overrides = drift::appdetail::vectorSourceViewToVariant(state.clipAt(loc.first, loc.second).vector)
                                       .value(QStringLiteral("slots")).toMap();
     QCOMPARE(overrides.size(), 1);
     QCOMPARE(overrides.value(QStringLiteral("svg.box.fill")).toString(), QStringLiteral("#ffff0000"));
@@ -9330,11 +9333,11 @@ void McpTest::importSvgBecomesVectorAsset()
                                                     {QStringLiteral("at"), 0.0}});
     QVERIFY2(placed.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(placed).toJson(QJsonDocument::Compact)));
     const QPair<int, int> loc = state.mcp()->locateClip(placed.value(QStringLiteral("id")).toString());
-    const QVariantMap clip = state.clipAt(loc.first, loc.second);
-    QCOMPARE(clip.value(QStringLiteral("kind")).toString(), QStringLiteral("vector"));
-    QCOMPARE(clip.value(QStringLiteral("vector")).toMap().value(QStringLiteral("kind")).toString(), QStringLiteral("svg"));
-    QCOMPARE(clip.value(QStringLiteral("vector")).toMap().value(QStringLiteral("width")).toInt(), 120);
-    QCOMPARE(clip.value(QStringLiteral("duration")).toDouble(), drift::usToSeconds(drift::imageClipDurationUs()));
+    const ClipView clip = state.clipAt(loc.first, loc.second);
+    QCOMPARE(clip.kind, QStringLiteral("vector"));
+    QCOMPARE(clip.vector.kind, QStringLiteral("svg"));
+    QCOMPARE(clip.vector.width, 120);
+    QCOMPARE(clip.duration, drift::usToSeconds(drift::imageClipDurationUs()));
 }
 
 void McpTest::model3dToolboxIsCatalogued()
@@ -9372,15 +9375,15 @@ void McpTest::importGlbBecomesModel3dAsset()
                                                     {QStringLiteral("at"), 0.0}});
     QVERIFY2(placed.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(placed).toJson(QJsonDocument::Compact)));
     const QPair<int, int> loc = state.mcp()->locateClip(placed.value(QStringLiteral("id")).toString());
-    const QVariantMap clip = state.clipAt(loc.first, loc.second);
-    QCOMPARE(clip.value(QStringLiteral("kind")).toString(), QStringLiteral("model3d"));
-    const QVariantMap model = clip.value(QStringLiteral("model3d")).toMap();
+    const ClipView clip = state.clipAt(loc.first, loc.second);
+    QCOMPARE(clip.kind, QStringLiteral("model3d"));
+    const QVariantMap model = drift::appdetail::model3dSourceViewToVariant(clip.model3d);
     QCOMPARE(model.value(QStringLiteral("path")).toString(), path);
     QVERIFY(!model.contains(QStringLiteral("scale")));
-    QVERIFY(clip.value(QStringLiteral("layer3d")).toBool());
+    QVERIFY(clip.layer3d);
     QCOMPARE(model.value(QStringLiteral("loop")).toString(), QStringLiteral("loop"));
     QVERIFY(model.value(QStringLiteral("animations")).toList().isEmpty());
-    QCOMPARE(clip.value(QStringLiteral("duration")).toDouble(), drift::usToSeconds(drift::imageClipDurationUs()));
+    QCOMPARE(clip.duration, drift::usToSeconds(drift::imageClipDurationUs()));
     // The overlay box is the model's bounding-box front face, centred on the canvas.
     bool found = false;
     for (const drift::PreviewBox &m : state.preview()->clipsAtPlayhead()) {
@@ -9436,7 +9439,7 @@ void McpTest::pdfClipOptionsAndKeyframes()
     QVERIFY2(placed.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(placed).toJson(QJsonDocument::Compact)));
     const QString id = placed.value(QStringLiteral("id")).toString();
     const QPair<int, int> loc = state.mcp()->locateClip(id);
-    QCOMPARE(state.clipAt(loc.first, loc.second).value(QStringLiteral("kind")).toString(), QStringLiteral("pdf"));
+    QCOMPARE(state.clipAt(loc.first, loc.second).kind, QStringLiteral("pdf"));
 
     for (const char *op : {"inspect_pdf", "set_pdf_options"}) {
         QVERIFY2(drift::mcp::isKnownOp(QLatin1String(op)), op);
@@ -9450,7 +9453,7 @@ void McpTest::pdfClipOptionsAndKeyframes()
                                          {QStringLiteral("layout"), QStringLiteral("grid")},
                                          {QStringLiteral("gridColumns"), 3}, {QStringLiteral("gap"), 20.0}});
     QVERIFY2(r.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(r).toJson(QJsonDocument::Compact)));
-    QVariantMap pdf = state.clipAt(loc.first, loc.second).value(QStringLiteral("pdf")).toMap();
+    QVariantMap pdf = drift::appdetail::pdfSourceViewToVariant(state.clipAt(loc.first, loc.second).pdf);
     QCOMPARE(pdf.value(QStringLiteral("layout")).toString(), QStringLiteral("grid"));
     QCOMPARE(pdf.value(QStringLiteral("gridColumns")).toInt(), 3);
     QCOMPARE(pdf.value(QStringLiteral("gap")).toDouble(), 20.0);
@@ -9522,16 +9525,16 @@ void McpTest::model3dKeyframesAndOptions()
     const int clip = loc.second;
     // A model is a 3D layer: the old rotY shorthand lands on the clip's own rotation, turned the
     // other way because the world's z points away from the viewer.
-    QVariantMap model = state.clipAt(track, clip).value(QStringLiteral("model3d")).toMap();
+    QVariantMap model = drift::appdetail::model3dSourceViewToVariant(state.clipAt(track, clip).model3d);
     QCOMPARE(state.propertyValueAt(track, clip, QStringLiteral("rotationY"), 0.0, 0.0), -30.0);
-    QVERIFY(state.clipAt(track, clip).value(QStringLiteral("layer3d")).toBool());
+    QVERIFY(state.clipAt(track, clip).layer3d);
     QCOMPARE(model.value(QStringLiteral("loop")).toString(), QStringLiteral("hold"));
-    QCOMPARE(state.clipAt(track, clip).value(QStringLiteral("duration")).toDouble(), 4.0);
+    QCOMPARE(state.clipAt(track, clip).duration, 4.0);
     const auto boxSpan = [&]() {
-        const QVariantMap data = state.clipAt(track, clip);
-        return std::max(data.value(QStringLiteral("frameW")).toDouble()
+        const ClipView data = state.clipAt(track, clip);
+        return std::max(data.frameW
                             * state.propertyValueAt(track, clip, QStringLiteral("scaleX"), 0.0, 1.0),
-                        data.value(QStringLiteral("frameH")).toDouble()
+                        data.frameH
                             * state.propertyValueAt(track, clip, QStringLiteral("scaleY"), 0.0, 1.0));
     };
     // Its largest extent starts at half the canvas height.
@@ -9575,7 +9578,7 @@ void McpTest::model3dKeyframesAndOptions()
     QVERIFY2(r.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(r).toJson(QJsonDocument::Compact)));
     QCOMPARE(boxSpan(), state.projectFile()->projectHeight() * 0.8);
     QCOMPARE(state.propertyValueAt(track, clip, QStringLiteral("positionX"), 0.0, 0.0), centreX);
-    model = state.clipAt(track, clip).value(QStringLiteral("model3d")).toMap();
+    model = drift::appdetail::model3dSourceViewToVariant(state.clipAt(track, clip).model3d);
     QCOMPARE(model.value(QStringLiteral("animation")).toInt(), 0);
     // modelScale / modelScaleZ are plain options too, default 1, and clamp.
     QCOMPARE(model.value(QStringLiteral("modelScale")).toDouble(), 1.0);
@@ -9584,7 +9587,7 @@ void McpTest::model3dKeyframesAndOptions()
                             {{QStringLiteral("clip"), id}, {QStringLiteral("modelScale"), 2.0},
                              {QStringLiteral("modelScaleZ"), 0.5}});
     QVERIFY2(r.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(r).toJson(QJsonDocument::Compact)));
-    model = state.clipAt(track, clip).value(QStringLiteral("model3d")).toMap();
+    model = drift::appdetail::model3dSourceViewToVariant(state.clipAt(track, clip).model3d);
     QCOMPARE(model.value(QStringLiteral("modelScale")).toDouble(), 2.0);
     QCOMPARE(model.value(QStringLiteral("modelScaleZ")).toDouble(), 0.5);
     state.undo();
@@ -9598,9 +9601,9 @@ void McpTest::model3dKeyframesAndOptions()
     QCOMPARE(boxSpan(), state.projectFile()->projectHeight() * 0.5);
 
     // The canvas grips size and spin a model like any clip.
-    const QVariantMap frame = state.clipAt(track, clip);
-    const double frameW = frame.value(QStringLiteral("frameW")).toDouble();
-    const double frameH = frame.value(QStringLiteral("frameH")).toDouble();
+    const ClipView frame = state.clipAt(track, clip);
+    const double frameW = frame.frameW;
+    const double frameH = frame.frameH;
     state.previewSetClipPlacement(track, clip, 160.0, 120.0, 300.0 / frameW, 200.0 / frameH);
     state.previewSetClipRotation(track, clip, 45.0);
     state.commitPreviewDrag();
@@ -9755,12 +9758,12 @@ void McpTest::lottieBatchUndoesAsOneStep()
          }},
     });
     QVERIFY2(batch.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(batch).toJson(QJsonDocument::Compact)));
-    QVariantMap vector = state.clipAt(loc.first, loc.second).value(QStringLiteral("vector")).toMap();
+    QVariantMap vector = drift::appdetail::vectorSourceViewToVariant(state.clipAt(loc.first, loc.second).vector);
     QCOMPARE(vector.value(QStringLiteral("loop")).toString(), QStringLiteral("pingpong"));
     QCOMPARE(vector.value(QStringLiteral("slots")).toMap().size(), 1);
 
     state.undo();
-    vector = state.clipAt(loc.first, loc.second).value(QStringLiteral("vector")).toMap();
+    vector = drift::appdetail::vectorSourceViewToVariant(state.clipAt(loc.first, loc.second).vector);
     QCOMPARE(vector.value(QStringLiteral("loop")).toString(), QStringLiteral("hold"));
     QVERIFY(vector.value(QStringLiteral("slots")).toMap().isEmpty());
 }
@@ -9828,7 +9831,7 @@ void McpTest::setTextStyleAcceptsAnimation()
              {QStringLiteral("accent"), QJsonObject{{QStringLiteral("rule"), QStringLiteral("everyNth")}, {QStringLiteral("n"), 3}}}}}});
     QVERIFY2(r.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(r).toJson(QJsonDocument::Compact)));
     QVERIFY2(!r.contains(QStringLiteral("ignored")), qPrintable(QJsonDocument(r).toJson(QJsonDocument::Compact)));
-    const QVariantMap style = state.clipAt(track, clip).value(QStringLiteral("textStyle")).toMap();
+    const QVariantMap style = drift::appcontroller_detail::textStyleViewToVariant(state.clipAt(track, clip).textStyle);
     QCOMPARE(style.value(QStringLiteral("animIn")).toMap().value(QStringLiteral("kind")).toString(), QStringLiteral("slideUp"));
     QCOMPARE(style.value(QStringLiteral("animIn")).toMap().value(QStringLiteral("unit")).toString(), QStringLiteral("word"));
     QCOMPARE(style.value(QStringLiteral("outlineWidth")).toDouble(), 3.0);
@@ -9900,7 +9903,7 @@ void McpTest::textKeyframesThroughSetKeyframe()
     QCOMPARE(state.propertyValueAt(track, clip, QStringLiteral("text.pixelSize"), 1.0, 0.0), 60.0);
     QVERIFY(state.clipAnimatedProperties(track, clip).contains(QStringLiteral("text.pixelSize")));
 
-    const QVariantMap style = state.clipAt(track, clip).value(QStringLiteral("textStyle")).toMap();
+    const QVariantMap style = drift::appcontroller_detail::textStyleViewToVariant(state.clipAt(track, clip).textStyle);
     QCOMPARE(style.value(QStringLiteral("keyframes")).toMap().value(QStringLiteral("pixelSize")).toMap()
                  .value(QStringLiteral("points")).toList().size(), 2);
     // The static scalar mirrors the last key written, so a detail row still reads sensibly.
@@ -9913,7 +9916,7 @@ void McpTest::textKeyframesThroughSetKeyframe()
     QVERIFY(!nope.value(QStringLiteral("ok")).toBool());
     QCOMPARE(nope.value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
     QVERIFY(!state.clipAnimatedProperties(track, clip).contains(QStringLiteral("text.nope")));
-    QCOMPARE(state.clipAt(track, clip).value(QStringLiteral("textStyle")).toMap()
+    QCOMPARE(drift::appcontroller_detail::textStyleViewToVariant(state.clipAt(track, clip).textStyle)
                  .value(QStringLiteral("keyframes")).toMap().size(), 1);
 
     // Colour fan-out.
@@ -9958,11 +9961,11 @@ void McpTest::importMediaTakesLottieBundles()
                                                    {{QStringLiteral("asset"), asset.value(QStringLiteral("id")).toString()}, {QStringLiteral("at"), 0.0}});
     QVERIFY2(placed.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(placed).toJson(QJsonDocument::Compact)));
     const QPair<int, int> loc = state.mcp()->locateClip(placed.value(QStringLiteral("id")).toString());
-    const QVariantMap clip = state.clipAt(loc.first, loc.second);
-    QCOMPARE(clip.value(QStringLiteral("kind")).toString(), QStringLiteral("vector"));
-    QCOMPARE(clip.value(QStringLiteral("duration")).toDouble(), 2.0);
-    QVERIFY(!clip.value(QStringLiteral("vector")).toMap().value(QStringLiteral("inline")).toBool());
-    QCOMPARE(clip.value(QStringLiteral("vector")).toMap().value(QStringLiteral("width")).toInt(), 200);
+    const ClipView clip = state.clipAt(loc.first, loc.second);
+    QCOMPARE(clip.kind, QStringLiteral("vector"));
+    QCOMPARE(clip.duration, 2.0);
+    QVERIFY(!clip.vector.isInline);
+    QCOMPARE(clip.vector.width, 200);
 }
 
 void McpTest::historyEntriesHaveHashes()
@@ -11349,8 +11352,8 @@ void McpTest::clipCropRoundTrip()
     QJsonObject halfHeight = clipRef;
     halfHeight.insert(QStringLiteral("h"), 0.5);
     QVERIFY(dispatcher.applyOne(QStringLiteral("set_clip_crop"), halfHeight).value(QStringLiteral("ok")).toBool());
-    QCOMPARE(state.clipAt(0, 0).value(QStringLiteral("frameW")).toDouble(), 1215.0);
-    QCOMPARE(state.clipAt(0, 0).value(QStringLiteral("frameH")).toDouble(), 1080.0);
+    QCOMPARE(state.clipAt(0, 0).frameW, 1215.0);
+    QCOMPARE(state.clipAt(0, 0).frameH, 1080.0);
     QVERIFY(drift::mcp::isReadOnlyOp(QStringLiteral("get_clip_crop")));
     QVERIFY(!drift::mcp::isReadOnlyOp(QStringLiteral("set_clip_crop")));
 
@@ -11420,8 +11423,7 @@ void McpTest::setTransformWrites3dPose()
     QCOMPARE(anchored.value(QStringLiteral("anchorZ")).toDouble(), -5.0);
     QCOMPARE(state.propertyValueAt(loc.first, loc.second, QStringLiteral("anchorX"), 0.0, 0.0), 12.0);
     state.undo();
-    QVERIFY(state.clipAt(loc.first, loc.second).value(QStringLiteral("keyframes")).toMap()
-                .value(QStringLiteral("anchorX")).toMap().value(QStringLiteral("points")).toList().isEmpty());
+    QVERIFY(state.clipAt(loc.first, loc.second).keyframes.anchorX.points.isEmpty());
     state.redo();
 
     const QJsonObject pushed = dispatcher.applyOne(
@@ -11439,10 +11441,10 @@ void McpTest::setTransformWrites3dPose()
 
     // The inspector switch: on with nothing set yet, off clears what was set since.
     state.setClipLayer3d(loc.first, loc.second, true);
-    QVERIFY(state.clipAt(loc.first, loc.second).value(QStringLiteral("layer3d")).toBool());
+    QVERIFY(state.clipAt(loc.first, loc.second).layer3d);
     state.setClipKeyframe(loc.first, loc.second, QStringLiteral("rotationX"), 0.0, 20.0);
     state.setClipLayer3d(loc.first, loc.second, false);
-    QVERIFY(!state.clipAt(loc.first, loc.second).value(QStringLiteral("layer3d")).toBool());
+    QVERIFY(!state.clipAt(loc.first, loc.second).layer3d);
     QCOMPARE(state.propertyValueAt(loc.first, loc.second, QStringLiteral("rotationX"), 0.0, 0.0), 0.0);
     state.undo();
     QCOMPARE(state.propertyValueAt(loc.first, loc.second, QStringLiteral("rotationX"), 0.0, 0.0), 20.0);
@@ -13528,7 +13530,7 @@ void McpTest::setMaskRoundTripsFreeformPoints()
     r = dispatcher.applyOne(QStringLiteral("set_mask"), {{QStringLiteral("clip"), id}, {QStringLiteral("mask"), mask}});
     QVERIFY2(r.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(r).toJson(QJsonDocument::Compact)));
     QVERIFY2(!r.contains(QStringLiteral("ignored")), qPrintable(QJsonDocument(r).toJson(QJsonDocument::Compact)));
-    const QVariantMap after = state.clipAt(state.selectedTrack(), state.selectedClip()).value(QStringLiteral("mask")).toMap();
+    const QVariantMap after = drift::mcp::gadgetToVariant(state.clipAt(state.selectedTrack(), state.selectedClip()).mask).toMap();
     QVERIFY(after.value(QStringLiteral("invert")).toBool());
     QCOMPARE(after.value(QStringLiteral("points")).toList().size(), 3);
     QCOMPARE(after.value(QStringLiteral("shape")).toString(), QStringLiteral("freeform"));
@@ -13934,7 +13936,7 @@ void McpTest::shapeOpsRejectUnknownKindAndWrongClip()
     QCOMPARE(r.value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
     r = dispatcher.applyOne(QStringLiteral("set_shape_style"), {{QStringLiteral("clip"), shapeId}, {QStringLiteral("style"), QJsonObject{{QStringLiteral("kind"), QStringLiteral("star")}, {QStringLiteral("points"), 7}}}});
     QVERIFY2(r.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(r).toJson(QJsonDocument::Compact)));
-    const QVariantMap style = state.clipAt(state.selectedTrack(), state.selectedClip()).value(QStringLiteral("shapeStyle")).toMap();
+    const QVariantMap style = drift::appdetail::shapeStyleViewToVariant(state.clipAt(state.selectedTrack(), state.selectedClip()).shapeStyle);
     QCOMPARE(style.value(QStringLiteral("kind")).toString(), QStringLiteral("star"));
     QCOMPARE(style.value(QStringLiteral("points")).toInt(), 7);
 
@@ -13977,7 +13979,7 @@ void McpTest::applyTextLookSameLookMergesParams()
                                                                      {QStringLiteral("params"), QJsonObject{{a, aMax}}}}).value(QStringLiteral("ok")).toBool());
     QVERIFY(dispatcher.applyOne(QStringLiteral("apply_text_look"), {{QStringLiteral("clip"), id}, {QStringLiteral("look"), QStringLiteral("shadow")},
                                                                      {QStringLiteral("params"), QJsonObject{{b, bMax}}}}).value(QStringLiteral("ok")).toBool());
-    const QVariantMap lookParams = state.clipAt(state.selectedTrack(), state.selectedClip()).value(QStringLiteral("textStyle")).toMap()
+    const QVariantMap lookParams = drift::appcontroller_detail::textStyleViewToVariant(state.clipAt(state.selectedTrack(), state.selectedClip()).textStyle)
                                        .value(QStringLiteral("lookParams")).toMap();
     QVERIFY2(lookParams.contains(a) && lookParams.contains(b), qPrintable(QJsonDocument(QJsonObject::fromVariantMap(lookParams)).toJson(QJsonDocument::Compact)));
 }
@@ -14020,12 +14022,12 @@ void McpTest::duplicateLayerAndUserPresetLifecycle()
     drift::mcp::McpDispatcher dispatcher(&state);
     const QString id = dispatcher.applyOne(QStringLiteral("add_text"), {{QStringLiteral("text"), QStringLiteral("t")}, {QStringLiteral("at"), 0.0}})
                            .value(QStringLiteral("id")).toString();
-    const int before = state.clipAt(state.selectedTrack(), state.selectedClip()).value(QStringLiteral("textStyle")).toMap()
+    const int before = drift::appcontroller_detail::textStyleViewToVariant(state.clipAt(state.selectedTrack(), state.selectedClip()).textStyle)
                            .value(QStringLiteral("layers")).toList().size();
     const QJsonObject dup = dispatcher.applyOne(QStringLiteral("duplicate_text_layer"), {{QStringLiteral("clip"), id}, {QStringLiteral("id"), QStringLiteral("fill")}});
     QVERIFY2(dup.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(dup).toJson(QJsonDocument::Compact)));
     QVERIFY(!dup.value(QStringLiteral("layerId")).toString().isEmpty());
-    QCOMPARE(state.clipAt(state.selectedTrack(), state.selectedClip()).value(QStringLiteral("textStyle")).toMap()
+    QCOMPARE(drift::appcontroller_detail::textStyleViewToVariant(state.clipAt(state.selectedTrack(), state.selectedClip()).textStyle)
                  .value(QStringLiteral("layers")).toList().size(), before + 1);
     QCOMPARE(dispatcher.applyOne(QStringLiteral("duplicate_text_layer"), {{QStringLiteral("clip"), id}, {QStringLiteral("id"), QStringLiteral("nope")}})
                  .value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));

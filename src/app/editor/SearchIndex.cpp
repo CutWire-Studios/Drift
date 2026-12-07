@@ -9,6 +9,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMetaProperty>
 #include <QRegularExpression>
 #include <QSet>
 
@@ -76,6 +77,16 @@ QVariant prop(QObject *obj, const char *name)
 int intProp(QObject *obj, const char *name)
 {
     return obj ? obj->property(name).toInt() : -1;
+}
+
+// A field of the selected clip, read without naming its gadget type: this file is also built into
+// a test that has none of the app's clip views.
+QVariant selectedClipField(QObject *editor, const char *field)
+{
+    const QVariant clip = prop(editor, "selectedClipData");
+    const QMetaObject *meta = clip.metaType().metaObject();
+    const int index = meta ? meta->indexOfProperty(field) : -1;
+    return index < 0 ? QVariant() : meta->property(index).readOnGadget(clip.constData());
 }
 
 QVariantList listOf(QObject *obj, const char *name)
@@ -537,7 +548,7 @@ void SearchIndex::addEditorCatalogs()
     const int track = intProp(m_editor, "selectedTrack");
     const int clip = intProp(m_editor, "selectedClip");
     const bool hasClip = clip >= 0;
-    const QString clipKind = hasClip ? prop(m_editor, "selectedClipData").toMap().value(QLatin1String("kind")).toString()
+    const QString clipKind = hasClip ? selectedClipField(m_editor, "kind").toString()
                                      : QString();
     const QString applyHint = tr("Apply to selected clip");
     const QString selectClip = tr("Select a clip first");
@@ -680,7 +691,7 @@ QString SearchIndex::panelLabel(const QString &type) const
 void SearchIndex::addStatic()
 {
     const int clip = intProp(m_editor, "selectedClip");
-    const QStringList caps = prop(m_editor, "selectedClipData").toMap().value(QLatin1String("caps")).toStringList();
+    const QStringList caps = selectedClipField(m_editor, "caps").toStringList();
 
     QHash<QString, QString> pageTitles;
     for (const QJsonValue &v : m_static.value(QLatin1String("settingsPages")).toArray()) {

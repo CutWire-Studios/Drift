@@ -730,10 +730,10 @@ namespace {
 
 // The transform clips over `clip` on `trackIndex`, innermost layer first: on each covering layer,
 // the clip live at the playhead, else the first one overlapping `clip`.
-QVariantList transformParentsForClip(const drift::Project &project, int trackIndex,
-                                     const drift::Clip &clip, drift::TimeUs playheadUs)
+QList<TransformParentRef> transformParentsForClip(const drift::Project &project, int trackIndex,
+                                                  const drift::Clip &clip, drift::TimeUs playheadUs)
 {
-    QVariantList out;
+    QList<TransformParentRef> out;
     const QList<int> layers = drift::transformLayersCovering(project.tracks(), trackIndex);
     for (auto it = layers.crbegin(); it != layers.crend(); ++it) {
         const drift::Track &layer = project.tracks().at(*it);
@@ -752,17 +752,14 @@ QVariantList transformParentsForClip(const drift::Project &project, int trackInd
         }
         if (best < 0)
             continue;
-        out.append(QVariantMap{{QStringLiteral("track"), *it},
-                               {QStringLiteral("clip"), best},
-                               {QStringLiteral("name"), layer.clips.at(best).name},
-                               {QStringLiteral("atPlayhead"), atPlayhead}});
+        out.append({*it, best, layer.clips.at(best).name, atPlayhead});
     }
     return out;
 }
 
 } // namespace
 
-QVariantMap AppController::clipAt(int trackIndex, int clipIndex) const
+ClipView AppController::clipAt(int trackIndex, int clipIndex) const
 {
     const QList<drift::Track> &tracks = m_project.tracks();
     if (trackIndex < 0 || trackIndex >= tracks.size())
@@ -776,36 +773,35 @@ QVariantMap AppController::clipAt(int trackIndex, int clipIndex) const
     const drift::ClipRef source = sourceClipRef(trackIndex, clipIndex);
     const bool redirected = source.trackIndex >= 0
                             && (source.trackIndex != trackIndex || source.clipIndex != clipIndex);
-    QVariantMap map =
-        clipToMap(tracks[trackIndex].clips.at(clipIndex),
-                  effectHostClip(trackIndex, clipIndex, drift::AdjustmentKind::VideoEffects),
-                  effectHostClip(trackIndex, clipIndex, drift::AdjustmentKind::AudioEffects),
-                  effectHostClip(trackIndex, clipIndex, drift::AdjustmentKind::Mask),
-                  redirected ? &tracks.at(source.trackIndex).clips.at(source.clipIndex) : nullptr);
-    map.insert(QStringLiteral("transformParents"),
-               transformParentsForClip(m_project, trackIndex, tracks.at(trackIndex).clips.at(clipIndex),
-                                       m_playheadUs));
-    return map;
+    ClipView view =
+        clipToView(tracks[trackIndex].clips.at(clipIndex),
+                   effectHostClip(trackIndex, clipIndex, drift::AdjustmentKind::VideoEffects),
+                   effectHostClip(trackIndex, clipIndex, drift::AdjustmentKind::AudioEffects),
+                   effectHostClip(trackIndex, clipIndex, drift::AdjustmentKind::Mask),
+                   redirected ? &tracks.at(source.trackIndex).clips.at(source.clipIndex) : nullptr);
+    view.transformParents = transformParentsForClip(m_project, trackIndex, tracks.at(trackIndex).clips.at(clipIndex),
+                                                    m_playheadUs);
+    return view;
 }
 
-QVariantMap AppController::activeVideoClipAtPlayhead() const
+ClipView AppController::activeVideoClipAtPlayhead() const
 {
-    QVariantMap result;
+    ClipView result;
     for (const drift::Track &track : m_project.tracks()) {
         if (track.type != drift::TrackType::Video || track.hidden)
             continue;
 
         for (const drift::Clip &clip : track.clips) {
             if (clip.containsTime(m_playheadUs))
-                result = clipToMap(clip);
+                result = clipToView(clip);
         }
     }
     return result;
 }
 
-QVariantMap AppController::activeAudioClipAtPlayhead() const
+ClipView AppController::activeAudioClipAtPlayhead() const
 {
-    QVariantMap result;
+    ClipView result;
     const bool anySolo = drift::anyTrackSoloed(m_project.tracks());
     for (const drift::Track &track : m_project.tracks()) {
         const bool isVideo = track.type == drift::TrackType::Video;
@@ -817,26 +813,22 @@ QVariantMap AppController::activeAudioClipAtPlayhead() const
                 continue;
             if (isVideo && (clip.type != drift::ClipType::Video || clip.suppressEmbeddedAudio))
                 continue;
-            result = clipToMap(clip);
+            result = clipToView(clip);
         }
     }
     return result;
 }
 
-double AppController::sourceTimeForClip(const QVariantMap &clip) const
+double AppController::sourceTimeForClip(const ClipView &clip) const
 {
-    if (clip.isEmpty())
+    if (clip.kind.isEmpty())
         return 0.0;
 
-    const double start = clip.value(QStringLiteral("start")).toDouble();
-    const double inPoint = clip.value(QStringLiteral("inPoint")).toDouble();
-    const double outPoint = clip.value(QStringLiteral("outPoint")).toDouble();
-    const double speed = clip.value(QStringLiteral("speed"), 1.0).toDouble();
-    const double effectiveSpeed = speed <= 0.0 ? 1.0 : speed;
-    const double offset = (playheadSeconds() - start) * effectiveSpeed;
-    if (clip.value(QStringLiteral("reverse")).toBool())
-        return outPoint - offset;
-    return inPoint + offset;
+    const double effectiveSpeed = clip.speed <= 0.0 ? 1.0 : clip.speed;
+    const double offset = (playheadSeconds() - clip.start) * effectiveSpeed;
+    if (clip.reverse)
+        return clip.outPoint - offset;
+    return clip.inPoint + offset;
 }
 
 double AppController::sourceTimeAtPlayheadForClip(int trackIndex, int clipIndex) const

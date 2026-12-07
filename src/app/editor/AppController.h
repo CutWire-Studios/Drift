@@ -515,7 +515,7 @@ class AppController : public QObject
     // once per delegate — which made a marquee over N clips cost O(N^2) per mouse move.
     Q_PROPERTY(int selectionRevision READ selectionRevision NOTIFY selectionChanged FINAL)
     Q_PROPERTY(int selectionCount READ selectionCount NOTIFY selectionChanged FINAL)
-    Q_PROPERTY(QVariantMap selectedClipData READ selectedClipData NOTIFY selectedClipDataChanged FINAL)
+    Q_PROPERTY(ClipView selectedClipData READ selectedClipData NOTIFY selectedClipDataChanged FINAL)
     Q_PROPERTY(double selectedClipRotationAtPlayhead READ selectedClipRotationAtPlayhead NOTIFY selectedClipRotationAtPlayheadChanged FINAL)
     Q_PROPERTY(QList<EffectView> selectedClipEffects READ selectedClipEffects NOTIFY selectedClipDataChanged FINAL)
     Q_PROPERTY(QList<EffectView> selectedClipAudioEffects READ selectedClipAudioEffects NOTIFY selectedClipDataChanged FINAL)
@@ -730,7 +730,7 @@ public:
     QStringList waveformChannelNames(const QString &path, int audioStreamIndex) const;
     QString filmstripTilePath(const QString &path, int level, qint64 index,
                               int rotationCorrection) const;
-    QVariantMap selectedClipData() const;
+    ClipView selectedClipData() const;
     double selectedClipRotationAtPlayhead() const;
     QList<EffectView> selectedClipEffects() const;
     QList<EffectView> selectedClipAudioEffects() const;
@@ -1105,11 +1105,11 @@ public:
     Q_INVOKABLE void setSelection(const QList<ClipRefView> &pairs);
     Q_INVOKABLE void selectAllClips();
     Q_INVOKABLE void clearSelection();
-    Q_INVOKABLE QVariantMap clipAt(int trackIndex, int clipIndex) const;
-    Q_INVOKABLE QVariantMap activeVideoClipAtPlayhead() const;
-    Q_INVOKABLE QVariantMap activeAudioClipAtPlayhead() const;
+    Q_INVOKABLE ClipView clipAt(int trackIndex, int clipIndex) const;
+    Q_INVOKABLE ClipView activeVideoClipAtPlayhead() const;
+    Q_INVOKABLE ClipView activeAudioClipAtPlayhead() const;
     Q_INVOKABLE double sourceTimeAtPlayhead() const;
-    Q_INVOKABLE double sourceTimeForClip(const QVariantMap &clip) const;
+    Q_INVOKABLE double sourceTimeForClip(const ClipView &clip) const;
     // Source seconds under the playhead for a placed clip, held at the nearest edge frame when the
     // playhead is outside it. Honours trim, speed, reverse and speed curves.
     Q_INVOKABLE double sourceTimeAtPlayheadForClip(int trackIndex, int clipIndex) const;
@@ -2660,10 +2660,10 @@ protected:
     // effects inspector now only ever sees the adjustment, so a linked adjustment reports the
     // clip it is pinned to. Null means "this clip's own", which is right for a media clip and for
     // an unlinked adjustment (which has no source to scan).
-    QVariantMap clipToMap(const drift::Clip &clip, const drift::Clip *videoEffectHost = nullptr,
-                          const drift::Clip *audioEffectHost = nullptr,
-                          const drift::Clip *maskHost = nullptr,
-                          const drift::Clip *faceSource = nullptr) const;
+    ClipView clipToView(const drift::Clip &clip, const drift::Clip *videoEffectHost = nullptr,
+                        const drift::Clip *audioEffectHost = nullptr,
+                        const drift::Clip *maskHost = nullptr,
+                        const drift::Clip *faceSource = nullptr) const;
 
     // The media clip behind (trackIndex, clipIndex): a linked adjustment resolves to the clip it
     // is pinned to, anything else to itself. The per-clip bake jobs — face tracking today — are
@@ -3027,7 +3027,7 @@ protected:
     mutable QSet<QPair<int, int>> m_selectionSet;
     mutable QSet<int> m_selectionTracks;
     void syncSelectionMirror() const;
-    QVariantMap computeSelectedClipData() const;
+    ClipView computeSelectedClipData() const;
     struct SelectedClipDataCache {
         bool valid = false;
         quint32 tracksRevision = 0;
@@ -3035,7 +3035,7 @@ protected:
         int track = -1;
         int clip = -1;
         drift::TimeUs playheadUs = 0;
-        QVariantMap data;
+        ClipView data;
     };
     mutable SelectedClipDataCache m_selectedClipDataCache;
     // The selected clip's effect stacks. Kept apart from the clip data because nothing in them

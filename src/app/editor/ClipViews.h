@@ -1,11 +1,22 @@
 #pragma once
 
+#include "app/editor/EffectViews.h"
+#include "app/editor/GraphicClipViews.h"
+#include "app/editor/MaskView.h"
+#include "app/editor/TextCatalogViews.h"
+#include "app/editor/TextStyleViews.h"
+#include "app/editor/sessions/CurveEditorController.h"
+#include "app/editor/sessions/KeyframePointView.h"
+#include "app/qmldata/KeyValueEntry.h"
+
 #include <QList>
+#include <QRectF>
 #include <QString>
 #include <QStringList>
 #include <QtCore/qobjectdefs.h>
 
-// The clip queries AppController answers for QML (and, where noted, MCP and the tests): trim
+// The clip as the inspectors and MCP read it (ClipView, from clipAt and selectedClipData), and the
+// clip queries AppController answers for QML (and, where noted, MCP and the tests): trim
 // previews, transform layer spans, move and replace targets, audio streams and the attributes
 // clipboard. Field names and types are the keys and value types of the maps they replace.
 
@@ -208,4 +219,310 @@ public:
     bool transitions = false;
     bool replaceEffects = false;
     bool operator==(const PasteAttributeOptions &) const = default;
+};
+
+// A clip's in or out animation. `kind` is "none" when there is none; `handles` are the Bezier
+// handles [x1, y1, x2, y2] of its curve.
+struct ClipAnimView
+{
+    Q_GADGET
+    Q_PROPERTY(QString kind MEMBER kind FINAL)
+    Q_PROPERTY(QList<drift::KeyValueEntry> parameters MEMBER parameters FINAL)
+    Q_PROPERTY(double duration MEMBER duration FINAL)
+    Q_PROPERTY(QString curve MEMBER curve FINAL)
+    Q_PROPERTY(QList<double> handles MEMBER handles FINAL)
+public:
+    QString kind;
+    QList<drift::KeyValueEntry> parameters;
+    double duration = 0.0;
+    QString curve;
+    QList<double> handles;
+    bool operator==(const ClipAnimView &) const = default;
+};
+
+// The clip's transform and volume tracks, keyed by the property names the keyframe calls take
+// ("z" is the depth position).
+struct ClipKeyframesView
+{
+    Q_GADGET
+    Q_PROPERTY(drift::KeyframeTrackView opacity MEMBER opacity FINAL)
+    Q_PROPERTY(drift::KeyframeTrackView positionX MEMBER positionX FINAL)
+    Q_PROPERTY(drift::KeyframeTrackView positionY MEMBER positionY FINAL)
+    Q_PROPERTY(drift::KeyframeTrackView scaleX MEMBER scaleX FINAL)
+    Q_PROPERTY(drift::KeyframeTrackView scaleY MEMBER scaleY FINAL)
+    Q_PROPERTY(drift::KeyframeTrackView rotation MEMBER rotation FINAL)
+    Q_PROPERTY(drift::KeyframeTrackView rotationX MEMBER rotationX FINAL)
+    Q_PROPERTY(drift::KeyframeTrackView rotationY MEMBER rotationY FINAL)
+    Q_PROPERTY(drift::KeyframeTrackView z MEMBER z FINAL)
+    Q_PROPERTY(drift::KeyframeTrackView perspective MEMBER perspective FINAL)
+    Q_PROPERTY(drift::KeyframeTrackView anchorX MEMBER anchorX FINAL)
+    Q_PROPERTY(drift::KeyframeTrackView anchorY MEMBER anchorY FINAL)
+    Q_PROPERTY(drift::KeyframeTrackView anchorZ MEMBER anchorZ FINAL)
+    Q_PROPERTY(drift::KeyframeTrackView volume MEMBER volume FINAL)
+public:
+    drift::KeyframeTrackView opacity;
+    drift::KeyframeTrackView positionX;
+    drift::KeyframeTrackView positionY;
+    drift::KeyframeTrackView scaleX;
+    drift::KeyframeTrackView scaleY;
+    drift::KeyframeTrackView rotation;
+    drift::KeyframeTrackView rotationX;
+    drift::KeyframeTrackView rotationY;
+    drift::KeyframeTrackView z;
+    drift::KeyframeTrackView perspective;
+    drift::KeyframeTrackView anchorX;
+    drift::KeyframeTrackView anchorY;
+    drift::KeyframeTrackView anchorZ;
+    drift::KeyframeTrackView volume;
+    bool operator==(const ClipKeyframesView &) const = default;
+};
+
+// A procedural clip's package and its parameter rows. `parameters` are the stored static values,
+// by key; `packageName` is empty and `packageMissing` set when the package is not installed.
+struct ProceduralClipView
+{
+    Q_GADGET
+    Q_PROPERTY(QString packageId MEMBER packageId FINAL)
+    Q_PROPERTY(QString packageName MEMBER packageName FINAL)
+    Q_PROPERTY(int seed MEMBER seed FINAL)
+    Q_PROPERTY(QList<drift::KeyValueEntry> parameters MEMBER parameters FINAL)
+    Q_PROPERTY(QList<EffectParamRow> params MEMBER params FINAL)
+    Q_PROPERTY(bool packageMissing MEMBER packageMissing FINAL)
+public:
+    QString packageId;
+    QString packageName;
+    int seed = 0;
+    QList<drift::KeyValueEntry> parameters;
+    QList<EffectParamRow> params;
+    bool packageMissing = false;
+    bool operator==(const ProceduralClipView &) const = default;
+};
+
+// A generator clip's kind and its parameter rows; the names are empty for an unknown kind.
+struct GeneratorClipView
+{
+    Q_GADGET
+    Q_PROPERTY(QString kindId MEMBER kindId FINAL)
+    Q_PROPERTY(QString kindName MEMBER kindName FINAL)
+    Q_PROPERTY(QString description MEMBER description FINAL)
+    Q_PROPERTY(int seed MEMBER seed FINAL)
+    Q_PROPERTY(QList<EffectParamRow> params MEMBER params FINAL)
+public:
+    QString kindId;
+    QString kindName;
+    QString description;
+    int seed = 0;
+    QList<EffectParamRow> params;
+    bool operator==(const GeneratorClipView &) const = default;
+};
+
+// A transform clip over a clip: on its layer, the one live at the playhead (`atPlayhead`), else
+// the first overlapping the clip.
+struct TransformParentRef
+{
+    Q_GADGET
+    Q_PROPERTY(int track MEMBER track FINAL)
+    Q_PROPERTY(int clip MEMBER clip FINAL)
+    Q_PROPERTY(QString name MEMBER name FINAL)
+    Q_PROPERTY(bool atPlayhead MEMBER atPlayhead FINAL)
+public:
+    int track = -1;
+    int clip = -1;
+    QString name;
+    bool atPlayhead = false;
+    bool operator==(const TransformParentRef &) const = default;
+};
+
+// One clip with everything the inspectors show. An empty `kind` means no clip (tests build clips
+// without ids, so `id` is no test). Times are timeline
+// seconds except inPoint/outPoint/sourceDuration (source seconds). A media clip reports the
+// effects, mask and face/depth state of the adjustments pinned to it. The kind-specific sections
+// (vector, model3d, pdf, procedural, generator) and textScript only mean something for that kind
+// and keep their defaults otherwise; MCP leaves them out (clipViewToVariant). `caps` (what the
+// inspector may offer) is filled for selectedClipData only, `transformParents` (innermost first)
+// for clipAt and selectedClipData.
+struct ClipView
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString name MEMBER name FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+    Q_PROPERTY(QString path MEMBER path FINAL)
+    Q_PROPERTY(QRectF sourceFrame MEMBER sourceFrame FINAL)
+    Q_PROPERTY(double sourceFrameAngle MEMBER sourceFrameAngle FINAL)
+    Q_PROPERTY(int sourceWidth MEMBER sourceWidth FINAL)
+    Q_PROPERTY(int sourceHeight MEMBER sourceHeight FINAL)
+    Q_PROPERTY(int sourceRotation MEMBER sourceRotation FINAL)
+    Q_PROPERTY(QString kind MEMBER kind FINAL)
+    Q_PROPERTY(QString sequenceId MEMBER sequenceId FINAL)
+    Q_PROPERTY(QString adjustmentKind MEMBER adjustmentKind FINAL)
+    Q_PROPERTY(QString linkedClipId MEMBER linkedClipId FINAL)
+    Q_PROPERTY(QString thumbnailPath MEMBER thumbnailPath FINAL)
+    Q_PROPERTY(QString filmstripPath MEMBER filmstripPath FINAL)
+    Q_PROPERTY(QString textContent MEMBER textContent FINAL)
+    Q_PROPERTY(drift::TextStyleView textStyle MEMBER textStyle FINAL)
+    Q_PROPERTY(QString solid3dFallback MEMBER solid3dFallback FINAL)
+    Q_PROPERTY(QList<drift::SubtitleCueView> subtitleCues MEMBER subtitleCues FINAL)
+    Q_PROPERTY(drift::ShapeStyleView shapeStyle MEMBER shapeStyle FINAL)
+    Q_PROPERTY(QString blendMode MEMBER blendMode FINAL)
+    Q_PROPERTY(double speed MEMBER speed FINAL)
+    Q_PROPERTY(bool hasSpeedCurve MEMBER hasSpeedCurve FINAL)
+    Q_PROPERTY(bool framesCoverProject MEMBER framesCoverProject FINAL)
+    Q_PROPERTY(bool reverse MEMBER reverse FINAL)
+    Q_PROPERTY(bool loop MEMBER loop FINAL)
+    Q_PROPERTY(bool enabled MEMBER enabled FINAL)
+    Q_PROPERTY(bool flipH MEMBER flipH FINAL)
+    Q_PROPERTY(bool layer3d MEMBER layer3d FINAL)
+    Q_PROPERTY(double frameW MEMBER frameW FINAL)
+    Q_PROPERTY(double frameH MEMBER frameH FINAL)
+    Q_PROPERTY(bool depthOcclude MEMBER depthOcclude FINAL)
+    Q_PROPERTY(bool aimAtTarget MEMBER aimAtTarget FINAL)
+    Q_PROPERTY(bool flipV MEMBER flipV FINAL)
+    Q_PROPERTY(int rotationCorrection MEMBER rotationCorrection FINAL)
+    Q_PROPERTY(int orientation MEMBER orientation FINAL)
+    Q_PROPERTY(drift::MaskView mask MEMBER mask FINAL)
+    Q_PROPERTY(bool hasFaceTrack MEMBER hasFaceTrack FINAL)
+    Q_PROPERTY(bool hasInputLog MEMBER hasInputLog FINAL)
+    Q_PROPERTY(bool faceTrackHasContours MEMBER faceTrackHasContours FINAL)
+    Q_PROPERTY(bool faceTrackHasMesh MEMBER faceTrackHasMesh FINAL)
+    Q_PROPERTY(int faceTrackFaceCount MEMBER faceTrackFaceCount FINAL)
+    Q_PROPERTY(bool canFaceTrack MEMBER canFaceTrack FINAL)
+    Q_PROPERTY(bool hasDepth MEMBER hasDepth FINAL)
+    Q_PROPERTY(QString depthClipId MEMBER depthClipId FINAL)
+    Q_PROPERTY(bool canDepth MEMBER canDepth FINAL)
+    Q_PROPERTY(bool stabilized MEMBER stabilized FINAL)
+    Q_PROPERTY(bool stabilizing MEMBER stabilizing FINAL)
+    Q_PROPERTY(QString stabilizeMode MEMBER stabilizeMode FINAL)
+    Q_PROPERTY(QString stabilizeAppliedMode MEMBER stabilizeAppliedMode FINAL)
+    Q_PROPERTY(int stabilizeSmoothing MEMBER stabilizeSmoothing FINAL)
+    Q_PROPERTY(bool stabilizeTripod MEMBER stabilizeTripod FINAL)
+    Q_PROPERTY(bool stabilizeStale MEMBER stabilizeStale FINAL)
+    Q_PROPERTY(double stabilizeProgress MEMBER stabilizeProgress FINAL)
+    Q_PROPERTY(QString stabilizeStatus MEMBER stabilizeStatus FINAL)
+    Q_PROPERTY(double start MEMBER start FINAL)
+    Q_PROPERTY(double duration MEMBER duration FINAL)
+    Q_PROPERTY(double inPoint MEMBER inPoint FINAL)
+    Q_PROPERTY(double outPoint MEMBER outPoint FINAL)
+    Q_PROPERTY(double sourceDuration MEMBER sourceDuration FINAL)
+    Q_PROPERTY(QString assetId MEMBER assetId FINAL)
+    Q_PROPERTY(int assetIndex MEMBER assetIndex FINAL)
+    Q_PROPERTY(bool linked MEMBER linked FINAL)
+    Q_PROPERTY(QString linkId MEMBER linkId FINAL)
+    Q_PROPERTY(int audioStreamIndex MEMBER audioStreamIndex FINAL)
+    Q_PROPERTY(double pan MEMBER pan FINAL)
+    Q_PROPERTY(double volume MEMBER volume FINAL)
+    Q_PROPERTY(double fadeIn MEMBER fadeIn FINAL)
+    Q_PROPERTY(double fadeOut MEMBER fadeOut FINAL)
+    Q_PROPERTY(QString fadeInCurve MEMBER fadeInCurve FINAL)
+    Q_PROPERTY(QList<FadeCurvePoint> fadeInShape MEMBER fadeInShape FINAL)
+    Q_PROPERTY(QList<double> fadeInHandles MEMBER fadeInHandles FINAL)
+    Q_PROPERTY(QString fadeOutCurve MEMBER fadeOutCurve FINAL)
+    Q_PROPERTY(QList<FadeCurvePoint> fadeOutShape MEMBER fadeOutShape FINAL)
+    Q_PROPERTY(QList<double> fadeOutHandles MEMBER fadeOutHandles FINAL)
+    Q_PROPERTY(ClipAnimView animIn MEMBER animIn FINAL)
+    Q_PROPERTY(ClipAnimView animOut MEMBER animOut FINAL)
+    Q_PROPERTY(QList<EffectView> effects MEMBER effects FINAL)
+    Q_PROPERTY(QList<EffectView> audioEffects MEMBER audioEffects FINAL)
+    Q_PROPERTY(ClipKeyframesView keyframes MEMBER keyframes FINAL)
+    Q_PROPERTY(drift::VectorSourceView vector MEMBER vector FINAL)
+    Q_PROPERTY(drift::Model3dSourceView model3d MEMBER model3d FINAL)
+    Q_PROPERTY(drift::PdfSourceView pdf MEMBER pdf FINAL)
+    Q_PROPERTY(ProceduralClipView procedural MEMBER procedural FINAL)
+    Q_PROPERTY(GeneratorClipView generator MEMBER generator FINAL)
+    Q_PROPERTY(QString textScript MEMBER textScript FINAL)
+    Q_PROPERTY(QVariantMap textWordRoles MEMBER textWordRoles FINAL)
+    Q_PROPERTY(QStringList caps MEMBER caps FINAL)
+    Q_PROPERTY(QList<TransformParentRef> transformParents MEMBER transformParents FINAL)
+public:
+    QString id;
+    QString name;
+    QString label;
+    QString path;
+    QRectF sourceFrame;
+    double sourceFrameAngle = 0.0;
+    int sourceWidth = 0;
+    int sourceHeight = 0;
+    int sourceRotation = 0;
+    QString kind;
+    QString sequenceId;
+    QString adjustmentKind;
+    QString linkedClipId;
+    QString thumbnailPath;
+    QString filmstripPath;
+    QString textContent;
+    drift::TextStyleView textStyle;
+    QString solid3dFallback;
+    QList<drift::SubtitleCueView> subtitleCues;
+    drift::ShapeStyleView shapeStyle;
+    QString blendMode;
+    double speed = 1.0;
+    bool hasSpeedCurve = false;
+    bool framesCoverProject = false;
+    bool reverse = false;
+    bool loop = false;
+    bool enabled = true;
+    bool flipH = false;
+    bool layer3d = false;
+    double frameW = 0.0;
+    double frameH = 0.0;
+    bool depthOcclude = false;
+    bool aimAtTarget = false;
+    bool flipV = false;
+    int rotationCorrection = 0;
+    int orientation = 0;
+    drift::MaskView mask;
+    bool hasFaceTrack = false;
+    bool hasInputLog = false;
+    bool faceTrackHasContours = false;
+    bool faceTrackHasMesh = false;
+    int faceTrackFaceCount = 0;
+    bool canFaceTrack = false;
+    bool hasDepth = false;
+    QString depthClipId;
+    bool canDepth = false;
+    bool stabilized = false;
+    bool stabilizing = false;
+    QString stabilizeMode;
+    QString stabilizeAppliedMode;
+    int stabilizeSmoothing = 0;
+    bool stabilizeTripod = false;
+    bool stabilizeStale = false;
+    double stabilizeProgress = 0.0;
+    QString stabilizeStatus;
+    double start = 0.0;
+    double duration = 0.0;
+    double inPoint = 0.0;
+    double outPoint = 0.0;
+    double sourceDuration = 0.0;
+    QString assetId;
+    int assetIndex = -1;
+    bool linked = false;
+    QString linkId;
+    int audioStreamIndex = 0;
+    double pan = 0.0;
+    double volume = 1.0;
+    double fadeIn = 0.0;
+    double fadeOut = 0.0;
+    QString fadeInCurve;
+    QList<FadeCurvePoint> fadeInShape;
+    QList<double> fadeInHandles;
+    QString fadeOutCurve;
+    QList<FadeCurvePoint> fadeOutShape;
+    QList<double> fadeOutHandles;
+    ClipAnimView animIn;
+    ClipAnimView animOut;
+    QList<EffectView> effects;
+    QList<EffectView> audioEffects;
+    ClipKeyframesView keyframes;
+    drift::VectorSourceView vector;
+    drift::Model3dSourceView model3d;
+    drift::PdfSourceView pdf;
+    ProceduralClipView procedural;
+    GeneratorClipView generator;
+    QString textScript;
+    // Word index (as text) to caption role, only for clips with per-word roles; MCP leaves it out when empty.
+    QVariantMap textWordRoles;
+    QStringList caps;
+    QList<TransformParentRef> transformParents;
+    bool operator==(const ClipView &) const = default;
 };

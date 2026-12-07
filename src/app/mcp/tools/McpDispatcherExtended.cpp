@@ -2042,9 +2042,9 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         if (!args.contains(QStringLiteral("flipH")) && !args.contains(QStringLiteral("flipV")))
             return err("bad_args", QStringLiteral("flipH or flipV required"));
         const bool flipH = args.contains(QStringLiteral("flipH")) ? jsonBool(args.value(QStringLiteral("flipH")))
-                                                                  : m_controller->clipAt(ref.track, ref.clip).value(QStringLiteral("flipH")).toBool();
+                                                                  : m_controller->clipAt(ref.track, ref.clip).flipH;
         const bool flipV = args.contains(QStringLiteral("flipV")) ? jsonBool(args.value(QStringLiteral("flipV")))
-                                                                  : m_controller->clipAt(ref.track, ref.clip).value(QStringLiteral("flipV")).toBool();
+                                                                  : m_controller->clipAt(ref.track, ref.clip).flipV;
         m_controller->setClipFlip(ref.track, ref.clip, flipH, flipV);
         return ok(clipFeedback(ref, {{QStringLiteral("flipH"), flipH}, {QStringLiteral("flipV"), flipV}}));
     }
@@ -2226,11 +2226,11 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         const ClipRef ref = resolveClip(args);
         if (!ref.valid())
             return clipRefError(args);
-        const QVariantMap clip = m_controller->clipAt(ref.track, ref.clip);
+        const ClipView clip = m_controller->clipAt(ref.track, ref.clip);
         const double fadeIn = args.contains(QStringLiteral("in")) ? jsonNumber(args.value(QStringLiteral("in")), 0)
-                                                                  : clip.value(QStringLiteral("fadeIn")).toDouble();
+                                                                  : clip.fadeIn;
         const double fadeOut = args.contains(QStringLiteral("out")) ? jsonNumber(args.value(QStringLiteral("out")), 0)
-                                                                    : clip.value(QStringLiteral("fadeOut")).toDouble();
+                                                                    : clip.fadeOut;
         m_controller->setClipFade(ref.track, ref.clip, fadeIn, fadeOut);
         return ok(clipFeedback(ref, {{QStringLiteral("in"), fadeIn}, {QStringLiteral("out"), fadeOut}}));
     }
@@ -2340,12 +2340,11 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         if (patch.value(QStringLiteral("kind")).toString() == QLatin1String("fade")) {
             m_controller->applyClipAnimationPreset(ref.track, ref.clip, which, QStringLiteral("fade"));
             if (patch.contains(QStringLiteral("duration"))) {
-                const QVariantMap clip = m_controller->clipAt(ref.track, ref.clip);
+                const ClipView clip = m_controller->clipAt(ref.track, ref.clip);
                 const double seconds = patch.value(QStringLiteral("duration")).toDouble();
                 const bool isIn = which == QLatin1String("animIn");
-                m_controller->setClipFade(ref.track, ref.clip,
-                                          isIn ? seconds : clip.value(QStringLiteral("fadeIn")).toDouble(),
-                                          isIn ? clip.value(QStringLiteral("fadeOut")).toDouble() : seconds);
+                m_controller->setClipFade(ref.track, ref.clip, isIn ? seconds : clip.fadeIn,
+                                          isIn ? clip.fadeOut : seconds);
             }
             if (patch.contains(QStringLiteral("curve")))
                 m_controller->setClipFadeCurve(ref.track, ref.clip,
@@ -2389,7 +2388,7 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         if (!id.isEmpty()) {
             layer.remove(QStringLiteral("id"));
             m_controller->setStyleLayer(ref.track, ref.clip, id, layer);
-        } else if (m_controller->clipAt(ref.track, ref.clip).value(QStringLiteral("kind")).toString() == QLatin1String("shape")) {
+        } else if (m_controller->clipAt(ref.track, ref.clip).kind == QLatin1String("shape")) {
             m_controller->setShapeStyle(ref.track, ref.clip, {drift::KeyValueEntry{QStringLiteral("layer"), layer}});
         } else {
             m_controller->setTextStyle(ref.track, ref.clip, QVariantMap{{QStringLiteral("layer"), layer}});
@@ -2463,10 +2462,10 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         if (!drift::textLookForId(look))
             return err("bad_args", QStringLiteral("unknown look '%1'").arg(look));
         const QVariantMap params = args.value(QStringLiteral("params")).toObject().toVariantMap();
-        const QVariantMap current = m_controller->clipAt(ref.track, ref.clip).value(QStringLiteral("textStyle")).toMap();
+        const QString currentLook = m_controller->clipAt(ref.track, ref.clip).textStyle.lookId;
         // Re-applying the look the clip already wears adjusts it: the params merge over the
         // current ones like the inspector's sliders, instead of resetting every other param.
-        if (!params.isEmpty() && current.value(QStringLiteral("lookId")).toString() == look) {
+        if (!params.isEmpty() && currentLook == look) {
             for (auto it = params.constBegin(); it != params.constEnd(); ++it)
                 m_controller->setTextLookParam(ref.track, ref.clip, it.key(), it.value());
         } else {
@@ -2697,7 +2696,7 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         const ClipRef ref = resolveClip(args);
         if (!ref.valid())
             return clipRefError(args);
-        if (m_controller->clipAt(ref.track, ref.clip).value(QStringLiteral("kind")).toString() != QLatin1String("vector"))
+        if (m_controller->clipAt(ref.track, ref.clip).kind != QLatin1String("vector"))
             return err("bad_args", QStringLiteral("not a vector clip"));
         const QList<drift::VectorSlotView> rows = m_controller->vectorSlots(ref.track, ref.clip);
         QJsonArray slotRows;
@@ -2710,14 +2709,13 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         const ClipRef ref = resolveClip(args);
         if (!ref.valid())
             return clipRefError(args);
-        const QVariantMap clip = m_controller->clipAt(ref.track, ref.clip);
-        if (clip.value(QStringLiteral("kind")).toString() != QLatin1String("vector"))
+        const ClipView clip = m_controller->clipAt(ref.track, ref.clip);
+        if (clip.kind != QLatin1String("vector"))
             return err("bad_args", QStringLiteral("not a vector clip"));
-        const QVariantMap vector = clip.value(QStringLiteral("vector")).toMap();
-        return ok({{QStringLiteral("kind"), vector.value(QStringLiteral("kind")).toString()},
-                   {QStringLiteral("inline"), vector.value(QStringLiteral("inline")).toBool()},
-                   {QStringLiteral("path"), vector.value(QStringLiteral("path")).toString()},
-                   {QStringLiteral("hash"), vector.value(QStringLiteral("hash")).toString()},
+        return ok({{QStringLiteral("kind"), clip.vector.kind},
+                   {QStringLiteral("inline"), clip.vector.isInline},
+                   {QStringLiteral("path"), clip.vector.path},
+                   {QStringLiteral("hash"), clip.vector.hash},
                    {QStringLiteral("source"), m_controller->vectorSourceText(ref.track, ref.clip)}});
     }
 
@@ -2992,9 +2990,9 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         if (const QJsonObject wrong = requireKind(ref, {QStringLiteral("video")}, "set_clip_orientation"); !wrong.isEmpty())
             return wrong;
         m_controller->setClipOrientation(ref.track, ref.clip, jsonInt(args.value(QStringLiteral("degrees")), 0));
-        const QVariantMap clip = m_controller->clipAt(ref.track, ref.clip);
-        return ok(clipFeedback(ref, {{QStringLiteral("orientation"), clip.value(QStringLiteral("orientation")).toInt()},
-                                     {QStringLiteral("rotationCorrection"), clip.value(QStringLiteral("rotationCorrection")).toInt()}}));
+        const ClipView clip = m_controller->clipAt(ref.track, ref.clip);
+        return ok(clipFeedback(ref, {{QStringLiteral("orientation"), clip.orientation},
+                                     {QStringLiteral("rotationCorrection"), clip.rotationCorrection}}));
     }
 
     if (tool == QLatin1String("list_fonts")) {
@@ -3379,7 +3377,7 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
             return clipRefError(args);
         if (!args.contains(QStringLiteral("enabled")))
             return err("bad_args", QStringLiteral("enabled required"));
-        const QVariantList stack = m_controller->clipAt(ref.track, ref.clip).value(QStringLiteral("effects")).toList();
+        const QList<EffectView> stack = m_controller->clipAt(ref.track, ref.clip).effects;
         int index = -1;
         const QJsonValue effect = args.value(QStringLiteral("effect"));
         bool numeric = false;
@@ -3390,7 +3388,7 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
             const QString key = effectCatalogKey(catalogId);
             QJsonArray matches;
             for (int i = 0; i < stack.size(); ++i) {
-                if (effectCatalogKey(stack.at(i).toMap().value(QStringLiteral("catalogId")).toString()) == key)
+                if (effectCatalogKey(stack.at(i).catalogId) == key)
                     matches.append(i);
             }
             if (matches.isEmpty())

@@ -2545,3 +2545,45 @@ struct PasteAttributeOptionsQml
     QML_VALUE_TYPE(pasteAttributeOptions)
     QML_STRUCTURED_VALUE
 };
+
+struct ClipAnimViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(ClipAnimView)
+    QML_VALUE_TYPE(clipAnimView)
+};
+
+struct ClipKeyframesViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(ClipKeyframesView)
+    QML_VALUE_TYPE(clipKeyframesView)
+};
+
+struct ProceduralClipViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(ProceduralClipView)
+    QML_VALUE_TYPE(proceduralClipView)
+};
+
+struct GeneratorClipViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(GeneratorClipView)
+    QML_VALUE_TYPE(generatorClipView)
+};
+
+struct TransformParentRefQml
+{
+    Q_GADGET
+    QML_FOREIGN(TransformParentRef)
+    QML_VALUE_TYPE(transformParentRef)
+};
+
+struct ClipViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(ClipView)
+    QML_VALUE_TYPE(clipView)
+};

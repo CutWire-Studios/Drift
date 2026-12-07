@@ -1631,18 +1631,6 @@ drift::KeyframeTrackView keyframeTrackToView(const drift::KeyframeTrack<double> 
     return {keyframeListToPoints(track, timelineStart)};
 }
 
-QVariantMap keyframeTrackToMap(const drift::KeyframeTrack<double> &track, drift::TimeUs timelineStart)
-{
-    // `interpolation` is per-key now and travels inside each point; the map keeps its shape so
-    // the inspector's bindings do not all have to change at once.
-    QVariantList points;
-    for (const drift::KeyframePointView &point : keyframeListToPoints(track, timelineStart))
-        points.append(drift::mcp::gadgetToVariant(point));
-    return {
-        {QStringLiteral("points"), points},
-    };
-}
-
 void fitClipLayoutToCanvas(drift::Clip &clip, int mediaW, int mediaH, int canvasW, int canvasH)
 {
     canvasW = qMax(1, canvasW);

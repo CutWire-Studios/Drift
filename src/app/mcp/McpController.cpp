@@ -547,7 +547,7 @@ QPair<int, int> McpController::effectHostOf(const QString &clipId, bool audio) c
 
 namespace {
 
-// Detail rows come from the QML clip map, which spells out every field for the inspector's
+// Detail rows come from the inspector's clip view, which spells out every field for its
 // bindings. Agents pay per token, so drop what a clip of this kind cannot use and what still
 // sits at its default; an absent boolean reads as false. `verbose` returns the map untouched.
 QJsonObject mcpDetailRow(const QVariantMap &clipMap, const QVariantMap &transform, bool verbose)
@@ -933,8 +933,8 @@ QJsonObject McpController::inspect(const InspectOptions &options) const
                     // clipAt(), not the tracks() list: that one carries only what the timeline
                     // strip draws, and an inspect row is the whole clip — textStyle, mask,
                     // keyframes and all.
-                    const QVariantMap fullClip = m_app->clipAt(t, c);
-                    if (!fullClip.isEmpty()) {
+                    const ClipView fullClip = m_app->clipAt(t, c);
+                    if (!fullClip.kind.isEmpty()) {
                         const QVariantMap canvas = compactClip(t, c, true);
                         QVariantMap transform;
                         for (const char *key : {"positionX", "positionY", "scaleX", "scaleY", "frameW", "frameH", "box",
@@ -944,7 +944,8 @@ QJsonObject McpController::inspect(const InspectOptions &options) const
                             if (canvas.contains(QLatin1String(key)))
                                 transform.insert(QLatin1String(key), canvas.value(QLatin1String(key)));
                         }
-                        clips.append(trimmed(mcpDetailRow(fullClip, transform, options.verbose)));
+                        clips.append(trimmed(mcpDetailRow(drift::appcontroller_detail::clipViewToVariant(fullClip),
+                                                                   transform, options.verbose)));
                     }
                 } else {
                     const QVariantMap compact = compactClip(t, c, false);

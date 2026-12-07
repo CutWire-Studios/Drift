@@ -58,6 +58,11 @@ inline QVariantList handlesToVariant(const drift::FadeShape &shape)
     return {shape.handle1().x(), shape.handle1().y(), shape.handle2().x(), shape.handle2().y()};
 }
 
+inline QList<double> handlesToList(const drift::FadeShape &shape)
+{
+    return {shape.handle1().x(), shape.handle1().y(), shape.handle2().x(), shape.handle2().y()};
+}
+
 // Packages the user brought themselves (an imported .driftfx, or a folder dropped in by hand) live
 // under <AppData>/<subdir>; signed addons install to their own roots, and the bundled ones sit
 // beside the binary. That location is what the "My effects" chip filters on.
@@ -268,7 +273,6 @@ bool writeClipPropValue(drift::Clip &clip, const QString &prop, drift::TimeUs re
 
 QList<drift::KeyframePointView> keyframeListToPoints(const drift::KeyframeTrack<double> &track, drift::TimeUs timelineStart);
 
-QVariantMap keyframeTrackToMap(const drift::KeyframeTrack<double> &track, drift::TimeUs timelineStart);
 drift::KeyframeTrackView keyframeTrackToView(const drift::KeyframeTrack<double> &track, drift::TimeUs timelineStart);
 
 // A clip's effect stack as EffectView rows (app/editor/EffectViews.h), and their MCP form: the
@@ -282,6 +286,10 @@ QVariant effectViewToVariant(const EffectView &view);
 EffectView audioEffectToView(const drift::Effect &effect, int effectIndex, drift::TimeUs timelineStart);
 QVariant audioEffectViewToVariant(const EffectView &view);
 
+// The clip as MCP's inspect writes it: the serializer output with the nested views in their own
+// MCP form, the kind sections (vector, model3d, pdf, procedural, generator) only for that kind,
+// textScript only on a text clip that has one, and no caps.
+QVariantMap clipViewToVariant(const ClipView &view);
 // Catalog rows shared by the effect, audio effect and transition browsers.
 QList<EffectCatalogParam> catalogParams(const QList<drift::EffectParamSpec> &specs);
 QList<CatalogCategory> categoryList(const QList<QPair<QString, QString>> &categories);

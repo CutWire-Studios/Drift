@@ -1359,14 +1359,10 @@ void AppController::selectTransformParent()
 {
     if (!isValidClipIndex(m_selectedTrack, m_selectedClip))
         return;
-    const QVariantList parents = clipAt(m_selectedTrack, m_selectedClip)
-                                     .value(QStringLiteral("transformParents"))
-                                     .toList();
+    const QList<TransformParentRef> parents = clipAt(m_selectedTrack, m_selectedClip).transformParents;
     if (parents.isEmpty())
         return;
-    const QVariantMap innermost = parents.constFirst().toMap();
-    selectClip(innermost.value(QStringLiteral("track")).toInt(),
-               innermost.value(QStringLiteral("clip")).toInt());
+    selectClip(parents.constFirst().track, parents.constFirst().clip);
 }
 
 void AppController::selectTransformChildren(int trackIndex, int clipIndex)

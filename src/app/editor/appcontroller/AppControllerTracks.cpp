@@ -1067,7 +1067,7 @@ void AppController::freezeFrameAtPlayhead()
     if (!m_assetLibrary)
         return;
 
-    if (activeVideoClipAtPlayhead().isEmpty()) {
+    if (activeVideoClipAtPlayhead().kind.isEmpty()) {
         setLastMessage(tr("No video at the current time"), QStringLiteral("warning"));
         return;
     }

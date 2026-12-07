@@ -1800,8 +1800,7 @@ QJsonObject McpDispatcher::opAddCamera(const QJsonObject &args)
         m_controller->addCameraTrack();
 
     // Both paths select the clip they made, which is how its id is reported back.
-    const QVariantMap made = m_controller->selectedClipData();
-    const QString id = made.value(QStringLiteral("id")).toString();
+    const QString id = m_controller->selectedClipData().id;
     if (id.isEmpty())
         return err("failed", QStringLiteral("Could not add the camera"));
     ClipRef ref = resolveClip(QJsonObject{{QStringLiteral("clip"), id}});
@@ -2533,7 +2532,7 @@ QJsonObject McpDispatcher::opClearWorkArea()
 
 QString McpDispatcher::clipKind(const ClipRef &ref) const
 {
-    return m_controller->clipAt(ref.track, ref.clip).value(QStringLiteral("kind")).toString();
+    return m_controller->clipAt(ref.track, ref.clip).kind;
 }
 
 QJsonObject McpDispatcher::requireKind(const ClipRef &ref, const QStringList &kinds, const char *what) const
@@ -2679,13 +2678,13 @@ QJsonObject McpDispatcher::opAddEffect(const QJsonObject &args)
     if (const auto fits = m_controller->effectFitsTrack(ref.track, effect); !fits)
         return err("bad_args", fits.error());
     const QString id = m_controller->mcp()->clipId(ref.track, ref.clip);
-    const QVariantList before = m_controller->clipAt(ref.track, ref.clip).value(QStringLiteral("effects")).toList();
+    const qsizetype before = m_controller->clipAt(ref.track, ref.clip).effects.size();
     m_controller->addEffect(ref.track, ref.clip, effect);
-    const QVariantList after = m_controller->clipAt(ref.track, ref.clip).value(QStringLiteral("effects")).toList();
-    if (after.size() <= before.size())
+    const qsizetype after = m_controller->clipAt(ref.track, ref.clip).effects.size();
+    if (after <= before)
         return err("not_found", QStringLiteral("Unknown effect id"));
     // effectIndex, not only index: clipFeedback overwrites index with the clip's own position.
-    return ok(clipFeedback(ref, effectHost(id, false, {{QStringLiteral("effectIndex"), after.size() - 1},
+    return ok(clipFeedback(ref, effectHost(id, false, {{QStringLiteral("effectIndex"), after - 1},
                                                  {QStringLiteral("effect"), effect}})));
 }
 
@@ -2695,9 +2694,9 @@ QJsonObject McpDispatcher::opRemoveEffect(const QJsonObject &args)
     if (!ref.valid())
         return clipRefError(args);
     const int index = jsonInt(args.value(QStringLiteral("index")));
-    const int before = m_controller->clipAt(ref.track, ref.clip).value(QStringLiteral("effects")).toList().size();
+    const int before = int(m_controller->clipAt(ref.track, ref.clip).effects.size());
     m_controller->removeEffect(ref.track, ref.clip, index);
-    const int after = m_controller->clipAt(ref.track, ref.clip).value(QStringLiteral("effects")).toList().size();
+    const int after = int(m_controller->clipAt(ref.track, ref.clip).effects.size());
     if (after >= before)
         return err("not_found", QStringLiteral("No such effect index"));
     return ok(clipFeedback(ref, {{QStringLiteral("removed"), index}}));
@@ -2742,9 +2741,8 @@ QJsonObject McpDispatcher::opCopyEffects(const QJsonObject &args)
 
     const auto counts = [&](const QString &id) {
         const QPair<int, int> at = mcp->locateClip(id);
-        const QVariantMap clip = m_controller->clipAt(at.first, at.second);
-        return qMakePair(int(clip.value(QStringLiteral("effects")).toList().size()),
-                         int(clip.value(QStringLiteral("audioEffects")).toList().size()));
+        const ClipView clip = m_controller->clipAt(at.first, at.second);
+        return qMakePair(int(clip.effects.size()), int(clip.audioEffects.size()));
     };
     // One undo step for all targets. Each is located again by id: applying a stack can add an
     // effect lane, which shifts the track indices after it.
@@ -2851,10 +2849,10 @@ QJsonObject McpDispatcher::opAddAudioEffect(const QJsonObject &args)
         return unknownCatalogId("audio effect", raw, nearest, "list_audio_effects");
     const QString id = m_controller->mcp()->clipId(ref.track, ref.clip);
     const int before =
-        m_controller->clipAt(ref.track, ref.clip).value(QStringLiteral("audioEffects")).toList().size();
+        int(m_controller->clipAt(ref.track, ref.clip).audioEffects.size());
     m_controller->addAudioEffect(ref.track, ref.clip, effect);
     const int after =
-        m_controller->clipAt(ref.track, ref.clip).value(QStringLiteral("audioEffects")).toList().size();
+        int(m_controller->clipAt(ref.track, ref.clip).audioEffects.size());
     if (after <= before)
         return err("not_found", QStringLiteral("Unknown audio effect id"));
     return ok(clipFeedback(ref, effectHost(id, true, {{QStringLiteral("effectIndex"), after - 1},
@@ -2885,10 +2883,10 @@ QJsonObject McpDispatcher::opRemoveAudioEffect(const QJsonObject &args)
         return clipRefError(args);
     const int index = jsonInt(args.value(QStringLiteral("index")));
     const int before =
-        m_controller->clipAt(ref.track, ref.clip).value(QStringLiteral("audioEffects")).toList().size();
+        int(m_controller->clipAt(ref.track, ref.clip).audioEffects.size());
     m_controller->removeAudioEffect(ref.track, ref.clip, index);
     const int after =
-        m_controller->clipAt(ref.track, ref.clip).value(QStringLiteral("audioEffects")).toList().size();
+        int(m_controller->clipAt(ref.track, ref.clip).audioEffects.size());
     if (after >= before)
         return err("not_found", QStringLiteral("No such audio effect index"));
     return ok(clipFeedback(ref, {{QStringLiteral("removed"), index}}));
@@ -3629,8 +3627,7 @@ QJsonObject McpDispatcher::opListSpeedCurve(const QJsonObject &args)
     m_controller->speedCurve()->begin(ref.track, ref.clip, true);
     if (!m_controller->speedCurve()->active())
         return err("bad_args", QStringLiteral("Clip cannot use a speed curve"));
-    const QVariantMap clipMap = m_controller->clipAt(ref.track, ref.clip);
-    const bool hasCurve = clipMap.value(QStringLiteral("hasSpeedCurve")).toBool();
+    const bool hasCurve = m_controller->clipAt(ref.track, ref.clip).hasSpeedCurve;
     const QJsonArray points = speedPointsToJson(m_controller->speedCurve()->points());
     const double retimed = m_controller->speedCurve()->retimedDuration();
     m_controller->speedCurve()->end();
@@ -3663,7 +3660,7 @@ QJsonObject McpDispatcher::opSetSpeedCurve(const QJsonObject &args)
     return ok({{QStringLiteral("id"), newId},
                {QStringLiteral("track"), track},
                {QStringLiteral("index"), clip},
-               {QStringLiteral("retimedDuration"), m_controller->clipAt(track, clip).value(QStringLiteral("duration")).toDouble()}});
+               {QStringLiteral("retimedDuration"), m_controller->clipAt(track, clip).duration}});
 }
 
 QJsonObject McpDispatcher::opClearSpeedCurve(const QJsonObject &args)

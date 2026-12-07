@@ -35,6 +35,17 @@ int rowOf(const SearchIndex &index, const QString &target)
 
 } // namespace
 
+// Stands in for the editor's ClipView: SearchIndex reads the selected clip's fields by name.
+struct FakeClipView
+{
+    Q_GADGET
+    Q_PROPERTY(QString kind MEMBER kind)
+    Q_PROPERTY(QStringList caps MEMBER caps)
+public:
+    QString kind;
+    QStringList caps;
+};
+
 class SearchIndexTest : public QObject
 {
     Q_OBJECT
@@ -111,7 +122,7 @@ void SearchIndexTest::enabledFollowsSelection()
     QObject editor;
     editor.setProperty("selectedTrack", -1);
     editor.setProperty("selectedClip", -1);
-    editor.setProperty("selectedClipData", QVariantMap());
+    editor.setProperty("selectedClipData", QVariant::fromValue(FakeClipView()));
 
     SearchIndex index;
     index.setSources(&editor, nullptr, nullptr, nullptr);
@@ -127,7 +138,8 @@ void SearchIndexTest::enabledFollowsSelection()
              QStringLiteral("Select a clip to edit its Transform"));
 
     editor.setProperty("selectedClip", 0);
-    editor.setProperty("selectedClipData", QVariantMap{{QStringLiteral("caps"), QVariantList{QStringLiteral("transformable")}}});
+    editor.setProperty("selectedClipData",
+                       QVariant::fromValue(FakeClipView{QStringLiteral("video"), {QStringLiteral("transformable")}}));
     index.rebuild();
     index.setQuery(QStringLiteral("opacity"));
     row = rowOf(index, target);
@@ -152,7 +164,7 @@ void SearchIndexTest::activateNavigatesOnlyWhenEnabled()
     QObject editor;
     editor.setProperty("selectedTrack", -1);
     editor.setProperty("selectedClip", -1);
-    editor.setProperty("selectedClipData", QVariantMap());
+    editor.setProperty("selectedClipData", QVariant::fromValue(FakeClipView()));
 
     SearchIndex index;
     index.setSources(&editor, nullptr, nullptr, nullptr);

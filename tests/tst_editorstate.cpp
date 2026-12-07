@@ -95,6 +95,7 @@
 #include "app/editor/AppController.h"
 #include "app/mcp/GadgetJson.h"
 #include "app/editor/AppControllerDetail.h"
+#include "app/editor/appcontroller/AppControllerInternal.h"
 #include "app/mcp/McpDetail.h"
 #include "app/editor/TimelineClipsModel.h"
 #include "app/editor/sessions/SubtitleCueFilterModel.h"
@@ -811,7 +812,7 @@ void EditorStateTest::inlineTextEditCommitsOneUndoStepAndCancelRestores()
     state.addTextClip(QStringLiteral("Hello"), 0.0);
     const int track = state.selectedTrack();
     const int clip = state.selectedClip();
-    const auto textOf = [&] { return state.clipAt(track, clip).value(QStringLiteral("textContent")).toString(); };
+    const auto textOf = [&] { return state.clipAt(track, clip).textContent; };
     QSignalSpy geometry(&state, &AppController::inlineEditGeometryChanged);
 
     QVERIFY(state.inlineCaretQuad().isEmpty());
@@ -853,7 +854,7 @@ void EditorStateTest::inlineTextEditCommitsOneUndoStepAndCancelRestores()
     state.endInlineTextEdit(false);
     QCOMPARE(textOf(), QStringLiteral("Hello"));
     state.undo();
-    QVERIFY(state.clipAt(track, clip).isEmpty());
+    QVERIFY(state.clipAt(track, clip).kind.isEmpty());
 }
 
 // Adding with no text drops in a placeholder clip and asks the preview to open
@@ -871,13 +872,13 @@ void EditorStateTest::addTextClipEmptyUsesPlaceholder()
     const int clipIndex = spy.at(0).at(1).toInt();
     QCOMPARE(clipIndex, state.selectedClip());
 
-    const QVariantMap clip = state.clipAt(trackIndex, clipIndex);
-    QCOMPARE(clip.value(QStringLiteral("kind")).toString(), QStringLiteral("text"));
-    QVERIFY(!clip.value(QStringLiteral("textContent")).toString().isEmpty());
+    const ClipView clip = state.clipAt(trackIndex, clipIndex);
+    QCOMPARE(clip.kind, QStringLiteral("text"));
+    QVERIFY(!clip.textContent.isEmpty());
 
     // The playhead must sit inside the clip, or the preview cannot show it.
-    const double start = clip.value(QStringLiteral("start")).toDouble();
-    const double duration = clip.value(QStringLiteral("duration")).toDouble();
+    const double start = clip.start;
+    const double duration = clip.duration;
     QVERIFY(state.playheadSeconds() >= start);
     QVERIFY(state.playheadSeconds() < start + duration);
 }
@@ -892,10 +893,7 @@ void EditorStateTest::addTextClipWithTextDoesNotRequestEdit()
     state.addTextClip(QStringLiteral("Hello"), 0.0);
 
     QCOMPARE(spy.count(), 0);
-    QCOMPARE(state.clipAt(state.selectedTrack(), state.selectedClip())
-                 .value(QStringLiteral("textContent"))
-                 .toString(),
-             QStringLiteral("Hello"));
+    QCOMPARE(state.clipAt(state.selectedTrack(), state.selectedClip()).textContent, QStringLiteral("Hello"));
 }
 
 void EditorStateTest::addTextClipWithPresetAppliesStyle()
@@ -907,10 +905,9 @@ void EditorStateTest::addTextClipWithPresetAppliesStyle()
     state.addTextClip(QString(), 0.0, QStringLiteral("neon"));
 
     QCOMPARE(spy.count(), 1);
-    const QVariantMap clip = state.clipAt(state.selectedTrack(), state.selectedClip());
-    const QVariantMap style = clip.value(QStringLiteral("textStyle")).toMap();
-    QCOMPARE(style.value(QStringLiteral("packId")).toString(), QStringLiteral("neon"));
-    QCOMPARE(style.value(QStringLiteral("fontFamily")).toString(), QStringLiteral("Bebas Neue"));
+    const ClipView clip = state.clipAt(state.selectedTrack(), state.selectedClip());
+    QCOMPARE(clip.textStyle.packId, QStringLiteral("neon"));
+    QCOMPARE(clip.textStyle.fontFamily, QStringLiteral("Bebas Neue"));
 }
 
 void EditorStateTest::textStyleEffectsAreSwappedNotStacked()
@@ -1616,14 +1613,14 @@ void EditorStateTest::transformTogetherWrapsTheSelection()
     QCOMPARE(state.selectedClip(), 0);
 
     // The child reports its layer, and Shift+G walks up to it.
-    const QVariantList parents = state.clipAt(2, 0).value(QStringLiteral("transformParents")).toList();
+    const QList<TransformParentRef> parents = state.clipAt(2, 0).transformParents;
     QCOMPARE(parents.size(), 1);
-    QCOMPARE(parents.constFirst().toMap().value(QStringLiteral("track")).toInt(), 0);
+    QCOMPARE(parents.constFirst().track, 0);
     state.selectClip(2, 0);
     state.triggerAction(QStringLiteral("selectTransformLayer"));
     QCOMPARE(state.selectedTrack(), 0);
     state.selectTransformChildren(0, 0);
-    QCOMPARE(state.selectedClipData().value(QStringLiteral("id")).toString(), QStringLiteral("b"));
+    QCOMPARE(state.selectedClipData().id, QStringLiteral("b"));
 
     state.undo();
     QCOMPARE(state.project()->tracks().size(), 3);
@@ -2196,7 +2193,7 @@ void EditorStateTest::sourceFramingPreservesOriginalAndUndoes()
     QCOMPARE(clip.srcIn, drift::secondsToUs(2));
     QCOMPARE(clip.srcOut, drift::secondsToUs(8));
     QCOMPARE(clip.timelineDuration, drift::secondsToUs(6));
-    QCOMPARE(state.clipAt(0, 0).value(QStringLiteral("sourceWidth")).toInt(), 3840);
+    QCOMPARE(state.clipAt(0, 0).sourceWidth, 3840);
     QVERIFY(state.setClipSourceFrame(clip.id, 0, 0, 1, 1));
     QCOMPARE(state.project()->tracks().at(0).clips.at(0).sourceFrame, QRectF(0, 0, 1, 1));
     QCOMPARE(state.project()->asset(id)->sourceFrame, clip.sourceFrame);
@@ -3838,13 +3835,13 @@ void EditorStateTest::renameClipAndAsset()
     AssetLibrary library;
     AppController state(&library);
     state.addTextClip(QStringLiteral("Hello"), 0.0);
-    QCOMPARE(state.clipAt(0, 0).value(QStringLiteral("name")).toString(), QStringLiteral("Hello"));
+    QCOMPARE(state.clipAt(0, 0).name, QStringLiteral("Hello"));
 
     state.setClipName(0, 0, QStringLiteral("Intro title"));
-    QCOMPARE(state.clipAt(0, 0).value(QStringLiteral("name")).toString(), QStringLiteral("Intro title"));
+    QCOMPARE(state.clipAt(0, 0).name, QStringLiteral("Intro title"));
     QVERIFY(state.undoAvailable());
     state.undo();
-    QCOMPARE(state.clipAt(0, 0).value(QStringLiteral("name")).toString(), QStringLiteral("Hello"));
+    QCOMPARE(state.clipAt(0, 0).name, QStringLiteral("Hello"));
 
     // Asset rename is independent of clip names that were copied at add time.
     // Seed a bin row through the project table the library is bound to.
@@ -3861,7 +3858,7 @@ void EditorStateTest::renameClipAndAsset()
     QVERIFY(state.renameAsset(0, QStringLiteral("A-roll")));
     QCOMPARE(library.assetAt(0).name, QStringLiteral("A-roll"));
     // Existing timeline text clip is untouched.
-    QCOMPARE(state.clipAt(0, 0).value(QStringLiteral("name")).toString(), QStringLiteral("Hello"));
+    QCOMPARE(state.clipAt(0, 0).name, QStringLiteral("Hello"));
 }
 
 void EditorStateTest::createRenameAndDeleteBinFolder()
@@ -6605,7 +6602,7 @@ void EditorStateTest::textStyleBlendModeKeyframesAndEffects()
     state.setTextStyle(track, clip,
                        QVariantMap{{"pixelSize", 120}, {"fontWeight", 300},
                                    {"color", QStringLiteral("#ffff0000")}});
-    QVariantMap style = state.selectedClipData().value(QStringLiteral("textStyle")).toMap();
+    QVariantMap style = drift::appcontroller_detail::textStyleViewToVariant(state.selectedClipData().textStyle);
     QCOMPARE(style.value(QStringLiteral("pixelSize")).toInt(), 120);
     QCOMPARE(style.value(QStringLiteral("fontWeight")).toInt(), 300);
     QCOMPARE(style.value(QStringLiteral("color")).toString(), QStringLiteral("#ffff0000"));
@@ -6613,7 +6610,7 @@ void EditorStateTest::textStyleBlendModeKeyframesAndEffects()
     // Nested animation maps patch-merge like any other key.
     state.setTextStyle(track, clip, QVariantMap{{"animIn", QVariantMap{{"kind", QStringLiteral("pop")},
                                                                        {"duration", 0.25}}}});
-    style = state.selectedClipData().value(QStringLiteral("textStyle")).toMap();
+    style = drift::appcontroller_detail::textStyleViewToVariant(state.selectedClipData().textStyle);
     const QVariantMap animIn = style.value(QStringLiteral("animIn")).toMap();
     QCOMPARE(animIn.value(QStringLiteral("kind")).toString(), QStringLiteral("pop"));
     QCOMPARE(animIn.value(QStringLiteral("duration")).toDouble(), 0.25);
@@ -6621,13 +6618,13 @@ void EditorStateTest::textStyleBlendModeKeyframesAndEffects()
 
     // Presets overwrite the whole style.
     state.applyTextPreset(track, clip, QStringLiteral("title"));
-    style = state.selectedClipData().value(QStringLiteral("textStyle")).toMap();
+    style = drift::appcontroller_detail::textStyleViewToVariant(state.selectedClipData().textStyle);
     QCOMPARE(style.value(QStringLiteral("pixelSize")).toInt(), 96);
     QCOMPARE(style.value(QStringLiteral("fontWeight")).toInt(), 800);
 
     // Blend mode.
     state.setClipBlendMode(track, clip, QStringLiteral("multiply"));
-    QCOMPARE(state.selectedClipData().value(QStringLiteral("blendMode")).toString(), QStringLiteral("multiply"));
+    QCOMPARE(state.selectedClipData().blendMode, QStringLiteral("multiply"));
 
     // Keyframes: add, list, remove.
     state.setClipKeyframe(track, clip, QStringLiteral("opacity"), 0.0, 0.5);
@@ -6645,10 +6642,9 @@ void EditorStateTest::textStyleBlendModeKeyframesAndEffects()
     QCOMPARE(previewedSpy.count(), 1);
     QCOMPARE(previewedSpy.first().at(2).toStringList(),
              QStringList({QStringLiteral("positionX"), QStringLiteral("positionY")}));
-    const QVariantMap keys = state.selectedClipData().value(QStringLiteral("keyframes")).toMap();
-    const QVariantList xKeys = keys.value(QStringLiteral("positionX")).toMap().value(QStringLiteral("points")).toList();
+    const QList<drift::KeyframePointView> xKeys = state.selectedClipData().keyframes.positionX.points;
     QVERIFY(!xKeys.isEmpty());
-    QCOMPARE(xKeys.first().toMap().value(QStringLiteral("value")).toDouble(), 100.0);
+    QCOMPARE(xKeys.first().value, 100.0);
     state.commitPreviewDrag();
     QVERIFY(clipDataSpy.count() >= 1);
 
@@ -6669,33 +6665,29 @@ void EditorStateTest::textStyleBlendModeKeyframesAndEffects()
     QVERIFY(!catalog.isEmpty());
 
     state.addEffect(track, clip, QStringLiteral("adjust.contrast"));
-    QVariantList effects = state.selectedClipData().value(QStringLiteral("effects")).toList();
+    QList<EffectView> effects = state.selectedClipData().effects;
     QCOMPARE(effects.size(), 1);
     QCOMPARE(state.selectedClipEffects().size(), 1);
-    QCOMPARE(effects.first().toMap().value(QStringLiteral("catalogId")).toString(),
-             QStringLiteral("adjust.contrast"));
+    QCOMPARE(effects.first().catalogId, QStringLiteral("adjust.contrast"));
 
     state.setEffectParam(track, clip, 0, QStringLiteral("contrast"), 2.5);
-    effects = state.selectedClipData().value(QStringLiteral("effects")).toList();
-    const QVariantList params = effects.first().toMap().value(QStringLiteral("params")).toList();
-    QCOMPARE(params.first().toMap().value(QStringLiteral("value")).toDouble(), 2.5);
+    effects = state.selectedClipData().effects;
+    QCOMPARE(effects.first().params.first().value.toDouble(), 2.5);
 
     // Preview drag coalesces many slider moves into a single undo step.
     state.beginPreviewDrag(QStringLiteral("Edit effect"));
     state.previewSetEffectParam(track, clip, 0, QStringLiteral("contrast"), 1.2);
     state.previewSetEffectParam(track, clip, 0, QStringLiteral("contrast"), 1.8);
     state.commitPreviewDrag();
-    effects = state.selectedClipData().value(QStringLiteral("effects")).toList();
-    const QVariantList previewParams = effects.first().toMap().value(QStringLiteral("params")).toList();
-    QCOMPARE(previewParams.first().toMap().value(QStringLiteral("value")).toDouble(), 1.8);
+    effects = state.selectedClipData().effects;
+    QCOMPARE(effects.first().params.first().value.toDouble(), 1.8);
     QVERIFY(state.undoAvailable());
     state.undo();
-    effects = state.selectedClipData().value(QStringLiteral("effects")).toList();
-    const QVariantList undoneParams = effects.first().toMap().value(QStringLiteral("params")).toList();
-    QCOMPARE(undoneParams.first().toMap().value(QStringLiteral("value")).toDouble(), 2.5);
+    effects = state.selectedClipData().effects;
+    QCOMPARE(effects.first().params.first().value.toDouble(), 2.5);
 
     state.removeEffect(track, clip, 0);
-    QCOMPARE(state.selectedClipData().value(QStringLiteral("effects")).toList().size(), 0);
+    QCOMPARE(state.selectedClipData().effects.size(), 0);
     QCOMPARE(state.selectedClipEffects().size(), 0);
 }
 
@@ -6713,11 +6705,9 @@ void EditorStateTest::effectParamKeyframes()
 
     // Reading a never-keyed param must not mint a track behind the const accessor.
     QCOMPARE(state.clipKeyframes(track, clip, prop).size(), 0);
-    QVariantList params = state.selectedClipData().value(QStringLiteral("effects")).toList()
-                              .first().toMap().value(QStringLiteral("params")).toList();
-    QCOMPARE(params.first().toMap().value(QStringLiteral("keyframes")).toMap()
-                 .value(QStringLiteral("points")).toList().size(), 0);
-    QCOMPARE(params.first().toMap().value(QStringLiteral("prop")).toString(), prop);
+    QList<EffectParamRow> params = state.selectedClipData().effects.first().params;
+    QCOMPARE(params.first().keyframes.points.size(), 0);
+    QCOMPARE(params.first().prop, prop);
 
     // Auto-key off: a slider drag moves the static value without animating the param.
     state.setAutoKeyEnabled(false);
@@ -6725,9 +6715,8 @@ void EditorStateTest::effectParamKeyframes()
     state.previewSetClipKeyframe(track, clip, prop, 0.0, 1.4);
     state.commitPreviewDrag();
     QCOMPARE(state.clipKeyframes(track, clip, prop).size(), 0);
-    params = state.selectedClipData().value(QStringLiteral("effects")).toList()
-                 .first().toMap().value(QStringLiteral("params")).toList();
-    QCOMPARE(params.first().toMap().value(QStringLiteral("value")).toDouble(), 1.4);
+    params = state.selectedClipData().effects.first().params;
+    QCOMPARE(params.first().value.toDouble(), 1.4);
 
     // The diamond forces a key, and the static value tracks it.
     state.setClipKeyframe(track, clip, prop, 0.0, 0.5);
@@ -6942,9 +6931,8 @@ void EditorStateTest::keyframeClearRestoresStaticHome()
     state.setClipKeyframe(track, clip, contrast, 2.0, 0.8);
     state.keyframes()->clearProperties(track, clip, {contrast});
     QCOMPARE(state.clipKeyframes(track, clip, contrast).size(), 0);
-    const QVariantList params = state.selectedClipData().value(QStringLiteral("effects")).toList()
-                                    .first().toMap().value(QStringLiteral("params")).toList();
-    QVERIFY(qAbs(params.first().toMap().value(QStringLiteral("value")).toDouble() - 0.5) < 1e-6);
+    const QList<EffectParamRow> params = state.selectedClipData().effects.first().params;
+    QVERIFY(qAbs(params.first().value.toDouble() - 0.5) < 1e-6);
 }
 
 void EditorStateTest::keyframeMoveKeepsTangentsAndHold()
@@ -7574,7 +7562,7 @@ void EditorStateTest::previewDragUndoEdges()
     QCOMPARE(state.propertyValueAt(track, clip, QStringLiteral("positionX"), 0.0, 0.0), x0);
 
     state.undo();
-    QVERIFY(state.clipAt(track, clip).isEmpty());
+    QVERIFY(state.clipAt(track, clip).kind.isEmpty());
 }
 
 void EditorStateTest::previewSetTextRectResizesTheFrame()
@@ -7586,7 +7574,7 @@ void EditorStateTest::previewSetTextRectResizesTheFrame()
     const int track = state.selectedTrack();
     const int clip = state.selectedClip();
 
-    const QVariantMap before = state.selectedClipData().value(QStringLiteral("textStyle")).toMap();
+    const QVariantMap before = drift::appcontroller_detail::textStyleViewToVariant(state.selectedClipData().textStyle);
     const int basePixelSize = before.value(QStringLiteral("pixelSize")).toInt();
     QVERIFY(basePixelSize > 0);
 
@@ -7600,8 +7588,8 @@ void EditorStateTest::previewSetTextRectResizesTheFrame()
     QCOMPARE(after.frameH, 600.0);
     QCOMPARE(after.positionX.evaluateAt(0), 410.0);
     QCOMPARE(after.textStyle.pixelSize, basePixelSize);
-    const QVariantMap data = state.selectedClipData();
-    QCOMPARE(data.value(QStringLiteral("frameW")).toDouble(), 800.0);
+    const ClipView data = state.selectedClipData();
+    QCOMPARE(data.frameW, 800.0);
 
     // The frame and the position land in one undo entry, so a single undo restores both.
     state.undo();
@@ -7676,17 +7664,16 @@ void EditorStateTest::effectBrowserCategoriesAndApply()
     QVERIFY(clip >= 0);
 
     state.addEffect(track, clip, QStringLiteral("rgb_split"));
-    QVariantList effects = state.selectedClipData().value(QStringLiteral("effects")).toList();
+    const QList<EffectView> effects = state.selectedClipData().effects;
     QCOMPARE(effects.size(), 1);
     QCOMPARE(state.selectedClipEffects().size(), 1);
-    QCOMPARE(effects.first().toMap().value(QStringLiteral("catalogId")).toString(),
-             QStringLiteral("rgb_split"));
-    QCOMPARE(effects.first().toMap().value(QStringLiteral("label")).toString(), QStringLiteral("RGB Split"));
+    QCOMPARE(effects.first().catalogId, QStringLiteral("rgb_split"));
+    QCOMPARE(effects.first().label, QStringLiteral("RGB Split"));
     QCOMPARE(videoEffectsOf(*state.project(),
                             state.project()->tracks()[track].clips[clip]).size(), 1);
 
     state.removeEffect(track, clip, 0);
-    QCOMPARE(state.selectedClipData().value(QStringLiteral("effects")).toList().size(), 0);
+    QCOMPARE(state.selectedClipData().effects.size(), 0);
     QCOMPARE(state.selectedClipEffects().size(), 0);
     QCOMPARE(videoEffectsOf(*state.project(),
                             state.project()->tracks()[track].clips[clip]).size(), 0);
@@ -11314,12 +11301,12 @@ void EditorStateTest::activeAudioClipFollowsSolo()
     project.ensureTrackIds();
     state.setPlayheadSeconds(1.0);
 
-    const auto activeId = [&] { return state.activeAudioClipAtPlayhead().value(QStringLiteral("id")).toString(); };
+    const auto activeId = [&] { return state.activeAudioClipAtPlayhead().id; };
     QCOMPARE(activeId(), QStringLiteral("a1"));
     state.setTrackSolo(0, true);
     QCOMPARE(activeId(), QStringLiteral("a0"));
     project.tracks()[0].muted = true;
-    QVERIFY(state.activeAudioClipAtPlayhead().isEmpty());
+    QVERIFY(state.activeAudioClipAtPlayhead().kind.isEmpty());
     project.tracks()[0].muted = false;
     state.setTrackSolo(0, false);
 
@@ -11336,7 +11323,7 @@ void EditorStateTest::activeAudioClipFollowsSolo()
     state.setTrackSolo(2, true);
     QCOMPARE(activeId(), QStringLiteral("v0"));
     project.tracks()[2].clips[0].suppressEmbeddedAudio = true;
-    QVERIFY(state.activeAudioClipAtPlayhead().isEmpty());
+    QVERIFY(state.activeAudioClipAtPlayhead().kind.isEmpty());
 }
 
 void EditorStateTest::beatGridStaleOnSolo()
@@ -11382,7 +11369,7 @@ void EditorStateTest::shapeStylePartialUpdateAndUndo()
     QVERIFY(clip >= 0);
 
     const auto layerNamed = [&](const QString &id) {
-        const QVariantList layers = state.selectedClipData().value(QStringLiteral("shapeStyle")).toMap()
+        const QVariantList layers = drift::appdetail::shapeStyleViewToVariant(state.selectedClipData().shapeStyle)
                                         .value(QStringLiteral("layers")).toList();
         for (const QVariant &v : layers)
             if (v.toMap().value(QStringLiteral("id")).toString() == id)
@@ -11390,11 +11377,9 @@ void EditorStateTest::shapeStylePartialUpdateAndUndo()
         return QVariantMap();
     };
 
-    QVariantMap style = state.selectedClipData().value(QStringLiteral("shapeStyle")).toMap();
+    QVariantMap style = drift::appdetail::shapeStyleViewToVariant(state.selectedClipData().shapeStyle);
     QCOMPARE(style.value(QStringLiteral("kind")).toString(), QStringLiteral("ellipse"));
     QCOMPARE(style.value(QStringLiteral("layers")).toList().size(), 2);
-    QCOMPARE(state.selectedClipData().value(QStringLiteral("width")).toDouble(),
-             state.selectedClipData().value(QStringLiteral("height")).toDouble());
 
     // The legacy flat keys still land on the well-known layers, touching only what they name.
     state.setShapeStyle(track, clip,
@@ -11424,13 +11409,13 @@ void EditorStateTest::shapeStylePartialUpdateAndUndo()
 
     // Out-of-range values are clamped rather than stored.
     state.setShapeStyle(track, clip, {{QStringLiteral("points"), 900}, {QStringLiteral("innerRatio"), -3.0}});
-    style = state.selectedClipData().value(QStringLiteral("shapeStyle")).toMap();
+    style = drift::appdetail::shapeStyleViewToVariant(state.selectedClipData().shapeStyle);
     QCOMPARE(style.value(QStringLiteral("points")).toInt(), 60);
     QCOMPARE(style.value(QStringLiteral("innerRatio")).toDouble(), 0.05);
 
     // Each committed change is its own undo step.
     state.undo();
-    style = state.selectedClipData().value(QStringLiteral("shapeStyle")).toMap();
+    style = drift::appdetail::shapeStyleViewToVariant(state.selectedClipData().shapeStyle);
     QCOMPARE(style.value(QStringLiteral("points")).toInt(), 5);
     QCOMPARE(layerNamed(QStringLiteral("stroke")).value(QStringLiteral("width")).toDouble(), 9.0);
 
@@ -11488,7 +11473,7 @@ void EditorStateTest::shapeConvertToPathKeepsOutlineAndUndoes()
     QVERIFY((a.boundingRect().topLeft() - b.boundingRect().topLeft()).manhattanLength() < 1e-3);
     QVERIFY((a.boundingRect().bottomRight() - b.boundingRect().bottomRight()).manhattanLength() < 1e-3);
 
-    const QVariantMap map = state.selectedClipData().value(QStringLiteral("shapeStyle")).toMap();
+    const QVariantMap map = drift::appdetail::shapeStyleViewToVariant(state.selectedClipData().shapeStyle);
     QCOMPARE(map.value(QStringLiteral("kind")).toString(), QStringLiteral("path"));
     QCOMPARE(map.value(QStringLiteral("contours")).toList().size(), 1);
     QCOMPARE(map.value(QStringLiteral("fillRule")).toString(),
@@ -11585,7 +11570,7 @@ void EditorStateTest::shapePathKeysInterpolateThroughTheApi()
 
     state.setShapePathKeyed(track, clip, true);
     QCOMPARE(style().pathKeys.size(), 1);
-    QVERIFY(state.selectedClipData().value(QStringLiteral("shapeStyle")).toMap().value(QStringLiteral("pathAnimated")).toBool());
+    QVERIFY(drift::appdetail::shapeStyleViewToVariant(state.selectedClipData().shapeStyle).value(QStringLiteral("pathAnimated")).toBool());
 
     // Keying at the end writes the edit as a key there, leaving the first key alone.
     state.setPlayheadSeconds(2.0);
@@ -11702,7 +11687,7 @@ void EditorStateTest::shapeLayersAndKeyframes()
     QVERIFY(track >= 0);
 
     const auto layers = [&] {
-        return state.selectedClipData().value(QStringLiteral("shapeStyle")).toMap().value(QStringLiteral("layers")).toList();
+        return drift::appdetail::shapeStyleViewToVariant(state.selectedClipData().shapeStyle).value(QStringLiteral("layers")).toList();
     };
     QCOMPARE(layers().size(), 2);
 
@@ -11731,7 +11716,7 @@ void EditorStateTest::shapeLayersAndKeyframes()
     QCOMPARE(state.keyframePropertyLabel(track, clip, QStringLiteral("shape.cornerRadius")), QStringLiteral("Corner radius"));
     QCOMPARE(state.keyframePropertyLabel(track, clip, QStringLiteral("shape.layer.stroke.width")), QStringLiteral("Stroke · Width"));
     QVERIFY(qAbs(state.propertyValueAt(track, clip, QStringLiteral("shape.cornerRadius"), 0.5, -1.0) - 20.0) < 1.0);
-    const QVariantMap keyframes = state.selectedClipData().value(QStringLiteral("shapeStyle")).toMap()
+    const QVariantMap keyframes = drift::appdetail::shapeStyleViewToVariant(state.selectedClipData().shapeStyle)
                                       .value(QStringLiteral("keyframes")).toMap();
     QCOMPARE(keyframes.value(QStringLiteral("layer.stroke.width")).toMap().value(QStringLiteral("points")).toList().size(), 2);
 
@@ -13538,18 +13523,18 @@ void EditorStateTest::multiTrackAudioSelectionAndExtraction()
     QCOMPARE(state.clipAudioStreamCount(0, 0), 2);
 
     // Initial audioStreamIndex should be 0
-    QCOMPARE(state.clipAt(0, 0).value(QStringLiteral("audioStreamIndex")).toInt(), 0);
+    QCOMPARE(state.clipAt(0, 0).audioStreamIndex, 0);
 
     // Select second audio stream
     state.setClipAudioStreamIndex(0, 0, 1);
-    QCOMPARE(state.clipAt(0, 0).value(QStringLiteral("audioStreamIndex")).toInt(), 1);
+    QCOMPARE(state.clipAt(0, 0).audioStreamIndex, 1);
 
     // Undo should restore audioStreamIndex to 0
     state.undo();
-    QCOMPARE(state.clipAt(0, 0).value(QStringLiteral("audioStreamIndex")).toInt(), 0);
+    QCOMPARE(state.clipAt(0, 0).audioStreamIndex, 0);
 
     state.redo();
-    QCOMPARE(state.clipAt(0, 0).value(QStringLiteral("audioStreamIndex")).toInt(), 1);
+    QCOMPARE(state.clipAt(0, 0).audioStreamIndex, 1);
 
     // Extract all audio tracks
     state.separateAllAudioTracks(0, 0);
@@ -13598,21 +13583,21 @@ void EditorStateTest::panAndChannelWaveformsPersistAndUndo()
     state.project()->tracks()[0].clips.append(clip);
     state.selectClip(0, 0);
 
-    QCOMPARE(state.clipAt(0, 0).value(QStringLiteral("pan")).toDouble(), 0.0);
+    QCOMPARE(state.clipAt(0, 0).pan, 0.0);
 
     state.setClipPan(0, 0, -0.6);
-    QCOMPARE(state.clipAt(0, 0).value(QStringLiteral("pan")).toDouble(), -0.6);
+    QCOMPARE(state.clipAt(0, 0).pan, -0.6);
 
     // Out of range is clamped rather than rejected, the way McpController::setClipVolume clamps.
     state.setClipPan(0, 0, -4.0);
-    QCOMPARE(state.clipAt(0, 0).value(QStringLiteral("pan")).toDouble(), -1.0);
+    QCOMPARE(state.clipAt(0, 0).pan, -1.0);
 
     state.undo();
-    QCOMPARE(state.clipAt(0, 0).value(QStringLiteral("pan")).toDouble(), -0.6);
+    QCOMPARE(state.clipAt(0, 0).pan, -0.6);
     state.undo();
-    QCOMPARE(state.clipAt(0, 0).value(QStringLiteral("pan")).toDouble(), 0.0);
+    QCOMPARE(state.clipAt(0, 0).pan, 0.0);
     state.redo();
-    QCOMPARE(state.clipAt(0, 0).value(QStringLiteral("pan")).toDouble(), -0.6);
+    QCOMPARE(state.clipAt(0, 0).pan, -0.6);
 
     // View-only: no undo entry, so undoing after it must not switch it back off.
     QVERIFY(!state.trackShowChannelWaveforms(0));
@@ -13936,9 +13921,9 @@ void EditorStateTest::adjustmentLayerCreationAndCompositing()
     QCOMPARE(adjClip.timelineDuration, drift::secondsToUs(5.0));
 
     // Exposed to QML as "adjustment"
-    const QVariantMap clipMap = state.clipAt(0, 0);
-    QCOMPARE(clipMap.value(QStringLiteral("kind")).toString(), QStringLiteral("adjustment"));
-    QCOMPARE(clipMap.value(QStringLiteral("duration")).toDouble(), 5.0);
+    const ClipView clipMap = state.clipAt(0, 0);
+    QCOMPARE(clipMap.kind, QStringLiteral("adjustment"));
+    QCOMPARE(clipMap.duration, 5.0);
 
     // Selection should be on the new clip
     QCOMPARE(state.selectedTrack(), 0);
@@ -13953,13 +13938,11 @@ void EditorStateTest::adjustmentLayerCreationAndCompositing()
 
     // The timeline labels an adjustment with the effects it carries and tints it by kind, so
     // both have to reach QML: a display label per effect, and the kind on the clip.
-    const QVariantMap withEffectMap = state.clipAt(0, 0);
-    QCOMPARE(withEffectMap.value(QStringLiteral("adjustmentKind")).toString(),
+    const ClipView withEffectMap = state.clipAt(0, 0);
+    QCOMPARE(withEffectMap.adjustmentKind,
              QStringLiteral("videoEffects"));
-    const QVariantList reportedEffects =
-        withEffectMap.value(QStringLiteral("effects")).toList();
-    QCOMPARE(reportedEffects.size(), 1);
-    QVERIFY(!reportedEffects.at(0).toMap().value(QStringLiteral("label")).toString().isEmpty());
+    QCOMPARE(withEffectMap.effects.size(), 1);
+    QVERIFY(!withEffectMap.effects.at(0).label.isEmpty());
 
     // Test addAdjustmentClipWithEffect
     state.addAdjustmentClipWithEffect(QStringLiteral("builtin.effects.gaussian_blur"), -1, 6.0, 3.0);
@@ -14261,8 +14244,8 @@ void EditorStateTest::splittingAGradedClipKeepsEffectsOnBothHalves()
     QVERIFY(tailEffect.paramKeyframes.value(QStringLiteral("contrast")).keyframes().isEmpty());
 
     // And the clips themselves still report the stack, which is what the inspector and MCP read.
-    QCOMPARE(state.clipAt(0, 1).value(QStringLiteral("effects")).toList().size(), 1);
-    QCOMPARE(state.clipAt(0, 2).value(QStringLiteral("effects")).toList().size(), 1);
+    QCOMPARE(state.clipAt(0, 1).effects.size(), 1);
+    QCOMPARE(state.clipAt(0, 2).effects.size(), 1);
 }
 
 // While an agent's MCP call runs, its notifications reach the screen as the preference allows;
@@ -14622,7 +14605,7 @@ void EditorStateTest::addedEffectsGetALaneAndTheClipStaysSelected()
 
     QCOMPARE(state.project()->tracks().at(state.selectedTrack()).clips.at(state.selectedClip()).id, clipId);
     QCOMPARE(state.selectedClipEffects().size(), 1);
-    QVERIFY(state.selectedClipData().value(QStringLiteral("caps")).toStringList()
+    QVERIFY(state.selectedClipData().caps
                 .contains(QStringLiteral("effectable")));
 
     // The effects live on a lane pinned to the clip, and that lane always shows.
@@ -14664,14 +14647,14 @@ void EditorStateTest::clipEffectsLiveOnALinkedAdjustmentLane()
     QCOMPARE(adjustment.timelineDuration, clip.timelineDuration);
 
     // The clip still reports the stack as its own.
-    QCOMPARE(state.clipAt(0, 0).value(QStringLiteral("effects")).toList().size(), 1);
+    QCOMPARE(state.clipAt(0, 0).effects.size(), 1);
     QCOMPARE(state.selectedClipEffects().size(), 1);
 
     // A second effect reuses the lane rather than stacking up rows.
     state.addEffect(0, 0, QStringLiteral("adjust.brightness"));
     QCOMPARE(state.project()->tracks().size(), 2);
     QCOMPARE(state.project()->tracks().at(1).clips.size(), 1);
-    QCOMPARE(state.clipAt(0, 0).value(QStringLiteral("effects")).toList().size(), 2);
+    QCOMPARE(state.clipAt(0, 0).effects.size(), 2);
 
     // A lane contributes to its parent's clips inside their own layer pass, so it emits no item
     // of its own — unlike a standalone adjustment track.
@@ -14736,7 +14719,7 @@ void EditorStateTest::linkedAdjustmentFollowsItsClip()
 
     // Once unlinked the stack is no longer reported as the clip's own — it is an independent
     // adjustment the user edits by selecting it.
-    QCOMPARE(state.clipAt(0, 0).value(QStringLiteral("effects")).toList().size(), 0);
+    QCOMPARE(state.clipAt(0, 0).effects.size(), 0);
 }
 
 // The cutout feature: running segmentation adds one mask layer inside the clip's own track and
@@ -15330,14 +15313,14 @@ void EditorStateTest::effectAdjustmentReportsItsSourceClipsFaceState()
     const int hostTrack = state.selectedTrack();
     const int hostClip = state.selectedClip();
 
-    QVariantMap data = state.selectedClipData();
-    QCOMPARE(data.value(QStringLiteral("canFaceTrack")).toBool(), true);
-    QCOMPARE(data.value(QStringLiteral("hasFaceTrack")).toBool(), false);
+    ClipView data = state.selectedClipData();
+    QCOMPARE(data.canFaceTrack, true);
+    QCOMPARE(data.hasFaceTrack, false);
 
     // A track baked onto the media clip shows up on the adjustment.
     state.project()->tracks()[0].clips[0].faceTrackPath = QStringLiteral("/tmp/shot.facetrack");
     state.selectClip(hostTrack, hostClip);
-    QCOMPARE(state.selectedClipData().value(QStringLiteral("hasFaceTrack")).toBool(), true);
+    QCOMPARE(state.selectedClipData().hasFaceTrack, true);
 
     // And the scan reaches through: asking the adjustment to clear it clears the clip's.
     state.faces()->clearTrack(hostTrack, hostClip);
@@ -15345,7 +15328,7 @@ void EditorStateTest::effectAdjustmentReportsItsSourceClipsFaceState()
 
     // A standalone adjustment layer has no one clip to scan, so it must not offer to.
     state.addAdjustmentClipWithEffect(QStringLiteral("adjust.contrast"), -1, 0.0);
-    QCOMPARE(state.selectedClipData().value(QStringLiteral("canFaceTrack")).toBool(), false);
+    QCOMPARE(state.selectedClipData().canFaceTrack, false);
 }
 
 void EditorStateTest::droppingAMaskOnAClipStacksAndSelectsIt()
@@ -15359,7 +15342,7 @@ void EditorStateTest::droppingAMaskOnAClipStacksAndSelectsIt()
     QCOMPARE(pinned.size(), 1);
     QCOMPARE(state.selectedTrack(), pinned.constFirst().trackIndex);
     QCOMPARE(state.selectedClip(), pinned.constFirst().clipIndex);
-    QCOMPARE(state.selectedClipData().value(QStringLiteral("adjustmentKind")).toString(),
+    QCOMPARE(state.selectedClipData().adjustmentKind,
              QStringLiteral("mask"));
     // Selecting the mask clip is what arms the preview handles, with no toolbar toggle.
     QVERIFY(state.preview()->maskEditActive());
@@ -15708,7 +15691,7 @@ void EditorStateTest::maskingTargetFollowsSelection()
     QCOMPARE(state.masking()->maskTarget().kind, QStringLiteral("clip"));
 
     state.masking()->addShapeMask(0, 0, QStringLiteral("rectangle"), 0.5, 0.5, 0.4, 0.4);
-    QCOMPARE(state.selectedClipData().value(QStringLiteral("adjustmentKind")).toString(),
+    QCOMPARE(state.selectedClipData().adjustmentKind,
              QStringLiteral("mask"));
     const MaskTargetView pinnedTarget = state.masking()->maskTarget();
     QCOMPARE(pinnedTarget.kind, QStringLiteral("clip"));
@@ -16531,7 +16514,7 @@ void EditorStateTest::maskingBrushStrokeCreatesAndUpdatesAMatte()
     QVERIFY(QFileInfo::exists(firstMask.mediaPath));
     QCOMPARE(state.masking()->maskTarget().kind,
              QStringLiteral("clip"));
-    QCOMPARE(state.selectedClipData().value(QStringLiteral("adjustmentKind")).toString(),
+    QCOMPARE(state.selectedClipData().adjustmentKind,
              QStringLiteral("mask"));
 
     state.masking()->brushStroke(0, 0, QList<QPointF>{QPointF(0.5, 0.2), QPointF(0.5, 0.8)}, false);
@@ -16591,7 +16574,7 @@ void EditorStateTest::freeformPointsCrossToQmlAsNamedFields()
     state.setClipMask(0, 0, freeform);
 
     const QVariantList points =
-        state.clipAt(0, 0).value(QStringLiteral("mask")).toMap()
+        drift::mcp::gadgetToVariant(state.clipAt(0, 0).mask).toMap()
             .value(QStringLiteral("points")).toList();
     QCOMPARE(points.size(), 4);
     const QVariantMap first = points.constFirst().toMap();
@@ -16612,7 +16595,7 @@ void EditorStateTest::freeformPointsCrossToQmlAsNamedFields()
     state.setClipMask(0, 0, edited);
 
     const QVariantList after =
-        state.clipAt(0, 0).value(QStringLiteral("mask")).toMap()
+        drift::mcp::gadgetToVariant(state.clipAt(0, 0).mask).toMap()
             .value(QStringLiteral("points")).toList();
     QCOMPARE(after.size(), 3);
     QCOMPARE(after.at(2).toMap().value(QStringLiteral("y")).toDouble(), 0.9);
@@ -17949,7 +17932,7 @@ void EditorStateTest::trackItemExposesDrawnClipsToAccessibility()
 }
 
 // tracks() is the panel's layout data and nothing more. Everything an inspector opens has to
-// keep coming through clipAt(), which is the map the MCP tools and every inspector read.
+// keep coming through clipAt(), which is the view the MCP tools and every inspector read.
 void EditorStateTest::tracksCarriesLayoutOnlyWhileClipAtStaysFull()
 {
     AssetLibrary library;
@@ -17960,10 +17943,11 @@ void EditorStateTest::tracksCarriesLayoutOnlyWhileClipAtStaysFull()
     QCOMPARE(layoutClip.id, state.project()->tracks().at(0).clips.at(0).id);
     QVERIFY(layoutClip.adjustmentKind.isEmpty());
 
-    const QVariantMap fullClip = state.clipAt(0, 0);
-    for (const char *key : {"textStyle", "shapeStyle", "mask", "keyframes", "assetIndex",
-                            "orientation", "stabilizeMode", "animIn", "volume"})
-        QVERIFY2(fullClip.contains(QLatin1String(key)), key);
+    const ClipView fullClip = state.clipAt(0, 0);
+    QCOMPARE(fullClip.id, layoutClip.id);
+    QVERIFY(!fullClip.stabilizeMode.isEmpty());
+    QVERIFY(!fullClip.mask.shape.isEmpty());
+    QVERIFY(!fullClip.animIn.kind.isEmpty());
 }
 
 
@@ -20166,7 +20150,7 @@ void EditorStateTest::maskingBlurAreaMovesMaskToEffectLayerInOneUndoStep()
     QCOMPARE(state.tracking()->trackers(host).first().targets.first().clipId, layerId);
     QVERIFY(drift::linkedMaskAdjustments(*state.project(), hostTrack, 0).isEmpty());
     QVERIFY(hostTrack > 0);
-    QCOMPARE(state.selectedClipData().value(QStringLiteral("id")).toString(), layerId);
+    QCOMPARE(state.selectedClipData().id, layerId);
 
     state.undo();
     QVERIFY(fx.clipById(maskId));

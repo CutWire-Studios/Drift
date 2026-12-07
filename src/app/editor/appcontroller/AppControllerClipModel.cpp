@@ -195,23 +195,6 @@ QStringList inspectorCaps(const drift::Clip &clip, drift::TrackType trackType)
     return caps;
 }
 
-QVariantList subtitleCuesToMap(const QList<drift::SubtitleCue> &cues)
-{
-    QVariantList out;
-    for (const drift::SubtitleCue &cue : cues) {
-        out.append(QVariantMap{
-            {QStringLiteral("start"), drift::usToSeconds(cue.startUs)},
-            {QStringLiteral("end"), drift::usToSeconds(cue.endUs)},
-            {QStringLiteral("text"), cue.text},
-            {QStringLiteral("source"), cue.source},
-            {QStringLiteral("words"), drift::cueWordsToVariants(cue.words)},
-            {QStringLiteral("styleId"), cue.styleId},
-            {QStringLiteral("styleOverride"), cue.styleOverride.toVariantMap()},
-        });
-    }
-    return out;
-}
-
 drift::ShapeStyleView shapeStyleToView(const drift::ShapeStyle &s, drift::TimeUs timelineStart)
 {
     drift::ShapeStyleView view;
@@ -930,24 +913,16 @@ EffectBadge audioEffectBadge(const drift::Effect &effect)
     return {def ? def->displayName : effect.name, effect.enabled};
 }
 
-QVariantMap keyframesToMap(const drift::Clip &clip)
+ClipKeyframesView clipKeyframesToView(const drift::Clip &clip)
 {
-    return {
-        {QStringLiteral("opacity"), keyframeTrackToMap(clip.opacity, clip.timelineStart)},
-        {QStringLiteral("positionX"), keyframeTrackToMap(clip.positionX, clip.timelineStart)},
-        {QStringLiteral("positionY"), keyframeTrackToMap(clip.positionY, clip.timelineStart)},
-        {QStringLiteral("scaleX"), keyframeTrackToMap(clip.scaleX, clip.timelineStart)},
-        {QStringLiteral("scaleY"), keyframeTrackToMap(clip.scaleY, clip.timelineStart)},
-        {QStringLiteral("rotation"), keyframeTrackToMap(clip.rotation, clip.timelineStart)},
-        {QStringLiteral("rotationX"), keyframeTrackToMap(clip.rotationX, clip.timelineStart)},
-        {QStringLiteral("rotationY"), keyframeTrackToMap(clip.rotationY, clip.timelineStart)},
-        {QStringLiteral("z"), keyframeTrackToMap(clip.positionZ, clip.timelineStart)},
-        {QStringLiteral("perspective"), keyframeTrackToMap(clip.perspective, clip.timelineStart)},
-        {QStringLiteral("anchorX"), keyframeTrackToMap(clip.anchorX, clip.timelineStart)},
-        {QStringLiteral("anchorY"), keyframeTrackToMap(clip.anchorY, clip.timelineStart)},
-        {QStringLiteral("anchorZ"), keyframeTrackToMap(clip.anchorZ, clip.timelineStart)},
-        {QStringLiteral("volume"), keyframeTrackToMap(clip.volume, clip.timelineStart)},
-    };
+    const drift::TimeUs start = clip.timelineStart;
+    return {keyframeTrackToView(clip.opacity, start),     keyframeTrackToView(clip.positionX, start),
+            keyframeTrackToView(clip.positionY, start),   keyframeTrackToView(clip.scaleX, start),
+            keyframeTrackToView(clip.scaleY, start),      keyframeTrackToView(clip.rotation, start),
+            keyframeTrackToView(clip.rotationX, start),   keyframeTrackToView(clip.rotationY, start),
+            keyframeTrackToView(clip.positionZ, start),   keyframeTrackToView(clip.perspective, start),
+            keyframeTrackToView(clip.anchorX, start),     keyframeTrackToView(clip.anchorY, start),
+            keyframeTrackToView(clip.anchorZ, start),     keyframeTrackToView(clip.volume, start)};
 }
 } // namespace
 namespace drift::appdetail {
@@ -1165,10 +1140,10 @@ void repointLinkedAdjustments(drift::Project &project, int parentTrackIndex, con
 }
 } // namespace
 
-QVariantMap AppController::clipToMap(const drift::Clip &clip, const drift::Clip *videoEffectHost,
-                                     const drift::Clip *audioEffectHost,
-                                     const drift::Clip *maskHost,
-                                     const drift::Clip *faceSource) const
+ClipView AppController::clipToView(const drift::Clip &clip, const drift::Clip *videoEffectHost,
+                                   const drift::Clip *audioEffectHost,
+                                   const drift::Clip *maskHost,
+                                   const drift::Clip *faceSource) const
 {
     // Face landmarks live on the media clip, so a linked adjustment reports its host's.
     const drift::Clip &face = faceSource ? *faceSource : clip;
@@ -1180,32 +1155,21 @@ QVariantMap AppController::clipToMap(const drift::Clip &clip, const drift::Clip 
     const drift::Clip &videoHost = videoEffectHost ? *videoEffectHost : clip;
     const drift::Clip &audioHost = audioEffectHost ? *audioEffectHost : clip;
 
-    QVariantList effects;
-    for (int i = 0; i < videoHost.effects.size(); ++i)
-        effects.append(effectViewToVariant(effectToView(videoHost.effects.at(i), i, clip.timelineStart)));
-
-    QVariantList audioEffects;
-    for (int i = 0; i < audioHost.audioEffects.size(); ++i)
-        audioEffects.append(audioEffectViewToVariant(audioEffectToView(audioHost.audioEffects.at(i), i, clip.timelineStart)));
-
     const auto fadeShapePoints = [](const drift::FadeShape &shape) {
-        QVariantList points;
-        for (const QPointF &pt : shape.points()) {
-            points.append(QVariantMap{
-                {QStringLiteral("t"), pt.x()},
-                {QStringLiteral("g"), pt.y()},
-            });
-        }
+        QList<FadeCurvePoint> points;
+        for (const QPointF &pt : shape.points())
+            points.append({pt.x(), pt.y()});
         return points;
     };
-    const auto animToMap = [](const drift::ClipAnimation &anim) {
-        return QVariantMap{
-            {QStringLiteral("kind"), anim.kindId.isEmpty() ? QStringLiteral("none") : anim.kindId},
-            {QStringLiteral("parameters"), QVariant::fromValue(anim.parameters)},
-            {QStringLiteral("duration"), drift::usToSeconds(anim.durationUs)},
-            {QStringLiteral("curve"), drift::fadeCurveToString(anim.curve)},
-            {QStringLiteral("handles"), handlesToVariant(anim.shape)},
-        };
+    const auto animToView = [](const drift::ClipAnimation &anim) {
+        ClipAnimView view;
+        view.kind = anim.kindId.isEmpty() ? QStringLiteral("none") : anim.kindId;
+        for (auto it = anim.parameters.constBegin(); it != anim.parameters.constEnd(); ++it)
+            view.parameters.append({it.key(), it.value()});
+        view.duration = drift::usToSeconds(anim.durationUs);
+        view.curve = drift::fadeCurveToString(anim.curve);
+        view.handles = handlesToList(anim.shape);
+        return view;
     };
 
     // Full source length backs the filmstrip's timestamp mapping (the strip is sampled across
@@ -1213,165 +1177,211 @@ QVariantMap AppController::clipToMap(const drift::Clip &clip, const drift::Clip 
     const drift::MediaAsset *sourceAsset = m_project.asset(clip.assetId);
     const drift::MediaAsset *faceAsset = m_project.asset(face.assetId);
 
-    QVariantMap map{
-        {QStringLiteral("id"), clip.id},
-        {QStringLiteral("name"), clip.name},
-        {QStringLiteral("label"), clip.label},
-        {QStringLiteral("path"), clip.path},
-        {QStringLiteral("sourceFrame"), clip.sourceFrame},
-        {QStringLiteral("sourceFrameAngle"), clip.sourceFrameAngle},
-        {QStringLiteral("sourceWidth"), sourceAsset ? sourceAsset->width : 0},
-        {QStringLiteral("sourceHeight"), sourceAsset ? sourceAsset->height : 0},
-        {QStringLiteral("sourceRotation"), sourceAsset ? sourceAsset->rotationDegrees : 0},
-        {QStringLiteral("kind"), drift::clipTypeToString(clip.type)},
-        // The nested timeline a composite (or the audio separated from one) plays.
-        {QStringLiteral("sequenceId"), clip.sequenceId},
-        // Adjustment clips only: which inspector they get, and whether the timeline should
-        // treat their edges as pinned.
-        {QStringLiteral("adjustmentKind"), drift::adjustmentKindToString(clip.adjustmentKind)},
-        {QStringLiteral("linkedClipId"), clip.linkedClipId},
-        {QStringLiteral("thumbnailPath"), clip.thumbnailPath},
-        {QStringLiteral("filmstripPath"), clip.filmstripPath},
-        {QStringLiteral("textContent"), clip.textContent},
-        {QStringLiteral("textStyle"), textStyleViewToVariant(textStyleToView(clip.textStyle, clip.timelineStart))},
-        {QStringLiteral("solid3dFallback"),
-         clip.textStyle.solid3d.enabled ? FrameCompositor::solid3dFallbackReason(clip.id) : QString()},
-        {QStringLiteral("subtitleCues"), subtitleCuesToMap(clip.subtitleCues)},
-        {QStringLiteral("shapeStyle"), shapeStyleViewToVariant(shapeStyleToView(clip.shapeStyle, clip.timelineStart))},
-        {QStringLiteral("blendMode"), drift::blendModeToString(clip.blendMode)},
-        {QStringLiteral("speed"), clip.speed},
-        {QStringLiteral("preservePitch"), clip.preservePitch},
-        {QStringLiteral("hasEmbeddedAudio"),
-         clip.type == drift::ClipType::Video && !clip.suppressEmbeddedAudio
-             && (!sourceAsset || !sourceAsset->hasAudioKnown || sourceAsset->hasAudio)},
-        {QStringLiteral("hasSpeedCurve"), clip.hasSpeedCurve()},
-        {QStringLiteral("framesCoverProject"), !face.hasSpeedCurve() && faceAsset
-             && drift::framesAlreadyCoverProject(faceAsset->fps, face.speed, m_project.fps())},
-        {QStringLiteral("reverse"), clip.reverse},
-        {QStringLiteral("loop"), clip.loop},
-        {QStringLiteral("enabled"), clip.enabled},
-        {QStringLiteral("flipH"), clip.flipH},
-        {QStringLiteral("layer3d"), clip.layer3d},
-        {QStringLiteral("frameW"), clip.frameW > 0.0 ? clip.frameW : double(m_project.width())},
-        {QStringLiteral("frameH"), clip.frameH > 0.0 ? clip.frameH : double(m_project.height())},
-        {QStringLiteral("depthOcclude"), clip.depthOcclude},
-        {QStringLiteral("aimAtTarget"), clip.aimAtTarget},
-        {QStringLiteral("flipV"), clip.flipV},
-        // Discrete lossless orientation fix, distinct from the free "rotation" keyframe track
-        // below. "orientation" is the absolute result (what the inspector shows), the correction
-        // is what is stored — see drift::Clip::rotationCorrection.
-        {QStringLiteral("rotationCorrection"), clip.rotationCorrection},
-        {QStringLiteral("orientation"), clipOrientation(clip)},
-        // Same redirect as the effect stacks above: a media clip's mask lives on the adjustment
-        // pinned to it, but the inspector and the MCP tools still ask the clip for "its" mask.
-        {QStringLiteral("mask"), drift::mcp::gadgetToVariant(
-                                     maskToView(maskHost ? maskHost->mask : clip.mask,
-                                                maskHost ? maskHost->timelineStart : clip.timelineStart))},
-        {QStringLiteral("hasFaceTrack"), !face.faceTrackPath.isEmpty()},
-        // Whether the clip carries the pointer activity Drift recorded alongside it, which
-        // is what zoom_to_clicks reads. Derived from the media path rather than stored, so a
-        // recording and its sidecar cannot drift apart.
-        {QStringLiteral("hasInputLog"), hasInputLogFor(clip.path)},
-        {QStringLiteral("faceTrackHasContours"), faceTrackHasContours(face.faceTrackPath)},
-        {QStringLiteral("faceTrackHasMesh"), faceTrackHasMesh(face.faceTrackPath)},
-        {QStringLiteral("faceTrackFaceCount"), faceTrackFaceCount(face.faceTrackPath)},
-        // Whether there is anything a face scan could run on at all: an unlinked adjustment or an
-        // audio clip has no source, and the inspector must not offer to scan one.
-        {QStringLiteral("canFaceTrack"), face.type == drift::ClipType::Video
-             || face.type == drift::ClipType::Image},
-        {QStringLiteral("hasDepth"), !face.depthPath.isEmpty()},
-        // Depth lives on the media clip an effect adjustment is pinned to, and so does its job;
-        // the inspector needs that clip's id to follow the job's progress.
-        {QStringLiteral("depthClipId"), face.id},
-        {QStringLiteral("canDepth"), face.type == drift::ClipType::Video
-             || face.type == drift::ClipType::Image},
-        {QStringLiteral("stabilized"), clip.stabilizeAppliedSmoothing >= 0},
-        {QStringLiteral("stabilizing"), clip.stabilizing},
-        {QStringLiteral("stabilizeMode"), drift::stabilizeModeToString(clip.stabilizeMode)},
-        {QStringLiteral("stabilizeAppliedMode"), drift::stabilizeModeToString(clip.stabilizeAppliedMode)},
-        {QStringLiteral("stabilizeSmoothing"), clip.stabilizeSmoothing},
-        {QStringLiteral("stabilizeTripod"), clip.stabilizeTripod},
-        {QStringLiteral("stabilizeStale"), clip.stabilizeAppliedSmoothing >= 0
-             && (clip.stabilizeSmoothing != clip.stabilizeAppliedSmoothing
-                 || clip.stabilizeTripod != clip.stabilizeAppliedTripod
-                 || clip.stabilizeMode != clip.stabilizeAppliedMode)},
-        {QStringLiteral("stabilizeProgress"), m_stabilize->progressFor(clip.id)},
-        {QStringLiteral("stabilizeStatus"), m_stabilize->statusFor(clip.id)},
-        {QStringLiteral("start"), drift::usToSeconds(clip.timelineStart)},
-        {QStringLiteral("duration"), drift::usToSeconds(clip.timelineDuration)},
-        {QStringLiteral("inPoint"), drift::usToSeconds(clip.srcIn)},
-        {QStringLiteral("outPoint"), drift::usToSeconds(clip.srcOut)},
-        {QStringLiteral("sourceDuration"), sourceAsset ? drift::usToSeconds(sourceAsset->durationUs) : 0.0},
-        {QStringLiteral("assetId"), clip.assetId},
-        {QStringLiteral("assetIndex"), assetIndexForClip(clip)},
-        {QStringLiteral("linked"), !clip.linkId.isEmpty()},
-        // The pairing key itself, so a trim drag can carry its A/V companion on screen without
-        // waiting for the commit to sync it.
-        {QStringLiteral("linkId"), clip.linkId},
-        {QStringLiteral("audioStreamIndex"), clip.audioStreamIndex},
-        {QStringLiteral("pan"), clip.pan},
-        {QStringLiteral("volume"), clip.volume.isEmpty() ? 1.0 : clip.volume.evaluateAt(0)},
-        {QStringLiteral("fadeIn"), drift::usToSeconds(clip.fadeInUs)},
-        {QStringLiteral("fadeOut"), drift::usToSeconds(clip.fadeOutUs)},
-        {QStringLiteral("fadeInCurve"), drift::fadeCurveToString(clip.fadeInCurve)},
-        {QStringLiteral("fadeInShape"), fadeShapePoints(clip.fadeInShape)},
-        {QStringLiteral("fadeInHandles"), handlesToVariant(clip.fadeInShape)},
-        {QStringLiteral("fadeOutCurve"), drift::fadeCurveToString(clip.fadeOutCurve)},
-        {QStringLiteral("fadeOutShape"), fadeShapePoints(clip.fadeOutShape)},
-        {QStringLiteral("fadeOutHandles"), handlesToVariant(clip.fadeOutShape)},
-        {QStringLiteral("animIn"), animToMap(clip.animIn)},
-        {QStringLiteral("animOut"), animToMap(clip.animOut)},
-        {QStringLiteral("effects"), effects},
-        {QStringLiteral("audioEffects"), audioEffects},
-        {QStringLiteral("keyframes"), keyframesToMap(clip)},
-    };
+    ClipView view;
+    view.id = clip.id;
+    view.name = clip.name;
+    view.label = clip.label;
+    view.path = clip.path;
+    view.sourceFrame = clip.sourceFrame;
+    view.sourceFrameAngle = clip.sourceFrameAngle;
+    view.sourceWidth = sourceAsset ? sourceAsset->width : 0;
+    view.sourceHeight = sourceAsset ? sourceAsset->height : 0;
+    view.sourceRotation = sourceAsset ? sourceAsset->rotationDegrees : 0;
+    view.kind = drift::clipTypeToString(clip.type);
+    // The nested timeline a composite (or the audio separated from one) plays.
+    view.sequenceId = clip.sequenceId;
+    // Adjustment clips only: which inspector they get, and whether the timeline should treat
+    // their edges as pinned.
+    view.adjustmentKind = drift::adjustmentKindToString(clip.adjustmentKind);
+    view.linkedClipId = clip.linkedClipId;
+    view.thumbnailPath = clip.thumbnailPath;
+    view.filmstripPath = clip.filmstripPath;
+    view.textContent = clip.textContent;
+    view.textStyle = textStyleToView(clip.textStyle, clip.timelineStart);
+    view.solid3dFallback = clip.textStyle.solid3d.enabled ? FrameCompositor::solid3dFallbackReason(clip.id) : QString();
+    for (const drift::SubtitleCue &cue : clip.subtitleCues)
+        view.subtitleCues.append({drift::usToSeconds(cue.startUs), drift::usToSeconds(cue.endUs), cue.text, cue.source,
+                                  drift::cueWordsToVariants(cue.words), cue.styleId, cue.styleOverride.toVariantMap()});
+    view.shapeStyle = shapeStyleToView(clip.shapeStyle, clip.timelineStart);
+    view.blendMode = drift::blendModeToString(clip.blendMode);
+    view.speed = clip.speed;
+    view.hasSpeedCurve = clip.hasSpeedCurve();
+    view.framesCoverProject = !face.hasSpeedCurve() && faceAsset
+                              && drift::framesAlreadyCoverProject(faceAsset->fps, face.speed, m_project.fps());
+    view.reverse = clip.reverse;
+    view.loop = clip.loop;
+    view.enabled = clip.enabled;
+    view.flipH = clip.flipH;
+    view.layer3d = clip.layer3d;
+    view.frameW = clip.frameW > 0.0 ? clip.frameW : double(m_project.width());
+    view.frameH = clip.frameH > 0.0 ? clip.frameH : double(m_project.height());
+    view.depthOcclude = clip.depthOcclude;
+    view.aimAtTarget = clip.aimAtTarget;
+    view.flipV = clip.flipV;
+    // Discrete lossless orientation fix, distinct from the free "rotation" keyframe track.
+    // "orientation" is the absolute result (what the inspector shows), the correction is what is
+    // stored — see drift::Clip::rotationCorrection.
+    view.rotationCorrection = clip.rotationCorrection;
+    view.orientation = clipOrientation(clip);
+    // Same redirect as the effect stacks above: a media clip's mask lives on the adjustment
+    // pinned to it, but the inspector and the MCP tools still ask the clip for "its" mask.
+    view.mask = maskToView(maskHost ? maskHost->mask : clip.mask,
+                           maskHost ? maskHost->timelineStart : clip.timelineStart);
+    view.hasFaceTrack = !face.faceTrackPath.isEmpty();
+    // Whether the clip carries the pointer activity Drift recorded alongside it, which is what
+    // zoom_to_clicks reads. Derived from the media path rather than stored, so a recording and
+    // its sidecar cannot drift apart.
+    view.hasInputLog = hasInputLogFor(clip.path);
+    view.faceTrackHasContours = faceTrackHasContours(face.faceTrackPath);
+    view.faceTrackHasMesh = faceTrackHasMesh(face.faceTrackPath);
+    view.faceTrackFaceCount = faceTrackFaceCount(face.faceTrackPath);
+    // Whether there is anything a face scan could run on at all: an unlinked adjustment or an
+    // audio clip has no source, and the inspector must not offer to scan one.
+    view.canFaceTrack = face.type == drift::ClipType::Video || face.type == drift::ClipType::Image;
+    view.hasDepth = !face.depthPath.isEmpty();
+    // Depth lives on the media clip an effect adjustment is pinned to, and so does its job; the
+    // inspector needs that clip's id to follow the job's progress.
+    view.depthClipId = face.id;
+    view.canDepth = face.type == drift::ClipType::Video || face.type == drift::ClipType::Image;
+    view.stabilized = clip.stabilizeAppliedSmoothing >= 0;
+    view.stabilizing = clip.stabilizing;
+    view.stabilizeMode = drift::stabilizeModeToString(clip.stabilizeMode);
+    view.stabilizeAppliedMode = drift::stabilizeModeToString(clip.stabilizeAppliedMode);
+    view.stabilizeSmoothing = clip.stabilizeSmoothing;
+    view.stabilizeTripod = clip.stabilizeTripod;
+    view.stabilizeStale = clip.stabilizeAppliedSmoothing >= 0
+                          && (clip.stabilizeSmoothing != clip.stabilizeAppliedSmoothing
+                              || clip.stabilizeTripod != clip.stabilizeAppliedTripod
+                              || clip.stabilizeMode != clip.stabilizeAppliedMode);
+    view.stabilizeProgress = m_stabilize->progressFor(clip.id);
+    view.stabilizeStatus = m_stabilize->statusFor(clip.id);
+    view.start = drift::usToSeconds(clip.timelineStart);
+    view.duration = drift::usToSeconds(clip.timelineDuration);
+    view.inPoint = drift::usToSeconds(clip.srcIn);
+    view.outPoint = drift::usToSeconds(clip.srcOut);
+    view.sourceDuration = sourceAsset ? drift::usToSeconds(sourceAsset->durationUs) : 0.0;
+    view.assetId = clip.assetId;
+    view.assetIndex = assetIndexForClip(clip);
+    view.linked = !clip.linkId.isEmpty();
+    // The pairing key itself, so a trim drag can carry its A/V companion on screen without
+    // waiting for the commit to sync it.
+    view.linkId = clip.linkId;
+    view.audioStreamIndex = clip.audioStreamIndex;
+    view.pan = clip.pan;
+    view.volume = clip.volume.isEmpty() ? 1.0 : clip.volume.evaluateAt(0);
+    view.fadeIn = drift::usToSeconds(clip.fadeInUs);
+    view.fadeOut = drift::usToSeconds(clip.fadeOutUs);
+    view.fadeInCurve = drift::fadeCurveToString(clip.fadeInCurve);
+    view.fadeInShape = fadeShapePoints(clip.fadeInShape);
+    view.fadeInHandles = handlesToList(clip.fadeInShape);
+    view.fadeOutCurve = drift::fadeCurveToString(clip.fadeOutCurve);
+    view.fadeOutShape = fadeShapePoints(clip.fadeOutShape);
+    view.fadeOutHandles = handlesToList(clip.fadeOutShape);
+    view.animIn = animToView(clip.animIn);
+    view.animOut = animToView(clip.animOut);
+    for (int i = 0; i < videoHost.effects.size(); ++i)
+        view.effects.append(effectToView(videoHost.effects.at(i), i, clip.timelineStart));
+    for (int i = 0; i < audioHost.audioEffects.size(); ++i)
+        view.audioEffects.append(audioEffectToView(audioHost.audioEffects.at(i), i, clip.timelineStart));
+    view.keyframes = clipKeyframesToView(clip);
     if (clip.type == drift::ClipType::Vector)
-        map.insert(QStringLiteral("vector"), vectorSourceViewToVariant(vectorSourceToView(clip.vector, clip.timelineStart)));
+        view.vector = vectorSourceToView(clip.vector, clip.timelineStart);
     if (clip.type == drift::ClipType::Model3d)
-        map.insert(QStringLiteral("model3d"), model3dSourceViewToVariant(model3dSourceToView(clip.model3d, clip.timelineStart)));
+        view.model3d = model3dSourceToView(clip.model3d, clip.timelineStart);
     if (clip.type == drift::ClipType::Pdf)
-        map.insert(QStringLiteral("pdf"), pdfSourceViewToVariant(pdfSourceToView(clip.pdf, clip.timelineStart)));
+        view.pdf = pdfSourceToView(clip.pdf, clip.timelineStart);
     if (clip.type == drift::ClipType::Procedural) {
         const drift::ProceduralPackage package = proceduralForId(clip.procedural.packageId);
-        QVariantList params;
         for (const drift::EffectParamSpec &spec : package.parameters) {
             if (spec.desktopGlOnly && runningOnGles())
                 continue;
-            params.append(effectParamRowToVariant(paramSpecToRow(spec, clip.procedural.parameters,
-                                                                 clip.procedural.paramKeyframes,
-                                                                 QStringLiteral("proc."), clip.timelineStart)));
+            view.procedural.params.append(paramSpecToRow(spec, clip.procedural.parameters,
+                                                         clip.procedural.paramKeyframes,
+                                                         QStringLiteral("proc."), clip.timelineStart));
         }
-        map.insert(QStringLiteral("procedural"),
-                   QVariantMap{{QStringLiteral("packageId"), clip.procedural.packageId},
-                               {QStringLiteral("packageName"), package.valid ? package.displayName : QString()},
-                               {QStringLiteral("seed"), clip.procedural.seed},
-                               {QStringLiteral("parameters"), QVariant::fromValue(clip.procedural.parameters)},
-                               {QStringLiteral("params"), params},
-                               {QStringLiteral("packageMissing"), !package.valid}});
+        view.procedural.packageId = clip.procedural.packageId;
+        view.procedural.packageName = package.valid ? package.displayName : QString();
+        view.procedural.seed = clip.procedural.seed;
+        for (auto it = clip.procedural.parameters.constBegin(); it != clip.procedural.parameters.constEnd(); ++it)
+            view.procedural.parameters.append({it.key(), it.value()});
+        view.procedural.packageMissing = !package.valid;
     }
     if (clip.type == drift::ClipType::Generator) {
         const drift::GeneratorKind *kind = drift::generatorKind(clip.procedural.packageId);
-        QVariantList params;
         if (kind) {
             for (const drift::EffectParamSpec &spec : kind->parameters) {
-                params.append(effectParamRowToVariant(paramSpecToRow(spec, clip.procedural.parameters,
-                                                                     clip.procedural.paramKeyframes,
-                                                                     QStringLiteral("proc."), clip.timelineStart)));
+                view.generator.params.append(paramSpecToRow(spec, clip.procedural.parameters,
+                                                            clip.procedural.paramKeyframes,
+                                                            QStringLiteral("proc."), clip.timelineStart));
             }
         }
-        map.insert(QStringLiteral("generator"),
-                   QVariantMap{{QStringLiteral("kindId"), clip.procedural.packageId},
-                               {QStringLiteral("kindName"), kind ? kind->label : QString()},
-                               {QStringLiteral("description"), kind ? kind->description : QString()},
-                               {QStringLiteral("seed"), clip.procedural.seed},
-                               {QStringLiteral("params"), params}});
+        view.generator.kindId = clip.procedural.packageId;
+        view.generator.kindName = kind ? kind->label : QString();
+        view.generator.description = kind ? kind->description : QString();
+        view.generator.seed = clip.procedural.seed;
     }
-    if (clip.type == drift::ClipType::Text && !clip.textScript.isEmpty())
-        map.insert(QStringLiteral("textScript"), clip.textScript);
-    if (!clip.textWordRoles.isEmpty())
-        map.insert(QStringLiteral("textWordRoles"), wordRolesToMap(clip.textWordRoles));
-    return map;
+    if (clip.type == drift::ClipType::Text)
+        view.textScript = clip.textScript;
+    view.textWordRoles = wordRolesToMap(clip.textWordRoles);
+    return view;
 }
+
+namespace drift::appcontroller_detail {
+
+QVariantMap clipViewToVariant(const ClipView &view)
+{
+    QVariantMap m = drift::mcp::gadgetToVariant(view).toMap();
+    m.insert(QStringLiteral("textStyle"), textStyleViewToVariant(view.textStyle));
+    m.insert(QStringLiteral("shapeStyle"), shapeStyleViewToVariant(view.shapeStyle));
+    const auto anim = [](const ClipAnimView &a) {
+        QVariantMap out = drift::mcp::gadgetToVariant(a).toMap();
+        out.insert(QStringLiteral("parameters"), entriesToMap(a.parameters));
+        return out;
+    };
+    m.insert(QStringLiteral("animIn"), anim(view.animIn));
+    m.insert(QStringLiteral("animOut"), anim(view.animOut));
+    QVariantList effects;
+    for (const EffectView &effect : view.effects)
+        effects.append(effectViewToVariant(effect));
+    m.insert(QStringLiteral("effects"), effects);
+    QVariantList audioEffects;
+    for (const EffectView &effect : view.audioEffects)
+        audioEffects.append(audioEffectViewToVariant(effect));
+    m.insert(QStringLiteral("audioEffects"), audioEffects);
+
+    for (const char *key : {"vector", "model3d", "pdf", "procedural", "generator", "textScript", "textWordRoles", "caps"})
+        m.remove(QLatin1String(key));
+    if (view.kind == QLatin1String("vector"))
+        m.insert(QStringLiteral("vector"), vectorSourceViewToVariant(view.vector));
+    if (view.kind == QLatin1String("model3d"))
+        m.insert(QStringLiteral("model3d"), model3dSourceViewToVariant(view.model3d));
+    if (view.kind == QLatin1String("pdf"))
+        m.insert(QStringLiteral("pdf"), pdfSourceViewToVariant(view.pdf));
+    const auto paramRows = [](const QList<EffectParamRow> &rows) {
+        QVariantList out;
+        for (const EffectParamRow &row : rows)
+            out.append(effectParamRowToVariant(row));
+        return out;
+    };
+    if (view.kind == QLatin1String("procedural")) {
+        QVariantMap procedural = drift::mcp::gadgetToVariant(view.procedural).toMap();
+        procedural.insert(QStringLiteral("parameters"), entriesToMap(view.procedural.parameters));
+        procedural.insert(QStringLiteral("params"), paramRows(view.procedural.params));
+        m.insert(QStringLiteral("procedural"), procedural);
+    }
+    if (view.kind == QLatin1String("generator")) {
+        QVariantMap generator = drift::mcp::gadgetToVariant(view.generator).toMap();
+        generator.insert(QStringLiteral("params"), paramRows(view.generator.params));
+        m.insert(QStringLiteral("generator"), generator);
+    }
+    if (view.kind == QLatin1String("text") && !view.textScript.isEmpty())
+        m.insert(QStringLiteral("textScript"), view.textScript);
+    if (!view.textWordRoles.isEmpty())
+        m.insert(QStringLiteral("textWordRoles"), view.textWordRoles);
+    return m;
+}
+
+} // namespace drift::appcontroller_detail
 
 // The timeline strip's view of a clip. Same source fields as the inspector map above, minus
 // everything only an inspector opens — textStyle alone is 45 keys and ten colour-to-string
@@ -1984,7 +1994,7 @@ MediaExtent AppController::mediaExtentSeconds() const
 }
 
 
-QVariantMap AppController::selectedClipData() const
+ClipView AppController::selectedClipData() const
 {
     if (m_selectedTrack < 0 || m_selectedClip < 0)
         return {};
@@ -1994,31 +2004,30 @@ QVariantMap AppController::selectedClipData() const
         && cache.selectionRevision == m_selectionRevision && cache.track == m_selectedTrack
         && cache.clip == m_selectedClip && cache.playheadUs == m_playheadUs)
         return cache.data;
-    const QVariantMap data = computeSelectedClipData();
+    const ClipView data = computeSelectedClipData();
     cache = {true, m_tracksRevision, m_selectionRevision, m_selectedTrack, m_selectedClip,
              m_playheadUs, data};
     return data;
 }
 
-QVariantMap AppController::computeSelectedClipData() const
+ClipView AppController::computeSelectedClipData() const
 {
-    auto enrich = [this](QVariantMap data, int trackIndex, int clipIndex) -> QVariantMap {
-        if (data.isEmpty() || !isValidClipIndex(trackIndex, clipIndex))
+    auto enrich = [this](ClipView data, int trackIndex, int clipIndex) -> ClipView {
+        if (data.kind.isEmpty() || !isValidClipIndex(trackIndex, clipIndex))
             return data;
         const drift::Clip &clip = m_project.tracks().at(trackIndex).clips.at(clipIndex);
-        data.insert(QStringLiteral("caps"),
-                    inspectorCaps(clip, m_project.tracks().at(trackIndex).type));
+        data.caps = inspectorCaps(clip, m_project.tracks().at(trackIndex).type);
         return data;
     };
 
-    QVariantMap data = enrich(clipAt(m_selectedTrack, m_selectedClip), m_selectedTrack, m_selectedClip);
-    if (!data.isEmpty())
+    ClipView data = enrich(clipAt(m_selectedTrack, m_selectedClip), m_selectedTrack, m_selectedClip);
+    if (!data.kind.isEmpty())
         return data;
 
     // Primary indices can lag m_selection after structural edits; fall back.
     for (const QPair<int, int> &pair : m_selection) {
         data = enrich(clipAt(pair.first, pair.second), pair.first, pair.second);
-        if (!data.isEmpty())
+        if (!data.kind.isEmpty())
             return data;
     }
     return {};
