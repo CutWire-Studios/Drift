@@ -7708,7 +7708,7 @@ void EditorStateTest::subtitleApplyTextIsOneUndoStep()
 
     const QString srt = QStringLiteral("1\n00:00:00,000 --> 00:00:01,500\nhello\n\n2\n00:00:03,000 --> 00:00:04,000\nworld\n");
     QCOMPARE(subs->detectFormat(srt), QStringLiteral("srt"));
-    QCOMPARE(subs->parseText(srt, QStringLiteral("srt")).value(QStringLiteral("count")).toInt(), 2);
+    QCOMPARE(subs->parseText(srt, QStringLiteral("srt")).count(), 2);
     QVERIFY(subs->applyText(0, 0, srt, QStringLiteral("srt"), false));
     QCOMPARE(state.project()->tracks()[0].clips[0].subtitleCues.size(), 2);
     QCOMPARE(subs->cues(0, 0).size(), 2);
@@ -7795,21 +7795,21 @@ void EditorStateTest::subtitleSelectionModes()
     state.selectClip(0, 0);
 
     subs->selectCue(2, 0);
-    QCOMPARE(subs->selectedCues(), QVariantList{2});
+    QCOMPARE(subs->selectedCues(), QList<int>{2});
     QCOMPARE(state.selectedSubtitleCue(), 2);
     subs->selectCue(4, 1);
-    QCOMPARE(subs->selectedCues(), (QVariantList{2, 4}));
+    QCOMPARE(subs->selectedCues(), (QList<int>{2, 4}));
     subs->selectCue(2, 1);
-    QCOMPARE(subs->selectedCues(), QVariantList{4});
+    QCOMPARE(subs->selectedCues(), QList<int>{4});
     subs->selectCue(1, 0);
     subs->selectCue(3, 2);
-    QCOMPARE(subs->selectedCues(), (QVariantList{1, 2, 3}));
+    QCOMPARE(subs->selectedCues(), (QList<int>{1, 2, 3}));
     QCOMPARE(subs->anchorCue(), 1);
     subs->selectAll(0, 0);
     QCOMPARE(subs->selectedCues().size(), 6);
 
     state.setSelectedSubtitleCue(5);
-    QCOMPARE(subs->selectedCues(), QVariantList{5});
+    QCOMPARE(subs->selectedCues(), QList<int>{5});
 
     state.selectClip(0, 1);
     QVERIFY(subs->selectedCues().isEmpty());

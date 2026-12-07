@@ -21,7 +21,7 @@ PanelFrame {
     property int loadedTrack: -1
     property int loadedClip: -1
     property var pending: null
-    property var parseResult: ({ "count": 0, "errorCount": 0, "errors": [] })
+    property subtitleParseResult parseResult
 
     readonly property int track: EditorState.selectedTrack
     readonly property int clipIndex: EditorState.selectedClip

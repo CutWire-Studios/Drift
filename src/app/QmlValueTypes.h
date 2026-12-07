@@ -73,6 +73,7 @@
 #include "app/editor/AudioDeviceGadgets.h"
 #include "app/platform/Gamepad.h"
 #include "app/surfaces/SurfaceGadgets.h"
+#include "app/editor/sessions/SubtitleController.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -2060,4 +2061,11 @@ struct GamepadDeviceQml
     Q_GADGET
     QML_FOREIGN(drift::GamepadDevice)
     QML_VALUE_TYPE(gamepadDevice)
+};
+
+struct SubtitleCueHitQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::SubtitleCueHit)
+    QML_VALUE_TYPE(subtitleCueHit)
 };
