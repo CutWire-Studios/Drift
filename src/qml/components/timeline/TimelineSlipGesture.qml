@@ -63,7 +63,7 @@ Item {
     // press-time indices are not trusted.
     function locate() {
         const at = EditorState.locateClip(clipId)
-        return at.length === 2 ? at : null
+        return at.track >= 0 ? at : null
     }
 
     function update(dxPx) {
@@ -85,8 +85,8 @@ Item {
                 EditorState.playing = false
         }
         lastPx = px
-        lastDelta = EditorState.slipDeltaForDrag(at[0], at[1], dxPx / panel.pxPerSecond)
-        const p = EditorState.previewSlipClip(at[0], at[1], lastDelta)
+        lastDelta = EditorState.slipDeltaForDrag(at.track, at.clip, dxPx / panel.pxPerSecond)
+        const p = EditorState.previewSlipClip(at.track, at.clip, lastDelta)
         preview = p
         hasPreview = true
         if (!p.ok) {
@@ -130,7 +130,7 @@ Item {
         // A real drag is committed even when the slip is refused (locked, no media, ...): the
         // release is where the reason is shown. A click (not moved) commits nothing.
         if (moved && at)
-            EditorState.commitSlipClip(at[0], at[1], delta)
+            EditorState.commitSlipClip(at.track, at.clip, delta)
     }
 
     function cancel() {
