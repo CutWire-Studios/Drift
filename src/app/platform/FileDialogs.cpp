@@ -27,9 +27,9 @@ QJniObject javaString(const char *value)
 // survived would hand back the same clip and import it again on every rotation. VIEW got away
 // with setData(null) alone because its payload *is* the data URI; SEND carries its payload in the
 // extras, and the action has to go too or the next read still routes down the send branch.
-LaunchIntent describeIntent(const QJniObject &intent)
+drift::LaunchIntent describeIntent(const QJniObject &intent)
 {
-    LaunchIntent out;
+    drift::LaunchIntent out;
     if (!intent.isValid())
         return out;
 
@@ -122,7 +122,7 @@ public:
         // No action filter here any more. Sharing into an already-running Drift arrives through
         // this path and nowhere else, so rejecting everything but VIEW meant a share to a warm
         // process silently did nothing at all.
-        const LaunchIntent described = describeIntent(QJniObject(intent));
+        const drift::LaunchIntent described = describeIntent(QJniObject(intent));
         if (described.kind.isEmpty())
             return false;
 
