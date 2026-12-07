@@ -649,7 +649,8 @@ QJsonObject mcpDetailRow(const QVariantMap &clipMap, const QVariantMap &transfor
         if (m.value(QLatin1String(which)).toMap().value(QStringLiteral("kind")).toString() == QLatin1String("none"))
             m.remove(QLatin1String(which));
     }
-    for (const char *key : {"filmstripPath", "thumbnailPath", "canFaceTrack", "canDepth", "depthClipId"})
+    for (const char *key : {"filmstripPath", "thumbnailPath", "canFaceTrack", "canDepth", "depthClipId", "preservePitch",
+                           "hasEmbeddedAudio"})
         m.remove(QLatin1String(key));
     if (!m.value(QStringLiteral("hasFaceTrack")).toBool()) {
         m.remove(QStringLiteral("faceTrackHasContours"));
