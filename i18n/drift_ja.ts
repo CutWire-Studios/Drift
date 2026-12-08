@@ -122,7 +122,7 @@
     </message>
     <message>
         <source>%1 is part of this Drift installation and cannot be removed.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 はこの Drift のインストールに含まれているため、削除できません。</translation>
     </message>
     <message>
         <source>Could not open that file.</source>
@@ -8356,15 +8356,15 @@
     <name>AutoZoomSection_Preview</name>
     <message>
         <source>Bound to the selection</source>
-        <translation type="unfinished"></translation>
+        <translation>選択に連動</translation>
     </message>
     <message>
         <source>Empty unless the selected clip has a pointer sidecar.</source>
-        <translation type="unfinished"></translation>
+        <translation>選択したクリップにポインターのサイドカーファイルがない場合は空です。</translation>
     </message>
     <message>
         <source>Forced visible</source>
-        <translation type="unfinished"></translation>
+        <translation>強制的に表示</translation>
     </message>
 </context>
 <context>
@@ -20696,15 +20696,15 @@
     <name>PortalScreenCapture</name>
     <message>
         <source>The desktop refused to share the screen.</source>
-        <translation type="unfinished"></translation>
+        <translation>デスクトップが画面の共有を拒否しました。</translation>
     </message>
     <message>
         <source>The desktop shared nothing to record.</source>
-        <translation type="unfinished"></translation>
+        <translation>デスクトップから録画する対象が共有されませんでした。</translation>
     </message>
     <message>
         <source>The desktop would not open the screen-sharing stream.</source>
-        <translation type="unfinished"></translation>
+        <translation>デスクトップが画面共有ストリームを開きませんでした。</translation>
     </message>
 </context>
 <context>
@@ -35441,7 +35441,7 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Zoom to clicks</source>
-        <translation type="unfinished">クリックにズーム</translation>
+        <translation>クリックにズーム</translation>
     </message>
     <message>
         <source>Reset all</source>
@@ -37548,15 +37548,15 @@ If playback stutters, try another.</source>
     <name>drift::PortalScreenCapture</name>
     <message>
         <source>A screen recording is already starting.</source>
-        <translation type="unfinished"></translation>
+        <translation>画面録画は既に開始中です。</translation>
     </message>
     <message>
         <source>This desktop has no screen-sharing portal, so Drift cannot record the screen. Install xdg-desktop-portal and a backend for your desktop.</source>
-        <translation type="unfinished"></translation>
+        <translation>このデスクトップには画面共有ポータルがないため、Drift は画面を録画できません。xdg-desktop-portal と、お使いのデスクトップ用のバックエンドをインストールしてください。</translation>
     </message>
     <message>
         <source>The screen-sharing portal returned no session.</source>
-        <translation type="unfinished"></translation>
+        <translation>画面共有ポータルからセッションが返されませんでした。</translation>
     </message>
 </context>
 <context>
