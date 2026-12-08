@@ -33,3 +33,7 @@ tagged commit is not on that branch. `main` stays the development trunk and feed
   exists on `main` goes straight to the release branch.
 - Bump the version files and write the release notes on the release branch, then cherry-pick
   the notes commit to `main`.
+- A release candidate is tagged `vX.Y.Z-rc.N` on the same branch, with the version files already
+  at X.Y.Z and its `<release>` notes in the metainfo. `release.yml` publishes it as a GitHub
+  pre-release (the in-app updater skips those) and skips the store builds, the Homebrew tap and
+  the `latest` Docker tag. Its packages carry X.Y.Z, so an RC build reports the final version.

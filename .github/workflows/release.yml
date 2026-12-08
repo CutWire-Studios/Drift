@@ -18,20 +18,35 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+      tag_version: ${{ steps.version.outputs.tag_version }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
+      # vX.Y.Z is a release; vX.Y.Z-rc.N is a release candidate of it, built from the same
+      # version files. The packages carry X.Y.Z because installers and the Android versionCode
+      # need a numeric version; the tag and the GitHub pre-release flag tell the RC apart, and the
+      # in-app updater ignores pre-releases.
       - name: Check tag matches CMakeLists.txt version
         id: version
         shell: bash
         run: |
           tag_version="${GITHUB_REF_NAME#v}"
-          cmake_version="$(grep -oP '^project\(Drift VERSION \K[0-9]+\.[0-9]+\.[0-9]+' CMakeLists.txt)"
-          if [ "${tag_version}" != "${cmake_version}" ]; then
-            echo "::error::Tag ${GITHUB_REF_NAME} (version ${tag_version}) does not match CMakeLists.txt's project version (${cmake_version})"
+          if [[ ! "${tag_version}" =~ ^([0-9]+\.[0-9]+\.[0-9]+)(-rc\.[0-9]+)?$ ]]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} is neither vX.Y.Z nor vX.Y.Z-rc.N"
             exit 1
           fi
-          echo "version=${tag_version}" >> "$GITHUB_OUTPUT"
+          version="${BASH_REMATCH[1]}"
+          prerelease=false
+          [ -n "${BASH_REMATCH[2]}" ] && prerelease=true
+          cmake_version="$(grep -oP '^project\(Drift VERSION \K[0-9]+\.[0-9]+\.[0-9]+' CMakeLists.txt)"
+          if [ "${version}" != "${cmake_version}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} (version ${version}) does not match CMakeLists.txt's project version (${cmake_version})"
+            exit 1
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "prerelease=${prerelease}" >> "$GITHUB_OUTPUT"
+          echo "tag_version=${tag_version}" >> "$GITHUB_OUTPUT"
 
       - name: Check the tag is on its release branch
         # Releases are tagged from release/X.Y only, so a patch never ships unreleased work from
@@ -84,7 +99,8 @@ jobs:
       version: ${{ needs.verify.outputs.version }}
       android_identity: release
       upload_symbols: true
-      docker_tags: ${{ needs.verify.outputs.version }},latest
+      # An RC image gets only its own tag, so neither X.Y.Z nor latest points at a candidate.
+      docker_tags: ${{ needs.verify.outputs.prerelease == 'true' && needs.verify.outputs.tag_version || format('{0},latest', needs.verify.outputs.version) }}
     secrets: inherit
 
   release:
@@ -140,9 +156,11 @@ jobs:
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ needs.verify.outputs.prerelease }}
         run: |
           gh release create "${GITHUB_REF_NAME}" \
             --title "Drift ${GITHUB_REF_NAME}" \
+            --prerelease="${PRERELEASE}" \
             --notes-file notes.md \
             dist/linux-appimage-*/*.AppImage \
             dist/linux-appimage-*/*.AppImage.zsync \
@@ -155,6 +173,7 @@ jobs:
             SHA256SUMS
 
       - name: Update Homebrew Tap
+        if: needs.verify.outputs.prerelease != 'true'
         continue-on-error: true
         env:
           TAP_GITHUB_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
@@ -355,7 +374,10 @@ jobs:
   store-builds:
     name: Dispatch store builds
     runs-on: ubuntu-latest
-    needs: release
+    needs: [verify, release]
+    # Store builds share X.Y.Z and its versionCode with the final release, so an RC in the stores
+    # would block the real one.
+    if: needs.verify.outputs.prerelease != 'true'
     permissions:
       actions: write
     steps:
