@@ -1190,6 +1190,9 @@ ClipView AppController::clipToView(const drift::Clip &clip, const drift::Clip *v
     view.frameW = clip.frameW > 0.0 ? clip.frameW : double(m_project.width());
     view.frameH = clip.frameH > 0.0 ? clip.frameH : double(m_project.height());
     view.depthOcclude = clip.depthOcclude;
+    view.motionBlur = clip.motionBlur.enabled;
+    view.motionBlurShutter = clip.motionBlur.shutterAngle;
+    view.motionBlurQuality = drift::motionBlurQualityToString(clip.motionBlur.quality);
     view.aimAtTarget = clip.aimAtTarget;
     view.flipV = clip.flipV;
     // Discrete lossless orientation fix, distinct from the free "rotation" keyframe track.

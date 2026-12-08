@@ -206,6 +206,7 @@ private slots:
     void textResultRoundsNumbers();
     void validateRejectsWrongType();
     void setTransformWrites3dPose();
+    void setTransformMotionBlur();
     void clipCropRoundTrip();
     void setClipCropFitsStraighten();
     void validateEnumAndRange();
@@ -11441,6 +11442,64 @@ void McpTest::clipCropRoundTrip()
     QCOMPARE(dispatcher.applyOne(QStringLiteral("get_clip_crop"), {{QStringLiteral("clip"), text}})
                  .value(QStringLiteral("error")).toString(),
              QStringLiteral("type_mismatch"));
+}
+
+void McpTest::setTransformMotionBlur()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const QString clip = addTextClip(dispatcher);
+    QVERIFY(!clip.isEmpty());
+    auto blur = [&]() {
+        const QPair<int, int> loc = state.mcp()->locateClip(clip);
+        return state.project()->tracks().at(loc.first).clips.at(loc.second).motionBlur;
+    };
+
+    const QJsonObject off = dispatcher.applyOne(QStringLiteral("set_transform"),
+                                                {{QStringLiteral("clip"), clip}, {QStringLiteral("opacity"), 0.5}});
+    QVERIFY(!off.contains(QStringLiteral("motion_blur")));
+
+    const QJsonObject on = dispatcher.applyOne(QStringLiteral("set_transform"),
+                                               {{QStringLiteral("clip"), clip},
+                                                {QStringLiteral("motion_blur"), true},
+                                                {QStringLiteral("shutter_angle"), 270.0},
+                                                {QStringLiteral("motion_blur_quality"), QStringLiteral("high")}});
+    QVERIFY2(on.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(on).toJson(QJsonDocument::Compact)));
+    const QJsonObject readBack = on.value(QStringLiteral("motion_blur")).toObject();
+    QVERIFY(readBack.value(QStringLiteral("enabled")).toBool());
+    QCOMPARE(readBack.value(QStringLiteral("shutter_angle")).toDouble(), 270.0);
+    QCOMPARE(readBack.value(QStringLiteral("quality")).toString(), QStringLiteral("high"));
+    QVERIFY(blur().enabled);
+    QCOMPARE(blur().shutterAngle, 270.0);
+    QCOMPARE(blur().quality, drift::MotionBlurQuality::High);
+
+    const QJsonObject badAngle = dispatcher.applyOne(
+        QStringLiteral("set_transform"), {{QStringLiteral("clip"), clip}, {QStringLiteral("shutter_angle"), 400.0}});
+    QVERIFY(!badAngle.value(QStringLiteral("ok")).toBool());
+    const QJsonObject badQuality = dispatcher.applyOne(
+        QStringLiteral("set_transform"),
+        {{QStringLiteral("clip"), clip}, {QStringLiteral("motion_blur_quality"), QStringLiteral("ultra")}});
+    QVERIFY(!badQuality.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(blur().shutterAngle, 270.0);
+
+    state.undo();
+    QVERIFY(!blur().enabled);
+    QCOMPARE(blur().shutterAngle, 180.0);
+    QCOMPARE(blur().quality, drift::MotionBlurQuality::Auto);
+
+    const QPair<int, int> loc = state.mcp()->locateClip(clip);
+    drift::Clip audio = state.project()->tracks().at(loc.first).clips.at(loc.second);
+    audio.id = QStringLiteral("blur-audio");
+    audio.type = drift::ClipType::Audio;
+    drift::Track audioTrack{.type = drift::TrackType::Audio};
+    audioTrack.clips.append(audio);
+    state.project()->tracks().append(audioTrack);
+    const QJsonObject refused = dispatcher.applyOne(
+        QStringLiteral("set_transform"), {{QStringLiteral("clip"), QStringLiteral("blur-audio")}, {QStringLiteral("motion_blur"), true}});
+    QVERIFY(!refused.value(QStringLiteral("ok")).toBool());
+    const QPair<int, int> audioLoc = state.mcp()->locateClip(QStringLiteral("blur-audio"));
+    QVERIFY(!state.project()->tracks().at(audioLoc.first).clips.at(audioLoc.second).motionBlur.enabled);
 }
 
 void McpTest::setTransformWrites3dPose()

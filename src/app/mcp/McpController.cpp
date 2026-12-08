@@ -776,6 +776,12 @@ QVariantMap McpController::compactClip(int trackIndex, int clipIndex, bool inclu
                m_app->propertyValueAt(trackIndex, clipIndex, QStringLiteral("rotation"), at, 0));
     out.insert(QStringLiteral("opacity"),
                m_app->propertyValueAt(trackIndex, clipIndex, QStringLiteral("opacity"), at, 1));
+    if (!(clip.motionBlur == drift::ClipMotionBlur{})) {
+        out.insert(QStringLiteral("motionBlur"),
+                   QVariantMap{{QStringLiteral("enabled"), clip.motionBlur.enabled},
+                               {QStringLiteral("shutter_angle"), clip.motionBlur.shutterAngle},
+                               {QStringLiteral("quality"), drift::motionBlurQualityToString(clip.motionBlur.quality)}});
+    }
     if (clip.layer3d) {
         out.insert(QStringLiteral("layer3d"), true);
         if (clip.depthOcclude)
@@ -1240,6 +1246,17 @@ Expected<> McpController::setClipCanvas(int trackIndex, int clipIndex, const QVa
         }
     }
 
+    const bool blurPatch = patch.contains(QStringLiteral("motionBlur")) || patch.contains(QStringLiteral("shutterAngle"))
+                           || patch.contains(QStringLiteral("motionBlurQuality"));
+    // Same refusals as setClipMotionBlur: these have no keyframed transform of their own to blur.
+    if (blurPatch
+        && (clip.type == drift::ClipType::Model3d || clip.type == drift::ClipType::Procedural
+            || (clip.type == drift::ClipType::Adjustment
+                && (clip.adjustmentKind == drift::AdjustmentKind::Camera
+                    || clip.adjustmentKind == drift::AdjustmentKind::Transform)))) {
+        return std::unexpected(QStringLiteral("motion blur is not available on this clip type"));
+    }
+
     const drift::Project before = m_app->m_project;
     // Inside the clip by the check above whenever the write keys; a constant write ignores it.
     const drift::TimeUs relative = qBound<drift::TimeUs>(0, atUs - clip.timelineStart, clip.timelineDuration);
@@ -1270,6 +1287,17 @@ Expected<> McpController::setClipCanvas(int trackIndex, int clipIndex, const QVa
         const bool enable = patch.value(QStringLiteral("depthOcclude")).toBool();
         any = any || clip.depthOcclude != enable;
         clip.depthOcclude = enable && clip.layer3d;
+    }
+    if (blurPatch) {
+        drift::ClipMotionBlur next = clip.motionBlur;
+        if (patch.contains(QStringLiteral("motionBlur")))
+            next.enabled = patch.value(QStringLiteral("motionBlur")).toBool();
+        if (patch.contains(QStringLiteral("shutterAngle")))
+            next.shutterAngle = patch.value(QStringLiteral("shutterAngle")).toDouble();
+        if (patch.contains(QStringLiteral("motionBlurQuality")))
+            next.quality = drift::motionBlurQualityFromString(patch.value(QStringLiteral("motionBlurQuality")).toString());
+        any = any || !(clip.motionBlur == next);
+        clip.motionBlur = next;
     }
     if (!any)
         return std::unexpected(QString());

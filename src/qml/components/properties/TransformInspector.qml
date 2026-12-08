@@ -15,6 +15,9 @@ Item {
     readonly property bool isModel3d: clipKind === "model3d"
     readonly property bool isTransformLayer: clipKind === "adjustment"
                                              && clipData.adjustmentKind === "transform"
+    readonly property bool supportsMotionBlur: hasSelection && clipKind !== "audio" && clipKind !== "model3d"
+                                               && clipKind !== "procedural" && !isTransformLayer
+                                               && !(clipKind === "adjustment" && clipData.adjustmentKind === "camera")
     // The transform clips over this one, innermost first; the nearest names its frame.
     readonly property list<transformParentRef> transformParents: hasSelection ? clipData.transformParents : []
     readonly property string parentName: transformParents.length > 0
@@ -813,6 +816,92 @@ Item {
                                    EditorState.selectedTrack, EditorState.selectedClip,
                                    !!root.clipData.flipH, !root.clipData.flipV)
                 }
+            }
+
+            Text {
+                visible: root.supportsMotionBlur
+                text: qsTr("Motion blur")
+                SearchAnchor {
+                    searchId: "transform-motion-blur"
+                    title: qsTr("Motion blur")
+                    keywords: "shutter blur movement keyframe"
+                }
+                color: Theme.touchInput ? Theme.c.transformInspector.foreground : Theme.c.transformInspector.foregroundMuted
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.touchInput ? Theme.fontSizeSm : Theme.fontSizeXs
+                font.weight: Font.Medium
+            }
+
+            ThemedSwitch {
+                visible: root.supportsMotionBlur
+                text: qsTr("Motion blur")
+                Binding on checked {
+                    value: {
+                        void root.clipDataRevision
+                        return root.clipData.motionBlur
+                    }
+                }
+                onToggled: EditorState.setClipMotionBlur(
+                               EditorState.selectedTrack, EditorState.selectedClip, checked,
+                               root.clipData.motionBlurShutter, root.clipData.motionBlurQuality)
+            }
+
+            ThemedSlider {
+                id: shutterSlider
+                visible: root.supportsMotionBlur && root.clipData.motionBlur
+                width: parent.width
+                label: qsTr("Shutter angle")
+                from: 0
+                to: 360
+                stepSize: 1
+                valueFormatter: function (v) { return Math.round(v) + "°" }
+                Binding on value {
+                    when: !shutterSlider.pressed
+                    value: {
+                        void root.clipDataRevision
+                        return root.clipData.motionBlurShutter
+                    }
+                }
+                onPressedChanged: {
+                    if (!pressed)
+                        EditorState.setClipMotionBlur(
+                                    EditorState.selectedTrack, EditorState.selectedClip, true,
+                                    value, root.clipData.motionBlurQuality)
+                }
+            }
+
+            Flow {
+                visible: root.supportsMotionBlur && root.clipData.motionBlur
+                width: parent.width
+                spacing: 6
+                Repeater {
+                    model: [
+                        { "id": "auto", "label": qsTr("Auto") },
+                        { "id": "low", "label": qsTr("Low") },
+                        { "id": "high", "label": qsTr("High") }
+                    ]
+                    delegate: ThemedChip {
+                        required property var modelData
+                        text: modelData.label
+                        selected: {
+                            void root.clipDataRevision
+                            return root.clipData.motionBlurQuality === modelData.id
+                        }
+                        onClicked: EditorState.setClipMotionBlur(
+                                       EditorState.selectedTrack, EditorState.selectedClip, true,
+                                       root.clipData.motionBlurShutter, modelData.id)
+                    }
+                }
+            }
+
+            Text {
+                visible: root.supportsMotionBlur
+                width: parent.width
+                wrapMode: Text.WordWrap
+                text: qsTr("Blurs the clip's keyframed and animated movement. For movement inside the footage, add the Video Motion Blur effect.")
+                color: Theme.c.transformInspector.foregroundMuted
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeXs
             }
 
             ShapeCropSection {

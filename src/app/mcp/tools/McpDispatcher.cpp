@@ -677,6 +677,8 @@ QJsonObject McpDispatcher::clipFeedback(const ClipRef &ref, const QJsonObject &e
         out.insert(QStringLiteral("layer3d"), true);
     if (clip.value(QStringLiteral("depthOcclude")).toBool())
         out.insert(QStringLiteral("depth_occlude"), true);
+    if (clip.contains(QStringLiteral("motionBlur")))
+        out.insert(QStringLiteral("motion_blur"), QJsonObject::fromVariantMap(clip.value(QStringLiteral("motionBlur")).toMap()));
     copyNum("rotationX", "rotationX");
     copyNum("rotationY", "rotationY");
     copyNum("z", "z");
@@ -2483,6 +2485,20 @@ QJsonObject McpDispatcher::opSetTransform(const QJsonObject &args)
         patch.insert(QStringLiteral("layer3d"), args.value(QStringLiteral("layer3d")).toBool());
     if (args.contains(QStringLiteral("depth_occlude")))
         patch.insert(QStringLiteral("depthOcclude"), jsonBool(args.value(QStringLiteral("depth_occlude"))));
+    if (args.contains(QStringLiteral("motion_blur")))
+        patch.insert(QStringLiteral("motionBlur"), jsonBool(args.value(QStringLiteral("motion_blur"))));
+    if (args.contains(QStringLiteral("shutter_angle"))) {
+        const double angle = jsonNumber(args.value(QStringLiteral("shutter_angle")), -1.0);
+        if (angle < 0.0 || angle > 360.0)
+            return err("bad_args", QStringLiteral("shutter_angle must be 0-360 degrees"));
+        patch.insert(QStringLiteral("shutterAngle"), angle);
+    }
+    if (args.contains(QStringLiteral("motion_blur_quality"))) {
+        const QString quality = args.value(QStringLiteral("motion_blur_quality")).toString();
+        if (quality != QLatin1String("auto") && quality != QLatin1String("low") && quality != QLatin1String("high"))
+            return err("bad_args", QStringLiteral("motion_blur_quality must be auto, low or high"));
+        patch.insert(QStringLiteral("motionBlurQuality"), quality);
+    }
     if (patch.isEmpty())
         return err("bad_args", QStringLiteral("No transform fields"));
     const double at = args.contains(QStringLiteral("at")) ? jsonNumber(args.value(QStringLiteral("at")), -1.0) : -1.0;

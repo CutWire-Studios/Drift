@@ -1599,6 +1599,8 @@ public:
     // Per-clip opt-in: let depth decide what covers this clip instead of the track order. Needs
     // the 3D switch on and a Normal blend mode; does nothing otherwise.
     Q_INVOKABLE void setClipDepthOcclude(int trackIndex, int clipIndex, bool enabled);
+    Q_INVOKABLE void setClipMotionBlur(int trackIndex, int clipIndex, bool enabled, double shutterAngle,
+                                       const QString &quality);
     // Stereo balance, -1..+1. previewSet* coalesces a slider drag into one undo entry the way
     // previewSetClipSpeed does; setClipPan is the one-shot for typing or resetting to centre.
     Q_INVOKABLE void previewSetClipPan(int trackIndex, int clipIndex, double pan);

@@ -2183,6 +2183,31 @@ void AppController::setClipDepthOcclude(int trackIndex, int clipIndex, bool enab
     finishEdit(enabled ? tr("Clip is occluded by depth") : tr("Clip uses track order"));
 }
 
+void AppController::setClipMotionBlur(int trackIndex, int clipIndex, bool enabled, double shutterAngle,
+                                      const QString &quality)
+{
+    if (!isValidClipIndex(trackIndex, clipIndex))
+        return;
+    drift::Clip &clip = m_project.tracks()[trackIndex].clips[clipIndex];
+    // These have no keyframed transform of their own to blur.
+    if (clip.type == drift::ClipType::Audio || clip.type == drift::ClipType::Model3d
+        || clip.type == drift::ClipType::Procedural
+        || (clip.type == drift::ClipType::Adjustment
+            && (clip.adjustmentKind == drift::AdjustmentKind::Camera
+                || clip.adjustmentKind == drift::AdjustmentKind::Transform)))
+        return;
+    drift::ClipMotionBlur next;
+    next.enabled = enabled;
+    next.shutterAngle = qBound(0.0, shutterAngle, 360.0);
+    next.quality = drift::motionBlurQualityFromString(quality);
+    if (clip.motionBlur == next)
+        return;
+    const drift::Project before = m_project;
+    clip.motionBlur = next;
+    pushProjectEdit(before, tr("Change motion blur"));
+    finishEdit(enabled ? tr("Motion blur on") : tr("Motion blur off"));
+}
+
 void AppController::setClipFlip(int trackIndex, int clipIndex, bool flipH, bool flipV)
 {
     if (trackIndex < 0 || trackIndex >= m_project.tracks().size())
