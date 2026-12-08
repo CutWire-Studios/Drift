@@ -579,6 +579,45 @@ ManipOverlay {
         }
     }
 
+    // Watch the whole preview, including the space around the canvas. A drag cancels the tap.
+    TapHandler {
+        id: canvasTap
+        enabled: !root.mode3d && !root.interacting
+        acceptedButtons: Qt.LeftButton
+        gesturePolicy: TapHandler.DragThreshold
+        property int pressMods: 0
+
+        onPressedChanged: {
+            if (pressed)
+                pressMods = point.modifiers
+        }
+        onTapped: (eventPoint) => {
+            root.forceActiveFocus()
+            const additive = (pressMods & (Qt.ShiftModifier | Qt.ControlModifier)) !== 0
+                             || root.addToSelection
+            const scenePoint = eventPoint.scenePosition
+            const p = stage.mapFromItem(null, scenePoint.x, scenePoint.y)
+            if (!stage.contains(p) || root.overlayClips.length === 0) {
+                if (!additive)
+                    EditorState.clearSelection()
+                return
+            }
+            const c = root.overlayClips[0]
+            const canvasPoint = Qt.point(p.x * c.canvasWidth / Math.max(1, stage.width),
+                                         p.y * c.canvasHeight / Math.max(1, stage.height))
+            const doubleTap = tapCount === 2
+            const hit = EditorState.preview.selectCanvasClip(canvasPoint, root.viewport,
+                                                             additive, doubleTap)
+            if (hit.track < 0 || additive)
+                return
+            Haptics.select()
+            if (doubleTap && hit.kind === "text")
+                root.textEditRequested(hit.track, hit.clip)
+            else if (doubleTap && hit.kind === "subtitle")
+                root.subtitleWordRequested(hit.track, hit.clip, canvasPoint.x, canvasPoint.y)
+        }
+    }
+
     // The canvas rect, inside a viewport-sized root: grips and handles of a clip that runs past an
     // edge stay inside the root, and so inside the area that takes the pointer.
     Item {

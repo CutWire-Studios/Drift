@@ -219,6 +219,8 @@ private slots:
     void transitionJunctionFindsTheCut();
     void previewDropCentresOverlayInOneUndo();
     void previewClipAtCanvasPointPicksTopmost();
+    void canvasSelectionCyclesVisibleUnlockedClips();
+    void canvasDoubleTapEditsForegroundText();
     void compositorRequestDedupKeepsEveryOption();
     void addTextClipEmptyUsesPlaceholder();
     void addTextClipWithTextDoesNotRequestEdit();
@@ -1656,6 +1658,11 @@ void EditorStateTest::transformLayerParentsPreviewBoxes()
     // Picking goes through the parent and never lands on the layer's own frame.
     QCOMPARE(state.preview()->clipAtCanvasPoint(160, 130).name, QStringLiteral("a"));
     QCOMPARE(state.preview()->clipAtCanvasPoint(110, 105).track, -1);
+    // A canvas tap there still selects the layer: its frame is the only thing under the pointer.
+    QCOMPARE(state.preview()->selectCanvasClip(QPointF(110, 105), 0, false, false).kind,
+             QStringLiteral("transform"));
+    QCOMPARE(state.selectedTrack(), 0);
+    QCOMPARE(state.preview()->selectCanvasClip(QPointF(160, 130), 0, false, false).name, QStringLiteral("a"));
 }
 
 void EditorStateTest::transformSpanOptionsAndValidation()
@@ -9636,6 +9643,70 @@ void EditorStateTest::previewClipAtCanvasPointPicksTopmost()
     const drift::PreviewBox hit = state.preview()->clipAtCanvasPoint(510.0, 405.0);
     QCOMPARE(hit.track, 0);
     QCOMPARE(state.preview()->clipAtCanvasPoint(-500.0, -500.0).track, -1);
+}
+
+void EditorStateTest::canvasSelectionCyclesVisibleUnlockedClips()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    const QString shape = firstShapeId(state);
+    state.project()->tracks().clear();
+    const QPointF overlap(510.0, 405.0);
+    for (int i = 0; i < 3; ++i)
+        state.preview()->dropAsset(QStringLiteral("shape"), shape, QString(), 500.0 + i * 10, 400.0);
+    QCOMPARE(state.project()->tracks().size(), 3);
+
+    const auto tap = [&](QPointF point) {
+        return state.preview()->selectCanvasClip(point, 0, false, false).track;
+    };
+    state.clearSelection();
+    QCOMPARE(tap(overlap), 0);
+    QCOMPARE(tap({530, 420}), 1); // Moving the pointer within the overlap still advances.
+    QCOMPARE(tap(overlap), 2);
+    QCOMPARE(tap(overlap), 0);
+
+    const double x = state.propertyValueAt(0, 0, QStringLiteral("positionX"), 0.0, 0.0);
+    const double y = state.propertyValueAt(0, 0, QStringLiteral("positionY"), 0.0, 0.0);
+    state.beginPreviewDrag();
+    state.previewSetClipPosition(0, 0, x + 10, y);
+    state.commitPreviewDrag();
+    QCOMPARE(state.selectedTrack(), 0);
+    QCOMPARE(tap({520, 405}), 1);
+
+    state.selectClip(0, 0);
+    state.addToSelection(1, 0);
+    const QPointF empty(10.0, 10.0);
+    QCOMPARE(state.preview()->selectCanvasClip(empty, 0, true, false).track, -1);
+    QCOMPARE(state.selection().size(), 2);
+    QCOMPARE(state.preview()->selectCanvasClip(empty, 0, false, false).track, -1);
+    QVERIFY(state.selection().isEmpty());
+    QCOMPARE(state.selectedTrack(), -1);
+    QCOMPARE(tap(overlap), 0);
+
+    state.setTrackLocked(0, true);
+    state.setTrackHidden(1, true);
+    QCOMPARE(tap(overlap), 2);
+    QCOMPARE(tap(overlap), 2);
+    QCOMPARE(state.selectedTrack(), 2);
+}
+
+void EditorStateTest::canvasDoubleTapEditsForegroundText()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    state.project()->tracks().clear();
+    const QPointF canvas(state.project()->width() / 2.0, state.project()->height() / 2.0);
+    state.preview()->dropAsset(QStringLiteral("shape"), firstShapeId(state), QString(),
+                               canvas.x(), canvas.y());
+    state.addTextClip(QStringLiteral("Front"), 0.0);
+    QCOMPARE(state.preview()->clipAtCanvasPoint(canvas.x(), canvas.y()).kind, QStringLiteral("text"));
+    state.clearSelection();
+    QCOMPARE(state.preview()->selectCanvasClip(canvas, 0, false, false).track, 0);
+    QCOMPARE(state.preview()->selectCanvasClip(canvas, 0, false, false).track, 1);
+    // A double tap picks the text in front instead of cycling, so the manip can edit it.
+    const drift::PreviewBox hit = state.preview()->selectCanvasClip(canvas, 0, false, true);
+    QCOMPARE(hit.kind, QStringLiteral("text"));
+    QCOMPARE(state.selectedTrack(), 0);
 }
 
 // The compositor used to rebuild each request from four fields and drop the rest, so proxies and

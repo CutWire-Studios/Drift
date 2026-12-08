@@ -303,6 +303,13 @@ public:
     Q_INVOKABLE QList<drift::PreviewBox> clipsAtPlayhead(int viewport = 0) const;
     // Topmost visible clip under a canvas point at the playhead, rotation-aware; track -1 if none.
     Q_INVOKABLE drift::PreviewBox clipAtCanvasPoint(double canvasX, double canvasY, int viewport = 0) const;
+    // A canvas tap, front to back: a plain tap selects the frontmost unlocked clip under the point,
+    // or the next one behind the selected clip so repeated taps cycle through a stack. A double tap
+    // keeps the frontmost (it edits text). Additive taps toggle the frontmost. Without a clip hit it
+    // falls back to a transform layer's frame, and on empty canvas a plain tap clears the
+    // selection. Returns the box acted on; track -1 when none.
+    Q_INVOKABLE drift::PreviewBox selectCanvasClip(const QPointF &canvasPoint, int viewport, bool additive,
+                                                   bool doubleTap);
     // Canvas px ↔ the box's own (child) canvas px, through its parent.
     Q_INVOKABLE QPointF mapToClipSpace(const drift::PreviewBox &box, double x, double y) const;
     Q_INVOKABLE QPointF mapFromClipSpace(const drift::PreviewBox &box, double x, double y) const;
@@ -373,6 +380,7 @@ signals:
     void handlesVisibleChanged();
 
 private:
+    bool canvasBoxContains(const drift::PreviewBox &box, const QPointF &point) const;
     // The scene camera at the playhead in canvas pixels (renderScale 1, which is the space the
     // overlay measures in). `active` reports whether a camera clip covers the playhead at all;
     // when it does not, the camera comes back at rest and every caller keeps its old path.

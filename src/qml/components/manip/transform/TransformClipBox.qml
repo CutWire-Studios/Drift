@@ -639,6 +639,8 @@ Item {
 
     TapHandler {
         id: boxTap
+        // In 2D the manip's canvasTap picks front to back through every clip under the pointer.
+        enabled: handle.manip.mode3d
         property int pressMods: 0
         onPressedChanged: {
             if (pressed)
@@ -667,12 +669,6 @@ Item {
             }
             EditorState.selectClip(handle.box.track, handle.box.clip)
             Haptics.select()
-            if (tapCount === 2 && handle.isText && !handle.manip.mode3d)
-                handle.manip.textEditRequested(handle.box.track, handle.box.clip)
-            else if (tapCount === 2 && handle.box.kind === "subtitle" && !handle.manip.mode3d) {
-                const p = handle.scenePoint(eventPoint.scenePosition)
-                handle.manip.subtitleWordRequested(handle.box.track, handle.box.clip, p.x / handle.sx, p.y / handle.sy)
-            }
         }
     }
 
