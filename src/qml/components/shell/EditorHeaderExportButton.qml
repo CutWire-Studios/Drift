@@ -8,7 +8,7 @@ Item {
     id: exportButton
     signal exportRequested()
 
-    readonly property bool busy: EditorState.exportInProgress
+    readonly property bool busy: EditorState.exportInProgress || EditorState.imageExportInProgress
 
     width: exportRow.implicitWidth + Theme.spacing3xl
     height: 32
@@ -82,7 +82,7 @@ Item {
             // Fixed-width so ticking percentages do not resize the
             // button and jolt the whole header row.
             Text {
-                visible: exportButton.busy
+                visible: EditorState.exportInProgress
                 width: visible ? 34 : 0
                 text: Math.round(EditorState.exportProgress * 100) + "%"
                 color: Theme.c.editorHeaderExportButton.foreground

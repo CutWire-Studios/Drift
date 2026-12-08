@@ -1843,7 +1843,7 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
         if (m_controller->project()->tracks().at(ref.track).clips.at(ref.clip).type
             != drift::ClipType::Composite)
             return err("type_mismatch", QStringLiteral("Not a composite clip"));
-        if (m_controller->exportInProgress())
+        if (m_controller->exportInProgress() || m_controller->imageExportInProgress())
             return err("export_busy", QStringLiteral("An export is already running"));
         m_controller->setExportRequestedByAgent(true);
         const bool started = m_controller->flattenComposite(ref.track, ref.clip);
@@ -4601,7 +4601,7 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
     }
 
     if (tool == QLatin1String("export_with_preset")) {
-        if (m_controller->exportInProgress())
+        if (m_controller->exportInProgress() || m_controller->imageExportInProgress())
             return err("export_busy", QStringLiteral("Export already in progress"));
         const QString path = localPath(argString(args, QStringLiteral("path")));
         const QString preset = argString(args, QStringLiteral("preset"));

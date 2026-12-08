@@ -217,6 +217,16 @@ Item {
         renderQueueDialogLoader.ensure().openDialog()
     }
 
+    function exportImage() {
+        const baseName = root.projectName.length > 0 ? root.projectName : qsTr("Untitled Project")
+        const url = FileDialogs.saveFile(qsTr("Save Current Frame"),
+                                         [qsTr("PNG image (*.png)")],
+                                         baseName + "-frame", "png",
+                                         EditorState.lastExportFolder(), ["image/png"])
+        if (url != "")
+            EditorState.exportCurrentFrame(url)
+    }
+
     // True once the user has dismissed the progress dialog while an export is
     // still running; drives the circular-progress badge next to Export.
     property bool exportProgressDismissed: false
@@ -493,6 +503,24 @@ Item {
                     root.exportProgressDismissed = false
                     exportProgressDialogLoader.ensure().openDialog()
                 }
+            }
+
+            IconButton {
+                glyph: Theme.icons.image
+                variant: "ghost"
+                tooltip: qsTr("Save current frame as PNG")
+                enabled: !EditorState.exportInProgress && !EditorState.imageExportInProgress
+                anchors.verticalCenter: parent.verticalCenter
+                onClicked: root.exportImage()
+            }
+
+            IconButton {
+                glyph: Theme.icons.copy
+                variant: "ghost"
+                tooltip: qsTr("Copy current frame")
+                enabled: !EditorState.exportInProgress && !EditorState.imageExportInProgress
+                anchors.verticalCenter: parent.verticalCenter
+                onClicked: EditorState.copyCurrentFrame()
             }
 
             EditorHeaderExportButton {

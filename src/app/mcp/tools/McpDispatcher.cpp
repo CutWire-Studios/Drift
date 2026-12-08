@@ -3120,7 +3120,7 @@ QJsonObject McpDispatcher::opExportVideo(const QJsonObject &args)
 
 QJsonObject McpDispatcher::opExport(const QJsonObject &args)
 {
-    if (m_controller->exportInProgress())
+    if (m_controller->exportInProgress() || m_controller->imageExportInProgress())
         return err("export_busy", QStringLiteral("Export already in progress"));
 
     QString path = localExportPath(args.value(QStringLiteral("path")).toString());

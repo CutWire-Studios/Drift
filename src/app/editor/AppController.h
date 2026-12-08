@@ -476,6 +476,7 @@ class AppController : public QObject
     Q_PROPERTY(int undoIndex READ undoIndex NOTIFY undoHistoryChanged FINAL)
     Q_PROPERTY(bool exportInProgress READ exportInProgress NOTIFY exportInProgressChanged FINAL)
     Q_PROPERTY(QUrl lastLocalExport READ lastLocalExport NOTIFY exportInProgressChanged FINAL)
+    Q_PROPERTY(bool imageExportInProgress READ imageExportInProgress NOTIFY imageExportInProgressChanged FINAL)
     // True while (and after) an export an MCP agent started, until the next export begins.
     // The progress dialog closes itself when such an export ends: nobody at the desk asked for it.
     Q_PROPERTY(bool exportByAgent READ exportByAgent NOTIFY exportInProgressChanged FINAL)
@@ -702,6 +703,7 @@ public:
     int undoIndex() const { return m_undoStack.index(); }
     bool exportInProgress() const { return m_exportInProgress; }
     QUrl lastLocalExport() const;
+    bool imageExportInProgress() const { return m_imageExportInProgress; }
     // Which document is open; see m_documentGeneration. MCP replies compare clips only within one.
     quint64 documentGeneration() const { return m_documentGeneration; }
     bool exportByAgent() const { return m_exportByAgent; }
@@ -2337,6 +2339,8 @@ public:
     Q_INVOKABLE QStringList exportSaveFilters(const QString &container, bool audioOnly = false) const;
     Q_INVOKABLE QString exportDefaultSuffix(const QString &container, bool audioOnly = false) const;
     Q_INVOKABLE void exportProject(const QUrl &outputUrl);
+    Q_INVOKABLE void exportCurrentFrame(const QUrl &outputUrl);
+    Q_INVOKABLE void copyCurrentFrame();
     // `bakes`: "" keeps exportWithSettings' default ("all"); else "all" | "fresh" | "none".
     Q_INVOKABLE void exportWithPreset(const QUrl &outputUrl, const QString &presetId, const QString &bakes = QString());
     // Main-timeline spans where a review track (excludeFromExport) shows, directly or inside a
@@ -2434,6 +2438,7 @@ signals:
     void undoStackChanged();
     void undoHistoryChanged();
     void exportInProgressChanged();
+    void imageExportInProgressChanged();
     void exportProgressChanged();
     void canShareExportChanged();
     void exportHistoryChanged();
@@ -2468,6 +2473,7 @@ signals:
     void lastMessageChanged();
     void draggingAssetIndexChanged();
     void exportFinished(bool success);
+    void imageExportFinished(bool success);
     void projectMutated();
     void waveformReady(const QString &path);
     // A block of the timeline waveform landed. Separate from waveformReady so the dialogs,
@@ -2973,12 +2979,15 @@ protected:
     bool m_subtitleEditing = false;
     int m_selectedSubtitleCue = -1;
     bool m_exportInProgress = false;
+    bool m_imageExportInProgress = false;
     bool m_exportByAgent = false;
     bool m_exportAudioOnly = false;
     bool m_exportRequestedByAgent = false;
     double m_exportProgress = 0.0;
     QAtomicInt m_exportCancel = 0;
     QFuture<void> m_exportFuture;
+
+    void captureCurrentFrame(const QUrl &outputUrl, bool copyToClipboard);
     QUrl m_lastExportUrl;
     QString m_lastExportName;
     void recordExport(const QUrl &url, double durationSeconds, qint64 sizeBytes, const QString &thumbnail);

@@ -28,11 +28,13 @@
 #include "engine/render2d/text/SkiaTextPainter.h"
 #endif
 
+#include <QBuffer>
 #include <QClipboard>
 #include <QDesktopServices>
 #include <QGuiApplication>
 
 #include <QFileInfo>
+#include <QMimeData>
 #include <QMimeDatabase>
 #include <QProcess>
 #include <QUrl>
@@ -645,6 +647,117 @@ void AppController::exportProject(const QUrl &outputUrl)
     exportWithSettings(outputUrl, exportDefaultSettings());
 }
 
+void AppController::exportCurrentFrame(const QUrl &outputUrl)
+{
+    captureCurrentFrame(outputUrl, false);
+}
+
+void AppController::copyCurrentFrame()
+{
+    captureCurrentFrame({}, true);
+}
+
+void AppController::captureCurrentFrame(const QUrl &outputUrl, bool copyToClipboard)
+{
+    if (m_exportInProgress || m_imageExportInProgress) {
+        setLastMessage(tr("Another export is already in progress"), QStringLiteral("warning"));
+        return;
+    }
+
+    QString outputPath;
+    bool disposable = false;
+    if (!copyToClipboard) {
+        outputPath = writeTargetPath(outputUrl, QStringLiteral("png"));
+        if (outputPath.isEmpty()) {
+            const QString problem = exportTargetProblem(outputUrl, outputPath);
+            setLastMessage(problem.isEmpty() ? tr("That save location isn’t valid") : problem,
+                           QStringLiteral("error"));
+            emit imageExportFinished(false);
+            return;
+        }
+        disposable = writeTargetIsDisposable(outputUrl);
+        // The chosen location, not the staging file, as for a video export.
+#ifdef Q_OS_ANDROID
+        const QString chosenPath = AndroidUri::filePath(outputUrl);
+#else
+        const QString &chosenPath = outputPath;
+#endif
+        const QFileInfo chosen(chosenPath);
+        if (!chosenPath.isEmpty() && chosen.absoluteDir().exists())
+            QSettings().setValue(QStringLiteral("export/lastFolder"), chosen.absolutePath());
+    }
+
+    setPlaying(false);
+    m_imageExportInProgress = true;
+    emit imageExportInProgressChanged();
+    setLastMessage(copyToClipboard ? tr("Copying current frame…") : tr("Saving current frame…"));
+
+    const drift::TimeUs playheadUs = m_playheadUs;
+    // The timeline on screen (an open composite included), seen as an export sees it: review
+    // tracks marked excludeFromExport stay out of the image.
+    const auto snapshot = std::make_shared<const drift::Project>(
+        m_project.exportView(m_project.activeSequenceId()).detachedCopy());
+    m_exportFuture = QtConcurrent::run(
+        [this, snapshot, playheadUs, outputPath, outputUrl, disposable, copyToClipboard]() {
+            QString error = copyToClipboard ? QString() : exportTargetProblem(outputUrl, outputPath);
+            QImage frame;
+            if (error.isEmpty()) {
+                FrameCompositor compositor;
+                compositor.setProject(snapshot.get());
+                FrameCompositor::RenderOptions options;
+                options.exporting = true;
+                frame = compositor.compositeAt(playheadUs, options);
+                if (frame.isNull())
+                    error = tr("Couldn’t render the current frame");
+            }
+            bool ok = error.isEmpty();
+            QByteArray png;
+            if (ok && copyToClipboard) {
+                QBuffer buffer(&png);
+                ok = buffer.open(QIODevice::WriteOnly) && frame.save(&buffer, "PNG");
+                if (!ok)
+                    error = tr("Couldn’t encode the current frame");
+            } else if (ok) {
+                QSaveFile file(outputPath);
+                ok = file.open(QIODevice::WriteOnly) && frame.save(&file, "PNG") && file.commit();
+                if (!ok)
+                    error = file.errorString();
+                if (ok) {
+                    const auto committed = commitWriteTarget(outputPath, outputUrl, {});
+                    ok = committed.has_value();
+                    if (!committed)
+                        error = committed.error();
+                }
+            }
+            if (!ok && !copyToClipboard)
+                discardWriteTarget(outputPath, outputUrl, disposable);
+
+            QMetaObject::invokeMethod(
+                this,
+                [this, ok, error, frame, png, copyToClipboard]() {
+                    if (ok && copyToClipboard) {
+                        auto *data = new QMimeData;
+                        data->setImageData(frame);
+                        data->setData(QStringLiteral("image/png"), png);
+                        QGuiApplication::clipboard()->setMimeData(data);
+                    }
+                    m_imageExportInProgress = false;
+                    emit imageExportInProgressChanged();
+                    if (ok) {
+                        setLastMessage(copyToClipboard
+                                           ? tr("Copied %1 × %2 frame").arg(frame.width()).arg(frame.height())
+                                           : tr("Saved %1 × %2 frame").arg(frame.width()).arg(frame.height()),
+                                       QStringLiteral("success"));
+                    } else {
+                        setLastMessage(error.isEmpty() ? tr("Current frame export failed") : error,
+                                       QStringLiteral("error"));
+                    }
+                    emit imageExportFinished(ok);
+                },
+                Qt::QueuedConnection);
+        });
+}
+
 void AppController::exportWithPreset(const QUrl &outputUrl, const QString &presetId, const QString &bakes)
 {
     drift::ExportOptions options = exportDefaultSettings();
@@ -714,7 +827,7 @@ void AppController::exportWithSettings(const QUrl &outputUrl, const drift::Expor
         return;
     }
 
-    if (m_exportInProgress) {
+    if (m_exportInProgress || m_imageExportInProgress) {
         setLastMessage(tr("Export already in progress"), QStringLiteral("warning"));
         return;
     }

@@ -37,6 +37,12 @@ AndroidBottomSheet {
             icon: Theme.icons.upload
         },
         {
+            id: "saveFrame",
+            label: qsTr("Save current frame"),
+            detail: qsTr("A PNG of the frame at the playhead"),
+            icon: Theme.icons.image
+        },
+        {
             id: "save",
             label: qsTr("Save"),
             detail: qsTr("Keep this project on the device"),

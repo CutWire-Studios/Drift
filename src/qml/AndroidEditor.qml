@@ -323,6 +323,17 @@ Item {
         return !EditorState.projectFile.hasUnsavedChanges
     }
 
+    // No copy-to-clipboard twin here: Qt's Android clipboard carries text, HTML and URLs only.
+    function saveCurrentFrame() {
+        if (EditorState.exportInProgress || EditorState.imageExportInProgress)
+            return
+        const url = FileDialogs.saveFile(qsTr("Save Current Frame"), [qsTr("PNG image (*.png)")],
+                                         EditorState.projectFile.projectName + "-frame", "png",
+                                         EditorState.lastExportFolder(), ["image/png"])
+        if (url !== "")
+            EditorState.exportCurrentFrame(url)
+    }
+
     function packageProject() {
         const url = FileDialogs.saveFile(qsTr("Save Shareable Copy"), root.projectFilter,
                                          EditorState.projectFile.projectName, "drift")
@@ -362,6 +373,9 @@ Item {
             } else {
                 exportDialog.openDialog()
             }
+            break
+        case "saveFrame":
+            root.saveCurrentFrame()
             break
         case "save":
             root.saveProject()
