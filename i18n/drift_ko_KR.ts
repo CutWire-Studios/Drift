@@ -35244,12 +35244,20 @@ If playback stutters, try another.</source>
         <translation>클립 크기 조정</translation>
     </message>
     <message>
+        <source>Previous %1 keyframe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Remove the %1 keyframes at the playhead</source>
         <translation>재생 헤드 위치의 키프레임 %1개 제거</translation>
     </message>
     <message>
         <source>Add %1 keyframes at the playhead</source>
         <translation>재생 헤드 위치에 키프레임 %1개 추가</translation>
+    </message>
+    <message>
+        <source>Next %1 keyframe</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>A camera has no transform of its own. Position, rotation and zoom are in the Camera panel.</source>

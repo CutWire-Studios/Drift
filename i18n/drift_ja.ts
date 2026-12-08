@@ -35253,12 +35253,20 @@ If playback stutters, try another.</source>
         <translation>クリップを拡大縮小</translation>
     </message>
     <message>
+        <source>Previous %1 keyframe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Remove the %1 keyframes at the playhead</source>
         <translation>再生ヘッド位置の %1 キーフレームを削除</translation>
     </message>
     <message>
         <source>Add %1 keyframes at the playhead</source>
         <translation>再生ヘッド位置に %1 キーフレームを追加</translation>
+    </message>
+    <message>
+        <source>Next %1 keyframe</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>A camera has no transform of its own. Position, rotation and zoom are in the Camera panel.</source>

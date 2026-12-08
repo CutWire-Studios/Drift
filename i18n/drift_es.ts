@@ -35383,12 +35383,20 @@ Si la reproducción se corta, prueba con otra opción.</translation>
         <translation>Escalar clip</translation>
     </message>
     <message>
+        <source>Previous %1 keyframe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Remove the %1 keyframes at the playhead</source>
         <translation>Eliminar los %1 fotogramas clave en el cabezal de reproducción</translation>
     </message>
     <message>
         <source>Add %1 keyframes at the playhead</source>
         <translation>Añadir %1 fotogramas clave en el cabezal de reproducción</translation>
+    </message>
+    <message>
+        <source>Next %1 keyframe</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>A camera has no transform of its own. Position, rotation and zoom are in the Camera panel.</source>

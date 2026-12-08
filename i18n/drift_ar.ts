@@ -35907,12 +35907,20 @@ If playback stutters, try another.</source>
         <translation>تغيير حجم المقطع</translation>
     </message>
     <message>
+        <source>Previous %1 keyframe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Remove the %1 keyframes at the playhead</source>
         <translation>إزالة الإطارات المفتاحية %1 عند مؤشر التشغيل</translation>
     </message>
     <message>
         <source>Add %1 keyframes at the playhead</source>
         <translation>إضافة إطارات مفتاحية %1 عند مؤشر التشغيل</translation>
+    </message>
+    <message>
+        <source>Next %1 keyframe</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>A camera has no transform of its own. Position, rotation and zoom are in the Camera panel.</source>

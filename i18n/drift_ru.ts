@@ -35514,12 +35514,20 @@ If playback stutters, try another.</source>
         <translation>Масштабировать клип</translation>
     </message>
     <message>
+        <source>Previous %1 keyframe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Remove the %1 keyframes at the playhead</source>
         <translation>Удалить ключевые кадры %1 на плейхеде</translation>
     </message>
     <message>
         <source>Add %1 keyframes at the playhead</source>
         <translation>Добавить ключевые кадры %1 на плейхеде</translation>
+    </message>
+    <message>
+        <source>Next %1 keyframe</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>A camera has no transform of its own. Position, rotation and zoom are in the Camera panel.</source>

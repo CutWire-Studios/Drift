@@ -35383,12 +35383,20 @@ If playback stutters, try another.</source>
         <translation>স্কেল ক্লিপ</translation>
     </message>
     <message>
+        <source>Previous %1 keyframe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Remove the %1 keyframes at the playhead</source>
         <translation>প্লেহেডে %1 কীফ্রেম সরান</translation>
     </message>
     <message>
         <source>Add %1 keyframes at the playhead</source>
         <translation>প্লেহেডে %1 কীফ্রেম যোগ করুন</translation>
+    </message>
+    <message>
+        <source>Next %1 keyframe</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>A camera has no transform of its own. Position, rotation and zoom are in the Camera panel.</source>

@@ -35383,12 +35383,20 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
         <translation>Scala clip</translation>
     </message>
     <message>
+        <source>Previous %1 keyframe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Remove the %1 keyframes at the playhead</source>
         <translation>Rimuovi i %1 fotogrammi chiave sulla testina di riproduzione</translation>
     </message>
     <message>
         <source>Add %1 keyframes at the playhead</source>
         <translation>Aggiungi %1 fotogrammi chiave sulla testina di riproduzione</translation>
+    </message>
+    <message>
+        <source>Next %1 keyframe</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>A camera has no transform of its own. Position, rotation and zoom are in the Camera panel.</source>

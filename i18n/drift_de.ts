@@ -35384,12 +35384,20 @@ Wenn die Wiedergabe ruckelt, probiere eine andere Option.</translation>
         <translation>Clip skalieren</translation>
     </message>
     <message>
+        <source>Previous %1 keyframe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Remove the %1 keyframes at the playhead</source>
         <translation>%1-Keyframes am Abspielkopf entfernen</translation>
     </message>
     <message>
         <source>Add %1 keyframes at the playhead</source>
         <translation>%1-Keyframes am Abspielkopf hinzufügen</translation>
+    </message>
+    <message>
+        <source>Next %1 keyframe</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>A camera has no transform of its own. Position, rotation and zoom are in the Camera panel.</source>

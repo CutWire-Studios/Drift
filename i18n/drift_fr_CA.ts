@@ -35386,12 +35386,20 @@ En cas de saccades à la lecture, essayez un autre mode.</translation>
         <translation>Mettre le clip à l&apos;échelle</translation>
     </message>
     <message>
+        <source>Previous %1 keyframe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Remove the %1 keyframes at the playhead</source>
         <translation>Supprimer les %1 images clés à la tête de lecture</translation>
     </message>
     <message>
         <source>Add %1 keyframes at the playhead</source>
         <translation>Ajouter %1 images clés à la tête de lecture</translation>
+    </message>
+    <message>
+        <source>Next %1 keyframe</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>A camera has no transform of its own. Position, rotation and zoom are in the Camera panel.</source>

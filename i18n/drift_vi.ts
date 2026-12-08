@@ -35253,12 +35253,20 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
         <translation>Tỷ lệ clip</translation>
     </message>
     <message>
+        <source>Previous %1 keyframe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Remove the %1 keyframes at the playhead</source>
         <translation>Xóa %1 keyframe tại đầu phát</translation>
     </message>
     <message>
         <source>Add %1 keyframes at the playhead</source>
         <translation>Thêm %1 keyframe tại đầu phát</translation>
+    </message>
+    <message>
+        <source>Next %1 keyframe</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>A camera has no transform of its own. Position, rotation and zoom are in the Camera panel.</source>

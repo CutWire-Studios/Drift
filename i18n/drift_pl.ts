@@ -35515,12 +35515,20 @@ Jeśli odtwarzanie się zacina, spróbuj innego.</translation>
         <translation>Skaluj klip</translation>
     </message>
     <message>
+        <source>Previous %1 keyframe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Remove the %1 keyframes at the playhead</source>
         <translation>Usuń klatki kluczowe %1 pod głowicą</translation>
     </message>
     <message>
         <source>Add %1 keyframes at the playhead</source>
         <translation>Dodaj klatki kluczowe %1 pod głowicą</translation>
+    </message>
+    <message>
+        <source>Next %1 keyframe</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>A camera has no transform of its own. Position, rotation and zoom are in the Camera panel.</source>

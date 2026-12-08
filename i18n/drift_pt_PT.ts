@@ -35384,12 +35384,20 @@ Se a reprodução engasgar, experimente outro.</translation>
         <translation>Redimensionar clipe</translation>
     </message>
     <message>
+        <source>Previous %1 keyframe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Remove the %1 keyframes at the playhead</source>
         <translation>Remover os %1 fotogramas-chave no cursor de reprodução</translation>
     </message>
     <message>
         <source>Add %1 keyframes at the playhead</source>
         <translation>Adicionar %1 fotogramas-chave no cursor de reprodução</translation>
+    </message>
+    <message>
+        <source>Next %1 keyframe</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>A camera has no transform of its own. Position, rotation and zoom are in the Camera panel.</source>

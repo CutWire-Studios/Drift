@@ -35383,12 +35383,20 @@ If playback stutters, try another.</source>
         <translation>ක්ලිපය පරිමාණය කරන්න</translation>
     </message>
     <message>
+        <source>Previous %1 keyframe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Remove the %1 keyframes at the playhead</source>
         <translation>ප්ලේහෙඩ් එක ඇති තැන %1 කීෆ්‍රේම ඉවත් කරන්න</translation>
     </message>
     <message>
         <source>Add %1 keyframes at the playhead</source>
         <translation>ප්ලේහෙඩ් එක ඇති තැන %1 කීෆ්‍රේම එක් කරන්න</translation>
+    </message>
+    <message>
+        <source>Next %1 keyframe</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>A camera has no transform of its own. Position, rotation and zoom are in the Camera panel.</source>

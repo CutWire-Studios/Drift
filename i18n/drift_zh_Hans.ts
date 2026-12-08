@@ -35253,12 +35253,20 @@ If playback stutters, try another.</source>
         <translation>缩放片段</translation>
     </message>
     <message>
+        <source>Previous %1 keyframe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Remove the %1 keyframes at the playhead</source>
         <translation>移除播放头处的 %1 个关键帧</translation>
     </message>
     <message>
         <source>Add %1 keyframes at the playhead</source>
         <translation>在播放头处添加 %1 个关键帧</translation>
+    </message>
+    <message>
+        <source>Next %1 keyframe</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>A camera has no transform of its own. Position, rotation and zoom are in the Camera panel.</source>
