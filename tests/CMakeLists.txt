@@ -405,6 +405,11 @@ target_include_directories(tst_gadgetjson PRIVATE ../src)
 target_link_libraries(tst_gadgetjson PRIVATE Qt6::Test Qt6::Gui)
 add_test(NAME GadgetJson COMMAND tst_gadgetjson)
 
+qt_add_executable(tst_json tst_json.cpp)
+target_include_directories(tst_json PRIVATE ../src)
+target_link_libraries(tst_json PRIVATE Qt6::Test driftcore)
+add_test(NAME Json COMMAND tst_json)
+
 # MCP JSON pinned byte for byte (tests/data/mcp-golden). Links driftapp like tst_editorstate, so
 # every app controller (and the tst_mcp source list's dispatcher and MCP controller) is already in.
 qt_add_executable(tst_mcp_golden tst_mcp_golden.cpp)
