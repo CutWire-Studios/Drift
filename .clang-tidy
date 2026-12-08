@@ -128,6 +128,8 @@ CheckOptions:
   readability-identifier-naming.ProtectedMemberCase: camelBack
   readability-identifier-naming.ConstexprVariablePrefix: k
   readability-identifier-naming.ConstexprVariableCase: CamelCase
+  # Glaze reads glz::meta<T>::value and ::name by those exact names.
+  readability-identifier-naming.ConstexprVariableIgnoredRegexp: '^(value|name)$'
   readability-identifier-naming.GlobalConstantPrefix: k
   readability-identifier-naming.GlobalConstantCase: CamelCase
   readability-identifier-naming.ClassConstantPrefix: k

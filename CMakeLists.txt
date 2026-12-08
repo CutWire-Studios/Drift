@@ -702,6 +702,12 @@ add_library(driftcore STATIC
 )
 target_include_directories(driftcore PUBLIC src)
 target_link_libraries(driftcore PUBLIC Qt6::Core Qt6::Gui Qt6::Xml ZLIB::ZLIB)
+# Glaze is PUBLIC: core/base/Json.h exposes its types, and every target serialises through it.
+target_include_directories(driftcore SYSTEM PUBLIC ${CMAKE_SOURCE_DIR}/third_party/glaze/include)
+# Glaze's own CMake sets these for real MSVC only (not clang-cl): it needs a conforming preprocessor.
+target_compile_options(driftcore PUBLIC
+    $<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/Zc:preprocessor>
+    $<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/Zc:lambda>)
 
 file(GLOB DRIFT_TEXT_ANIMATION_FILES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/presets/text-animations/*.json")
 qt_add_resources(driftcore "drift_text_animations"

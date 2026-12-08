@@ -46,14 +46,14 @@ jobs:
       matrix:
         include:
           - arch: x64
-            runner: windows-2022
+            runner: windows-2025-vs2026
             qt_host: windows
             qt_arch: win64_msvc2022_64
             msvc_arch: x64
             ccache_arch: x86_64
             ffmpeg_platform: win64
           - arch: arm64
-            runner: windows-11-arm
+            runner: windows-11-vs2026-arm
             qt_host: windows_arm64
             qt_arch: win64_msvc2022_arm64
             msvc_arch: arm64
