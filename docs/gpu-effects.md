@@ -395,7 +395,7 @@ missing on one side (the clip's first or last frame, a scrub) the other directio
 per pixel. The smear length is the flow scaled by `shutter / 360 * strength * sourceStep()`, capped by `maxBlur`; `strength`
 above 1 exaggerates beyond a real shutter. It passes the picture through only when neither neighbour exists.
 It runs 14 passes over 13 buffers (`luma4/16/64`, `flow64/16/4` and `flow4s` for backward flow, the same with
-an `f` suffix for forward flow, `tile16`, `nbr16`; flows are `rg16f`).
+an `f` suffix for forward flow, `tile16`, `nbr16`; flows are `rg16f`). To blur a clip's keyframed movement (position, scale, rotation), turn on Motion blur in the clip's Transform section instead.
 
 `effects/motion_smooth` (`motion.smooth`, "Motion Smoothing") is a `historyUnits: "source"`, `future: 1` package that
 invents the frames between the media's own. Its `multiplier` choice (x2, x3, x4, x5, x8) makes the output behave like
@@ -403,7 +403,7 @@ footage at the media rate times the multiplier: `sourcePhase()` is quantised dow
 phase 0 (the shown frame itself), the clip's last frame and scrubbing pass the shown frame through untouched. The
 frames interpolated are the shown frame `u_currentTexture` (A) and `futureFrame(1.0, uv)` (B), the media's next
 frame; B is the raw source, so effects above Motion Smoothing in the stack are not in it and it belongs first. Flow
-is measured both ways (A to B and B to A) on the Motion Blur pyramid (`luma4/16/64` hold A in R and B in G;
+is measured both ways (A to B and B to A) on the Video Motion Blur pyramid (`luma4/16/64` hold A in R and B in G;
 `match*` and `match*r` are the two directions; `smooth` as there; flows are `rg16f`), 12 passes. `interpolate.frag`
 then looks x up in A at the `a` solving `a + p * AB(a) = x` and in B at the `b` solving `b + (1 - p) * BA(b) = x`
 (three fixed-point steps), and blends them by `(1 - p)` and `p` times a confidence: the flow's round trip

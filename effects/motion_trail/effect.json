@@ -5,7 +5,7 @@
   "keywords": ["smear", "streak", "directional blur", "trail", "ghost"],
   "thumbnail": "thumbnail.webp",
   "order": 95,
-  "description": "Smears the picture in one fixed direction. It does not follow movement in the footage: for that, use Motion Blur.",
+  "description": "Smears the picture in one fixed direction. It does not follow movement in the footage: for that, use Video Motion Blur.",
   "parameters": [
     {
       "identifier": "amount",
