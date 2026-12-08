@@ -25,6 +25,6 @@ Existing op names and schemas are a public API: never rename them or change thei
 5. Undo: a mutation must be undoable unless it is listed in `undoExemptOps()` (`McpCatalog.cpp`).
 6. Tests in `tests/tst_mcp.cpp`: `catalogDispatcherParity` already checks that every catalog op
    dispatches. Add a test that calls the op and checks its effect and its error path. A new
-   controller in `src/app` must be added to the `tst_mcp` sources in `tests/CMakeLists.txt`.
+   controller in `src/app` goes into `driftapp`, which `tst_mcp` links.
 7. Document it in the matching `docs/MCP.md` section if it adds a concept, not just one more op.
 8. Run `/build`, then `/test` with filter `Mcp`.

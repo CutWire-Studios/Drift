@@ -1414,9 +1414,9 @@ if(NOT EMSCRIPTEN)
 endif()
 
 # --- application ------------------------------------------------------------
-# The app sources tst_editorstate also needs, compiled once. Files that read the endpoint/version
-# defines drift sets (or that carry QML_ELEMENT) stay in drift and are compiled separately by the
-# test with its own defines.
+# The app sources the tests also need, compiled once. Files that read the endpoint/version
+# defines drift sets (or that carry QML_ELEMENT) stay in drift; the tests compile them once more,
+# with their own defines, in drifttestapp (tests/CMakeLists.txt).
 add_library(driftapp STATIC)
 target_include_directories(driftapp PUBLIC src)
 # qmltyperegistrar reads the metatypes of linked libraries for the QML_FOREIGN wrappers in

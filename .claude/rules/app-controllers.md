@@ -9,7 +9,8 @@ paths:
 - **Controllers:** feature state lives in controllers owned by `AppController` and exposed as
   `CONSTANT` `Q_PROPERTY`s (`EditorState.bin`, `EditorState.subtitles`, ...). Don't add forwarding
   shims to `AppController`, and keep MCP tool names and schemas stable. A new `src/app` controller
-  must also go into the `tst_mcp` source list in `tests/CMakeLists.txt`.
+  goes into `driftapp` in `CMakeLists.txt`; `tst_mcp` links `driftapp`, so don't add app sources
+  to test targets.
 - **MCP parity:** an agent can do whatever a user can through MCP (`src/app/mcp/`). Features need
   both a GUI and an MCP path. The MCP effect guide (`src/app/mcp/tools/McpEffectAuthoring.cpp`)
   must stay in step with `docs/custom-effects.md`.
