@@ -823,7 +823,7 @@ jobs:
   # workflows share one entry each (the repo cache budget is tight).
   windows:
     name: CTest (Windows)
-    runs-on: windows-2022
+    runs-on: windows-2025-vs2026
     timeout-minutes: 120
     permissions:
       contents: read
