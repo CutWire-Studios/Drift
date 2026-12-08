@@ -488,6 +488,7 @@ drift::ProjectBackground ProjectFileController::background() const
         .kind = drift::backgroundKindToString(bg.kind),
         .color = bg.color.name(QColor::HexArgb),
         .blurStrength = bg.blurStrength,
+        .blurScalePercent = bg.blurScalePercent,
     };
 }
 
@@ -501,10 +502,13 @@ void ProjectFileController::setBackground(const drift::ProjectBackground &backgr
     if (color.isValid())
         bg.color = color;
     bg.blurStrength = qBound(0.0, background.blurStrength, 200.0);
+    bg.blurScalePercent = qBound(drift::Background::minBlurScalePercent, background.blurScalePercent,
+                                 drift::Background::maxBlurScalePercent);
 
     const drift::Background &current = m_app->m_project.background();
     if (current.kind == bg.kind && current.color == bg.color
-        && qFuzzyCompare(current.blurStrength + 1.0, bg.blurStrength + 1.0))
+        && qFuzzyCompare(current.blurStrength + 1.0, bg.blurStrength + 1.0)
+        && current.blurScalePercent == bg.blurScalePercent)
         return;
 
     const drift::Project before = m_app->m_project;

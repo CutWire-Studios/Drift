@@ -457,6 +457,8 @@ private slots:
     void filmBurnZeroIntensityUnchanged();
     void filmBurnAddsWarmLeakContribution();
     void blurredBackgroundCarriesLaneEffects();
+    void blurredBackgroundScaleCropsRotatedForeground();
+    void blurredBackgroundLeavesOutLayersAbove();
     void shockwavePulseZeroStrengthPassthrough();
     void shockwavePulseChangesPixelsNearWavefront();
     void compositorCrossfadeBetweenShapeClips();
@@ -12595,12 +12597,13 @@ void EngineTest::filmBurnAddsWarmLeakContribution()
     QCOMPARE(buildFilterGraphForEffect({.catalogId = QStringLiteral("film_burn")}), QString());
 }
 
-// The blurred fill is built from the bottom clip as it looks; its lane grade used to be lost, so
-// the fill showed the ungraded footage around a graded picture.
+// The blurred background must include the foreground's lane effects.
 void EngineTest::blurredBackgroundCarriesLaneEffects()
 {
     if (!GpuEffectExecutor::instance().isAvailable())
         QSKIP("GPU effect executor unavailable");
+    if (!GpuCompositor::isAvailable())
+        QSKIP("GPU compositor unavailable");
 
     QTemporaryDir dir;
     QVERIFY(dir.isValid());
@@ -12622,6 +12625,8 @@ void EngineTest::blurredBackgroundCarriesLaneEffects()
     clip.path = path;
     clip.timelineDuration = drift::secondsToUs(2.0);
     clip.srcOut = clip.timelineDuration;
+    clip.scaleX.setKeyframe(0, 0.5);
+    clip.scaleY.setKeyframe(0, 0.5);
     project.tracks()[0].clips.append(clip);
     project.ensureTrackIds();
 
@@ -12629,7 +12634,8 @@ void EngineTest::blurredBackgroundCarriesLaneEffects()
     compositor.setProject(&project);
     GpuScene plain;
     QVERIFY(compositor.buildSceneAt(drift::secondsToUs(1.0), FrameCompositor::RenderOptions{}, &plain));
-    QVERIFY(!plain.blurSource.isNull());
+    const QImage plainImage = GpuCompositor::render(plain).convertToFormat(QImage::Format_RGBA8888);
+    QVERIFY(!plainImage.isNull());
 
     const int lane = drift::ensureAdjustmentLane(project, 0, drift::AdjustmentKind::VideoEffects, 0,
                                                  clip.timelineDuration);
@@ -12646,9 +12652,144 @@ void EngineTest::blurredBackgroundCarriesLaneEffects()
     compositor.setProject(&project);
     GpuScene graded;
     QVERIFY(compositor.buildSceneAt(drift::secondsToUs(1.0), FrameCompositor::RenderOptions{}, &graded));
-    QVERIFY2(qGray(graded.blurSource.pixel(16, 16)) > qGray(plain.blurSource.pixel(16, 16)) + 20,
-             qPrintable(QStringLiteral("%1 vs %2").arg(qGray(graded.blurSource.pixel(16, 16)))
-                            .arg(qGray(plain.blurSource.pixel(16, 16)))));
+    const QImage gradedImage = GpuCompositor::render(graded).convertToFormat(QImage::Format_RGBA8888);
+    QVERIFY(!gradedImage.isNull());
+    // The centered half-size clip covers x and y from 8 to 24.
+    const QPoint backgroundPixel(16, 2);
+    const int plainBrightness = qGray(plainImage.pixel(backgroundPixel));
+    const int gradedBrightness = qGray(gradedImage.pixel(backgroundPixel));
+    QVERIFY(plainBrightness > 0);
+    QVERIFY2(gradedBrightness > plainBrightness + 20,
+             qPrintable(QStringLiteral("%1 vs %2").arg(gradedBrightness).arg(plainBrightness)));
+}
+
+void EngineTest::blurredBackgroundScaleCropsRotatedForeground()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("No GPU compositor available");
+
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath(QStringLiteral("white.png"));
+    QImage white(64, 64, QImage::Format_RGB32);
+    white.fill(Qt::white);
+    QVERIFY(white.save(path, "PNG"));
+
+    drift::Project project;
+    project.setResolution(160, 128);
+    drift::Background background;
+    background.kind = drift::BackgroundKind::Blur;
+    background.blurStrength = 1.0;
+    project.setBackground(background);
+
+    drift::Clip clip;
+    clip.id = QStringLiteral("rotated");
+    clip.type = drift::ClipType::Image;
+    clip.path = path;
+    clip.frameW = white.width();
+    clip.frameH = white.height();
+    clip.timelineDuration = drift::secondsToUs(2.0);
+    clip.srcOut = clip.timelineDuration;
+    clip.rotation.setKeyframe(0, 45.0);
+    project.tracks() = {drift::Track{.type = drift::TrackType::Video, .clips = {clip}}};
+
+    drift::Clip incoming = clip;
+    incoming.id = QStringLiteral("incoming");
+    incoming.timelineStart = clip.timelineEnd();
+    incoming.rotation.setKeyframe(0, 0.0);
+    incoming.positionX.setKeyframe(0, 96.0);
+    project.tracks()[0].clips.append(incoming);
+    project.tracks()[0].transitions.append(drift::Transition{
+        .id = QStringLiteral("crossfade"), .fromClipId = clip.id, .toClipId = incoming.id,
+        .kindId = QStringLiteral("crossfade"), .durationUs = drift::secondsToUs(1.0),
+    });
+    project.ensureTrackIds();
+
+    FrameCompositor compositor;
+    compositor.setProject(&project);
+    FrameCompositor::RenderOptions exporting;
+    exporting.exporting = true;
+    const auto time = drift::secondsToUs(1.0);
+    const QImage original = compositor.compositeAt(time, exporting);
+    const QImage originalMid = compositor.compositeAt(clip.timelineEnd(), exporting);
+    const QPoint corner(8, 8);
+    QCOMPARE(original.size(), QSize(160, 128));
+    QCOMPARE(originalMid.size(), original.size());
+    QCOMPARE(qGray(original.pixel(corner)), 0);
+
+    background.blurScalePercent = 400;
+    project.setBackground(background);
+    compositor.setProject(&project);
+    const QImage zoomed = compositor.compositeAt(time, exporting);
+    QCOMPARE(zoomed.size(), original.size());
+    QCOMPARE(qGray(zoomed.pixel(corner)), 255);
+    const QRect opaqueForeground(64, 48, 32, 32);
+    QCOMPARE(zoomed.copy(opaqueForeground), original.copy(opaqueForeground));
+
+    FrameCompositor::RenderOptions halfPreview;
+    halfPreview.previewScale = 0.5;
+    const QImage preview = compositor.compositeAt(time, halfPreview);
+    QCOMPARE(preview.size(), QSize(80, 64));
+    QCOMPARE(preview.pixel(4, 4), zoomed.pixel(corner));
+
+    const QImage zoomedMid = compositor.compositeAt(clip.timelineEnd(), exporting);
+    QCOMPARE(zoomedMid.size(), originalMid.size());
+    QVERIFY(qGray(zoomedMid.pixel(corner)) > qGray(originalMid.pixel(corner)));
+}
+
+// The fill is the bottom clip blurred, not the finished frame: a title or overlay above it must not
+// smear into the background.
+void EngineTest::blurredBackgroundLeavesOutLayersAbove()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("No GPU compositor available");
+
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const auto writeImage = [&dir](const QString &name, const QColor &color) {
+        QImage image(64, 64, QImage::Format_RGB32);
+        image.fill(color);
+        const QString path = dir.filePath(name);
+        return image.save(path, "PNG") ? path : QString();
+    };
+    const QString whitePath = writeImage(QStringLiteral("white.png"), Qt::white);
+    const QString redPath = writeImage(QStringLiteral("red.png"), Qt::red);
+    QVERIFY(!whitePath.isEmpty() && !redPath.isEmpty());
+
+    drift::Project project;
+    project.setResolution(160, 128);
+    drift::Background background;
+    background.kind = drift::BackgroundKind::Blur;
+    background.blurStrength = 1.0;
+    // Zoomed in to the middle of the bottom clip, which the red layer covers.
+    background.blurScalePercent = 400;
+    project.setBackground(background);
+
+    drift::Clip base;
+    base.id = QStringLiteral("base");
+    base.type = drift::ClipType::Image;
+    base.path = whitePath;
+    base.frameW = 64;
+    base.frameH = 64;
+    base.timelineDuration = drift::secondsToUs(2.0);
+    base.srcOut = base.timelineDuration;
+    drift::Clip overlay = base;
+    overlay.id = QStringLiteral("overlay");
+    overlay.path = redPath;
+    overlay.positionX.setKeyframe(0, 96.0);
+    project.tracks() = {drift::Track{.type = drift::TrackType::Video, .clips = {overlay}},
+                        drift::Track{.type = drift::TrackType::Video, .clips = {base}}};
+    project.ensureTrackIds();
+
+    FrameCompositor compositor;
+    compositor.setProject(&project);
+    FrameCompositor::RenderOptions exporting;
+    exporting.exporting = true;
+    const QImage frame = compositor.compositeAt(drift::secondsToUs(1.0), exporting);
+    QCOMPARE(frame.size(), QSize(160, 128));
+    const QRgb corner = frame.pixel(4, 4);
+    QVERIFY2(qGreen(corner) > 200 && qBlue(corner) > 200,
+             qPrintable(QStringLiteral("corner %1").arg(QColor(corner).name())));
 }
 
 static drift::Effect makeShockwavePulseEffect()

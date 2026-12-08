@@ -39,10 +39,12 @@ struct ProjectBackground
     Q_PROPERTY(QString kind MEMBER kind FINAL)
     Q_PROPERTY(QString color MEMBER color FINAL)
     Q_PROPERTY(double blurStrength MEMBER blurStrength FINAL)
+    Q_PROPERTY(int blurScalePercent MEMBER blurScalePercent FINAL)
 public:
     QString kind;
     QString color;
     double blurStrength = 0.0;
+    int blurScalePercent = 100;
     bool operator==(const ProjectBackground &) const = default;
 };
 

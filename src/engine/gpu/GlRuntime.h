@@ -169,6 +169,7 @@ public:
     GLuint vao = 0;
     GLuint vbo = 0;
     std::unique_ptr<QOpenGLShaderProgram> copyProgram;
+    GLuint blurSampler = 0;
     std::map<QString, CompiledEffect> programs;
     std::map<QString, GLuint> staticTextures; // absolute path -> GL texture
 

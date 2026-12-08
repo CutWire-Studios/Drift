@@ -1496,7 +1496,7 @@ void CoreTest::subtitleCueSerialization()
 
 void CoreTest::subtitleCueWordsRoundTripAndLegacy()
 {
-    QCOMPARE(drift::Project::kCurrentVersion, 46);
+    QCOMPARE(drift::Project::kCurrentVersion, 47);
     drift::Project project;
     project.tracks().clear();
     project.tracks().append(drift::Track{.type = drift::TrackType::Subtitle});
@@ -1517,7 +1517,7 @@ void CoreTest::subtitleCueWordsRoundTripAndLegacy()
     project.tracks()[0].clips.append(clip);
 
     QJsonObject json = project.toJson();
-    QCOMPARE(json.value(QStringLiteral("version")).toInt(), 46);
+    QCOMPARE(json.value(QStringLiteral("version")).toInt(), 47);
     const auto parsed = drift::Project::fromJson(json);
     QVERIFY2(parsed.has_value(), parsed ? "" : qPrintable(parsed.error()));
     drift::Project loaded = *parsed;
@@ -2888,7 +2888,7 @@ void CoreTest::sourceLabAnnotationsRoundTrip()
 
     const QJsonObject json = project.toJson();
     QCOMPARE(json.value(QStringLiteral("version")).toInt(), drift::Project::kCurrentVersion);
-    QCOMPARE(drift::Project::kCurrentVersion, 46);
+    QCOMPARE(drift::Project::kCurrentVersion, 47);
 
     const auto loadedParsed = drift::Project::fromJson(json);
     QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
@@ -6073,9 +6073,10 @@ void CoreTest::backgroundSerialization()
         const drift::Project loaded = drift::Project::fromJson(project.toJson()).value();
         QCOMPARE(loaded.background().kind, drift::BackgroundKind::Color);
         QCOMPARE(loaded.background().color, QColor(Qt::black));
+        QCOMPARE(loaded.background().blurScalePercent, 100);
     }
 
-    // Non-default (blur + color + strength) round-trips.
+    // Non-default background settings round-trip, and older projects default to 100% blur scale.
     {
         drift::Project project;
         drift::Background bg;
@@ -6083,13 +6084,32 @@ void CoreTest::backgroundSerialization()
         bg.color = QColor(QStringLiteral("#ff2563eb"));
         bg.blurStrength = 42.0;
         project.setBackground(bg);
+        QJsonObject legacyJson = project.toJson();
+        QVERIFY(!legacyJson.value(QStringLiteral("background")).toObject().contains(QStringLiteral("blurScalePercent")));
+        legacyJson.insert(QStringLiteral("version"), 46);
+        const auto legacyParsed = drift::Project::fromJson(legacyJson);
+        QVERIFY2(legacyParsed.has_value(), legacyParsed ? "" : qPrintable(legacyParsed.error()));
+        QCOMPARE(legacyParsed->background().kind, drift::BackgroundKind::Blur);
+        QCOMPARE(legacyParsed->background().blurScalePercent, 100);
 
+        bg.blurScalePercent = 275;
+        project.setBackground(bg);
         const auto loadedParsed = drift::Project::fromJson(project.toJson());
         QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
         const drift::Project loaded = *loadedParsed;
         QCOMPARE(loaded.background().kind, drift::BackgroundKind::Blur);
         QCOMPARE(loaded.background().color, QColor(QStringLiteral("#ff2563eb")));
         QCOMPARE(loaded.background().blurStrength, 42.0);
+        QCOMPARE(loaded.background().blurScalePercent, 275);
+        QCOMPARE(drift::diffProjects(legacy, loaded).settings, QStringList{QStringLiteral("background")});
+
+        QJsonObject json = project.toJson();
+        QJsonObject background = json.value(QStringLiteral("background")).toObject();
+        for (const int scale : {75, 450}) {
+            background.insert(QStringLiteral("blurScalePercent"), scale);
+            json.insert(QStringLiteral("background"), background);
+            QCOMPARE(drift::Project::fromJson(json).background().blurScalePercent, qBound(100, scale, 400));
+        }
     }
 
     {
@@ -9044,7 +9064,7 @@ void CoreTest::textSolid3dFormat45Loads()
     QCOMPARE(read.textContent, QStringLiteral("Hello"));
     QCOMPARE(read.textStyle.solid3d, drift::TextSolid{});
     QVERIFY(!read.textStyle.solid3d.enabled);
-    QCOMPARE(loaded.toJson().value(QStringLiteral("version")).toInt(), 46);
+    QCOMPARE(loaded.toJson().value(QStringLiteral("version")).toInt(), 47);
 }
 
 void CoreTest::textStyleV7RoundTrip()

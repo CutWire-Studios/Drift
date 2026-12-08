@@ -2,6 +2,7 @@
 #include "app/mcp/protocol/McpValidate.h"
 #include "app/mcp/protocol/McpJson.h"
 
+#include "core/project/Project.h"
 #include "core/shapes/ShapeStyle.h"
 
 #include <QHash>
@@ -1387,14 +1388,17 @@ const QList<Op> &ops()
                         {QStringLiteral("fps"), integerProp(QStringLiteral("Frames per second"))}},
                        {QStringLiteral("width"), QStringLiteral("height"), QStringLiteral("fps")}) },
         { "set_background", "project", "Change canvas background",
-          "Set background kind, color, and/or blur strength. At least one field is required. "
-          "blurStrength only has a visible effect when kind is blur. kind=transparent clears "
+          "Set background kind, color, blur strength, and/or blur scale. At least one field is required. "
+          "blurStrength and blurScalePercent only have a visible effect when kind is blur. kind=transparent clears "
           "the canvas so alpha video and export with VP9 (alpha) / ProRes 4444 keep holes.",
           objectSchema({                        {QStringLiteral("kind"), enumProp(QStringLiteral("Background kind"),
                                                           {QStringLiteral("color"), QStringLiteral("blur"),
                                                            QStringLiteral("transparent")})},
                         {QStringLiteral("color"), stringProp(QStringLiteral("Background color #AARRGGBB"))},
-                        {QStringLiteral("blurStrength"), numberProp(QStringLiteral("Blur amount"), 0, 200)}}) },
+                        {QStringLiteral("blurStrength"), numberProp(QStringLiteral("Blur amount"), 0, 200)},
+                        {QStringLiteral("blurScalePercent"), integerProp(QStringLiteral("Blur scale in percent"),
+                                                                        drift::Background::minBlurScalePercent,
+                                                                        drift::Background::maxBlurScalePercent)}}) },
         { "set_metadata", "project", "Set project title and author",
           "Set project metadata. Omitted fields are left unchanged.",
           objectSchema({{QStringLiteral("title"), stringProp(QStringLiteral("Project title"))},

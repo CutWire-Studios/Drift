@@ -247,11 +247,15 @@ Transition transitionFromJson(const QJsonObject &o)
 
 QJsonObject backgroundToJson(const Background &bg)
 {
-    return QJsonObject{
+    QJsonObject object{
         {QStringLiteral("kind"), backgroundKindToString(bg.kind)},
         {QStringLiteral("color"), bg.color.name(QColor::HexArgb)},
         {QStringLiteral("blurStrength"), bg.blurStrength},
     };
+    // Keep the serialized background of existing 100% bakes identical.
+    if (bg.blurScalePercent != Background::minBlurScalePercent)
+        object.insert(QStringLiteral("blurScalePercent"), bg.blurScalePercent);
+    return object;
 }
 
 Background backgroundFromJson(const QJsonObject &o)
@@ -262,6 +266,8 @@ Background backgroundFromJson(const QJsonObject &o)
     bg.kind = backgroundKindFromString(o.value(QStringLiteral("kind")).toString());
     bg.color = QColor(o.value(QStringLiteral("color")).toString(QStringLiteral("#ff000000")));
     bg.blurStrength = o.value(QStringLiteral("blurStrength")).toDouble(bg.blurStrength);
+    // Version 47 added blur scale. Older projects default to 100%.
+    bg.blurScalePercent = o.value(QStringLiteral("blurScalePercent")).toInt(bg.blurScalePercent);
     return bg;
 }
 
@@ -1877,6 +1883,8 @@ Expected<Project> Project::fromJson(const QJsonObject &object)
     // Version 23 added the teleprompter script. Nothing to migrate; the bump is a gate so an older
     // build does not silently drop the script on save.
     // Version 22 moved the 3D world to After Effects' convention (migrateWorldTo22 above).
+    // Version 47 added Background::blurScalePercent. Absent means 100%; nothing to migrate. The bump
+    // is a gate: an older build would drop the scale on save.
     // Version 46 added TextStyle::solid3d (extruded, bevelled text). Absent means flat text; the bump exists so
     // an older build refuses the file instead of dropping the key on save.
     // Version 44 added Effect::fromStyle (an effect a text style pack attached, swapped when another pack

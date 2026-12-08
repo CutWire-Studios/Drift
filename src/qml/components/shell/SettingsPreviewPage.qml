@@ -129,6 +129,31 @@ SettingsPage {
         }
     }
 
+    SettingsRow {
+        id: blurScaleRow
+        title: qsTr("Blur scale")
+        description: qsTr("How far the blurred background is zoomed in.")
+        searchId: "preview-blur-scale"
+        keywords: "fill blur background size zoom"
+        stacked: true
+        available: EditorState.projectFile.background.kind === "blur"
+        query: page.query
+
+        ThemedSlider {
+            width: parent.width
+            label: blurScaleRow.title
+            from: 100
+            to: 400
+            stepSize: 1
+            valueFormatter: function (v) { return Math.round(v) + "%" }
+            value: EditorState.projectFile.background.blurScalePercent
+            onPressedChanged: {
+                if (!pressed)
+                    page.setBackgroundFields({ kind: "blur", blurScalePercent: Math.round(value) })
+            }
+        }
+    }
+
     SettingsGroupHeader {
         text: qsTr("Playback quality")
         query: page.query
