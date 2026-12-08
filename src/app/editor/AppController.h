@@ -475,6 +475,7 @@ class AppController : public QObject
     Q_PROPERTY(QStringList undoHistory READ undoHistory NOTIFY undoHistoryChanged FINAL)
     Q_PROPERTY(int undoIndex READ undoIndex NOTIFY undoHistoryChanged FINAL)
     Q_PROPERTY(bool exportInProgress READ exportInProgress NOTIFY exportInProgressChanged FINAL)
+    Q_PROPERTY(QUrl lastLocalExport READ lastLocalExport NOTIFY exportInProgressChanged FINAL)
     // True while (and after) an export an MCP agent started, until the next export begins.
     // The progress dialog closes itself when such an export ends: nobody at the desk asked for it.
     Q_PROPERTY(bool exportByAgent READ exportByAgent NOTIFY exportInProgressChanged FINAL)
@@ -700,6 +701,7 @@ public:
     QStringList undoHistory() const;
     int undoIndex() const { return m_undoStack.index(); }
     bool exportInProgress() const { return m_exportInProgress; }
+    QUrl lastLocalExport() const;
     // Which document is open; see m_documentGeneration. MCP replies compare clips only within one.
     quint64 documentGeneration() const { return m_documentGeneration; }
     bool exportByAgent() const { return m_exportByAgent; }
@@ -2360,6 +2362,7 @@ public:
     // shareLastExport / playLastExport for any export-history entry (uri from exportHistory).
     Q_INVOKABLE void shareFile(const QString &uri);
     Q_INVOKABLE void viewFile(const QString &uri);
+    Q_INVOKABLE void revealExport(const QUrl &url);
     // Copies a file into the shared media collection (Movies/Music/Pictures under "Drift") so it
     // outlives the app's own storage. Marketplace downloads land in AppDataLocation, which is gone
     // on uninstall or a "clear data" and invisible to every file manager — for something the user

@@ -347,6 +347,7 @@ private slots:
     void exportFrameRatePersistsAcrossSessions();
     void fitSourceFrameToStraightenInvokable();
     void exportAudioOnlyIsExposedWhileExporting();
+    void completedExportTracksOnlyTheCurrentFile();
     void lastExportSettingsNormalisesStringTypedValues();
     void textStyleBlendModeKeyframesAndEffects();
     void textRoleEditRoundTrip();
@@ -6504,6 +6505,49 @@ void EditorStateTest::exportAudioOnlyIsExposedWhileExporting()
         QVERIFY(finished.wait(15000));
     }
     QCOMPARE(seenAtStart, (QList<bool>{true, false, false}));
+}
+
+void EditorStateTest::completedExportTracksOnlyTheCurrentFile()
+{
+    const QString historyKey = QStringLiteral("exports/history");
+    const QVariant history = QSettings().value(historyKey);
+    const auto restoreHistory = qScopeGuard([&] {
+        if (history.isValid())
+            QSettings().setValue(historyKey, history);
+        else
+            QSettings().remove(historyKey);
+    });
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    AssetLibrary library;
+    AppController state(&library);
+    state.projectFile()->setProjectSetup(320, 180, 15);
+    state.addTextClip(QStringLiteral("Export result"), 0.0);
+    drift::ExportOptions settings;
+    settings.gifExport = true;
+    settings.useBakes = false;
+
+    QVERIFY(state.lastLocalExport().isEmpty());
+    const QUrl output = QUrl::fromLocalFile(dir.filePath(QStringLiteral("finished export.gif")));
+    QSignalSpy finished(&state, &AppController::exportFinished);
+    state.exportWithSettings(output, settings, false);
+    QVERIFY(state.exportInProgress());
+    QVERIFY(state.lastLocalExport().isEmpty());
+    QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 15000);
+    QVERIFY(finished.at(0).at(0).toBool());
+    QVERIFY(QFileInfo::exists(output.toLocalFile()));
+#if defined(Q_OS_ANDROID) || defined(Q_OS_WASM)
+    QVERIFY(state.lastLocalExport().isEmpty());
+#else
+    QCOMPARE(state.lastLocalExport(), output);
+#endif
+
+    const QUrl failed = QUrl::fromLocalFile(dir.filePath(QStringLiteral("missing/export.gif")));
+    state.exportWithSettings(failed, settings, false);
+    QVERIFY(state.lastLocalExport().isEmpty());
+    QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 2, 15000);
+    QVERIFY(!finished.at(1).at(0).toBool());
+    QVERIFY(state.lastLocalExport().isEmpty());
 }
 
 // A real relaunch re-parses the INI and every value comes back a QString. QML reads

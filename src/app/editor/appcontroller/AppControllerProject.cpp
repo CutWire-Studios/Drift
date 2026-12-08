@@ -34,6 +34,7 @@
 
 #include <QFileInfo>
 #include <QMimeDatabase>
+#include <QProcess>
 #include <QUrl>
 #include <QtConcurrent/QtConcurrentRun>
 
@@ -737,6 +738,9 @@ void AppController::exportWithSettings(const QUrl &outputUrl, const drift::Expor
     m_exportInProgress = true;
     m_exportByAgent = m_exportRequestedByAgent;
     m_exportAudioOnly = exportSettings.audioOnly && !exportSettings.gifExport;
+#ifndef Q_OS_ANDROID
+    m_lastExportUrl.clear();
+#endif
     emit exportInProgressChanged();
     setLastMessage(tr("Exporting…"));
 
@@ -827,12 +831,10 @@ void AppController::exportWithSettings(const QUrl &outputUrl, const drift::Expor
                 m_exportProgress = ok ? 1.0 : 0.0;
                 if (ok)
                     recordExport(outputUrl, durationSeconds, sizeBytes, thumbnail);
-#ifdef Q_OS_ANDROID
                 m_lastExportUrl = ok ? outputUrl : QUrl();
+#ifdef Q_OS_ANDROID
                 m_lastExportName = ok ? exportDisplayName(outputUrl) : QString();
                 emit canShareExportChanged();
-#else
-                Q_UNUSED(outputUrl);
 #endif
                 emit exportProgressChanged();
                 emit exportInProgressChanged();
@@ -966,8 +968,8 @@ void AppController::openExportedFile(const QString &uri, bool share)
             Qt::QueuedConnection);
     });
 #else
-    if (!share)
-        QDesktopServices::openUrl(source);
+    if (!share && !QDesktopServices::openUrl(source))
+        setLastMessage(tr("No app is set up to open this file"), QStringLiteral("warning"));
 #endif
 }
 
@@ -979,6 +981,39 @@ void AppController::shareFile(const QString &uri)
 void AppController::viewFile(const QString &uri)
 {
     openExportedFile(uri, false);
+}
+
+QUrl AppController::lastLocalExport() const
+{
+#if defined(Q_OS_ANDROID) || defined(Q_OS_WASM)
+    return {};
+#else
+    return m_lastExportUrl.isLocalFile() ? m_lastExportUrl : QUrl();
+#endif
+}
+
+void AppController::revealExport(const QUrl &url)
+{
+    if (!url.isLocalFile())
+        return;
+    const QFileInfo info(url.toLocalFile());
+#if defined(Q_OS_WIN)
+    if (info.exists()) {
+        QProcess explorer;
+        explorer.setProgram(QStringLiteral("explorer.exe"));
+        // Explorer requires the path quoted separately from the /select, prefix.
+        explorer.setNativeArguments(QStringLiteral("/select,\"%1\"")
+                                        .arg(QDir::toNativeSeparators(info.absoluteFilePath())));
+        if (explorer.startDetached())
+            return;
+    }
+#elif defined(Q_OS_MACOS)
+    if (info.exists()
+        && QProcess::startDetached(QStringLiteral("open"), {QStringLiteral("-R"), info.absoluteFilePath()}))
+        return;
+#endif
+    if (!QDesktopServices::openUrl(QUrl::fromLocalFile(info.absolutePath())))
+        setLastMessage(tr("Could not open the export folder"), QStringLiteral("warning"));
 }
 
 bool AppController::canShareExport() const
