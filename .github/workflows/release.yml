@@ -33,6 +33,25 @@ jobs:
           fi
           echo "version=${tag_version}" >> "$GITHUB_OUTPUT"
 
+      - name: Check the tag is on its release branch
+        # Releases are tagged from release/X.Y only, so a patch never ships unreleased work from
+        # main. The compare API answers without a full-history checkout: "ahead" or "identical"
+        # means the tagged commit is part of the branch.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          branch="release/${VERSION%.*}"
+          if ! status="$(gh api "repos/${GITHUB_REPOSITORY}/compare/${GITHUB_SHA}...${branch}" --jq .status)"; then
+            echo "::error::Branch ${branch} does not exist; cut it before tagging ${GITHUB_REF_NAME}"
+            exit 1
+          fi
+          if [ "${status}" != "ahead" ] && [ "${status}" != "identical" ]; then
+            echo "::error::${GITHUB_REF_NAME} (${GITHUB_SHA}) is not on ${branch} (compare status: ${status}); tag from the release branch"
+            exit 1
+          fi
+
       - name: Check the Arch package version matches too
         shell: bash
         run: |
