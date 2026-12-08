@@ -104,6 +104,11 @@ The version is in several places that must be bumped together. See
 - `cmake --preset dev` (clang, Debug, `build-dev/`, QML cachegen off) is the fast inner loop;
   `dev-gcc` and `ci-linux` also exist. A plain `cmake -B build -DCMAKE_BUILD_TYPE=Debug` works too.
   `DRIFT_LINKER`, ccache and `DRIFT_PCH` are set up in `cmake/DriftBuildSpeed.cmake` and `CMakeLists.txt`.
+- Install `mold` and `ccache` (`sudo apt install mold ccache`, or your distro's packages). The
+  build uses them when found and silently falls back to a slow linker and no cache otherwise. If
+  configure prints `Drift linker: gold` or `default`, or no `Drift ccache:` line, ask the user to
+  install them. In an existing build directory the "not found" result is cached: after
+  installing, run `cmake -U 'DRIFT_LINKER_HAS_*' -U DRIFT_CCACHE_PROGRAM <build-dir>`.
 - Build with `-j "$(nproc)"` unless asked otherwise: `cmake --build build -j "$(nproc)"`. Never
   use an unbounded `-j`; it runs out of memory, and that looks like a compiler error. On a
   low-memory machine, pick `-j` from free memory instead (about 2 GB per job, capped at nproc):
