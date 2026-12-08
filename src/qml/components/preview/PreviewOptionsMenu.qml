@@ -4,12 +4,18 @@ import QtQuick.Layouts
 import Drift
 
 // The preview's less-used settings, behind the OSD's "⋯": preview quality, playback speed, how
-// video is decoded, and keeping mask handles up.
+// video is decoded, project background settings, and keeping mask handles up.
 Popup {
     id: root
 
     // Open, or with the decode explanation up: either way the OSD should stay put.
     readonly property bool busy: opened || decodeGpuDialog.visible
+
+    // Discard pending background edits when switching projects.
+    Connections {
+        target: EditorState
+        function onProjectReset() { root.close() }
+    }
 
     padding: Theme.spacingLg
     // Not modal, and pressing the parent button does not count as outside, so that button can
@@ -106,6 +112,95 @@ Popup {
             PreviewOptionsDecodeWarning {
                 mode: decodeCombo.modes[decodeCombo.currentIndex]
             }
+        }
+
+        ThemedMenuSeparator {
+            Layout.columnSpan: 2
+            Layout.fillWidth: true
+            padding: 0
+            topPadding: 0
+            bottomPadding: 0
+        }
+
+        PreviewOptionsRowLabel { text: qsTr("Background") }
+        ThemedComboBox {
+            Layout.fillWidth: true
+            Layout.minimumWidth: widestContentWidth + leftPadding + rightPadding
+            implicitHeight: Theme.controlHeightSm
+            leftPadding: Theme.spacingMd
+            rightPadding: Theme.spacing2xl
+            font.pixelSize: Theme.fontSizeXs
+            readonly property var kinds: ["color", "blur", "transparent"]
+            model: [qsTr("Solid color"), qsTr("Blur"), qsTr("Transparent")]
+            tooltip: qsTr("Fill behind clips that don’t cover the whole screen.")
+            currentIndex: Math.max(0, kinds.indexOf(EditorState.projectFile.background.kind))
+            onActivated: EditorState.projectFile.setBackground(
+                Object.assign({}, EditorState.projectFile.background, { kind: kinds[currentIndex] }))
+        }
+
+        PreviewOptionsRowLabel {
+            text: qsTr("Blur strength")
+            visible: strengthRow.visible
+        }
+        Loader {
+            id: strengthRow
+            Layout.fillWidth: true
+            visible: EditorState.projectFile.background.kind === "blur"
+            // Discard an unfinished gesture when the popup closes or the background changes.
+            active: root.opened && visible
+            sourceComponent: ThemedSlider {
+                label: qsTr("Blur strength")
+                from: 1
+                to: 100
+                stepSize: 1
+                valueFormatter: function (v) { return Math.round(v) }
+                readonly property real savedStrength: EditorState.projectFile.background.blurStrength || 20
+                value: savedStrength
+                onPressedChanged: {
+                    if (!pressed && strengthRow.active
+                            && EditorState.projectFile.background.kind === "blur"
+                            && value !== savedStrength)
+                        EditorState.projectFile.setBackground(
+                            Object.assign({}, EditorState.projectFile.background, { blurStrength: value }))
+                }
+            }
+        }
+
+        PreviewOptionsRowLabel {
+            text: qsTr("Blur scale")
+            visible: scaleRow.visible
+        }
+        Loader {
+            id: scaleRow
+            Layout.fillWidth: true
+            visible: EditorState.projectFile.background.kind === "blur"
+            // Discard an unfinished gesture when the popup closes or the background changes.
+            active: root.opened && visible
+            sourceComponent: ThemedSlider {
+                label: qsTr("Blur scale")
+                from: 100
+                to: 400
+                stepSize: 1
+                valueFormatter: function (v) { return Math.round(v) + "%" }
+                readonly property int savedScale: EditorState.projectFile.background.blurScalePercent
+                value: savedScale
+                onPressedChanged: {
+                    if (!pressed && scaleRow.active
+                            && EditorState.projectFile.background.kind === "blur"
+                            && value !== savedScale)
+                        EditorState.projectFile.setBackground(
+                            Object.assign({}, EditorState.projectFile.background,
+                                          { blurScalePercent: Math.round(value) }))
+                }
+            }
+        }
+
+        ThemedMenuSeparator {
+            Layout.columnSpan: 2
+            Layout.fillWidth: true
+            padding: 0
+            topPadding: 0
+            bottomPadding: 0
         }
 
         ThemedSwitch {
