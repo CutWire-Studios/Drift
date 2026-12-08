@@ -2526,6 +2526,8 @@ Expected<> Exporter::run(const drift::Project &project, const ExportSettings &se
             std::llround(2.0 * 1e6 * frameRate.den / frameRate.num));
         composeOptions.useBakes = settings.useBakes;
         composeOptions.exporting = true;
+        composeOptions.frameDurationUs = static_cast<drift::TimeUs>(
+            std::llround(1e6 * frameRate.den / frameRate.num));
 
         std::vector<uint8_t> nv12Y;
         std::vector<uint8_t> nv12Uv;

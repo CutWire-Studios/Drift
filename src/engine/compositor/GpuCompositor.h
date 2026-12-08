@@ -113,6 +113,29 @@ struct GpuTextGlyphs
     std::array<float, 3> counts{};
 };
 
+// One instant inside a motion-blurred layer's shutter: the GpuLayer fields that place the layer, as
+// they stand at that instant. `opacity` is the whole of it, fades and transform-layer parents included.
+struct GpuMotionSample
+{
+    QRectF rect;
+    double rotation = 0.0;
+    drift::ClipPose3d pose3d;
+    QTransform parent;
+    bool hasParent = false;
+    QMatrix4x4 viewProj;
+    bool viewActive = false;
+    double opacity = 1.0;
+};
+
+// The poses a motion-blurred layer is drawn at and averaged over. Fixed capacity, so a blurred
+// layer costs one allocation per frame however many samples it takes.
+struct GpuMotionPath
+{
+    static constexpr int kMaxSamples = 64;
+    std::array<GpuMotionSample, kMaxSamples> samples;
+    int count = 0;
+};
+
 struct GpuLayer
 {
     QImage source; // null => fully transparent layer (unless video or vector is set)
@@ -184,6 +207,9 @@ struct GpuLayer
     // Drawn already in place (a model clip renders itself through the viewpoint into a
     // canvas-sized target): the layer covers the canvas and is not placed a second time.
     bool screenSpace = false;
+    // Transform motion blur: the layer's target is drawn once per sample, each pose at 1/count of
+    // the weight, instead of once at the fields above. Null draws it once, as without blur.
+    std::shared_ptr<const GpuMotionPath> motion;
     double opacity = 1.0;
     MaskViewMode maskView = MaskViewMode::Off;
     QColor maskViewTint = QColor(0xFF, 0x30, 0x30, 0x80);

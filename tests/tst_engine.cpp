@@ -519,6 +519,12 @@ private slots:
     void transformLayerBehindTheEyeShowsBackground();
     void nestedTransformLayersCompose();
     void transformParentReachesEveryCoveredLayer();
+    void motionBlurSmearsKeyframedMovement();
+    void motionBlurLeavesStillClipUntouched();
+    void motionBlurSampleCountFollowsQuality();
+    void motionBlurShutterFollowsFrameDuration();
+    void motionBlurFollowsMovingTransformParent();
+    void motionBlurRendersInsideTransition();
     void exporterProducesPlayableFileWithBackground();
     void exporterProducesAudioOnlyMp3();
     void exporterTagsSdrBt709ColorMetadata();
@@ -21854,6 +21860,235 @@ void EngineTest::compositorServesBakedFramesAndReportsTheBake()
     const GpuFrameTexture tex = compositor.compositeToTextureAt(inside, options);
     QVERIFY(tex.isValid());
     QCOMPARE(tex.bakeId, bakeId);
+}
+
+namespace {
+
+// A 320x64 project, fps 30, with a 32x32 red image clip that, when `moving`, slides 200 px right
+// over its one second. Background transparent, so the blur's partial coverage reads as alpha.
+drift::Project motionBlurProject(const QString &imagePath, bool moving, bool blur,
+                                 drift::MotionBlurQuality quality = drift::MotionBlurQuality::Auto)
+{
+    drift::Project project;
+    project.setResolution(320, 64);
+    project.setFps(30);
+    drift::Background background;
+    background.kind = drift::BackgroundKind::Transparent;
+    project.setBackground(background);
+    project.tracks().clear();
+    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    drift::Clip clip;
+    clip.id = QStringLiteral("img");
+    clip.type = drift::ClipType::Image;
+    clip.path = imagePath;
+    clip.timelineDuration = drift::secondsToUs(1.0);
+    clip.srcOut = clip.timelineDuration;
+    setTestRect(clip, 16.0, 16.0, 32.0, 32.0);
+    if (moving)
+        clip.positionX.setKeyframe(drift::secondsToUs(1.0), 32.0 + 200.0);
+    clip.motionBlur.enabled = blur;
+    clip.motionBlur.shutterAngle = 360.0;
+    clip.motionBlur.quality = quality;
+    project.tracks()[0].clips.append(clip);
+    return project;
+}
+
+QString writeRedSquare(const QTemporaryDir &dir)
+{
+    QImage red(32, 32, QImage::Format_RGBA8888);
+    red.fill(QColor(230, 20, 20));
+    const QString path = dir.filePath(QStringLiteral("red.png"));
+    return red.save(path) ? path : QString();
+}
+
+const GpuLayer *firstLayer(const GpuScene &scene)
+{
+    for (const GpuItem &item : scene.items) {
+        if (!item.isTransition && !item.isAdjustment)
+            return &item.layer;
+    }
+    return nullptr;
+}
+
+} // namespace
+
+// Keyframed movement under the clip's own motion blur smears along the path: the frame differs
+// from the sharp one, and the edges in the direction of travel are only partly covered.
+void EngineTest::motionBlurSmearsKeyframedMovement()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = writeRedSquare(dir);
+    QVERIFY(!path.isEmpty());
+
+    const drift::Project sharpProject = motionBlurProject(path, true, false);
+    const drift::Project blurredProject = motionBlurProject(path, true, true);
+    const QImage sharp = renderAt(sharpProject, 0.5);
+    const QImage blurred = renderAt(blurredProject, 0.5);
+    QVERIFY(!sharp.isNull() && !blurred.isNull());
+    QVERIFY(sharp != blurred);
+
+    const auto partial = [](const QImage &image) {
+        int count = 0;
+        for (int x = 0; x < image.width(); ++x) {
+            const int alpha = qAlpha(image.pixel(x, 32));
+            if (alpha > 16 && alpha < 240)
+                ++count;
+        }
+        return count;
+    };
+    // One frame at a 360 degree shutter covers 200/30 px: a ramp of several pixels at each end.
+    QVERIFY2(partial(sharp) <= 2, qPrintable(QString::number(partial(sharp))));
+    QVERIFY2(partial(blurred) >= 8, qPrintable(QString::number(partial(blurred))));
+    // The middle of the square is covered at every instant of the shutter.
+    QVERIFY(qAlpha(blurred.pixel(132, 32)) > 245);
+}
+
+// A clip that does not move takes no motion path, and renders exactly as with the blur off.
+void EngineTest::motionBlurLeavesStillClipUntouched()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = writeRedSquare(dir);
+    QVERIFY(!path.isEmpty());
+
+    const drift::Project off = motionBlurProject(path, false, false);
+    const drift::Project on = motionBlurProject(path, false, true);
+    FrameCompositor compositor;
+    compositor.setProject(&on);
+    GpuScene scene;
+    QVERIFY(compositor.buildSceneAt(drift::secondsToUs(0.5), {}, &scene));
+    const GpuLayer *layer = firstLayer(scene);
+    QVERIFY(layer);
+    QVERIFY(!layer->motion);
+
+    const QImage a = renderAt(off, 0.5);
+    const QImage b = renderAt(on, 0.5);
+    QVERIFY(!a.isNull());
+    QCOMPARE(a, b);
+}
+
+void EngineTest::motionBlurSampleCountFollowsQuality()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = writeRedSquare(dir);
+    QVERIFY(!path.isEmpty());
+
+    const auto countFor = [&](drift::MotionBlurQuality quality, double previewScale) {
+        const drift::Project project = motionBlurProject(path, true, true, quality);
+        FrameCompositor compositor;
+        compositor.setProject(&project);
+        FrameCompositor::RenderOptions options;
+        options.previewScale = previewScale;
+        GpuScene scene;
+        if (!compositor.buildSceneAt(drift::secondsToUs(0.5), options, &scene))
+            return -1;
+        const GpuLayer *layer = firstLayer(scene);
+        return layer && layer->motion ? layer->motion->count : 0;
+    };
+    const int low = countFor(drift::MotionBlurQuality::Low, 1.0);
+    const int automatic = countFor(drift::MotionBlurQuality::Auto, 1.0);
+    const int high = countFor(drift::MotionBlurQuality::High, 1.0);
+    // About 6.7 px of travel per frame: one sample per 2, 1 and 0.5 px.
+    QVERIFY2(low >= 2 && low < automatic && automatic < high && high <= GpuMotionPath::kMaxSamples,
+             qPrintable(QStringLiteral("%1 %2 %3").arg(low).arg(automatic).arg(high)));
+    QVERIFY(low <= 8);
+    // Travel is judged in project px, so the half-resolution preview samples as the export does.
+    QCOMPARE(countFor(drift::MotionBlurQuality::Auto, 0.5), automatic);
+}
+
+// The shutter is a fraction of the output frame: an export at twice the project's rate halves it.
+void EngineTest::motionBlurShutterFollowsFrameDuration()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = writeRedSquare(dir);
+    QVERIFY(!path.isEmpty());
+    const drift::Project project = motionBlurProject(path, true, true);
+    FrameCompositor compositor;
+    compositor.setProject(&project);
+
+    // The whole shutter, from the outermost samples' centres: they sit half a stratum inside it.
+    const auto shutterPx = [&](drift::TimeUs frameDurationUs) {
+        FrameCompositor::RenderOptions options;
+        options.frameDurationUs = frameDurationUs;
+        GpuScene scene;
+        if (!compositor.buildSceneAt(drift::secondsToUs(0.5), options, &scene))
+            return -1.0;
+        const GpuLayer *layer = firstLayer(scene);
+        if (!layer || !layer->motion)
+            return 0.0;
+        const GpuMotionPath &path = *layer->motion;
+        const double spread = path.samples[size_t(path.count - 1)].rect.center().x() - path.samples[0].rect.center().x();
+        return spread * path.count / (path.count - 1);
+    };
+    const double full = shutterPx(0);
+    const double half = shutterPx(drift::frameDurationUs(30) / 2);
+    QVERIFY2(full > 5.0, qPrintable(QString::number(full)));
+    QVERIFY2(std::abs(half / full - 0.5) < 0.03, qPrintable(QStringLiteral("%1 %2").arg(full).arg(half)));
+}
+
+// A still clip carried by a moving transform layer blurs with its parent's movement.
+void EngineTest::motionBlurFollowsMovingTransformParent()
+{
+    drift::Clip child = solidShape(QStringLiteral("child"), QRectF(16, 16, 32, 32), Qt::red);
+    child.motionBlur.enabled = true;
+    child.motionBlur.shutterAngle = 360.0;
+    drift::Clip transform = drift::makeTransformClip(0, drift::secondsToUs(4.0));
+    transform.positionX.setKeyframe(0, 32.0);
+    transform.positionX.setKeyframe(drift::secondsToUs(1.0), 32.0 + 200.0);
+    const drift::Project project = transformLayerProject(child, &transform);
+
+    FrameCompositor compositor;
+    compositor.setProject(&project);
+    GpuScene scene;
+    QVERIFY(compositor.buildSceneAt(drift::secondsToUs(0.5), {}, &scene));
+    const GpuLayer *layer = firstLayer(scene);
+    QVERIFY(layer);
+    QVERIFY(layer->hasParent);
+    QVERIFY(layer->motion);
+    QVERIFY(layer->motion->count > 1);
+    const GpuMotionPath &path = *layer->motion;
+    QVERIFY(path.samples[0].hasParent);
+    QVERIFY(path.samples[size_t(path.count - 1)].parent.dx() > path.samples[0].parent.dx());
+}
+
+// A transition side draws through the isolated layer, which takes the blur with it.
+void EngineTest::motionBlurRendersInsideTransition()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("No GPU compositor available");
+
+    drift::Project project;
+    appendRedBlueShapeTransition(project, QStringLiteral("crossfade"));
+    drift::Clip &from = project.tracks()[0].clips[0];
+    // Its centre crosses the canvas centre at 1.75 s, 40 px/s.
+    setTestRect(from, -38.0, 32.0, 64.0, 64.0);
+    from.positionX.setKeyframe(drift::secondsToUs(2.0), -6.0 + 80.0);
+    from.motionBlur.enabled = true;
+    from.motionBlur.shutterAngle = 360.0;
+
+    FrameCompositor compositor;
+    compositor.setProject(&project);
+    const drift::TimeUs at = drift::secondsToUs(1.75);
+    GpuScene scene;
+    QVERIFY(compositor.buildSceneAt(at, {}, &scene));
+    QCOMPARE(scene.items.size(), 1);
+    QVERIFY(scene.items.at(0).isTransition);
+    QVERIFY(scene.items.at(0).from.motion);
+    QVERIFY(scene.items.at(0).from.motion->count > 1);
+    QVERIFY(!scene.items.at(0).to.motion);
+
+    const QImage frame = compositor.compositeAt(at);
+    QVERIFY(!frame.isNull());
+    const QColor centre = frame.pixelColor(64, 64);
+    QVERIFY2(centre.red() > 0 && centre.blue() > 0,
+             qPrintable(QStringLiteral("%1,%2,%3").arg(centre.red()).arg(centre.green()).arg(centre.blue())));
 }
 
 QTEST_MAIN(EngineTest)

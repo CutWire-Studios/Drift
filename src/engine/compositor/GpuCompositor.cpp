@@ -962,16 +962,22 @@ GlTarget padTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget source, QP
     return out;
 }
 
-// The layer as drawn once buildLayerTarget has grown its target by `pad` pixels per side: the rect
-// grows with it, around the same centre, so the clip itself stays where it was.
+// `rect` grown as buildLayerTarget grew its target by `pad` pixels per side, around the same
+// centre, so the clip itself stays where it was.
+QRectF paddedRect(const QRectF &rect, const GlTarget &target, QPoint pad)
+{
+    const double innerW = qMax(1, target.width - 2 * pad.x());
+    const double innerH = qMax(1, target.height - 2 * pad.y());
+    const double dx = rect.width() * pad.x() / innerW;
+    const double dy = rect.height() * pad.y() / innerH;
+    return rect.adjusted(-dx, -dy, dx, dy);
+}
+
+// The layer as drawn once buildLayerTarget has grown its target by `pad` pixels per side.
 GpuLayer withContentPad(const GpuLayer &layer, const GlTarget &target, QPoint pad)
 {
     GpuLayer grown = layer;
-    const double innerW = qMax(1, target.width - 2 * pad.x());
-    const double innerH = qMax(1, target.height - 2 * pad.y());
-    const double dx = layer.rect.width() * pad.x() / innerW;
-    const double dy = layer.rect.height() * pad.y() / innerH;
-    grown.rect = layer.rect.adjusted(-dx, -dy, dx, dy);
+    grown.rect = paddedRect(layer.rect, target, pad);
     grown.contentPad = pad;
     return grown;
 }
@@ -1416,11 +1422,15 @@ enum class CanvasWrite { Over, Erase, Add };
 // `sharedMask`, when given, holds the composed coverage across calls: an empty one is filled by the
 // first draw and reused by the next, so the caller owns it and must release it. The mask view's
 // second pass uses this to avoid folding and blurring the same mask twice.
+//
+// `sharedMip` does the same for the layer's mip chain, for the motion blur's draws of one target.
+// The caller releases it with the texture's filter put back to GL_LINEAR, as the pool expects.
 void drawLayerOnCanvas(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget &canvas,
                        const GlTarget &layerTarget, const GpuLayer &layer, drift::BlendMode blend,
                        const QSize &canvasSize, const OcclusionDraw *occlusion = nullptr,
                        CanvasWrite write = CanvasWrite::Over, GLuint layerDepth = 0,
-                       ViewPass viewPass = ViewPass::None, GlTarget *sharedMask = nullptr);
+                       ViewPass viewPass = ViewPass::None, GlTarget *sharedMask = nullptr,
+                       GlTarget *sharedMip = nullptr);
 
 // Where a media mask's pixels land inside the coverage target. The mask's rect is normalized to
 // the clip frame; the fit mode then decides what happens when the media's aspect differs from it.
@@ -1765,7 +1775,7 @@ QSizeF drawnLayerSize(const GpuLayer &layer, const QSize &canvasSize, bool exact
 void drawLayerOnCanvas(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget &canvas,
                        const GlTarget &layerTarget, const GpuLayer &layer, drift::BlendMode blend,
                        const QSize &canvasSize, const OcclusionDraw *occlusion, CanvasWrite write,
-                       GLuint layerDepth, ViewPass viewPass, GlTarget *sharedMask)
+                       GLuint layerDepth, ViewPass viewPass, GlTarget *sharedMask, GlTarget *sharedMip)
 {
     if (!layerTarget.isValid() || layer.rect.width() < 0.5 || layer.rect.height() < 0.5)
         return;
@@ -1825,15 +1835,18 @@ void drawLayerOnCanvas(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget &canva
     const QSizeF drawnSize = drawnLayerSize(layer, canvasSize);
     const bool minifies = layerTarget.width > drawnSize.width() * 1.05
                           || layerTarget.height > drawnSize.height() * 1.05;
-    GlTarget mipTarget = minifies ? mipmappedLayerCopy(rt, gl, layerTarget) : GlTarget{};
-    const GLuint layerTex = mipTarget.isValid() ? mipTarget.texture() : layerTarget.texture();
-    const float layerPremul = mipTarget.isValid() || layerTarget.premultiplied ? 1.f : 0.f;
+    GlTarget mipTarget;
+    GlTarget &mip = sharedMip ? *sharedMip : mipTarget;
+    if (minifies && !mip.isValid())
+        mip = mipmappedLayerCopy(rt, gl, layerTarget);
+    const GLuint layerTex = mip.isValid() ? mip.texture() : layerTarget.texture();
+    const float layerPremul = mip.isValid() || layerTarget.premultiplied ? 1.f : 0.f;
 
     // Targets are pooled and the filter lives on the texture, so another pass's NEAREST or a
     // previous mip chain would otherwise decide how this layer is resampled.
     gl->glBindTexture(GL_TEXTURE_2D, layerTex);
     gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
-                        mipTarget.isValid() ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
+                        mip.isValid() ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
     gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 
     // Targets are pooled by size: hand this one back with the default filter or the next
@@ -2025,11 +2038,16 @@ GlTarget maskCanvasTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLay
 // With `canvasMask`, the transition reading this side consumes its masks: the layer is drawn
 // whole and its mask stack comes back laid out on the canvas instead. `premultiplied` returns the
 // canvas as drawn, before the layer's shader animations, for the glyph index raster.
+//
+// A motion-blurred layer is drawn once per sample of its path and the draws summed, each at its
+// share of the opacity, into a half-float target where the context has one.
 GlTarget renderIsolatedLayer(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLayer &layer,
                              const QSize &canvasSize, GlTarget *canvasMask = nullptr,
                              bool premultiplied = false)
 {
-    GlTarget isolated = rt.acquireTarget(canvasSize.width(), canvasSize.height());
+    const bool blurred = layer.motion && layer.motion->count > 1;
+    const bool floatSum = blurred && rt.supportsFloatTargets();
+    GlTarget isolated = rt.acquireTarget(canvasSize.width(), canvasSize.height(), false, floatSum);
     if (!isolated.isValid())
         return {};
 
@@ -2060,9 +2078,40 @@ GlTarget renderIsolatedLayer(GlRuntime &rt, QOpenGLExtraFunctions *gl, const Gpu
                                        canvasSize);
         whole.masks.clear();
         whole.maskMedia.clear();
-        drawLayerOnCanvas(rt, gl, isolated, source, whole, drift::BlendMode::Normal, canvasSize);
+    }
+    const GpuLayer &base = canvasMask ? whole : drawn;
+    if (blurred) {
+        const GpuMotionPath &path = *layer.motion;
+        // Each draw adds its share rounded to 1/255 in an 8-bit target, so without half floats
+        // fewer, evenly spread samples keep the rounding from banding the sum.
+        const int count = floatSum ? path.count : qMin(path.count, 8);
+        GpuLayer posed = base;
+        GlTarget mask;
+        GlTarget mip;
+        for (int k = 0; k < count; ++k) {
+            const GpuMotionSample &sample =
+                path.samples[size_t(count == path.count ? k : int((k + 0.5) * path.count / count))];
+            posed.rect = pad.isNull() ? sample.rect : paddedRect(sample.rect, source, pad);
+            posed.rotation = sample.rotation;
+            posed.pose3d = sample.pose3d;
+            posed.parent = sample.parent;
+            posed.hasParent = sample.hasParent;
+            posed.viewProj = sample.viewProj;
+            posed.viewActive = sample.viewActive;
+            posed.opacity = sample.opacity / count;
+            drawLayerOnCanvas(rt, gl, isolated, source, posed, drift::BlendMode::Normal, canvasSize, nullptr,
+                              CanvasWrite::Add, 0u, ViewPass::None, &mask, &mip);
+        }
+        if (mask.isValid())
+            rt.releaseTarget(std::move(mask));
+        if (mip.isValid()) {
+            gl->glBindTexture(GL_TEXTURE_2D, mip.texture());
+            gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+            gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            rt.releaseTarget(std::move(mip));
+        }
     } else {
-        drawLayerOnCanvas(rt, gl, isolated, source, drawn, drift::BlendMode::Normal, canvasSize);
+        drawLayerOnCanvas(rt, gl, isolated, source, base, drift::BlendMode::Normal, canvasSize);
     }
     rt.releaseTarget(std::move(source));
     if (premultiplied)
@@ -2094,6 +2143,8 @@ GlTarget renderIsolatedLayer(GlRuntime &rt, QOpenGLExtraFunctions *gl, const Gpu
         glyphLayer.maskPatch.clear();
         glyphLayer.glyphs = {};
         glyphLayer.opacity = 1.0;
+        // Summed glyph codes would name no glyph: the index stays at the frame's own pose.
+        glyphLayer.motion = nullptr;
         glyphCanvas = renderIsolatedLayer(rt, gl, glyphLayer, canvasSize, nullptr, true);
     }
 
@@ -2474,7 +2525,7 @@ void composeOnGlThread(GlRuntime &rt, const GpuScene &scene, GlTarget &outCanvas
             continue;
         }
 
-        if (!item.isTransition && !item.layer.shaderAnims.isEmpty() && !scene.editorView
+        if (!item.isTransition && (!item.layer.shaderAnims.isEmpty() || item.layer.motion) && !scene.editorView
             && !item.layer.depthOcclude && !item.layer.emitDepthCanvas
             && !showsMaskView(item.layer) && itemIndex != matteItem) {
             GlTarget animated = renderIsolatedLayer(rt, gl, item.layer, canvasSize);
@@ -2483,11 +2534,19 @@ void composeOnGlThread(GlRuntime &rt, const GpuScene &scene, GlTarget &outCanvas
                     *lostVideo = true;
                 continue;
             }
-            // The isolated render already applied this layer's opacity and camera.
+            // The isolated render already applied this layer's opacity and camera. The occluder's
+            // depth is laid out on the canvas, so it still cuts a blurred layer's full-canvas result.
             GpuLayer full;
             full.valid = true;
             full.rect = QRectF(0, 0, canvasSize.width(), canvasSize.height());
-            drawLayerOnCanvas(rt, gl, canvas, animated, full, item.blend, canvasSize);
+            OcclusionDraw occlusion;
+            if (const auto it = depthCanvases.find(item.layer.occluderItem);
+                item.layer.motion && it != depthCanvases.end() && it->second.isValid()) {
+                occlusion = {it->second.texture(), item.layer.occludeDepth, item.layer.occludeSoftness,
+                             item.layer.occludeCutout};
+            }
+            drawLayerOnCanvas(rt, gl, canvas, animated, full, item.blend, canvasSize,
+                              occlusion.texture ? &occlusion : nullptr);
             rt.releaseTarget(std::move(animated));
             continue;
         }
