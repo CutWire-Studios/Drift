@@ -6094,6 +6094,7 @@ void CoreTest::backgroundSerialization()
         QVERIFY2(legacyParsed.has_value(), legacyParsed ? "" : qPrintable(legacyParsed.error()));
         QCOMPARE(legacyParsed->background().kind, drift::BackgroundKind::Blur);
         QCOMPARE(legacyParsed->background().blurScalePercent, 100);
+        const drift::Project legacy = *legacyParsed;
 
         bg.blurScalePercent = 275;
         project.setBackground(bg);
@@ -6111,7 +6112,7 @@ void CoreTest::backgroundSerialization()
         for (const int scale : {75, 450}) {
             background.insert(QStringLiteral("blurScalePercent"), scale);
             json.insert(QStringLiteral("background"), background);
-            QCOMPARE(drift::Project::fromJson(json).background().blurScalePercent, qBound(100, scale, 400));
+            QCOMPARE(drift::Project::fromJson(json).value().background().blurScalePercent, qBound(100, scale, 400));
         }
     }
 
