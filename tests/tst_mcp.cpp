@@ -210,6 +210,7 @@ private slots:
     void clipCropRoundTrip();
     void setClipCropFitsStraighten();
     void validateEnumAndRange();
+    void registryOpsParseStrictly();
     void effectParamWritesRejectUnknownKeys();
     void setTransformKeysOnlyAnimatedOrAutoKeyed();
     void setTransformScaleKeepsPosition();
@@ -11664,6 +11665,64 @@ void McpTest::validateRejectsWrongType()
         QStringLiteral("reset_transform"), {{QStringLiteral("track"), 7}, {QStringLiteral("index"), 3}});
     QCOMPARE(badIndex.value(QStringLiteral("error")).toString(), QStringLiteral("not_found"));
     QCOMPARE(badIndex.value(QStringLiteral("detail")).toString(), QStringLiteral("no clip at track 7 index 3"));
+}
+
+void McpTest::registryOpsParseStrictly()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const QString clip = addTextClip(dispatcher);
+    const auto detailOf = [&](const QString &op, const QJsonObject &args) {
+        const QJsonObject reply = dispatcher.applyOne(op, args);
+        if (reply.value(QStringLiteral("error")).toString() != QLatin1String("bad_args"))
+            return QStringLiteral("not bad_args: ") + QString::fromUtf8(QJsonDocument(reply).toJson(QJsonDocument::Compact));
+        return reply.value(QStringLiteral("detail")).toString();
+    };
+
+    // The schema is Glaze's: non-optional members are required, optional ones are not.
+    const QJsonObject schema = drift::mcp::opInputSchema(QStringLiteral("set_duration"));
+    QCOMPARE(schema.value(QStringLiteral("required")).toArray(), QJsonArray{QStringLiteral("duration")});
+    QCOMPARE(schema.value(QStringLiteral("additionalProperties")).toBool(true), false);
+    const QJsonObject format = drift::mcp::opInputSchema(QStringLiteral("export_chapters"))
+                                   .value(QStringLiteral("properties")).toObject()
+                                   .value(QStringLiteral("format")).toObject();
+    QCOMPARE(format.value(QStringLiteral("default")).toString(), QStringLiteral("txt"));
+    QCOMPARE(format.value(QStringLiteral("type")).toString(), QStringLiteral("string"));
+    QCOMPARE(format.value(QStringLiteral("enum")).toArray(),
+             (QJsonArray{QStringLiteral("txt"), QStringLiteral("csv"), QStringLiteral("json")}));
+    // Compacted: no $defs, $ref or anyOf-with-null, and no C++ type ranges.
+    QVERIFY(!schema.contains(QStringLiteral("$defs")));
+    const QJsonObject track = schema.value(QStringLiteral("properties")).toObject().value(QStringLiteral("track")).toObject();
+    QCOMPARE(track.value(QStringLiteral("type")).toString(), QStringLiteral("integer"));
+    QVERIFY(!track.contains(QStringLiteral("anyOf")) && !track.contains(QStringLiteral("maximum")));
+
+    QCOMPARE(detailOf(QStringLiteral("set_duration"), {{QStringLiteral("clip"), clip}}),
+             QStringLiteral("missing required key \"duration\""));
+    QCOMPARE(detailOf(QStringLiteral("set_duration"),
+                      {{QStringLiteral("clip"), clip}, {QStringLiteral("duration"), 2.0}, {QStringLiteral("bogus"), 1}}),
+             QStringLiteral("unknown key \"bogus\"; set_duration takes clip, duration, index, track"));
+    // No numeric-string leniency.
+    QCOMPARE(detailOf(QStringLiteral("set_duration"), {{QStringLiteral("clip"), clip}, {QStringLiteral("duration"), QStringLiteral("2")}}),
+             QStringLiteral("bad value for \"duration\" (parse_number_failure); expected number"));
+    QCOMPARE(detailOf(QStringLiteral("set_duration"), {{QStringLiteral("track"), 0.5}, {QStringLiteral("duration"), 2.0}}),
+             QStringLiteral("bad value for \"track\" (parse_number_failure); expected integer"));
+    QCOMPARE(detailOf(QStringLiteral("export_chapters"), {{QStringLiteral("format"), QStringLiteral("TXT")}}),
+             QStringLiteral("bad value for \"format\" (unexpected_enum); expected one of txt, csv, json"));
+
+    // dry_run reports the same error without running anything.
+    const QJsonObject dry = dispatcher.apply(
+        {{QStringLiteral("dry_run"), true},
+         {QStringLiteral("ops"), QJsonArray{QJsonObject{{QStringLiteral("tool"), QStringLiteral("set_duration")},
+                                                        {QStringLiteral("args"), QJsonObject{{QStringLiteral("clip"), clip}}}}}}});
+    QCOMPARE(dry.value(QStringLiteral("error")).toString(), QStringLiteral("dry_run_failed"));
+    QCOMPARE(dry.value(QStringLiteral("problems")).toArray().first().toObject().value(QStringLiteral("error")).toString(),
+             QStringLiteral("bad_args"));
+
+    const QJsonObject done = dispatcher.applyOne(QStringLiteral("set_duration"),
+                                                 {{QStringLiteral("clip"), clip}, {QStringLiteral("duration"), 2}});
+    QVERIFY2(done.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(done).toJson(QJsonDocument::Compact)));
+    QCOMPARE(done.value(QStringLiteral("dur")).toDouble(), 2.0);
 }
 
 void McpTest::validateEnumAndRange()

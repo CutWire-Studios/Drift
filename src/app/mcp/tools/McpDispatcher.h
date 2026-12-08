@@ -3,8 +3,34 @@
 #include "core/animation/SpeedCurve.h"
 #include "app/editor/CameraState.h"
 #include "app/editor/ExportGadgets.h"
+#include "app/mcp/args/McpArgs.h"
+#include "app/mcp/args/AiArgs.h"
+#include "app/mcp/args/AudioArgs.h"
+#include "app/mcp/args/CanvasArgs.h"
+#include "app/mcp/args/EffectsArgs.h"
+#include "app/mcp/args/GeneratorsArgs.h"
+#include "app/mcp/args/KeyframesArgs.h"
+#include "app/mcp/args/MarketArgs.h"
+#include "app/mcp/args/MediaArgs.h"
+#include "app/mcp/args/Model3dArgs.h"
+#include "app/mcp/args/MotionArgs.h"
+#include "app/mcp/args/MulticamArgs.h"
+#include "app/mcp/args/PlaybackArgs.h"
+#include "app/mcp/args/ProceduralArgs.h"
+#include "app/mcp/args/ProjectArgs.h"
+#include "app/mcp/args/SceneArgs.h"
+#include "app/mcp/args/SegmentationArgs.h"
+#include "app/mcp/args/ShapesArgs.h"
+#include "app/mcp/args/SpeedArgs.h"
+#include "app/mcp/args/SubtitlesArgs.h"
+#include "app/mcp/args/TextArgs.h"
+#include "app/mcp/args/TimelineArgs.h"
+#include "app/mcp/args/TranscriptArgs.h"
+#include "app/mcp/args/UiArgs.h"
+#include "app/mcp/args/VoiceArgs.h"
 
 #include <QJsonObject>
+#include <QList>
 #include <QString>
 #include <QStringList>
 #include <QUrl>
@@ -16,6 +42,8 @@
 class AppController;
 
 namespace drift::mcp {
+
+struct RegisteredOp;
 
 // An effect catalog id reduced for matching: lower case, '.' and '_' interchangeable, the
 // builtin.effects. prefix dropped — the same leniency add_effect applies to ids.
@@ -52,6 +80,32 @@ public:
     QJsonObject activity(const QJsonObject &args);
 
 private:
+    // The registration functions in args/<Toolbox>Ops.cpp take the address of the typed op
+    // handlers below (docs/dev-notes-glaze.md).
+    friend void addMediaOps(QList<RegisteredOp> &ops);
+    friend void addTimelineOps(QList<RegisteredOp> &ops);
+    friend void addCanvasOps(QList<RegisteredOp> &ops);
+    friend void addPlaybackOps(QList<RegisteredOp> &ops);
+    friend void addTextOps(QList<RegisteredOp> &ops);
+    friend void addEffectsOps(QList<RegisteredOp> &ops);
+    friend void addProjectOps(QList<RegisteredOp> &ops);
+    friend void addKeyframesOps(QList<RegisteredOp> &ops);
+    friend void addSpeedOps(QList<RegisteredOp> &ops);
+    friend void addUiOps(QList<RegisteredOp> &ops);
+    friend void addShapesOps(QList<RegisteredOp> &ops);
+    friend void addMotionOps(QList<RegisteredOp> &ops);
+    friend void addModel3dOps(QList<RegisteredOp> &ops);
+    friend void addSubtitlesOps(QList<RegisteredOp> &ops);
+    friend void addSegmentationOps(QList<RegisteredOp> &ops);
+    friend void addAiOps(QList<RegisteredOp> &ops);
+    friend void addAudioOps(QList<RegisteredOp> &ops);
+    friend void addSceneOps(QList<RegisteredOp> &ops);
+    friend void addMulticamOps(QList<RegisteredOp> &ops);
+    friend void addMarketOps(QList<RegisteredOp> &ops);
+    friend void addTranscriptOps(QList<RegisteredOp> &ops);
+    friend void addVoiceOps(QList<RegisteredOp> &ops);
+    friend void addProceduralOps(QList<RegisteredOp> &ops);
+    friend void addGeneratorsOps(QList<RegisteredOp> &ops);
     struct ClipRef {
         int track = -1;
         int clip = -1;
@@ -59,6 +113,7 @@ private:
         bool valid() const { return track >= 0 && clip >= 0; }
     };
 
+    ClipRef resolveClip(const ClipRefArgs &args) const;
     ClipRef resolveClip(const QJsonObject &args) const;
     // "video", "audio", "image", "text", "subtitle", "shape", "adjustment", "vector", "model3d".
     QString clipKind(const ClipRef &ref) const;
@@ -106,7 +161,7 @@ private:
     QJsonObject opSwapClips(const QJsonObject &args);
     QJsonObject opReplaceClip(const QJsonObject &args);
     QJsonObject opSetSequence(const QJsonObject &args);
-    QJsonObject opSetDuration(const QJsonObject &args);
+    QJsonObject opSetDuration(const SetDurationArgs &args);
     QJsonObject opSetTrim(const QJsonObject &args);
     QJsonObject opSlipClip(const QJsonObject &args);
     QJsonObject opMoveToTrack(const QJsonObject &args);
@@ -191,6 +246,59 @@ private:
 
     static QJsonArray speedPointsToJson(const QList<drift::SpeedPoint> &points);
     static QList<drift::SpeedPoint> speedPointsFromJson(const QJsonArray &points);
+
+    // Typed handlers that were inline branches of applyOneExtended, one section per toolbox so
+    // parallel migrations never edit the same lines. A handler that already had a declaration
+    // keeps it where it is.
+
+    // media
+
+    // timeline
+
+    // canvas
+
+    // playback
+
+    // text
+
+    // effects
+
+    // project
+    QJsonObject opExportChapters(const ExportChaptersArgs &args);
+
+    // keyframes
+
+    // speed
+
+    // ui
+
+    // shapes
+
+    // motion
+
+    // model3d
+
+    // subtitles
+
+    // segmentation
+
+    // ai
+
+    // audio
+
+    // scene
+
+    // multicam
+
+    // market
+
+    // transcript
+
+    // voice
+
+    // procedural
+
+    // generators
 
     AppController *m_controller = nullptr;
 };

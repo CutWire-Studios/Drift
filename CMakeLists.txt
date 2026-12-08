@@ -1853,6 +1853,58 @@ target_sources(driftapp PRIVATE
     src/app/mcp/tools/McpDispatcher.h
     src/app/mcp/tools/McpDispatcher.cpp
     src/app/mcp/tools/McpDispatcherExtended.cpp
+    src/app/mcp/args/McpArgs.h
+    src/app/mcp/args/McpOpRegistry.h
+    src/app/mcp/args/McpOpRegistry.cpp
+    src/app/mcp/args/McpOpThunk.h
+    src/app/mcp/args/AiArgs.h
+    src/app/mcp/args/AiOps.cpp
+    src/app/mcp/args/AudioArgs.h
+    src/app/mcp/args/AudioOps.cpp
+    src/app/mcp/args/CanvasArgs.h
+    src/app/mcp/args/CanvasOps.cpp
+    src/app/mcp/args/EffectsArgs.h
+    src/app/mcp/args/EffectsOps.cpp
+    src/app/mcp/args/GeneratorsArgs.h
+    src/app/mcp/args/GeneratorsOps.cpp
+    src/app/mcp/args/KeyframesArgs.h
+    src/app/mcp/args/KeyframesOps.cpp
+    src/app/mcp/args/MarketArgs.h
+    src/app/mcp/args/MarketOps.cpp
+    src/app/mcp/args/MediaArgs.h
+    src/app/mcp/args/MediaOps.cpp
+    src/app/mcp/args/Model3dArgs.h
+    src/app/mcp/args/Model3dOps.cpp
+    src/app/mcp/args/MotionArgs.h
+    src/app/mcp/args/MotionOps.cpp
+    src/app/mcp/args/MulticamArgs.h
+    src/app/mcp/args/MulticamOps.cpp
+    src/app/mcp/args/PlaybackArgs.h
+    src/app/mcp/args/PlaybackOps.cpp
+    src/app/mcp/args/ProceduralArgs.h
+    src/app/mcp/args/ProceduralOps.cpp
+    src/app/mcp/args/ProjectArgs.h
+    src/app/mcp/args/ProjectOps.cpp
+    src/app/mcp/args/SceneArgs.h
+    src/app/mcp/args/SceneOps.cpp
+    src/app/mcp/args/SegmentationArgs.h
+    src/app/mcp/args/SegmentationOps.cpp
+    src/app/mcp/args/ShapesArgs.h
+    src/app/mcp/args/ShapesOps.cpp
+    src/app/mcp/args/SpeedArgs.h
+    src/app/mcp/args/SpeedOps.cpp
+    src/app/mcp/args/SubtitlesArgs.h
+    src/app/mcp/args/SubtitlesOps.cpp
+    src/app/mcp/args/TextArgs.h
+    src/app/mcp/args/TextOps.cpp
+    src/app/mcp/args/TimelineArgs.h
+    src/app/mcp/args/TimelineOps.cpp
+    src/app/mcp/args/TranscriptArgs.h
+    src/app/mcp/args/TranscriptOps.cpp
+    src/app/mcp/args/UiArgs.h
+    src/app/mcp/args/UiOps.cpp
+    src/app/mcp/args/VoiceArgs.h
+    src/app/mcp/args/VoiceOps.cpp
     src/app/editor/MaskView.h
     src/app/mcp/GadgetJson.h
     src/app/mcp/GadgetJson.cpp

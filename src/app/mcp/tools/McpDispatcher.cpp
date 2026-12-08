@@ -8,6 +8,7 @@
 #include "app/editor/keymap/KeymapPresets.h"
 #include "app/editor/sessions/SpeedCurveController.h"
 #include "app/mcp/GadgetJson.h"
+#include "app/mcp/args/McpOpRegistry.h"
 #include "app/mcp/McpController.h"
 #include "app/mcp/GadgetJson.h"
 #include "app/mcp/tools/McpCatalog.h"
@@ -583,10 +584,10 @@ McpDispatcher::McpDispatcher(AppController *controller)
 {
 }
 
-McpDispatcher::ClipRef McpDispatcher::resolveClip(const QJsonObject &args) const
+McpDispatcher::ClipRef McpDispatcher::resolveClip(const ClipRefArgs &args) const
 {
     ClipRef ref;
-    const QString id = args.value(QStringLiteral("clip")).toString().trimmed();
+    const QString id = args.clip.value_or(QString()).trimmed();
     if (!id.isEmpty()) {
         const QPair<int, int> loc = m_controller->mcp()->locateClip(id);
         ref.track = loc.first;
@@ -594,14 +595,21 @@ McpDispatcher::ClipRef McpDispatcher::resolveClip(const QJsonObject &args) const
         ref.id = id;
         return ref;
     }
-    ref.track = jsonInt(args.value(QStringLiteral("track")));
-    ref.clip = jsonInt(args.value(QStringLiteral("index")));
+    ref.track = args.track.value_or(-1);
+    ref.clip = args.index.value_or(-1);
     if (ref.valid()) {
         ref.id = m_controller->mcp()->clipId(ref.track, ref.clip);
         if (ref.id.isEmpty())
             return {};
     }
     return ref;
+}
+
+McpDispatcher::ClipRef McpDispatcher::resolveClip(const QJsonObject &args) const
+{
+    return resolveClip(ClipRefArgs{args.value(QStringLiteral("clip")).toString(),
+                                   jsonInt(args.value(QStringLiteral("track"))),
+                                   jsonInt(args.value(QStringLiteral("index")))});
 }
 
 int McpDispatcher::resolveAsset(const QJsonValue &value) const
@@ -1045,9 +1053,12 @@ QJsonObject McpDispatcher::checkOp(const QString &tool, QJsonObject *args, QStri
 {
     if (!isKnownOp(tool))
         return unknownOpError(tool);
-    const QJsonObject invalid = validateArgs(tool, opInputSchema(tool), *args, ignored);
-    if (!invalid.isEmpty())
+    if (const RegisteredOp *op = registeredOp(tool)) {
+        if (const QJsonObject parsed = runRegisteredOp(*op, nullptr, *args); !parsed.value(QStringLiteral("ok")).toBool())
+            return parsed;
+    } else if (const QJsonObject invalid = validateArgs(tool, opInputSchema(tool), *args, ignored); !invalid.isEmpty()) {
         return invalid;
+    }
     // Ops whose index is an effect's stack position address the clip by id only: with the id
     // blank, resolveClip would fall back to track+index and read the effect index as the clip's.
     static const QSet<QString> kEffectIndexOps{
@@ -1266,6 +1277,8 @@ QJsonObject relinkReportJson(const drift::RelinkReport &report)
 
 QJsonObject McpDispatcher::applyOneUnchecked(const QString &tool, const QJsonObject &args)
 {
+    if (const RegisteredOp *op = registeredOp(tool))
+        return runRegisteredOp(*op, this, args);
     if (tool == QLatin1String("import_media"))
         return opImportMedia(args);
     if (tool == QLatin1String("list_assets"))
@@ -1302,8 +1315,6 @@ QJsonObject McpDispatcher::applyOneUnchecked(const QString &tool, const QJsonObj
         return opReplaceClip(args);
     if (tool == QLatin1String("set_sequence"))
         return opSetSequence(args);
-    if (tool == QLatin1String("set_duration"))
-        return opSetDuration(args);
     if (tool == QLatin1String("set_trim"))
         return opSetTrim(args);
     if (tool == QLatin1String("slip_clip"))
@@ -2235,16 +2246,16 @@ QJsonObject McpDispatcher::opMoveClip(const QJsonObject &args)
     return ok(clipFeedback(after, extra));
 }
 
-QJsonObject McpDispatcher::opSetDuration(const QJsonObject &args)
+QJsonObject McpDispatcher::opSetDuration(const SetDurationArgs &args)
 {
-    const ClipRef ref = resolveClip(args);
+    const ClipRef ref = resolveClip(clipRef(args));
     if (!ref.valid())
-        return clipRefError(args);
-    const double requested = jsonNumber(args.value(QStringLiteral("duration")), -1);
+        return clipRefError(clipRef(args));
+    const double requested = args.duration;
     if (requested <= 0)
         return err("bad_args", QStringLiteral("duration must be > 0"));
     m_controller->setClipDuration(ref.track, ref.clip, requested);
-    const ClipRef after = resolveClip(QJsonObject{{QStringLiteral("clip"), ref.id}});
+    const ClipRef after = resolveClip(ClipRefArgs{.clip = ref.id});
     const QVariantMap clip = m_controller->mcp()->compactClip(after.track, after.clip);
     QJsonObject extra{{QStringLiteral("requested"), requested},
                       {QStringLiteral("dur"), clip.value(QStringLiteral("duration")).toDouble()}};
