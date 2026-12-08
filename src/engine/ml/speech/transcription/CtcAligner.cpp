@@ -258,6 +258,8 @@ struct CtcAligner::Impl
     std::unique_ptr<Ort::Session> session;
     std::string inName;
     std::string outName;
+    // The provider "auto" picked for the session, or empty for CPU or an explicit choice.
+    QString autoEp;
 
     bool ensureLoaded(const QString &language);
 };
@@ -285,6 +287,7 @@ bool CtcAligner::Impl::ensureLoaded(const QString &language)
         return false;
     }
     const auto path = ort::ortPath(QDir(info.dir).filePath(info.modelFile));
+    const QString ep = ort::providerToTry("align");
     if (const auto built = ort::buildSessions(ort::env(), "align", false, [&](Ort::SessionOptions &opts) {
             session = std::make_unique<Ort::Session>(ort::env(), path.c_str(), opts);
         });
@@ -301,6 +304,8 @@ bool CtcAligner::Impl::ensureLoaded(const QString &language)
     }
     inName = ins.front();
     outName = outs.front();
+    // buildSessions marks the provider failed when it fell back to CPU while building.
+    autoEp = ort::variantExplicit() || ort::autoProviderFailed("align", ep) ? QString() : ep;
     return true;
 }
 
@@ -396,17 +401,28 @@ QList<AlignedWord> CtcAligner::align(const float *pcm, size_t samples, const QSt
     }
 
     std::vector<Ort::Value> outputs;
-    try {
-        const std::array<int64_t, 2> shape{1, static_cast<int64_t>(input.size())};
-        Ort::Value in = Ort::Value::CreateTensor<float>(ort::cpuMemory(), input.data(), input.size(),
-                                                        shape.data(), shape.size());
-        const char *inN = d->inName.c_str();
-        const char *outN = d->outName.c_str();
-        outputs = d->session->Run(Ort::RunOptions{nullptr}, &inN, &in, 1, &outN, 1);
-    } catch (const Ort::Exception &e) {
-        d->error = QString::fromUtf8(e.what());
-        qWarning() << "[align] inference failed:" << d->error;
-        return result;
+    for (;;) {
+        try {
+            const std::array<int64_t, 2> shape{1, static_cast<int64_t>(input.size())};
+            Ort::Value in = Ort::Value::CreateTensor<float>(ort::cpuMemory(), input.data(), input.size(),
+                                                            shape.data(), shape.size());
+            const char *inN = d->inName.c_str();
+            const char *outN = d->outName.c_str();
+            outputs = d->session->Run(Ort::RunOptions{nullptr}, &inN, &in, 1, &outN, 1);
+            break;
+        } catch (const Ort::Exception &e) {
+            d->error = QString::fromUtf8(e.what());
+            qWarning() << "[align] inference failed:" << d->error;
+            // A WebGPU session whose pipeline failed to compile (DXC E_FAIL) crashes the EP on
+            // the next Run (#635), so an auto-picked provider is dropped for this model and the
+            // segment retried on whatever comes next, CPU at the latest.
+            if (d->autoEp.isEmpty())
+                return result;
+            ort::markAutoProviderFailed("align", d->autoEp);
+            d->session.reset();
+            if (!d->ensureLoaded(language))
+                return result;
+        }
     }
     const auto shape = outputs[0].GetTensorTypeAndShapeInfo().GetShape();
     if (shape.size() != 3)
