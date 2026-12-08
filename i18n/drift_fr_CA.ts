@@ -997,6 +997,14 @@
         <translation>%1 copie</translation>
     </message>
     <message>
+        <source>Save Current Frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>PNG image (*.png)</source>
+        <translation type="unfinished">Image PNG (*.png)</translation>
+    </message>
+    <message>
         <source>Save Shareable Copy</source>
         <translation>Enregistrer une copie partageable</translation>
     </message>
@@ -2040,6 +2048,14 @@
     <message>
         <source>Render the finished video</source>
         <translation>Faire le rendu de la vidéo finale</translation>
+    </message>
+    <message>
+        <source>Save current frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A PNG of the frame at the playhead</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Save</source>
@@ -5894,6 +5910,10 @@
         <translation>Couleur du repère modifiée</translation>
     </message>
     <message>
+        <source>Bookmark %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>No video at the current time</source>
         <translation>Pas de vidéo à cette heure</translation>
     </message>
@@ -6038,8 +6058,48 @@
         <translation>Préparation de votre vidéo pour le partage…</translation>
     </message>
     <message>
+        <source>Another export is already in progress</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copying current frame…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Saving current frame…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Couldn’t render the current frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Couldn’t encode the current frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copied %1 × %2 frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Saved %1 × %2 frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Current frame export failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Nothing on this device can share that file</source>
         <translation>Aucune application sur cet appareil ne peut partager ce fichier</translation>
+    </message>
+    <message>
+        <source>No app is set up to open this file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not open the export folder</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Remove silence</source>
@@ -11213,6 +11273,14 @@
         <translation>Enregistrer avec les médias</translation>
     </message>
     <message>
+        <source>Save Current Frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>PNG image (*.png)</source>
+        <translation type="unfinished">Image PNG (*.png)</translation>
+    </message>
+    <message>
         <source>Project not saved</source>
         <translation>Projet non enregistré</translation>
     </message>
@@ -11223,6 +11291,14 @@
     <message>
         <source>The project couldn&apos;t be saved, and your changes are not on disk yet.</source>
         <translation>Le projet n’a pas pu être enregistré et vos modifications ne sont pas encore sur le disque.</translation>
+    </message>
+    <message>
+        <source>Save current frame as PNG</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy current frame</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Untitled Project</source>
@@ -12657,6 +12733,14 @@
     <message>
         <source>Export finished.</source>
         <translation>Exportation terminée.</translation>
+    </message>
+    <message>
+        <source>Open file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open folder</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Play</source>
@@ -26118,6 +26202,14 @@ En cas de saccades à la lecture, essayez un autre mode.</translation>
         <translation>Intensité du flou d’arrière-plan derrière les clips.</translation>
     </message>
     <message>
+        <source>Blur scale</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>How far the blurred background is zoomed in.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Playback quality</source>
         <translation>Qualité de lecture</translation>
     </message>
@@ -32793,6 +32885,13 @@ En cas de saccades à la lecture, essayez un autre mode.</translation>
     </message>
 </context>
 <context>
+    <name>TimelineBookmarkMarker</name>
+    <message>
+        <source>Bookmark</source>
+        <translation type="unfinished">Repère</translation>
+    </message>
+</context>
+<context>
     <name>TimelineClipContextMenu</name>
     <message>
         <source>Move to track</source>
@@ -33215,6 +33314,13 @@ En cas de saccades à la lecture, essayez un autre mode.</translation>
     </message>
 </context>
 <context>
+    <name>TimelineMarkerNameEditor</name>
+    <message>
+        <source>Marker name</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>TimelineNewTrackGhostClip</name>
     <message>
         <source>Importing…</source>
@@ -33352,24 +33458,8 @@ En cas de saccades à la lecture, essayez un autre mode.</translation>
         <translation>Sélectionner tous les clips</translation>
     </message>
     <message>
-        <source>Rename bookmark</source>
-        <translation>Renommer la repère</translation>
-    </message>
-    <message>
         <source>Rename</source>
         <translation>Renommer</translation>
-    </message>
-    <message>
-        <source>Label</source>
-        <translation>Étiquette</translation>
-    </message>
-    <message>
-        <source>Bookmark name</source>
-        <translation>Nom de la repère</translation>
-    </message>
-    <message>
-        <source>Bookmark</source>
-        <translation>Repère</translation>
     </message>
     <message>
         <source>Convert to subtitle?</source>

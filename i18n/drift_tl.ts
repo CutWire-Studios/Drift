@@ -997,6 +997,14 @@
         <translation>Kopya ng %1</translation>
     </message>
     <message>
+        <source>Save Current Frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>PNG image (*.png)</source>
+        <translation type="unfinished">PNG imahe (*.png)</translation>
+    </message>
+    <message>
         <source>Save Shareable Copy</source>
         <translation>I-save ang Maibabahaging Kopya</translation>
     </message>
@@ -2040,6 +2048,14 @@
     <message>
         <source>Render the finished video</source>
         <translation>I-render ang natapos na video</translation>
+    </message>
+    <message>
+        <source>Save current frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A PNG of the frame at the playhead</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Save</source>
@@ -5894,6 +5910,10 @@
         <translation>Nabago ang kulay ng bookmark</translation>
     </message>
     <message>
+        <source>Bookmark %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>No video at the current time</source>
         <translation>Walang video sa kasalukuyang oras</translation>
     </message>
@@ -6038,8 +6058,48 @@
         <translation>Inihahanda ang iyong video para ibahagi…</translation>
     </message>
     <message>
+        <source>Another export is already in progress</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copying current frame…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Saving current frame…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Couldn’t render the current frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Couldn’t encode the current frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copied %1 × %2 frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Saved %1 × %2 frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Current frame export failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Nothing on this device can share that file</source>
         <translation>Walang anuman sa device na ito ang makakapagbahagi ng file na iyon</translation>
+    </message>
+    <message>
+        <source>No app is set up to open this file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not open the export folder</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Remove silence</source>
@@ -11213,6 +11273,14 @@
         <translation>I-save kasama ng media</translation>
     </message>
     <message>
+        <source>Save Current Frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>PNG image (*.png)</source>
+        <translation type="unfinished">PNG imahe (*.png)</translation>
+    </message>
+    <message>
         <source>Project not saved</source>
         <translation>Hindi na-save ang proyekto</translation>
     </message>
@@ -11223,6 +11291,14 @@
     <message>
         <source>The project couldn&apos;t be saved, and your changes are not on disk yet.</source>
         <translation>Hindi ma-save ang proyekto, at wala pa sa disk ang iyong mga pagbabago.</translation>
+    </message>
+    <message>
+        <source>Save current frame as PNG</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy current frame</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Untitled Project</source>
@@ -12657,6 +12733,14 @@
     <message>
         <source>Export finished.</source>
         <translation>Tapos na ang pagluwas.</translation>
+    </message>
+    <message>
+        <source>Open file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open folder</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Play</source>
@@ -26118,6 +26202,14 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
         <translation>Gaano kalabo ang background sa likod ng mga clip.</translation>
     </message>
     <message>
+        <source>Blur scale</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>How far the blurred background is zoomed in.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Playback quality</source>
         <translation>Kalidad ng playback</translation>
     </message>
@@ -32791,6 +32883,13 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
     </message>
 </context>
 <context>
+    <name>TimelineBookmarkMarker</name>
+    <message>
+        <source>Bookmark</source>
+        <translation type="unfinished">Bookmark</translation>
+    </message>
+</context>
+<context>
     <name>TimelineClipContextMenu</name>
     <message>
         <source>Move to track</source>
@@ -33213,6 +33312,13 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
     </message>
 </context>
 <context>
+    <name>TimelineMarkerNameEditor</name>
+    <message>
+        <source>Marker name</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>TimelineNewTrackGhostClip</name>
     <message>
         <source>Importing…</source>
@@ -33350,24 +33456,8 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
         <translation>Piliin ang lahat ng clip</translation>
     </message>
     <message>
-        <source>Rename bookmark</source>
-        <translation>Palitan ang pangalan ng bookmark</translation>
-    </message>
-    <message>
         <source>Rename</source>
         <translation>Palitan ang pangalan</translation>
-    </message>
-    <message>
-        <source>Label</source>
-        <translation>Label</translation>
-    </message>
-    <message>
-        <source>Bookmark name</source>
-        <translation>Pangalan ng bookmark</translation>
-    </message>
-    <message>
-        <source>Bookmark</source>
-        <translation>Bookmark</translation>
     </message>
     <message>
         <source>Convert to subtitle?</source>

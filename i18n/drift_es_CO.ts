@@ -997,6 +997,14 @@
         <translation>Copia de %1</translation>
     </message>
     <message>
+        <source>Save Current Frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>PNG image (*.png)</source>
+        <translation type="unfinished">Imagen PNG (*.png)</translation>
+    </message>
+    <message>
         <source>Save Shareable Copy</source>
         <translation>Guardar copia para compartir</translation>
     </message>
@@ -2040,6 +2048,14 @@
     <message>
         <source>Render the finished video</source>
         <translation>Renderiza el vídeo finalizado</translation>
+    </message>
+    <message>
+        <source>Save current frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A PNG of the frame at the playhead</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Save</source>
@@ -5898,6 +5914,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Bookmark %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>No video at the current time</source>
         <translation>No hay vídeo en la posición actual</translation>
     </message>
@@ -6042,8 +6062,48 @@
         <translation>Preparando tu vídeo para compartir…</translation>
     </message>
     <message>
+        <source>Another export is already in progress</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copying current frame…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Saving current frame…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Couldn’t render the current frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Couldn’t encode the current frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copied %1 × %2 frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Saved %1 × %2 frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Current frame export failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Nothing on this device can share that file</source>
         <translation>Nada en este dispositivo puede compartir ese archivo</translation>
+    </message>
+    <message>
+        <source>No app is set up to open this file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not open the export folder</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Remove silence</source>
@@ -11213,6 +11273,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Save Current Frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>PNG image (*.png)</source>
+        <translation type="unfinished">Imagen PNG (*.png)</translation>
+    </message>
+    <message>
         <source>Project not saved</source>
         <translation type="unfinished"></translation>
     </message>
@@ -11222,6 +11290,14 @@
     </message>
     <message>
         <source>The project couldn&apos;t be saved, and your changes are not on disk yet.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save current frame as PNG</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy current frame</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -12657,6 +12733,14 @@
     <message>
         <source>Export finished.</source>
         <translation>Exportación finalizada.</translation>
+    </message>
+    <message>
+        <source>Open file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open folder</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Play</source>
@@ -26117,6 +26201,14 @@ Si la reproducción se corta, prueba con otra opción.</translation>
         <translation>Cuánto se desenfoca el fondo detrás de los clips.</translation>
     </message>
     <message>
+        <source>Blur scale</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>How far the blurred background is zoomed in.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Playback quality</source>
         <translation>Calidad de reproducción</translation>
     </message>
@@ -32790,6 +32882,13 @@ Si la reproducción se corta, prueba con otra opción.</translation>
     </message>
 </context>
 <context>
+    <name>TimelineBookmarkMarker</name>
+    <message>
+        <source>Bookmark</source>
+        <translation type="unfinished">Marcador</translation>
+    </message>
+</context>
+<context>
     <name>TimelineClipContextMenu</name>
     <message>
         <source>Move to track</source>
@@ -33212,6 +33311,13 @@ Si la reproducción se corta, prueba con otra opción.</translation>
     </message>
 </context>
 <context>
+    <name>TimelineMarkerNameEditor</name>
+    <message>
+        <source>Marker name</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>TimelineNewTrackGhostClip</name>
     <message>
         <source>Importing…</source>
@@ -33349,24 +33455,8 @@ Si la reproducción se corta, prueba con otra opción.</translation>
         <translation>Seleccionar todos los clips</translation>
     </message>
     <message>
-        <source>Rename bookmark</source>
-        <translation>Cambiar nombre del marcador</translation>
-    </message>
-    <message>
         <source>Rename</source>
         <translation>Cambiar nombre</translation>
-    </message>
-    <message>
-        <source>Label</source>
-        <translation>Etiqueta</translation>
-    </message>
-    <message>
-        <source>Bookmark name</source>
-        <translation>Nombre del marcador</translation>
-    </message>
-    <message>
-        <source>Bookmark</source>
-        <translation>Marcador</translation>
     </message>
     <message>
         <source>Convert to subtitle?</source>

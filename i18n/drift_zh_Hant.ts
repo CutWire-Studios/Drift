@@ -996,6 +996,14 @@
         <translation>%1 副本</translation>
     </message>
     <message>
+        <source>Save Current Frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>PNG image (*.png)</source>
+        <translation type="unfinished">PNG 圖像 (*.png)</translation>
+    </message>
+    <message>
         <source>Save Shareable Copy</source>
         <translation>儲存可分享副本</translation>
     </message>
@@ -2038,6 +2046,14 @@
     <message>
         <source>Render the finished video</source>
         <translation>算圖完成的視頻</translation>
+    </message>
+    <message>
+        <source>Save current frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A PNG of the frame at the playhead</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Save</source>
@@ -5874,6 +5890,10 @@
         <translation>書籤顏色已變更</translation>
     </message>
     <message>
+        <source>Bookmark %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>No video at the current time</source>
         <translation>目前時間沒有視頻</translation>
     </message>
@@ -6014,8 +6034,48 @@
         <translation>正在準備要分享的視頻…</translation>
     </message>
     <message>
+        <source>Another export is already in progress</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copying current frame…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Saving current frame…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Couldn’t render the current frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Couldn’t encode the current frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copied %1 × %2 frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Saved %1 × %2 frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Current frame export failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Nothing on this device can share that file</source>
         <translation>此設備無法分享該檔案</translation>
+    </message>
+    <message>
+        <source>No app is set up to open this file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not open the export folder</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Remove silence</source>
@@ -11165,6 +11225,14 @@
         <translation>連同媒體儲存</translation>
     </message>
     <message>
+        <source>Save Current Frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>PNG image (*.png)</source>
+        <translation type="unfinished">PNG 圖像 (*.png)</translation>
+    </message>
+    <message>
         <source>Project not saved</source>
         <translation>項目尚未儲存</translation>
     </message>
@@ -11175,6 +11243,14 @@
     <message>
         <source>The project couldn&apos;t be saved, and your changes are not on disk yet.</source>
         <translation>無法儲存項目，您的變更尚未寫入磁碟。</translation>
+    </message>
+    <message>
+        <source>Save current frame as PNG</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy current frame</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Untitled Project</source>
@@ -12606,6 +12682,14 @@
     <message>
         <source>Export finished.</source>
         <translation>導出完成。</translation>
+    </message>
+    <message>
+        <source>Open file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open folder</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Play</source>
@@ -26007,6 +26091,14 @@ If playback stutters, try another.</source>
         <translation>片段背後背景的模糊程度。</translation>
     </message>
     <message>
+        <source>Blur scale</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>How far the blurred background is zoomed in.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Playback quality</source>
         <translation>播放質量</translation>
     </message>
@@ -32669,6 +32761,13 @@ If playback stutters, try another.</source>
     </message>
 </context>
 <context>
+    <name>TimelineBookmarkMarker</name>
+    <message>
+        <source>Bookmark</source>
+        <translation type="unfinished">標記</translation>
+    </message>
+</context>
+<context>
     <name>TimelineClipContextMenu</name>
     <message>
         <source>Move to track</source>
@@ -33090,6 +33189,13 @@ If playback stutters, try another.</source>
     </message>
 </context>
 <context>
+    <name>TimelineMarkerNameEditor</name>
+    <message>
+        <source>Marker name</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>TimelineNewTrackGhostClip</name>
     <message>
         <source>Importing…</source>
@@ -33227,24 +33333,8 @@ If playback stutters, try another.</source>
         <translation>全選片段</translation>
     </message>
     <message>
-        <source>Rename bookmark</source>
-        <translation>重命名標記</translation>
-    </message>
-    <message>
         <source>Rename</source>
         <translation>重命名</translation>
-    </message>
-    <message>
-        <source>Label</source>
-        <translation>標籤</translation>
-    </message>
-    <message>
-        <source>Bookmark name</source>
-        <translation>標記名稱</translation>
-    </message>
-    <message>
-        <source>Bookmark</source>
-        <translation>標記</translation>
     </message>
     <message>
         <source>Convert to subtitle?</source>
