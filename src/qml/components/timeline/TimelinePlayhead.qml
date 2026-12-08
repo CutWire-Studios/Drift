@@ -11,6 +11,10 @@ Item {
     readonly property bool dragging: playheadDragArea.drag.active || playheadLineDrag.drag.active
     readonly property bool headDragging: playheadDragArea.drag.active
     property bool applyingLiveSnap: false
+    // Ctrl (Cmd) held: follow the pointer exactly. Read on every move, so it can be pressed or
+    // released mid-drag; MouseArea moves the target before it reports the move, so it takes
+    // effect one move late.
+    property bool noSnap: false
     y: 0
     // Above the seek strip (z: 2), otherwise the scrub area
     // covers the handle and swallows the press before drag starts.
@@ -31,7 +35,7 @@ Item {
         if (!dragging || applyingLiveSnap)
             return
         const raw = playhead.x / panel.pxPerSecond
-        const snapped = EditorState.snapPlayheadTime(raw)
+        const snapped = noSnap ? Math.max(0, raw) : EditorState.snapPlayheadTime(raw)
         const magnetized = Math.abs(snapped - raw) > 0.000001
         applyingLiveSnap = true
         if (magnetized)
@@ -42,14 +46,20 @@ Item {
     }
 
     function finishSeek() {
-        EditorState.playheadSeconds =
-            EditorState.snapPlayheadTime(playhead.x / panel.pxPerSecond)
+        const raw = playhead.x / panel.pxPerSecond
+        EditorState.playheadSeconds = noSnap ? Math.max(0, raw) : EditorState.snapPlayheadTime(raw)
         panel.snapGuideSeconds = -1
+        noSnap = false
     }
 
     TimelinePlayheadLine { }
 
     TimelinePlayheadHead { }
+
+    TimelinePlayheadTimecode {
+        y: Theme.timelineRulerHeight + Theme.timelineBookmarkRowHeight
+        visible: playhead.panel.playheadSeeking
+    }
 
     // One cursor owner for both grab areas. Separate owners could briefly replace each other when
     // magnetic snapping moved the playhead out from under the pointer, leaving an arrow until the
@@ -76,7 +86,11 @@ Item {
         drag.threshold: 0
         drag.minimumX: 0
         drag.maximumX: view.contentWidth - Theme.playheadLineWidth
-        onPressed: panel.beginPlayheadSeek()
+        onPressed: (mouse) => {
+            playhead.noSnap = Manip.fromQtFlags(mouse.modifiers).noSnap
+            panel.beginPlayheadSeek()
+        }
+        onPositionChanged: (mouse) => playhead.noSnap = Manip.fromQtFlags(mouse.modifiers).noSnap
         onReleased: {
             playhead.finishSeek()
             panel.endPlayheadSeek()
@@ -102,7 +116,11 @@ Item {
         drag.threshold: 0
         drag.minimumX: 0
         drag.maximumX: view.contentWidth - Theme.playheadLineWidth
-        onPressed: panel.beginPlayheadSeek()
+        onPressed: (mouse) => {
+            playhead.noSnap = Manip.fromQtFlags(mouse.modifiers).noSnap
+            panel.beginPlayheadSeek()
+        }
+        onPositionChanged: (mouse) => playhead.noSnap = Manip.fromQtFlags(mouse.modifiers).noSnap
         onReleased: {
             playhead.finishSeek()
             panel.endPlayheadSeek()

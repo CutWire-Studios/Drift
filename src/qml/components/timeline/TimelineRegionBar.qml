@@ -29,6 +29,8 @@ MouseArea {
     property real pointerSceneX: 0
     property real anchorSeconds: 0
     property bool moved: false
+    // Ctrl (Cmd) held: scrub without snapping. Read on every move, not latched.
+    property bool noSnap: false
 
     function secondsAt(x) { return Math.max(0, x / panel.pxPerSecond) }
     function snapped(seconds) { return Math.max(0, EditorState.snapTime(seconds)) }
@@ -37,8 +39,8 @@ MouseArea {
         const raw = secondsAt(x)
         // snapPlayheadTime leaves the playhead out of its own target list, so a scrub near where
         // it already sits does not snap to itself.
-        const t = Math.max(0, EditorState.snapPlayheadTime(raw))
-        panel.snapGuideSeconds = EditorState.snapEnabled && Math.abs(t - raw) > 0.0005 ? t : -1
+        const t = noSnap ? raw : Math.max(0, EditorState.snapPlayheadTime(raw))
+        panel.snapGuideSeconds = EditorState.snapEnabled && !noSnap && Math.abs(t - raw) > 0.0005 ? t : -1
         EditorState.playheadSeconds = t
     }
 
@@ -90,6 +92,7 @@ MouseArea {
         panel.forceActiveFocus()
         leftPress = true
         drawingRegion = (mouse.modifiers & Qt.AltModifier) !== 0
+        noSnap = Manip.fromQtFlags(mouse.modifiers).noSnap
         pressX = mouse.x
         pointerSceneX = mapToItem(null, mouse.x, 0).x
         moved = false
@@ -106,6 +109,7 @@ MouseArea {
         if (!leftPress)
             return
         pointerSceneX = mapToItem(null, mouse.x, 0).x
+        noSnap = Manip.fromQtFlags(mouse.modifiers).noSnap
         trackPointer(mouse.x)
     }
     onReleased: (mouse) => {

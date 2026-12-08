@@ -1728,6 +1728,11 @@
     "timelinePlayheadLine": {
       "foreground": "$semantic.primary"
     },
+    "timelinePlayheadTimecode": {
+      "background": "$semantic.primary",
+      "foreground": "$semantic.primaryForeground",
+      "radius": "$metrics.radius.xs"
+    },
     "timelinePlayheadTip": {
       "background": "$semantic.primary"
     },

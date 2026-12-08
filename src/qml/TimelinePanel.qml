@@ -295,6 +295,9 @@ PanelFrame {
 
     // Live snap guide (seconds; < 0 when hidden) shown while dragging a clip.
     property real snapGuideSeconds: -1
+    // Between beginPlayheadSeek and endPlayheadSeek: the playhead is being dragged or the ruler
+    // scrubbed. Shows the timecode chip on the playhead.
+    property bool playheadSeeking: false
     // Landing preview outline: where a dragged asset (from the library) or an
     // existing clip being moved would come to rest, snapped.
     property int dropTrackIndex: -1
@@ -1195,6 +1198,7 @@ PanelFrame {
     // sink's processedUSecs is cumulative from play(), so the visible playhead
     // becomes clickTime + elapsed. Pause for the gesture and resume on release.
     function beginPlayheadSeek() {
+        playheadSeeking = true
         if (EditorState.playing) {
             resumePlaybackAfterSeek = true
             EditorState.playing = false
@@ -1203,6 +1207,7 @@ PanelFrame {
     }
 
     function endPlayheadSeek() {
+        playheadSeeking = false
         EditorState.endScrub()
         if (!resumePlaybackAfterSeek)
             return

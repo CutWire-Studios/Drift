@@ -551,6 +551,7 @@ ThemeComponents::ThemeComponents(QQmlPropertyMap *source, QObject *parent)
     , m_timelinePanel(new ThemeGroupTimelinePanel(this))
     , m_timelinePlayheadHead(new ThemeGroupTimelinePlayheadHead(this))
     , m_timelinePlayheadLine(new ThemeGroupTimelinePlayheadLine(this))
+    , m_timelinePlayheadTimecode(new ThemeGroupTimelinePlayheadTimecode(this))
     , m_timelinePlayheadTip(new ThemeGroupTimelinePlayheadTip(this))
     , m_timelineRulerTick(new ThemeGroupTimelineRulerTick(this))
     , m_timelineSeekStripEdge(new ThemeGroupTimelineSeekStripEdge(this))
@@ -1197,6 +1198,7 @@ QStringList ThemeComponents::keys() const
         QStringLiteral("timelinePanel"),
         QStringLiteral("timelinePlayheadHead"),
         QStringLiteral("timelinePlayheadLine"),
+        QStringLiteral("timelinePlayheadTimecode"),
         QStringLiteral("timelinePlayheadTip"),
         QStringLiteral("timelineRulerTick"),
         QStringLiteral("timelineSeekStripEdge"),
@@ -1842,6 +1844,7 @@ void ThemeComponents::load(const QVariantMap &group)
     m_timelinePanel->load(group.value(QStringLiteral("timelinePanel")).toMap());
     m_timelinePlayheadHead->load(group.value(QStringLiteral("timelinePlayheadHead")).toMap());
     m_timelinePlayheadLine->load(group.value(QStringLiteral("timelinePlayheadLine")).toMap());
+    m_timelinePlayheadTimecode->load(group.value(QStringLiteral("timelinePlayheadTimecode")).toMap());
     m_timelinePlayheadTip->load(group.value(QStringLiteral("timelinePlayheadTip")).toMap());
     m_timelineRulerTick->load(group.value(QStringLiteral("timelineRulerTick")).toMap());
     m_timelineSeekStripEdge->load(group.value(QStringLiteral("timelineSeekStripEdge")).toMap());

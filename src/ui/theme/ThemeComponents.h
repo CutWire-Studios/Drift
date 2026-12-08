@@ -547,6 +547,7 @@ class ThemeGroupTimelineOverviewShade;
 class ThemeGroupTimelinePanel;
 class ThemeGroupTimelinePlayheadHead;
 class ThemeGroupTimelinePlayheadLine;
+class ThemeGroupTimelinePlayheadTimecode;
 class ThemeGroupTimelinePlayheadTip;
 class ThemeGroupTimelineRulerTick;
 class ThemeGroupTimelineSeekStripEdge;
@@ -1201,6 +1202,7 @@ class ThemeComponents : public QObject
     Q_PROPERTY(ThemeGroupTimelinePanel *timelinePanel READ timelinePanel CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupTimelinePlayheadHead *timelinePlayheadHead READ timelinePlayheadHead CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupTimelinePlayheadLine *timelinePlayheadLine READ timelinePlayheadLine CONSTANT FINAL)
+    Q_PROPERTY(ThemeGroupTimelinePlayheadTimecode *timelinePlayheadTimecode READ timelinePlayheadTimecode CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupTimelinePlayheadTip *timelinePlayheadTip READ timelinePlayheadTip CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupTimelineRulerTick *timelineRulerTick READ timelineRulerTick CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupTimelineSeekStripEdge *timelineSeekStripEdge READ timelineSeekStripEdge CONSTANT FINAL)
@@ -1845,6 +1847,7 @@ public:
     ThemeGroupTimelinePanel *timelinePanel() const { return m_timelinePanel; }
     ThemeGroupTimelinePlayheadHead *timelinePlayheadHead() const { return m_timelinePlayheadHead; }
     ThemeGroupTimelinePlayheadLine *timelinePlayheadLine() const { return m_timelinePlayheadLine; }
+    ThemeGroupTimelinePlayheadTimecode *timelinePlayheadTimecode() const { return m_timelinePlayheadTimecode; }
     ThemeGroupTimelinePlayheadTip *timelinePlayheadTip() const { return m_timelinePlayheadTip; }
     ThemeGroupTimelineRulerTick *timelineRulerTick() const { return m_timelineRulerTick; }
     ThemeGroupTimelineSeekStripEdge *timelineSeekStripEdge() const { return m_timelineSeekStripEdge; }
@@ -2495,6 +2498,7 @@ private:
     ThemeGroupTimelinePanel *m_timelinePanel = nullptr;
     ThemeGroupTimelinePlayheadHead *m_timelinePlayheadHead = nullptr;
     ThemeGroupTimelinePlayheadLine *m_timelinePlayheadLine = nullptr;
+    ThemeGroupTimelinePlayheadTimecode *m_timelinePlayheadTimecode = nullptr;
     ThemeGroupTimelinePlayheadTip *m_timelinePlayheadTip = nullptr;
     ThemeGroupTimelineRulerTick *m_timelineRulerTick = nullptr;
     ThemeGroupTimelineSeekStripEdge *m_timelineSeekStripEdge = nullptr;

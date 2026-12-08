@@ -4,7 +4,8 @@ import Drift
 // Time chip on the snap guide, naming what the clip snapped to.
 Rectangle {
     property var panel
-    visible: parent.opacity > 0
+    // While the playhead itself is moving, its own timecode chip shows the snapped time instead.
+    visible: parent.opacity > 0 && !panel.playheadSeeking
     anchors.horizontalCenter: parent.horizontalCenter
     anchors.top: parent.top
     height: snapLabel.implicitHeight + Theme.spacingSm

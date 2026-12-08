@@ -2780,6 +2780,7 @@ qt_add_qml_module(drift
         src/qml/components/timeline/TimelineRulerTick.qml
         src/qml/components/timeline/TimelineRuler.qml
         src/qml/components/timeline/TimelinePlayheadTip.qml
+        src/qml/components/timeline/TimelinePlayheadTimecode.qml
         src/qml/components/timeline/TimelinePlayheadLine.qml
         src/qml/components/timeline/TimelinePlayheadHead.qml
         src/qml/components/timeline/TimelinePlayhead.qml

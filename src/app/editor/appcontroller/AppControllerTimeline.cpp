@@ -675,13 +675,49 @@ double AppController::snapTime(double seconds, const QString &excludeClipId) con
 
 double AppController::snapPlayheadTime(double seconds) const
 {
+    const drift::TimeUs raw = qMax<drift::TimeUs>(0, drift::secondsToUs(seconds));
     if (!m_snapEnabled)
-        return qMax(0.0, seconds);
+        return drift::usToSeconds(raw);
 
-    drift::SnapTargets targets;
-    targets.build(m_project, m_playheadUs, extraSnapTargetsCached(), {}, false);
-    return drift::usToSeconds(drift::snapTimeTo(targets, drift::secondsToUs(seconds), true,
-                                                m_snapThresholdUs));
+    // Three tiers with shrinking radii, tried strongest first, so a cut a few px away wins over
+    // a second or a key right under the pointer (#664). Each radius is a share of the pixel-based
+    // snap radius, so the pull feels the same at any zoom.
+    // 1. Clip edges and cuts, markers, beats, the work area.
+    drift::SnapTargets edges;
+    edges.build(m_project, m_playheadUs, extraSnapTargetsCached(), {}, false);
+    const drift::TimeUs edge = drift::snapTimeTo(edges, raw, true, m_snapThresholdUs);
+    if (edge != raw || std::binary_search(edges.sorted.begin(), edges.sorted.end(), raw))
+        return drift::usToSeconds(edge);
+
+    // 2. Whole seconds. Only once they are far enough apart on screen, otherwise at low zoom most
+    // of the ruler would be inside some second's radius and the playhead would never move freely.
+    const drift::TimeUs secondRadius = m_snapThresholdUs * 3 / 5;
+    if (secondRadius * 4 <= drift::kUsPerSecond) {
+        const drift::TimeUs second =
+            (raw + drift::kUsPerSecond / 2) / drift::kUsPerSecond * drift::kUsPerSecond;
+        if (qAbs(second - raw) < secondRadius)
+            return drift::usToSeconds(second);
+    }
+
+    // 3. Keyframes, the same keys the timeline draws a marker for. Clips nowhere near the pointer
+    // are skipped before their keys are collected.
+    const drift::TimeUs keyRadius = m_snapThresholdUs * 2 / 5;
+    drift::TimeUs best = raw;
+    drift::TimeUs bestDistance = keyRadius;
+    for (const drift::Track &track : m_project.tracks()) {
+        for (const drift::Clip &clip : track.clips) {
+            if (raw < clip.timelineStart - keyRadius || raw > clip.timelineEnd() + keyRadius)
+                continue;
+            for (const drift::TimeUs key : drift::clipKeyTimes(clip)) {
+                const drift::TimeUs at = clip.timelineStart + key;
+                if (qAbs(at - raw) < bestDistance) {
+                    bestDistance = qAbs(at - raw);
+                    best = at;
+                }
+            }
+        }
+    }
+    return drift::usToSeconds(best);
 }
 
 void AppController::setSnapRadius(double pixels, double pxPerSecond)

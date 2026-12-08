@@ -1353,6 +1353,9 @@ Values are the document text. `$palette` and `$semantic` references are unresolv
 | timelinePlayheadHead | background | $semantic.primary | $semantic.primary |
 | timelinePlayheadHead | radius | 2 | 2 |
 | timelinePlayheadLine | foreground | $semantic.primary | $semantic.primary |
+| timelinePlayheadTimecode | background | $semantic.primary | $semantic.primary |
+| timelinePlayheadTimecode | foreground | $semantic.primaryForeground | $semantic.primaryForeground |
+| timelinePlayheadTimecode | radius | $metrics.radius.xs | $metrics.radius.xs |
 | timelinePlayheadTip | background | $semantic.primary | $semantic.primary |
 | timelineRulerTick | tick | $semantic.mutedForeground | $semantic.mutedForeground |
 | timelineRulerTick | foregroundMuted | $semantic.mutedForeground | $semantic.mutedForeground |

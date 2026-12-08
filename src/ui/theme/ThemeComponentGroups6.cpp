@@ -1875,6 +1875,30 @@ void ThemeGroupTimelineOverviewEdge::load(const QVariantMap &group)
         emit changed();
 }
 
+ThemeGroupTimelinePlayheadTimecode::ThemeGroupTimelinePlayheadTimecode(QObject *parent)
+    : QObject(parent)
+{
+}
+
+QStringList ThemeGroupTimelinePlayheadTimecode::keys() const
+{
+    return {
+        QStringLiteral("background"),
+        QStringLiteral("foreground"),
+        QStringLiteral("radius"),
+    };
+}
+
+void ThemeGroupTimelinePlayheadTimecode::load(const QVariantMap &group)
+{
+    bool dirty = false;
+    dirty |= assign(m_background, group.value(QStringLiteral("background")));
+    dirty |= assign(m_foreground, group.value(QStringLiteral("foreground")));
+    dirty |= assign(m_radius, group.value(QStringLiteral("radius")));
+    if (dirty)
+        emit changed();
+}
+
 ThemeGroupTimelineSeekStripFill::ThemeGroupTimelineSeekStripFill(QObject *parent)
     : QObject(parent)
 {

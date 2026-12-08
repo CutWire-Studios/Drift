@@ -2275,6 +2275,34 @@ private:
     QColor m_border;
 };
 
+class ThemeGroupTimelinePlayheadTimecode : public QObject
+{
+    Q_OBJECT
+    QML_ANONYMOUS
+    Q_PROPERTY(QColor background READ background NOTIFY changed FINAL)
+    Q_PROPERTY(QColor foreground READ foreground NOTIFY changed FINAL)
+    Q_PROPERTY(qreal radius READ radius NOTIFY changed FINAL)
+
+public:
+    explicit ThemeGroupTimelinePlayheadTimecode(QObject *parent);
+
+    QColor background() const { return m_background; }
+    QColor foreground() const { return m_foreground; }
+    qreal radius() const { return m_radius; }
+
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
+    Q_INVOKABLE QStringList keys() const;
+    void load(const QVariantMap &group);
+
+signals:
+    void changed();
+
+private:
+    QColor m_background;
+    QColor m_foreground;
+    qreal m_radius = 0;
+};
+
 class ThemeGroupTimelineSeekStripFill : public QObject
 {
     Q_OBJECT
