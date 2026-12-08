@@ -1233,6 +1233,102 @@ QJsonObject McpDispatcher::opBakes(const QString &tool, const QJsonObject &args)
     return tail({{QStringLiteral("deleted"), QJsonArray{id}}});
 }
 
+// Typed handlers that were inline branches of applyOneExtended, one section per toolbox (as in
+// McpDispatcher.h), so parallel migrations never edit the same lines.
+
+// media
+
+// timeline
+
+// canvas
+
+// playback
+
+// text
+
+// effects
+
+// project
+
+QJsonObject McpDispatcher::opExportChapters(const ExportChaptersArgs &args)
+{
+    const drift::Project &project = *m_controller->project();
+    const int count = static_cast<int>(drift::interchange::chapterSpans(project).size());
+    const ChapterFormat format = args.format.value_or(ChapterFormat::txt);
+    // YouTube timestamps have no empty form; csv and json write a header with no rows.
+    if (format == ChapterFormat::txt && count == 0)
+        return err("not_found", QStringLiteral("Project has no bookmarks to export as chapters"));
+    QByteArray bytes;
+    QString formatName;
+    switch (format) {
+    case ChapterFormat::txt:
+        bytes = drift::interchange::exportToChaptersTxt(project);
+        formatName = QStringLiteral("txt");
+        break;
+    case ChapterFormat::csv:
+        bytes = drift::interchange::exportToChaptersCsv(project);
+        formatName = QStringLiteral("csv");
+        break;
+    case ChapterFormat::json:
+        bytes = drift::interchange::exportToChaptersJson(project);
+        formatName = QStringLiteral("json");
+        break;
+    }
+
+    QJsonObject reply{{QStringLiteral("format"), formatName},
+                      {QStringLiteral("count"), count},
+                      {QStringLiteral("content"), QString::fromUtf8(bytes)}};
+    if (args.path) {
+        const QString path = localPath(*args.path);
+        if (path.isEmpty())
+            return err("bad_args", QStringLiteral("path must be non-empty when given"));
+        const QFileInfo info(path);
+        if (!info.absoluteDir().exists() && !QDir().mkpath(info.absolutePath()))
+            return err("bad_args", QStringLiteral("Could not create parent folder"));
+        QSaveFile file(info.absoluteFilePath());
+        if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() || !file.commit())
+            return err("io_error", QStringLiteral("Could not write %1").arg(info.absoluteFilePath()));
+        reply.insert(QStringLiteral("path"), info.absoluteFilePath());
+        if (const QString url = workspace::fileUrl(info.absoluteFilePath()); !url.isEmpty())
+            reply.insert(QStringLiteral("url"), url);
+    }
+    return ok(reply);
+}
+
+// keyframes
+
+// speed
+
+// ui
+
+// shapes
+
+// motion
+
+// model3d
+
+// subtitles
+
+// segmentation
+
+// ai
+
+// audio
+
+// scene
+
+// multicam
+
+// market
+
+// transcript
+
+// voice
+
+// procedural
+
+// generators
+
 QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObject &args)
 {
     if (tool == QLatin1String("create_proxies") || tool == QLatin1String("proxy_status")
@@ -4637,47 +4733,6 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
                                                           {QStringLiteral("label"), preset.label}}));
         }
         return ok({{QStringLiteral("presets"), presets}});
-    }
-
-    if (tool == QLatin1String("export_chapters")) {
-        const QString format = args.contains(QStringLiteral("format"))
-                                   ? argString(args, QStringLiteral("format")).toLower()
-                                   : QStringLiteral("txt");
-        if (format != QLatin1String("txt") && format != QLatin1String("csv")
-            && format != QLatin1String("json"))
-            return err("bad_args", QStringLiteral("format must be txt, csv or json"));
-
-        const drift::Project &project = *m_controller->project();
-        const int count = static_cast<int>(drift::interchange::chapterSpans(project).size());
-        // YouTube timestamps have no empty form; csv and json write a header with no rows.
-        if (format == QLatin1String("txt") && count == 0)
-            return err("not_found", QStringLiteral("Project has no bookmarks to export as chapters"));
-        QByteArray bytes;
-        if (format == QLatin1String("txt"))
-            bytes = drift::interchange::exportToChaptersTxt(project);
-        else if (format == QLatin1String("csv"))
-            bytes = drift::interchange::exportToChaptersCsv(project);
-        else
-            bytes = drift::interchange::exportToChaptersJson(project);
-
-        QJsonObject reply{{QStringLiteral("format"), format},
-                          {QStringLiteral("count"), count},
-                          {QStringLiteral("content"), QString::fromUtf8(bytes)}};
-        if (args.contains(QStringLiteral("path"))) {
-            const QString path = localPath(argString(args, QStringLiteral("path")));
-            if (path.isEmpty())
-                return err("bad_args", QStringLiteral("path must be non-empty when given"));
-            const QFileInfo info(path);
-            if (!info.absoluteDir().exists() && !QDir().mkpath(info.absolutePath()))
-                return err("bad_args", QStringLiteral("Could not create parent folder"));
-            QSaveFile file(info.absoluteFilePath());
-            if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() || !file.commit())
-                return err("io_error", QStringLiteral("Could not write %1").arg(info.absoluteFilePath()));
-            reply.insert(QStringLiteral("path"), info.absoluteFilePath());
-            if (const QString url = workspace::fileUrl(info.absoluteFilePath()); !url.isEmpty())
-                reply.insert(QStringLiteral("url"), url);
-        }
-        return ok(reply);
     }
 
     if (tool == QLatin1String("export_with_preset")) {

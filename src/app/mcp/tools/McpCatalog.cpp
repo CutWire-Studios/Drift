@@ -1,4 +1,5 @@
 #include "app/mcp/tools/McpCatalog.h"
+#include "app/mcp/args/McpOpRegistry.h"
 #include "app/mcp/protocol/McpValidate.h"
 #include "app/mcp/protocol/McpJson.h"
 
@@ -6,6 +7,7 @@
 #include "core/shapes/ShapeStyle.h"
 
 #include <QHash>
+#include <QSet>
 
 #include <algorithm>
 
@@ -602,7 +604,11 @@ struct Op {
     bool idempotent = false;
 };
 
-const QList<Op> &ops()
+// The hand-written op rows. A row whose op is in the typed registry (args/*Ops.cpp) is replaced by
+// the registry's entry in ops(), so migrating an op never edits this list; the rows go in one
+// clean-up at the end. The others are checked by validateArgs and dispatched by McpDispatcher's
+// if-chains.
+const QList<Op> &legacyOps()
 {
     static const QList<Op> k = {
         { "import_media", "media", "Bring files into the bin",
@@ -1818,6 +1824,29 @@ const QList<Op> &ops()
           false, true }
 #include "app/mcp/tools/McpCatalogExtendedOps.inl"
     };
+    return k;
+}
+
+const QList<Op> &ops()
+{
+    static const QList<Op> k = [] {
+        const auto fromRegistry = [](const RegisteredOp &op) {
+            return Op{op.spec.name, op.spec.toolbox, op.spec.when, op.spec.description, op.schema,
+                      op.spec.readOnly, op.spec.destructive, op.spec.idempotent};
+        };
+        QList<Op> all;
+        QSet<QString> listed;
+        for (const Op &legacy : legacyOps()) {
+            const QString name = QString::fromUtf8(legacy.name);
+            const RegisteredOp *op = registeredOp(name);
+            all.append(op ? fromRegistry(*op) : legacy);
+            listed.insert(name);
+        }
+        for (const RegisteredOp &op : registeredOps())
+            if (!listed.contains(QString::fromUtf8(op.spec.name)))
+                all.append(fromRegistry(op));
+        return all;
+    }();
     return k;
 }
 
