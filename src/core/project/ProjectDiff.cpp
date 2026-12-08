@@ -37,6 +37,7 @@ QString fieldName(const QString &key)
         {QStringLiteral("anchorY"), QStringLiteral("transform")},
         {QStringLiteral("anchorZ"), QStringLiteral("transform")},
         {QStringLiteral("perspective"), QStringLiteral("transform")},
+        {QStringLiteral("motionBlur"), QStringLiteral("transform")},
         {QStringLiteral("assetId"), QStringLiteral("media")},
         {QStringLiteral("path"), QStringLiteral("media")},
         {QStringLiteral("textContent"), QStringLiteral("text")},

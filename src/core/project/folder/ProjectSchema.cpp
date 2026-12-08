@@ -159,6 +159,8 @@ QList<FieldDesc> clipFields()
         f("enabled", "boolean", "false disables the clip without removing it."),
         f("layer3d", "boolean", "Place the clip in 3D space."),
         f("depthOcclude", "boolean", "Occlude by depth in 3D."),
+        f("motionBlur", "object",
+          "Transform motion blur: enabled, shutterAngle 0-360, quality auto|low|high."),
         f("aimAtTarget", "boolean", "Aim the 3D layer at the camera target."),
         f("vector", "object", "Inline vector document of a vector clip."),
         f("model3d", "object", "3D model settings of a model3d clip."),

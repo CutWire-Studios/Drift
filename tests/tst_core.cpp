@@ -124,6 +124,7 @@ private slots:
     void projectMetadataRoundTrip();
     void effectColorParamSurvivesRoundTrip();
     void clipTransformSerialization();
+    void clipMotionBlurRoundTrip();
     void legacyFractionalTransformMigration();
     void volumeKeyframeSerialization();
     void projectLoadsLegacyV1Format();
@@ -1250,6 +1251,52 @@ void CoreTest::effectColorParamSurvivesRoundTrip()
     QCOMPARE(out.parameters.value(QStringLiteral("lipCustom")).toBool(), true);
 }
 
+void CoreTest::clipMotionBlurRoundTrip()
+{
+    drift::Project project;
+    project.tracks().clear();
+    project.tracks().append(drift::Track{.type = drift::TrackType::Text});
+    drift::Clip clip;
+    clip.id = QStringLiteral("clip-mb");
+    clip.type = drift::ClipType::Text;
+    clip.timelineDuration = drift::secondsToUs(1.0);
+    project.tracks()[0].clips.append(clip);
+
+    const auto clipJson = [](const QJsonObject &json) {
+        return json.value(QStringLiteral("tracks")).toArray().at(0).toObject()
+            .value(QStringLiteral("clips")).toArray().at(0).toObject();
+    };
+    QVERIFY(!clipJson(project.toJson()).contains(QStringLiteral("motionBlur")));
+
+    drift::Project toggled = project;
+    toggled.tracks()[0].clips[0].motionBlur = {true, 90.0, drift::MotionBlurQuality::High};
+    const drift::ProjectDiff diff = drift::diffProjects(project, toggled);
+    QCOMPARE(diff.clips.size(), 1);
+    QCOMPARE(diff.clips.first().fields, QStringList{QStringLiteral("transform")});
+
+    QJsonObject json = toggled.toJson();
+    QVERIFY(clipJson(json).contains(QStringLiteral("motionBlur")));
+    auto loaded = drift::Project::fromJson(json);
+    QVERIFY2(loaded.has_value(), loaded ? "" : qPrintable(loaded.error()));
+    const drift::ClipMotionBlur &mb = loaded->tracks()[0].clips[0].motionBlur;
+    QVERIFY(mb.enabled);
+    QCOMPARE(mb.shutterAngle, 90.0);
+    QCOMPARE(mb.quality, drift::MotionBlurQuality::High);
+
+    QJsonObject clipObject = clipJson(json);
+    clipObject.insert(QStringLiteral("motionBlur"),
+                      QJsonObject{{QStringLiteral("enabled"), true},
+                                  {QStringLiteral("shutterAngle"), 500.0},
+                                  {QStringLiteral("quality"), QStringLiteral("bogus")}});
+    QJsonObject track = json.value(QStringLiteral("tracks")).toArray().at(0).toObject();
+    track.insert(QStringLiteral("clips"), QJsonArray{clipObject});
+    json.insert(QStringLiteral("tracks"), QJsonArray{track});
+    loaded = drift::Project::fromJson(json);
+    QVERIFY2(loaded.has_value(), loaded ? "" : qPrintable(loaded.error()));
+    QCOMPARE(loaded->tracks()[0].clips[0].motionBlur.shutterAngle, 360.0);
+    QCOMPARE(loaded->tracks()[0].clips[0].motionBlur.quality, drift::MotionBlurQuality::Auto);
+}
+
 void CoreTest::clipTransformSerialization()
 {
     drift::Project project;
@@ -1499,7 +1546,7 @@ void CoreTest::subtitleCueSerialization()
 
 void CoreTest::subtitleCueWordsRoundTripAndLegacy()
 {
-    QCOMPARE(drift::Project::kCurrentVersion, 47);
+    QCOMPARE(drift::Project::kCurrentVersion, 48);
     drift::Project project;
     project.tracks().clear();
     project.tracks().append(drift::Track{.type = drift::TrackType::Subtitle});
@@ -1520,7 +1567,7 @@ void CoreTest::subtitleCueWordsRoundTripAndLegacy()
     project.tracks()[0].clips.append(clip);
 
     QJsonObject json = project.toJson();
-    QCOMPARE(json.value(QStringLiteral("version")).toInt(), 47);
+    QCOMPARE(json.value(QStringLiteral("version")).toInt(), 48);
     const auto parsed = drift::Project::fromJson(json);
     QVERIFY2(parsed.has_value(), parsed ? "" : qPrintable(parsed.error()));
     drift::Project loaded = *parsed;
@@ -2891,7 +2938,7 @@ void CoreTest::sourceLabAnnotationsRoundTrip()
 
     const QJsonObject json = project.toJson();
     QCOMPARE(json.value(QStringLiteral("version")).toInt(), drift::Project::kCurrentVersion);
-    QCOMPARE(drift::Project::kCurrentVersion, 47);
+    QCOMPARE(drift::Project::kCurrentVersion, 48);
 
     const auto loadedParsed = drift::Project::fromJson(json);
     QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
@@ -9068,7 +9115,7 @@ void CoreTest::textSolid3dFormat45Loads()
     QCOMPARE(read.textContent, QStringLiteral("Hello"));
     QCOMPARE(read.textStyle.solid3d, drift::TextSolid{});
     QVERIFY(!read.textStyle.solid3d.enabled);
-    QCOMPARE(loaded.toJson().value(QStringLiteral("version")).toInt(), 47);
+    QCOMPARE(loaded.toJson().value(QStringLiteral("version")).toInt(), 48);
 }
 
 void CoreTest::textStyleV7RoundTrip()

@@ -55,6 +55,20 @@ enum class StabilizeMode { Bake, Keyframes };
 QString stabilizeModeToString(StabilizeMode mode);
 StabilizeMode stabilizeModeFromString(const QString &mode);
 
+// Transform motion blur: averages sub-frame samples of the clip's own movement over the shutter.
+enum class MotionBlurQuality { Auto, Low, High };
+
+QString motionBlurQualityToString(MotionBlurQuality quality);
+MotionBlurQuality motionBlurQualityFromString(const QString &quality);
+
+struct ClipMotionBlur
+{
+    bool enabled = false;
+    double shutterAngle = 180.0; // degrees 0..360, centred on the frame
+    MotionBlurQuality quality = MotionBlurQuality::Auto;
+    bool operator==(const ClipMotionBlur &) const = default;
+};
+
 struct Clip
 {
     QString id;
@@ -256,6 +270,7 @@ struct Clip
     // draws over it if its track is higher, which is what keeps the usual compositing rules
     // intact for everything else on the timeline.
     bool depthOcclude = false;
+    ClipMotionBlur motionBlur;
     // Camera clips only (see engine/render3d/scene/SceneCamera3d.h): the camera turns to face its
     // point of interest, which is stored in anchorX/Y/Z. The rotation tracks then offset that aim.
     bool aimAtTarget = false;

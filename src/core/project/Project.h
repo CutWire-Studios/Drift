@@ -157,7 +157,7 @@ struct Sequence
 class Project
 {
 public:
-    static constexpr int kCurrentVersion = 47;
+    static constexpr int kCurrentVersion = 48;
 
     Project() { resetToDefaultTimeline(); }
 

@@ -480,6 +480,13 @@ QJsonObject clipToJson(const Clip &clip)
         json.insert(QStringLiteral("layer3d"), true);
     if (clip.depthOcclude)
         json.insert(QStringLiteral("depthOcclude"), true);
+    if (clip.motionBlur != ClipMotionBlur{}) {
+        json.insert(QStringLiteral("motionBlur"),
+                    QJsonObject{{QStringLiteral("enabled"), clip.motionBlur.enabled},
+                                {QStringLiteral("shutterAngle"), clip.motionBlur.shutterAngle},
+                                {QStringLiteral("quality"),
+                                 motionBlurQualityToString(clip.motionBlur.quality)}});
+    }
     if (clip.aimAtTarget)
         json.insert(QStringLiteral("aimAtTarget"), true);
     if (!clip.rotationX.isEmpty())
@@ -701,6 +708,12 @@ Clip clipFromJsonV2(const QJsonObject &object, int version, int canvasW = 1920, 
     // off rather than trusted — the compositor enforces the same rule.
     clip.depthOcclude =
         clip.layer3d && object.value(QStringLiteral("depthOcclude")).toBool(false);
+    const QJsonObject motionBlur = object.value(QStringLiteral("motionBlur")).toObject();
+    clip.motionBlur.enabled = motionBlur.value(QStringLiteral("enabled")).toBool(false);
+    clip.motionBlur.shutterAngle =
+        std::clamp(motionBlur.value(QStringLiteral("shutterAngle")).toDouble(180.0), 0.0, 360.0);
+    clip.motionBlur.quality =
+        motionBlurQualityFromString(motionBlur.value(QStringLiteral("quality")).toString());
     clip.aimAtTarget = object.value(QStringLiteral("aimAtTarget")).toBool(false);
     clip.rotationCorrection = object.value(QStringLiteral("rotationCorrection")).toInt(0);
     clip.effects = effectsFromJson(object.value(QStringLiteral("effects")).toArray());
@@ -1883,6 +1896,8 @@ Expected<Project> Project::fromJson(const QJsonObject &object)
     // Version 23 added the teleprompter script. Nothing to migrate; the bump is a gate so an older
     // build does not silently drop the script on save.
     // Version 22 moved the 3D world to After Effects' convention (migrateWorldTo22 above).
+    // Version 48 added the clip motionBlur object. Absent means off; nothing to migrate. The bump is a
+    // gate: an older build would drop the setting on save.
     // Version 47 added Background::blurScalePercent. Absent means 100%; nothing to migrate. The bump
     // is a gate: an older build would drop the scale on save.
     // Version 46 added TextStyle::solid3d (extruded, bevelled text). Absent means flat text; the bump exists so

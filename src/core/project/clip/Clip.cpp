@@ -222,6 +222,28 @@ StabilizeMode stabilizeModeFromString(const QString &mode)
     return StabilizeMode::Bake;
 }
 
+QString motionBlurQualityToString(MotionBlurQuality quality)
+{
+    switch (quality) {
+    case MotionBlurQuality::Low:
+        return QStringLiteral("low");
+    case MotionBlurQuality::High:
+        return QStringLiteral("high");
+    case MotionBlurQuality::Auto:
+        break;
+    }
+    return QStringLiteral("auto");
+}
+
+MotionBlurQuality motionBlurQualityFromString(const QString &quality)
+{
+    if (quality == QLatin1String("low"))
+        return MotionBlurQuality::Low;
+    if (quality == QLatin1String("high"))
+        return MotionBlurQuality::High;
+    return MotionBlurQuality::Auto;
+}
+
 ClipLayout clipLayoutAt(const Clip &clip, TimeUs relative, QSizeF canvas)
 {
     const auto at = [relative](const KeyframeTrack<double> &track, double fallback) {
