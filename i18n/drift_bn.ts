@@ -4746,6 +4746,18 @@
         <translation>ভিডিও বিপরীত করা হচ্ছে…</translation>
     </message>
     <message>
+        <source>Change motion blur</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Motion blur on</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Motion blur off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Flip changed</source>
         <translation>ফ্লিপ পরিবর্তন করা হয়েছে</translation>
     </message>
@@ -35767,6 +35779,30 @@ If playback stutters, try another.</source>
     <message>
         <source>Rotate the clip in 3D and move it in depth, with 3D grips on the preview. Turning it off flattens the clip again.</source>
         <translation>প্রিভিউতে 3D গ্রিপ সহ ক্লিপটিকে 3D-তে ঘোরান এবং গভীরতায় সরান। এটি বন্ধ করলে ক্লিপটি আবার সমতল হয়ে যায়।</translation>
+    </message>
+    <message>
+        <source>Motion blur</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shutter angle</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto</source>
+        <translation type="unfinished">স্বয়ংক্রিয়</translation>
+    </message>
+    <message>
+        <source>Low</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>High</source>
+        <translation type="unfinished">উচ্চ</translation>
+    </message>
+    <message>
+        <source>Blurs the clip&apos;s keyframed and animated movement. For movement inside the footage, add the Video Motion Blur effect.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Zoom to clicks</source>

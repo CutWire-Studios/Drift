@@ -4746,6 +4746,18 @@
         <translation>A inverter vídeo…</translation>
     </message>
     <message>
+        <source>Change motion blur</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Motion blur on</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Motion blur off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Flip changed</source>
         <translation>Espelhamento alterado</translation>
     </message>
@@ -35768,6 +35780,30 @@ Se a reprodução engasgar, experimente outro.</translation>
     <message>
         <source>Rotate the clip in 3D and move it in depth, with 3D grips on the preview. Turning it off flattens the clip again.</source>
         <translation>Rodar o clipe em 3D e movê-lo em profundidade, com pegas 3D na pré-visualização. Desativar volta a achatar o clipe.</translation>
+    </message>
+    <message>
+        <source>Motion blur</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shutter angle</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto</source>
+        <translation type="unfinished">Automático</translation>
+    </message>
+    <message>
+        <source>Low</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>High</source>
+        <translation type="unfinished">Alta</translation>
+    </message>
+    <message>
+        <source>Blurs the clip&apos;s keyframed and animated movement. For movement inside the footage, add the Video Motion Blur effect.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Zoom to clicks</source>

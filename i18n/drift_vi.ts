@@ -4734,6 +4734,18 @@
         <translation>Đang đảo ngược video…</translation>
     </message>
     <message>
+        <source>Change motion blur</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Motion blur on</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Motion blur off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Flip changed</source>
         <translation>Lật đã thay đổi</translation>
     </message>
@@ -35644,6 +35656,30 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
     <message>
         <source>Corrects the source&apos;s own rotation losslessly — unlike Rotation above, this changes decoding, not just the on-screen box.</source>
         <translation>Sửa xoay riêng của nguồn một cách không mất dữ liệu — không giống như Xoay ở trên, thao tác này thay đổi quá trình giải mã, không chỉ hộp trên màn hình.</translation>
+    </message>
+    <message>
+        <source>Motion blur</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shutter angle</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto</source>
+        <translation type="unfinished">Tự động</translation>
+    </message>
+    <message>
+        <source>Low</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>High</source>
+        <translation type="unfinished">Cao</translation>
+    </message>
+    <message>
+        <source>Blurs the clip&apos;s keyframed and animated movement. For movement inside the footage, add the Video Motion Blur effect.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Zoom to clicks</source>
