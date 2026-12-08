@@ -235,6 +235,19 @@ Item {
             bookmarkRenameDialog.bookmarkIndex = -1
         }
         onRejected: bookmarkRenameDialog.bookmarkIndex = -1
+
+        // A bookmark added from More tools is named straight away, as on desktop.
+        Connections {
+            target: EditorState
+            function onBookmarkNameEditRequested(index) {
+                const mark = EditorState.bookmarks[index]
+                if (!mark)
+                    return
+                bookmarkRenameDialog.bookmarkIndex = index
+                bookmarkRenameField.text = mark.label
+                bookmarkRenameDialog.open()
+            }
+        }
     }
 
     NameDialog {

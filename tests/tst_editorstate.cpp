@@ -244,6 +244,7 @@ private slots:
     void overlappingSavesRunInOrder();
     void recoveryFileIsCompressedAndRestores();
     void legacyPlainRecoveryFileStillRestores();
+    void bookmarkCreationRequestsInlineName();
     void bookmarkNavigationAndToggle();
     void editPointNavigationWalksEveryClipEdge();
     void arrowKeysJogAndJumpThePlayhead();
@@ -2771,6 +2772,39 @@ void EditorStateTest::legacyPlainRecoveryFileStillRestores()
     QTRY_VERIFY(!reopened.projectFile()->projectLoadPending());
     QCOMPARE(reopened.bookmarks().size(), 5);
     QCOMPARE(reopened.m_undoStack.count(), 5);
+}
+
+void EditorStateTest::bookmarkCreationRequestsInlineName()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    state.addTextClip(QStringLiteral("Pad"), 0.0);
+    state.setClipDuration(0, 0, 10.0);
+    QSignalSpy edits(&state, &AppController::bookmarkNameEditRequested);
+    state.setPlayheadSeconds(2.0);
+    state.toggleBookmarkAtPlayhead();
+    QCOMPARE(edits.count(), 1);
+    QCOMPARE(edits.at(0).at(0).toInt(), 0);
+    QCOMPARE(state.project()->bookmarks().at(0).label, QStringLiteral("Bookmark 1"));
+    state.updateBookmark(0, 2.0, QStringLiteral("intro"));
+    const auto restored = drift::Project::fromJson(state.project()->toJson());
+    QVERIFY2(restored.has_value(), restored ? "" : qPrintable(restored.error()));
+    QCOMPARE(restored->bookmarks().at(0).label, QStringLiteral("intro"));
+    QCOMPARE(restored->bookmarks().at(0).timeUs, drift::secondsToUs(2.0));
+    state.setPlayheadSeconds(4.0);
+    state.toggleBookmarkAtPlayhead();
+    QCOMPARE(edits.count(), 2);
+    QCOMPARE(edits.at(1).at(0).toInt(), 1);
+    QCOMPARE(state.project()->bookmarks().at(1).label, QStringLiteral("Bookmark 2"));
+    state.undo();
+    QCOMPARE(state.project()->bookmarks().size(), 1);
+    QCOMPARE(state.project()->bookmarks().at(0).label, QStringLiteral("intro"));
+    state.redo();
+    QCOMPARE(state.project()->bookmarks().size(), 2);
+    state.updateBookmark(1, 4.0, QStringLiteral("Bookmark 3"));
+    state.setPlayheadSeconds(6.0);
+    state.toggleBookmarkAtPlayhead();
+    QCOMPARE(state.project()->bookmarks().at(2).label, QStringLiteral("Bookmark 4"));
 }
 
 void EditorStateTest::bookmarkNavigationAndToggle()

@@ -2468,6 +2468,7 @@ signals:
     void selectedClipRotationAtPlayheadChanged();
     void selectedTransitionDataChanged();
     void bookmarksChanged();
+    void bookmarkNameEditRequested(int index);
     void workAreaChanged();
     void loopWorkAreaEnabledChanged();
     void lastMessageChanged();

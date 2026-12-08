@@ -997,8 +997,14 @@ void AppController::toggleBookmarkAtPlayhead()
         }
     }
 
-    const int markNumber = m_project.bookmarks().size() + 1;
-    addBookmark(playheadSeconds(), QStringLiteral("Mark %1").arg(markNumber));
+    int markNumber = marks.size() + 1;
+    QString label = tr("Bookmark %1").arg(markNumber);
+    while (std::any_of(marks.cbegin(), marks.cend(), [&label](const drift::Bookmark &mark) {
+        return mark.label == label;
+    }))
+        label = tr("Bookmark %1").arg(++markNumber);
+    addBookmark(playheadSeconds(), label);
+    emit bookmarkNameEditRequested(m_project.bookmarks().size() - 1);
 }
 
 void AppController::removeBookmarkNearPlayhead()
