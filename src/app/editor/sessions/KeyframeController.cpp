@@ -304,6 +304,26 @@ QList<drift::KeyframeRef> KeyframeController::keysAt(int track, int clip, double
     return out;
 }
 
+QList<double> KeyframeController::keyTimes(int track, int clip, const QStringList &props) const
+{
+    QList<double> times;
+    for (const QString &prop : props) {
+        for (const drift::KeyframePointView &k : keysFor(track, clip, prop))
+            times.append(k.seconds);
+    }
+    return times;
+}
+
+double KeyframeController::prevKeyTime(int track, int clip, const QStringList &props, double seconds) const
+{
+    return KeyframeRows::prevKeyTime(keyTimes(track, clip, props), seconds);
+}
+
+double KeyframeController::nextKeyTime(int track, int clip, const QStringList &props, double seconds) const
+{
+    return KeyframeRows::nextKeyTime(keyTimes(track, clip, props), seconds);
+}
+
 bool KeyframeController::snapEnabled() const
 {
     return m_app->snapEnabled();

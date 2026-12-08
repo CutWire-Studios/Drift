@@ -42,6 +42,10 @@ public:
     // ops below take. What the timeline's own keyframe markers act on: one marker stands for
     // however many properties are keyed at that time.
     Q_INVOKABLE QList<drift::KeyframeRef> keysAt(int track, int clip, double seconds) const;
+    // The nearest key of any of `props` before or after `seconds` (timeline time), or -1 when
+    // there is none. What a group's ◀ ▶ buttons jump to.
+    Q_INVOKABLE double prevKeyTime(int track, int clip, const QStringList &props, double seconds) const;
+    Q_INVOKABLE double nextKeyTime(int track, int clip, const QStringList &props, double seconds) const;
     bool snapEnabled() const;
 
     Q_INVOKABLE void addKeysAt(int track, int clip, const QStringList &props, double seconds);
@@ -121,6 +125,7 @@ private:
     QStringList mirrorLinkedProps(const QStringList &props) const;
     double shownValue(int track, int clip, const QString &prop, double seconds) const;
     bool eraseKeys(const QList<KeyTarget> &keys);
+    QList<double> keyTimes(int track, int clip, const QStringList &props) const;
     drift::KeyframeRef keyRef(const KeyTarget &key, drift::TimeUs rel) const;
     void restorePreviewTracks(int track, int clip, const QList<drift::KeyframeRef> &keys);
     void relocate(const QList<Moved> &moved);

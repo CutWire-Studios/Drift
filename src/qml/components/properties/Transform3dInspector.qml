@@ -107,6 +107,18 @@ Item {
             EditorState.keyframes.addKeysAt(EditorState.selectedTrack, EditorState.selectedClip, names,
                                             EditorState.inspectorPlayheadSeconds)
     }
+    function prevKeyTime(names, t) {
+        return EditorState.keyframes.prevKeyTime(EditorState.selectedTrack, EditorState.selectedClip, names, t)
+    }
+    function nextKeyTime(names, t) {
+        return EditorState.keyframes.nextKeyTime(EditorState.selectedTrack, EditorState.selectedClip, names, t)
+    }
+    function jumpToKey(names, t) {
+        if (t < 0)
+            return
+        EditorState.showKeyframeGraphProperty(names[0])
+        EditorState.playheadSeconds = t
+    }
     function setValues(undoText, names, values) {
         EditorState.beginPreviewDrag(undoText)
         for (let i = 0; i < names.length; ++i)
@@ -160,7 +172,8 @@ Item {
             Text {
                 id: titleText
                 anchors.verticalCenter: parent.verticalCenter
-                width: parent.width - keyButton.width - resetButton.width - parent.spacing * 2
+                width: parent.width - prevKeyButton.width - keyButton.width - nextKeyButton.width
+                       - resetButton.width - parent.spacing * 4
                 text: group.title
                 elide: Text.ElideRight
                 color: root.anyKeys(group.keyNames) ? Theme.c.transform3dPanel.foreground
@@ -168,6 +181,21 @@ Item {
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeXs
                 font.weight: Font.Medium
+            }
+            IconButton {
+                id: prevKeyButton
+                anchors.verticalCenter: parent.verticalCenter
+                visible: root.anyKeys(group.keyNames)
+                width: visible ? buttonSize : 0
+                buttonSize: 24
+                iconSize: 12
+                glyph: Theme.icons.chevronLeft
+                tooltip: qsTr("Previous %1 keyframe").arg(group.title)
+                enabled: {
+                    void root.clipDataRevision
+                    return root.prevKeyTime(group.keyNames, EditorState.inspectorPlayheadSeconds) >= 0
+                }
+                onClicked: root.jumpToKey(group.keyNames, root.prevKeyTime(group.keyNames, EditorState.playheadSeconds))
             }
             IconButton {
                 id: keyButton
@@ -184,6 +212,21 @@ Item {
                 tooltip: active ? qsTr("Remove the %1 keyframes at the playhead").arg(group.title)
                                 : qsTr("Add %1 keyframes at the playhead").arg(group.title)
                 onClicked: root.toggleKeys(group.keyNames)
+            }
+            IconButton {
+                id: nextKeyButton
+                anchors.verticalCenter: parent.verticalCenter
+                visible: root.anyKeys(group.keyNames)
+                width: visible ? buttonSize : 0
+                buttonSize: 24
+                iconSize: 12
+                glyph: Theme.icons.chevronRight
+                tooltip: qsTr("Next %1 keyframe").arg(group.title)
+                enabled: {
+                    void root.clipDataRevision
+                    return root.nextKeyTime(group.keyNames, EditorState.inspectorPlayheadSeconds) >= 0
+                }
+                onClicked: root.jumpToKey(group.keyNames, root.nextKeyTime(group.keyNames, EditorState.playheadSeconds))
             }
             IconButton {
                 id: resetButton
