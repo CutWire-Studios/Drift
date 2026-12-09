@@ -12,7 +12,7 @@ function(drift_add_fuzzer name)
     set(DRIFT_FUZZ_TARGETS ${DRIFT_FUZZ_TARGETS} PARENT_SCOPE)
 endfunction()
 
-foreach(_t edl otio kdenlive resolve prproj mogrt vegas subtitles zip addonpackage cubelut)
+foreach(_t edl otio kdenlive resolve prproj mogrt vegas subtitles zip addonpackage cubelut isobmff nalcarver)
     drift_add_fuzzer(${_t})
 endforeach()
 # add_custom_target(DEPENDS) only tracks files, so the executables need add_dependencies.
