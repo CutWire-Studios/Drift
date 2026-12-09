@@ -5,6 +5,7 @@
 #include <QHash>
 
 #include <algorithm>
+#include <climits>
 #include <functional>
 
 namespace drift::repair {
@@ -419,6 +420,21 @@ void parseMoof(const QByteArray &moof, int64_t moofOffset, QHash<uint32_t, Track
             for (uint32_t i = 0; i < count; ++i) {
                 if (perSample && q + perSample > trun.size)
                     break;
+                if (!perSample && cursor >= fileSize) {
+                    // The rest of the run is past the end of the file and all alike, so count it
+                    // in one go: with no per-sample fields the count is bounded by nothing in the
+                    // file, and a corrupt one claims millions of samples per trun.
+                    const int64_t left = count - i;
+                    auto add = [left](int &v) { v = int(std::min<int64_t>(v + left, INT_MAX)); };
+                    if (defSize > 0) {
+                        add(missing);
+                        if (tr.info.handler == fourcc("vide"))
+                            add(tr.frame);
+                    }
+                    add(tr.info.samples);
+                    dts += int64_t(defDuration) * left;
+                    break;
+                }
                 const uint32_t duration = (tf & 0x100) ? rd32(trun.data + q) : defDuration;
                 q += (tf & 0x100) ? 4 : 0;
                 const uint32_t size = (tf & 0x200) ? rd32(trun.data + q) : defSize;
