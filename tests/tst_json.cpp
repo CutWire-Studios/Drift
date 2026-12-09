@@ -285,6 +285,15 @@ private slots:
         QVERIFY2(r.error().contains(QLatin1Char('2')), qPrintable(r.error())); // line number
     }
 
+    void tolerantReadSkipsUnknownKeys()
+    {
+        const auto r = drift::json::readTolerant<Optional>(R"({"id":1,"bogus":{"a":[1,2]},"note":"n"})");
+        QVERIFY2(r, r ? "" : qPrintable(r.error()));
+        QCOMPARE(r->id, 1);
+        QCOMPARE(r->note, std::optional<QString>(QStringLiteral("n")));
+        QVERIFY(!drift::json::readTolerant<Optional>(R"({"id":"three"})"));
+    }
+
     void malformed()
     {
         const auto wrongType = drift::json::read<Optional>(R"({"id":"three"})");
