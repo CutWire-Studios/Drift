@@ -169,7 +169,7 @@ PanelFrame {
         tone: root.hoverSpan.valid ? "default" : "muted"
         text: root.hoverSpan.valid ? root.spanSummary(root.hoverSpan)
               : qsTr("Each block is %1 of the file, read left to right. Click one to inspect it.")
-                .arg(DownloadFormat.formatBytes(map.bytesPerCell))
+                .arg(DownloadFormat.formatBytes(Math.round(map.bytesPerCell)))
     }
 
     Flow {

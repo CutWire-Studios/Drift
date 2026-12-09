@@ -195,10 +195,11 @@ PanelFrame {
                 }
                 Fact {
                     label: qsTr("Cut off at")
-                    value: root.report.truncatedAt >= 0
-                           ? qsTr("%1 of %2").arg(DownloadFormat.formatBytes(root.report.truncatedAt))
-                             .arg(DownloadFormat.formatBytes(root.report.fileSize))
-                           : ""
+                    value: root.report.truncatedAt < 0 ? ""
+                           : root.report.truncatedAt < root.report.fileSize
+                             ? qsTr("%1 of %2").arg(DownloadFormat.formatBytes(root.report.truncatedAt))
+                               .arg(DownloadFormat.formatBytes(root.report.fileSize))
+                             : qsTr("At the end of the file")
                     valueColor: Theme.c.mediaRepair.verdictDamaged
                 }
             }
@@ -208,7 +209,7 @@ PanelFrame {
 
                 Fact {
                     label: qsTr("Frames")
-                    value: qsTr("%1 (%2 keyframes)").arg(root.report.videoFrames).arg(root.report.keyframes)
+                    value: qsTr("%1 (%n keyframe(s))", "", root.report.keyframes).arg(root.report.videoFrames)
                 }
                 Fact {
                     label: root.repair.label("ok")
