@@ -68,6 +68,7 @@
 #include "engine/packages/effects/EffectTemplateCatalog.h"
 #include "engine/decode/hw/VaapiZeroCopy.h"
 #include "ui/imageproviders/clippreview/ClipPreviewImageProvider.h"
+#include "app/bin/MediaRepairImageProvider.h"
 #include "ui/imageproviders/slipframe/SlipFrameImageProvider.h"
 #include "ui/imageproviders/color/ColorImageProvider.h"
 #include "ui/imageproviders/DriftImageProvider.h"
@@ -1084,6 +1085,7 @@ int main(int argc, char *argv[])
     engine.addImageProvider(QStringLiteral("segment"), new SegmentImageProvider());
     engine.addImageProvider(QStringLiteral("clippreview"), new ClipPreviewImageProvider());
     engine.addImageProvider(QStringLiteral("slipframe"), new SlipFrameImageProvider());
+    engine.addImageProvider(QStringLiteral("repairframe"), new MediaRepairImageProvider());
     engine.addImageProvider(QStringLiteral("multicam"), new MulticamImageProvider());
     engine.addImageProvider(QStringLiteral("textstyle"), new TextStylePreviewImageProvider());
     engine.addImageProvider(QStringLiteral("titletemplate"), new TitleTemplatePreviewImageProvider());

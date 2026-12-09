@@ -1458,6 +1458,8 @@ qt_add_executable(drift
     src/ui/imageproviders/segment/SegmentImageProvider.cpp
     src/ui/imageproviders/clippreview/ClipPreviewImageProvider.h
     src/ui/imageproviders/clippreview/ClipPreviewImageProvider.cpp
+    src/app/bin/MediaRepairImageProvider.h
+    src/app/bin/MediaRepairImageProvider.cpp
     src/ui/imageproviders/slipframe/SlipFrameImageProvider.h
     src/ui/imageproviders/slipframe/SlipFrameImageProvider.cpp
     src/ui/imageproviders/TextStylePreviewImageProvider.h
@@ -1737,6 +1739,13 @@ target_sources(driftapp PRIVATE
     src/app/bin/MediaBinController.cpp
     src/app/bin/SourceLabController.h
     src/app/bin/SourceLabController.cpp
+    src/app/bin/MediaRepairController.h
+    src/app/bin/MediaRepairController.cpp
+    src/app/bin/MediaRepairFileModel.h
+    src/app/bin/MediaRepairFileModel.cpp
+    src/app/bin/MediaRepairFrameStore.h
+    src/app/bin/MediaRepairFrameStore.cpp
+    src/app/bin/MediaRepairViews.h
     src/app/jobs/audio/TtsController.h
     src/app/jobs/audio/TtsController.cpp
     src/app/jobs/audio/VoiceLibrary.h

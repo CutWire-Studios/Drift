@@ -12,6 +12,7 @@
 #include "ui/timeline/TimelineTrackItem.h"
 #include "ui/timeline/TimelineViewState.h"
 #include "app/bin/SourceLabController.h"
+#include "app/bin/MediaRepairViews.h"
 #include "app/editor/sessions/KeyframePointView.h"
 #include "app/qmldata/KeyframePropDef.h"
 #include "app/editor/sessions/KeyframeViews.h"
@@ -354,6 +355,20 @@ struct EffectBadgeQml
     Q_GADGET
     QML_FOREIGN(EffectBadge)
     QML_VALUE_TYPE(effectBadge)
+};
+
+struct MediaRepairReportQml
+{
+    Q_GADGET
+    QML_FOREIGN(MediaRepairReport)
+    QML_VALUE_TYPE(mediaRepairReport)
+};
+
+struct MediaRepairSpanQml
+{
+    Q_GADGET
+    QML_FOREIGN(MediaRepairSpan)
+    QML_VALUE_TYPE(mediaRepairSpan)
 };
 
 struct SourceLabRecipeQml

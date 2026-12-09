@@ -65,6 +65,7 @@ class AssetLibrary;
 class CloudProviders;
 class MediaBinController;
 class SourceLabController;
+class MediaRepairController;
 class InterchangeController;
 class PreviewController;
 class AssetPreviewController;
@@ -289,6 +290,7 @@ class AppController : public QObject
     friend class TrackingController;
     friend class MediaBinController;
     friend class SourceLabController;
+    friend class MediaRepairController;
     friend class InterchangeController;
     friend class TtsController;
     friend class VoiceLibrary;
@@ -297,6 +299,7 @@ class AppController : public QObject
     Q_MOC_INCLUDE("app/online/CloudProviders.h")
     Q_MOC_INCLUDE("app/bin/MediaBinController.h")
     Q_MOC_INCLUDE("app/bin/SourceLabController.h")
+    Q_MOC_INCLUDE("app/bin/MediaRepairController.h")
     Q_MOC_INCLUDE("app/editor/InterchangeController.h")
     Q_MOC_INCLUDE("ui/preview/PreviewController.h")
     Q_MOC_INCLUDE("app/bin/AssetPreviewController.h")
@@ -335,6 +338,9 @@ class AppController : public QObject
     Q_PROPERTY(MediaBinController *bin READ bin CONSTANT FINAL)
     // Source Lab: ranges, markers, ratings and the transient edit recipe. QML: EditorState.sourceLab.
     Q_PROPERTY(SourceLabController *sourceLab READ sourceLab CONSTANT FINAL)
+    // Media Repair: check videos for damage and salvage footage from broken ones.
+    // QML: EditorState.mediaRepair.
+    Q_PROPERTY(MediaRepairController *mediaRepair READ mediaRepair CONSTANT FINAL)
     // Import/Export window: analyse, import and export interchange formats. QML: EditorState.interchange.
     Q_PROPERTY(InterchangeController *interchange READ interchange CONSTANT FINAL)
     Q_PROPERTY(PlaybackEngine *playback READ playback CONSTANT FINAL)
@@ -590,6 +596,7 @@ public:
     CloudProviders *cloudProviders() const { return m_cloud; }
     MediaBinController *bin() const { return m_bin; }
     SourceLabController *sourceLab() const { return m_sourceLab; }
+    MediaRepairController *mediaRepair() const { return m_mediaRepair; }
     InterchangeController *interchange() const { return m_interchange; }
     PlaybackEngine *playback() { return &m_playback; }
     PreviewController *preview() const { return m_preview; }
@@ -3130,6 +3137,7 @@ protected:
     TrackingController *m_tracking = nullptr;
     MediaBinController *m_bin = nullptr;
     SourceLabController *m_sourceLab = nullptr;
+    MediaRepairController *m_mediaRepair = nullptr;
     InterchangeController *m_interchange = nullptr;
     TtsController *m_tts = nullptr;
     VoiceLibrary *m_voices = nullptr;
