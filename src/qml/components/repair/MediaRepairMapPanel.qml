@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Controls.Basic
 import Drift
 
 // The current file's layout as a block map: what each stretch of bytes holds and how well it
