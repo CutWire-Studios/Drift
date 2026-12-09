@@ -7965,6 +7965,30 @@
         <translation>Requer Motor de IA</translation>
     </message>
     <message>
+        <source>Voice</source>
+        <translation type="unfinished">Voz</translation>
+    </message>
+    <message>
+        <source>Isolate voice…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Isolate voice</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Splits the voice from the music so either can be kept.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Download voice isolation (about 32 MB)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Needs voice model</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Auto subtitles</source>
         <translation>Legendas automáticas</translation>
     </message>
@@ -37052,6 +37076,178 @@ Se a reprodução engasgar, experimente outro.</translation>
     </message>
 </context>
 <context>
+    <name>VoiceIsolationController</name>
+    <message>
+        <source>Getting voice isolation ready…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reading audio…</source>
+        <translation type="unfinished">A ler áudio…</translation>
+    </message>
+    <message>
+        <source>Separating voice from music…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Writing audio…</source>
+        <translation type="unfinished">A escrever áudio…</translation>
+    </message>
+    <message>
+        <source>Voice isolation already in progress</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select a video or audio clip</source>
+        <translation type="unfinished">Selecione um clipe de vídeo ou áudio</translation>
+    </message>
+    <message>
+        <source>Clip has no audio</source>
+        <translation type="unfinished">O clipe não tem áudio</translation>
+    </message>
+    <message>
+        <source>Starting…</source>
+        <translation type="unfinished">A iniciar…</translation>
+    </message>
+    <message>
+        <source>Could not create a preview file</source>
+        <translation type="unfinished">Não foi possível criar um ficheiro de pré-visualização</translation>
+    </message>
+    <message>
+        <source>Ready</source>
+        <translation type="unfinished">Pronto</translation>
+    </message>
+    <message>
+        <source>Invalid stem selection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Isolating voice…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Removing vocals…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not create an output file</source>
+        <translation type="unfinished">Não foi possível criar um ficheiro de saída</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip</source>
+        <translation type="unfinished">Clipe</translation>
+    </message>
+    <message>
+        <source> (voice)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> (backing track)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Voice isolated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Vocals removed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Isolate voice</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove vocals</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>VoiceIsolationPanel</name>
+    <message>
+        <source>Isolate voice</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Voice Isolation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Download voice isolation (about 32 MB)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Install AI engine first</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select an audio or video clip to isolate voice</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open Add-ons</source>
+        <translation type="unfinished">Abrir Complementos</translation>
+    </message>
+</context>
+<context>
+    <name>VoiceIsolationView</name>
+    <message>
+        <source>A short section of the clip is previewed here. Confirming runs the whole clip and adds the result as a new audio track above this one — the original is left untouched.</source>
+        <translation type="unfinished">Uma secção curta do clipe é pré-visualizada aqui. Ao confirmar, o clipe inteiro é processado e o resultado é adicionado como uma nova faixa de áudio acima desta — o original não é alterado.</translation>
+    </message>
+    <message>
+        <source>Original</source>
+        <translation type="unfinished">Original</translation>
+    </message>
+    <message>
+        <source>Voice only</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Backing track only</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation type="unfinished">Parar</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation type="unfinished">Reproduzir</translation>
+    </message>
+    <message>
+        <source>Preview from</source>
+        <translation type="unfinished">Pré-visualizar a partir de</translation>
+    </message>
+    <message>
+        <source>s</source>
+        <translation type="unfinished">s</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished">Cancelar</translation>
+    </message>
+    <message>
+        <source>Remove vocals</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Keep voice only</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>VoiceIsolationWindow</name>
+    <message>
+        <source>Isolate voice</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>VoiceLibrary</name>
     <message>
         <source>Default</source>
@@ -37444,6 +37640,10 @@ Se a reprodução engasgar, experimente outro.</translation>
     <message>
         <source>Noise Removal</source>
         <translation>Remoção de Ruído</translation>
+    </message>
+    <message>
+        <source>Voice Isolation</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Color</source>
