@@ -11495,6 +11495,7 @@ void McpTest::setTransformMotionBlur()
     drift::Track audioTrack{.type = drift::TrackType::Audio};
     audioTrack.clips.append(audio);
     state.project()->tracks().append(audioTrack);
+    state.mcp()->bumpEditRevision(); // edited behind the controller's back: refresh its clip index
     const QJsonObject refused = dispatcher.applyOne(
         QStringLiteral("set_transform"), {{QStringLiteral("clip"), QStringLiteral("blur-audio")}, {QStringLiteral("motion_blur"), true}});
     QVERIFY(!refused.value(QStringLiteral("ok")).toBool());
