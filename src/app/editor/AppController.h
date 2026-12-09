@@ -2903,8 +2903,13 @@ protected:
     int undoHistoryCap() const;
     // Coalesced: the trim runs once the current edit has finished, never in the middle of one.
     void scheduleUndoHistoryTrim();
-    // Drops the oldest applied undo steps past undoHistoryCap(); with history off, every step.
+    // Drops the oldest applied undo steps past undoHistoryCap() or past the memory the history
+    // is allowed to hold; with history off, every step.
     void trimUndoHistory();
+    // Most memory the kept snapshots may occupy. A step costs a copy of the whole project on
+    // each side, so a step count alone cannot bound it. Lowered by the test, which would
+    // otherwise have to allocate the real budget to reach it.
+    static qint64 s_undoHistoryBudgetBytes;
     // Keeps steps [first, last) of `capture` with `index` of them applied; the project is untouched.
     void rebuildUndoStack(const drift::HistoryCapture &capture, int first, int last, int index);
     // This project's own history settings, saved with it, each overriding the app's when set.

@@ -1465,16 +1465,49 @@ int AppController::undoHistoryCap() const
     return limit > 0 ? limit : -1;
 }
 
-static bool undoHistoryOverCap(const QUndoStack &stack, int cap)
+// What the history is allowed to hold on to. A step keeps a copy of the whole project on each
+// side, so its cost is the project's size and not the size of the edit: 200 steps of a project
+// with a few thousand captioned words runs into gigabytes, which a cap counted in steps cannot
+// see (#527 was killed by the OOM reaper at 44 GB of resident memory while subtitles were being
+// edited, #669 sat at over 10 GB while idle).
+qint64 AppController::s_undoHistoryBudgetBytes = 512ll << 20;
+
+// How many of the oldest applied steps have to go for the states the stack keeps to fit the
+// budget. Undone steps are kept whatever it says, the way the step cap keeps them, and one
+// applied step always survives: dropping history cannot help a single snapshot that is bigger
+// than the budget on its own.
+static int undoHistoryByteDrop(const drift::HistoryCapture &capture, qint64 budget)
 {
-    if (cap < 0)
-        return false;
-    return cap == 0 ? stack.count() > 0 : stack.index() > cap;
+    qint64 total = 0;
+    QSet<const drift::HistoryState *> counted;
+    // A history read back from a saved project stores one state per distinct content, so two
+    // steps can point at the same one; it costs memory once.
+    const auto take = [&counted](const drift::HistoryStatePtr &state) -> qint64 {
+        if (!state || counted.contains(state.get()))
+            return 0;
+        counted.insert(state.get());
+        return state->bytes();
+    };
+    for (int i = int(capture.steps.size()) - 1; i >= capture.index; --i) {
+        total += take(capture.steps.at(i).before);
+        total += take(capture.steps.at(i).after);
+    }
+    int kept = 0;
+    for (int i = capture.index - 1; i >= 0; --i) {
+        const qint64 step = take(capture.steps.at(i).before) + take(capture.steps.at(i).after);
+        if (kept > 0 && total + step > budget)
+            return capture.index - kept;
+        total += step;
+        ++kept;
+    }
+    return 0;
 }
 
 void AppController::scheduleUndoHistoryTrim()
 {
-    if (m_undoTrimQueued || !undoHistoryOverCap(m_undoStack, undoHistoryCap()))
+    // Unconditional: whether the stack is over either limit is for trimUndoHistory to work out,
+    // and the budget cannot be read off the step count. One queued call per event loop turn.
+    if (m_undoTrimQueued || m_undoStack.count() == 0)
         return;
     m_undoTrimQueued = true;
     QTimer::singleShot(0, this, [this] {
@@ -1494,7 +1527,7 @@ void AppController::flushUndoHistoryTrim()
 void AppController::trimUndoHistory()
 {
     const int cap = undoHistoryCap();
-    if (!undoHistoryOverCap(m_undoStack, cap))
+    if (m_undoStack.count() == 0)
         return;
     // QUndoStack can only drop its oldest commands through setUndoLimit, which it refuses on a
     // non-empty stack, so the kept steps are rebuilt the way a loaded history is. The states are
@@ -1512,9 +1545,11 @@ void AppController::trimUndoHistory()
         return;
     }
     const drift::HistoryCapture capture = drift::captureHistory(m_undoStack);
-    // The oldest applied steps beyond the cap go. Undone ones stay: dropping one would leave
-    // redo out of step, and the next edit drops them anyway.
-    const int drop = capture.index - cap;
+    // The oldest applied steps beyond the cap go, and as many again as the memory budget needs.
+    // Undone ones stay: dropping one would leave redo out of step, and the next edit drops them
+    // anyway.
+    const int drop = qMax(cap < 0 ? 0 : capture.index - cap,
+                          undoHistoryByteDrop(capture, s_undoHistoryBudgetBytes));
     if (drop <= 0)
         return;
     rebuildUndoStack(capture, drop, int(capture.steps.size()), capture.index - drop);

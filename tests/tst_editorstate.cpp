@@ -236,6 +236,7 @@ private slots:
     void recentFontsPersistNewestFirstAndCapped();
     void undoHistorySurvivesSaveAndLoad();
     void undoHistoryLimitDropsTheOldestSteps();
+    void undoHistoryBudgetDropsStepsTheStepLimitWouldKeep();
     void undoHistoryOffKeepsNoSteps();
     void sessionUndoHistoryIsNotSaved();
     void undoHistoryLimitAppliesToALoadedHistory();
@@ -2478,6 +2479,48 @@ void EditorStateTest::undoHistoryLimitDropsTheOldestSteps()
     state.preferences()->setUndoHistoryLimit(0);
     for (int i = 0; i < 4; ++i)
         state.addBookmark(10.0 + i, QStringLiteral("More %1").arg(i));
+    QCoreApplication::processEvents();
+    QCOMPARE(state.m_undoStack.count(), 5);
+}
+
+void EditorStateTest::undoHistoryBudgetDropsStepsTheStepLimitWouldKeep()
+{
+    const auto restore = restoreUndoHistorySettings();
+    AssetLibrary library;
+    AppController state(&library);
+    state.preferences()->setUndoHistoryMode(QStringLiteral("project"));
+    state.preferences()->setUndoHistoryLimit(100);
+
+    // A step holds a snapshot of the whole project on each side, so what the history costs is
+    // the project's size times the steps kept -- which is how a 14-minute project with captions
+    // reached tens of gigabytes while the step limit reported nothing wrong. With room for about
+    // four snapshots the stack has to stop at a step or two, whatever the limit of 100 says.
+    const qint64 snapshot = state.project()->estimatedBytes();
+    QVERIFY(snapshot > 0);
+    const qint64 budget = AppController::s_undoHistoryBudgetBytes;
+    AppController::s_undoHistoryBudgetBytes = snapshot * 4;
+    const auto restoreBudget = qScopeGuard([budget] { AppController::s_undoHistoryBudgetBytes = budget; });
+
+    for (int i = 0; i < 12; ++i)
+        state.addBookmark(i + 1.0, QStringLiteral("Bookmark %1").arg(i));
+    QCoreApplication::processEvents();
+    QVERIFY2(state.m_undoStack.count() <= 2,
+             qPrintable(QStringLiteral("kept %1 steps").arg(state.m_undoStack.count())));
+    // One applied step always survives: a project too big for the budget on its own is not
+    // something dropping history can fix, and leaving no undo at all would be worse.
+    QCOMPARE(state.m_undoStack.count(), 1);
+    QCOMPARE(state.undoIndex(), 1);
+
+    // Every edit still landed, and the step that was kept is the newest one.
+    QCOMPARE(state.bookmarks().size(), 12);
+    state.undo();
+    QCOMPARE(state.bookmarks().size(), 11);
+    QVERIFY(!state.undoAvailable());
+
+    // Back under the budget, steps accumulate again up to the step limit.
+    AppController::s_undoHistoryBudgetBytes = budget;
+    for (int i = 0; i < 5; ++i)
+        state.addBookmark(100.0 + i, QStringLiteral("More %1").arg(i));
     QCoreApplication::processEvents();
     QCOMPARE(state.m_undoStack.count(), 5);
 }
