@@ -1007,6 +1007,98 @@ void ThemeGroupMediaPreviewTrimShade::load(const QVariantMap &group)
         emit changed();
 }
 
+ThemeGroupMediaRepair::ThemeGroupMediaRepair(QObject *parent)
+    : QObject(parent)
+{
+}
+
+QStringList ThemeGroupMediaRepair::keys() const
+{
+    return {
+        QStringLiteral("badgeRadius"),
+        QStringLiteral("cardBackground"),
+        QStringLiteral("cardBorder"),
+        QStringLiteral("cardBorderWidth"),
+        QStringLiteral("cardRadius"),
+        QStringLiteral("damagedBadge"),
+        QStringLiteral("damagedBadgeForeground"),
+        QStringLiteral("error"),
+        QStringLiteral("flagPartial"),
+        QStringLiteral("flagPastEof"),
+        QStringLiteral("frameBackground"),
+        QStringLiteral("healthConcealed"),
+        QStringLiteral("healthError"),
+        QStringLiteral("hover"),
+        QStringLiteral("kindAudio"),
+        QStringLiteral("kindBFrame"),
+        QStringLiteral("kindBox"),
+        QStringLiteral("kindGap"),
+        QStringLiteral("kindKeyframe"),
+        QStringLiteral("kindOtherMedia"),
+        QStringLiteral("kindPFrame"),
+        QStringLiteral("kindRecoveredFrame"),
+        QStringLiteral("kindRecoveredKeyframe"),
+        QStringLiteral("kindTruncated"),
+        QStringLiteral("kindUnmapped"),
+        QStringLiteral("mapBackground"),
+        QStringLiteral("rowHover"),
+        QStringLiteral("rowRadius"),
+        QStringLiteral("rowSelected"),
+        QStringLiteral("rowSelectedBorder"),
+        QStringLiteral("selection"),
+        QStringLiteral("success"),
+        QStringLiteral("verdictDamaged"),
+        QStringLiteral("verdictHealthy"),
+        QStringLiteral("verdictPending"),
+        QStringLiteral("verdictUnrecoverable"),
+        QStringLiteral("windowBackground"),
+    };
+}
+
+void ThemeGroupMediaRepair::load(const QVariantMap &group)
+{
+    bool dirty = false;
+    dirty |= assign(m_badgeRadius, group.value(QStringLiteral("badgeRadius")));
+    dirty |= assign(m_cardBackground, group.value(QStringLiteral("cardBackground")));
+    dirty |= assign(m_cardBorder, group.value(QStringLiteral("cardBorder")));
+    dirty |= assign(m_cardBorderWidth, group.value(QStringLiteral("cardBorderWidth")));
+    dirty |= assign(m_cardRadius, group.value(QStringLiteral("cardRadius")));
+    dirty |= assign(m_damagedBadge, group.value(QStringLiteral("damagedBadge")));
+    dirty |= assign(m_damagedBadgeForeground, group.value(QStringLiteral("damagedBadgeForeground")));
+    dirty |= assign(m_error, group.value(QStringLiteral("error")));
+    dirty |= assign(m_flagPartial, group.value(QStringLiteral("flagPartial")));
+    dirty |= assign(m_flagPastEof, group.value(QStringLiteral("flagPastEof")));
+    dirty |= assign(m_frameBackground, group.value(QStringLiteral("frameBackground")));
+    dirty |= assign(m_healthConcealed, group.value(QStringLiteral("healthConcealed")));
+    dirty |= assign(m_healthError, group.value(QStringLiteral("healthError")));
+    dirty |= assign(m_hover, group.value(QStringLiteral("hover")));
+    dirty |= assign(m_kindAudio, group.value(QStringLiteral("kindAudio")));
+    dirty |= assign(m_kindBFrame, group.value(QStringLiteral("kindBFrame")));
+    dirty |= assign(m_kindBox, group.value(QStringLiteral("kindBox")));
+    dirty |= assign(m_kindGap, group.value(QStringLiteral("kindGap")));
+    dirty |= assign(m_kindKeyframe, group.value(QStringLiteral("kindKeyframe")));
+    dirty |= assign(m_kindOtherMedia, group.value(QStringLiteral("kindOtherMedia")));
+    dirty |= assign(m_kindPFrame, group.value(QStringLiteral("kindPFrame")));
+    dirty |= assign(m_kindRecoveredFrame, group.value(QStringLiteral("kindRecoveredFrame")));
+    dirty |= assign(m_kindRecoveredKeyframe, group.value(QStringLiteral("kindRecoveredKeyframe")));
+    dirty |= assign(m_kindTruncated, group.value(QStringLiteral("kindTruncated")));
+    dirty |= assign(m_kindUnmapped, group.value(QStringLiteral("kindUnmapped")));
+    dirty |= assign(m_mapBackground, group.value(QStringLiteral("mapBackground")));
+    dirty |= assign(m_rowHover, group.value(QStringLiteral("rowHover")));
+    dirty |= assign(m_rowRadius, group.value(QStringLiteral("rowRadius")));
+    dirty |= assign(m_rowSelected, group.value(QStringLiteral("rowSelected")));
+    dirty |= assign(m_rowSelectedBorder, group.value(QStringLiteral("rowSelectedBorder")));
+    dirty |= assign(m_selection, group.value(QStringLiteral("selection")));
+    dirty |= assign(m_success, group.value(QStringLiteral("success")));
+    dirty |= assign(m_verdictDamaged, group.value(QStringLiteral("verdictDamaged")));
+    dirty |= assign(m_verdictHealthy, group.value(QStringLiteral("verdictHealthy")));
+    dirty |= assign(m_verdictPending, group.value(QStringLiteral("verdictPending")));
+    dirty |= assign(m_verdictUnrecoverable, group.value(QStringLiteral("verdictUnrecoverable")));
+    dirty |= assign(m_windowBackground, group.value(QStringLiteral("windowBackground")));
+    if (dirty)
+        emit changed();
+}
+
 ThemeGroupModel3DInspector::ThemeGroupModel3DInspector(QObject *parent)
     : QObject(parent)
 {

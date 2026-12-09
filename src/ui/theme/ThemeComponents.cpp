@@ -308,6 +308,7 @@ ThemeComponents::ThemeComponents(QQmlPropertyMap *source, QObject *parent)
     , m_mediaPreviewTrimShade(new ThemeGroupMediaPreviewTrimShade(this))
     , m_mediaPreviewTrimSpan(new ThemeGroupMediaPreviewTrimSpan(this))
     , m_mediaPreviewWindow(new ThemeGroupMediaPreviewWindow(this))
+    , m_mediaRepair(new ThemeGroupMediaRepair(this))
     , m_missingAddonsRow(new ThemeGroupMissingAddonsRow(this))
     , m_missingMediaWarning(new ThemeGroupMissingMediaWarning(this))
     , m_mixerChannelArmTint(new ThemeGroupMixerChannelArmTint(this))
@@ -956,6 +957,7 @@ QStringList ThemeComponents::keys() const
         QStringLiteral("mediaPreviewTrimShade"),
         QStringLiteral("mediaPreviewTrimSpan"),
         QStringLiteral("mediaPreviewWindow"),
+        QStringLiteral("mediaRepair"),
         QStringLiteral("missingAddonsRow"),
         QStringLiteral("missingMediaWarning"),
         QStringLiteral("mixerChannelArmTint"),
@@ -1603,6 +1605,7 @@ void ThemeComponents::load(const QVariantMap &group)
     m_mediaPreviewTrimShade->load(group.value(QStringLiteral("mediaPreviewTrimShade")).toMap());
     m_mediaPreviewTrimSpan->load(group.value(QStringLiteral("mediaPreviewTrimSpan")).toMap());
     m_mediaPreviewWindow->load(group.value(QStringLiteral("mediaPreviewWindow")).toMap());
+    m_mediaRepair->load(group.value(QStringLiteral("mediaRepair")).toMap());
     m_missingAddonsRow->load(group.value(QStringLiteral("missingAddonsRow")).toMap());
     m_missingMediaWarning->load(group.value(QStringLiteral("missingMediaWarning")).toMap());
     m_mixerChannelArmTint->load(group.value(QStringLiteral("mixerChannelArmTint")).toMap());

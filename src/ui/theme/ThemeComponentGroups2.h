@@ -1189,6 +1189,136 @@ private:
     QColor m_background;
 };
 
+class ThemeGroupMediaRepair : public QObject
+{
+    Q_OBJECT
+    QML_ANONYMOUS
+    Q_PROPERTY(qreal badgeRadius READ badgeRadius NOTIFY changed FINAL)
+    Q_PROPERTY(QColor cardBackground READ cardBackground NOTIFY changed FINAL)
+    Q_PROPERTY(QColor cardBorder READ cardBorder NOTIFY changed FINAL)
+    Q_PROPERTY(qreal cardBorderWidth READ cardBorderWidth NOTIFY changed FINAL)
+    Q_PROPERTY(qreal cardRadius READ cardRadius NOTIFY changed FINAL)
+    Q_PROPERTY(QColor damagedBadge READ damagedBadge NOTIFY changed FINAL)
+    Q_PROPERTY(QColor damagedBadgeForeground READ damagedBadgeForeground NOTIFY changed FINAL)
+    Q_PROPERTY(QColor error READ error NOTIFY changed FINAL)
+    Q_PROPERTY(QColor flagPartial READ flagPartial NOTIFY changed FINAL)
+    Q_PROPERTY(QColor flagPastEof READ flagPastEof NOTIFY changed FINAL)
+    Q_PROPERTY(QColor frameBackground READ frameBackground NOTIFY changed FINAL)
+    Q_PROPERTY(QColor healthConcealed READ healthConcealed NOTIFY changed FINAL)
+    Q_PROPERTY(QColor healthError READ healthError NOTIFY changed FINAL)
+    Q_PROPERTY(QColor hover READ hover NOTIFY changed FINAL)
+    Q_PROPERTY(QColor kindAudio READ kindAudio NOTIFY changed FINAL)
+    Q_PROPERTY(QColor kindBFrame READ kindBFrame NOTIFY changed FINAL)
+    Q_PROPERTY(QColor kindBox READ kindBox NOTIFY changed FINAL)
+    Q_PROPERTY(QColor kindGap READ kindGap NOTIFY changed FINAL)
+    Q_PROPERTY(QColor kindKeyframe READ kindKeyframe NOTIFY changed FINAL)
+    Q_PROPERTY(QColor kindOtherMedia READ kindOtherMedia NOTIFY changed FINAL)
+    Q_PROPERTY(QColor kindPFrame READ kindPFrame NOTIFY changed FINAL)
+    Q_PROPERTY(QColor kindRecoveredFrame READ kindRecoveredFrame NOTIFY changed FINAL)
+    Q_PROPERTY(QColor kindRecoveredKeyframe READ kindRecoveredKeyframe NOTIFY changed FINAL)
+    Q_PROPERTY(QColor kindTruncated READ kindTruncated NOTIFY changed FINAL)
+    Q_PROPERTY(QColor kindUnmapped READ kindUnmapped NOTIFY changed FINAL)
+    Q_PROPERTY(QColor mapBackground READ mapBackground NOTIFY changed FINAL)
+    Q_PROPERTY(QColor rowHover READ rowHover NOTIFY changed FINAL)
+    Q_PROPERTY(qreal rowRadius READ rowRadius NOTIFY changed FINAL)
+    Q_PROPERTY(QColor rowSelected READ rowSelected NOTIFY changed FINAL)
+    Q_PROPERTY(QColor rowSelectedBorder READ rowSelectedBorder NOTIFY changed FINAL)
+    Q_PROPERTY(QColor selection READ selection NOTIFY changed FINAL)
+    Q_PROPERTY(QColor success READ success NOTIFY changed FINAL)
+    Q_PROPERTY(QColor verdictDamaged READ verdictDamaged NOTIFY changed FINAL)
+    Q_PROPERTY(QColor verdictHealthy READ verdictHealthy NOTIFY changed FINAL)
+    Q_PROPERTY(QColor verdictPending READ verdictPending NOTIFY changed FINAL)
+    Q_PROPERTY(QColor verdictUnrecoverable READ verdictUnrecoverable NOTIFY changed FINAL)
+    Q_PROPERTY(QColor windowBackground READ windowBackground NOTIFY changed FINAL)
+
+public:
+    explicit ThemeGroupMediaRepair(QObject *parent);
+
+    qreal badgeRadius() const { return m_badgeRadius; }
+    QColor cardBackground() const { return m_cardBackground; }
+    QColor cardBorder() const { return m_cardBorder; }
+    qreal cardBorderWidth() const { return m_cardBorderWidth; }
+    qreal cardRadius() const { return m_cardRadius; }
+    QColor damagedBadge() const { return m_damagedBadge; }
+    QColor damagedBadgeForeground() const { return m_damagedBadgeForeground; }
+    QColor error() const { return m_error; }
+    QColor flagPartial() const { return m_flagPartial; }
+    QColor flagPastEof() const { return m_flagPastEof; }
+    QColor frameBackground() const { return m_frameBackground; }
+    QColor healthConcealed() const { return m_healthConcealed; }
+    QColor healthError() const { return m_healthError; }
+    QColor hover() const { return m_hover; }
+    QColor kindAudio() const { return m_kindAudio; }
+    QColor kindBFrame() const { return m_kindBFrame; }
+    QColor kindBox() const { return m_kindBox; }
+    QColor kindGap() const { return m_kindGap; }
+    QColor kindKeyframe() const { return m_kindKeyframe; }
+    QColor kindOtherMedia() const { return m_kindOtherMedia; }
+    QColor kindPFrame() const { return m_kindPFrame; }
+    QColor kindRecoveredFrame() const { return m_kindRecoveredFrame; }
+    QColor kindRecoveredKeyframe() const { return m_kindRecoveredKeyframe; }
+    QColor kindTruncated() const { return m_kindTruncated; }
+    QColor kindUnmapped() const { return m_kindUnmapped; }
+    QColor mapBackground() const { return m_mapBackground; }
+    QColor rowHover() const { return m_rowHover; }
+    qreal rowRadius() const { return m_rowRadius; }
+    QColor rowSelected() const { return m_rowSelected; }
+    QColor rowSelectedBorder() const { return m_rowSelectedBorder; }
+    QColor selection() const { return m_selection; }
+    QColor success() const { return m_success; }
+    QColor verdictDamaged() const { return m_verdictDamaged; }
+    QColor verdictHealthy() const { return m_verdictHealthy; }
+    QColor verdictPending() const { return m_verdictPending; }
+    QColor verdictUnrecoverable() const { return m_verdictUnrecoverable; }
+    QColor windowBackground() const { return m_windowBackground; }
+
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
+    Q_INVOKABLE QStringList keys() const;
+    void load(const QVariantMap &group);
+
+signals:
+    void changed();
+
+private:
+    qreal m_badgeRadius = 0;
+    QColor m_cardBackground;
+    QColor m_cardBorder;
+    qreal m_cardBorderWidth = 0;
+    qreal m_cardRadius = 0;
+    QColor m_damagedBadge;
+    QColor m_damagedBadgeForeground;
+    QColor m_error;
+    QColor m_flagPartial;
+    QColor m_flagPastEof;
+    QColor m_frameBackground;
+    QColor m_healthConcealed;
+    QColor m_healthError;
+    QColor m_hover;
+    QColor m_kindAudio;
+    QColor m_kindBFrame;
+    QColor m_kindBox;
+    QColor m_kindGap;
+    QColor m_kindKeyframe;
+    QColor m_kindOtherMedia;
+    QColor m_kindPFrame;
+    QColor m_kindRecoveredFrame;
+    QColor m_kindRecoveredKeyframe;
+    QColor m_kindTruncated;
+    QColor m_kindUnmapped;
+    QColor m_mapBackground;
+    QColor m_rowHover;
+    qreal m_rowRadius = 0;
+    QColor m_rowSelected;
+    QColor m_rowSelectedBorder;
+    QColor m_selection;
+    QColor m_success;
+    QColor m_verdictDamaged;
+    QColor m_verdictHealthy;
+    QColor m_verdictPending;
+    QColor m_verdictUnrecoverable;
+    QColor m_windowBackground;
+};
+
 class ThemeGroupModel3DInspector : public QObject
 {
     Q_OBJECT
