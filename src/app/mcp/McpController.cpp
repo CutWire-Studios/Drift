@@ -651,6 +651,10 @@ QJsonObject mcpDetailRow(const QVariantMap &clipMap, const QVariantMap &transfor
                                 "stabilizeStatus"})
             m.remove(QLatin1String(key));
     }
+    if (!m.value(QStringLiteral("motionBlur")).toBool()) {
+        m.remove(QStringLiteral("motionBlurShutter"));
+        m.remove(QStringLiteral("motionBlurQuality"));
+    }
     for (const char *which : {"animIn", "animOut"}) {
         if (m.value(QLatin1String(which)).toMap().value(QStringLiteral("kind")).toString() == QLatin1String("none"))
             m.remove(QLatin1String(which));
