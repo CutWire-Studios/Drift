@@ -78,6 +78,12 @@ inline constexpr ReadOpts kReadOpts = [] {
     return o;
 }();
 
+inline constexpr ReadOpts kTolerantReadOpts = [] {
+    ReadOpts o = kReadOpts;
+    o.error_on_unknown_keys = false;
+    return o;
+}();
+
 inline constexpr WriteOpts kPrettyOpts = [] {
     WriteOpts o{};
     o.prettify = true;
@@ -94,6 +100,19 @@ template <class T>
     T value{};
     const std::string_view text(json.data(), size_t(json.size()));
     if (const auto ec = glz::read<detail::kReadOpts>(value, text))
+        return std::unexpected(QString::fromStdString(glz::format_error(ec, text)));
+    return value;
+}
+
+// For files and manifests Drift does not own the writer of (older or newer Drift versions, a
+// server, an addon author): unknown keys are skipped so a newer writer adding a field does not
+// break this reader. Everything else is as strict as read().
+template <class T>
+[[nodiscard]] Expected<T> readTolerant(QByteArrayView json)
+{
+    T value{};
+    const std::string_view text(json.data(), size_t(json.size()));
+    if (const auto ec = glz::read<detail::kTolerantReadOpts>(value, text))
         return std::unexpected(QString::fromStdString(glz::format_error(ec, text)));
     return value;
 }
