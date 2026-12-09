@@ -1150,6 +1150,8 @@ add_library(driftengine STATIC
     src/engine/ml/audio/AudioTagging.cpp
     src/engine/ml/audio/ClapTagger.h
     src/engine/ml/audio/ClapTagger.cpp
+    src/engine/ml/audio/StemSeparator.h
+    src/engine/ml/audio/StemSeparator.cpp
     src/engine/ml/speech/DenoiseAudio.h
     src/engine/ml/speech/DenoiseAudio.cpp
     src/engine/encode/writers/MatteWriter.h
@@ -3909,3 +3911,4 @@ if(DRIFT_BUILD_TESTS)
     add_subdirectory(tests)
 endif()
 endif() # NOT ANDROID AND NOT EMSCRIPTEN
+
