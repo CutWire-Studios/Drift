@@ -82,7 +82,7 @@ QJsonValue scrubbed(const QJsonValue &value, const QString &tmp = {})
 }
 
 // The verbose inspect row of one clip.
-QJsonObject verboseRow(const drift::mcp::McpDispatcher &d, const QString &id)
+QJsonObject verboseRow(drift::mcp::McpDispatcher &d, const QString &id)
 {
     const QJsonObject reply = d.inspect({{QStringLiteral("clip"), id}, {QStringLiteral("verbose"), true}});
     return reply.value(QStringLiteral("tracks")).toArray().at(0).toObject().value(QStringLiteral("items")).toArray().at(0).toObject();
@@ -990,8 +990,7 @@ void McpGoldenTest::model3dClips()
     const QString cube = kTestData + QStringLiteral("/cube.glb");
     const QJsonObject added = d.applyOne(QStringLiteral("add_model3d"), {{QStringLiteral("path"), cube}, {QStringLiteral("at"), 0.0},
                                                                          {QStringLiteral("loop"), QStringLiteral("hold")},
-                                                                         {QStringLiteral("ambient"), 0.5},
-                                                                         {QStringLiteral("nope"), 1.0}});
+                                                                         {QStringLiteral("ambient"), 0.5}});
     expectGolden(QStringLiteral("add_model3d"), scrubbed(added));
     const QString id = added.value(QStringLiteral("id")).toString();
     d.applyOne(QStringLiteral("set_model3d_options"), {{QStringLiteral("clip"), id}, {QStringLiteral("light2_enabled"), true},

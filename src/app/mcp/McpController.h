@@ -6,6 +6,9 @@
 #include "app/mcp/AgentImageLog.h"
 #include "app/mcp/AudioResultViews.h"
 #include "app/mcp/ToolLogEntry.h"
+#include "app/mcp/args/ProjectArgs.h"
+#include "app/mcp/args/TranscriptArgs.h"
+#include "app/mcp/args/VoiceArgs.h"
 #include "core/effects/EffectStackStore.h"
 #include "core/project/Project.h"
 #include "engine/audio/analysis/LoudnessMeter.h"
@@ -248,7 +251,7 @@ public:
     // get_performance / set_performance: the Settings › Performance knobs, preview quality and
     // decode mode, with what the automatic frame cache resolves to.
     QJsonObject performance() const;
-    QJsonObject setPerformance(const QJsonObject &given);
+    QJsonObject setPerformance(const drift::mcp::SetPerformanceArgs &args);
     // Undo history housekeeping (jmn8718/Drift#30).
     QJsonObject clearHistory(int keepLast);
 
@@ -286,25 +289,25 @@ public:
     // retrying blindly.
     QJsonObject aiCapabilities() const;
     // Transcript-first editing. Transcripts live on the asset (Project::transcript) in source time.
-    QJsonObject transcribe(const QStringList &assetIds, const QJsonObject &options);
+    QJsonObject transcribe(const QStringList &assetIds, const drift::mcp::TranscribeArgs &args);
     QJsonObject getTranscript(const QString &assetId, int trackIndex, int clipIndex,
-                                 double startSeconds, double endSeconds, const QJsonObject &options) const;
-    QJsonObject diarize(const QString &assetId, const QJsonObject &options);
+                                 double startSeconds, double endSeconds, const drift::mcp::GetTranscriptArgs &args) const;
+    QJsonObject diarize(const QString &assetId, const drift::mcp::DiarizeArgs &args);
     QJsonObject keepRanges(int trackIndex, int clipIndex, const QJsonArray &ranges, double padding,
                               double declick, bool ripple);
     QJsonObject assemble(const QJsonArray &edl, int trackIndex, bool atGiven, double atSeconds,
                             double padding, double declick);
-    QJsonObject cutWords(int trackIndex, int clipIndex, const QJsonObject &args);
-    QJsonObject ttsGenerate(const QJsonObject &args);
-    QJsonObject sfxGenerate(const QJsonObject &args);
-    QJsonObject listVoices(const QJsonObject &args) const;
+    QJsonObject cutWords(int trackIndex, int clipIndex, const drift::mcp::CutWordsArgs &args);
+    QJsonObject ttsGenerate(const drift::mcp::TtsGenerateArgs &args);
+    QJsonObject sfxGenerate(const drift::mcp::SfxGenerateArgs &args);
+    QJsonObject listVoices(const drift::mcp::ListVoicesArgs &args) const;
     QJsonObject localTtsStatus(bool warmUp);
     QJsonObject listLocalVoices() const;
     // track/clip >= 0 takes the sample from that clip's source range; otherwise args.path.
-    QJsonObject addVoice(const QJsonObject &args, int trackIndex, int clipIndex);
+    QJsonObject addVoice(const drift::mcp::AddVoiceArgs &args, int trackIndex, int clipIndex);
     QJsonObject renameVoice(const QString &id, const QString &name);
     QJsonObject removeVoice(const QString &id);
-    QJsonObject voiceoverFromSubtitles(int trackIndex, int clipIndex, const QJsonObject &args);
+    QJsonObject voiceoverFromSubtitles(int trackIndex, int clipIndex, const drift::mcp::VoiceoverFromSubtitlesArgs &args);
     QJsonObject cloudProviderStatus() const;
     QJsonObject getJob(const QString &id) const;
     QJsonObject cancelJob(const QString &id);
@@ -430,11 +433,12 @@ private:
     void rebuildClipIndexIfNeeded() const;
     // An error object when `provider` can't be used yet (no key, no consent); empty when it can.
     QJsonObject cloudUnavailable(const QString &provider) const;
-    QJsonObject ttsGenerateLocal(const QJsonObject &args);
+    QJsonObject ttsGenerateLocal(const drift::mcp::TtsGenerateArgs &args);
     // An error object when local TTS can't start right now; empty when it can.
     QJsonObject localTtsUnavailable() const;
     // Imports a generated file into the bin, records what made it, optionally places it.
-    QJsonObject importGeneratedAudio(const QString &path, const QJsonObject &generator, const QJsonValue &place);
+    QJsonObject importGeneratedAudio(const QString &path, const QJsonObject &generator,
+                                     const std::optional<drift::mcp::VoicePlace> &place);
     // Lands a finished transcript on its asset, unless the asset is gone or its file changed.
     void storeTranscript(const QString &assetId, std::shared_ptr<drift::Transcript> transcript);
 

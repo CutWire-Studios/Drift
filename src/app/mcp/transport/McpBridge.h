@@ -1,5 +1,7 @@
 #pragma once
 
+#include "app/mcp/args/HomepageArgs.h"
+#include "app/mcp/args/McpOpRegistry.h"
 #include "app/mcp/protocol/McpSession.h"
 
 #include <QByteArray>
@@ -32,14 +34,15 @@ public:
     static QJsonArray bridgeTools();
 
 private:
+    friend const QList<RegisteredOp> &bridgeOps();
     QJsonValue handleOne(const QJsonObject &request);
     QJsonObject callBridgeTool(const QString &name, const QJsonObject &args);
     QJsonValue forward(const QJsonObject &request);
 
-    QJsonObject listInstances();
-    QJsonObject useInstance(const QJsonObject &args);
-    QJsonObject launchInstance(const QJsonObject &args);
-    QJsonObject closeInstance(const QJsonObject &args);
+    QJsonObject listInstances(const InstancesArgs &args);
+    QJsonObject useInstance(const UseInstanceArgs &args);
+    QJsonObject launchInstance(const LaunchInstanceArgs &args);
+    QJsonObject closeInstance(const CloseInstanceArgs &args);
 
     SessionInfo m_attached;
 };

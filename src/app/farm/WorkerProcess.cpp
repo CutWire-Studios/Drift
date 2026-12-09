@@ -1,7 +1,10 @@
 #include "app/farm/WorkerProcess.h"
 
+#include "core/base/Json.h"
+
+#include <QDebug>
+
 #include <QCoreApplication>
-#include <QJsonDocument>
 
 namespace drift::farm {
 
@@ -11,7 +14,7 @@ WorkerProcess::~WorkerProcess()
 {
     if (m_process) {
         m_process->disconnect(this);
-        send(QJsonObject{{QStringLiteral("cmd"), QStringLiteral("quit")}});
+        send({QStringLiteral("quit"), std::nullopt});
         m_process->closeWriteChannel();
         if (!m_process->waitForFinished(3000)) {
             m_process->kill();
@@ -20,10 +23,10 @@ WorkerProcess::~WorkerProcess()
     }
 }
 
-void WorkerProcess::send(const QJsonObject &message)
+void WorkerProcess::send(const wire::WorkerCommand &command)
 {
     if (m_process && m_process->state() == QProcess::Running)
-        m_process->write(QJsonDocument(message).toJson(QJsonDocument::Compact) + '\n');
+        m_process->write(drift::json::write(command) + '\n');
 }
 
 void WorkerProcess::run(const RenderTask &task)
@@ -42,12 +45,12 @@ void WorkerProcess::run(const RenderTask &task)
         m_process->start();
     }
     m_busy = true;
-    send(QJsonObject{{QStringLiteral("cmd"), QStringLiteral("run")}, {QStringLiteral("task"), task.toJson()}});
+    send({QStringLiteral("run"), task});
 }
 
 void WorkerProcess::cancel()
 {
-    send(QJsonObject{{QStringLiteral("cmd"), QStringLiteral("cancel")}});
+    send({QStringLiteral("cancel"), std::nullopt});
 }
 
 void WorkerProcess::onOutput()
@@ -57,16 +60,19 @@ void WorkerProcess::onOutput()
     while ((newline = m_buffer.indexOf('\n')) >= 0) {
         const QByteArray line = m_buffer.left(newline);
         m_buffer.remove(0, newline + 1);
-        const QJsonObject message = QJsonDocument::fromJson(line).object();
-        const QString event = message.value(QStringLiteral("event")).toString();
-        if (event == QLatin1String("progress")) {
-            emit progress(message.value(QStringLiteral("fraction")).toDouble());
-        } else if (event == QLatin1String("done")) {
+        const auto message = drift::json::read<wire::WorkerEvent>(line);
+        if (!message) {
+            qWarning() << "WorkerProcess: unreadable worker output:" << message.error();
+            continue;
+        }
+        if (message->event == QLatin1String("progress")) {
+            emit progress(message->fraction.value_or(0));
+        } else if (message->event == QLatin1String("done")) {
             TaskResult result;
-            result.ok = message.value(QStringLiteral("ok")).toBool();
-            result.error = message.value(QStringLiteral("error")).toString();
-            result.frames = static_cast<qint64>(message.value(QStringLiteral("frames")).toDouble());
-            result.outputPath = message.value(QStringLiteral("outputPath")).toString();
+            result.ok = message->ok.value_or(false);
+            result.error = message->error.value_or(QString());
+            result.frames = static_cast<qint64>(message->frames.value_or(0));
+            result.outputPath = message->outputPath.value_or(QString());
             m_busy = false;
             emit finished(result);
         }

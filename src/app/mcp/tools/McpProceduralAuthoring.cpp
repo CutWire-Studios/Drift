@@ -1,7 +1,7 @@
 #include "app/mcp/tools/McpProceduralAuthoring.h"
 
 #include "app/editor/AppController.h"
-#include "app/mcp/GadgetJson.h"
+#include "app/mcp/ViewJson.h"
 #include "app/mcp/protocol/McpJson.h"
 #include "app/procedural/ProceduralAuthoringService.h"
 #include "core/edit/TimelineOps.h"
@@ -13,20 +13,6 @@
 
 namespace drift::mcp::procedural {
 namespace {
-
-QMap<QString, QString> filesArg(const QJsonObject &args, QJsonObject *error)
-{
-    QMap<QString, QString> files;
-    const QJsonObject object = args.value(QStringLiteral("files")).toObject();
-    for (auto it = object.begin(); it != object.end(); ++it) {
-        if (!it.value().isString()) {
-            *error = err("bad_args", QStringLiteral("files.%1 must be the source text").arg(it.key()));
-            return {};
-        }
-        files.insert(it.key(), it.value().toString());
-    }
-    return files;
-}
 
 QString paramType(const EffectParamSpec &spec)
 {
@@ -45,10 +31,10 @@ QString paramType(const EffectParamSpec &spec)
     return QStringLiteral("float");
 }
 
-QSize canvasOf(AppController *controller, const QJsonObject &args)
+QSize canvasOf(AppController *controller, std::optional<int> width, std::optional<int> height)
 {
-    const int w = args.value(QStringLiteral("width")).toInt(controller ? controller->project()->width() : 1920);
-    const int h = args.value(QStringLiteral("height")).toInt(controller ? controller->project()->height() : 1080);
+    const int w = width.value_or(controller ? controller->project()->width() : 1920);
+    const int h = height.value_or(controller ? controller->project()->height() : 1080);
     return QSize(qBound(16, w, 8192), qBound(16, h, 8192));
 }
 
@@ -89,66 +75,50 @@ QJsonObject list()
     return ok({{QStringLiteral("procedurals"), rows}});
 }
 
-QJsonObject create(const QJsonObject &args)
+QJsonObject create(const CreateProceduralArgs &args)
 {
-    if (!args.value(QStringLiteral("manifest")).isObject())
-        return err("bad_args", QStringLiteral("manifest (object) required"));
-    QJsonObject error;
-    const QMap<QString, QString> files = filesArg(args, &error);
-    if (!error.isEmpty())
-        return error;
-    return ProceduralAuthoringService::create(args.value(QStringLiteral("slug")).toString(),
-                                              args.value(QStringLiteral("manifest")).toObject(), files,
-                                              canvasOf(nullptr, args))
+    return ProceduralAuthoringService::create(args.slug, QJsonObject::fromVariantMap(args.manifest), args.files,
+                                              canvasOf(nullptr, std::nullopt, std::nullopt))
         .toJson();
 }
 
-QJsonObject update(const QJsonObject &args)
+QJsonObject update(const UpdateProceduralArgs &args)
 {
-    QJsonObject error;
-    QMap<QString, QString> files = filesArg(args, &error);
-    if (!error.isEmpty())
-        return error;
-    const QJsonArray edits = args.value(QStringLiteral("edits")).toArray();
-    if (!edits.isEmpty()) {
-        const ProceduralAuthoringService::Source current =
-            ProceduralAuthoringService::getSource(args.value(QStringLiteral("id")).toString().trimmed());
+    const QString id = args.id.trimmed();
+    QMap<QString, QString> files = args.files.value_or(QMap<QString, QString>());
+    const std::vector<ProceduralEditArgs> edits = args.edits.value_or(std::vector<ProceduralEditArgs>());
+    if (!edits.empty()) {
+        const ProceduralAuthoringService::Source current = ProceduralAuthoringService::getSource(id);
         if (!current.ok)
             return err(current.code.toUtf8().constData(), current.message);
-        for (qsizetype i = 0; i < edits.size(); ++i) {
-            const QJsonObject edit = edits.at(i).toObject();
-            const QString name = edit.value(QStringLiteral("file")).toString();
-            const QString from = edit.value(QStringLiteral("old")).toString();
-            if (name.isEmpty() || from.isEmpty() || !edit.value(QStringLiteral("new")).isString())
+        for (size_t i = 0; i < edits.size(); ++i) {
+            const ProceduralEditArgs &edit = edits[i];
+            if (edit.file.isEmpty() || edit.old.isEmpty())
                 return err("bad_args", QStringLiteral("edits[%1] needs file, a non-empty old and a string new").arg(i));
-            if (!files.contains(name) && !current.files.contains(name))
-                return err("bad_args", QStringLiteral("edits[%1]: file \"%2\" does not exist in the package").arg(i).arg(name));
-            QString &text = files.contains(name) ? files[name] : (files[name] = current.files.value(name));
-            const qsizetype found = text.count(from);
+            if (!files.contains(edit.file) && !current.files.contains(edit.file))
+                return err("bad_args", QStringLiteral("edits[%1]: file \"%2\" does not exist in the package").arg(i).arg(edit.file));
+            QString &text = files.contains(edit.file) ? files[edit.file] : (files[edit.file] = current.files.value(edit.file));
+            const qsizetype found = text.count(edit.old);
             if (found != 1) {
                 return err("bad_args", QStringLiteral("edits[%1] (%2): old text matched %3 times, it must match exactly once; nothing was written")
-                                           .arg(i).arg(name).arg(found));
+                                           .arg(i).arg(edit.file).arg(found));
             }
-            text.replace(text.indexOf(from), from.size(), edit.value(QStringLiteral("new")).toString());
+            text.replace(text.indexOf(edit.old), edit.old.size(), edit.new_);
         }
     }
     std::optional<QJsonObject> manifest;
-    if (args.contains(QStringLiteral("manifest"))) {
-        if (!args.value(QStringLiteral("manifest")).isObject())
-            return err("bad_args", QStringLiteral("manifest must be an object"));
-        manifest = args.value(QStringLiteral("manifest")).toObject();
-    }
+    if (args.manifest)
+        manifest = QJsonObject::fromVariantMap(*args.manifest);
     QStringList remove;
-    for (const QJsonValue &v : args.value(QStringLiteral("remove_files")).toArray())
-        remove.append(v.toString());
-    return ProceduralAuthoringService::update(args.value(QStringLiteral("id")).toString().trimmed(), manifest, files,
-                                              remove, canvasOf(nullptr, args))
+    for (const QString &name : args.remove_files.value_or(std::vector<QString>()))
+        remove.append(name);
+    return ProceduralAuthoringService::update(id, manifest, files, remove, canvasOf(nullptr, std::nullopt, std::nullopt))
         .toJson();
 }
 
-QJsonObject source(AppController *controller, const QJsonObject &args)
+QJsonObject source(AppController *controller, const GetProceduralSourceArgs &args)
 {
-    const QString id = args.value(QStringLiteral("id")).toString().trimmed();
+    const QString id = args.id.trimmed();
     const ProceduralAuthoringService::Source src = ProceduralAuthoringService::getSource(id);
     if (!src.ok)
         return err(src.code.toUtf8().constData(), src.message);
@@ -164,11 +134,11 @@ QJsonObject source(AppController *controller, const QJsonObject &args)
     return ok(reply);
 }
 
-QJsonObject remove(AppController *controller, const QJsonObject &args)
+QJsonObject remove(AppController *controller, const DeleteProceduralArgs &args)
 {
-    const QString id = args.value(QStringLiteral("id")).toString().trimmed();
+    const QString id = args.id.trimmed();
     const int uses = controller ? ProceduralAuthoringService::usesInProject(*controller->project(), id) : 0;
-    if (uses > 0 && !args.value(QStringLiteral("force")).toBool()) {
+    if (uses > 0 && !args.force.value_or(false)) {
         QJsonObject e = err("in_use", QStringLiteral("%1 is used %2 time(s) in this project; those clips keep their "
                                                      "data but render nothing once it is gone. Pass force:true to "
                                                      "delete anyway").arg(id).arg(uses));
@@ -183,43 +153,42 @@ QJsonObject remove(AppController *controller, const QJsonObject &args)
     return out;
 }
 
-QJsonObject add(AppController *controller, const QJsonObject &args)
+QJsonObject add(AppController *controller, const AddProceduralArgs &args)
 {
-    const QString id = args.value(QStringLiteral("id")).toString().trimmed();
+    const QString id = args.id.trimmed();
     if (id.isEmpty())
         return err("bad_args", QStringLiteral("id required - call list_procedurals"));
     if (!hasProcedural(id))
         return err("not_found", QStringLiteral("No procedural with id %1 - call list_procedurals").arg(id));
-    const double at = args.contains(QStringLiteral("at")) ? args.value(QStringLiteral("at")).toDouble()
-                                                          : controller->playheadSeconds();
+    const double at = args.at.value_or(controller->playheadSeconds());
     drift::ProceduralClipOptions opts;
-    opts.duration = args.value(QStringLiteral("duration")).toVariant().toDouble();
-    opts.seed = args.value(QStringLiteral("seed")).toVariant().toInt();
-    opts.name = args.value(QStringLiteral("name")).toVariant().toString();
-    const QVariantMap params = args.value(QStringLiteral("params")).toVariant().toMap();
+    opts.duration = args.duration.value_or(0.0);
+    opts.seed = args.seed.value_or(0);
+    opts.name = args.name.value_or(QString());
+    const QVariantMap params = args.params.value_or(QVariantMap());
     for (auto it = params.cbegin(); it != params.cend(); ++it)
         opts.params.append(drift::KeyValueEntry{it.key(), it.value()});
     const drift::ProceduralClipResult reply = controller->addProceduralClip(
-        id, args.contains(QStringLiteral("track")) ? args.value(QStringLiteral("track")).toInt(-1) : -1, at, opts);
+        id, args.track.value_or(-1), at, opts);
     if (!reply.ok)
         return err("bad_args", reply.error);
-    QJsonObject out = drift::mcp::gadgetToJson(reply);
+    QJsonObject out = drift::json::toObject(reply);
     out.remove(QStringLiteral("error"));
     out.insert(QStringLiteral("n"), 1);
     return out;
 }
 
-QJsonObject evaluate(AppController *controller, const QJsonObject &args, const drift::Clip *clip)
+QJsonObject evaluate(AppController *controller, const EvaluateProceduralArgs &args, const drift::Clip *clip)
 {
     ProceduralAuthoringService::EvaluateRequest request;
     const drift::Project *project = controller ? controller->project() : nullptr;
     if (project)
         request.canvas = QSize(project->width(), project->height());
-    if (args.contains(QStringLiteral("width")) || args.contains(QStringLiteral("height")))
-        request.canvas = canvasOf(controller, args);
+    if (args.width || args.height)
+        request.canvas = canvasOf(controller, args.width, args.height);
     request.frameRate = project && project->fps() > 0 ? int(std::lround(project->fps())) : 30;
-    request.seed = args.value(QStringLiteral("seed")).toInt();
-    const double t = args.value(QStringLiteral("t")).toDouble(clip ? usToSeconds(clip->timelineStart) : 0.0);
+    request.seed = args.seed.value_or(0);
+    const double t = args.t.value_or(clip ? usToSeconds(clip->timelineStart) : 0.0);
     request.timeSeconds = t;
 
     if (clip) {
@@ -236,20 +205,20 @@ QJsonObject evaluate(AppController *controller, const QJsonObject &args, const d
         if (const Clip *cameraClip = cameraClipAt(project->tracks(), timelineUs))
             request.camera = sceneCameraFromClip(*cameraClip, timelineUs, 1.0, size);
     } else {
-        request.packageId = args.value(QStringLiteral("id")).toString().trimmed();
+        request.packageId = args.id.value_or(QString()).trimmed();
         if (request.packageId.isEmpty())
             return err("bad_args", QStringLiteral("id (package) or clip required"));
     }
 
-    const QJsonObject overrides = args.value(QStringLiteral("params")).toObject();
+    const QVariantMap overrides = args.params.value_or(QVariantMap());
     const ProceduralPackage pkg = proceduralForId(request.packageId);
-    for (auto it = overrides.begin(); it != overrides.end(); ++it) {
+    for (auto it = overrides.cbegin(); it != overrides.cend(); ++it) {
         bool known = false;
         for (const EffectParamSpec &spec : pkg.parameters)
             known = known || spec.key == it.key() || it.key().startsWith(spec.key + QLatin1Char('.'));
         if (pkg.valid && !known)
             return err("bad_args", QStringLiteral("%1 has no param \"%2\" - see list_procedurals").arg(request.packageId, it.key()));
-        request.parameters.insert(it.key(), it.value().toVariant());
+        request.parameters.insert(it.key(), it.value());
     }
 
     const ProceduralAuthoringService::EvaluateResult result = ProceduralAuthoringService::evaluate(request);

@@ -39,6 +39,7 @@ public:
     public:
         Reply() = default;
         void json(int status, const QJsonObject &object) const;
+        void jsonText(int status, const QByteArray &body) const;
         void error(int status, const QString &message) const;
         void file(const QString &path) const;
 

@@ -1,1 +1,1 @@
-{"detail":"fit must be one of contain, cover, stretch","error":"bad_args","ok":false}
+{"detail":"bad value for \"fit\" (unexpected_enum); expected one of contain, cover, stretch","error":"bad_args","ok":false}

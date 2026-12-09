@@ -1,7 +1,7 @@
 #include "engine/compositor/FrameCompositor.h"
 #include "engine/platform/AndroidUri.h"
 #include "app/editor/appcontroller/AppControllerInternal.h"
-#include "app/mcp/GadgetJson.h"
+#include "app/mcp/ViewJson.h"
 #include "engine/packages/effects/EffectCatalog.h"
 #include "app/mcp/McpController.h"
 
@@ -37,7 +37,7 @@ void applyLegacyTextAnimationPatch(drift::TextAnimationSet *set, const QString &
     if (m.isEmpty())
         return;
     drift::TextAnimationSlot *slot = which == QLatin1String("animIn") ? &set->in : &set->out;
-    QVariantMap current = drift::mcp::gadgetToVariant(legacyTextAnimationToView(*slot)).toMap();
+    QVariantMap current = drift::json::toVariant(legacyTextAnimationToView(*slot)).toMap();
     for (auto it = m.constBegin(); it != m.constEnd(); ++it)
         current.insert(it.key(), *it);
     const QString kind = current.value(QStringLiteral("kind")).toString();

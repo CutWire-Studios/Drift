@@ -18,10 +18,6 @@
 namespace drift::mcp {
 namespace {
 
-const QString kInstances = QStringLiteral("instances");
-const QString kUseInstance = QStringLiteral("use_instance");
-const QString kLaunchInstance = QStringLiteral("launch_instance");
-const QString kCloseInstance = QStringLiteral("close_instance");
 
 int httpStatus(const QByteArray &response)
 {
@@ -105,53 +101,15 @@ StdioBridge::StdioBridge(qint64 pinnedPid)
 
 bool StdioBridge::isBridgeTool(const QString &name)
 {
-    return name == kInstances || name == kUseInstance || name == kLaunchInstance
-        || name == kCloseInstance;
+    return bridgeOp(name) != nullptr;
 }
 
 QJsonArray StdioBridge::bridgeTools()
 {
     QJsonArray tools;
-    tools.append(toolDef(
-        kInstances,
-        QStringLiteral("When: Several Drift windows may be open, or a call said to pick one. Lists the "
-                       "running instances with Agent access on: id, name (project), project path, "
-                       "headless, started, and which one this session is attached to."),
-        objectSchema({}), toolAnnotations(true, false, true)));
-    tools.append(toolDef(
-        kUseInstance,
-        QStringLiteral("When: Point this session at one instance. Every later call goes to it until "
-                       "the next use_instance. Check the name first: edits land in that project."),
-        objectSchema({{QStringLiteral("id"), numberProp(QStringLiteral("Instance id from instances()"))}},
-                     {QStringLiteral("id")}),
-        toolAnnotations(false, false, true)));
-    tools.append(toolDef(
-        kLaunchInstance,
-        QStringLiteral("When: Work without disturbing the user's open editor. Starts a new Drift with "
-                       "Agent access on, waits until it is up and project has finished opening, and "
-                       "attaches to it. The new instance never restores the user's last session or "
-                       "touches their recovery file. headless:true runs it with no window; it then "
-                       "keeps running until close_instance({id})."),
-        objectSchema({{QStringLiteral("project"),
-                       stringProp(QStringLiteral("Project file to open (absolute path); empty timeline when omitted"))},
-                      {QStringLiteral("headless"),
-                       propWithDefault(boolProp(QStringLiteral("No window")), false)},
-                      {QStringLiteral("wait"),
-                       propWithDefault(numberProp(QStringLiteral("Seconds to wait for it to come up"), 1, 300),
-                                       60)}}),
-        toolAnnotations(false, false, false)));
-    tools.append(toolDef(
-        kCloseInstance,
-        QStringLiteral("When: Done with an instance launch_instance started. Quits it cleanly and waits "
-                       "for it to exit. Only launched instances (isolated:true in instances()) can be "
-                       "closed; never the user's own editor. Refuses unsaved_changes unless discard:true "
-                       "— save_project first to keep the work."),
-        objectSchema({{QStringLiteral("id"), numberProp(QStringLiteral("Instance id from instances()"))},
-                      {QStringLiteral("discard"),
-                       propWithDefault(boolProp(QStringLiteral("Close even with unsaved changes, losing them")),
-                                       false)}},
-                     {QStringLiteral("id")}),
-        toolAnnotations(false, true, false)));
+    for (const RegisteredOp &op : bridgeOps())
+        tools.append(toolDef(QString::fromUtf8(op.spec.name), QString::fromUtf8(op.spec.description), op.schema,
+                             toolAnnotations(op.spec.readOnly, op.spec.destructive, op.spec.idempotent)));
     return tools;
 }
 
@@ -267,16 +225,10 @@ QJsonValue StdioBridge::forward(const QJsonObject &request)
 
 QJsonObject StdioBridge::callBridgeTool(const QString &name, const QJsonObject &args)
 {
-    if (name == kInstances)
-        return listInstances();
-    if (name == kUseInstance)
-        return useInstance(args);
-    if (name == kCloseInstance)
-        return closeInstance(args);
-    return launchInstance(args);
+    return runRegisteredOp(*bridgeOp(name), this, args);
 }
 
-QJsonObject StdioBridge::listInstances()
+QJsonObject StdioBridge::listInstances(const InstancesArgs &)
 {
     QJsonArray rows;
     for (const SessionInfo &session : listSessions())
@@ -287,12 +239,9 @@ QJsonObject StdioBridge::listInstances()
     return ok(result);
 }
 
-QJsonObject StdioBridge::useInstance(const QJsonObject &args)
+QJsonObject StdioBridge::useInstance(const UseInstanceArgs &args)
 {
-    const QJsonValue idValue = args.value(QStringLiteral("id"));
-    const qint64 pid = idValue.isString() ? idValue.toString().toLongLong() : idValue.toInteger();
-    if (pid <= 0)
-        return err("bad_args", QStringLiteral("id is required: an instance id from instances()"));
+    const qint64 pid = args.id;
 
     const QList<SessionInfo> sessions = listSessions();
     for (const SessionInfo &session : sessions) {
@@ -310,12 +259,12 @@ QJsonObject StdioBridge::useInstance(const QJsonObject &args)
                    : QStringLiteral("No instance %1. Running: %2.").arg(pid).arg(known.join(QStringLiteral(", "))));
 }
 
-QJsonObject StdioBridge::launchInstance(const QJsonObject &args)
+QJsonObject StdioBridge::launchInstance(const LaunchInstanceArgs &args)
 {
     // Isolated: the new instance neither restores the user's last session nor touches the
     // recovery file, lastSessionPath or recents that the user's own editor relies on.
     QStringList arguments{QStringLiteral("--isolated-session")};
-    const bool headless = args.value(QStringLiteral("headless")).toBool(false);
+    const bool headless = args.headless.value_or(false);
     if (headless) {
         // Any free port: a headless --mcp-port is exact, and the bridge finds the instance
         // through the session registry rather than by port.
@@ -325,7 +274,7 @@ QJsonObject StdioBridge::launchInstance(const QJsonObject &args)
         arguments << QStringLiteral("--agent-access");
     }
 
-    const QString project = args.value(QStringLiteral("project")).toString();
+    const QString project = args.project.value_or(QString());
     if (!project.isEmpty()) {
         const QFileInfo info(project);
         if (!info.isFile())
@@ -345,8 +294,7 @@ QJsonObject StdioBridge::launchInstance(const QJsonObject &args)
     if (!process.startDetached(&pid) || pid <= 0)
         return err("launch_failed", QStringLiteral("Could not start %1").arg(process.program()));
 
-    const double waitSeconds = args.value(QStringLiteral("wait")).toDouble(60);
-    const qint64 deadline = qint64(qBound(1.0, waitSeconds, 300.0) * 1000);
+    const qint64 deadline = qint64(args.wait.value_or(60) * 1000);
     QElapsedTimer timer;
     timer.start();
     bool registered = false;
@@ -392,12 +340,9 @@ QJsonObject StdioBridge::launchInstance(const QJsonObject &args)
                          .arg(deadline / 1000));
 }
 
-QJsonObject StdioBridge::closeInstance(const QJsonObject &args)
+QJsonObject StdioBridge::closeInstance(const CloseInstanceArgs &args)
 {
-    const QJsonValue idValue = args.value(QStringLiteral("id"));
-    const qint64 pid = idValue.isString() ? idValue.toString().toLongLong() : idValue.toInteger();
-    if (pid <= 0)
-        return err("bad_args", QStringLiteral("id is required: an instance id from instances()"));
+    const qint64 pid = args.id;
 
     SessionInfo target;
     for (const SessionInfo &session : listSessions()) {
@@ -423,8 +368,7 @@ QJsonObject StdioBridge::closeInstance(const QJsonObject &args)
         {QStringLiteral("params"),
          QJsonObject{{QStringLiteral("name"), QStringLiteral("quit_instance")},
                      {QStringLiteral("arguments"),
-                      QJsonObject{{QStringLiteral("discard"),
-                                   args.value(QStringLiteral("discard")).toBool()}}}}},
+                      QJsonObject{{QStringLiteral("discard"), args.discard.value_or(false)}}}}},
     };
     int status = 0;
     const auto posted = postJson(target.port, target.token,

@@ -3,7 +3,6 @@
 #include "core/base/Expected.h"
 
 #include <QHash>
-#include <QJsonObject>
 #include <QString>
 #include <QVariantMap>
 
@@ -32,9 +31,6 @@ struct RenderTask
     QHash<QString, QString> pathRemap;
     // Chunks carry no audio: it is rendered once and joined in afterwards.
     bool muteAudio = false;
-
-    QJsonObject toJson() const;
-    static RenderTask fromJson(const QJsonObject &object);
 };
 
 struct TaskResult

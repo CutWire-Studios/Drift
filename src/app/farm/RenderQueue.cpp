@@ -2,7 +2,7 @@
 
 #include "app/farm/TemplateBatch.h"
 #include "app/farm/WorkerProcess.h"
-#include "app/mcp/GadgetJson.h"
+#include "app/mcp/ViewJson.h"
 #include "core/interchange/TimelineExporter.h"
 #include "core/project/Project.h"
 #include "engine/encode/export/Exporter.h"
@@ -235,7 +235,7 @@ QString RenderQueue::addCurrent(const QUrl &output, const drift::ExportOptions &
         return {};
     }
     file.close();
-    const QString id = addProjectFile(staging, path, drift::mcp::gadgetToVariant(settings).toMap(),
+    const QString id = addProjectFile(staging, path, drift::json::toVariant(settings).toMap(),
                                       target == QLatin1String("farm") ? JobTarget::Farm : JobTarget::Local, hold);
     QFile::remove(staging);
     return id;
@@ -330,7 +330,7 @@ ChapterBatchSummary RenderQueue::addChapterBatch(const QUrl &outputDir, const dr
         const QJsonObject sourceMeta{{QStringLiteral("kind"), QStringLiteral("chapter")},
                                      {QStringLiteral("chapterIndex"), span.index},
                                      {QStringLiteral("chapterTitle"), span.title}};
-        const QString id = addProjectFile(staging, outPath, drift::mcp::gadgetToVariant(chapterSettings).toMap(),
+        const QString id = addProjectFile(staging, outPath, drift::json::toVariant(chapterSettings).toMap(),
                                           jobTarget, hold, sourceMeta);
         if (!id.isEmpty())
             summary.jobIds.append(id);
@@ -461,9 +461,12 @@ void RenderQueue::load()
     QFile file(m_directory + QStringLiteral("/queue.json"));
     if (!file.open(QIODevice::ReadOnly))
         return;
-    const QJsonArray array = QJsonDocument::fromJson(file.readAll()).array();
-    for (const QJsonValue &value : array) {
-        RenderJob job = RenderJob::fromJson(value.toObject());
+    const auto stored = readJobs(file.readAll());
+    if (!stored) {
+        qWarning() << "RenderQueue: queue.json unreadable:" << stored.error();
+        return;
+    }
+    for (RenderJob job : *stored) {
         if (job.id.isEmpty() || !QFileInfo::exists(job.projectPath))
             continue;
         // A render cut short by quitting did not finish: it goes back to waiting, never to "running".
@@ -479,12 +482,9 @@ void RenderQueue::load()
 void RenderQueue::save()
 {
     m_saveTimer.stop();
-    QJsonArray array;
-    for (const RenderJob &job : m_jobs)
-        array.append(job.toJson());
     QSaveFile file(m_directory + QStringLiteral("/queue.json"));
     if (file.open(QIODevice::WriteOnly)) {
-        file.write(QJsonDocument(array).toJson(QJsonDocument::Compact));
+        file.write(writeJobs(m_jobs));
         file.commit();
     }
 }

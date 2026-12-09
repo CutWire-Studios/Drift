@@ -12,6 +12,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
+#include <QJsonObject>
 
 extern "C" {
 #include <libavformat/avformat.h>
@@ -21,33 +22,6 @@ extern "C" {
 #include <climits>
 
 namespace drift::farm {
-
-QJsonObject RenderTask::toJson() const
-{
-    QJsonObject remap;
-    for (auto it = pathRemap.begin(); it != pathRemap.end(); ++it)
-        remap.insert(it.key(), it.value());
-    return QJsonObject{{QStringLiteral("id"), id},
-                       {QStringLiteral("projectPath"), projectPath},
-                       {QStringLiteral("settings"), QJsonObject::fromVariantMap(settings)},
-                       {QStringLiteral("outputPath"), outputPath},
-                       {QStringLiteral("pathRemap"), remap},
-                       {QStringLiteral("muteAudio"), muteAudio}};
-}
-
-RenderTask RenderTask::fromJson(const QJsonObject &object)
-{
-    RenderTask task;
-    task.id = object.value(QStringLiteral("id")).toString();
-    task.projectPath = object.value(QStringLiteral("projectPath")).toString();
-    task.settings = object.value(QStringLiteral("settings")).toObject().toVariantMap();
-    task.outputPath = object.value(QStringLiteral("outputPath")).toString();
-    const QJsonObject remap = object.value(QStringLiteral("pathRemap")).toObject();
-    for (auto it = remap.begin(); it != remap.end(); ++it)
-        task.pathRemap.insert(it.key(), it.value().toString());
-    task.muteAudio = object.value(QStringLiteral("muteAudio")).toBool();
-    return task;
-}
 
 Expected<> loadProjectDocument(const QString &path, drift::Project *out)
 {

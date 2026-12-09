@@ -1,5 +1,6 @@
 #include "app/mcp/args/McpOpRegistry.h"
 #include "app/mcp/protocol/McpJson.h"
+#include "app/mcp/tools/McpCatalog.h"
 
 #include <QHash>
 #include <QJsonArray>
@@ -112,6 +113,11 @@ struct ErrorPlace
     int depth = 0;
 };
 
+// Glaze's bool reader consumes four bytes before it rejects a token, so a type error's offset
+// can land inside the next key. An empty struct's unknown_key stops on the bad key's opening
+// quote, which a scan that ends before `at` never reads. The key that owns the error is the
+// value in progress, unless `at` is that key's opening quote (unknown_key) or just past its
+// closing quote (a populated struct's unknown_key).
 ErrorPlace placeOf(std::string_view json, qsizetype at)
 {
     struct Frame
@@ -122,20 +128,30 @@ ErrorPlace placeOf(std::string_view json, qsizetype at)
     };
     QList<Frame> stack;
     bool expectKey = false;
-    const qsizetype end = qMin(at, qsizetype(json.size()));
-    for (qsizetype i = 0; i < end; ++i) {
+    const qsizetype n = qsizetype(json.size());
+    const qsizetype mark = qBound(qsizetype(0), at, n);
+    for (qsizetype i = 0; i < n; ++i) {
+        if (i > mark)
+            break;
         const char c = json[size_t(i)];
         if (c == '"') {
             qsizetype j = i + 1;
-            while (j < qsizetype(json.size()) && json[size_t(j)] != '"')
+            while (j < n && json[size_t(j)] != '"')
                 j += json[size_t(j)] == '\\' ? 2 : 1;
             if (expectKey && !stack.isEmpty()) {
+                // unknown_key stops on the key's opening quote or its first character. A bool
+                // type error can land further inside the next key; that still belongs to the
+                // value being parsed.
+                if (mark > i + 1 && mark <= j)
+                    break;
                 stack.last().key = QString::fromUtf8(json.data() + i + 1, j - i - 1);
                 expectKey = false;
             }
             i = j;
             continue;
         }
+        if (i >= mark)
+            break;
         if (c == '{') {
             stack.append(Frame{});
             expectKey = true;
@@ -161,6 +177,137 @@ ErrorPlace placeOf(std::string_view json, qsizetype at)
         ++place.depth;
     }
     return place;
+}
+
+QString boundText(double v)
+{
+    if (std::isfinite(v) && v == std::trunc(v) && std::fabs(v) < 1e15)
+        return QString::number(static_cast<qlonglong>(v));
+    return QString::number(v, 'g', 12);
+}
+
+bool schemaAccepts(const QJsonObject &schema, const QJsonValue &value)
+{
+    if (schema.contains(QStringLiteral("anyOf"))) {
+        for (const auto &branch : schema.value(QStringLiteral("anyOf")).toArray())
+            if (schemaAccepts(branch.toObject(), value))
+                return true;
+        return false;
+    }
+    const auto acceptsType = [&](const QString &type) {
+        if (type == QLatin1String("number") || type == QLatin1String("integer"))
+            return value.isDouble();
+        if (type == QLatin1String("string"))
+            return value.isString();
+        if (type == QLatin1String("boolean"))
+            return value.isBool();
+        if (type == QLatin1String("object"))
+            return value.isObject();
+        if (type == QLatin1String("array"))
+            return value.isArray();
+        if (type == QLatin1String("null"))
+            return value.isNull();
+        return false;
+    };
+    const QJsonValue type = schema.value(QStringLiteral("type"));
+    if (type.isString())
+        return acceptsType(type.toString());
+    if (type.isArray()) {
+        for (const auto &one : type.toArray())
+            if (acceptsType(one.toString()))
+                return true;
+        return false;
+    }
+    if (schema.contains(QStringLiteral("enum")))
+        return value.isString();
+    if (schema.contains(QStringLiteral("properties")))
+        return value.isObject();
+    if (schema.contains(QStringLiteral("items")) || schema.contains(QStringLiteral("prefixItems")))
+        return value.isArray();
+    return true;
+}
+
+// minimum/maximum left in the compacted schema are the op's own bounds (type limits are
+// stripped in compactSchema). Handlers don't repeat them, and a dry run never calls the handler.
+QString rangeViolation(const QJsonObject &schema, const QJsonValue &value, const QString &path)
+{
+    const QString unionKey = schema.contains(QStringLiteral("oneOf")) ? QStringLiteral("oneOf")
+                             : schema.contains(QStringLiteral("anyOf")) ? QStringLiteral("anyOf")
+                                                                        : QString();
+    if (!unionKey.isEmpty()) {
+        for (const auto &branch : schema.value(unionKey).toArray()) {
+            const QJsonObject one = branch.toObject();
+            if (schemaAccepts(one, value))
+                return rangeViolation(one, value, path);
+        }
+        return {};
+    }
+    if (value.isDouble()) {
+        const double v = value.toDouble();
+        const bool hasMin = schema.contains(QStringLiteral("minimum"));
+        const bool hasMax = schema.contains(QStringLiteral("maximum"));
+        const bool hasExMin = schema.contains(QStringLiteral("exclusiveMinimum"));
+        const bool hasExMax = schema.contains(QStringLiteral("exclusiveMaximum"));
+        const double min = schema.value(QStringLiteral("minimum")).toDouble();
+        const double max = schema.value(QStringLiteral("maximum")).toDouble();
+        const bool below = (hasMin && v < min)
+                           || (hasExMin && v <= schema.value(QStringLiteral("exclusiveMinimum")).toDouble());
+        const bool above = (hasMax && v > max)
+                           || (hasExMax && v >= schema.value(QStringLiteral("exclusiveMaximum")).toDouble());
+        if (!below && !above)
+            return {};
+        if (hasMin && hasMax && !hasExMin && !hasExMax)
+            return QStringLiteral("%1 must be %2..%3").arg(path, boundText(min), boundText(max));
+        if (below && hasMin)
+            return QStringLiteral("%1 must be %2 or more").arg(path, boundText(min));
+        if (above && hasMax)
+            return QStringLiteral("%1 must be %2 or less").arg(path, boundText(max));
+        if (below)
+            return QStringLiteral("%1 must be greater than %2")
+                .arg(path, boundText(schema.value(QStringLiteral("exclusiveMinimum")).toDouble()));
+        return QStringLiteral("%1 must be less than %2")
+            .arg(path, boundText(schema.value(QStringLiteral("exclusiveMaximum")).toDouble()));
+    }
+    if (value.isObject()) {
+        const QJsonObject props = schema.value(QStringLiteral("properties")).toObject();
+        const QJsonValue extras = schema.value(QStringLiteral("additionalProperties"));
+        const QJsonObject extraSchema = extras.isObject() ? extras.toObject() : QJsonObject();
+        const QJsonObject obj = value.toObject();
+        for (auto it = obj.begin(); it != obj.end(); ++it) {
+            const QJsonObject childSchema = props.contains(it.key()) ? props.value(it.key()).toObject() : extraSchema;
+            if (childSchema.isEmpty())
+                continue;
+            const QString child = path.isEmpty() ? it.key() : path + QLatin1Char('.') + it.key();
+            if (const QString bad = rangeViolation(childSchema, it.value(), child); !bad.isEmpty())
+                return bad;
+        }
+        return {};
+    }
+    if (value.isArray()) {
+        const QJsonArray items = value.toArray();
+        const QJsonValue itemsValue = schema.value(QStringLiteral("items"));
+        const QJsonArray prefix = schema.value(QStringLiteral("prefixItems")).toArray();
+        // std::array is a tuple: prefixItems of a fixed length and items:false. A short array
+        // still parses (the rest stays 0), so the length is checked here.
+        const bool tuple = itemsValue.isBool() && !itemsValue.toBool() && !prefix.isEmpty();
+        const QString where = path.isEmpty() ? QStringLiteral("array") : path;
+        if (tuple && items.size() != prefix.size())
+            return QStringLiteral("%1 must have %2 items").arg(where).arg(prefix.size());
+        if (schema.contains(QStringLiteral("minItems")) && items.size() < schema.value(QStringLiteral("minItems")).toInt())
+            return QStringLiteral("%1 must have at least %2 items").arg(where).arg(schema.value(QStringLiteral("minItems")).toInt());
+        if (schema.contains(QStringLiteral("maxItems")) && items.size() > schema.value(QStringLiteral("maxItems")).toInt())
+            return QStringLiteral("%1 must have at most %2 items").arg(where).arg(schema.value(QStringLiteral("maxItems")).toInt());
+        const QJsonObject itemSchema = itemsValue.toObject();
+        for (int i = 0; i < items.size(); ++i) {
+            const QJsonObject one = i < prefix.size() ? prefix.at(i).toObject() : itemSchema;
+            if (one.isEmpty())
+                continue;
+            if (const QString bad = rangeViolation(one, items.at(i), path + QStringLiteral("[%1]").arg(i));
+                !bad.isEmpty())
+                return bad;
+        }
+    }
+    return {};
 }
 
 // What a top-level property takes, from its schema: "number", "integer", "one of a, b". null, an
@@ -200,8 +347,10 @@ QString errorDetail(const RegisteredOp &op, std::string_view json, const ArgsPar
     if (error.code == "unknown_key") {
         if (place.depth > 1)
             return QStringLiteral("unknown key \"%1\"").arg(place.path);
+        const QString takes = props.isEmpty() ? QStringLiteral("no arguments")
+                                               : props.keys().join(QStringLiteral(", "));
         return QStringLiteral("unknown key \"%1\"; %2 takes %3")
-            .arg(place.key, QString::fromUtf8(op.spec.name), props.keys().join(QStringLiteral(", ")));
+            .arg(place.key, QString::fromUtf8(op.spec.name), takes);
     }
     if (error.code == "missing_key") {
         if (place.depth > 1)
@@ -265,19 +414,38 @@ const RegisteredOp *registeredOp(const QString &name)
             h.insert(QString::fromUtf8(all.at(i).spec.name), i);
         return h;
     }();
-    const qsizetype i = index.value(name, -1);
+    const qsizetype i = index.value(canonicalOp(name), -1);
     return i < 0 ? nullptr : &registeredOps().at(i);
 }
 
-QJsonObject runRegisteredOp(const RegisteredOp &op, McpDispatcher *dispatcher, const QJsonObject &args)
+const RegisteredOp *homepageOp(const QString &name)
+{
+    for (const RegisteredOp &op : homepageOps())
+        if (name == QLatin1String(op.spec.name))
+            return &op;
+    return nullptr;
+}
+
+QJsonObject runRegisteredOp(const RegisteredOp &op, void *self, const QJsonObject &args)
 {
     // The transports hand over parsed QJsonObjects, so the args are serialised again here. A
     // transport could pass the request's own "arguments" bytes instead and skip this step.
     const QByteArray json = QJsonDocument(args).toJson(QJsonDocument::Compact);
+    const std::string_view text(json.constData(), size_t(json.size()));
     ArgsParseError error;
-    QJsonObject reply = op.run(dispatcher, json, &error);
+    // Parse before the handler so a type error wins over a range, and so a dry run (null
+    // dispatcher) still rejects out-of-range numbers. The handler parse repeats this; args are
+    // small and this is not the frame path.
+    QJsonObject reply = op.run(nullptr, json, &error);
     if (!error.code.empty())
-        return err("bad_args", errorDetail(op, std::string_view(json.constData(), size_t(json.size())), error));
+        return err("bad_args", errorDetail(op, text, error));
+    if (const QString detail = rangeViolation(op.schema, args, {}); !detail.isEmpty())
+        return err("bad_args", detail);
+    if (!self)
+        return reply;
+    reply = op.run(self, json, &error);
+    if (!error.code.empty())
+        return err("bad_args", errorDetail(op, text, error));
     return reply;
 }
 

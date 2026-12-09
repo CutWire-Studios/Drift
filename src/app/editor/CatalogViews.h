@@ -7,7 +7,7 @@ namespace drift {
 
 // Rows of the catalogs the editor lists (stickers, emoji, shapes, generators, procedural
 // packages). The producers in AppController return these; QML reads the fields, MCP serializes
-// them through GadgetJson.
+// them through drift::json (app/mcp/ViewJson.h).
 
 struct StickerView
 {

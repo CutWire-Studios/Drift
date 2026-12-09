@@ -93,7 +93,7 @@
 #include "engine/tracking/MotionTracking.h"
 #include "engine/decode/readers/ClipReaderPool.h"
 #include "app/editor/AppController.h"
-#include "app/mcp/GadgetJson.h"
+#include "app/mcp/ViewJson.h"
 #include "app/editor/AppControllerDetail.h"
 #include "app/editor/appcontroller/AppControllerInternal.h"
 #include "app/mcp/McpDetail.h"
@@ -7054,7 +7054,7 @@ void EditorStateTest::keyframeAddMirrorsPositionAndKeysScaleAlone()
     const auto keyAt = [](const QList<drift::KeyframePointView> &keys, double seconds) {
         for (const drift::KeyframePointView &key : keys) {
             if (qAbs(key.seconds - seconds) < 1e-3)
-                return drift::mcp::gadgetToVariant(key).toMap();
+                return drift::json::toVariant(key).toMap();
         }
         return QVariantMap{};
     };
@@ -7116,7 +7116,7 @@ void EditorStateTest::keyframeMoveKeepsTangentsAndHold()
     const auto keyAt = [](const QList<drift::KeyframePointView> &keys, double seconds) {
         for (const drift::KeyframePointView &key : keys) {
             if (qAbs(key.seconds - seconds) < 1e-3)
-                return drift::mcp::gadgetToVariant(key).toMap();
+                return drift::json::toVariant(key).toMap();
         }
         return QVariantMap{};
     };
@@ -7155,7 +7155,7 @@ void EditorStateTest::keyframePreviewMoveRoundTripKeepsKeys()
     const auto keyAt = [](const QList<drift::KeyframePointView> &keys, double seconds) {
         for (const drift::KeyframePointView &key : keys) {
             if (qAbs(key.seconds - seconds) < 1e-3)
-                return drift::mcp::gadgetToVariant(key).toMap();
+                return drift::json::toVariant(key).toMap();
         }
         return QVariantMap{};
     };
@@ -7198,7 +7198,7 @@ void EditorStateTest::keyframePreviewMoveIsOneUndoStep()
     const auto keyAt = [](const QList<drift::KeyframePointView> &keys, double seconds) {
         for (const drift::KeyframePointView &key : keys) {
             if (qAbs(key.seconds - seconds) < 1e-3)
-                return drift::mcp::gadgetToVariant(key).toMap();
+                return drift::json::toVariant(key).toMap();
         }
         return QVariantMap{};
     };
@@ -7234,7 +7234,7 @@ void EditorStateTest::keyframePreviewStretchScalesOffsetAndTangent()
     const auto keyAt = [](const QList<drift::KeyframePointView> &keys, double seconds) {
         for (const drift::KeyframePointView &key : keys) {
             if (qAbs(key.seconds - seconds) < 1e-3)
-                return drift::mcp::gadgetToVariant(key).toMap();
+                return drift::json::toVariant(key).toMap();
         }
         return QVariantMap{};
     };
@@ -7538,7 +7538,7 @@ void EditorStateTest::keyframeCopyPasteRemapsEffectsAndSkipsOutOfRange()
     const auto keyAt = [](const QList<drift::KeyframePointView> &keys, double seconds) {
         for (const drift::KeyframePointView &key : keys) {
             if (qAbs(key.seconds - seconds) < 1e-3)
-                return drift::mcp::gadgetToVariant(key).toMap();
+                return drift::json::toVariant(key).toMap();
         }
         return QVariantMap{};
     };
@@ -10526,7 +10526,7 @@ void EditorStateTest::linkedScaleKeyframesUndoTogether()
 
     auto keyAt = [&](const QString &prop, double seconds) -> QVariantMap {
         for (const drift::KeyframePointView &v : state.clipKeyframes(track, clip, prop)) {
-            const QVariantMap key = drift::mcp::gadgetToVariant(v).toMap();
+            const QVariantMap key = drift::json::toVariant(v).toMap();
             if (qAbs(key.value(QStringLiteral("seconds")).toDouble() - seconds) < 0.001)
                 return key;
         }
@@ -16807,7 +16807,7 @@ void EditorStateTest::freeformPointsCrossToQmlAsNamedFields()
     state.setClipMask(0, 0, freeform);
 
     const QVariantList points =
-        drift::mcp::gadgetToVariant(state.clipAt(0, 0).mask).toMap()
+        drift::json::toVariant(state.clipAt(0, 0).mask).toMap()
             .value(QStringLiteral("points")).toList();
     QCOMPARE(points.size(), 4);
     const QVariantMap first = points.constFirst().toMap();
@@ -16828,7 +16828,7 @@ void EditorStateTest::freeformPointsCrossToQmlAsNamedFields()
     state.setClipMask(0, 0, edited);
 
     const QVariantList after =
-        drift::mcp::gadgetToVariant(state.clipAt(0, 0).mask).toMap()
+        drift::json::toVariant(state.clipAt(0, 0).mask).toMap()
             .value(QStringLiteral("points")).toList();
     QCOMPARE(after.size(), 3);
     QCOMPARE(after.at(2).toMap().value(QStringLiteral("y")).toDouble(), 0.9);

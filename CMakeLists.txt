@@ -1867,6 +1867,8 @@ target_sources(driftapp PRIVATE
     src/app/mcp/args/EffectsOps.cpp
     src/app/mcp/args/GeneratorsArgs.h
     src/app/mcp/args/GeneratorsOps.cpp
+    src/app/mcp/args/HomepageArgs.h
+    src/app/mcp/args/HomepageOps.cpp
     src/app/mcp/args/KeyframesArgs.h
     src/app/mcp/args/KeyframesOps.cpp
     src/app/mcp/args/MarketArgs.h
@@ -1906,8 +1908,7 @@ target_sources(driftapp PRIVATE
     src/app/mcp/args/VoiceArgs.h
     src/app/mcp/args/VoiceOps.cpp
     src/app/editor/MaskView.h
-    src/app/mcp/GadgetJson.h
-    src/app/mcp/GadgetJson.cpp
+    src/app/mcp/ViewJson.h
     src/app/qmldata/EasingViews.h
     src/app/qmldata/KeyframePropDef.h
     src/app/editor/CatalogViews.h
@@ -1936,8 +1937,6 @@ target_sources(driftapp PRIVATE
     src/app/procedural/ProceduralEditorController.cpp
     src/app/procedural/ProceduralHighlighter.h
     src/app/procedural/ProceduralHighlighter.cpp
-    src/app/mcp/protocol/McpValidate.h
-    src/app/mcp/protocol/McpValidate.cpp
     src/app/mcp/tools/McpMarket.cpp
 )
 
@@ -1968,6 +1967,7 @@ if(NOT ANDROID AND NOT EMSCRIPTEN)
     # Render queue and farm: one task runner behind the CLI, the in-process queue, the local
     # worker process and the LAN workers.
     target_sources(driftapp PRIVATE
+        src/app/farm/FarmProtocol.h
         src/app/farm/RenderTask.h
         src/app/farm/RenderTask.cpp
         src/app/farm/FarmCli.h
@@ -2007,6 +2007,7 @@ if(NOT ANDROID AND NOT EMSCRIPTEN)
     target_sources(driftapp PRIVATE
         src/app/mcp/transport/McpStdio.h
         src/app/mcp/transport/McpStdio.cpp
+        src/app/mcp/args/BridgeOps.cpp
         src/app/mcp/transport/McpBridge.h
         src/app/mcp/transport/McpBridge.cpp
         src/app/mcp/transport/McpStdioServer.h

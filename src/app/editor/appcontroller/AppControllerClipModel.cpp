@@ -8,7 +8,7 @@
 #include "engine/packages/transitions/TransitionCatalog.h"
 #include "app/jobs/vision/StabilizeController.h"
 #include "app/editor/ProjectFileController.h"
-#include "app/mcp/GadgetJson.h"
+#include "app/mcp/ViewJson.h"
 #include "app/mcp/McpController.h"
 #include "ui/preview/PreviewController.h"
 #include "core/animation/Easing.h"
@@ -252,7 +252,7 @@ namespace drift::appdetail {
 
 QVariantMap shapeStyleViewToVariant(const ShapeStyleView &view)
 {
-    QVariantMap m = drift::mcp::gadgetToVariant(view).toMap();
+    QVariantMap m = drift::json::toVariant(view).toMap();
     QVariantList layers;
     layers.reserve(view.layers.size());
     for (const ShadingLayerView &layer : view.layers)
@@ -267,7 +267,7 @@ QVariantMap shapeStyleViewToVariant(const ShapeStyleView &view)
 
 QVariantMap vectorSourceViewToVariant(const VectorSourceView &view)
 {
-    QVariantMap m = drift::mcp::gadgetToVariant(view).toMap();
+    QVariantMap m = drift::json::toVariant(view).toMap();
     m.insert(QStringLiteral("inline"), m.take(QStringLiteral("isInline")));
     m.remove(QStringLiteral("slotValues"));
     m.insert(QStringLiteral("slots"), appcontroller_detail::entriesToMap(view.slotValues));
@@ -278,7 +278,7 @@ QVariantMap vectorSourceViewToVariant(const VectorSourceView &view)
 
 QVariantMap vectorSlotViewToVariant(const VectorSlotView &view)
 {
-    QVariantMap m = drift::mcp::gadgetToVariant(view).toMap();
+    QVariantMap m = drift::json::toVariant(view).toMap();
     if (!view.value.isValid())
         m.remove(QStringLiteral("value"));
     return m;
@@ -292,7 +292,7 @@ QVariantMap vectorInspectViewToVariant(const VectorInspectView &view)
                 {QStringLiteral("error"), view.error},
                 {QStringLiteral("unsupported"), view.unsupported}};
     }
-    QVariantMap m = drift::mcp::gadgetToVariant(view).toMap();
+    QVariantMap m = drift::json::toVariant(view).toMap();
     m.remove(QStringLiteral("error"));
     m.remove(QStringLiteral("slotInfos"));
     QVariantList slotRows;
@@ -320,11 +320,11 @@ QVariantMap vectorClipResultToVariant(const VectorClipResult &result)
 
 QVariantMap model3dSourceViewToVariant(const Model3dSourceView &view)
 {
-    QVariantMap m = drift::mcp::gadgetToVariant(view).toMap();
+    QVariantMap m = drift::json::toVariant(view).toMap();
     m.remove(QStringLiteral("lights"));
     for (int n = 0; n < view.lights.size(); ++n) {
         const QString prefix = QStringLiteral("light%1_").arg(n + 1);
-        const QVariantMap light = drift::mcp::gadgetToVariant(view.lights.at(n)).toMap();
+        const QVariantMap light = drift::json::toVariant(view.lights.at(n)).toMap();
         for (auto it = light.cbegin(); it != light.cend(); ++it)
             m.insert(prefix + it.key(), it.value());
     }
@@ -339,7 +339,7 @@ QVariantMap model3dInspectViewToVariant(const Model3dInspectView &view)
 {
     if (!view.ok)
         return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), view.error}};
-    QVariantMap m = drift::mcp::gadgetToVariant(view).toMap();
+    QVariantMap m = drift::json::toVariant(view).toMap();
     m.remove(QStringLiteral("error"));
     const QStringList meshKeys{QStringLiteral("vertexCount"), QStringLiteral("primitiveCount"),
                                QStringLiteral("materialCount"), QStringLiteral("textureCount"),
@@ -374,7 +374,7 @@ QVariantMap model3dClipResultToVariant(const Model3dClipResult &result)
 
 QVariantMap pdfSourceViewToVariant(const PdfSourceView &view)
 {
-    QVariantMap m = drift::mcp::gadgetToVariant(view).toMap();
+    QVariantMap m = drift::json::toVariant(view).toMap();
     if (view.keyframes.isEmpty())
         m.remove(QStringLiteral("keyframes"));
     return m;
@@ -729,7 +729,7 @@ EffectParamRow paramSpecToRow(const drift::EffectParamSpec &paramDef, const QMap
 QVariant effectParamRowToVariant(const EffectParamRow &row)
 {
     using Type = drift::EffectParamType;
-    QVariantMap map = drift::mcp::gadgetToVariant(row).toMap();
+    QVariantMap map = drift::json::toVariant(row).toMap();
     const Type type = row.paramType;
     if (type != Type::Vec2 && type != Type::Region)
         map.remove(QStringLiteral("valueY"));
@@ -797,7 +797,7 @@ EffectView effectToView(const drift::Effect &effect, int effectIndex, drift::Tim
 
 QVariant effectViewToVariant(const EffectView &view)
 {
-    QVariantMap map = drift::mcp::gadgetToVariant(view).toMap();
+    QVariantMap map = drift::json::toVariant(view).toMap();
     map.remove(QStringLiteral("icon"));
     map.remove(QStringLiteral("thumbnailPath"));
     QVariantList params;
@@ -844,7 +844,7 @@ EffectView audioEffectToView(const drift::Effect &effect, int effectIndex, drift
 
 QVariant audioEffectViewToVariant(const EffectView &view)
 {
-    QVariantMap map = drift::mcp::gadgetToVariant(view).toMap();
+    QVariantMap map = drift::json::toVariant(view).toMap();
     map.remove(QStringLiteral("compositorOnly"));
     map.remove(QStringLiteral("needsDepth"));
     map.remove(QStringLiteral("needsMask"));
@@ -854,7 +854,7 @@ QVariant audioEffectViewToVariant(const EffectView &view)
         QStringLiteral("value"), QStringLiteral("prop"), QStringLiteral("keyframes")};
     QVariantList params;
     for (const EffectParamRow &row : view.params) {
-        const QVariantMap full = drift::mcp::gadgetToVariant(row).toMap();
+        const QVariantMap full = drift::json::toVariant(row).toMap();
         QVariantMap param;
         for (const QString &key : kAudioParamKeys)
             param.insert(key, full.value(key));
@@ -1310,7 +1310,7 @@ namespace {
 // A word as the old map wrote it: role, emoji, hidden, locked, confidence and style only when set.
 QVariantMap cueWordViewToVariant(const CueWordView &word)
 {
-    QVariantMap m = drift::mcp::gadgetToVariant(word).toMap();
+    QVariantMap m = drift::json::toVariant(word).toMap();
     m.remove(QStringLiteral("hasStyle"));
     if (word.role < 0)
         m.remove(QStringLiteral("role"));
@@ -1339,11 +1339,12 @@ QVariantMap cueWordViewToVariant(const CueWordView &word)
 
 QVariantMap clipViewToVariant(const ClipView &view)
 {
-    QVariantMap m = drift::mcp::gadgetToVariant(view).toMap();
+    QVariantMap m = drift::json::toVariant(view).toMap();
+    m.insert(QStringLiteral("sourceFrame"), view.sourceFrame);
     QVariantList cues;
     cues.reserve(view.subtitleCues.size());
     for (const SubtitleCueView &cue : view.subtitleCues) {
-        QVariantMap cueMap = drift::mcp::gadgetToVariant(cue).toMap();
+        QVariantMap cueMap = drift::json::toVariant(cue).toMap();
         QVariantList words;
         words.reserve(cue.words.size());
         for (const CueWordView &word : cue.words)
@@ -1356,7 +1357,7 @@ QVariantMap clipViewToVariant(const ClipView &view)
     m.insert(QStringLiteral("textStyle"), textStyleViewToVariant(view.textStyle));
     m.insert(QStringLiteral("shapeStyle"), shapeStyleViewToVariant(view.shapeStyle));
     const auto anim = [](const ClipAnimView &a) {
-        QVariantMap out = drift::mcp::gadgetToVariant(a).toMap();
+        QVariantMap out = drift::json::toVariant(a).toMap();
         out.insert(QStringLiteral("parameters"), entriesToMap(a.parameters));
         return out;
     };
@@ -1386,13 +1387,13 @@ QVariantMap clipViewToVariant(const ClipView &view)
         return out;
     };
     if (view.kind == QLatin1String("procedural")) {
-        QVariantMap procedural = drift::mcp::gadgetToVariant(view.procedural).toMap();
+        QVariantMap procedural = drift::json::toVariant(view.procedural).toMap();
         procedural.insert(QStringLiteral("parameters"), entriesToMap(view.procedural.parameters));
         procedural.insert(QStringLiteral("params"), paramRows(view.procedural.params));
         m.insert(QStringLiteral("procedural"), procedural);
     }
     if (view.kind == QLatin1String("generator")) {
-        QVariantMap generator = drift::mcp::gadgetToVariant(view.generator).toMap();
+        QVariantMap generator = drift::json::toVariant(view.generator).toMap();
         generator.insert(QStringLiteral("params"), paramRows(view.generator.params));
         m.insert(QStringLiteral("generator"), generator);
     }

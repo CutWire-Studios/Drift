@@ -32,18 +32,26 @@ template <class C, class A>
 struct HandlerArgs<QJsonObject (C::*)(const A &)>
 {
     using type = A;
+    using self = C;
 };
 template <class C, class A>
 struct HandlerArgs<QJsonObject (C::*)(const A &) const>
 {
     using type = A;
+    using self = C;
+};
+template <class A>
+struct HandlerArgs<QJsonObject (*)(const A &)>
+{
+    using type = A;
+    using self = void;
 };
 
 // Defined in McpOpRegistry.cpp, so QJsonDocument parsing isn't instantiated per op.
 QJsonObject schemaObject(const std::string &json);
 
 template <class Args, auto Handler>
-QJsonObject runOp(McpDispatcher *dispatcher, QByteArrayView json, ArgsParseError *error)
+QJsonObject runOp(void *self, QByteArrayView json, ArgsParseError *error)
 {
     Args args{};
     const std::string_view text(json.data(), size_t(json.size()));
@@ -51,9 +59,12 @@ QJsonObject runOp(McpDispatcher *dispatcher, QByteArrayView json, ArgsParseError
         *error = {glz::meta<glz::error_code>::keys[uint32_t(ec.ec)], ec.custom_error_message, qsizetype(ec.count)};
         return {};
     }
-    if (!dispatcher)
+    if (!self)
         return ok();
-    return (dispatcher->*Handler)(args);
+    if constexpr (std::is_member_function_pointer_v<decltype(Handler)>)
+        return (static_cast<typename HandlerArgs<decltype(Handler)>::self *>(self)->*Handler)(args);
+    else
+        return Handler(args);
 }
 
 template <class T>
@@ -61,8 +72,9 @@ concept ArgsEnum = glz::glaze_enum_t<T> && std::is_enum_v<T>;
 
 } // namespace detail
 
-// An op whose handler is a McpDispatcher member taking `const XxxArgs &`:
+// An op whose handler is a McpDispatcher (or StdioBridge) member taking `const XxxArgs &`:
 //   ops.append(makeOp<&McpDispatcher::opSetDuration>({.name = "set_duration", ...}));
+// A homepage tool that needs no dispatcher state may use a free function of the same shape.
 template <auto Handler>
 RegisteredOp makeOp(const OpSpec &spec)
 {

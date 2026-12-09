@@ -2,7 +2,8 @@
 #include "app/editor/EffectCatalogViews.h"
 
 #include "app/editor/CatalogViews.h"
-#include "app/mcp/GadgetJson.h"
+#include "app/editor/MaskView.h"
+#include "app/editor/TimelineViews.h"
 
 #include <QCoreApplication>
 #include <QFile>
@@ -592,49 +593,31 @@ void SearchIndex::addEditorCatalogs()
         QMetaObject::invokeMethod(m_editor, "hasTransitionPartner", Q_RETURN_ARG(bool, canTransition),
                                   Q_ARG(int, track), Q_ARG(int, clip));
     }
-    // Read without naming the gadget type, like the mask catalog below.
-    const auto kindRows = [](const QVariant &list) {
-        QVariantList rows;
-        for (const QVariant &v : list.toList())
-            rows.append(drift::mcp::gadgetToVariant(v.metaType().metaObject(), v.constData()));
-        return rows;
-    };
     if (canTransition) {
-        QVariant kinds;
-        QMetaObject::invokeMethod(m_editor, "transitionKindsForTrack", Q_RETURN_ARG(QVariant, kinds),
+        QList<TransitionKindView> kinds;
+        QMetaObject::invokeMethod(m_editor, "transitionKindsForTrack", Q_RETURN_ARG(QList<TransitionKindView>, kinds),
                                   Q_ARG(int, track));
-        for (const QVariant &k : kindRows(kinds))
-            fitting.insert(k.toMap().value(QLatin1String("kind")).toString());
+        for (const TransitionKindView &k : kinds)
+            fitting.insert(k.kind);
     }
-    QVariant allKinds;
-    if (m_editor)
-        QMetaObject::invokeMethod(m_editor, "transitionKinds", Q_RETURN_ARG(QVariant, allKinds));
-    for (const QVariant &v : kindRows(allKinds)) {
-        const QVariantMap e = v.toMap();
-        const QString kind = e.value(QLatin1String("kind")).toString();
-        const bool enabled = canTransition && fitting.contains(kind);
+    for (const TransitionKindView &e : typedListCall<TransitionKindView>(m_editor, "transitionKinds")) {
+        const bool enabled = canTransition && fitting.contains(e.kind);
         const QString hint = enabled ? tr("Add after selected clip")
                                      : (canTransition ? tr("Not available on this track")
                                                       : tr("Select the clip before a cut"));
-        addRow({QStringLiteral("transition"), e.value(QLatin1String("label")).toString(), {}, hint, {},
-                QStringLiteral("apply:transition:") + kind, enabled},
-               kind);
+        addRow({QStringLiteral("transition"), e.label, {}, hint, {},
+                QStringLiteral("apply:transition:") + e.kind, enabled},
+               e.kind);
     }
 
     // Same rule as MasksTab: audio has no picture, text and subtitles are styled, not masked.
     const bool maskable = hasClip && clipKind != QLatin1String("audio") && clipKind != QLatin1String("text")
                           && clipKind != QLatin1String("subtitle");
-    // Read without naming the gadget type: this file is built without the app's MaskView.
-    QVariant catalog;
-    if (m_editor)
-        QMetaObject::invokeMethod(m_editor, "maskCatalog", Q_RETURN_ARG(QVariant, catalog));
-    for (const QVariant &v : catalog.toList()) {
-        const QVariantMap e = drift::mcp::gadgetToVariant(v.metaType().metaObject(), v.constData()).toMap();
-        const QString id = e.value(QLatin1String("id")).toString();
-        addRow({QStringLiteral("mask"), e.value(QLatin1String("label")).toString(), {},
+    for (const drift::MaskCatalogEntry &e : typedListCall<drift::MaskCatalogEntry>(m_editor, "maskCatalog")) {
+        addRow({QStringLiteral("mask"), e.label, {},
                 maskable ? applyHint : tr("Select a video, image, text or shape clip"), {},
-                QStringLiteral("apply:mask:") + id, maskable},
-               id);
+                QStringLiteral("apply:mask:") + e.id, maskable},
+               e.id);
     }
 
     QList<drift::ShapeView> shapes;

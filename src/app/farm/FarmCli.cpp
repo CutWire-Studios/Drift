@@ -1,12 +1,14 @@
 #include "app/farm/FarmCli.h"
 
 #include "app/farm/FarmCoordinator.h"
+#include "app/farm/FarmProtocol.h"
 #include "app/farm/FarmWorker.h"
 #include "app/farm/RenderQueue.h"
 #include "app/farm/RenderTask.h"
 #include "app/farm/TemplateBatch.h"
 #include "engine/encode/export/Exporter.h"
 #include "core/base/CacheRoot.h"
+#include "core/base/Json.h"
 #include "engine/projdir/ProjectTemplate.h"
 
 #include <QDir>
@@ -160,40 +162,40 @@ int runWorkerMode(QCoreApplication &app)
     static std::mutex outputMutex;
     static std::atomic<bool> cancelRequested{false};
     static std::atomic<bool> busy{false};
-    const auto emitLine = [](const QJsonObject &message) {
-        const QByteArray line = QJsonDocument(message).toJson(QJsonDocument::Compact) + '\n';
+    const auto emitLine = [](const wire::WorkerEvent &message) {
+        const QByteArray line = drift::json::write(message) + '\n';
         std::lock_guard<std::mutex> lock(outputMutex);
         std::fwrite(line.constData(), 1, static_cast<size_t>(line.size()), stdout);
         std::fflush(stdout);
     };
 
     const auto handle = [&app, emitLine](const QByteArray &line) {
-        const QJsonObject message = QJsonDocument::fromJson(line).object();
-        const QString cmd = message.value(QStringLiteral("cmd")).toString();
+        const auto message = drift::json::read<wire::WorkerCommand>(line);
+        if (!message) {
+            qWarning() << "worker: unreadable command:" << message.error();
+            return;
+        }
+        const QString &cmd = message->cmd;
         if (cmd == QLatin1String("quit")) {
             app.quit();
         } else if (cmd == QLatin1String("cancel")) {
             cancelRequested = true;
-        } else if (cmd == QLatin1String("run") && !busy.exchange(true)) {
+        } else if (cmd == QLatin1String("run") && message->task && !busy.exchange(true)) {
             cancelRequested = false;
-            const RenderTask task = RenderTask::fromJson(message.value(QStringLiteral("task")).toObject());
+            const RenderTask task = *message->task;
             QThread *thread = QThread::create([task, emitLine] {
                 int lastPercent = -1;
                 const TaskResult result = runTask(task, [&](double fraction) {
                     const int percent = static_cast<int>(fraction * 100.0);
                     if (percent != lastPercent) {
                         lastPercent = percent;
-                        emitLine(QJsonObject{{QStringLiteral("event"), QStringLiteral("progress")},
-                                             {QStringLiteral("fraction"), fraction}});
+                        emitLine({.event = QStringLiteral("progress"), .fraction = fraction});
                     }
                     return !cancelRequested.load();
                 });
                 busy = false;
-                emitLine(QJsonObject{{QStringLiteral("event"), QStringLiteral("done")},
-                                     {QStringLiteral("ok"), result.ok},
-                                     {QStringLiteral("error"), result.error},
-                                     {QStringLiteral("frames"), static_cast<double>(result.frames)},
-                                     {QStringLiteral("outputPath"), result.outputPath}});
+                emitLine({QStringLiteral("done"), std::nullopt, result.ok, result.error,
+                          static_cast<double>(result.frames), result.outputPath});
             });
             QObject::connect(thread, &QThread::finished, thread, &QObject::deleteLater);
             thread->start();
@@ -210,7 +212,7 @@ int runWorkerMode(QCoreApplication &app)
     });
     reader.detach();
 
-    emitLine(QJsonObject{{QStringLiteral("event"), QStringLiteral("ready")}});
+    emitLine({.event = QStringLiteral("ready")});
     app.exec();
     // The reader is parked in a blocking read nothing can wake; leave without unwinding into it.
     std::fflush(stdout);

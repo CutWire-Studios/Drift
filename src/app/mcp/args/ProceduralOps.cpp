@@ -2,10 +2,172 @@
 #include "app/mcp/args/ProceduralArgs.h"
 #include "app/mcp/tools/McpDispatcher.h"
 
+template <>
+struct glz::meta<drift::mcp::ProceduralEditArgs>
+{
+    using T = drift::mcp::ProceduralEditArgs;
+    static constexpr auto modify = glz::object("new", &T::new_);
+};
+
+template <>
+struct glz::json_schema<drift::mcp::ProceduralEditArgs>
+{
+    schema file{.description = "File name, e.g. main.lua"};
+    schema old{.description = "Exact text to replace; must occur exactly once in the file"};
+    schema new_{.description = "Replacement text (may be empty)"};
+};
+
+template <>
+struct glz::json_schema<drift::mcp::CreateProceduralArgs>
+{
+    schema slug{.description = "a-z, 0-9, _ (max 48); the id becomes user.<slug>"};
+    schema manifest{.description = "procedural.json body (displayName, description, category, parameters, maxVertices, maxInstances); id is set for you"};
+    schema files{.description = "{\"main.lua\": \"<Lua>\", \"lit.vert\": \"<GLSL>\", \"lit.frag\": \"<GLSL>\"} - every shader needs both halves"};
+};
+
+template <>
+struct glz::json_schema<drift::mcp::UpdateProceduralArgs>
+{
+    schema id{.description = "Existing user procedural id"};
+    schema manifest{.description = "Full replacement manifest (optional)"};
+    schema files{.description = "Only the files to overwrite or add, e.g. {\"main.lua\": \"...\"}"};
+    schema edits{.description = "Exact-string replacements applied to the package's files, in order, after `files`"};
+    schema remove_files{.description = "Shader files to delete, e.g. [\"old.vert\", \"old.frag\"]"};
+};
+
+template <>
+struct glz::json_schema<drift::mcp::GetProceduralSourceArgs>
+{
+    schema id{.description = "Id from list_procedurals"};
+};
+
+template <>
+struct glz::json_schema<drift::mcp::DeleteProceduralArgs>
+{
+    schema id{.description = "User procedural id"};
+    schema force{.description = "Delete even if the project uses it"};
+};
+
+template <>
+struct glz::json_schema<drift::mcp::AddProceduralArgs>
+{
+    schema id{.description = "Package id from list_procedurals"};
+    schema at{.description = "Start seconds (default: playhead)"};
+    schema track{.description = "Optional destination graphic track; omitted picks or creates one"};
+    schema duration{.description = "Clip length in seconds (default 5)"};
+    schema seed{.description = "The script's `seed` global (default 0)"};
+    schema params{.description = "Starting values by param key; unknown keys fail bad_args"};
+    schema name{.description = "Clip name (default: the package's name)"};
+};
+
+template <>
+struct glz::json_schema<drift::mcp::EvaluateProceduralArgs>
+{
+    schema clip = drift::mcp::kClipRefClip;
+    schema track = drift::mcp::kClipRefTrack;
+    schema index = drift::mcp::kClipRefIndex;
+    schema id{.description = "Package id (when not evaluating a clip)"};
+    schema t{.description = "Seconds: script time for id; timeline time for clip (default 0, or the clip start)"};
+    schema params{.description = "Param overrides by key, e.g. {\"count\": 12, \"tint\": \"#ff8800\"}"};
+    schema seed{.description = "Seed for id mode (default 0)"};
+    schema width{.description = "Canvas width for id mode (default: project)"};
+    schema height{.description = "Canvas height for id mode (default: project)"};
+};
+
 namespace drift::mcp {
 
-void addProceduralOps([[maybe_unused]] QList<RegisteredOp> &ops)
+void addProceduralOps(QList<RegisteredOp> &ops)
 {
+    ops.append(makeOp<&McpDispatcher::opProceduralAuthoringGuide>({
+        .name = "procedural_authoring_guide",
+        .toolbox = "procedural",
+        .when = "How to write a procedural 3D package",
+        .description = "Read before create_procedural. Returns {guide} - the full authoring guide (docs/procedural.md): "
+                       "package layout and manifest, the Lua API, budgets, the shader contract with both camera modes "
+                       "(world mode + a keyframed Camera clip is the recommended way to animate the view; scene:camera "
+                       "is for special cases), the unit-space toWorld/toBlock pattern, and a complete worked example.",
+        .readOnly = true,
+        .idempotent = true,
+    }));
+    ops.append(makeOp<&McpDispatcher::opListProcedurals>({
+        .name = "list_procedurals",
+        .toolbox = "procedural",
+        .when = "See installed procedural packages",
+        .description = "Returns {procedurals:[{id, name, description, category, user, shaders:[names], params:[{key, "
+                       "label, type, min, max, default}]}]}. user:true marks packages made with create_procedural.",
+        .readOnly = true,
+        .idempotent = true,
+    }));
+    ops.append(makeOp<&McpDispatcher::opCreateProcedural>({
+        .name = "create_procedural",
+        .toolbox = "procedural",
+        .when = "Write a new procedural 3D package",
+        .description = "Create a package from a manifest, main.lua and shader pairs. Before anything is installed it is "
+                       "parsed, main.lua is run at t=0 with default params and camera, and every shader pair is compiled on "
+                       "the GL thread; failures return bad_manifest, lua_error or shader_compile_failed with errors[], the "
+                       "Lua log and the driver log per shader, and leave nothing on disk. Returns {id, stats:{meshCount, "
+                       "vertexCount, instanceCount, triangleCount, elapsedMs}, log, shaders:{name:{ok, log}}, "
+                       "shaderCheck: ok|skipped, warnings?}. id is user.<slug> and works with add_procedural at once. "
+                       "Not undoable. Do not call scene:camera in main.lua unless the shot must be self-contained: "
+                       "leave the script in world mode and frame it with add_camera + set_keyframes (see the guide).",
+    }));
+    ops.append(makeOp<&McpDispatcher::opUpdateProcedural>({
+        .name = "update_procedural",
+        .toolbox = "procedural",
+        .when = "Change a My Procedurals package",
+        .description = "Replaces parts of an existing user package by id, keeping the id so clips already using it pick the "
+                       "change up. Omitted manifest and files stay as they are; files overwrites or adds, remove_files drops "
+                       "shader files. edits patches files in place with exact-string replacements, applied in order "
+                       "after files (so a small fix does not need the whole script resent): each old must match its "
+                       "file exactly once, else the call fails bad_args naming the file and edit index and nothing is "
+                       "written. Validated like create_procedural. Bundled and add-on packages are refused "
+                       "(not_user_procedural) - fork those with create_procedural. Not undoable.",
+        .idempotent = true,
+    }));
+    ops.append(makeOp<&McpDispatcher::opGetProceduralSource>({
+        .name = "get_procedural_source",
+        .toolbox = "procedural",
+        .when = "Read a procedural package's code",
+        .description = "Returns {id, user, uses, manifest, files:{name: text}} for any package, bundled ones too, to learn "
+                       "from or fork. uses (user packages only) is how many clips in the project use it.",
+        .readOnly = true,
+        .idempotent = true,
+    }));
+    ops.append(makeOp<&McpDispatcher::opDeleteProcedural>({
+        .name = "delete_procedural",
+        .toolbox = "procedural",
+        .when = "Remove a My Procedurals package",
+        .description = "Delete a user package. Refuses with in_use when the project has clips of it unless force:true "
+                       "(those clips keep their data and render nothing). Not undoable.",
+        .destructive = true,
+    }));
+    ops.append(makeOp<&McpDispatcher::opAddProcedural>({
+        .name = "add_procedural",
+        .toolbox = "procedural",
+        .when = "Place a procedural 3D clip",
+        .description = "Add a clip of an installed package on a graphic track, creating one when needed. It is a 3D layer "
+                       "the size of the canvas; the whole scene is built by main.lua each frame, in project pixels (origin "
+                       "top-left, y down, +z away); frame it with a Camera clip (add_camera, set_keyframes with "
+                       "interpolation \"smooth\" on positionX/positionY/z and anchorX/Y/Z, camera_look_at aimAtTarget) rather than "
+                       "scene:camera in the script. Params start at the manifest defaults; params sets "
+                       "starting values, and set_keyframe on proc.<key> animates them later (one key holds a constant). "
+                       "Returns {id, track, index}.",
+    }));
+    ops.append(makeOp<&McpDispatcher::opEvaluateProcedural>({
+        .name = "evaluate_procedural",
+        .toolbox = "procedural",
+        .when = "Run a package's Lua and report the scene",
+        .description = "Runs main.lua on the spot (no rendering) and returns {cameraMode: world|own, cameraRead, stats:{"
+                       "meshCount, vertexCount, instanceCount, triangleCount, luaBytesPeak, elapsedMs}, bounds:{min, max}, "
+                       "meshes:[{shader, vertices, instances, uniforms}], lights, camera? (own mode), log (print output), "
+                       "errors}. Give id to try a package with default params plus params overrides, or clip to evaluate a "
+                       "placed clip as it renders at timeline second t (keyframes, seed and the covering Camera clip "
+                       "included; params overrides still apply). cameraMode is world when the Camera clip frames the scene "
+                       "(recommended) and own when the script called scene:camera. Without clip, t is the script's `time`. A script error "
+                       "returns ok:false lua_error with errors[]. Use it to check bounds and counts without exporting.",
+        .readOnly = true,
+        .idempotent = true,
+    }));
 }
 
 } // namespace drift::mcp

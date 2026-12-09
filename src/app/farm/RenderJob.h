@@ -1,5 +1,8 @@
 #pragma once
 
+#include "core/base/Expected.h"
+
+#include <QByteArrayView>
 #include <QDateTime>
 #include <QJsonObject>
 #include <QList>
@@ -13,7 +16,6 @@ enum class JobState { Held, Queued, Running, Done, Failed, Cancelled };
 enum class JobTarget { Local, Farm };
 
 QString jobStateName(JobState state);
-JobState jobStateFromName(const QString &name);
 
 // One slice of a farm job: a frame range rendered by one worker, joined with the others after.
 struct JobChunk
@@ -59,9 +61,11 @@ struct RenderJob
     bool chunked = false;
     bool cancelRequested = false;
 
-    QJsonObject toJson() const;
-    static RenderJob fromJson(const QJsonObject &object);
     void appendLog(const QString &line);
 };
+
+// The queue file: a JSON array of the jobs' persisted fields, the farm runtime state left out.
+QByteArray writeJobs(const QList<RenderJob> &jobs);
+[[nodiscard]] Expected<QList<RenderJob>> readJobs(QByteArrayView json);
 
 } // namespace drift::farm

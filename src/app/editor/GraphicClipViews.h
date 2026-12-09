@@ -16,7 +16,7 @@
 namespace drift {
 
 // Results and options of the shape, vector, 3D model, PDF, procedural and generator clip producers
-// in AppController. QML reads the fields, MCP serializes the results through GadgetJson. Field names
+// in AppController. QML reads the fields, MCP serializes the results through drift::json (app/mcp/ViewJson.h). Field names
 // and C++ types are the keys and value types the old map builders wrote; keys those maps left out
 // in some cases are dropped when the view is serialized (the appdetail *ViewToVariant helpers),
 // not here. Keyframe times are timeline seconds.

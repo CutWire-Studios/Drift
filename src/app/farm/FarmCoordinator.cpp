@@ -3,7 +3,7 @@
 #include "app/farm/ChunkJoin.h"
 #include "app/farm/RenderQueue.h"
 #include "app/farm/RenderTask.h"
-#include "app/mcp/GadgetJson.h"
+#include "core/base/Json.h"
 #include "core/project/Project.h"
 #include "engine/encode/export/Exporter.h"
 #include "engine/project/ProjectDependencies.h"
@@ -30,6 +30,41 @@ extern "C" {
 #include <cmath>
 
 namespace drift::farm {
+
+namespace wire {
+
+struct StatusJob
+{
+    QString id;
+    QString name;
+    QString state;
+    double progress = 0;
+};
+
+struct StatusReply
+{
+    QList<StatusJob> jobs;
+    QList<FarmWorkerView> workers;
+};
+
+} // namespace wire
+
+namespace {
+
+// A body that does not read is answered here, so the caller only sees a parsed one.
+template <class T>
+std::optional<T> readBody(const FarmHttpServer::Request &request, const FarmHttpServer::Reply &reply)
+{
+    auto parsed = drift::json::read<T>(request.body);
+    if (!parsed) {
+        reply.error(400, parsed.error());
+        return std::nullopt;
+    }
+    return std::move(*parsed);
+}
+
+} // namespace
+
 
 namespace {
 
@@ -105,16 +140,11 @@ FarmCoordinator::JobPlan prepareJobPlan(const RenderJob &job, const QString &wor
         const QString hash = fileHash(entry.originalPath);
         if (hash.isEmpty())
             continue;
-        plan.media.append(QJsonObject{{QStringLiteral("path"), entry.originalPath},
-                                      {QStringLiteral("hash"), hash},
-                                      {QStringLiteral("size"), static_cast<double>(info.size())},
-                                      {QStringLiteral("name"), info.fileName()}});
+        plan.media.append({entry.originalPath, hash, static_cast<double>(info.size()), info.fileName()});
         plan.mediaPaths.insert(hash, entry.originalPath);
     }
     for (const drift::bundle::AddonRef &addon : drift::bundle::collectAddons(project)) {
-        plan.addons.append(QJsonObject{{QStringLiteral("id"), addon.id},
-                                       {QStringLiteral("version"), addon.version},
-                                       {QStringLiteral("name"), addon.name}});
+        plan.addons.append({addon.id, addon.version, addon.name});
     }
 
     plan.projectFile = QDir(plan.workDir).filePath(QStringLiteral("project.json"));
@@ -572,8 +602,8 @@ void FarmCoordinator::finishJob(JobPlan &plan, bool ok, const QString &error)
     const QString jobId = plan.jobId;
     const QString workDir = plan.workDir;
     const bool cancelled = m_queue->find(jobId) && m_queue->find(jobId)->cancelRequested;
-    for (const QJsonValue &media : plan.media)
-        m_media.remove(media.toObject().value(QStringLiteral("hash")).toString());
+    for (const wire::MediaOffer &media : plan.media)
+        m_media.remove(media.hash);
     m_plans.remove(jobId);
     m_queue->update(jobId, [&](RenderJob &job) {
         job.finished = QDateTime::currentDateTime();
@@ -671,7 +701,7 @@ void FarmCoordinator::maybeFinish(JobPlan &plan)
     }));
 }
 
-QJsonObject FarmCoordinator::nextTaskFor(WorkerInfo &worker)
+std::optional<wire::TaskOffer> FarmCoordinator::nextTaskFor(WorkerInfo &worker)
 {
     for (const RenderJob *job : m_queue->jobs()) {
         const auto it = m_plans.find(job->id);
@@ -695,16 +725,13 @@ QJsonObject FarmCoordinator::nextTaskFor(WorkerInfo &worker)
             worker.fps = 0;
             worker.lastBeat.restart();
             m_workersDirty = true;
-            return QJsonObject{{QStringLiteral("id"), task.id},
-                               {QStringLiteral("settings"), QJsonObject::fromVariantMap(task.settings)},
-                               {QStringLiteral("ext"), plan.ext},
-                               {QStringLiteral("media"), plan.media},
-                               {QStringLiteral("addons"), plan.addons},
-                               {QStringLiteral("muteAudio"), plan.chunked},
-                               {QStringLiteral("expectedFrames"), static_cast<double>(task.expectedFrames)}};
+            return wire::TaskOffer{task.id,         task.settings,
+                                   plan.ext,        plan.media,
+                                   plan.addons,     plan.chunked,
+                                   static_cast<double>(task.expectedFrames)};
         }
     }
-    return {};
+    return std::nullopt;
 }
 
 void FarmCoordinator::taskDone(WorkerInfo &worker, FarmTask &task, JobPlan &plan, bool ok, const QString &error,
@@ -842,23 +869,24 @@ void FarmCoordinator::tickOnce()
 void FarmCoordinator::route(const FarmHttpServer::Request &request, FarmHttpServer::Reply reply)
 {
     const QStringList parts = request.path.split(QLatin1Char('/'), Qt::SkipEmptyParts);
-    const QJsonObject body = QJsonDocument::fromJson(request.body).object();
     if (parts.size() < 2 || parts.at(0) != QLatin1String("v1"))
         return reply.error(404, QStringLiteral("Unknown endpoint"));
     const QString &area = parts.at(1);
 
     if (area == QLatin1String("workers") && parts.size() == 3 && parts.at(2) == QLatin1String("register")) {
+        const auto body = readBody<wire::RegisterRequest>(request, reply);
+        if (!body)
+            return;
         WorkerInfo worker;
         worker.id = QStringLiteral("w%1").arg(++m_workerCounter);
-        worker.name = body.value(QStringLiteral("name")).toString(worker.id);
-        worker.gpu = body.value(QStringLiteral("gpu")).toString();
-        for (const QJsonValue &codec : body.value(QStringLiteral("encoders")).toArray())
-            worker.encoders.append(codec.toString());
+        worker.name = body->name.isEmpty() ? worker.id : body->name;
+        worker.gpu = body->gpu;
+        worker.encoders = body->encoders;
         worker.seen.start();
         worker.lastBeat.start();
         m_workers.insert(worker.id, worker);
         m_workersDirty = true;
-        return reply.json(200, QJsonObject{{QStringLiteral("workerId"), worker.id}});
+        return reply.jsonText(200, drift::json::write(wire::RegisterReply{worker.id}));
     }
 
     if (area == QLatin1String("workers") && parts.size() == 4) {
@@ -866,27 +894,26 @@ void FarmCoordinator::route(const FarmHttpServer::Request &request, FarmHttpServ
         if (it == m_workers.end())
             return reply.error(404, QStringLiteral("Unknown worker; register again"));
         it->seen.restart();
-        if (parts.at(3) == QLatin1String("poll")) {
-            const QJsonObject task = nextTaskFor(*it);
-            return reply.json(200, QJsonObject{{QStringLiteral("task"), task.isEmpty() ? QJsonValue() : QJsonValue(task)}});
-        }
+        if (parts.at(3) == QLatin1String("poll"))
+            return reply.jsonText(200, drift::json::write(wire::PollReply{nextTaskFor(*it)}));
         if (parts.at(3) == QLatin1String("beat")) {
-            const QString id = body.value(QStringLiteral("task")).toString();
-            const double fraction = body.value(QStringLiteral("fraction")).toDouble();
-            bool cancel = !id.isEmpty();
+            const auto body = readBody<wire::BeatRequest>(request, reply);
+            if (!body)
+                return;
+            bool cancel = !body->task.isEmpty();
             JobPlan *plan = nullptr;
-            if (FarmTask *task = findTask(id, &plan); task && task->worker == it->id) {
+            if (FarmTask *task = findTask(body->task, &plan); task && task->worker == it->id) {
                 const RenderJob *job = m_queue->find(plan->jobId);
                 cancel = job && job->cancelRequested;
-                const double delta = fraction - task->fraction;
+                const double delta = body->fraction - task->fraction;
                 const qint64 elapsed = it->lastBeat.restart();
                 if (delta > 0 && elapsed > 0 && task->expectedFrames > 0)
                     it->fps = 0.5 * it->fps + 0.5 * (delta * double(task->expectedFrames) * 1000.0 / double(elapsed));
-                task->fraction = fraction;
-                it->fraction = fraction;
+                task->fraction = body->fraction;
+                it->fraction = body->fraction;
                 m_workersDirty = true;
             }
-            return reply.json(200, QJsonObject{{QStringLiteral("cancel"), cancel}});
+            return reply.jsonText(200, drift::json::write(wire::BeatReply{cancel}));
         }
     }
 
@@ -902,13 +929,14 @@ void FarmCoordinator::route(const FarmHttpServer::Request &request, FarmHttpServ
             return reply.json(200, {});
         }
         if (parts.at(3) == QLatin1String("done")) {
-            const auto it = m_workers.find(body.value(QStringLiteral("worker")).toString());
+            const auto body = readBody<wire::DoneRequest>(request, reply);
+            if (!body)
+                return;
+            const auto it = m_workers.find(body->worker);
             if (it == m_workers.end() || task->worker != it->id)
                 return reply.error(409, QStringLiteral("That task is not yours"));
             it->seen.restart();
-            taskDone(*it, *task, *plan, body.value(QStringLiteral("ok")).toBool(),
-                     body.value(QStringLiteral("error")).toString(),
-                     static_cast<qint64>(body.value(QStringLiteral("frames")).toDouble()));
+            taskDone(*it, *task, *plan, body->ok, body->error, static_cast<qint64>(body->frames));
             return reply.json(200, {});
         }
     }
@@ -921,16 +949,11 @@ void FarmCoordinator::route(const FarmHttpServer::Request &request, FarmHttpServ
     }
 
     if (area == QLatin1String("status")) {
-        QJsonArray jobs;
+        wire::StatusReply status;
         for (const RenderJob *job : m_queue->jobs())
-            jobs.append(QJsonObject{{QStringLiteral("id"), job->id}, {QStringLiteral("name"), job->name},
-                                    {QStringLiteral("state"), jobStateName(job->state)},
-                                    {QStringLiteral("progress"), job->progress}});
-        QJsonArray farmWorkers;
-        for (const FarmWorkerView &worker : workers())
-            farmWorkers.append(drift::mcp::gadgetToJson(worker));
-        return reply.json(200, QJsonObject{{QStringLiteral("jobs"), jobs},
-                                           {QStringLiteral("workers"), farmWorkers}});
+            status.jobs.append({job->id, job->name, jobStateName(job->state), job->progress});
+        status.workers = workers();
+        return reply.jsonText(200, drift::json::write(status));
     }
     reply.error(404, QStringLiteral("Unknown endpoint"));
 }

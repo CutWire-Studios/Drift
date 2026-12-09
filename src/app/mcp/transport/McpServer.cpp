@@ -2,6 +2,7 @@
 #include "app/editor/AppController.h"
 #include "app/editor/ProjectFileController.h"
 #include "app/mcp/McpController.h"
+#include "app/mcp/args/McpOpRegistry.h"
 #include "app/mcp/tools/McpCatalog.h"
 #include "app/mcp/tools/McpDispatcher.h"
 #include "app/mcp/transport/McpHttp.h"
@@ -333,34 +334,11 @@ QJsonObject McpServer::dispatchTool(const QString &name, const QJsonObject &args
         if (mcp)
             mcp->endAgentCall();
     });
-    // Homepage tools are checked against their own schemas and refuse unknown keys.
-    QJsonObject args = argsIn;
-    if (const QJsonObject invalid = checkHomepageArgs(name, args); !invalid.isEmpty())
-        return textResult(invalid, true);
-    if (name == QLatin1String("catalog"))
-        return textResult(catalogPayload(args));
-    if (name == QLatin1String("toolbox")) {
-        QStringList only;
-        for (const QJsonValue &v : args.value(QStringLiteral("ops")).toArray())
-            only.append(v.toString());
-        return textResult(toolboxPayload(args.value(QStringLiteral("name")).toString(), only));
+    if (const RegisteredOp *op = homepageOp(name)) {
+        const QJsonObject reply = runRegisteredOp(*op, m_dispatcher.get(), argsIn);
+        return isRawResult(reply) ? reply : textResult(reply);
     }
-    if (name == QLatin1String("search")) {
-        return textResult(searchOps(args.value(QStringLiteral("q")).toString(),
-                                    args.value(QStringLiteral("limit")).toInt(8),
-                                    args.value(QStringLiteral("schema")).toBool()));
-    }
-    if (name == QLatin1String("inspect"))
-        return textResult(m_dispatcher->inspect(args));
-    if (name == QLatin1String("apply"))
-        return textResult(m_dispatcher->apply(args));
-    if (name == QLatin1String("capture"))
-        return m_dispatcher->capture(args);
-    if (name == QLatin1String("frames"))
-        return m_dispatcher->frames(args);
-    if (name == QLatin1String("activity"))
-        return textResult(m_dispatcher->activity(args));
-    const QJsonObject result = m_dispatcher->applyOne(name, args);
+    const QJsonObject result = m_dispatcher->applyOne(name, argsIn);
     return isRawResult(result) ? result : textResult(result);
 }
 

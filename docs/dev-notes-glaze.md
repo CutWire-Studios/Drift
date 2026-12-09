@@ -129,12 +129,10 @@ Paths are relative to `third_party/glaze/include/glaze/`. "Verified" means exerc
 
 ## Migrating an MCP op to typed args
 
-Ops live in two places while Phase 2 runs: the legacy `Op` rows (`McpCatalog.cpp`,
-`McpCatalogExtendedOps.inl`) dispatched by the if-chains and checked by `validateArgs`, and the
-registry (`src/app/mcp/args/`). In the catalog a registered op replaces its legacy row in place
-(an op with no row is added at the end), so migrating never edits the rows: they are deleted in
-one clean-up when every op is migrated. `McpDispatcher::checkOp` and `applyOneUnchecked` try the
-registry first. A registry op's args are
+Every op lives in the registry (`src/app/mcp/args/`); the catalog lists them from `registeredOps()`
+and `McpDispatcher::checkOp` and `applyOneUnchecked` dispatch through `registeredOp`. The homepage
+tools (`HomepageOps.cpp`) and the stdio bridge's tools (`BridgeOps.cpp`) are built the same way. A
+registry op's args are
 parsed strictly: a wrong type, an unknown key or a missing required key is
 `{ok:false, error:"bad_args", detail}`, where detail names the key, for example
 `unknown key "bogus"; set_duration takes clip, duration, index, track`,
@@ -266,6 +264,32 @@ struct glz::json_schema<drift::mcp::ExportChaptersArgs>
 };
 // handler: const ChapterFormat format = args.format.value_or(ChapterFormat::txt);
 ```
+
+### Pitfall: no `std::optional<QStringList>` (clang)
+
+Clang rejects `std::optional<QStringList>` (any `std::optional<QList<QString>>`) in a reflected
+struct with "call to member function 'append' is ambiguous". Glaze counts members by brace-
+initialising with `glz::detail::any_t`, which converts to anything, so QList's Qt 5 compatibility
+constructor `QList(const String &)` (enabled when `String` converts to `QString`) is instantiated
+and its `append(str)` is ambiguous. GCC does not instantiate it, so a GCC build hides the error.
+Use `std::optional<std::vector<QString>>` and convert in the handler. A non-optional `QStringList`
+member is fine.
+
+### Pitfall: moving an inline block into a handler (found in wave 1)
+
+`applyOneExtended` blocks often call a local lambda declared earlier in the function (for example
+`reply`, which the proxy ops used). When you move a block into an `opXxx` handler, check every
+helper it calls still exists in the new scope, and make sure every path ends in a `return`. GCC
+only warns about a missing return under `-Werror=return-type` in a full build, and clang
+`-fsyntax-only` does not report it at all.
+
+### Range checks
+
+Don't add per-handler min/max checks. `runRegisteredOp` enforces the `minimum`/`maximum`/
+`exclusiveMinimum`/`exclusiveMaximum` left in the compacted schema for every op, including at
+`dry_run` (the handler does not run). Declare the range in the schema metadata only. A value
+outside the range is `bad_args` with `key must be min..max` (or `min or more` / `max or less`
+when only one bound is set).
 
 ## Migration map
 
