@@ -39,18 +39,29 @@ struct RegisteredOp
     // glz::write_json_schema of the op's Args, converted once when the registry is built.
     QJsonObject schema;
     // Parses json into the op's Args. On failure fills *error and returns {}; otherwise runs the
-    // handler on *dispatcher, or with a null dispatcher (a dry run) returns ok().
-    QJsonObject (*run)(McpDispatcher *dispatcher, QByteArrayView json, ArgsParseError *error) = nullptr;
+    // handler on *self (the handler's class: McpDispatcher, or StdioBridge for bridgeOps()), or
+    // with a null self (a dry run) returns ok().
+    QJsonObject (*run)(void *self, QByteArrayView json, ArgsParseError *error) = nullptr;
 };
 
-// Every registered op, in registration order. Ops not yet migrated live in McpCatalog's legacy
-// list instead; the catalog lists both.
+// Every registered op, in registration order.
 const QList<RegisteredOp> &registeredOps();
 const RegisteredOp *registeredOp(const QString &name);
 
-// Parses args strictly and runs the op (dispatcher null: parse only). A parse failure is
-// {ok:false, error:"bad_args", detail} naming the key and what it expected.
-QJsonObject runRegisteredOp(const RegisteredOp &op, McpDispatcher *dispatcher, const QJsonObject &args);
+// The homepage tools (catalog, toolbox, search, inspect, apply, capture, frames, activity), built
+// the same way in args/HomepageOps.cpp but looked up apart from the toolbox ops.
+const QList<RegisteredOp> &homepageOps();
+const RegisteredOp *homepageOp(const QString &name);
+
+// The stdio bridge's own tools (instances, use_instance, launch_instance, close_instance), whose
+// handlers are StdioBridge members.
+const QList<RegisteredOp> &bridgeOps();
+const RegisteredOp *bridgeOp(const QString &name);
+
+// Parses args strictly, rejects numbers outside the schema's minimum/maximum (including a dry
+// run, where the handler never runs), then runs the op. self null: parse and range-check
+// only. A failure is {ok:false, error:"bad_args", detail} naming the key and what it expected.
+QJsonObject runRegisteredOp(const RegisteredOp &op, void *self, const QJsonObject &args);
 
 // One per toolbox, in args/<Toolbox>Ops.cpp, called in toolbox order by registeredOps().
 void addMediaOps(QList<RegisteredOp> &ops);

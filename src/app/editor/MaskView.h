@@ -12,7 +12,7 @@
 namespace drift {
 
 // The mask as QML and MCP see it. Field names and C++ types match the JSON MCP has always sent
-// (GadgetJson writes it byte for byte), so no field may be float. Keyframe times are timeline
+// (drift::json writes it byte for byte), so no field may be float. Keyframe times are timeline
 // seconds.
 
 struct MaskVertexView

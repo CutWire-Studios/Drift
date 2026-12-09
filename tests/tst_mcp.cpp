@@ -6,7 +6,7 @@
 #include "app/mcp/McpController.h"
 #include "app/editor/AppControllerDetail.h"
 #include "app/editor/appcontroller/AppControllerInternal.h"
-#include "app/mcp/GadgetJson.h"
+#include "app/mcp/ViewJson.h"
 #include "app/editor/sessions/TeleprompterController.h"
 #include "app/jobs/JobRegistry.h"
 #include "app/jobs/render/BakeController.h"
@@ -52,6 +52,7 @@
 #include <atomic>
 #include <thread>
 
+#include "app/mcp/args/McpOpRegistry.h"
 #include "app/mcp/tools/McpCatalog.h"
 #include "app/mcp/tools/McpDispatcher.h"
 #include "app/mcp/tools/McpWorkspace.h"
@@ -98,6 +99,17 @@
 
 #include <cmath>
 #include <cstdio>
+
+namespace {
+
+// A homepage tool's args read and range-checked without running it: {} when fine, else the error.
+QJsonObject checkHomepageArgs(const QString &name, const QJsonObject &args)
+{
+    const QJsonObject reply = drift::mcp::runRegisteredOp(*drift::mcp::homepageOp(name), nullptr, args);
+    return reply.value(QStringLiteral("ok")).toBool() ? QJsonObject() : reply;
+}
+
+} // namespace
 
 class McpTest : public QObject
 {
@@ -492,12 +504,11 @@ void McpTest::catalogOpsIncludeWhen()
     // slip_clip, mask_faces, the capture ops, the generator and text script ops, title templates, the beat-sync ops,
     // set_clip_preserve_pitch and the chapter ops.
     QVERIFY2(compactSize < 28500, qPrintable(QString::number(compactSize)));
-    const qsizetype briefSize = QJsonDocument(drift::mcp::catalogPayload({{QStringLiteral("brief"), true}}))
+    const qsizetype briefSize = QJsonDocument(drift::mcp::catalogPayload({.brief = true}))
                                     .toJson(QJsonDocument::Compact).size();
     QVERIFY2(briefSize < 13900, qPrintable(QString::number(briefSize))); // raise for the bake, animation, timeline, teleprompter, mask, generator, text script, title template, beat-sync, preserve pitch and chapter ops
 
-    const QJsonObject cat = drift::mcp::catalogPayload(
-        {{QStringLiteral("guide"), true}, {QStringLiteral("endpoints"), true}});
+    const QJsonObject cat = drift::mcp::catalogPayload({.guide = true, .endpoints = true});
     const QJsonArray boxes = cat.value(QStringLiteral("toolboxes")).toArray();
     QVERIFY(cat.contains(QStringLiteral("endpoints")));
     QVERIFY(cat.contains(QStringLiteral("guide")));
@@ -729,30 +740,22 @@ void McpTest::teleprompterOpsReadAndWrite()
     QVERIFY(prompter->overlayEnabled());
     QVERIFY(!prompter->followRecording());
 
-    // Values that validateArgs accepts through coercion (numeric strings, 0/1 and "true"/"false") apply.
-    QVERIFY(dispatcher.applyOne(QStringLiteral("set_teleprompter"), {{QStringLiteral("overlay"), QStringLiteral("0")}})
-                .value(QStringLiteral("ok")).toBool());
-    QVERIFY(!prompter->overlayEnabled());
-    QVERIFY(dispatcher.applyOne(QStringLiteral("set_teleprompter"), {{QStringLiteral("overlay"), QStringLiteral("true")}})
-                .value(QStringLiteral("ok")).toBool());
-    QVERIFY(prompter->overlayEnabled());
-    QVERIFY(dispatcher.applyOne(QStringLiteral("set_teleprompter"), {{QStringLiteral("follow_recording"), 1}})
-                .value(QStringLiteral("ok")).toBool());
-    QVERIFY(prompter->followRecording());
-    QVERIFY(dispatcher.applyOne(QStringLiteral("set_teleprompter"), {{QStringLiteral("speed"), QStringLiteral("2")}})
-                .value(QStringLiteral("ok")).toBool());
-    QCOMPARE(prompter->speed(), 2.0);
-    QVERIFY(dispatcher.applyOne(QStringLiteral("set_teleprompter"), {{QStringLiteral("font_size"), QStringLiteral("40")}})
-                .value(QStringLiteral("ok")).toBool());
-    QCOMPARE(prompter->fontSize(), 40);
-    // Numeric spellings the integer validator accepts must land too, not silently keep the old size.
-    for (const char *spelling : {"60.0", "5e1", "70"}) {
-        prompter->setFontSize(48);
-        const QString text = QString::fromLatin1(spelling);
-        QVERIFY2(dispatcher.applyOne(QStringLiteral("set_teleprompter"), {{QStringLiteral("font_size"), text}})
-                     .value(QStringLiteral("ok")).toBool(), spelling);
-        QCOMPARE(prompter->fontSize(), int(text.toDouble()));
+    // Strict parse: bool strings, 0/1 and numeric strings are rejected, and nothing changes.
+    for (const QJsonObject &bad : {QJsonObject{{QStringLiteral("overlay"), QStringLiteral("0")}},
+                                   {{QStringLiteral("overlay"), QStringLiteral("true")}},
+                                   {{QStringLiteral("follow_recording"), 1}},
+                                   {{QStringLiteral("speed"), QStringLiteral("2")}},
+                                   {{QStringLiteral("font_size"), QStringLiteral("40")}},
+                                   {{QStringLiteral("font_size"), QStringLiteral("60.0")}},
+                                   {{QStringLiteral("font_size"), QStringLiteral("5e1")}},
+                                   {{QStringLiteral("font_size"), QStringLiteral("70")}}}) {
+        QCOMPARE(dispatcher.applyOne(QStringLiteral("set_teleprompter"), bad).value(QStringLiteral("error")).toString(),
+                 QStringLiteral("bad_args"));
     }
+    QVERIFY(prompter->overlayEnabled());
+    QVERIFY(!prompter->followRecording());
+    QCOMPARE(prompter->speed(), 1.5);
+    QCOMPARE(prompter->fontSize(), 48);
     prompter->setSpeed(1.5);
     prompter->setFontSize(48);
     prompter->setFollowRecording(false);
@@ -1131,8 +1134,9 @@ void McpTest::captureFilesStayOutOfTheProject()
     QVERIFY(QFileInfo::exists(chosen + QStringLiteral(".png")));
 
     // An existing file is not replaced unless asked; a symlink never is.
-    QVERIFY(dispatcher.capture({{QStringLiteral("path"), chosen + QStringLiteral(".png")}})
-                .value(QStringLiteral("isError")).toBool());
+    QCOMPARE(dispatcher.capture({{QStringLiteral("path"), chosen + QStringLiteral(".png")}})
+                 .value(QStringLiteral("error")).toString(),
+             QStringLiteral("exists"));
     QVERIFY(QFile::setPermissions(chosen + QStringLiteral(".png"),
                                   QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ReadUser
                                       | QFileDevice::WriteUser | QFileDevice::ReadGroup | QFileDevice::ReadOther));
@@ -1151,8 +1155,9 @@ void McpTest::captureFilesStayOutOfTheProject()
     std::error_code linkError;
     std::filesystem::create_symlink(victim.toStdString(), link.toStdString(), linkError);
     if (!linkError) {
-        QVERIFY(dispatcher.capture({{QStringLiteral("path"), link}, {QStringLiteral("overwrite"), true}})
-                    .value(QStringLiteral("isError")).toBool());
+        QCOMPARE(dispatcher.capture({{QStringLiteral("path"), link}, {QStringLiteral("overwrite"), true}})
+                     .value(QStringLiteral("error")).toString(),
+                 QStringLiteral("bad_args"));
         // Below the dispatcher's check (a symlink swapped in while the frame renders): the
         // overwrite replaces the link itself and never writes through it.
         const QJsonObject raced = state.mcp()->captureFrame(0.5, false, false, link, /*overwrite=*/true);
@@ -1174,10 +1179,11 @@ void McpTest::captureFilesStayOutOfTheProject()
     state.mcp()->imageLog()->recordResult(1, QStringLiteral("capture"), args, dispatcher.capture(args));
     QCOMPARE(state.mcp()->imageLog()->rowCount(), logged + 1);
 
-    QVERIFY(dispatcher.capture({{QStringLiteral("path"), QStringLiteral("relative.png")}})
-                .value(QStringLiteral("isError")).toBool());
-    QVERIFY(dispatcher.capture({{QStringLiteral("path"), out.filePath(QStringLiteral("missing/dir/x.png"))}})
-                .value(QStringLiteral("isError")).toBool());
+    QCOMPARE(dispatcher.capture({{QStringLiteral("path"), QStringLiteral("relative.png")}}).value(QStringLiteral("error")).toString(),
+             QStringLiteral("bad_args"));
+    QCOMPARE(dispatcher.capture({{QStringLiteral("path"), out.filePath(QStringLiteral("missing/dir/x.png"))}})
+                 .value(QStringLiteral("error")).toString(),
+             QStringLiteral("bad_args"));
 }
 
 // set_clip_name on a subtitle clip used to be overwritten with "Subtitles (N)" by the next cue edit.
@@ -3378,11 +3384,11 @@ void McpTest::inspectFiltersTracksAndFields()
 
     // Over the wire the schema accepts both keys, and checks their item types.
     QJsonObject wire{{QStringLiteral("tracks"), QJsonArray{0}}, {QStringLiteral("fields"), QJsonArray{QStringLiteral("start")}}};
-    QVERIFY(drift::mcp::checkHomepageArgs(QStringLiteral("inspect"), wire).isEmpty());
+    QVERIFY(checkHomepageArgs(QStringLiteral("inspect"), wire).isEmpty());
     QJsonObject badTracks{{QStringLiteral("tracks"), QJsonArray{QStringLiteral("a")}}};
-    QVERIFY(!drift::mcp::checkHomepageArgs(QStringLiteral("inspect"), badTracks).isEmpty());
+    QVERIFY(!checkHomepageArgs(QStringLiteral("inspect"), badTracks).isEmpty());
     QJsonObject badFields{{QStringLiteral("fields"), QJsonArray{1}}};
-    QVERIFY(!drift::mcp::checkHomepageArgs(QStringLiteral("inspect"), badFields).isEmpty());
+    QVERIFY(!checkHomepageArgs(QStringLiteral("inspect"), badFields).isEmpty());
 }
 
 void McpTest::changeFeedListsEditsBySource()
@@ -3669,20 +3675,20 @@ void McpTest::setTransformKeysOnlyInsideTheClip()
 }
 
 // capture({time: 3}) (the key is `at`) used to capture at the playhead without a word: the
-// homepage tools skipped validation. They now check their schema and refuse unknown keys.
+// homepage tools skipped validation. They now read their args strictly and refuse unknown keys.
 void McpTest::homepageToolsRejectUnknownArgs()
 {
     QJsonObject args{{QStringLiteral("time"), 3.0}};
-    QJsonObject error = drift::mcp::checkHomepageArgs(QStringLiteral("capture"), args);
+    QJsonObject error = checkHomepageArgs(QStringLiteral("capture"), args);
     QCOMPARE(error.value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
     const QString detail = error.value(QStringLiteral("detail")).toString();
     QVERIFY2(detail.contains(QStringLiteral("time")) && detail.contains(QStringLiteral("at")), qPrintable(detail));
 
     // Wrong types are refused too, and good args pass untouched.
     args = {{QStringLiteral("at"), QStringLiteral("soon")}};
-    QVERIFY(!drift::mcp::checkHomepageArgs(QStringLiteral("capture"), args).isEmpty());
+    QVERIFY(!checkHomepageArgs(QStringLiteral("capture"), args).isEmpty());
     args = {{QStringLiteral("at"), 1.5}, {QStringLiteral("full"), true}};
-    QVERIFY(drift::mcp::checkHomepageArgs(QStringLiteral("capture"), args).isEmpty());
+    QVERIFY(checkHomepageArgs(QStringLiteral("capture"), args).isEmpty());
     // Each tool with otherwise valid args: only the unknown key can be what's refused.
     const QList<QPair<QString, QJsonObject>> valid{
         {QStringLiteral("inspect"), {}},
@@ -3694,26 +3700,26 @@ void McpTest::homepageToolsRejectUnknownArgs()
     };
     for (const auto &[tool, base] : valid) {
         QJsonObject good = base;
-        QVERIFY2(drift::mcp::checkHomepageArgs(tool, good).isEmpty(), qPrintable(tool));
+        QVERIFY2(checkHomepageArgs(tool, good).isEmpty(), qPrintable(tool));
         QJsonObject bogus = base;
         bogus.insert(QStringLiteral("not_an_arg"), 1);
-        const QJsonObject refused = drift::mcp::checkHomepageArgs(tool, bogus);
+        const QJsonObject refused = checkHomepageArgs(tool, bogus);
         QCOMPARE(refused.value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
         QVERIFY2(refused.value(QStringLiteral("detail")).toString().contains(QStringLiteral("not_an_arg")),
                  qPrintable(tool + QStringLiteral(": ") + QJsonDocument(refused).toJson(QJsonDocument::Compact)));
     }
 
-    // apply: its own unknown key is refused, a key nested in an op item is not.
+    // apply: its own unknown key is refused, and so is one nested in an op item.
     QJsonObject applyArgs{{QStringLiteral("ops"), QJsonArray{QJsonObject{{QStringLiteral("tool"), QStringLiteral("undo")}}}},
                           {QStringLiteral("transactional"), true}};
-    QCOMPARE(drift::mcp::checkHomepageArgs(QStringLiteral("apply"), applyArgs).value(QStringLiteral("error")).toString(),
+    QCOMPARE(checkHomepageArgs(QStringLiteral("apply"), applyArgs).value(QStringLiteral("error")).toString(),
              QStringLiteral("bad_args"));
     applyArgs = {{QStringLiteral("ops"), QJsonArray{QJsonObject{{QStringLiteral("tool"), QStringLiteral("undo")},
                                                                 {QStringLiteral("note"), QStringLiteral("x")}}}}};
-    QVERIFY(drift::mcp::checkHomepageArgs(QStringLiteral("apply"), applyArgs).isEmpty());
+    QVERIFY(checkHomepageArgs(QStringLiteral("apply"), applyArgs).value(QStringLiteral("detail")).toString().contains(QStringLiteral("note")));
 
     // Through the real server path: the refusal is an error result, and an apply batch whose
-    // toolbox op carries an unknown key still runs and reports it as ignored.
+    // toolbox op carries an unknown key is rejected and changes nothing.
     AssetLibrary library;
     AppController state(&library);
     state.addTextClip(QStringLiteral("Hello"), 0.0);
@@ -3734,15 +3740,20 @@ void McpTest::homepageToolsRejectUnknownArgs()
     const QJsonObject captured = call(QStringLiteral("capture"), {{QStringLiteral("time"), 3.0}});
     QVERIFY(captured.value(QStringLiteral("isError")).toBool());
     QCOMPARE(textOf(captured).value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
+    const QString nameBefore = state.mcp()->compactClip(state.selectedTrack(), state.selectedClip())
+                                   .value(QStringLiteral("name")).toString();
     const QJsonObject batch = call(QStringLiteral("apply"),
                                    {{QStringLiteral("ops"),
                                      QJsonArray{QJsonObject{{QStringLiteral("tool"), QStringLiteral("set_clip_name")},
                                                             {QStringLiteral("args"), QJsonObject{{QStringLiteral("clip"), id},
                                                                                                  {QStringLiteral("name"), QStringLiteral("Renamed")},
                                                                                                  {QStringLiteral("bogus"), 1}}}}}}});
-    QVERIFY2(!batch.value(QStringLiteral("isError")).toBool(), qPrintable(QJsonDocument(batch).toJson()));
-    const QJsonObject done = textOf(batch).value(QStringLiteral("done")).toArray().first().toObject().value(QStringLiteral("result")).toObject();
-    QCOMPARE(done.value(QStringLiteral("ignored")).toArray(), QJsonArray{QStringLiteral("bogus")});
+    QVERIFY2(batch.value(QStringLiteral("isError")).toBool(), qPrintable(QJsonDocument(batch).toJson()));
+    QCOMPARE(textOf(batch).value(QStringLiteral("error")).toString(), QStringLiteral("apply_failed"));
+    QVERIFY(textOf(batch).value(QStringLiteral("failed")).toObject().value(QStringLiteral("detail")).toString()
+                .contains(QStringLiteral("bogus")));
+    QCOMPARE(state.mcp()->compactClip(state.selectedTrack(), state.selectedClip()).value(QStringLiteral("name")).toString(),
+             nameBefore);
 }
 
 // set_effect_enabled bypasses exactly one effect, picked by stack position or catalog id, and the
@@ -5722,7 +5733,7 @@ void McpTest::applyDryRunChecksWithoutChanging()
     QCOMPARE(errors.value(3), QStringLiteral("not_found"));
     QCOMPARE(errors.value(4), QStringLiteral("not_found"));
     QCOMPARE(errors.value(5), QStringLiteral("not_found"));
-    QCOMPARE(errors.value(6), QStringLiteral("type_mismatch"));
+    QCOMPARE(errors.value(6), QStringLiteral("bad_args"));
     QCOMPARE(state.project()->contentHash(), before);
     QCOMPARE(int(state.undoHistory().size()), steps);
 
@@ -5741,24 +5752,23 @@ void McpTest::applyDryRunChecksWithoutChanging()
     failing.clear();
     for (const QJsonValue &row : reply.value(QStringLiteral("problems")).toArray())
         failing.append(row.toObject().value(QStringLiteral("i")).toInt());
-    QCOMPARE(failing, (QList<int>{1, 2}));
-    QCOMPARE(reply.value(QStringLiteral("ignored")).toArray().size(), 1);
-    QCOMPARE(reply.value(QStringLiteral("ignored")).toArray().at(0).toObject().value(QStringLiteral("i")).toInt(), 3);
+    QCOMPARE(failing, (QList<int>{1, 2, 3}));
+    QVERIFY(!reply.contains(QStringLiteral("ignored")));
     // new_track only exempts the ops that take it; elsewhere a track past the end is still one.
     reply = dispatcher.apply({{QStringLiteral("dry_run"), true},
                               {QStringLiteral("ops"), QJsonArray{op(QStringLiteral("split_clip"),
                                                                     {{QStringLiteral("track"), 99}, {QStringLiteral("index"), 0},
-                                                                     {QStringLiteral("at"), 1.0}, {QStringLiteral("new_track"), true}})}}});
+                                                                     {QStringLiteral("at"), 1.0}})}}});
     QCOMPARE(reply.value(QStringLiteral("problems")).toArray().at(0).toObject().value(QStringLiteral("error")).toString(),
              QStringLiteral("not_found"));
-    // Numbers as strings count as the ops read them; a key an op ignores names nothing.
+    // Numeric strings and unknown keys are both rejected.
     reply = dispatcher.apply({{QStringLiteral("dry_run"), true},
                               {QStringLiteral("ops"), QJsonArray{op(QStringLiteral("split_clip"),
                                                                     {{QStringLiteral("track"), QStringLiteral("99")},
                                                                      {QStringLiteral("index"), QStringLiteral("0")}, {QStringLiteral("at"), 1.0}}),
                                                                  op(QStringLiteral("add_track"), {{QStringLiteral("type"), QStringLiteral("video")},
                                                                                                   {QStringLiteral("clip"), QStringLiteral("gone")}})}}});
-    QCOMPARE(reply.value(QStringLiteral("problems")).toArray().size(), 1);
+    QCOMPARE(reply.value(QStringLiteral("problems")).toArray().size(), 2);
     QCOMPARE(reply.value(QStringLiteral("problems")).toArray().at(0).toObject().value(QStringLiteral("i")).toInt(), 0);
     QCOMPARE(state.project()->contentHash(), before);
     // As the ops read them: a padded id resolves, a negative destination track doesn't.
@@ -7892,19 +7902,21 @@ void McpTest::audioTagToolsNeedTheirAddons()
     AssetLibrary library;
     AppController state(&library);
     drift::mcp::McpDispatcher dispatcher(&state);
-    const QJsonObject args{{QStringLiteral("term"), QStringLiteral("zzqx not a sound")},
-                           {QStringLiteral("start"), 0.0},
-                           {QStringLiteral("duration"), 5.0}};
+    const QJsonObject findArgs{{QStringLiteral("term"), QStringLiteral("zzqx not a sound")},
+                               {QStringLiteral("start"), 0.0},
+                               {QStringLiteral("duration"), 5.0}};
 
-    const QJsonObject find = dispatcher.applyOne(QStringLiteral("audio_find"), args);
+    const QJsonObject find = dispatcher.applyOne(QStringLiteral("audio_find"), findArgs);
     QVERIFY(!find.value(QStringLiteral("ok")).toBool());
     if (!drift::ClapTagger::modelPresent()) {
         // Missing add-on: the same shape as detect_silence method:vad, with the install call.
         QCOMPARE(find.value(QStringLiteral("error")).toString(), QStringLiteral("addon_missing"));
         QVERIFY(find.value(QStringLiteral("detail")).toString().contains(QStringLiteral("install_addon({id:\"audio.clap\"})")));
-        QCOMPARE(dispatcher.applyOne(QStringLiteral("audio_rank"), args).value(QStringLiteral("error")).toString(),
+        QCOMPARE(dispatcher.applyOne(QStringLiteral("audio_rank"), {{QStringLiteral("term"), QStringLiteral("zzqx not a sound")}})
+                     .value(QStringLiteral("error")).toString(),
                  QStringLiteral("addon_missing"));
-        QCOMPARE(dispatcher.applyOne(QStringLiteral("audio_tag"), args).value(QStringLiteral("error")).toString(),
+        QCOMPARE(dispatcher.applyOne(QStringLiteral("audio_tag"), {{QStringLiteral("start"), 0.0}, {QStringLiteral("duration"), 5.0}})
+                     .value(QStringLiteral("error")).toString(),
                  QStringLiteral("addon_missing"));
         return;
     }
@@ -8031,7 +8043,7 @@ void McpTest::selectionBasedOpsExcludePlayheadOps()
     QVERIFY(!ops.contains(QStringLiteral("freeze_frame")));
     QVERIFY(!ops.contains(QStringLiteral("paste_at_playhead")));
 
-    const QJsonObject cat = drift::mcp::catalogPayload({{QStringLiteral("guide"), true}});
+    const QJsonObject cat = drift::mcp::catalogPayload({.guide = true});
     const QString guide = cat.value(QStringLiteral("guide")).toString();
     QVERIFY(guide.contains(QStringLiteral("freeze_frame and paste_at_playhead are playhead-based")));
 }
@@ -8419,11 +8431,11 @@ void McpTest::historyHousekeepingOps()
     QCOMPARE(reopened.undoHistory().size(), 0); // session mode: nothing was saved to load
 
     // 0 turns history off for this project without losing its persist choice: a limit again
-    // brings back "session". Numbers and booleans as strings are read as such.
-    limit = dispatcher.applyOne(QStringLiteral("set_history_limit"), {{QStringLiteral("steps"), QStringLiteral("0")}});
+    // brings back "session".
+    limit = dispatcher.applyOne(QStringLiteral("set_history_limit"), {{QStringLiteral("steps"), 0}});
     QCOMPARE(limit.value(QStringLiteral("mode")).toString(), QStringLiteral("off"));
     QCOMPARE(limit.value(QStringLiteral("steps_kept")).toInt(), 0);
-    limit = dispatcher.applyOne(QStringLiteral("set_history_limit"), {{QStringLiteral("steps"), QStringLiteral("5")}});
+    limit = dispatcher.applyOne(QStringLiteral("set_history_limit"), {{QStringLiteral("steps"), 5}});
     QCOMPARE(limit.value(QStringLiteral("mode")).toString(), QStringLiteral("session"));
     QCOMPARE(limit.value(QStringLiteral("steps")).toInt(), 5);
 
@@ -8465,9 +8477,13 @@ void McpTest::applyWithoutHistoryJoinsTheNewestStep()
     const auto clips = [&] { return dispatcher.inspect({}).value(QStringLiteral("clips")).toInt(); };
     const auto quiet = [&](int i) {
         QJsonObject args = addTextOp(i);
-        args.insert(QStringLiteral("history"), QStringLiteral("false")); // string form, as agents send it
+        args.insert(QStringLiteral("history"), false);
         return dispatcher.apply(args);
     };
+    QJsonObject stringForm = addTextOp(0);
+    stringForm.insert(QStringLiteral("history"), QStringLiteral("false"));
+    QCOMPARE(dispatcher.apply(stringForm).value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
+    QCOMPARE(clips(), 0);
 
     // No step yet: the edit becomes part of the starting state, with nothing to undo.
     QVERIFY(quiet(0).value(QStringLiteral("ok")).toBool());
@@ -9716,14 +9732,14 @@ void McpTest::sceneCameraTools()
         return dispatcher.applyOne(QString::fromLatin1(tool), args);
     };
 
-    for (const char *tool : {"reset_camera", "camera_move", "camera_look_at"}) {
-        QJsonObject args{{QStringLiteral("target"), QJsonObject{{QStringLiteral("x"), 1}, {QStringLiteral("y"), 1}}},
-                         {QStringLiteral("move"), QStringLiteral("pan_left")},
-                         {QStringLiteral("start"), 0.5}, {QStringLiteral("end"), 1.5}};
-        const QJsonObject r = call(tool, args);
-        QVERIFY(!r.value(QStringLiteral("ok")).toBool());
-        QCOMPARE(r.value(QStringLiteral("error")).toString(), QStringLiteral("not_found"));
-    }
+    QCOMPARE(call("reset_camera", {}).value(QStringLiteral("error")).toString(), QStringLiteral("not_found"));
+    QCOMPARE(call("camera_move", {{QStringLiteral("move"), QStringLiteral("pan_left")},
+                                  {QStringLiteral("start"), 0.5}, {QStringLiteral("end"), 1.5}})
+                 .value(QStringLiteral("error")).toString(),
+             QStringLiteral("not_found"));
+    QCOMPARE(call("camera_look_at", {{QStringLiteral("target"), QJsonObject{{QStringLiteral("x"), 1}, {QStringLiteral("y"), 1}}}})
+                 .value(QStringLiteral("error")).toString(),
+             QStringLiteral("not_found"));
     QVERIFY(!call("get_camera_state", {}).value(QStringLiteral("active")).toBool());
 
     const QJsonObject added = call("add_camera", {});
@@ -11571,27 +11587,24 @@ void McpTest::validateRejectsWrongType()
 
     const QJsonObject wrong = dispatcher.applyOne(
         QStringLiteral("set_transform"), {{QStringLiteral("clip"), clip}, {QStringLiteral("positionX"), QStringLiteral("abc")}});
-    QCOMPARE(wrong.value(QStringLiteral("error")).toString(), QStringLiteral("type_mismatch"));
+    QCOMPARE(wrong.value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
     QCOMPARE(wrong.value(QStringLiteral("detail")).toString(),
-             QStringLiteral("positionX: expected number, got string \"abc\""));
+             QStringLiteral("bad value for \"positionX\" (parse_number_failure); expected number"));
 
-    // Numeric strings are what existing agents send, so they still pass.
-    const QJsonObject lenient = dispatcher.applyOne(
+    // Numeric strings are not coerced.
+    const QJsonObject strict = dispatcher.applyOne(
         QStringLiteral("set_transform"), {{QStringLiteral("clip"), clip}, {QStringLiteral("positionX"), QStringLiteral("10")}});
-    QVERIFY2(lenient.value(QStringLiteral("ok")).toBool(),
-             qPrintable(QJsonDocument(lenient).toJson(QJsonDocument::Compact)));
-    QCOMPARE(lenient.value(QStringLiteral("positionX")).toDouble(), 10.0);
+    QCOMPARE(strict.value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
 
     const QJsonObject missing = dispatcher.applyOne(
         QStringLiteral("set_volume"), {{QStringLiteral("clip"), clip}, {QStringLiteral("volume"), 0.5}});
     QCOMPARE(missing.value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
-    const QString detail = missing.value(QStringLiteral("detail")).toString();
-    QVERIFY2(detail.startsWith(QStringLiteral("value required — ")), qPrintable(detail));
-    QVERIFY2(detail.endsWith(QStringLiteral("(got: clip, volume)")), qPrintable(detail));
+    QCOMPARE(missing.value(QStringLiteral("detail")).toString(),
+             QStringLiteral("unknown key \"volume\"; set_volume takes at, clip, index, track, value"));
 
     const QJsonObject notAnArray = dispatcher.applyOne(
         QStringLiteral("import_media"), {{QStringLiteral("paths"), QStringLiteral("/tmp/x.mp4")}});
-    QCOMPARE(notAnArray.value(QStringLiteral("error")).toString(), QStringLiteral("type_mismatch"));
+    QCOMPARE(notAnArray.value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
 
     // Nothing passed at all is a bad request, not a missing clip.
     const QJsonObject noRef = dispatcher.applyOne(QStringLiteral("reset_transform"), {});
@@ -11675,12 +11688,13 @@ void McpTest::validateEnumAndRange()
     const QJsonObject badEnum = dispatcher.applyOne(QStringLiteral("list_scenes"),
                                                     {{QStringLiteral("sort"), QStringLiteral("weird")}});
     QCOMPARE(badEnum.value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
-    QCOMPARE(badEnum.value(QStringLiteral("detail")).toString(), QStringLiteral("sort must be one of time, score"));
+    QCOMPARE(badEnum.value(QStringLiteral("detail")).toString(),
+             QStringLiteral("bad value for \"sort\" (unexpected_enum); expected one of time, score"));
 
-    // Case does not matter for enums; this one then fails downstream for lack of a scan.
+    // Enum names are case-sensitive.
     const QJsonObject upper = dispatcher.applyOne(QStringLiteral("list_scenes"),
                                                   {{QStringLiteral("sort"), QStringLiteral("SCORE")}});
-    QCOMPARE(upper.value(QStringLiteral("error")).toString(), QStringLiteral("not_found"));
+    QCOMPARE(upper.value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
 
     const QJsonObject tooLoud = dispatcher.applyOne(
         QStringLiteral("set_volume"), {{QStringLiteral("clip"), clip}, {QStringLiteral("value"), 3.0}});
@@ -11692,13 +11706,12 @@ void McpTest::validateEnumAndRange()
     QCOMPARE(huge.value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
     QVERIFY(huge.value(QStringLiteral("detail")).toString().contains(QStringLiteral("1..4096")));
 
-    // Unknown keys are not errors; they are echoed back so a misspelling is visible.
+    // Unknown keys are rejected, naming the key.
     const QJsonObject extra = dispatcher.applyOne(
         QStringLiteral("set_transform"),
         {{QStringLiteral("clip"), clip}, {QStringLiteral("opacity"), 0.5}, {QStringLiteral("bogus"), 1}});
-    QVERIFY2(extra.value(QStringLiteral("ok")).toBool(),
-             qPrintable(QJsonDocument(extra).toJson(QJsonDocument::Compact)));
-    QCOMPARE(extra.value(QStringLiteral("ignored")).toArray(), QJsonArray{QStringLiteral("bogus")});
+    QCOMPARE(extra.value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
+    QVERIFY(extra.value(QStringLiteral("detail")).toString().contains(QStringLiteral("bogus")));
 
     // Nested schemas are checked too.
     const QJsonObject badMask = dispatcher.applyOne(
@@ -12242,8 +12255,8 @@ void McpTest::previewViewTools()
         QCOMPARE(call(bad).value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
     QVERIFY(state.preview()->viewport3dOpen());
 
-    QVERIFY(dispatcher.capture({{QStringLiteral("view"), QStringLiteral("sideways")}})
-                .value(QStringLiteral("isError")).toBool());
+    QCOMPARE(dispatcher.capture({{QStringLiteral("view"), QStringLiteral("sideways")}}).value(QStringLiteral("error")).toString(),
+             QStringLiteral("bad_args"));
 
     state.addTextClip(QStringLiteral("Hello"), 0.0);
     const QJsonObject shot = state.mcp()->captureFrame(0.0, false, true);
@@ -13669,7 +13682,7 @@ void McpTest::setMaskRoundTripsFreeformPoints()
     r = dispatcher.applyOne(QStringLiteral("set_mask"), {{QStringLiteral("clip"), id}, {QStringLiteral("mask"), mask}});
     QVERIFY2(r.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(r).toJson(QJsonDocument::Compact)));
     QVERIFY2(!r.contains(QStringLiteral("ignored")), qPrintable(QJsonDocument(r).toJson(QJsonDocument::Compact)));
-    const QVariantMap after = drift::mcp::gadgetToVariant(state.clipAt(state.selectedTrack(), state.selectedClip()).mask).toMap();
+    const QVariantMap after = drift::json::toVariant(state.clipAt(state.selectedTrack(), state.selectedClip()).mask).toMap();
     QVERIFY(after.value(QStringLiteral("invert")).toBool());
     QCOMPARE(after.value(QStringLiteral("points")).toList().size(), 3);
     QCOMPARE(after.value(QStringLiteral("shape")).toString(), QStringLiteral("freeform"));
@@ -14039,12 +14052,19 @@ void McpTest::textOpsRejectWrongClipKindAndUnknownPreset()
     QCOMPARE(inspectRow(dispatcher, textId).value(QStringLiteral("textStyle")).toObject().value(QStringLiteral("packId")).toString(),
              QStringLiteral("neon"));
 
-    for (const char *op : {"apply_text_preset", "apply_text_look", "set_text_animation", "clear_text_animation", "set_text", "apply_text_style_to_all"}) {
-        r = dispatcher.applyOne(QLatin1String(op), {{QStringLiteral("clip"), shapeId}, {QStringLiteral("preset"), QStringLiteral("neon")},
-                                                    {QStringLiteral("look"), QStringLiteral("neon")}, {QStringLiteral("which"), QStringLiteral("in")},
-                                                    {QStringLiteral("text"), QStringLiteral("x")}});
-        QCOMPARE(r.value(QStringLiteral("error")).toString(), QStringLiteral("type_mismatch"));
-    }
+    const auto onShape = [&](const char *op, const QJsonObject &extra) {
+        QJsonObject args{{QStringLiteral("clip"), shapeId}};
+        for (auto it = extra.begin(); it != extra.end(); ++it)
+            args.insert(it.key(), it.value());
+        return dispatcher.applyOne(QLatin1String(op), args);
+    };
+    for (const QJsonObject &reply : {onShape("apply_text_preset", {{QStringLiteral("preset"), QStringLiteral("neon")}}),
+                                     onShape("apply_text_look", {{QStringLiteral("look"), QStringLiteral("neon")}}),
+                                     onShape("set_text_animation", {{QStringLiteral("which"), QStringLiteral("in")}}),
+                                     onShape("clear_text_animation", {{QStringLiteral("which"), QStringLiteral("in")}}),
+                                     onShape("set_text", {{QStringLiteral("text"), QStringLiteral("x")}}),
+                                     onShape("apply_text_style_to_all", {})})
+        QCOMPARE(reply.value(QStringLiteral("error")).toString(), QStringLiteral("type_mismatch"));
 
     // list_text_presets says enough to pick a pack without applying it.
     const QJsonObject presets = dispatcher.applyOne(QStringLiteral("list_text_presets"), {{QStringLiteral("q"), QStringLiteral("hormozi")}});
@@ -14441,8 +14461,7 @@ void McpTest::removeSilenceKeepsSeparatedVideo()
     drift::mcp::McpDispatcher dispatcher(&state);
     const QString clip = importAndPlace(dispatcher, source, 0.0);
     QVERIFY(!clip.isEmpty());
-    const QJsonObject separated = dispatcher.applyOne(QStringLiteral("separate_audio"),
-                                                      {{QStringLiteral("clip"), clip}});
+    const QJsonObject separated = dispatcher.applyOne(QStringLiteral("separate_audio"), {});
     QVERIFY2(separated.value(QStringLiteral("ok")).toBool(),
              qPrintable(QJsonDocument(separated).toJson(QJsonDocument::Compact)));
 
@@ -14767,8 +14786,7 @@ void McpTest::keepRangesRebuildsLinkedPair()
     AppController state(&library);
     drift::mcp::McpDispatcher dispatcher(&state);
     const QString clip = importAndPlace(dispatcher, source, 0.0);
-    QVERIFY(dispatcher.applyOne(QStringLiteral("separate_audio"), {{QStringLiteral("clip"), clip}})
-                .value(QStringLiteral("ok")).toBool());
+    QVERIFY(dispatcher.applyOne(QStringLiteral("separate_audio"), {}).value(QStringLiteral("ok")).toBool());
 
     // Second tone first, then the first: a reorder.
     const QJsonObject r = dispatcher.applyOne(
@@ -15334,7 +15352,7 @@ void McpTest::proxyOpsCreateCheckAndRemove()
     r = dispatcher.applyOne(QStringLiteral("create_proxies"), {{QStringLiteral("clips"), QJsonArray{text}}});
     QCOMPARE(r.value(QStringLiteral("skipped")).toArray().at(0).toObject().value(QStringLiteral("reason")).toString(), QStringLiteral("no_media"));
     QCOMPARE(dispatcher.applyOne(QStringLiteral("create_proxies"), {{QStringLiteral("clips"), QJsonArray{1}}})
-                 .value(QStringLiteral("error")).toString(), QStringLiteral("type_mismatch"));
+                 .value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
 
     // A proxy made at another size isn't used until made again.
     const int other = oldSize == 360 ? 540 : 360;
@@ -15962,7 +15980,7 @@ void McpTest::exportVideoRendersStaleBakesLive()
     r = call("export_with_preset", {{QStringLiteral("path"), out}, {QStringLiteral("preset"), preset},
                                     {QStringLiteral("bakes"), 1}});
     // The schema refuses a non-string before the handler sees it.
-    QVERIFY2(!okOf(r) && codeOf(r) == QLatin1String("type_mismatch"), qPrintable(dump(r)));
+    QVERIFY2(!okOf(r) && codeOf(r) == QLatin1String("bad_args"), qPrintable(dump(r)));
 
     // export_with_preset defaults to fresh too.
     r = call("export_with_preset", {{QStringLiteral("path"), dir.filePath(QStringLiteral("b.mp4"))},
@@ -16032,8 +16050,8 @@ void McpTest::performanceSettingsRoundTrip()
     QJsonObject r = dispatcher.applyOne(QStringLiteral("set_performance"),
                                         {{QStringLiteral("frame_cache_mib"), 256},
                                          {QStringLiteral("preview_quality"), otherQuality},
-                                         {QStringLiteral("read_ahead_ms"), QStringLiteral("500")},
-                                         {QStringLiteral("continuous_read_ahead"), 0},
+                                         {QStringLiteral("read_ahead_ms"), 500},
+                                         {QStringLiteral("continuous_read_ahead"), false},
                                          {QStringLiteral("decode_mode"), QStringLiteral("software")},
                                          {QStringLiteral("target_pool_max"), QJsonValue()}});
     QVERIFY2(r.value(QStringLiteral("ok")).toBool(), qPrintable(dump(r)));
@@ -16770,13 +16788,13 @@ void McpTest::setTrackSolo()
     QVERIFY(dispatcher.apply({{S("ops"), QJsonArray{op(S("set_track"), {{S("track"), b}, {S("solo"), false}, {S("muted"), false}})}}})
                 .value(S("ok")).toBool());
 
-    // dry_run: ok, and a bogus key is listed as ignored.
+    // dry_run: ok, and a bogus key is rejected rather than ignored.
     batch = dispatcher.apply({{S("dry_run"), true}, {S("ops"), QJsonArray{op(S("set_track"), {{S("track"), a}, {S("solo"), false}})}}});
     QVERIFY2(batch.value(S("ok")).toBool(), qPrintable(dump(batch)));
     QVERIFY(!batch.contains(S("ignored")));
     batch = dispatcher.apply({{S("dry_run"), true}, {S("ops"), QJsonArray{op(S("set_track"), {{S("track"), a}, {S("soloo"), true}})}}});
-    QVERIFY(batch.contains(S("ignored")));
-    QCOMPARE(batch.value(S("ignored")).toArray().at(0).toObject().value(S("keys")).toArray(), QJsonArray{S("soloo")});
+    QCOMPARE(batch.value(S("error")).toString(), QStringLiteral("dry_run_failed"));
+    QVERIFY(batch.value(S("problems")).toArray().at(0).toObject().value(S("detail")).toString().contains(S("soloo")));
     QVERIFY(state.trackSolo(a));
 
     // A text track can't be soloed, and the refusal changes nothing.
@@ -17203,18 +17221,18 @@ void McpTest::chapterOpsSchemasAndErrorPaths()
     AppController state(&library);
     drift::mcp::McpDispatcher dispatcher(&state);
 
-    // embed_chapters / embedChapters are accepted by export_video and export_with_preset schemas.
+    // embed_chapters is the only key; the old embedChapters alias is gone.
     const QJsonObject exportProps = drift::mcp::opInputSchema(QStringLiteral("export_video"))
                                         .value(QStringLiteral("properties"))
                                         .toObject();
     QVERIFY(exportProps.contains(QStringLiteral("embed_chapters")));
-    QVERIFY(exportProps.contains(QStringLiteral("embedChapters")));
+    QVERIFY(!exportProps.contains(QStringLiteral("embedChapters")));
 
     const QJsonObject presetProps = drift::mcp::opInputSchema(QStringLiteral("export_with_preset"))
                                         .value(QStringLiteral("properties"))
                                         .toObject();
     QVERIFY(presetProps.contains(QStringLiteral("embed_chapters")));
-    QVERIFY(presetProps.contains(QStringLiteral("embedChapters")));
+    QVERIFY(!presetProps.contains(QStringLiteral("embedChapters")));
 
     const QJsonObject dryExport = dispatcher.apply({
         {QStringLiteral("dry_run"), true},
@@ -17225,7 +17243,7 @@ void McpTest::chapterOpsSchemasAndErrorPaths()
             QJsonObject{{QStringLiteral("tool"), QStringLiteral("export_with_preset")},
                         {QStringLiteral("args"), QJsonObject{{QStringLiteral("path"), QStringLiteral("/renders/out2.mp4")},
                                                              {QStringLiteral("preset"), QStringLiteral("1080p")},
-                                                             {QStringLiteral("embedChapters"), true}}}},
+                                                             {QStringLiteral("embed_chapters"), true}}}},
         }},
     });
     QVERIFY(dryExport.value(QStringLiteral("ok")).toBool());

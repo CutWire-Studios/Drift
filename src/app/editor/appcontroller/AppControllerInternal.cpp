@@ -11,7 +11,7 @@
 #include "engine/render3d/models/ModelClipRenderer.h"
 #include "engine/render3d/splats/SplatAsset.h"
 #include "engine/packages/transitions/TransitionCatalog.h"
-#include "app/mcp/GadgetJson.h"
+#include "app/mcp/ViewJson.h"
 #include "app/mcp/McpDetail.h"
 #include "engine/render2d/shapes/SvgShapeImport.h"
 
@@ -356,7 +356,7 @@ drift::TextAnimationSlotView textAnimationSlotToView(const drift::TextAnimationS
 
 QVariantMap textAnimationSlotViewToVariant(const drift::TextAnimationSlotView &view)
 {
-    QVariantMap m = drift::mcp::gadgetToVariant(view).toMap();
+    QVariantMap m = drift::json::toVariant(view).toMap();
     // An empty slot is just that; its defaults would only bloat every clip row.
     if (view.preset.isEmpty() && !view.custom) {
         return {{QStringLiteral("preset"), view.preset},
@@ -365,7 +365,7 @@ QVariantMap textAnimationSlotViewToVariant(const drift::TextAnimationSlotView &v
     }
     m.insert(QStringLiteral("params"), entriesToMap(view.params));
     for (const char *key : {"duration", "stagger", "unit", "order", "ease", "amount"}) {
-        if (!m.value(QLatin1String(key)).isValid())
+        if (m.value(QLatin1String(key)).typeId() == QMetaType::Nullptr)
             m.remove(QLatin1String(key));
     }
     if (view.custom) {
@@ -401,7 +401,7 @@ drift::TextAnimationSetView textAnimationSetToView(const drift::TextAnimationSet
 
 QVariantMap textAnimationSetViewToVariant(const drift::TextAnimationSetView &view)
 {
-    QVariantMap m = drift::mcp::gadgetToVariant(view).toMap();
+    QVariantMap m = drift::json::toVariant(view).toMap();
     m.insert(QStringLiteral("in"), textAnimationSlotViewToVariant(view.in));
     m.insert(QStringLiteral("out"), textAnimationSlotViewToVariant(view.out));
     m.insert(QStringLiteral("loop"), textAnimationSlotViewToVariant(view.loop));
@@ -601,7 +601,7 @@ QVariantMap shadingLayerViewToVariant(const drift::ShadingLayerView &view)
 {
     // The keys drift::textShadingLayerToJson leaves out, except `cap`: the inspector reads it on
     // every layer, so it was always written.
-    QVariantMap m = drift::mcp::gadgetToVariant(view).toMap();
+    QVariantMap m = drift::json::toVariant(view).toMap();
     QVariantMap paint = m.value(QStringLiteral("paint")).toMap();
     if (view.paint.kind != drift::textPaintKindToString(drift::TextPaintKind::Gradient))
         paint.remove(QStringLiteral("gradient"));
@@ -911,7 +911,7 @@ namespace {
 
 QVariantMap trimmedHighlightVariant(const drift::TextHighlightView &highlight)
 {
-    QVariantMap m = drift::mcp::gadgetToVariant(highlight).toMap();
+    QVariantMap m = drift::json::toVariant(highlight).toMap();
     if (highlight.tweenMs <= 0) {
         m.remove(QStringLiteral("tweenMs"));
         m.remove(QStringLiteral("ease"));
@@ -922,7 +922,7 @@ QVariantMap trimmedHighlightVariant(const drift::TextHighlightView &highlight)
 // The role as the project file's JSON writes it, which is also what the patch format reads.
 QVariantMap wordRoleViewToVariant(const drift::WordRoleView &role)
 {
-    QVariantMap m = drift::mcp::gadgetToVariant(role).toMap();
+    QVariantMap m = drift::json::toVariant(role).toMap();
     m.insert(QStringLiteral("highlight"), trimmedHighlightVariant(role.highlight));
     if (role.weight <= 0)
         m.remove(QStringLiteral("weight"));
@@ -950,7 +950,7 @@ QVariantList wordRoleViewsToVariant(const QList<drift::WordRoleView> &roles)
 
 QVariantMap textSolidViewToVariant(const drift::TextSolidView &solid)
 {
-    QVariantMap m = drift::mcp::gadgetToVariant(solid).toMap();
+    QVariantMap m = drift::json::toVariant(solid).toMap();
     if (solid.sideColor.isEmpty())
         m.remove(QStringLiteral("sideColor"));
     if (solid.bevelColor.isEmpty())
@@ -962,7 +962,7 @@ QVariantMap textSolidViewToVariant(const drift::TextSolidView &solid)
 
 QVariantMap textStyleViewToVariant(const drift::TextStyleView &view)
 {
-    QVariantMap m = drift::mcp::gadgetToVariant(view).toMap();
+    QVariantMap m = drift::json::toVariant(view).toMap();
     m.insert(QStringLiteral("roles"), wordRoleViewsToVariant(view.roles));
     m.insert(QStringLiteral("solid3d"), textSolidViewToVariant(view.solid3d));
     QVariantList layers;
@@ -1027,7 +1027,7 @@ QVariantMap diffVariantMaps(const QVariantMap &before, const QVariantMap &after,
 QVariantMap textStyleVariantWithRemovableKeys(const drift::TextStyleView &view)
 {
     QVariantMap m = textStyleViewToVariant(view);
-    const QVariantMap full = drift::mcp::gadgetToVariant(view).toMap();
+    const QVariantMap full = drift::json::toVariant(view).toMap();
     for (const char *key : {"scroll", "scrollEnterOffscreen", "scrollExitOffscreen", "keyframes", "boxFrame"}) {
         if (!m.contains(QLatin1String(key)))
             m.insert(QLatin1String(key), full.value(QLatin1String(key)));
@@ -1064,8 +1064,8 @@ QVariantMap shadingLayerViewPatch(const drift::ShadingLayerView &before, const d
 {
     // The full gadget map, not shadingLayerViewToVariant: that drops keys by kind, and a dropped
     // key could not carry its edit back to the default.
-    QVariantMap patch = diffVariantMaps(drift::mcp::gadgetToVariant(before).toMap(),
-                                        drift::mcp::gadgetToVariant(after).toMap(), 3);
+    QVariantMap patch = diffVariantMaps(drift::json::toVariant(before).toMap(),
+                                        drift::json::toVariant(after).toMap(), 3);
     patch.remove(QStringLiteral("id"));
     return patch;
 }
@@ -1266,7 +1266,7 @@ TransitionView transitionToView(const drift::Project &project, const drift::Trac
 
 QVariant transitionViewToVariant(const TransitionView &view)
 {
-    QVariantMap map = drift::mcp::gadgetToVariant(view).toMap();
+    QVariantMap map = drift::json::toVariant(view).toMap();
     QVariantList params;
     for (const EffectParamRow &row : view.params) {
         params.append(QVariantMap{

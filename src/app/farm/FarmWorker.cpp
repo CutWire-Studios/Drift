@@ -1,6 +1,8 @@
 #include "app/farm/FarmWorker.h"
 
+#include "app/farm/FarmProtocol.h"
 #include "app/farm/RenderTask.h"
+#include "core/base/Json.h"
 #include "core/base/VersionCompare.h"
 #include "engine/addons/AddonRegistry.h"
 #include "engine/encode/export/Exporter.h"
@@ -10,9 +12,6 @@
 #include <QEventLoop>
 #include <QFile>
 #include <QFileInfo>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
@@ -41,9 +40,9 @@ class BlockingHttp
 public:
     BlockingHttp(const QUrl &base, const QString &token) : m_base(base), m_token(token.toUtf8()) {}
 
-    HttpResult post(const QString &path, const QJsonObject &body)
+    HttpResult post(const QString &path, const QByteArray &body)
     {
-        return send(QByteArrayLiteral("POST"), path, QJsonDocument(body).toJson(QJsonDocument::Compact), {}, {});
+        return send(QByteArrayLiteral("POST"), path, body, {}, {});
     }
     HttpResult download(const QString &path, const QString &file)
     {
@@ -102,9 +101,11 @@ private:
             result.body = reply->readAll();
         if (reply->error() != QNetworkReply::NoError && result.status == 0)
             result.error = reply->errorString();
-        else if (result.status >= 400)
-            result.error = QJsonDocument::fromJson(result.body).object().value(QStringLiteral("error")).toString(
-                QStringLiteral("HTTP %1").arg(result.status));
+        else if (result.status >= 400) {
+            const auto failure = drift::json::read<wire::ErrorReply>(result.body);
+            result.error = failure && !failure->error.isEmpty() ? failure->error
+                                                                  : QStringLiteral("HTTP %1").arg(result.status);
+        }
         reply->deleteLater();
         return result;
     }
@@ -166,15 +167,13 @@ void FarmWorker::run(const std::atomic<bool> &stop)
     MediaCache cache(m_config.cacheDir, m_config.cacheLimitBytes);
     const QString workRoot = QDir(m_config.cacheDir).filePath(QStringLiteral("work"));
 
-    QJsonArray encoders;
+    QStringList encoders;
     for (const QVariant &codec : Exporter::videoCodecs()) {
         const QVariantMap map = codec.toMap();
         if (map.value(QStringLiteral("available")).toBool())
             encoders.append(map.value(QStringLiteral("id")).toString());
     }
-    const QJsonObject registration{{QStringLiteral("name"), m_config.name},
-                                   {QStringLiteral("gpu"), m_config.gpu},
-                                   {QStringLiteral("encoders"), encoders}};
+    const QByteArray registration = drift::json::write(wire::RegisterRequest{m_config.name, m_config.gpu, encoders});
 
     QString workerId;
     const auto sleepMs = [&stop](int ms) {
@@ -190,10 +189,16 @@ void FarmWorker::run(const std::atomic<bool> &stop)
                 sleepMs(3000);
                 continue;
             }
-            workerId = QJsonDocument::fromJson(reply.body).object().value(QStringLiteral("workerId")).toString();
+            const auto registered = drift::json::read<wire::RegisterReply>(reply.body);
+            if (!registered) {
+                logLine(QStringLiteral("unreadable registration reply: %1").arg(registered.error()));
+                sleepMs(3000);
+                continue;
+            }
+            workerId = registered->workerId;
             logLine(QStringLiteral("registered as %1").arg(workerId));
         }
-        const HttpResult polled = http.post(QStringLiteral("/v1/workers/%1/poll").arg(workerId), {});
+        const HttpResult polled = http.post(QStringLiteral("/v1/workers/%1/poll").arg(workerId), "{}");
         if (polled.status == 404) {
             workerId.clear();
             continue;
@@ -203,13 +208,19 @@ void FarmWorker::run(const std::atomic<bool> &stop)
             sleepMs(3000);
             continue;
         }
-        const QJsonObject task = QJsonDocument::fromJson(polled.body).object().value(QStringLiteral("task")).toObject();
-        if (task.isEmpty()) {
+        const auto poll = drift::json::read<wire::PollReply>(polled.body);
+        if (!poll) {
+            logLine(QStringLiteral("unreadable poll reply: %1").arg(poll.error()));
+            sleepMs(3000);
+            continue;
+        }
+        if (!poll->task) {
             sleepMs(1000);
             continue;
         }
+        const wire::TaskOffer &task = *poll->task;
 
-        const QString id = task.value(QStringLiteral("id")).toString();
+        const QString id = task.id;
         const QString taskDir = QDir(workRoot).filePath(id);
         QDir().mkpath(taskDir);
         logLine(QStringLiteral("task %1").arg(id));
@@ -221,9 +232,8 @@ void FarmWorker::run(const std::atomic<bool> &stop)
             BlockingHttp beatHttp(m_config.coordinator, m_config.token);
             while (beating.load()) {
                 const HttpResult r = beatHttp.post(QStringLiteral("/v1/workers/%1/beat").arg(workerId),
-                                                   QJsonObject{{QStringLiteral("task"), id},
-                                                               {QStringLiteral("fraction"), fraction.load()}});
-                if (r.ok() && QJsonDocument::fromJson(r.body).object().value(QStringLiteral("cancel")).toBool())
+                                                   drift::json::write(wire::BeatRequest{id, fraction.load()}));
+                if (const auto beatReply = drift::json::read<wire::BeatReply>(r.body); r.ok() && beatReply && beatReply->cancel)
                     cancel = true;
                 for (int i = 0; i < 20 && beating.load(); ++i)
                     QThread::msleep(100);
@@ -233,10 +243,7 @@ void FarmWorker::run(const std::atomic<bool> &stop)
 
         const auto done = [&](bool ok, const QString &error, qint64 frames) {
             http.post(QStringLiteral("/v1/tasks/%1/done").arg(id),
-                      QJsonObject{{QStringLiteral("worker"), workerId},
-                                  {QStringLiteral("ok"), ok},
-                                  {QStringLiteral("error"), error},
-                                  {QStringLiteral("frames"), static_cast<double>(frames)}});
+                      drift::json::write(wire::DoneRequest{workerId, ok, error, static_cast<double>(frames)}));
             if (!ok)
                 logLine(QStringLiteral("task %1 failed: %2").arg(id, error));
         };
@@ -250,21 +257,18 @@ void FarmWorker::run(const std::atomic<bool> &stop)
 
         // Add-ons first: a render missing one would silently differ from the editor's.
         QString missing;
-        for (const QJsonValue &value : task.value(QStringLiteral("addons")).toArray()) {
-            const QJsonObject addon = value.toObject();
-            const drift::addon::InstalledAddon *installed = drift::addon::installedAddon(addon.value(QStringLiteral("id")).toString());
-            if (!installed)
-                missing += (missing.isEmpty() ? QString() : QStringLiteral(", "))
-                    + addon.value(QStringLiteral("name")).toString(addon.value(QStringLiteral("id")).toString());
+        for (const wire::AddonOffer &addon : task.addons) {
+            if (!drift::addon::installedAddon(addon.id))
+                missing += (missing.isEmpty() ? QString() : QStringLiteral(", ")) + (addon.name.isEmpty() ? addon.id : addon.name);
         }
         if (!missing.isEmpty()) {
             finish(false, QStringLiteral("Missing add-on: %1 (install it on this worker)").arg(missing), 0);
             continue;
         }
-        const QString codec = task.value(QStringLiteral("settings")).toObject().value(QStringLiteral("videoCodecId")).toString(QStringLiteral("h264"));
-        bool encoderOk = task.value(QStringLiteral("settings")).toObject().value(QStringLiteral("audioOnly")).toBool();
-        for (const QJsonValue &value : encoders)
-            encoderOk = encoderOk || value.toString() == codec;
+        const QString codec = task.settings.value(QStringLiteral("videoCodecId"), QStringLiteral("h264")).toString();
+        bool encoderOk = task.settings.value(QStringLiteral("audioOnly")).toBool();
+        for (const QString &encoder : encoders)
+            encoderOk = encoderOk || encoder == codec;
         if (!encoderOk) {
             finish(false, QStringLiteral("No encoder for %1 on this worker").arg(codec), 0);
             continue;
@@ -279,11 +283,9 @@ void FarmWorker::run(const std::atomic<bool> &stop)
         QHash<QString, QString> remap;
         QSet<QString> keep;
         QString fetchError;
-        const QJsonArray media = task.value(QStringLiteral("media")).toArray();
-        for (const QJsonValue &value : media) {
-            const QJsonObject entry = value.toObject();
-            const QString hash = entry.value(QStringLiteral("hash")).toString();
-            const QString name = entry.value(QStringLiteral("name")).toString();
+        for (const wire::MediaOffer &entry : task.media) {
+            const QString &hash = entry.hash;
+            const QString &name = entry.name;
             const QString cached = cache.pathFor(hash, name);
             keep.insert(QFileInfo(cached).absoluteFilePath());
             if (!cache.has(hash, name)) {
@@ -297,7 +299,7 @@ void FarmWorker::run(const std::atomic<bool> &stop)
                 cache.evict(keep);
             }
             cache.touch(cached);
-            remap.insert(entry.value(QStringLiteral("path")).toString(), cached);
+            remap.insert(entry.path, cached);
         }
         if (!fetchError.isEmpty()) {
             finish(false, fetchError, 0);
@@ -307,10 +309,10 @@ void FarmWorker::run(const std::atomic<bool> &stop)
         RenderTask render;
         render.id = id;
         render.projectPath = projectFile;
-        render.settings = task.value(QStringLiteral("settings")).toObject().toVariantMap();
-        render.outputPath = QDir(taskDir).filePath(QStringLiteral("result.") + task.value(QStringLiteral("ext")).toString());
+        render.settings = task.settings;
+        render.outputPath = QDir(taskDir).filePath(QStringLiteral("result.") + task.ext);
         render.pathRemap = remap;
-        render.muteAudio = task.value(QStringLiteral("muteAudio")).toBool();
+        render.muteAudio = task.muteAudio;
         const TaskResult result = runTask(render, [&](double f) {
             fraction = f;
             return !cancel.load() && !stop.load();

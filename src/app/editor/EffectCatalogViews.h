@@ -7,7 +7,7 @@
 
 // Views of the effect, transition-free effect template, audio effect and face prop catalogs, and of
 // the user effect presets, as AppController returns them to QML and MCP. Each mirrors the map its
-// producer used to build, field for field, so the MCP JSON (GadgetJson) is unchanged.
+// producer used to build, field for field, so the MCP JSON is unchanged.
 
 // A parameter of an effect or audio effect as the browsers list it. `default` is the JSON key
 // the map used; the C++ member is defaultValue because `default` is a keyword.

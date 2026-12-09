@@ -8,7 +8,7 @@
 namespace drift {
 
 // Project health and the bin's media reports. Property names are the keys the MCP replies use
-// (gadgetToJson writes them as they are), so the snake_case ones stay snake_case.
+// (drift::json::toObject writes them as they are), so the snake_case ones stay snake_case.
 
 // One finding. track and clips are -1 and the strings are empty when they don't apply; the MCP
 // reply leaves those keys out.

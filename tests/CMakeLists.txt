@@ -390,10 +390,14 @@ add_test(NAME Mcp COMMAND tst_mcp)
 drift_copy_effects(tst_mcp)
 drift_copy_transitions(tst_mcp)
 
-qt_add_executable(tst_gadgetjson tst_gadgetjson.cpp ../src/app/mcp/GadgetJson.cpp ../src/app/qmldata/KeyValueEntry.h)
-target_include_directories(tst_gadgetjson PRIVATE ../src)
-target_link_libraries(tst_gadgetjson PRIVATE Qt6::Test Qt6::Gui)
-add_test(NAME GadgetJson COMMAND tst_gadgetjson)
+# The view headers are sources so moc generates the staticMetaObject the key check reads.
+qt_add_executable(tst_viewjson tst_viewjson.cpp
+    ../src/app/qmldata/KeyValueEntry.h ../src/app/editor/MaskView.h ../src/app/editor/sessions/KeyframePointView.h
+    ../src/app/editor/TextStyleViews.h ../src/app/editor/TextCatalogViews.h ../src/app/editor/TimelineViews.h
+    ../src/app/editor/EffectViews.h ../src/app/editor/EffectCatalogViews.h ../src/app/editor/ExportGadgets.h)
+target_include_directories(tst_viewjson PRIVATE ../src)
+target_link_libraries(tst_viewjson PRIVATE Qt6::Test driftcore)
+add_test(NAME ViewJson COMMAND tst_viewjson)
 
 qt_add_executable(tst_json tst_json.cpp)
 target_include_directories(tst_json PRIVATE ../src)
@@ -512,8 +516,9 @@ endif()
 
 # The catalog view headers are sources so moc generates the staticMetaObject of the gadgets
 # SearchIndex reads from the editor's catalogs.
-qt_add_executable(tst_searchindex tst_searchindex.cpp ../src/app/editor/SearchIndex.cpp ../src/app/mcp/GadgetJson.cpp
-    ../src/app/editor/EffectCatalogViews.h ../src/app/editor/CatalogViews.h)
+qt_add_executable(tst_searchindex tst_searchindex.cpp ../src/app/editor/SearchIndex.cpp
+    ../src/app/editor/EffectCatalogViews.h ../src/app/editor/CatalogViews.h ../src/app/editor/TimelineViews.h
+    ../src/app/editor/EffectViews.h ../src/app/editor/MaskView.h ../src/app/editor/sessions/KeyframePointView.h)
 target_include_directories(tst_searchindex PRIVATE ../src)
 target_link_libraries(tst_searchindex PRIVATE Qt6::Test Qt6::Core)
 target_compile_definitions(tst_searchindex PRIVATE DRIFT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")

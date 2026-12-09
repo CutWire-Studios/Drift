@@ -6,6 +6,9 @@
 #include "core/project/Project.h"
 #include "core/project/folder/ProjectFolder.h"
 
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
@@ -28,6 +31,7 @@ private slots:
     void joinedChunksKeepEveryFrame();
     void templateBatchQueuesOneUnchunkedJobPerRow();
     void chapterBatchQueuesOneJobPerBookmark();
+    void queueReadsFilesWrittenByTheOldFormat();
 };
 
 namespace {
@@ -272,6 +276,43 @@ void TestFarm::chapterBatchQueuesOneJobPerBookmark()
     QCOMPARE(second->source.value(QStringLiteral("kind")).toString(), QStringLiteral("chapter"));
     QCOMPARE(second->source.value(QStringLiteral("chapterIndex")).toInt(), 2);
     QCOMPARE(second->source.value(QStringLiteral("chapterTitle")).toString(), QStringLiteral("1.2 Main"));
+}
+
+
+void TestFarm::queueReadsFilesWrittenByTheOldFormat()
+{
+    QTemporaryDir dir;
+    const QString project = writeProject(dir, QStringLiteral("p.json"));
+    QDir().mkpath(dir.filePath(QStringLiteral("q")));
+    QFile file(dir.filePath(QStringLiteral("q/queue.json")));
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    QJsonObject job{{QStringLiteral("id"), QStringLiteral("j1")},
+                    {QStringLiteral("name"), QStringLiteral("a")},
+                    {QStringLiteral("projectPath"), project},
+                    {QStringLiteral("settings"), QJsonObject{{QStringLiteral("crf"), 18}, {QStringLiteral("audioOnly"), false}}},
+                    {QStringLiteral("output"), QStringLiteral("/tmp/a.mp4")},
+                    {QStringLiteral("target"), QStringLiteral("farm")},
+                    {QStringLiteral("state"), QStringLiteral("done")},
+                    {QStringLiteral("progress"), 1.0},
+                    {QStringLiteral("error"), QString()},
+                    {QStringLiteral("log"), QJsonArray{QStringLiteral("12:00:00 Done")}},
+                    {QStringLiteral("created"), QStringLiteral("2025-06-05T10:11:12")},
+                    {QStringLiteral("started"), QString()},
+                    {QStringLiteral("finished"), QStringLiteral("2025-06-05T10:12:12")},
+                    {QStringLiteral("source"), QJsonObject{{QStringLiteral("kind"), QStringLiteral("chapter")}}}};
+    file.write(QJsonDocument(QJsonArray{job}).toJson(QJsonDocument::Compact));
+    file.close();
+
+    RenderQueue queue(dir.filePath(QStringLiteral("q")));
+    QCOMPARE(queue.rowCount(), 1);
+    const RenderJob *loaded = queue.find(QStringLiteral("j1"));
+    QVERIFY(loaded);
+    QCOMPARE(loaded->target, JobTarget::Farm);
+    QCOMPARE(loaded->state, JobState::Done);
+    QCOMPARE(loaded->settings.value(QStringLiteral("crf")).toInt(), 18);
+    QCOMPARE(loaded->created, QDateTime::fromString(QStringLiteral("2025-06-05T10:11:12"), Qt::ISODate));
+    QVERIFY(!loaded->started.isValid());
+    QCOMPARE(loaded->source.value(QStringLiteral("kind")).toString(), QStringLiteral("chapter"));
 }
 
 QTEST_GUILESS_MAIN(TestFarm)

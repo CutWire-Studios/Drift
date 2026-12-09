@@ -705,6 +705,9 @@ namespace glz
             else {
                s.type = sv{"array"};
                if constexpr (has_fixed_size_container<std::decay_t<T>>) {
+                  // A short array still parses (the unread elements stay 0). minItems makes that
+                  // visible to a schema check; maxItems alone would allow it.
+                  s.minItems = get_size<std::decay_t<T>>();
                   s.maxItems = get_size<std::decay_t<T>>();
                }
                if constexpr (schema_primitive<V>) {

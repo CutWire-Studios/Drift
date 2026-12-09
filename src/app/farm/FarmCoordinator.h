@@ -1,15 +1,17 @@
 #pragma once
 
 #include "app/farm/FarmHttp.h"
+#include "app/farm/FarmProtocol.h"
 #include "app/farm/RenderJob.h"
 
 #include <QDateTime>
 #include <QElapsedTimer>
-#include <QJsonArray>
 #include <QObject>
 #include <QSet>
 #include <QTimer>
 #include <QVariantList>
+
+#include <optional>
 
 namespace drift::farm {
 
@@ -144,8 +146,8 @@ public:
         QString audioFile;
         QString output;
         QVariantMap settings;
-        QJsonArray media;
-        QJsonArray addons;
+        QList<wire::MediaOffer> media;
+        QList<wire::AddonOffer> addons;
         qint64 totalFrames = 0;
         int fpsNum = 30;
         int fpsDen = 1;
@@ -168,7 +170,7 @@ private:
     void finishJob(JobPlan &plan, bool ok, const QString &error);
     void publishJob(JobPlan &plan);
     FarmTask *findTask(const QString &taskId, JobPlan **planOut = nullptr);
-    QJsonObject nextTaskFor(WorkerInfo &worker);
+    std::optional<wire::TaskOffer> nextTaskFor(WorkerInfo &worker);
     void taskDone(WorkerInfo &worker, FarmTask &task, JobPlan &plan, bool ok, const QString &error, qint64 frames);
     QString workDirRoot() const;
 

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "app/farm/RenderTask.h"
+#include "app/farm/FarmProtocol.h"
 
 #include <QObject>
 #include <QProcess>
@@ -29,7 +29,7 @@ signals:
 private:
     void onOutput();
     void onExit();
-    void send(const QJsonObject &message);
+    void send(const wire::WorkerCommand &command);
 
     QProcess *m_process = nullptr;
     QByteArray m_buffer;

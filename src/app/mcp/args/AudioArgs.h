@@ -2,12 +2,265 @@
 
 #include "app/mcp/args/McpArgs.h"
 
+#include <QList>
 #include <QString>
+#include <QStringList>
 
 #include <optional>
+#include <variant>
+#include <vector>
 
 // Args of the audio toolbox's ops, registered in AudioOps.cpp.
 
 namespace drift::mcp {
+
+// An asset by id or name (string) or by bin index (number).
+using AudioAssetRef = std::variant<int, QString>;
+
+enum class BeatUnit { beat, bar, onset };
+enum class SilenceMethod { energy, vad };
+enum class SheetReturn { image, path };
+
+struct AudioSummaryArgs
+{
+};
+
+struct GetWaveformArgs
+{
+    std::optional<QString> clip;
+    std::optional<int> track;
+    std::optional<int> index;
+    std::optional<AudioAssetRef> asset;
+    std::optional<bool> image;
+    std::optional<int> width;
+    std::optional<int> height;
+    std::optional<bool> words;
+    std::optional<bool> spectrogram;
+    std::optional<int> summary_buckets;
+    std::optional<double> start;
+    std::optional<double> duration;
+    std::optional<int> buckets;
+};
+
+struct DetectBeatsArgs
+{
+    std::optional<double> start;
+    double duration{};
+    std::optional<bool> force;
+};
+
+struct SetBeatLayersArgs
+{
+    std::optional<bool> grid;
+    std::optional<bool> onsets;
+};
+
+struct BookmarkBeatsArgs
+{
+    std::optional<BeatUnit> unit;
+    std::optional<double> start;
+    std::optional<double> duration;
+    std::optional<double> min_strength;
+    std::optional<QString> label;
+};
+
+struct SplitOnBeatsArgs
+{
+    std::optional<QString> clip;
+    std::optional<int> track;
+    std::optional<int> index;
+    std::optional<BeatUnit> unit;
+    std::optional<double> min_strength;
+    std::optional<double> min_gap;
+};
+
+struct SnapClipsToBeatsArgs
+{
+    std::optional<std::vector<QString>> clips;
+    std::optional<BeatUnit> unit;
+    std::optional<double> min_strength;
+    std::optional<double> max_distance;
+    std::optional<int> track;
+};
+
+struct AddBeatMarkersArgs
+{
+    std::optional<QString> clip;
+    std::optional<int> track;
+    std::optional<int> index;
+    std::optional<int> every;
+};
+
+struct AutoCutToBeatArgs
+{
+    QString music;
+    QStringList clips;
+    std::optional<int> beats_per_cut;
+    std::optional<bool> from_playhead;
+    std::optional<bool> sync_downbeats;
+};
+
+struct SetVolumeArgs
+{
+    std::optional<QString> clip;
+    std::optional<int> track;
+    std::optional<int> index;
+    double value{};
+    std::optional<double> at;
+};
+
+struct ClearBeatAnalysisArgs
+{
+};
+
+struct DetectSilenceArgs
+{
+    std::optional<QString> clip;
+    std::optional<int> track;
+    std::optional<int> index;
+    std::optional<double> start;
+    std::optional<double> duration;
+    std::optional<SilenceMethod> method;
+    std::optional<double> threshold;
+    std::optional<double> min_duration;
+    std::optional<double> padding;
+};
+
+struct RemoveSilenceArgs
+{
+    std::optional<QString> clip;
+    std::optional<int> track;
+    std::optional<int> index;
+    std::optional<SilenceMethod> method;
+    std::optional<double> threshold;
+    std::optional<double> min_duration;
+    std::optional<double> padding;
+    std::optional<double> declick;
+};
+
+struct AnalyzeLoudnessArgs
+{
+    std::optional<QString> clip;
+    std::optional<int> track;
+    std::optional<int> index;
+    std::optional<double> start;
+    std::optional<double> duration;
+};
+
+struct AudioMeasureArgs
+{
+    std::optional<QString> clip;
+    std::optional<int> track;
+    std::optional<int> index;
+    std::optional<AudioAssetRef> asset;
+    std::optional<bool> curve;
+    std::optional<double> start;
+    std::optional<double> duration;
+};
+
+struct AudioEventsArgs
+{
+    std::optional<QString> clip;
+    std::optional<int> track;
+    std::optional<int> index;
+    std::optional<AudioAssetRef> asset;
+    std::optional<int> limit;
+    std::optional<double> min_prominence_db;
+    std::optional<double> start;
+    std::optional<double> duration;
+};
+
+struct AudioSyncArgs
+{
+    std::optional<QString> clip;
+    std::optional<int> track;
+    std::optional<int> index;
+    std::optional<AudioAssetRef> asset;
+    std::optional<QList<double>> at;
+    std::optional<double> tolerance_ms;
+    std::optional<double> start;
+    std::optional<double> duration;
+};
+
+struct AudioTagArgs
+{
+    std::optional<QString> clip;
+    std::optional<int> track;
+    std::optional<int> index;
+    std::optional<AudioAssetRef> asset;
+    std::optional<int> limit;
+    std::optional<bool> sections;
+    std::optional<QList<double>> at;
+    std::optional<double> start;
+    std::optional<double> duration;
+};
+
+struct AudioFindArgs
+{
+    std::optional<QString> clip;
+    std::optional<int> track;
+    std::optional<int> index;
+    QString term;
+    std::optional<AudioAssetRef> asset;
+    std::optional<int> top;
+    std::optional<double> start;
+    std::optional<double> duration;
+};
+
+struct AudioRankArgs
+{
+    QString term;
+    std::optional<QList<AudioAssetRef>> assets;
+    std::optional<int> top;
+};
+
+struct AudioPresenceArgs
+{
+    std::optional<QString> clip;
+    std::optional<int> track;
+    std::optional<int> index;
+    std::optional<AudioAssetRef> asset;
+    std::optional<double> start;
+    std::optional<double> duration;
+};
+
+struct AudioSheetArgs
+{
+    std::optional<QString> clip;
+    std::optional<int> track;
+    std::optional<int> index;
+    std::optional<AudioAssetRef> asset;
+    std::optional<QList<double>> at;
+    std::optional<bool> frames;
+    std::optional<bool> tags;
+    std::optional<int> width;
+    std::optional<SheetReturn> return_;
+    std::optional<double> start;
+    std::optional<double> duration;
+};
+
+struct NormalizeVolumeArgs
+{
+    std::optional<QString> clip;
+    std::optional<int> track;
+    std::optional<int> index;
+    std::optional<double> target_lufs;
+};
+
+struct DuckUnderArgs
+{
+    std::optional<QString> clip;
+    std::optional<int> track;
+    std::optional<int> index;
+    std::optional<int> over_track;
+    std::optional<std::vector<QString>> over_clips;
+    std::optional<double> amount;
+    std::optional<double> attack;
+    std::optional<double> release;
+    std::optional<double> reduce_db;
+    std::optional<double> hold;
+    std::optional<double> sensitivity;
+    std::optional<QString> method;
+};
 
 } // namespace drift::mcp

@@ -92,7 +92,7 @@ drift::VectorSlotValue::Type guessSlotType(const QVariant &v);
 
 QList<drift::KeyValueEntry> paramsToEntries(const QMap<QString, drift::VectorSlotValue> &params);
 
-// Entries as the id-keyed map MCP has always written (GadgetJson alone would wrap each value).
+// Entries as the id-keyed map MCP has always written (drift::json::toVariant alone would wrap each value).
 QVariantMap entriesToMap(const QList<drift::KeyValueEntry> &entries);
 
 // Typed by the spec when the param is declared, guessed from the value otherwise.

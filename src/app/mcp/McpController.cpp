@@ -1,12 +1,11 @@
 #include "core/project/media/SourceFrameFit.h"
 #include "app/mcp/McpController.h"
-#include "app/mcp/GadgetJson.h"
+#include "app/mcp/ViewJson.h"
 #include "app/bin/MediaBinController.h"
 #include "core/project/media/ImageSequence.h"
 #include "core/project/media/ImageSequence.h"
 #include "core/project/ProjectDiff.h"
 #include "app/editor/ProjectFileController.h"
-#include "app/mcp/GadgetJson.h"
 #include "app/jobs/vision/SceneDetectController.h"
 
 #include "app/mcp/tools/McpCatalog.h"
@@ -70,7 +69,6 @@
 #include "engine/audio/analysis/AudioEvents.h"
 #include "engine/audio/analysis/AudioSync.h"
 #include "engine/ml/speech/transcription/WhisperTranscriber.h"
-#include "app/mcp/GadgetJson.h"
 #include "app/mcp/protocol/McpJson.h"
 
 #include <QBuffer>
@@ -119,6 +117,17 @@ using drift::mcpdetail::round3;
 using drift::mcpdetail::findClipById;
 using drift::mcpdetail::runBeatAnalysis;
 using drift::mcpdetail::sceneRowsFromAnalysis;
+
+template <>
+struct glz::meta<AddonRow>
+{
+    using T = AddonRow;
+    static constexpr auto modify = glz::object("requires", &T::requirements);
+    static constexpr bool skip(std::string_view field, const glz::meta_context &)
+    {
+        return field == "fromFile";
+    }
+};
 
 // Defined before the constructor: in C++23 unique_ptr's destructor is constexpr, and clang
 // instantiates it there (to unwind m_rollback if the body throws), which needs the complete type.
@@ -1004,7 +1013,7 @@ QJsonObject McpController::inspect(const InspectOptions &options) const
         {QStringLiteral("assets"), assets},
         {QStringLiteral("path"), m_app->projectFile()->currentProjectPath()},
         {QStringLiteral("dirty"), m_app->projectFile()->hasUnsavedChanges()},
-        {QStringLiteral("background"), drift::mcp::gadgetToJson(m_app->projectFile()->background())},
+        {QStringLiteral("background"), drift::json::toObject(m_app->projectFile()->background())},
         {QStringLiteral("export"),
          QJsonObject{{QStringLiteral("active"), m_app->m_exportInProgress},
                      {QStringLiteral("progress"), m_app->m_exportProgress}}},
@@ -1116,9 +1125,9 @@ QJsonObject McpController::inspect(const InspectOptions &options) const
                          {QStringLiteral("active"), true},
                          {QStringLiteral("activeAngle"), m_app->multicamActiveAngle()},
                          {QStringLiteral("angles"),
-                          QJsonArray::fromVariantList(drift::mcp::gadgetListToVariant(m_app->multicamAngles()))},
+                          QJsonArray::fromVariantList(drift::json::toVariantList(m_app->multicamAngles()))},
                          {QStringLiteral("program"),
-                          QJsonArray::fromVariantList(drift::mcp::gadgetListToVariant(m_app->multicamProgramClips()))},
+                          QJsonArray::fromVariantList(drift::json::toVariantList(m_app->multicamProgramClips()))},
                      });
     }
     if (m_app->m_project.hasWorkArea()) {
@@ -1145,9 +1154,7 @@ void McpController::rememberExportSettings(const drift::ExportOptions &settings)
 {
     QSettings store;
     store.beginGroup(QStringLiteral("export-agent"));
-    const QVariantMap map = drift::mcp::gadgetToVariant(settings).toMap();
-    for (auto it = map.begin(); it != map.end(); ++it)
-        store.setValue(it.key(), it.value());
+    store.setValue(QStringLiteral("settings"), drift::json::write(settings));
     store.endGroup();
 }
 
@@ -1155,14 +1162,18 @@ drift::ExportOptions McpController::lastExportSettings() const
 {
     QSettings store;
     store.beginGroup(QStringLiteral("export-agent"));
-    QVariantMap map;
-    for (const QString &key : store.childKeys())
-        map.insert(key, store.value(key));
+    const QByteArray stored = store.value(QStringLiteral("settings")).toByteArray();
     store.endGroup();
-    // Keys the agent never stored keep the dialog's defaults.
+    // Nothing stored keeps the dialog's defaults.
     drift::ExportOptions out = m_app->exportDefaultSettings();
-    drift::mcp::gadgetPatchFromJson(&drift::ExportOptions::staticMetaObject, &out, QJsonObject::fromVariantMap(map));
-    return out;
+    if (stored.isEmpty())
+        return out;
+    const auto parsed = drift::json::read<drift::ExportOptions>(stored);
+    if (!parsed) {
+        qWarning() << "McpController: stored export settings unreadable:" << parsed.error();
+        return out;
+    }
+    return *parsed;
 }
 
 Expected<> McpController::setClipCanvas(int trackIndex, int clipIndex, const QVariantMap &requested,
@@ -2450,18 +2461,38 @@ struct PerformanceKnob
     int max;
     int (PreferencesController::*get)() const;
     void (PreferencesController::*set)(int);
+    std::optional<int> drift::mcp::SetPerformanceArgs::*arg;
 };
+
+QString previewQualityName(drift::mcp::PreviewQuality quality)
+{
+    switch (quality) {
+    case drift::mcp::PreviewQuality::auto_: return QStringLiteral("auto");
+    case drift::mcp::PreviewQuality::full: return QStringLiteral("full");
+    case drift::mcp::PreviewQuality::half: return QStringLiteral("half");
+    case drift::mcp::PreviewQuality::quarter: return QStringLiteral("quarter");
+    case drift::mcp::PreviewQuality::eighth: return QStringLiteral("eighth");
+    }
+    return QStringLiteral("auto");
+}
 
 const std::array<PerformanceKnob, 7> &performanceKnobs()
 {
     static const std::array<PerformanceKnob, 7> k = {{
-        {"read_ahead_ms", 0, 5000, &PreferencesController::readAheadMs, &PreferencesController::setReadAheadMs},
-        {"stale_frame_lag_ms", 0, 1000, &PreferencesController::staleFrameLagMs, &PreferencesController::setStaleFrameLagMs},
-        {"target_pool_max", 4, 64, &PreferencesController::targetPoolMax, &PreferencesController::setTargetPoolMax},
-        {"target_pool_mib", 0, 4096, &PreferencesController::targetPoolMiB, &PreferencesController::setTargetPoolMiB},
-        {"upload_cache_max", 8, 96, &PreferencesController::uploadCacheMax, &PreferencesController::setUploadCacheMax},
-        {"upload_cache_mib", 0, 4096, &PreferencesController::uploadCacheMiB, &PreferencesController::setUploadCacheMiB},
-        {"reader_history_mib", 0, 1024, &PreferencesController::readerHistoryMiB, &PreferencesController::setReaderHistoryMiB},
+        {"read_ahead_ms", 0, 5000, &PreferencesController::readAheadMs, &PreferencesController::setReadAheadMs,
+         &drift::mcp::SetPerformanceArgs::read_ahead_ms},
+        {"stale_frame_lag_ms", 0, 1000, &PreferencesController::staleFrameLagMs, &PreferencesController::setStaleFrameLagMs,
+         &drift::mcp::SetPerformanceArgs::stale_frame_lag_ms},
+        {"target_pool_max", 4, 64, &PreferencesController::targetPoolMax, &PreferencesController::setTargetPoolMax,
+         &drift::mcp::SetPerformanceArgs::target_pool_max},
+        {"target_pool_mib", 0, 4096, &PreferencesController::targetPoolMiB, &PreferencesController::setTargetPoolMiB,
+         &drift::mcp::SetPerformanceArgs::target_pool_mib},
+        {"upload_cache_max", 8, 96, &PreferencesController::uploadCacheMax, &PreferencesController::setUploadCacheMax,
+         &drift::mcp::SetPerformanceArgs::upload_cache_max},
+        {"upload_cache_mib", 0, 4096, &PreferencesController::uploadCacheMiB, &PreferencesController::setUploadCacheMiB,
+         &drift::mcp::SetPerformanceArgs::upload_cache_mib},
+        {"reader_history_mib", 0, 1024, &PreferencesController::readerHistoryMiB, &PreferencesController::setReaderHistoryMiB,
+         &drift::mcp::SetPerformanceArgs::reader_history_mib},
     }};
     return k;
 }
@@ -2492,92 +2523,46 @@ QJsonObject McpController::performance() const
                {QStringLiteral("decode_modes"), decodeModes}});
 }
 
-QJsonObject McpController::setPerformance(const QJsonObject &given)
+QJsonObject McpController::setPerformance(const drift::mcp::SetPerformanceArgs &args)
 {
-    // An explicit null is the key left out, as the schema check treats it.
-    QJsonObject args;
-    for (auto it = given.begin(); it != given.end(); ++it) {
-        if (!it.value().isNull())
-            args.insert(it.key(), it.value());
-    }
     using namespace drift::mcp;
     PreferencesController *prefs = m_app->m_preferences;
     PlaybackEngine &playback = m_app->m_playback;
     const QJsonObject before = performance().value(QStringLiteral("settings")).toObject();
 
     // Everything is checked before anything changes.
-    const auto intArg = [&args](const char *key, int *out) {
-        const QJsonValue v = args.value(QLatin1String(key));
-        if (v.isUndefined())
-            return true;
-        bool parsed = true;
-        const double d = v.isString() ? v.toString().toDouble(&parsed) : v.toDouble(qQNaN());
-        // Range-checked here so the cast below is defined; each key's own range comes after.
-        if (!parsed || !std::isfinite(d) || d != std::floor(d) || std::abs(d) > 1e9)
-            return false;
-        *out = int(d);
-        return true;
-    };
-    int frameCache = 0;
-    if (!intArg("frame_cache_mib", &frameCache)
-        || (args.contains(QStringLiteral("frame_cache_mib")) && frameCache != 0
-            && (frameCache < 128 || frameCache > 8192)))
+    if (args.frame_cache_mib && *args.frame_cache_mib != 0 && (*args.frame_cache_mib < 128 || *args.frame_cache_mib > 8192))
         return err("bad_args", QStringLiteral("frame_cache_mib must be 0 (automatic) or 128–8192"));
-    QHash<QString, int> knobValues;
     for (const PerformanceKnob &knob : performanceKnobs()) {
-        if (!args.contains(QLatin1String(knob.key)))
-            continue;
-        int value = 0;
-        if (!intArg(knob.key, &value) || value < knob.min || value > knob.max)
+        const std::optional<int> &value = args.*knob.arg;
+        if (value && (*value < knob.min || *value > knob.max))
             return err("bad_args", QStringLiteral("%1 must be an integer in %2–%3")
                                        .arg(QLatin1String(knob.key)).arg(knob.min).arg(knob.max));
-        knobValues.insert(QLatin1String(knob.key), value);
     }
-    const QString quality = args.value(QStringLiteral("preview_quality")).toString().toLower();
-    static const QStringList qualities = {QStringLiteral("auto"), QStringLiteral("full"), QStringLiteral("half"),
-                                          QStringLiteral("quarter"), QStringLiteral("eighth")};
-    if (args.contains(QStringLiteral("preview_quality")) && !qualities.contains(quality))
-        return err("bad_args", QStringLiteral("preview_quality must be one of %1").arg(qualities.join(QStringLiteral(", "))));
-    const QString decodeMode = args.value(QStringLiteral("decode_mode")).toString().toLower();
-    if (args.contains(QStringLiteral("decode_mode"))) {
+    const QString decodeMode = args.decode_mode.value_or(QString()).toLower();
+    if (args.decode_mode) {
         const QJsonArray modes = performance().value(QStringLiteral("decode_modes")).toArray();
         if (!modes.contains(decodeMode))
             return err("bad_args", QStringLiteral("decode_mode must be one of %1")
                                        .arg(QJsonDocument(modes).toJson(QJsonDocument::Compact)));
     }
-    // As the schema check takes them: true/false, 1/0, or those as strings.
-    QHash<QString, bool> flags;
-    for (const char *key : {"continuous_read_ahead", "prefer_hardware_export", "reset"}) {
-        const QJsonValue v = args.value(QLatin1String(key));
-        if (v.isUndefined())
-            continue;
-        const QString text = v.isString() ? v.toString().toLower() : QString();
-        if (v.isBool())
-            flags.insert(QLatin1String(key), v.toBool());
-        else if ((v.isDouble() && v.toDouble() == 1) || text == QLatin1String("true") || text == QLatin1String("1"))
-            flags.insert(QLatin1String(key), true);
-        else if ((v.isDouble() && v.toDouble() == 0) || text == QLatin1String("false") || text == QLatin1String("0"))
-            flags.insert(QLatin1String(key), false);
-        else
-            return err("bad_args", QStringLiteral("%1 must be true or false").arg(QLatin1String(key)));
-    }
 
     // reset first, so keys given with it apply on top of the defaults.
-    if (flags.value(QStringLiteral("reset")))
+    if (args.reset.value_or(false))
         prefs->resetPerformanceDefaults();
-    if (args.contains(QStringLiteral("frame_cache_mib")))
-        prefs->setFrameCacheMiB(frameCache);
+    if (args.frame_cache_mib)
+        prefs->setFrameCacheMiB(*args.frame_cache_mib);
     for (const PerformanceKnob &knob : performanceKnobs()) {
-        if (knobValues.contains(QLatin1String(knob.key)))
-            (prefs->*knob.set)(knobValues.value(QLatin1String(knob.key)));
+        if (const std::optional<int> &value = args.*knob.arg)
+            (prefs->*knob.set)(*value);
     }
-    if (flags.contains(QStringLiteral("continuous_read_ahead")))
-        prefs->setContinuousReadAhead(flags.value(QStringLiteral("continuous_read_ahead")));
-    if (flags.contains(QStringLiteral("prefer_hardware_export")))
-        prefs->setPreferHardwareExport(flags.value(QStringLiteral("prefer_hardware_export")));
-    if (args.contains(QStringLiteral("preview_quality")))
-        playback.setPreviewQuality(quality);
-    if (args.contains(QStringLiteral("decode_mode")))
+    if (args.continuous_read_ahead)
+        prefs->setContinuousReadAhead(*args.continuous_read_ahead);
+    if (args.prefer_hardware_export)
+        prefs->setPreferHardwareExport(*args.prefer_hardware_export);
+    if (args.preview_quality)
+        playback.setPreviewQuality(previewQualityName(*args.preview_quality));
+    if (args.decode_mode)
         playback.setDecodeMode(decodeMode);
 
     QJsonObject out = performance();
@@ -5538,7 +5523,7 @@ QJsonObject McpController::addonDetails(const QString &id)
     const AddonRow row = m_app->m_addonManager->entry(id);
     if (row.id.isEmpty())
         return err("not_found", QStringLiteral("No add-on with id %1").arg(id));
-    QJsonObject out = drift::mcp::gadgetToJson(row);
+    QJsonObject out = drift::json::toObject(row);
     // Only add-ons installed from a file or the custom folder carry `custom`.
     if (!row.fromFile)
         out.remove(QStringLiteral("custom"));
@@ -5598,21 +5583,19 @@ void McpController::storeTranscript(const QString &assetId, std::shared_ptr<drif
     m_app->projectFile()->setDirty(true);
 }
 
-QJsonObject McpController::transcribe(const QStringList &assetIds, const QJsonObject &options)
+QJsonObject McpController::transcribe(const QStringList &assetIds, const drift::mcp::TranscribeArgs &args)
 {
     using namespace drift::mcp;
     if (assetIds.isEmpty())
         return err("bad_args", QStringLiteral("asset, clip or clips required"));
-    const QString engine = options.value(QStringLiteral("engine")).toString(QStringLiteral("local"));
-    if (engine != QLatin1String("local") && engine != QLatin1String("elevenlabs"))
-        return err("bad_args", QStringLiteral("engine must be local or elevenlabs"));
-    const bool force = options.value(QStringLiteral("force")).toBool();
+    const TranscribeEngine engine = args.engine.value_or(TranscribeEngine::local);
+    const bool force = args.force.value_or(false);
 
     drift::LocalTranscribeOptions local;
-    local.language = options.value(QStringLiteral("language")).toString().trimmed().toLower();
-    local.align = options.value(QStringLiteral("align")).toBool(true);
-    local.diarize = options.value(QStringLiteral("diarize")).toBool(false);
-    local.numSpeakers = options.value(QStringLiteral("num_speakers")).toInt(-1);
+    local.language = args.language.value_or(QString()).trimmed().toLower();
+    local.align = args.align.value_or(true);
+    local.diarize = args.diarize.value_or(false);
+    local.numSpeakers = args.num_speakers.value_or(-1);
 
     QJsonArray started;
     QJsonArray cached;
@@ -5632,22 +5615,20 @@ QJsonObject McpController::transcribe(const QStringList &assetIds, const QJsonOb
         }
         if (m_app->m_jobs->hasActive(QStringLiteral("transcribe"), assetId))
             return err("busy", QStringLiteral("%1 is already being transcribed").arg(asset->name));
-        if (engine == QLatin1String("local") && !drift::WhisperTranscriber::modelPresent())
+        if (engine == TranscribeEngine::local && !drift::WhisperTranscriber::modelPresent())
             return err("addon_missing", QStringLiteral("Local transcription needs the whisper-model addon: "
                                                        "list_addons, then install_addon."));
 
         const QString path = asset->path;
         const drift::SourceFingerprint fingerprint = drift::SourceFingerprint::of(path);
         auto holder = std::make_shared<std::shared_ptr<drift::Transcript>>();
-        if (engine == QLatin1String("elevenlabs")) {
+        if (engine == TranscribeEngine::elevenlabs) {
             const QJsonObject unavailable = cloudUnavailable(QString::fromLatin1(CloudProviders::kElevenLabs));
             if (!unavailable.isEmpty())
                 return unavailable;
             const QString key = m_app->m_cloud->apiKey(QString::fromLatin1(CloudProviders::kElevenLabs));
             const QString model = m_app->m_cloud->setting(QString::fromLatin1(CloudProviders::kElevenLabs), QStringLiteral("stt_model"));
-            QStringList keyterms;
-            for (const QJsonValue &v : options.value(QStringLiteral("keyterms")).toArray())
-                keyterms.append(v.toString());
+            const QStringList keyterms = args.keyterms ? QStringList(args.keyterms->begin(), args.keyterms->end()) : QStringList();
             const QString id = m_app->m_jobs->start(
                 QStringLiteral("transcribe"), assetId, JobRegistry::Lane::Network,
                 [path, key, model, local, keyterms, fingerprint, holder](JobContext &ctx) {
@@ -5748,19 +5729,17 @@ QJsonObject McpController::transcribe(const QStringList &assetIds, const QJsonOb
 
 QJsonObject McpController::getTranscript(const QString &assetId, int trackIndex, int clipIndex,
                                             double startSeconds, double endSeconds,
-                                            const QJsonObject &options) const
+                                            const drift::mcp::GetTranscriptArgs &args) const
 {
     using namespace drift::mcp;
-    const QString view = options.value(QStringLiteral("view")).toString(QStringLiteral("phrases"));
-    const double breakOnSilence = options.value(QStringLiteral("break_on_silence")).toDouble(0.7);
-    const int maxWords = options.value(QStringLiteral("max_words")).toInt(0);
-    const int offset = qMax(0, options.value(QStringLiteral("offset")).toInt(0));
-    const int limit = qBound(1, options.value(QStringLiteral("limit")).toInt(view == QLatin1String("words") ? 400 : 200), 2000);
-    QStringList include;
-    for (const QJsonValue &v : options.value(QStringLiteral("include")).toArray())
-        include.append(v.toString());
-    const bool withFillers = include.contains(QStringLiteral("fillers"));
-    const bool withEvents = include.contains(QStringLiteral("events"));
+    const TranscriptView view = args.view.value_or(TranscriptView::phrases);
+    const double breakOnSilence = args.break_on_silence.value_or(0.7);
+    const int maxWords = args.max_words.value_or(0);
+    const int offset = qMax(0, args.offset.value_or(0));
+    const int limit = qBound(1, args.limit.value_or(view == TranscriptView::words ? 400 : 200), 2000);
+    const QList<TranscriptInclude> include = args.include.value_or(QList<TranscriptInclude>());
+    const bool withFillers = include.contains(TranscriptInclude::fillers);
+    const bool withEvents = include.contains(TranscriptInclude::events);
 
     // A transcript to read, and the word index each of its entries came from. Asset mode reads
     // the asset's own transcript in source time; clip and range modes rebuild it on the timeline.
@@ -5830,7 +5809,7 @@ QJsonObject McpController::getTranscript(const QString &assetId, int trackIndex,
     };
 
     const bool multiAsset = QSet<QString>(sourceAsset.cbegin(), sourceAsset.cend()).size() > 1;
-    if (view == QLatin1String("words")) {
+    if (view == TranscriptView::words) {
         QJsonArray words;
         int total = 0;
         for (int i = 0; i < viewT.words.size(); ++i) {
@@ -5873,7 +5852,7 @@ QJsonObject McpController::getTranscript(const QString &assetId, int trackIndex,
         viewT, std::numeric_limits<drift::TimeUs>::min() / 2, std::numeric_limits<drift::TimeUs>::max() / 2,
         drift::secondsToUs(qMax(0.05, breakOnSilence)), maxWords, phraseFillers, phraseEvents);
 
-    if (view == QLatin1String("text")) {
+    if (view == TranscriptView::text) {
         QStringList parts;
         for (const drift::TranscriptPhrase &p : phrases)
             parts.append(p.text);
@@ -5908,7 +5887,7 @@ QJsonObject McpController::getTranscript(const QString &assetId, int trackIndex,
     return ok(meta);
 }
 
-QJsonObject McpController::diarize(const QString &assetId, const QJsonObject &options)
+QJsonObject McpController::diarize(const QString &assetId, const drift::mcp::DiarizeArgs &args)
 {
     using namespace drift::mcp;
     const drift::MediaAsset *asset = m_app->m_project.asset(assetId);
@@ -5920,10 +5899,10 @@ QJsonObject McpController::diarize(const QString &assetId, const QJsonObject &op
         return err("addon_missing", QStringLiteral("Speaker labels need the diarize-model addon: "
                                                    "list_addons, then install_addon."));
     drift::DiarizeParams params;
-    params.numSpeakers = options.value(QStringLiteral("num_speakers")).toInt(-1);
-    params.threshold = static_cast<float>(options.value(QStringLiteral("threshold")).toDouble(0.5));
-    params.minDurationOn = static_cast<float>(options.value(QStringLiteral("min_on")).toDouble(0.3));
-    params.minDurationOff = static_cast<float>(options.value(QStringLiteral("min_off")).toDouble(0.5));
+    params.numSpeakers = args.num_speakers.value_or(-1);
+    params.threshold = static_cast<float>(args.threshold.value_or(0.5));
+    params.minDurationOn = static_cast<float>(args.min_on.value_or(0.3));
+    params.minDurationOff = static_cast<float>(args.min_off.value_or(0.5));
 
     const QString path = asset->path;
     auto turns = std::make_shared<QList<drift::DiarizeSegment>>();
@@ -6000,14 +5979,35 @@ QJsonObject McpController::cloudUnavailable(const QString &provider) const
     return {};
 }
 
+namespace {
+
+bool placeRequested(const std::optional<drift::mcp::VoicePlace> &place)
+{
+    if (!place)
+        return false;
+    const bool *on = std::get_if<bool>(&*place);
+    return !on || *on;
+}
+
+drift::mcp::VoicePlaceArgs placeTarget(const std::optional<drift::mcp::VoicePlace> &place)
+{
+    if (place) {
+        if (const auto *where = std::get_if<drift::mcp::VoicePlaceArgs>(&*place))
+            return *where;
+    }
+    return {};
+}
+
+} // namespace
+
 QJsonObject McpController::importGeneratedAudio(const QString &path, const QJsonObject &generator,
-                                                const QJsonValue &place)
+                                                const std::optional<drift::mcp::VoicePlace> &place)
 {
     using namespace drift::mcp;
-    const bool doPlace = !(place.isUndefined() || place.isNull() || (place.isBool() && !place.toBool()));
-    const QJsonObject where = place.toObject();
-    const double at = where.contains(QStringLiteral("at")) ? where.value(QStringLiteral("at")).toDouble() : m_app->playheadSeconds();
-    const int track = where.contains(QStringLiteral("track")) ? where.value(QStringLiteral("track")).toInt() : -1;
+    const bool doPlace = placeRequested(place);
+    const VoicePlaceArgs where = placeTarget(place);
+    const double at = where.at.value_or(m_app->playheadSeconds());
+    const int track = where.track.value_or(-1);
     const AppController::GeneratedAudioImport imported = m_app->importGeneratedAudio(path, generator, doPlace, at, track);
     if (!imported.ok)
         return err(imported.errorCode.toUtf8().constData(), imported.error);
@@ -6028,15 +6028,14 @@ QString generatedPath(const QString &kind, const QString &provider, const QStrin
 
 } // namespace
 
-QJsonObject McpController::ttsGenerate(const QJsonObject &args)
+QJsonObject McpController::ttsGenerate(const drift::mcp::TtsGenerateArgs &args)
 {
     using namespace drift::mcp;
-    const QString provider = args.value(QStringLiteral("provider")).toString(QString::fromLatin1(CloudProviders::kElevenLabs));
-    if (provider == QLatin1String("local"))
+    const TtsProvider kind = args.provider.value_or(TtsProvider::elevenlabs);
+    if (kind == TtsProvider::local)
         return ttsGenerateLocal(args);
-    if (provider != QLatin1String(CloudProviders::kElevenLabs) && provider != QLatin1String(CloudProviders::kFish))
-        return err("bad_args", QStringLiteral("provider must be elevenlabs, fish or local"));
-    const QString text = args.value(QStringLiteral("text")).toString().trimmed();
+    const QString provider = QString::fromLatin1(kind == TtsProvider::fish ? CloudProviders::kFish : CloudProviders::kElevenLabs);
+    const QString text = args.text.trimmed();
     if (text.isEmpty())
         return err("bad_args", QStringLiteral("text required"));
     if (text.size() > 5000)
@@ -6044,29 +6043,31 @@ QJsonObject McpController::ttsGenerate(const QJsonObject &args)
     const QJsonObject unavailable = cloudUnavailable(provider);
     if (!unavailable.isEmpty())
         return unavailable;
-    QString voice = args.value(QStringLiteral("voice")).toString().trimmed();
+    QString voice = args.voice.value_or(QString()).trimmed();
     if (voice.isEmpty())
         voice = m_app->m_cloud->setting(provider, QStringLiteral("voice"));
     if (voice.isEmpty() && provider == QLatin1String(CloudProviders::kElevenLabs))
         return err("bad_args", QStringLiteral("voice required (list_voices), or set a default voice in Settings"));
-    QString model = args.value(QStringLiteral("model")).toString().trimmed();
+    QString model = args.model.value_or(QString()).trimmed();
     if (model.isEmpty())
         model = m_app->m_cloud->setting(provider, QStringLiteral("tts_model"));
     const QString key = m_app->m_cloud->apiKey(provider);
-    const double speed = args.value(QStringLiteral("speed")).toDouble(1.0);
-    const QString language = args.value(QStringLiteral("language")).toString();
+    const double speed = args.speed.value_or(1.0);
+    const QString language = args.language.value_or(QString());
     QJsonObject voiceSettings;
-    for (const char *k : {"stability", "similarity_boost", "style"}) {
-        if (args.contains(QLatin1String(k)))
-            voiceSettings.insert(QLatin1String(k), args.value(QLatin1String(k)).toDouble());
-    }
+    if (args.stability)
+        voiceSettings.insert(QStringLiteral("stability"), *args.stability);
+    if (args.similarity_boost)
+        voiceSettings.insert(QStringLiteral("similarity_boost"), *args.similarity_boost);
+    if (args.style)
+        voiceSettings.insert(QStringLiteral("style"), *args.style);
     if (provider == QLatin1String(CloudProviders::kElevenLabs) && !qFuzzyCompare(speed, 1.0))
         voiceSettings.insert(QStringLiteral("speed"), qBound(0.7, speed, 1.2));
     const QString path = generatedPath(QStringLiteral("tts"), provider, text);
     const QJsonObject generator{{QStringLiteral("provider"), provider}, {QStringLiteral("kind"), QStringLiteral("tts")},
                                 {QStringLiteral("voice"), voice},     {QStringLiteral("model"), model},
                                 {QStringLiteral("text"), text}};
-    const QJsonValue place = args.value(QStringLiteral("place"));
+    const std::optional<VoicePlace> place = args.place;
     const QPointer<McpController> self(this);
 
     const QString id = m_app->m_jobs->start(
@@ -6109,35 +6110,32 @@ QJsonObject McpController::localTtsUnavailable() const
     return {};
 }
 
-QJsonObject McpController::ttsGenerateLocal(const QJsonObject &args)
+QJsonObject McpController::ttsGenerateLocal(const drift::mcp::TtsGenerateArgs &args)
 {
     using namespace drift::mcp;
     TtsController *tts = m_app->m_tts;
-    const QString text = args.value(QStringLiteral("text")).toString().trimmed();
+    const QString text = args.text.trimmed();
     if (text.isEmpty())
         return err("bad_args", QStringLiteral("text required"));
     if (text.size() > 5000)
         return err("bad_args", QStringLiteral("text is over 5000 characters; split it into several calls"));
-    QString voice = args.value(QStringLiteral("voice")).toString().trimmed();
+    QString voice = args.voice.value_or(QString()).trimmed();
     if (voice.isEmpty())
         voice = tts->lastVoice();
     if (m_app->m_voices->indexOfId(voice) < 0)
         return err("not_found", QStringLiteral("Unknown voice %1 (list_local_voices)").arg(voice));
-    QString language = args.value(QStringLiteral("language")).toString().trimmed();
+    QString language = args.language.value_or(QString()).trimmed();
     if (language.isEmpty())
         language = tts->lastLanguage();
     if (!drift::ChatterboxTts::supportedLanguages().contains(language))
         return err("bad_args", QStringLiteral("Unsupported language %1 (local_tts_status lists them)").arg(language));
-    const double exaggeration = args.contains(QStringLiteral("exaggeration"))
-                                    ? args.value(QStringLiteral("exaggeration")).toDouble()
-                                    : tts->lastExaggeration();
+    const double exaggeration = args.exaggeration.value_or(tts->lastExaggeration());
     if (exaggeration < 0.25 || exaggeration > 2.0)
         return err("bad_args", QStringLiteral("exaggeration must be 0.25-2"));
-    const QJsonValue place = args.value(QStringLiteral("place"));
-    const bool doPlace = !(place.isUndefined() || place.isNull() || (place.isBool() && !place.toBool()));
-    const QJsonObject where = place.toObject();
-    const double at = where.contains(QStringLiteral("at")) ? where.value(QStringLiteral("at")).toDouble() : -1.0;
-    const int track = where.contains(QStringLiteral("track")) ? where.value(QStringLiteral("track")).toInt() : -1;
+    const bool doPlace = placeRequested(args.place);
+    const VoicePlaceArgs where = placeTarget(args.place);
+    const double at = where.at.value_or(-1.0);
+    const int track = where.track.value_or(-1);
     const QJsonObject unavailable = localTtsUnavailable();
     if (!unavailable.isEmpty())
         return unavailable;
@@ -6182,10 +6180,10 @@ QJsonObject McpController::listLocalVoices() const
     return ok({{QStringLiteral("voices"), list}});
 }
 
-QJsonObject McpController::addVoice(const QJsonObject &args, int trackIndex, int clipIndex)
+QJsonObject McpController::addVoice(const drift::mcp::AddVoiceArgs &args, int trackIndex, int clipIndex)
 {
     using namespace drift::mcp;
-    const QString name = args.value(QStringLiteral("name")).toString().trimmed();
+    const QString name = args.name.trimmed();
     if (name.isEmpty())
         return err("bad_args", QStringLiteral("name required"));
     QString path;
@@ -6200,18 +6198,14 @@ QJsonObject McpController::addVoice(const QJsonObject &args, int trackIndex, int
         path = asset->path;
         in = drift::usToSeconds(clip.srcIn);
         out = drift::usToSeconds(clip.srcOut);
-        if (args.contains(QStringLiteral("in")))
-            in = args.value(QStringLiteral("in")).toDouble();
-        if (args.contains(QStringLiteral("out")))
-            out = args.value(QStringLiteral("out")).toDouble();
+        in = args.in.value_or(in);
+        out = args.out.value_or(out);
     } else {
-        path = args.value(QStringLiteral("path")).toString().trimmed();
+        path = args.path.value_or(QString()).trimmed();
         if (path.isEmpty())
             return err("bad_args", QStringLiteral("path or clip required"));
-        if (args.contains(QStringLiteral("in")))
-            in = args.value(QStringLiteral("in")).toDouble();
-        if (args.contains(QStringLiteral("out")))
-            out = args.value(QStringLiteral("out")).toDouble();
+        in = args.in.value_or(in);
+        out = args.out.value_or(out);
     }
     const QUrl url(path);
     const QString local = url.isLocalFile() ? url.toLocalFile() : path;
@@ -6229,7 +6223,7 @@ QJsonObject McpController::addVoice(const QJsonObject &args, int trackIndex, int
     QString failure;
     const QMetaObject::Connection conn = connect(voices, &VoiceLibrary::error, this,
                                                  [&failure](const QString &message) { failure = message; }); // clazy:exclude=lambda-in-connect (direct: emitted on this thread before disconnect)
-    const QString id = (fromClip || args.contains(QStringLiteral("in")) || args.contains(QStringLiteral("out")))
+    const QString id = (fromClip || args.in || args.out)
                            ? voices->addFromMedia(local, in, out, name)
                            : voices->addFromFile(local, name);
     disconnect(conn);
@@ -6264,25 +6258,23 @@ QJsonObject McpController::removeVoice(const QString &id)
     return ok({{QStringLiteral("removed"), id}});
 }
 
-QJsonObject McpController::voiceoverFromSubtitles(int trackIndex, int clipIndex, const QJsonObject &args)
+QJsonObject McpController::voiceoverFromSubtitles(int trackIndex, int clipIndex, const drift::mcp::VoiceoverFromSubtitlesArgs &args)
 {
     using namespace drift::mcp;
     TtsController *tts = m_app->m_tts;
     if (m_app->m_project.tracks().at(trackIndex).clips.at(clipIndex).type != drift::ClipType::Subtitle)
         return err("type_mismatch", QStringLiteral("clip must be a subtitle clip"));
-    QString voice = args.value(QStringLiteral("voice")).toString().trimmed();
+    QString voice = args.voice.value_or(QString()).trimmed();
     if (voice.isEmpty())
         voice = tts->lastVoice();
     if (m_app->m_voices->indexOfId(voice) < 0)
         return err("not_found", QStringLiteral("Unknown voice %1 (list_local_voices)").arg(voice));
-    QString language = args.value(QStringLiteral("language")).toString().trimmed();
+    QString language = args.language.value_or(QString()).trimmed();
     if (language.isEmpty())
         language = tts->lastLanguage();
     if (!drift::ChatterboxTts::supportedLanguages().contains(language))
         return err("bad_args", QStringLiteral("Unsupported language %1 (local_tts_status lists them)").arg(language));
-    const double exaggeration = args.contains(QStringLiteral("exaggeration"))
-                                    ? args.value(QStringLiteral("exaggeration")).toDouble()
-                                    : tts->lastExaggeration();
+    const double exaggeration = args.exaggeration.value_or(tts->lastExaggeration());
     if (exaggeration < 0.25 || exaggeration > 2.0)
         return err("bad_args", QStringLiteral("exaggeration must be 0.25-2"));
     bool hasText = false;
@@ -6299,20 +6291,20 @@ QJsonObject McpController::voiceoverFromSubtitles(int trackIndex, int clipIndex,
     return ok({{QStringLiteral("job_id"), id}});
 }
 
-QJsonObject McpController::sfxGenerate(const QJsonObject &args)
+QJsonObject McpController::sfxGenerate(const drift::mcp::SfxGenerateArgs &args)
 {
     using namespace drift::mcp;
     const QString provider = QString::fromLatin1(CloudProviders::kElevenLabs);
-    const QString prompt = args.value(QStringLiteral("prompt")).toString().trimmed();
+    const QString prompt = args.prompt.trimmed();
     if (prompt.isEmpty())
         return err("bad_args", QStringLiteral("prompt required"));
     const QJsonObject unavailable = cloudUnavailable(provider);
     if (!unavailable.isEmpty())
         return unavailable;
-    const double duration = args.value(QStringLiteral("duration")).toDouble(0.0);
-    const double influence = args.value(QStringLiteral("prompt_influence")).toDouble(0.3);
-    const bool loop = args.value(QStringLiteral("loop")).toBool(false);
-    const QJsonValue place = args.value(QStringLiteral("place"));
+    const double duration = args.duration.value_or(0.0);
+    const double influence = args.prompt_influence.value_or(0.3);
+    const bool loop = args.loop.value_or(false);
+    const std::optional<VoicePlace> place = args.place;
     const QPointer<McpController> self(this);
     const QString id = m_app->tts()->startSfxJob(
         prompt, duration, influence, loop, [self, place](const QString &path, const QJsonObject &generator) {
@@ -6325,26 +6317,28 @@ QJsonObject McpController::sfxGenerate(const QJsonObject &args)
     return ok({{QStringLiteral("job_id"), id}});
 }
 
-QJsonObject McpController::listVoices(const QJsonObject &args) const
+QJsonObject McpController::listVoices(const drift::mcp::ListVoicesArgs &args) const
 {
     using namespace drift::mcp;
-    const QString provider = args.value(QStringLiteral("provider")).toString(QString::fromLatin1(CloudProviders::kElevenLabs));
-    if (provider != QLatin1String(CloudProviders::kElevenLabs) && provider != QLatin1String(CloudProviders::kFish))
-        return err("bad_args", QStringLiteral("provider must be elevenlabs or fish"));
+    const QString provider = QString::fromLatin1(args.provider.value_or(VoiceListProvider::elevenlabs) == VoiceListProvider::fish
+                                                     ? CloudProviders::kFish
+                                                     : CloudProviders::kElevenLabs);
     if (!m_app->m_cloud->configured(provider))
         return cloudUnavailable(provider);
     const QString key = m_app->m_cloud->apiKey(provider);
-    const QString search = args.value(QStringLiteral("search")).toString();
-    const int limit = qBound(1, args.value(QStringLiteral("limit")).toInt(30), 100);
-    const QJsonValue page = args.value(QStringLiteral("page"));
-    const bool mine = args.value(QStringLiteral("mine")).toBool(false);
+    const QString search = args.search.value_or(QString());
+    const int limit = qBound(1, args.limit.value_or(30), 100);
+    const bool mine = args.mine.value_or(false);
+    // ElevenLabs pages by cursor string, Fish by number; each reads only its own kind.
+    const QString pageToken = args.page && std::holds_alternative<QString>(*args.page) ? std::get<QString>(*args.page) : QString();
+    const int pageNumber = args.page && std::holds_alternative<int>(*args.page) ? std::get<int>(*args.page) : 1;
     QJsonObject result;
     drift::cloud::CloudError error;
     QEventLoop loop;
     (void)QtConcurrent::run([&]() {
         result = provider == QLatin1String(CloudProviders::kElevenLabs)
-                     ? drift::cloud::elevenlabs::voices(key, search, page.toString(), limit, &error)
-                     : drift::cloud::fish::voices(key, search, mine, qMax(1, page.toInt(1)), limit, &error);
+                     ? drift::cloud::elevenlabs::voices(key, search, pageToken, limit, &error)
+                     : drift::cloud::fish::voices(key, search, mine, qMax(1, pageNumber), limit, &error);
         QMetaObject::invokeMethod(&loop, &QEventLoop::quit, Qt::QueuedConnection);
     });
     loop.exec();
@@ -6555,7 +6549,7 @@ drift::TimeUs quietestPoint(const QString &path, drift::TimeUs a, drift::TimeUs 
 
 } // namespace
 
-QJsonObject McpController::cutWords(int trackIndex, int clipIndex, const QJsonObject &args)
+QJsonObject McpController::cutWords(int trackIndex, int clipIndex, const drift::mcp::CutWordsArgs &args)
 {
     using namespace drift::mcp;
     if (!m_app->isValidClipIndex(trackIndex, clipIndex))
@@ -6564,10 +6558,10 @@ QJsonObject McpController::cutWords(int trackIndex, int clipIndex, const QJsonOb
     const drift::TranscriptPtr t = m_app->m_project.transcript(clip.assetId);
     if (!t)
         return err("not_found", QStringLiteral("No transcript for this clip's media; run transcribe first"));
-    const QString snap = args.value(QStringLiteral("snap")).toString(QStringLiteral("boundary"));
-    const drift::TimeUs pad = drift::secondsToUs(qBound(0.03, args.value(QStringLiteral("padding")).toDouble(0.05), 0.2));
-    const drift::TimeUs declickUs = drift::secondsToUs(qBound(0.0, args.value(QStringLiteral("declick")).toDouble(0.03), 0.5));
-    const bool dryRun = args.value(QStringLiteral("dry_run")).toBool(false);
+    const CutWordsSnap snap = args.snap.value_or(CutWordsSnap::boundary);
+    const drift::TimeUs pad = drift::secondsToUs(qBound(0.03, args.padding.value_or(0.05), 0.2));
+    const drift::TimeUs declickUs = drift::secondsToUs(qBound(0.0, args.declick.value_or(0.03), 0.5));
+    const bool dryRun = args.dry_run.value_or(false);
 
     // Speech tokens in order; runs are expressed as positions in this list.
     QList<int> speech;
@@ -6579,10 +6573,9 @@ QJsonObject McpController::cutWords(int trackIndex, int clipIndex, const QJsonOb
         position.insert(speech.at(p), p);
 
     QSet<int> remove; // positions in `speech`
-    for (const QJsonValue &v : args.value(QStringLiteral("words")).toArray()) {
-        const QJsonArray pair = v.toArray();
-        const int a = pair.size() > 0 ? pair.at(0).toInt(-1) : v.toInt(-1);
-        const int b = pair.size() > 1 ? pair.at(1).toInt(a) : a;
+    for (const QList<int> &pair : args.words.value_or(QList<QList<int>>())) {
+        const int a = pair.size() > 0 ? pair.at(0) : -1;
+        const int b = pair.size() > 1 ? pair.at(1) : a;
         if (a < 0 || b < a || b >= t->words.size())
             return err("bad_args", QStringLiteral("words entries are word indices [i, j] from get_transcript"));
         for (int i = a; i <= b; ++i)
@@ -6590,12 +6583,14 @@ QJsonObject McpController::cutWords(int trackIndex, int clipIndex, const QJsonOb
                 remove.insert(position.value(i));
     }
     QStringList texts;
-    const QJsonValue textArg = args.value(QStringLiteral("text"));
-    if (textArg.isString())
-        texts.append(textArg.toString());
-    for (const QJsonValue &v : textArg.toArray())
-        texts.append(v.toString());
-    const bool phrase = args.value(QStringLiteral("match")).toString(QStringLiteral("word")) == QLatin1String("phrase");
+    if (args.text) {
+        if (const QString *single = std::get_if<QString>(&*args.text))
+            texts.append(*single);
+        else
+            for (const QString &text : std::get<std::vector<QString>>(*args.text))
+                texts.append(text);
+    }
+    const bool phrase = args.match.value_or(CutWordsMatch::word) == CutWordsMatch::phrase;
     for (const QString &text : std::as_const(texts)) {
         const QStringList needle = [&] {
             QStringList out;
@@ -6653,7 +6648,7 @@ QJsonObject McpController::cutWords(int trackIndex, int clipIndex, const QJsonOb
                                                        : clip.srcOut;
         drift::TimeUs cutS;
         drift::TimeUs cutE;
-        if (snap == QLatin1String("silence")) {
+        if (snap == CutWordsSnap::silence) {
             cutS = quietestPoint(clip.path, L0, L1);
             cutE = quietestPoint(clip.path, R0, R1);
         } else {

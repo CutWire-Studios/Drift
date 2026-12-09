@@ -7,7 +7,7 @@
 namespace drift {
 
 // One entry of id-keyed data whose keys are not known at compile time (effect and transition
-// parameters, look params, features). QML iterates a QList<KeyValueEntry>; GadgetJson writes the
+// parameters, look params, features). QML iterates a QList<KeyValueEntry>; drift::json writes the
 // list as a JSON object keyed by `key`, so MCP output keeps its object shape.
 struct KeyValueEntry
 {

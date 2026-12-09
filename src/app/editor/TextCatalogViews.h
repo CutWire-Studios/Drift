@@ -15,7 +15,7 @@
 #include "core/project/SubtitleCue.h"
 
 // Catalog rows the text and title producers hand to QML and MCP. MCP writes them with
-// drift::mcp::gadgetToVariant; the conditional keys the old maps left out (unit, group, the
+// drift::json::toVariant; the conditional keys the old maps left out (unit, group, the
 // scalar range, enum values) are dropped by the MCP handlers, not here.
 
 namespace drift {

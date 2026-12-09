@@ -1,5 +1,8 @@
 #include "app/farm/FarmHttp.h"
 
+#include "app/farm/FarmProtocol.h"
+#include "core/base/Json.h"
+
 #include <QFile>
 #include <QJsonDocument>
 #include <QTcpSocket>
@@ -34,9 +37,13 @@ void writeHead(QTcpSocket *socket, int status, const QByteArray &type, qint64 le
 
 void FarmHttpServer::Reply::json(int status, const QJsonObject &object) const
 {
+    jsonText(status, QJsonDocument(object).toJson(QJsonDocument::Compact));
+}
+
+void FarmHttpServer::Reply::jsonText(int status, const QByteArray &body) const
+{
     if (!m_socket)
         return;
-    const QByteArray body = QJsonDocument(object).toJson(QJsonDocument::Compact);
     writeHead(m_socket, status, "application/json", body.size());
     m_socket->write(body);
     m_socket->disconnectFromHost();
@@ -44,7 +51,7 @@ void FarmHttpServer::Reply::json(int status, const QJsonObject &object) const
 
 void FarmHttpServer::Reply::error(int status, const QString &message) const
 {
-    json(status, QJsonObject{{QStringLiteral("error"), message}});
+    jsonText(status, drift::json::write(wire::ErrorReply{message}));
 }
 
 void FarmHttpServer::Reply::file(const QString &path) const

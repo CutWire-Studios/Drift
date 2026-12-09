@@ -2,6 +2,7 @@
 
 #include <QJsonObject>
 
+#include "app/mcp/args/ProceduralArgs.h"
 #include "core/project/clip/Clip.h"
 
 class AppController;
@@ -12,12 +13,12 @@ namespace drift::mcp::procedural {
 
 QJsonObject guide();
 QJsonObject list();
-QJsonObject create(const QJsonObject &args);
-QJsonObject update(const QJsonObject &args);
-QJsonObject source(AppController *controller, const QJsonObject &args);
-QJsonObject remove(AppController *controller, const QJsonObject &args);
-QJsonObject add(AppController *controller, const QJsonObject &args);
+QJsonObject create(const CreateProceduralArgs &args);
+QJsonObject update(const UpdateProceduralArgs &args);
+QJsonObject source(AppController *controller, const GetProceduralSourceArgs &args);
+QJsonObject remove(AppController *controller, const DeleteProceduralArgs &args);
+QJsonObject add(AppController *controller, const AddProceduralArgs &args);
 // `clip` is the clip the caller resolved from clip/track+index, or null to evaluate a package by id.
-QJsonObject evaluate(AppController *controller, const QJsonObject &args, const drift::Clip *clip);
+QJsonObject evaluate(AppController *controller, const EvaluateProceduralArgs &args, const drift::Clip *clip);
 
 } // namespace drift::mcp::procedural
