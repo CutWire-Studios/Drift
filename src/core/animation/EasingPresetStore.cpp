@@ -1,14 +1,18 @@
 #include "core/animation/EasingPresetStore.h"
 
+#include "core/base/Json.h"
+
+#include <QDebug>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QJsonArray>
-#include <QJsonDocument>
+#include <QJsonObject>
 #include <QMutexLocker>
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QUuid>
+
+#include <vector>
 
 namespace drift {
 
@@ -23,6 +27,20 @@ QString mintId()
 }
 
 } // namespace
+
+// Not in the anonymous namespace: Glaze's member-name reflection needs types with linkage.
+struct EasingPresetRecord
+{
+    QString id;
+    QString label;
+    QVariantMap spec;
+};
+
+struct EasingPresetLibrary
+{
+    int version = kLibraryVersion;
+    std::vector<EasingPresetRecord> presets;
+};
 
 EasingPresetStore &EasingPresetStore::instance()
 {
@@ -53,13 +71,16 @@ void EasingPresetStore::ensureLoaded() const
     if (!file.open(QIODevice::ReadOnly))
         return; // no library yet
 
-    const QJsonObject root = QJsonDocument::fromJson(file.readAll()).object();
-    for (const QJsonValue &value : root.value(QStringLiteral("presets")).toArray()) {
-        const QJsonObject object = value.toObject();
+    const auto library = json::readTolerant<EasingPresetLibrary>(file.readAll());
+    if (!library) {
+        qWarning().noquote() << "Could not read" << path << ":" << library.error();
+        return;
+    }
+    for (const EasingPresetRecord &record : library->presets) {
         UserEasingPreset preset;
-        preset.id = object.value(QStringLiteral("id")).toString();
-        preset.label = object.value(QStringLiteral("label")).toString();
-        preset.spec = EasingSpec::fromJson(object.value(QStringLiteral("spec")).toObject());
+        preset.id = record.id;
+        preset.label = record.label;
+        preset.spec = EasingSpec::fromJson(QJsonObject::fromVariantMap(record.spec));
         if (!preset.id.startsWith(kIdPrefix) || preset.label.isEmpty())
             continue;
         m_presets.append(preset);
@@ -74,24 +95,14 @@ bool EasingPresetStore::save() const
 
     QDir().mkpath(QFileInfo(path).absolutePath());
 
-    QJsonArray presets;
-    for (const UserEasingPreset &preset : m_presets) {
-        presets.append(QJsonObject{
-            {QStringLiteral("id"), preset.id},
-            {QStringLiteral("label"), preset.label},
-            {QStringLiteral("spec"), preset.spec.toJson()},
-        });
-    }
-
-    const QJsonObject root{
-        {QStringLiteral("version"), kLibraryVersion},
-        {QStringLiteral("presets"), presets},
-    };
+    EasingPresetLibrary library;
+    for (const UserEasingPreset &preset : m_presets)
+        library.presets.push_back({preset.id, preset.label, preset.spec.toJson().toVariantMap()});
 
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly))
         return false;
-    file.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
+    file.write(json::write(library, true));
     return file.commit();
 }
 

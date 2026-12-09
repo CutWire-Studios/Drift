@@ -1,8 +1,10 @@
 #include "app/editor/WorkspaceStore.h"
 
+#include "core/base/Json.h"
+
+#include <QDebug>
 #include <QDir>
 #include <QFile>
-#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSet>
@@ -119,184 +121,189 @@ bool isKnownType(const QString &type)
            || std::any_of(std::begin(kPropertiesTabTypes), std::end(kPropertiesTabTypes), known);
 }
 
-bool isSplit(const QVariantMap &node)
+std::vector<double> equalSizes(int count)
 {
-    return node.contains(QStringLiteral("split"));
+    return std::vector<double>(size_t(count), 1.0 / count);
 }
 
-QVariantList equalSizes(int count)
+std::vector<double> normalizedSizes(const std::vector<double> &sizes, int count)
 {
-    QVariantList sizes;
-    for (int i = 0; i < count; ++i)
-        sizes << 1.0 / count;
-    return sizes;
-}
-
-QVariantList normalizedSizes(const QVariantList &sizes, int count)
-{
-    if (sizes.size() != count)
+    if (int(sizes.size()) != count)
         return equalSizes(count);
     double sum = 0;
-    for (const QVariant &v : sizes) {
-        const double s = v.toDouble();
+    for (const double s : sizes) {
         if (!std::isfinite(s) || s <= 0)
             return equalSizes(count);
         sum += s;
     }
-    QVariantList out;
-    for (const QVariant &v : sizes)
-        out << v.toDouble() / sum;
+    std::vector<double> out;
+    for (const double s : sizes)
+        out.push_back(s / sum);
     return out;
 }
 
-// An empty map means the node holds nothing and should be dropped by its parent.
-QVariantMap normalizedNode(const QVariantMap &node)
+// An empty node holds nothing and should be dropped by its parent.
+bool isEmpty(const WorkspaceNode &node)
 {
-    if (isSplit(node)) {
-        QVariantList children;
-        const QVariantList raw = node.value(QStringLiteral("children")).toList();
-        QVariantList rawSizes = node.value(QStringLiteral("sizes")).toList();
-        QVariantList keptSizes;
-        for (int i = 0; i < raw.size(); ++i) {
-            const QVariantMap child = normalizedNode(raw.at(i).toMap());
-            if (child.isEmpty())
+    return !node.split && !node.panels;
+}
+
+WorkspaceNode normalizedNode(const WorkspaceNode &node)
+{
+    if (node.split) {
+        const std::vector<WorkspaceNode> raw = node.children.value_or(std::vector<WorkspaceNode>());
+        const std::vector<double> rawSizes = node.sizes.value_or(std::vector<double>());
+        std::vector<WorkspaceNode> children;
+        std::vector<double> keptSizes;
+        for (size_t i = 0; i < raw.size(); ++i) {
+            WorkspaceNode child = normalizedNode(raw[i]);
+            if (isEmpty(child))
                 continue;
-            children << child;
+            children.push_back(std::move(child));
             // A dropped child takes its size with it; if the sizes did not line up to
             // begin with they are replaced below anyway.
             if (rawSizes.size() == raw.size())
-                keptSizes << rawSizes.at(i);
+                keptSizes.push_back(rawSizes[i]);
         }
-        if (children.isEmpty())
+        if (children.empty())
             return {};
         if (children.size() == 1)
-            return children.first().toMap();
-        QVariantMap out = node;
-        out[QStringLiteral("children")] = children;
-        out[QStringLiteral("sizes")] = normalizedSizes(keptSizes, children.size());
-        const QString dir = node.value(QStringLiteral("split")).toString();
-        out[QStringLiteral("split")] = dir == QLatin1String("v") ? dir : QStringLiteral("h");
+            return std::move(children.front());
+        WorkspaceNode out = node;
+        out.sizes = normalizedSizes(keptSizes, int(children.size()));
+        out.children = std::move(children);
+        out.split = *node.split == QLatin1String("v") ? *node.split : QStringLiteral("h");
         return out;
     }
 
-    QVariantList panels;
-    for (const QVariant &p : node.value(QStringLiteral("panels")).toList()) {
-        if (!p.toMap().value(QStringLiteral("type")).toString().isEmpty())
-            panels << p;
+    std::vector<WorkspacePanel> panels;
+    for (const WorkspacePanel &p : node.panels.value_or(std::vector<WorkspacePanel>())) {
+        if (!p.type.isEmpty())
+            panels.push_back(p);
     }
-    if (panels.isEmpty())
+    if (panels.empty())
         return {};
-    QVariantMap out = node;
-    out[QStringLiteral("panels")] = panels;
-    out[QStringLiteral("active")] = std::clamp(node.value(QStringLiteral("active")).toInt(), 0,
-                                               int(panels.size()) - 1);
+    WorkspaceNode out = node;
+    out.active = std::clamp(node.active.value_or(0), 0, int(panels.size()) - 1);
+    out.panels = std::move(panels);
     return out;
 }
 
-QVariantMap normalizedWorkspace(const QVariantMap &ws)
+Workspace normalizedWorkspace(Workspace ws)
 {
-    QVariantMap out = ws;
-    QVariantList windows;
-    for (const QVariant &w : ws.value(QStringLiteral("windows")).toList()) {
-        QVariantMap window = w.toMap();
-        window[QStringLiteral("root")] = normalizedNode(window.value(QStringLiteral("root")).toMap());
-        windows << window;
-    }
-    out[QStringLiteral("windows")] = windows;
-    return out;
+    for (WorkspaceWindow &window : ws.windows)
+        window.root = normalizedNode(window.root.value_or(WorkspaceNode()));
+    return ws;
 }
 
-bool findWindow(const QVariantMap &ws, const QString &windowId, QVariantList &windows, int &index)
+WorkspaceWindow *findWindow(Workspace &ws, const QString &windowId)
 {
-    windows = ws.value(QStringLiteral("windows")).toList();
-    for (index = 0; index < windows.size(); ++index) {
-        if (windows.at(index).toMap().value(QStringLiteral("id")).toString() == windowId)
-            return true;
+    for (WorkspaceWindow &window : ws.windows) {
+        if (window.id == windowId)
+            return &window;
     }
-    return false;
+    return nullptr;
 }
 
-bool setNodeSizes(QVariantMap &node, const QVariantList &path, int depth, const QVariantList &sizes)
+bool setNodeSizes(WorkspaceNode &node, const std::vector<int> &path, size_t depth,
+                  const std::vector<double> &sizes)
 {
-    if (!isSplit(node))
+    if (!node.split || !node.children)
         return false;
-    QVariantList children = node.value(QStringLiteral("children")).toList();
+    std::vector<WorkspaceNode> &children = *node.children;
     if (depth == path.size()) {
         if (sizes.size() != children.size())
             return false;
-        node[QStringLiteral("sizes")] = normalizedSizes(sizes, children.size());
+        node.sizes = normalizedSizes(sizes, int(children.size()));
         return true;
     }
-    const int index = path.at(depth).toInt();
-    if (index < 0 || index >= children.size())
+    const int index = path[depth];
+    if (index < 0 || index >= int(children.size()))
         return false;
-    QVariantMap child = children.at(index).toMap();
-    if (!setNodeSizes(child, path, depth + 1, sizes))
-        return false;
-    children[index] = child;
-    node[QStringLiteral("children")] = children;
-    return true;
+    return setNodeSizes(children[size_t(index)], path, depth + 1, sizes);
 }
 
-QString validateNode(const QVariantMap &node, QSet<QString> &seen)
+QString validateNode(const WorkspaceNode &node, QSet<QString> &seen)
 {
-    if (node.isEmpty())
+    if (isEmpty(node))
         return WorkspaceStore::tr("A window has no panels.");
 
-    if (isSplit(node)) {
-        const QVariantList children = node.value(QStringLiteral("children")).toList();
+    if (node.split) {
+        const std::vector<WorkspaceNode> &children = node.children.value_or(std::vector<WorkspaceNode>());
         if (children.size() < 2)
             return WorkspaceStore::tr("A split needs at least two sections.");
-        for (const QVariant &child : children) {
-            const QString err = validateNode(child.toMap(), seen);
+        for (const WorkspaceNode &child : children) {
+            const QString err = validateNode(child, seen);
             if (!err.isEmpty())
                 return err;
         }
         return {};
     }
 
-    const QVariantList panels = node.value(QStringLiteral("panels")).toList();
-    if (panels.isEmpty())
+    const std::vector<WorkspacePanel> &panels = *node.panels;
+    if (panels.empty())
         return WorkspaceStore::tr("A section needs at least one panel.");
-    const int active = node.value(QStringLiteral("active")).toInt();
-    if (active < 0 || active >= panels.size())
+    const int active = node.active.value_or(0);
+    if (active < 0 || active >= int(panels.size()))
         return WorkspaceStore::tr("A section's active tab is out of range.");
-    for (const QVariant &p : panels) {
-        const QString type = p.toMap().value(QStringLiteral("type")).toString();
-        if (!isKnownType(type))
-            return WorkspaceStore::tr("Unknown panel type \"%1\".").arg(type);
-        if (seen.contains(type))
-            return WorkspaceStore::tr("The \"%1\" panel is used more than once.").arg(type);
-        seen.insert(type);
+    for (const WorkspacePanel &p : panels) {
+        if (!isKnownType(p.type))
+            return WorkspaceStore::tr("Unknown panel type \"%1\".").arg(p.type);
+        if (seen.contains(p.type))
+            return WorkspaceStore::tr("The \"%1\" panel is used more than once.").arg(p.type);
+        seen.insert(p.type);
     }
     return {};
 }
 
-bool containsPanel(const QVariantMap &node, const QString &type)
+QString validateWorkspace(const Workspace &ws)
 {
-    for (const QVariant &child : node.value(QStringLiteral("children")).toList()) {
-        if (containsPanel(child.toMap(), type))
+    if (ws.windows.empty())
+        return WorkspaceStore::tr("A workspace needs at least one window.");
+    if (ws.windows.front().id != QLatin1String("main"))
+        return WorkspaceStore::tr("The first window must be the main window.");
+    QSet<QString> seen;
+    for (const WorkspaceWindow &w : ws.windows) {
+        const QString err = validateNode(w.root.value_or(WorkspaceNode()), seen);
+        if (!err.isEmpty())
+            return err;
+    }
+    return {};
+}
+
+bool containsPanel(const WorkspaceNode &node, const QString &type)
+{
+    for (const WorkspaceNode &child : node.children.value_or(std::vector<WorkspaceNode>())) {
+        if (containsPanel(child, type))
             return true;
     }
-    for (const QVariant &panel : node.value(QStringLiteral("panels")).toList()) {
-        if (panel.toMap().value(QStringLiteral("type")).toString() == type)
+    for (const WorkspacePanel &panel : node.panels.value_or(std::vector<WorkspacePanel>())) {
+        if (panel.type == type)
             return true;
     }
     return false;
 }
 
-bool workspaceHasPanel(const QVariantMap &ws, const QString &type)
+bool workspaceHasPanel(const Workspace *ws, const QString &type)
 {
-    for (const QVariant &window : ws.value(QStringLiteral("windows")).toList()) {
-        if (containsPanel(window.toMap().value(QStringLiteral("root")).toMap(), type))
+    if (!ws)
+        return false;
+    for (const WorkspaceWindow &window : ws->windows) {
+        if (containsPanel(window.root.value_or(WorkspaceNode()), type))
             return true;
     }
     return false;
 }
 
-QVariantMap parseJson(const QByteArray &data)
+QVariantMap toVariant(const Workspace &ws)
 {
-    return QJsonDocument::fromJson(data).object().toVariantMap();
+    return QJsonDocument::fromJson(drift::json::write(ws)).object().toVariantMap();
+}
+
+Expected<Workspace> fromVariant(const QVariantMap &map)
+{
+    return drift::json::readTolerant<Workspace>(
+        QJsonDocument(QJsonObject::fromVariantMap(map)).toJson(QJsonDocument::Compact));
 }
 
 } // namespace
@@ -316,28 +323,31 @@ WorkspaceStore::WorkspaceStore(QObject *parent)
 
 void WorkspaceStore::loadPresets()
 {
-    QVector<QVariantMap> loaded;
+    std::vector<Workspace> loaded;
     const QStringList files = QDir(QLatin1String(kPresetDir)).entryList({QStringLiteral("*.json")});
     for (const QString &name : files) {
         QFile file(QLatin1String(kPresetDir) + QLatin1Char('/') + name);
         if (!file.open(QIODevice::ReadOnly))
             continue;
-        QVariantMap ws = normalizedWorkspace(parseJson(file.readAll()));
-        if (ws.value(QStringLiteral("id")).toString().isEmpty() || !validate(ws).isEmpty())
+        const auto parsed = drift::json::readTolerant<Workspace>(file.readAll());
+        if (!parsed) {
+            qWarning().noquote() << "Could not read workspace preset" << name << ":" << parsed.error();
             continue;
-        ws[QStringLiteral("builtin")] = true;
-        loaded.append(ws);
+        }
+        Workspace ws = normalizedWorkspace(*parsed);
+        if (ws.id.isEmpty() || !validateWorkspace(ws).isEmpty())
+            continue;
+        ws.builtin = true;
+        loaded.push_back(std::move(ws));
     }
-    std::sort(loaded.begin(), loaded.end(), [](const QVariantMap &a, const QVariantMap &b) {
-        const int oa = a.value(QStringLiteral("order")).toInt();
-        const int ob = b.value(QStringLiteral("order")).toInt();
-        return oa != ob ? oa < ob : a.value(QStringLiteral("id")).toString()
-                                        < b.value(QStringLiteral("id")).toString();
+    std::sort(loaded.begin(), loaded.end(), [](const Workspace &a, const Workspace &b) {
+        const int oa = a.order.value_or(0);
+        const int ob = b.order.value_or(0);
+        return oa != ob ? oa < ob : a.id < b.id;
     });
-    for (const QVariantMap &ws : loaded) {
-        const QString id = ws.value(QStringLiteral("id")).toString();
-        m_presets.insert(id, ws);
-        m_presetOrder << id;
+    for (const Workspace &ws : loaded) {
+        m_presets.insert(ws.id, ws);
+        m_presetOrder << ws.id;
     }
 }
 
@@ -345,26 +355,27 @@ void WorkspaceStore::loadUser()
 {
     m_user.clear();
     const QByteArray raw = QSettings().value(QLatin1String(kListKey)).toString().toUtf8();
-    const QJsonArray array = QJsonDocument::fromJson(raw).array();
+    if (raw.isEmpty())
+        return;
+    const auto parsed = drift::json::readTolerant<std::vector<Workspace>>(raw);
+    if (!parsed) {
+        qWarning().noquote() << "Could not read saved workspaces:" << parsed.error();
+        return;
+    }
     QSet<QString> ids;
-    for (const QJsonValue &v : array) {
-        QVariantMap ws = normalizedWorkspace(v.toObject().toVariantMap());
-        const QString id = ws.value(QStringLiteral("id")).toString();
-        if (id.isEmpty() || ids.contains(id) || !validate(ws).isEmpty())
+    for (const Workspace &saved : *parsed) {
+        Workspace ws = normalizedWorkspace(saved);
+        if (ws.id.isEmpty() || ids.contains(ws.id) || !validateWorkspace(ws).isEmpty())
             continue;
-        ids.insert(id);
-        ws[QStringLiteral("builtin")] = m_presets.contains(id);
-        m_user << ws;
+        ids.insert(ws.id);
+        ws.builtin = m_presets.contains(ws.id);
+        m_user.push_back(std::move(ws));
     }
 }
 
 void WorkspaceStore::persist() const
 {
-    QJsonArray array;
-    for (const QVariant &v : m_user)
-        array.append(QJsonObject::fromVariantMap(v.toMap()));
-    QSettings().setValue(QLatin1String(kListKey),
-                         QString::fromUtf8(QJsonDocument(array).toJson(QJsonDocument::Compact)));
+    QSettings().setValue(QLatin1String(kListKey), QString::fromUtf8(drift::json::write(m_user)));
 }
 
 // cut-trim was renamed to source-lab. Its user overrides would otherwise linger as orphan
@@ -378,8 +389,7 @@ void WorkspaceStore::migrateCutTrim()
     settings.setValue(flag, true);
 
     const QString oldId = QStringLiteral("cut-trim");
-    const auto isOld = [&](const QVariant &v) { return v.toMap().value(QStringLiteral("id")).toString() == oldId; };
-    const auto end = std::remove_if(m_user.begin(), m_user.end(), isOld);
+    const auto end = std::remove_if(m_user.begin(), m_user.end(), [&](const Workspace &w) { return w.id == oldId; });
     if (end != m_user.end()) {
         m_user.erase(end, m_user.end());
         persist();
@@ -399,8 +409,7 @@ void WorkspaceStore::migrateSourceLabBin()
     settings.setValue(flag, true);
 
     const QString id = QStringLiteral("source-lab");
-    const auto isLab = [&](const QVariant &v) { return v.toMap().value(QStringLiteral("id")).toString() == id; };
-    const auto end = std::remove_if(m_user.begin(), m_user.end(), isLab);
+    const auto end = std::remove_if(m_user.begin(), m_user.end(), [&](const Workspace &w) { return w.id == id; });
     if (end != m_user.end()) {
         m_user.erase(end, m_user.end());
         persist();
@@ -416,7 +425,7 @@ void WorkspaceStore::migrateOldFractions()
         return ok && v > 0 && v < 1 ? v : 0.0;
     };
 
-    QVariantList overrides;
+    std::vector<Workspace> overrides;
     const auto migrate = [&](const QString &layout, const QString &id, bool portrait) {
         const double assets = read(layout + QStringLiteral("/assets"));
         const double properties = read(layout + QStringLiteral("/properties"));
@@ -427,13 +436,12 @@ void WorkspaceStore::migrateOldFractions()
         if (!m_presets.contains(id))
             return;
 
-        QVariantMap ws = m_presets.value(id);
-        QVariantMap root = ws.value(QStringLiteral("windows")).toList().constFirst().toMap()
-                               .value(QStringLiteral("root")).toMap();
+        Workspace ws = m_presets.value(id);
+        WorkspaceNode root = ws.windows.front().root.value_or(WorkspaceNode());
         // Both layouts have the vertical split holding the editor row and timeline:
         // at the root in landscape, one level down in the portrait editing stack.
-        const QVariantList stackPath = portrait ? QVariantList{0} : QVariantList{};
-        const QVariantList rowPath = portrait ? QVariantList{0, 0} : QVariantList{0};
+        const std::vector<int> stackPath = portrait ? std::vector<int>{0} : std::vector<int>{};
+        const std::vector<int> rowPath = portrait ? std::vector<int>{0, 0} : std::vector<int>{0};
 
         if (editorRow > 0)
             setNodeSizes(root, stackPath, 0, {editorRow, 1 - editorRow});
@@ -449,20 +457,16 @@ void WorkspaceStore::migrateOldFractions()
                 setNodeSizes(root, rowPath, 0, {a, 1 - a - p, p});
         }
 
-        QVariantMap window = ws.value(QStringLiteral("windows")).toList().constFirst().toMap();
-        window[QStringLiteral("root")] = root;
-        ws[QStringLiteral("windows")] = QVariantList{window};
-        ws[QStringLiteral("modified")] = true;
-        overrides << ws;
+        WorkspaceWindow window = ws.windows.front();
+        window.root = root;
+        ws.windows = {window};
+        ws.modified = true;
+        overrides.push_back(std::move(ws));
     };
     migrate(QStringLiteral("landscape"), QStringLiteral("edit"), false);
     migrate(QStringLiteral("portrait"), QStringLiteral("edit-portrait"), true);
 
-    QJsonArray array;
-    for (const QVariant &v : overrides)
-        array.append(QJsonObject::fromVariantMap(v.toMap()));
-    settings.setValue(QLatin1String(kListKey),
-                      QString::fromUtf8(QJsonDocument(array).toJson(QJsonDocument::Compact)));
+    settings.setValue(QLatin1String(kListKey), QString::fromUtf8(drift::json::write(overrides)));
 }
 
 void WorkspaceStore::fixActive()
@@ -478,19 +482,20 @@ bool WorkspaceStore::exists(const QString &id) const
 
 int WorkspaceStore::userIndex(const QString &id) const
 {
-    for (int i = 0; i < m_user.size(); ++i) {
-        if (m_user.at(i).toMap().value(QStringLiteral("id")).toString() == id)
-            return i;
+    for (size_t i = 0; i < m_user.size(); ++i) {
+        if (m_user[i].id == id)
+            return int(i);
     }
     return -1;
 }
 
-QVariantMap WorkspaceStore::effective(const QString &id) const
+const Workspace *WorkspaceStore::effective(const QString &id) const
 {
     const int i = userIndex(id);
     if (i >= 0)
-        return m_user.at(i).toMap();
-    return m_presets.value(id);
+        return &m_user[size_t(i)];
+    const auto preset = m_presets.constFind(id);
+    return preset == m_presets.constEnd() ? nullptr : &*preset;
 }
 
 QString WorkspaceStore::newId() const
@@ -502,14 +507,13 @@ QString WorkspaceStore::newId() const
     }
 }
 
-void WorkspaceStore::store(const QVariantMap &ws)
+void WorkspaceStore::store(const Workspace &ws)
 {
-    const QString id = ws.value(QStringLiteral("id")).toString();
-    const int i = userIndex(id);
+    const int i = userIndex(ws.id);
     if (i >= 0)
-        m_user[i] = ws;
+        m_user[size_t(i)] = ws;
     else
-        m_user << ws;
+        m_user.push_back(ws);
     persist();
 }
 
@@ -517,10 +521,10 @@ QVariantList WorkspaceStore::workspaces() const
 {
     QVariantList out;
     for (const QString &id : m_presetOrder)
-        out << effective(id);
-    for (const QVariant &v : m_user) {
-        if (!m_presets.contains(v.toMap().value(QStringLiteral("id")).toString()))
-            out << v;
+        out << toVariant(*effective(id));
+    for (const Workspace &ws : m_user) {
+        if (!m_presets.contains(ws.id))
+            out << toVariant(ws);
     }
     return out;
 }
@@ -570,7 +574,8 @@ QVariantList WorkspaceStore::panelTypes() const
 
 QVariantMap WorkspaceStore::workspace(const QString &id) const
 {
-    return effective(id);
+    const Workspace *ws = effective(id);
+    return ws ? toVariant(*ws) : QVariantMap();
 }
 
 QString WorkspaceStore::workspaceWithPanel(const QString &type) const
@@ -581,77 +586,68 @@ QString WorkspaceStore::workspaceWithPanel(const QString &type) const
         if (workspaceHasPanel(effective(id), type))
             return id;
     }
-    for (const QVariant &v : m_user) {
-        if (workspaceHasPanel(v.toMap(), type))
-            return v.toMap().value(QStringLiteral("id")).toString();
+    for (const Workspace &ws : m_user) {
+        if (workspaceHasPanel(&ws, type))
+            return ws.id;
     }
     return {};
 }
 
 QString WorkspaceStore::validate(const QVariantMap &ws) const
 {
-    const QVariantList windows = ws.value(QStringLiteral("windows")).toList();
-    if (windows.isEmpty())
-        return tr("A workspace needs at least one window.");
-    if (windows.first().toMap().value(QStringLiteral("id")).toString() != QLatin1String("main"))
-        return tr("The first window must be the main window.");
-    QSet<QString> seen;
-    for (const QVariant &w : windows) {
-        const QString err = validateNode(w.toMap().value(QStringLiteral("root")).toMap(), seen);
-        if (!err.isEmpty())
-            return err;
-    }
-    return {};
+    const auto parsed = fromVariant(ws);
+    if (!parsed)
+        return tr("The workspace could not be read.");
+    return validateWorkspace(*parsed);
 }
 
 QString WorkspaceStore::saveWorkspace(const QVariantMap &input)
 {
-    QVariantMap ws = normalizedWorkspace(input);
-    const QString err = validate(ws);
+    const auto parsed = fromVariant(input);
+    if (!parsed)
+        return tr("The workspace could not be read.");
+    Workspace ws = normalizedWorkspace(*parsed);
+    const QString err = validateWorkspace(ws);
     if (!err.isEmpty())
         return err;
 
-    QString id = ws.value(QStringLiteral("id")).toString();
-    if (id.isEmpty())
-        id = newId();
-    ws[QStringLiteral("id")] = id;
-    if (ws.value(QStringLiteral("name")).toString().trimmed().isEmpty())
-        ws[QStringLiteral("name")] = tr("Workspace");
+    if (ws.id.isEmpty())
+        ws.id = newId();
+    if (ws.name.trimmed().isEmpty())
+        ws.name = tr("Workspace");
 
-    if (m_presets.contains(id)) {
-        const QVariantMap preset = m_presets.value(id);
-        ws[QStringLiteral("builtin")] = true;
-        ws[QStringLiteral("modified")] = true;
-        ws[QStringLiteral("order")] = preset.value(QStringLiteral("order"));
-        if (preset.contains(QStringLiteral("portraitAlternative")))
-            ws[QStringLiteral("portraitAlternative")] = preset.value(QStringLiteral("portraitAlternative"));
-        else
-            ws.remove(QStringLiteral("portraitAlternative"));
+    const auto preset = m_presets.constFind(ws.id);
+    if (preset != m_presets.constEnd()) {
+        ws.builtin = true;
+        ws.modified = true;
+        ws.order = preset->order;
+        ws.portraitAlternative = preset->portraitAlternative;
     } else {
-        ws[QStringLiteral("builtin")] = false;
-        ws.remove(QStringLiteral("modified"));
-        ws.remove(QStringLiteral("order"));
+        ws.builtin = false;
+        ws.modified.reset();
+        ws.order.reset();
     }
 
     store(ws);
     emit workspacesChanged();
-    if (id == m_activeId)
+    if (ws.id == m_activeId)
         emit activeWorkspaceEdited();
     return {};
 }
 
 QString WorkspaceStore::duplicate(const QString &id)
 {
-    if (!exists(id))
+    const Workspace *source = effective(id);
+    if (!source)
         return {};
-    QVariantMap ws = effective(id);
+    Workspace ws = *source;
     const QString copy = newId();
-    ws[QStringLiteral("id")] = copy;
-    ws[QStringLiteral("name")] = tr("%1 copy").arg(ws.value(QStringLiteral("name")).toString());
-    ws[QStringLiteral("builtin")] = false;
-    ws.remove(QStringLiteral("modified"));
-    ws.remove(QStringLiteral("order"));
-    ws.remove(QStringLiteral("portraitAlternative"));
+    ws.id = copy;
+    ws.name = tr("%1 copy").arg(ws.name);
+    ws.builtin = false;
+    ws.modified.reset();
+    ws.order.reset();
+    ws.portraitAlternative.reset();
     store(ws);
     emit workspacesChanged();
     return copy;
@@ -662,7 +658,7 @@ bool WorkspaceStore::remove(const QString &id)
     const int i = userIndex(id);
     if (i < 0 || m_presets.contains(id))
         return false;
-    m_user.removeAt(i);
+    m_user.erase(m_user.begin() + i);
     persist();
     if (id == m_activeId) {
         m_activeId = QLatin1String(kDefaultId);
@@ -678,7 +674,7 @@ void WorkspaceStore::resetPreset(const QString &id)
     const int i = userIndex(id);
     if (i < 0 || !m_presets.contains(id))
         return;
-    m_user.removeAt(i);
+    m_user.erase(m_user.begin() + i);
     persist();
     emit workspacesChanged();
     if (id == m_activeId)
@@ -687,25 +683,27 @@ void WorkspaceStore::resetPreset(const QString &id)
 
 void WorkspaceStore::rename(const QString &id, const QString &name)
 {
-    if (!exists(id) || name.trimmed().isEmpty())
+    const Workspace *source = effective(id);
+    if (!source || name.trimmed().isEmpty())
         return;
-    QVariantMap ws = effective(id);
-    ws[QStringLiteral("name")] = name.trimmed();
+    Workspace ws = *source;
+    ws.name = name.trimmed();
     if (m_presets.contains(id))
-        ws[QStringLiteral("modified")] = true;
+        ws.modified = true;
     store(ws);
     emit workspacesChanged();
 }
 
-bool WorkspaceStore::editQuietly(const QString &id, const std::function<bool(QVariantMap &)> &edit)
+bool WorkspaceStore::editQuietly(const QString &id, const std::function<bool(Workspace &)> &edit)
 {
-    if (!exists(id))
+    const Workspace *source = effective(id);
+    if (!source)
         return false;
-    QVariantMap ws = effective(id);
+    Workspace ws = *source;
     if (!edit(ws))
         return false;
     if (m_presets.contains(id))
-        ws[QStringLiteral("modified")] = true;
+        ws.modified = true;
     store(ws);
     return true;
 }
@@ -713,18 +711,20 @@ bool WorkspaceStore::editQuietly(const QString &id, const std::function<bool(QVa
 void WorkspaceStore::setSizes(const QString &id, const QString &windowId,
                               const QVariantList &nodePath, const QVariantList &sizes)
 {
-    editQuietly(id, [&](QVariantMap &ws) {
-        QVariantList windows;
-        int index = 0;
-        if (!findWindow(ws, windowId, windows, index))
+    std::vector<int> path;
+    for (const QVariant &v : nodePath)
+        path.push_back(v.toInt());
+    std::vector<double> fractions;
+    for (const QVariant &v : sizes)
+        fractions.push_back(v.toDouble());
+    editQuietly(id, [&](Workspace &ws) {
+        WorkspaceWindow *window = findWindow(ws, windowId);
+        if (!window)
             return false;
-        QVariantMap window = windows.at(index).toMap();
-        QVariantMap root = window.value(QStringLiteral("root")).toMap();
-        if (!setNodeSizes(root, nodePath, 0, sizes))
+        WorkspaceNode root = window->root.value_or(WorkspaceNode());
+        if (!setNodeSizes(root, path, 0, fractions))
             return false;
-        window[QStringLiteral("root")] = root;
-        windows[index] = window;
-        ws[QStringLiteral("windows")] = windows;
+        window->root = std::move(root);
         return true;
     });
 }
@@ -732,17 +732,13 @@ void WorkspaceStore::setSizes(const QString &id, const QString &windowId,
 void WorkspaceStore::setWindowGeometry(const QString &id, const QString &windowId,
                                        const QRect &geometry, const QString &screenName)
 {
-    editQuietly(id, [&](QVariantMap &ws) {
-        QVariantList windows;
-        int index = 0;
-        if (!findWindow(ws, windowId, windows, index))
+    editQuietly(id, [&](Workspace &ws) {
+        WorkspaceWindow *window = findWindow(ws, windowId);
+        if (!window)
             return false;
-        QVariantMap window = windows.at(index).toMap();
-        window[QStringLiteral("geometry")] = QVariantList{geometry.x(), geometry.y(),
-                                                          geometry.width(), geometry.height()};
-        window[QStringLiteral("screen")] = screenName;
-        windows[index] = window;
-        ws[QStringLiteral("windows")] = windows;
+        window->geometry = std::vector<double>{double(geometry.x()), double(geometry.y()),
+                                               double(geometry.width()), double(geometry.height())};
+        window->screen = screenName;
         return true;
     });
 }

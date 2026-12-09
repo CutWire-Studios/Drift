@@ -486,7 +486,7 @@ set_tests_properties(WindowBackdrop PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offs
 
 qt_add_executable(tst_workspacestore tst_workspacestore.cpp ../src/app/editor/WorkspaceStore.cpp)
 target_include_directories(tst_workspacestore PRIVATE ../src)
-target_link_libraries(tst_workspacestore PRIVATE Qt6::Test Qt6::Core)
+target_link_libraries(tst_workspacestore PRIVATE Qt6::Test Qt6::Core driftcore)
 qt_add_resources(tst_workspacestore "workspace_presets"
     PREFIX "/workspaces"
     BASE ../resources/workspaces
@@ -505,6 +505,18 @@ qt_add_resources(tst_workspacestore "workspace_presets"
         ../resources/workspaces/procedural.json
 )
 add_test(NAME WorkspaceStore COMMAND tst_workspacestore)
+
+qt_add_executable(tst_presetstores tst_presetstores.cpp ../src/app/crash/CrashStore.cpp)
+target_include_directories(tst_presetstores PRIVATE ../src)
+target_link_libraries(tst_presetstores PRIVATE Qt6::Test Qt6::Core driftcore)
+add_test(NAME PresetStores COMMAND tst_presetstores)
+
+qt_add_executable(tst_voicelibrary tst_voicelibrary.cpp)
+target_include_directories(tst_voicelibrary PRIVATE ../src)
+target_link_libraries(tst_voicelibrary PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Multimedia Qt6::Concurrent Qt6::Network drifttestapp driftapp driftcore driftengine)
+target_compile_definitions(tst_voicelibrary PRIVATE DRIFT_VERSION="${PROJECT_VERSION}")
+add_test(NAME VoiceLibrary COMMAND tst_voicelibrary)
+set_tests_properties(VoiceLibrary PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 find_program(DRIFT_QMLTESTRUNNER NAMES qmltestrunner
     HINTS "${QT_HOST_PATH}/bin" "${Qt6_DIR}/../../../bin")

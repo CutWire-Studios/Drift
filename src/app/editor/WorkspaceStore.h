@@ -9,6 +9,46 @@
 #include <QVariantMap>
 
 #include <functional>
+#include <optional>
+#include <vector>
+
+// The on-disk shape of a workspace, in the preset files and in the saved list. Glaze reflects
+// these structs, so the member names are the JSON keys.
+struct WorkspacePanel
+{
+    QString type;
+    std::optional<QString> tab;
+};
+
+struct WorkspaceNode
+{
+    std::optional<QString> split;
+    std::optional<std::vector<WorkspaceNode>> children;
+    std::optional<std::vector<double>> sizes;
+    std::optional<std::vector<WorkspacePanel>> panels;
+    std::optional<int> active;
+};
+
+struct WorkspaceWindow
+{
+    QString id;
+    std::optional<QString> title;
+    std::optional<WorkspaceNode> root;
+    std::optional<std::vector<double>> geometry;
+    std::optional<QString> screen;
+    std::optional<bool> fullscreen;
+};
+
+struct Workspace
+{
+    QString id;
+    QString name;
+    bool builtin = false;
+    std::optional<bool> modified;
+    std::optional<int> order;
+    std::optional<QString> portraitAlternative;
+    std::vector<WorkspaceWindow> windows;
+};
 
 // Panel arrangements the desktop editor can switch between: a split tree per window
 // whose leaves hold panel types. Built-in presets ship in qrc and are never edited in
@@ -60,9 +100,9 @@ signals:
 private:
     bool exists(const QString &id) const;
     int userIndex(const QString &id) const;
-    QVariantMap effective(const QString &id) const;
+    const Workspace *effective(const QString &id) const;
     QString newId() const;
-    void store(const QVariantMap &ws);
+    void store(const Workspace &ws);
     void persist() const;
     void loadPresets();
     void loadUser();
@@ -70,10 +110,10 @@ private:
     void migrateCutTrim();
     void migrateSourceLabBin();
     void fixActive();
-    bool editQuietly(const QString &id, const std::function<bool(QVariantMap &)> &edit);
+    bool editQuietly(const QString &id, const std::function<bool(Workspace &)> &edit);
 
-    QMap<QString, QVariantMap> m_presets;
+    QMap<QString, Workspace> m_presets;
     QStringList m_presetOrder;
-    QVariantList m_user;
+    std::vector<Workspace> m_user;
     QString m_activeId;
 };

@@ -1,5 +1,8 @@
 #include "core/effects/EffectStackStore.h"
 
+#include "core/base/Json.h"
+
+#include <QDebug>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -10,12 +13,13 @@
 #include <QStandardPaths>
 #include <QUuid>
 
+#include <vector>
+
 namespace drift {
 
 namespace {
 
 const QString kIdPrefix = QStringLiteral("user:");
-const QString kMarkerKey = QStringLiteral("drift");
 const QString kMarkerValue = QStringLiteral("effectStack");
 constexpr int kPayloadVersion = 1;
 constexpr int kLibraryVersion = 1;
@@ -27,38 +31,69 @@ QString mintId()
 
 } // namespace
 
+// Not in the anonymous namespace: Glaze's member-name reflection needs types with linkage.
+struct EffectStackRecord
+{
+    std::optional<QString> drift;
+    std::optional<int> version;
+    std::optional<QString> id;
+    QString label;
+    double sourceDurationUs = 0;
+    QVariantList effects;
+    QVariantList audioEffects;
+};
+
+struct EffectStackLibrary
+{
+    int version = kLibraryVersion;
+    std::vector<EffectStackRecord> presets;
+};
+
+namespace {
+
+EffectStackRecord stackToRecord(const EffectStackPreset &preset)
+{
+    EffectStackRecord record;
+    record.drift = kMarkerValue;
+    record.version = kPayloadVersion;
+    if (!preset.id.isEmpty())
+        record.id = preset.id;
+    record.label = preset.label;
+    record.sourceDurationUs = static_cast<double>(preset.sourceDurationUs);
+    record.effects = effectsToJson(preset.effects).toVariantList();
+    record.audioEffects = effectsToJson(preset.audioEffects).toVariantList();
+    return record;
+}
+
+EffectStackPreset stackFromRecord(const EffectStackRecord &record)
+{
+    EffectStackPreset preset;
+    if (record.drift.value_or(QString()) != kMarkerValue)
+        return preset; // not ours: ordinary clipboard text, or an unrelated JSON file
+    // A payload from a future version may carry fields this build would silently drop, and
+    // pasting half a stack is worse than pasting none.
+    if (record.version.value_or(kPayloadVersion) > kPayloadVersion)
+        return preset;
+
+    preset.id = record.id.value_or(QString());
+    preset.label = record.label;
+    preset.sourceDurationUs = static_cast<TimeUs>(record.sourceDurationUs);
+    preset.effects = effectsFromJson(QJsonArray::fromVariantList(record.effects));
+    preset.audioEffects = effectsFromJson(QJsonArray::fromVariantList(record.audioEffects));
+    return preset;
+}
+
+} // namespace
+
 QJsonObject effectStackToJson(const EffectStackPreset &preset)
 {
-    QJsonObject object{
-        {kMarkerKey, kMarkerValue},
-        {QStringLiteral("version"), kPayloadVersion},
-        {QStringLiteral("label"), preset.label},
-        {QStringLiteral("sourceDurationUs"), static_cast<double>(preset.sourceDurationUs)},
-        {QStringLiteral("effects"), effectsToJson(preset.effects)},
-        {QStringLiteral("audioEffects"), effectsToJson(preset.audioEffects)},
-    };
-    if (!preset.id.isEmpty())
-        object.insert(QStringLiteral("id"), preset.id);
-    return object;
+    return QJsonDocument::fromJson(json::write(stackToRecord(preset))).object();
 }
 
 EffectStackPreset effectStackFromJson(const QJsonObject &object)
 {
-    EffectStackPreset preset;
-    if (object.value(kMarkerKey).toString() != kMarkerValue)
-        return preset; // not ours: ordinary clipboard text, or an unrelated JSON file
-    // A payload from a future version may carry fields this build would silently drop, and
-    // pasting half a stack is worse than pasting none.
-    if (object.value(QStringLiteral("version")).toInt(kPayloadVersion) > kPayloadVersion)
-        return preset;
-
-    preset.id = object.value(QStringLiteral("id")).toString();
-    preset.label = object.value(QStringLiteral("label")).toString();
-    preset.sourceDurationUs =
-        static_cast<TimeUs>(object.value(QStringLiteral("sourceDurationUs")).toDouble());
-    preset.effects = effectsFromJson(object.value(QStringLiteral("effects")).toArray());
-    preset.audioEffects = effectsFromJson(object.value(QStringLiteral("audioEffects")).toArray());
-    return preset;
+    const auto record = json::readTolerant<EffectStackRecord>(QJsonDocument(object).toJson(QJsonDocument::Compact));
+    return record ? stackFromRecord(*record) : EffectStackPreset();
 }
 
 bool isUserEffectPresetId(const QString &id)
@@ -95,9 +130,13 @@ void EffectStackStore::ensureLoaded() const
     if (!file.open(QIODevice::ReadOnly))
         return; // no library yet
 
-    const QJsonObject root = QJsonDocument::fromJson(file.readAll()).object();
-    for (const QJsonValue &value : root.value(QStringLiteral("presets")).toArray()) {
-        const EffectStackPreset preset = effectStackFromJson(value.toObject());
+    const auto library = json::readTolerant<EffectStackLibrary>(file.readAll());
+    if (!library) {
+        qWarning().noquote() << "Could not read" << path << ":" << library.error();
+        return;
+    }
+    for (const EffectStackRecord &record : library->presets) {
+        const EffectStackPreset preset = stackFromRecord(record);
         if (preset.id.isEmpty() || preset.label.isEmpty() || preset.isEmpty())
             continue;
         m_presets.append(preset);
@@ -112,19 +151,14 @@ bool EffectStackStore::save() const
 
     QDir().mkpath(QFileInfo(path).absolutePath());
 
-    QJsonArray presets;
+    EffectStackLibrary library;
     for (const EffectStackPreset &preset : m_presets)
-        presets.append(effectStackToJson(preset));
-
-    const QJsonObject root{
-        {QStringLiteral("version"), kLibraryVersion},
-        {QStringLiteral("presets"), presets},
-    };
+        library.presets.push_back(stackToRecord(preset));
 
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly))
         return false;
-    file.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
+    file.write(json::write(library, true));
     return file.commit();
 }
 
@@ -220,7 +254,7 @@ bool EffectStackStore::exportToFile(const QString &id, const QString &path) cons
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly))
         return false;
-    file.write(QJsonDocument(effectStackToJson(out)).toJson(QJsonDocument::Indented));
+    file.write(json::write(stackToRecord(out), true));
     return file.commit();
 }
 
@@ -230,8 +264,10 @@ QString EffectStackStore::importFromFile(const QString &path)
     if (!file.open(QIODevice::ReadOnly))
         return {};
 
-    EffectStackPreset incoming =
-        effectStackFromJson(QJsonDocument::fromJson(file.readAll()).object());
+    const auto record = json::readTolerant<EffectStackRecord>(file.readAll());
+    if (!record)
+        return {};
+    EffectStackPreset incoming = stackFromRecord(*record);
     if (incoming.isEmpty())
         return {};
 
