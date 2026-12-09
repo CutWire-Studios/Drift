@@ -28,8 +28,6 @@ struct KnobValue
     double asNumber() const { return number; }
     bool truthy() const { return number != 0; }
 
-    QJsonValue toJson() const;
-    static KnobValue fromJson(const QJsonValue &v);
     bool operator==(const KnobValue &o) const { return param == o.param && number == o.number && isBool == o.isBool; }
 };
 
@@ -94,7 +92,7 @@ struct Rack
     QList<ModRoute> routes;
     QJsonObject extra;
 
-    static Rack fromJson(const QJsonObject &o);
+    [[nodiscard]] static Expected<Rack> fromJson(const QJsonObject &o);
     QJsonObject toJson() const;
 };
 

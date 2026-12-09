@@ -451,7 +451,10 @@ OpResult updateParam(const ForgeDoc &doc, const QString &identifier, const QJson
     QJsonObject merged = paramToJson(*p);
     for (auto it = patch.begin(); it != patch.end(); ++it)
         merged.insert(it.key(), it.value());
-    *p = paramFromJson(merged);
+    const auto updated = paramFromJson(merged);
+    if (!updated)
+        return OpResult::fail(QStringLiteral("That slider setting isn't valid: %1").arg(updated.error()));
+    *p = *updated;
     if (!renamed)
         return {d, {}, {}};
 

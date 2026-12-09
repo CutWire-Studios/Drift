@@ -1,6 +1,7 @@
 #include "core/text/TitleTemplate.h"
 
 #include "core/animation/ClipAnimation.h"
+#include "core/base/Json.h"
 #include "core/shapes/ShapeStyle.h"
 #include "core/text/TextStyle.h"
 
@@ -20,6 +21,29 @@ static void initTitleTemplateResources()
 {
     Q_INIT_RESOURCE(drift_title_templates);
 }
+
+namespace drift::title_template_wire {
+
+// The recipe's metadata; the elements stay free-form JSON.
+struct File
+{
+    std::optional<QString> id;
+    std::optional<QString> label;
+    std::optional<QString> category;
+    std::optional<double> order;
+    std::optional<double> duration;
+    QVariantList elements;
+};
+
+}
+
+template <>
+struct glz::meta<drift::title_template_wire::File>
+{
+    using T = drift::title_template_wire::File;
+    static constexpr auto value = glz::object("id", &T::id, "label", &T::label, "category", &T::category, "order",
+                                              &T::order, "duration", &T::duration, "elements", &T::elements);
+};
 
 namespace drift {
 
@@ -192,16 +216,24 @@ QJsonObject TitleTemplate::toJson() const
 
 Expected<TitleTemplate> TitleTemplate::fromJson(const QJsonObject &o)
 {
+    return fromJsonText(QJsonDocument(o).toJson(QJsonDocument::Compact));
+}
+
+Expected<TitleTemplate> TitleTemplate::fromJsonText(const QByteArray &text)
+{
     const auto fail = [](const QString &message) { return std::unexpected(message); };
+    const auto file = json::readTolerant<title_template_wire::File>(text);
+    if (!file)
+        return fail(file.error());
     TitleTemplate t;
-    t.id = o.value(QStringLiteral("id")).toString();
+    t.id = file->id.value_or(QString());
     if (t.id.isEmpty())
         return fail(QStringLiteral("missing id"));
-    t.label = o.value(QStringLiteral("label")).toString(t.id);
-    t.category = o.value(QStringLiteral("category")).toString(QStringLiteral("title"));
-    t.order = o.value(QStringLiteral("order")).toInt(100);
-    t.durationSec = qBound(0.5, o.value(QStringLiteral("duration")).toDouble(5.0), 600.0);
-    t.elements = o.value(QStringLiteral("elements")).toArray();
+    t.label = file->label.value_or(t.id);
+    t.category = file->category.value_or(QStringLiteral("title"));
+    t.order = int(file->order.value_or(100));
+    t.durationSec = qBound(0.5, file->duration.value_or(5.0), 600.0);
+    t.elements = QJsonArray::fromVariantList(file->elements);
     if (t.elements.isEmpty())
         return fail(QStringLiteral("no elements"));
     for (const QJsonValue &v : std::as_const(t.elements)) {
@@ -230,7 +262,7 @@ void TitleTemplateCatalog::loadDir(const QString &dir, bool builtIn) const
         QFile file(info.absoluteFilePath());
         if (!file.open(QIODevice::ReadOnly))
             continue;
-        auto tpl = TitleTemplate::fromJson(QJsonDocument::fromJson(file.readAll()).object());
+        auto tpl = TitleTemplate::fromJsonText(file.readAll());
         if (!tpl) {
             qWarning("title template %s: %s", qPrintable(info.fileName()), qPrintable(tpl.error()));
             continue;

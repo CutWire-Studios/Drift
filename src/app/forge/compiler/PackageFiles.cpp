@@ -68,7 +68,7 @@ PackageContents audioPackageContents(const ForgeDoc &doc)
                 out.files.append({path, bytes});
         }
     });
-    out.files.append({QStringLiteral("forge.json"), QJsonDocument(doc.toJson()).toJson(QJsonDocument::Indented)});
+    out.files.append({QStringLiteral("forge.json"), doc.toJsonText(true)});
     return out;
 }
 
@@ -94,7 +94,7 @@ PackageContents packageContents(const ForgeDoc &doc, const CompileResult &compil
         if (!file.isEmpty() && !seen)
             out.files.append({file, assetBytes(doc, p.defaultValue.toString())});
     }
-    out.files.append({QStringLiteral("forge.json"), QJsonDocument(doc.toJson()).toJson(QJsonDocument::Indented)});
+    out.files.append({QStringLiteral("forge.json"), doc.toJsonText(true)});
     return out;
 }
 

@@ -1,6 +1,7 @@
 #include "app/editor/PreferencesController.h"
 #include "app/GraphicsApiChoice.h"
 #include "core/base/CacheRoot.h"
+#include "core/base/Json.h"
 #include "engine/capture/RecordingLocation.h"
 #include "engine/encode/proxies/ProxyLocation.h"
 #include "engine/encode/proxies/ProxyNaming.h"
@@ -48,6 +49,26 @@
 
 #include <cmath>
 #include <limits>
+
+namespace drift::settings_file {
+
+struct SettingsFile
+{
+    int drift_settings = 0;
+    QVariantMap values;
+};
+
+}
+
+template <>
+struct glz::meta<drift::settings_file::SettingsFile>
+{
+    using T = drift::settings_file::SettingsFile;
+    static constexpr auto value = glz::object("drift_settings", &T::drift_settings, "values", &T::values);
+};
+
+using drift::settings_file::SettingsFile;
+namespace json = drift::json;
 
 namespace {
 
@@ -1561,43 +1582,39 @@ void PreferencesController::rerunQuickSetup()
 QString PreferencesController::exportSettings(const QUrl &url)
 {
     QSettings settings;
-    QJsonObject values;
+    SettingsFile file;
+    file.drift_settings = 1;
     for (const QString &key : settings.allKeys()) {
         if (isMachineOrSecretSetting(key))
             continue;
         const QVariant value = settings.value(key);
         if (value.typeId() == QMetaType::QByteArray)
             continue;
-        const QJsonValue json = QJsonValue::fromVariant(value);
-        if (json.isNull() || json.isUndefined())
+        if (!value.isValid() || value.typeId() == QMetaType::Nullptr)
             continue;
-        values.insert(key, json);
+        file.values.insert(key, value);
     }
 
-    const QJsonObject root{{QStringLiteral("drift_settings"), 1}, {QStringLiteral("values"), values}};
-    const QByteArray data = QJsonDocument(root).toJson(QJsonDocument::Indented);
-    std::unique_ptr<QFile> file = AndroidUri::openForWrite(url);
-    if (!file || file->write(data) != data.size())
+    const QByteArray data = json::write(file, true) + '\n';
+    std::unique_ptr<QFile> out = AndroidUri::openForWrite(url);
+    if (!out || out->write(data) != data.size())
         return tr("Could not write the settings file.");
     return {};
 }
 
 QString PreferencesController::importSettings(const QUrl &url)
 {
-    std::unique_ptr<QFile> file = AndroidUri::openForRead(url);
-    if (!file)
+    std::unique_ptr<QFile> in = AndroidUri::openForRead(url);
+    if (!in)
         return tr("Could not open the settings file.");
-    QJsonParseError error;
-    const QJsonObject root = QJsonDocument::fromJson(file->readAll(), &error).object();
-    if (error.error != QJsonParseError::NoError
-        || root.value(QStringLiteral("drift_settings")).toInt() != 1)
+    const auto root = json::readTolerant<SettingsFile>(in->readAll());
+    if (!root || root->drift_settings != 1)
         return tr("That file is not a Drift settings export.");
 
-    const QJsonObject values = root.value(QStringLiteral("values")).toObject();
     QSettings settings;
-    for (auto it = values.begin(); it != values.end(); ++it) {
+    for (auto it = root->values.begin(); it != root->values.end(); ++it) {
         if (!isMachineOrSecretSetting(it.key()))
-            settings.setValue(it.key(), it.value().toVariant());
+            settings.setValue(it.key(), it.value());
     }
     settings.sync();
     emit restartNoticeRequested(tr("Settings imported. Restart Drift to apply them all."));

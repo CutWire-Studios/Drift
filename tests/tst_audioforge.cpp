@@ -114,7 +114,7 @@ private slots:
         QFETCH(QString, name);
         const ForgeDoc doc = load(name);
         const QJsonObject rack = doc.audio->value("rack").toObject();
-        QCOMPARE(Rack::fromJson(rack).toJson(), rack);
+        QCOMPARE(Rack::fromJson(rack).value().toJson(), rack);
     }
 
     void rackKeepsUnknownKeys()
@@ -122,7 +122,7 @@ private slots:
         const QJsonObject rack = QJsonDocument::fromJson(R"({"chain":[{"id":"p","type":"gain","knobs":{"gain":1},"note":"x"},
             {"id":"s","type":"split","mode":"parallel","lanes":[{"id":"l","gain":1,"chain":[],"tag":1},{"id":"m","gain":1,"chain":[]}],"zz":true}],
             "modulators":[{"id":"m1","type":"lfo","knobs":{},"color":"red"}],"routes":[],"future":{"a":1}})").object();
-        QCOMPARE(Rack::fromJson(rack).toJson(), rack);
+        QCOMPARE(Rack::fromJson(rack).value().toJson(), rack);
     }
 
     void manifestMatchesWeb()

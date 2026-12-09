@@ -500,6 +500,7 @@ private slots:
     void addedEffectsGetALaneAndTheClipStaysSelected();
     void splittingAGradedClipKeepsEffectsOnBothHalves();
     void agentCallNotificationsFollowThePreference();
+    void settingsExportImportKeepsTheFileShape();
     void deletingWithEffectsAlsoHandlesASelectedAdjustment();
     void deletingWithEffectsDoesNotRippleTheLane();
     void deletingAGradedClipWithEffectsRemovesThem();
@@ -14436,6 +14437,46 @@ void EditorStateTest::splittingAGradedClipKeepsEffectsOnBothHalves()
     // And the clips themselves still report the stack, which is what the inspector and MCP read.
     QCOMPARE(state.clipAt(0, 1).effects.size(), 1);
     QCOMPARE(state.clipAt(0, 2).effects.size(), 1);
+}
+
+void EditorStateTest::settingsExportImportKeepsTheFileShape()
+{
+    const QString org = QCoreApplication::organizationName();
+    const QString app = QCoreApplication::applicationName();
+    QCoreApplication::setOrganizationName(QStringLiteral("DriftTest"));
+    QCoreApplication::setApplicationName(QStringLiteral("DriftTestSettingsFile"));
+    QSettings().clear();
+    const auto restore = qScopeGuard([org, app] {
+        QSettings().clear();
+        QCoreApplication::setOrganizationName(org);
+        QCoreApplication::setApplicationName(app);
+    });
+
+    QSettings().setValue(QStringLiteral("text/recentFonts"), QStringList{QStringLiteral("A"), QStringLiteral("B")});
+    QSettings().setValue(QStringLiteral("ui/scale"), 1.5);
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath(QStringLiteral("settings.json"));
+
+    PreferencesController prefs;
+    QVERIFY2(prefs.exportSettings(QUrl::fromLocalFile(path)).isEmpty(), "export failed");
+    QFile exported(path);
+    QVERIFY(exported.open(QIODevice::ReadOnly));
+    const QJsonObject root = QJsonDocument::fromJson(exported.readAll()).object();
+    QCOMPARE(root.value(QStringLiteral("drift_settings")).toInt(), 1);
+    const QJsonObject values = root.value(QStringLiteral("values")).toObject();
+    QCOMPARE(values.value(QStringLiteral("ui/scale")).toVariant().toDouble(), 1.5);
+    QCOMPARE(values.value(QStringLiteral("text/recentFonts")).toVariant().toStringList().size(), 2);
+
+    QFile hand(dir.filePath(QStringLiteral("hand.json")));
+    QVERIFY(hand.open(QIODevice::WriteOnly));
+    hand.write(R"({"drift_settings":1,"values":{"ui/scale":2,"text/recentFonts":["Z"]},"later":true})");
+    hand.close();
+    QVERIFY2(prefs.importSettings(QUrl::fromLocalFile(hand.fileName())).isEmpty(), "import failed");
+    QCOMPARE(QSettings().value(QStringLiteral("ui/scale")).toDouble(), 2.0);
+    QCOMPARE(QSettings().value(QStringLiteral("text/recentFonts")).toStringList(), QStringList{QStringLiteral("Z")});
+
+    QVERIFY(!prefs.importSettings(QUrl::fromLocalFile(dir.filePath(QStringLiteral("missing.json")))).isEmpty());
 }
 
 // While an agent's MCP call runs, its notifications reach the screen as the preference allows;
