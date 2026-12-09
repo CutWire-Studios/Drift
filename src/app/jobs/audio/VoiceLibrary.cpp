@@ -3,6 +3,7 @@
 #include "app/editor/AppController.h"
 #include "app/jobs/JobRegistry.h"
 #include "app/jobs/audio/TtsController.h"
+#include "core/base/Json.h"
 #include "engine/addons/AddonRegistry.h"
 #include "engine/encode/writers/AudioFileWriter.h"
 #include "engine/decode/probe/MediaProbe.h"
@@ -10,13 +11,21 @@
 
 #include <QDir>
 #include <QFile>
-#include <QJsonDocument>
 #include <QJsonObject>
 #include <QPointer>
 #include <QStandardPaths>
 #include <QUuid>
 
 #include <algorithm>
+
+struct VoiceMeta
+{
+    QString name;
+    QString created;
+    QString source;
+    QString modelId;
+    QString modelVersion;
+};
 
 namespace {
 
@@ -43,19 +52,19 @@ QString modelVersion()
     return addon ? addon->version : QString();
 }
 
-QJsonObject readMeta(const QString &dir)
+VoiceMeta readMeta(const QString &dir)
 {
     QFile file(QDir(dir).filePath(QStringLiteral("voice.json")));
     if (!file.open(QIODevice::ReadOnly))
         return {};
-    return QJsonDocument::fromJson(file.readAll()).object();
+    return drift::json::readTolerant<VoiceMeta>(file.readAll()).value_or(VoiceMeta());
 }
 
-bool writeMeta(const QString &dir, const QJsonObject &meta)
+bool writeMeta(const QString &dir, const VoiceMeta &meta)
 {
     QFile file(QDir(dir).filePath(QStringLiteral("voice.json")));
     return file.open(QIODevice::WriteOnly | QIODevice::Truncate)
-           && file.write(QJsonDocument(meta).toJson(QJsonDocument::Indented)) >= 0;
+           && file.write(drift::json::write(meta, true)) >= 0;
 }
 
 bool writeBytes(const QString &path, const QByteArray &bytes)
@@ -85,13 +94,10 @@ VoiceLibrary::VoiceLibrary(AppController *app, TtsController *tts, QObject *pare
     for (const QString &name : dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
         if (name.startsWith(QLatin1Char('_')))
             continue;
-        const QJsonObject meta = readMeta(dir.filePath(name));
-        if (meta.value(QStringLiteral("name")).toString().isEmpty()
-            || !QFile::exists(dir.filePath(name + QStringLiteral("/reference.flac"))))
+        const VoiceMeta meta = readMeta(dir.filePath(name));
+        if (meta.name.isEmpty() || !QFile::exists(dir.filePath(name + QStringLiteral("/reference.flac"))))
             continue;
-        saved.append({name, meta.value(QStringLiteral("name")).toString(),
-                      meta.value(QStringLiteral("source")).toString(),
-                      QDateTime::fromString(meta.value(QStringLiteral("created")).toString(), Qt::ISODate), false});
+        saved.append({name, meta.name, meta.source, QDateTime::fromString(meta.created, Qt::ISODate), false});
     }
     std::sort(saved.begin(), saved.end(), [](const Entry &a, const Entry &b) { return a.created < b.created; });
     m_entries.append(saved);
@@ -243,11 +249,7 @@ QString VoiceLibrary::addVoice(const QString &mediaPath, double inSeconds, doubl
             const auto flac = writeFlac24k(QDir(dir).filePath(QStringLiteral("reference.flac")), pcm);
             if (!flac
                 || !writeBytes(QDir(dir).filePath(QStringLiteral("conditioning.bin")), conditioning->serialize())
-                || !writeMeta(dir, {{QStringLiteral("name"), name.trimmed()},
-                                    {QStringLiteral("created"), created.toString(Qt::ISODate)},
-                                    {QStringLiteral("source"), source},
-                                    {QStringLiteral("modelId"), kModelId},
-                                    {QStringLiteral("modelVersion"), modelVersion()}})) {
+                || !writeMeta(dir, {name.trimmed(), created.toString(Qt::ISODate), source, kModelId, modelVersion()})) {
                 const QString err = flac ? QString() : flac.error();
                 outcome->error = err.isEmpty() ? QObject::tr("Could not save the voice") : err;
                 return ctx.fail(QStringLiteral("internal"), outcome->error);
@@ -281,8 +283,8 @@ void VoiceLibrary::rename(const QString &id, const QString &name)
     if (row < 0 || m_entries.at(row).builtIn || trimmed.isEmpty())
         return;
     const QString dir = voiceDir(id);
-    QJsonObject meta = readMeta(dir);
-    meta.insert(QStringLiteral("name"), trimmed);
+    VoiceMeta meta = readMeta(dir);
+    meta.name = trimmed;
     writeMeta(dir, meta);
     m_entries[row].name = trimmed;
     emit dataChanged(index(row), index(row), {NameRole, Qt::DisplayRole});
@@ -370,9 +372,9 @@ Expected<drift::VoiceConditioning> VoiceLibrary::conditioning(const QString &id)
     }
 
     const QString version = modelVersion();
-    QJsonObject meta = readMeta(dir);
+    VoiceMeta meta = readMeta(dir);
     const QString cachePath = QDir(dir).filePath(QStringLiteral("conditioning.bin"));
-    if (meta.value(QStringLiteral("modelVersion")).toString() == version && QFile::exists(cachePath)) {
+    if (meta.modelVersion == version && QFile::exists(cachePath)) {
         QFile file(cachePath);
         if (file.open(QIODevice::ReadOnly)) {
             if (auto cached = drift::VoiceConditioning::deserialize(file.readAll()))
@@ -390,8 +392,8 @@ Expected<drift::VoiceConditioning> VoiceLibrary::conditioning(const QString &id)
     if (!fresh)
         return std::unexpected(fresh.error());
     if (writeBytes(cachePath, fresh->serialize())) {
-        meta.insert(QStringLiteral("modelId"), kModelId);
-        meta.insert(QStringLiteral("modelVersion"), version);
+        meta.modelId = kModelId;
+        meta.modelVersion = version;
         writeMeta(dir, meta);
     }
     return std::move(*fresh);

@@ -30,6 +30,7 @@ private slots:
     void migratesCutTrimToSourceLab();
     void migratesSourceLabBinOverride();
     void findsWorkspaceWithPanel();
+    void loadsSavedListInTodaysFormat();
 
 private:
     QString m_org;
@@ -297,6 +298,70 @@ void WorkspaceStoreTest::findsWorkspaceWithPanel()
     QCOMPARE(store.workspaceWithPanel("sourceViewer"), QStringLiteral("custom-1"));
     store.setActiveId(QStringLiteral("custom-1"));
     QCOMPARE(store.workspaceWithPanel("sourceViewer"), QStringLiteral("custom-1"));
+}
+
+// The list as the old code persisted it: QJsonDocument::Compact of QJsonObject::fromVariantMap, so
+// keys are sorted and a null root and unknown keys can be present.
+void WorkspaceStoreTest::loadsSavedListInTodaysFormat()
+{
+    QSettings().setValue("ui/workspaces/migratedSourceLab", true);
+    QSettings().setValue("ui/workspaces/migratedSourceLabBin", true);
+    QSettings().setValue(
+        "ui/workspaces/list",
+        QStringLiteral(
+            R"([{"builtin":false,"future":1,"id":"custom-7","name":"Mine","windows":[)"
+            R"({"id":"main","root":{"active":1,"children":[)"
+            R"({"active":0,"panels":[{"type":"assets","tab":"media","extra":true}]},)"
+            R"({"active":0,"panels":[{"type":"preview"}]}],"sizes":[0.25,0.75],"split":"h"}},)"
+            R"({"fullscreen":true,"geometry":[10,20,640,480],"id":"w2","root":{"active":0,"panels":[{"type":"timeline"}]},)"
+            R"("screen":"DP-1","title":"Second"}]},)"
+            R"({"builtin":true,"id":"edit","modified":true,"name":"Mine too","order":0,"portraitAlternative":"edit-portrait",)"
+            R"("windows":[{"id":"main","root":{"active":0,"panels":[{"type":"preview"}]}}]}])"));
+
+    WorkspaceStore store;
+    const QVariantMap ws = store.workspace("custom-7");
+    QCOMPARE(ws.value("name").toString(), QStringLiteral("Mine"));
+    QVERIFY(!ws.value("builtin").toBool());
+    const QVariantList windows = ws.value("windows").toList();
+    QCOMPARE(windows.size(), 2);
+    const QVariantMap root = windows.at(0).toMap().value("root").toMap();
+    QCOMPARE(root.value("split").toString(), QStringLiteral("h"));
+    QCOMPARE(root.value("sizes").toList().at(1).toDouble(), 0.75);
+    QCOMPARE(root.value("children").toList().first().toMap().value("panels").toList().first().toMap().value("tab").toString(),
+             QStringLiteral("media"));
+    const QVariantMap second = windows.at(1).toMap();
+    QCOMPARE(second.value("title").toString(), QStringLiteral("Second"));
+    QCOMPARE(second.value("screen").toString(), QStringLiteral("DP-1"));
+    QCOMPARE(second.value("geometry").toList().at(2).toInt(), 640);
+    QVERIFY(second.value("fullscreen").toBool());
+
+    const QVariantMap edit = store.workspace("edit");
+    QCOMPARE(edit.value("name").toString(), QStringLiteral("Mine too"));
+    QVERIFY(edit.value("builtin").toBool());
+    QVERIFY(edit.value("modified").toBool());
+    QCOMPARE(edit.value("portraitAlternative").toString(), QStringLiteral("edit-portrait"));
+    QCOMPARE(store.workspace("no-such").value("id").toString(), QString());
+
+    store.setWindowGeometry("custom-7", "w2", QRect(1, 2, 300, 200), "HDMI-1");
+    store.setSizes("custom-7", "main", {}, {1.0, 1.0});
+    store.rename("custom-7", "Renamed");
+
+    const QJsonArray saved =
+        QJsonDocument::fromJson(QSettings().value("ui/workspaces/list").toString().toUtf8()).array();
+    QCOMPARE(saved.size(), 2);
+    const QJsonObject custom = saved.at(0).toObject();
+    QCOMPARE(custom.value("name").toString(), QStringLiteral("Renamed"));
+    QVERIFY(!custom.contains("modified"));
+    const QJsonArray savedWindows = custom.value("windows").toArray();
+    QCOMPARE(savedWindows.at(0).toObject().value("root").toObject().value("sizes").toArray().at(1).toDouble(), 0.5);
+    const QJsonObject savedSecond = savedWindows.at(1).toObject();
+    QCOMPARE(savedSecond.value("geometry").toArray().at(3).toInt(), 200);
+    QCOMPARE(savedSecond.value("screen").toString(), QStringLiteral("HDMI-1"));
+    QCOMPARE(savedSecond.value("title").toString(), QStringLiteral("Second"));
+    QVERIFY(savedSecond.value("fullscreen").toBool());
+
+    WorkspaceStore reloaded;
+    QCOMPARE(reloaded.workspace("custom-7").value("name").toString(), QStringLiteral("Renamed"));
 }
 
 QTEST_MAIN(WorkspaceStoreTest)
