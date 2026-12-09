@@ -204,6 +204,17 @@ Item {
         void root._badgeRevision
         return AssetLibrary.isMissing(assetId)
     }
+    // The quick container check found the file damaged (a lost index, a cut-off recording).
+    // A missing file can't be checked, so this never shows beside the missing badge.
+    function damagedOf(assetId) {
+        void root._badgeRevision
+        return AssetLibrary.mediaHealth(assetId) === "damaged"
+    }
+    function damageTipOf(assetId) {
+        void root._badgeRevision
+        return qsTr("This file looks damaged: %1 Right-click it and choose Check for corruption… to see what can be saved.")
+               .arg(AssetLibrary.mediaHealthReason(assetId))
+    }
 
     // The selected assets whose proxy state is one of `states`.
     function selectedWithProxyState(states) {

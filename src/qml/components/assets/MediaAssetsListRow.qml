@@ -118,6 +118,9 @@ Rectangle {
             kind: root.kind
             replaceBusy: root.replaceBusy
             showVfr: !root.isFolder && root.kind === "video" && host.vfrWarningOf(root.assetId)
+                     && !listThumbFrame.showDamaged
+            showDamaged: !root.isFolder && root.kind === "video" && host.damagedOf(root.assetId)
+            damageTip: listThumbFrame.showDamaged ? host.damageTipOf(root.assetId) : ""
             showMissing: !root.isFolder && host.missingOf(root.assetId)
         }
 

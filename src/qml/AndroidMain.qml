@@ -794,6 +794,7 @@ EditorWindow {
     LazyLoader { id: segmentationWindowLoader; sourceComponent: Component { SegmentationWindow { } } }
     LazyLoader { id: denoiseWindowLoader; sourceComponent: Component { DenoiseWindow { } } }
     LazyLoader { id: voiceIsolationWindowLoader; sourceComponent: Component { VoiceIsolationWindow { } } }
+    LazyLoader { id: mediaRepairWindowLoader; sourceComponent: Component { MediaRepairWindow { } } }
     LazyLoader { id: speedCurveWindowLoader; sourceComponent: Component { SpeedCurveWindow { } } }
     LazyLoader { id: fadeCurveWindowLoader; sourceComponent: Component { FadeCurveWindow { } } }
     LazyLoader { id: multicamWindowLoader; sourceComponent: Component { MulticamWindow { } } }
@@ -810,6 +811,10 @@ EditorWindow {
 
     function openVoiceIsolation(track: int, clip: int, durationSeconds: real): void {
         voiceIsolationWindowLoader.ensure().openFor(track, clip, durationSeconds)
+    }
+
+    function openMediaRepair(assetId: string, path: string): void {
+        mediaRepairWindowLoader.ensure().openFor(assetId, path)
     }
 
     function openSpeedCurve(track: int, clip: int): void {
@@ -984,7 +989,7 @@ EditorWindow {
     // True while any of the full-screen clip tools owns the display, so the editor's
     // Back handling defers to them instead of popping the stack behind them.
     readonly property bool toolWindowOpen: segmentationWindowLoader.shown || denoiseWindowLoader.shown
-                                           || voiceIsolationWindowLoader.shown
+                                           || voiceIsolationWindowLoader.shown || mediaRepairWindowLoader.shown
                                            || speedCurveWindowLoader.shown || fadeCurveWindowLoader.shown
                                            || multicamWindowLoader.shown
                                            || window.mediaPreviewPage !== null
@@ -999,6 +1004,8 @@ EditorWindow {
             denoiseWindowLoader.item.close()
         else if (voiceIsolationWindowLoader.shown)
             voiceIsolationWindowLoader.item.close()
+        else if (mediaRepairWindowLoader.shown)
+            mediaRepairWindowLoader.item.close()
         else if (speedCurveWindowLoader.shown)
             speedCurveWindowLoader.item.close()
         else if (fadeCurveWindowLoader.shown)

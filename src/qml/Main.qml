@@ -783,6 +783,16 @@ EditorWindow {
         voiceIsolationWindowLoader.ensure().openFor(track, clip, durationSeconds)
     }
 
+    // The bin's "Check for damage…" and the import toast's "Open Media Repair". An empty assetId
+    // is a file the import refused, which has no bin row.
+    function openMediaRepair(assetId: string, path: string): void {
+        if (assetId.length > 0)
+            EditorState.mediaRepair.openAsset(assetId)
+        else
+            EditorState.mediaRepair.openPath(path)
+        ShellBridge.goDeeper({ workspace: "media-repair", panel: "mediaRepair.map" })
+    }
+
     function openRestore(track: int, clip: int): void {
         const w = restoreWindowLoader.ensure()
         w.host = window

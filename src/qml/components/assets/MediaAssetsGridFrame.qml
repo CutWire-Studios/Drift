@@ -127,6 +127,19 @@ Rectangle {
         anchors.top: parent.top
         anchors.margins: Theme.spacingSm
         visible: !root.isFolder && kind === "video" && host.vfrWarningOf(root.assetId)
+                 && !host.damagedOf(root.assetId)
+    }
+
+    VfrWarning {
+        z: 3
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.margins: Theme.spacingSm
+        background: Theme.c.mediaRepair.damagedBadge
+        foreground: Theme.c.mediaRepair.damagedBadgeForeground
+        cornerRadius: Theme.c.mediaRepair.badgeRadius
+        tip: host.damageTipOf(root.assetId)
+        visible: !root.isFolder && kind === "video" && host.damagedOf(root.assetId)
     }
 
     VfrWarning {

@@ -12,6 +12,8 @@ Rectangle {
     property bool replaceBusy: false
     property bool showVfr: false
     property bool showMissing: false
+    property bool showDamaged: false
+    property string damageTip: ""
 
     width: 56
     height: 32
@@ -93,5 +95,17 @@ Rectangle {
         cornerRadius: Theme.c.missingMediaWarning.radius
         tip: qsTr("Media file not found. Use Replace media… on this item to point it at the file again.")
         visible: root.showMissing
+    }
+
+    VfrWarning {
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.margins: 1
+        size: Theme.iconSizeSm
+        background: Theme.c.mediaRepair.damagedBadge
+        foreground: Theme.c.mediaRepair.damagedBadgeForeground
+        cornerRadius: Theme.c.mediaRepair.badgeRadius
+        tip: root.damageTip
+        visible: root.showDamaged
     }
 }
