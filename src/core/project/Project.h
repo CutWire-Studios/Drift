@@ -329,6 +329,16 @@ public:
     QByteArray toCompactJson() const;
     QString contentHash() const;
 
+    // Roughly what a copy of this project occupies, in bytes, for the undo history's memory
+    // budget (AppController::trimUndoHistory). It counts the containers that dominate a
+    // snapshot — clips, cues, cue words, keyframes, effect parameters, assets — and absorbs
+    // each clip's scalar members into a flat per-clip cost, so a field added later only
+    // undercounts slightly. toCompactJson().size() would be exact but costs ~90 ms on a
+    // project of 2000 captioned cues, which is the same reason contentHash() is lazy, and a
+    // budget only has to tell a megabyte from a gigabyte. Shared transcripts are left out:
+    // snapshots point at the same Transcript rather than copying it.
+    qint64 estimatedBytes() const;
+
 private:
     QString m_name = QStringLiteral("Untitled Project");
     QString m_id;

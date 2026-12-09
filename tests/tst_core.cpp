@@ -79,6 +79,8 @@ private slots:
     void transcriptPhrasePacking();
     void transcriptCuesUseMeasuredTimings();
     void transcriptSavedWithAssetNotHashed();
+    void estimatedBytesTracksWhatASnapshotCosts();
+    void estimatedBytesCountsCueWordsAndTrackerSamples();
     void transcriptSurvivesUndoRedo();
     void splitClipClearsInnerFades();
     void subtitleNamesFollowCuesOnlyWhenGenerated();
@@ -9654,6 +9656,95 @@ void CoreTest::subtitleCueWordsFromTranscript()
     QCOMPARE(first.startUs, drift::secondsToUs(0.5));
     QCOMPARE(first.words[0].text, QStringLiteral("Hello"));
     QCOMPARE(first.words[0].endUs, drift::secondsToUs(0.3));
+}
+
+namespace {
+
+// A caption clip of `cues` lines, each `words` words long, the way a transcription leaves it.
+drift::Clip captionedClip(int cues, int words)
+{
+    drift::Clip clip;
+    clip.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    clip.type = drift::ClipType::Subtitle;
+    clip.timelineDuration = drift::secondsToUs(cues * 1.6);
+    for (int i = 0; i < cues; ++i) {
+        drift::SubtitleCue cue;
+        cue.startUs = drift::secondsToUs(i * 1.6);
+        cue.endUs = cue.startUs + drift::secondsToUs(1.4);
+        QStringList tokens;
+        for (int w = 0; w < words; ++w) {
+            drift::CueWord word;
+            word.text = QStringLiteral("word%1").arg(w);
+            word.startUs = drift::secondsToUs(w * 0.2);
+            word.endUs = word.startUs + drift::secondsToUs(0.2);
+            word.confidence = 0.9f;
+            tokens.append(word.text);
+            cue.words.append(word);
+        }
+        cue.text = tokens.join(QLatin1Char(' '));
+        clip.subtitleCues.append(cue);
+    }
+    return clip;
+}
+
+} // namespace
+
+void CoreTest::estimatedBytesTracksWhatASnapshotCosts()
+{
+    // The history budget divides this into its allowance, so an estimate that drifts far from
+    // what a copy really costs would hand out the wrong number of undo steps. Compact JSON is
+    // the one measure of a project's bulk that is already in the tree; the live structures hold
+    // more than their text (per-string headers, QMap nodes), never less, so the estimate sits
+    // above the serialised size and within a small factor of it.
+    drift::Project project;
+    QVERIFY(project.estimatedBytes() > 0);
+
+    project.tracks().first().clips.append(captionedClip(500, 7));
+    const qint64 estimate = project.estimatedBytes();
+    const qint64 serialised = project.toCompactJson().size();
+    QVERIFY2(estimate >= serialised,
+             qPrintable(QStringLiteral("estimate %1 < serialised %2").arg(estimate).arg(serialised)));
+    QVERIFY2(estimate < serialised * 4,
+             qPrintable(QStringLiteral("estimate %1 is %2x the serialised %3")
+                            .arg(estimate).arg(double(estimate) / double(serialised)).arg(serialised)));
+
+    // Four times the captions, near enough four times the cost: the budget relies on this
+    // tracking content rather than being dominated by a flat per-project term.
+    drift::Project bigger;
+    bigger.tracks().first().clips.append(captionedClip(2000, 7));
+    const double ratio = double(bigger.estimatedBytes()) / double(estimate);
+    QVERIFY2(ratio > 3.0 && ratio < 5.0, qPrintable(QStringLiteral("ratio %1").arg(ratio)));
+}
+
+void CoreTest::estimatedBytesCountsCueWordsAndTrackerSamples()
+{
+    // The two containers that grow with the length of the footage rather than with the number of
+    // clips. Both were invisible to a step-counted history limit.
+    drift::Project words;
+    words.tracks().first().clips.append(captionedClip(200, 1));
+    drift::Project manyWords;
+    manyWords.tracks().first().clips.append(captionedClip(200, 10));
+    QVERIFY(manyWords.estimatedBytes() > words.estimatedBytes() * 3);
+
+    drift::Project tracked;
+    drift::Clip clip;
+    clip.id = QStringLiteral("c1");
+    clip.timelineDuration = drift::secondsToUs(60);
+    const qint64 bare = [&] {
+        drift::Project p;
+        p.tracks().first().clips.append(clip);
+        return p.estimatedBytes();
+    }();
+    drift::MotionTracker tracker;
+    tracker.id = QStringLiteral("t1");
+    drift::TrackPoint point;
+    for (int frame = 0; frame < 1800; ++frame)
+        point.samples.insert(drift::secondsToUs(frame / 30.0), drift::TrackSample{});
+    tracker.points.append(point);
+    clip.motionTrackers.append(tracker);
+    tracked.tracks().first().clips.append(clip);
+    // A minute of point tracking at 30 fps is tens of kilobytes per snapshot, not a rounding error.
+    QVERIFY(tracked.estimatedBytes() - bare > 1800 * 24);
 }
 
 void CoreTest::transcriptSavedWithAssetNotHashed()

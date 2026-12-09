@@ -2151,4 +2151,121 @@ QString Project::contentHash() const
         QCryptographicHash::hash(toCompactJson(), QCryptographicHash::Sha256).toHex());
 }
 
+namespace {
+
+// A non-empty QString owns a data block: its header plus the UTF-16 payload, rounded up the way
+// the allocator hands out blocks. An empty one owns nothing but the shared null.
+qint64 stringBytes(const QString &text)
+{
+    return text.isEmpty() ? 0 : 32 + qint64(text.size()) * 2;
+}
+
+// QMap keeps a red-black tree node per key: the key, the value and the links between them.
+qint64 keyframeBytes(const KeyframeTrack<double> &track)
+{
+    return qint64(track.keyframes().size()) * (qint64(sizeof(TimeUs)) + qint64(sizeof(Keyframe<double>)) + 48);
+}
+
+// The clip's own animation. This list mirrors the tracks clipToJson writes; a track missing here
+// costs the estimate the keys on it, nothing worse.
+qint64 clipKeyframeBytes(const Clip &clip)
+{
+    qint64 bytes = 0;
+    for (const KeyframeTrack<double> *track :
+         {&clip.opacity, &clip.positionX, &clip.positionY, &clip.scaleX, &clip.scaleY,
+          &clip.rotation, &clip.volume, &clip.rotationX, &clip.rotationY, &clip.positionZ,
+          &clip.perspective, &clip.anchorX, &clip.anchorY, &clip.anchorZ})
+        bytes += keyframeBytes(*track);
+    return bytes;
+}
+
+qint64 effectsBytes(const QList<Effect> &effects)
+{
+    qint64 bytes = 0;
+    for (const Effect &effect : effects) {
+        bytes += qint64(sizeof(Effect)) + stringBytes(effect.name) + stringBytes(effect.catalogId);
+        for (auto it = effect.parameters.cbegin(); it != effect.parameters.cend(); ++it)
+            bytes += stringBytes(it.key()) + qint64(sizeof(QVariant)) + 48;
+        for (auto it = effect.paramKeyframes.cbegin(); it != effect.paramKeyframes.cend(); ++it)
+            bytes += stringBytes(it.key()) + 48 + keyframeBytes(it.value());
+    }
+    return bytes;
+}
+
+// Captions dominate a transcribed project: a cue per line, a word per token, each with its own
+// text and timing.
+qint64 cuesBytes(const QList<SubtitleCue> &cues)
+{
+    qint64 bytes = 0;
+    for (const SubtitleCue &cue : cues) {
+        bytes += qint64(sizeof(SubtitleCue)) + stringBytes(cue.text) + stringBytes(cue.source)
+            + stringBytes(cue.styleId);
+        // A style override is parsed JSON: nodes, not the text it came from.
+        bytes += qint64(cue.styleOverride.size()) * 96;
+        for (const CueWord &word : cue.words)
+            bytes += qint64(sizeof(CueWord)) + stringBytes(word.text) + stringBytes(word.emoji)
+                + (word.style ? 48 + stringBytes(word.style->color) : 0);
+    }
+    return bytes;
+}
+
+// A tracker holds a sample per analysed frame, and a planar one a 3x3 homography as well, so a
+// few minutes of tracked footage outweighs everything else on the clip.
+qint64 trackersBytes(const QList<MotionTracker> &trackers)
+{
+    qint64 bytes = 0;
+    for (const MotionTracker &tracker : trackers) {
+        bytes += qint64(sizeof(MotionTracker)) + stringBytes(tracker.id) + stringBytes(tracker.name);
+        for (const TrackPoint &point : tracker.points)
+            bytes += qint64(sizeof(TrackPoint))
+                + qint64(point.samples.size()) * (qint64(sizeof(TimeUs)) + qint64(sizeof(TrackSample)) + 48);
+        bytes += qint64(tracker.planarRegion.size()) * qint64(sizeof(QPointF));
+        bytes += qint64(tracker.homographies.size())
+            * (qint64(sizeof(TimeUs)) + qint64(sizeof(std::array<double, 9>)) + 48);
+        bytes += qint64(tracker.targets.size()) * qint64(sizeof(TrackerTarget));
+    }
+    return bytes;
+}
+
+qint64 clipBytes(const Clip &clip)
+{
+    // sizeof(Clip) covers the scalars and the empty containers; only what they point at is added.
+    qint64 bytes = qint64(sizeof(Clip)) + stringBytes(clip.id) + stringBytes(clip.assetId)
+        + stringBytes(clip.name) + stringBytes(clip.label) + stringBytes(clip.textContent)
+        + stringBytes(clip.textScript) + stringBytes(clip.path) + stringBytes(clip.sequenceId);
+    bytes += cuesBytes(clip.subtitleCues);
+    bytes += clipKeyframeBytes(clip);
+    bytes += effectsBytes(clip.effects) + effectsBytes(clip.audioEffects);
+    bytes += trackersBytes(clip.motionTrackers);
+    return bytes;
+}
+
+qint64 tracksBytes(const QList<Track> &tracks)
+{
+    qint64 bytes = 0;
+    for (const Track &track : tracks) {
+        bytes += qint64(sizeof(Track)) + stringBytes(track.id) + stringBytes(track.name);
+        bytes += qint64(track.transitions.size()) * qint64(sizeof(Transition));
+        for (const Clip &clip : track.clips)
+            bytes += clipBytes(clip);
+    }
+    return bytes;
+}
+
+} // namespace
+
+qint64 Project::estimatedBytes() const
+{
+    qint64 bytes = qint64(sizeof(Project)) + stringBytes(m_name) + stringBytes(m_description)
+        + stringBytes(m_teleprompterScript);
+    bytes += tracksBytes(m_tracks);
+    for (const Sequence &sequence : m_sequences)
+        bytes += tracksBytes(sequence.tracks);
+    for (const MediaAsset &asset : m_assetsById)
+        bytes += qint64(sizeof(MediaAsset)) + stringBytes(asset.path) + stringBytes(asset.name)
+            + stringBytes(asset.thumbnailPath);
+    bytes += qint64(m_bookmarks.size()) * qint64(sizeof(Bookmark));
+    return bytes;
+}
+
 } // namespace drift
