@@ -1,17 +1,40 @@
 #include "engine/packages/assets/StickerCatalog.h"
 
+#include "core/base/Json.h"
 #include "engine/addons/PackageSearchPaths.h"
 
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QMutex>
 #include <QMutexLocker>
 
 #include <algorithm>
+
+struct StickerManifestCategory
+{
+    std::optional<QString> id;
+    std::optional<QString> label;
+};
+
+struct StickerManifestSticker
+{
+    std::optional<QString> id;
+    std::optional<QString> file;
+    std::optional<QString> label;
+    std::optional<QString> category;
+};
+
+struct StickerManifest
+{
+    std::optional<QString> id;
+    std::optional<QString> name;
+    std::optional<QString> license;
+    std::optional<int> order;
+    std::optional<bool> custom;
+    std::optional<std::vector<StickerManifestCategory>> categories;
+    std::optional<std::vector<StickerManifestSticker>> stickers;
+};
 
 namespace {
 
@@ -27,32 +50,32 @@ bool loadPackage(const QString &dir, StickerPack *out)
     if (!file.open(QIODevice::ReadOnly))
         return false;
 
-    const QJsonObject root = QJsonDocument::fromJson(file.readAll()).object();
+    const auto root = drift::json::readTolerant<StickerManifest>(file.readAll());
+    if (!root)
+        return false;
     StickerPack pack;
-    pack.id = root.value(QStringLiteral("id")).toString();
-    pack.name = root.value(QStringLiteral("name")).toString();
-    pack.license = root.value(QStringLiteral("license")).toString();
-    pack.order = root.value(QStringLiteral("order")).toInt();
-    pack.custom = root.value(QStringLiteral("custom")).toBool();
+    pack.id = root->id.value_or(QString());
+    pack.name = root->name.value_or(QString());
+    pack.license = root->license.value_or(QString());
+    pack.order = root->order.value_or(0);
+    pack.custom = root->custom.value_or(false);
     pack.packageDir = dir;
     if (pack.id.isEmpty())
         return false;
 
-    for (const QJsonValue &value : root.value(QStringLiteral("categories")).toArray()) {
-        const QJsonObject object = value.toObject();
+    for (const StickerManifestCategory &item : root->categories.value_or(std::vector<StickerManifestCategory>())) {
         StickerCategory category;
-        category.id = object.value(QStringLiteral("id")).toString();
-        category.label = object.value(QStringLiteral("label")).toString();
+        category.id = item.id.value_or(QString());
+        category.label = item.label.value_or(QString());
         category.packId = pack.id;
         category.custom = pack.custom;
         if (!category.id.isEmpty())
             pack.categories.append(category);
     }
 
-    for (const QJsonValue &value : root.value(QStringLiteral("stickers")).toArray()) {
-        const QJsonObject object = value.toObject();
-        const QString file = object.value(QStringLiteral("file")).toString();
-        const QString id = object.value(QStringLiteral("id")).toString();
+    for (const StickerManifestSticker &item : root->stickers.value_or(std::vector<StickerManifestSticker>())) {
+        const QString file = item.file.value_or(QString());
+        const QString id = item.id.value_or(QString());
         if (file.isEmpty() || id.isEmpty())
             continue;
 
@@ -62,8 +85,8 @@ bool loadPackage(const QString &dir, StickerPack *out)
 
         StickerEntry entry;
         entry.id = pack.id + QLatin1Char('/') + id;
-        entry.label = object.value(QStringLiteral("label")).toString();
-        entry.category = object.value(QStringLiteral("category")).toString();
+        entry.label = item.label.value_or(QString());
+        entry.category = item.category.value_or(QString());
         entry.path = path;
         pack.stickers.append(entry);
     }

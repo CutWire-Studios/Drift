@@ -247,6 +247,13 @@ target_compile_definitions(tst_addonpackage PRIVATE
     DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
 add_test(NAME AddonPackage COMMAND tst_addonpackage)
 
+qt_add_executable(tst_packagecatalogs tst_packagecatalogs.cpp)
+target_include_directories(tst_packagecatalogs PRIVATE ../src)
+target_link_libraries(tst_packagecatalogs PRIVATE Qt6::Test driftengine)
+target_compile_definitions(tst_packagecatalogs PRIVATE
+    DRIFT_TEST_EFFECT_TEMPLATES_DIR="${CMAKE_SOURCE_DIR}/effect-templates")
+add_test(NAME PackageCatalogs COMMAND tst_packagecatalogs)
+
 qt_add_executable(tst_addoncatalog
     tst_addoncatalog.cpp
     ../src/app/online/addons/AddonCatalog.cpp

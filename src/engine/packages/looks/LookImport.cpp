@@ -1,13 +1,13 @@
 #include "engine/packages/looks/LookImport.h"
 
+#include "core/base/Json.h"
 #include "engine/color/CubeLut.h"
 
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QJsonDocument>
-#include <QJsonObject>
+#include <QVariantMap>
 #include <QTemporaryDir>
 
 namespace drift {
@@ -42,12 +42,12 @@ QString userIdFor(const QString &slug, const QByteArray &contents)
     return QLatin1String(kUserPrefix) + slug + QLatin1Char('-') + QString::fromLatin1(hash);
 }
 
-bool writeManifest(const QString &path, const QJsonObject &object)
+bool writeManifest(const QString &path, const QVariantMap &manifest)
 {
     QFile file(path);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
         return false;
-    return file.write(QJsonDocument(object).toJson(QJsonDocument::Indented)) >= 0;
+    return file.write(json::write(manifest, true)) >= 0;
 }
 
 bool isUserFolderName(const QString &id)
@@ -89,9 +89,7 @@ LookImportResult importCubeFiles(const QStringList &paths, const QString &destRo
             continue;
         }
 
-        QJsonObject manifest;
-        manifest.insert(QStringLiteral("name"), stem);
-        manifest.insert(QStringLiteral("category"), QStringLiteral("My Looks"));
+        const QVariantMap manifest{{QStringLiteral("name"), stem}, {QStringLiteral("category"), QStringLiteral("My Looks")}};
         if (!QFile::copy(path, QDir(staging.path()).filePath(QStringLiteral("look.cube")))
             || !writeManifest(QDir(staging.path()).filePath(QStringLiteral("look.json")), manifest)) {
             result.errors << QStringLiteral("%1: could not write the look").arg(info.fileName());
@@ -126,10 +124,12 @@ bool renameUserLook(const QString &id, const QString &name, const QString &destR
     if (!QFileInfo::exists(look.filePath(QStringLiteral("look.cube"))))
         return false;
 
-    QJsonObject manifest;
+    QVariantMap manifest;
     QFile existing(manifestPath);
-    if (existing.open(QIODevice::ReadOnly))
-        manifest = QJsonDocument::fromJson(existing.readAll()).object();
+    if (existing.open(QIODevice::ReadOnly)) {
+        if (auto parsed = json::readTolerant<QVariantMap>(existing.readAll()))
+            manifest = std::move(*parsed);
+    }
     manifest.insert(QStringLiteral("name"), trimmed);
     return writeManifest(manifestPath, manifest);
 }

@@ -1,14 +1,12 @@
 #include "engine/ml/audio/ClapTagger.h"
 
+#include "core/base/Json.h"
 #include "engine/addons/PackageSearchPaths.h"
 #include "engine/audio/analysis/RealFft.h"
 #include "engine/ml/runtime/OrtSupport.h"
 
 #include <QDir>
 #include <QFile>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QMutex>
 #include <QMutexLocker>
 
@@ -20,6 +18,50 @@
 #include <map>
 
 namespace drift {
+
+struct ClapVocabPhrase
+{
+    QString text;
+    QString kind;
+    float background_mean = 0.0f;
+};
+
+struct ClapVocabTerm
+{
+    QString text;
+    QString category;
+    float bias = 0.0f;
+};
+
+struct ClapVocabConstants
+{
+    float event_tag_center = 0.5f;
+};
+
+struct ClapRowRange
+{
+    int first = 0;
+    int count = 0;
+};
+
+struct ClapVocabRows
+{
+    ClapRowRange event_phrases;
+    ClapRowRange vocab_terms;
+};
+
+struct ClapVocabEmbeddings
+{
+    ClapVocabRows rows;
+};
+
+struct ClapVocab
+{
+    std::vector<ClapVocabPhrase> event_phrases;
+    std::vector<ClapVocabTerm> vocab_terms;
+    ClapVocabConstants constants;
+    ClapVocabEmbeddings embeddings;
+};
 
 namespace {
 
@@ -439,22 +481,18 @@ bool ClapTagger::Impl::ensureVocabulary()
         error = QStringLiteral("Cannot read %1").arg(QLatin1String(kVocabFile));
         return false;
     }
-    const QJsonObject vocab = QJsonDocument::fromJson(vocabFile.readAll()).object();
-    for (const QJsonValue &v : vocab.value(QStringLiteral("event_phrases")).toArray()) {
-        const QJsonObject o = v.toObject();
-        phrases.push_back({o.value(QStringLiteral("text")).toString(), o.value(QStringLiteral("kind")).toString(),
-                           static_cast<float>(o.value(QStringLiteral("background_mean")).toDouble())});
+    const auto vocab = json::readTolerant<ClapVocab>(vocabFile.readAll());
+    if (!vocab) {
+        error = QStringLiteral("Cannot read %1: %2").arg(QLatin1String(kVocabFile), vocab.error());
+        return false;
     }
-    for (const QJsonValue &v : vocab.value(QStringLiteral("vocab_terms")).toArray()) {
-        const QJsonObject o = v.toObject();
-        terms.push_back({o.value(QStringLiteral("text")).toString(), o.value(QStringLiteral("category")).toString(),
-                         static_cast<float>(o.value(QStringLiteral("bias")).toDouble())});
-    }
-    tagCenter = static_cast<float>(vocab.value(QStringLiteral("constants")).toObject()
-                                       .value(QStringLiteral("event_tag_center")).toDouble(0.5));
-    const QJsonObject rows = vocab.value(QStringLiteral("embeddings")).toObject().value(QStringLiteral("rows")).toObject();
-    const QJsonObject phraseRange = rows.value(QStringLiteral("event_phrases")).toObject();
-    const QJsonObject termRange = rows.value(QStringLiteral("vocab_terms")).toObject();
+    for (const ClapVocabPhrase &p : vocab->event_phrases)
+        phrases.push_back({p.text, p.kind, p.background_mean});
+    for (const ClapVocabTerm &t : vocab->vocab_terms)
+        terms.push_back({t.text, t.category, t.bias});
+    tagCenter = vocab->constants.event_tag_center;
+    const ClapRowRange &phraseRange = vocab->embeddings.rows.event_phrases;
+    const ClapRowRange &termRange = vocab->embeddings.rows.vocab_terms;
     QFile bin(root.filePath(QLatin1String(kEmbeddingsFile)));
     if (!bin.open(QIODevice::ReadOnly)) {
         error = QStringLiteral("Cannot read %1").arg(QLatin1String(kEmbeddingsFile));
@@ -462,9 +500,9 @@ bool ClapTagger::Impl::ensureVocabulary()
     }
     const QByteArray raw = bin.readAll();
     const qsizetype rowBytes = kDim * qsizetype(sizeof(float));
-    auto slice = [&](const QJsonObject &range, std::vector<float> &out, size_t expected) {
-        const qsizetype first = range.value(QStringLiteral("first")).toInt();
-        const qsizetype count = range.value(QStringLiteral("count")).toInt();
+    auto slice = [&](const ClapRowRange &range, std::vector<float> &out, size_t expected) {
+        const qsizetype first = range.first;
+        const qsizetype count = range.count;
         if (static_cast<size_t>(count) != expected || (first + count) * rowBytes > raw.size())
             return false;
         out.resize(static_cast<size_t>(count) * kDim);

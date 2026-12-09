@@ -1,5 +1,6 @@
 #include "engine/ml/runtime/OrtRuntime.h"
 
+#include "core/base/Json.h"
 #include "engine/addons/PackageSearchPaths.h"
 #include "engine/ml/runtime/OrtSupport.h"
 
@@ -7,8 +8,6 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QMutex>
 #include <QSet>
 #include <QSettings>
@@ -28,6 +27,20 @@
 #endif
 
 namespace drift::ort {
+
+struct RuntimeManifest
+{
+    QString variant;
+    QString ortVersion;
+};
+
+struct PluginEpManifest
+{
+    QString variant;
+    std::optional<int> minApiVersion;
+    QString library;
+};
+
 namespace {
 
 // The oldest OrtApi Drift will drive. Below this the table is missing too much of what the engine
@@ -80,12 +93,16 @@ QString migraphxProviderGlob()
     return QStringLiteral("*onnxruntime_providers_migraphx*");
 }
 
-QJsonObject readJson(const QString &path)
+template <class T>
+std::optional<T> readManifest(const QString &path)
 {
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly))
-        return {};
-    return QJsonDocument::fromJson(file.readAll()).object();
+        return std::nullopt;
+    Expected<T> manifest = json::readTolerant<T>(file.readAll());
+    if (!manifest)
+        return std::nullopt;
+    return std::move(*manifest);
 }
 
 struct Candidate
@@ -126,9 +143,11 @@ std::optional<Candidate> inspect(const QString &root)
     // runtime.json is what an addon uses to declare itself, and is deliberately optional: an
     // upstream release extracted by hand and pointed at with DRIFT_ONNXRUNTIME_DIR has no such
     // file and still has to work, so the variant is derived from what is in the directory.
-    const QJsonObject meta = readJson(QDir(root).filePath(QStringLiteral("runtime.json")));
-    candidate.variant = meta.value(QStringLiteral("variant")).toString().trimmed().toLower();
-    candidate.version = meta.value(QStringLiteral("ortVersion")).toString();
+    const RuntimeManifest meta
+        = readManifest<RuntimeManifest>(QDir(root).filePath(QStringLiteral("runtime.json")))
+              .value_or(RuntimeManifest{});
+    candidate.variant = meta.variant.trimmed().toLower();
+    candidate.version = meta.ortVersion;
     if (candidate.variant.isEmpty()) {
         const QDir dir(libDir);
         if (!dir.entryList({cudaProviderGlob()}, QDir::Files).isEmpty())
@@ -548,15 +567,16 @@ QList<PluginEp> installedPluginEps()
         QStringLiteral("DRIFT_ONNXRUNTIME_EP_DIR"), QStringLiteral("onnxruntime-ep"),
         QString::fromLatin1(kPluginEpKind));
     for (const QString &root : roots) {
-        const QJsonObject meta = readJson(QDir(root).filePath(QStringLiteral("ep.json")));
-        if (meta.isEmpty())
+        const std::optional<PluginEpManifest> meta
+            = readManifest<PluginEpManifest>(QDir(root).filePath(QStringLiteral("ep.json")));
+        if (!meta)
             continue;
 
         PluginEp ep;
-        ep.variant = meta.value(QStringLiteral("variant")).toString().trimmed().toLower();
-        ep.minApiVersion = meta.value(QStringLiteral("minApiVersion")).toInt(kPluginEpApiVersion);
+        ep.variant = meta->variant.trimmed().toLower();
+        ep.minApiVersion = meta->minApiVersion.value_or(kPluginEpApiVersion);
 
-        const QString name = meta.value(QStringLiteral("library")).toString();
+        const QString &name = meta->library;
         QString path = QDir(root).filePath(QStringLiteral("lib/") + name);
         if (!QFileInfo::exists(path))
             path = QDir(root).filePath(name);

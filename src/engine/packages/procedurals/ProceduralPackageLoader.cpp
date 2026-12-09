@@ -8,8 +8,6 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QSet>
 
 #include <algorithm>
@@ -40,11 +38,14 @@ ProceduralPackage fail(ProceduralPackage pkg, QString *errorOut, const QString &
     return file.readAll();
 }
 
-std::size_t clampLimit(const QJsonValue &v, std::size_t platform)
+std::size_t clampLimit(const QVariant &v, std::size_t platform)
 {
-    if (!v.isDouble() || v.toDouble() < 1.0)
+    if (v.typeId() != QMetaType::Double && v.typeId() != QMetaType::LongLong)
         return platform;
-    return std::min(static_cast<std::size_t>(v.toDouble()), platform);
+    const double limit = v.toDouble();
+    if (limit < 1.0)
+        return platform;
+    return std::min(static_cast<std::size_t>(limit), platform);
 }
 
 } // namespace
@@ -62,34 +63,31 @@ ProceduralPackage ProceduralPackageLoader::loadPackage(const QString &packageDir
         return fail(pkg, errorOut, manifestRead.error());
     const QByteArray manifestBytes = *manifestRead;
 
-    QJsonParseError parseError;
-    const QJsonDocument doc = QJsonDocument::fromJson(manifestBytes, &parseError);
-    if (parseError.error != QJsonParseError::NoError || !doc.isObject())
-        return fail(pkg, errorOut, QStringLiteral("invalid JSON: %1").arg(parseError.errorString()));
-    const QJsonObject root = doc.object();
+    const auto parsed = GpuPackageParse::parseManifest(manifestBytes);
+    if (!parsed)
+        return fail(pkg, errorOut, parsed.error());
+    const GpuPackageParse::PackageDoc &root = *parsed;
 
-    pkg.id = root.value(QStringLiteral("id")).toString();
+    pkg.id = root.id;
     if (pkg.id.isEmpty())
         return fail(pkg, errorOut, QStringLiteral("procedural.json missing id"));
-    pkg.displayName = root.value(QStringLiteral("displayName")).toString(pkg.id);
-    if (pkg.displayName.isEmpty())
-        pkg.displayName = pkg.id;
-    pkg.description = root.value(QStringLiteral("description")).toString();
+    pkg.displayName = root.displayName.isEmpty() ? pkg.id : root.displayName;
+    pkg.description = root.description;
     pkg.category = GpuPackageParse::slugifyCategory(
-        root.value(QStringLiteral("category")).toString(QStringLiteral("procedural")));
-    pkg.order = root.value(QStringLiteral("order")).toInt(0);
+        root.category.isEmpty() ? QStringLiteral("procedural") : root.category);
+    pkg.order = root.order;
 
     if (const auto features = GpuPackageParse::checkNextFeatures(root); !features)
         return fail(pkg, errorOut, features.error());
     // Params become shader uniforms, so they get the same reserved-name check as GPU effects.
-    if (const auto params = GpuPackageParse::parseParameters(root.value(QStringLiteral("parameters")).toArray(),
+    if (const auto params = GpuPackageParse::parseParameters(root.parameters,
                                                              &pkg.parameters, /*gpuBackend=*/true, packageDir);
         !params)
         return fail(pkg, errorOut, params.error());
 
     const drift::ProceduralBudgets budgets = drift::ProceduralBudgets::forPlatform();
-    pkg.maxVertices = clampLimit(root.value(QStringLiteral("maxVertices")), budgets.maxVertices);
-    pkg.maxInstances = clampLimit(root.value(QStringLiteral("maxInstances")), budgets.maxInstances);
+    pkg.maxVertices = clampLimit(root.maxVertices, budgets.maxVertices);
+    pkg.maxInstances = clampLimit(root.maxInstances, budgets.maxInstances);
 
     if (!QFileInfo::exists(dir.filePath(QStringLiteral("main.lua"))))
         return fail(pkg, errorOut, QStringLiteral("missing main.lua"));
@@ -143,9 +141,8 @@ ProceduralPackage ProceduralPackageLoader::loadPackage(const QString &packageDir
     }
     pkg.sourceHash = QString::fromLatin1(hash.result().toHex());
 
-    const QString thumb = root.value(QStringLiteral("thumbnail")).toString();
     pkg.thumbnailPath = GpuPackageParse::resolvePackageAsset(
-        packageDir, thumb.isEmpty() ? QStringLiteral("thumbnail.webp") : thumb);
+        packageDir, root.thumbnail.isEmpty() ? QStringLiteral("thumbnail.webp") : root.thumbnail);
 
     pkg.valid = true;
     return pkg;

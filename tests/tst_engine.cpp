@@ -3186,8 +3186,12 @@ void EngineTest::colorParametersParseAndResolve()
 {
     const auto parse = [](const QByteArray &json, QList<drift::EffectParamSpec> *out,
                           QString *error) {
-        const QJsonArray params = QJsonDocument::fromJson(json).array();
-        const auto result = GpuPackageParse::parseParameters(params, out, /*gpuBackend=*/true);
+        const auto doc = GpuPackageParse::parseManifest(R"({"parameters":)" + json + "}");
+        if (!doc) {
+            *error = doc.error();
+            return false;
+        }
+        const auto result = GpuPackageParse::parseParameters(doc->parameters, out, /*gpuBackend=*/true);
         if (!result)
             *error = result.error();
         return result.has_value();
@@ -5802,7 +5806,9 @@ void EngineTest::gpuPipelineParsesGeometryPasses()
 
     // Transitions have no face track to draw from.
     drift::GpuEffectDefinition transition;
-    const auto pipeline = GpuPackageParse::loadGpuPipeline(package({}, true), dir.path(), /*maxSourceIndex=*/1,
+    const auto doc = GpuPackageParse::parseManifest(QJsonDocument(package({}, true)).toJson());
+    QVERIFY(doc.has_value());
+    const auto pipeline = GpuPackageParse::loadGpuPipeline(doc->pipeline, dir.path(), /*maxSourceIndex=*/1,
                                                            &transition);
     QVERIFY(!pipeline);
     QVERIFY(pipeline.error().contains(QStringLiteral("face111")));

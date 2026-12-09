@@ -1,13 +1,11 @@
 #include "engine/ml/audio/AstClassifier.h"
 
+#include "core/base/Json.h"
 #include "engine/addons/PackageSearchPaths.h"
 #include "engine/ml/runtime/OrtSupport.h"
 
 #include <QDir>
 #include <QFile>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QMutex>
 #include <QMutexLocker>
 
@@ -16,8 +14,21 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <optional>
 
 namespace drift {
+
+struct AstLabelIndex
+{
+    std::optional<int> Speech;
+    std::optional<int> Music;
+    std::optional<int> Silence;
+};
+
+struct AstConfig
+{
+    AstLabelIndex label_index;
+};
 
 namespace {
 
@@ -47,14 +58,6 @@ QString resolveModelDir()
         }
     }
     return {};
-}
-
-QJsonObject readObject(const QString &path)
-{
-    QFile f(path);
-    if (!f.open(QIODevice::ReadOnly))
-        return {};
-    return QJsonDocument::fromJson(f.readAll()).object();
 }
 
 } // namespace
@@ -97,15 +100,18 @@ bool AstClassifier::Impl::ensureLoaded()
         return false;
     }
     const QDir root(dir);
-    const QJsonObject config = readObject(root.filePath(QLatin1String(kConfigFile)));
-    const QJsonObject index = config.value(QStringLiteral("label_index")).toObject();
-    speech = index.value(QStringLiteral("Speech")).toInt(speech);
-    music = index.value(QStringLiteral("Music")).toInt(music);
-    silence = index.value(QStringLiteral("Silence")).toInt(silence);
+    QFile configFile(root.filePath(QLatin1String(kConfigFile)));
+    if (configFile.open(QIODevice::ReadOnly)) {
+        if (const auto config = json::readTolerant<AstConfig>(configFile.readAll())) {
+            speech = config->label_index.Speech.value_or(speech);
+            music = config->label_index.Music.value_or(music);
+            silence = config->label_index.Silence.value_or(silence);
+        }
+    }
     QFile labelFile(root.filePath(QLatin1String(kLabelsFile)));
     if (labelFile.open(QIODevice::ReadOnly)) {
-        for (const QJsonValue &v : QJsonDocument::fromJson(labelFile.readAll()).array())
-            labels.append(v.toString());
+        if (auto parsed = json::readTolerant<QStringList>(labelFile.readAll()))
+            labels = std::move(*parsed);
     }
     if (labels.size() != kClasses) {
         error = QStringLiteral("%1 does not hold %2 labels").arg(QLatin1String(kLabelsFile)).arg(kClasses);

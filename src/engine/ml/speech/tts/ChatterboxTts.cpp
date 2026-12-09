@@ -1,5 +1,6 @@
 #include "engine/ml/speech/tts/ChatterboxTts.h"
 
+#include "core/base/Json.h"
 #include "engine/ml/speech/tts/ChatterboxTokenizer.h"
 #include "engine/addons/PackageSearchPaths.h"
 #include "engine/ml/runtime/OrtSupport.h"
@@ -7,12 +8,10 @@
 #include <QDataStream>
 #include <QDir>
 #include <QFile>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <random>
 
 #ifndef M_PI
@@ -20,6 +19,21 @@
 #endif
 
 namespace drift {
+
+struct ChatterboxConstants
+{
+    std::optional<int> sampleRate;
+    std::optional<int> startSpeechToken;
+    std::optional<int> stopSpeechToken;
+    std::optional<int> numLayers;
+    std::optional<int> numKvHeads;
+    std::optional<int> headDim;
+    std::optional<float> repetitionPenalty;
+    std::optional<int> cfmSteps;
+    std::optional<float> cfmCfgRate;
+    std::optional<QString> cfmSchedule;
+    std::optional<float> cfmTemperature;
+};
 
 namespace {
 
@@ -165,21 +179,23 @@ Expected<> ChatterboxTts::Impl::loadConstants()
     if (!f.open(QIODevice::ReadOnly)) {
         return std::unexpected(QStringLiteral("Cannot read Chatterbox constants.json"));
     }
-    const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
-    if (o.value(QStringLiteral("sampleRate")).toInt(kSampleRate) != kSampleRate) {
+    const auto c = json::readTolerant<ChatterboxConstants>(f.readAll());
+    if (!c) {
+        return std::unexpected(QStringLiteral("Invalid Chatterbox constants.json: %1").arg(c.error()));
+    }
+    if (c->sampleRate.value_or(kSampleRate) != kSampleRate) {
         return std::unexpected(QStringLiteral("Unexpected Chatterbox sample rate"));
     }
-    startToken = o.value(QStringLiteral("startSpeechToken")).toInt(startToken);
-    stopToken = o.value(QStringLiteral("stopSpeechToken")).toInt(stopToken);
-    numLayers = o.value(QStringLiteral("numLayers")).toInt(numLayers);
-    numKvHeads = o.value(QStringLiteral("numKvHeads")).toInt(numKvHeads);
-    headDim = o.value(QStringLiteral("headDim")).toInt(headDim);
-    repetitionPenalty = float(o.value(QStringLiteral("repetitionPenalty")).toDouble(repetitionPenalty));
-    cfmSteps = std::clamp(o.value(QStringLiteral("cfmSteps")).toInt(cfmSteps), 1, 100);
-    cfmCfgRate = float(o.value(QStringLiteral("cfmCfgRate")).toDouble(cfmCfgRate));
-    cfmCosine = o.value(QStringLiteral("cfmSchedule")).toString(QStringLiteral("cosine"))
-        == QLatin1String("cosine");
-    cfmTemperature = float(o.value(QStringLiteral("cfmTemperature")).toDouble(cfmTemperature));
+    startToken = c->startSpeechToken.value_or(startToken);
+    stopToken = c->stopSpeechToken.value_or(stopToken);
+    numLayers = c->numLayers.value_or(numLayers);
+    numKvHeads = c->numKvHeads.value_or(numKvHeads);
+    headDim = c->headDim.value_or(headDim);
+    repetitionPenalty = c->repetitionPenalty.value_or(repetitionPenalty);
+    cfmSteps = std::clamp(c->cfmSteps.value_or(cfmSteps), 1, 100);
+    cfmCfgRate = c->cfmCfgRate.value_or(cfmCfgRate);
+    cfmCosine = c->cfmSchedule.value_or(QStringLiteral("cosine")) == QLatin1String("cosine");
+    cfmTemperature = c->cfmTemperature.value_or(cfmTemperature);
     return {};
 }
 

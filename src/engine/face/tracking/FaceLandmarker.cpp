@@ -1,20 +1,31 @@
 #include "engine/face/tracking/FaceLandmarker.h"
 
+#include "core/base/Json.h"
 #include "engine/addons/PackageSearchPaths.h"
 #include "engine/ml/runtime/OrtSupport.h"
 
 #include <QDir>
 #include <QFile>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <limits>
+#include <optional>
 
 namespace drift {
+
+struct FaceConstants
+{
+    std::optional<int> detector_input_size;
+    std::optional<int> landmark_input_size;
+    std::optional<double> detector_score_threshold;
+    std::optional<double> detector_nms_threshold;
+    std::optional<double> roi_scale;
+    std::optional<double> face_presence_threshold;
+    std::vector<int> detector_strides;
+};
+
 namespace {
 
 using drift::ort::cstrs;
@@ -247,22 +258,20 @@ bool FaceLandmarker::Impl::loadConstants(const QString &dir)
         error = QStringLiteral("Face model constants.json missing");
         return false;
     }
-    const QJsonObject obj = QJsonDocument::fromJson(f.readAll()).object();
-
-    detectorSize = obj.value(QStringLiteral("detector_input_size")).toInt(detectorSize);
-    landmarkSize = obj.value(QStringLiteral("landmark_input_size")).toInt(landmarkSize);
-    scoreThreshold = obj.value(QStringLiteral("detector_score_threshold")).toDouble(scoreThreshold);
-    nmsThreshold = obj.value(QStringLiteral("detector_nms_threshold")).toDouble(nmsThreshold);
-    roiScale = obj.value(QStringLiteral("roi_scale")).toDouble(roiScale);
-    presenceThreshold =
-        obj.value(QStringLiteral("face_presence_threshold")).toDouble(presenceThreshold);
-
-    const QJsonArray s = obj.value(QStringLiteral("detector_strides")).toArray();
-    if (!s.isEmpty()) {
-        strides.clear();
-        for (const QJsonValue &v : s)
-            strides.push_back(v.toInt());
+    const auto constants = json::readTolerant<FaceConstants>(f.readAll());
+    if (!constants) {
+        error = QStringLiteral("Face model constants.json is unreadable: %1").arg(constants.error());
+        return false;
     }
+
+    detectorSize = constants->detector_input_size.value_or(detectorSize);
+    landmarkSize = constants->landmark_input_size.value_or(landmarkSize);
+    scoreThreshold = constants->detector_score_threshold.value_or(scoreThreshold);
+    nmsThreshold = constants->detector_nms_threshold.value_or(nmsThreshold);
+    roiScale = constants->roi_scale.value_or(roiScale);
+    presenceThreshold = constants->face_presence_threshold.value_or(presenceThreshold);
+    if (!constants->detector_strides.empty())
+        strides = constants->detector_strides;
 
     if (detectorSize <= 0 || landmarkSize <= 0 || strides.empty()) {
         error = QStringLiteral("Face model constants.json has unusable values");

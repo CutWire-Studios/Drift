@@ -1,16 +1,58 @@
 #include "engine/ml/speech/tts/ChatterboxTokenizer.h"
 
+#include "core/base/Json.h"
+
 #include <QDir>
 #include <QFile>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QRegularExpression>
 
 #include <algorithm>
 #include <climits>
+#include <optional>
 
 namespace drift {
+
+struct TokenizerBpeModel
+{
+    QMap<QString, int> vocab;
+    QStringList merges;
+    std::optional<QString> unk_token;
+};
+
+struct TokenizerAddedToken
+{
+    QString content;
+    int id = 0;
+};
+
+struct TokenizerSpecialTokenRef
+{
+    QString id;
+};
+
+struct TokenizerSpecialTokenIds
+{
+    std::vector<int> ids;
+};
+
+struct TokenizerTemplatePiece
+{
+    std::optional<QVariant> Sequence;
+    std::optional<TokenizerSpecialTokenRef> SpecialToken;
+};
+
+struct TokenizerPostProcessor
+{
+    QMap<QString, TokenizerSpecialTokenIds> special_tokens;
+    std::vector<TokenizerTemplatePiece> single;
+};
+
+struct TokenizerFile
+{
+    TokenizerBpeModel model;
+    std::vector<TokenizerAddedToken> added_tokens;
+    std::optional<TokenizerPostProcessor> post_processor;
+};
 
 namespace {
 
@@ -76,33 +118,30 @@ Expected<> ChatterboxTokenizer::load(const QString &dir)
     if (!f.open(QIODevice::ReadOnly)) {
         return std::unexpected(QStringLiteral("Cannot read tokenizer.json"));
     }
-    const QJsonObject root = QJsonDocument::fromJson(f.readAll()).object();
-    const QJsonObject model = root.value(QStringLiteral("model")).toObject();
-    const QJsonObject vocabObj = model.value(QStringLiteral("vocab")).toObject();
-    if (vocabObj.isEmpty()) {
+    const auto root = json::readTolerant<TokenizerFile>(f.readAll());
+    if (!root) {
+        return std::unexpected(QStringLiteral("tokenizer.json is not a valid tokenizer: %1").arg(root.error()));
+    }
+    if (root->model.vocab.isEmpty()) {
         return std::unexpected(QStringLiteral("tokenizer.json has no BPE vocabulary"));
     }
 
     vocab.clear();
-    vocab.reserve(vocabObj.size());
-    for (auto it = vocabObj.begin(); it != vocabObj.end(); ++it)
-        vocab.insert(it.key(), it.value().toInt());
+    vocab.reserve(root->model.vocab.size());
+    for (auto it = root->model.vocab.cbegin(); it != root->model.vocab.cend(); ++it)
+        vocab.insert(it.key(), it.value());
 
     mergeRank.clear();
-    const QJsonArray merges = model.value(QStringLiteral("merges")).toArray();
-    for (int i = 0; i < merges.size(); ++i)
-        mergeRank.insert(merges.at(i).toString(), i);
+    for (int i = 0; i < root->model.merges.size(); ++i)
+        mergeRank.insert(root->model.merges.at(i), i);
 
-    const QString unk = model.value(QStringLiteral("unk_token")).toString();
-    unkId = vocab.value(unk, 1);
+    unkId = vocab.value(root->model.unk_token.value_or(QString()), 1);
 
     addedByFirst.clear();
-    for (const QJsonValue &v : root.value(QStringLiteral("added_tokens")).toArray()) {
-        const QJsonObject o = v.toObject();
-        const QString content = o.value(QStringLiteral("content")).toString();
-        if (content.isEmpty())
+    for (const TokenizerAddedToken &token : root->added_tokens) {
+        if (token.content.isEmpty())
             continue;
-        addedByFirst[content.at(0).unicode()].push_back({content, o.value(QStringLiteral("id")).toInt()});
+        addedByFirst[token.content.at(0).unicode()].push_back({token.content, token.id});
     }
     for (auto &list : addedByFirst) {
         std::sort(list.begin(), list.end(), [](const AddedToken &a, const AddedToken &b) {
@@ -110,21 +149,19 @@ Expected<> ChatterboxTokenizer::load(const QString &dir)
         });
     }
 
-    const QJsonObject post = root.value(QStringLiteral("post_processor")).toObject();
-    const QJsonObject specials = post.value(QStringLiteral("special_tokens")).toObject();
     prefix.clear();
     suffix.clear();
     bool seenSequence = false;
-    for (const QJsonValue &v : post.value(QStringLiteral("single")).toArray()) {
-        const QJsonObject o = v.toObject();
-        if (o.contains(QStringLiteral("Sequence"))) {
-            seenSequence = true;
-            continue;
+    if (root->post_processor) {
+        for (const TokenizerTemplatePiece &piece : root->post_processor->single) {
+            if (piece.Sequence) {
+                seenSequence = true;
+                continue;
+            }
+            const QString name = piece.SpecialToken ? piece.SpecialToken->id : QString();
+            for (const int id : root->post_processor->special_tokens.value(name).ids)
+                (seenSequence ? suffix : prefix).push_back(id);
         }
-        const QString name = o.value(QStringLiteral("SpecialToken")).toObject()
-                                 .value(QStringLiteral("id")).toString();
-        for (const QJsonValue &id : specials.value(name).toObject().value(QStringLiteral("ids")).toArray())
-            (seenSequence ? suffix : prefix).push_back(id.toInt());
     }
     if (prefix.empty() || suffix.empty()) {
         return std::unexpected(QStringLiteral("tokenizer.json has no usable post-processor template"));
@@ -145,8 +182,11 @@ bool ChatterboxTokenizer::loadCangjie()
     QFile f(cangjiePath);
     if (!f.open(QIODevice::ReadOnly))
         return false;
-    for (const QJsonValue &v : QJsonDocument::fromJson(f.readAll()).array()) {
-        const QStringList parts = v.toString().split(QLatin1Char('\t'));
+    const auto entries = json::readTolerant<QStringList>(f.readAll());
+    if (!entries)
+        return false;
+    for (const QString &entry : *entries) {
+        const QStringList parts = entry.split(QLatin1Char('\t'));
         if (parts.size() < 2)
             continue;
         wordToCj.insert(parts.at(0), parts.at(1));

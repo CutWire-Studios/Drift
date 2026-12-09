@@ -1,22 +1,28 @@
 #include "engine/ml/vision/detection/ObjectDetector.h"
 
+#include "core/base/Json.h"
 #include "engine/addons/PackageSearchPaths.h"
 #include "engine/ml/runtime/OrtRuntime.h"
 #include "engine/ml/runtime/OrtSupport.h"
 
 #include <QDir>
 #include <QFile>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 using drift::ort::ortPath;
 using drift::ort::sessionNames;
 
 namespace drift {
+
+struct ObjectModelConstants
+{
+    std::optional<int> inputSize;
+    QStringList classes;
+};
+
 namespace {
 
 const char *const kModelFile = "yolox_tiny.onnx";
@@ -169,12 +175,13 @@ bool ObjectDetector::Impl::loadConstants(const QString &dir)
         return false;
     }
 
-    const QJsonObject root = QJsonDocument::fromJson(file.readAll()).object();
-    inputSize = root.value(QStringLiteral("inputSize")).toInt(416);
-
-    classNames.clear();
-    for (const QJsonValue &value : root.value(QStringLiteral("classes")).toArray())
-        classNames.append(value.toString());
+    const auto root = json::readTolerant<ObjectModelConstants>(file.readAll());
+    if (!root) {
+        error = QStringLiteral("Object model constants.json is invalid: %1").arg(root.error());
+        return false;
+    }
+    inputSize = root->inputSize.value_or(416);
+    classNames = root->classes;
 
     if (inputSize <= 0 || classNames.isEmpty()) {
         error = QStringLiteral("Object model constants.json has unusable values");

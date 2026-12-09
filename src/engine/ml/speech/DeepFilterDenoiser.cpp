@@ -1,13 +1,12 @@
 #include "engine/ml/speech/DeepFilterDenoiser.h"
 
+#include "core/base/Json.h"
 #include "engine/addons/PackageSearchPaths.h"
 #include "engine/ml/runtime/OrtSupport.h"
 
 #include <QDebug>
 #include <QDir>
 #include <QFile>
-#include <QJsonDocument>
-#include <QJsonObject>
 
 #include <onnxruntime_cxx_api.h>
 
@@ -20,8 +19,21 @@ extern "C" {
 #include <array>
 #include <cmath>
 #include <cstring>
+#include <optional>
 
 namespace drift {
+
+struct DeepFilterConfig
+{
+    std::optional<int> sample_rate;
+    std::optional<int> fft_size;
+    std::optional<int> hop_size;
+    std::optional<int> fft_bins;
+    std::optional<int> erb_bands;
+    std::optional<int> df_bins;
+    std::optional<int> df_order;
+    std::optional<int> df_lookahead;
+};
 
 namespace {
 
@@ -132,9 +144,13 @@ bool DeepFilterDenoiser::Impl::loadConstants(const QString &dir)
         error = QStringLiteral("Cannot read %1.").arg(QLatin1String(kConfigFile));
         return false;
     }
-    const QJsonObject obj = QJsonDocument::fromJson(cfg.readAll()).object();
-    const auto expect = [&](const char *key, int want) {
-        const int got = obj.value(QLatin1String(key)).toInt(want);
+    const auto config = json::readTolerant<DeepFilterConfig>(cfg.readAll());
+    if (!config) {
+        error = QStringLiteral("Cannot read %1: %2").arg(QLatin1String(kConfigFile), config.error());
+        return false;
+    }
+    const auto expect = [&](const char *key, const std::optional<int> &value, int want) {
+        const int got = value.value_or(want);
         if (got == want)
             return true;
         error = QStringLiteral("%1 reports %2 = %3, but this build implements %4.")
@@ -143,10 +159,12 @@ bool DeepFilterDenoiser::Impl::loadConstants(const QString &dir)
                     .arg(want);
         return false;
     };
-    if (!expect("sample_rate", kSampleRate) || !expect("fft_size", kFftSize)
-        || !expect("hop_size", kHop) || !expect("fft_bins", kFreqBins)
-        || !expect("erb_bands", kErbBands) || !expect("df_bins", kDfBins)
-        || !expect("df_order", kDfOrder) || !expect("df_lookahead", kDfLookahead)) {
+    if (!expect("sample_rate", config->sample_rate, kSampleRate)
+        || !expect("fft_size", config->fft_size, kFftSize) || !expect("hop_size", config->hop_size, kHop)
+        || !expect("fft_bins", config->fft_bins, kFreqBins)
+        || !expect("erb_bands", config->erb_bands, kErbBands) || !expect("df_bins", config->df_bins, kDfBins)
+        || !expect("df_order", config->df_order, kDfOrder)
+        || !expect("df_lookahead", config->df_lookahead, kDfLookahead)) {
         return false;
     }
 

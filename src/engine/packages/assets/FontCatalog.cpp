@@ -1,5 +1,6 @@
 #include "engine/packages/assets/FontCatalog.h"
 
+#include "core/base/Json.h"
 #include "engine/addons/PackageSearchPaths.h"
 #ifdef DRIFT_WITH_SKIA
 #include "engine/render2d/text/fonts/SkiaFontCollection.h"
@@ -12,9 +13,6 @@
 #include <QFileInfo>
 #include <QFontDatabase>
 #include <QHash>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QMutex>
 #include <QMutexLocker>
 #include <QStandardPaths>
@@ -23,6 +21,7 @@
 #include <cstdlib>
 #include <limits>
 #include <optional>
+#include <vector>
 
 QList<int> FontFamilyEntry::weights() const
 {
@@ -44,6 +43,24 @@ bool FontFamilyEntry::hasItalic() const
     return false;
 }
 
+struct FontFaceJson
+{
+    std::optional<QString> file;
+    std::optional<int> weight;
+    std::optional<bool> italic;
+    std::optional<QString> styleName;
+};
+
+struct FontFamilyJson
+{
+    std::optional<QString> id;
+    std::optional<QString> family;
+    std::optional<QString> category;
+    std::optional<QString> license;
+    std::optional<int> order;
+    std::optional<std::vector<FontFaceJson>> faces;
+};
+
 namespace {
 
 QList<FontFamilyEntry> g_catalog;
@@ -59,23 +76,21 @@ FontFamilyEntry loadPackage(const QString &packageDir)
     if (!file.open(QIODevice::ReadOnly))
         return entry;
 
-    const QJsonObject root = QJsonDocument::fromJson(file.readAll()).object();
-    if (root.isEmpty())
+    const auto root = drift::json::readTolerant<FontFamilyJson>(file.readAll());
+    if (!root)
         return entry;
 
-    entry.id = root.value(QStringLiteral("id")).toString();
-    entry.family = root.value(QStringLiteral("family")).toString();
-    entry.category = root.value(QStringLiteral("category")).toString();
-    entry.license = root.value(QStringLiteral("license")).toString();
-    entry.order = root.value(QStringLiteral("order")).toInt();
+    entry.id = root->id.value_or(QString());
+    entry.family = root->family.value_or(QString());
+    entry.category = root->category.value_or(QString());
+    entry.license = root->license.value_or(QString());
+    entry.order = root->order.value_or(0);
     entry.packageDir = packageDir;
     if (entry.family.isEmpty())
         return {};
 
-    const QJsonArray faces = root.value(QStringLiteral("faces")).toArray();
-    for (const QJsonValue &value : faces) {
-        const QJsonObject object = value.toObject();
-        const QString relative = object.value(QStringLiteral("file")).toString();
+    for (const FontFaceJson &object : root->faces.value_or(std::vector<FontFaceJson>())) {
+        const QString relative = object.file.value_or(QString());
         const QString absolute = QDir(packageDir).filePath(relative);
         if (relative.isEmpty() || !QFile::exists(absolute))
             continue;
@@ -94,9 +109,9 @@ FontFamilyEntry loadPackage(const QString &packageDir)
 #endif
 
         FontFace face;
-        face.weight = qBound(100, object.value(QStringLiteral("weight")).toInt(400), 900);
-        face.italic = object.value(QStringLiteral("italic")).toBool();
-        face.styleName = object.value(QStringLiteral("styleName")).toString();
+        face.weight = qBound(100, object.weight.value_or(400), 900);
+        face.italic = object.italic.value_or(false);
+        face.styleName = object.styleName.value_or(QString());
         face.file = absolute;
         entry.faces.append(face);
     }

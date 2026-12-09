@@ -1,16 +1,15 @@
 #include "engine/ml/vision/Restorer.h"
 
+#include "core/base/Json.h"
 #include "engine/addons/PackageSearchPaths.h"
 #include "engine/ml/runtime/OrtSupport.h"
 
 #include <QDateTime>
+#include <QDebug>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QHash>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QMutex>
 #include <QRegularExpression>
 #include <QSet>
@@ -21,8 +20,32 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <optional>
 
 namespace drift {
+
+struct RestoreModelFiles
+{
+    QString fp32;
+};
+
+struct RestoreModelEntry
+{
+    QString model;
+    std::optional<QString> name;
+    QString task;
+    int scale = 0;
+    RestoreModelFiles files;
+    QStringList content;
+    QString summary;
+    QString thumbnail;
+    double secondsPerMegapixel = 0.0;
+};
+
+struct RestoreModelList
+{
+    std::vector<RestoreModelEntry> models;
+};
 
 namespace {
 
@@ -183,27 +206,32 @@ QList<Restorer::Model> Restorer::models()
         const QDir dir(root);
         QFile constants(dir.filePath(QStringLiteral("constants.json")));
         if (constants.open(QIODevice::ReadOnly)) {
-            const QJsonObject obj = QJsonDocument::fromJson(constants.readAll()).object();
-            QJsonArray entries = obj.value(QStringLiteral("models")).toArray();
-            if (entries.isEmpty())
-                entries.append(obj);
-            for (const QJsonValue &entry : entries) {
-                const QJsonObject e = entry.toObject();
+            const QByteArray bytes = constants.readAll();
+            auto list = json::readTolerant<RestoreModelList>(bytes);
+            if (list && list->models.empty()) {
+                if (auto single = json::readTolerant<RestoreModelEntry>(bytes))
+                    list->models.push_back(std::move(*single));
+                else
+                    list = std::unexpected(single.error());
+            }
+            if (!list) {
+                qWarning("[restore] %s is not a valid model list: %s",
+                         qUtf8Printable(constants.fileName()), qUtf8Printable(list.error()));
+                continue;
+            }
+            for (const RestoreModelEntry &e : list->models) {
                 Model m;
-                m.id = e.value(QStringLiteral("model")).toString();
-                m.name = e.value(QStringLiteral("name")).toString(m.id);
-                m.task = e.value(QStringLiteral("task")).toString();
-                m.scale = e.value(QStringLiteral("scale")).toInt();
-                const QString file = e.value(QStringLiteral("files")).toObject()
-                                         .value(QStringLiteral("fp32")).toString();
+                m.id = e.model;
+                m.name = e.name.value_or(m.id);
+                m.task = e.task;
+                m.scale = e.scale;
+                const QString &file = e.files.fp32;
                 m.path = file.isEmpty() ? QString() : dir.filePath(file);
-                for (const QJsonValue &c : e.value(QStringLiteral("content")).toArray())
-                    m.content.append(c.toString());
-                m.summary = e.value(QStringLiteral("summary")).toString();
-                const QString thumbnail = e.value(QStringLiteral("thumbnail")).toString();
-                if (!thumbnail.isEmpty() && dir.exists(thumbnail))
-                    m.thumbnail = dir.filePath(thumbnail);
-                m.secondsPerMegapixel = e.value(QStringLiteral("secondsPerMegapixel")).toDouble();
+                m.content = e.content;
+                m.summary = e.summary;
+                if (!e.thumbnail.isEmpty() && dir.exists(e.thumbnail))
+                    m.thumbnail = dir.filePath(e.thumbnail);
+                m.secondsPerMegapixel = e.secondsPerMegapixel;
                 if (m.id.isEmpty() || m.scale < 1 || m.path.isEmpty() || !QFile::exists(m.path)
                     || seen.contains(m.id)) {
                     continue;

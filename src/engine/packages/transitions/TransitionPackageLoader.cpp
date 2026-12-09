@@ -7,9 +7,6 @@
 #include <QFileInfo>
 #include <QImage>
 #include <QImageReader>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QSet>
 
 #include <algorithm>
@@ -40,29 +37,27 @@ TransitionPresetEntry TransitionPackageLoader::loadPackage(const QString &packag
         return entry;
     }
 
-    QJsonParseError parseError;
-    const QJsonDocument doc = QJsonDocument::fromJson(jsonText.toUtf8(), &parseError);
-    if (parseError.error != QJsonParseError::NoError || !doc.isObject()) {
-        setError(errorOut, &entry, QStringLiteral("invalid JSON: %1").arg(parseError.errorString()));
+    const auto parsed = GpuPackageParse::parseManifest(jsonText.toUtf8());
+    if (!parsed) {
+        setError(errorOut, &entry, parsed.error());
         return entry;
     }
 
-    const QJsonObject root = doc.object();
+    const GpuPackageParse::PackageDoc &root = *parsed;
 
-    entry.meta.id = root.value(QStringLiteral("id")).toString();
+    entry.meta.id = root.id;
     if (entry.meta.id.isEmpty()) {
         setError(errorOut, &entry, QStringLiteral("transition.json missing id"));
         return entry;
     }
-    entry.meta.displayName = root.value(QStringLiteral("displayName")).toString();
+    entry.meta.displayName = root.displayName;
     if (entry.meta.displayName.isEmpty())
         entry.meta.displayName = entry.meta.id;
-    const QString categoryRaw = root.value(QStringLiteral("category")).toString();
-    entry.meta.category =
-        GpuPackageParse::slugifyCategory(categoryRaw.isEmpty() ? QStringLiteral("basic") : categoryRaw);
-    entry.catalogOrder = root.value(QStringLiteral("order")).toInt(0);
+    entry.meta.category = GpuPackageParse::slugifyCategory(
+        root.category.isEmpty() ? QStringLiteral("basic") : root.category);
+    entry.catalogOrder = root.order;
 
-    entry.audioCurve = root.value(QStringLiteral("audioCurve")).toString();
+    entry.audioCurve = root.audioCurve;
     if (entry.audioCurve.isEmpty())
         entry.audioCurve = QStringLiteral("crossfade");
     if (entry.audioCurve != QLatin1String("crossfade") && entry.audioCurve != QLatin1String("dip")
@@ -72,9 +67,8 @@ TransitionPresetEntry TransitionPackageLoader::loadPackage(const QString &packag
         return entry;
     }
 
-    QString stripRel = root.value(QStringLiteral("previewStrip")).toString();
-    if (!stripRel.isEmpty()) {
-        entry.previewStripPath = GpuPackageParse::resolvePackageAsset(packageDir, stripRel);
+    if (!root.previewStrip.isEmpty()) {
+        entry.previewStripPath = GpuPackageParse::resolvePackageAsset(packageDir, root.previewStrip);
     } else {
         entry.previewStripPath =
             GpuPackageParse::resolvePackageAsset(packageDir, QStringLiteral("preview_strip.webp"));
@@ -84,7 +78,7 @@ TransitionPresetEntry TransitionPackageLoader::loadPackage(const QString &packag
         }
     }
     if (!entry.previewStripPath.isEmpty()) {
-        entry.previewFrames = root.value(QStringLiteral("previewFrames")).toInt(0);
+        entry.previewFrames = root.previewFrames;
         if (entry.previewFrames <= 0) {
             // Square cells: infer the count from the strip's aspect ratio without decoding it.
             const QSize size = QImageReader(entry.previewStripPath).size();
@@ -97,19 +91,17 @@ TransitionPresetEntry TransitionPackageLoader::loadPackage(const QString &packag
         setError(errorOut, &entry, features.error());
         return entry;
     }
-    const auto params = GpuPackageParse::parseParameters(root.value(QStringLiteral("parameters")).toArray(),
-                                                          &entry.meta.parameters, /*gpuBackend=*/true, packageDir);
+    const auto params = GpuPackageParse::parseParameters(root.parameters, &entry.meta.parameters,
+                                                          /*gpuBackend=*/true, packageDir);
     if (!params) {
         setError(errorOut, &entry, params.error());
         return entry;
     }
 
-    if (root.contains(QStringLiteral("fixedParams")))
-        GpuPackageParse::parseFixedParams(root.value(QStringLiteral("fixedParams")).toObject(),
-                                          &entry.fixedParams);
+    GpuPackageParse::parseFixedParams(root.fixedParams, &entry.fixedParams);
 
     // Transitions get two source frames: index 0 = outgoing (from), index 1 = incoming (to).
-    const auto pipeline = GpuPackageParse::loadGpuPipeline(root, packageDir, /*maxSourceIndex=*/1, &entry.gpu);
+    const auto pipeline = GpuPackageParse::loadGpuPipeline(root.pipeline, packageDir, /*maxSourceIndex=*/1, &entry.gpu);
     if (!pipeline) {
         setError(errorOut, &entry, pipeline.error());
         return entry;
@@ -118,13 +110,8 @@ TransitionPresetEntry TransitionPackageLoader::loadPackage(const QString &packag
 
     // Only "mask" means anything to a transition: the outgoing clip's masks, laid out on the
     // canvas. Other requirements were never read here, so they stay ignored rather than refused.
-    const QJsonValue requiresValue = root.value(QStringLiteral("requires"));
-    const QJsonArray requirements = requiresValue.isArray() ? requiresValue.toArray()
-                                                            : QJsonArray{requiresValue};
-    for (const QJsonValue &v : requirements) {
-        if (v.toString() == QLatin1String("mask"))
-            entry.gpu.needsMask = true;
-    }
+    if (GpuPackageParse::requirementList(root).contains(QLatin1String("mask")))
+        entry.gpu.needsMask = true;
 
     return entry;
 }
