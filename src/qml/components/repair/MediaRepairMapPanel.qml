@@ -16,7 +16,8 @@ PanelFrame {
 
     readonly property MediaRepairController repair: EditorState.mediaRepair
     readonly property mediaRepairReport report: root.repair.report
-    readonly property bool hasMap: map.cellCount > 0
+    readonly property bool hasMap: root.report.fileSize > 0
+                                   && (root.repair.showRecovered ? root.report.hasRecoveredLayout : root.report.hasIndexLayout)
     readonly property mediaRepairSpan hoverSpan: root.repair.spanAt(map.hoveredOffset, root.repair.showRecovered)
 
     function hex(offset) {
@@ -163,7 +164,6 @@ PanelFrame {
         anchors.leftMargin: Theme.spacingMd
         anchors.rightMargin: Theme.spacingMd
         visible: root.hasMap
-        height: visible ? implicitHeight : 0
         wrapMode: Text.NoWrap
         elide: Text.ElideRight
         tone: root.hoverSpan.valid ? "default" : "muted"

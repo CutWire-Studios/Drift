@@ -586,6 +586,7 @@ MediaRepairReport MediaRepairController::reportFor(const QString &fileId) const
     view.paramSource = r->paramSource;
     view.needsReference = r->needsReference;
     view.findings = r->findings;
+    view.hasIndexLayout = !r->indexSpans.empty();
     view.hasRecoveredLayout = !r->recoveredSpans.empty();
     const bool finished = e->state == QLatin1String("done");
     if (finished && !e->clean.isEmpty()) {

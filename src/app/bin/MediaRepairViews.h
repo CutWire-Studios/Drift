@@ -59,6 +59,7 @@ struct MediaRepairReport
     Q_PROPERTY(bool canRebuild MEMBER canRebuild FINAL)
     Q_PROPERTY(bool canTrim MEMBER canTrim FINAL)
     Q_PROPERTY(bool hasRecoveredLayout MEMBER hasRecoveredLayout FINAL)
+    Q_PROPERTY(bool hasIndexLayout MEMBER hasIndexLayout FINAL)
 public:
     bool valid = false;
     QString fileId;
@@ -115,6 +116,8 @@ public:
     bool canExportFrames = false;
     bool canRebuild = false;
     bool canTrim = false;
+    // blockMap(cells, false) has something to show.
+    bool hasIndexLayout = false;
     // blockMap(cells, true) has something to show.
     bool hasRecoveredLayout = false;
     bool operator==(const MediaRepairReport &) const = default;
