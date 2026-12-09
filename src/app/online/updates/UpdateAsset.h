@@ -1,9 +1,21 @@
 #pragma once
 
-#include <QJsonArray>
+#include <QList>
 #include <QString>
 
+#include <optional>
+
 namespace drift {
+
+// One entry of a GitHub release's `assets` array; unknown fields are ignored, and the API sends
+// `digest: null` for assets uploaded before it computed one.
+struct GithubAsset
+{
+    QString name;
+    QString browser_download_url;
+    std::optional<QString> digest;
+    qint64 size = 0;
+};
 
 // The one file from a GitHub release this build can download and install itself.
 // Empty url means there is nothing for this platform — the dialog falls back to the release page.
@@ -21,7 +33,7 @@ struct ReleaseAsset
 // ("x86_64", "arm64"). Only the formats those packages can replace themselves with:
 // Drift-Setup-*-{x64,arm64}.exe, Drift-*-{arm64,x86_64}.dmg and Drift-*-{x86_64,aarch64}.AppImage.
 // The portable zip is a different product.
-ReleaseAsset selectReleaseAsset(const QJsonArray &assets, const QString &platform, const QString &arch);
+ReleaseAsset selectReleaseAsset(const QList<GithubAsset> &assets, const QString &platform, const QString &arch);
 
 // A TXT value from drift-version.cutwire.org. Accepts "0.7.5" and "v0.7.5"; anything else
 // is empty so a stray record cannot advertise a non-version.

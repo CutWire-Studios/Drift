@@ -65,7 +65,6 @@ struct PackageInfo
     quint64 installedSize{}; // uncompressed total, for the UI
     QList<PackageProvide> provides;
     QList<PackageFile> files;
-    QJsonObject raw;
 };
 
 // This build's platform tag: "<os>-<arch>", e.g. "linux-x64", "win-x64", "osx-arm64",

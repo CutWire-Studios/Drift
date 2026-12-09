@@ -3,7 +3,6 @@
 #include "app/online/addons/AddonCatalog.h"
 
 #include <QHash>
-#include <QJsonObject>
 #include <QMutex>
 #include <QStringList>
 #include <QObject>
@@ -18,6 +17,7 @@
 class QNetworkAccessManager;
 
 using drift::addon::AddonCatalog;
+using drift::addon::RemoteAddon;
 
 // The gadgets below are the QML and MCP face of AddonManager: plain data built by the manager.
 struct AddonRequirement
@@ -586,7 +586,7 @@ private:
 
     QString m_status;
     bool m_refreshing = false;
-    QList<QJsonObject> m_remote;
+    QList<RemoteAddon> m_remote;
     AddonCatalog m_catalog;
     bool m_catalogFetching = false;
     // Ids waiting for a download slot, in install order, and what each must wait for.

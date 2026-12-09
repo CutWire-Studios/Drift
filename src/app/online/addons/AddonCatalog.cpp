@@ -1,52 +1,94 @@
 #include "app/online/addons/AddonCatalog.h"
 
+#include "core/base/Json.h"
+
 #include <algorithm>
+
+template <>
+struct glz::meta<drift::addon::CatalogEntry>
+{
+    using T = drift::addon::CatalogEntry;
+    static constexpr auto modify = glz::object("requires", &T::requires_);
+};
+
+template <>
+struct glz::meta<drift::addon::CatalogRequirement>
+{
+    using T = drift::addon::CatalogRequirement;
+    static constexpr auto modify = glz::object("default", &T::default_);
+};
 
 namespace drift::addon {
 
-AddonCatalog AddonCatalog::parse(const QJsonObject &root)
+namespace wire {
+
+struct CatalogFile
+{
+    int schema{};
+    QString revision;
+    QList<CatalogCategory> categories;
+    QList<CatalogCollection> collections;
+    std::optional<std::vector<CatalogEntry>> entries;
+};
+
+struct IndexFile
+{
+    int schema{};
+    std::optional<std::vector<RemoteAddon>> addons;
+};
+
+} // namespace wire
+
+Expected<QList<RemoteAddon>> parseAddonIndex(QByteArrayView json)
+{
+    auto file = drift::json::readTolerant<wire::IndexFile>(json);
+    if (!file)
+        return std::unexpected(file.error());
+    if (file->schema != 1 || !file->addons)
+        return std::unexpected(QStringLiteral("not a store index of schema 1"));
+    return QList<RemoteAddon>(file->addons->begin(), file->addons->end());
+}
+
+AddonCatalog AddonCatalog::parse(QByteArrayView json)
 {
     AddonCatalog catalog;
-    if (root.value(QStringLiteral("schema")).toInt() != kSchema
-        || !root.value(QStringLiteral("entries")).isArray())
+    auto file = drift::json::readTolerant<wire::CatalogFile>(json);
+    if (!file || file->schema != kSchema || !file->entries)
         return catalog;
 
     catalog.m_valid = true;
-    catalog.m_revision = root.value(QStringLiteral("revision")).toString();
-    catalog.m_categories = root.value(QStringLiteral("categories")).toArray();
-    catalog.m_collections = root.value(QStringLiteral("collections")).toArray();
-    for (const QJsonValue &value : root.value(QStringLiteral("entries")).toArray()) {
-        const QJsonObject entry = value.toObject();
-        const QString id = entry.value(QStringLiteral("id")).toString();
-        const QString match = entry.value(QStringLiteral("match")).toString();
-        if (id.isEmpty() && match.isEmpty())
+    catalog.m_revision = file->revision;
+    catalog.m_categories = file->categories;
+    catalog.m_collections = file->collections;
+    for (CatalogEntry &entry : *file->entries) {
+        if (entry.id.isEmpty() && entry.match.isEmpty())
             continue;
         const int index = int(catalog.m_entries.size());
-        catalog.m_entries.append(entry);
-        if (!id.isEmpty())
-            catalog.m_byId.insert(id, index);
-        if (!match.isEmpty())
+        if (!entry.id.isEmpty())
+            catalog.m_byId.insert(entry.id, index);
+        if (!entry.match.isEmpty())
             catalog.m_globs.emplace_back(
                 QRegularExpression(QRegularExpression::anchoredPattern(
-                    QRegularExpression::wildcardToRegularExpression(match))),
+                    QRegularExpression::wildcardToRegularExpression(entry.match))),
                 index);
+        catalog.m_entries.append(std::move(entry));
     }
     return catalog;
 }
 
-QJsonObject AddonCatalog::entryFor(const QString &addonId) const
+const CatalogEntry *AddonCatalog::entryFor(const QString &addonId) const
 {
     const auto exact = m_byId.constFind(addonId);
     if (exact != m_byId.constEnd())
-        return m_entries.at(exact.value());
+        return &m_entries.at(exact.value());
     for (const auto &[pattern, index] : m_globs) {
         if (pattern.match(addonId).hasMatch())
-            return m_entries.at(index);
+            return &m_entries.at(index);
     }
-    return {};
+    return nullptr;
 }
 
-std::optional<QString> AddonCatalog::pickProvider(const QJsonObject &requirement,
+std::optional<QString> AddonCatalog::pickProvider(const CatalogRequirement &requirement,
                                                   const QList<IndexRow> &rows, const QString &platform)
 {
     const auto available = [&](const QString &id) {
@@ -54,20 +96,18 @@ std::optional<QString> AddonCatalog::pickProvider(const QJsonObject &requirement
                && std::any_of(rows.cbegin(), rows.cend(), [&](const IndexRow &row) { return row.id == id; });
     };
 
-    const QString id = requirement.value(QStringLiteral("id")).toString();
+    const QString &id = requirement.id;
     if (!id.isEmpty())
         return available(id) ? std::optional<QString>(id) : std::nullopt;
 
-    const QString preferred =
-        requirement.value(QStringLiteral("prefer")).toObject().value(platform).toString();
+    const QString preferred = requirement.prefer.value(platform);
     if (available(preferred))
         return preferred;
-    const QString fallback = requirement.value(QStringLiteral("default")).toString();
+    const QString fallback = requirement.default_.value_or(QString());
     if (available(fallback))
         return fallback;
-    const QString kind = requirement.value(QStringLiteral("kind")).toString();
     for (const IndexRow &row : rows) {
-        if (row.kinds.contains(kind))
+        if (row.kinds.contains(requirement.kind))
             return row.id;
     }
     return std::nullopt;
@@ -96,12 +136,12 @@ AddonCatalog::Plan AddonCatalog::resolve(const QStringList &requested, const QLi
             return;
         visiting.insert(id);
 
-        const QJsonObject entry = entryFor(id);
-        for (const QJsonValue &value : entry.value(QStringLiteral("requires")).toArray()) {
-            const QJsonObject requirement = value.toObject();
-            const QString reason = requirement.value(QStringLiteral("reason")).toString();
-            const QString wantedId = requirement.value(QStringLiteral("id")).toString();
-            const QString kind = requirement.value(QStringLiteral("kind")).toString();
+        const CatalogEntry *entry = entryFor(id);
+        const QList<CatalogRequirement> requirements = entry ? entry->requires_ : QList<CatalogRequirement>();
+        for (const CatalogRequirement &requirement : requirements) {
+            const QString &reason = requirement.reason;
+            const QString &wantedId = requirement.id;
+            const QString &kind = requirement.kind;
 
             QString dependency;
             if (!wantedId.isEmpty()) {

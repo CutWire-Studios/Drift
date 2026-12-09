@@ -250,9 +250,11 @@ add_test(NAME AddonPackage COMMAND tst_addonpackage)
 qt_add_executable(tst_addoncatalog
     tst_addoncatalog.cpp
     ../src/app/online/addons/AddonCatalog.cpp
+    ../src/core/base/Json.cpp
 )
 target_include_directories(tst_addoncatalog PRIVATE ../src)
-target_link_libraries(tst_addoncatalog PRIVATE Qt6::Test Qt6::Core)
+target_include_directories(tst_addoncatalog SYSTEM PRIVATE ../third_party/glaze/include)
+target_link_libraries(tst_addoncatalog PRIVATE Qt6::Test Qt6::Core Qt6::Gui)
 add_test(NAME AddonCatalog COMMAND tst_addoncatalog)
 
 qt_add_executable(tst_marketidentity
@@ -273,6 +275,7 @@ qt_add_executable(tst_marketplace
     ../src/app/online/market/MarketIdentity.cpp
     ../src/app/online/marketplace/MarketTransport.cpp
     ../src/app/online/marketplace/MarketplaceManifest.cpp
+    ../src/core/base/Json.cpp
     ../src/app/online/marketplace/MarketItem.cpp
     ../src/app/qmldata/KeyValueEntry.h
     ../src/app/online/marketplace/MarketSourceBrowser.cpp
@@ -285,7 +288,8 @@ qt_add_executable(tst_marketplace
     ../src/app/online/downloads/DownloadCenter.cpp
 )
 target_include_directories(tst_marketplace PRIVATE ../src)
-target_link_libraries(tst_marketplace PRIVATE Qt6::Test Qt6::Core Qt6::Network Qt6::Qml)
+target_include_directories(tst_marketplace SYSTEM PRIVATE ../third_party/glaze/include)
+target_link_libraries(tst_marketplace PRIVATE Qt6::Test Qt6::Core Qt6::Gui Qt6::Network Qt6::Qml)
 target_compile_definitions(tst_marketplace PRIVATE
     DRIFT_MARKET_API_URL=""
     DRIFT_MARKET_CLIENT_KEY="0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"

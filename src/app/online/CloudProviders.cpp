@@ -1,9 +1,10 @@
 #include "app/online/CloudProviders.h"
 
+#include "core/base/Json.h"
+
 #include <QEventLoop>
 #include <QFile>
 #include <QHttpMultiPart>
-#include <QJsonDocument>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QPointer>
@@ -14,6 +15,8 @@
 #include <QtConcurrent>
 
 #include <cmath>
+#include <optional>
+#include <variant>
 
 namespace {
 
@@ -181,6 +184,107 @@ QJsonObject CloudProviders::statusJson() const
 
 namespace drift::cloud {
 
+// Not in the anonymous namespace: Glaze reflects them, which needs linkage. Provider replies carry
+// more fields than are listed here, and a provider adding one must not break parsing.
+namespace wire {
+
+struct ErrorDetail
+{
+    QString message;
+};
+
+struct ErrorItem
+{
+    QString msg;
+};
+
+struct ErrorBody
+{
+    std::optional<std::variant<QString, ErrorDetail, std::vector<ErrorItem>>> detail;
+    QString message;
+};
+
+struct ScribeWord
+{
+    QString text;
+    std::optional<double> start;
+    std::optional<double> end;
+    QString type;
+    std::optional<double> logprob;
+    std::optional<QString> speaker_id;
+};
+
+struct ScribeResponse
+{
+    std::optional<QString> language_code;
+    std::vector<ScribeWord> words;
+};
+
+struct ElevenVoice
+{
+    std::optional<QString> voice_id;
+    std::optional<QString> name;
+    std::optional<QString> category;
+    std::optional<QVariantMap> labels;
+    std::optional<QString> preview_url;
+};
+
+struct ElevenVoices
+{
+    std::vector<ElevenVoice> voices;
+    bool has_more{};
+    std::optional<QString> next_page_token;
+};
+
+struct FishVoice
+{
+    std::optional<QString> type;
+    std::optional<QString> _id;
+    std::optional<QString> title;
+    std::optional<std::vector<QString>> languages;
+    std::optional<std::vector<QString>> tags;
+};
+
+struct FishVoices
+{
+    std::vector<FishVoice> items;
+    std::optional<int> total;
+    bool has_more{};
+};
+
+struct ElevenSpeechBody
+{
+    QString text;
+    QString model_id;
+    std::optional<QVariantMap> voice_settings;
+    std::optional<QString> language_code;
+};
+
+struct ElevenSoundBody
+{
+    QString text;
+    double prompt_influence{};
+    std::optional<double> duration_seconds;
+    std::optional<bool> loop;
+};
+
+struct FishProsody
+{
+    double speed{};
+};
+
+struct FishSpeechBody
+{
+    QString text;
+    QString format;
+    int mp3_bitrate{};
+    bool normalize{};
+    std::optional<QString> reference_id;
+    std::optional<FishProsody> prosody;
+};
+
+} // namespace wire
+
 namespace {
 
 const QString kElevenBase = QStringLiteral("https://api.elevenlabs.io");
@@ -194,16 +298,18 @@ struct Response
 
 QString errorMessageFrom(const QByteArray &body)
 {
-    const QJsonObject o = QJsonDocument::fromJson(body).object();
-    const QJsonValue detail = o.value(QStringLiteral("detail"));
-    if (detail.isObject())
-        return detail.toObject().value(QStringLiteral("message")).toString();
-    if (detail.isString())
-        return detail.toString();
-    if (detail.isArray() && !detail.toArray().isEmpty())
-        return detail.toArray().first().toObject().value(QStringLiteral("msg")).toString();
-    const QString message = o.value(QStringLiteral("message")).toString();
-    return message.isEmpty() ? QString::fromUtf8(body.left(300)) : message;
+    const auto parsed = drift::json::readTolerant<wire::ErrorBody>(body);
+    if (!parsed)
+        return QString::fromUtf8(body.left(300));
+    if (parsed->detail) {
+        if (const auto *text = std::get_if<QString>(&*parsed->detail))
+            return *text;
+        if (const auto *detail = std::get_if<wire::ErrorDetail>(&*parsed->detail))
+            return detail->message;
+        if (const auto *items = std::get_if<std::vector<wire::ErrorItem>>(&*parsed->detail); items && !items->empty())
+            return items->front().msg;
+    }
+    return parsed->message.isEmpty() ? QString::fromUtf8(body.left(300)) : parsed->message;
 }
 
 void classify(const Response &r, CloudError *error)
@@ -314,32 +420,34 @@ QHttpPart textPart(const QString &name, const QString &value)
 
 } // namespace
 
-std::shared_ptr<Transcript> transcriptFromScribe(const QJsonObject &response, const QString &model)
+std::shared_ptr<Transcript> transcriptFromScribe(QByteArrayView json, const QString &model)
 {
+    const auto response = drift::json::readTolerant<wire::ScribeResponse>(json);
+    if (!response)
+        return nullptr;
     auto t = std::make_shared<Transcript>();
     t->engine = QStringLiteral("elevenlabs:") + model;
-    t->language = response.value(QStringLiteral("language_code")).toString();
+    t->language = response->language_code.value_or(QString());
     t->createdAt = QDateTime::currentDateTimeUtc();
     t->wordTimingsAligned = true;
     QHash<QString, int> speakerIndex;
-    for (const QJsonValue &v : response.value(QStringLiteral("words")).toArray()) {
-        const QJsonObject o = v.toObject();
-        if (o.value(QStringLiteral("start")).isNull() || o.value(QStringLiteral("end")).isNull())
+    for (const wire::ScribeWord &o : response->words) {
+        if (!o.start || !o.end)
             continue;
         TranscriptWord w;
-        w.text = o.value(QStringLiteral("text")).toString();
-        w.startUs = secondsToUs(o.value(QStringLiteral("start")).toDouble());
-        w.endUs = std::max(w.startUs, secondsToUs(o.value(QStringLiteral("end")).toDouble()));
-        const QString type = o.value(QStringLiteral("type")).toString();
+        w.text = o.text;
+        w.startUs = secondsToUs(*o.start);
+        w.endUs = std::max(w.startUs, secondsToUs(*o.end));
+        const QString &type = o.type;
         if (type == QLatin1String("spacing"))
             w.type = TranscriptTokenType::Spacing;
         else if (type == QLatin1String("audio_event"))
             w.type = TranscriptTokenType::AudioEvent;
         else
             w.type = isFillerWord(w.text) ? TranscriptTokenType::Filler : TranscriptTokenType::Word;
-        if (o.contains(QStringLiteral("logprob")))
-            w.confidence = static_cast<float>(std::exp(o.value(QStringLiteral("logprob")).toDouble()));
-        const QString speaker = o.value(QStringLiteral("speaker_id")).toString();
+        if (o.logprob)
+            w.confidence = static_cast<float>(std::exp(*o.logprob));
+        const QString speaker = o.speaker_id.value_or(QString());
         if (!speaker.isEmpty()) {
             if (!speakerIndex.contains(speaker)) {
                 speakerIndex.insert(speaker, speakerIndex.size());
@@ -391,19 +499,22 @@ std::shared_ptr<Transcript> speechToText(const QString &key, const QString &mode
         60 * 60 * 1000, cancel, uploadProgress, error);
     if (error && error->isError())
         return nullptr;
-    return transcriptFromScribe(QJsonDocument::fromJson(r.body).object(), model);
+    auto transcript = transcriptFromScribe(r.body, model);
+    if (!transcript && error)
+        *error = {QStringLiteral("provider_error"), QStringLiteral("ElevenLabs returned a response that could not be read")};
+    return transcript;
 }
 
 QByteArray textToSpeech(const QString &key, const QString &voice, const QString &model, const QString &text,
                         const QJsonObject &voiceSettings, const QString &language, const CancelFn &cancel,
                         CloudError *error)
 {
-    QJsonObject body{{QStringLiteral("text"), text}, {QStringLiteral("model_id"), model}};
+    wire::ElevenSpeechBody body{text, model, {}, {}};
     if (!voiceSettings.isEmpty())
-        body.insert(QStringLiteral("voice_settings"), voiceSettings);
+        body.voice_settings = voiceSettings.toVariantMap();
     if (!language.isEmpty())
-        body.insert(QStringLiteral("language_code"), language);
-    const QByteArray payload = QJsonDocument(body).toJson(QJsonDocument::Compact);
+        body.language_code = language;
+    const QByteArray payload = drift::json::write(body);
     const Response r = run(
         [&](QNetworkAccessManager &nam) {
             QNetworkRequest req = elevenRequest(
@@ -418,13 +529,12 @@ QByteArray textToSpeech(const QString &key, const QString &voice, const QString 
 QByteArray soundEffect(const QString &key, const QString &prompt, double durationSeconds,
                        double promptInfluence, bool loop, const CancelFn &cancel, CloudError *error)
 {
-    QJsonObject body{{QStringLiteral("text"), prompt},
-                     {QStringLiteral("prompt_influence"), qBound(0.0, promptInfluence, 1.0)}};
+    wire::ElevenSoundBody body{prompt, qBound(0.0, promptInfluence, 1.0), {}, {}};
     if (durationSeconds > 0)
-        body.insert(QStringLiteral("duration_seconds"), qBound(0.5, durationSeconds, 30.0));
+        body.duration_seconds = qBound(0.5, durationSeconds, 30.0);
     if (loop)
-        body.insert(QStringLiteral("loop"), true);
-    const QByteArray payload = QJsonDocument(body).toJson(QJsonDocument::Compact);
+        body.loop = true;
+    const QByteArray payload = drift::json::write(body);
     const Response r = run(
         [&](QNetworkAccessManager &nam) {
             QNetworkRequest req =
@@ -452,19 +562,30 @@ QJsonObject voices(const QString &key, const QString &search, const QString &pag
         30000, {}, {}, error);
     if (error && error->isError())
         return {};
-    const QJsonObject o = QJsonDocument::fromJson(r.body).object();
+    const auto parsed = drift::json::readTolerant<wire::ElevenVoices>(r.body);
+    if (!parsed) {
+        if (error)
+            *error = {QStringLiteral("provider_error"), QStringLiteral("ElevenLabs returned a voice list that could not be read")};
+        return {};
+    }
     QJsonArray list;
-    for (const QJsonValue &v : o.value(QStringLiteral("voices")).toArray()) {
-        const QJsonObject voice = v.toObject();
-        list.append(QJsonObject{{QStringLiteral("id"), voice.value(QStringLiteral("voice_id"))},
-                                {QStringLiteral("name"), voice.value(QStringLiteral("name"))},
-                                {QStringLiteral("category"), voice.value(QStringLiteral("category"))},
-                                {QStringLiteral("labels"), voice.value(QStringLiteral("labels"))},
-                                {QStringLiteral("preview_url"), voice.value(QStringLiteral("preview_url"))}});
+    for (const wire::ElevenVoice &voice : parsed->voices) {
+        QJsonObject entry;
+        if (voice.voice_id)
+            entry.insert(QStringLiteral("id"), *voice.voice_id);
+        if (voice.name)
+            entry.insert(QStringLiteral("name"), *voice.name);
+        if (voice.category)
+            entry.insert(QStringLiteral("category"), *voice.category);
+        if (voice.labels)
+            entry.insert(QStringLiteral("labels"), QJsonObject::fromVariantMap(*voice.labels));
+        if (voice.preview_url)
+            entry.insert(QStringLiteral("preview_url"), *voice.preview_url);
+        list.append(entry);
     }
     QJsonObject out{{QStringLiteral("voices"), list}};
-    if (o.value(QStringLiteral("has_more")).toBool())
-        out.insert(QStringLiteral("next"), o.value(QStringLiteral("next_page_token")));
+    if (parsed->has_more && parsed->next_page_token)
+        out.insert(QStringLiteral("next"), *parsed->next_page_token);
     return out;
 }
 
@@ -482,15 +603,12 @@ namespace fish {
 QByteArray textToSpeech(const QString &key, const QString &model, const QString &voice, const QString &text,
                         double speed, const CancelFn &cancel, CloudError *error)
 {
-    QJsonObject body{{QStringLiteral("text"), text},
-                     {QStringLiteral("format"), QStringLiteral("mp3")},
-                     {QStringLiteral("mp3_bitrate"), 128},
-                     {QStringLiteral("normalize"), true}};
+    wire::FishSpeechBody body{text, QStringLiteral("mp3"), 128, true, {}, {}};
     if (!voice.isEmpty())
-        body.insert(QStringLiteral("reference_id"), voice);
+        body.reference_id = voice;
     if (speed > 0 && !qFuzzyCompare(speed, 1.0))
-        body.insert(QStringLiteral("prosody"), QJsonObject{{QStringLiteral("speed"), qBound(0.5, speed, 2.0)}});
-    const QByteArray payload = QJsonDocument(body).toJson(QJsonDocument::Compact);
+        body.prosody = wire::FishProsody{qBound(0.5, speed, 2.0)};
+    const QByteArray payload = drift::json::write(body);
     const Response r = run(
         [&](QNetworkAccessManager &nam) {
             QNetworkRequest req = fishRequest(QStringLiteral("/v1/tts"), key, 5 * 60 * 1000);
@@ -519,19 +637,37 @@ QJsonObject voices(const QString &key, const QString &search, bool mine, int pag
         30000, {}, {}, error);
     if (error && error->isError())
         return {};
-    const QJsonObject o = QJsonDocument::fromJson(r.body).object();
-    QJsonArray list;
-    for (const QJsonValue &v : o.value(QStringLiteral("items")).toArray()) {
-        const QJsonObject voice = v.toObject();
-        if (voice.value(QStringLiteral("type")).toString() != QLatin1String("tts"))
-            continue;
-        list.append(QJsonObject{{QStringLiteral("id"), voice.value(QStringLiteral("_id"))},
-                                {QStringLiteral("name"), voice.value(QStringLiteral("title"))},
-                                {QStringLiteral("languages"), voice.value(QStringLiteral("languages"))},
-                                {QStringLiteral("tags"), voice.value(QStringLiteral("tags"))}});
+    const auto parsed = drift::json::readTolerant<wire::FishVoices>(r.body);
+    if (!parsed) {
+        if (error)
+            *error = {QStringLiteral("provider_error"), QStringLiteral("Fish Audio returned a voice list that could not be read")};
+        return {};
     }
-    QJsonObject out{{QStringLiteral("voices"), list}, {QStringLiteral("total"), o.value(QStringLiteral("total"))}};
-    if (o.value(QStringLiteral("has_more")).toBool() || page * limit < o.value(QStringLiteral("total")).toInt())
+    const auto strings = [](const std::vector<QString> &values) {
+        QJsonArray array;
+        for (const QString &value : values)
+            array.append(value);
+        return array;
+    };
+    QJsonArray list;
+    for (const wire::FishVoice &voice : parsed->items) {
+        if (voice.type.value_or(QString()) != QLatin1String("tts"))
+            continue;
+        QJsonObject entry;
+        if (voice._id)
+            entry.insert(QStringLiteral("id"), *voice._id);
+        if (voice.title)
+            entry.insert(QStringLiteral("name"), *voice.title);
+        if (voice.languages)
+            entry.insert(QStringLiteral("languages"), strings(*voice.languages));
+        if (voice.tags)
+            entry.insert(QStringLiteral("tags"), strings(*voice.tags));
+        list.append(entry);
+    }
+    QJsonObject out{{QStringLiteral("voices"), list}};
+    if (parsed->total)
+        out.insert(QStringLiteral("total"), *parsed->total);
+    if (parsed->has_more || page * limit < parsed->total.value_or(0))
         out.insert(QStringLiteral("next"), page + 1);
     return out;
 }

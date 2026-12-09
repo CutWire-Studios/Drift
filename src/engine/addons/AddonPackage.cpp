@@ -1,6 +1,7 @@
 #include "engine/addons/AddonPackage.h"
 
 #include "engine/addons/AddonSigningKey.h"
+#include "core/base/Json.h"
 #include "core/base/VersionCompare.h"
 
 #include <QCryptographicHash>
@@ -74,42 +75,82 @@ bool safeRelativePath(const QString &path)
     return true;
 }
 
+} // namespace
+
+// Not in the anonymous namespace: Glaze reflects them, which needs linkage.
+namespace wire {
+
+struct MetaProvide
+{
+    QString kind;
+    QString root;
+    int items{};
+};
+
+struct MetaFile
+{
+    QString path;
+    quint64 offset{};
+    quint64 size{};
+    QString sha256;
+};
+
+struct PackageMeta
+{
+    int schema{};
+    QString id;
+    QString version;
+    QString name;
+    QString description;
+    QString details;
+    QString author;
+    QString license;
+    QString minAppVersion;
+    QString platform;
+    quint64 installedSize{};
+    QList<MetaProvide> provides;
+    QList<MetaFile> files;
+};
+
+struct RuntimeMeta
+{
+    QString server;
+};
+
+} // namespace wire
+
+namespace {
+
+using namespace wire;
+
 [[nodiscard]] Expected<> parseMetadata(const QByteArray &json, PackageInfo *info, bool requireFiles = true)
 {
-    QJsonParseError parseError;
-    const QJsonDocument doc = QJsonDocument::fromJson(json, &parseError);
-    if (!doc.isObject())
-        return std::unexpected(QStringLiteral("metadata is not valid JSON: %1").arg(parseError.errorString()));
+    const auto parsed = drift::json::readTolerant<PackageMeta>(json);
+    if (!parsed)
+        return std::unexpected(QStringLiteral("metadata is not valid JSON: %1").arg(parsed.error()));
 
-    const QJsonObject root = doc.object();
-    if (root.value(QStringLiteral("schema")).toInt() != 1)
+    const PackageMeta &meta = *parsed;
+    if (meta.schema != 1)
         return std::unexpected(QStringLiteral("unsupported metadata schema"));
 
-    info->raw = root;
-    info->id = root.value(QStringLiteral("id")).toString();
-    info->version = root.value(QStringLiteral("version")).toString();
-    info->name = root.value(QStringLiteral("name")).toString();
-    info->description = root.value(QStringLiteral("description")).toString();
-    info->details = root.value(QStringLiteral("details")).toString();
-    info->author = root.value(QStringLiteral("author")).toString();
-    info->license = root.value(QStringLiteral("license")).toString();
-    info->minAppVersion = root.value(QStringLiteral("minAppVersion")).toString();
-    info->platform = root.value(QStringLiteral("platform")).toString().trimmed().toLower();
-    info->installedSize = quint64(root.value(QStringLiteral("installedSize")).toDouble());
+    info->id = meta.id;
+    info->version = meta.version;
+    info->name = meta.name;
+    info->description = meta.description;
+    info->details = meta.details;
+    info->author = meta.author;
+    info->license = meta.license;
+    info->minAppVersion = meta.minAppVersion;
+    info->platform = meta.platform.trimmed().toLower();
+    info->installedSize = meta.installedSize;
 
     if (info->id.isEmpty() || info->version.isEmpty())
         return std::unexpected(QStringLiteral("metadata is missing id or version"));
 
-    const QJsonArray provides = root.value(QStringLiteral("provides")).toArray();
-    for (const QJsonValue &value : provides) {
-        const QJsonObject object = value.toObject();
-        PackageProvide provide;
-        provide.kind = object.value(QStringLiteral("kind")).toString();
-        provide.root = object.value(QStringLiteral("root")).toString();
-        provide.items = object.value(QStringLiteral("items")).toInt();
-        if (provide.kind.isEmpty() || !safeRelativePath(provide.root))
+    for (const MetaProvide &entry : meta.provides) {
+        if (entry.kind.isEmpty() || !safeRelativePath(entry.root))
             return std::unexpected(QStringLiteral("invalid provides entry"));
-        info->provides.append(provide);
+        info->provides.append({entry.kind, entry.root, entry.items});
     }
     if (info->provides.isEmpty())
         return std::unexpected(QStringLiteral("metadata declares no provides entries"));
@@ -117,14 +158,12 @@ bool safeRelativePath(const QString &path)
     // Entries must tile the uncompressed payload exactly, in order — the extractor writes
     // sequentially and never seeks.
     quint64 expectedOffset = 0;
-    const QJsonArray files = root.value(QStringLiteral("files")).toArray();
-    for (const QJsonValue &value : files) {
-        const QJsonObject object = value.toObject();
+    for (const MetaFile &entry : meta.files) {
         PackageFile file;
-        file.path = object.value(QStringLiteral("path")).toString();
-        file.offset = quint64(object.value(QStringLiteral("offset")).toDouble());
-        file.size = quint64(object.value(QStringLiteral("size")).toDouble());
-        file.sha256 = QByteArray::fromHex(object.value(QStringLiteral("sha256")).toString().toLatin1());
+        file.path = entry.path;
+        file.offset = entry.offset;
+        file.size = entry.size;
+        file.sha256 = QByteArray::fromHex(entry.sha256.toLatin1());
         if (!safeRelativePath(file.path))
             return std::unexpected(QStringLiteral("unsafe file path in metadata: %1").arg(file.path));
         if (file.sha256.size() != kDigestSize)
@@ -336,9 +375,9 @@ void markExecutables(const QString &destDir, const PackageInfo &info)
         QStringList names{QStringLiteral("llama-server")};
         QFile meta(root.filePath(QStringLiteral("runtime.json")));
         if (meta.open(QIODevice::ReadOnly)) {
-            const QString server = QJsonDocument::fromJson(meta.readAll()).object().value(QStringLiteral("server")).toString();
-            if (!server.isEmpty() && safeRelativePath(server))
-                names.append(server);
+            const auto runtime = drift::json::readTolerant<RuntimeMeta>(meta.readAll());
+            if (runtime && !runtime->server.isEmpty() && safeRelativePath(runtime->server))
+                names.append(runtime->server);
         }
         for (const QString &name : names) {
             QFile file(root.filePath(name));

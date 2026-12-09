@@ -1,5 +1,6 @@
 #include "app/online/updates/UpdateChecker.h"
 #include "core/base/CacheRoot.h"
+#include "core/base/Json.h"
 
 #include "app/online/updates/UpdateAsset.h"
 #include "core/base/VersionCompare.h"
@@ -7,14 +8,12 @@
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDateTime>
+#include <QDebug>
 #include <QDesktopServices>
 #include <QDir>
 #include <QDnsLookup>
 #include <QFile>
 #include <QFileInfo>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
@@ -29,6 +28,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 
 // Configured in CMakeLists.txt (DRIFT_UPDATE_FEED_URL) and injected as a compile definition, the
 // same way the addon service is, so a fork points at its own repository without touching code.
@@ -40,6 +40,22 @@
 #ifndef DRIFT_DISTRIBUTION
 #define DRIFT_DISTRIBUTION "source"
 #endif
+
+// Not in the anonymous namespace: Glaze reflects it, which needs linkage. GitHub sends
+// `body: null` for a release without notes.
+namespace drift::wire {
+
+struct GithubRelease
+{
+    QString tag_name;
+    bool draft{};
+    bool prerelease{};
+    std::optional<QString> body;
+    QString html_url;
+    QList<GithubAsset> assets;
+};
+
+} // namespace drift::wire
 
 namespace {
 
@@ -573,28 +589,30 @@ void UpdateChecker::finishCheck(const QString &version, bool manual)
 
 bool UpdateChecker::applyRelease(const QByteArray &json, bool manual, const QString &expectedVersion)
 {
-    const QJsonObject release = QJsonDocument::fromJson(json).object();
+    const auto parsed = drift::json::readTolerant<drift::wire::GithubRelease>(json);
+    if (!parsed) {
+        qWarning().noquote() << "UpdateChecker: unreadable release:" << parsed.error();
+        return false;
+    }
+    const drift::wire::GithubRelease &release = *parsed;
 
     // The tag URL already names one release; these checks refuse a draft or pre-release that
     // was published at the version the DNS record is advertising.
-    const QString tag = release.value(QStringLiteral("tag_name")).toString();
+    const QString &tag = release.tag_name;
     const QString version = tag.startsWith(QLatin1Char('v')) ? tag.mid(1) : tag;
-    const bool usable = version == expectedVersion && !release.value(QStringLiteral("draft")).toBool()
-            && !release.value(QStringLiteral("prerelease")).toBool();
+    const bool usable = version == expectedVersion && !release.draft && !release.prerelease;
     if (!usable)
         return false;
 
     const drift::ReleaseAsset asset = drift::selectReleaseAsset(
-            release.value(QStringLiteral("assets")).toArray(), updatePlatform(),
-            QSysInfo::currentCpuArchitecture());
+            release.assets, updatePlatform(), QSysInfo::currentCpuArchitecture());
     const QString assetName = asset.name.isEmpty()
             ? drift::installerFileName(updatePlatform(), QSysInfo::currentCpuArchitecture(), version)
             : asset.name;
     const QString assetUrl = asset.url.isEmpty()
             ? drift::releaseDownloadUrl(kFeedUrl, version, assetName)
             : asset.url;
-    publishRelease(version, release.value(QStringLiteral("body")).toString(),
-                   release.value(QStringLiteral("html_url")).toString(), assetName, assetUrl,
+    publishRelease(version, release.body.value_or(QString()), release.html_url, assetName, assetUrl,
                    asset.sha256, asset.size);
     return true;
 }
