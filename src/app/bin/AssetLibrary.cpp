@@ -1392,11 +1392,13 @@ void AssetLibrary::applyImportResult(const QString &assetId, const drift::MediaA
         m_project->assets().remove(assetId);
         m_project->assetOrder().removeAll(assetId);
         endRemoveRows();
-        emit assetImportFailed(name);
         // A phone or camera clip cut off before its index was written fails the probe outright;
-        // that is the file Media Repair exists for, so find out whether this is one.
+        // that is the file Media Repair exists for, so find out whether this is one. The check
+        // decides which of the two signals fires, so the user gets one message for the file.
         if (!path.isEmpty() && isVideoPath(path))
             checkFailedImport(path, name);
+        else
+            emit assetImportFailed(name);
         return;
     }
 
@@ -1589,14 +1591,22 @@ void AssetLibrary::startHealthCheck(const QString &assetId, bool announce)
 
 void AssetLibrary::checkFailedImport(const QString &path, const QString &name)
 {
-    if (!m_jobRegistry)
+    if (!m_jobRegistry) {
+        emit assetImportFailed(name);
         return;
+    }
     m_jobRegistry->run(JobRegistry::Lane::Analysis, [this, path, name]() {
         const drift::repair::QuickHealth health = drift::repair::quickHealthCheck(path);
-        if (health.state != drift::repair::QuickHealth::State::Damaged || !health.hasMedia || health.hasIndex)
-            return;
+        const bool repairable = health.state == drift::repair::QuickHealth::State::Damaged
+            && health.hasMedia && !health.hasIndex;
         QMetaObject::invokeMethod(
-            this, [this, path, name, health]() { emit repairSuggested(QString(), path, name, health.reason); },
+            this,
+            [this, path, name, health, repairable]() {
+                if (repairable)
+                    emit repairSuggested(QString(), path, name, health.reason);
+                else
+                    emit assetImportFailed(name);
+            },
             Qt::QueuedConnection);
     });
 }

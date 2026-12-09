@@ -1530,6 +1530,8 @@ QJsonObject McpDispatcher::waitImport(const QStringList &ids)
     // these the loop would sleep out the whole cap before rechecking.
     QObject::connect(lib, &AssetLibrary::assetSourceProbed, &loop, &QEventLoop::quit);
     QObject::connect(lib, &AssetLibrary::assetImportFailed, &loop, &QEventLoop::quit);
+    // A withdrawn video the health check finds repairable reports this instead of assetImportFailed.
+    QObject::connect(lib, &AssetLibrary::repairSuggested, &loop, &QEventLoop::quit);
 
     while (timeout.isActive()) {
         bool pending = false;

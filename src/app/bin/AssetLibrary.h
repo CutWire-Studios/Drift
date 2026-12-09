@@ -341,7 +341,8 @@ signals:
     // probe regenerates from the new file rather than reading back the old one.
     void sourceContentChanging(const QString &path);
     // A file that passed the suffix whitelist and then could not be read at all, so its bin row
-    // was withdrawn. Without this the row just disappears and the user is told nothing.
+    // was withdrawn. Without this the row just disappears and the user is told nothing. For a video
+    // it waits for the health check and does not fire when repairSuggested does.
     void assetImportFailed(const QString &name);
     void proxyJobsChanged();
     void proxyStateChanged(const QString &assetId);
@@ -350,7 +351,7 @@ signals:
     void mediaHealthChanged(const QString &assetId);
     // An import met a video whose index (moov) is gone, the case Media Repair can salvage: offer
     // to open it there. assetId is empty when the file could not be opened at all and its bin row
-    // was withdrawn (assetImportFailed has already fired for it); path is the file either way.
+    // was withdrawn (fired instead of assetImportFailed for it); path is the file either way.
     void repairSuggested(const QString &assetId, const QString &path, const QString &name,
                          const QString &reason);
     // A proxy appeared or went away, so what the preview reads has changed.
