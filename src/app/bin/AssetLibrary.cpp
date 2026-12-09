@@ -1,4 +1,5 @@
 #include "app/bin/AssetLibrary.h"
+#include "app/jobs/JobRegistry.h"
 
 #include "core/project/media/ImageSequence.h"
 #include "core/project/Project.h"
@@ -928,6 +929,9 @@ void AssetLibrary::setProject(drift::Project *project, bool newDocument)
     m_thumbPending.clear();
     m_audioProbePending.clear();
     m_frameRateProbePending.clear();
+    m_healthPending.clear();
+    if (newDocument)
+        m_health.clear();
     endResetModel();
     refreshSidecars();
     refreshMissing();
@@ -988,6 +992,14 @@ QVariant AssetLibrary::data(const QModelIndex &index, int role) const
                                               [](const drift::SourceRange &r) { return r.rating > 0; }));
     case MaskRoleRole:
         return asset->maskRole;
+    case MediaHealthRole: {
+        const auto it = m_health.constFind(asset->id);
+        if (it == m_health.cend() || it->path != asset->path)
+            return QString();
+        return it->health.state == drift::repair::QuickHealth::State::Ok ? QStringLiteral("ok")
+            : it->health.state == drift::repair::QuickHealth::State::Damaged ? QStringLiteral("damaged")
+                                                                             : QString();
+    }
     default:
         return {};
     }
@@ -1009,6 +1021,7 @@ QHash<int, QByteArray> AssetLibrary::roleNames() const
         {RangeCountRole, "rangeCount"},
         {FavoriteRangeCountRole, "favoriteRangeCount"},
         {MaskRoleRole, "maskRole"},
+        {MediaHealthRole, "mediaHealth"},
     };
 }
 
@@ -1247,8 +1260,10 @@ bool AssetLibrary::startReplaceProbe(int index, const QString &absolutePath)
     m_importPending.insert(assetId);
     const bool imageOnly = isImagePath(absolutePath);
     // Same path, new content: the probe's own thumbnail lookup would hit the old pictures.
-    if (absolutePath == asset->path)
+    if (absolutePath == asset->path) {
         emit sourceContentChanging(absolutePath);
+        m_health.remove(assetId);
+    }
 
     const quint64 token = ++m_lastProbeToken;
     m_probeToken.insert(assetId, token);
@@ -1372,11 +1387,16 @@ void AssetLibrary::applyImportResult(const QString &assetId, const drift::MediaA
     if (!ok) {
         const drift::MediaAsset *failing = m_project->asset(assetId);
         const QString name = failing ? failing->name : QString();
+        const QString path = failing ? failing->path : QString();
         beginRemoveRows({}, index, index);
         m_project->assets().remove(assetId);
         m_project->assetOrder().removeAll(assetId);
         endRemoveRows();
         emit assetImportFailed(name);
+        // A phone or camera clip cut off before its index was written fails the probe outright;
+        // that is the file Media Repair exists for, so find out whether this is one.
+        if (!path.isEmpty() && isVideoPath(path))
+            checkFailedImport(path, name);
         return;
     }
 
@@ -1425,8 +1445,10 @@ void AssetLibrary::applyImportResult(const QString &assetId, const drift::MediaA
     // Not for an import that skipped previews: ensurePreview builds them when something shows it.
     if (!previewsDeferred)
         startThumbJob(assetId);
-    if (asset->kind == drift::MediaKind::Video)
+    if (asset->kind == drift::MediaKind::Video) {
         isVariableFrameRate(assetId);
+        startHealthCheck(assetId, true);
+    }
 }
 
 QString AssetLibrary::proxyCurrentName() const
@@ -1496,6 +1518,87 @@ bool AssetLibrary::isEditFriendly(const QString &assetId) const
 bool AssetLibrary::isMissing(const QString &assetId) const
 {
     return m_missing.contains(assetId);
+}
+
+QString AssetLibrary::mediaHealth(const QString &assetId)
+{
+    const drift::MediaAsset *asset = m_project ? m_project->asset(assetId) : nullptr;
+    if (!asset || asset->kind != drift::MediaKind::Video)
+        return {};
+    const auto it = m_health.constFind(assetId);
+    if (it == m_health.cend() || it->path != asset->path) {
+        startHealthCheck(assetId, false);
+        return {};
+    }
+    switch (it->health.state) {
+    case drift::repair::QuickHealth::State::Ok:
+        return QStringLiteral("ok");
+    case drift::repair::QuickHealth::State::Damaged:
+        return QStringLiteral("damaged");
+    case drift::repair::QuickHealth::State::Unknown:
+        break;
+    }
+    return {};
+}
+
+QString AssetLibrary::mediaHealthReason(const QString &assetId) const
+{
+    const drift::MediaAsset *asset = m_project ? m_project->asset(assetId) : nullptr;
+    const auto it = m_health.constFind(assetId);
+    if (!asset || it == m_health.cend() || it->path != asset->path)
+        return {};
+    return it->health.reason;
+}
+
+void AssetLibrary::startHealthCheck(const QString &assetId, bool announce)
+{
+    const drift::MediaAsset *asset = m_project ? m_project->asset(assetId) : nullptr;
+    if (!m_jobRegistry || !asset || asset->path.isEmpty() || m_healthPending.contains(assetId)
+        || m_importPending.contains(assetId) || drift::parseImageSequencePath(asset->path))
+        return;
+    m_healthPending.insert(assetId);
+    const QString path = asset->path;
+    m_jobRegistry->run(JobRegistry::Lane::Analysis, [this, assetId, path, announce]() {
+        const drift::repair::QuickHealth health = drift::repair::quickHealthCheck(path);
+        QMetaObject::invokeMethod(
+            this,
+            [this, assetId, path, health, announce]() {
+                m_healthPending.remove(assetId);
+                const drift::MediaAsset *asset = m_project ? m_project->asset(assetId) : nullptr;
+                // Answered for a file the row no longer points at.
+                if (!asset || asset->path != path)
+                    return;
+                const auto previous = m_health.constFind(assetId);
+                const bool changed = previous == m_health.cend() || previous->path != path
+                    || previous->health.state != health.state || previous->health.reason != health.reason;
+                m_health.insert(assetId, {path, health});
+                if (!changed)
+                    return;
+                const int index = indexOfId(assetId);
+                if (index >= 0)
+                    emitAssetRowChanged(index, {MediaHealthRole});
+                bumpBadges();
+                emit mediaHealthChanged(assetId);
+                if (announce && health.state == drift::repair::QuickHealth::State::Damaged
+                    && health.hasMedia && !health.hasIndex)
+                    emit repairSuggested(assetId, path, asset->name, health.reason);
+            },
+            Qt::QueuedConnection);
+    });
+}
+
+void AssetLibrary::checkFailedImport(const QString &path, const QString &name)
+{
+    if (!m_jobRegistry)
+        return;
+    m_jobRegistry->run(JobRegistry::Lane::Analysis, [this, path, name]() {
+        const drift::repair::QuickHealth health = drift::repair::quickHealthCheck(path);
+        if (health.state != drift::repair::QuickHealth::State::Damaged || !health.hasMedia || health.hasIndex)
+            return;
+        QMetaObject::invokeMethod(
+            this, [this, path, name, health]() { emit repairSuggested(QString(), path, name, health.reason); },
+            Qt::QueuedConnection);
+    });
 }
 
 bool AssetLibrary::isVariableFrameRate(const QString &assetId)

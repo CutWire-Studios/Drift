@@ -550,6 +550,10 @@ AppController::~AppController()
     // below — but by then the members it touches (m_selection, the models) are
     // already gone. Cut the signals before any member is destroyed.
     m_undoStack.disconnect(this);
+    // The bin outlives this object (and the job registry it owns); its health checks must not
+    // reach for the registry once it is gone.
+    if (m_assetLibrary)
+        m_assetLibrary->setJobRegistry(nullptr);
     if (m_timelineCursorActive) {
         QGuiApplication::restoreOverrideCursor();
         m_timelineCursorActive = false;
@@ -617,8 +621,10 @@ AppController::AppController(AssetLibrary *assetLibrary, QObject *parent)
     m_cloud = new CloudProviders(this);
     m_project.resetToDefaultTimeline();
     m_project.setAuthor(QSettings().value(QStringLiteral("authorName")).toString());
-    if (m_assetLibrary)
+    if (m_assetLibrary) {
         m_assetLibrary->setProject(&m_project);
+        m_assetLibrary->setJobRegistry(m_jobs);
+    }
     // Before the preview: its constructor asks projectFile()->projectWidth().
     m_projectFile = new ProjectFileController(this, this);
     m_assetPreview = new AssetPreviewController(this, this);
