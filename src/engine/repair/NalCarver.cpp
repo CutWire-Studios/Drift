@@ -3,6 +3,7 @@
 #include "engine/repair/RepairFile.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace drift::repair {
@@ -339,17 +340,20 @@ Candidate probe(RepairFile &file, int64_t begin, int64_t end, const CarveOptions
                                       : w.resync(begin, kProbeWindow, cancel);
             if (start < 0)
                 continue;
-            // A short walk that resyncs like the real one: containers that put an audio chunk
-            // after every picture never show two video units back to back.
+            if (codecs.size() == 1 && sizes.size() == 1)
+                return {codec, ls, start, 0, 0}; // nothing to choose between
             // A walk over a fixed amount of data that resyncs like the real one (containers that
-            // put an audio chunk after every picture never show two video units back to back),
-            // scored by the share of that data it reads as slices. A wrong length size or codec
-            // reads noise as small units with big gaps between them; real video is most of the
-            // bytes.
+            // put an audio chunk after every picture never show two video units back to back).
+            // A wrong length size or codec still "covers" most bytes -- noise reads as units of
+            // random length with tiny gaps between them -- so coverage alone can't tell them
+            // apart. What noise can't fake is consistency: every slice of a real stream names the
+            // same PPS, while random bytes spread their PPS ids out.
             const int64_t budget = std::min(kProbeWindow, end - start);
             int64_t sliceBytes = 0;
             int units = 0;
-            int resyncs = 0;
+            std::array<int, 64> ppsVotes{};
+            int slices = 0;
+            int zeroBefore = 0;
             int64_t at = start;
             while (at < start + budget) {
                 int64_t len = 0;
@@ -357,25 +361,35 @@ Candidate probe(RepairFile &file, int64_t begin, int64_t end, const CarveOptions
                 const UnitInfo u = w.inspect(at, w.maxUnit(), len, cutOff);
                 if (u.ok) {
                     ++units;
-                    const int64_t step = std::min(ls + len, end - at);
-                    if (u.vcl)
-                        sliceBytes += step;
-                    at += step;
+                    const uint8_t *before = at > begin ? file.peek(at - 1, 1) : nullptr;
+                    if (before && *before == 0)
+                        ++zeroBefore;
+                    // A unit that runs past the data is unconfirmed: noise with a huge length
+                    // would otherwise claim the whole window.
+                    if (cutOff)
+                        break;
+                    if (u.vcl) {
+                        sliceBytes += ls + len;
+                        ++slices;
+                        if (u.ppsId < int(ppsVotes.size()))
+                            ++ppsVotes[size_t(u.ppsId)];
+                    }
+                    at += ls + len;
                     continue;
                 }
                 const int64_t next = w.resync(at + 1, kProbeGap, cancel);
                 if (next < 0)
                     break;
-                ++resyncs;
                 at = next;
             }
             if (units < 2)
                 continue;
-            // Every resync costs: a length size that is too short also walks real video, reading
-            // the low bytes of each true length and stepping over the zero bytes before them,
-            // but it needs a resync per unit to do so.
+            const int samePps = *std::max_element(ppsVotes.begin(), ppsVotes.end());
             const double share = double(std::min(sliceBytes, budget)) / double(budget);
-            Candidate c{codec, ls, start, units, share / (1.0 + double(resyncs) / units)};
+            // A length size that is too short reads the low bytes of the true prefix, so it walks
+            // the real units too, but each one then sits right after the prefix's zero high byte.
+            const double shifted = double(zeroBefore) / units;
+            Candidate c{codec, ls, start, units, share * wilsonLowerBound(samePps, slices) * (1.0 - shifted)};
             // HEVC must beat H.264 outright: its header check is the looser of the two.
             const bool better = best.start < 0 || c.score > best.score
                                 || (c.score == best.score && c.start < best.start);
