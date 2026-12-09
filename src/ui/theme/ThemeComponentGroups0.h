@@ -2725,6 +2725,28 @@ private:
     QColor m_foregroundMuted;
 };
 
+class ThemeGroupVoiceIsolationWindow : public QObject
+{
+    Q_OBJECT
+    QML_ANONYMOUS
+    Q_PROPERTY(QColor background READ background NOTIFY changed FINAL)
+
+public:
+    explicit ThemeGroupVoiceIsolationWindow(QObject *parent);
+
+    QColor background() const { return m_background; }
+
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
+    Q_INVOKABLE QStringList keys() const;
+    void load(const QVariantMap &group);
+
+signals:
+    void changed();
+
+private:
+    QColor m_background;
+};
+
 class ThemeGroupVoiceoverGlow : public QObject
 {
     Q_OBJECT

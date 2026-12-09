@@ -691,6 +691,9 @@
     "toolWindow": {
       "background": "$semantic.surface.app"
     },
+    "voiceIsolationWindow": {
+      "background": "$semantic.surface.app"
+    },
     "easingPicker": {
       "background": "$semantic.surface.panel",
       "border": "$semantic.panel.border",

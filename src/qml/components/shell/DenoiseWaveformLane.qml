@@ -2,11 +2,14 @@ import QtQuick
 import QtMultimedia
 import Drift
 
+// One take in an A/B audition: its label, its waveform and the playhead while it is the one
+// playing. Shared by the noise-removal and voice-isolation views, so which take is selected is the
+// caller’s business — the lane only reports that this one was picked.
 Column {
-    property bool showClean
+    property bool selected
     property bool hasPreview
     property MediaPlayer sourcePlayer
-    signal picked(bool clean)
+    signal picked()
     id: lane
     required property var modelData
     spacing: Theme.spacingSm
@@ -17,11 +20,11 @@ Column {
 
         ThemedLabel {
             text: lane.modelData.label
-            tone: showClean === lane.modelData.clean ? "default" : "muted"
+            tone: lane.selected ? "default" : "muted"
         }
 
         ThemedLabel {
-            visible: showClean === lane.modelData.clean && hasPreview
+            visible: lane.selected && hasPreview
             tone: "muted"
             size: "sm"
             text: qsTr("· playing")
@@ -34,7 +37,7 @@ Column {
         radius: Theme.c.denoiseWaveformLane.radius
         color: Theme.c.denoiseWaveformLane.background
         border.width: Theme.c.denoiseWaveformLane.borderWidth
-        border.color: showClean === lane.modelData.clean
+        border.color: lane.selected
                       ? Theme.c.denoiseWaveformLane.borderActive
                       : Theme.c.denoiseWaveformLane.border
 
@@ -95,7 +98,7 @@ Column {
 
         // Playhead over whichever take is being auditioned.
         Rectangle {
-            visible: showClean === lane.modelData.clean
+            visible: lane.selected
                      && sourcePlayer.duration > 0
                      && sourcePlayer.playbackState !== MediaPlayer.StoppedState
             width: Theme.c.denoiseWaveformLane.playheadWidth
@@ -109,7 +112,7 @@ Column {
         MouseArea {
             anchors.fill: parent
             enabled: hasPreview
-            onClicked: lane.picked(lane.modelData.clean)
+            onClicked: lane.picked()
         }
     }
 }

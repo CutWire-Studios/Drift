@@ -586,6 +586,7 @@ Values are the document text. `$palette` and `$semantic` references are unresolv
 | restoreWindow | background | $semantic.surface.app | $semantic.surface.app |
 | segmentationWindow | background | $semantic.surface.app | $semantic.surface.app |
 | toolWindow | background | $semantic.surface.app | $semantic.surface.app |
+| voiceIsolationWindow | background | $semantic.surface.app | $semantic.surface.app |
 | easingPicker | background | $semantic.surface.panel | $semantic.surface.panel |
 | easingPicker | border | $semantic.panel.border | $semantic.panel.border |
 | easingPicker | borderWidth | $metrics.borderWidth | $metrics.borderWidth |

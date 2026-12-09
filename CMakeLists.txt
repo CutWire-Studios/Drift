@@ -2365,6 +2365,7 @@ qt_add_qml_module(drift
         src/qml/SegmentationWindow.qml
         src/qml/MulticamWindow.qml
         src/qml/DenoiseWindow.qml
+        src/qml/VoiceIsolationWindow.qml
         src/qml/RestoreWindow.qml
         src/qml/MarketplaceWindow.qml
         src/qml/ExtrasWindow.qml
@@ -2590,6 +2591,7 @@ qt_add_qml_module(drift
         src/qml/components/panels/TeleprompterPanel.qml
         src/qml/components/teleprompter/TeleprompterView.qml
         src/qml/components/panels/DenoisePanel.qml
+        src/qml/components/panels/VoiceIsolationPanel.qml
         src/qml/components/panels/ColorPanel.qml
         src/qml/components/panels/LooksPanel.qml
         src/qml/components/panels/ScopesPanel.qml
@@ -3263,6 +3265,7 @@ qt_add_qml_module(drift
         src/qml/components/shell/EditorHeaderDownloadsButton.qml
         src/qml/components/shell/DenoiseWaveformLane.qml
         src/qml/components/denoise/DenoiseView.qml
+        src/qml/components/voiceisolation/VoiceIsolationView.qml
     RESOURCES
         # UI chrome: interface font and Lucide SVG icons (always needed, including before addons).
         # Static instances rather than the variable Inter: on Windows Qt registers application
