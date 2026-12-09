@@ -58,6 +58,7 @@ struct SpsGuess
     int log2MaxPocLsb = 6;
     int refs = 3;         // default active references (PPS)
     int maxRefFrames = 3; // decoded picture buffer size (SPS max_num_ref_frames)
+    int reorderFrames = 3; // pictures decoded ahead of display (VUI max_num_reorder_frames)
     bool cabac = true;
     bool dct8x8 = true;
     bool weightP = false;

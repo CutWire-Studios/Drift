@@ -192,7 +192,25 @@ QByteArray writeH264ParameterSets(const SpsGuess &g)
         sps.ue(0);
         sps.ue(uint32_t(cropBottom));
     }
-    sps.bit(0); // vui_parameters_present_flag
+    // A VUI that only declares the reorder depth. Without it the decoder guesses the depth from
+    // the stream and, when a deeper reorder turns up, drops the picture it already passed.
+    sps.bit(1); // vui_parameters_present_flag
+    sps.bit(0); // aspect_ratio_info_present_flag
+    sps.bit(0); // overscan_info_present_flag
+    sps.bit(0); // video_signal_type_present_flag
+    sps.bit(0); // chroma_loc_info_present_flag
+    sps.bit(0); // timing_info_present_flag
+    sps.bit(0); // nal_hrd_parameters_present_flag
+    sps.bit(0); // vcl_hrd_parameters_present_flag
+    sps.bit(0); // pic_struct_present_flag
+    sps.bit(1); // bitstream_restriction_flag
+    sps.bit(1); // motion_vectors_over_pic_boundaries_flag
+    sps.ue(0);  // max_bytes_per_pic_denom: unconstrained
+    sps.ue(0);  // max_bits_per_mb_denom: unconstrained
+    sps.ue(16); // log2_max_mv_length_horizontal
+    sps.ue(16); // log2_max_mv_length_vertical
+    sps.ue(uint32_t(g.reorderFrames));
+    sps.ue(uint32_t(g.maxRefFrames)); // max_dec_frame_buffering
 
     BitWriter pps;
     pps.ue(0); // pic_parameter_set_id
@@ -326,8 +344,12 @@ GuessResult guessH264ParameterSets(RepairFile &file, const CarveResult &carve, Q
                         const bool pyramid = x264.bPyramid && x264.bframes > 1;
                         const int reorder = pyramid ? 2 : x264.bframes > 0 ? 1 : 0;
                         g.maxRefFrames = std::min(16, std::max({g.refs, 1 + reorder, pyramid ? 4 : 1}));
+                        g.reorderFrames = reorder;
                     } else {
+                        // Unknown encoder: allow the deepest reorder the DPB permits. Too deep
+                        // only delays output; too shallow drops pictures.
                         g.maxRefFrames = g.refs;
+                        g.reorderFrames = poc.type == 2 ? 0 : g.refs;
                     }
                     g.weightP = x264.present ? x264.weightP : false;
                     g.weightBipred = x264.present && x264.weightB ? 2 : 0;
