@@ -82,7 +82,7 @@ QHash<int, QByteArray> MediaRepairFileModel::roleNames() const
         {AssetIdRole, "assetId"},
         {HealthRole, "health"},
         {HealthReasonRole, "healthReason"},
-        {StateRole, "state"},
+        {StateRole, "scanState"},
         {ProgressRole, "progress"},
         {PhaseRole, "phase"},
         {ErrorRole, "error"},

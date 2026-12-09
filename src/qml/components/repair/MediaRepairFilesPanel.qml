@@ -104,7 +104,7 @@ PanelFrame {
             required property string name
             required property string health
             required property string healthReason
-            required property string state
+            required property string scanState
             required property real progress
             required property string phase
             required property string error
@@ -115,18 +115,18 @@ PanelFrame {
             required property bool current
 
             readonly property string detail: {
-                if (row.state === "scanning")
+                if (row.scanState === "scanning")
                     return row.phase.length > 0 ? row.phase : root.repair.label("scanning")
-                if (row.state === "failed")
+                if (row.scanState === "failed")
                     return row.error
-                if (row.state === "done") {
+                if (row.scanState === "done") {
                     if (row.recoveredFrames > 0)
                         return qsTr("%1 · %n frame(s) recovered", "", row.recoveredFrames).arg(root.repair.label(row.verdict))
                     if (row.badFrames > 0)
                         return qsTr("%1 · %n damaged frame(s)", "", row.badFrames).arg(root.repair.label(row.verdict))
                     return root.repair.label(row.verdict)
                 }
-                if (row.state === "cancelled")
+                if (row.scanState === "cancelled")
                     return root.repair.label("cancelled")
                 if (row.health === "damaged")
                     return row.healthReason
@@ -179,12 +179,12 @@ PanelFrame {
                     width: parent.width
                     wrapMode: Text.NoWrap
                     elide: Text.ElideRight
-                    color: row.state === "failed" ? Theme.c.mediaRepair.error : Theme.c.themedLabel.foregroundMuted
+                    color: row.scanState === "failed" ? Theme.c.mediaRepair.error : Theme.c.themedLabel.foregroundMuted
                     text: row.detail
                 }
                 ThemedProgressBar {
                     width: parent.width
-                    visible: row.state === "scanning"
+                    visible: row.scanState === "scanning"
                     barHeight: 2
                     value: row.progress
                 }
@@ -197,7 +197,7 @@ PanelFrame {
                 anchors.verticalCenter: parent.verticalCenter
 
                 IconButton {
-                    visible: row.state !== "scanning" && row.state !== "done"
+                    visible: row.scanState !== "scanning" && row.scanState !== "done"
                     glyph: Theme.icons.search
                     tooltip: qsTr("Check this file")
                     onClicked: {
@@ -206,13 +206,13 @@ PanelFrame {
                     }
                 }
                 IconButton {
-                    visible: row.state === "scanning"
+                    visible: row.scanState === "scanning"
                     glyph: Theme.icons.x
                     tooltip: qsTr("Stop checking")
                     onClicked: root.repair.cancelScan(row.fileId)
                 }
                 IconButton {
-                    visible: row.state !== "scanning" && (row.current || rowHover.hovered || Theme.touchInput)
+                    visible: row.scanState !== "scanning" && (row.current || rowHover.hovered || Theme.touchInput)
                     glyph: Theme.icons.trash
                     tooltip: qsTr("Remove from the list. The file itself is kept.")
                     onClicked: root.repair.removeFile(row.fileId)
