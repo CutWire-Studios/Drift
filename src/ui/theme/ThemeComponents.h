@@ -304,6 +304,7 @@ class ThemeGroupMediaPreviewTrimHandle;
 class ThemeGroupMediaPreviewTrimShade;
 class ThemeGroupMediaPreviewTrimSpan;
 class ThemeGroupMediaPreviewWindow;
+class ThemeGroupMediaRepair;
 class ThemeGroupMissingAddonsRow;
 class ThemeGroupMissingMediaWarning;
 class ThemeGroupMixerChannelArmTint;
@@ -960,6 +961,7 @@ class ThemeComponents : public QObject
     Q_PROPERTY(ThemeGroupMediaPreviewTrimShade *mediaPreviewTrimShade READ mediaPreviewTrimShade CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupMediaPreviewTrimSpan *mediaPreviewTrimSpan READ mediaPreviewTrimSpan CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupMediaPreviewWindow *mediaPreviewWindow READ mediaPreviewWindow CONSTANT FINAL)
+    Q_PROPERTY(ThemeGroupMediaRepair *mediaRepair READ mediaRepair CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupMissingAddonsRow *missingAddonsRow READ missingAddonsRow CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupMissingMediaWarning *missingMediaWarning READ missingMediaWarning CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupMixerChannelArmTint *mixerChannelArmTint READ mixerChannelArmTint CONSTANT FINAL)
@@ -1606,6 +1608,7 @@ public:
     ThemeGroupMediaPreviewTrimShade *mediaPreviewTrimShade() const { return m_mediaPreviewTrimShade; }
     ThemeGroupMediaPreviewTrimSpan *mediaPreviewTrimSpan() const { return m_mediaPreviewTrimSpan; }
     ThemeGroupMediaPreviewWindow *mediaPreviewWindow() const { return m_mediaPreviewWindow; }
+    ThemeGroupMediaRepair *mediaRepair() const { return m_mediaRepair; }
     ThemeGroupMissingAddonsRow *missingAddonsRow() const { return m_missingAddonsRow; }
     ThemeGroupMissingMediaWarning *missingMediaWarning() const { return m_missingMediaWarning; }
     ThemeGroupMixerChannelArmTint *mixerChannelArmTint() const { return m_mixerChannelArmTint; }
@@ -2258,6 +2261,7 @@ private:
     ThemeGroupMediaPreviewTrimShade *m_mediaPreviewTrimShade = nullptr;
     ThemeGroupMediaPreviewTrimSpan *m_mediaPreviewTrimSpan = nullptr;
     ThemeGroupMediaPreviewWindow *m_mediaPreviewWindow = nullptr;
+    ThemeGroupMediaRepair *m_mediaRepair = nullptr;
     ThemeGroupMissingAddonsRow *m_missingAddonsRow = nullptr;
     ThemeGroupMissingMediaWarning *m_missingMediaWarning = nullptr;
     ThemeGroupMixerChannelArmTint *m_mixerChannelArmTint = nullptr;

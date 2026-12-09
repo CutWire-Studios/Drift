@@ -112,6 +112,10 @@ double tileSeconds(int level, qint64 index)
     return static_cast<double>(index) * std::pow(2.0, level);
 }
 
+} // namespace
+
+namespace drift {
+
 // `swsCache` is owned by the caller and reused across frames: sws_getCachedContext hands back
 // the same scaler whenever the geometry is unchanged, which it is for every frame of a source.
 // It frees the old one itself when the parameters do change, so storing its result is enough.
@@ -152,6 +156,12 @@ QImage frameToImage(const AVFrame *frame, int width, int height, drift::SwsConte
 
     return copy;
 }
+
+} // namespace drift
+
+namespace {
+
+using drift::frameToImage;
 
 bool decodeNextVideoFrame(AVFormatContext *fmt, int videoStreamIndex, AVCodecContext *codecCtx,
                           AVPacket *packet, AVFrame *frame, QImage &outImage, int width, int height,

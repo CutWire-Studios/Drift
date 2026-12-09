@@ -102,6 +102,12 @@ ThemedContextMenu {
         target: ({ panel: "sourceLab.viewer", assetId: root.assetId })
     }
     ThemedMenuItem {
+        text: qsTr("Check for corruption…")
+        icon.name: Theme.icons.search
+        visible: root.kind === "video" && root.single
+        onTriggered: ShellBridge.main.openMediaRepair(root.assetId, "")
+    }
+    ThemedMenuItem {
         text: qsTr("Save a copy…")
         icon.name: Theme.icons.save
         visible: root.kind !== "composite" && root.single

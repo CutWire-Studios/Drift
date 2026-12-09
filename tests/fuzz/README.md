@@ -2,8 +2,8 @@
 
 libFuzzer harnesses for the parsers that read untrusted bytes: the interchange readers (EDL, OTIO,
 Kdenlive, Resolve/FCPXML, Premiere, MOGRT, Vegas, SRT/VTT), `ZipArchive`/`ZipEntries`, addon package
-manifests and `.cube` LUTs. They need clang; `-DDRIFT_FUZZ=ON` builds every library with
-ASan, UBSan and fuzzer coverage (see `cmake/DriftSanitizers.cmake`). Parsers that only take a path
+manifests, `.cube` LUTs, and the media repair MP4/MOV box walker and NAL carver. They need clang;
+`-DDRIFT_FUZZ=ON` builds every library with ASan, UBSan and fuzzer coverage (see `cmake/DriftSanitizers.cmake`). Parsers that only take a path
 get the input through one rewritten temp file, which is slower than a buffer entry point. Seeds are in
 `corpus/<target>/`; the nightly CI job runs each target for 5 minutes. Run into a copy of the corpus,
 because libFuzzer adds the inputs it finds to the directory you give it. The parsers don't use Skia, so

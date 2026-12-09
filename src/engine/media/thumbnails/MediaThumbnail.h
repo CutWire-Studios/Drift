@@ -6,7 +6,14 @@
 #include <QList>
 
 #include <atomic>
+#include <QImage>
 #include <QString>
+
+namespace drift {
+// An RGB888 copy of a decoded frame, scaled to width x height in display orientation and
+// rotated by `rotation` (0/90/180/270). `swsCache` is reused across frames of one source.
+QImage frameToImage(const AVFrame *frame, int width, int height, SwsContextPtr &swsCache, int rotation);
+} // namespace drift
 
 class MediaThumbnail
 {

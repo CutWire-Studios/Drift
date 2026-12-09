@@ -2413,7 +2413,7 @@
                         {QStringLiteral("follow_recording"), boolProp(QStringLiteral("Scrolling starts, pauses and stops with audio recording"))}}),
           false, true },
         { "get_job", "ai", "Progress of a background job",
-          "State of a job started by transcribe, diarize, tts_generate, sfx_generate, add_voice or voiceover_from_subtitles: {id, kind, "
+          "State of a job started by transcribe, diarize, tts_generate, sfx_generate, add_voice, voiceover_from_subtitles or a repair_* op: {id, kind, "
           "target, active, progress, status}; once active is false, ok plus result or error. "
           "inspect({detail:true}).jobs.list shows every recent job.",
           objectSchema({{QStringLiteral("id"), stringProp(QStringLiteral("Job id"))}}, {QStringLiteral("id")}),
@@ -2421,6 +2421,85 @@
         { "cancel_job", "ai", "Stop a background job",
           "Cancel a running job by id. Returns {cancelled}; false when it had already finished.",
           objectSchema({{QStringLiteral("id"), stringProp(QStringLiteral("Job id"))}}, {QStringLiteral("id")}) },
+        { "repair_health", "media", "Is a bin video damaged?",
+          "The quick structural check of a video asset's MP4/MOV container that runs on import (a few "
+          "box headers, no decode): {asset, health, reason?}. health is ok, damaged or unknown; unknown "
+          "for other containers and until the first check lands (a project just opened): "
+          "wait_idle({kinds:[\"probe\"]}) and ask again. For the full picture add the file with "
+          "repair_add_file and run repair_scan.",
+          objectSchema({{QStringLiteral("asset"), stringProp(QStringLiteral("Asset id"))}}, {QStringLiteral("asset")}),
+          true, false, true },
+        { "repair_list", "media", "Files in the Media Repair workspace",
+          "The Media Repair file list: {files:[{file, name, path, asset?, health, state, progress, verdict, "
+          "frames, error?}], current}. state is idle, scanning, done, failed or cancelled; verdict pending, "
+          "healthy, damaged or unrecoverable. Session-only, not saved with the project.",
+          objectSchema({}), true, false, true },
+        { "repair_add_file", "media", "Put a video in Media Repair",
+          "Add a video file (path; it need not be in the bin, and a file whose index is lost usually "
+          "can't be imported at all) or a bin asset to the Media Repair list. Returns {file} (the existing "
+          "id when it is already listed). Then repair_scan.",
+          objectSchema({{QStringLiteral("path"), stringProp(QStringLiteral("Absolute path or file:// URL"))},
+                        {QStringLiteral("asset"), stringProp(QStringLiteral("Video asset id, instead of path"))},
+                        {QStringLiteral("current"), boolProp(QStringLiteral("Also make it the file the workspace shows (default false)"))}}) },
+        { "repair_remove_file", "media", "Take a file out of Media Repair",
+          "Remove a file from the Media Repair list, cancelling its scan. Nothing on disk changes.",
+          objectSchema({{QStringLiteral("file"), stringProp(QStringLiteral("Media Repair file id"))}}, {QStringLiteral("file")}) },
+        { "repair_set_reference", "media", "Give a damaged file a reference clip",
+          "Set the reference clip for a file: a healthy recording from the same camera and settings, "
+          "whose codec settings let frames recovered from a file without its index be decoded "
+          "(repair_report needs_reference:true asks for one). path or asset; neither clears it. Takes "
+          "effect on the next repair_scan.",
+          objectSchema({{QStringLiteral("file"), stringProp(QStringLiteral("Media Repair file id"))},
+                        {QStringLiteral("path"), stringProp(QStringLiteral("Reference clip path"))},
+                        {QStringLiteral("asset"), stringProp(QStringLiteral("Reference clip asset id"))}},
+                       {QStringLiteral("file")}) },
+        { "repair_scan", "media", "Check a video for damage and find what is recoverable",
+          "Scan a Media Repair file: walk the container, decode-check every frame when it opens, carve "
+          "frames out of the raw data when its index is gone. Async: returns {job_id, file}; poll "
+          "get_job or wait_idle({kinds:[\"repair\"]}), then read repair_report. cancel_job stops it. "
+          "Scanning a file already being scanned returns that job.",
+          objectSchema({{QStringLiteral("file"), stringProp(QStringLiteral("Media Repair file id"))},
+                        {QStringLiteral("reference"), stringProp(QStringLiteral("Reference clip path to set first (see repair_set_reference)"))}},
+                       {QStringLiteral("file")}) },
+        { "repair_report", "media", "What a scan found",
+          "The file's state and its last scan: {file, name, path, state, progress, verdict, container, "
+          "opens, has_index, truncated_at, codec, width, height, fps, duration, frames, decoded_ok, "
+          "concealed, errors, carved, recovered, recovered_keys, param_source, needs_reference, "
+          "findings:[sentences], clean:{in, out}?, can_export_frames, can_rebuild, can_trim}. frames "
+          "counts what repair_export_frames addresses. layout:true adds the byte layout as runs "
+          "{offset, size, kind, health, partial?} over `cells` equal slices of the file (the indexed "
+          "layout, or the recovered one when carved).",
+          objectSchema({{QStringLiteral("file"), stringProp(QStringLiteral("Media Repair file id"))},
+                        {QStringLiteral("layout"), boolProp(QStringLiteral("Include the byte layout (default false)"))},
+                        {QStringLiteral("cells"), propWithDefault(integerProp(QStringLiteral("Layout resolution"), 8, 4096), 128)}},
+                       {QStringLiteral("file")}),
+          true, false, true },
+        { "repair_export_frames", "media", "Save stills from a damaged video",
+          "Write frames of a scanned file as images (damaged ones get a _damaged suffix). Async: returns "
+          "{job_id, directory}; the job result has outputs:[paths] (and assets when import is true).",
+          objectSchema({{QStringLiteral("file"), stringProp(QStringLiteral("Media Repair file id"))},
+                        {QStringLiteral("directory"), stringProp(QStringLiteral("Output folder; omitted = a new folder beside the source"))},
+                        {QStringLiteral("first"), integerProp(QStringLiteral("First frame (default 0)"))},
+                        {QStringLiteral("last"), integerProp(QStringLiteral("Last frame, inclusive (default: the end)"))},
+                        {QStringLiteral("keys_only"), boolProp(QStringLiteral("Keyframes only (default false)"))},
+                        {QStringLiteral("format"), propWithDefault(enumProp(QStringLiteral("Image format"), {QStringLiteral("png"), QStringLiteral("jpg")}), QStringLiteral("png"))},
+                        {QStringLiteral("import"), boolProp(QStringLiteral("Add the stills to the media bin (default false)"))}},
+                       {QStringLiteral("file")}) },
+        { "repair_rebuild", "media", "Rebuild a playable clip from a file without its index",
+          "Wrap the frames recovered from a carved file (repair_report can_rebuild) into a new MP4, video "
+          "only. Async: returns {job_id, output}.",
+          objectSchema({{QStringLiteral("file"), stringProp(QStringLiteral("Media Repair file id"))},
+                        {QStringLiteral("output"), stringProp(QStringLiteral("Output .mp4 path; omitted = <name>_rebuilt.mp4 beside the source"))},
+                        {QStringLiteral("fps"), numberProp(QStringLiteral("Frame rate; omitted = the file's own, else 30"), 1, 240)},
+                        {QStringLiteral("import"), boolProp(QStringLiteral("Add the clip to the media bin (default false)"))}},
+                       {QStringLiteral("file")}) },
+        { "repair_trim", "media", "Keep the clean part of a damaged video",
+          "Stream-copy the longest clean stretch of a file that opens (repair_report clean, can_trim) into "
+          "a new file, no re-encode. Async: returns {job_id, output, in, out}.",
+          objectSchema({{QStringLiteral("file"), stringProp(QStringLiteral("Media Repair file id"))},
+                        {QStringLiteral("output"), stringProp(QStringLiteral("Output path; omitted = <name>_trimmed beside the source"))},
+                        {QStringLiteral("import"), boolProp(QStringLiteral("Add the copy to the media bin (default false)"))}},
+                       {QStringLiteral("file")}) },
         { "detect_silence", "audio", "Find dead air",
           "Find ranges with no speech. method \"energy\" (default) thresholds speech-band amplitude; "
           "\"vad\" uses the Silero voice-activity model (addon vad-model), which ignores music, "

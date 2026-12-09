@@ -1186,6 +1186,25 @@ add_library(driftengine STATIC
     src/engine/encode/proxies/PreviewProxyRenderer.cpp
     src/engine/encode/MediaEditor.h
     src/engine/encode/MediaEditor.cpp
+    src/engine/repair/RepairTypes.h
+    src/engine/repair/RepairFile.h
+    src/engine/repair/RepairFile.cpp
+    src/engine/repair/IsoBmffWalker.h
+    src/engine/repair/IsoBmffWalker.cpp
+    src/engine/repair/QuickHealth.h
+    src/engine/repair/QuickHealth.cpp
+    src/engine/repair/NalCarver.h
+    src/engine/repair/NalCarver.cpp
+    src/engine/repair/ParameterSets.h
+    src/engine/repair/ParameterSets.cpp
+    src/engine/repair/CarvedDecoder.h
+    src/engine/repair/CarvedDecoder.cpp
+    src/engine/repair/DecodeScan.h
+    src/engine/repair/DecodeScan.cpp
+    src/engine/repair/RepairScan.h
+    src/engine/repair/RepairScan.cpp
+    src/engine/repair/RepairExport.h
+    src/engine/repair/RepairExport.cpp
     src/engine/encode/writers/AudioFileWriter.h
     src/engine/encode/writers/AudioFileWriter.cpp
     src/engine/audio/AudioRecorder.h
@@ -1458,6 +1477,8 @@ qt_add_executable(drift
     src/ui/imageproviders/segment/SegmentImageProvider.cpp
     src/ui/imageproviders/clippreview/ClipPreviewImageProvider.h
     src/ui/imageproviders/clippreview/ClipPreviewImageProvider.cpp
+    src/app/bin/MediaRepairImageProvider.h
+    src/app/bin/MediaRepairImageProvider.cpp
     src/ui/imageproviders/slipframe/SlipFrameImageProvider.h
     src/ui/imageproviders/slipframe/SlipFrameImageProvider.cpp
     src/ui/imageproviders/TextStylePreviewImageProvider.h
@@ -1546,6 +1567,8 @@ qt_add_executable(drift
     src/ui/preview/TrackerOverlayMath.h
     src/ui/preview/ConfidenceStripItem.h
     src/ui/preview/ConfidenceStripItem.cpp
+    src/ui/repair/BlockMapItem.h
+    src/ui/repair/BlockMapItem.cpp
 )
 target_sources(driftapp PRIVATE
     src/ui/manip/ManipModifiers.h
@@ -1737,6 +1760,13 @@ target_sources(driftapp PRIVATE
     src/app/bin/MediaBinController.cpp
     src/app/bin/SourceLabController.h
     src/app/bin/SourceLabController.cpp
+    src/app/bin/MediaRepairController.h
+    src/app/bin/MediaRepairController.cpp
+    src/app/bin/MediaRepairFileModel.h
+    src/app/bin/MediaRepairFileModel.cpp
+    src/app/bin/MediaRepairFrameStore.h
+    src/app/bin/MediaRepairFrameStore.cpp
+    src/app/bin/MediaRepairViews.h
     src/app/jobs/audio/TtsController.h
     src/app/jobs/audio/TtsController.cpp
     src/app/jobs/audio/VoiceLibrary.h
@@ -2102,6 +2132,7 @@ qt_add_resources(drift "drift_workspaces"
         resources/workspaces/procedural.json
         resources/workspaces/forge.json
         resources/workspaces/audio-forge.json
+        resources/workspaces/media-repair.json
 )
 
 qt_add_resources(drift "drift_marketplace"
@@ -2366,6 +2397,7 @@ qt_add_qml_module(drift
         src/qml/MulticamWindow.qml
         src/qml/DenoiseWindow.qml
         src/qml/VoiceIsolationWindow.qml
+        src/qml/MediaRepairWindow.qml
         src/qml/RestoreWindow.qml
         src/qml/MarketplaceWindow.qml
         src/qml/ExtrasWindow.qml
@@ -3266,6 +3298,11 @@ qt_add_qml_module(drift
         src/qml/components/shell/DenoiseWaveformLane.qml
         src/qml/components/denoise/DenoiseView.qml
         src/qml/components/voiceisolation/VoiceIsolationView.qml
+        src/qml/components/repair/MediaRepairFilesPanel.qml
+        src/qml/components/repair/MediaRepairMapPanel.qml
+        src/qml/components/repair/MediaRepairInspectorPanel.qml
+        src/qml/components/repair/MediaRepairReportPanel.qml
+        src/qml/components/repair/MediaRepairOutputPanel.qml
     RESOURCES
         # UI chrome: interface font and Lucide SVG icons (always needed, including before addons).
         # Static instances rather than the variable Inter: on Windows Qt registers application
@@ -3423,7 +3460,8 @@ endif()
 target_include_directories(drift PRIVATE src)
 # qmltyperegistrar emits bare-basename includes (<ThemeManager.h>) for the qml module's headers.
 target_include_directories(drift PRIVATE src/app src/app/editor/sessions src/app/online/marketplace
-    src/ui/color src/ui/keyframes src/ui/nodes src/ui/preview src/ui/qmltypes src/ui/theme src/ui/theme/backdrop)
+    src/ui/color src/ui/keyframes src/ui/nodes src/ui/preview src/ui/qmltypes src/ui/repair src/ui/theme
+    src/ui/theme/backdrop)
 if(DRIFT_BACKDROP_PLATFORM_LIBS)
     target_link_libraries(drift PRIVATE ${DRIFT_BACKDROP_PLATFORM_LIBS})
 endif()

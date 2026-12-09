@@ -35,8 +35,9 @@ class JobRegistry : public QObject
 public:
     // Local models share one lane so two big ONNX sessions never load at once; network jobs
     // run beside them. Render is for long GPU/CPU renders (range bakes) that must not hold up the
-    // model lane.
-    enum class Lane { Model, Network, Render };
+    // model lane. Analysis is for file inspection (media repair scans, the import health check):
+    // disk-bound work that must not wait behind a model or a render.
+    enum class Lane { Model, Network, Render, Analysis };
 
     explicit JobRegistry(QObject *parent = nullptr);
     ~JobRegistry() override;
@@ -47,6 +48,10 @@ public:
     QString start(const QString &kind, const QString &target, Lane lane,
                   std::function<void(JobContext &)> work,
                   std::function<QJsonObject(const QJsonObject &job)> done = {});
+    // Fire-and-forget work on a lane, with no job entry: nothing an agent polls or cancels by id
+    // (a check on import, a preview frame), so a burst of it never pushes real jobs out of the
+    // retained list. `work` posts its own result back; the destructor waits for it like any job.
+    void run(Lane lane, std::function<void()> work);
     bool cancel(const QString &id);
     QJsonObject job(const QString &id) const;
     QJsonArray jobs() const;
@@ -65,4 +70,7 @@ private:
     QThreadPool m_modelPool;
     QThreadPool m_networkPool;
     QThreadPool m_renderPool;
+    QThreadPool m_analysisPool;
+
+    QThreadPool &pool(Lane lane);
 };

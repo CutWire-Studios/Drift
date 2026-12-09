@@ -285,7 +285,7 @@ To wait for all of it instead of polling, call **`wait_idle({timeout?, kinds?})`
   - `subtitles`, `reverse`, `scenes`, `beats`, `stabilize`, `segmentation`, `denoise`, `faces`, `tracking`;
   - `tts` (local or cloud), `align`, `bake`, `source_lab`, `loudness`, `bin_edit`;
   - `downloads` (add-ons and app updates too), `jobs` (every job);
-  - the job kinds an agent starts: `transcribe`, `diarize`, `depth`, `restore`, `sfx`.
+  - the job kinds an agent starts: `transcribe`, `diarize`, `depth`, `restore`, `sfx`, `repair` (Media Repair scans and exports).
 - **Not inside `apply`:** refused there (`bad_args`), since a batch holds undo suspended.
 - **Nesting:** a call that arrives during the wait runs nested, so the wait returns only after it does.
 - **Client timeouts:** many MCP clients time out well below 600 s.
@@ -302,13 +302,13 @@ To wait for all of it instead of polling, call **`wait_idle({timeout?, kinds?})`
 | `detect_scenes` | `jobs.sceneDetect.{active, progress, status, clip, scenes}` (also present, inactive, while a scan result is loaded) |
 | `run_segmentation`, `segment_clip`, `apply_denoise`, `detect_faces` | No progress field — re-read `inspect({clips:true, detail:true})` and compare |
 | `stabilize_clip` | Per-clip `stabilizing` / `stabilizeProgress` / `stabilizeStatus` on the detail clip row |
-| `transcribe`, `diarize`, `tts_generate`, `sfx_generate`, `add_voice`, `voiceover_from_subtitles`, `estimate_depth`, `import_url` (headless) | Return `{job_id}` instead: poll `get_job({id})` until `active` is false, then read `ok` plus `result` or `error`. `cancel_job({id})` stops one. `inspect({detail:true}).jobs.list` keeps recent jobs, finished ones included |
+| `transcribe`, `diarize`, `tts_generate`, `sfx_generate`, `add_voice`, `voiceover_from_subtitles`, `estimate_depth`, `import_url` (headless), `repair_scan`, `repair_export_frames`, `repair_rebuild`, `repair_trim` | Return `{job_id}` instead: poll `get_job({id})` until `active` is false, then read `ok` plus `result` or `error`. `cancel_job({id})` stops one. `inspect({detail:true}).jobs.list` keeps recent jobs, finished ones included |
 
 ## Toolbox reference
 
 | Toolbox | When to use |
 |---------|-------------|
-| `media` | Import (paths/bytes, optionally into a bin `folder`; headless also `list_files` and `import_url`, see [Workspace files](#workspace-files)), list, rename, remove, replace, export still, bin folders (`list_folders`, `create_folder`, `move_asset_to_folder`, `rename_folder`, `delete_folder`), `set_asset_rotation` (lossless orientation override for a sideways video), PDF clips (`inspect_pdf`, `set_pdf_options`) — see [PDF documents](#pdf-documents) |
+| `media` | Import (paths/bytes, optionally into a bin `folder`; headless also `list_files` and `import_url`, see [Workspace files](#workspace-files)), list, rename, remove, replace, export still, bin folders (`list_folders`, `create_folder`, `move_asset_to_folder`, `rename_folder`, `delete_folder`), `set_asset_rotation` (lossless orientation override for a sideways video), PDF clips (`inspect_pdf`, `set_pdf_options`) — see [PDF documents](#pdf-documents), damaged video (`repair_*`) — see [Media repair](#media-repair) |
 | `timeline` | Tracks, clips, selection, ripple/gap, bookmarks, copy/paste, A/V link, timelines (`new_timeline`, `open_composite`, `close_timeline`, `list_composites`) |
 | `canvas` | Transform (including 3D rotation, position Z, anchor point and perspective), flip, `set_clip_crop` (crop and straighten; a bare `angle` refits the window inside the turned picture, `fit:false` keeps it), blend, mask (`set_mask`; `use_as_mask` and `convert_clip_to_mask` turn clips into masks — see [Masks](#masks)), fade, speed, reverse, animation, stabilisation, `set_clip_orientation` (lossless 0/90/180/270 for a video clip), shape styling (`set_shape_style`: the same shading-layer stack captions have — `layers` / `layer` patches, `add_shape_layer` … — plus geometry knobs; the legacy flat `fill`/`stroke` keys still land on the `fill`/`stroke` layers) — see [Shapes](#shapes) |
 | `playback` | Seek, play, pause, In/Out work area, range bakes (`list_bakes`, `bake_range`, `rebake`, `delete_bake`, `cancel_bake`) |
@@ -828,6 +828,25 @@ page list on their own.
 Scroll and zoom are keyframes: `pdf.scrollX`, `pdf.scrollY` and `pdf.zoom` (0.1..10, 1 fits the
 cross axis of the layout). Scroll counts pages (column and row layouts) or rows/columns (grid):
 `pdf.scrollY = 2.5` in a column puts the top of the third page half-scrolled at the viewport top.
+
+### Media repair
+
+Media Repair checks videos for damage and salvages footage from broken ones, typically a phone or
+camera MP4/MOV cut off before its index (`moov`) was written. Every video import runs a cheap
+structural check: `repair_health({asset})` answers `ok`, `damaged` or `unknown`. A file whose index
+is gone usually fails `import_media` altogether, so the workspace keeps its own file list, which takes
+paths as well as assets and is not saved with the project.
+
+| Call | Effect |
+|---|---|
+| `repair_add_file({path \| asset})` | Adds a file to the list, returns `{file}` (the id the other calls take) |
+| `repair_scan({file, reference?})` | Container walk, decode check, and frame carving when the index is gone. Returns `{job_id}` |
+| `repair_report({file, layout?})` | Verdict, counts, findings, the clean range and what can be salvaged; `layout` adds the byte layout |
+| `repair_set_reference({file, path \| asset})` | A healthy clip from the same camera, so carved frames can be decoded (`needs_reference`) |
+| `repair_export_frames`, `repair_rebuild`, `repair_trim` | Stills, a new MP4 from the carved frames, or a stream copy of the clean stretch. Each returns `{job_id}`; `import:true` adds the result to the bin |
+
+Read `repair_report` first: `can_export_frames`, `can_rebuild` and `can_trim` say which salvage
+applies. Nothing ever writes over the damaged file.
 
 ### Depth effects
 

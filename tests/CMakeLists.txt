@@ -6,6 +6,11 @@ qt_add_executable(tst_mediaprobe tst_mediaprobe.cpp)
 target_link_libraries(tst_mediaprobe PRIVATE Qt6::Test driftengine)
 add_test(NAME MediaProbe COMMAND tst_mediaprobe)
 
+qt_add_executable(tst_mediarepair tst_mediarepair.cpp)
+target_include_directories(tst_mediarepair PRIVATE ../src)
+target_link_libraries(tst_mediarepair PRIVATE Qt6::Test driftengine)
+add_test(NAME MediaRepair COMMAND tst_mediarepair)
+
 qt_add_executable(tst_interchange_vegas tst_interchange_vegas.cpp)
 target_include_directories(tst_interchange_vegas PRIVATE ../src)
 target_link_libraries(tst_interchange_vegas PRIVATE Qt6::Test driftcore driftengine)

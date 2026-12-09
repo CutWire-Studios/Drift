@@ -4,6 +4,7 @@
 #include "app/bin/ImageSequenceView.h"
 #include "engine/encode/proxies/ProxyLocation.h"
 #include "core/project/media/MediaAsset.h"
+#include "engine/repair/QuickHealth.h"
 
 #include <QAbstractListModel>
 #include <QFuture>
@@ -17,6 +18,8 @@
 namespace drift {
 class Project;
 }
+
+class JobRegistry;
 
 // Media bin model backed by the project's asset table.
 class AssetLibrary : public QAbstractListModel
@@ -57,6 +60,8 @@ public:
         RangeCountRole,
         FavoriteRangeCountRole,
         MaskRoleRole,
+        // mediaHealth's answer as it stands; reading the role never starts the check.
+        MediaHealthRole,
     };
     Q_ENUM(Role)
 
@@ -66,6 +71,9 @@ public:
     // Pass newDocument when the Project object was replaced in place (its pointer and asset ids
     // can be unchanged). Plain model resets keep an in-flight probe for a surviving asset alive.
     void setProject(drift::Project *project, bool newDocument = false);
+    // Where the media health check runs (its Analysis lane). Without one there is no check and
+    // every asset's health reads as unknown.
+    void setJobRegistry(JobRegistry *jobs) { m_jobRegistry = jobs; }
     drift::Project *project() const { return m_project; }
 
     int rowCount(const QModelIndex &parent = QModelIndex()) const override;
@@ -220,7 +228,7 @@ public:
     int pendingProbeCount() const
     {
         return int(m_importPending.size() + m_refreshPending.size() + m_audioProbePending.size()
-                   + m_frameRateProbePending.size());
+                   + m_frameRateProbePending.size() + m_healthPending.size());
     }
     int pendingThumbnailCount() const { return int(m_thumbPending.size()); }
     int pendingProxyCount() const
@@ -245,6 +253,15 @@ public:
     Q_INVOKABLE bool isEditFriendly(const QString &assetId) const;
     // The asset's file is gone from disk. Checked when the project is set or changes, not on each ask.
     Q_INVOKABLE bool isMissing(const QString &assetId) const;
+    // The quick structural check of a video's MP4/MOV container (repair::quickHealthCheck):
+    // "ok", "damaged", or "" while it is unknown (not checked yet, not MP4/MOV, not a video). Runs
+    // after every video import; the first ask for an asset never checked (a project just opened)
+    // starts it in the background and answers "" until it lands. Session-only, never saved: the
+    // check reads a few box headers, so recomputing it is cheaper than keeping it in step with the
+    // file. Bindings name badgeRevision alongside it, like the other badges.
+    Q_INVOKABLE QString mediaHealth(const QString &assetId);
+    // Why it is damaged (translated), or empty.
+    Q_INVOKABLE QString mediaHealthReason(const QString &assetId) const;
     int missingCount() const { return int(m_missing.size()); }
     Q_INVOKABLE void createProxies(const QStringList &assetIds);
     // Why the last proxy build for this asset failed, or empty. Cleared when it is queued again
@@ -324,11 +341,19 @@ signals:
     // probe regenerates from the new file rather than reading back the old one.
     void sourceContentChanging(const QString &path);
     // A file that passed the suffix whitelist and then could not be read at all, so its bin row
-    // was withdrawn. Without this the row just disappears and the user is told nothing.
+    // was withdrawn. Without this the row just disappears and the user is told nothing. For a video
+    // it waits for the health check and does not fire when repairSuggested does.
     void assetImportFailed(const QString &name);
     void proxyJobsChanged();
     void proxyStateChanged(const QString &assetId);
     void badgeRevisionChanged();
+    // mediaHealth for this asset has an answer, or a different one.
+    void mediaHealthChanged(const QString &assetId);
+    // An import met a video whose index (moov) is gone, the case Media Repair can salvage: offer
+    // to open it there. assetId is empty when the file could not be opened at all and its bin row
+    // was withdrawn (fired instead of assetImportFailed for it); path is the file either way.
+    void repairSuggested(const QString &assetId, const QString &path, const QString &name,
+                         const QString &reason);
     // A proxy appeared or went away, so what the preview reads has changed.
     void proxiesChanged();
     // A sidecar scan for the current proxy folder has been applied (also when nothing changed).
@@ -370,6 +395,9 @@ private:
     void startNextProxy();
     void bumpBadges();
     void refreshMissing();
+    // `announce`: an import, so a lost index raises repairSuggested.
+    void startHealthCheck(const QString &assetId, bool announce);
+    void checkFailedImport(const QString &path, const QString &name);
     // `sourcePath` is the file the job actually read. It is compared against the asset's current
     // path on landing so a result for media that has since been replaced is dropped.
     void applyThumbResult(const QString &assetId, const QString &sourcePath, const QString &thumb,
@@ -424,6 +452,14 @@ private:
     QSet<QString> m_thumbStale;
     QSet<QString> m_audioProbePending;
     QSet<QString> m_frameRateProbePending;
+    struct HealthEntry
+    {
+        QString path; // the file the answer is for; a replaced source makes it stale
+        drift::repair::QuickHealth health;
+    };
+    QHash<QString, HealthEntry> m_health;
+    QSet<QString> m_healthPending;
+    JobRegistry *m_jobRegistry = nullptr;
     // Probe and thumbnail jobs run here rather than on the global pool, because the destructor
     // has to be able to wait for them: each captures `this` and posts its result back with
     // QMetaObject::invokeMethod(this, ...). Nothing joined them before, so a job outliving the
