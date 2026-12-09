@@ -239,6 +239,10 @@ std::shared_ptr<const FileReport> scanFile(const QString &path, const ScanOption
         CarveOptions co;
         co.codec = r.codec != Codec::Unknown ? r.codec : ref.codec;
         co.lengthSize = indexLengthSize;
+        // A camera writes the same length size in every clip. Knowing it (and the codec) spares
+        // the carver its guess, which interleaved audio can fool.
+        if (co.lengthSize == 0 && ref.codec == co.codec)
+            co.lengthSize = ref.lengthSize;
         const int w = r.width > 0 ? r.width : ref.width;
         const int h = r.height > 0 ? r.height : ref.height;
         if (w > 0 && h > 0)

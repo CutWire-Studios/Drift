@@ -21,7 +21,7 @@ struct ReferenceClip
     QString error; // translated; empty on success
     Codec codec = Codec::Unknown;
     QByteArray annexBParams;
-    int lengthSize = 4;
+    int lengthSize = 0; // NAL length prefix size from avcC / hvcC; 0 when the clip is Annex B
     int width = 0;
     int height = 0;
     int rotation = 0;
