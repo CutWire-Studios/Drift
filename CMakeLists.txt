@@ -1717,6 +1717,8 @@ target_sources(driftapp PRIVATE
     src/app/jobs/capture/CaptureController.cpp
     src/app/jobs/audio/DenoiseController.h
     src/app/jobs/audio/DenoiseController.cpp
+    src/app/jobs/audio/VoiceIsolationController.h
+    src/app/jobs/audio/VoiceIsolationController.cpp
     src/app/jobs/audio/AudioAlignController.h
     src/app/jobs/audio/DuckValues.h
     src/app/jobs/audio/AudioAlignController.cpp

@@ -77,6 +77,7 @@ class TeleprompterController;
 class ColorController;
 class BlendPreviewController;
 class DenoiseController;
+class VoiceIsolationController;
 class CaptureController;
 class AudioAlignController;
 class DepthController;
@@ -271,6 +272,7 @@ class AppController : public QObject
     friend class DepthController;
     friend class BakeController;
     friend class DenoiseController;
+    friend class VoiceIsolationController;
     friend class CaptureController;
     friend class AudioAlignController;
     friend class ColorController;
@@ -307,6 +309,7 @@ class AppController : public QObject
     Q_MOC_INCLUDE("app/color/ColorController.h")
     Q_MOC_INCLUDE("app/editor/BlendPreviewController.h")
     Q_MOC_INCLUDE("app/jobs/audio/DenoiseController.h")
+    Q_MOC_INCLUDE("app/jobs/audio/VoiceIsolationController.h")
     Q_MOC_INCLUDE("app/jobs/capture/CaptureController.h")
     Q_MOC_INCLUDE("app/jobs/audio/AudioAlignController.h")
     Q_MOC_INCLUDE("app/jobs/vision/DepthController.h")
@@ -359,6 +362,8 @@ class AppController : public QObject
     Q_PROPERTY(BakeController *bakes READ bakes CONSTANT FINAL)
     // Noise removal for a clip's audio. QML: EditorState.denoise.
     Q_PROPERTY(DenoiseController *denoise READ denoise CONSTANT FINAL)
+    // Voice isolation (vocal / instrumental separation). QML: EditorState.voiceIsolation.
+    Q_PROPERTY(VoiceIsolationController *voiceIsolation READ voiceIsolation CONSTANT FINAL)
     Q_PROPERTY(CaptureController *capture READ capture CONSTANT FINAL)
     // Silence removal and audio sync. QML: EditorState.audioAlign.
     Q_PROPERTY(AudioAlignController *audioAlign READ audioAlign CONSTANT FINAL)
@@ -599,6 +604,7 @@ public:
     DepthController *depth() const { return m_depth; }
     BakeController *bakes() const { return m_bakes; }
     DenoiseController *denoise() const { return m_denoise; }
+    VoiceIsolationController *voiceIsolation() const { return m_voiceIsolation; }
     CaptureController *capture() const { return m_capture; }
     AudioAlignController *audioAlign() const { return m_audioAlign; }
     ColorController *color() const { return m_color; }
@@ -3105,6 +3111,7 @@ protected:
     DepthController *m_depth = nullptr;
     BakeController *m_bakes = nullptr;
     DenoiseController *m_denoise = nullptr;
+    VoiceIsolationController *m_voiceIsolation = nullptr;
     CaptureController *m_capture = nullptr;
     AudioAlignController *m_audioAlign = nullptr;
     ColorController *m_color = nullptr;
