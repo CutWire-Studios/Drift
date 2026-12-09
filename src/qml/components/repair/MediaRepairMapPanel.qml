@@ -48,7 +48,7 @@ PanelFrame {
         if (span.box.length > 0)
             text += " ‘" + span.box + "’"
         if (span.frame >= 0)
-            text += " · " + qsTr("frame %1").arg(span.frame)
+            text += " · " + qsTr("frame %1").arg(span.frame + 1)
         text += " · " + DownloadFormat.formatBytes(span.size) + " " + qsTr("at %1").arg(root.hex(span.offset))
         if (span.health === "concealed" || span.health === "error")
             text += " · " + root.repair.label(span.health)

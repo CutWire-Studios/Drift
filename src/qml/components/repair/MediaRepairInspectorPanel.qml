@@ -105,7 +105,7 @@ PanelFrame {
                     to: Math.max(1, root.report.frameCount - 1)
                     stepSize: 1
                     value: Math.max(0, root.repair.previewFrame)
-                    valueFormatter: v => qsTr("Frame %1").arg(Math.round(v))
+                    valueFormatter: v => qsTr("Frame %1").arg(Math.round(v) + 1)
                     onMoved: root.repair.selectFrame(Math.round(value))
                 }
                 IconButton {
@@ -165,8 +165,8 @@ PanelFrame {
                     ThemedLabel {
                         visible: root.span.frame >= 0
                         tone: "default"
-                        text: root.span.gop >= 0 ? qsTr("%1 (group %2)").arg(root.span.frame).arg(root.span.gop)
-                                                 : String(root.span.frame)
+                        text: root.span.gop >= 0 ? qsTr("%1 (group %2)").arg(root.span.frame + 1).arg(root.span.gop + 1)
+                                                 : String(root.span.frame + 1)
                     }
                     ThemedLabel { text: qsTr("Time"); visible: root.span.ptsSeconds >= 0 }
                     ThemedLabel {
