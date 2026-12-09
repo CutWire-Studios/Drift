@@ -1488,11 +1488,6 @@ qt_add_executable(drift
     src/app/online/addons/AddonEndpoint.h
     src/app/online/addons/AddonManager.h
     src/app/online/addons/AddonManager.cpp
-    src/app/online/market/MarketEndpoint.h
-    src/app/online/market/MarketIdentity.h
-    src/app/online/market/MarketIdentity.cpp
-    src/app/online/marketplace/MarketTransport.h
-    src/app/online/marketplace/MarketTransport.cpp
     src/app/online/marketplace/MarketServices.h
     src/app/online/marketplace/MarketServices.cpp
     src/app/online/downloads/DownloadBridges.h
@@ -1615,6 +1610,11 @@ target_sources(driftapp PRIVATE
     src/app/online/marketplace/MarketplaceManifest.cpp
     src/app/online/marketplace/MarketItem.h
     src/app/online/marketplace/MarketItem.cpp
+    src/app/online/market/MarketEndpoint.h
+    src/app/online/market/MarketIdentity.h
+    src/app/online/market/MarketIdentity.cpp
+    src/app/online/marketplace/MarketTransport.h
+    src/app/online/marketplace/MarketTransport.cpp
     src/app/online/marketplace/MarketInstall.h
     src/app/online/marketplace/MarketInstall.cpp
     src/app/online/marketplace/StockInstaller.h
