@@ -1,13 +1,12 @@
 #include "engine/ml/vision/segmentation/RvmMatter.h"
 
+#include "core/base/Json.h"
 #include "engine/addons/PackageSearchPaths.h"
 #include "engine/ml/runtime/OrtSupport.h"
 
 #include <QDebug>
 #include <QDir>
 #include <QFile>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QThread>
 
 #include <onnxruntime_cxx_api.h>
@@ -17,6 +16,19 @@
 #include <map>
 
 namespace drift {
+
+struct RvmConstantsFiles
+{
+    QString fp32;
+    QString fp16;
+};
+
+struct RvmConstants
+{
+    QString variant;
+    RvmConstantsFiles files;
+};
+
 namespace {
 
 using drift::ort::ortPath;
@@ -71,23 +83,23 @@ QList<ModelRoot> discoverRoots()
         QFile f(QDir(root).filePath(QStringLiteral("constants.json")));
         if (!f.open(QIODevice::ReadOnly))
             continue;
-        const QJsonObject obj = QJsonDocument::fromJson(f.readAll()).object();
+        const auto obj = json::readTolerant<RvmConstants>(f.readAll());
+        if (!obj)
+            continue;
 
         ModelRoot m;
         m.dir = root;
-        m.variant = obj.value(QStringLiteral("variant")).toString();
+        m.variant = obj->variant;
         if (m.variant.isEmpty())
             continue;
 
         // A precision only counts when its file is actually on disk: a half-synced addon must not
         // look installed, and the fp16 weights are optional.
-        const QJsonObject files = obj.value(QStringLiteral("files")).toObject();
-        const auto pick = [&](const char *key) {
-            const QString name = files.value(QLatin1String(key)).toString();
+        const auto pick = [&](const QString &name) {
             return !name.isEmpty() && QFile::exists(QDir(root).filePath(name)) ? name : QString();
         };
-        m.fp32 = pick("fp32");
-        m.fp16 = pick("fp16");
+        m.fp32 = pick(obj->files.fp32);
+        m.fp16 = pick(obj->files.fp16);
         if (m.fp32.isEmpty() && m.fp16.isEmpty())
             continue;
 

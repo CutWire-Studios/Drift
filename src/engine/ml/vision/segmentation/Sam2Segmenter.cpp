@@ -1,5 +1,6 @@
 #include "engine/ml/vision/segmentation/Sam2Segmenter.h"
 
+#include "core/base/Json.h"
 #include "engine/addons/PackageSearchPaths.h"
 #include "engine/ml/runtime/OrtSupport.h"
 
@@ -7,9 +8,6 @@
 #include <QDebug>
 #include <QDir>
 #include <QFile>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QThread>
 
 #include <onnxruntime_cxx_api.h>
@@ -18,8 +16,25 @@
 #include <array>
 #include <cmath>
 #include <deque>
+#include <optional>
+#include <vector>
 
 namespace drift {
+
+struct Sam2Constants
+{
+    std::optional<QString> model;
+    std::optional<int> image_size;
+    std::optional<int> feat_size;
+    std::optional<int> hidden_dim;
+    std::optional<int> mem_dim;
+    std::optional<int> num_maskmem;
+    std::optional<int> max_object_pointers;
+    std::vector<std::vector<double>> memory_temporal_positional_encoding;
+    std::vector<double> image_mean;
+    std::vector<double> image_std;
+};
+
 namespace {
 
 // Fixed by the export; constants.json restates them and is checked on load.
@@ -76,8 +91,8 @@ QString variantFromConstants(const QString &root)
     QFile f(QDir(root).filePath(QStringLiteral("constants.json")));
     if (!f.open(QIODevice::ReadOnly))
         return {};
-    const QJsonObject obj = QJsonDocument::fromJson(f.readAll()).object();
-    return obj.value(QStringLiteral("model")).toString().section(QLatin1Char('-'), -1);
+    const auto obj = json::readTolerant<Sam2Constants>(f.readAll());
+    return obj ? obj->model.value_or(QString()).section(QLatin1Char('-'), -1) : QString();
 }
 
 } // namespace
@@ -120,23 +135,25 @@ bool Sam2Segmenter::Impl::loadConstants(const QString &dir)
         error = QStringLiteral("SAM2 constants.json missing");
         return false;
     }
-    const QJsonObject obj = QJsonDocument::fromJson(f.readAll()).object();
+    const auto parsed = json::readTolerant<Sam2Constants>(f.readAll());
+    if (!parsed) {
+        error = QStringLiteral("SAM2 constants.json is invalid: %1").arg(parsed.error());
+        return false;
+    }
+    const Sam2Constants &obj = *parsed;
 
     // These drive fixed tensor shapes below. Without this check a mismatched export fails deep
     // inside ORT with a shape error that names no file.
-    if (obj.value(QStringLiteral("image_size")).toInt(kImageSize) != kImageSize
-        || obj.value(QStringLiteral("feat_size")).toInt(kFeatSize) != kFeatSize
-        || obj.value(QStringLiteral("hidden_dim")).toInt(kHiddenDim) != kHiddenDim
-        || obj.value(QStringLiteral("mem_dim")).toInt(kMemDim) != kMemDim
-        || obj.value(QStringLiteral("num_maskmem")).toInt(kNumMaskMem) != kNumMaskMem
-        || obj.value(QStringLiteral("max_object_pointers")).toInt(kMaxObjectPointers)
-               != kMaxObjectPointers) {
+    if (obj.image_size.value_or(kImageSize) != kImageSize || obj.feat_size.value_or(kFeatSize) != kFeatSize
+        || obj.hidden_dim.value_or(kHiddenDim) != kHiddenDim || obj.mem_dim.value_or(kMemDim) != kMemDim
+        || obj.num_maskmem.value_or(kNumMaskMem) != kNumMaskMem
+        || obj.max_object_pointers.value_or(kMaxObjectPointers) != kMaxObjectPointers) {
         error = QStringLiteral("SAM2 model has unexpected shape constants");
         return false;
     }
 
-    const QJsonArray pe = obj.value(QStringLiteral("memory_temporal_positional_encoding")).toArray();
-    if (pe.size() != kNumMaskMem) {
+    const auto &pe = obj.memory_temporal_positional_encoding;
+    if (pe.size() != size_t(kNumMaskMem)) {
         error = QStringLiteral("SAM2 temporal positional encoding has %1 rows, expected %2")
                     .arg(pe.size())
                     .arg(kNumMaskMem);
@@ -144,23 +161,21 @@ bool Sam2Segmenter::Impl::loadConstants(const QString &dir)
     }
     temporalPe.assign(size_t(kNumMaskMem) * kMemDim, 0.0f);
     for (int r = 0; r < kNumMaskMem; ++r) {
-        const QJsonArray row = pe.at(r).toArray();
-        if (row.size() != kMemDim) {
+        const std::vector<double> &row = pe[size_t(r)];
+        if (row.size() != size_t(kMemDim)) {
             error = QStringLiteral("SAM2 temporal positional encoding row %1 is malformed").arg(r);
             return false;
         }
         for (int c = 0; c < kMemDim; ++c)
-            temporalPe[size_t(r) * kMemDim + c] = float(row.at(c).toDouble());
+            temporalPe[size_t(r) * kMemDim + c] = float(row[size_t(c)]);
     }
 
-    const QJsonArray mean = obj.value(QStringLiteral("image_mean")).toArray();
-    const QJsonArray sd = obj.value(QStringLiteral("image_std")).toArray();
-    for (int i = 0; i < 3 && i < mean.size(); ++i)
-        imageMean[i] = float(mean.at(i).toDouble(imageMean[i]));
-    for (int i = 0; i < 3 && i < sd.size(); ++i)
-        imageStd[i] = float(sd.at(i).toDouble(imageStd[i]));
+    for (size_t i = 0; i < 3 && i < obj.image_mean.size(); ++i)
+        imageMean[i] = float(obj.image_mean[i]);
+    for (size_t i = 0; i < 3 && i < obj.image_std.size(); ++i)
+        imageStd[i] = float(obj.image_std[i]);
 
-    variant = obj.value(QStringLiteral("model")).toString().section(QLatin1Char('-'), -1);
+    variant = obj.model.value_or(QString()).section(QLatin1Char('-'), -1);
     return true;
 }
 

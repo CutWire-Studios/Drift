@@ -1,8 +1,8 @@
 #include "engine/ml/speech/transcription/WhisperTokenizer.h"
 
+#include "core/base/Json.h"
+
 #include <QFile>
-#include <QJsonDocument>
-#include <QJsonObject>
 
 #include <vector>
 
@@ -50,15 +50,14 @@ bool WhisperTokenizer::load(const QString &vocabJsonPath)
     if (!file.open(QIODevice::ReadOnly))
         return false;
 
-    const QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
-    if (!doc.isObject())
+    const auto vocab = json::readTolerant<QMap<QString, int>>(file.readAll());
+    if (!vocab)
         return false;
 
     const QHash<uint, unsigned char> uniToByte = buildUnicodeToByte();
-    const QJsonObject obj = doc.object();
 
-    for (auto it = obj.constBegin(); it != obj.constEnd(); ++it) {
-        const int id = it.value().toInt(-1);
+    for (auto it = vocab->constBegin(); it != vocab->constEnd(); ++it) {
+        const int id = it.value();
         if (id < 0)
             continue;
 

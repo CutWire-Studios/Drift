@@ -1,6 +1,7 @@
 #include "engine/ml/speech/transcription/WhisperTranscriber.h"
 
 #include "engine/ml/speech/transcription/WhisperTokenizer.h"
+#include "core/base/Json.h"
 #include "engine/addons/PackageSearchPaths.h"
 #include "engine/ml/runtime/OrtRuntime.h"
 #include "core/base/Time.h"
@@ -10,9 +11,6 @@
 #include <QDir>
 #include <QFile>
 #include <QHash>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QLocale>
 #include <QRegularExpression>
 #include <QThread>
@@ -35,6 +33,13 @@ extern "C" {
 #include <vector>
 
 namespace drift {
+
+struct WhisperGenerationConfig
+{
+    QMap<QString, int> lang_to_id;
+    std::vector<int> suppress_tokens;
+    std::vector<int> begin_suppress_tokens;
+};
 
 namespace {
 
@@ -576,14 +581,16 @@ bool WhisperTranscriber::Impl::ensureLanguageMap()
     if (!gc.open(QIODevice::ReadOnly))
         return false;
 
-    const QJsonObject obj = QJsonDocument::fromJson(gc.readAll()).object();
-    const QJsonObject langs = obj.value(QStringLiteral("lang_to_id")).toObject();
+    const auto config = json::readTolerant<WhisperGenerationConfig>(gc.readAll());
+    if (!config)
+        return false;
+    const QMap<QString, int> &langs = config->lang_to_id;
     languageByCode.clear();
     languageTokenIds.clear();
     languageByCode.reserve(langs.size());
     languageTokenIds.reserve(static_cast<size_t>(langs.size()));
     for (auto it = langs.constBegin(); it != langs.constEnd(); ++it) {
-        const int id = it.value().toInt(-1);
+        const int id = it.value();
         if (id < 0)
             continue;
         const QString code = languageCodeFromTokenName(it.key());
@@ -650,14 +657,16 @@ bool WhisperTranscriber::Impl::ensureLoaded()
     suppressMask[kNoTimestampsToken] = 1; // always emit timestamps
     QFile gc(QDir(modelDir).filePath(QStringLiteral("generation_config.json")));
     if (gc.open(QIODevice::ReadOnly)) {
-        const QJsonObject obj = QJsonDocument::fromJson(gc.readAll()).object();
-        for (const QJsonValue v : obj.value(QStringLiteral("suppress_tokens")).toArray()) {
-            const int t = v.toInt(-1);
+        const auto config = json::readTolerant<WhisperGenerationConfig>(gc.readAll());
+        if (!config) {
+            error = QStringLiteral("Cannot read generation_config.json: %1").arg(config.error());
+            return false;
+        }
+        for (const int t : config->suppress_tokens) {
             if (t >= 0 && t < kVocab)
                 suppressMask[t] = 1;
         }
-        for (const QJsonValue v : obj.value(QStringLiteral("begin_suppress_tokens")).toArray()) {
-            const int t = v.toInt(-1);
+        for (const int t : config->begin_suppress_tokens) {
             if (t >= 0 && t < kVocab)
                 beginSuppress.push_back(t);
         }

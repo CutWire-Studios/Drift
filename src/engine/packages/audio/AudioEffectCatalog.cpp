@@ -1,5 +1,6 @@
 #include "engine/packages/audio/AudioEffectCatalog.h"
 
+#include "core/base/Json.h"
 #include "engine/packages/GpuPackageParse.h"
 #include "engine/addons/PackageSearchPaths.h"
 #include "engine/audio/dsp/AudioEffectFactory.h"
@@ -13,14 +14,26 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QMap>
 #include <QSet>
 
 #include <algorithm>
 #include <optional>
+
+struct AudioEffectManifestJson
+{
+    std::optional<QString> backend;
+    std::optional<QString> id;
+    std::optional<QString> displayName;
+    std::optional<QString> category;
+    std::optional<int> order;
+    std::optional<int> prerollMs;
+    std::optional<QString> processor;
+    std::vector<GpuPackageParse::ParamDoc> parameters;
+    std::optional<glz::raw_json> graph;
+    std::optional<QString> icon;
+    std::optional<QString> thumbnail;
+};
 
 namespace {
 
@@ -99,14 +112,12 @@ Expected<AudioEffectEntry> loadManifest(const QString &packageDir)
     if (jsonText.isEmpty())
         return std::unexpected(jsonRead ? QStringLiteral("empty audio-effect.json") : jsonRead.error());
 
-    QJsonParseError parseError;
-    const QJsonDocument doc = QJsonDocument::fromJson(jsonText.toUtf8(), &parseError);
-    if (parseError.error != QJsonParseError::NoError || !doc.isObject()) {
-        return std::unexpected(QStringLiteral("invalid JSON: %1").arg(parseError.errorString()));
-    }
+    const auto parsed = drift::json::readTolerant<AudioEffectManifestJson>(jsonText.toUtf8());
+    if (!parsed)
+        return std::unexpected(QStringLiteral("invalid JSON: %1").arg(parsed.error()));
 
-    const QJsonObject root = doc.object();
-    const QString backend = root.value(QStringLiteral("backend")).toString();
+    const AudioEffectManifestJson &root = *parsed;
+    const QString backend = root.backend.value_or(QString());
     if (backend != QLatin1String("juce")) {
         if (backend.isEmpty())
             return std::unexpected(QStringLiteral("audio-effect.json missing backend"));
@@ -118,27 +129,27 @@ Expected<AudioEffectEntry> loadManifest(const QString &packageDir)
     }
 
     AudioEffectEntry entry;
-    entry.id = root.value(QStringLiteral("id")).toString();
+    entry.id = root.id.value_or(QString());
     if (entry.id.isEmpty()) {
         return std::unexpected(QStringLiteral("audio-effect.json missing id"));
     }
-    entry.displayName = root.value(QStringLiteral("displayName")).toString();
+    entry.displayName = root.displayName.value_or(QString());
     if (entry.displayName.isEmpty())
         entry.displayName = entry.id;
-    const QString categoryRaw = root.value(QStringLiteral("category")).toString();
+    const QString categoryRaw = root.category.value_or(QString());
     entry.category = GpuPackageParse::slugifyCategory(categoryRaw.isEmpty() ? QStringLiteral("space")
                                                                             : categoryRaw);
-    entry.order = root.value(QStringLiteral("order")).toInt(0);
-    entry.prerollMs = root.value(QStringLiteral("prerollMs")).toInt(0);
+    entry.order = root.order.value_or(0);
+    entry.prerollMs = root.prerollMs.value_or(0);
 
-    entry.processorId = root.value(QStringLiteral("processor")).toString();
+    entry.processorId = root.processor.value_or(QString());
     if (entry.processorId.isEmpty()) {
         return std::unexpected(QStringLiteral("audio-effect.json missing processor"));
     }
 
     // Parameters share the GPU effect param schema (identifier/displayName/min/max/default); reuse
     // the same parser so both catalogs accept identical JSON. GPU-specific rules are off here.
-    if (const auto params = GpuPackageParse::parseParameters(root.value(QStringLiteral("parameters")).toArray(),
+    if (const auto params = GpuPackageParse::parseParameters(root.parameters,
                                                              &entry.parameters, /*gpu=*/false);
         !params) {
         return std::unexpected(params.error());
@@ -154,11 +165,10 @@ Expected<AudioEffectEntry> loadManifest(const QString &packageDir)
     // Reject at load rather than at playback: a manifest naming a processor nobody implements, or a
     // graph that does not validate, would otherwise show up in the browser and then do nothing.
     if (entry.processorId == QLatin1String("graph")) {
-        const QJsonValue graph = root.value(QStringLiteral("graph"));
-        if (!graph.isObject()) {
+        if (!root.graph || root.graph->str.empty() || root.graph->str.front() != '{') {
             return std::unexpected(QStringLiteral("processor 'graph' needs a \"graph\" object"));
         }
-        const std::string json = QJsonDocument(graph.toObject()).toJson(QJsonDocument::Compact).toStdString();
+        const std::string &json = root.graph->str;
         std::string graphError;
         entry.graph = drift::audiofx::parseAudioGraph(
             json, std::move(paramIds), std::move(paramDefaults),
@@ -177,9 +187,9 @@ Expected<AudioEffectEntry> loadManifest(const QString &packageDir)
         }
     }
 
-    entry.icon = root.value(QStringLiteral("icon")).toString();
+    entry.icon = root.icon.value_or(QString());
     // Optional thumbnail: explicit relative/absolute path, else thumbnail.webp, then thumbnail.png, in the package.
-    QString thumbRel = root.value(QStringLiteral("thumbnail")).toString();
+    QString thumbRel = root.thumbnail.value_or(QString());
     if (!thumbRel.isEmpty()) {
         entry.thumbnailPath = GpuPackageParse::resolvePackageAsset(packageDir, thumbRel);
     } else {

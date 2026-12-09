@@ -1,5 +1,6 @@
 #include "engine/ml/speech/transcription/CtcAligner.h"
 
+#include "core/base/Json.h"
 #include "engine/addons/PackageSearchPaths.h"
 #include "engine/ml/runtime/OrtSupport.h"
 #include "engine/ml/speech/SpeechAudio.h"
@@ -7,8 +8,6 @@
 #include <QDebug>
 #include <QDir>
 #include <QFile>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QMutex>
 #include <QMutexLocker>
 #include <QRegularExpression>
@@ -18,8 +17,20 @@
 #include <array>
 #include <cmath>
 #include <limits>
+#include <optional>
 
 namespace drift {
+
+struct CtcAlignerConfig
+{
+    QString language;
+    std::optional<QString> model;
+    std::optional<bool> upper;
+    std::optional<bool> normalize;
+    std::optional<int> stride;
+    std::optional<int> blank;
+    QString word_sep;
+};
 
 namespace {
 
@@ -44,23 +55,24 @@ bool readModelInfo(const QString &dir, ModelInfo *out)
     QFile vocabFile(QDir(dir).filePath(QStringLiteral("vocab.json")));
     if (!cfg.open(QIODevice::ReadOnly) || !vocabFile.open(QIODevice::ReadOnly))
         return false;
-    const QJsonObject c = QJsonDocument::fromJson(cfg.readAll()).object();
+    const auto c = json::readTolerant<CtcAlignerConfig>(cfg.readAll());
+    const auto v = json::readTolerant<QMap<QString, int>>(vocabFile.readAll());
+    if (!c || !v)
+        return false;
     ModelInfo info;
     info.dir = dir;
-    info.language = c.value(QStringLiteral("language")).toString();
-    info.modelFile = c.value(QStringLiteral("model")).toString(info.modelFile);
-    info.upper = c.value(QStringLiteral("upper")).toBool(true);
-    info.normalize = c.value(QStringLiteral("normalize")).toBool(true);
-    info.stride = c.value(QStringLiteral("stride")).toInt(320);
-    info.blank = c.value(QStringLiteral("blank")).toInt(0);
-    const QString sep = c.value(QStringLiteral("word_sep")).toString();
-    const QJsonObject v = QJsonDocument::fromJson(vocabFile.readAll()).object();
-    for (auto it = v.begin(); it != v.end(); ++it) {
+    info.language = c->language;
+    info.modelFile = c->model.value_or(info.modelFile);
+    info.upper = c->upper.value_or(true);
+    info.normalize = c->normalize.value_or(true);
+    info.stride = c->stride.value_or(320);
+    info.blank = c->blank.value_or(0);
+    for (auto it = v->begin(); it != v->end(); ++it) {
         if (it.key().size() == 1)
-            info.vocab.insert(it.key().at(0), it.value().toInt());
+            info.vocab.insert(it.key().at(0), it.value());
     }
-    if (!sep.isEmpty() && v.contains(sep))
-        info.wordSep = v.value(sep).toInt();
+    if (const auto sep = v->constFind(c->word_sep); !c->word_sep.isEmpty() && sep != v->cend())
+        info.wordSep = sep.value();
     if (info.language.isEmpty() || info.vocab.isEmpty()
         || !QFile::exists(QDir(dir).filePath(info.modelFile)))
         return false;

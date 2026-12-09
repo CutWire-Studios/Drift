@@ -35,6 +35,16 @@ static QByteArray why(const Expected<T> &result)
 // packer in the drift-addons repo). Damaged variants are produced by mutating bytes, so the
 // tests exercise the actual trust root rather than a test-only key.
 
+namespace {
+
+std::vector<GpuPackageParse::ParamDoc> paramDocs(const QByteArray &array)
+{
+    const auto doc = GpuPackageParse::parseManifest(R"({"parameters":)" + array + "}");
+    return doc ? doc->parameters : std::vector<GpuPackageParse::ParamDoc>();
+}
+
+} // namespace
+
 class TestAddonPackage : public QObject
 {
     Q_OBJECT
@@ -516,7 +526,7 @@ void TestAddonPackage::parsesNewParamTypeDefaults()
     const QString dir = m_tmp.filePath(QStringLiteral("inputs"));
     writeText(dir + QStringLiteral("/pic.png"), "png");
 
-    const QJsonArray params = QJsonDocument::fromJson(R"([
+    const auto params = paramDocs(R"([
         {"identifier":"seed","type":"seed","defaultValue":42},
         {"identifier":"box","type":"region","shape":"ellipse","defaultValue":[0.1,0.2,0.3,0.4]},
         {"identifier":"pic","type":"image","defaultValue":"pic.png"},
@@ -526,7 +536,8 @@ void TestAddonPackage::parsesNewParamTypeDefaults()
         {"identifier":"src","type":"track"},
         {"identifier":"mask","type":"trackMask"},
         {"identifier":"sound","type":"audio"}
-    ])").array();
+    ])");
+    QCOMPARE(params.size(), size_t(8));
     QList<drift::EffectParamSpec> specs;
     const auto parsed = GpuPackageParse::parseParameters(params, &specs, true, dir);
     QVERIFY2(parsed.has_value(), why(parsed).constData());
@@ -567,13 +578,12 @@ void TestAddonPackage::parsesNewParamTypeDefaults()
 
     QList<drift::EffectParamSpec> bad;
     const auto missingImage = GpuPackageParse::parseParameters(
-        QJsonDocument::fromJson(R"([{"identifier":"pic","type":"image","defaultValue":"nope.png"}])").array(),
+        paramDocs(R"([{"identifier":"pic","type":"image","defaultValue":"nope.png"}])"),
         &bad, true, dir);
     QVERIFY(!missingImage);
     QVERIFY2(missingImage.error().contains(QLatin1String("nope.png")), qPrintable(missingImage.error()));
     const auto badShape = GpuPackageParse::parseParameters(
-        QJsonDocument::fromJson(R"([{"identifier":"box","type":"region","shape":"hexagon","defaultValue":[0,0,1,1]}])")
-            .array(),
+        paramDocs(R"([{"identifier":"box","type":"region","shape":"hexagon","defaultValue":[0,0,1,1]}])"),
         &bad, true, dir);
     QVERIFY(!badShape);
     QVERIFY2(badShape.error().contains(QLatin1String("hexagon")), qPrintable(badShape.error()));
@@ -583,17 +593,17 @@ void TestAddonPackage::refusesAudioScalarCollision()
 {
     QList<drift::EffectParamSpec> specs;
     const auto collision = GpuPackageParse::parseParameters(
-        QJsonDocument::fromJson(R"([
+        paramDocs(R"([
             {"identifier":"beat","type":"audio"},
             {"identifier":"beat_level","type":"float"}
-        ])").array(),
+        ])"),
         &specs, true);
     QVERIFY(!collision);
     QVERIFY2(collision.error().contains(QLatin1String("beat_level")), qPrintable(collision.error()));
 
     specs.clear();
     const auto accepted = GpuPackageParse::parseParameters(
-        QJsonDocument::fromJson(R"([{"identifier":"beat","type":"audio"}])").array(), &specs, true);
+        paramDocs(R"([{"identifier":"beat","type":"audio"}])"), &specs, true);
     QVERIFY2(accepted.has_value(), why(accepted).constData());
 }
 
@@ -601,7 +611,7 @@ void TestAddonPackage::refusesReservedSamplerName()
 {
     QList<drift::EffectParamSpec> specs;
     const auto result = GpuPackageParse::parseParameters(
-        QJsonDocument::fromJson(R"([{"identifier":"u_audioBeat","type":"track"}])").array(),
+        paramDocs(R"([{"identifier":"u_audioBeat","type":"track"}])"),
         &specs, true);
     QVERIFY(!result);
     QVERIFY2(result.error().contains(QLatin1String("reserved")), qPrintable(result.error()));

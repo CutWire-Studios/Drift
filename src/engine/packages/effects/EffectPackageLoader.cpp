@@ -6,14 +6,19 @@
 
 #include <QDir>
 #include <QFileInfo>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QSet>
 
 #include <algorithm>
+#include <cmath>
+#include <limits>
 
 namespace {
+
+// QJsonValue::toInt(0) semantics: anything not a whole in-range number reads as 0, which the callers refuse.
+int wholeOrZero(double value)
+{
+    return value == std::floor(value) && std::abs(value) <= std::numeric_limits<int>::max() ? int(value) : 0;
+}
 
 void setError(QString *errorOut, EffectPresetEntry *entry, const QString &message)
 {
@@ -39,15 +44,14 @@ EffectPresetEntry EffectPackageLoader::loadPackage(const QString &packageDir, QS
         return entry;
     }
 
-    QJsonParseError parseError;
-    const QJsonDocument doc = QJsonDocument::fromJson(jsonText.toUtf8(), &parseError);
-    if (parseError.error != QJsonParseError::NoError || !doc.isObject()) {
-        setError(errorOut, &entry, QStringLiteral("invalid JSON: %1").arg(parseError.errorString()));
+    const auto parsed = GpuPackageParse::parseManifest(jsonText.toUtf8());
+    if (!parsed) {
+        setError(errorOut, &entry, parsed.error());
         return entry;
     }
 
-    const QJsonObject root = doc.object();
-    const QString backend = root.value(QStringLiteral("backend")).toString();
+    const GpuPackageParse::PackageDoc &root = *parsed;
+    const QString &backend = root.backend;
     if (backend != QLatin1String("gpu") && backend != QLatin1String("libav")
         && backend != QLatin1String("compositor") && backend != QLatin1String("model3d")
         && backend != QLatin1String("faceswap")) {
@@ -57,28 +61,19 @@ EffectPresetEntry EffectPackageLoader::loadPackage(const QString &packageDir, QS
         return entry;
     }
 
-    entry.meta.id = root.value(QStringLiteral("id")).toString();
-    entry.meta.displayName = root.value(QStringLiteral("displayName")).toString();
+    entry.meta.id = root.id;
+    entry.meta.displayName = root.displayName;
     if (entry.meta.displayName.isEmpty())
         entry.meta.displayName = entry.meta.id;
-    const QString categoryRaw = root.value(QStringLiteral("category")).toString();
-    entry.meta.category =
-        GpuPackageParse::slugifyCategory(categoryRaw.isEmpty() ? QStringLiteral("dreamy") : categoryRaw);
-    entry.catalogOrder = root.value(QStringLiteral("order")).toInt(0);
-    entry.meta.description = root.value(QStringLiteral("description")).toString();
-    for (const QJsonValue &keyword : root.value(QStringLiteral("keywords")).toArray())
-        entry.meta.keywords.append(keyword.toString());
+    entry.meta.category = GpuPackageParse::slugifyCategory(
+        root.category.isEmpty() ? QStringLiteral("dreamy") : root.category);
+    entry.catalogOrder = root.order;
+    entry.meta.description = root.description;
+    for (const QString &keyword : root.keywords)
+        entry.meta.keywords.append(keyword);
 
     // A single name, or a list when a package needs more than one kind of per-frame data.
-    const QJsonValue requiresValue = root.value(QStringLiteral("requires"));
-    QStringList requirements;
-    if (requiresValue.isArray()) {
-        for (const QJsonValue &v : requiresValue.toArray())
-            requirements.append(v.toString());
-    } else if (!requiresValue.toString().isEmpty()) {
-        requirements.append(requiresValue.toString());
-    }
-    for (const QString &requirement : std::as_const(requirements)) {
+    for (const QString &requirement : GpuPackageParse::requirementList(root)) {
         if (requirement == QLatin1String("face")) {
             entry.needsFace = true;
         } else if (requirement == QLatin1String("depth") && backend == QLatin1String("gpu")) {
@@ -99,9 +94,8 @@ EffectPresetEntry EffectPackageLoader::loadPackage(const QString &packageDir, QS
     }
 
     // Optional thumbnail: explicit relative/absolute path, else thumbnail.webp, then thumbnail.png, in the package.
-    QString thumbRel = root.value(QStringLiteral("thumbnail")).toString();
-    if (!thumbRel.isEmpty()) {
-        entry.thumbnailPath = GpuPackageParse::resolvePackageAsset(packageDir, thumbRel);
+    if (!root.thumbnail.isEmpty()) {
+        entry.thumbnailPath = GpuPackageParse::resolvePackageAsset(packageDir, root.thumbnail);
     } else {
         entry.thumbnailPath =
             GpuPackageParse::resolvePackageAsset(packageDir, QStringLiteral("thumbnail.webp"));
@@ -118,16 +112,14 @@ EffectPresetEntry EffectPackageLoader::loadPackage(const QString &packageDir, QS
     // model3d is not a GPU fragment pipeline, but its parameters still use the same schema
     // (and may include file defaults resolved against the package dir).
     const bool reservedUniforms = backend == QLatin1String("gpu");
-    const auto params = GpuPackageParse::parseParameters(root.value(QStringLiteral("parameters")).toArray(),
-                                                          &entry.meta.parameters, reservedUniforms, packageDir);
+    const auto params = GpuPackageParse::parseParameters(root.parameters, &entry.meta.parameters,
+                                                          reservedUniforms, packageDir);
     if (!params) {
         setError(errorOut, &entry, params.error());
         return entry;
     }
 
-    if (root.contains(QStringLiteral("fixedParams")))
-        GpuPackageParse::parseFixedParams(root.value(QStringLiteral("fixedParams")).toObject(),
-                                          &entry.fixedParams);
+    GpuPackageParse::parseFixedParams(root.fixedParams, &entry.fixedParams);
 
     if (backend == QLatin1String("model3d")) {
         entry.isModel3d = true;
@@ -149,7 +141,7 @@ EffectPresetEntry EffectPackageLoader::loadPackage(const QString &packageDir, QS
         entry.isGpu = true;
         entry.filterName = QStringLiteral("gpu");
         // Effects have a single source frame.
-        const auto pipeline = GpuPackageParse::loadGpuPipeline(root, packageDir, /*maxSourceIndex=*/0, &entry.gpu);
+        const auto pipeline = GpuPackageParse::loadGpuPipeline(root.pipeline, packageDir, /*maxSourceIndex=*/0, &entry.gpu);
         if (!pipeline) {
             setError(errorOut, &entry, pipeline.error());
             return entry;
@@ -167,15 +159,15 @@ EffectPresetEntry EffectPackageLoader::loadPackage(const QString &packageDir, QS
         entry.gpu.needsDepth = entry.needsDepth;
         entry.gpu.needsMask = entry.needsMask;
         entry.gpu.needsGlyphIndex = entry.needsGlyphIndex;
-        const QString units = root.value(QStringLiteral("historyUnits")).toString(QStringLiteral("project"));
+        const QString &units = root.historyUnits;
         if (units != QLatin1String("project") && units != QLatin1String("source")) {
             entry.gpu.valid = false;
             setError(errorOut, &entry, QStringLiteral("historyUnits must be \"project\" or \"source\""));
             return entry;
         }
         entry.gpu.sourceUnits = units == QLatin1String("source");
-        if (root.contains(QStringLiteral("history"))) {
-            const int frames = root.value(QStringLiteral("history")).toInt(0);
+        if (root.history) {
+            const int frames = wholeOrZero(*root.history);
             if (frames < 1 || frames > drift::kMaxHistoryFrames) {
                 entry.gpu.valid = false;
                 setError(errorOut, &entry,
@@ -186,8 +178,8 @@ EffectPresetEntry EffectPackageLoader::loadPackage(const QString &packageDir, QS
             entry.gpu.historyFrames = frames;
         }
         const int maxExact = entry.gpu.sourceUnits ? drift::kMaxSourceNeighbourFrames : drift::kMaxHistoryExactFrames;
-        if (root.contains(QStringLiteral("historyExact"))) {
-            const int exact = root.value(QStringLiteral("historyExact")).toInt(0);
+        if (root.historyExact) {
+            const int exact = wholeOrZero(*root.historyExact);
             if (exact < 1 || exact > maxExact || (!entry.gpu.sourceUnits && exact > entry.gpu.historyFrames)) {
                 entry.gpu.valid = false;
                 setError(errorOut, &entry,
@@ -200,8 +192,8 @@ EffectPresetEntry EffectPackageLoader::loadPackage(const QString &packageDir, QS
             }
             entry.gpu.historyExactFrames = exact;
         }
-        if (root.contains(QStringLiteral("future"))) {
-            const int future = root.value(QStringLiteral("future")).toInt(0);
+        if (root.future) {
+            const int future = wholeOrZero(*root.future);
             const int maxFuture = entry.gpu.sourceUnits ? drift::kMaxSourceNeighbourFrames : drift::kMaxFutureFrames;
             if (future < 1 || future > maxFuture) {
                 entry.gpu.valid = false;
@@ -215,9 +207,9 @@ EffectPresetEntry EffectPackageLoader::loadPackage(const QString &packageDir, QS
             // The ring is not used, so "history" means nothing here: the prelude switch follows what is asked.
             entry.gpu.historyFrames = qMax(entry.gpu.historyExactFrames, entry.gpu.futureFrames > 0 ? 1 : 0);
         }
-        entry.gpu.needsPrevOutput = root.value(QStringLiteral("previousOutput")).toBool(false);
-        if (root.contains(QStringLiteral("padding"))) {
-            const double padding = root.value(QStringLiteral("padding")).toDouble(-1.0);
+        entry.gpu.needsPrevOutput = root.previousOutput;
+        if (root.padding) {
+            const double padding = *root.padding;
             if (!(padding > 0.0 && padding <= 1.0)) {
                 entry.gpu.valid = false;
                 setError(errorOut, &entry, QStringLiteral("padding must be greater than 0 and at most 1"));
@@ -237,8 +229,8 @@ EffectPresetEntry EffectPackageLoader::loadPackage(const QString &packageDir, QS
     }
 
     // libav
-    entry.filterName = root.value(QStringLiteral("filterName")).toString();
-    entry.graphTemplate = root.value(QStringLiteral("graphTemplate")).toString();
+    entry.filterName = root.filterName;
+    entry.graphTemplate = root.graphTemplate;
     if (entry.filterName.isEmpty() && entry.graphTemplate.isEmpty()) {
         setError(errorOut, &entry, QStringLiteral("libav effect needs filterName or graphTemplate"));
         return entry;
