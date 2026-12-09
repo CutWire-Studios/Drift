@@ -295,7 +295,7 @@ const QStringList &McpController::backgroundKinds()
         QStringLiteral("jobs"),
         // Job kinds of their own (JobRegistry), each also counted under `jobs`.
         QStringLiteral("transcribe"), QStringLiteral("diarize"),    QStringLiteral("depth"),
-        QStringLiteral("restore"),    QStringLiteral("sfx"),
+        QStringLiteral("restore"),    QStringLiteral("sfx"),        QStringLiteral("repair"),
     };
     return kinds;
 }
@@ -362,6 +362,8 @@ QJsonObject McpController::backgroundWork(const QStringList &only, QStringList *
                                 QStringLiteral("sfx")})
         add(kind, counts.value(kind));
     add(QStringLiteral("restore"), counts.value(QStringLiteral("restore")) + counts.value(QStringLiteral("restore-preview")));
+    add(QStringLiteral("repair"), counts.value(QStringLiteral("repair_scan")) + counts.value(QStringLiteral("repair_frames"))
+                                      + counts.value(QStringLiteral("repair_rebuild")) + counts.value(QStringLiteral("repair_trim")));
     if (only.isEmpty() || only.contains(QStringLiteral("jobs"))) {
         QJsonObject jobs;
         for (auto it = counts.constBegin(); it != counts.constEnd(); ++it)

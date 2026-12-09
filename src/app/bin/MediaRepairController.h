@@ -118,7 +118,11 @@ public:
     // (1 = a frame cut short, 2 = the index points past the end of the file). `recovered` reads
     // the carved layout (report.hasRecoveredLayout) instead of the indexed one. Empty when there
     // is no report yet.
-    Q_INVOKABLE QList<int> blockMap(int cells, bool recovered = false) const;
+    Q_INVOKABLE QList<int> blockMap(int cells, bool recovered = false) const
+    {
+        return blockMapFor(m_currentFileId, cells, recovered);
+    }
+    QList<int> blockMapFor(const QString &fileId, int cells, bool recovered) const;
     // The span holding byte `offset` (a hovered or tapped cell's detail).
     Q_INVOKABLE MediaRepairSpan spanAt(double offset, bool recovered = false) const;
     // Where frame `frame` of the current file lies (recovered layout when carved).

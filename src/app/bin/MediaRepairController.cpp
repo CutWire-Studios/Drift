@@ -600,9 +600,9 @@ std::shared_ptr<const FileReport> MediaRepairController::fileReport(const QStrin
 
 // ---- Layout ---------------------------------------------------------------------------
 
-QList<int> MediaRepairController::blockMap(int cells, bool recovered) const
+QList<int> MediaRepairController::blockMapFor(const QString &fileId, int cells, bool recovered) const
 {
-    const std::shared_ptr<const FileReport> report = fileReport(m_currentFileId);
+    const std::shared_ptr<const FileReport> report = fileReport(fileId);
     if (!report || cells <= 0 || report->fileSize <= 0)
         return {};
     const std::vector<Span> &spans = recovered ? report->recoveredSpans : report->indexSpans;
