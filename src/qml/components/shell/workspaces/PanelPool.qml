@@ -116,6 +116,11 @@ Item {
         "sourceLab.ranges": sourceLabRangesC,
         "sourceLab.process": sourceLabProcessC,
         "sourceLab.output": sourceLabOutputC,
+        "mediaRepair.files": mediaRepairFilesC,
+        "mediaRepair.map": mediaRepairMapC,
+        "mediaRepair.inspector": mediaRepairInspectorC,
+        "mediaRepair.report": mediaRepairReportC,
+        "mediaRepair.output": mediaRepairOutputC,
         "agentLog": agentLogC,
         "agentViews": agentViewsC,
         "audioSheet": audioSheetC
@@ -162,6 +167,11 @@ Item {
     Component { id: sourceLabRangesC; LazyPanel { panel: SourceLabRangesPanel {} } }
     Component { id: sourceLabProcessC; LazyPanel { panel: SourceLabProcessPanel {} } }
     Component { id: sourceLabOutputC; LazyPanel { panel: SourceLabOutputPanel {} } }
+    Component { id: mediaRepairFilesC; LazyPanel { panel: MediaRepairFilesPanel {} } }
+    Component { id: mediaRepairMapC; LazyPanel { panel: MediaRepairMapPanel {} } }
+    Component { id: mediaRepairInspectorC; LazyPanel { panel: MediaRepairInspectorPanel {} } }
+    Component { id: mediaRepairReportC; LazyPanel { panel: MediaRepairReportPanel {} } }
+    Component { id: mediaRepairOutputC; LazyPanel { panel: MediaRepairOutputPanel {} } }
     Component { id: agentLogC; LazyPanel { panel: AgentLogPanel {} } }
     Component { id: agentViewsC; LazyPanel { panel: AgentViewsPanel {} } }
     Component { id: audioSheetC; LazyPanel { panel: AudioSheetPanel {} } }
