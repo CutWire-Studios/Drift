@@ -172,7 +172,10 @@ private slots:
         s.handle({"/1/push1", {1}}, from);
         QCOMPARE(t.triggered.last(), QString("playPause"));
         bool seen = false;
-        for (const drift::SurfaceDeviceControl &c : m.devices().first().controls)
+        // devices() returns by value: iterating a member of that temporary dangles before C++23's
+        // range-for lifetime extension (P2718), which GCC 13 does not implement.
+        const QList<drift::SurfaceDeviceEntry> devices = m.devices();
+        for (const drift::SurfaceDeviceControl &c : devices.first().controls)
             seen |= c.id == "/1/fader1";
         QVERIFY(seen);
     }
