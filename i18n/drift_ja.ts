@@ -7941,6 +7941,30 @@
         <translation>AI エンジンが必要です</translation>
     </message>
     <message>
+        <source>Voice</source>
+        <translation type="unfinished">ボイス</translation>
+    </message>
+    <message>
+        <source>Isolate voice…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Isolate voice</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Splits the voice from the music so either can be kept.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Download voice isolation (about 32 MB)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Needs voice model</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Auto subtitles</source>
         <translation>自動字幕</translation>
     </message>
@@ -36951,6 +36975,178 @@ If playback stutters, try another.</source>
     </message>
 </context>
 <context>
+    <name>VoiceIsolationController</name>
+    <message>
+        <source>Getting voice isolation ready…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reading audio…</source>
+        <translation type="unfinished">オーディオを読み取り中…</translation>
+    </message>
+    <message>
+        <source>Separating voice from music…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Writing audio…</source>
+        <translation type="unfinished">オーディオを書き込み中…</translation>
+    </message>
+    <message>
+        <source>Voice isolation already in progress</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select a video or audio clip</source>
+        <translation type="unfinished">ビデオまたはオーディオクリップを選択してください</translation>
+    </message>
+    <message>
+        <source>Clip has no audio</source>
+        <translation type="unfinished">クリップにオーディオがありません</translation>
+    </message>
+    <message>
+        <source>Starting…</source>
+        <translation type="unfinished">開始中…</translation>
+    </message>
+    <message>
+        <source>Could not create a preview file</source>
+        <translation type="unfinished">プレビューファイルを作成できませんでした</translation>
+    </message>
+    <message>
+        <source>Ready</source>
+        <translation type="unfinished">準備完了</translation>
+    </message>
+    <message>
+        <source>Invalid stem selection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Isolating voice…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Removing vocals…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not create an output file</source>
+        <translation type="unfinished">出力ファイルを作成できませんでした</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation type="unfinished">完了</translation>
+    </message>
+    <message>
+        <source>Clip</source>
+        <translation type="unfinished">クリップ</translation>
+    </message>
+    <message>
+        <source> (voice)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> (backing track)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Voice isolated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Vocals removed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Isolate voice</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove vocals</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>VoiceIsolationPanel</name>
+    <message>
+        <source>Isolate voice</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Voice Isolation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Download voice isolation (about 32 MB)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Install AI engine first</source>
+        <translation type="unfinished">まず AI エンジンをインストール</translation>
+    </message>
+    <message>
+        <source>Select an audio or video clip to isolate voice</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open Add-ons</source>
+        <translation type="unfinished">アドオンを開く</translation>
+    </message>
+</context>
+<context>
+    <name>VoiceIsolationView</name>
+    <message>
+        <source>A short section of the clip is previewed here. Confirming runs the whole clip and adds the result as a new audio track above this one — the original is left untouched.</source>
+        <translation type="unfinished">クリップの短いセクションがここでプレビューされます。確定するとクリップ全体が処理され、結果がこの上に新しいオーディオトラックとして追加されます — 元のクリップはそのままです。</translation>
+    </message>
+    <message>
+        <source>Original</source>
+        <translation type="unfinished">オリジナル</translation>
+    </message>
+    <message>
+        <source>Voice only</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Backing track only</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation type="unfinished">停止</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation type="unfinished">再生</translation>
+    </message>
+    <message>
+        <source>Preview from</source>
+        <translation type="unfinished">プレビュー開始位置</translation>
+    </message>
+    <message>
+        <source>s</source>
+        <translation type="unfinished">秒</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished">キャンセル</translation>
+    </message>
+    <message>
+        <source>Remove vocals</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Keep voice only</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>VoiceIsolationWindow</name>
+    <message>
+        <source>Isolate voice</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>VoiceLibrary</name>
     <message>
         <source>Default</source>
@@ -37343,6 +37539,10 @@ If playback stutters, try another.</source>
     <message>
         <source>Noise Removal</source>
         <translation>ノイズ除去</translation>
+    </message>
+    <message>
+        <source>Voice Isolation</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Color</source>

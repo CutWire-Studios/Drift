@@ -12,35 +12,39 @@ namespace drift {
 // Splitting a mixture into stems — vocals and accompaniment at a minimum, which is what "isolate
 // the voice" and "remove the vocals" both come down to — on ONNX Runtime.
 //
-// The network is not baked in. Stem separators of this family all have the same shape: a
-// spectrogram goes in, one magnitude estimate per stem comes out, and the estimates become ratio
-// masks over the mixture. So the model directory declares its own geometry in config.json and
+// The network is not baked in. Stem separators of this family all have the same shape: a window of
+// the mixture's complex spectrogram goes in and the predicted stem's complex spectrogram comes
+// out, at the same geometry. So the model directory declares its own geometry in config.json and
 // this class reads it:
 //
 //   {
-//     "stems":      ["vocals", "accompaniment"],   // output order, >= 1
+//     "stems":      ["vocals", "accompaniment"],   // output order; [0] is the predicted stem
 //     "sampleRate": 44100,
-//     "fftSize":    4096,
+//     "fftSize":    7680,
 //     "hop":        1024,
-//     "modelBins":  1024,       // leading bins the graph sees; the rest are handled below
-//     "frames":     512,        // time frames per inference window
-//     "channels":   2,          // channels the graph takes (1 runs each channel separately)
-//     "input":      "mix",      // input tensor name
-//     "outputs":    ["vocals", "accompaniment"]    // one magnitude tensor per stem, same order
+//     "modelBins":  3072,       // leading bins the graph sees; the rest are not predicted
+//     "frames":     256,        // time frames per inference window
+//     "channels":   2,          // channels the graph takes, packed as (re, im) per channel
+//     "input":      "input",    // input tensor name, as the graph names it
+//     "outputs":    ["output"], // the predicted stem's tensor, likewise by graph name
+//     "compensate": 1.009,      // gain on the prediction before the remainder is derived
+//     "zeroBins":   3           // leading bins zeroed on the way in
 //   }
 //
 // That keeps the choice of network a packaging decision rather than a code change, the way the
 // ONNX Runtime itself and every other model here already are.
 //
-// Masking: the per-stem magnitudes are turned into ratio masks, mask_i = mag_i / sum(mag), so the
-// stems sum back to the mixture and nothing is lost or doubled. With a single declared stem the
-// other side is its complement. Bins above `modelBins` — above about 11 kHz for a 4096-point
-// transform at 44.1 kHz — are not predicted at all; each stem takes an equal share of them, which
-// keeps that sum exact at the cost of a quiet copy of the mixture's top end in every stem. The
-// alternative the reference implementations take is to discard those bins, which makes an isolated
-// voice sound lowpassed and a backing track sound dull, and still loses the content for good.
+// How the second stem arises: these networks predict one side of the split, so the other is the
+// mixture minus the prediction. `compensate` is the model author's measured gain for that
+// subtraction — the prediction is systematically quiet, and subtracting it unscaled leaves an
+// audible ghost of the voice in the backing track. Deriving the remainder in the time domain this
+// way, rather than masking, is also what keeps the bins above `modelBins` — above about 17.6 kHz
+// for a 7680-point transform at 44.1 kHz, which the graph never sees — intact in it. They are
+// simply absent from the predicted stem, which is what every reference implementation does and is
+// audible only as an isolated voice having no air above 17 kHz.
 //
-// All work is synchronous on the calling thread; callers run it off the GUI thread.
+// All work is synchronous on the calling thread; callers run it off the GUI thread. The FFT
+// scratch is held per instance, so the singleton serialises: one separation at a time.
 class StemSeparator
 {
 public:

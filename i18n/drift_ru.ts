@@ -8013,6 +8013,30 @@
         <translation>Требуется ИИ-движок</translation>
     </message>
     <message>
+        <source>Voice</source>
+        <translation type="unfinished">Голос</translation>
+    </message>
+    <message>
+        <source>Isolate voice…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Isolate voice</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Splits the voice from the music so either can be kept.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Download voice isolation (about 32 MB)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Needs voice model</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Auto subtitles</source>
         <translation>Автоматические субтитры</translation>
     </message>
@@ -37224,6 +37248,178 @@ If playback stutters, try another.</source>
     </message>
 </context>
 <context>
+    <name>VoiceIsolationController</name>
+    <message>
+        <source>Getting voice isolation ready…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reading audio…</source>
+        <translation type="unfinished">Чтение аудио…</translation>
+    </message>
+    <message>
+        <source>Separating voice from music…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Writing audio…</source>
+        <translation type="unfinished">Запись аудио…</translation>
+    </message>
+    <message>
+        <source>Voice isolation already in progress</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select a video or audio clip</source>
+        <translation type="unfinished">Выберите видео- или аудиоклип</translation>
+    </message>
+    <message>
+        <source>Clip has no audio</source>
+        <translation type="unfinished">В клипе нет аудио</translation>
+    </message>
+    <message>
+        <source>Starting…</source>
+        <translation type="unfinished">Запуск…</translation>
+    </message>
+    <message>
+        <source>Could not create a preview file</source>
+        <translation type="unfinished">Не удалось создать файл предпросмотра</translation>
+    </message>
+    <message>
+        <source>Ready</source>
+        <translation type="unfinished">Готово</translation>
+    </message>
+    <message>
+        <source>Invalid stem selection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Isolating voice…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Removing vocals…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not create an output file</source>
+        <translation type="unfinished">Не удалось создать выходной файл</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation type="unfinished">Готово</translation>
+    </message>
+    <message>
+        <source>Clip</source>
+        <translation type="unfinished">Клип</translation>
+    </message>
+    <message>
+        <source> (voice)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> (backing track)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Voice isolated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Vocals removed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Isolate voice</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove vocals</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>VoiceIsolationPanel</name>
+    <message>
+        <source>Isolate voice</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Voice Isolation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Download voice isolation (about 32 MB)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Install AI engine first</source>
+        <translation type="unfinished">Сначала установите движок ИИ</translation>
+    </message>
+    <message>
+        <source>Select an audio or video clip to isolate voice</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open Add-ons</source>
+        <translation type="unfinished">Открыть дополнения</translation>
+    </message>
+</context>
+<context>
+    <name>VoiceIsolationView</name>
+    <message>
+        <source>A short section of the clip is previewed here. Confirming runs the whole clip and adds the result as a new audio track above this one — the original is left untouched.</source>
+        <translation type="unfinished">Здесь можно прослушать короткий фрагмент клипа. После подтверждения обработается весь клип, а результат появится на новой звуковой дорожке над текущей. Оригинал сохранится.</translation>
+    </message>
+    <message>
+        <source>Original</source>
+        <translation type="unfinished">Оригинал</translation>
+    </message>
+    <message>
+        <source>Voice only</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Backing track only</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation type="unfinished">Остановить</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation type="unfinished">Воспроизвести</translation>
+    </message>
+    <message>
+        <source>Preview from</source>
+        <translation type="unfinished">Прослушать с</translation>
+    </message>
+    <message>
+        <source>s</source>
+        <translation type="unfinished">с</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished">Отмена</translation>
+    </message>
+    <message>
+        <source>Remove vocals</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Keep voice only</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>VoiceIsolationWindow</name>
+    <message>
+        <source>Isolate voice</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>VoiceLibrary</name>
     <message>
         <source>Default</source>
@@ -37616,6 +37812,10 @@ If playback stutters, try another.</source>
     <message>
         <source>Noise Removal</source>
         <translation>Шумоподавление</translation>
+    </message>
+    <message>
+        <source>Voice Isolation</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Color</source>

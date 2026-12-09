@@ -2303,6 +2303,26 @@ void ThemeGroupVec2Param::load(const QVariantMap &group)
         emit changed();
 }
 
+ThemeGroupVoiceIsolationWindow::ThemeGroupVoiceIsolationWindow(QObject *parent)
+    : QObject(parent)
+{
+}
+
+QStringList ThemeGroupVoiceIsolationWindow::keys() const
+{
+    return {
+        QStringLiteral("background"),
+    };
+}
+
+void ThemeGroupVoiceIsolationWindow::load(const QVariantMap &group)
+{
+    bool dirty = false;
+    dirty |= assign(m_background, group.value(QStringLiteral("background")));
+    if (dirty)
+        emit changed();
+}
+
 ThemeGroupVoiceoverGlow::ThemeGroupVoiceoverGlow(QObject *parent)
     : QObject(parent)
 {

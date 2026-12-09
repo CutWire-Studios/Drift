@@ -645,6 +645,7 @@ ThemeComponents::ThemeComponents(QQmlPropertyMap *source, QObject *parent)
     , m_viewAxisShaft(new ThemeGroupViewAxisShaft(this))
     , m_viewAxisWidget(new ThemeGroupViewAxisWidget(this))
     , m_viewport3dPanel(new ThemeGroupViewport3dPanel(this))
+    , m_voiceIsolationWindow(new ThemeGroupVoiceIsolationWindow(this))
     , m_voiceoverBarDivider(new ThemeGroupVoiceoverBarDivider(this))
     , m_voiceoverControlBar(new ThemeGroupVoiceoverControlBar(this))
     , m_voiceoverGainControl(new ThemeGroupVoiceoverGainControl(this))
@@ -1292,6 +1293,7 @@ QStringList ThemeComponents::keys() const
         QStringLiteral("viewAxisShaft"),
         QStringLiteral("viewAxisWidget"),
         QStringLiteral("viewport3dPanel"),
+        QStringLiteral("voiceIsolationWindow"),
         QStringLiteral("voiceoverBarDivider"),
         QStringLiteral("voiceoverControlBar"),
         QStringLiteral("voiceoverGainControl"),
@@ -1938,6 +1940,7 @@ void ThemeComponents::load(const QVariantMap &group)
     m_viewAxisShaft->load(group.value(QStringLiteral("viewAxisShaft")).toMap());
     m_viewAxisWidget->load(group.value(QStringLiteral("viewAxisWidget")).toMap());
     m_viewport3dPanel->load(group.value(QStringLiteral("viewport3dPanel")).toMap());
+    m_voiceIsolationWindow->load(group.value(QStringLiteral("voiceIsolationWindow")).toMap());
     m_voiceoverBarDivider->load(group.value(QStringLiteral("voiceoverBarDivider")).toMap());
     m_voiceoverControlBar->load(group.value(QStringLiteral("voiceoverControlBar")).toMap());
     m_voiceoverGainControl->load(group.value(QStringLiteral("voiceoverGainControl")).toMap());

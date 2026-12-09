@@ -1150,6 +1150,10 @@ add_library(driftengine STATIC
     src/engine/ml/audio/AudioTagging.cpp
     src/engine/ml/audio/ClapTagger.h
     src/engine/ml/audio/ClapTagger.cpp
+    src/engine/ml/audio/StemSeparator.h
+    src/engine/ml/audio/StemSeparator.cpp
+    src/engine/ml/audio/SeparateStems.h
+    src/engine/ml/audio/SeparateStems.cpp
     src/engine/ml/speech/DenoiseAudio.h
     src/engine/ml/speech/DenoiseAudio.cpp
     src/engine/encode/writers/MatteWriter.h
@@ -1713,6 +1717,8 @@ target_sources(driftapp PRIVATE
     src/app/jobs/capture/CaptureController.cpp
     src/app/jobs/audio/DenoiseController.h
     src/app/jobs/audio/DenoiseController.cpp
+    src/app/jobs/audio/VoiceIsolationController.h
+    src/app/jobs/audio/VoiceIsolationController.cpp
     src/app/jobs/audio/AudioAlignController.h
     src/app/jobs/audio/DuckValues.h
     src/app/jobs/audio/AudioAlignController.cpp
@@ -2359,6 +2365,7 @@ qt_add_qml_module(drift
         src/qml/SegmentationWindow.qml
         src/qml/MulticamWindow.qml
         src/qml/DenoiseWindow.qml
+        src/qml/VoiceIsolationWindow.qml
         src/qml/RestoreWindow.qml
         src/qml/MarketplaceWindow.qml
         src/qml/ExtrasWindow.qml
@@ -2584,6 +2591,7 @@ qt_add_qml_module(drift
         src/qml/components/panels/TeleprompterPanel.qml
         src/qml/components/teleprompter/TeleprompterView.qml
         src/qml/components/panels/DenoisePanel.qml
+        src/qml/components/panels/VoiceIsolationPanel.qml
         src/qml/components/panels/ColorPanel.qml
         src/qml/components/panels/LooksPanel.qml
         src/qml/components/panels/ScopesPanel.qml
@@ -3257,6 +3265,7 @@ qt_add_qml_module(drift
         src/qml/components/shell/EditorHeaderDownloadsButton.qml
         src/qml/components/shell/DenoiseWaveformLane.qml
         src/qml/components/denoise/DenoiseView.qml
+        src/qml/components/voiceisolation/VoiceIsolationView.qml
     RESOURCES
         # UI chrome: interface font and Lucide SVG icons (always needed, including before addons).
         # Static instances rather than the variable Inter: on Windows Qt registers application
@@ -3909,3 +3918,4 @@ if(DRIFT_BUILD_TESTS)
     add_subdirectory(tests)
 endif()
 endif() # NOT ANDROID AND NOT EMSCRIPTEN
+

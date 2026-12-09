@@ -9,6 +9,7 @@
 #include "app/editor/PreferencesController.h"
 #include "engine/encode/proxies/ProxyLocation.h"
 #include "app/jobs/audio/DenoiseController.h"
+#include "app/jobs/audio/VoiceIsolationController.h"
 #include "app/jobs/vision/DepthController.h"
 #include "app/jobs/vision/FaceTrackingController.h"
 #include "app/jobs/vision/StabilizeController.h"
@@ -3729,6 +3730,25 @@ QJsonObject McpDispatcher::applyOneExtended(const QString &tool, const QJsonObje
 
     if (tool == QLatin1String("cancel_denoise")) {
         m_controller->denoise()->cancel();
+        return ok({{QStringLiteral("cancelled"), true}});
+    }
+
+    if (tool == QLatin1String("voice_isolation_status"))
+        return ok({{QStringLiteral("available"), m_controller->voiceIsolation()->available()}});
+
+    if (tool == QLatin1String("isolate_voice")) {
+        const ClipRef ref = resolveClip(args);
+        if (!ref.valid())
+            return clipRefError(args);
+        const QString stem = argString(args, QStringLiteral("stem"));
+        if (stem != QLatin1String("vocals") && stem != QLatin1String("accompaniment"))
+            return err("bad_args", QStringLiteral("stem must be vocals or accompaniment"));
+        m_controller->voiceIsolation()->apply(ref.track, ref.clip, stem);
+        return ok(clipFeedback(ref, {{QStringLiteral("started"), true}}));
+    }
+
+    if (tool == QLatin1String("cancel_voice_isolation")) {
+        m_controller->voiceIsolation()->cancel();
         return ok({{QStringLiteral("cancelled"), true}});
     }
 

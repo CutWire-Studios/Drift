@@ -61,6 +61,7 @@ const AddonPlace kAddonPlaces[] = {
     {"sam2-model", "panel:assets.masks"},
     {"object-model", "panel:assets.scenes"},
     {"denoise-model", "panel:properties.audio#audio-remove-noise"},
+    {"stem-model", "panel:properties.audio#audio-isolate-voice"},
     {"face-model", "panel:properties.effects#effects-face-tracking"},
     {"face-props", "panel:properties.effects#effects-face-tracking"},
     {"depth-model", "panel:assets.effects"},

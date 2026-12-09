@@ -118,10 +118,10 @@ Item {
 
                     delegate: DenoiseWaveformLane {
                         width: content.width
-                        showClean: root.showClean
+                        selected: root.showClean === modelData.clean
                         hasPreview: root.hasPreview
                         sourcePlayer: player
-                        onPicked: (clean) => { root.showClean = clean }
+                        onPicked: root.showClean = modelData.clean
                     }
                 }
             }

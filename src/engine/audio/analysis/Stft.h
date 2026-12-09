@@ -30,7 +30,8 @@ class Stft
 {
 public:
     // `hop` must divide into `fftSize` sensibly for the window sum to stay non-zero; half the
-    // window or less is the usual choice. `fftSize` must be a power of two.
+    // window or less is the usual choice. `fftSize` must be even, and a size av_tx can factor —
+    // powers of two always are, and so are the sizes the stem models use (7680, 6144).
     Stft(int fftSize, int hop);
     ~Stft();
     Stft(const Stft &) = delete;

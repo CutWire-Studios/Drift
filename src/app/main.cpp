@@ -924,9 +924,10 @@ int main(int argc, char *argv[])
     reloadUserFonts();
     reloadEmojiCatalog();
 
-    // Noise-removal A/B snippets are scratch. Anything still here is from a previous session that
-    // did not get to clean up after itself.
+    // Noise-removal and voice-isolation A/B snippets are scratch. Anything still here is from a
+    // previous session that did not get to clean up after itself.
     drift::sweepDenoisePreviews();
+    drift::sweepStemPreviews();
 
 #ifdef Q_OS_ANDROID
     // Every content:// write is staged through <cache>/staged and unlinked once the copy into the

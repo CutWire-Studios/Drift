@@ -23,6 +23,7 @@
 #include "app/jobs/audio/TtsController.h"
 #include "app/jobs/audio/AudioAlignController.h"
 #include "app/jobs/audio/DenoiseController.h"
+#include "app/jobs/audio/VoiceIsolationController.h"
 #include "app/jobs/render/BakeController.h"
 #include "app/jobs/vision/FaceTrackingController.h"
 #include "app/jobs/vision/SegmentationController.h"
@@ -45,6 +46,7 @@
 #include "engine/encode/writers/AudioFileWriter.h"
 #include "engine/audio/analysis/AudioOnsets.h"
 #include "engine/ml/audio/AudioTagging.h"
+#include "engine/ml/audio/StemSeparator.h"
 #include "engine/ml/speech/transcription/CtcAligner.h"
 #include "engine/ml/speech/DeepFilterDenoiser.h"
 #include "engine/face/tracking/FaceLandmarker.h"
@@ -286,10 +288,11 @@ const QStringList &McpController::backgroundKinds()
         QStringLiteral("filmstrips"), QStringLiteral("waveforms"),  QStringLiteral("export"),
         QStringLiteral("project"),    QStringLiteral("subtitles"),  QStringLiteral("reverse"),
         QStringLiteral("scenes"),     QStringLiteral("beats"),      QStringLiteral("stabilize"),
-        QStringLiteral("segmentation"), QStringLiteral("denoise"),  QStringLiteral("faces"),
-        QStringLiteral("tracking"),   QStringLiteral("tts"),        QStringLiteral("align"),
-        QStringLiteral("bake"),       QStringLiteral("source_lab"), QStringLiteral("loudness"),
-        QStringLiteral("bin_edit"),   QStringLiteral("downloads"),  QStringLiteral("jobs"),
+        QStringLiteral("segmentation"), QStringLiteral("denoise"),  QStringLiteral("voiceIsolation"),
+        QStringLiteral("faces"),      QStringLiteral("tracking"),   QStringLiteral("tts"),
+        QStringLiteral("align"),      QStringLiteral("bake"),       QStringLiteral("source_lab"),
+        QStringLiteral("loudness"),   QStringLiteral("bin_edit"),   QStringLiteral("downloads"),
+        QStringLiteral("jobs"),
         // Job kinds of their own (JobRegistry), each also counted under `jobs`.
         QStringLiteral("transcribe"), QStringLiteral("diarize"),    QStringLiteral("depth"),
         QStringLiteral("restore"),    QStringLiteral("sfx"),
@@ -340,6 +343,7 @@ QJsonObject McpController::backgroundWork(const QStringList &only, QStringList *
     add(QStringLiteral("stabilize"), app->stabilize()->activeCount());
     add(QStringLiteral("segmentation"), app->segmentation()->running() || app->segmentation()->previewBusy() ? 1 : 0);
     add(QStringLiteral("denoise"), app->denoise()->running() ? 1 : 0);
+    add(QStringLiteral("voiceIsolation"), app->voiceIsolation()->running() ? 1 : 0);
     add(QStringLiteral("faces"), app->faces()->detecting() ? 1 : 0);
     add(QStringLiteral("tracking"), app->tracking()->busy() ? 1 : 0);
     add(QStringLiteral("tts"), app->tts()->running() || app->tts()->loading() ? 1 : 0);
@@ -3194,6 +3198,8 @@ QJsonObject McpController::aiCapabilities() const
          "face tracking and the face warp effects"},
         {"denoise-model", drift::DeepFilterDenoiser::modelPresent(),
          "background noise removal from audio"},
+        {"stem-model", drift::StemSeparator::modelPresent(),
+         "voice isolation — split audio into vocals and accompaniment"},
         {"object-model", m_app->objectDetectionAvailable(),
          "detect_scenes({with_objects:true}) — labels each shot with what is in it"},
         {"vad-model", drift::SileroVad::modelPresent(),

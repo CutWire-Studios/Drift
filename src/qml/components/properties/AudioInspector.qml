@@ -311,6 +311,82 @@ Item {
             opacity: Theme.c.audioInspector.ruleOpacity
         }
 
+        // ----- Voice Isolation ------------------------------------------
+        Column {
+            id: voiceIsolationSection
+            width: parent.width
+            spacing: Theme.spacingSm
+            visible: root.fileAudio
+
+            // Whether the model is on disk is a one-shot filesystem answer, not a
+            // binding, hence the reset below when an addon of this kind appears.
+            // The runtime that runs it is a second, separate addon.
+            property bool voiceIsolationReady: EditorState.voiceIsolation.available()
+            property bool runtimeReady: Addons.runtimeAvailable()
+
+            Connections {
+                target: Addons
+                function onKindChanged(kind) {
+                    if (kind === "stem-model")
+                        voiceIsolationSection.voiceIsolationReady = EditorState.voiceIsolation.available()
+                    else if (kind === "onnxruntime")
+                        voiceIsolationSection.runtimeReady = Addons.runtimeAvailable()
+                }
+            }
+
+            Text {
+                width: parent.width
+                text: qsTr("Voice")
+                color: Theme.touchInput ? Theme.c.audioInspector.foreground : Theme.c.audioInspector.foregroundMuted
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.touchInput ? Theme.fontSizeSm : Theme.fontSizeXs
+                font.weight: Theme.touchInput ? Font.Medium : Font.Normal
+            }
+
+            SearchAnchor {
+                searchId: "audio-isolate-voice"
+                title: qsTr("Isolate voice…")
+                keywords: "vocals karaoke acapella instrumental backing track"
+                target: audioIsolateVoiceButton
+            }
+            ThemedButton {
+                id: audioIsolateVoiceButton
+                visible: voiceIsolationSection.voiceIsolationReady && voiceIsolationSection.runtimeReady
+                width: parent.width
+                text: qsTr("Isolate voice…")
+                tooltip: qsTr("Isolate voice")
+                tooltipBody: qsTr("Splits the voice from the music so either can be kept.")
+                enabled: !EditorState.voiceIsolation.running
+                onClicked: {
+                    ShellBridge.main.openVoiceIsolation(
+                        EditorState.selectedTrack, EditorState.selectedClip,
+                        EditorState.selectedClipData.duration)
+                }
+            }
+
+            ThemedButton {
+                visible: !voiceIsolationSection.voiceIsolationReady || !voiceIsolationSection.runtimeReady
+                width: parent.width
+                text: voiceIsolationSection.runtimeReady
+                      ? qsTr("Download voice isolation (about 32 MB)")
+                      : qsTr("Install AI engine first")
+                variant: "primary"
+                tooltip: qsTr("Isolate voice")
+                tooltipBody: qsTr("Splits the voice from the music so either can be kept.")
+                tooltipState: voiceIsolationSection.runtimeReady ? qsTr("Needs voice model") : qsTr("Needs AI Engine")
+                onClicked: ShellBridge.main.openAddonManager(
+                    voiceIsolationSection.runtimeReady ? "stem-model" : "onnxruntime")
+            }
+        }
+
+        Rectangle {
+            visible: root.fileAudio
+            width: parent.width
+            height: Theme.c.audioInspector.ruleWidth
+            color: Theme.c.audioInspector.rule
+            opacity: Theme.c.audioInspector.ruleOpacity
+        }
+
         Text {
             visible: root.fileAudio
             text: qsTr("Auto subtitles")

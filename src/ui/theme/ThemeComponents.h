@@ -641,6 +641,7 @@ class ThemeGroupViewAxisKnob;
 class ThemeGroupViewAxisShaft;
 class ThemeGroupViewAxisWidget;
 class ThemeGroupViewport3dPanel;
+class ThemeGroupVoiceIsolationWindow;
 class ThemeGroupVoiceoverBarDivider;
 class ThemeGroupVoiceoverControlBar;
 class ThemeGroupVoiceoverGainControl;
@@ -1296,6 +1297,7 @@ class ThemeComponents : public QObject
     Q_PROPERTY(ThemeGroupViewAxisShaft *viewAxisShaft READ viewAxisShaft CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupViewAxisWidget *viewAxisWidget READ viewAxisWidget CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupViewport3dPanel *viewport3dPanel READ viewport3dPanel CONSTANT FINAL)
+    Q_PROPERTY(ThemeGroupVoiceIsolationWindow *voiceIsolationWindow READ voiceIsolationWindow CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupVoiceoverBarDivider *voiceoverBarDivider READ voiceoverBarDivider CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupVoiceoverControlBar *voiceoverControlBar READ voiceoverControlBar CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupVoiceoverGainControl *voiceoverGainControl READ voiceoverGainControl CONSTANT FINAL)
@@ -1941,6 +1943,7 @@ public:
     ThemeGroupViewAxisShaft *viewAxisShaft() const { return m_viewAxisShaft; }
     ThemeGroupViewAxisWidget *viewAxisWidget() const { return m_viewAxisWidget; }
     ThemeGroupViewport3dPanel *viewport3dPanel() const { return m_viewport3dPanel; }
+    ThemeGroupVoiceIsolationWindow *voiceIsolationWindow() const { return m_voiceIsolationWindow; }
     ThemeGroupVoiceoverBarDivider *voiceoverBarDivider() const { return m_voiceoverBarDivider; }
     ThemeGroupVoiceoverControlBar *voiceoverControlBar() const { return m_voiceoverControlBar; }
     ThemeGroupVoiceoverGainControl *voiceoverGainControl() const { return m_voiceoverGainControl; }
@@ -2592,6 +2595,7 @@ private:
     ThemeGroupViewAxisShaft *m_viewAxisShaft = nullptr;
     ThemeGroupViewAxisWidget *m_viewAxisWidget = nullptr;
     ThemeGroupViewport3dPanel *m_viewport3dPanel = nullptr;
+    ThemeGroupVoiceIsolationWindow *m_voiceIsolationWindow = nullptr;
     ThemeGroupVoiceoverBarDivider *m_voiceoverBarDivider = nullptr;
     ThemeGroupVoiceoverControlBar *m_voiceoverControlBar = nullptr;
     ThemeGroupVoiceoverGainControl *m_voiceoverGainControl = nullptr;

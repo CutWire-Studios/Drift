@@ -315,4 +315,38 @@ void sweepDenoisePreviews()
         QFile::remove(dir.filePath(name));
 }
 
+QString stemsCacheDir()
+{
+    const QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    if (base.isEmpty())
+        return {};
+    const QString dir = QDir(base).filePath(QStringLiteral("stems"));
+    QDir().mkpath(dir);
+    return dir;
+}
+
+QString newStemPath(const QString &suffix)
+{
+    const QString dir = stemsCacheDir();
+    if (dir.isEmpty())
+        return {};
+    const QString id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    return QDir(dir).filePath(id + suffix + QStringLiteral(".flac"));
+}
+
+void sweepStemPreviews()
+{
+    const QString path = stemsCacheDir();
+    if (path.isEmpty())
+        return;
+    QDir dir(path);
+    // Every audition snippet carries a "-preview-" suffix; a committed render has none, and is
+    // referenced by a clip in a saved project.
+    const QStringList stale =
+        dir.entryList({QStringLiteral("*-preview-*.flac"), QStringLiteral("*.flac.part")},
+                      QDir::Files);
+    for (const QString &name : stale)
+        QFile::remove(dir.filePath(name));
+}
+
 } // namespace drift

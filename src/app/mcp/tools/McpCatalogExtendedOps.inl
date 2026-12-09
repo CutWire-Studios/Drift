@@ -1444,6 +1444,22 @@
         { "cancel_denoise", "ai", "Abort a running apply_denoise",
           "Cancel an in-flight denoise. Returns ok even when nothing was running.",
           objectSchema({}) },
+        { "voice_isolation_status", "ai", "Check the stem-separation model is installed before isolate_voice",
+          "Returns {available}. Check this before isolate_voice — the model ships separately.",
+          objectSchema({}), true, false, true },
+        { "isolate_voice", "ai", "Split a clip's audio into vocals and accompaniment",
+          "Run voice isolation over the clip, keeping the specified stem and adding it as a new audio clip "
+          "above the original. This separates vocals from backing instruments. Async and with no progress "
+          "field — re-read inspect({clips:true,detail:true}) and compare to detect completion. Cancel "
+          "with cancel_voice_isolation.",
+          objectSchema(mergeProps({{QStringLiteral("stem"),
+                                    enumProp(QStringLiteral("Stem to keep: vocals keeps the voice, "
+                                                           "accompaniment removes it"),
+                                             {QStringLiteral("vocals"), QStringLiteral("accompaniment")})}},
+                                  clipRefProps())) },
+        { "cancel_voice_isolation", "ai", "Abort a running isolate_voice",
+          "Cancel an in-flight voice isolation. Returns ok even when nothing was running.",
+          objectSchema({}) },
         { "ai_capabilities", "ai", "What models are installed",
           "Which optional model add-ons are present and what each unlocks, plus the active ONNX "
           "Runtime. Call this before an op that needs a model, or after one fails, so you can "
