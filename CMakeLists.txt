@@ -1186,6 +1186,25 @@ add_library(driftengine STATIC
     src/engine/encode/proxies/PreviewProxyRenderer.cpp
     src/engine/encode/MediaEditor.h
     src/engine/encode/MediaEditor.cpp
+    src/engine/repair/RepairTypes.h
+    src/engine/repair/RepairFile.h
+    src/engine/repair/RepairFile.cpp
+    src/engine/repair/IsoBmffWalker.h
+    src/engine/repair/IsoBmffWalker.cpp
+    src/engine/repair/QuickHealth.h
+    src/engine/repair/QuickHealth.cpp
+    src/engine/repair/NalCarver.h
+    src/engine/repair/NalCarver.cpp
+    src/engine/repair/ParameterSets.h
+    src/engine/repair/ParameterSets.cpp
+    src/engine/repair/CarvedDecoder.h
+    src/engine/repair/CarvedDecoder.cpp
+    src/engine/repair/DecodeScan.h
+    src/engine/repair/DecodeScan.cpp
+    src/engine/repair/RepairScan.h
+    src/engine/repair/RepairScan.cpp
+    src/engine/repair/RepairExport.h
+    src/engine/repair/RepairExport.cpp
     src/engine/encode/writers/AudioFileWriter.h
     src/engine/encode/writers/AudioFileWriter.cpp
     src/engine/audio/AudioRecorder.h
