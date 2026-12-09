@@ -177,7 +177,7 @@ QByteArray writeH264ParameterSets(const SpsGuess &g)
     sps.ue(uint32_t(g.pocType));
     if (g.pocType == 0)
         sps.ue(uint32_t(g.log2MaxPocLsb - 4));
-    sps.ue(uint32_t(g.refs));
+    sps.ue(uint32_t(g.maxRefFrames));
     sps.bit(0); // gaps_in_frame_num_value_allowed_flag
     sps.ue(uint32_t(mbW - 1));
     sps.ue(uint32_t(mbH - 1));
@@ -319,6 +319,16 @@ GuessResult guessH264ParameterSets(RepairFile &file, const CarveResult &carve, Q
                     g.pocType = poc.type;
                     g.log2MaxPocLsb = fnBits + poc.lsbDelta;
                     g.refs = x264.present ? x264.refs : 4;
+                    // x264 sizes the DPB beyond "ref=": B-pyramid keeps the reference B-frame
+                    // and its anchors, so the SPS says max(ref, 1 + reorder, 4) (encoder/set.c).
+                    // Too small a DPB evicts pictures the stream still references.
+                    if (x264.present) {
+                        const bool pyramid = x264.bPyramid && x264.bframes > 1;
+                        const int reorder = pyramid ? 2 : x264.bframes > 0 ? 1 : 0;
+                        g.maxRefFrames = std::min(16, std::max({g.refs, 1 + reorder, pyramid ? 4 : 1}));
+                    } else {
+                        g.maxRefFrames = g.refs;
+                    }
                     g.weightP = x264.present ? x264.weightP : false;
                     g.weightBipred = x264.present && x264.weightB ? 2 : 0;
                     g.initQp = x264.qp >= 0 ? std::clamp(x264.qp, 0, 51) : 26;
