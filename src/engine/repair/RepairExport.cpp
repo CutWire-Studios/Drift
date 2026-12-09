@@ -336,10 +336,11 @@ Expected<> rebuildClip(const FileReport &report, const QString &output, double f
     ost->avg_frame_rate = rate;
     if (report.rotation != 0) {
         // Phones store portrait video sideways plus a rotation tag; the carved stream lost the tag,
-        // the reference clip had it.
+        // the reference clip had it. _set takes the clockwise angle displayRotationOf returns, so
+        // it is passed unnegated (as in ProxyEncoder).
         auto *matrix = static_cast<int32_t *>(av_malloc(9 * sizeof(int32_t)));
         if (matrix) {
-            av_display_rotation_set(matrix, -double(report.rotation));
+            av_display_rotation_set(matrix, double(report.rotation));
             if (!av_packet_side_data_add(&par->coded_side_data, &par->nb_coded_side_data, AV_PKT_DATA_DISPLAYMATRIX,
                                          matrix, 9 * sizeof(int32_t), 0))
                 av_free(matrix);
