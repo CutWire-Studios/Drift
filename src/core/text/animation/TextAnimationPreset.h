@@ -44,6 +44,7 @@ struct TextAnimationPreset
     QJsonObject toJson() const;
     // Expands "commonParams" / "defaults" / the "stagger" selector shorthand. Fails on a malformed file.
     [[nodiscard]] static Expected<TextAnimationPreset> fromJson(const QJsonObject &o);
+    [[nodiscard]] static Expected<TextAnimationPreset> fromJsonText(const QByteArray &text);
 };
 
 // The five params every In / Out preset carries so the slot controls always have something to

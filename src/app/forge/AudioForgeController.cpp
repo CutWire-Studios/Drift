@@ -951,7 +951,7 @@ bool AudioForgeController::save()
     QFile file(dir + QStringLiteral("/forge.json"));
     if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
         return false;
-    file.write(QJsonDocument(m_doc.toJson()).toJson(QJsonDocument::Compact));
+    file.write(m_doc.toJsonText());
     file.close();
     if (!m_savedId.isEmpty() && m_savedId != m_doc.meta.id)
         QDir(projectDir(m_savedId)).removeRecursively();
@@ -977,11 +977,11 @@ void AudioForgeController::refreshRecent()
         QFile file(root.filePath(id + QStringLiteral("/forge.json")));
         if (!file.open(QIODevice::ReadOnly))
             continue;
-        const QJsonObject o = QJsonDocument::fromJson(file.readAll()).object();
-        if (o.value("kind").toString() != QLatin1String("audio"))
+        const ForgeHeader header = readForgeHeader(file.readAll());
+        if (header.kind != QLatin1String("audio"))
             continue;
         const QDateTime modified = QFileInfo(file).lastModified();
-        found.append({modified, ForgeRecentProject{id, o.value("meta").toObject().value("displayName").toString(id),
+        found.append({modified, ForgeRecentProject{id, header.displayName.isEmpty() ? id : header.displayName,
                                                    QStringLiteral("audio"), modified.toString(Qt::ISODate)}});
     }
     std::sort(found.begin(), found.end(), [](const Entry &a, const Entry &b) { return a.modified > b.modified; });

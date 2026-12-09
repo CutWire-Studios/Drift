@@ -185,9 +185,11 @@ add_test(NAME PdfSource COMMAND tst_pdfsource)
 # the theme-only tests compile them themselves.
 add_library(drifttesttheme STATIC
     ../src/ui/theme/ThemeManager.cpp
+    ../src/core/base/Json.cpp
     ${DRIFT_THEME_TOKEN_SOURCES}
 )
 target_include_directories(drifttesttheme PUBLIC ../src)
+target_include_directories(drifttesttheme SYSTEM PUBLIC ${CMAKE_SOURCE_DIR}/third_party/glaze/include)
 target_link_libraries(drifttesttheme PUBLIC Qt6::Qml Qt6::Quick)
 
 add_library(drifttestapp STATIC

@@ -43,6 +43,7 @@ struct TitleTemplate
     QList<TitleTemplateField> fields() const;
     QJsonObject toJson() const;
     [[nodiscard]] static Expected<TitleTemplate> fromJson(const QJsonObject &o);
+    [[nodiscard]] static Expected<TitleTemplate> fromJsonText(const QByteArray &text);
 };
 
 class TitleTemplateCatalog

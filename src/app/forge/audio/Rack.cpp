@@ -1,218 +1,290 @@
 #include "app/forge/audio/Rack.h"
 
+#include "app/forge/doc/WireJson.h"
+
+#include <variant>
+
+namespace drift::forge::wire::rack {
+
+struct KnobRef
+{
+    QString param;
+};
+
+// A number, a switch or {"param": name}; a number first so a missing value reads as 0.
+using Knob = std::variant<double, bool, KnobRef>;
+
+struct Lane;
+
+struct Item
+{
+    QString id;
+    QString type;
+    std::optional<std::map<std::string, Knob>> knobs;
+    std::optional<Knob> bypass;
+    std::optional<QString> ir;
+    std::optional<QString> mode;
+    std::optional<bool> crossfade;
+    std::optional<Knob> blend;
+    std::optional<std::vector<Knob>> crossovers;
+    std::optional<std::vector<Lane>> lanes;
+    Map extra;
+};
+
+struct Lane
+{
+    QString id;
+    double gain = 1;
+    std::vector<Item> chain;
+    Map extra;
+};
+
+struct Modulator
+{
+    QString id;
+    QString type;
+    std::map<std::string, Knob> knobs;
+    std::optional<std::vector<double>> steps;
+    std::optional<QString> source;
+    Map extra;
+};
+
+struct Route
+{
+    QString id;
+    QString from;
+    QString to;
+    QString knob;
+    Knob depth;
+    Map extra;
+};
+
+struct Rack
+{
+    std::vector<Item> chain;
+    std::vector<Modulator> modulators;
+    std::vector<Route> routes;
+    Map extra;
+};
+
+}
+
+template <>
+struct glz::meta<drift::forge::wire::rack::KnobRef>
+{
+    using T = drift::forge::wire::rack::KnobRef;
+    static constexpr auto value = glz::object("param", &T::param);
+};
+
+template <>
+struct glz::meta<drift::forge::wire::rack::Item>
+{
+    using T = drift::forge::wire::rack::Item;
+    static constexpr auto value = glz::object("id", &T::id, "type", &T::type, "knobs", &T::knobs, "bypass", &T::bypass,
+                                              "ir", &T::ir, "mode", &T::mode, "crossfade", &T::crossfade, "blend",
+                                              &T::blend, "crossovers", &T::crossovers, "lanes", &T::lanes);
+    static constexpr auto unknown_read = &T::extra;
+    static constexpr auto unknown_write = &T::extra;
+};
+
+template <>
+struct glz::meta<drift::forge::wire::rack::Lane>
+{
+    using T = drift::forge::wire::rack::Lane;
+    static constexpr auto value = glz::object("id", &T::id, "gain", &T::gain, "chain", &T::chain);
+    static constexpr auto unknown_read = &T::extra;
+    static constexpr auto unknown_write = &T::extra;
+};
+
+template <>
+struct glz::meta<drift::forge::wire::rack::Modulator>
+{
+    using T = drift::forge::wire::rack::Modulator;
+    static constexpr auto value = glz::object("id", &T::id, "type", &T::type, "knobs", &T::knobs, "steps", &T::steps,
+                                              "source", &T::source);
+    static constexpr auto unknown_read = &T::extra;
+    static constexpr auto unknown_write = &T::extra;
+};
+
+template <>
+struct glz::meta<drift::forge::wire::rack::Route>
+{
+    using T = drift::forge::wire::rack::Route;
+    static constexpr auto value = glz::object("id", &T::id, "from", &T::from, "to", &T::to, "knob", &T::knob, "depth",
+                                              &T::depth);
+    static constexpr auto unknown_read = &T::extra;
+    static constexpr auto unknown_write = &T::extra;
+};
+
+template <>
+struct glz::meta<drift::forge::wire::rack::Rack>
+{
+    using T = drift::forge::wire::rack::Rack;
+    static constexpr auto value = glz::object("chain", &T::chain, "modulators", &T::modulators, "routes", &T::routes);
+    static constexpr auto unknown_read = &T::extra;
+    static constexpr auto unknown_write = &T::extra;
+};
+
 namespace drift::forge {
 
 namespace {
 
-QJsonObject without(const QJsonObject &o, std::initializer_list<const char *> keys)
+namespace rw = wire::rack;
+
+KnobValue knobOf(const rw::Knob &k)
 {
-    QJsonObject out = o;
-    for (const char *k : keys)
-        out.remove(QLatin1String(k));
-    return out;
+    if (const auto *n = std::get_if<double>(&k))
+        return KnobValue::num(*n);
+    if (const auto *b = std::get_if<bool>(&k))
+        return KnobValue::flag(*b);
+    return KnobValue::ref(std::get<rw::KnobRef>(k).param);
 }
 
-QMap<QString, KnobValue> knobsFromJson(const QJsonObject &o)
+rw::Knob wireOf(const KnobValue &k)
+{
+    if (k.bound())
+        return rw::KnobRef{k.param};
+    if (k.isBool)
+        return k.number != 0;
+    return k.number;
+}
+
+QMap<QString, KnobValue> knobsOf(const std::map<std::string, rw::Knob> &in)
 {
     QMap<QString, KnobValue> out;
-    for (auto it = o.begin(); it != o.end(); ++it)
-        out.insert(it.key(), KnobValue::fromJson(it.value()));
+    for (const auto &[key, v] : in)
+        out.insert(QString::fromStdString(key), knobOf(v));
     return out;
 }
 
-QJsonObject knobsToJson(const QMap<QString, KnobValue> &knobs)
+std::map<std::string, rw::Knob> wireOf(const QMap<QString, KnobValue> &knobs)
 {
-    QJsonObject o;
+    std::map<std::string, rw::Knob> out;
     for (auto it = knobs.begin(); it != knobs.end(); ++it)
-        o[it.key()] = it.value().toJson();
-    return o;
+        out.emplace(it.key().toStdString(), wireOf(it.value()));
+    return out;
 }
 
-RackItem itemFromJson(const QJsonObject &o);
-
-std::vector<RackItem> chainFromJson(const QJsonArray &a)
+std::vector<RackItem> chainOf(const std::vector<rw::Item> &in)
 {
     std::vector<RackItem> out;
-    for (const QJsonValue &v : a)
-        out.push_back(itemFromJson(v.toObject()));
+    for (const rw::Item &w : in) {
+        RackItem item;
+        item.id = w.id;
+        item.type = w.type;
+        item.extra = wire::toObject(w.extra);
+        if (item.isSplit()) {
+            item.mode = w.mode.value_or(QString());
+            item.crossfade = w.crossfade.value_or(false);
+            if (w.blend)
+                item.blend = knobOf(*w.blend);
+            if (w.crossovers) {
+                QList<KnobValue> c;
+                for (const rw::Knob &k : *w.crossovers)
+                    c.append(knobOf(k));
+                item.crossovers = c;
+            }
+            for (const rw::Lane &l : w.lanes.value_or(std::vector<rw::Lane>()))
+                item.lanes.push_back({l.id, l.gain, chainOf(l.chain), wire::toObject(l.extra)});
+        } else {
+            if (w.knobs)
+                item.knobs = knobsOf(*w.knobs);
+            if (w.bypass)
+                item.bypass = knobOf(*w.bypass);
+            item.ir = w.ir.value_or(QString());
+        }
+        out.push_back(std::move(item));
+    }
     return out;
 }
 
-QJsonArray chainToJson(const std::vector<RackItem> &chain);
-
-RackItem itemFromJson(const QJsonObject &o)
+std::vector<rw::Item> wireOf(const std::vector<RackItem> &chain)
 {
-    RackItem item;
-    item.id = o.value("id").toString();
-    item.type = o.value("type").toString();
-    if (item.isSplit()) {
-        item.mode = o.value("mode").toString();
-        item.crossfade = o.value("crossfade").toBool(false);
-        if (o.contains("blend"))
-            item.blend = KnobValue::fromJson(o.value("blend"));
-        if (o.contains("crossovers")) {
-            QList<KnobValue> c;
-            for (const QJsonValue &v : o.value("crossovers").toArray())
-                c.append(KnobValue::fromJson(v));
-            item.crossovers = c;
+    std::vector<rw::Item> out;
+    for (const RackItem &item : chain) {
+        rw::Item w;
+        w.id = item.id;
+        w.type = item.type;
+        w.extra = wire::fromObject(item.extra);
+        if (item.isSplit()) {
+            w.mode = item.mode;
+            if (item.crossfade)
+                w.crossfade = true;
+            if (item.blend)
+                w.blend = wireOf(*item.blend);
+            if (item.crossovers) {
+                std::vector<rw::Knob> c;
+                for (const KnobValue &v : *item.crossovers)
+                    c.push_back(wireOf(v));
+                w.crossovers = std::move(c);
+            }
+            std::vector<rw::Lane> lanes;
+            for (const SplitLane &lane : item.lanes)
+                lanes.push_back({lane.id, lane.gain, wireOf(lane.chain), wire::fromObject(lane.extra)});
+            w.lanes = std::move(lanes);
+        } else {
+            w.knobs = wireOf(item.knobs);
+            if (item.bypass)
+                w.bypass = wireOf(*item.bypass);
+            if (!item.ir.isEmpty())
+                w.ir = item.ir;
         }
-        for (const QJsonValue &lv : o.value("lanes").toArray()) {
-            const QJsonObject l = lv.toObject();
-            SplitLane lane;
-            lane.id = l.value("id").toString();
-            lane.gain = l.value("gain").toDouble(1);
-            lane.chain = chainFromJson(l.value("chain").toArray());
-            lane.extra = without(l, {"id", "gain", "chain"});
-            item.lanes.push_back(std::move(lane));
-        }
-        item.extra = without(o, {"id", "type", "mode", "crossfade", "blend", "crossovers", "lanes"});
-    } else {
-        item.knobs = knobsFromJson(o.value("knobs").toObject());
-        if (o.contains("bypass"))
-            item.bypass = KnobValue::fromJson(o.value("bypass"));
-        item.ir = o.value("ir").toString();
-        item.extra = without(o, {"id", "type", "knobs", "bypass", "ir"});
+        out.push_back(std::move(w));
     }
-    return item;
+    return out;
 }
 
-QJsonObject itemToJson(const RackItem &item)
+}
+
+Expected<Rack> Rack::fromJson(const QJsonObject &o)
 {
-    QJsonObject o = item.extra;
-    o["id"] = item.id;
-    o["type"] = item.type;
-    if (item.isSplit()) {
-        o["mode"] = item.mode;
-        if (item.crossfade)
-            o["crossfade"] = true;
-        if (item.blend)
-            o["blend"] = item.blend->toJson();
-        if (item.crossovers) {
-            QJsonArray c;
-            for (const KnobValue &v : *item.crossovers)
-                c.append(v.toJson());
-            o["crossovers"] = c;
-        }
-        QJsonArray lanes;
-        for (const SplitLane &lane : item.lanes) {
-            QJsonObject l = lane.extra;
-            l["id"] = lane.id;
-            l["gain"] = lane.gain;
-            l["chain"] = chainToJson(lane.chain);
-            lanes.append(l);
-        }
-        o["lanes"] = lanes;
-    } else {
-        o["knobs"] = knobsToJson(item.knobs);
-        if (item.bypass)
-            o["bypass"] = item.bypass->toJson();
-        if (!item.ir.isEmpty())
-            o["ir"] = item.ir;
-    }
-    return o;
-}
-
-QJsonArray chainToJson(const std::vector<RackItem> &chain)
-{
-    QJsonArray a;
-    for (const RackItem &item : chain)
-        a.append(itemToJson(item));
-    return a;
-}
-
-}
-
-QJsonValue KnobValue::toJson() const
-{
-    if (bound())
-        return QJsonObject{{"param", param}};
-    if (isBool)
-        return number != 0;
-    return number;
-}
-
-KnobValue KnobValue::fromJson(const QJsonValue &v)
-{
-    if (v.isObject())
-        return ref(v.toObject().value("param").toString());
-    if (v.isBool())
-        return flag(v.toBool());
-    return num(v.toDouble());
-}
-
-Rack Rack::fromJson(const QJsonObject &o)
-{
+    const auto read = json::readTolerant<rw::Rack>(wire::compactBytes(o));
+    if (!read)
+        return std::unexpected(read.error());
     Rack r;
-    r.chain = chainFromJson(o.value("chain").toArray());
-    for (const QJsonValue &mv : o.value("modulators").toArray()) {
-        const QJsonObject m = mv.toObject();
+    r.chain = chainOf(read->chain);
+    for (const rw::Modulator &m : read->modulators) {
         Modulator mod;
-        mod.id = m.value("id").toString();
-        mod.type = m.value("type").toString();
-        mod.knobs = knobsFromJson(m.value("knobs").toObject());
-        if (m.contains("steps")) {
-            QList<double> steps;
-            for (const QJsonValue &s : m.value("steps").toArray())
-                steps.append(s.toDouble());
-            mod.steps = steps;
-        }
-        mod.source = m.value("source").toString();
-        mod.extra = without(m, {"id", "type", "knobs", "steps", "source"});
+        mod.id = m.id;
+        mod.type = m.type;
+        mod.knobs = knobsOf(m.knobs);
+        if (m.steps)
+            mod.steps = QList<double>(m.steps->begin(), m.steps->end());
+        mod.source = m.source.value_or(QString());
+        mod.extra = wire::toObject(m.extra);
         r.modulators.append(mod);
     }
-    for (const QJsonValue &rv : o.value("routes").toArray()) {
-        const QJsonObject q = rv.toObject();
-        ModRoute route;
-        route.id = q.value("id").toString();
-        route.from = q.value("from").toString();
-        route.to = q.value("to").toString();
-        route.knob = q.value("knob").toString();
-        route.depth = KnobValue::fromJson(q.value("depth"));
-        route.extra = without(q, {"id", "from", "to", "knob", "depth"});
-        r.routes.append(route);
-    }
-    r.extra = without(o, {"chain", "modulators", "routes"});
+    for (const rw::Route &q : read->routes)
+        r.routes.append({q.id, q.from, q.to, q.knob, knobOf(q.depth), wire::toObject(q.extra)});
+    r.extra = wire::toObject(read->extra);
     return r;
 }
 
 QJsonObject Rack::toJson() const
 {
-    QJsonObject o = extra;
-    o["chain"] = chainToJson(chain);
-    QJsonArray mods;
+    rw::Rack w;
+    w.chain = wireOf(chain);
     for (const Modulator &m : modulators) {
-        QJsonObject j = m.extra;
-        j["id"] = m.id;
-        j["type"] = m.type;
-        j["knobs"] = knobsToJson(m.knobs);
-        if (m.steps) {
-            QJsonArray s;
-            for (double v : *m.steps)
-                s.append(v);
-            j["steps"] = s;
-        }
+        rw::Modulator j;
+        j.id = m.id;
+        j.type = m.type;
+        j.knobs = wireOf(m.knobs);
+        if (m.steps)
+            j.steps = std::vector<double>(m.steps->begin(), m.steps->end());
         if (!m.source.isEmpty())
-            j["source"] = m.source;
-        mods.append(j);
+            j.source = m.source;
+        j.extra = wire::fromObject(m.extra);
+        w.modulators.push_back(std::move(j));
     }
-    o["modulators"] = mods;
-    QJsonArray routesJson;
-    for (const ModRoute &r : routes) {
-        QJsonObject j = r.extra;
-        j["id"] = r.id;
-        j["from"] = r.from;
-        j["to"] = r.to;
-        j["knob"] = r.knob;
-        j["depth"] = r.depth.toJson();
-        routesJson.append(j);
-    }
-    o["routes"] = routesJson;
-    return o;
+    for (const ModRoute &r : routes)
+        w.routes.push_back({r.id, r.from, r.to, r.knob, wireOf(r.depth), wire::fromObject(r.extra)});
+    w.extra = wire::fromObject(extra);
+    return wire::parseObject(json::write(w));
 }
 
 Rack rackOf(const ForgeDoc &doc)
 {
-    return doc.audio ? Rack::fromJson(doc.audio->value("rack").toObject()) : Rack{};
+    return doc.audio ? Rack::fromJson(doc.audio->value("rack").toObject()).value_or(Rack{}) : Rack{};
 }
 
 ForgeDoc withRack(const ForgeDoc &doc, const Rack &rack)

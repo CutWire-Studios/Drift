@@ -1,6 +1,7 @@
 #include "ui/theme/ThemeManager.h"
 #include "ui/theme/ThemeTokens.h"
 
+#include "core/base/Json.h"
 #include "core/base/ZipArchive.h"
 #include "engine/platform/AndroidUri.h"
 
@@ -13,11 +14,6 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QFontDatabase>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
-#include <QJsonParseError>
-#include <QJsonValue>
 #include <QJSEngine>
 #include <QQmlEngine>
 #include <QtQml/qqml.h>
@@ -250,18 +246,14 @@ bool isValidSlotName(const QString &slot)
             qWarning("theme: %s", qPrintable(message));
         return std::unexpected(message);
     }
-    QJsonParseError parseError;
-    const QJsonDocument doc = QJsonDocument::fromJson(file.readAll(), &parseError);
-    if (parseError.error != QJsonParseError::NoError || !doc.isObject()) {
-        const QString detail = parseError.error == QJsonParseError::NoError
-                                   ? QStringLiteral("expected an object")
-                                   : parseError.errorString();
-        const QString message = QStringLiteral("invalid JSON in %1: %2").arg(path, detail);
+    auto parsed = drift::json::readTolerant<QVariantMap>(file.readAll());
+    if (!parsed) {
+        const QString message = QStringLiteral("invalid JSON in %1: %2").arg(path, parsed.error());
         if (warn)
             qWarning("theme: %s", qPrintable(message));
         return std::unexpected(message);
     }
-    return doc.object().toVariantMap();
+    return *parsed;
 }
 
 QString readThemeName(const QString &path)
@@ -582,34 +574,28 @@ QString colorToHex(const QColor &color)
     return color.name(QColor::HexArgb);
 }
 
-QJsonValue variantToJson(const QVariant &value)
+QVariant withColorsAsHex(const QVariant &value)
 {
     if (value.typeId() == QMetaType::QColor)
         return colorToHex(value.value<QColor>());
     if (value.typeId() == QMetaType::QVariantMap) {
-        QJsonObject object;
-        const QVariantMap map = value.toMap();
-        for (auto it = map.cbegin(); it != map.cend(); ++it)
-            object.insert(it.key(), variantToJson(it.value()));
-        return object;
+        QVariantMap map = value.toMap();
+        for (auto it = map.begin(); it != map.end(); ++it)
+            it.value() = withColorsAsHex(it.value());
+        return map;
     }
     if (value.typeId() == QMetaType::QVariantList) {
-        QJsonArray array;
-        const QVariantList list = value.toList();
-        for (const QVariant &entry : list)
-            array.append(variantToJson(entry));
-        return array;
+        QVariantList list = value.toList();
+        for (QVariant &entry : list)
+            entry = withColorsAsHex(entry);
+        return list;
     }
-    if (value.typeId() == QMetaType::QString)
-        return value.toString();
-    if (value.typeId() == QMetaType::Bool)
-        return value.toBool();
-    if (value.typeId() == QMetaType::Int || value.typeId() == QMetaType::LongLong
-        || value.typeId() == QMetaType::UInt || value.typeId() == QMetaType::ULongLong)
-        return value.toLongLong();
-    if (value.typeId() == QMetaType::Double || value.typeId() == QMetaType::Float)
-        return value.toDouble();
-    return QJsonValue::fromVariant(value);
+    return value;
+}
+
+QByteArray themeFileBytes(const QVariantMap &doc)
+{
+    return drift::json::write(withColorsAsHex(doc), true) + '\n';
 }
 
 bool isJunkZipPath(const QString &path)
@@ -1635,7 +1621,7 @@ Expected<QByteArray> ThemeManager::themeTemplate(const QString &id, const QStrin
     }
     doc.insert(QStringLiteral("name"), name);
     doc.insert(QStringLiteral("schemaVersion"), std::max(loaded->schemaVersion, kThemeSchemaVersion));
-    return QJsonDocument(variantToJson(doc).toObject()).toJson(QJsonDocument::Indented);
+    return themeFileBytes(doc);
 }
 
 QUrl ThemeManager::themesFolderUrl() const
@@ -1655,8 +1641,7 @@ bool ThemeManager::exportTheme(const QUrl &file)
     QVariantMap doc = m_resolved;
     doc.remove(QStringLiteral("extends"));
     doc.remove(QStringLiteral("variants"));
-    const QJsonObject object = variantToJson(doc).toObject();
-    const QByteArray bytes = QJsonDocument(object).toJson(QJsonDocument::Indented);
+    const QByteArray bytes = themeFileBytes(doc);
 
     // Android's save dialog returns a content:// URI. QSaveFile cannot open one;
     // the document already exists and Qt's content file engine truncates it.

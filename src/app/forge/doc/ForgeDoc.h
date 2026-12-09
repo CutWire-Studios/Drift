@@ -145,9 +145,19 @@ struct ForgeDoc
     [[nodiscard]] static Expected<ForgeDoc> fromJson(const QJsonObject &json);
     [[nodiscard]] static Expected<ForgeDoc> fromJsonText(const QByteArray &text);
     QJsonObject toJson() const;
+    // The file text: compact, or indented with four spaces.
+    QByteArray toJsonText(bool pretty = false) const;
 };
 
+// What the recent-projects lists show; empty when the file does not parse.
+struct ForgeHeader
+{
+    QString kind;
+    QString displayName;
+};
+ForgeHeader readForgeHeader(const QByteArray &text);
+
 QJsonObject paramToJson(const ParamDef &p);
-ParamDef paramFromJson(const QJsonObject &o);
+[[nodiscard]] Expected<ParamDef> paramFromJson(const QJsonObject &o);
 
 }

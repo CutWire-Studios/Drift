@@ -1,5 +1,7 @@
 #include "core/text/animation/TextAnimationPreset.h"
 
+#include "core/base/Json.h"
+
 #include <QCache>
 #include <QDir>
 #include <QFile>
@@ -16,6 +18,39 @@ static void initTextAnimationResources()
 {
     Q_INIT_RESOURCE(drift_text_animations);
 }
+
+namespace drift::text_animation_wire {
+
+// The preset's metadata; params, animators, caret and flags hold free-form recipe JSON.
+struct File
+{
+    std::optional<QString> id;
+    std::optional<QString> label;
+    std::optional<QString> category;
+    std::optional<QString> sampleText;
+    std::vector<QString> slotNames;
+    std::optional<double> order;
+    std::optional<bool> commonParams;
+    QVariantMap defaults;
+    QVariantList params;
+    QVariantList animators;
+    QVariantMap caret;
+    QVariantMap flags;
+    std::vector<QString> report;
+};
+
+}
+
+template <>
+struct glz::meta<drift::text_animation_wire::File>
+{
+    using T = drift::text_animation_wire::File;
+    static constexpr auto value = glz::object("id", &T::id, "label", &T::label, "category", &T::category, "sampleText",
+                                              &T::sampleText, "slots", &T::slotNames, "order", &T::order, "commonParams",
+                                              &T::commonParams, "defaults", &T::defaults, "params", &T::params,
+                                              "animators", &T::animators, "caret", &T::caret, "flags", &T::flags,
+                                              "report", &T::report);
+};
 
 namespace drift {
 
@@ -186,34 +221,42 @@ QJsonObject TextAnimationPreset::toJson() const
 
 Expected<TextAnimationPreset> TextAnimationPreset::fromJson(const QJsonObject &o)
 {
+    return fromJsonText(QJsonDocument(o).toJson(QJsonDocument::Compact));
+}
+
+Expected<TextAnimationPreset> TextAnimationPreset::fromJsonText(const QByteArray &text)
+{
+    const auto file = json::readTolerant<text_animation_wire::File>(text);
+    if (!file)
+        return std::unexpected(file.error());
     TextAnimationPreset p;
-    p.id = o.value(QStringLiteral("id")).toString();
-    p.label = o.value(QStringLiteral("label")).toString(p.id);
+    p.id = file->id.value_or(QString());
+    p.label = file->label.value_or(p.id);
     if (p.id.isEmpty()) {
         return std::unexpected(QStringLiteral("preset has no id"));
     }
-    p.category = o.value(QStringLiteral("category")).toString(QStringLiteral("basic"));
-    p.sampleText = o.value(QStringLiteral("sampleText")).toString(QStringLiteral("Your text"));
-    for (const QJsonValue &v : o.value(QStringLiteral("slots")).toArray())
-        p.slotKinds.append(textAnimSlotKindFromString(v.toString()));
+    p.category = file->category.value_or(QStringLiteral("basic"));
+    p.sampleText = file->sampleText.value_or(QStringLiteral("Your text"));
+    for (const QString &slot : file->slotNames)
+        p.slotKinds.append(textAnimSlotKindFromString(slot));
     if (p.slotKinds.isEmpty())
         p.slotKinds.append(TextAnimSlotKind::In);
-    p.order = o.value(QStringLiteral("order")).toInt(100);
-    p.flags = o.value(QStringLiteral("flags")).toObject();
-    p.caret = o.value(QStringLiteral("caret")).toObject();
-    for (const QJsonValue &v : o.value(QStringLiteral("report")).toArray())
-        p.report.append(v.toString());
+    p.order = int(file->order.value_or(100));
+    p.flags = QJsonObject::fromVariantMap(file->flags);
+    p.caret = QJsonObject::fromVariantMap(file->caret);
+    for (const QString &line : file->report)
+        p.report.append(line);
 
     const bool reveal = p.slotKinds.contains(TextAnimSlotKind::In) || p.slotKinds.contains(TextAnimSlotKind::Out);
-    if (o.value(QStringLiteral("commonParams")).toBool(reveal)) {
-        const QJsonObject defaults = o.value(QStringLiteral("defaults")).toObject();
+    if (file->commonParams.value_or(reveal)) {
+        const QJsonObject defaults = QJsonObject::fromVariantMap(file->defaults);
         for (TextAnimParamSpec spec : textAnimationCommonParams()) {
             if (defaults.contains(spec.id))
                 spec.defaultValue = paramValueFromJson(spec.type, defaults.value(spec.id));
             p.params.append(spec);
         }
     }
-    for (const QJsonValue &v : o.value(QStringLiteral("params")).toArray()) {
+    for (const QJsonValue &v : QJsonArray::fromVariantList(file->params)) {
         const TextAnimParamSpec spec = TextAnimParamSpec::fromJson(v.toObject());
         if (spec.id.isEmpty())
             continue;
@@ -228,7 +271,7 @@ Expected<TextAnimationPreset> TextAnimationPreset::fromJson(const QJsonObject &o
             p.params.append(spec);
     }
 
-    for (const QJsonValue &v : o.value(QStringLiteral("animators")).toArray()) {
+    for (const QJsonValue &v : QJsonArray::fromVariantList(file->animators)) {
         QJsonObject animator = v.toObject();
         QJsonArray selectors;
         for (const QJsonValue &s : animator.value(QStringLiteral("selectors")).toArray()) {
@@ -270,7 +313,7 @@ void TextAnimationPresetCatalog::loadDir(const QString &dir, bool builtIn, const
         QFile file(info.absoluteFilePath());
         if (!file.open(QIODevice::ReadOnly))
             continue;
-        auto preset = TextAnimationPreset::fromJson(QJsonDocument::fromJson(file.readAll()).object());
+        auto preset = TextAnimationPreset::fromJsonText(file.readAll());
         if (!preset) {
             qWarning("text animation preset %s: %s", qPrintable(info.fileName()), qPrintable(preset.error()));
             continue;

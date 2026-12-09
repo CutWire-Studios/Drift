@@ -18,6 +18,7 @@ private slots:
     void scrollSurvivesJson();
     void savedClipsRoundTrip();
     void savedFieldsAreKeyedAndUnique();
+    void readsTemplateFileMetadata();
 };
 
 void TitleTemplatesTest::shipsTheBuiltInTemplates()
@@ -243,6 +244,22 @@ void TitleTemplatesTest::savedFieldsAreKeyedAndUnique()
 
     // Nothing to save from clips the recipe cannot hold.
     QVERIFY(!drift::titleTemplateFromClips({}, 1920, 1080, QStringLiteral("x"), QStringLiteral("X"), QStringLiteral("title")));
+}
+
+void TitleTemplatesTest::readsTemplateFileMetadata()
+{
+    const auto t = drift::TitleTemplate::fromJsonText(
+        R"({"format":1,"id":"x","order":7,"duration":99999,"future":true,"elements":[{"type":"text","key":"a","text":"Hi","size":0.05}]})");
+    QVERIFY(t.has_value());
+    QCOMPARE(t->id, QStringLiteral("x"));
+    QCOMPARE(t->label, QStringLiteral("x"));
+    QCOMPARE(t->category, QStringLiteral("title"));
+    QCOMPARE(t->order, 7);
+    QCOMPARE(t->durationSec, 600.0);
+    QCOMPARE(t->elements.size(), 1);
+    QCOMPARE(t->elements.at(0).toObject().value(QStringLiteral("size")).toDouble(), 0.05);
+    QVERIFY(!drift::TitleTemplate::fromJsonText(R"({"elements":[{"type":"text"}]})"));
+    QVERIFY(!drift::TitleTemplate::fromJsonText(R"({"id":"x","elements":[{"type":"clip"}]})"));
 }
 
 QTEST_MAIN(TitleTemplatesTest)
