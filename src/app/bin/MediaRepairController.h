@@ -57,6 +57,13 @@ class MediaRepairController : public QObject
     Q_PROPERTY(QString previewUrl READ previewUrl NOTIFY previewChanged FINAL)
     Q_PROPERTY(bool previewBusy READ previewBusy NOTIFY previewChanged FINAL)
     Q_PROPERTY(QString previewError READ previewError NOTIFY previewChanged FINAL)
+    // Which layout the block map and the selection read: the carved one (true) or the indexed
+    // one. Follows the file (carved when it was carved) until setShowRecovered picks; false
+    // whenever there is no carved layout.
+    Q_PROPERTY(bool showRecovered READ showRecovered WRITE setShowRecovered NOTIFY reportChanged FINAL)
+    // The span picked on the block map (selectAt, selectFrame), re-read as the report fills in;
+    // valid is false when nothing is picked. Cleared when the current file changes.
+    Q_PROPERTY(MediaRepairSpan selectedSpan READ selectedSpan NOTIFY selectionChanged FINAL)
 
 public:
     explicit MediaRepairController(AppController *app, QObject *parent = nullptr);
@@ -78,6 +85,9 @@ public:
     QString previewUrl() const { return m_previewUrl; }
     bool previewBusy() const { return m_previewInFlight; }
     QString previewError() const { return m_previewError; }
+    bool showRecovered() const;
+    void setShowRecovered(bool recovered);
+    MediaRepairSpan selectedSpan() const;
 
     // --- The file list. Adding a file already in the list returns its existing id. Missing or
     // unreadable files are refused with lastError set (and a toast).
@@ -132,6 +142,15 @@ public:
     // only the latest request waits behind it, so scrubbing never queues up stale frames.
     Q_INVOKABLE void requestFrame(int frame, int maxEdge = 960);
 
+    // --- Selection. selectAt picks the span holding byte `offset` in the shown layout, and for a
+    // video frame also asks for its preview. selectFrame picks frame `frame` (switching to the
+    // layout frame numbers address). A negative offset or frame clears the selection.
+    Q_INVOKABLE void selectAt(double offset, int maxEdge = 960);
+    Q_INVOKABLE void selectFrame(int frame, int maxEdge = 960);
+
+    // The translated label of a kindNames, healthNames, verdict or file state name.
+    Q_INVOKABLE QString label(const QString &name) const;
+
     // --- Salvage. Each returns its job id, empty when refused (lastError set). An empty fileId
     // means the current file. importToBin adds what was written to the media bin.
     // Where an output goes by default: beside the source when that folder takes writes, else the
@@ -160,6 +179,7 @@ signals:
     void operationChanged();
     void lastErrorChanged();
     void previewChanged();
+    void selectionChanged();
     // ok is false for a failed or cancelled scan; message is the error then.
     void scanFinished(const QString &fileId, bool ok, const QString &message);
     // kind as operationKind. outputs are the files written.
@@ -180,6 +200,7 @@ private:
     void finishScan(const QString &fileId, const QJsonObject &job,
                     std::shared_ptr<const drift::repair::FileReport> report);
     void startPreview();
+    void clearSelection();
     void resetPreview();
     QString startOperation(const QString &kind, const QString &fileId, bool importToBin, Work work);
     void onOperationProgress(double fraction);
@@ -209,4 +230,8 @@ private:
     int m_previewFrame = -1;
     QString m_previewUrl;
     QString m_previewError;
+
+    // -1 follows the file, 0 indexed, 1 carved.
+    int m_layoutChoice = -1;
+    double m_selectedOffset = -1;
 };

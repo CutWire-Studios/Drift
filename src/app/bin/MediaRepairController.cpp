@@ -13,6 +13,7 @@
 
 #include <QDir>
 #include <QFileInfo>
+#include <QHash>
 #include <QJsonArray>
 #include <QMetaObject>
 #include <QPointer>
@@ -149,8 +150,10 @@ QString MediaRepairController::resolveFileId(const QString &fileId) const
 void MediaRepairController::notifyFile(const QString &fileId)
 {
     m_files->touch(fileId);
-    if (fileId == m_currentFileId)
+    if (fileId == m_currentFileId) {
         emit reportChanged();
+        emit selectionChanged();
+    }
     const bool any = std::any_of(m_files->entries().cbegin(), m_files->entries().cend(),
                                  [](const MediaRepairFileModel::Entry &e) {
                                      return e.state == QLatin1String("scanning");
@@ -322,9 +325,12 @@ void MediaRepairController::setCurrentFile(const QString &fileId)
         return;
     m_currentFileId = id;
     m_files->setCurrent(id);
+    m_layoutChoice = -1;
+    m_selectedOffset = -1;
     resetPreview();
     emit currentChanged();
     emit reportChanged();
+    emit selectionChanged();
 }
 
 // ---- Reference clip -------------------------------------------------------------------
@@ -657,6 +663,112 @@ MediaRepairSpan MediaRepairController::frameSpan(int frame) const
             return spanView(span);
     }
     return {};
+}
+
+// ---- Selection ------------------------------------------------------------------------
+
+bool MediaRepairController::showRecovered() const
+{
+    const std::shared_ptr<const FileReport> report = fileReport(m_currentFileId);
+    if (!report || report->recoveredSpans.empty())
+        return false;
+    return m_layoutChoice < 0 ? report->carved : m_layoutChoice == 1;
+}
+
+void MediaRepairController::setShowRecovered(bool recovered)
+{
+    const bool before = showRecovered();
+    m_layoutChoice = recovered ? 1 : 0;
+    if (showRecovered() == before)
+        return;
+    // The same offset is a different span in the other layout.
+    clearSelection();
+    emit reportChanged();
+}
+
+MediaRepairSpan MediaRepairController::selectedSpan() const
+{
+    return m_selectedOffset < 0 ? MediaRepairSpan{} : spanAt(m_selectedOffset, showRecovered());
+}
+
+void MediaRepairController::clearSelection()
+{
+    if (m_selectedOffset < 0)
+        return;
+    m_selectedOffset = -1;
+    emit selectionChanged();
+}
+
+void MediaRepairController::selectAt(double offset, int maxEdge)
+{
+    const std::shared_ptr<const FileReport> report = fileReport(m_currentFileId);
+    if (offset < 0 || !report) {
+        clearSelection();
+        return;
+    }
+    m_selectedOffset = offset;
+    emit selectionChanged();
+    // Frame numbers (requestFrame's) count recovered units when the file was carved, so a frame
+    // picked in the other layout has no preview to ask for.
+    const bool recovered = showRecovered();
+    const std::vector<Span> &spans = recovered ? report->recoveredSpans : report->indexSpans;
+    const int index = drift::repair::spanAt(spans, int64_t(offset));
+    if (index < 0 || recovered != report->carved)
+        return;
+    const Span &span = spans[size_t(index)];
+    if (span.frame >= 0 && isVideoSpan(span.kind))
+        requestFrame(span.frame, maxEdge);
+}
+
+void MediaRepairController::selectFrame(int frame, int maxEdge)
+{
+    const std::shared_ptr<const FileReport> report = fileReport(m_currentFileId);
+    const int count = report ? MediaRepairFileModel::frameCount(*report) : 0;
+    if (frame < 0 || count <= 0) {
+        clearSelection();
+        return;
+    }
+    frame = std::min(frame, count - 1);
+    const bool before = showRecovered();
+    m_layoutChoice = report->carved ? 1 : 0;
+    if (showRecovered() != before)
+        emit reportChanged();
+    const MediaRepairSpan span = frameSpan(frame);
+    m_selectedOffset = span.valid ? span.offset : -1;
+    emit selectionChanged();
+    requestFrame(frame, maxEdge);
+}
+
+QString MediaRepairController::label(const QString &name) const
+{
+    static const QHash<QString, const char *> labels = {
+        {QStringLiteral("box"), QT_TR_NOOP("Container")},
+        {QStringLiteral("keyframe"), QT_TR_NOOP("Keyframe")},
+        {QStringLiteral("p_frame"), QT_TR_NOOP("P-frame")},
+        {QStringLiteral("b_frame"), QT_TR_NOOP("B-frame")},
+        {QStringLiteral("audio"), QT_TR_NOOP("Audio")},
+        {QStringLiteral("other_media"), QT_TR_NOOP("Other data")},
+        {QStringLiteral("recovered_keyframe"), QT_TR_NOOP("Recovered keyframe")},
+        {QStringLiteral("recovered_frame"), QT_TR_NOOP("Recovered frame")},
+        {QStringLiteral("gap"), QT_TR_NOOP("Skipped bytes")},
+        {QStringLiteral("truncated"), QT_TR_NOOP("Cut off")},
+        {QStringLiteral("unmapped"), QT_TR_NOOP("Unused")},
+        {QStringLiteral("unknown"), QT_TR_NOOP("Not decoded")},
+        {QStringLiteral("ok"), QT_TR_NOOP("Decodes cleanly")},
+        {QStringLiteral("concealed"), QT_TR_NOOP("Decodes with glitches")},
+        {QStringLiteral("error"), QT_TR_NOOP("Does not decode")},
+        {QStringLiteral("pending"), QT_TR_NOOP("Not checked")},
+        {QStringLiteral("healthy"), QT_TR_NOOP("Healthy")},
+        {QStringLiteral("damaged"), QT_TR_NOOP("Damaged")},
+        {QStringLiteral("unrecoverable"), QT_TR_NOOP("Nothing to recover")},
+        {QStringLiteral("idle"), QT_TR_NOOP("Not checked")},
+        {QStringLiteral("scanning"), QT_TR_NOOP("Checking…")},
+        {QStringLiteral("done"), QT_TR_NOOP("Checked")},
+        {QStringLiteral("failed"), QT_TR_NOOP("Check failed")},
+        {QStringLiteral("cancelled"), QT_TR_NOOP("Check stopped")},
+    };
+    const auto it = labels.constFind(name);
+    return it == labels.cend() ? name : tr(it.value());
 }
 
 // ---- Frame preview --------------------------------------------------------------------
