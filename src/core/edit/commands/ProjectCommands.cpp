@@ -20,6 +20,14 @@ QStringList HistoryState::mediaPaths(const std::function<QStringList(const Proje
     return *m_media;
 }
 
+qint64 HistoryState::bytes() const
+{
+    const QMutexLocker lock(&m_mutex);
+    if (!m_bytes)
+        m_bytes = m_project.estimatedBytes();
+    return *m_bytes;
+}
+
 ProjectSnapshotCommand::ProjectSnapshotCommand(Project *project, Project before, Project after,
                                                const QString &text)
     : ProjectSnapshotCommand(project, std::make_shared<const HistoryState>(std::move(before)),

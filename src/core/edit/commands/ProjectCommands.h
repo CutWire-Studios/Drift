@@ -29,12 +29,16 @@ public:
     // is paid on first ask rather than on every edit.
     QString hash() const;
     QStringList mediaPaths(const std::function<QStringList(const Project &)> &compute) const;
+    // What keeping this state costs, for the history's memory budget. Cheap, but asked once per
+    // state per trim, so it is memoized next to the other derived values.
+    qint64 bytes() const;
 
 private:
     Project m_project;
     mutable QMutex m_mutex;
     mutable QString m_hash;
     mutable std::optional<QStringList> m_media;
+    mutable std::optional<qint64> m_bytes;
 };
 
 using HistoryStatePtr = std::shared_ptr<const HistoryState>;
